@@ -56,6 +56,16 @@ describe('App shell', () => {
     expect(document.documentElement.lang).toBe('es');
   });
 
+  it('provides a skip link whose target is the main landmark', async () => {
+    mockFetch(true);
+    renderWithProviders(<AppRoutes />);
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Online'));
+    const skip = screen.getByRole('link', { name: 'Skip to main content' });
+    const targetId = skip.getAttribute('href')?.replace(/^#/, '') ?? '';
+    expect(targetId).not.toBe('');
+    expect(document.getElementById(targetId)).toBe(screen.getByRole('main'));
+  });
+
   it('has no detectable WCAG 2.1 A/AA violations', async () => {
     mockFetch(true);
     const { container } = renderWithProviders(<AppRoutes />);
