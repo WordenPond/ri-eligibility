@@ -4,11 +4,26 @@ Settings are read from environment variables (or a local ``.env`` file in develo
 Required settings have no defaults so the app fails closed when they are missing.
 """
 
+import base64
 from enum import StrEnum
 from functools import lru_cache
+from typing import Self
 
-from pydantic import Field, PostgresDsn, SecretStr
+from pydantic import Field, PostgresDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+KEY_BYTES = 32
+
+
+def decode_key(encoded: str) -> bytes:
+    """Decode a base64 key and check it is exactly 256 bits."""
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except ValueError as exc:
+        raise ValueError("key must be base64") from exc
+    if len(raw) != KEY_BYTES:
+        raise ValueError(f"key must be {KEY_BYTES} bytes, got {len(raw)}")
+    return raw
 
 
 class Environment(StrEnum):
@@ -27,6 +42,42 @@ class Settings(BaseSettings):
     cors_origins: list[str] = Field(default_factory=list)
     log_level: str = "INFO"
     log_json: bool = True
+
+    # Field-level encryption for high-risk identifiers (see app.core.crypto).
+    # PII_KEYS is a JSON object of key id -> base64 256-bit key; PII_ACTIVE_KEY_ID encrypts new
+    # values; older ids stay for decryption until rotated out. BLIND_INDEX_KEY is separate.
+    pii_keys: dict[str, SecretStr]
+    pii_active_key_id: str
+    blind_index_key: SecretStr
+
+    # Synthetic identifiers (e.g. 9xx-01..49 SSNs) are only accepted outside production, so
+    # synthetic test data can never be loaded into a real deployment.
+    allow_synthetic_identifiers: bool = False
+
+    @field_validator("pii_keys")
+    @classmethod
+    def _keys_are_256_bit(cls, v: dict[str, SecretStr]) -> dict[str, SecretStr]:
+        if not v:
+            raise ValueError("at least one PII key is required")
+        for key_id, key in v.items():
+            if not key_id or ":" in key_id:
+                raise ValueError("key ids must be non-empty and contain no ':'")
+            decode_key(key.get_secret_value())
+        return v
+
+    @field_validator("blind_index_key")
+    @classmethod
+    def _index_key_is_256_bit(cls, v: SecretStr) -> SecretStr:
+        decode_key(v.get_secret_value())
+        return v
+
+    @model_validator(mode="after")
+    def _check_key_ring_and_environment(self) -> Self:
+        if self.pii_active_key_id not in self.pii_keys:
+            raise ValueError("PII_ACTIVE_KEY_ID must name a key in PII_KEYS")
+        if self.is_production and self.allow_synthetic_identifiers:
+            raise ValueError("ALLOW_SYNTHETIC_IDENTIFIERS must be false in production")
+        return self
 
     @property
     def is_production(self) -> bool:

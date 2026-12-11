@@ -33,6 +33,11 @@ services:
       SECRET_KEY: ${SECRET_KEY:-local-dev-only-secret-key-change-me-0123456789}
       ENVIRONMENT: development
       CORS_ORIGINS: '["http://localhost:5173"]'
+      # Dev-only, deliberately non-secret keys (base64 of readable 32-byte strings).
+      PII_KEYS: '{"dev1":"ZGV2LW9ubHktcGlpLWtleS1ub3Qtc2VjcmV0LTAwMDE="}'  # gitleaks:allow (dev-only)
+      PII_ACTIVE_KEY_ID: dev1
+      BLIND_INDEX_KEY: ZGV2LW9ubHktYmxpbmQtaW5kZXgtbm90LXNlY3JldCE=  # gitleaks:allow (dev-only)
+      ALLOW_SYNTHETIC_IDENTIFIERS: "true"
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     volumes:

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Create or top up .env.deploy with random local secrets. Existing values are never changed
+# (changing DEPLOY_PII_KEY would make already-encrypted local data unreadable).
+set -euo pipefail
+FILE="${1:-.env.deploy}"
+umask 077
+touch "$FILE"
+add() {
+  if ! grep -q "^$1=" "$FILE"; then
+    printf '%s=%s\n' "$1" "$2" >> "$FILE"
+    echo "added $1 to $FILE"
+  fi
+}
+add DEPLOY_DB_PASSWORD "$(openssl rand -hex 24)"
+add DEPLOY_SECRET_KEY "$(openssl rand -hex 32)"
+add DEPLOY_PII_KEY "$(openssl rand -base64 32)"
+add DEPLOY_BLIND_INDEX_KEY "$(openssl rand -base64 32)"

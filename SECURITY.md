@@ -20,3 +20,7 @@ If you believe sensitive data has been committed, report it privately as above â
 ## Compliance targets (design goals)
 
 The architecture targets controls from HIPAA Security Rule, CMS ARC-AMPE (successor to MARS-E), IRS Publication 1075, 7 CFR 272.1(c) (SNAP confidentiality), and NIST SP 800-53 Rev. 5 (moderate baseline). See `docs/research/` and `docs/adr/` for details. This open-source project does not, by itself, constitute a compliant or authorized system; any deployment holding real data requires its own security authorization.
+
+## Data protection in code
+
+High-risk identifiers are encrypted at the field level (AES-256-GCM, context-bound) and looked up through a keyed blind index. The app refuses to start without keys, and production refuses synthetic identifiers. Evidence tables are append-only, enforced by the database. See [docs/architecture/person-identity.md](docs/architecture/person-identity.md) and [docs/architecture/bitemporal-evidence.md](docs/architecture/bitemporal-evidence.md).

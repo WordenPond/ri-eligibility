@@ -440,3 +440,48 @@ def test_migrated_guard_function_matches_code(session: Session) -> None:
     assert deployed is not None
     expected = GUARD_FUNCTION.split("$$", 2)[1]
     assert deployed.strip() == expected.strip()
+
+
+def test_guard_blocks_truncate_unless_purge_is_enabled(
+    repo: EvidenceRepository[Income], session: Session
+) -> None:
+    _wage(repo, date(2026, 1, 1))
+    assert "delete forbidden" in _guard_violation(session, f"TRUNCATE {TABLE}")
+    assert len(repo.as_of(date(2026, 6, 1))) == 1
+    session.execute(text("SET LOCAL rie.allow_purge = 'on'"))
+    session.execute(text(f"TRUNCATE {TABLE}"))
+    session.commit()
+    assert session.scalar(text(f"SELECT count(*) FROM {TABLE}")) == 0
+
+
+def test_superseding_in_the_recording_transaction_is_a_clear_error(
+    repo: EvidenceRepository[Income], session: Session
+) -> None:
+    from app.services.evidence import SameTransactionError
+
+    row = repo.record(
+        SELF, date(2026, 1, 1), person_key=PERSON, amount=Decimal("1"), frequency="weekly"
+    )
+    with pytest.raises(SameTransactionError, match="recorded in this transaction"):
+        repo.correct(row.fact_id, WORKER, amount=Decimal("2"))
+    session.rollback()
+
+
+def test_migration_helpers_match_the_mixin() -> None:
+    from app.db.temporal import BitemporalMixin
+    from app.db.temporal_ddl import (
+        bitemporal_columns,
+        bitemporal_indexes,
+        bitemporal_table_args,
+    )
+
+    assert {c.name for c in bitemporal_columns()} == set(BitemporalMixin.TEMPORAL_COLUMNS)
+    names = {a.name for a in bitemporal_table_args("t")}  # type: ignore[attr-defined]
+    assert names == {"pk_t", "ck_t_valid_period_not_empty", "ck_t_valid_period_has_start"}
+    assert bitemporal_indexes("t") == [
+        "CREATE INDEX ix_t_fact_id ON t (fact_id)",
+        "CREATE INDEX ix_t_lineage_id ON t (lineage_id)",
+    ]
+    ddl = " ".join(bitemporal_ddl("t"))
+    assert "BEFORE UPDATE OR DELETE ON t FOR EACH ROW" in ddl
+    assert "BEFORE TRUNCATE ON t FOR EACH STATEMENT" in ddl

@@ -49,6 +49,15 @@ class FactNotFoundError(EvidenceError):
     pass
 
 
+class SameTransactionError(EvidenceError):
+    """The version was recorded in the current transaction, so it cannot be superseded.
+
+    Recorded time comes from ``now()`` (transaction start); a version recorded and superseded
+    in one transaction would have an empty recorded period. Commit first, or record the
+    corrected values directly.
+    """
+
+
 class TemporalConflictError(EvidenceError):
     """The requested valid period would overlap another fact in the same lineage.
 
@@ -244,6 +253,13 @@ class EvidenceRepository[T: EvidenceBase]:
 
     def _supersede(self, row: T) -> None:
         m = self.model
+        recorded_now = self.session.scalar(
+            select(func.lower(m.recorded_period) >= func.now()).where(m.id == row.id)
+        )
+        if recorded_now:
+            raise SameTransactionError(
+                f"{self._table} version {row.id} was recorded in this transaction"
+            )
         self.session.execute(
             update(m)
             .where(m.id == row.id)

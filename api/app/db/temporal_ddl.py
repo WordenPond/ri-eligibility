@@ -1,18 +1,22 @@
 """DDL that makes a table bitemporal and append-only. Used by migrations and tests.
 
 The guard trigger allows exactly one kind of UPDATE, closing an open ``recorded_period`` when
-a row is superseded. It forbids DELETE unless the session has opted into a legal purge with
-``SET LOCAL rie.allow_purge = 'on'``. Exclusion constraints (btree_gist) keep each fact
+a row is superseded. It forbids DELETE and TRUNCATE unless the session has opted into a legal
+purge with ``SET LOCAL rie.allow_purge = 'on'``. Exclusion constraints (btree_gist) keep each fact
 single-versioned in recorded time and each lineage free of bitemporal overlaps.
 """
+
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql as pg
+from sqlalchemy.sql.schema import SchemaItem
 
 GUARD_FUNCTION = """
 CREATE OR REPLACE FUNCTION rie_bitemporal_guard() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-  IF TG_OP = 'DELETE' THEN
+  IF TG_OP IN ('DELETE', 'TRUNCATE') THEN
     IF coalesce(current_setting('rie.allow_purge', true), 'off') = 'on' THEN
-      RETURN OLD;
+      RETURN OLD;  -- NULL for TRUNCATE (statement-level), which is ignored
     END IF;
     RAISE EXCEPTION 'bitemporal table %: rows are append-only (delete forbidden)', TG_TABLE_NAME
       USING ERRCODE = 'restrict_violation';
@@ -49,4 +53,49 @@ def bitemporal_ddl(table: str) -> list[str]:
         f"CREATE INDEX ix_{table}_valid_period ON {table} USING gist (valid_period)",
         f"CREATE TRIGGER tr_{table}_bitemporal_guard BEFORE UPDATE OR DELETE ON {table} "
         f"FOR EACH ROW EXECUTE FUNCTION rie_bitemporal_guard()",
+        # Row triggers do not fire on TRUNCATE, so guard it separately.
+        f"CREATE TRIGGER tr_{table}_bitemporal_truncate_guard BEFORE TRUNCATE ON {table} "
+        f"FOR EACH STATEMENT EXECUTE FUNCTION rie_bitemporal_guard()",
+    ]
+
+
+def bitemporal_columns() -> list[sa.Column[object]]:
+    """Columns every evidence table needs, for use in hand-written migrations.
+
+    Keep in sync with :class:`app.db.temporal.BitemporalMixin` (the schema drift test checks).
+    """
+    return [
+        sa.Column("id", pg.UUID(as_uuid=True), primary_key=True),
+        sa.Column("fact_id", pg.UUID(as_uuid=True), nullable=False),
+        sa.Column("lineage_id", pg.UUID(as_uuid=True), nullable=False),
+        sa.Column("valid_period", pg.DATERANGE(), nullable=False),
+        sa.Column(
+            "recorded_period",
+            pg.TSTZRANGE(),
+            nullable=False,
+            server_default=sa.text("tstzrange(now(), NULL, '[)')"),
+        ),
+        sa.Column("source", sa.String(40), nullable=False),
+        sa.Column("verification_status", sa.String(30), nullable=False),
+        sa.Column("reported_by_person_id", pg.UUID(as_uuid=True), nullable=True),
+        sa.Column("reported_on", sa.Date(), nullable=True),
+        sa.Column("change_reason", sa.Text(), nullable=True),
+    ]
+
+
+def bitemporal_table_args(table: str) -> list[SchemaItem]:
+    """Named checks and indexes matching the mixin, for ``op.create_table``."""
+    return [
+        sa.PrimaryKeyConstraint("id", name=f"pk_{table}"),
+        sa.CheckConstraint("NOT isempty(valid_period)", name=f"ck_{table}_valid_period_not_empty"),
+        sa.CheckConstraint(
+            "NOT lower_inf(valid_period)", name=f"ck_{table}_valid_period_has_start"
+        ),
+    ]
+
+
+def bitemporal_indexes(table: str) -> list[str]:
+    return [
+        f"CREATE INDEX ix_{table}_fact_id ON {table} (fact_id)",
+        f"CREATE INDEX ix_{table}_lineage_id ON {table} (lineage_id)",
     ]

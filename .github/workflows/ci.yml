@@ -50,6 +50,10 @@ jobs:
       DATABASE_URL: postgresql://rie:rie_ci_only@localhost:5432/rie_test
       SECRET_KEY: ci-only-secret-key-not-used-anywhere-real-0123456789
       ENVIRONMENT: test
+      # CI-only, deliberately non-secret keys. Tests override these with their own key ring.
+      PII_KEYS: '{"ci1":"Y2ktb25seS1waWkta2V5LW5vdC1zZWNyZXQtMDAwMDE="}'  # gitleaks:allow (CI-only)
+      PII_ACTIVE_KEY_ID: ci1
+      BLIND_INDEX_KEY: Y2ktb25seS1ibGluZC1pbmRleC1ub3Qtc2VjcmV0ISE=  # gitleaks:allow (CI-only)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
