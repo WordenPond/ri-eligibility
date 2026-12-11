@@ -34,7 +34,7 @@ jobs:
           set -euo pipefail
           pip install pip-audit
           for f in api/requirements.lock api/requirements-dev.lock; do
-            if [ -f "$f" ]; then pip-audit --strict --disable-pip -r "$f"; fi
+            if [ -f "$f" ]; then pip-audit --strict --disable-pip --no-deps -r "$f"; fi
           done
 
   node:
