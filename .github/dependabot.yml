@@ -12,6 +12,10 @@ updates:
     directory: /api
     schedule:
       interval: weekly
+    ignore:
+      # Track the Python minor we target (3.13); bump deliberately.
+      - dependency-name: python
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
   - package-ecosystem: npm
     directory: /frontend
     schedule:
@@ -19,7 +23,24 @@ updates:
     groups:
       dev-dependencies:
         dependency-type: development
+        update-types: ["minor", "patch"]
+    ignore:
+      # eslint-plugin-jsx-a11y does not support ESLint 10 yet (peer conflict). See #70.
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@eslint/js"
+        update-types: ["version-update:semver-major"]
+      # Runtime is Node 22 LTS; types must match the runtime major.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # TypeScript majors are evaluated deliberately. See #70.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /frontend
     schedule:
       interval: weekly
+    ignore:
+      # Stay on Node LTS (even) majors; bump deliberately.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
