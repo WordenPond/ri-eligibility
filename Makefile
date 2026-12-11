@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate test lint typecheck check
+.PHONY: up down logs migrate test lint typecheck check fe-check
 
 COMPOSE := docker compose
 API := $(COMPOSE) exec -T api
@@ -25,4 +25,9 @@ lint:
 typecheck:
 	$(API) mypy
 
-check: lint typecheck test  ## Everything CI runs for the backend
+check: lint typecheck test fe-check  ## Everything CI runs
+
+NODE := docker run --rm -v $(CURDIR)/frontend:/app -w /app -u $(shell id -u):$(shell id -g) -e npm_config_cache=/tmp/.npm node:22-alpine
+
+fe-check:  ## Frontend lint, format, type check, tests, build (in a Node container)
+	$(NODE) sh -c "npm ci --no-audit --no-fund && npm run lint && npm run format:check && npm run typecheck && npm test && npm run build"

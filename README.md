@@ -39,10 +39,11 @@ Requires Docker with Compose v2.
 
 ```bash
 git config core.hooksPath .githooks   # once: secret / SSN / TODO checks
-make up                                # Postgres 18 + API (migrations run on start)
+make up                                # Postgres 18 + API + frontend (migrations run on start)
+open http://localhost:5173             # frontend (status page)
 curl localhost:8000/healthz            # {"status":"ok"}
 open http://localhost:8000/docs        # OpenAPI (non-production only)
-make check                             # lint + type check + tests (in containers)
+make check                             # backend + frontend lint, type check, tests (in containers)
 make down
 ```
 
