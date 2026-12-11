@@ -18,7 +18,7 @@ Scope is the full E&E lifecycle: intake/application → verification → determi
 
 ## Non-negotiable rules
 
-1. **Public repo — synthetic data only.** Never write real PII/PHI/FTI into code, fixtures, logs, issues, or PRs. Synthetic SSNs use invalid ranges (`000`, `666`, `9xx` area numbers). Never commit secrets.
+1. **Public repo — synthetic data only.** Never write real PII/PHI/FTI into code, fixtures, logs, issues, or PRs. Synthetic SSNs use area `000`/`666`, or `9xx` with group `01–49` (avoids real ITINs). Generate fixtures with `python -m app.synthetic`; never hand-write people data. Never commit secrets.
 2. **Cite every rule.** Each rule/parameter carries a legal citation (CFR, USC/SSA section, RICR part, CMS/FNS guidance URL) and an effective date range. No unsourced thresholds. If a source can't be found, open an issue labeled `needs-policy-research` instead of guessing.
 3. **People-centric model.** Person, Relationship and Evidence are the source of truth. Program households/units (MAGI, tax, SNAP, LTSS spousal) are **derived** by rules — never hand-maintained tables that duplicate people.
 4. **Time-aware data.** Facts are effective-dated; changes are recorded, not overwritten. Determinations are immutable and store the rule version + input snapshot + explanation trace.

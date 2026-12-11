@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate test lint typecheck check fe-check
+.PHONY: up down logs migrate test lint typecheck check fe-check synthetic
 
 COMPOSE := docker compose
 API := $(COMPOSE) exec -T api
@@ -18,6 +18,9 @@ migrate:   ## Apply migrations to the dev database
 
 test:      ## Run backend tests against the test database (migrations round-trip first)
 	$(API) sh -c "DATABASE_URL=$(TEST_DB) alembic upgrade head && DATABASE_URL=$(TEST_DB) alembic downgrade base && DATABASE_URL=$(TEST_DB) alembic upgrade head && DATABASE_URL=$(TEST_DB) pytest --cov=app"
+
+synthetic: ## Regenerate synthetic household fixtures
+	$(API) python -m app.synthetic --out tests/fixtures/synthetic/households.json
 
 lint:
 	$(API) ruff check . && $(API) ruff format --check .

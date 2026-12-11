@@ -1,0 +1,1283 @@
+{
+  "schema_version": "1",
+  "generator_seed": 20261211,
+  "reference_date": "2027-01-01",
+  "notice": "SYNTHETIC DATA. Any resemblance to real people is coincidental. SSNs are drawn from ranges SSA never issues.",
+  "households": [
+    {
+      "household_ref": "hh001",
+      "archetype": "single_low_wage_adult",
+      "description": "Single adult working part time; rents an apartment.",
+      "exercises": [
+        "MAGI expansion adult (42 CFR 435.119)",
+        "SNAP basic budget (7 CFR 273.9-10)"
+      ],
+      "address": {
+        "line1": "139 Demo Ct",
+        "city": "Westerly",
+        "state": "RI",
+        "zip": "02891",
+        "county": "Washington"
+      },
+      "people": [
+        {
+          "person_ref": "hh001-p1",
+          "given_name": "Daniel",
+          "family_name": "Rivera",
+          "date_of_birth": "1992-11-09",
+          "sex": "male",
+          "ssn": "937-19-6580",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        }
+      ],
+      "relationships": [],
+      "meal_groups": [
+        [
+          "hh001-p1"
+        ]
+      ],
+      "tax_filing": [
+        {
+          "person_ref": "hh001-p1",
+          "tax_year": 2027,
+          "expects_to_file": true,
+          "filing_status": "single",
+          "joint_filer": null,
+          "claims_dependents": [],
+          "expects_to_be_claimed_by": null
+        }
+      ],
+      "income": [
+        {
+          "person_ref": "hh001-p1",
+          "type": "wages",
+          "amount": "520.00",
+          "frequency": "biweekly",
+          "employer": "Synthetic Grocery Co"
+        }
+      ],
+      "expenses": [
+        {
+          "paid_by": "hh001-p1",
+          "type": "rent",
+          "amount": "1150.00",
+          "frequency": "monthly"
+        },
+        {
+          "paid_by": "hh001-p1",
+          "type": "heating_cooling",
+          "amount": "90.00",
+          "frequency": "monthly"
+        }
+      ],
+      "resources": [
+        {
+          "owners": [
+            "hh001-p1"
+          ],
+          "type": "checking",
+          "value": "340.00"
+        }
+      ],
+      "medicare": [],
+      "other_coverage": []
+    },
+    {
+      "household_ref": "hh002",
+      "archetype": "two_parents_two_children",
+      "description": "Married couple filing jointly with two children; one earner.",
+      "exercises": [
+        "MAGI parents/caretakers and children",
+        "SNAP mandatory members"
+      ],
+      "address": {
+        "line1": "973 Demo Ct",
+        "city": "Woonsocket",
+        "state": "RI",
+        "zip": "02895",
+        "county": "Providence"
+      },
+      "people": [
+        {
+          "person_ref": "hh002-p1",
+          "given_name": "Keisha",
+          "family_name": "Doyle",
+          "date_of_birth": "1988-02-28",
+          "sex": "female",
+          "ssn": "926-31-3528",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        },
+        {
+          "person_ref": "hh002-p2",
+          "given_name": "James",
+          "family_name": "Doyle",
+          "date_of_birth": "1986-10-21",
+          "sex": "male",
+          "ssn": "963-23-2343",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        },
+        {
+          "person_ref": "hh002-c1",
+          "given_name": "Grace",
+          "family_name": "Doyle",
+          "date_of_birth": "2017-07-30",
+          "sex": "female",
+          "ssn": "933-23-4776",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        },
+        {
+          "person_ref": "hh002-c2",
+          "given_name": "Jose",
+          "family_name": "Doyle",
+          "date_of_birth": "2011-07-07",
+          "sex": "male",
+          "ssn": "933-49-4788",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        }
+      ],
+      "relationships": [
+        {
+          "from_person": "hh002-p1",
+          "to_person": "hh002-p2",
+          "type": "spouse"
+        },
+        {
+          "from_person": "hh002-p1",
+          "to_person": "hh002-c1",
+          "type": "parent"
+        },
+        {
+          "from_person": "hh002-p1",
+          "to_person": "hh002-c2",
+          "type": "parent"
+        },
+        {
+          "from_person": "hh002-p2",
+          "to_person": "hh002-c1",
+          "type": "parent"
+        },
+        {
+          "from_person": "hh002-p2",
+          "to_person": "hh002-c2",
+          "type": "parent"
+        },
+        {
+          "from_person": "hh002-c1",
+          "to_person": "hh002-c2",
+          "type": "sibling"
+        }
+      ],
+      "meal_groups": [
+        [
+          "hh002-p1",
+          "hh002-p2",
+          "hh002-c1",
+          "hh002-c2"
+        ]
+      ],
+      "tax_filing": [
+        {
+          "person_ref": "hh002-p1",
+          "tax_year": 2027,
+          "expects_to_file": true,
+          "filing_status": "married_filing_jointly",
+          "joint_filer": "hh002-p2",
+          "claims_dependents": [
+            "hh002-c1",
+            "hh002-c2"
+          ],
+          "expects_to_be_claimed_by": null
+        },
+        {
+          "person_ref": "hh002-p2",
+          "tax_year": 2027,
+          "expects_to_file": true,
+          "filing_status": "married_filing_jointly",
+          "joint_filer": "hh002-p1",
+          "claims_dependents": [
+            "hh002-c1",
+            "hh002-c2"
+          ],
+          "expects_to_be_claimed_by": null
+        },
+        {
+          "person_ref": "hh002-c1",
+          "tax_year": 2027,
+          "expects_to_file": false,
+          "filing_status": null,
+          "joint_filer": null,
+          "claims_dependents": [],
+          "expects_to_be_claimed_by": "hh002-p1"
+        },
+        {
+          "person_ref": "hh002-c2",
+          "tax_year": 2027,
+          "expects_to_file": false,
+          "filing_status": null,
+          "joint_filer": null,
+          "claims_dependents": [],
+          "expects_to_be_claimed_by": "hh002-p1"
+        }
+      ],
+      "income": [
+        {
+          "person_ref": "hh002-p2",
+          "type": "wages",
+          "amount": "3100.00",
+          "frequency": "monthly",
+          "employer": "Synthetic Logistics LLC"
+        }
+      ],
+      "expenses": [
+        {
+          "paid_by": "hh002-p2",
+          "type": "rent",
+          "amount": "1600.00",
+          "frequency": "monthly"
+        },
+        {
+          "paid_by": "hh002-p1",
+          "type": "dependent_care",
+          "amount": "300.00",
+          "frequency": "monthly"
+        }
+      ],
+      "resources": [],
+      "medicare": [],
+      "other_coverage": []
+    },
+    {
+      "household_ref": "hh003",
+      "archetype": "multigenerational",
+      "description": "Grandmother on Social Security and Medicare, her daughter and grandson. Grandmother buys and prepares food separately.",
+      "exercises": [
+        "MAGI household per person (42 CFR 435.603(f))",
+        "SNAP separate purchase-and-prepare group for an elderly member (7 CFR 273.1)",
+        "MSP / Part D LIS screening"
+      ],
+      "address": {
+        "line1": "552 Testing Way",
+        "city": "Pawtucket",
+        "state": "RI",
+        "zip": "02860",
+        "county": "Providence"
+      },
+      "people": [
+        {
+          "person_ref": "hh003-p1",
+          "given_name": "Linh",
+          "family_name": "Carvalho",
+          "date_of_birth": "1958-02-08",
+          "sex": "female",
+          "ssn": "978-11-4828",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        },
+        {
+          "person_ref": "hh003-p2",
+          "given_name": "Sofia",
+          "family_name": "Carvalho",
+          "date_of_birth": "1984-05-03",
+          "sex": "female",
+          "ssn": "995-24-7158",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        },
+        {
+          "person_ref": "hh003-c1",
+          "given_name": "Luis",
+          "family_name": "Carvalho",
+          "date_of_birth": "2014-05-01",
+          "sex": "male",
+          "ssn": "926-26-5442",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        }
+      ],
+      "relationships": [
+        {
+          "from_person": "hh003-p1",
+          "to_person": "hh003-p2",
+          "type": "parent"
+        },
+        {
+          "from_person": "hh003-p2",
+          "to_person": "hh003-c1",
+          "type": "parent"
+        },
+        {
+          "from_person": "hh003-p1",
+          "to_person": "hh003-c1",
+          "type": "grandparent"
+        }
+      ],
+      "meal_groups": [
+        [
+          "hh003-p1"
+        ],
+        [
+          "hh003-p2",
+          "hh003-c1"
+        ]
+      ],
+      "tax_filing": [
+        {
+          "person_ref": "hh003-p1",
+          "tax_year": 2027,
+          "expects_to_file": false,
+          "filing_status": null,
+          "joint_filer": null,
+          "claims_dependents": [],
+          "expects_to_be_claimed_by": null
+        },
+        {
+          "person_ref": "hh003-p2",
+          "tax_year": 2027,
+          "expects_to_file": true,
+          "filing_status": "head_of_household",
+          "joint_filer": null,
+          "claims_dependents": [
+            "hh003-c1"
+          ],
+          "expects_to_be_claimed_by": null
+        },
+        {
+          "person_ref": "hh003-c1",
+          "tax_year": 2027,
+          "expects_to_file": false,
+          "filing_status": null,
+          "joint_filer": null,
+          "claims_dependents": [],
+          "expects_to_be_claimed_by": "hh003-p2"
+        }
+      ],
+      "income": [
+        {
+          "person_ref": "hh003-p1",
+          "type": "social_security_retirement",
+          "amount": "1240.00",
+          "frequency": "monthly",
+          "employer": null
+        },
+        {
+          "person_ref": "hh003-p2",
+          "type": "wages",
+          "amount": "1450.00",
+          "frequency": "biweekly",
+          "employer": "Synthetic Health Clinic"
+        }
+      ],
+      "expenses": [],
+      "resources": [
+        {
+          "owners": [
+            "hh003-p1"
+          ],
+          "type": "savings",
+          "value": "6200.00"
+        }
+      ],
+      "medicare": [
+        {
+          "person_ref": "hh003-p1",
+          "part_a_start": "2024-06-01",
+          "part_b_start": "2024-06-01",
+          "part_d_enrolled": false
+        }
+      ],
+      "other_coverage": []
+    },
+    {
+      "household_ref": "hh004",
+      "archetype": "adult_siblings_sharing_food",
+      "description": "Two adult siblings, each filing their own taxes, who shop and cook together.",
+      "exercises": [
+        "One SNAP household (7 CFR 273.1(a))",
+        "Two separate MAGI households (42 CFR 435.603(f)(1))"
+      ],
+      "address": {
+        "line1": "235 Synthetic Rd",
+        "city": "Providence",
+        "state": "RI",
+        "zip": "02903",
+        "county": "Providence"
+      },
+      "people": [
+        {
+          "person_ref": "hh004-p1",
+          "given_name": "Linh",
+          "family_name": "Rivera",
+          "date_of_birth": "1999-01-03",
+          "sex": "female",
+          "ssn": "930-31-5496",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        },
+        {
+          "person_ref": "hh004-p2",
+          "given_name": "Omar",
+          "family_name": "Rivera",
+          "date_of_birth": "2002-11-15",
+          "sex": "male",
+          "ssn": "936-23-3344",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        }
+      ],
+      "relationships": [
+        {
+          "from_person": "hh004-p1",
+          "to_person": "hh004-p2",
+          "type": "sibling"
+        }
+      ],
+      "meal_groups": [
+        [
+          "hh004-p1",
+          "hh004-p2"
+        ]
+      ],
+      "tax_filing": [
+        {
+          "person_ref": "hh004-p1",
+          "tax_year": 2027,
+          "expects_to_file": true,
+          "filing_status": "single",
+          "joint_filer": null,
+          "claims_dependents": [],
+          "expects_to_be_claimed_by": null
+        },
+        {
+          "person_ref": "hh004-p2",
+          "tax_year": 2027,
+          "expects_to_file": true,
+          "filing_status": "single",
+          "joint_filer": null,
+          "claims_dependents": [],
+          "expects_to_be_claimed_by": null
+        }
+      ],
+      "income": [
+        {
+          "person_ref": "hh004-p1",
+          "type": "wages",
+          "amount": "1900.00",
+          "frequency": "monthly",
+          "employer": "Synthetic Diner"
+        },
+        {
+          "person_ref": "hh004-p2",
+          "type": "unemployment",
+          "amount": "410.00",
+          "frequency": "weekly",
+          "employer": null
+        }
+      ],
+      "expenses": [
+        {
+          "paid_by": "hh004-p1",
+          "type": "rent",
+          "amount": "1400.00",
+          "frequency": "monthly"
+        }
+      ],
+      "resources": [],
+      "medicare": [],
+      "other_coverage": []
+    },
+    {
+      "household_ref": "hh005",
+      "archetype": "elderly_couple_medicare",
+      "description": "Married couple, both on Medicare, modest Social Security and savings.",
+      "exercises": [
+        "MSP QMB/SLMB/QI with RI disregards",
+        "Part D LIS",
+        "SNAP ESAP"
+      ],
+      "address": {
+        "line1": "642 Sample Ave",
+        "city": "Pawtucket",
+        "state": "RI",
+        "zip": "02860",
+        "county": "Providence"
+      },
+      "people": [
+        {
+          "person_ref": "hh005-p1",
+          "given_name": "Omar",
+          "family_name": "Rivera",
+          "date_of_birth": "1952-06-13",
+          "sex": "male",
+          "ssn": "993-22-6701",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        },
+        {
+          "person_ref": "hh005-p2",
+          "given_name": "Linh",
+          "family_name": "Rivera",
+          "date_of_birth": "1955-05-15",
+          "sex": "female",
+          "ssn": "997-10-6972",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        }
+      ],
+      "relationships": [
+        {
+          "from_person": "hh005-p1",
+          "to_person": "hh005-p2",
+          "type": "spouse"
+        }
+      ],
+      "meal_groups": [
+        [
+          "hh005-p1",
+          "hh005-p2"
+        ]
+      ],
+      "tax_filing": [],
+      "income": [
+        {
+          "person_ref": "hh005-p1",
+          "type": "social_security_retirement",
+          "amount": "1380.00",
+          "frequency": "monthly",
+          "employer": null
+        },
+        {
+          "person_ref": "hh005-p2",
+          "type": "social_security_retirement",
+          "amount": "760.00",
+          "frequency": "monthly",
+          "employer": null
+        }
+      ],
+      "expenses": [
+        {
+          "paid_by": "hh005-p1",
+          "type": "property_tax",
+          "amount": "3600.00",
+          "frequency": "annual"
+        },
+        {
+          "paid_by": "hh005-p1",
+          "type": "medical_out_of_pocket",
+          "amount": "140.00",
+          "frequency": "monthly"
+        }
+      ],
+      "resources": [
+        {
+          "owners": [
+            "hh005-p1",
+            "hh005-p2"
+          ],
+          "type": "home",
+          "value": "310000.00"
+        },
+        {
+          "owners": [
+            "hh005-p1",
+            "hh005-p2"
+          ],
+          "type": "savings",
+          "value": "11200.00"
+        },
+        {
+          "owners": [
+            "hh005-p1"
+          ],
+          "type": "burial_fund",
+          "value": "1500.00"
+        }
+      ],
+      "medicare": [
+        {
+          "person_ref": "hh005-p1",
+          "part_a_start": "2021-03-01",
+          "part_b_start": "2021-03-01",
+          "part_d_enrolled": true
+        },
+        {
+          "person_ref": "hh005-p2",
+          "part_a_start": "2021-03-01",
+          "part_b_start": "2021-03-01",
+          "part_d_enrolled": true
+        }
+      ],
+      "other_coverage": []
+    },
+    {
+      "household_ref": "hh006",
+      "archetype": "spouse_in_nursing_facility",
+      "description": "Institutionalized spouse applying for LTSS; community spouse at home.",
+      "exercises": [
+        "Spousal impoverishment CSRA/MMMNA (SSA 1924)",
+        "Post-eligibility treatment of income, PNA",
+        "Home equity limit"
+      ],
+      "address": {
+        "line1": "985 Sample Ave",
+        "city": "Providence",
+        "state": "RI",
+        "zip": "02903",
+        "county": "Providence"
+      },
+      "people": [
+        {
+          "person_ref": "hh006-p1",
+          "given_name": "Omar",
+          "family_name": "Brennan",
+          "date_of_birth": "1944-08-02",
+          "sex": "male",
+          "ssn": "935-30-3776",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": true,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "nursing_facility"
+        },
+        {
+          "person_ref": "hh006-p2",
+          "given_name": "Fatima",
+          "family_name": "Brennan",
+          "date_of_birth": "1947-08-30",
+          "sex": "female",
+          "ssn": "995-43-0981",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        }
+      ],
+      "relationships": [
+        {
+          "from_person": "hh006-p1",
+          "to_person": "hh006-p2",
+          "type": "spouse"
+        }
+      ],
+      "meal_groups": [
+        [
+          "hh006-p2"
+        ]
+      ],
+      "tax_filing": [],
+      "income": [
+        {
+          "person_ref": "hh006-p1",
+          "type": "social_security_retirement",
+          "amount": "1900.00",
+          "frequency": "monthly",
+          "employer": null
+        },
+        {
+          "person_ref": "hh006-p1",
+          "type": "pension",
+          "amount": "850.00",
+          "frequency": "monthly",
+          "employer": null
+        },
+        {
+          "person_ref": "hh006-p2",
+          "type": "social_security_retirement",
+          "amount": "980.00",
+          "frequency": "monthly",
+          "employer": null
+        }
+      ],
+      "expenses": [],
+      "resources": [
+        {
+          "owners": [
+            "hh006-p1",
+            "hh006-p2"
+          ],
+          "type": "home",
+          "value": "420000.00"
+        },
+        {
+          "owners": [
+            "hh006-p1",
+            "hh006-p2"
+          ],
+          "type": "savings",
+          "value": "88000.00"
+        },
+        {
+          "owners": [
+            "hh006-p2"
+          ],
+          "type": "vehicle",
+          "value": "9000.00"
+        }
+      ],
+      "medicare": [
+        {
+          "person_ref": "hh006-p1",
+          "part_a_start": "2012-01-01",
+          "part_b_start": "2012-01-01",
+          "part_d_enrolled": true
+        },
+        {
+          "person_ref": "hh006-p2",
+          "part_a_start": "2012-01-01",
+          "part_b_start": "2012-01-01",
+          "part_d_enrolled": true
+        }
+      ],
+      "other_coverage": []
+    },
+    {
+      "household_ref": "hh007",
+      "archetype": "mixed_immigration_status",
+      "description": "Pregnant LPR (<5 years) mother, undocumented father (no SSN, not applying), US-citizen child.",
+      "exercises": [
+        "Noncitizen eligibility incl. P.L. 119-21 changes (10/1/2026)",
+        "Pregnancy counts expected children in household size (435.603(b))",
+        "Non-applicant income counting; SNAP ineligible member (7 CFR 273.11)"
+      ],
+      "address": {
+        "line1": "921 Demo Ct",
+        "city": "Warwick",
+        "state": "RI",
+        "zip": "02886",
+        "county": "Kent"
+      },
+      "people": [
+        {
+          "person_ref": "hh007-p1",
+          "given_name": "Keisha",
+          "family_name": "Pereira",
+          "date_of_birth": "1995-02-25",
+          "sex": "female",
+          "ssn": "971-13-3575",
+          "immigration_status": "lpr_under_5_years",
+          "pregnant": true,
+          "expected_children": 1,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        },
+        {
+          "person_ref": "hh007-p2",
+          "given_name": "James",
+          "family_name": "Pereira",
+          "date_of_birth": "1993-12-30",
+          "sex": "male",
+          "ssn": null,
+          "immigration_status": "undocumented",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        },
+        {
+          "person_ref": "hh007-c1",
+          "given_name": "Linh",
+          "family_name": "Pereira",
+          "date_of_birth": "2022-03-01",
+          "sex": "female",
+          "ssn": "908-24-7173",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        }
+      ],
+      "relationships": [
+        {
+          "from_person": "hh007-p1",
+          "to_person": "hh007-p2",
+          "type": "spouse"
+        },
+        {
+          "from_person": "hh007-p1",
+          "to_person": "hh007-c1",
+          "type": "parent"
+        },
+        {
+          "from_person": "hh007-p2",
+          "to_person": "hh007-c1",
+          "type": "parent"
+        }
+      ],
+      "meal_groups": [
+        [
+          "hh007-p1",
+          "hh007-p2",
+          "hh007-c1"
+        ]
+      ],
+      "tax_filing": [
+        {
+          "person_ref": "hh007-p1",
+          "tax_year": 2027,
+          "expects_to_file": true,
+          "filing_status": "married_filing_separately",
+          "joint_filer": null,
+          "claims_dependents": [
+            "hh007-c1"
+          ],
+          "expects_to_be_claimed_by": null
+        },
+        {
+          "person_ref": "hh007-p2",
+          "tax_year": 2027,
+          "expects_to_file": false,
+          "filing_status": null,
+          "joint_filer": null,
+          "claims_dependents": [],
+          "expects_to_be_claimed_by": null
+        },
+        {
+          "person_ref": "hh007-c1",
+          "tax_year": 2027,
+          "expects_to_file": false,
+          "filing_status": null,
+          "joint_filer": null,
+          "claims_dependents": [],
+          "expects_to_be_claimed_by": "hh007-p1"
+        }
+      ],
+      "income": [
+        {
+          "person_ref": "hh007-p2",
+          "type": "wages",
+          "amount": "620.00",
+          "frequency": "weekly",
+          "employer": "Synthetic Construction Inc"
+        }
+      ],
+      "expenses": [
+        {
+          "paid_by": "hh007-p2",
+          "type": "rent",
+          "amount": "1300.00",
+          "frequency": "monthly"
+        }
+      ],
+      "resources": [],
+      "medicare": [],
+      "other_coverage": []
+    },
+    {
+      "household_ref": "hh008",
+      "archetype": "non_custodial_parent",
+      "description": "Custodial mother and child; the child's father lives elsewhere and expects to claim the child as a tax dependent.",
+      "exercises": [
+        "Child claimed by non-custodial parent: MAGI non-filer rule exception (42 CFR 435.603(f)(2)(iii))",
+        "Child support received (SNAP countable; MAGI excluded)"
+      ],
+      "address": {
+        "line1": "937 Demo Ct",
+        "city": "Westerly",
+        "state": "RI",
+        "zip": "02891",
+        "county": "Washington"
+      },
+      "people": [
+        {
+          "person_ref": "hh008-p1",
+          "given_name": "Keisha",
+          "family_name": "Okafor",
+          "date_of_birth": "1997-01-07",
+          "sex": "female",
+          "ssn": "945-45-4973",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        },
+        {
+          "person_ref": "hh008-c1",
+          "given_name": "Omar",
+          "family_name": "Okafor",
+          "date_of_birth": "2019-11-21",
+          "sex": "male",
+          "ssn": "985-03-9442",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        }
+      ],
+      "relationships": [
+        {
+          "from_person": "hh008-p1",
+          "to_person": "hh008-c1",
+          "type": "parent"
+        }
+      ],
+      "meal_groups": [
+        [
+          "hh008-p1",
+          "hh008-c1"
+        ]
+      ],
+      "tax_filing": [
+        {
+          "person_ref": "hh008-p1",
+          "tax_year": 2027,
+          "expects_to_file": true,
+          "filing_status": "single",
+          "joint_filer": null,
+          "claims_dependents": [],
+          "expects_to_be_claimed_by": null
+        },
+        {
+          "person_ref": "hh008-c1",
+          "tax_year": 2027,
+          "expects_to_file": false,
+          "filing_status": null,
+          "joint_filer": null,
+          "claims_dependents": [],
+          "expects_to_be_claimed_by": "external-noncustodial-father"
+        }
+      ],
+      "income": [
+        {
+          "person_ref": "hh008-p1",
+          "type": "wages",
+          "amount": "1100.00",
+          "frequency": "biweekly",
+          "employer": "Synthetic Retail Corp"
+        },
+        {
+          "person_ref": "hh008-c1",
+          "type": "child_support_received",
+          "amount": "350.00",
+          "frequency": "monthly",
+          "employer": null
+        }
+      ],
+      "expenses": [],
+      "resources": [],
+      "medicare": [],
+      "other_coverage": []
+    },
+    {
+      "household_ref": "hh009",
+      "archetype": "college_student",
+      "description": "Full-time college student living off campus, working 15 hours/week.",
+      "exercises": [
+        "SNAP student eligibility (7 CFR 273.5)",
+        "MAGI expansion adult"
+      ],
+      "address": {
+        "line1": "509 Example St",
+        "city": "Newport",
+        "state": "RI",
+        "zip": "02840",
+        "county": "Newport"
+      },
+      "people": [
+        {
+          "person_ref": "hh009-p1",
+          "given_name": "Keisha",
+          "family_name": "Nguyen",
+          "date_of_birth": "2006-11-23",
+          "sex": "female",
+          "ssn": "917-26-8942",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": true,
+          "living_arrangement": "community"
+        }
+      ],
+      "relationships": [],
+      "meal_groups": [
+        [
+          "hh009-p1"
+        ]
+      ],
+      "tax_filing": [
+        {
+          "person_ref": "hh009-p1",
+          "tax_year": 2027,
+          "expects_to_file": true,
+          "filing_status": "single",
+          "joint_filer": null,
+          "claims_dependents": [],
+          "expects_to_be_claimed_by": null
+        }
+      ],
+      "income": [
+        {
+          "person_ref": "hh009-p1",
+          "type": "wages",
+          "amount": "225.00",
+          "frequency": "weekly",
+          "employer": "Synthetic Campus Bookstore"
+        }
+      ],
+      "expenses": [
+        {
+          "paid_by": "hh009-p1",
+          "type": "rent",
+          "amount": "850.00",
+          "frequency": "monthly"
+        }
+      ],
+      "resources": [],
+      "medicare": [],
+      "other_coverage": []
+    },
+    {
+      "household_ref": "hh010",
+      "archetype": "self_employed_with_disabled_spouse",
+      "description": "Self-employed spouse with variable income; spouse with a disability receiving SSDI and in the Medicare 24-month waiting period.",
+      "exercises": [
+        "Self-employment net income (MAGI and SNAP)",
+        "SSDI income; Medicare waiting period",
+        "SNAP elderly/disabled medical deduction"
+      ],
+      "address": {
+        "line1": "671 Example St",
+        "city": "Providence",
+        "state": "RI",
+        "zip": "02903",
+        "county": "Providence"
+      },
+      "people": [
+        {
+          "person_ref": "hh010-p1",
+          "given_name": "Tuan",
+          "family_name": "Doyle",
+          "date_of_birth": "1981-12-09",
+          "sex": "male",
+          "ssn": "924-08-0944",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        },
+        {
+          "person_ref": "hh010-p2",
+          "given_name": "Ana",
+          "family_name": "Doyle",
+          "date_of_birth": "1982-04-07",
+          "sex": "female",
+          "ssn": "993-21-4335",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": true,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        }
+      ],
+      "relationships": [
+        {
+          "from_person": "hh010-p1",
+          "to_person": "hh010-p2",
+          "type": "spouse"
+        }
+      ],
+      "meal_groups": [
+        [
+          "hh010-p1",
+          "hh010-p2"
+        ]
+      ],
+      "tax_filing": [
+        {
+          "person_ref": "hh010-p1",
+          "tax_year": 2027,
+          "expects_to_file": true,
+          "filing_status": "married_filing_jointly",
+          "joint_filer": "hh010-p2",
+          "claims_dependents": [],
+          "expects_to_be_claimed_by": null
+        },
+        {
+          "person_ref": "hh010-p2",
+          "tax_year": 2027,
+          "expects_to_file": true,
+          "filing_status": "married_filing_jointly",
+          "joint_filer": "hh010-p1",
+          "claims_dependents": [],
+          "expects_to_be_claimed_by": null
+        }
+      ],
+      "income": [
+        {
+          "person_ref": "hh010-p1",
+          "type": "self_employment_net",
+          "amount": "18400.00",
+          "frequency": "annual",
+          "employer": null
+        },
+        {
+          "person_ref": "hh010-p2",
+          "type": "social_security_disability",
+          "amount": "1310.00",
+          "frequency": "monthly",
+          "employer": null
+        }
+      ],
+      "expenses": [
+        {
+          "paid_by": "hh010-p1",
+          "type": "mortgage",
+          "amount": "1450.00",
+          "frequency": "monthly"
+        },
+        {
+          "paid_by": "hh010-p2",
+          "type": "medical_out_of_pocket",
+          "amount": "210.00",
+          "frequency": "monthly"
+        }
+      ],
+      "resources": [],
+      "medicare": [],
+      "other_coverage": [
+        {
+          "person_ref": "hh010-p1",
+          "kind": "marketplace"
+        }
+      ]
+    },
+    {
+      "household_ref": "hh011",
+      "archetype": "homeless_adult",
+      "description": "Adult experiencing homelessness with no income and no fixed address.",
+      "exercises": [
+        "SNAP expedited service (7 CFR 273.2(i))",
+        "Homeless shelter deduction",
+        "ABAWD time limit (P.L. 119-21)"
+      ],
+      "address": null,
+      "people": [
+        {
+          "person_ref": "hh011-p1",
+          "given_name": "Tuan",
+          "family_name": "Carvalho",
+          "date_of_birth": "1974-04-30",
+          "sex": "male",
+          "ssn": "975-30-3908",
+          "immigration_status": "us_citizen",
+          "pregnant": false,
+          "expected_children": 0,
+          "disabled": false,
+          "blind": false,
+          "full_time_student": false,
+          "living_arrangement": "community"
+        }
+      ],
+      "relationships": [],
+      "meal_groups": [
+        [
+          "hh011-p1"
+        ]
+      ],
+      "tax_filing": [
+        {
+          "person_ref": "hh011-p1",
+          "tax_year": 2027,
+          "expects_to_file": false,
+          "filing_status": null,
+          "joint_filer": null,
+          "claims_dependents": [],
+          "expects_to_be_claimed_by": null
+        }
+      ],
+      "income": [],
+      "expenses": [],
+      "resources": [],
+      "medicare": [],
+      "other_coverage": []
+    }
+  ]
+}

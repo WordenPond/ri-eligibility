@@ -64,4 +64,4 @@ git config core.hooksPath .githooks   # secret / PII / TODO / syntax checks
 2. Hard-coding FPL, SUA or allotment figures. These change every year (Jan/Feb for FPL, Oct 1 for SNAP COLA).
 3. Overwriting a fact instead of versioning it, which breaks retroactive determinations and appeals.
 4. Logging request bodies, which contain PII.
-5. Using realistic-looking SSNs in fixtures.
+5. Using realistic-looking SSNs in fixtures. Use the generator (`api/app/synthetic`). Note that 9xx numbers with group 50–99 are real ITINs.
