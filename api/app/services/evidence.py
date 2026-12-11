@@ -16,11 +16,12 @@ statement in one transaction shares the same transaction time (``now()``).
 """
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -89,14 +90,25 @@ class EvidenceRepository[T: EvidenceBase]:
 
     # -- reads --------------------------------------------------------------------------
 
-    def as_of(self, valid_at: date, known_at: datetime | None = None, **filters: Any) -> list[T]:
-        """Facts true on ``valid_at`` as believed at ``known_at`` (default: now)."""
+    def as_of(
+        self,
+        valid_at: date,
+        known_at: datetime | None = None,
+        *,
+        where: Sequence[ColumnElement[bool]] = (),
+        **filters: Any,
+    ) -> list[T]:
+        """Facts true on ``valid_at`` as believed at ``known_at`` (default: now).
+
+        ``filters`` are equality matches on columns; ``where`` adds arbitrary conditions.
+        """
         m = self.model
         known = known_at if known_at is not None else func.now()
         stmt = (
             select(m)
             .where(m.valid_period.contains(valid_at))
             .where(m.recorded_period.contains(known))
+            .where(*where)
             .filter_by(**filters)
             .order_by(func.lower(m.valid_period))
         )

@@ -1,5 +1,23 @@
 """ORM models. Import every model module here so Alembic sees the full metadata."""
 
+from app.models.household import (
+    INVERSE,
+    Address,
+    FilingStatus,
+    LivingArrangement,
+    LivingGroup,
+    LivingGroupMember,
+    MealGroup,
+    MealGroupMember,
+    ParentalControl,
+    Relationship,
+    RelationshipCategory,
+    RelationshipType,
+    Residence,
+    ResidenceType,
+    TaxDependentClaim,
+    TaxFilingIntent,
+)
 from app.models.person import (
     IdentifierType,
     IdentityLink,
@@ -14,14 +32,30 @@ from app.models.person import (
 )
 
 __all__ = [
+    "INVERSE",
+    "Address",
+    "FilingStatus",
     "IdentifierType",
     "IdentityLink",
+    "LivingArrangement",
+    "LivingGroup",
+    "LivingGroupMember",
     "MatchMethod",
+    "MealGroup",
+    "MealGroupMember",
     "NameUse",
+    "ParentalControl",
     "Person",
     "PersonDemographic",
     "PersonIdentifier",
     "PersonName",
     "PersonStatus",
+    "Relationship",
+    "RelationshipCategory",
+    "RelationshipType",
+    "Residence",
+    "ResidenceType",
     "SexAtBirth",
+    "TaxDependentClaim",
+    "TaxFilingIntent",
 ]
