@@ -112,3 +112,84 @@ def test_committed_fixture_file_is_current() -> None:
     """The committed fixtures must equal what the generator produces (regenerate if not)."""
     committed = FixtureSet.model_validate_json(COMMITTED.read_text(encoding="utf-8"))
     assert committed == generate(committed.generator_seed, committed.reference_date)
+
+
+def test_schema_accepts_synthetic_ssns_on_a_person() -> None:
+    p = Person(
+        person_ref="x",
+        given_name="A",
+        family_name="B",
+        date_of_birth=date(2000, 1, 1),
+        sex=Sex.FEMALE,
+        ssn="900-01-0001",
+    )
+    assert p.ssn == "900-01-0001"
+    assert (
+        Person(
+            person_ref="y",
+            given_name="A",
+            family_name="B",
+            date_of_birth=date(2000, 1, 1),
+            sex=Sex.MALE,
+        ).ssn
+        is None
+    )
+
+
+def test_ssn_generator_retries_on_collision() -> None:
+    import random
+
+    from app.synthetic.generator import _Ctx
+
+    class Scripted(random.Random):
+        """Returns a fixed sequence so the first two SSNs collide."""
+
+        def __init__(self, values: list[int]) -> None:
+            super().__init__(0)
+            self._values = iter(values)
+
+        def randint(self, a: int, b: int) -> int:
+            return next(self._values)
+
+    ctx = _Ctx(rng=Scripted([900, 1, 1, 900, 1, 1, 901, 2, 3]), ref=REF)
+    assert ctx.ssn() == "900-01-0001"
+    assert ctx.ssn() == "901-02-0003"  # second draw collided and was retried
+    assert ctx.used_ssns == {"900-01-0001", "901-02-0003"}
+
+
+def test_cli_writes_valid_fixture_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from app.synthetic.__main__ import main
+
+    out = tmp_path / "nested" / "hh.json"
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "app.synthetic",
+            "--seed",
+            "42",
+            "--copies",
+            "2",
+            "--reference-date",
+            "2027-06-30",
+            "--out",
+            str(out),
+        ],
+    )
+    main()
+    fx = FixtureSet.model_validate_json(out.read_text(encoding="utf-8"))
+    assert fx.generator_seed == 42
+    assert fx.reference_date == date(2027, 6, 30)
+    assert len(fx.households) == 2 * len(ARCHETYPES)
+    assert fx == generate(42, date(2027, 6, 30), 2)
+    assert f"wrote {2 * len(ARCHETYPES)} households" in capsys.readouterr().out
+
+
+def test_cli_requires_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.synthetic.__main__ import main
+
+    monkeypatch.setattr("sys.argv", ["app.synthetic"])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
