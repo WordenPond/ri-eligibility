@@ -38,6 +38,13 @@ Scope is the full E&E lifecycle: intake/application → verification → determi
 - **FDSH** — Federal Data Services Hub (electronic verification).
 - **FTI** — Federal Tax Information (IRS Pub 1075 safeguards).
 
+## Local development
+
+- `make up` / `make down`: Docker Compose stack (Postgres 18 + API). The API container runs as the host UID.
+- `make check`: ruff, mypy (strict), Alembic round trip, and pytest against `rie_test`. **Always run this in Docker before opening a PR.**
+- Backend layout: `api/app/{core,db,models,schemas,routes,services}`. Migrations go in `api/alembic/versions/`.
+- Dependencies: edit `api/pyproject.toml`, then regenerate `requirements.lock` and `requirements-dev.lock` with pip-compile in a `python:3.13-slim` container.
+
 ## Commands
 
 Slash commands live in `.claude/commands/`: `/implement <issue>`, `/next`, `/rev [pr]`, `/dups`.

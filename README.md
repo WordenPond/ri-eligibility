@@ -33,6 +33,19 @@ The system is built from publicly available law, regulation, and guidance — th
 | Frontend | React + TypeScript + Vite |
 | Local / CI | Docker Compose, GitHub Actions |
 
+## Quick start (local development)
+
+Requires Docker with Compose v2.
+
+```bash
+git config core.hooksPath .githooks   # once: secret / SSN / TODO checks
+make up                                # Postgres 18 + API (migrations run on start)
+curl localhost:8000/healthz            # {"status":"ok"}
+open http://localhost:8000/docs        # OpenAPI (non-production only)
+make check                             # lint + type check + tests (in containers)
+make down
+```
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). All changes to `main` go through pull requests with review. Security issues: see [SECURITY.md](SECURITY.md) — do not open public issues for vulnerabilities.
