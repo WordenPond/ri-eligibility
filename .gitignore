@@ -29,13 +29,13 @@ test-results/
 secrets/
 
 # Data — this repo is public. Real applicant data (PII/PHI/FTI) must NEVER be committed.
-# Only synthetic fixtures under tests/fixtures/synthetic/ are allowed.
+# Only synthetic fixtures under api/tests/fixtures/synthetic/ are allowed.
 *.csv
 *.xlsx
 *.sql.gz
 *.dump
 data/
-!tests/fixtures/synthetic/**
+!**/tests/fixtures/synthetic/**
 
 # Editors / OS
 .idea/

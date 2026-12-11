@@ -11,7 +11,7 @@ Report privately via GitHub's [private vulnerability reporting](../../security/a
 This system is designed to eventually process highly sensitive data — personally identifiable information (PII), protected health information (PHI), and federal tax information (FTI). This repository is **public**, so:
 
 - **Never commit real applicant, beneficiary, or case data** — not in code, fixtures, logs, screenshots, issues, or PR descriptions.
-- Use only **synthetic data** (generated fixtures under `tests/fixtures/synthetic/`). Synthetic SSNs must use invalid ranges (e.g. area numbers `000`, `666`, or `900–999`).
+- Use only **synthetic data** (generated fixtures under `api/tests/fixtures/synthetic/`). Synthetic SSNs must use ranges SSA never issues: area `000` or `666`, or area `900–999` with group `01–49` (so they can never match a real IRS ITIN).
 - **Never commit secrets** (API keys, credentials, certificates, connection strings). Use `.env` files (git-ignored) or a secrets manager. CI runs secret scanning on every PR.
 - Do not commit interface specifications or credentials that are restricted by a federal or state data-sharing agreement (e.g. non-public Federal Data Services Hub, SSA, or IRS materials).
 
