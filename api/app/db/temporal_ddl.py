@@ -99,3 +99,31 @@ def bitemporal_indexes(table: str) -> list[str]:
         f"CREATE INDEX ix_{table}_fact_id ON {table} (fact_id)",
         f"CREATE INDEX ix_{table}_lineage_id ON {table} (lineage_id)",
     ]
+
+
+IMMUTABLE_FUNCTION = """
+CREATE OR REPLACE FUNCTION rie_immutable_guard() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP IN ('DELETE', 'TRUNCATE')
+     AND coalesce(current_setting('rie.allow_purge', true), 'off') = 'on' THEN
+    RETURN OLD;
+  END IF;
+  RAISE EXCEPTION 'table %: rows are immutable (% forbidden)', TG_TABLE_NAME, lower(TG_OP)
+    USING ERRCODE = 'restrict_violation';
+END;
+$$;
+"""
+
+
+def immutable_ddl(table: str, *, drop: bool = False) -> list[str]:
+    """Triggers making ``table`` insert-only (purge flag allows DELETE/TRUNCATE)."""
+    names = (f"tr_{table}_immutable", f"tr_{table}_immutable_truncate")
+    if drop:
+        return [f"DROP TRIGGER IF EXISTS {n} ON {table}" for n in names]
+    return [
+        f"CREATE TRIGGER {names[0]} BEFORE UPDATE OR DELETE ON {table} "
+        f"FOR EACH ROW EXECUTE FUNCTION rie_immutable_guard()",
+        f"CREATE TRIGGER {names[1]} BEFORE TRUNCATE ON {table} "
+        f"FOR EACH STATEMENT EXECUTE FUNCTION rie_immutable_guard()",
+    ]

@@ -30,6 +30,7 @@ from enum import StrEnum
 from sqlalchemy import CheckConstraint, Date, Enum, Text, text
 from sqlalchemy.dialects.postgresql import DATERANGE, TSTZRANGE, UUID, Range
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column
+from sqlalchemy.sql.schema import SchemaItem
 
 from app.db.base import Base, UUIDPrimaryKeyMixin
 
@@ -124,11 +125,17 @@ class BitemporalMixin:
     change_reason: Mapped[str | None] = mapped_column(Text)
 
     @declared_attr.directive
-    def __table_args__(cls) -> tuple[CheckConstraint, ...]:  # noqa: N805
+    def __table_args__(cls) -> tuple[SchemaItem, ...]:  # noqa: N805
         return (
             CheckConstraint("NOT isempty(valid_period)", name="valid_period_not_empty"),
             CheckConstraint("NOT lower_inf(valid_period)", name="valid_period_has_start"),
+            *cls.extra_table_args(),
         )
+
+    @classmethod
+    def extra_table_args(cls) -> tuple[SchemaItem, ...]:
+        """Override to add constraints/indexes without losing the temporal checks."""
+        return ()
 
     @classmethod
     def payload_columns(cls) -> list[str]:

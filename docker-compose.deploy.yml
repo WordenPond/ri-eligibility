@@ -35,7 +35,7 @@ services:
   migrate:
     image: rie-api:${IMAGE_TAG:-local}
     environment: *api-env
-    command: ["alembic", "upgrade", "head"]
+    command: ["sh", "-c", "alembic upgrade head && python -m app.facts sync"]
     depends_on:
       db:
         condition: service_healthy
