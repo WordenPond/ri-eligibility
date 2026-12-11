@@ -1,0 +1,67 @@
+"""App factory behaviour: environment-dependent docs, CORS and request logging."""
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.config import Environment, Settings
+from app.main import create_app
+
+SECRET = "test-secret-key-not-used-anywhere-real-0123456789"
+DB = "postgresql://rie:x@localhost:5432/rie_test"
+
+
+def _settings(**overrides: object) -> Settings:
+    base: dict[str, object] = {"database_url": DB, "secret_key": SECRET}
+    base.update(overrides)
+    return Settings(_env_file=None, **base)  # type: ignore[call-arg,arg-type]
+
+
+def test_docs_and_openapi_available_outside_production() -> None:
+    client = TestClient(create_app(_settings(environment=Environment.DEVELOPMENT)))
+    assert client.get("/docs").status_code == 200
+    spec = client.get("/openapi.json")
+    assert spec.status_code == 200
+    assert "/healthz" in spec.json()["paths"]
+
+
+def test_docs_and_openapi_disabled_in_production() -> None:
+    settings = _settings(environment=Environment.PRODUCTION)
+    assert settings.is_production is True
+    client = TestClient(create_app(settings))
+    assert client.get("/docs").status_code == 404
+    assert client.get("/openapi.json").status_code == 404
+    assert client.get("/healthz").status_code == 200
+
+
+def test_cors_allows_only_configured_origins() -> None:
+    client = TestClient(create_app(_settings(cors_origins=["http://localhost:5173"])))
+    preflight = {"Access-Control-Request-Method": "GET"}
+    allowed = client.options("/healthz", headers={"Origin": "http://localhost:5173", **preflight})
+    assert allowed.status_code == 200
+    assert allowed.headers["access-control-allow-origin"] == "http://localhost:5173"
+    denied = client.options("/healthz", headers={"Origin": "https://evil.example", **preflight})
+    assert "access-control-allow-origin" not in denied.headers
+
+
+def test_no_cors_headers_when_no_origins_configured() -> None:
+    client = TestClient(create_app(_settings(cors_origins=[])))
+    resp = client.get("/healthz", headers={"Origin": "http://localhost:5173"})
+    assert resp.status_code == 200
+    assert "access-control-allow-origin" not in resp.headers
+
+
+def test_request_log_has_metadata_but_never_bodies_or_query_values(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    client = TestClient(create_app(_settings(log_json=True)))
+    capsys.readouterr()
+    client.get("/healthz?ssn=900-12-3456", headers={"X-Request-ID": "not-a-uuid"})
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line]
+    req = next(e for e in lines if e["event"] == "http_request")
+    assert req["method"] == "GET"
+    assert req["path"] == "/healthz"
+    assert req["status_code"] == 200
+    assert len(req["request_id"]) == 36
+    assert "900-12-3456" not in json.dumps(lines)

@@ -42,6 +42,16 @@ strict = true
 plugins = ["pydantic.mypy"]
 packages = ["app"]
 
+[tool.coverage.run]
+branch = true
+source = ["app"]
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+skip_covered = false
+exclude_also = ["if __name__ == .__main__.:"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"

@@ -15,7 +15,10 @@ def test_security_headers_and_request_id(client: TestClient) -> None:
     assert resp.headers["X-Content-Type-Options"] == "nosniff"
     assert resp.headers["X-Frame-Options"] == "DENY"
     assert resp.headers["Cache-Control"] == "no-store"
-    uuid.UUID(resp.headers["X-Request-ID"])
+    assert resp.headers["Referrer-Policy"] == "no-referrer"
+    assert "frame-ancestors 'none'" in resp.headers["Content-Security-Policy"]
+    assert resp.headers["Strict-Transport-Security"].startswith("max-age=")
+    assert uuid.UUID(resp.headers["X-Request-ID"]).version == 4
 
 
 def test_request_id_propagates_only_when_valid_uuid(client: TestClient) -> None:
@@ -23,7 +26,7 @@ def test_request_id_propagates_only_when_valid_uuid(client: TestClient) -> None:
     assert client.get("/healthz", headers={"X-Request-ID": rid}).headers["X-Request-ID"] == rid
     bogus = client.get("/healthz", headers={"X-Request-ID": "<script>"}).headers["X-Request-ID"]
     assert bogus != "<script>"
-    uuid.UUID(bogus)
+    assert uuid.UUID(bogus).version == 4
 
 
 @pytest.mark.db

@@ -65,4 +65,5 @@ jobs:
       - name: Migrations round trip
         run: alembic upgrade head && alembic downgrade base && alembic upgrade head
       - name: Tests
+        # Coverage gate (branch, >=95%) is configured in api/pyproject.toml [tool.coverage].
         run: pytest --cov=app --cov-report=term-missing
