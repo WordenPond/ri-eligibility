@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate test lint typecheck check fe-check
+.PHONY: up down logs migrate test lint typecheck check fe-check synthetic
 
 COMPOSE := docker compose
 API := $(COMPOSE) exec -T api
