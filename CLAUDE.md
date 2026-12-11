@@ -27,6 +27,13 @@ Scope is the full E&E lifecycle: intake/application → verification → determi
 7. **Migrations** via Alembic only; never destroy data; reviewable and reversible.
 8. **No TODO/FIXME comments** — open a GitHub issue and reference it (`# See #123`).
 
+## Evidence (facts about people)
+
+All facts are **bitemporal and append-only**. Read [docs/architecture/bitemporal-evidence.md](docs/architecture/bitemporal-evidence.md) before touching evidence.
+- New evidence tables subclass `EvidenceBase`, and their migration runs `bitemporal_ddl(table)`.
+- Write only through `EvidenceRepository`: `record` / `correct` / `change` / `end` / `retract`.
+- Never UPDATE or DELETE evidence rows; the database rejects it.
+
 ## Domain glossary (quick)
 
 - **MAGI** — Modified Adjusted Gross Income methodology (42 CFR 435.603) for most Medicaid/CHIP groups.

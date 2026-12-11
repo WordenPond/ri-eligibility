@@ -1,6 +1,6 @@
 # 0005. Person-centric, bitemporal data model with derived program units
 
-- Status: Proposed
+- Status: Accepted (2026-12-11; maintainers directed Phase 1 implementation to proceed)
 - Date: 2026-12-11
 
 ## Context
@@ -19,6 +19,10 @@ Retroactive coverage, renewals, appeals and quality control all need to know wha
 - **Extensibility:** core concepts live in strict relational tables. Program-specific attributes go in JSONB, validated by a versioned fact-type registry generated from Pydantic. No entity-attribute-value (EAV) tables.
 - **Interoperability** (FHIR, NIEM 6, T-MSIS, X12 834, Federal Data Services Hub, MMA/buy-in, NAC) is handled by mapping layers. These formats are not the internal model.
 - **Security in the schema:** every field carries a data-classification tag (PII/PHI/FTI/SSA) that drives encryption, row-level security, logging and export. SSNs use application-layer envelope encryption plus a blind index.
+
+## Implementation
+
+The bitemporal evidence mechanics are described in [docs/architecture/bitemporal-evidence.md](../architecture/bitemporal-evidence.md). Exclusion constraints use btree_gist, which works on PostgreSQL 15+, rather than PG 18 `WITHOUT OVERLAPS`, because they express the combined valid-and-recorded-time overlap rule directly.
 
 ## Consequences
 - More up-front modeling and query complexity, because of temporal joins.
