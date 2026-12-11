@@ -1,0 +1,1 @@
+Identify the highest-priority open issue in the backlog (prefer the labels `priority:high`, then the earliest milestone, and skip anything labeled `in-progress` or `blocked`). Tell me which one you picked and why, then follow @IR.md EXPLICITLY to implement it.

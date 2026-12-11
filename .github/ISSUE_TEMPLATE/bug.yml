@@ -1,0 +1,13 @@
+name: Bug report
+description: Something is broken. Do NOT include real personal data or security vulnerabilities (see SECURITY.md).
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce (synthetic data only)

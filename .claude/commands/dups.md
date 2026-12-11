@@ -1,0 +1,1 @@
+Get the titles and descriptions of all open GitHub issues and determine whether any are duplicates (semantic, not just exact titles). Show me the proposed groupings first. After I confirm, create a consolidated issue for each group with the best title and description, and close the originals with a comment explaining what was done and why.

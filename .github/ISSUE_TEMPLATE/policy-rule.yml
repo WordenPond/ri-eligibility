@@ -1,0 +1,27 @@
+name: Policy rule / requirement
+description: An eligibility or benefit rule to implement, with its legal source
+labels: ["policy-rule"]
+body:
+  - type: dropdown
+    id: program
+    attributes:
+      label: Program
+      options: [MAGI Medicaid, Non-MAGI / ABD / LTSS, Medicare Savings Programs / LIS, SNAP, Cross-program]
+    validations: { required: true }
+  - type: textarea
+    id: rule
+    attributes:
+      label: Rule description
+      description: What the rule requires, in plain language.
+    validations: { required: true }
+  - type: textarea
+    id: citations
+    attributes:
+      label: Citations
+      description: CFR / statute / RICR / guidance URLs, with effective dates.
+    validations: { required: true }
+  - type: textarea
+    id: examples
+    attributes:
+      label: Example cases (synthetic only)
+      description: Inputs and expected outcomes. NO real personal data.

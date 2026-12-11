@@ -1,0 +1,43 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## Project overview
+
+**ri-eligibility** is a public, open-source eligibility & enrollment (E&E) system for Rhode Island's Medicaid (MAGI and non-MAGI/ABD/LTSS), Medicare-related programs (MSP, Part D LIS screening, duals), and SNAP. It is independent and **not** an official State product.
+
+Scope is the full E&E lifecycle: intake/application → verification → determination → notices → enrollment → renewals/changes → appeals → case management.
+
+**Stack:** PostgreSQL · Python FastAPI · SQLAlchemy 2.0 + Alembic · Pydantic v2 · React + TypeScript + Vite · Docker Compose · GitHub Actions. Hosting is undecided (see ADRs); keep code cloud-agnostic.
+
+## Before implementing anything
+
+- Follow **[IR.md](IR.md)** (implementation rules) explicitly.
+- Read the relevant research in **[docs/research/](docs/research/)** and decisions in **[docs/adr/](docs/adr/)**.
+- Read the GitHub issue: `gh issue view <n>`.
+
+## Non-negotiable rules
+
+1. **Public repo — synthetic data only.** Never write real PII/PHI/FTI into code, fixtures, logs, issues, or PRs. Synthetic SSNs use invalid ranges (`000`, `666`, `9xx` area numbers). Never commit secrets.
+2. **Cite every rule.** Each rule/parameter carries a legal citation (CFR, USC/SSA section, RICR part, CMS/FNS guidance URL) and an effective date range. No unsourced thresholds. If a source can't be found, open an issue labeled `needs-policy-research` instead of guessing.
+3. **People-centric model.** Person, Relationship and Evidence are the source of truth. Program households/units (MAGI, tax, SNAP, LTSS spousal) are **derived** by rules — never hand-maintained tables that duplicate people.
+4. **Time-aware data.** Facts are effective-dated; changes are recorded, not overwritten. Determinations are immutable and store the rule version + input snapshot + explanation trace.
+5. **Never log PII.** Log identifiers (internal UUIDs), never names, SSNs, DOBs, incomes, or addresses.
+6. **Authorization on every endpoint**, least privilege, and audit every read of PII.
+7. **Migrations** via Alembic only; never destroy data; reviewable and reversible.
+8. **No TODO/FIXME comments** — open a GitHub issue and reference it (`# See #123`).
+
+## Domain glossary (quick)
+
+- **MAGI** — Modified Adjusted Gross Income methodology (42 CFR 435.603) for most Medicaid/CHIP groups.
+- **Non-MAGI / ABD** — aged, blind, disabled groups using SSI-related methodology (income + resource tests).
+- **LTSS** — long-term services and supports (nursing facility, HCBS); includes spousal impoverishment and transfer-of-assets rules.
+- **MSP** — Medicare Savings Programs: QMB, SLMB, QI (state pays Medicare premiums/cost sharing).
+- **LIS / Extra Help** — Part D Low-Income Subsidy.
+- **SNAP household** — people who purchase and prepare food together (7 CFR 273.1); differs from MAGI household.
+- **FDSH** — Federal Data Services Hub (electronic verification).
+- **FTI** — Federal Tax Information (IRS Pub 1075 safeguards).
+
+## Commands
+
+Slash commands live in `.claude/commands/`: `/implement <issue>`, `/next`, `/rev [pr]`, `/dups`.

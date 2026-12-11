@@ -1,0 +1,1 @@
+Follow @IR.md and the documents it references EXPLICITLY to implement GitHub issue $ARGUMENTS. Read the relevant files in docs/research/ and docs/adr/ first. Every eligibility rule or parameter you add must cite its legal source and effective dates.
