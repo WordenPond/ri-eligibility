@@ -1,5 +1,6 @@
 .PHONY: help up down logs migrate test lint typecheck check fe-check synthetic \
-	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan
+	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
+	report report-test
 
 COMPOSE := docker compose
 API := $(COMPOSE) exec -T api
@@ -46,7 +47,7 @@ typecheck: ## Backend mypy (strict)
 fe-check:  ## Frontend lint, format, tsc, tests with >=95% coverage gate, build
 	$(NODE) sh -c "npm ci --no-audit --no-fund && npm run lint && npm run format:check && npm run typecheck && npm run test:coverage && npm run build"
 
-check: lint typecheck test fe-check  ## Everything CI runs
+check: lint typecheck test report-test fe-check  ## Everything CI runs
 
 audit:     ## Known-vulnerability audit of locked Python and npm dependencies
 	docker run --rm -v $(CURDIR)/api:/src:ro -w /src python:3.13-slim sh -c "pip install -q --root-user-action=ignore pip-audit && pip-audit --strict --disable-pip --no-deps -r requirements.lock && pip-audit --strict --disable-pip --no-deps -r requirements-dev.lock"
@@ -60,6 +61,24 @@ secrets-scan: ## Scan the full git history for secrets (gitleaks)
 build:     ## Build production images rie-api:<sha> and rie-web:<sha>
 	docker build --target prod -t rie-api:$(IMAGE_TAG) -t rie-api:local api
 	docker build --target prod -t rie-web:$(IMAGE_TAG) -t rie-web:local frontend
+
+report-test: ## Tests for the progress-report generator (>=95% coverage)
+	$(COMPOSE) run --rm --no-deps -v $(CURDIR):/repo:ro -w /repo/scripts/report -e COVERAGE_FILE=/tmp/.coverage api \
+		python -m pytest -q -p no:cacheprovider -c /dev/null --rootdir . \
+		--cov=. --cov-branch --cov-report=term-missing --cov-fail-under=95
+
+REPORT_DIR ?= reports/$(shell date +%Y-%m-%d)
+report:    ## Build executive, state, federal and technical progress reports into reports/<date>/
+	@mkdir -p reports
+	$(API) sh -c "mkdir -p .report && DATABASE_URL=$(TEST_DB) pytest -q --cov=app --cov-report=json:.report/coverage.json --junitxml=.report/junit.xml >/dev/null"
+	$(NODE) sh -c "npx vitest run --coverage --coverage.reporter=json-summary --coverage.reportsDirectory=.report/coverage --reporter=json --outputFile=.report/vitest.json >/dev/null"
+	@{ $(MAKE) -s audit >/dev/null 2>&1 && echo dependency_audit=pass || echo dependency_audit=fail; \
+	   $(MAKE) -s secrets-scan >/dev/null 2>&1 && echo secret_scan=pass || echo secret_scan=fail; } > reports/.scans
+	@if curl -fsS -o /dev/null http://127.0.0.1:$(DEPLOY_PORT)/healthz 2>/dev/null; then \
+		scripts/smoke.sh > reports/.smoke 2>&1 || true; \
+	else rm -f reports/.smoke; echo "Local deployment not running: smoke checks omitted (make deploy-local to include)"; fi
+	python3 scripts/report/report.py --out $(REPORT_DIR)
+	@echo "Reports written to $(REPORT_DIR)"
 
 deploy-local: build  ## Build, migrate, start and smoke-test at http://localhost:8080
 	scripts/ensure-deploy-env.sh $(DEPLOY_ENV)

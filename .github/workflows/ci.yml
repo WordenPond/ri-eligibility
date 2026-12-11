@@ -74,6 +74,11 @@ jobs:
       - name: Tests
         # Coverage gate (branch, >=95%) is configured in api/pyproject.toml [tool.coverage].
         run: pytest --cov=app --cov-report=term-missing
+      - name: Report generator tests
+        working-directory: scripts/report
+        run: >-
+          python -m pytest -q -p no:cacheprovider -c /dev/null --rootdir .
+          --cov=. --cov-branch --cov-report=term-missing --cov-fail-under=95
 
   frontend:
     name: Frontend (eslint, tsc, vitest, build)
