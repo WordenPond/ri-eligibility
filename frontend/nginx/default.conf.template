@@ -1,0 +1,35 @@
+# Rendered at container start by the nginx image's envsubst step.
+# Only defined environment variables (API_UPSTREAM) are substituted; nginx's own $vars are kept.
+server {
+  listen 8080;
+  root /usr/share/nginx/html;
+  server_tokens off;
+  client_max_body_size 10m;
+
+  # Same-origin API: the SPA calls /api/*, forwarded to FastAPI with the prefix stripped.
+  # No add_header here: API responses keep FastAPI's own (stricter) security headers. The SPA
+  # headers live in `location /` only, because nginx would otherwise inherit server-level
+  # add_header into this block and send duplicate, conflicting CSPs.
+  location /api/ {
+    proxy_pass ${API_UPSTREAM}/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Prefix /api;
+    proxy_set_header X-Request-ID $http_x_request_id;
+  }
+
+  location = /healthz {
+    access_log off;
+    add_header Content-Type text/plain;
+    return 200 "ok\n";
+  }
+
+  location / {
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Content-Security-Policy "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+    try_files $uri /index.html;
+  }
+}

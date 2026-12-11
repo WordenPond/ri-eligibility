@@ -1,7 +1,8 @@
 name: Dependency audit
 
-# Fails on known vulnerabilities in locked dependencies. Runs on dependency changes
-# and weekly so newly disclosed CVEs surface even without code changes.
+# Fails on known vulnerabilities in locked dependencies. Runs on PRs that change
+# dependencies; for everything else run `make audit` locally (no scheduled runs).
+# Dependabot security alerts still flag newly disclosed CVEs on main.
 on:
   pull_request:
     paths:
@@ -9,10 +10,6 @@ on:
       - "api/pyproject.toml"
       - "frontend/package*.json"
       - ".github/workflows/dependency-audit.yml"
-  push:
-    branches: [main]
-  schedule:
-    - cron: "17 8 * * *"
   workflow_dispatch:
 
 permissions:

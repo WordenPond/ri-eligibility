@@ -1,8 +1,8 @@
 name: CI
 
+# Pull requests only: this is the merge gate for main. Building and deploying for
+# human testing happens locally (make deploy-local); there are no scheduled runs.
 on:
-  push:
-    branches: [main]
   pull_request:
 
 permissions:

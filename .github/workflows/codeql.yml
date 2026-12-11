@@ -1,11 +1,9 @@
 name: CodeQL
 
+# Pull requests only (no scheduled scans); run manually from the Actions tab if needed.
 on:
-  push:
-    branches: [main]
   pull_request:
-  schedule:
-    - cron: "23 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
