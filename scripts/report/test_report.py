@@ -270,7 +270,8 @@ def test_technical_report(inputs: dict[str, Path]) -> None:
     assert "## Open work in Phase 1: People core" in text
     assert "Income evidence (in progress)" in text
     assert "Audit logging\n" in text
-    assert "| 0005 |" in text and "| Accepted |" in text  # real ADRs from docs/adr
+    assert "| 0005 | Person-centric, bitemporal data model" in text  # real ADRs from docs/adr
+    assert "| 0000 |" not in text
     assert "| [#75](https://example.test/pull/75) | feat(facts): registry | 2026-12-11 |" in text
     assert "| [#72](https://github.com/WordenPond/ri-eligibility/pull/72) |" in text
 
@@ -317,8 +318,11 @@ def test_smoke_failure_is_reported(tmp_path: Path) -> None:
 def test_adr_without_status(tmp_path: Path) -> None:
     (tmp_path / "0009-thing.md").write_text("# ADR 0009: Thing\n\nNo status line.\n")
     (tmp_path / "README.md").write_text("# index\n")
+    (tmp_path / "0000-template.md").write_text("# NNNN. Title\n\n- Status: Proposed\n")
+    (tmp_path / "0010-other.md").write_text("# 0010. Other thing\n\n- Status: Accepted (2026)\n")
     assert report.parse_adrs(tmp_path) == [
-        {"number": "0009", "title": "ADR 0009: Thing", "status": "Unknown"}
+        {"number": "0009", "title": "Thing", "status": "Unknown"},
+        {"number": "0010", "title": "Other thing", "status": "Accepted"},
     ]
 
 

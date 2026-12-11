@@ -183,7 +183,11 @@ def parse_adrs(adr_dir: Path) -> list[dict[str, str]]:
             (ln.split(":", 1)[1].strip() for ln in lines if ln.startswith("- Status:")),
             "Unknown",
         )
-        adrs.append({"number": path.name[:4], "title": title, "status": status.split(" ")[0]})
+        number = path.name[:4]
+        if number == "0000":  # the ADR template, not a decision
+            continue
+        title = re.sub(rf"^(ADR )?{number}[.:]\s*", "", title)
+        adrs.append({"number": number, "title": title, "status": status.split(" ")[0]})
     return adrs
 
 
