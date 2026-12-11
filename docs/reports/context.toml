@@ -122,7 +122,7 @@ evidence = "Tests against real PostgreSQL, >=95% coverage gates, mutation checks
 framework = "NIST SP 800-53 (Moderate)"
 control = "CM-3 Configuration change control"
 status = "implemented"
-evidence = "Protected main branch; changes by pull request with required checks and review; SHA-pinned CI actions; Alembic-only schema changes."
+evidence = "Protected main branch; every change by pull request with required CI checks; SHA-pinned CI actions; Alembic-only schema changes. One approving review is required, but maintainers hold an admin bypass, used for merges so far while the second reviewer onboards."
 
 [[controls]]
 framework = "IRS Publication 1075"
@@ -158,7 +158,7 @@ evidence = "Official v1.04 text not yet obtained (#57); NIST 800-53 Moderate use
 [[federal_conditions]]
 condition = "Modular, flexible design"
 status = "partial"
-evidence = "Service boundaries per domain; decisions recorded as ADRs; rules engine separate from data (ADR 0006)."
+evidence = "Service boundaries per domain; decisions recorded as ADRs; rules engine separate from data (ADR 0006, proposed)."
 
 [[federal_conditions]]
 condition = "Industry standards and interoperability"
@@ -205,7 +205,7 @@ mitigation = "Tracked as policy-research issues (#53-#56); no unsourced numbers 
 
 [[risks]]
 risk = "Small maintainer team."
-mitigation = "Second reviewer invited; all changes go through pull requests with automated checks."
+mitigation = "Second reviewer invited; all changes go through pull requests with automated checks. Until the second reviewer is active, merges use the maintainer admin bypass."
 
 [[risks]]
 risk = "No production hosting yet."
