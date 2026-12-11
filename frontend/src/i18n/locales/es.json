@@ -1,0 +1,16 @@
+{
+  "app": {
+    "name": "RI Eligibility (código abierto)",
+    "skipToContent": "Saltar al contenido principal",
+    "language": "Idioma",
+    "disclaimer": "Este es un proyecto independiente de código abierto. No es un sitio web oficial del Estado de Rhode Island y no toma decisiones oficiales de elegibilidad."
+  },
+  "status": {
+    "title": "Estado del sistema",
+    "intro": "Este proyecto está en desarrollo inicial. El estado a continuación muestra si la API está disponible.",
+    "api": "API",
+    "checking": "Verificando…",
+    "ok": "En línea",
+    "down": "No disponible"
+  }
+}

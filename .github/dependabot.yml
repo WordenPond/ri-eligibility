@@ -12,3 +12,14 @@ updates:
     directory: /api
     schedule:
       interval: weekly
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    groups:
+      dev-dependencies:
+        dependency-type: development
+  - package-ecosystem: docker
+    directory: /frontend
+    schedule:
+      interval: weekly

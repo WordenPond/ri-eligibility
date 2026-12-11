@@ -1,0 +1,16 @@
+{
+  "app": {
+    "name": "RI Eligibility (open source)",
+    "skipToContent": "Skip to main content",
+    "language": "Language",
+    "disclaimer": "This is an independent open-source project. It is not an official State of Rhode Island website and does not make official eligibility decisions."
+  },
+  "status": {
+    "title": "System status",
+    "intro": "This project is in early development. The status below shows whether the API is reachable.",
+    "api": "API",
+    "checking": "Checking…",
+    "ok": "Online",
+    "down": "Unavailable"
+  }
+}
