@@ -8,5 +8,5 @@ We use lightweight ADRs ([Michael Nygard format](https://cognitect.com/blog/2011
 | 0002 | [Technology stack](0002-technology-stack.md) | Accepted |
 | 0003 | [License, public repo, and synthetic-data-only policy](0003-license-and-data-policy.md) | Accepted |
 | 0004 | Hosting platform | Pending (Docker Compose only for now) |
-| 0005 | [Person-centric, bitemporal data model with derived program units](0005-person-centric-data-model.md) | Proposed |
+| 0005 | [Person-centric, bitemporal data model with derived program units](0005-person-centric-data-model.md) | Accepted |
 | 0006 | [Rules as cited, effective-dated Python with YAML parameters](0006-rules-engine.md) | Proposed |
