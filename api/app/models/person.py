@@ -8,22 +8,13 @@ import uuid
 from datetime import date, datetime
 from enum import StrEnum
 
-from sqlalchemy import Boolean, Date, DateTime, Enum, ForeignKey, Index, Numeric, String, text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Numeric, String, text
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, CreatedAtMixin, UUIDPrimaryKeyMixin
 from app.db.temporal import EvidenceBase
-
-
-def _enum[E: StrEnum](cls: type[E], length: int = 30) -> Enum:
-    return Enum(
-        cls,
-        native_enum=False,
-        length=length,
-        validate_strings=True,
-        values_callable=lambda e: [m.value for m in e],
-    )
+from app.db.types import str_enum
 
 
 class PersonStatus(StrEnum):
@@ -63,7 +54,9 @@ class MatchMethod(StrEnum):
 class Person(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     __tablename__ = "person"
 
-    status: Mapped[PersonStatus] = mapped_column(_enum(PersonStatus), default=PersonStatus.ACTIVE)
+    status: Mapped[PersonStatus] = mapped_column(
+        str_enum(PersonStatus), default=PersonStatus.ACTIVE
+    )
     merged_into_person_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("person.id")
     )
@@ -73,7 +66,7 @@ class PersonName(EvidenceBase):
     __tablename__ = "person_name"
 
     person_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("person.id"))
-    name_use: Mapped[NameUse] = mapped_column(_enum(NameUse))
+    name_use: Mapped[NameUse] = mapped_column(str_enum(NameUse))
     given_name: Mapped[str] = mapped_column(String(100))
     middle_name: Mapped[str | None] = mapped_column(String(100))
     family_name: Mapped[str] = mapped_column(String(100))
@@ -85,7 +78,7 @@ class PersonDemographic(EvidenceBase):
 
     person_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("person.id"))
     date_of_birth: Mapped[date] = mapped_column(Date)
-    sex_at_birth: Mapped[SexAtBirth] = mapped_column(_enum(SexAtBirth))
+    sex_at_birth: Mapped[SexAtBirth] = mapped_column(str_enum(SexAtBirth))
     gender_identity: Mapped[str | None] = mapped_column(String(50))
     race: Mapped[list[str]] = mapped_column(ARRAY(String(50)), default=list)
     ethnicity: Mapped[list[str]] = mapped_column(ARRAY(String(50)), default=list)
@@ -99,7 +92,7 @@ class PersonIdentifier(EvidenceBase):
     __tablename__ = "person_identifier"
 
     person_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("person.id"))
-    id_type: Mapped[IdentifierType] = mapped_column(_enum(IdentifierType))
+    id_type: Mapped[IdentifierType] = mapped_column(str_enum(IdentifierType))
     value_ciphertext: Mapped[str] = mapped_column(String(255))
     value_blind_index: Mapped[str] = mapped_column(String(64), index=True)
     last4: Mapped[str] = mapped_column(String(4))
@@ -127,7 +120,7 @@ class IdentityLink(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     source_system: Mapped[str] = mapped_column(String(50))
     source_record_id: Mapped[str] = mapped_column(String(100))
     person_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("person.id"))
-    match_method: Mapped[MatchMethod] = mapped_column(_enum(MatchMethod))
+    match_method: Mapped[MatchMethod] = mapped_column(str_enum(MatchMethod))
     match_score: Mapped[float | None] = mapped_column(Numeric(5, 4))
     unlinked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     unlink_reason: Mapped[str | None] = mapped_column(String(200))

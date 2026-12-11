@@ -1,16 +1,14 @@
 """Person identity service against the migrated schema (encryption, MPI, constraints)."""
 
 import uuid
-from collections.abc import Iterator
 from datetime import date
 from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
 from app.core.crypto import CryptoError, FieldCipher, StaticKeyProvider
 from app.db.temporal import EvidenceSource
 from app.models.person import (
@@ -44,22 +42,11 @@ START = date(2026, 1, 1)
 # Synthetic SSNs (area 9xx, group 01-49).
 SSN_A = "900-11-0001"
 SSN_B = "900-11-0002"
-TABLES = "identity_link, person_identifier, person_demographic, person_name, person"
 
 
 @pytest.fixture
-def session() -> Iterator[Session]:
-    url = str(get_settings().database_url).replace("postgresql://", "postgresql+psycopg://", 1)
-    engine = create_engine(url)
-    try:
-        with Session(engine, expire_on_commit=False) as s:
-            yield s
-            s.rollback()
-    finally:
-        with engine.begin() as conn:
-            conn.execute(text("SET LOCAL rie.allow_purge = 'on'"))
-            conn.execute(text(f"TRUNCATE {TABLES}"))
-        engine.dispose()
+def session(db_session: Session) -> Session:
+    return db_session
 
 
 @pytest.fixture

@@ -24,7 +24,14 @@ os.environ.update(
     }
 )
 
+from collections.abc import Iterator
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
+
+import app.models  # noqa: F401  (register every model for db_session cleanup)
 from app.core.config import get_settings
+from app.db.base import Base
 from app.main import create_app
 
 
@@ -32,3 +39,23 @@ from app.main import create_app
 def client() -> TestClient:
     get_settings.cache_clear()
     return TestClient(create_app())
+
+
+@pytest.fixture
+def db_session() -> Iterator[Session]:
+    """A session on the migrated test database. Tests commit freely (evidence needs distinct
+    transaction times); afterwards every model table is purged."""
+    url = str(get_settings().database_url).replace("postgresql://", "postgresql+psycopg://", 1)
+    engine = create_engine(url)
+    tables = ", ".join(
+        t.name for t in Base.metadata.sorted_tables if not t.name.startswith("zz_test_")
+    )
+    try:
+        with Session(engine, expire_on_commit=False) as s:
+            yield s
+            s.rollback()
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL rie.allow_purge = 'on'"))
+            conn.execute(text(f"TRUNCATE {tables}"))
+        engine.dispose()
