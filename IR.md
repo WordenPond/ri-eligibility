@@ -39,6 +39,13 @@ git config core.hooksPath .githooks   # secret / PII / TODO / syntax checks
 
 ## 4. Testing (Docker)
 
+**Quality bar (enforced in CI):**
+- 100% of tests pass, with no skips and no `xfail` for shipped behaviour.
+- ≥95% coverage on every metric. Backend: line + branch, `api/pyproject.toml [tool.coverage]`. Frontend: statements/branches/functions/lines, `vite.config.ts`.
+- **Real asserts only.** Every test asserts observable behaviour: return values, HTTP status/body/headers, persisted rows, rendered text and roles. A bare call that "doesn't throw" is not a test.
+- When adding a rule, sanity-check the test with a quick mutation: break the rule, confirm a test fails, then revert.
+
+
 - [ ] `docker compose up --build` and run the full test suite in containers.
 - [ ] Backend: `pytest`. Frontend: `npm test`, lint and type check.
 - [ ] Confirm migrations upgrade and downgrade cleanly.
