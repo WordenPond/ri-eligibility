@@ -1,5 +1,9 @@
 # ri-eligibility
 
+[![CI](https://github.com/WordenPond/ri-eligibility/actions/workflows/ci.yml/badge.svg)](https://github.com/WordenPond/ri-eligibility/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/WordenPond/ri-eligibility/actions/workflows/codeql.yml/badge.svg)](https://github.com/WordenPond/ri-eligibility/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/WordenPond/ri-eligibility/badge)](https://scorecard.dev/viewer/?uri=github.com/WordenPond/ri-eligibility)
+
 An open-source, people-centric **eligibility & enrollment (E&E) system** implementing Rhode Island's rules for:
 
 - **Medicaid — MAGI** (expansion adults, RIte Care children/families, pregnant individuals, CHIP-funded coverage)

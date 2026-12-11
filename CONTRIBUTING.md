@@ -26,6 +26,22 @@ Maintainers are repository collaborators with write access. To add a maintainer,
 gh api -X PUT repos/WordenPond/ri-eligibility/collaborators/<github-username> -f permission=push
 ```
 
+## Signed commits
+
+Please sign your commits (SSH or GPG) so GitHub shows them as **Verified**:
+
+```bash
+git config commit.gpgsign true
+git config gpg.format ssh
+git config user.signingkey ~/.ssh/id_ed25519.pub   # also add this key to GitHub as a *signing* key
+```
+
+## Supply chain
+
+- GitHub Actions are pinned to full commit SHAs, and Dependabot keeps them current.
+- Python dependencies are locked (`api/requirements*.lock`), and the npm dependencies by `frontend/package-lock.json`.
+- CI runs CodeQL, OpenSSF Scorecard, `pip-audit` and `npm audit`. Don't add a dependency without checking its license; it must be compatible with Apache-2.0 (see ADR 0003).
+
 ## Commit messages
 
 Use [Conventional Commits](https://www.conventionalcommits.org/): `feat(snap): ...`, `fix(magi): ...`, `docs(research): ...`, `chore: ...`.
