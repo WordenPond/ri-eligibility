@@ -65,3 +65,17 @@ def test_request_log_has_metadata_but_never_bodies_or_query_values(
     assert req["status_code"] == 200
     assert len(req["request_id"]) == 36
     assert "900-12-3456" not in json.dumps(lines)
+
+
+def test_docs_page_gets_swagger_csp_while_api_keeps_strict_csp() -> None:
+    client = TestClient(create_app(_settings(environment=Environment.STAGING)))
+    docs = client.get("/docs")
+    assert docs.status_code == 200
+    csp = docs.headers["Content-Security-Policy"]
+    assert "script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'" in csp
+    assert "frame-ancestors 'none'" in csp
+    # Every asset the Swagger page references must be allowed by its CSP.
+    assert "https://cdn.jsdelivr.net/npm/swagger-ui-dist" in docs.text
+    assert "https://fastapi.tiangolo.com/img/favicon.png" in docs.text
+    api = client.get("/healthz")
+    assert api.headers["Content-Security-Policy"] == "default-src 'none'; frame-ancestors 'none'"

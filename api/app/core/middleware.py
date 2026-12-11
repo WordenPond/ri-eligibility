@@ -22,6 +22,19 @@ SECURITY_HEADERS = {
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
 
+# Swagger UI (served only outside production) loads assets from jsDelivr and boots from an
+# inline script, so its pages get a narrowly widened policy. Every other response keeps
+# the locked-down default above.
+DOCS_CSP = (
+    "default-src 'none'; "
+    "script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; "
+    "style-src 'self' https://cdn.jsdelivr.net; "
+    "img-src 'self' data: https://fastapi.tiangolo.com; "
+    "connect-src 'self'; "
+    "frame-ancestors 'none'"
+)
+DOCS_PATH_SUFFIXES = ("/docs", "/docs/oauth2-redirect")
+
 
 class RequestContextMiddleware(BaseHTTPMiddleware):
     """Assigns a request ID, logs request metadata (never bodies), adds security headers."""
@@ -35,6 +48,8 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         structlog.contextvars.bind_contextvars(request_id=request_id)
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
+        if request.url.path.endswith(DOCS_PATH_SUFFIXES):
+            response.headers.setdefault("Content-Security-Policy", DOCS_CSP)
         for header, value in SECURITY_HEADERS.items():
             response.headers.setdefault(header, value)
         log.info(

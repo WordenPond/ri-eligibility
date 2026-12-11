@@ -41,6 +41,9 @@ Scope is the full E&E lifecycle: intake/application → verification → determi
 ## Local development
 
 - `make up` / `make down`: Docker Compose stack (Postgres 18 + API + Vite frontend). The API container runs as the host UID.
+- `make deploy-local`: production images (nginx + FastAPI + Postgres) at http://localhost:8080 for **human testing**, with 13 smoke checks (`scripts/smoke.sh`). `make undeploy-local` / `make reset-local` tear it down. Never deploy anywhere else without explicit instruction (hosting is undecided, #10).
+- `make audit` (pip-audit + npm audit) and `make secrets-scan` (gitleaks) run locally in Docker.
+- **CI runs on pull requests only**: tests and coverage gates, secret scan, CodeQL, and the dependency audit when dependencies change. There are no scheduled or push-to-main workflows; Scorecard is manual. Do not add scheduled jobs.
 - `make check`: ruff, mypy (strict), Alembic round trip, and pytest against `rie_test`. **Always run this in Docker before opening a PR.**
 - `make fe-check`: frontend lint, Prettier, tsc, Vitest (with axe WCAG 2.1 A/AA checks) and build, all in a `node:22-alpine` container. Node isn't installed on the host, so always run npm through Docker.
 - Frontend: React 19, TS strict, Vite, Tailwind 4, TanStack Query, react-i18next. **Every user-facing string goes in `src/i18n/locales/{en,es}.json`**, and a test enforces key parity between them.

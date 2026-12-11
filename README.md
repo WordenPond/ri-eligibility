@@ -1,9 +1,5 @@
 # ri-eligibility
 
-[![CI](https://github.com/WordenPond/ri-eligibility/actions/workflows/ci.yml/badge.svg)](https://github.com/WordenPond/ri-eligibility/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/WordenPond/ri-eligibility/actions/workflows/codeql.yml/badge.svg)](https://github.com/WordenPond/ri-eligibility/actions/workflows/codeql.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/WordenPond/ri-eligibility/badge)](https://scorecard.dev/viewer/?uri=github.com/WordenPond/ri-eligibility)
-
 An open-source, people-centric **eligibility & enrollment (E&E) system** implementing Rhode Island's rules for:
 
 - **Medicaid — MAGI** (expansion adults, RIte Care children/families, pregnant individuals, CHIP-funded coverage)
@@ -50,6 +46,24 @@ open http://localhost:8000/docs        # OpenAPI (non-production only)
 make check                             # backend + frontend lint, type check, tests (in containers)
 make down
 ```
+
+## Local deployment for human testing
+
+Builds the **production** images and runs them as a production-like stack: nginx serving the built frontend and proxying `/api` to FastAPI, plus Postgres. It runs separately from the dev stack, so both can run at once. **Synthetic data only.**
+
+```bash
+make deploy-local                      # build images, migrate, start, run 13 smoke checks
+open http://localhost:8080             # the app as a tester sees it
+open http://localhost:8080/api/docs    # interactive API docs
+make deploy-local DEPLOY_BIND=0.0.0.0  # also reachable from other machines on your LAN
+make deploy-logs                       # follow API and web logs
+make smoke                             # re-run the smoke checks
+make undeploy-local                    # stop (keeps data); make reset-local also deletes it
+```
+
+- Images are tagged with the git commit (`rie-api:<sha>`, `rie-web:<sha>`), so testers can report exactly which build they used.
+- Random local secrets are generated on the first run into `.env.deploy`, which is git-ignored.
+- Before pushing, run `make check`, `make audit` and `make secrets-scan`. CI runs the same gates on every pull request.
 
 ## Contributing
 

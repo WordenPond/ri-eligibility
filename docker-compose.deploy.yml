@@ -1,0 +1,78 @@
+# Local production-like deployment for human testing. SYNTHETIC DATA ONLY.
+#   make deploy-local    build prod images, migrate, start, smoke test
+#   make undeploy-local  stop (keeps the database volume)
+#   make reset-local     stop and delete the database volume
+# Uses the same production images as a real deployment; separate project, ports and volume
+# from the dev stack (docker-compose.yml), so both can run side by side.
+name: rie-deploy
+
+x-api-env: &api-env
+  ENVIRONMENT: staging
+  DATABASE_URL: postgresql://rie:${DEPLOY_DB_PASSWORD:?run make deploy-local}@db:5432/rie
+  SECRET_KEY: ${DEPLOY_SECRET_KEY:?run make deploy-local}
+  LOG_LEVEL: INFO
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: rie
+      POSTGRES_PASSWORD: ${DEPLOY_DB_PASSWORD:?run make deploy-local}
+      POSTGRES_DB: rie
+    volumes:
+      - deploy_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rie -d rie"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    image: rie-api:${IMAGE_TAG:-local}
+    environment: *api-env
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles: ["tools"]
+
+  api:
+    image: rie-api:${IMAGE_TAG:-local}
+    environment: *api-env
+    # root-path makes the OpenAPI docs work behind the /api prefix.
+    command:
+      ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000",
+       "--proxy-headers", "--forwarded-allow-ips", "*", "--root-path", "/api"]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  web:
+    image: rie-web:${IMAGE_TAG:-local}
+    environment:
+      API_UPSTREAM: http://api:8000
+    ports:
+      # Default is this machine only. DEPLOY_BIND=0.0.0.0 exposes it to your LAN for testers.
+      - "${DEPLOY_BIND:-127.0.0.1}:${DEPLOY_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+volumes:
+  deploy_pgdata:
