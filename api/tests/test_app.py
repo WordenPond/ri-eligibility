@@ -27,7 +27,7 @@ def test_docs_and_openapi_available_outside_production() -> None:
 
 
 def test_docs_and_openapi_disabled_in_production() -> None:
-    settings = _settings(environment=Environment.PRODUCTION)
+    settings = _settings(environment=Environment.PRODUCTION, allow_synthetic_identifiers=False)
     assert settings.is_production is True
     client = TestClient(create_app(settings))
     assert client.get("/docs").status_code == 404

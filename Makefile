@@ -57,16 +57,12 @@ secrets-scan: ## Scan the full git history for secrets (gitleaks)
 
 # --- Local production-like deployment for human testing --------------------------------
 
-$(DEPLOY_ENV):
-	@umask 077 && printf 'DEPLOY_DB_PASSWORD=%s\nDEPLOY_SECRET_KEY=%s\n' \
-		"$$(openssl rand -hex 24)" "$$(openssl rand -hex 32)" > $(DEPLOY_ENV)
-	@echo "Generated $(DEPLOY_ENV) with random local secrets (git-ignored)."
-
 build:     ## Build production images rie-api:<sha> and rie-web:<sha>
 	docker build --target prod -t rie-api:$(IMAGE_TAG) -t rie-api:local api
 	docker build --target prod -t rie-web:$(IMAGE_TAG) -t rie-web:local frontend
 
-deploy-local: $(DEPLOY_ENV) build  ## Build, migrate, start and smoke-test at http://localhost:8080
+deploy-local: build  ## Build, migrate, start and smoke-test at http://localhost:8080
+	scripts/ensure-deploy-env.sh $(DEPLOY_ENV)
 	DEPLOY_PORT=$(DEPLOY_PORT) $(DEPLOY) up -d --wait db
 	$(DEPLOY) run --rm migrate
 	DEPLOY_PORT=$(DEPLOY_PORT) $(DEPLOY) up -d --wait api web

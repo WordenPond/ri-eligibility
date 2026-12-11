@@ -10,6 +10,11 @@ x-api-env: &api-env
   ENVIRONMENT: staging
   DATABASE_URL: postgresql://rie:${DEPLOY_DB_PASSWORD:?run make deploy-local}@db:5432/rie
   SECRET_KEY: ${DEPLOY_SECRET_KEY:?run make deploy-local}
+  PII_KEYS: '{"local1":"${DEPLOY_PII_KEY:?run make deploy-local}"}'
+  PII_ACTIVE_KEY_ID: local1
+  BLIND_INDEX_KEY: ${DEPLOY_BLIND_INDEX_KEY:?run make deploy-local}
+  # Local testing uses synthetic data only; real deployments must leave this false.
+  ALLOW_SYNTHETIC_IDENTIFIERS: "true"
   LOG_LEVEL: INFO
 
 services:

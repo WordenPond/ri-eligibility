@@ -23,12 +23,20 @@ certifi==2026.11.20
     # via
     #   httpcore
     #   httpx
+cffi==2.1.1
+    # via
+    #   -c requirements.lock
+    #   cryptography
 click==8.5.1
     # via
     #   -c requirements.lock
     #   uvicorn
 coverage==7.18.0
     # via pytest-cov
+cryptography==51.0.1
+    # via
+    #   -c requirements.lock
+    #   ri-eligibility-api (pyproject.toml)
 fastapi==0.167.0
     # via
     #   -c requirements.lock
@@ -89,6 +97,10 @@ psycopg-binary==3.3.10
     # via
     #   -c requirements.lock
     #   psycopg
+pycparser==3.12
+    # via
+    #   -c requirements.lock
+    #   cffi
 pydantic==2.14.4
     # via
     #   -c requirements.lock

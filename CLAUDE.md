@@ -33,6 +33,8 @@ All facts are **bitemporal and append-only**. Read [docs/architecture/bitemporal
 - New evidence tables subclass `EvidenceBase`, and their migration runs `bitemporal_ddl(table)`.
 - Write only through `EvidenceRepository`: `record` / `correct` / `change` / `end` / `retract`.
 - Never UPDATE or DELETE evidence rows; the database rejects it.
+- Government identifiers (SSN, ITIN, MBI, A-number) are stored only encrypted plus a blind index, via `PersonService`. Decrypt only through `reveal_identifier`. See [docs/architecture/person-identity.md](docs/architecture/person-identity.md).
+- Local and dev keys are deliberately fake and marked `gitleaks:allow`. Real keys never go in the repo.
 
 ## Domain glossary (quick)
 
