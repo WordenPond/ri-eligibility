@@ -45,6 +45,6 @@ data/
 
 # Claude Code local settings
 .claude/settings.local.json
-reports/
+/reports/
 api/.report/
 frontend/.report/
