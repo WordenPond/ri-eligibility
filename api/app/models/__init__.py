@@ -1,5 +1,6 @@
 """ORM models. Import every model module here so Alembic sees the full metadata."""
 
+from app.models.facts import FactTypeRecord, PersonFact
 from app.models.household import (
     INVERSE,
     Address,
@@ -34,6 +35,7 @@ from app.models.person import (
 __all__ = [
     "INVERSE",
     "Address",
+    "FactTypeRecord",
     "FilingStatus",
     "IdentifierType",
     "IdentityLink",
@@ -47,6 +49,7 @@ __all__ = [
     "ParentalControl",
     "Person",
     "PersonDemographic",
+    "PersonFact",
     "PersonIdentifier",
     "PersonName",
     "PersonStatus",
