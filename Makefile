@@ -1,4 +1,4 @@
-.PHONY: help up down logs migrate test lint typecheck check fe-check synthetic golden \
+.PHONY: help up down logs migrate test lint typecheck check fe-check synthetic golden manual \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
 	report report-test browser-check browser-check-dev
 
@@ -70,7 +70,13 @@ secrets-scan: ## Scan the full git history for secrets (gitleaks)
 
 build:     ## Build production images rie-api:<sha> and rie-web:<sha>
 	docker build --target prod -t rie-api:$(IMAGE_TAG) -t rie-api:local api
-	docker build --target prod -t rie-web:$(IMAGE_TAG) -t rie-web:local frontend
+	rm -rf build/manual && mkdir -p build/manual
+	docker run --rm -u $(shell id -u):$(shell id -g) -e RELEASE_REF=$(IMAGE_TAG) -v $(CURDIR)/build/manual:/out rie-api:$(IMAGE_TAG) python -m app.manual build /out
+	docker build --target prod --build-context manual=build/manual -t rie-web:$(IMAGE_TAG) -t rie-web:local frontend
+
+manual:    ## Generate the policy manual into build/manual (open build/manual/index.html)
+	rm -rf build/manual && mkdir -p build/manual
+	$(COMPOSE) run --rm --no-deps -v $(CURDIR)/build/manual:/out api python -m app.manual build /out
 
 report-test: ## Tests for the progress-report generator (>=95% coverage)
 	$(COMPOSE) run --rm --no-deps -v $(CURDIR):/repo:ro -w /repo/scripts/report -e COVERAGE_FILE=/tmp/.coverage api \

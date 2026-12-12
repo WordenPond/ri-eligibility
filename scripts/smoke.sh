@@ -54,4 +54,12 @@ posted() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X POST -H "Auth
   && ok "worker1 may replay determinations (unknown id is 404 under row-level security)" \
   || fail "replay endpoint wrong"
 
+# The policy manual: public, static, script-free.
+[[ "$(body /manual/)" == *"is not an official publication of the State of Rhode Island"* ]] \
+  && ok "policy manual served at /manual/ with its independence notice" || fail "manual missing"
+[[ "$(header /manual/ content-security-policy)" == "default-src 'none'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" ]] \
+  && ok "policy manual has a script-free CSP" || fail "manual CSP wrong"
+[[ "$(body /manual/parameters/federal.ssi.html)" == *'$1,029'* && "$(status /manual/no-such-page.html)" == 404 ]] \
+  && ok "manual shows the federal figures; unknown manual pages are 404" || fail "manual content wrong"
+
 echo "All $pass smoke checks passed against $BASE"
