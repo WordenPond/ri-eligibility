@@ -1,0 +1,236 @@
+# SNAP household composition (7 CFR 273.1; 273.11(c), (d); 218-RICR-20-00-1 section 1.2).
+# All people are invented. Benefit month November 2026 (FY2027).
+rule: snap.household
+x-shared:
+  dates: &dates {benefit_month: 2026-11-01}
+  cfr: &cfr {kind: regulation, reference: "7 CFR 273.1", url: "https://www.ecfr.gov/current/title-7/section-273.1"}
+cases:
+  - name: Adult siblings who buy and cook together are one household
+    dates: *dates
+    input:
+      applicant: ana
+      people: [{id: ana, age: 30}, {id: ben, age: 27}]
+      living_together: [[ana, ben]]
+      purchase_and_prepare_together: [[ana, ben]]
+    expect:
+      outcome: pass
+      values: {snap_household_members: [ana, ben], snap_household_size: 2}
+    source: {kind: regulation, reference: "7 CFR 273.1(a)(3)", url: "https://www.ecfr.gov/current/title-7/section-273.1"}
+    provenance: llm-draft
+
+  - name: Roommates who buy and cook separately are separate households
+    dates: *dates
+    input:
+      applicant: ana
+      people: [{id: ana, age: 30}, {id: cal, age: 33}]
+      living_together: [[ana, cal]]
+    expect:
+      outcome: pass
+      values: {snap_household_members: [ana], snap_household_size: 1}
+    source: {kind: regulation, reference: "7 CFR 273.1(a)(2)", url: "https://www.ecfr.gov/current/title-7/section-273.1"}
+    provenance: llm-draft
+
+  - name: Spouses are one household even if they buy food separately
+    dates: *dates
+    input:
+      applicant: ana
+      people: [{id: ana, age: 30}, {id: dev, age: 31}]
+      relationships: [{kind: spouse, a: ana, b: dev}]
+      living_together: [[ana, dev]]
+    expect:
+      outcome: pass
+      values: {snap_household_size: 2}
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(1)(i)", url: "https://www.ecfr.gov/current/title-7/section-273.1"}
+    provenance: llm-draft
+
+  - name: A 21-year-old living with a parent must be included
+    dates: *dates
+    input:
+      applicant: mom
+      people: [{id: mom, age: 50}, {id: son, age: 21}]
+      relationships: [{kind: parent, a: mom, b: son}]
+      living_together: [[mom, son]]
+    expect:
+      outcome: pass
+      values: {snap_household_members: [mom, son]}
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(1)(ii)", url: "https://www.ecfr.gov/current/title-7/section-273.1"}
+    provenance: llm-draft
+
+  - name: A 22-year-old who buys and cooks separately is a separate household
+    dates: *dates
+    input:
+      applicant: mom
+      people: [{id: mom, age: 50}, {id: son, age: 22}]
+      relationships: [{kind: parent, a: mom, b: son}]
+      living_together: [[mom, son]]
+    expect:
+      outcome: pass
+      values: {snap_household_members: [mom]}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: A grandchild under 18 in a grandparent's parental control is included
+    dates: *dates
+    input:
+      applicant: nana
+      people: [{id: nana, age: 66}, {id: tia, age: 15}]
+      relationships: [{kind: parental_control, a: nana, b: tia}]
+      living_together: [[nana, tia]]
+    expect:
+      outcome: pass
+      values: {snap_household_members: [nana, tia]}
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(1)(iii)", url: "https://www.ecfr.gov/current/title-7/section-273.1"}
+    provenance: llm-draft
+
+  - name: A boarder paying reasonable board is not in the household unless asked
+    dates: *dates
+    input:
+      applicant: host
+      people:
+        - {id: host, age: 45}
+        - {id: lodger, age: 40, arrangement: boarder, pays_reasonable_board: true}
+      living_together: [[host, lodger]]
+      purchase_and_prepare_together: [[host, lodger]]
+    expect:
+      outcome: pass
+      values: {snap_household_members: [host]}
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(3)(ii)", url: "https://www.ecfr.gov/current/title-7/section-273.1"}
+    provenance: llm-draft
+
+  - name: A boarder cannot take part on their own
+    dates: *dates
+    input:
+      applicant: lodger
+      people:
+        - {id: host, age: 45}
+        - {id: lodger, age: 40, arrangement: boarder, pays_reasonable_board: true}
+      living_together: [[host, lodger]]
+      purchase_and_prepare_together: [[host, lodger]]
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-HH-BOARDER]
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(3)(ii)", url: "https://www.ecfr.gov/current/title-7/section-273.1"}
+    provenance: llm-draft
+
+  - name: A foster child joins the household at its request
+    dates: *dates
+    input:
+      applicant: host
+      people:
+        - {id: host, age: 45}
+        - {id: kid, age: 9, arrangement: foster, included_at_household_request: true}
+      living_together: [[host, kid]]
+      purchase_and_prepare_together: [[host, kid]]
+    expect:
+      outcome: pass
+      values: {snap_household_members: [host, kid]}
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(4)", url: "https://www.ecfr.gov/current/title-7/section-273.1"}
+    provenance: llm-draft
+
+  - name: A live-in attendant who eats with the family is still separate
+    dates: *dates
+    input:
+      applicant: gramps
+      people: [{id: gramps, age: 80}, {id: aide, age: 35, arrangement: live_in_attendant}]
+      living_together: [[gramps, aide]]
+      purchase_and_prepare_together: [[gramps, aide]]
+    expect:
+      outcome: pass
+      values: {snap_household_members: [gramps]}
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(6)", url: "https://www.ecfr.gov/current/title-7/section-273.1"}
+    provenance: llm-draft
+
+  - name: An elderly man unable to cook is separate when the others' income is under 165%
+    dates: *dates
+    input:
+      applicant: gramps
+      people:
+        - {id: gramps, age: 78, unable_to_prepare_meals: true, separate_household_requested: true}
+        - {id: daughter, age: 50}
+        - {id: husband, age: 52}
+      relationships: [{kind: spouse, a: daughter, b: husband}]
+      living_together: [[gramps, daughter, husband]]
+      purchase_and_prepare_together: [[gramps, daughter, husband]]
+      others_gross_monthly_income: 2976
+    expect:
+      outcome: pass
+      values: {snap_household_members: [gramps], snap_household_size: 1}
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(2); FNS FY2027 Income Eligibility Standards Table 3 ($2,976 for two)", url: "https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy27-incomeEligibilityStandards.pdf"}
+    provenance: llm-draft
+
+  - name: Separate status is refused when the others' income is over 165%
+    dates: *dates
+    input:
+      applicant: gramps
+      people:
+        - {id: gramps, age: 78, unable_to_prepare_meals: true, separate_household_requested: true}
+        - {id: daughter, age: 50}
+        - {id: husband, age: 52}
+      relationships: [{kind: spouse, a: daughter, b: husband}]
+      living_together: [[gramps, daughter, husband]]
+      purchase_and_prepare_together: [[gramps, daughter, husband]]
+      others_gross_monthly_income: 2977
+    expect:
+      outcome: pass
+      values: {snap_household_size: 3}
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(2)", url: "https://www.ecfr.gov/current/title-7/section-273.1"}
+    provenance: llm-draft
+
+  - name: A nursing home resident cannot take part
+    dates: *dates
+    input:
+      applicant: pat
+      people: [{id: pat, age: 85, institution: institution}]
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-HH-RESIDENCE]
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(7)(vi)", url: "https://www.ecfr.gov/current/title-7/section-273.1"}
+    provenance: llm-draft
+
+  - name: A homeless shelter resident is a separate household
+    dates: *dates
+    input:
+      applicant: sam
+      people: [{id: sam, age: 40, institution: homeless_shelter}, {id: lee, age: 38}]
+      living_together: [[sam, lee]]
+      purchase_and_prepare_together: [[sam, lee]]
+    expect:
+      outcome: pass
+      values: {snap_household_members: [sam]}
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(7)(vi)(E)", url: "https://www.ecfr.gov/current/title-7/section-273.1"}
+    provenance: llm-draft
+
+  - name: Ineligible members stay for budgeting but not in the size
+    dates: *dates
+    input:
+      applicant: mom
+      people:
+        - {id: mom, age: 40}
+        - {id: dad, age: 42, ineligibility: intentional_program_violation}
+        - {id: kid, age: 12, ineligibility: no_ssn}
+        - {id: aunt, age: 30, ineligibility: noncitizen}
+        - {id: cousin, age: 20, ineligibility: student}
+      relationships:
+        - {kind: spouse, a: mom, b: dad}
+        - {kind: parent, a: mom, b: kid}
+      living_together: [[mom, dad, kid, aunt, cousin]]
+      purchase_and_prepare_together: [[mom, aunt, cousin]]
+    expect:
+      outcome: pass
+      values:
+        snap_household_members: [aunt, dad, kid, mom]
+        snap_household_size: 1
+        member_roles: {mom: member, dad: excluded_full, kid: excluded_prorate, aunt: excluded_prorate, cousin: nonmember}
+    source: {kind: regulation, reference: "7 CFR 273.11(c)(1)-(3), (d); 218-RICR-20-00-1 section 1.5.2", url: "https://www.ecfr.gov/current/title-7/section-273.11"}
+    provenance: llm-draft
+
+  - name: A household nobody can take part in
+    dates: *dates
+    input:
+      applicant: pat
+      people: [{id: pat, age: 30, ineligibility: work_requirement}]
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-HH-NO-ELIGIBLE-MEMBER]
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(7)(iii)", url: "https://www.ecfr.gov/current/title-7/section-273.1"}
+    provenance: llm-draft

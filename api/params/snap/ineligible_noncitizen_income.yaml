@@ -1,0 +1,13 @@
+description: >-
+  How much of an ineligible noncitizen's income counts for the rest of the SNAP household, a
+  State option under 7 CFR 273.11(c)(3): all of it ("full"), or all but the person's pro rata
+  share ("prorate"). Rhode Island counts all but the pro rata share.
+unit: text
+values:
+  - effective: 2026-10-25
+    value: prorate
+    citation:
+      source: "218-RICR-20-00-1 section 1.5.2, version effective 10/25/2026 (Income from Excluded Household Members: the earned income of an ineligible alien is counted less the pro rata share for the individual); 7 CFR 273.11(c)(3)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#32"

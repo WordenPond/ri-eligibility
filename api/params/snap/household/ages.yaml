@@ -1,0 +1,14 @@
+description: >-
+  Ages in SNAP household composition: a person under 22 living with a parent, and a child under
+  18 under the parental control of another adult, must be in the same household (7 CFR
+  273.1(b)(1)(ii), (iii)); a person 60 or older unable to prepare meals may be a separate
+  household (273.1(b)(2)).
+unit: count
+values:
+  - effective: 2019-06-14
+    value: {with_parent_under: 22, parental_control_under: 18, elderly_from: 60}
+    citation:
+      source: "7 CFR 273.1(b)(1)(ii), (b)(1)(iii), (b)(2) (text as last amended 2019-06-14); 218-RICR-20-00-1 section 1.2.2"
+      url: https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1
+    provenance: llm-draft
+    change_ref: "#32"
