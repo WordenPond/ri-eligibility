@@ -1,0 +1,44 @@
+description: >-
+  Whether each kind of income is part of MAGI-based income (42 CFR 435.603(e)): counted,
+  excluded, counted only in the month received (lump sums, (e)(1)), or counted only under the
+  State's 435.603(d)(3) election (cash support from the taxpayer claiming a (f)(2)(i) dependent).
+  MAGI follows 26 USC 36B(d)(2)(B): adjusted gross income plus untaxed foreign earned income,
+  tax-exempt interest and the untaxed part of Social Security benefits, so taxable income counts,
+  and untaxed income counts only where 36B adds it back.
+unit: text
+values:
+  - effective: 2014-01-01
+    value:
+      wages: counted
+      tips: counted                       # the 2025 tips deduction is below AGI (CIB 11/18/2025)
+      self_employment_net: counted
+      social_security: counted            # including the untaxed part, 36B(d)(2)(B)(iii)
+      ssi: excluded                       # not gross income
+      unemployment: counted               # 26 USC 85
+      workers_compensation: excluded      # 26 USC 104(a)(1)
+      pension_taxable: counted
+      retirement_distribution_taxable: counted
+      veterans_benefits: excluded         # 38 USC 5301
+      child_support_received: excluded
+      alimony_pre_2019: counted           # divorce or separation instruments before 2019
+      alimony_post_2018: excluded         # P.L. 115-97 section 11051
+      interest: counted                   # tax-exempt interest included, 36B(d)(2)(B)(ii)
+      dividends: counted
+      capital_gains: counted
+      rental_net: counted
+      foreign_earned: counted             # 36B(d)(2)(B)(i)
+      tanf: excluded
+      in_kind: excluded
+      gift: excluded                      # 26 USC 102
+      lump_sum: month_received            # 435.603(e)(1)
+      scholarship_for_education: excluded # 435.603(e)(2)
+      scholarship_for_living: counted
+      american_indian_alaska_native_protected: excluded  # 435.603(e)(3)
+      cash_support_from_claimant: state_option           # 435.603(d)(3)
+      other_taxable: counted
+      other_untaxed: excluded
+    citation:
+      source: "42 CFR 435.603(e) (MAGI-based income, by reference to 26 USC 36B(d)(2)(B))"
+      url: https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435/subpart-G/section-435.603
+    provenance: llm-draft
+    change_ref: "#29"

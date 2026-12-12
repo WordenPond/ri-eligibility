@@ -12,13 +12,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, cast
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.db.temporal import EvidenceSource
 from app.params import Citation
-from app.rules import Criterion, Program, RelevantDate, RuleContext, rule
+from app.rules import Criterion, Program, RelevantDate, RuleContext, RuleError, rule
 
 Ref = Annotated[str, StringConstraints(min_length=1, max_length=64)]
 PregnancyCount = Literal["one", "two", "one_plus_expected"]
@@ -112,7 +112,7 @@ class Missing:
     facts: tuple[str, ...]
 
 
-class _Facts:
+class FamilyGraph:
     def __init__(self, facts: HouseholdFacts, options: Options) -> None:
         self.options = options
         self.people = {p.id: p for p in facts.people}
@@ -245,7 +245,7 @@ class _Facts:
 
 
 def derive_household(facts: HouseholdFacts, options: Options) -> Household | Missing:
-    graph = _Facts(facts, options)
+    graph = FamilyGraph(facts, options)
     found = graph.household(facts.applicant)
     if graph.missing or found is None:
         return Missing(tuple(sorted(graph.missing)))
@@ -271,12 +271,13 @@ def magi_household(ctx: RuleContext, facts: HouseholdFacts) -> Criterion:
     for other members of her household, the State's election applies (435.603(b)).
     """
     limits = ctx.parameter("magi.household.child_age_limit")
-    counting = ctx.parameter("magi.household.pregnant_woman_in_others_household")
-    assert isinstance(limits.value, dict) and isinstance(counting.value, str)  # noqa: S101 (checked by the parameter files)
+    counting = ctx.parameter("magi.household.pregnant_woman_in_others_household").text()
+    if counting not in ("one", "two", "one_plus_expected"):
+        raise RuleError(f"magi.household: unknown pregnancy counting {counting}")
     options = Options(
-        child_age_limit=int(limits.value["under"]),
-        student_age_limit=int(limits.value["full_time_student_under"]),
-        pregnant_in_others=counting.value,  # type: ignore[arg-type]
+        child_age_limit=int(limits.number("under")),
+        student_age_limit=int(limits.number("full_time_student_under")),
+        pregnant_in_others=cast(PregnancyCount, counting),
     )
     used = ctx.input("household_facts", facts.model_dump(mode="json"), facts.source)
     result = derive_household(facts, options)

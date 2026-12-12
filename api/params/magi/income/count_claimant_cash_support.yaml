@@ -1,0 +1,13 @@
+description: >-
+  Whether household income of a tax dependent described at 42 CFR 435.603(f)(2)(i) includes
+  actually available cash support, above nominal amounts, from the taxpayer claiming them
+  (435.603(d)(3) State option). Rhode Island elected yes.
+unit: boolean
+values:
+  - effective: 2014-01-01
+    value: true
+    citation:
+      source: "RI Medicaid State Plan Amendment 13-0020 (MM3), page S10: cash support from the claiming taxpayer included (Yes); approved 02/07/2014, effective 01/01/2014"
+      url: https://www.medicaid.gov/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-13-0020-MM3.pdf
+    provenance: llm-draft
+    change_ref: "#29"

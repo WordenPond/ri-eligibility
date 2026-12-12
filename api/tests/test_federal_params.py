@@ -23,6 +23,7 @@ OFFICIAL_HOSTS = {
     "www.medicaid.gov",
     "www.ecfr.gov",
     "www.ssa.gov",
+    "www.irs.gov",
 }
 YEARS = (2024, 2025, 2026, 2027)
 
@@ -32,7 +33,7 @@ def value(parameter_id: str, on: date) -> object:
 
 
 def test_every_federal_figure_is_cited_to_an_official_source_with_no_gaps() -> None:
-    assert len(FILES) == 17
+    assert len(FILES) == 18
     for parameter in FILES:
         held = periods(parameter)
         assert urlparse(str(held[0].citation.url)).hostname in OFFICIAL_HOSTS, parameter.id

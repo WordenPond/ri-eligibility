@@ -338,3 +338,9 @@ pr = 93
 area = "MAGI household composition (42 CFR 435.603(f))"
 caught = 17
 total = 17
+
+[[mutation]]
+pr = 96
+area = "MAGI household income and filing thresholds (42 CFR 435.603(d), (e))"
+caught = 24
+total = 24

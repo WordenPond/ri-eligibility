@@ -39,6 +39,9 @@ cases:
 - **Unknown fields are refused**, in the case and in the input, so a typo can't silently drop a
   condition.
 - **Dates must be valid for their kind:** a benefit month must be the first day of a month.
+- **Shared facts use YAML anchors** under a top-level key starting `x-` (for example
+  `x-families:`). The loader ignores those keys, so one family can be defined once and used in
+  many cases with `*name`, or extended with `<<: *name`.
 
 ## Running
 

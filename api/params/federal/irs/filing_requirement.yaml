@@ -1,0 +1,30 @@
+description: >-
+  Amounts that decide whether a single person is required to file a federal tax return
+  (26 USC 6012(a)(1), 63(c)), by tax year: the standard deduction for an unmarried individual;
+  for someone who can be claimed as a dependent, the minimum standard deduction and the amount
+  added to earned income (63(c)(5)); and the additional amount for an unmarried person who is 65
+  or older or blind (63(f)), counted once for each. Used by 42 CFR 435.603(d)(2) to decide whose
+  income counts in a MAGI household.
+unit: usd_per_year
+values:
+  - effective: 2024-01-01
+    value: {single_standard_deduction: 14600, dependent_minimum: 1300, dependent_earned_addition: 450, aged_or_blind_addition: 1950}
+    citation:
+      source: "IRS Publication 501 (2024), Tables 1 and 2; Rev. Proc. 2023-34, section 3.14"
+      url: https://www.irs.gov/pub/irs-prior/p501--2024.pdf
+    provenance: llm-draft
+    change_ref: "#29"
+  - effective: 2025-01-01
+    value: {single_standard_deduction: 15750, dependent_minimum: 1350, dependent_earned_addition: 450, aged_or_blind_addition: 2000}
+    citation:
+      source: "IRS Publication 501 (2025), Tables 1 and 2 (standard deduction as amended by P.L. 119-21); Rev. Proc. 2024-40, section 3.15"
+      url: https://www.irs.gov/pub/irs-prior/p501--2025.pdf
+    provenance: llm-draft
+    change_ref: "#29"
+  - effective: 2026-01-01
+    value: {single_standard_deduction: 16100, dependent_minimum: 1350, dependent_earned_addition: 450, aged_or_blind_addition: 2050}
+    citation:
+      source: "Rev. Proc. 2025-32, section 4.14 (2026 standard deduction amounts)"
+      url: https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
+    provenance: llm-draft
+    change_ref: "#29"

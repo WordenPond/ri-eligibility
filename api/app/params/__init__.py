@@ -255,6 +255,34 @@ class ParameterValue:
     def __post_init__(self) -> None:
         object.__setattr__(self, "content_hash", _sha256(self.canonical()))
 
+    def _scalar(self, key: str | None) -> Scalar:
+        if key is None:
+            if isinstance(self.value, dict):
+                raise ParameterError(f"{self.parameter_id} is keyed: name a key")
+            return self.value
+        if not isinstance(self.value, dict) or key not in self.value:
+            raise ParameterError(f"{self.parameter_id} has no key {key}")
+        return self.value[key]
+
+    def number(self, key: str | None = None) -> Decimal:
+        """The value (or one key's value) as a number; refuses text and yes/no values."""
+        found = self._scalar(key)
+        if not isinstance(found, Decimal):
+            raise ParameterError(f"{self.parameter_id} is not a number")
+        return found
+
+    def text(self, key: str | None = None) -> str:
+        found = self._scalar(key)
+        if not isinstance(found, str):
+            raise ParameterError(f"{self.parameter_id} is not text")
+        return found
+
+    def flag(self) -> bool:
+        found = self._scalar(None)
+        if not isinstance(found, bool):
+            raise ParameterError(f"{self.parameter_id} is not yes or no")
+        return found
+
     def canonical(self) -> dict[str, Any]:
         """A JSON-ready form; numbers as strings so no precision is lost."""
         return {
