@@ -1,0 +1,16 @@
+description: >-
+  Rhode Island SNAP certification periods and reporting: households with no earned income whose
+  adults are all elderly or disabled (the Elderly Simplified Application Project, a section 17(b)
+  demonstration) are change reporters certified for 36 months; households with migrant or
+  seasonal farmworkers are change reporters certified for 24 months; all others are simplified
+  reporters certified for 12 months, with an interim report in the sixth month. Adults are 18 or
+  older.
+unit: count
+values:
+  - effective: 2026-10-25
+    value: {esap_months: 36, migrant_months: 24, simplified_months: 12, interim_report_month: 6, adult_from: 18}
+    citation:
+      source: "218-RICR-20-00-1 sections 1.8(A), 1.13.1(A)(2), 1.13.2(A), (B)(3), 1.24.2, 1.24.6 (version effective 10/25/2026)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#36"

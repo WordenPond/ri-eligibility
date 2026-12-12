@@ -393,3 +393,9 @@ pr = 110
 area = "SNAP work registration and ABAWD time limit (7 U.S.C. 2015(d), (o) after P.L. 119-21; RICR 1.11)"
 caught = 28
 total = 28
+
+[[mutation]]
+pr = 111
+area = "SNAP certification periods, reporting and expedited service (7 CFR 273.2(i), 273.10(f); RICR 1.8, 1.13, 1.24)"
+caught = 21
+total = 21

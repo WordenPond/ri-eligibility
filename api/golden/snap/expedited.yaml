@@ -1,0 +1,69 @@
+# SNAP expedited service screening (7 CFR 273.2(i); 218-RICR-20-00-1 section 1.3.9). All people
+# and amounts are invented.
+rule: snap.expedited_service
+x-shared:
+  dates: &dates {application_date: 2026-11-18, benefit_month: 2026-11-01}
+  one: &one {applicant: pat, people: [{id: pat, age: 30}]}
+  cfr: &cfr {kind: regulation, reference: "7 CFR 273.2(i)(1), (3)(i); 218-RICR-20-00-1 section 1.3.9(A), (B)", url: "https://www.ecfr.gov/current/title-7/section-273.2"}
+cases:
+  - name: No income and $40 in cash gets benefits within seven days
+    dates: *dates
+    input:
+      financial: {household: *one}
+      liquid_resources: 40
+    expect:
+      outcome: pass
+      values: {expedited: true, benefits_due_by: 2026-11-25}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: Income of $149 with $101 in cash is not expedited on the first test
+    dates: *dates
+    input:
+      financial:
+        household: *one
+        income: [{person: pat, kind: unemployment, monthly_amount: 149}]
+      liquid_resources: 101
+    expect:
+      outcome: pass
+      values: {expedited: false}
+      criteria: {Normal processing: pass}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: Income and cash below rent and the utility allowance
+    dates: *dates
+    input:
+      financial:
+        household: *one
+        income: [{person: pat, kind: wages, monthly_amount: 900}]
+        expenses: {rent_or_mortgage: 800, heating_or_cooling_billed: true}
+      liquid_resources: 500
+    expect:
+      outcome: pass
+      values: {expedited: true}
+      criteria: {Income and cash less than rent and utilities: pass}  # 1,400 < 800 + 874
+    source: *cfr
+    provenance: llm-draft
+
+  - name: A destitute farmworker household with $100 is expedited
+    dates: *dates
+    input:
+      financial:
+        household: *one
+        income: [{person: pat, kind: wages, monthly_amount: 600}]
+      liquid_resources: 100
+      destitute_migrant: true
+    expect:
+      outcome: pass
+      values: {expedited: true}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: Unknown cash leaves the screening open
+    dates: *dates
+    input:
+      financial: {household: *one}
+    expect: {outcome: unknown}
+    source: *cfr
+    provenance: llm-draft
