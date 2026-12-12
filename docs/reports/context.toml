@@ -278,3 +278,9 @@ pr = 81
 area = "Authentication and authorization"
 caught = 21
 total = 21
+
+[[mutation]]
+pr = 82
+area = "Browser sign-in"
+caught = 17
+total = 17
