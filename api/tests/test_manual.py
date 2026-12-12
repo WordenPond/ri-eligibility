@@ -212,11 +212,17 @@ def test_the_repository_manual() -> None:
             assert target in site.pages, (path, href)
 
 
-def test_the_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_cli(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
     out = tmp_path / "site"
+    monkeypatch.setenv("RELEASE_REF", "f00dfee")
+    for name in ("DATABASE_URL", "SECRET_KEY", "PII_KEYS", "BLIND_INDEX_KEY"):
+        monkeypatch.delenv(name, raising=False)  # rendering needs no secrets
     assert cli.main(["build", str(out)]) == 0
     assert capsys.readouterr().out.startswith("manual: ")
-    assert (out / "index.html").read_text(encoding="utf-8").startswith("<!DOCTYPE html>")
+    index = (out / "index.html").read_text(encoding="utf-8")
+    assert index.startswith("<!DOCTYPE html>") and "<code>f00dfee</code>" in index
     assert (out / "parameters" / "federal.fpl.html").is_file()
     assert (out / "manual.css").is_file()
     assert cli.main(["build"]) == 2

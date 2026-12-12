@@ -1,9 +1,13 @@
-"""``python -m app.manual build OUT``: write the policy manual site into the folder OUT."""
+"""``python -m app.manual build OUT``: write the policy manual site into the folder OUT.
 
+Needs no database and no secrets (it runs during the image build); ``RELEASE_REF`` names the
+commit in the footer.
+"""
+
+import os
 import sys
 from pathlib import Path
 
-from app.core.config import get_settings
 from app.golden import load_cases
 from app.manual import render_site
 from app.params import load_tree
@@ -15,7 +19,7 @@ def main(argv: list[str]) -> int:
         print("usage: python -m app.manual build OUT", file=sys.stderr)
         return 2
     load_rules()
-    site = render_site(load_tree(), REGISTRY, load_cases(), get_settings().release_ref)
+    site = render_site(load_tree(), REGISTRY, load_cases(), os.environ.get("RELEASE_REF") or None)
     out = Path(argv[1])
     for path, content in site.pages.items():
         target = out / path
