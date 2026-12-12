@@ -1,0 +1,110 @@
+"""What the API's database role may do, table by table (least privilege, AC-6).
+
+Migrations and deploy steps run as the schema owner (``MIGRATION_DATABASE_URL``). The API runs
+as a login role that is a member of ``APP_ROLE`` (``DATABASE_URL``) and gets only what is listed
+here:
+
+- No DELETE or TRUNCATE anywhere. The evidence purge flag (``rie.allow_purge``) is therefore
+  usable only by the owner, never by the API.
+- No DDL. Audit partitions are created through one ``SECURITY DEFINER`` function.
+- UPDATE only on the columns the code legitimately changes. For evidence that is
+  ``recorded_period``, and the bitemporal guard trigger further limits it to closing an open
+  period.
+- Not the owner of anything, so row-level security policies apply to it.
+
+Every table must appear in ``TABLE_PRIVILEGES``; a test fails for a table that does not, and it
+checks the live grants match this spec. A new table's migration calls
+``grant_ddl(table, <its TableGrant>)`` and the table is added here.
+"""
+
+from dataclasses import dataclass
+
+APP_ROLE = "rie_app"
+AUDIT_PARTITION_FUNCTION = "rie_audit_ensure_partition(date)"
+
+
+@dataclass(frozen=True)
+class TableGrant:
+    select: bool = True
+    insert: bool = False
+    update_columns: tuple[str, ...] = ()
+
+
+READ_ONLY = TableGrant()
+APP_APPEND = TableGrant(insert=True)
+EVIDENCE = TableGrant(insert=True, update_columns=("recorded_period",))
+
+TABLE_PRIVILEGES: dict[str, TableGrant] = {
+    # Bitemporal evidence: append, and close recorded_period on supersession.
+    **dict.fromkeys(
+        [
+            "disability",
+            "employment",
+            "expense",
+            "immigration_status",
+            "income",
+            "institutional_stay",
+            "living_group_member",
+            "meal_group_member",
+            "medicare_entitlement",
+            "other_coverage",
+            "parental_control",
+            "person_demographic",
+            "person_fact",
+            "person_identifier",
+            "person_name",
+            "relationship",
+            "residence",
+            "resource_ownership",
+            "resource_valuation",
+            "tax_dependent_claim",
+            "tax_filing_intent",
+        ],
+        EVIDENCE,
+    ),
+    # Insert-only records and anchors.
+    "address": APP_APPEND,
+    "audit_event": APP_APPEND,
+    "living_group": APP_APPEND,
+    "meal_group": APP_APPEND,
+    "resource": APP_APPEND,
+    # Merge and unmerge change a person's status; unlinking closes an identity link.
+    "person": TableGrant(insert=True, update_columns=("status", "merged_into_person_id")),
+    "identity_link": TableGrant(insert=True, update_columns=("unlinked_at", "unlink_reason")),
+    # Registered at deploy time by the owner (python -m app.facts sync); the API only reads.
+    "fact_type": READ_ONLY,
+}
+
+# Tables the API never touches.
+OWNER_ONLY_TABLES = frozenset({"alembic_version"})
+
+# Sequences the API's inserts advance (the audit chain trigger runs as the inserting role).
+APP_SEQUENCES = ("audit_event_seq",)
+
+
+def grant_ddl(table: str, spec: TableGrant) -> list[str]:
+    """GRANT statements giving ``APP_ROLE`` exactly ``spec`` on ``table``."""
+    out = [f"REVOKE ALL ON TABLE {table} FROM PUBLIC, {APP_ROLE}"]
+    whole = [p for p, on in (("SELECT", spec.select), ("INSERT", spec.insert)) if on]
+    if whole:
+        out.append(f"GRANT {', '.join(whole)} ON TABLE {table} TO {APP_ROLE}")
+    if spec.update_columns:
+        out.append(
+            f"GRANT UPDATE ({', '.join(spec.update_columns)}) ON TABLE {table} TO {APP_ROLE}"
+        )
+    return out
+
+
+def revoke_ddl(table: str) -> str:
+    return f"REVOKE ALL ON TABLE {table} FROM {APP_ROLE}"
+
+
+# Built only from the APP_ROLE constant (no input), hence the noqa.
+CREATE_APP_ROLE = f"""
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{APP_ROLE}') THEN
+    CREATE ROLE {APP_ROLE} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+  END IF;
+END $$
+"""  # noqa: S608

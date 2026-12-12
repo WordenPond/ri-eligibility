@@ -71,3 +71,31 @@ def test_production_refuses_synthetic_identifiers(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv("ENVIRONMENT", "staging")
     monkeypatch.setenv("ALLOW_SYNTHETIC_IDENTIFIERS", "true")
     assert Settings(_env_file=None).allow_synthetic_identifiers  # type: ignore[call-arg]
+
+
+def test_production_api_must_not_connect_as_the_owner(monkeypatch: pytest.MonkeyPatch) -> None:
+    _valid_env(monkeypatch)
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("ALLOW_SYNTHETIC_IDENTIFIERS", "false")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://rie_api:a@db:5432/rie")
+    monkeypatch.delenv("MIGRATION_DATABASE_URL", raising=False)
+    with pytest.raises(ValidationError, match="must not connect as the schema owner"):
+        Settings(_env_file=None)  # type: ignore[call-arg]
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", "postgresql://rie_api:b@db:5432/rie")
+    with pytest.raises(ValidationError, match="must not connect as the schema owner"):
+        Settings(_env_file=None)  # type: ignore[call-arg]
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", "postgresql://rie:b@db:5432/rie")
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert s.owner_database_url.hosts()[0]["username"] == "rie"
+    assert s.database_url.hosts()[0]["username"] == "rie_api"
+
+
+def test_owner_url_defaults_to_the_api_url_outside_production(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _valid_env(monkeypatch)
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://rie:a@db:5432/rie")
+    monkeypatch.delenv("MIGRATION_DATABASE_URL", raising=False)
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert s.owner_database_url == s.database_url

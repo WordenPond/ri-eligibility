@@ -9,8 +9,8 @@ from alembic.migration import MigrationContext
 from sqlalchemy import create_engine
 
 import app.models  # noqa: F401  (registers every model on Base.metadata)
-from app.core.config import get_settings
 from app.db.base import Base
+from tests.db_helpers import owner_url
 
 pytestmark = pytest.mark.db
 
@@ -31,7 +31,7 @@ def _include(obj: Any, name: str | None, type_: str, reflected: bool, compare_to
 
 
 def test_models_match_migrations() -> None:
-    url = str(get_settings().database_url).replace("postgresql://", "postgresql+psycopg://", 1)
+    url = owner_url()
     engine = create_engine(url)
     try:
         with engine.connect() as conn:

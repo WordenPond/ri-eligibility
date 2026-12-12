@@ -9,10 +9,20 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import get_settings
 
 
+def _psycopg(url: object) -> str:
+    return str(url).replace("postgresql://", "postgresql+psycopg://", 1)
+
+
 @lru_cache
 def get_engine() -> Engine:
-    url = str(get_settings().database_url).replace("postgresql://", "postgresql+psycopg://", 1)
-    return create_engine(url, pool_pre_ping=True)
+    """The API's engine: the least-privilege role (see app.db.privileges)."""
+    return create_engine(_psycopg(get_settings().database_url), pool_pre_ping=True)
+
+
+@lru_cache
+def get_owner_engine() -> Engine:
+    """The schema owner's engine, for migrations and deploy steps only; never for requests."""
+    return create_engine(_psycopg(get_settings().owner_database_url), pool_pre_ping=True)
 
 
 @lru_cache

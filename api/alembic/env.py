@@ -5,7 +5,7 @@ from logging.config import fileConfig
 import app.models  # noqa: F401  (import models so metadata is populated)
 from alembic import context
 from app.db.base import Base
-from app.db.session import get_engine
+from app.db.session import get_owner_engine
 
 config = context.config
 if config.config_file_name is not None:
@@ -19,7 +19,7 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    with get_engine().connect() as connection:
+    with get_owner_engine().connect() as connection:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

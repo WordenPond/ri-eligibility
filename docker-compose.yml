@@ -29,7 +29,9 @@ services:
       - path: ./api/.env
         required: false
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-rie}:${POSTGRES_PASSWORD:-rie_local_dev}@db:5432/${POSTGRES_DB:-rie}
+      # The API's least-privilege role (created by python -m app.db.roles); migrations use the owner.
+      DATABASE_URL: postgresql://rie_api:${APP_DB_PASSWORD:-rie_api_local_dev}@db:5432/${POSTGRES_DB:-rie}  # gitleaks:allow (dev-only)
+      MIGRATION_DATABASE_URL: postgresql://${POSTGRES_USER:-rie}:${POSTGRES_PASSWORD:-rie_local_dev}@db:5432/${POSTGRES_DB:-rie}
       SECRET_KEY: ${SECRET_KEY:-local-dev-only-secret-key-change-me-0123456789}
       ENVIRONMENT: development
       CORS_ORIGINS: '["http://localhost:5173"]'

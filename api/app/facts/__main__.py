@@ -4,7 +4,7 @@ import sys
 
 from sqlalchemy.orm import Session
 
-from app.db.session import get_engine
+from app.db.session import get_owner_engine
 from app.facts import REGISTRY
 
 
@@ -17,7 +17,7 @@ def main(argv: list[str]) -> int:
     if command == "sync":
         from app.services.facts import sync_registry
 
-        with Session(get_engine()) as session:
+        with Session(get_owner_engine()) as session:
             result = sync_registry(session)
             session.commit()
         print(f"fact types: {len(result.added)} added, {result.unchanged} unchanged")

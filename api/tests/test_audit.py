@@ -39,11 +39,12 @@ from app.models.status import (
 )
 from app.services.audit import AuditLog, default_audit_log
 from app.services.evidence import Provenance
-from app.services.facts import PersonFactService, sync_registry
+from app.services.facts import PersonFactService
 from app.services.financial import FinancialEvidence
 from app.services.household import AddressIn, HouseholdGraph
 from app.services.person import DemographicsIn, NameIn, PersonService
 from app.services.status import StatusEvidence
+from tests.db_helpers import RegisterFacts
 
 pytestmark = pytest.mark.db
 
@@ -203,9 +204,11 @@ def test_key_rotation_is_an_update_not_a_reveal(db_session: Session) -> None:
     assert [(e.action, e.resource_ids) for e in events] == [(AuditAction.UPDATE, [rotated.id])]
 
 
-def test_data_classes_follow_source_table_and_fact_type(db_session: Session) -> None:
+def test_data_classes_follow_source_table_and_fact_type(
+    db_session: Session, register_facts: RegisterFacts
+) -> None:
     person_id = _person(db_session)
-    sync_registry(db_session, REGISTRY)
+    register_facts(REGISTRY)
     db_session.commit()
     seq_before = _events(db_session)[-1].seq
     fin = FinancialEvidence(db_session)
@@ -317,28 +320,29 @@ def test_request_id_and_client_ip_come_from_the_request(db_session: Session) -> 
 # -- integrity -----------------------------------------------------------------------------
 
 
-def test_hash_chain_detects_edits_and_removals(db_session: Session) -> None:
+def test_hash_chain_detects_edits_and_removals(db_session: Session, owner_session: Session) -> None:
     log = AuditLog()
     for _ in range(4):
         log.record(AuditAction.READ, "zz_test", [uuid.uuid4()])
     assert log.verify() == []
     seqs = [e.seq for e in _events(db_session)]
+    db_session.commit()
     first, second, third = seqs[0], seqs[1], seqs[2]
-    # Simulate someone with superuser access bypassing the guards.
-    db_session.execute(text("SET LOCAL session_replication_role = replica"))
-    db_session.execute(
+    # Simulate someone with superuser access bypassing the guards (the API role cannot).
+    owner_session.execute(text("SET LOCAL session_replication_role = replica"))
+    owner_session.execute(
         text("UPDATE audit_event SET actor_id = 'someone-else' WHERE seq = :s"), {"s": second}
     )
-    db_session.execute(text("DELETE FROM audit_event WHERE seq = :s"), {"s": third})
-    db_session.commit()
+    owner_session.execute(text("DELETE FROM audit_event WHERE seq = :s"), {"s": third})
+    owner_session.commit()
     problems = {(p.seq, p.problem) for p in log.verify()}
     assert problems == {(second, "content changed"), (seqs[3], "broken link")}
     # Retention drops the oldest rows: the new first row's link is not checked.
-    db_session.execute(text("SET LOCAL session_replication_role = replica"))
-    db_session.execute(
+    owner_session.execute(text("SET LOCAL session_replication_role = replica"))
+    owner_session.execute(
         text("DELETE FROM audit_event WHERE seq IN (:a, :b)"), {"a": first, "b": second}
     )
-    db_session.commit()
+    owner_session.commit()
     assert log.verify() == []
 
 
@@ -359,15 +363,17 @@ def test_chain_links_each_row_to_the_one_before(db_session: Session) -> None:
         "TRUNCATE {partition}",
     ],
 )
-def test_audit_rows_are_immutable(db_session: Session, sql: str) -> None:
+def test_audit_rows_are_immutable(owner_session: Session, sql: str) -> None:
+    """The triggers stop even the owner (the API role lacks the privileges altogether; see
+    test_privileges.py)."""
     AuditLog().record(AuditAction.READ, "zz_test", [])
-    partition = db_session.execute(
+    partition = owner_session.execute(
         text("SELECT rie_audit_ensure_partition(current_date)")
     ).scalar_one()
-    db_session.commit()
+    owner_session.commit()
     with pytest.raises(DBAPIError, match="immutable"):
-        db_session.execute(text(sql.format(partition=partition)))
-    db_session.rollback()
+        owner_session.execute(text(sql.format(partition=partition)))
+    owner_session.rollback()
 
 
 def test_break_the_glass_needs_a_reason_in_the_database(db_session: Session) -> None:
@@ -386,7 +392,8 @@ def test_break_the_glass_needs_a_reason_in_the_database(db_session: Session) -> 
     db_session.rollback()
 
 
-def test_partitions_are_created_once_per_month(db_session: Session) -> None:
+def test_partitions_are_created_once_per_month(db_session: Session, owner_session: Session) -> None:
+    # The API role creates partitions only through the SECURITY DEFINER function.
     name = db_session.execute(
         text("SELECT rie_audit_ensure_partition(DATE '2030-01-15')")
     ).scalar_one()
@@ -397,8 +404,9 @@ def test_partitions_are_created_once_per_month(db_session: Session) -> None:
         text("SELECT pg_get_expr(relpartbound, oid) FROM pg_class WHERE relname = :n"),
         {"n": name},
     ).scalar_one()
-    db_session.execute(text(f"DROP TABLE {name}"))  # retention removes whole partitions
     db_session.commit()
+    owner_session.execute(text(f"DROP TABLE {name}"))  # retention (an owner job) drops partitions
+    owner_session.commit()
     assert name == again == "audit_event_y2030m01"
     assert "2030-01-01 00:00:00+00" in bounds and "2030-02-01 00:00:00+00" in bounds
 

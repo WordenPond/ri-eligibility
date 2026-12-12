@@ -86,7 +86,7 @@ evidence = "TLS termination depends on hosting decision (#10). Local deploy bind
 framework = "NIST SP 800-53 (Moderate)"
 control = "AC-2/AC-3/AC-6 Account management, access enforcement, least privilege"
 status = "partial"
-evidence = "OIDC bearer tokens from the configured identity provider; seven roles with permissions and purposes of use defined as code and tested for least privilege; every endpoint declares a permission (enforced by a test) and denials are audited (#18). Account management (MFA, inactivity disable, provisioning) is the State identity provider's job and documented as deployment requirements. Row-level scoping and FTI isolation are #20."
+evidence = "OIDC bearer tokens from the configured identity provider; seven roles with permissions and purposes of use defined as code and tested for least privilege; every endpoint declares a permission (enforced by a test) and denials are audited (#18). In the database the API runs as a least-privilege role with no delete, truncate or schema rights, column-limited updates, and grants checked against a code spec by tests (#20). Account management (MFA, inactivity disable, provisioning) is the State identity provider's job and documented as deployment requirements. Row-level scoping and FTI isolation are still open (#20)."
 
 [[controls]]
 framework = "NIST SP 800-53 (Moderate)"
@@ -110,7 +110,7 @@ evidence = "Pydantic validation, identifier format rules, and database check/exc
 framework = "NIST SP 800-53 (Moderate)"
 control = "SI-12 / AU-9 Information retention; integrity of records"
 status = "partial"
-evidence = "Evidence is append-only and bitemporal, enforced by database triggers; deletes only via an explicit legal-purge flag. Retention schedules not yet defined."
+evidence = "Evidence and the audit log are append-only, enforced by database triggers; deletes only via an explicit legal-purge flag that only the schema owner can use, because the API's database role has no delete, truncate or schema rights and creates audit partitions only through one definer-rights function (#20). Retention schedules not yet defined."
 
 [[controls]]
 framework = "NIST SP 800-53 (Moderate)"
