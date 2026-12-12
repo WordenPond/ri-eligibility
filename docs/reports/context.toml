@@ -346,7 +346,7 @@ caught = 24
 total = 24
 
 [[mutation]]
-pr = 0  # set when the PR opens
+pr = 99
 area = "RI MAGI coverage groups, 5% disregard placement (210-RICR-30-00-1 section 1.6)"
 caught = 25
 total = 25
