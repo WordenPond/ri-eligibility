@@ -290,3 +290,9 @@ pr = 83
 area = "Database role separation"
 caught = 14
 total = 14
+
+[[mutation]]
+pr = 84
+area = "Row-level security and FTI segregation"
+caught = 19
+total = 19
