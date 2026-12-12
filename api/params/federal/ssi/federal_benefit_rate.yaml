@@ -1,0 +1,32 @@
+description: >-
+  Maximum federal SSI monthly payment (federal benefit rate) for an eligible individual and for an eligible individual with an eligible spouse.
+unit: usd_per_month
+values:
+  - effective: 2024-01-01
+    value: {individual: 943, couple: 1415}
+    citation:
+      source: "SSA cost-of-living notice for 2024, 88 FR 72565 (Oct 23, 2023)"
+      url: https://www.federalregister.gov/documents/2023/10/23/2023-23317
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2025-01-01
+    value: {individual: 967, couple: 1450}
+    citation:
+      source: "SSA cost-of-living notice for 2025, 89 FR 85283 (Oct 25, 2024)"
+      url: https://www.federalregister.gov/documents/2024/10/25/2024-24871
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2026-01-01
+    value: {individual: 994, couple: 1491}
+    citation:
+      source: "SSA cost-of-living notice for 2026, 90 FR 49465 (Nov 3, 2025)"
+      url: https://www.federalregister.gov/documents/2025/11/03/2025-19763
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2027-01-01
+    value: {individual: 1029, couple: 1544}
+    citation:
+      source: "SSA cost-of-living notice for 2027, 91 FR (Oct 26, 2026), FR Doc 2026-21796"
+      url: https://www.federalregister.gov/documents/2026/10/26/2026-21796
+    provenance: llm-draft
+    change_ref: "#24"

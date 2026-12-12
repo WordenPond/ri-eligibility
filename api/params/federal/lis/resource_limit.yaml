@@ -1,0 +1,32 @@
+description: >-
+  Part D low-income subsidy (Extra Help) resource limit, single and married, without and with the $1,500 per person burial amount. Since 2024 there is only the full subsidy. For 2024 CMS later corrected its first published figures ($15,510 / $30,950); this uses the corrected figures shown in the CY 2025 memo.
+unit: usd
+values:
+  - effective: 2024-01-01
+    value: {individual: 15720, couple: 31360, individual_with_burial: 17220, couple_with_burial: 34360}
+    citation:
+      source: "CMS memo, October 31, 2024: CY 2025 resource limits for the Part D low-income subsidy, Table 1"
+      url: https://www.cms.gov/files/document/lis-memo.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2025-01-01
+    value: {individual: 16100, couple: 32130, individual_with_burial: 17600, couple_with_burial: 35130}
+    citation:
+      source: "CMS memo, October 31, 2024: CY 2025 resource limits for the Part D low-income subsidy, Table 1"
+      url: https://www.cms.gov/files/document/lis-memo.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2026-01-01
+    value: {individual: 16590, couple: 33100, individual_with_burial: 18090, couple_with_burial: 36100}
+    citation:
+      source: "CMS memo, November 5, 2026: CY 2027 resource limits for the Part D low-income subsidy, Table 1"
+      url: https://www.cms.gov/files/document/cy2026-lis-resource-limits-memo.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2027-01-01
+    value: {individual: 17210, couple: 34340, individual_with_burial: 18710, couple_with_burial: 37340}
+    citation:
+      source: "CMS memo, November 5, 2026: CY 2027 resource limits for the Part D low-income subsidy, Table 1"
+      url: https://www.cms.gov/files/document/cy2026-lis-resource-limits-memo.pdf
+    provenance: llm-draft
+    change_ref: "#24"

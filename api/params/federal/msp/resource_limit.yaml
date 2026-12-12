@@ -1,0 +1,32 @@
+description: >-
+  Federal resource standard for QMB, SLMB and QI, single and married (SSA 1905(p)(1)(C)).
+unit: usd
+values:
+  - effective: 2024-01-01
+    value: {individual: 9430, couple: 14130}
+    citation:
+      source: "CMCS Informational Bulletin, November 14, 2023: 2024 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib11142024.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2025-01-01
+    value: {individual: 9660, couple: 14470}
+    citation:
+      source: "CMCS Informational Bulletin, November 15, 2024: 2025 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib11152024.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2026-01-01
+    value: {individual: 9950, couple: 14910}
+    citation:
+      source: "CMCS Informational Bulletin, December 9, 2025: 2026 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib12092025.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2027-01-01
+    value: {individual: 10320, couple: 15470}
+    citation:
+      source: "CMCS Informational Bulletin, November 24, 2026: 2027 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib11242026.pdf
+    provenance: llm-draft
+    change_ref: "#24"

@@ -1,0 +1,25 @@
+description: >-
+  HHS poverty guideline for a household of one, annual dollars, by region (contiguous = the 48 contiguous states and DC). The HHS date applies unless a program specifies another; each program's rules choose which guideline year applies to them (for example SNAP adopts new figures each October 1).
+unit: usd_per_year
+values:
+  - effective: 2024-01-11
+    value: {contiguous: 15060, alaska: 18810, hawaii: 17310}
+    citation:
+      source: "HHS Poverty Guidelines, 89 FR 2961 (Jan 17, 2024); applicable date January 11, 2024"
+      url: https://www.govinfo.gov/content/pkg/FR-2024-01-17/html/2024-00796.htm
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2025-01-15
+    value: {contiguous: 15650, alaska: 19550, hawaii: 17990}
+    citation:
+      source: "HHS Poverty Guidelines, 90 FR 5917 (Jan 17, 2025); effective January 15, 2025"
+      url: https://www.govinfo.gov/content/pkg/FR-2025-01-17/html/2025-01377.htm
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2026-01-13
+    value: {contiguous: 15960, alaska: 19950, hawaii: 18360}
+    citation:
+      source: "HHS Poverty Guidelines, 91 FR 1797 (Jan 15, 2026); effective January 13, 2026"
+      url: https://www.govinfo.gov/content/pkg/FR-2026-01-15/html/2026-00755.htm
+    provenance: llm-draft
+    change_ref: "#24"

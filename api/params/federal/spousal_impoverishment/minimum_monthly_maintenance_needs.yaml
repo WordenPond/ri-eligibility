@@ -1,0 +1,32 @@
+description: >-
+  Minimum monthly maintenance needs allowance for a community spouse, adjusted each July 1, by region (contiguous = all states except Alaska and Hawaii) (SSA 1924(d)(3)).
+unit: usd_per_month
+values:
+  - effective: 2023-07-01
+    value: {contiguous: 2465.00, alaska: 3080.00, hawaii: 2835.00}
+    citation:
+      source: "CMCS Informational Bulletin, November 14, 2023: 2024 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib11142024.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2024-07-01
+    value: {contiguous: 2555.00, alaska: 3192.50, hawaii: 2937.50}
+    citation:
+      source: "CMCS Informational Bulletin, May 22, 2024: Updated 2024 SSI and Spousal Impoverishment Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib05222024.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2025-07-01
+    value: {contiguous: 2643.75, alaska: 3303.75, hawaii: 3040.00}
+    citation:
+      source: "CMCS Informational Bulletin, May 28, 2025: Updated 2025 SSI and Spousal Impoverishment Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib05282025.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2026-07-01
+    value: {contiguous: 2705.00, alaska: 3381.25, hawaii: 3111.25}
+    citation:
+      source: "CMCS Informational Bulletin, April 27, 2026: Updated 2026 SSI and Spousal Impoverishment Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib04272026.pdf
+    provenance: llm-draft
+    change_ref: "#24"

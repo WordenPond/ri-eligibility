@@ -1,0 +1,32 @@
+description: >-
+  Community spouse resource allowance (CSRA): the federal minimum and maximum resource standards (SSA 1924(f)(2), 42 USC 1396r-5).
+unit: usd
+values:
+  - effective: 2024-01-01
+    value: {minimum: 30828, maximum: 154140}
+    citation:
+      source: "CMCS Informational Bulletin, November 14, 2023: 2024 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib11142024.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2025-01-01
+    value: {minimum: 31584, maximum: 157920}
+    citation:
+      source: "CMCS Informational Bulletin, November 15, 2024: 2025 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib11152024.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2026-01-01
+    value: {minimum: 32532, maximum: 162660}
+    citation:
+      source: "CMCS Informational Bulletin, December 9, 2025: 2026 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib12092025.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2027-01-01
+    value: {minimum: 33744, maximum: 168720}
+    citation:
+      source: "CMCS Informational Bulletin, November 24, 2026: 2027 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib11242026.pdf
+    provenance: llm-draft
+    change_ref: "#24"

@@ -1,0 +1,32 @@
+description: >-
+  Maximum monthly maintenance needs allowance for a community spouse (SSA 1924(d)(3)(C)).
+unit: usd_per_month
+values:
+  - effective: 2024-01-01
+    value: 3853.50
+    citation:
+      source: "CMCS Informational Bulletin, November 14, 2023: 2024 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib11142024.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2025-01-01
+    value: 3948.00
+    citation:
+      source: "CMCS Informational Bulletin, November 15, 2024: 2025 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib11152024.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2026-01-01
+    value: 4066.50
+    citation:
+      source: "CMCS Informational Bulletin, December 9, 2025: 2026 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib12092025.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2027-01-01
+    value: 4218.00
+    citation:
+      source: "CMCS Informational Bulletin, November 24, 2026: 2027 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib11242026.pdf
+    provenance: llm-draft
+    change_ref: "#24"

@@ -1,0 +1,11 @@
+description: >-
+  SSI resource limit for an individual and for an individual with an eligible spouse.
+unit: usd
+values:
+  - effective: 1989-01-01
+    value: {individual: 2000, couple: 3000}
+    citation:
+      source: "20 CFR 416.1205(c), resource limits effective January 1, 1989"
+      url: https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K/section-416.1205
+    provenance: llm-draft
+    change_ref: "#24"
