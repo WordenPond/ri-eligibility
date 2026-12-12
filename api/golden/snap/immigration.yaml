@@ -1,0 +1,97 @@
+# SNAP citizenship and immigration status after P.L. 119-21 section 10108 (7 U.S.C. 2015(f)),
+# with the permanent-resident conditions of 8 U.S.C. 1612(a)(2) and 218-RICR-20-00-1 section
+# 1.4.2. All people are invented.
+rule: snap.immigration_status
+x-shared:
+  dates: &dates {benefit_month: 2026-11-01}
+  statute: &statute {kind: regulation, reference: "7 U.S.C. 2015(f) as rewritten by P.L. 119-21 section 10108", url: "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm"}
+  usc: &usc {kind: regulation, reference: "8 U.S.C. 1612(a)(2)", url: "https://www.govinfo.gov/content/pkg/USCODE-2024-title8/html/USCODE-2024-title8-chap14-subchapI-sec1612.htm"}
+cases:
+  - name: A citizen can take part
+    dates: *dates
+    input: {person: ana, status: citizen}
+    expect: {outcome: pass}
+    source: *statute
+    provenance: llm-draft
+
+  - name: A Cuban and Haitian entrant can take part without further conditions
+    dates: *dates
+    input: {person: ana, status: cuban_haitian_entrant}
+    expect: {outcome: pass}
+    source: *statute
+    provenance: llm-draft
+
+  - name: A refugee who has not become a permanent resident cannot take part
+    dates: *dates
+    input: {person: ana, status: refugee, birth_date: 1990-01-01}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-STATUS-INELIGIBLE]
+    source: *statute
+    provenance: llm-draft
+
+  - name: A permanent resident who was a refugee needs no further condition
+    dates: *dates
+    input: {person: ana, status: lpr, earlier_statuses: [refugee], birth_date: 1990-01-01, qualified_since: 2025-01-01, work_quarters: 0}
+    expect:
+      outcome: pass
+      criteria: {"Was a refugee or similar before adjusting, or belongs to an exempt group": pass}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.4.2(D)(2)(g); 8 U.S.C. 1612(a)(2)(A)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A permanent resident four years in status with no other condition cannot take part
+    dates: *dates
+    input: {person: ana, status: lpr, earlier_statuses: [parolee], birth_date: 1990-01-01, qualified_since: 2022-11-02, work_quarters: 12}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-LPR-NO-CONDITION]
+    source: *usc
+    provenance: llm-draft
+
+  - name: Five years in a qualified status, counted to the benefit month
+    dates: *dates
+    input: {person: ana, status: lpr, birth_date: 1990-01-01, qualified_since: 2021-11-01, work_quarters: 12}
+    expect:
+      outcome: pass
+      values: {months_qualified: 60}
+    source: *usc
+    provenance: llm-draft
+
+  - name: Forty quarters of work qualify a recent permanent resident
+    dates: *dates
+    input: {person: ana, status: lpr, birth_date: 1980-01-01, qualified_since: 2024-01-01, work_quarters: 40}
+    expect: {outcome: pass}
+    source: *usc
+    provenance: llm-draft
+
+  - name: A permanent resident child under 18 can take part
+    dates: *dates
+    input: {person: kid, status: lpr, birth_date: 2010-06-01, qualified_since: 2025-06-01, work_quarters: 0}
+    expect:
+      outcome: pass
+      values: {age: 16}
+    source: *usc
+    provenance: llm-draft
+
+  - name: Someone 65 or older and lawfully here on August 22, 1996 can take part
+    dates: *dates
+    input: {person: gran, status: lpr, birth_date: 1931-08-22, lawfully_residing_on_august_22_1996: true, qualified_since: 2024-01-01, work_quarters: 0}
+    expect:
+      outcome: pass
+      values: {age_on_august_22_1996: 65}
+    source: *usc
+    provenance: llm-draft
+
+  - name: A permanent resident's unknown history leaves the decision open
+    dates: *dates
+    input: {person: ana, status: lpr}
+    expect: {outcome: unknown}
+    source: *usc
+    provenance: llm-draft
+
+  - name: Unknown status leaves the decision open
+    dates: *dates
+    input: {person: ana, status: null}
+    expect: {outcome: unknown}
+    source: *statute
+    provenance: llm-draft

@@ -451,7 +451,13 @@ def test_every_program_rule_is_cited_described_and_takes_one_model() -> None:
     load_rules()
     rules = REGISTRY.all()
     assert "magi.household" in {r.id for r in rules}
-    official = {"www.ecfr.gov", "www.medicaid.gov", "rules.sos.ri.gov", "www.law.cornell.edu"}
+    official = {
+        "www.ecfr.gov",
+        "www.govinfo.gov",
+        "www.medicaid.gov",
+        "rules.sos.ri.gov",
+        "www.law.cornell.edu",
+    }
     for r in rules:
         assert r.citation.url.host in official, r.id
         assert r.title and inspect.getdoc(r.func).count("\n") >= 2, r.id  # title and a description

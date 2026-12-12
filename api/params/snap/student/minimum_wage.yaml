@@ -1,0 +1,12 @@
+description: >-
+  Federal minimum hourly wage (29 U.S.C. 206(a)(1)). A self-employed student must earn at least
+  this times the weekly hours each week (7 CFR 273.5(b)(5)).
+unit: usd
+values:
+  - effective: 2009-07-24
+    value: 7.25
+    citation:
+      source: "29 U.S.C. 206(a)(1)(C): $7.25 an hour beginning 24 months after the 60th day after May 25, 2007"
+      url: https://www.govinfo.gov/content/pkg/USCODE-2024-title29/html/USCODE-2024-title29-chap8-sec206.htm
+    provenance: llm-draft
+    change_ref: "#33"

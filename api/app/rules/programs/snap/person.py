@@ -1,0 +1,302 @@
+"""Who among the people in a SNAP household may take part: citizenship and immigration status
+(7 U.S.C. 2015(f) as rewritten by P.L. 119-21 section 10108; 8 U.S.C. 1612(a)(2);
+218-RICR-20-00-1 section 1.4.2) and the student rule (7 CFR 273.5; RICR section 1.4.13).
+
+Each rule decides one person. A person who fails is recorded on ``snap.household`` with
+``ineligibility: noncitizen`` or ``student``, and the household is budgeted as that rule says.
+"""
+
+from datetime import date
+from decimal import Decimal
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.db.temporal import EvidenceSource, VerificationStatus
+from app.params import Citation
+from app.rules import Criterion, Program, RelevantDate, RuleContext, rule
+from app.rules.programs.magi.household import Ref
+
+STATUS_INELIGIBLE = "SNAP-STATUS-INELIGIBLE"
+LPR_CONDITION = "SNAP-LPR-NO-CONDITION"
+STUDENT = "SNAP-STUDENT-INELIGIBLE"
+
+
+def age_on(birth: date, on: date) -> int:
+    """Completed years on a date."""
+    return on.year - birth.year - ((on.month, on.day) < (birth.month, birth.day))
+
+
+def months_between(start: date, end: date) -> int:
+    """Whole months from ``start`` to ``end``."""
+    return (end.year - start.year) * 12 + end.month - start.month - (end.day < start.day)
+
+
+class SnapStatus(StrEnum):
+    CITIZEN = "citizen"
+    NATIONAL = "national"
+    LPR = "lpr"  # lawful permanent resident
+    CUBAN_HAITIAN_ENTRANT = "cuban_haitian_entrant"
+    COFA = "cofa"  # residing under a Compact of Free Association
+    REFUGEE = "refugee"
+    ASYLEE = "asylee"
+    DEPORTATION_WITHHELD = "deportation_withheld"
+    AMERASIAN = "amerasian"
+    IRAQI_AFGHAN_SIV = "iraqi_afghan_siv"
+    AFGHAN_PAROLEE = "afghan_parolee"
+    UKRAINIAN_PAROLEE = "ukrainian_parolee"
+    TRAFFICKING_VICTIM = "trafficking_victim"
+    CONDITIONAL_ENTRANT = "conditional_entrant"
+    BATTERED = "battered"
+    PAROLEE = "parolee"
+    OTHER_LAWFUL = "other_lawful"
+    UNDOCUMENTED = "undocumented"
+
+
+class SnapGroup(StrEnum):
+    AMERICAN_INDIAN_BORN_ABROAD = "american_indian_born_abroad"  # 8 U.S.C. 1612(a)(2)(G)
+    HMONG_OR_HIGHLAND_LAO = "hmong_or_highland_lao"  # 1612(a)(2)(K), with spouse and children
+
+
+class SnapImmigrationFacts(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    person: Ref
+    status: SnapStatus | None
+    birth_date: date | None = None
+    # For a permanent resident: statuses held before adjusting, and groups belonged to.
+    earlier_statuses: list[SnapStatus] = Field(default_factory=list)
+    groups: list[SnapGroup] = Field(default_factory=list)
+    qualified_since: date | None = None  # date of entry with a qualified-alien status
+    work_quarters: int | None = Field(default=None, ge=0)  # creditable under 8 U.S.C. 1645
+    disability_benefits: bool = False  # receiving benefits for blindness or disability
+    military_connection: bool = False  # veteran, active duty, or their spouse or child
+    lawfully_residing_on_august_22_1996: bool = False
+    source: EvidenceSource = EvidenceSource.SELF_ATTESTED
+    verification: VerificationStatus | None = None
+
+
+@rule(
+    id="snap.immigration_status",
+    version=1,
+    program=Program.SNAP,
+    citation=Citation(
+        source="7 U.S.C. 2015(f) (P.L. 119-21 section 10108); 8 U.S.C. 1612(a)(2); "
+        "218-RICR-20-00-1 section 1.4.2",
+        url="https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+    ),
+    effective=date(2026, 10, 25),
+    relevant_date=RelevantDate.BENEFIT_MONTH,
+    reasons={
+        STATUS_INELIGIBLE: "Citizenship or immigration status does not qualify for SNAP",
+        LPR_CONDITION: "Permanent resident who meets none of the conditions for SNAP",
+    },
+)
+def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Criterion:
+    """SNAP citizenship and immigration status
+
+    Citizens, nationals, Cuban and Haitian entrants and people living here under a Compact of
+    Free Association can take part. A lawful permanent resident can if they were a refugee,
+    asylee or in a similar status before adjusting, or belong to certain groups, or meet one
+    of these: five years in a qualified status, 40 quarters of work, receiving disability
+    benefits, a military connection, under 18, or 65 or older and lawfully here on August
+    22, 1996. Other noncitizens cannot take part, but the rest of their household can.
+    """
+    treatment = ctx.parameter("snap.noncitizen.status_treatment")
+    status = ctx.input(
+        "immigration_status",
+        facts.status.value if facts.status else None,
+        facts.source,
+        verification=facts.verification,
+        verify=facts.verification is not None,
+    )
+    how = ctx.derive("status_treatment", treatment.text, status)
+    qualifies = ctx.is_true(
+        ctx.derive("status_can_qualify", lambda h: h != "ineligible", how),
+        label="Status can qualify for SNAP",
+        reason_fail=STATUS_INELIGIBLE,
+    )
+    if how.value != "lpr_conditions":
+        return ctx.all_of("SNAP citizenship and immigration status", qualifies)
+
+    free = ctx.parameter("snap.noncitizen.lpr_without_conditions")
+    counts = ctx.parameter("snap.noncitizen.lpr_thresholds")
+    month = ctx.date(RelevantDate.BENEFIT_MONTH)
+    held = ctx.input(
+        "earlier_statuses_and_groups",
+        sorted({*(s.value for s in facts.earlier_statuses), *(g.value for g in facts.groups)}),
+        facts.source,
+    )
+    birth = ctx.input("birth_date", facts.birth_date, facts.source)
+    since = ctx.input("qualified_since", facts.qualified_since, facts.source)
+    quarters = ctx.input("work_quarters", facts.work_quarters, facts.source)
+    disability = ctx.input("disability_benefits", facts.disability_benefits, facts.source)
+    military = ctx.input("military_connection", facts.military_connection, facts.source)
+    in_1996 = ctx.input(
+        "lawfully_residing_on_august_22_1996",
+        facts.lawfully_residing_on_august_22_1996,
+        facts.source,
+    )
+    keys = free.value
+    assert isinstance(keys, dict)  # noqa: S101 (a keyed parameter file)
+    conditions = ctx.any_of(
+        "Meets a condition for permanent residents",
+        ctx.is_true(
+            ctx.derive(
+                "exempting_status_or_group",
+                lambda h: any(keys.get(k) is True for k in h),
+                held,
+            ),
+            label="Was a refugee or similar before adjusting, or belongs to an exempt group",
+        ),
+        ctx.compare(
+            ctx.derive("months_qualified", lambda s: months_between(s, month), since),
+            ">=",
+            ctx.parameter("snap.noncitizen.qualified_months"),
+            label="Five years in a qualified status",
+        ),
+        ctx.compare(quarters, ">=", counts.number("work_quarters"), label="40 quarters of work"),
+        ctx.is_true(disability, label="Receives disability benefits"),
+        ctx.is_true(military, label="Military connection"),
+        ctx.compare(
+            ctx.derive("age", lambda b: age_on(b, month), birth),
+            "<",
+            counts.number("child_under"),
+            label="Under 18",
+        ),
+        ctx.all_of(
+            "65 or older and lawfully residing here on August 22, 1996",
+            ctx.compare(
+                ctx.derive("age_on_august_22_1996", lambda b: age_on(b, date(1996, 8, 22)), birth),
+                ">=",
+                counts.number("age_on_august_22_1996"),
+                label="65 or older on August 22, 1996",
+            ),
+            ctx.is_true(in_1996, label="Lawfully residing here on August 22, 1996"),
+        ),
+        reason_fail=LPR_CONDITION,
+    )
+    return ctx.all_of("SNAP citizenship and immigration status", qualifies, conditions)
+
+
+class SnapStudentFacts(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    person: Ref
+    age: int | None = Field(default=None, ge=0)
+    # Enrolled at least half time in a college, university, or a trade, technical or
+    # vocational school that normally requires a high school diploma (7 CFR 273.5(a)).
+    enrolled_half_time: bool | None
+    full_time: bool = False
+    unfit: bool = False  # physically or mentally unfit
+    receives_tanf: bool = False  # RI Works
+    weekly_work_hours: Decimal = Field(default=Decimal(0), ge=0)  # paid, averaged over a month
+    self_employed: bool = False
+    weekly_earnings: Decimal = Field(default=Decimal(0), ge=0)  # self-employment
+    work_study: bool = False  # approved for the term and expecting to work
+    on_the_job_training: bool = False
+    training_program_placement: bool = False  # WIOA, SNAP E&T, Trade Act or similar
+    # Ages of the dependent household members in the student's care; empty when none.
+    dependent_ages: list[int] = Field(default_factory=list)
+    adequate_child_care: bool | None = None  # asked when the youngest is 6 to 11
+    single_parent: bool = False  # the only parent (or parental-control adult) of the child
+    source: EvidenceSource = EvidenceSource.SELF_ATTESTED
+
+
+@rule(
+    id="snap.student",
+    version=1,
+    program=Program.SNAP,
+    citation=Citation(
+        source="7 CFR 273.5; 218-RICR-20-00-1 section 1.4.13",
+        url="https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-B/section-273.5",
+    ),
+    effective=date(2026, 10, 25),
+    relevant_date=RelevantDate.BENEFIT_MONTH,
+    reasons={STUDENT: "Student in higher education who meets none of the exemptions"},
+)
+def snap_student(ctx: RuleContext, facts: SnapStudentFacts) -> Criterion:
+    """SNAP student rule
+
+    A person enrolled at least half time in higher education can take part only if they are
+    under 18 or 50 or older, unfit to work, receiving RI Works, working at least 20 paid hours
+    a week, in work study, on-the-job training or an employment and training placement, caring
+    for a dependent under 6 (or under 12 without adequate child care), or a full-time student
+    who is the single parent of a child under 12.
+    """
+    limits = ctx.parameter("snap.student.limits")
+    enrolled = ctx.input("enrolled_half_time", facts.enrolled_half_time, facts.source)
+    if enrolled.value is not True:
+        return ctx.all_of(
+            "SNAP student rule",
+            ctx.is_true(
+                ctx.derive("not_a_student", lambda e: not e, enrolled),
+                label="Not enrolled at least half time in higher education",
+            ),
+        )
+
+    age = ctx.input("age", facts.age, facts.source)
+    hours = ctx.input("weekly_work_hours", facts.weekly_work_hours, facts.source)
+    earnings = ctx.input("weekly_earnings", facts.weekly_earnings, facts.source)
+    self_employed = ctx.input("self_employed", facts.self_employed, facts.source)
+    dependents = ctx.input("dependent_ages", sorted(facts.dependent_ages), facts.source)
+    full_time = ctx.input("full_time", facts.full_time, facts.source)
+    single = ctx.input("single_parent", facts.single_parent, facts.source)
+    weekly_hours = limits.number("weekly_hours")
+    floor = ctx.parameter("snap.student.minimum_wage").number() * weekly_hours
+    under_care = limits.number("dependent_under")
+    under_12 = limits.number("dependent_without_care_under")
+    youngest = min(facts.dependent_ages, default=None)
+
+    def works(h: Decimal, e: Decimal, own: bool) -> bool:
+        return h >= weekly_hours and (not own or e >= floor)
+
+    def flag(name: str, value: bool, label: str) -> Criterion:
+        return ctx.is_true(ctx.input(name, value, facts.source), label=label)
+
+    if youngest is not None and under_care <= youngest < under_12:
+        care = ctx.input("adequate_child_care", facts.adequate_child_care, facts.source)
+        no_care = ctx.derive("no_adequate_child_care", lambda c: not c, care)
+    else:
+        no_care = ctx.derive("no_adequate_child_care", lambda _: False, dependents)
+    exemptions = ctx.any_of(
+        "Meets a student exemption",
+        ctx.is_true(
+            ctx.derive(
+                "exempt_age",
+                lambda a: a < limits.number("exempt_under") or a >= limits.number("exempt_from"),
+                age,
+            ),
+            label="Under 18 or 50 or older",
+        ),
+        flag("unfit", facts.unfit, "Physically or mentally unfit"),
+        flag("receives_tanf", facts.receives_tanf, "Receives RI Works"),
+        ctx.is_true(
+            ctx.derive("works_20_hours", works, hours, earnings, self_employed),
+            label="Works 20 paid hours a week",
+        ),
+        flag("work_study", facts.work_study, "In work study"),
+        flag("on_the_job_training", facts.on_the_job_training, "In on-the-job training"),
+        flag(
+            "training_program_placement",
+            facts.training_program_placement,
+            "Placed by an employment and training program",
+        ),
+        ctx.is_true(
+            ctx.derive("dependent_under_6", lambda d: any(a < under_care for a in d), dependents),
+            label="Cares for a dependent under 6",
+        ),
+        ctx.is_true(no_care, label="Cares for a dependent under 12 without adequate child care"),
+        ctx.is_true(
+            ctx.derive(
+                "full_time_single_parent",
+                lambda f, s, d: f and s and any(a < under_12 for a in d),
+                full_time,
+                single,
+                dependents,
+            ),
+            label="Full-time student and single parent of a child under 12",
+        ),
+        reason_fail=STUDENT,
+    )
+    return ctx.all_of("SNAP student rule", exemptions)
