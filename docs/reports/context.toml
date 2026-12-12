@@ -304,7 +304,7 @@ caught = 19
 total = 19
 
 [[mutation]]
-pr = 0
+pr = 87
 area = "Rule framework and explanation trace"
 caught = 23
 total = 23
