@@ -1,0 +1,21 @@
+description: >-
+  Gross monthly income limit, 165% of the poverty line, for the others an elderly and disabled
+  person lives with: above it, the person cannot be a separate household (7 CFR 273.1(b)(2)).
+  48 states and DC column, by the others' household size, with the amount for each member
+  over eight. SNAP fiscal years run October through September.
+unit: usd_per_month
+values:
+  - effective: 2025-10-01
+    value: {"1": 2152, "2": 2909, "3": 3665, "4": 4421, "5": 5177, "6": 5934, "7": 6690, "8": 7446, each_additional: 757}
+    citation:
+      source: "USDA FNS, SNAP Fiscal Year 2026 Income Eligibility Standards, Table 3 (165% of Federal Poverty Level), 48 States and DC"
+      url: https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy26-incomeEligibilityStandards.pdf
+    provenance: llm-draft
+    change_ref: "#32"
+  - effective: 2026-10-01
+    value: {"1": 2195, "2": 2976, "3": 3757, "4": 4538, "5": 5319, "6": 6100, "7": 6881, "8": 7662, each_additional: 781}
+    citation:
+      source: "USDA FNS, SNAP Fiscal Year 2027 Income Eligibility Standards, Table 3 (165% of Federal Poverty Level), 48 States and DC"
+      url: https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy27-incomeEligibilityStandards.pdf
+    provenance: llm-draft
+    change_ref: "#32"

@@ -362,3 +362,9 @@ pr = 101
 area = "435.603(i) tax family fallback (26 CFR 1.36B-1(e))"
 caught = 17
 total = 17
+
+[[mutation]]
+pr = 102
+area = "SNAP household composition (7 CFR 273.1, 273.11(c), (d))"
+caught = 23
+total = 23
