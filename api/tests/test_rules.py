@@ -4,12 +4,14 @@ The rules here are toy rules in a private registry with made-up parameters; real
 arrive with their phases (#28 onward).
 """
 
+import inspect
 import json
 import uuid
 from datetime import date
 from decimal import Decimal
 
 import pytest
+from pydantic import BaseModel
 
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.params import Citation, ParameterError, ParameterSet, ParameterValue, Provenance, Unit
@@ -25,6 +27,8 @@ from app.rules import (
     RuleContext,
     RuleError,
     RuleRegistry,
+    input_model,
+    load_rules,
     parameters_used,
     rule,
 )
@@ -442,8 +446,14 @@ def test_evaluation_errors(reg: RuleRegistry) -> None:
         Evaluator(PARAMS, EvaluationDates(renewal_date=OCT), registry).evaluate(bad)
 
 
-def test_the_shared_registry_starts_empty_of_program_rules() -> None:
-    # Program rules arrive with their phases; until then the shared registry is empty, and
-    # this test will be replaced by a check of their citations.
-    assert REGISTRY.all() == []
+def test_every_program_rule_is_cited_described_and_takes_one_model() -> None:
+    """The rules in app/rules/programs meet the bar for the manual and for determinations."""
+    load_rules()
+    rules = REGISTRY.all()
+    assert "magi.household" in {r.id for r in rules}
+    official = {"www.ecfr.gov", "www.medicaid.gov", "rules.sos.ri.gov", "www.law.cornell.edu"}
+    for r in rules:
+        assert r.citation.url.host in official, r.id
+        assert r.title and inspect.getdoc(r.func).count("\n") >= 2, r.id  # title and a description
+        assert issubclass(input_model(r), BaseModel), r.id
     assert isinstance(InputUse("x", 1, "derived").to_dict(), dict)

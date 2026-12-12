@@ -78,3 +78,15 @@ form. #23 persists it with:
 Together these let a determination be replayed exactly.
 
 No program rules exist yet. They arrive with their phases, starting with MAGI (#28).
+
+## Establishing values
+
+Some rules establish a value rather than decide eligibility, such as a household or a family
+size. They return `ctx.establish(label, *values)`, built from `ctx.derive(...)`:
+
+- **pass** when every value is known;
+- **unknown** when any is missing (the detail names which);
+- **pending verification** while any rests on unverified data.
+
+A later rule applies the sub-rule and reads its result with `trace.find("family_size")`. Golden
+cases check such values under `expect.values`.

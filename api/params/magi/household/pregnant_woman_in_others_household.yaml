@@ -1,0 +1,14 @@
+description: >-
+  How a pregnant woman is counted in the family size of other members of her household
+  (42 CFR 435.603(b) state option): one, two, or one_plus_expected (herself plus the children
+  she expects to deliver). Rhode Island elected one_plus_expected; 210-RICR-30-00-5.4(A)(2)(d)
+  says the same.
+unit: text
+values:
+  - effective: 2014-01-01
+    value: one_plus_expected
+    citation:
+      source: "RI Medicaid State Plan Amendment 13-0020 (MM3), page S10: pregnant woman counted as herself plus expected children; approved 02/07/2014, effective 01/01/2014"
+      url: https://www.medicaid.gov/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-13-0020-MM3.pdf
+    provenance: llm-draft
+    change_ref: "#28"
