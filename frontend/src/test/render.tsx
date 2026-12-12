@@ -4,11 +4,20 @@ import axe from 'axe-core';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 
-export function renderWithProviders(ui: ReactElement) {
+import { AuthProvider } from '../auth/AuthProvider';
+import type { AuthManager } from '../auth/oidc';
+import { fakeManager } from './fakeAuth';
+
+export function renderWithProviders(
+  ui: ReactElement,
+  { manager = fakeManager(), path = '/' }: { manager?: AuthManager; path?: string } = {},
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>{ui}</MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
+        <AuthProvider manager={manager}>{ui}</AuthProvider>
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }

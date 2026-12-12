@@ -22,6 +22,30 @@ Issue #18; decision in [ADR 0007](../adr/0007-identity-and-authorization.md). Co
 5. It binds the **audit context** (actor = token `sub`, purpose, reason), so everything the
    endpoint touches is attributed to this user (see [audit-log.md](audit-log.md)).
 
+## In the browser
+
+`frontend/src/auth/`: `oidc.ts` configures `oidc-client-ts`, and `AuthProvider` exposes `useAuth()`.
+
+- **Flow:** authorization code with PKCE against the public client `ri-eligibility-web`. There is
+  no client secret anywhere. The callback is `/signed-in`, which returns the user to the page they
+  started from, and only ever to a path inside the app.
+- **Tokens** stay in memory, never in localStorage or sessionStorage. Only the pending sign-in
+  (state and PKCE verifier) goes in this tab's sessionStorage, because it must survive the
+  redirect, and the library removes it once sign-in completes. After a reload the app shows as
+  signed out; "Sign in" then completes without a password while the provider's session lives.
+- **Idle lock:** 15 minutes without mouse, keyboard, touch or scroll activity signs the user out
+  of the app and shows a notice (AC-11). The provider's own 15-minute idle session backs this up.
+- **Sign out** ends the provider session too: the next sign-in asks for the password again.
+- **Calls:** API calls carry `Authorization: Bearer <access token>`. `GET /v1/me` drives the
+  "My account" page.
+- **Authority:** the same origin at `/auth` by default. The dev stack sets `VITE_OIDC_AUTHORITY`
+  because Keycloak runs on its own port there.
+
+`make browser-check` (against `make deploy-local`) and `make browser-check-dev` (against
+`make up`) sign in through real Chromium and Firefox. They check the account page in English and
+Spanish, that no token or pending state is left in web storage, that sign-out ends the session,
+and that there are no console or CSP errors. These checks run locally in Docker, not in CI.
+
 ## Roles
 
 | Role | May | Purposes |

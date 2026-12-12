@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { SUPPORTED_LANGUAGES } from '../i18n';
+import { AuthControls, AuthNotice } from './AuthControls';
 
 export function Layout({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
@@ -16,23 +17,27 @@ export function Layout({ children }: { children: ReactNode }) {
       <header className="border-b border-slate-200 bg-slate-50">
         <div className="mx-auto flex max-w-5xl items-center justify-between p-4">
           <p className="text-lg font-semibold">{t('app.name')}</p>
-          <label className="flex items-center gap-2 text-sm">
-            {t('app.language')}
-            <select
-              className="rounded border border-slate-400 px-2 py-1"
-              value={i18n.resolvedLanguage}
-              onChange={(e) => void i18n.changeLanguage(e.target.value)}
-            >
-              {SUPPORTED_LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code} lang={l.code}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex items-center gap-4">
+            <AuthControls />
+            <label className="flex items-center gap-2 text-sm">
+              {t('app.language')}
+              <select
+                className="rounded border border-slate-400 px-2 py-1"
+                value={i18n.resolvedLanguage}
+                onChange={(e) => void i18n.changeLanguage(e.target.value)}
+              >
+                {SUPPORTED_LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code} lang={l.code}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
       </header>
       <main id="main" className="mx-auto w-full max-w-5xl flex-1 p-4">
+        <AuthNotice />
         {children}
       </main>
       <footer className="border-t border-slate-200 bg-slate-50">

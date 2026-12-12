@@ -1,6 +1,6 @@
 .PHONY: help up down logs migrate test lint typecheck check fe-check synthetic \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
-	report report-test
+	report report-test browser-check browser-check-dev
 
 COMPOSE := docker compose
 API := $(COMPOSE) exec -T api
@@ -23,6 +23,8 @@ help:      ## List targets
 
 up:        ## Dev stack: Postgres + API (reload) + Vite, http://localhost:5173
 	$(COMPOSE) up -d --build
+	@# node_modules lives in an anonymous volume; renew it so newly added packages appear.
+	$(COMPOSE) up -d --no-deps --renew-anon-volumes frontend
 
 down:      ## Stop the dev stack
 	$(COMPOSE) down
@@ -97,6 +99,16 @@ deploy-local: build  ## Build, migrate, start and smoke-test at http://localhost
 
 smoke:     ## Smoke-test the running local deployment
 	$(SMOKE)
+
+PLAYWRIGHT_IMAGE := mcr.microsoft.com/playwright/python:v1.55.0-noble
+PLAYWRIGHT := docker run --rm --network host -e TEST_USER_PASSWORD -e BASE -v $(CURDIR)/scripts:/scripts:ro $(PLAYWRIGHT_IMAGE) sh -c "pip install -q playwright==1.55.0 && python /scripts/browser_check.py"
+DEV_TEST_PASSWORD := synthetic-dev-only-password  # gitleaks:allow (dev-only)
+
+browser-check: ## Sign in through real Chromium and Firefox against deploy-local
+	@set -a && . ./$(DEPLOY_ENV) && set +a && export TEST_USER_PASSWORD="$$DEPLOY_TEST_USER_PASSWORD" BASE=$(DEPLOY_PUBLIC_URL) && $(PLAYWRIGHT)
+
+browser-check-dev: ## Same, against the dev stack (make up)
+	@TEST_USER_PASSWORD=$(DEV_TEST_PASSWORD) BASE=http://localhost:5173 $(PLAYWRIGHT)
 
 deploy-logs: ## Follow logs of the local deployment
 	$(DEPLOY) logs -f api keycloak web
