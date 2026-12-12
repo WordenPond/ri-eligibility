@@ -1,0 +1,571 @@
+"""Rule framework, evaluator and explanation trace (#22, ADR 0006).
+
+A rule is a typed Python function registered with its id, version, program, legal citation,
+effective dates, the date that governs it, and the reason codes it may give:
+
+.. code-block:: python
+
+    @rule(
+        id="snap.gross_income_test", version=1, program=Program.SNAP,
+        citation=Citation(source="7 CFR 273.9(a)(1)", url="https://www.ecfr.gov/..."),
+        effective=date(2008, 10, 1), relevant_date=RelevantDate.BENEFIT_MONTH,
+        reasons={"SNAP-GI-01": "Gross income is over the limit"},
+    )
+    def gross_income_test(ctx: RuleContext, hh: SnapHousehold) -> Criterion:
+        "Gross income is at or under the limit"
+        income = ctx.input("gross_income", hh.gross_income, hh.income_source, verify=True)
+        limit = ctx.parameter("snap.gross_income_limit")
+        return ctx.compare(income, "<=", limit, reason_fail="SNAP-GI-01")
+
+The :class:`Evaluator` picks the rule version, and the parameter values, in force on the rule's
+**relevant date** (benefit month, application date, renewal date or month of service), never
+today's date. Every evaluation returns a :class:`Criterion` tree: each node has an outcome
+(pass, fail, unknown or pending verification), the inputs it used with their evidence source,
+the parameters with their citations, and reason codes. That tree is the explanation for
+notices and hearings; ``to_dict`` gives its stored form.
+"""
+
+import hashlib
+import json
+import operator
+import uuid
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+from enum import StrEnum
+from typing import Any, Concatenate
+
+from app.db.temporal import EvidenceSource, VerificationStatus
+from app.params import Citation, ParameterSet, ParameterValue, Value, encode_value
+
+
+class RuleError(Exception):
+    """A rule is misdeclared, or cannot be evaluated as asked (a programming error)."""
+
+
+class Outcome(StrEnum):
+    PASS = "pass"  # noqa: S105 (an outcome, not a password)
+    FAIL = "fail"
+    UNKNOWN = "unknown"  # an input it needs is missing
+    PENDING_VERIFICATION = "pending_verification"  # decided only on unverified inputs
+
+
+class Program(StrEnum):
+    MAGI_MEDICAID = "magi_medicaid"
+    NON_MAGI_MEDICAID = "non_magi_medicaid"
+    MSP = "msp"
+    PART_D_LIS = "part_d_lis"
+    SNAP = "snap"
+    COMMON = "common"  # shared building blocks, such as household size
+
+
+class RelevantDate(StrEnum):
+    """Which date selects a rule's version and its parameters (research 00 §3)."""
+
+    BENEFIT_MONTH = "benefit_month"
+    APPLICATION_DATE = "application_date"
+    RENEWAL_DATE = "renewal_date"
+    SERVICE_MONTH = "service_month"
+
+
+MONTHLY = frozenset({RelevantDate.BENEFIT_MONTH, RelevantDate.SERVICE_MONTH})
+
+
+@dataclass(frozen=True)
+class EvaluationDates:
+    """The dates a determination is about. Months are given as their first day."""
+
+    benefit_month: date | None = None
+    application_date: date | None = None
+    renewal_date: date | None = None
+    service_month: date | None = None
+
+    def __post_init__(self) -> None:
+        for kind in MONTHLY:
+            day = getattr(self, kind.value)
+            if day is not None and day.day != 1:
+                raise RuleError(f"{kind.value} must be the first day of a month, not {day}")
+
+    def get(self, kind: RelevantDate) -> date:
+        day: date | None = getattr(self, kind.value)
+        if day is None:
+            raise RuleError(f"this evaluation has no {kind.value}")
+        return day
+
+
+# -- what a rule used ------------------------------------------------------------------
+
+DERIVED = "derived"
+ACCEPTED = frozenset(
+    {
+        VerificationStatus.VERIFIED,
+        VerificationStatus.REASONABLY_COMPATIBLE,
+        VerificationStatus.NOT_REQUIRED,
+    }
+)
+
+
+@dataclass(frozen=True)
+class InputUse:
+    """A value a rule read, where it came from, and whether it still needs verifying."""
+
+    name: str
+    value: Any
+    source: str  # an EvidenceSource value, or "derived"
+    verification: VerificationStatus | None = None
+    verify: bool = False  # the rule needs this verified before it can decide
+    fact_id: uuid.UUID | None = None
+    derived_from: tuple["InputUse", ...] = ()
+
+    @property
+    def missing(self) -> bool:
+        return self.value is None
+
+    @property
+    def unverified(self) -> bool:
+        if self.derived_from:
+            return any(d.unverified for d in self.derived_from)
+        return self.verify and self.verification not in ACCEPTED
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "value": _json(self.value),
+            "source": self.source,
+            "verification": self.verification.value if self.verification else None,
+            "verify": self.verify,
+            "fact_id": str(self.fact_id) if self.fact_id else None,
+            "derived_from": [d.name for d in self.derived_from],
+        }
+
+
+@dataclass(frozen=True)
+class RuleRef:
+    """Which rule version produced a node, and the date that selected it."""
+
+    id: str
+    version: int
+    program: Program
+    citation: Citation
+    relevant_date: RelevantDate
+    on: date
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "version": self.version,
+            "program": self.program.value,
+            "citation": {"source": self.citation.source, "url": str(self.citation.url)},
+            "relevant_date": self.relevant_date.value,
+            "on": self.on.isoformat(),
+        }
+
+
+@dataclass(frozen=True)
+class Criterion:
+    """One node of the explanation: what was tested, the outcome, and what it rested on."""
+
+    label: str
+    outcome: Outcome
+    reason_code: str | None = None
+    inputs: tuple[InputUse, ...] = ()
+    parameters: tuple[ParameterValue, ...] = ()
+    children: tuple["Criterion", ...] = ()
+    rule: RuleRef | None = None
+    detail: str | None = None  # e.g. "1200 <= 1580"
+
+    def walk(self) -> Iterator["Criterion"]:
+        yield self
+        for child in self.children:
+            yield from child.walk()
+
+    def reason_codes(self) -> list[str]:
+        """Reason codes of the nodes that agree with the overall outcome, in tree order."""
+        return list(
+            dict.fromkeys(
+                n.reason_code for n in self.walk() if n.reason_code and n.outcome is self.outcome
+            )
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "label": self.label,
+            "outcome": self.outcome.value,
+            "reason_code": self.reason_code,
+            "detail": self.detail,
+            "rule": self.rule.to_dict() if self.rule else None,
+            "inputs": [i.to_dict() for i in self.inputs],
+            "parameters": [p.canonical() for p in self.parameters],
+            "children": [c.to_dict() for c in self.children],
+        }
+
+
+def _json(value: Any) -> Any:
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, uuid.UUID):
+        return str(value)
+    if isinstance(value, StrEnum):
+        return value.value
+    if isinstance(value, Decimal | dict):
+        return encode_value(value)
+    if isinstance(value, list | tuple):
+        return [_json(v) for v in value]
+    return value
+
+
+# -- combining outcomes (fail beats unknown beats pending beats pass, and the reverse) ----
+
+_ALL_ORDER = (Outcome.FAIL, Outcome.UNKNOWN, Outcome.PENDING_VERIFICATION, Outcome.PASS)
+_ANY_ORDER = (Outcome.PASS, Outcome.PENDING_VERIFICATION, Outcome.UNKNOWN, Outcome.FAIL)
+
+
+def _combine(order: tuple[Outcome, ...], outcomes: list[Outcome]) -> Outcome:
+    if not outcomes:
+        raise RuleError("a combination needs at least one criterion")
+    return next(o for o in order if o in outcomes)
+
+
+OPERATORS: Mapping[str, Callable[[Any, Any], bool]] = {
+    "<": operator.lt,
+    "<=": operator.le,
+    ">": operator.gt,
+    ">=": operator.ge,
+    "==": operator.eq,
+    "!=": operator.ne,
+}
+
+Operand = InputUse | ParameterValue | Decimal | int | bool | str | date | None
+
+
+# -- rules and the registry -------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class RuleDef[**P]:
+    id: str
+    version: int
+    program: Program
+    title: str
+    citation: Citation
+    effective: date
+    until: date | None
+    relevant_date: RelevantDate
+    reasons: Mapping[str, str]
+    func: Callable[Concatenate["RuleContext", P], Criterion] = field(compare=False)
+
+    def applies_on(self, day: date) -> bool:
+        return self.effective <= day and (self.until is None or day < self.until)
+
+    def describe(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "version": self.version,
+            "program": self.program.value,
+            "title": self.title,
+            "citation": {"source": self.citation.source, "url": str(self.citation.url)},
+            "effective": self.effective.isoformat(),
+            "until": self.until.isoformat() if self.until else None,
+            "relevant_date": self.relevant_date.value,
+            "reasons": dict(sorted(self.reasons.items())),
+        }
+
+
+class RuleRegistry:
+    """Every rule version, by id. Versions of one rule may not overlap in time."""
+
+    def __init__(self) -> None:
+        self._rules: dict[str, list[RuleDef[Any]]] = {}
+        self._reasons: dict[str, str] = {}
+
+    def register(self, rule_def: RuleDef[Any]) -> None:
+        versions = self._rules.setdefault(rule_def.id, [])
+        for other in versions:
+            if other.version == rule_def.version:
+                raise RuleError(f"{rule_def.id} v{rule_def.version} is already registered")
+            if other.program is not rule_def.program:
+                raise RuleError(f"{rule_def.id}: every version must belong to one program")
+            if _overlaps(other, rule_def):
+                raise RuleError(
+                    f"{rule_def.id} v{rule_def.version} overlaps v{other.version} in time"
+                )
+        for code, text in rule_def.reasons.items():
+            if self._reasons.get(code, text) != text:
+                raise RuleError(f"reason code {code} already means something else")
+        self._reasons.update(rule_def.reasons)
+        versions.append(rule_def)
+        versions.sort(key=lambda r: r.effective)
+
+    def select(self, rule_id: str, on: date) -> RuleDef[Any]:
+        versions = self._rules.get(rule_id)
+        if not versions:
+            raise RuleError(f"unknown rule {rule_id}")
+        for version in versions:
+            if version.applies_on(on):
+                return version
+        raise RuleError(f"{rule_id} has no version in force on {on.isoformat()}")
+
+    def all(self) -> list[RuleDef[Any]]:
+        return [v for rid in sorted(self._rules) for v in self._rules[rid]]
+
+    def reasons(self) -> dict[str, str]:
+        return dict(sorted(self._reasons.items()))
+
+    def fingerprint(self) -> str:
+        """Identifies the declared rule set (ids, versions, dates, citations, reasons)."""
+        text = json.dumps([r.describe() for r in self.all()], sort_keys=True)
+        return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _overlaps(a: RuleDef[Any], b: RuleDef[Any]) -> bool:
+    a_end = a.until or date.max
+    b_end = b.until or date.max
+    return a.effective < b_end and b.effective < a_end
+
+
+REGISTRY = RuleRegistry()
+
+
+def rule[**P](
+    *,
+    id: str,
+    version: int,
+    program: Program,
+    citation: Citation,
+    effective: date,
+    relevant_date: RelevantDate,
+    reasons: Mapping[str, str] | None = None,
+    until: date | None = None,
+    registry: RuleRegistry = REGISTRY,
+) -> Callable[[Callable[Concatenate["RuleContext", P], Criterion]], RuleDef[P]]:
+    """Declare and register a rule version. Its docstring's first line is its title."""
+
+    def wrap(func: Callable[Concatenate["RuleContext", P], Criterion]) -> RuleDef[P]:
+        lines = (func.__doc__ or "").strip().splitlines()
+        title = lines[0].strip() if lines else ""
+        if not title:
+            raise RuleError(f"{id}: a rule needs a docstring; its first line is the title")
+        if version < 1:
+            raise RuleError(f"{id}: versions start at 1")
+        if until is not None and until <= effective:
+            raise RuleError(f"{id} v{version}: until must be after effective")
+        rule_def = RuleDef(
+            id=id,
+            version=version,
+            program=program,
+            title=title,
+            citation=citation,
+            effective=effective,
+            until=until,
+            relevant_date=relevant_date,
+            reasons=dict(reasons or {}),
+            func=func,
+        )
+        registry.register(rule_def)
+        return rule_def
+
+    return wrap
+
+
+# -- evaluating -------------------------------------------------------------------------
+
+
+class RuleContext:
+    """What a rule body uses to read inputs and parameters and to build its criteria."""
+
+    def __init__(self, evaluator: "Evaluator", rule_def: RuleDef[Any], on: date) -> None:
+        self._evaluator = evaluator
+        self.rule = rule_def
+        self.on = on
+        self._inputs: dict[str, InputUse] = {}
+        self._parameters: dict[str, ParameterValue] = {}
+
+    def input(
+        self,
+        name: str,
+        value: Any,
+        source: EvidenceSource | str,
+        *,
+        verification: VerificationStatus | None = None,
+        verify: bool = False,
+        fact_id: uuid.UUID | None = None,
+    ) -> InputUse:
+        """Record an input. ``value=None`` means it is missing; ``verify=True`` means the rule
+        may only decide provisionally until its verification is accepted."""
+        used = InputUse(name, value, str(source), verification, verify, fact_id)
+        return self._record(used)
+
+    def derive(self, name: str, value: Callable[..., Any], *sources: InputUse) -> InputUse:
+        """A value computed from inputs; missing if any input is missing."""
+        result = None if any(s.missing for s in sources) else value(*(s.value for s in sources))
+        return self._record(InputUse(name, result, DERIVED, derived_from=tuple(sources)))
+
+    def _record(self, used: InputUse) -> InputUse:
+        if self._inputs.get(used.name, used) != used:
+            raise RuleError(
+                f"{self.rule.id}: input {used.name} recorded twice with different values"
+            )
+        self._inputs[used.name] = used
+        return used
+
+    def parameter(self, parameter_id: str) -> ParameterValue:
+        """The parameter in force on this rule's relevant date, recorded with its citation."""
+        found = self._evaluator.params.get(parameter_id, self.on)
+        self._parameters[parameter_id] = found
+        return found
+
+    def compare(
+        self,
+        left: Operand,
+        op: str,
+        right: Operand,
+        *,
+        label: str | None = None,
+        reason_fail: str | None = None,
+        reason_pass: str | None = None,
+    ) -> Criterion:
+        if op not in OPERATORS:
+            raise RuleError(f"{self.rule.id}: unknown operator {op}")
+        lv, rv = _value_of(left), _value_of(right)
+        inputs = tuple(x for x in (left, right) if isinstance(x, InputUse))
+        params = tuple(x for x in (left, right) if isinstance(x, ParameterValue))
+        text = label or f"{_name(left)} {op} {_name(right)}"
+        if lv is None or rv is None:
+            return Criterion(text, Outcome.UNKNOWN, None, inputs, params, detail="missing input")
+        passed = OPERATORS[op](lv, rv)
+        return self._decided(
+            text, passed, reason_fail, reason_pass, inputs, params, f"{_json(lv)} {op} {_json(rv)}"
+        )
+
+    def is_true(
+        self,
+        fact: InputUse,
+        *,
+        label: str | None = None,
+        reason_fail: str | None = None,
+        reason_pass: str | None = None,
+    ) -> Criterion:
+        text = label or fact.name
+        if fact.missing:
+            return Criterion(text, Outcome.UNKNOWN, None, (fact,), detail="missing input")
+        if not isinstance(fact.value, bool):
+            raise RuleError(f"{self.rule.id}: {fact.name} is not a yes/no value")
+        return self._decided(text, fact.value, reason_fail, reason_pass, (fact,), (), None)
+
+    def _decided(
+        self,
+        text: str,
+        passed: bool,
+        reason_fail: str | None,
+        reason_pass: str | None,
+        inputs: tuple[InputUse, ...],
+        params: tuple[ParameterValue, ...],
+        detail: str | None,
+    ) -> Criterion:
+        reason = self._reason(reason_pass if passed else reason_fail)
+        outcome = Outcome.PASS if passed else Outcome.FAIL
+        if any(i.unverified for i in inputs):
+            # Decided on unverified data: provisional either way until verification arrives,
+            # so it gives no reason code (reason codes explain decisions, and drive notices).
+            outcome, reason = Outcome.PENDING_VERIFICATION, None
+        return Criterion(text, outcome, reason, inputs, params, detail=detail)
+
+    def all_of(self, label: str, *criteria: Criterion, reason_fail: str | None = None) -> Criterion:
+        outcome = _combine(_ALL_ORDER, [c.outcome for c in criteria])
+        reason = self._reason(reason_fail) if outcome is Outcome.FAIL else None
+        return Criterion(label, outcome, reason, children=criteria)
+
+    def any_of(self, label: str, *criteria: Criterion, reason_fail: str | None = None) -> Criterion:
+        outcome = _combine(_ANY_ORDER, [c.outcome for c in criteria])
+        reason = self._reason(reason_fail) if outcome is Outcome.FAIL else None
+        return Criterion(label, outcome, reason, children=criteria)
+
+    def apply[**Q](self, rule_def: RuleDef[Q], *args: Q.args, **kwargs: Q.kwargs) -> Criterion:
+        """Evaluate another rule (the version in force on *its* relevant date) as a child."""
+        return self._evaluator.evaluate(rule_def, *args, **kwargs)
+
+    def _reason(self, code: str | None) -> str | None:
+        if code is not None and code not in self.rule.reasons:
+            raise RuleError(f"{self.rule.id}: reason code {code} is not declared by the rule")
+        return code
+
+    def finish(self, result: Criterion) -> Criterion:
+        if not isinstance(result, Criterion):
+            raise RuleError(f"{self.rule.id} must return a Criterion")
+        return Criterion(
+            label=self.rule.title,
+            outcome=result.outcome,
+            reason_code=None,
+            inputs=tuple(self._inputs.values()),
+            parameters=tuple(self._parameters.values()),
+            children=(result,),
+            rule=RuleRef(
+                id=self.rule.id,
+                version=self.rule.version,
+                program=self.rule.program,
+                citation=self.rule.citation,
+                relevant_date=self.rule.relevant_date,
+                on=self.on,
+            ),
+        )
+
+
+def _value_of(operand: Operand) -> Any:
+    if isinstance(operand, InputUse | ParameterValue):
+        return operand.value
+    return operand
+
+
+def _name(operand: Operand) -> str:
+    if isinstance(operand, InputUse):
+        return operand.name
+    if isinstance(operand, ParameterValue):
+        return operand.parameter_id
+    return str(_json(operand))
+
+
+class Evaluator:
+    """Evaluates rules for one set of dates against one set of parameter values."""
+
+    def __init__(
+        self, params: ParameterSet, dates: EvaluationDates, registry: RuleRegistry = REGISTRY
+    ) -> None:
+        self.params = params
+        self.dates = dates
+        self.registry = registry
+
+    def evaluate[**Q](self, rule_def: RuleDef[Q], *args: Q.args, **kwargs: Q.kwargs) -> Criterion:
+        on = self.dates.get(rule_def.relevant_date)
+        version = self.registry.select(rule_def.id, on)
+        ctx = RuleContext(self, version, on)
+        return ctx.finish(version.func(ctx, *args, **kwargs))
+
+
+def parameters_used(trace: Criterion) -> list[ParameterValue]:
+    """Every parameter value the trace relied on, once each."""
+    seen: dict[tuple[str, date], ParameterValue] = {}
+    for node in trace.walk():
+        for p in node.parameters:
+            seen.setdefault((p.parameter_id, p.start), p)
+    return list(seen.values())
+
+
+__all__ = [
+    "REGISTRY",
+    "Criterion",
+    "EvaluationDates",
+    "Evaluator",
+    "InputUse",
+    "Outcome",
+    "Program",
+    "RelevantDate",
+    "RuleContext",
+    "RuleDef",
+    "RuleError",
+    "RuleRef",
+    "RuleRegistry",
+    "Value",
+    "parameters_used",
+    "rule",
+]
