@@ -277,3 +277,38 @@ limit**: the statute excepts only the (d)(2) exemptions, and the age limit is in
 - whether ages 60–64 are excepted through §1.11.1;
 - regaining eligibility "one time";
 - the combination of hours.
+
+## Certification periods, reporting and expedited service (#36)
+
+These rules are in `app/rules/programs/snap/certification.py`, keyed to the application date.
+
+### `snap.certification`
+
+| Household | Type | Months | Reporting | Interim report |
+|---|---|---|---|---|
+| No earned income; every adult (18+) eligible member is 60+ or disabled | `esap` | 36 | change (10 days) | none |
+| A migrant or seasonal farmworker | `migrant` | 24 | change | none |
+| Everyone else | `simplified` | 12 | income over 130% FPL for the size (`report_income_over`) | 6th month |
+
+- The period starts with the application month (RICR §1.8(B)). ESAP takes precedence.
+- Ineligible members are not counted for ESAP.
+- **ESAP wording:** RICR §1.24.2 (the ESAP section) says "all adult members", while §1.8(A)(1)
+  says "entirely of elderly or disabled members". The rule follows §1.24.2: a grandparent
+  raising a grandchild qualifies.
+- **Not implemented:** 7 CFR 273.12(a)(5)(vi) also requires simplified reporters subject to
+  the ABAWD limit to report when their hours fall below 20 a week. RICR §1.13.1 does not repeat
+  this (see #109).
+
+### `snap.expedited_service`
+
+The rule follows 7 CFR 273.2(i) and RICR §1.3.9. A household is entitled to expedited service
+if any of these applies:
+- monthly gross income under $150, and liquid resources of $100 or less;
+- a destitute migrant or seasonal farmworker household, with $100 or less;
+- gross income plus liquid resources less than shelter costs. These are rent or mortgage plus
+  the utility allowance when the household is entitled to it, or else actual utilities and the
+  telephone allowance.
+
+**Outputs:** `expedited`, and `benefits_due_by` (application date + 7 days). The screening
+decides the processing track, not eligibility. An undecided screening leaves both values
+missing.

@@ -1,0 +1,99 @@
+# SNAP certification periods and reporting in Rhode Island (218-RICR-20-00-1 sections 1.8, 1.13,
+# 1.24, version effective 10/25/2026). All people and amounts are invented.
+rule: snap.certification
+x-shared:
+  dates: &dates {application_date: 2026-11-18, benefit_month: 2026-11-01}
+  ricr: &ricr {kind: regulation, reference: "218-RICR-20-00-1 sections 1.8(A), (B), 1.13.1(A)(2), 1.13.2, 1.24.2, 1.24.6", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+  family: &family
+    applicant: pat
+    people: [{id: pat, age: 34}, {id: kim, age: 7}]
+    relationships: [{kind: parent, a: pat, b: kim}]
+    living_together: [[pat, kim]]
+cases:
+  - name: A working parent is a simplified reporter certified for 12 months
+    dates: *dates
+    input:
+      financial:
+        household: *family
+        income: [{person: pat, kind: wages, monthly_amount: 1800}]
+    expect:
+      outcome: pass
+      values:
+        certification_type: simplified
+        reporting: simplified
+        certification_months: 12
+        certification_start: 2026-11-01
+        certification_end: 2027-10-31
+        interim_report_month: 2027-04-01
+        report_income_over: 2345            # 130% for two
+      criteria: {Elderly Simplified Application Project: fail}
+    source: *ricr
+    provenance: llm-draft
+
+  - name: An elderly couple on Social Security join ESAP for 36 months
+    dates: *dates
+    input:
+      financial:
+        household:
+          applicant: ruth
+          people: [{id: ruth, age: 70}, {id: abe, age: 58}]
+          relationships: [{kind: spouse, a: ruth, b: abe}]
+          living_together: [[ruth, abe]]
+        disabled: [abe]
+        income: [{person: ruth, kind: social_security, monthly_amount: 1400}]
+    expect:
+      outcome: pass
+      values: {certification_type: esap, reporting: change, certification_months: 36, certification_end: 2029-10-31}
+    source: *ricr
+    provenance: llm-draft
+
+  - name: A grandmother raising a grandchild with no earnings still qualifies for ESAP
+    dates: *dates
+    input:
+      financial:
+        household:
+          applicant: ruth
+          people: [{id: ruth, age: 66}, {id: kim, age: 9}]
+          relationships: [{kind: parental_control, a: ruth, b: kim}]
+          living_together: [[ruth, kim]]
+        income: [{person: ruth, kind: social_security, monthly_amount: 1400}]
+    expect:
+      outcome: pass
+      values: {certification_type: esap, certification_months: 36}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.24.2: all adult members elderly or disabled", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Any earnings rule out ESAP
+    dates: *dates
+    input:
+      financial:
+        household: {applicant: ruth, people: [{id: ruth, age: 70}]}
+        income: [{person: ruth, kind: wages, monthly_amount: 200}]
+    expect:
+      outcome: pass
+      values: {certification_type: simplified, certification_months: 12, report_income_over: 1729}
+    source: *ricr
+    provenance: llm-draft
+
+  - name: A household with a farmworker reports changes and is certified for 24 months
+    dates: *dates
+    input:
+      financial:
+        household: *family
+        income: [{person: pat, kind: wages, monthly_amount: 1800}]
+      migrant_farmworker: true
+    expect:
+      outcome: pass
+      values: {certification_type: migrant, reporting: change, certification_months: 24, certification_end: 2028-10-31}
+    source: *ricr
+    provenance: llm-draft
+
+  - name: An adult of unknown age leaves ESAP undecided
+    dates: *dates
+    input:
+      financial:
+        household: {applicant: ruth, people: [{id: ruth}]}
+        income: [{person: ruth, kind: social_security, monthly_amount: 900}]
+    expect: {outcome: unknown}
+    source: *ricr
+    provenance: llm-draft

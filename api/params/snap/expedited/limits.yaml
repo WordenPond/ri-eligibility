@@ -1,0 +1,14 @@
+description: >-
+  Expedited service (7 CFR 273.2(i)(1)): a household with monthly gross income under $150 and
+  liquid resources of $100 or less, a destitute migrant or seasonal farmworker household with
+  liquid resources of $100 or less, or a household whose gross income and liquid resources
+  together are less than its rent or mortgage and utilities.
+unit: usd
+values:
+  - effective: 2020-07-14
+    value: {gross_income_under: 150, liquid_resources_up_to: 100}
+    citation:
+      source: "7 CFR 273.2(i)(1) (as last amended 2020-07-14); 218-RICR-20-00-1 section 1.3.9(A)"
+      url: https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-B/section-273.2
+    provenance: llm-draft
+    change_ref: "#36"
