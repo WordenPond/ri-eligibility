@@ -1,0 +1,250 @@
+# Curated context for progress reports (scripts/report/report.py).
+#
+# Everything that can be measured (issues, PRs, tests, coverage, scans) is collected live.
+# This file holds what cannot: plain-language framing, program and control status, risks,
+# and decisions. Keep it honest: "implemented" means merged, tested code; otherwise say
+# "partial" or "planned" and name the issue. Update it when a milestone closes.
+
+[project]
+name = "ri-eligibility"
+repo = "https://github.com/WordenPond/ri-eligibility"
+license = "Apache-2.0"
+disclaimer = """\
+Independent open-source project. Not an official product, filing, or statement of the \
+State of Rhode Island (EOHHS, DHS), CMS, or FNS. Reports may follow government formats \
+for readability; they are self-assessments by the project maintainers. All data in the \
+system is synthetic."""
+summary = """\
+An open-source eligibility and enrollment system for Rhode Island Medicaid (MAGI and \
+aged/blind/disabled, including long-term care), Medicare Savings Programs and Part D \
+Extra Help screening, and SNAP, built from public law, regulation and agency guidance."""
+
+# Plain-language description per milestone, keyed by milestone title.
+[phases]
+"Phase 0: Foundation" = "Repository, security tooling, CI on pull requests, synthetic data generator, local deployment for human testing."
+"Phase 1: People core" = "The shared record of people and facts about them: identity, encrypted identifiers, relationships and households, typed and time-aware evidence, audit, sign-in and data isolation."
+"Phase 2: Rules engine" = "How eligibility rules are written, cited, tested and replayed; dated policy parameters with legal citations."
+"Phase 3: MAGI Medicaid" = "Medicaid for children, parents, pregnant people and expansion adults using MAGI income rules."
+"Phase 4: SNAP" = "SNAP household, income, resource and benefit rules, including 2025 federal law changes."
+"Phase 5: Non-MAGI / MSP" = "Aged, blind and disabled Medicaid, long-term care, Medically Needy, Medicare Savings Programs and Extra Help screening."
+"Phase 6: Lifecycle" = "Applications, verification, notices, renewals, appeals and the caseworker workspace."
+"Phase 7: Interop" = "Federal and state data exchange formats: FHIR/NIEM, T-MSIS, X12 834, CMS buy-in files."
+
+[[programs]]
+name = "MAGI Medicaid"
+phase = "Phase 3: MAGI Medicaid"
+status = "foundations"
+built = [
+  "Tax filing intent and dependent claims, the inputs to MAGI households (42 CFR 435.603(f))",
+  "Pregnancy fact type (household size counts expected children, 42 CFR 435.603(b))",
+  "Relationship and co-residence graph used by non-filer household rules",
+]
+next = ["MAGI household derivation (#28)", "Income counting and 5% disregard (#29)", "RI coverage groups and thresholds (#30)"]
+
+[[programs]]
+name = "SNAP"
+phase = "Phase 4: SNAP"
+status = "foundations"
+built = [
+  "Purchase-and-prepare meal groups (7 CFR 273.1(a))",
+  "Parental control of a child by a non-parent (7 CFR 273.1(b)(1)(iii))",
+  "Student status fact type (7 CFR 273.5)",
+]
+next = ["SNAP household derivation (#32)", "Income, resource and BBCE tests (#33)", "Benefit computation (#34)"]
+
+[[programs]]
+name = "Aged, blind and disabled Medicaid / long-term care"
+phase = "Phase 5: Non-MAGI / MSP"
+status = "foundations"
+built = [
+  "Living arrangements incl. nursing facility and ICF/IID on residence records",
+  "Spouse relationships for future spousal-impoverishment pairs",
+]
+next = ["Disability and institutional evidence (#15)", "SSI-related methodology (#38)", "Spousal impoverishment and transfer of assets (#41)"]
+
+[[programs]]
+name = "Medicare Savings Programs and Part D Extra Help"
+phase = "Phase 5: Non-MAGI / MSP"
+status = "foundations"
+built = ["Medicare Beneficiary Identifier (MBI) validation and encrypted storage"]
+next = ["Medicare entitlement evidence (#15)", "MSP rules with RI disregards and LIS screening (#40)"]
+
+# Control self-assessment. status: implemented | partial | planned | pending-source
+[[controls]]
+framework = "NIST SP 800-53 (Moderate)"
+control = "SC-28 Protection of information at rest"
+status = "partial"
+evidence = "Field-level AES-256-GCM for SSN/ITIN/MBI/A-number, context-bound, key rotation (#17). Database/disk encryption depends on hosting (#10)."
+
+[[controls]]
+framework = "NIST SP 800-53 (Moderate)"
+control = "SC-8 Transmission confidentiality"
+status = "planned"
+evidence = "TLS termination depends on hosting decision (#10). Local deploy binds to localhost only."
+
+[[controls]]
+framework = "NIST SP 800-53 (Moderate)"
+control = "AC-2/AC-3/AC-6 Account management, access enforcement, least privilege"
+status = "planned"
+evidence = "OIDC sign-in and roles (#18); row-level security and FTI isolation (#20)."
+
+[[controls]]
+framework = "NIST SP 800-53 (Moderate)"
+control = "AU-2/AU-3/AU-12 Audit events, content, generation"
+status = "planned"
+evidence = "Audit of PII reads and writes (#19). Single decryption choke point already exists for identifiers."
+
+[[controls]]
+framework = "NIST SP 800-53 (Moderate)"
+control = "SI-10 Information input validation"
+status = "implemented"
+evidence = "Pydantic validation, identifier format rules, and database check/exclusion constraints on every evidence table."
+
+[[controls]]
+framework = "NIST SP 800-53 (Moderate)"
+control = "SI-12 / AU-9 Information retention; integrity of records"
+status = "partial"
+evidence = "Evidence is append-only and bitemporal, enforced by database triggers; deletes only via an explicit legal-purge flag. Retention schedules not yet defined."
+
+[[controls]]
+framework = "NIST SP 800-53 (Moderate)"
+control = "RA-5 Vulnerability monitoring and scanning"
+status = "implemented"
+evidence = "pip-audit, npm audit, CodeQL and gitleaks on pull requests and locally (make audit, make secrets-scan)."
+
+[[controls]]
+framework = "NIST SP 800-53 (Moderate)"
+control = "SA-11 Developer testing and evaluation"
+status = "implemented"
+evidence = "Tests against real PostgreSQL, >=95% coverage gates, mutation checks on security-critical code, schema drift tests."
+
+[[controls]]
+framework = "NIST SP 800-53 (Moderate)"
+control = "CM-3 Configuration change control"
+status = "implemented"
+evidence = "Protected main branch; every change by pull request with required CI checks; SHA-pinned CI actions; Alembic-only schema changes. One approving review is required, but maintainers hold an admin bypass, used for merges so far while the second reviewer onboards."
+
+[[controls]]
+framework = "IRS Publication 1075"
+control = "Federal tax information (FTI) safeguards"
+status = "planned"
+evidence = "FTI data class defined (#16); isolation and access controls in #20. No FTI is or will be stored in this public repository."
+
+[[controls]]
+framework = "HIPAA Security Rule"
+control = "PHI identification and minimum necessary"
+status = "partial"
+evidence = "Every fact attribute carries a data class (PHI, PII, FTI, ...) enforced at registration (#16); access enforcement in #18/#20."
+
+[[controls]]
+framework = "7 CFR 272.1(c)"
+control = "Confidentiality of SNAP household information"
+status = "partial"
+evidence = "Shares the PII protections above; disclosure controls arrive with roles and audit (#18, #19)."
+
+[[controls]]
+framework = "WCAG 2.1 AA / Section 508"
+control = "Accessibility of user interfaces"
+status = "partial"
+evidence = "Automated axe-core checks on every rendered page in tests and strict jsx-a11y linting; English and Spanish. Only the status page exists so far; manual assistive-technology testing not yet done."
+
+[[controls]]
+framework = "CMS ARC-AMPE"
+control = "Exchange/Medicaid E&E security and privacy baseline"
+status = "pending-source"
+evidence = "Official v1.04 text not yet obtained (#57); NIST 800-53 Moderate used as the working baseline."
+
+# Federal enhanced-funding conditions for Medicaid IT (42 CFR 433.112(b)); self-assessment.
+[[federal_conditions]]
+condition = "Modular, flexible design"
+status = "partial"
+evidence = "Service boundaries per domain; decisions recorded as ADRs; rules engine separate from data (ADR 0006, proposed)."
+
+[[federal_conditions]]
+condition = "Industry standards and interoperability"
+status = "planned"
+evidence = "FHIR R4 / NIEM mapping (#49), T-MSIS ELG (#50), X12 834 (#51)."
+
+[[federal_conditions]]
+condition = "Reuse and sharing"
+status = "implemented"
+evidence = "Public repository under Apache-2.0; synthetic data only."
+
+[[federal_conditions]]
+condition = "Accurate, timely reporting"
+status = "planned"
+evidence = "T-MSIS eligibility segments (#50); determinations stored with input snapshot for audit (#23)."
+
+[[decisions]]
+title = "Hosting platform"
+issue = 10
+why = "Determines encryption at rest, TLS, identity provider and FTI isolation design. Blocks production-like environments."
+
+[[decisions]]
+title = "Official CMS ARC-AMPE text"
+issue = 57
+why = "Needed to confirm the security baseline beyond NIST 800-53 Moderate."
+
+[[decisions]]
+title = "AGPL boundary for the PolicyEngine-US test oracle"
+issue = 58
+why = "Legal opinion needed before using it as an out-of-process oracle in testing."
+
+[[decisions]]
+title = "Records requests for RIBridges data dictionary and worker manuals"
+issue = 60
+why = "Would let the model align with Rhode Island's operational definitions."
+
+[[risks]]
+risk = "Federal law changes (P.L. 119-21) take effect for Medicaid and SNAP in 2026-2027; state rulemaking is still in progress."
+mitigation = "Rules and parameters are dated with citations, so changes are added as new dated versions (#59)."
+
+[[risks]]
+risk = "Some Rhode Island figures conflict between public sources (ABD resource limit, nursing facility rate, SNAP tiers)."
+mitigation = "Tracked as policy-research issues (#53-#56); no unsourced numbers are coded."
+
+[[risks]]
+risk = "Small maintainer team."
+mitigation = "Second reviewer invited; all changes go through pull requests with automated checks. Until the second reviewer is active, merges use the maintainer admin bypass."
+
+[[risks]]
+risk = "No production hosting yet."
+mitigation = "Cloud-agnostic design; local production-image deployment with smoke tests for human testing."
+
+[[next]]
+horizon = "Next 30 days"
+items = ["Finish Phase 1: income/resources and status/coverage evidence (#14, #15), audit (#19), sign-in and roles (#18), data isolation (#20)"]
+
+[[next]]
+horizon = "Next 60 days"
+items = ["Rules engine: cited parameter store (#21), rule framework with explanations (#22), immutable determinations and replay (#23), federal reference parameters (#24)"]
+
+[[next]]
+horizon = "Next 90 days"
+items = ["MAGI Medicaid household and income rules (#28-#30)", "Begin SNAP household derivation (#32)"]
+
+# Mutation checks run on security- and logic-critical code (deliberate code breaks the
+# test suite must catch). Recorded per pull request.
+[[mutation]]
+pr = 72
+area = "Bitemporal evidence framework"
+caught = 10
+total = 10
+
+[[mutation]]
+pr = 73
+area = "Person identity and identifier encryption"
+caught = 14
+total = 14
+
+[[mutation]]
+pr = 74
+area = "Relationship and household graph"
+caught = 15
+total = 15
+
+[[mutation]]
+pr = 75
+area = "Fact-type registry"
+caught = 12
+total = 12

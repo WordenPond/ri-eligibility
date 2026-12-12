@@ -53,6 +53,7 @@ All facts are **bitemporal and append-only**. Read [docs/architecture/bitemporal
 
 - `make up` / `make down`: Docker Compose stack (Postgres 18 + API + Vite frontend). The API container runs as the host UID.
 - `make deploy-local`: production images (nginx + FastAPI + Postgres) at http://localhost:8080 for **human testing**, with 13 smoke checks (`scripts/smoke.sh`). `make undeploy-local` / `make reset-local` tear it down. Never deploy anywhere else without explicit instruction (hosting is undecided, #10).
+- `make report`: executive, state, federal and technical progress reports in `reports/<date>/`, from live GitHub, test, coverage and scan data plus `docs/reports/context.toml`. Run it per milestone or on demand, and keep `context.toml` honest. Every report must stay labeled as independent, not a State or federal filing.
 - `make audit` (pip-audit + npm audit) and `make secrets-scan` (gitleaks) run locally in Docker.
 - **CI runs on pull requests only**: tests and coverage gates, secret scan, CodeQL, and the dependency audit when dependencies change. There are no scheduled or push-to-main workflows; Scorecard is manual. Do not add scheduled jobs.
 - `make check`: ruff, mypy (strict), Alembic round trip, and pytest against `rie_test`. **Always run this in Docker before opening a PR.**
