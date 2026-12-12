@@ -1,0 +1,13 @@
+description: >-
+  MAGI income disregard of 5 percentage points of the federal poverty level for the
+  applicable family size, applied only when it decides eligibility for the coverage group
+  with the highest income standard under which the person could be determined eligible.
+unit: ratio
+values:
+  - effective: 2014-01-01
+    value: 0.05
+    citation:
+      source: 42 CFR 435.603(d)(4); MAGI methodology effective January 1, 2014 per 435.603(a)(1)
+      url: https://www.ecfr.gov/current/title-42/section-435.603
+    provenance: llm-draft
+    change_ref: "#21"

@@ -35,7 +35,7 @@ logs:      ## Follow dev API logs
 	$(COMPOSE) logs -f api
 
 migrate:   ## Apply migrations to the dev database
-	$(API) sh -c "alembic upgrade head && python -m app.db.roles && python -m app.facts sync"
+	$(API) sh -c "alembic upgrade head && python -m app.db.roles && python -m app.facts sync && python -m app.params load"
 
 synthetic: ## Regenerate synthetic household fixtures
 	$(API) python -m app.synthetic --out tests/fixtures/synthetic/households.json

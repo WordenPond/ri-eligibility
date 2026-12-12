@@ -73,6 +73,9 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     "identity_link": TableGrant(insert=True, update_columns=("unlinked_at", "unlink_reason")),
     # Registered at deploy time by the owner (python -m app.facts sync); the API only reads.
     "fact_type": READ_ONLY,
+    # Loaded by the owner (python -m app.params load); rules only read them.
+    "parameter_load": READ_ONLY,
+    "parameter_value": READ_ONLY,
     # Federal tax information: same rights as evidence, but RLS also requires FTI access.
     "fti.fti_income": EVIDENCE,
 }

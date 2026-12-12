@@ -41,7 +41,8 @@ services:
     environment:
       <<: *api-env
       MIGRATION_DATABASE_URL: postgresql://rie:${DEPLOY_DB_PASSWORD:?run make deploy-local}@db:5432/rie
-    command: ["sh", "-c", "alembic upgrade head && python -m app.db.roles && python -m app.facts sync"]
+      PARAMS_SOURCE_REF: ${IMAGE_TAG:-}
+    command: ["sh", "-c", "alembic upgrade head && python -m app.db.roles && python -m app.facts sync && python -m app.params load"]
     depends_on:
       db:
         condition: service_healthy

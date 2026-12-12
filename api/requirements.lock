@@ -53,7 +53,9 @@ python-dotenv==1.2.4
     #   pydantic-settings
     #   uvicorn
 pyyaml==6.0.4
-    # via uvicorn
+    # via
+    #   ri-eligibility-api (pyproject.toml)
+    #   uvicorn
 sqlalchemy==2.1.10
     # via
     #   alembic
