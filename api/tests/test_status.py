@@ -27,8 +27,8 @@ from app.models.status import (
 )
 from app.services import status as status_module
 from app.services.evidence import Provenance
-from app.services.facts import sync_registry
 from app.services.status import StatusError, StatusEvidence, document_context
+from tests.db_helpers import RegisterFacts
 
 pytestmark = pytest.mark.db
 
@@ -51,10 +51,10 @@ class SponsorAffidavitV1(BaseModel):
 
 
 @pytest.fixture
-def st(db_session: Session) -> StatusEvidence:
+def st(db_session: Session, register_facts: RegisterFacts) -> StatusEvidence:
     registry = FactTypeRegistry()
     registry.register("sponsor_affidavit", 1, SponsorAffidavitV1, "test")
-    sync_registry(db_session, registry)
+    register_facts(registry)
     db_session.commit()
     return StatusEvidence(db_session, registry=registry)
 

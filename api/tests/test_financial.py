@@ -25,8 +25,8 @@ from app.models.household import Address
 from app.models.person import Person, PersonStatus
 from app.services import financial as financial_module
 from app.services.evidence import Provenance
-from app.services.facts import sync_registry
 from app.services.financial import FinancialError, FinancialEvidence, account_context, is_fti
+from tests.db_helpers import RegisterFacts
 
 pytestmark = pytest.mark.db
 
@@ -48,10 +48,10 @@ class AlimonyV1(BaseModel):
 
 
 @pytest.fixture
-def fin(db_session: Session) -> FinancialEvidence:
+def fin(db_session: Session, register_facts: RegisterFacts) -> FinancialEvidence:
     registry = FactTypeRegistry()
     registry.register("alimony_detail", 1, AlimonyV1, "test")
-    sync_registry(db_session, registry)
+    register_facts(registry)
     db_session.commit()
     return FinancialEvidence(db_session, registry=registry)
 

@@ -27,6 +27,7 @@ from app.models.household import Address
 from app.models.person import Person, PersonStatus
 from app.services.evidence import Provenance
 from app.services.facts import PersonFactService, RegistryDriftError, sync_registry
+from tests.db_helpers import RegisterFacts
 
 SELF = Provenance(source=EvidenceSource.SELF_ATTESTED)
 START = date(2026, 1, 1)
@@ -217,34 +218,34 @@ def test_builtin_fact_types_are_registered_and_cited() -> None:
 
 
 @pytest.mark.db
-def test_sync_registers_missing_versions_once(db_session: Session) -> None:
-    first = sync_registry(db_session, _registry(HeatingV1))
-    db_session.commit()
+def test_sync_registers_missing_versions_once(owner_session: Session) -> None:
+    first = sync_registry(owner_session, _registry(HeatingV1))
+    owner_session.commit()
     assert (first.added, first.unchanged) == (["heating v1"], 0)
-    second = sync_registry(db_session, _registry(HeatingV1, HeatingV2))
-    db_session.commit()
+    second = sync_registry(owner_session, _registry(HeatingV1, HeatingV2))
+    owner_session.commit()
     assert (second.added, second.unchanged) == (["heating v2"], 1)
-    row = db_session.get(FactTypeRecord, ("heating", 2))
+    row = owner_session.get(FactTypeRecord, ("heating", 2))
     assert row is not None
     assert row.data_classes == ["pii", "public"]
     assert row.json_schema["properties"]["monthly_cost"]["x-data-class"] == "pii"
 
 
 @pytest.mark.db
-def test_sync_rejects_a_redefined_version(db_session: Session) -> None:
-    sync_registry(db_session, _registry(HeatingV1))
-    db_session.commit()
+def test_sync_rejects_a_redefined_version(owner_session: Session) -> None:
+    sync_registry(owner_session, _registry(HeatingV1))
+    owner_session.commit()
     redefined = FactTypeRegistry()
     redefined.register("heating", 1, HeatingV2, "edited in place")
     with pytest.raises(RegistryDriftError, match="heating v1 differs"):
-        sync_registry(db_session, redefined)
-    db_session.rollback()
+        sync_registry(owner_session, redefined)
+    owner_session.rollback()
 
 
 @pytest.mark.db
-def test_registered_versions_and_addresses_are_immutable(db_session: Session) -> None:
-    sync_registry(db_session, _registry(HeatingV1))
-    db_session.add(
+def test_registered_versions_and_addresses_are_immutable(owner_session: Session) -> None:
+    sync_registry(owner_session, _registry(HeatingV1))
+    owner_session.add(
         Address(
             line1="1 A ST",
             city="X",
@@ -254,7 +255,7 @@ def test_registered_versions_and_addresses_are_immutable(db_session: Session) ->
             normalized_key="k",
         )
     )
-    db_session.commit()
+    owner_session.commit()
     for sql, verb in [
         ("UPDATE fact_type SET description = 'x'", "update"),
         ("DELETE FROM fact_type", "delete"),
@@ -263,18 +264,18 @@ def test_registered_versions_and_addresses_are_immutable(db_session: Session) ->
         ("DELETE FROM address", "delete"),
     ]:
         with pytest.raises(DBAPIError, match=f"rows are immutable \\({verb} forbidden\\)"):
-            db_session.execute(text(sql))
-        db_session.rollback()
-    assert db_session.scalar(select(func.count()).select_from(FactTypeRecord)) == 1
+            owner_session.execute(text(sql))
+        owner_session.rollback()
+    assert owner_session.scalar(select(func.count()).select_from(FactTypeRecord)) == 1
 
 
 # -- person facts ----------------------------------------------------------------------------
 
 
 @pytest.fixture
-def svc(db_session: Session) -> PersonFactService:
+def svc(db_session: Session, register_facts: RegisterFacts) -> PersonFactService:
     registry = _registry(HeatingV1)
-    sync_registry(db_session, registry)
+    register_facts(registry)
     db_session.commit()
     return PersonFactService(db_session, registry)
 
@@ -337,7 +338,7 @@ def test_database_requires_object_attributes(svc: PersonFactService) -> None:
 
 @pytest.mark.db
 def test_correction_upgrades_to_the_latest_version_and_keeps_history(
-    svc: PersonFactService,
+    svc: PersonFactService, register_facts: RegisterFacts
 ) -> None:
     pid = _person(svc.session)
     original = svc.record(pid, "heating", {"fuel": "oil"}, SELF, START)
@@ -346,7 +347,7 @@ def test_correction_upgrades_to_the_latest_version_and_keeps_history(
     svc.session.commit()
 
     upgraded = _registry(HeatingV1, HeatingV2)
-    sync_registry(svc.session, upgraded)
+    register_facts(upgraded)
     svc.session.commit()
     v2 = PersonFactService(svc.session, upgraded)
     with pytest.raises(FactValidationError, match="monthly_cost"):
@@ -379,10 +380,10 @@ def test_cli_usage(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 @pytest.mark.db
-def test_cli_sync(db_session: Session, capsys: pytest.CaptureFixture[str]) -> None:
-    db_session.execute(text("SET LOCAL rie.allow_purge = 'on'"))
-    db_session.execute(text("TRUNCATE fact_type CASCADE"))  # start from an empty registry
-    db_session.commit()
+def test_cli_sync(owner_session: Session, capsys: pytest.CaptureFixture[str]) -> None:
+    owner_session.execute(text("SET LOCAL rie.allow_purge = 'on'"))
+    owner_session.execute(text("TRUNCATE fact_type CASCADE"))  # start from an empty registry
+    owner_session.commit()
     assert main(["sync"]) == 0
     assert main(["sync"]) == 0
     out = capsys.readouterr().out

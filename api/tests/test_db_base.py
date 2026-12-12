@@ -8,8 +8,8 @@ import pytest
 from sqlalchemy import ForeignKey, String, UniqueConstraint, create_engine, inspect
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from app.core.config import get_settings
 from app.db.base import Base, CreatedAtMixin, UUIDPrimaryKeyMixin
+from tests.db_helpers import owner_url
 
 
 class _Widget(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
@@ -28,7 +28,7 @@ TABLES = [_Widget.__table__, _Part.__table__]
 
 @pytest.fixture
 def session() -> Iterator[Session]:
-    url = str(get_settings().database_url).replace("postgresql://", "postgresql+psycopg://", 1)
+    url = owner_url()
     engine = create_engine(url)
     Base.metadata.create_all(engine, tables=TABLES)
     try:

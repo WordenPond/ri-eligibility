@@ -39,6 +39,7 @@ All facts are **bitemporal and append-only**. Read [docs/architecture/bitemporal
 - Employment, income, expenses and resources go through `FinancialEvidence` ([docs/architecture/financial-evidence.md](docs/architecture/financial-evidence.md)). Store gross, as-reported amounts only; what counts for each program is a rule, never a column.
 - Immigration, disability, Medicare, other coverage and institutional stays go through `StatusEvidence` ([docs/architecture/status-evidence.md](docs/architecture/status-evidence.md)). Never store a derived eligibility flag such as "qualified non-citizen"; store the facts the rule needs.
 - **Audit** ([docs/architecture/audit-log.md](docs/architecture/audit-log.md)): evidence writes, identifier searches and every `reveal_*` are recorded automatically, and they fail closed without an `AuditContext`. Batch jobs and CLIs wrap work in `acting_as(...)`. Every route that returns personal data must call `AuditLog.record_disclosure`. Never put a value in an audit event.
+- **Database roles** ([docs/architecture/database-roles.md](docs/architecture/database-roles.md)): the API connects as a least-privilege role (`DATABASE_URL`); migrations and deploy steps use the owner (`MIGRATION_DATABASE_URL`). A new table needs a `TABLE_PRIVILEGES` entry in `app/db/privileges.py` and a `grant_ddl(...)` call in its migration; never grant DELETE, TRUNCATE or DDL to the API. Tests run as the API role.
 - Local and dev keys are deliberately fake and marked `gitleaks:allow`. Real keys never go in the repo.
 
 ## Domain glossary (quick)

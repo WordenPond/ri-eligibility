@@ -37,7 +37,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     environment: Environment = Environment.DEVELOPMENT
+    # The API connects as a least-privilege role (app.db.privileges). Migrations and deploy steps
+    # (fact registry sync, login role setup) connect as the schema owner. In production they must
+    # be different roles; elsewhere MIGRATION_DATABASE_URL defaults to DATABASE_URL.
     database_url: PostgresDsn
+    migration_database_url: PostgresDsn | None = None
     secret_key: SecretStr = Field(min_length=32)
     cors_origins: list[str] = Field(default_factory=list)
     log_level: str = "INFO"
@@ -89,7 +93,20 @@ class Settings(BaseSettings):
                 raise ValueError(f"{name.upper()} must be an http(s) URL")
             if self.is_production and not url.startswith("https://"):
                 raise ValueError(f"{name.upper()} must use https in production")
+        if self.is_production and (
+            self.migration_database_url is None
+            or self.migration_database_url.hosts()[0]["username"]
+            == self.database_url.hosts()[0]["username"]
+        ):
+            raise ValueError(
+                "in production the API must not connect as the schema owner: set "
+                "MIGRATION_DATABASE_URL to the owner and DATABASE_URL to the API's role"
+            )
         return self
+
+    @property
+    def owner_database_url(self) -> PostgresDsn:
+        return self.migration_database_url or self.database_url
 
     @property
     def is_production(self) -> bool:

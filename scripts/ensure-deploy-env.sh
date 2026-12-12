@@ -12,6 +12,8 @@ add() {
   fi
 }
 add DEPLOY_DB_PASSWORD "$(openssl rand -hex 24)"
+# The API's least-privilege database role (the owner password above is for migrations only).
+add DEPLOY_APP_DB_PASSWORD "$(openssl rand -hex 24)"
 add DEPLOY_SECRET_KEY "$(openssl rand -hex 32)"
 add DEPLOY_PII_KEY "$(openssl rand -base64 32)"
 add DEPLOY_BLIND_INDEX_KEY "$(openssl rand -base64 32)"

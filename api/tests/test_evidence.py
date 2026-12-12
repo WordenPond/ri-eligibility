@@ -15,7 +15,6 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from app.core.config import get_settings
 from app.db.base import Base
 from app.db.temporal import EvidenceBase, EvidenceSource, VerificationStatus, valid_range
 from app.db.temporal_ddl import bitemporal_ddl
@@ -25,6 +24,7 @@ from app.services.evidence import (
     Provenance,
     TemporalConflictError,
 )
+from tests.db_helpers import owner_url
 
 pytestmark = pytest.mark.db
 
@@ -49,7 +49,7 @@ PERSON = uuid.UUID("00000000-0000-4000-8000-000000000001")
 
 @pytest.fixture
 def session() -> Iterator[Session]:
-    url = str(get_settings().database_url).replace("postgresql://", "postgresql+psycopg://", 1)
+    url = owner_url()
     engine = create_engine(url)
     with engine.begin() as conn:
         conn.execute(text(f"DROP TABLE IF EXISTS {TABLE}"))

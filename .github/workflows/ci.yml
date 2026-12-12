@@ -47,7 +47,9 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://rie:rie_ci_only@localhost:5432/rie_test
+      # Tests run as the API's least-privilege role; the owner migrates and purges.
+      DATABASE_URL: postgresql://rie_api:rie_api_ci_only@localhost:5432/rie_test  # gitleaks:allow (CI-only)
+      MIGRATION_DATABASE_URL: postgresql://rie:rie_ci_only@localhost:5432/rie_test  # gitleaks:allow (CI-only)
       SECRET_KEY: ci-only-secret-key-not-used-anywhere-real-0123456789
       ENVIRONMENT: test
       # CI-only, deliberately non-secret keys. Tests override these with their own key ring.
@@ -74,6 +76,8 @@ jobs:
         run: mypy
       - name: Migrations round trip
         run: alembic upgrade head && alembic downgrade base && alembic upgrade head
+      - name: API database role
+        run: python -m app.db.roles
       - name: Tests
         # Coverage gate (branch, >=95%) is configured in api/pyproject.toml [tool.coverage].
         run: pytest --cov=app --cov-report=term-missing

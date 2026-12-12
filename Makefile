@@ -4,7 +4,9 @@
 
 COMPOSE := docker compose
 API := $(COMPOSE) exec -T api
-TEST_DB := postgresql://rie:rie_local_dev@db:5432/rie_test
+TEST_DB := postgresql://rie_api:rie_api_local_dev@db:5432/rie_test  # gitleaks:allow (dev-only)
+TEST_OWNER_DB := postgresql://rie:rie_local_dev@db:5432/rie_test  # gitleaks:allow (dev-only)
+TEST_ENV := DATABASE_URL=$(TEST_DB) MIGRATION_DATABASE_URL=$(TEST_OWNER_DB)
 NODE := docker run --rm -v $(CURDIR)/frontend:/app -w /app -u $(shell id -u):$(shell id -g) -e npm_config_cache=/tmp/.npm node:22-alpine
 
 # Local production-like deployment (docker-compose.deploy.yml)
@@ -33,7 +35,7 @@ logs:      ## Follow dev API logs
 	$(COMPOSE) logs -f api
 
 migrate:   ## Apply migrations to the dev database
-	$(API) sh -c "alembic upgrade head && python -m app.facts sync"
+	$(API) sh -c "alembic upgrade head && python -m app.db.roles && python -m app.facts sync"
 
 synthetic: ## Regenerate synthetic household fixtures
 	$(API) python -m app.synthetic --out tests/fixtures/synthetic/households.json
@@ -41,7 +43,7 @@ synthetic: ## Regenerate synthetic household fixtures
 # --- Quality gates (same as CI) --------------------------------------------------------
 
 test:      ## Backend tests + migration round trip + >=95% coverage gate
-	$(API) sh -c "DATABASE_URL=$(TEST_DB) alembic upgrade head && DATABASE_URL=$(TEST_DB) alembic downgrade base && DATABASE_URL=$(TEST_DB) alembic upgrade head && DATABASE_URL=$(TEST_DB) pytest --cov=app"
+	$(API) sh -c "export $(TEST_ENV) && alembic upgrade head && alembic downgrade base && alembic upgrade head && python -m app.db.roles && pytest --cov=app"
 
 lint:      ## Backend lint + format check
 	$(API) ruff check . && $(API) ruff format --check .
@@ -75,7 +77,7 @@ report-test: ## Tests for the progress-report generator (>=95% coverage)
 REPORT_DIR ?= reports/$(shell date +%Y-%m-%d)
 report:    ## Build executive, state, federal and technical progress reports into reports/<date>/
 	@mkdir -p reports
-	$(API) sh -c "mkdir -p .report && DATABASE_URL=$(TEST_DB) pytest -q --cov=app --cov-report=json:.report/coverage.json --junitxml=.report/junit.xml >/dev/null"
+	$(API) sh -c "mkdir -p .report && export $(TEST_ENV) && pytest -q --cov=app --cov-report=json:.report/coverage.json --junitxml=.report/junit.xml >/dev/null"
 	$(NODE) sh -c "npx vitest run --coverage --coverage.reporter=json-summary --coverage.reportsDirectory=.report/coverage --reporter=json --outputFile=.report/vitest.json >/dev/null"
 	@{ $(MAKE) -s audit >/dev/null 2>&1 && echo dependency_audit=pass || echo dependency_audit=fail; \
 	   $(MAKE) -s secrets-scan >/dev/null 2>&1 && echo secret_scan=pass || echo secret_scan=fail; } > reports/.scans
