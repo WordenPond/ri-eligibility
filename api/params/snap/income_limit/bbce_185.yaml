@@ -1,0 +1,11 @@
+description: >-
+  Rhode Island's gross monthly income ceiling, 185% of the poverty line, for categorical eligibility through a TANF-funded service (broad-based categorical eligibility, 7 CFR 273.2(j)(2)(ii)) for households with no elderly or disabled member. At or below it there is no gross income or resource test; the net income test still applies.
+unit: usd_per_month
+values:
+  - effective: 2026-10-01
+    value: {"1": 2461, "2": 3337, "3": 4212, "4": 5088, "5": 5964, "6": 6839, "7": 7715, "8": 8591, "9": 9468, "10": 10345, "11": 11222, "12": 12099, "13": 12976, "14": 13853, "15": 14730, "16": 15607, each_additional: 877}
+    citation:
+      source: "218-RICR-20-00-1 section 1.15(E)(1)(b), (e), Table IV (185%) and Table V (200%), eff. 10/1/26 (version effective 10/25/2026)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#33"

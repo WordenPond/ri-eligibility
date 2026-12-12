@@ -1,0 +1,12 @@
+description: >-
+  SNAP resource limits (7 CFR 273.8(b)): for a household with a member who is disabled or 60
+  or older, and for all others. Not applied to categorically eligible households.
+unit: usd
+values:
+  - effective: 2026-10-01
+    value: {elderly_or_disabled: 4750, general: 3000}
+    citation:
+      source: "218-RICR-20-00-1 section 1.5.5(B)(1) (version effective 10/25/2026)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#33"

@@ -1,0 +1,20 @@
+description: >-
+  Gross monthly income limit, 130% of the poverty line, by SNAP household size (7 CFR
+  273.9(a)(1)), for households with no elderly or disabled member that are not categorically
+  eligible; 48 states and DC, with the amount for each member over eight.
+unit: usd_per_month
+values:
+  - effective: 2025-10-01
+    value: {"1": 1696, "2": 2292, "3": 2888, "4": 3483, "5": 4079, "6": 4675, "7": 5271, "8": 5867, each_additional: 596}
+    citation:
+      source: "USDA FNS, SNAP FY2026 Income Eligibility Standards, Table 2 (130% of Federal Poverty Level)"
+      url: https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy26-incomeEligibilityStandards.pdf
+    provenance: llm-draft
+    change_ref: "#33"
+  - effective: 2026-10-01
+    value: {"1": 1729, "2": 2345, "3": 2960, "4": 3575, "5": 4191, "6": 4806, "7": 5421, "8": 6037, each_additional: 616}
+    citation:
+      source: "USDA FNS, SNAP FY2027 Income Eligibility Standards, Table 2 (130% of Federal Poverty Level); 218-RICR-20-00-1 section 1.15(E), Table I"
+      url: https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy27-incomeEligibilityStandards.pdf
+    provenance: llm-draft
+    change_ref: "#33"
