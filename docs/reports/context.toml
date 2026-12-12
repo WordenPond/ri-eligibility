@@ -60,14 +60,14 @@ built = [
   "Living arrangements incl. nursing facility and ICF/IID on residence records",
   "Spouse relationships for future spousal-impoverishment pairs",
 ]
-next = ["Disability and institutional evidence (#15)", "SSI-related methodology (#38)", "Spousal impoverishment and transfer of assets (#41)"]
+next = ["SSI-related methodology (#38)", "Spousal impoverishment and transfer of assets (#41)"]
 
 [[programs]]
 name = "Medicare Savings Programs and Part D Extra Help"
 phase = "Phase 5: Non-MAGI / MSP"
 status = "foundations"
 built = ["Medicare Beneficiary Identifier (MBI) validation and encrypted storage"]
-next = ["Medicare entitlement evidence (#15)", "MSP rules with RI disregards and LIS screening (#40)"]
+next = ["MSP rules with RI disregards and LIS screening (#40)"]
 
 # Control self-assessment. status: implemented | partial | planned | pending-source
 [[controls]]
@@ -90,9 +90,15 @@ evidence = "OIDC bearer tokens from the configured identity provider; seven role
 
 [[controls]]
 framework = "NIST SP 800-53 (Moderate)"
+control = "IA-2 / AC-11 / AC-12 Identification and authentication; session lock and termination"
+status = "partial"
+evidence = "Users sign in at an OIDC identity provider (authorization code with PKCE, no client secrets); the API accepts only signed, unexpired tokens for its own audience. Tokens are held in browser memory only; the app signs users out after 15 minutes idle and sign-out ends the provider session, verified in real Chromium and Firefox (#18). Phishing-resistant MFA and identity proofing are deployment requirements on the State's provider; the local Keycloak configures but does not enforce passkeys."
+
+[[controls]]
+framework = "NIST SP 800-53 (Moderate)"
 control = "AU-2/AU-3/AU-12 Audit events, content, generation"
 status = "partial"
-evidence = "Append-only, hash-chained, monthly-partitioned audit log (#19) records every evidence write, identifier search and decryption with actor, purpose of use, subjects and data classes, never values; operations fail closed without an audit context. Real user identities arrive with sign-in (#18); no API routes return personal data yet; external anchoring of the chain is #79."
+evidence = "Append-only, hash-chained, monthly-partitioned audit log (#19) records every evidence write, identifier search and decryption with actor, purpose of use, subjects and data classes, never values; operations fail closed without an audit context. Signed-in users are recorded by their identity-provider subject, never a name or email, with their purpose of use, and refused requests are audited (#18); no API routes return personal data yet; external anchoring of the chain is #79."
 
 [[controls]]
 framework = "NIST SP 800-53 (Moderate)"
@@ -213,7 +219,7 @@ mitigation = "Cloud-agnostic design; local production-image deployment with smok
 
 [[next]]
 horizon = "Next 30 days"
-items = ["Finish Phase 1: sign-in and roles (#18) and data isolation, including FTI (#20)"]
+items = ["Finish Phase 1: row-level data isolation, including FTI (#20)"]
 
 [[next]]
 horizon = "Next 60 days"
