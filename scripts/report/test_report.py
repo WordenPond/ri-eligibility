@@ -10,6 +10,11 @@ import pytest
 import report
 
 CONTEXT = report.ROOT / "docs/reports/context.toml"
+
+
+def _mutation_totals() -> str:
+    rows = tomllib.loads(CONTEXT.read_text())["mutation"]
+    return f"{sum(r['caught'] for r in rows)} of {sum(r['total'] for r in rows)}"
 NOW = "2026-12-11T12:00:00+00:00"
 
 
@@ -182,7 +187,7 @@ def test_executive_summary(inputs: dict[str, Path]) -> None:
     assert "**Current phase:** Phase 1: People core" in text
     assert "247" in text and "246 of 247 backend tests passing" in text
     assert "16 of 16 frontend tests passing" in text
-    assert "51 of 51 deliberate code-breaks caught" in text  # from context.toml
+    assert f"{_mutation_totals()} deliberate code-breaks caught" in text  # from context.toml
     assert "local deployment smoke checks: 13 passed." in text
     assert "| Phase 0: Foundation |" in text and "| Complete |" in text
     assert "██████████ 4 of 4" in text and "█████░░░░░ 2 of 4" in text
@@ -204,7 +209,7 @@ def test_executive_handles_quiet_periods_and_missing_data(inputs: dict[str, Path
     text = _build(inputs)["executive"]
     assert "- No changes merged in this period." in text
     assert "backend tests" not in text
-    assert "51 of 51 deliberate code-breaks caught by tests." in text
+    assert f"{_mutation_totals()} deliberate code-breaks caught by tests." in text
 
 
 # -- state -----------------------------------------------------------------------------------
