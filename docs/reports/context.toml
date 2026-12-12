@@ -322,7 +322,7 @@ caught = 15
 total = 15
 
 [[mutation]]
-pr = 0
+pr = 91
 area = "Golden case runner and rule property tests"
 caught = 18
 total = 18
