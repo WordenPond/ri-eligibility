@@ -284,3 +284,9 @@ pr = 82
 area = "Browser sign-in"
 caught = 17
 total = 17
+
+[[mutation]]
+pr = 83
+area = "Database role separation"
+caught = 14
+total = 14
