@@ -1,5 +1,6 @@
 """ORM models. Import every model module here so Alembic sees the full metadata."""
 
+from app.models.audit import AuditEvent
 from app.models.facts import FactTypeRecord, PersonFact
 from app.models.financial import (
     Employment,
@@ -54,6 +55,7 @@ from app.models.status import (
 __all__ = [
     "INVERSE",
     "Address",
+    "AuditEvent",
     "DisabilityFact",
     "Employment",
     "Expense",

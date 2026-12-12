@@ -13,8 +13,10 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.audit import AuditAction
 from app.core.crypto import FieldCipher
 from app.core.logging import get_logger
 from app.db.temporal import EvidenceBase, EvidenceSource
@@ -35,6 +37,7 @@ from app.models.financial import (
     ResourceType,
     ResourceValuation,
 )
+from app.services.audit import classes_of, default_audit_log
 from app.services.evidence import EvidenceRepository, Provenance
 
 log = get_logger(__name__)
@@ -363,9 +366,22 @@ class FinancialEvidence:
         return owned
 
     def reveal_account_number(self, valuation: ResourceValuation) -> str | None:
-        """Decrypt an account number: the only path to plaintext (to be audited, #19)."""
+        """Decrypt an account number: the only path to plaintext, and always audited."""
         if valuation.account_number_ciphertext is None:
             return None
+        owners = self.session.scalars(
+            select(ResourceOwnership.person_id)
+            .where(ResourceOwnership.resource_id == valuation.resource_id)
+            .distinct()
+        ).all()
+        default_audit_log().record(
+            AuditAction.REVEAL,
+            "resource_valuation",
+            [valuation.id],
+            subject_person_ids=owners,
+            data_classes=classes_of(self.session, valuation),
+            fields=["account_number"],
+        )
         return self.cipher.decrypt(
             valuation.account_number_ciphertext, account_context(valuation.resource_id)
         )

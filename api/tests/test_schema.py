@@ -1,5 +1,6 @@
 """The migrated schema matches the ORM models (catches migrations drifting from models)."""
 
+import re
 from typing import Any
 
 import pytest
@@ -14,9 +15,17 @@ from app.db.base import Base
 pytestmark = pytest.mark.db
 
 
+AUDIT_PARTITION = re.compile(r"^audit_event_y\d{4}m\d{2}$")
+
+
 def _include(obj: Any, name: str | None, type_: str, reflected: bool, compare_to: Any) -> bool:
     if type_ == "table" and name is not None and name.startswith("zz_test_"):
         return False  # test-only tables
+    # Monthly audit partitions (and their copies of the parent's indexes) are made at runtime.
+    if type_ == "table" and name is not None and AUDIT_PARTITION.match(name):
+        return False
+    if type_ == "index" and AUDIT_PARTITION.match(obj.table.name):
+        return False
     # GiST indexes on valid_period come from bitemporal_ddl(), not the models.
     return not (type_ == "index" and name is not None and name.endswith("_valid_period"))
 

@@ -38,6 +38,7 @@ All facts are **bitemporal and append-only**. Read [docs/architecture/bitemporal
 - New kinds of fact: prefer a registered fact type stored in `person_fact` ([docs/architecture/fact-types.md](docs/architecture/fact-types.md)). Every field needs `classified(DataClass…)`. Never edit a registered version; add the next one.
 - Employment, income, expenses and resources go through `FinancialEvidence` ([docs/architecture/financial-evidence.md](docs/architecture/financial-evidence.md)). Store gross, as-reported amounts only; what counts for each program is a rule, never a column.
 - Immigration, disability, Medicare, other coverage and institutional stays go through `StatusEvidence` ([docs/architecture/status-evidence.md](docs/architecture/status-evidence.md)). Never store a derived eligibility flag such as "qualified non-citizen"; store the facts the rule needs.
+- **Audit** ([docs/architecture/audit-log.md](docs/architecture/audit-log.md)): evidence writes, identifier searches and every `reveal_*` are recorded automatically, and they fail closed without an `AuditContext`. Batch jobs and CLIs wrap work in `acting_as(...)`. Every route that returns personal data must call `AuditLog.record_disclosure`. Never put a value in an audit event.
 - Local and dev keys are deliberately fake and marked `gitleaks:allow`. Real keys never go in the repo.
 
 ## Domain glossary (quick)

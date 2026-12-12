@@ -30,9 +30,17 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (register every model for db_session cleanup)
+from app.core.audit import ActorType, AuditContext, Purpose, acting_as
 from app.core.config import get_settings
 from app.db.base import Base
 from app.main import create_app
+
+
+@pytest.fixture(autouse=True)
+def audit_actor() -> Iterator[AuditContext]:
+    """Audited operations fail closed, so tests act as a clearly-labeled test actor."""
+    with acting_as(AuditContext("test-suite", ActorType.SYSTEM, Purpose.TESTING)) as ctx:
+        yield ctx
 
 
 @pytest.fixture

@@ -137,6 +137,7 @@ class DisabilitySource(StrEnum):
 class DisabilityFact(AttributesMixin, EvidenceBase):
     """A disability or blindness finding and who made it."""
 
+    audit_data_classes = frozenset({"phi"})
     __tablename__ = "disability"
 
     person_id: Mapped[uuid.UUID] = _person_fk()
@@ -185,6 +186,7 @@ class MedicareEntitlement(AttributesMixin, EvidenceBase):
     The MBI is a person identifier (``person_identifier``, type ``mbi``), not stored here.
     """
 
+    audit_data_classes = frozenset({"phi"})
     __tablename__ = "medicare_entitlement"
 
     person_id: Mapped[uuid.UUID] = _person_fk()
@@ -235,6 +237,7 @@ EMPLOYMENT_COVERAGE_TYPES = frozenset(
 class OtherCoverage(AttributesMixin, EvidenceBase):
     """Health coverage other than Medicaid/Medicare: third-party liability and MEC checks."""
 
+    audit_data_classes = frozenset({"phi"})
     __tablename__ = "other_coverage"
 
     person_id: Mapped[uuid.UUID] = _person_fk()

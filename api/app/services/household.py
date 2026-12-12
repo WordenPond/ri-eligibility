@@ -16,6 +16,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.audit import AuditAction
 from app.core.logging import get_logger
 from app.models.household import (
     INVERSE,
@@ -35,6 +36,7 @@ from app.models.household import (
     TaxFilingIntent,
     category_of,
 )
+from app.services.audit import audit_rows
 from app.services.evidence import EvidenceRepository, Provenance
 
 log = get_logger(__name__)
@@ -251,6 +253,7 @@ class HouseholdGraph:
         )
         self.session.add(row)
         self.session.flush()
+        audit_rows(self.session, AuditAction.CREATE, [row])
         return row
 
     def set_residence(

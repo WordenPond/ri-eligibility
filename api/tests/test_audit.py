@@ -1,0 +1,418 @@
+"""Audit log: fail-closed context, what gets recorded, hash chain, immutability, partitions."""
+
+import uuid
+from collections.abc import Iterator
+from datetime import date
+from decimal import Decimal
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select, text
+from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core import audit as core_audit
+from app.core.audit import (
+    ActorType,
+    AuditAction,
+    AuditContext,
+    AuditContextError,
+    Outcome,
+    Purpose,
+    acting_as,
+    current_context,
+)
+from app.core.crypto import FieldCipher, StaticKeyProvider
+from app.db.temporal import EvidenceSource
+from app.facts import REGISTRY
+from app.main import create_app
+from app.models.audit import AuditEvent
+from app.models.financial import Frequency, IncomeType, ResourceType
+from app.models.person import IdentifierType, SexAtBirth
+from app.models.status import (
+    CoverageType,
+    DisabilitySource,
+    DisabilityType,
+    ImmigrationDocumentType,
+    ImmigrationStatus,
+)
+from app.services.audit import AuditLog, default_audit_log
+from app.services.evidence import Provenance
+from app.services.facts import PersonFactService, sync_registry
+from app.services.financial import FinancialEvidence
+from app.services.household import AddressIn, HouseholdGraph
+from app.services.person import DemographicsIn, NameIn, PersonService
+from app.services.status import StatusEvidence
+
+pytestmark = pytest.mark.db
+
+SELF = Provenance(source=EvidenceSource.SELF_ATTESTED)
+IRS = Provenance(source=EvidenceSource.FDSH_IRS)
+START = date(2026, 1, 1)
+# Synthetic SSN (area 900, group 01-49) and synthetic document/account numbers.
+SSN = "900-01-0001"
+WORKER = AuditContext("worker-0001", ActorType.USER, Purpose.CASE_MANAGEMENT)
+
+
+def _events(db: Session) -> list[AuditEvent]:
+    db.expire_all()
+    return list(db.scalars(select(AuditEvent).order_by(AuditEvent.seq)))
+
+
+def _person(db: Session) -> uuid.UUID:
+    svc = PersonService(db)
+    person = svc.create_person(
+        SELF,
+        START,
+        NameIn(given_name="Synthetic", family_name="Person"),
+        DemographicsIn(date_of_birth=date(1980, 1, 1), sex_at_birth=SexAtBirth.FEMALE),
+    )
+    db.commit()
+    return person.id
+
+
+@pytest.fixture
+def no_context() -> Iterator[None]:
+    token = core_audit._context.set(None)
+    yield
+    core_audit._context.reset(token)
+
+
+# -- context -------------------------------------------------------------------------------
+
+
+def test_audited_operations_fail_closed_without_context(
+    db_session: Session, no_context: None
+) -> None:
+    with pytest.raises(AuditContextError, match="no audit context"):
+        current_context()
+    with pytest.raises(AuditContextError, match="no audit context"):
+        _person(db_session)
+    db_session.rollback()
+    assert _events(db_session) == []
+
+
+def test_context_validation(monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(AuditContextError, match="needs an actor"):
+        AuditContext("  ", ActorType.USER, Purpose.CASE_MANAGEMENT)
+    with pytest.raises(AuditContextError, match="needs a reason"):
+        AuditContext("w", ActorType.USER, Purpose.BREAK_THE_GLASS, reason=" ")
+    assert AuditContext("w", ActorType.USER, Purpose.BREAK_THE_GLASS, reason="on call").reason
+    monkeypatch.setattr(core_audit, "get_settings", lambda: SimpleNamespace(is_production=True))
+    with pytest.raises(AuditContextError, match="not allowed in production"):
+        AuditContext("w", ActorType.SYSTEM, Purpose.TESTING)
+    assert AuditContext("w", ActorType.USER, Purpose.APPEAL).purpose is Purpose.APPEAL
+
+
+def test_acting_as_nests_and_restores(audit_actor: AuditContext) -> None:
+    with acting_as(WORKER):
+        assert current_context() is WORKER
+    assert current_context() is audit_actor
+
+
+# -- what is recorded ----------------------------------------------------------------------
+
+
+def test_writes_record_who_what_and_whose(db_session: Session) -> None:
+    with acting_as(WORKER):
+        person_id = _person(db_session)
+    events = _events(db_session)
+    assert [(e.action, e.resource_type) for e in events] == [
+        (AuditAction.CREATE, "person_name"),
+        (AuditAction.CREATE, "person_demographic"),
+        (AuditAction.CREATE, "person"),
+    ]
+    for e in events:
+        assert e.actor_id == "worker-0001" and e.actor_type is ActorType.USER
+        assert e.purpose is Purpose.CASE_MANAGEMENT and e.outcome is Outcome.SUCCESS
+        assert e.subject_person_ids == [person_id]
+        assert e.data_classes == ["pii"] and len(e.resource_ids) == 1
+    # Never a value: no names or dates anywhere in the events.
+    blob = repr([(e.fields, e.resource_type, e.reason) for e in events])
+    assert "Synthetic" not in blob and "1980" not in blob
+
+
+def test_corrections_changes_and_retractions(db_session: Session) -> None:
+    person_id = _person(db_session)
+    svc = PersonService(db_session)
+    (name,) = svc.names.as_of(START, person_id=person_id)
+    seq_before = _events(db_session)[-1].seq
+    fixed = svc.names.correct(name.fact_id, SELF, family_name="Persona")
+    db_session.commit()
+    changed = svc.names.change(fixed.lineage_id, date(2026, 6, 1), SELF, family_name="Other")
+    db_session.commit()
+    svc.names.retract(changed.fact_id)
+    db_session.commit()
+    events = [e for e in _events(db_session) if e.seq > seq_before]
+    assert [e.action for e in events] == [
+        AuditAction.UPDATE,
+        AuditAction.UPDATE,
+        AuditAction.DELETE,
+    ]
+    assert events[0].resource_ids == [fixed.id]
+    assert set(events[1].resource_ids) == {changed.id} | {
+        r.id for r in svc.names.history(fixed.fact_id) if r.valid_period.upper
+    }
+    assert events[2].resource_ids == [changed.id]
+
+
+def test_identifier_search_and_reveal(db_session: Session) -> None:
+    person_id = _person(db_session)
+    svc = PersonService(db_session)
+    ident = svc.add_identifier(person_id, IdentifierType.SSN, SSN, SELF, START)
+    db_session.commit()
+    seq_before = _events(db_session)[-1].seq
+    with acting_as(WORKER):
+        assert [p.id for p in svc.find_people_by_identifier(IdentifierType.SSN, SSN)] == [person_id]
+        assert svc.find_people_by_identifier(IdentifierType.SSN, "900-01-0002") == []
+        assert svc.reveal_identifier(ident) == "900010001"
+    search, empty, reveal = [e for e in _events(db_session) if e.seq > seq_before]
+    assert (search.action, search.resource_ids, search.subject_person_ids) == (
+        AuditAction.SEARCH,
+        [ident.id],
+        [person_id],
+    )
+    assert search.fields == ["value:ssn"]
+    assert (empty.action, empty.resource_ids, empty.subject_person_ids) == (
+        AuditAction.SEARCH,
+        [],
+        [],
+    )
+    assert (reveal.action, reveal.resource_ids, reveal.fields) == (
+        AuditAction.REVEAL,
+        [ident.id],
+        ["value"],
+    )
+    for e in (search, empty, reveal):
+        assert "900" not in repr((e.fields, e.resource_type))
+
+
+def test_key_rotation_is_an_update_not_a_reveal(db_session: Session) -> None:
+    keys = {"t-old": b"o" * 32, "t2": b"n" * 32}
+    old = PersonService(db_session, FieldCipher(StaticKeyProvider(keys, "t-old", b"i" * 32)))
+    new = PersonService(db_session, FieldCipher(StaticKeyProvider(keys, "t2", b"i" * 32)))
+    person_id = _person(db_session)
+    ident = old.add_identifier(person_id, IdentifierType.SSN, SSN, SELF, START)
+    db_session.commit()
+    seq_before = _events(db_session)[-1].seq
+    rotated = new.rotate_identifier(ident)
+    db_session.commit()
+    assert rotated is not None
+    events = [e for e in _events(db_session) if e.seq > seq_before]
+    assert [(e.action, e.resource_ids) for e in events] == [(AuditAction.UPDATE, [rotated.id])]
+
+
+def test_data_classes_follow_source_table_and_fact_type(db_session: Session) -> None:
+    person_id = _person(db_session)
+    sync_registry(db_session, REGISTRY)
+    db_session.commit()
+    seq_before = _events(db_session)[-1].seq
+    fin = FinancialEvidence(db_session)
+    fin.record_income(person_id, IncomeType.INTEREST, Decimal("5"), Frequency.ANNUALLY, IRS, START)
+    StatusEvidence(db_session).record_disability(
+        person_id, DisabilityType.DISABLED, DisabilitySource.SSA, SELF, START
+    )
+    PersonFactService(db_session).record(
+        person_id, "pregnancy", {"expected_due_date": "2026-09-01"}, SELF, START
+    )
+    db_session.commit()
+    classes = {e.resource_type: e.data_classes for e in _events(db_session) if e.seq > seq_before}
+    assert classes["income"] == ["pii", "fti"]
+    assert classes["disability"] == ["phi"]
+    pregnancy = REGISTRY.get("pregnancy")
+    assert classes["person_fact"] == sorted(
+        {"pii", *pregnancy.field_classes.values()},
+        key=["public", "pii", "phi", "ssa", "fti", "42cfr2"].index,
+    )
+
+
+def test_encrypted_field_reveals_name_their_subjects(db_session: Session) -> None:
+    a = _person(db_session)
+    b = _person(db_session)
+    fin = FinancialEvidence(db_session)
+    status = StatusEvidence(db_session)
+    acct = fin.create_resource(
+        ResourceType.SAVINGS,
+        Decimal("10"),
+        {a: Decimal("0.5"), b: Decimal("0.5")},
+        SELF,
+        START,
+        account_number="0000-0000-1234",
+    )
+    imm = status.record_immigration_status(
+        a,
+        ImmigrationStatus.PAROLEE,
+        SELF,
+        START,
+        document_type=ImmigrationDocumentType.I_94,
+        document_number="000-000-001",
+    )
+    cov = status.record_other_coverage(
+        a, CoverageType.MARKETPLACE, "Synthetic Plan", SELF, START, policy_number="SYN-0001"
+    )
+    db_session.commit()
+    seq_before = _events(db_session)[-1].seq
+    valuation = fin.valuation(acct.id, START)
+    assert valuation is not None
+    fin.reveal_account_number(valuation)
+    status.reveal_document_number(imm)
+    status.reveal_policy_number(cov)
+    reveals = [e for e in _events(db_session) if e.seq > seq_before]
+    assert [(e.action, e.resource_type, e.fields) for e in reveals] == [
+        (AuditAction.REVEAL, "resource_valuation", ["account_number"]),
+        (AuditAction.REVEAL, "immigration_status", ["document_number"]),
+        (AuditAction.REVEAL, "other_coverage", ["policy_number"]),
+    ]
+    assert set(reveals[0].subject_person_ids) == {a, b}
+    assert reveals[2].data_classes == ["phi"]
+
+
+def test_disclosures_group_by_table_and_history_is_per_person(db_session: Session) -> None:
+    a = _person(db_session)
+    b = _person(db_session)
+    graph = HouseholdGraph(db_session)
+    home = graph.address(
+        AddressIn(line1="1 Synthetic Way", city="Providence", state="RI", zip5="02903")
+    )
+    db_session.commit()
+    svc = PersonService(db_session)
+    names = [*svc.names.as_of(START, person_id=a), *svc.names.as_of(START, person_id=b)]
+    log = default_audit_log()
+    with acting_as(WORKER):
+        seqs = log.record_disclosure(db_session, [*names, home], fields=["given", "family"])
+    assert len(seqs) == 2
+    by_seq = {e.seq: e for e in _events(db_session)}
+    name_event, address_event = by_seq[seqs[0]], by_seq[seqs[1]]
+    assert name_event.action is AuditAction.READ and name_event.resource_type == "person_name"
+    assert set(name_event.subject_person_ids) == {a, b}
+    assert (address_event.resource_type, address_event.subject_person_ids) == ("address", [])
+    history = log.access_history(a)
+    assert history[0].seq == seqs[0]
+    assert [e.seq for e in history] == sorted((e.seq for e in history), reverse=True)
+    assert all(a in e.subject_person_ids for e in history)
+    assert all(b not in e.subject_person_ids or a in e.subject_person_ids for e in history)
+
+
+def test_request_id_and_client_ip_come_from_the_request(db_session: Session) -> None:
+    app = create_app()
+
+    def audited() -> dict[str, int]:
+        with acting_as(WORKER):
+            return {"seq": default_audit_log().record(AuditAction.READ, "zz_test", [])}
+
+    app.add_api_route("/zz-audited", audited)
+    response = TestClient(app).get("/zz-audited")
+    event = db_session.get(
+        AuditEvent, (response.json()["seq"], _events(db_session)[-1].occurred_at)
+    )
+    assert event is not None
+    assert event.request_id == response.headers["x-request-id"]
+    assert event.client_ip is None  # the test client's host is not an IP address
+    response = TestClient(app, client=("203.0.113.7", 50000)).get("/zz-audited")
+    last = _events(db_session)[-1]
+    assert (last.seq, str(last.client_ip)) == (response.json()["seq"], "203.0.113.7")
+
+
+# -- integrity -----------------------------------------------------------------------------
+
+
+def test_hash_chain_detects_edits_and_removals(db_session: Session) -> None:
+    log = AuditLog()
+    for _ in range(4):
+        log.record(AuditAction.READ, "zz_test", [uuid.uuid4()])
+    assert log.verify() == []
+    seqs = [e.seq for e in _events(db_session)]
+    first, second, third = seqs[0], seqs[1], seqs[2]
+    # Simulate someone with superuser access bypassing the guards.
+    db_session.execute(text("SET LOCAL session_replication_role = replica"))
+    db_session.execute(
+        text("UPDATE audit_event SET actor_id = 'someone-else' WHERE seq = :s"), {"s": second}
+    )
+    db_session.execute(text("DELETE FROM audit_event WHERE seq = :s"), {"s": third})
+    db_session.commit()
+    problems = {(p.seq, p.problem) for p in log.verify()}
+    assert problems == {(second, "content changed"), (seqs[3], "broken link")}
+    # Retention drops the oldest rows: the new first row's link is not checked.
+    db_session.execute(text("SET LOCAL session_replication_role = replica"))
+    db_session.execute(
+        text("DELETE FROM audit_event WHERE seq IN (:a, :b)"), {"a": first, "b": second}
+    )
+    db_session.commit()
+    assert log.verify() == []
+
+
+def test_chain_links_each_row_to_the_one_before(db_session: Session) -> None:
+    log = AuditLog()
+    log.record(AuditAction.READ, "zz_test", [])
+    log.record(AuditAction.READ, "zz_test", [])
+    one, two = _events(db_session)[-2:]
+    assert two.seq > one.seq and two.prev_hash == one.hash and len(two.hash) == 32
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "UPDATE audit_event SET actor_id = 'x'",
+        "DELETE FROM audit_event",
+        "TRUNCATE audit_event",
+        "TRUNCATE {partition}",
+    ],
+)
+def test_audit_rows_are_immutable(db_session: Session, sql: str) -> None:
+    AuditLog().record(AuditAction.READ, "zz_test", [])
+    partition = db_session.execute(
+        text("SELECT rie_audit_ensure_partition(current_date)")
+    ).scalar_one()
+    db_session.commit()
+    with pytest.raises(DBAPIError, match="immutable"):
+        db_session.execute(text(sql.format(partition=partition)))
+    db_session.rollback()
+
+
+def test_break_the_glass_needs_a_reason_in_the_database(db_session: Session) -> None:
+    AuditLog().record(AuditAction.READ, "zz_test", [])
+    row = _events(db_session)[-1]
+    with pytest.raises(IntegrityError, match="break_the_glass_reason"):
+        db_session.execute(
+            text(
+                "INSERT INTO audit_event (occurred_at, event_id, actor_id, actor_type, action, "
+                "purpose, resource_type, resource_ids, subject_person_ids, data_classes, "
+                "fields, outcome) VALUES (:t, gen_random_uuid(), 'w', 'user', 'read', "
+                "'break_the_glass', 'x', '{}', '{}', '{}', '{}', 'success')"
+            ),
+            {"t": row.occurred_at},
+        )
+    db_session.rollback()
+
+
+def test_partitions_are_created_once_per_month(db_session: Session) -> None:
+    name = db_session.execute(
+        text("SELECT rie_audit_ensure_partition(DATE '2030-01-15')")
+    ).scalar_one()
+    again = db_session.execute(
+        text("SELECT rie_audit_ensure_partition(DATE '2030-01-31')")
+    ).scalar_one()
+    bounds = db_session.execute(
+        text("SELECT pg_get_expr(relpartbound, oid) FROM pg_class WHERE relname = :n"),
+        {"n": name},
+    ).scalar_one()
+    db_session.execute(text(f"DROP TABLE {name}"))  # retention removes whole partitions
+    db_session.commit()
+    assert name == again == "audit_event_y2030m01"
+    assert "2030-01-01 00:00:00+00" in bounds and "2030-02-01 00:00:00+00" in bounds
+
+
+def test_the_reporter_is_not_a_subject(db_session: Session) -> None:
+    """A parent reporting their child's name is recorded as the reporter, not the subject."""
+    child = _person(db_session)
+    parent = _person(db_session)
+    svc = PersonService(db_session)
+    (name,) = svc.names.as_of(START, person_id=child)
+    reported = Provenance(source=EvidenceSource.SELF_ATTESTED, reported_by_person_id=parent)
+    fixed = svc.names.correct(name.fact_id, reported, given_name="Synthetica")
+    db_session.commit()
+    event = _events(db_session)[-1]
+    assert (event.action, event.resource_ids) == (AuditAction.UPDATE, [fixed.id])
+    assert fixed.reported_by_person_id == parent
+    assert event.subject_person_ids == [child]

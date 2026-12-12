@@ -13,6 +13,7 @@ from typing import Any, cast
 
 from sqlalchemy.orm import Session
 
+from app.core.audit import AuditAction
 from app.core.crypto import FieldCipher
 from app.core.logging import get_logger
 from app.facts import REGISTRY, FactTypeRegistry
@@ -34,6 +35,7 @@ from app.models.status import (
     MedicarePart,
     OtherCoverage,
 )
+from app.services.audit import audit_rows
 from app.services.evidence import EvidenceRepository, Provenance
 
 log = get_logger(__name__)
@@ -180,9 +182,10 @@ class StatusEvidence:
         return rows[0] if rows else None
 
     def reveal_document_number(self, row: ImmigrationStatusFact) -> str | None:
-        """Decrypt an immigration document number: the only path to plaintext (#19 audits)."""
+        """Decrypt an immigration document number: the only path to plaintext, audited."""
         if row.document_number_ciphertext is None:
             return None
+        audit_rows(self.session, AuditAction.REVEAL, [row], fields=["document_number"])
         return self.cipher.decrypt(row.document_number_ciphertext, document_context(row.lineage_id))
 
     # -- disability ---------------------------------------------------------------------
@@ -332,9 +335,10 @@ class StatusEvidence:
         return self.coverage.as_of(on, known_at, person_id=person_id)
 
     def reveal_policy_number(self, row: OtherCoverage) -> str | None:
-        """Decrypt a policy number: the only path to plaintext (#19 audits)."""
+        """Decrypt a policy number: the only path to plaintext, audited."""
         if row.policy_number_ciphertext is None:
             return None
+        audit_rows(self.session, AuditAction.REVEAL, [row], fields=["policy_number"])
         return self.cipher.decrypt(row.policy_number_ciphertext, policy_context(row.lineage_id))
 
     # -- institutional stays ------------------------------------------------------------
