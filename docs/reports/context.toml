@@ -381,3 +381,9 @@ pr = 106
 area = "SNAP citizenship and immigration status (P.L. 119-21 s.10108, 8 U.S.C. 1612(a)(2)) and student rule (7 CFR 273.5)"
 caught = 34
 total = 34
+
+[[mutation]]
+pr = 107
+area = "SNAP allotment, minimum benefit and initial-month proration (7 CFR 273.10; RICR 1.15.1)"
+caught = 17
+total = 17
