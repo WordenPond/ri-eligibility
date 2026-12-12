@@ -18,6 +18,7 @@ build/
 node_modules/
 dist/
 coverage/
+!api/params/**/coverage/
 playwright-report/
 test-results/
 
