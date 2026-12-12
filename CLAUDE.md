@@ -37,6 +37,7 @@ All facts are **bitemporal and append-only**. Read [docs/architecture/bitemporal
 - Relationships, residence, living and meal groups, and tax facts go through `HouseholdGraph` ([docs/architecture/household-graph.md](docs/architecture/household-graph.md)). Program households are always derived from them, never stored.
 - New kinds of fact: prefer a registered fact type stored in `person_fact` ([docs/architecture/fact-types.md](docs/architecture/fact-types.md)). Every field needs `classified(DataClass…)`. Never edit a registered version; add the next one.
 - Employment, income, expenses and resources go through `FinancialEvidence` ([docs/architecture/financial-evidence.md](docs/architecture/financial-evidence.md)). Store gross, as-reported amounts only; what counts for each program is a rule, never a column.
+- Immigration, disability, Medicare, other coverage and institutional stays go through `StatusEvidence` ([docs/architecture/status-evidence.md](docs/architecture/status-evidence.md)). Never store a derived eligibility flag such as "qualified non-citizen"; store the facts the rule needs.
 - Local and dev keys are deliberately fake and marked `gitleaks:allow`. Real keys never go in the repo.
 
 ## Domain glossary (quick)
