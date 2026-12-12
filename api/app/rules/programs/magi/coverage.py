@@ -18,6 +18,7 @@ from app.params import Citation
 from app.rules import Criterion, InputUse, Outcome, Program, RelevantDate, RuleContext, rule
 from app.rules.programs.magi.household import FamilyGraph, Options
 from app.rules.programs.magi.income import HouseholdIncomeFacts, magi_household_income
+from app.rules.programs.magi.tax_household import magi_tax_household_income
 
 RICR = "https://rules.sos.ri.gov/regulations/part/210-30-00-1"
 
@@ -137,15 +138,26 @@ def magi_coverage_group(ctx: RuleContext, facts: CoverageFacts) -> Criterion:
     possible = [g for g in GROUPS if fits[g].outcome is not Outcome.FAIL]
     highest = max((standards.number(g) for g in possible), default=None)
     groups: dict[str, Criterion] = {}
+    tests: dict[str, Criterion] = {}
     for g in GROUPS:
         ratio = standards.number(g) + (disregard if standards.number(g) == highest else 0)
         limit = ctx.derive(f"{g}_income_limit", lambda a, r=ratio: a * r / 12, annual)
-        test = ctx.compare(total, "<=", limit, label=f"Income at or below {ratio * 100:g}% FPL")
-        groups[g] = ctx.all_of(LABELS[g], fits[g], test)
+        test = ctx.compare(
+            total, "<=", limit, label=f"Income at or below {(ratio * 100).normalize():f}% FPL"
+        )
+        groups[g], tests[g] = ctx.all_of(LABELS[g], fits[g], test), test
+    # 435.603(i): financially ineligible in every group the person could be in, so try the
+    # income of their tax family (26 CFR 1.36B-1(e)); below 100% FPL, it decides instead.
+    fallback = None
+    if possible and all(tests[g].outcome is Outcome.FAIL for g in possible):
+        fallback = ctx.apply(magi_tax_household_income, facts.income)
+        if fallback.outcome is not Outcome.FAIL:
+            groups = {g: ctx.all_of(LABELS[g], fits[g], fallback) for g in GROUPS}
     reason = NO_GROUP if not possible else INCOME_OVER
     decided = ctx.any_of("In a MAGI coverage group", *groups.values(), reason_fail=reason)
     if decided.outcome is Outcome.FAIL:
-        return ctx.all_of("MAGI coverage group", income, decided)
+        considered = () if fallback is None else (fallback,)
+        return ctx.all_of("MAGI coverage group", income, decided, *considered)
 
     # Placed in the first group that qualifies, unless an earlier group is still undecided.
     first = next(g for g in GROUPS if groups[g].outcome is not Outcome.FAIL)  # one did not fail
@@ -160,8 +172,9 @@ def magi_coverage_group(ctx: RuleContext, facts: CoverageFacts) -> Criterion:
     ]
     if placed is not None:
         standard = standards.number(placed)
-        over = Decimal(total.value) * 12 > Decimal(annual.value) * standard
+        over = fallback is None and Decimal(total.value) * 12 > Decimal(annual.value) * standard
         values.append(ctx.derive("disregard_applied", lambda *_: over, *sources))
+    values.append(ctx.derive("tax_family_fallback", lambda *_: fallback is not None, *sources))
     if placed == "child":
         months = ctx.parameter("magi.coverage.child_continuous_eligibility_months").number()
         values.append(ctx.derive("continuous_eligibility_months", lambda *_: int(months), *sources))
