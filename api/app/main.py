@@ -3,10 +3,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.core.auth import TokenVerifier, jwks_resolver
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestContextMiddleware
-from app.routes import health
+from app.routes import audit, health, me
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -30,8 +31,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_origins=settings.cors_origins,
             allow_credentials=True,
             allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-            allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+            allow_headers=[
+                "Authorization",
+                "Content-Type",
+                "X-Request-ID",
+                "X-Purpose-Of-Use",
+                "X-Access-Reason",
+            ],
         )
+    app.state.token_verifier = TokenVerifier(
+        settings.oidc_issuer, settings.oidc_audience, jwks_resolver(settings.oidc_jwks_url)
+    )
     app.include_router(health.router)
+    app.include_router(me.router)
+    app.include_router(audit.router)
     get_logger(__name__).info("app_started", environment=settings.environment.value)
     return app

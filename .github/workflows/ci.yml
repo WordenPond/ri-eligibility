@@ -54,6 +54,9 @@ jobs:
       PII_KEYS: '{"ci1":"Y2ktb25seS1waWkta2V5LW5vdC1zZWNyZXQtMDAwMDE="}'  # gitleaks:allow (CI-only)
       PII_ACTIVE_KEY_ID: ci1
       BLIND_INDEX_KEY: Y2ktb25seS1ibGluZC1pbmRleC1ub3Qtc2VjcmV0ISE=  # gitleaks:allow (CI-only)
+      # Never fetched: tests verify tokens with their own key.
+      OIDC_ISSUER: https://idp.test.invalid/realms/ri-eligibility
+      OIDC_JWKS_URL: https://idp.test.invalid/realms/ri-eligibility/certs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

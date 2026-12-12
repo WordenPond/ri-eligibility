@@ -23,7 +23,7 @@ Scope is the full E&E lifecycle: intake/application → verification → determi
 3. **People-centric model.** Person, Relationship and Evidence are the source of truth. Program households/units (MAGI, tax, SNAP, LTSS spousal) are **derived** by rules — never hand-maintained tables that duplicate people.
 4. **Time-aware data.** Facts are effective-dated; changes are recorded, not overwritten. Determinations are immutable and store the rule version + input snapshot + explanation trace.
 5. **Never log PII.** Log identifiers (internal UUIDs), never names, SSNs, DOBs, incomes, or addresses.
-6. **Authorization on every endpoint**, least privilege, and audit every read of PII.
+6. **Authorization on every endpoint**, least privilege, and audit every read of PII. Every route takes `Depends(authorize(Permission.X))` (a test enforces it); roles and permissions live in `app/core/auth.py`. See [docs/architecture/authentication.md](docs/architecture/authentication.md).
 7. **Migrations** via Alembic only; never destroy data; reviewable and reversible.
 8. **No TODO/FIXME comments** — open a GitHub issue and reference it (`# See #123`).
 
@@ -54,8 +54,8 @@ All facts are **bitemporal and append-only**. Read [docs/architecture/bitemporal
 
 ## Local development
 
-- `make up` / `make down`: Docker Compose stack (Postgres 18 + API + Vite frontend). The API container runs as the host UID.
-- `make deploy-local`: production images (nginx + FastAPI + Postgres) at http://localhost:8080 for **human testing**, with 13 smoke checks (`scripts/smoke.sh`). `make undeploy-local` / `make reset-local` tear it down. Never deploy anywhere else without explicit instruction (hosting is undecided, #10).
+- `make up` / `make down`: Docker Compose stack (Postgres 18 + API + Vite frontend + Keycloak at http://localhost:8081, test password `synthetic-dev-only-password`). The API container runs as the host UID.
+- `make deploy-local`: production images (nginx + FastAPI + Postgres + Keycloak at `/auth`) at http://localhost:8080 for **human testing**, with 18 smoke checks (`scripts/smoke.sh`), including real sign-ins. Synthetic users: `worker1`, `supervisor1`, `auditor1`, `policy1`, `assister1`, `rep1`, `applicant1`; the password is `DEPLOY_TEST_USER_PASSWORD` in `.env.deploy`. `make undeploy-local` / `make reset-local` tear it down. Never deploy anywhere else without explicit instruction (hosting is undecided, #10).
 - `make report`: executive, state, federal and technical progress reports in `reports/<date>/`, from live GitHub, test, coverage and scan data plus `docs/reports/context.toml`. Run it per milestone or on demand, and keep `context.toml` honest. Every report must stay labeled as independent, not a State or federal filing.
 - `make audit` (pip-audit + npm audit) and `make secrets-scan` (gitleaks) run locally in Docker.
 - **CI runs on pull requests only**: tests and coverage gates, secret scan, CodeQL, and the dependency audit when dependencies change. There are no scheduled or push-to-main workflows; Scorecard is manual. Do not add scheduled jobs.

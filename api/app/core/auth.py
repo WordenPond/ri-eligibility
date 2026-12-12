@@ -1,0 +1,178 @@
+"""Authentication (OIDC bearer tokens) and role-based authorization, as code (#18).
+
+The API trusts any standard OIDC provider: Keycloak locally, the State's Entra ID or Okta in a
+real deployment. Tokens must be signed (RS256/ES256), unexpired, from the configured issuer
+and for this API's audience. Roles come from the token's ``roles`` claim.
+
+What each role may do (``ROLE_PERMISSIONS``) and why it may look (``ROLE_PURPOSES``) live here,
+reviewed like any other code and covered by tests. Row-level scoping (which people a worker
+may see) is #20.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any
+
+import jwt
+
+from app.core.audit import Purpose
+
+
+class Role(StrEnum):
+    APPLICANT = "applicant"
+    AUTHORIZED_REPRESENTATIVE = "authorized_representative"
+    ASSISTER = "assister"  # navigator / certified application counselor
+    ELIGIBILITY_WORKER = "eligibility_worker"
+    SUPERVISOR = "supervisor"
+    POLICY_ADMIN = "policy_admin"
+    AUDITOR = "auditor"
+
+
+class Permission(StrEnum):
+    PROFILE_READ = "profile:read"  # one's own sign-in identity
+    OWN_RECORD_READ = "own_record:read"  # an applicant's own household (scoped in #20)
+    PERSON_READ = "person:read"
+    PERSON_WRITE = "person:write"
+    IDENTIFIER_REVEAL = "identifier:reveal"  # decrypt SSNs, account and document numbers
+    AUDIT_READ = "audit:read"
+    POLICY_MANAGE = "policy:manage"  # rules and parameters, never people's data
+
+
+_WORKER = frozenset(
+    {
+        Permission.PROFILE_READ,
+        Permission.PERSON_READ,
+        Permission.PERSON_WRITE,
+        Permission.IDENTIFIER_REVEAL,
+    }
+)
+
+ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
+    Role.APPLICANT: frozenset({Permission.PROFILE_READ, Permission.OWN_RECORD_READ}),
+    Role.AUTHORIZED_REPRESENTATIVE: frozenset(
+        {Permission.PROFILE_READ, Permission.OWN_RECORD_READ}
+    ),
+    # Assisters help people apply; they never see decrypted identifiers.
+    Role.ASSISTER: frozenset(
+        {Permission.PROFILE_READ, Permission.PERSON_READ, Permission.PERSON_WRITE}
+    ),
+    Role.ELIGIBILITY_WORKER: _WORKER,
+    # Supervisors review their staff's access (research 05 §B5).
+    Role.SUPERVISOR: _WORKER | {Permission.AUDIT_READ},
+    # Least privilege: policy admins manage rules, not people; auditors read the audit log.
+    Role.POLICY_ADMIN: frozenset({Permission.PROFILE_READ, Permission.POLICY_MANAGE}),
+    Role.AUDITOR: frozenset({Permission.PROFILE_READ, Permission.AUDIT_READ}),
+}
+
+# Purposes of use each role may claim; the first is its default.
+ROLE_PURPOSES: dict[Role, tuple[Purpose, ...]] = {
+    Role.APPLICANT: (Purpose.CLIENT_REQUEST,),
+    Role.AUTHORIZED_REPRESENTATIVE: (Purpose.CLIENT_REQUEST,),
+    Role.ASSISTER: (Purpose.CASE_MANAGEMENT,),
+    Role.ELIGIBILITY_WORKER: (
+        Purpose.CASE_MANAGEMENT,
+        Purpose.ELIGIBILITY_DETERMINATION,
+        Purpose.APPEAL,
+        Purpose.BREAK_THE_GLASS,
+    ),
+    Role.SUPERVISOR: (
+        Purpose.CASE_MANAGEMENT,
+        Purpose.ELIGIBILITY_DETERMINATION,
+        Purpose.APPEAL,
+        Purpose.QUALITY_CONTROL,
+        Purpose.AUDIT_REVIEW,
+        Purpose.BREAK_THE_GLASS,
+    ),
+    Role.POLICY_ADMIN: (Purpose.SYSTEM_MAINTENANCE,),
+    Role.AUDITOR: (Purpose.AUDIT_REVIEW, Purpose.QUALITY_CONTROL, Purpose.PROGRAM_INTEGRITY),
+}
+
+# When a user holds several roles, the default purpose comes from the first of these they hold.
+ROLE_PRIORITY = (
+    Role.ELIGIBILITY_WORKER,
+    Role.SUPERVISOR,
+    Role.ASSISTER,
+    Role.AUDITOR,
+    Role.POLICY_ADMIN,
+    Role.AUTHORIZED_REPRESENTATIVE,
+    Role.APPLICANT,
+)
+ALGORITHMS = ["RS256", "ES256"]
+
+
+class AuthError(Exception):
+    """The request is not authenticated (missing, malformed, expired or untrusted token)."""
+
+
+class AuthUnavailableError(Exception):
+    """The identity provider's signing keys could not be fetched."""
+
+
+@dataclass(frozen=True)
+class Principal:
+    subject: str  # the IdP's stable user id: the audit actor (never a name or email)
+    username: str | None
+    roles: frozenset[Role]
+
+    @property
+    def permissions(self) -> frozenset[Permission]:
+        return frozenset().union(*(ROLE_PERMISSIONS[r] for r in self.roles))
+
+    @property
+    def purposes(self) -> tuple[Purpose, ...]:
+        allowed: dict[Purpose, None] = {}
+        for role in ROLE_PRIORITY:
+            if role in self.roles:
+                allowed.update(dict.fromkeys(ROLE_PURPOSES[role]))
+        return tuple(allowed)
+
+    def can(self, permission: Permission) -> bool:
+        return permission in self.permissions
+
+
+# Given a token, return the key that verifies it.
+KeyResolver = Callable[[str], Any]
+
+
+def jwks_resolver(jwks_url: str) -> KeyResolver:
+    """Keys from the IdP's JWKS endpoint, cached and refreshed when an unknown kid appears."""
+    client = jwt.PyJWKClient(jwks_url, cache_keys=True, lifespan=300, timeout=5)
+
+    def resolve(token: str) -> Any:
+        try:
+            return client.get_signing_key_from_jwt(token).key
+        except jwt.PyJWKClientConnectionError as exc:
+            raise AuthUnavailableError("identity provider keys unavailable") from exc
+
+    return resolve
+
+
+class TokenVerifier:
+    def __init__(self, issuer: str, audience: str, keys: KeyResolver) -> None:
+        self.issuer = issuer
+        self.audience = audience
+        self.keys = keys
+
+    def verify(self, token: str) -> Principal:
+        try:
+            claims = jwt.decode(
+                token,
+                self.keys(token),
+                algorithms=ALGORITHMS,
+                audience=self.audience,
+                issuer=self.issuer,
+                leeway=30,
+                options={"require": ["exp", "iat", "iss", "aud", "sub"]},
+            )
+        except jwt.PyJWTError as exc:
+            raise AuthError("invalid token") from exc
+        raw_roles = claims.get("roles", [])
+        if not isinstance(raw_roles, list):
+            raise AuthError("invalid token")
+        known = {r.value for r in Role}
+        return Principal(
+            subject=str(claims["sub"]),
+            username=claims.get("preferred_username"),
+            roles=frozenset(Role(r) for r in raw_roles if r in known),
+        )

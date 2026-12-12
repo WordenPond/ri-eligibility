@@ -10,3 +10,4 @@ We use lightweight ADRs ([Michael Nygard format](https://cognitect.com/blog/2011
 | 0004 | Hosting platform | Pending (Docker Compose only for now) |
 | 0005 | [Person-centric, bitemporal data model with derived program units](0005-person-centric-data-model.md) | Accepted |
 | 0006 | [Rules as cited, effective-dated Python with YAML parameters](0006-rules-engine.md) | Proposed |
+| 0007 | [Identity and authorization (OIDC, roles as code, Keycloak locally)](0007-identity-and-authorization.md) | Accepted |

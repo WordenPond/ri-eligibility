@@ -14,6 +14,7 @@ dependencies = [
   "pydantic-settings>=2.6",
   "structlog>=24.4",
   "cryptography>=44",
+  "pyjwt[crypto]>=2.10",
 ]
 
 [project.optional-dependencies]

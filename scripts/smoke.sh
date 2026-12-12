@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# Smoke test a running deployment. Usage: scripts/smoke.sh [base_url]
+# Smoke test a running deployment. Usage: scripts/smoke.sh [base_url] [public_url]
+# Sign-in checks log in as synthetic test users with $DEPLOY_TEST_USER_PASSWORD.
 # Exits non-zero on the first failed assertion.
 set -euo pipefail
 BASE="${1:-http://127.0.0.1:8080}"
+PUBLIC="${2:-http://localhost:8080}"
+ISSUER="$PUBLIC/auth/realms/ri-eligibility"
+HERE="$(cd "$(dirname "$0")" && pwd)"
 pass=0
 
 fail() { echo "✗ $1" >&2; exit 1; }
@@ -29,5 +33,20 @@ rid="$(header /api/healthz x-request-id)"
 [[ "$(body /api/openapi.json)" == *'"/healthz"'* ]] && ok "OpenAPI spec reachable at /api/openapi.json" || fail "OpenAPI spec missing"
 [[ "$(body /api/docs)" == *"/api/openapi.json"* ]] && ok "Swagger UI points at the prefixed spec" || fail "docs not prefix-aware"
 [[ "$(status /api/does-not-exist)" == 404 ]] && ok "unknown API route is 404" || fail "unknown route not 404"
+
+# Sign-in: Keycloak behind the same origin, real logins as synthetic users, roles enforced.
+[[ "$(body /auth/realms/ri-eligibility/.well-known/openid-configuration)" == *"\"issuer\":\"$ISSUER\""* ]] \
+  && ok "identity provider discovery at /auth with the public issuer" || fail "OIDC discovery wrong"
+[[ "$(status /api/v1/me)" == 401 ]] && ok "API refuses requests without a token" || fail "unauthenticated request not 401"
+login() { python3 "$HERE/oidc_login.py" --issuer "$ISSUER" --redirect "$PUBLIC/" --user "$1" \
+  --password "${DEPLOY_TEST_USER_PASSWORD:?set DEPLOY_TEST_USER_PASSWORD}"; }
+worker="$(login worker1)" || fail "worker1 could not sign in"
+auditor="$(login auditor1)" || fail "auditor1 could not sign in"
+authed() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 -H "Authorization: Bearer $1" "$BASE$2"; }
+[[ "$(curl -fsS --max-time 10 -H "Authorization: Bearer $worker" "$BASE/api/v1/me")" == *'"roles":["eligibility_worker"]'* ]] \
+  && ok "worker1 signs in and the API sees the eligibility_worker role" || fail "worker1 /me wrong"
+history="/api/v1/audit/people/00000000-0000-4000-8000-000000000001/access-history"
+[[ "$(authed "$worker" "$history")" == 403 ]] && ok "worker1 may not read the audit log" || fail "worker1 not denied"
+[[ "$(authed "$auditor" "$history")" == 200 ]] && ok "auditor1 may read the audit log" || fail "auditor1 denied"
 
 echo "All $pass smoke checks passed against $BASE"

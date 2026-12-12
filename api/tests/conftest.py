@@ -21,6 +21,10 @@ os.environ.update(
         "PII_ACTIVE_KEY_ID": "t2",
         "BLIND_INDEX_KEY": "dGVzdC1vbmx5LWJsaW5kLWluZGV4LW5vdC1zZWNyZXQ=",  # gitleaks:allow
         "ALLOW_SYNTHETIC_IDENTIFIERS": "true",
+        # Tests verify tokens with their own key (tests/auth_helpers.py); these URLs are never
+        # fetched.
+        "OIDC_ISSUER": "https://idp.test.invalid/realms/ri-eligibility",
+        "OIDC_JWKS_URL": "https://idp.test.invalid/realms/ri-eligibility/certs",
     }
 )
 

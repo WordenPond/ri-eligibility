@@ -16,6 +16,9 @@ x-api-env: &api-env
   # Local testing uses synthetic data only; real deployments must leave this false.
   ALLOW_SYNTHETIC_IDENTIFIERS: "true"
   LOG_LEVEL: INFO
+  # Keycloak is served under /auth on the same origin as the app (see the web service).
+  OIDC_ISSUER: ${DEPLOY_PUBLIC_URL:-http://localhost:8080}/auth/realms/ri-eligibility
+  OIDC_JWKS_URL: http://keycloak:8080/auth/realms/ri-eligibility/protocol/openid-connect/certs
 
 services:
   db:
@@ -61,15 +64,43 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
 
+  # Local identity provider with SYNTHETIC test users (keycloak/ri-eligibility-realm.json).
+  # Dev mode is fine for local human testing; a real deployment uses the State's IdP.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HOSTNAME: ${DEPLOY_PUBLIC_URL:-http://localhost:8080}/auth
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${DEPLOY_KC_ADMIN_PASSWORD:?run make deploy-local}
+      RIE_TEST_USER_PASSWORD: ${DEPLOY_TEST_USER_PASSWORD:?run make deploy-local}
+      RIE_WEB_URL: ${DEPLOY_PUBLIC_URL:-http://localhost:8080}
+    volumes:
+      - deploy_kcdata:/opt/keycloak/data
+      - ./keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /auth/health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    security_opt: ["no-new-privileges:true"]
+
   web:
     image: rie-web:${IMAGE_TAG:-local}
     environment:
       API_UPSTREAM: http://api:8000
+      AUTH_UPSTREAM: http://keycloak:8080
     ports:
       # Default is this machine only. DEPLOY_BIND=0.0.0.0 exposes it to your LAN for testers.
       - "${DEPLOY_BIND:-127.0.0.1}:${DEPLOY_PORT:-8080}:8080"
     depends_on:
       api:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
@@ -81,3 +112,4 @@ services:
 
 volumes:
   deploy_pgdata:
+  deploy_kcdata:

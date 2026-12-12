@@ -10,8 +10,11 @@ NODE := docker run --rm -v $(CURDIR)/frontend:/app -w /app -u $(shell id -u):$(s
 # Local production-like deployment (docker-compose.deploy.yml)
 IMAGE_TAG ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo local)
 DEPLOY_ENV := .env.deploy
-DEPLOY := IMAGE_TAG=$(IMAGE_TAG) $(COMPOSE) -f docker-compose.deploy.yml --env-file $(DEPLOY_ENV)
 DEPLOY_PORT ?= 8080
+# The URL testers open. For LAN testing: DEPLOY_BIND=0.0.0.0 DEPLOY_PUBLIC_URL=http://<ip>:8080
+DEPLOY_PUBLIC_URL ?= http://localhost:$(DEPLOY_PORT)
+DEPLOY := IMAGE_TAG=$(IMAGE_TAG) DEPLOY_PUBLIC_URL=$(DEPLOY_PUBLIC_URL) $(COMPOSE) -f docker-compose.deploy.yml --env-file $(DEPLOY_ENV)
+SMOKE = set -a && . ./$(DEPLOY_ENV) && set +a && scripts/smoke.sh http://127.0.0.1:$(DEPLOY_PORT) $(DEPLOY_PUBLIC_URL)
 
 help:      ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/' | expand -t 18
@@ -84,17 +87,19 @@ deploy-local: build  ## Build, migrate, start and smoke-test at http://localhost
 	scripts/ensure-deploy-env.sh $(DEPLOY_ENV)
 	DEPLOY_PORT=$(DEPLOY_PORT) $(DEPLOY) up -d --wait db
 	$(DEPLOY) run --rm migrate
-	DEPLOY_PORT=$(DEPLOY_PORT) $(DEPLOY) up -d --wait api web
-	scripts/smoke.sh http://127.0.0.1:$(DEPLOY_PORT)
+	DEPLOY_PORT=$(DEPLOY_PORT) $(DEPLOY) up -d --wait api keycloak web
+	$(SMOKE)
 	@echo ""
-	@echo "Deployed $(IMAGE_TAG): http://localhost:$(DEPLOY_PORT)  (API docs: /api/docs)"
+	@echo "Deployed $(IMAGE_TAG): $(DEPLOY_PUBLIC_URL)  (API docs: /api/docs)"
+	@echo "Sign in as worker1, supervisor1, auditor1, policy1, assister1, rep1 or applicant1;"
+	@echo "the shared synthetic password is DEPLOY_TEST_USER_PASSWORD in $(DEPLOY_ENV)."
 	@echo "Synthetic data only. Expose to your LAN with: make deploy-local DEPLOY_BIND=0.0.0.0"
 
 smoke:     ## Smoke-test the running local deployment
-	scripts/smoke.sh http://127.0.0.1:$(DEPLOY_PORT)
+	$(SMOKE)
 
 deploy-logs: ## Follow logs of the local deployment
-	$(DEPLOY) logs -f api web
+	$(DEPLOY) logs -f api keycloak web
 
 undeploy-local: ## Stop the local deployment (keeps its database)
 	$(DEPLOY) down

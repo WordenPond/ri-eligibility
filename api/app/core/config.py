@@ -54,6 +54,12 @@ class Settings(BaseSettings):
     # synthetic test data can never be loaded into a real deployment.
     allow_synthetic_identifiers: bool = False
 
+    # OpenID Connect (see app.core.auth). The issuer must match tokens' ``iss`` exactly; the
+    # JWKS URL may be an internal address for the same provider (e.g. inside Docker).
+    oidc_issuer: str
+    oidc_jwks_url: str
+    oidc_audience: str = "ri-eligibility-api"
+
     @field_validator("pii_keys")
     @classmethod
     def _keys_are_256_bit(cls, v: dict[str, SecretStr]) -> dict[str, SecretStr]:
@@ -77,6 +83,12 @@ class Settings(BaseSettings):
             raise ValueError("PII_ACTIVE_KEY_ID must name a key in PII_KEYS")
         if self.is_production and self.allow_synthetic_identifiers:
             raise ValueError("ALLOW_SYNTHETIC_IDENTIFIERS must be false in production")
+        for name in ("oidc_issuer", "oidc_jwks_url"):
+            url = getattr(self, name)
+            if not url.startswith(("https://", "http://")):
+                raise ValueError(f"{name.upper()} must be an http(s) URL")
+            if self.is_production and not url.startswith("https://"):
+                raise ValueError(f"{name.upper()} must use https in production")
         return self
 
     @property

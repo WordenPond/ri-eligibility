@@ -106,6 +106,11 @@ def acting_as(ctx: AuditContext) -> Iterator[AuditContext]:
         _context.reset(token)
 
 
+def bind_context(ctx: AuditContext) -> None:
+    """Set the context for the rest of the current request (called by authorization)."""
+    _context.set(ctx)
+
+
 def set_request(info: RequestInfo) -> None:
     """Bind request metadata (called by the request middleware)."""
     _request.set(info)
