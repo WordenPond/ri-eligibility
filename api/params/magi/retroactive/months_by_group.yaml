@@ -1,0 +1,24 @@
+description: >-
+  How many months before the month of application Medicaid can be made effective, by MAGI
+  coverage group, keyed to the application date. Rhode Island's 1115 demonstration waives
+  retroactive eligibility, except for the section 1902(l)(4)(A) groups (pregnant women,
+  infants and poverty-level children) and aged, blind or disabled people. The waiver
+  therefore leaves parents, caretakers and expansion adults with none. The child value applies only to a child in a
+  1902(l)(4)(A) group (#97). For applications from January 1, 2027, P.L. 119-21 section 71112
+  limits retroactive coverage to one month for the expansion group and two months for others.
+unit: months
+values:
+  - effective: 2026-01-01
+    value: {child: 3, pregnant: 3, parent_caretaker_1931: 0, other_parent_caretaker: 0, expansion_adult: 0}
+    citation:
+      source: "42 CFR 435.915(a) (third month before the month of application); RI Comprehensive Demonstration approval of 11/28/2025 (effective 1/1/2026-12/31/2030), waiver authority 4, retroactive eligibility, which does not apply to 1902(l)(4)(A) populations; 210-RICR-30-00-1 section 1.6(A), (A)(2)"
+      url: https://www.medicaid.gov/medicaid/section-1115-demonstrations/downloads/ri-comp-demo-appvl-11282025.pdf
+    provenance: llm-draft
+    change_ref: "#31"
+  - effective: 2027-01-01
+    value: {child: 2, pregnant: 2, parent_caretaker_1931: 0, other_parent_caretaker: 0, expansion_adult: 0}
+    citation:
+      source: "P.L. 119-21 section 71112 (Social Security Act 1902(a)(34)(B): the second month before the month of application, for applications on or after the first day of the first quarter beginning after 12/31/2026); the RI 1115 waiver still excludes parents, caretakers and expansion adults"
+      url: https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm
+    provenance: llm-draft
+    change_ref: "#31"

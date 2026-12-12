@@ -33,6 +33,10 @@ def gross_income_test(ctx: RuleContext, hh: SnapHousehold) -> Criterion:
 So one determination can apply, for example, the residency rule as of the application date and
 the income test as of the benefit month.
 
+`ctx.date(kind)` reads another date of the same evaluation. For example, the retroactive-month
+rule is keyed to the application date but also reads the benefit month. It raises `RuleError`
+when the evaluation lacks that date.
+
 ## Outcomes
 
 | Outcome | Meaning |

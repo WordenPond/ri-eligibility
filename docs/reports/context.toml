@@ -350,3 +350,9 @@ pr = 99
 area = "RI MAGI coverage groups, 5% disregard placement (210-RICR-30-00-1 section 1.6)"
 caught = 25
 total = 25
+
+[[mutation]]
+pr = 100
+area = "Retroactive MAGI coverage by month (435.915; P.L. 119-21 section 71112; RI 1115 waiver)"
+caught = 11
+total = 11

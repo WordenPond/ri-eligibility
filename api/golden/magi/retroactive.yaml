@@ -1,0 +1,117 @@
+# Retroactive MAGI coverage, one month at a time: benefit_month is the retroactive month,
+# application_date the application. RI's 1115 waiver leaves retroactive coverage only to the
+# 1902(l)(4)(A) groups (pregnant women, infants, poverty-level children). Up to three months
+# before the application month (42 CFR 435.915(a)); two for applications from 1/1/2027
+# (P.L. 119-21 section 71112). All people and amounts are invented.
+rule: magi.retroactive_month
+x-people:
+  pregnant: &pregnant
+    income:
+      household: {applicant: ana, people: [{id: ana, age: 28, expects_to_file: true, expected_children: 1}]}
+      income: [{person: ana, kind: wages, monthly_amount: 2000}]
+    medicare: false
+  adult: &adult
+    income:
+      household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+      income: [{person: pat, kind: wages, monthly_amount: 1000}]
+    medicare: false
+  child: &child
+    income:
+      household:
+        applicant: kid
+        people:
+          - {id: mom, age: 35, expects_to_file: true}
+          - {id: kid, age: 4, expects_to_file: false, expects_to_be_claimed_by: mom}
+        relationships: [{kind: parent, a: mom, b: kid}]
+        living_together: [[mom, kid]]
+      income: [{person: mom, kind: wages, monthly_amount: 2500}]
+  waiver: &waiver {kind: regulation, reference: "RI Comprehensive Demonstration approval 11/28/2025, waiver authority 4 (retroactive eligibility)", url: "https://www.medicaid.gov/medicaid/section-1115-demonstrations/downloads/ri-comp-demo-appvl-11282025.pdf"}
+  statute: &statute {kind: regulation, reference: "P.L. 119-21 section 71112; Social Security Act 1902(a)(34)(B)", url: "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm"}
+cases:
+  - name: A pregnant woman is covered two months before she applied
+    dates: {benefit_month: 2026-01-01, application_date: 2026-03-10}
+    input: {coverage: *pregnant, received_covered_services: true}
+    expect:
+      outcome: pass
+      values: {coverage_group: pregnant, months_before_application: 2}
+    source: *waiver
+    provenance: llm-draft
+
+  - name: Before 2027 a pregnant woman's retroactive coverage reaches three months back
+    dates: {benefit_month: 2026-09-01, application_date: 2026-12-15}
+    input: {coverage: *pregnant, received_covered_services: true}
+    expect:
+      outcome: pass
+      values: {months_before_application: 3}
+    source: {kind: regulation, reference: "42 CFR 435.915(a)", url: "https://www.ecfr.gov/current/title-42/section-435.915"}
+    provenance: llm-draft
+
+  - name: From 2027 three months back is too early
+    dates: {benefit_month: 2026-11-01, application_date: 2027-02-10}
+    input: {coverage: *pregnant, received_covered_services: true}
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-RETRO-TOO-EARLY]
+    source: *statute
+    provenance: llm-draft
+
+  - name: From 2027 two months back is still covered
+    dates: {benefit_month: 2026-12-01, application_date: 2027-02-10}
+    input: {coverage: *pregnant, received_covered_services: true}
+    expect:
+      outcome: pass
+      values: {months_before_application: 2}
+    source: *statute
+    provenance: llm-draft
+
+  - name: An expansion adult gets no retroactive coverage
+    dates: {benefit_month: 2026-02-01, application_date: 2026-03-10}
+    input: {coverage: *adult, received_covered_services: true}
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-RETRO-NOT-AVAILABLE]
+      values: {coverage_group: expansion_adult}
+    source: *waiver
+    provenance: llm-draft
+
+  - name: A child in a poverty-level group is covered retroactively
+    dates: {benefit_month: 2026-02-01, application_date: 2026-03-10}
+    input: {coverage: *child, received_covered_services: true, poverty_level_child: true}
+    expect:
+      outcome: pass
+      values: {coverage_group: child}
+    source: *waiver
+    provenance: llm-draft
+
+  - name: A child's retroactive coverage waits on whether they are in a poverty-level group
+    dates: {benefit_month: 2026-02-01, application_date: 2026-03-10}
+    input: {coverage: *child, received_covered_services: true}
+    expect:
+      outcome: unknown
+      criteria: {Child in a poverty-level group: unknown}
+    source: {kind: reviewer, reference: "Which RI children are in 1902(l)(4)(A) groups is open (#97)"}
+    provenance: llm-draft
+
+  - name: No covered services in the period means no retroactive coverage
+    dates: {benefit_month: 2026-02-01, application_date: 2026-03-10}
+    input: {coverage: *pregnant, received_covered_services: false}
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-RETRO-NO-SERVICES]
+    source: {kind: regulation, reference: "42 CFR 435.915(a)(1)", url: "https://www.ecfr.gov/current/title-42/section-435.915"}
+    provenance: llm-draft
+
+  - name: The month is judged on its own facts
+    dates: {benefit_month: 2026-02-01, application_date: 2026-03-10}
+    input:
+      coverage:
+        income:
+          household: {applicant: ana, people: [{id: ana, age: 28, expects_to_file: true, expected_children: 1}]}
+          income: [{person: ana, kind: wages, monthly_amount: 6000}]
+        medicare: false
+      received_covered_services: true
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-INCOME-OVER]
+    source: {kind: regulation, reference: "Social Security Act 1902(a)(34): eligible at the time the services were furnished", url: "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm"}
+    provenance: llm-draft
