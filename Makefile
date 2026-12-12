@@ -82,7 +82,7 @@ report:    ## Build executive, state, federal and technical progress reports int
 	@{ $(MAKE) -s audit >/dev/null 2>&1 && echo dependency_audit=pass || echo dependency_audit=fail; \
 	   $(MAKE) -s secrets-scan >/dev/null 2>&1 && echo secret_scan=pass || echo secret_scan=fail; } > reports/.scans
 	@if curl -fsS -o /dev/null http://127.0.0.1:$(DEPLOY_PORT)/healthz 2>/dev/null; then \
-		scripts/smoke.sh > reports/.smoke 2>&1 || true; \
+		( $(SMOKE) ) > reports/.smoke 2>&1 || true; \
 	else rm -f reports/.smoke; echo "Local deployment not running: smoke checks omitted (make deploy-local to include)"; fi
 	python3 scripts/report/report.py --out $(REPORT_DIR)
 	@echo "Reports written to $(REPORT_DIR)"

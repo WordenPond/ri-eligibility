@@ -244,9 +244,19 @@ def _open_in(data: dict[str, Any], milestone: str) -> list[dict[str, Any]]:
 
 
 def current_phase(data: dict[str, Any]) -> dict[str, Any] | None:
-    """The furthest phase with progress that is not complete (earlier phases may still hold
-    parked or blocked items); otherwise the first phase that is not complete."""
-    unfinished = [m for m in data["milestones"] if phase_status(m) != "Complete"]
+    """The phase work is in now. Earlier phases may still hold parked or blocked items, so:
+    the furthest started, unfinished phase after the last complete one; else the phase right
+    after the last complete one; else the furthest started unfinished phase; else the first
+    unfinished phase."""
+    milestones = data["milestones"]
+    complete = [i for i, m in enumerate(milestones) if phase_status(m) == "Complete"]
+    later = milestones[complete[-1] + 1 :] if complete else []
+    started_later = [m for m in later if m["closed"] > 0]
+    if started_later:
+        return started_later[-1]
+    if later:
+        return later[0]
+    unfinished = [m for m in milestones if phase_status(m) != "Complete"]
     started = [m for m in unfinished if m["closed"] > 0]
     if started:
         return started[-1]
