@@ -298,7 +298,7 @@ caught = 19
 total = 19
 
 [[mutation]]
-pr = 0
+pr = 86
 area = "Policy parameter store"
 caught = 19
 total = 19
