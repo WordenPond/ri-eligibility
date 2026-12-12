@@ -178,8 +178,8 @@ evidence = "Public repository under Apache-2.0; synthetic data only."
 
 [[federal_conditions]]
 condition = "Accurate, timely reporting"
-status = "planned"
-evidence = "T-MSIS eligibility segments (#50); determinations stored with input snapshot for audit (#23)."
+status = "partial"
+evidence = "Determinations are stored immutably with their input, parameter and code snapshots and full explanation, and can be replayed exactly; eligibility segments never overlap and keep their history (#23). T-MSIS eligibility files are #50."
 
 [[decisions]]
 title = "Hosting platform"
@@ -308,3 +308,9 @@ pr = 87
 area = "Rule framework and explanation trace"
 caught = 23
 total = 23
+
+[[mutation]]
+pr = 89
+area = "Determinations, replay and eligibility segments"
+caught = 17
+total = 17

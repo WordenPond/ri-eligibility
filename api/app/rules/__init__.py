@@ -26,6 +26,7 @@ notices and hearings; ``to_dict`` gives its stored form.
 """
 
 import hashlib
+import inspect
 import json
 import operator
 import uuid
@@ -269,6 +270,8 @@ class RuleDef[**P]:
             "until": self.until.isoformat() if self.until else None,
             "relevant_date": self.relevant_date.value,
             "reasons": dict(sorted(self.reasons.items())),
+            # The logic too: a changed body under the same version must not go unnoticed.
+            "source_sha256": hashlib.sha256(inspect.getsource(self.func).encode()).hexdigest(),
         }
 
 
@@ -298,13 +301,16 @@ class RuleRegistry:
         versions.sort(key=lambda r: r.effective)
 
     def select(self, rule_id: str, on: date) -> RuleDef[Any]:
-        versions = self._rules.get(rule_id)
-        if not versions:
-            raise RuleError(f"unknown rule {rule_id}")
-        for version in versions:
+        for version in self.versions(rule_id):
             if version.applies_on(on):
                 return version
         raise RuleError(f"{rule_id} has no version in force on {on.isoformat()}")
+
+    def versions(self, rule_id: str) -> list[RuleDef[Any]]:
+        versions = self._rules.get(rule_id)
+        if not versions:
+            raise RuleError(f"unknown rule {rule_id}")
+        return list(versions)
 
     def all(self) -> list[RuleDef[Any]]:
         return [v for rid in sorted(self._rules) for v in self._rules[rid]]
@@ -313,7 +319,7 @@ class RuleRegistry:
         return dict(sorted(self._reasons.items()))
 
     def fingerprint(self) -> str:
-        """Identifies the declared rule set (ids, versions, dates, citations, reasons)."""
+        """Identifies the rule set: every declaration and the source code of every rule body."""
         text = json.dumps([r.describe() for r in self.all()], sort_keys=True)
         return hashlib.sha256(text.encode()).hexdigest()
 

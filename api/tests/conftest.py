@@ -36,18 +36,24 @@ os.environ.update(
     }
 )
 
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
+from typing import Any
 
+import jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (register every model for db_session cleanup)
 from app.core.audit import ActorType, AuditContext, Purpose, acting_as
+from app.core.auth import TokenVerifier
 from app.core.config import get_settings
 from app.db.base import Base
 from app.facts.registry import FactTypeRegistry
 from app.main import create_app
 from app.services.facts import SyncResult, sync_registry
+from tests.auth_helpers import AUDIENCE, ISSUER
 from tests.db_helpers import RegisterFacts
 
 
@@ -115,3 +121,45 @@ def register_facts(owner_session: Session) -> RegisterFacts:
         return result
 
     return register
+
+
+# -- signed-in API calls (tokens from a throwaway key; see tests/auth_helpers.py) -------
+
+
+@pytest.fixture(scope="module")
+def key() -> rsa.RSAPrivateKey:
+    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+@pytest.fixture
+def mint(key: rsa.RSAPrivateKey) -> Callable[..., str]:
+    def make(sub: str = "user-0001", roles: Any = ("eligibility_worker",), **claims: Any) -> str:
+        now = int(time.time())
+        payload = {
+            "iss": ISSUER,
+            "aud": AUDIENCE,
+            "sub": sub,
+            "iat": now,
+            "exp": now + 300,
+            "roles": list(roles) if isinstance(roles, tuple | list) else roles,
+            "preferred_username": "synthetic-user",
+            **claims,
+        }
+        return jwt.encode(
+            {k: v for k, v in payload.items() if v is not None}, key, algorithm="RS256"
+        )
+
+    return make
+
+
+@pytest.fixture
+def verifier(key: rsa.RSAPrivateKey) -> TokenVerifier:
+    return TokenVerifier(ISSUER, AUDIENCE, lambda _token: key.public_key())
+
+
+@pytest.fixture
+def api(verifier: TokenVerifier) -> TestClient:
+    get_settings.cache_clear()
+    app = create_app()
+    app.state.token_verifier = verifier
+    return TestClient(app)

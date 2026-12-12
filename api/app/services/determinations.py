@@ -1,0 +1,267 @@
+"""Record determinations immutably, replay them exactly, and grant eligibility segments (#23).
+
+``determine`` evaluates a top-level rule, one that takes a single Pydantic model, against the
+parameters in force *now* (recorded time), and stores everything needed to reproduce the
+result. ``replay`` rebuilds the input from its snapshot, reads the parameters exactly as they
+were held then (``params_as_of``), evaluates the rule again with today's code, and reports
+whether the trace is identical. It names what differs if not, and whether the code changed.
+"""
+
+import hashlib
+import inspect
+import json
+import uuid
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Any, get_type_hints
+
+from pydantic import BaseModel
+from sqlalchemy import func, literal, select, update
+from sqlalchemy.dialects.postgresql import Range
+from sqlalchemy.orm import Session
+
+from app.core.audit import AuditAction, current_context
+from app.core.config import get_settings
+from app.db.temporal import EvidenceSource
+from app.models.determinations import Determination, EligibilitySegment
+from app.rules import (
+    REGISTRY,
+    Criterion,
+    EvaluationDates,
+    Evaluator,
+    Outcome,
+    Program,
+    RuleDef,
+    RuleRegistry,
+)
+from app.services.audit import audit_rows
+from app.services.parameters import parameter_set
+
+
+class DeterminationError(Exception):
+    """A determination cannot be recorded or replayed as asked."""
+
+
+@dataclass(frozen=True)
+class ReplayResult:
+    determination_id: uuid.UUID
+    identical: bool
+    outcome: Outcome
+    original_outcome: Outcome
+    code_changed: bool  # a different release or rule declarations than when recorded
+    differences: list[str]  # JSON paths in the trace that differ (never their values)
+
+
+def _sha256(obj: Any) -> str:
+    return hashlib.sha256(json.dumps(obj, sort_keys=True).encode()).hexdigest()
+
+
+def input_type(rule_def: RuleDef[Any]) -> type[BaseModel]:
+    """The Pydantic model a top-level rule takes: exactly one argument after the context."""
+    params = list(inspect.signature(rule_def.func).parameters)[1:]
+    hints = get_type_hints(rule_def.func)
+    model = hints.get(params[0]) if len(params) == 1 else None
+    if not (isinstance(model, type) and issubclass(model, BaseModel)):
+        raise DeterminationError(
+            f"{rule_def.id} cannot be recorded: a top-level rule takes one Pydantic model"
+        )
+    return model
+
+
+def _dates_dict(dates: EvaluationDates) -> dict[str, str | None]:
+    return {k: (v.isoformat() if v else None) for k, v in vars(dates).items()}
+
+
+def _dates_from(raw: dict[str, str | None]) -> EvaluationDates:
+    return EvaluationDates(**{k: (date.fromisoformat(v) if v else None) for k, v in raw.items()})
+
+
+def _uses_fti(trace: Criterion) -> bool:
+    return any(i.source == EvidenceSource.FDSH_IRS for n in trace.walk() for i in n.inputs)
+
+
+def differences(old: Any, new: Any, path: str = "$") -> list[str]:
+    """Paths where two JSON documents differ."""
+    if isinstance(old, dict) and isinstance(new, dict):
+        return [
+            p
+            for k in sorted(old.keys() | new.keys())
+            for p in differences(old.get(k), new.get(k), f"{path}.{k}")
+        ]
+    if isinstance(old, list) and isinstance(new, list) and len(old) == len(new):
+        return [
+            p
+            for i, (a, b) in enumerate(zip(old, new, strict=True))
+            for p in differences(a, b, f"{path}[{i}]")
+        ]
+    return [] if old == new else [path]
+
+
+class DeterminationService:
+    def __init__(self, session: Session, registry: RuleRegistry = REGISTRY) -> None:
+        self.session = session
+        self.registry = registry
+
+    def determine(
+        self,
+        rule_def: RuleDef[Any],
+        subject: BaseModel,
+        *,
+        person_id: uuid.UUID,
+        dates: EvaluationDates,
+        evidence_as_of: datetime,
+    ) -> Determination:
+        """Evaluate and store. ``evidence_as_of`` is the recorded time the inputs were read at."""
+        model = input_type(rule_def)
+        if not isinstance(subject, model):
+            raise DeterminationError(f"{rule_def.id} takes {model.__name__}")
+        params_as_of = self.session.scalar(select(func.clock_timestamp()))
+        params = parameter_set(self.session, as_of=params_as_of)
+        trace = Evaluator(params, dates, self.registry).evaluate(rule_def, subject)
+        if _uses_fti(trace):
+            # Determinations live in a public table; FTI may not be copied into it. See #88.
+            raise DeterminationError(
+                "a determination using federal tax information cannot be stored yet"
+            )
+        ref = trace.rule
+        if ref is None:  # pragma: no cover (the evaluator always attaches the rule)
+            raise DeterminationError(f"{rule_def.id} returned no rule reference")
+        snapshot = subject.model_dump(mode="json")
+        stored_trace = trace.to_dict()
+        row = Determination(
+            person_id=person_id,
+            program=ref.program,
+            rule_id=ref.id,
+            rule_version=ref.version,
+            dates=_dates_dict(dates),
+            evidence_as_of=evidence_as_of,
+            params_as_of=params_as_of,
+            param_snapshot_hash=params.snapshot_hash(),
+            release_ref=get_settings().release_ref,
+            ruleset_fingerprint=self.registry.fingerprint(),
+            input_type=f"{model.__module__}.{model.__qualname__}",
+            input_snapshot=snapshot,
+            input_hash=_sha256(snapshot),
+            outcome=trace.outcome,
+            reason_codes=trace.reason_codes(),
+            trace=stored_trace,
+            trace_hash=_sha256(stored_trace),
+            created_by=current_context().actor_id,
+        )
+        self.session.add(row)
+        self.session.flush()
+        audit_rows(self.session, AuditAction.CREATE, [row])
+        return row
+
+    def get(self, determination_id: uuid.UUID) -> Determination:
+        row = self.session.get(Determination, determination_id)
+        if row is None:
+            raise LookupError(f"determination {determination_id} not found")
+        return row
+
+    def replay(self, determination_id: uuid.UUID) -> ReplayResult:
+        row = self.get(determination_id)
+        handle = self.registry.versions(row.rule_id)[0]  # the evaluator picks the version by date
+        subject = input_type(handle).model_validate(row.input_snapshot)
+        params = parameter_set(self.session, as_of=row.params_as_of)
+        trace = Evaluator(params, _dates_from(row.dates), self.registry).evaluate(handle, subject)
+        found = differences(row.trace, trace.to_dict())
+        if params.snapshot_hash() != row.param_snapshot_hash:
+            found.insert(0, "parameters")
+        return ReplayResult(
+            determination_id=row.id,
+            identical=not found,
+            outcome=trace.outcome,
+            original_outcome=row.outcome,
+            code_changed=(
+                row.release_ref != get_settings().release_ref
+                or row.ruleset_fingerprint != self.registry.fingerprint()
+            ),
+            differences=found,
+        )
+
+    # -- eligibility segments -----------------------------------------------------------
+
+    def grant(
+        self,
+        determination: Determination,
+        start: date,
+        end: date | None = None,
+        eligibility_group: str | None = None,
+    ) -> EligibilitySegment:
+        """Record that ``determination`` makes its person eligible over ``[start, end)``.
+
+        Current segments it overlaps are closed in recorded time; any part of them outside the
+        new period is recorded again, unchanged, so nothing earlier is lost."""
+        if determination.outcome is not Outcome.PASS:
+            raise DeterminationError("only a determination that passed can grant eligibility")
+        if end is not None and end <= start:
+            raise DeterminationError("a segment must end after it starts")
+        period = Range(start, end, bounds="[)")
+        overlapping = list(
+            self.session.scalars(
+                select(EligibilitySegment).where(
+                    EligibilitySegment.person_id == determination.person_id,
+                    EligibilitySegment.program == determination.program,
+                    func.upper_inf(EligibilitySegment.recorded_period),
+                    EligibilitySegment.period.overlaps(period),
+                )
+            )
+        )
+        if overlapping:
+            self.session.execute(
+                update(EligibilitySegment)
+                .where(EligibilitySegment.id.in_([s.id for s in overlapping]))
+                .values(
+                    recorded_period=func.tstzrange(
+                        func.lower(EligibilitySegment.recorded_period), func.now(), literal("[)")
+                    )
+                )
+            )
+        created: list[EligibilitySegment] = []
+        for old in overlapping:
+            lower: date = old.period.lower  # type: ignore[assignment]
+            upper: date | None = old.period.upper
+            if lower < start:
+                created.append(self._segment(old, lower, start))
+            if end is not None and (upper is None or upper > end):
+                created.append(self._segment(old, end, upper))
+        segment = EligibilitySegment(
+            person_id=determination.person_id,
+            program=determination.program,
+            eligibility_group=eligibility_group,
+            period=period,
+            determination_id=determination.id,
+        )
+        self.session.add_all([*created, segment])
+        self.session.flush()
+        audit_rows(self.session, AuditAction.CREATE, [*created, segment])
+        return segment
+
+    def _segment(
+        self, old: EligibilitySegment, start: date, end: date | None
+    ) -> EligibilitySegment:
+        return EligibilitySegment(
+            person_id=old.person_id,
+            program=old.program,
+            eligibility_group=old.eligibility_group,
+            period=Range(start, end, bounds="[)"),
+            determination_id=old.determination_id,
+        )
+
+    def segments(
+        self, person_id: uuid.UUID, program: Program, as_of: datetime | None = None
+    ) -> list[EligibilitySegment]:
+        """The person's segments for ``program`` as recorded at ``as_of`` (default now)."""
+        moment = func.now() if as_of is None else literal(as_of)
+        return list(
+            self.session.scalars(
+                select(EligibilitySegment)
+                .where(
+                    EligibilitySegment.person_id == person_id,
+                    EligibilitySegment.program == program,
+                    EligibilitySegment.recorded_period.contains(moment),
+                )
+                .order_by(func.lower(EligibilitySegment.period))
+            )
+        )

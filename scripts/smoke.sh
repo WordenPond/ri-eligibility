@@ -48,5 +48,10 @@ authed() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 -H "Authorizatio
 history="/api/v1/audit/people/00000000-0000-4000-8000-000000000001/access-history"
 [[ "$(authed "$worker" "$history")" == 403 ]] && ok "worker1 may not read the audit log" || fail "worker1 not denied"
 [[ "$(authed "$auditor" "$history")" == 200 ]] && ok "auditor1 may read the audit log" || fail "auditor1 denied"
+replay="/api/v1/determinations/00000000-0000-4000-8000-000000000099/replay"
+posted() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X POST -H "Authorization: Bearer $1" "$BASE$2"; }
+[[ "$(posted "$worker" "$replay")" == 404 ]] \
+  && ok "worker1 may replay determinations (unknown id is 404 under row-level security)" \
+  || fail "replay endpoint wrong"
 
 echo "All $pass smoke checks passed against $BASE"

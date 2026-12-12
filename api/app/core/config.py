@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     migration_database_url: PostgresDsn | None = None
     secret_key: SecretStr = Field(min_length=32)
     cors_origins: list[str] = Field(default_factory=list)
+    # The git commit this build runs, recorded with every determination (deploy sets it).
+    release_ref: str | None = Field(default=None, max_length=64)
     log_level: str = "INFO"
     log_json: bool = True
 

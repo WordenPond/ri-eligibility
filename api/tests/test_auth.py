@@ -28,59 +28,18 @@ from app.core.auth import (
     TokenVerifier,
     jwks_resolver,
 )
-from app.core.config import Settings, get_settings
+from app.core.config import Settings
 from app.main import create_app
 from app.models.audit import AuditEvent
 from app.routes.security import api_routes, authorize, permission_of
 from app.services.audit import default_audit_log
+from tests.auth_helpers import AUDIENCE, ISSUER
 
-ISSUER = "https://idp.test.invalid/realms/ri-eligibility"
-AUDIENCE = "ri-eligibility-api"
 PUBLIC_ROUTES = {"/healthz", "/readyz"}
 PERSON = uuid.UUID("00000000-0000-4000-8000-000000000001")
 
 
-@pytest.fixture(scope="module")
-def key() -> rsa.RSAPrivateKey:
-    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
-
-
-@pytest.fixture
-def mint(key: rsa.RSAPrivateKey) -> Callable[..., str]:
-    def make(sub: str = "user-0001", roles: Any = ("eligibility_worker",), **claims: Any) -> str:
-        now = int(time.time())
-        payload = {
-            "iss": ISSUER,
-            "aud": AUDIENCE,
-            "sub": sub,
-            "iat": now,
-            "exp": now + 300,
-            "roles": list(roles) if isinstance(roles, tuple | list) else roles,
-            "preferred_username": "synthetic-user",
-            **claims,
-        }
-        return jwt.encode(
-            {k: v for k, v in payload.items() if v is not None}, key, algorithm="RS256"
-        )
-
-    return make
-
-
-@pytest.fixture
-def verifier(key: rsa.RSAPrivateKey) -> TokenVerifier:
-    return TokenVerifier(ISSUER, AUDIENCE, lambda _token: key.public_key())
-
-
-@pytest.fixture
-def api(verifier: TokenVerifier) -> TestClient:
-    get_settings.cache_clear()
-    app = create_app()
-    app.state.token_verifier = verifier
-    return TestClient(app)
-
-
-def _bearer(token: str, **headers: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}", **headers}
+from tests.auth_helpers import bearer as _bearer  # noqa: E402
 
 
 def _last_event(db: Session) -> AuditEvent:
@@ -251,7 +210,7 @@ def test_me(api: TestClient, mint: Callable[..., str]) -> None:
         "subject": "user-0001",
         "username": "synthetic-user",
         "roles": ["auditor"],
-        "permissions": ["audit:read", "profile:read"],
+        "permissions": ["audit:read", "determination:replay", "profile:read"],
         "purposes": ["audit_review", "quality_control", "program_integrity"],
     }
 
