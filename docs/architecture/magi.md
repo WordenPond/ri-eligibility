@@ -111,8 +111,8 @@ Income items carry their source and verification status, and unverified income m
 `pending_verification`. RI's reasonable-compatibility test (210-RICR-30-00-5.9(B), 10%) belongs
 to the verification workflow (#43). The research is posted there.
 
-**Not yet**
-The 26 CFR 1.36B-1(e) fallback below 100% FPL (435.603(i)) is #95.
+**Fallback below 100% FPL (#95)**
+See "Tax family fallback" below.
 
 ## Coverage groups (#30)
 
@@ -162,7 +162,6 @@ including turning 19, are applied by renewals and changes (#45).
 **Not yet**
 - Medicaid vs CHIP funding, and two conditions on parents (#97).
 - Thresholds before 08/17/2025 (#98).
-- The 36B fallback (#95).
 
 ## Retroactive coverage (#31)
 
@@ -203,3 +202,40 @@ How far back coverage can reach depends on the group the person was in then. It'
 - `MAGI-RETRO-NO-SERVICES`: no covered services were received in the period.
 
 The coverage-group reason codes appear when the person wasn't eligible that month.
+
+## Tax family fallback (#95)
+
+Rule `magi.tax_household_income`, in `api/app/rules/programs/magi/tax_household.py`, applied by
+`magi.coverage_group`. Golden cases are in `api/golden/magi/tax_household.yaml`.
+
+**When it applies:** income fails every group the person could be in. Then 42 CFR 435.603(i)
+uses the household income of their **tax family** under
+[26 CFR 1.36B-1(e)](https://www.ecfr.gov/current/title-26/chapter-I/subchapter-A/part-1/section-1.36B-1),
+if it is below 100% FPL.
+
+**The tax family** (1.36B-1(d)(2)) is:
+- the person filing the return the applicant is on (the applicant, or whoever claims them);
+- a spouse filing jointly with that person;
+- everyone either of them claims.
+
+**Its income** is what the filers have, plus that of other family members who must file. It uses
+the same income treatment and filing thresholds as #29, but cash support from a claimant isn't
+counted, since for tax purposes it's a gift.
+
+**The test**
+- Income must be strictly below the guideline for the tax family's size (the guideline in effect
+  on the application date, as for MAGI).
+- Every RI threshold is at least 116%, so passing it meets the income test of every group the
+  person is in.
+- The result sets `tax_family_fallback: true` and `disregard_applied: false`.
+
+**Typical cases**
+- A married person filing separately, whose spouse's income makes the MAGI household too
+  rich.
+- A child claimed by the parent they don't live with.
+
+**Interpretations to confirm**
+- Using current monthly amounts rather than annual tax-year income, consistent with
+  435.603(h).
+- Using the Medicaid poverty guideline rather than the one 1.36B-1(h) defines for tax credits.
+

@@ -356,3 +356,9 @@ pr = 100
 area = "Retroactive MAGI coverage by month (435.915; P.L. 119-21 section 71112; RI 1115 waiver)"
 caught = 11
 total = 11
+
+[[mutation]]
+pr = 0  # set when the PR opens
+area = "435.603(i) tax family fallback (26 CFR 1.36B-1(e))"
+caught = 17
+total = 17

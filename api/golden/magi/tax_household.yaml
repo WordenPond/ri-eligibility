@@ -1,0 +1,79 @@
+# The 42 CFR 435.603(i) fallback: financially ineligible on MAGI household income, but the
+# tax family's income (26 CFR 1.36B-1(d)(2), (e)) is below 100% FPL, so Medicaid financial
+# eligibility follows the tax family. 2026 guidelines: $1,330/month for one, $1,803.33 for
+# two. All people and amounts are invented.
+rule: magi.coverage_group
+x-shared:
+  dates: &dates {benefit_month: 2026-03-01, application_date: 2026-02-15}
+  separate: &separate
+    applicant: wife
+    people:
+      - {id: wife, age: 35, expects_to_file: true}
+      - {id: husband, age: 36, expects_to_file: true}
+    relationships: [{kind: spouse, a: wife, b: husband}]
+    living_together: [[wife, husband]]
+  rule: &rule {kind: regulation, reference: "42 CFR 435.603(i); 26 CFR 1.36B-1(d)(2), (e)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+cases:
+  - name: A wife filing separately is eligible on her own tax family's income
+    dates: *dates
+    input:
+      income:
+        household: *separate
+        income:
+          - {person: wife, kind: wages, monthly_amount: 1000}
+          - {person: husband, kind: wages, monthly_amount: 5000}
+      medicare: false
+    expect:
+      outcome: pass
+      values:
+        household_income: 6000           # MAGI household: both spouses, over 138%
+        tax_household_income: 1000       # her return alone, below 100% of $1,330
+        tax_family_fallback: true
+        coverage_group: expansion_adult
+        disregard_applied: false
+    source: *rule
+    provenance: llm-draft
+
+  - name: The fallback needs tax family income below 100% FPL
+    dates: *dates
+    input:
+      income:
+        household: *separate
+        income:
+          - {person: wife, kind: wages, monthly_amount: 1400}
+          - {person: husband, kind: wages, monthly_amount: 5000}
+      medicare: false
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-INCOME-OVER]
+      criteria: {Below 100% FPL: fail}
+    source: *rule
+    provenance: llm-draft
+
+  - name: A child claimed by the parent they do not live with is eligible on that parent's return
+    dates: *dates
+    input:
+      income:
+        household:
+          applicant: kid
+          people:
+            - {id: mom, age: 38, expects_to_file: true}
+            - {id: dad, age: 40, expects_to_file: true}
+            - {id: kid, age: 10, expects_to_file: false, expects_to_be_claimed_by: dad, claimed_by_non_custodial_parent: true}
+          relationships:
+            - {kind: parent, a: mom, b: kid}
+            - {kind: parent, a: dad, b: kid}
+          living_together: [[mom, kid], [dad]]
+        income:
+          - {person: mom, kind: wages, monthly_amount: 6000}
+          - {person: dad, kind: wages, monthly_amount: 1000}
+    expect:
+      outcome: pass
+      values:
+        household_members: [kid, mom]
+        tax_family: [dad, kid]
+        tax_household_income: 1000
+        coverage_group: child
+        tax_family_fallback: true
+    source: {kind: regulation, reference: "42 CFR 435.603(f)(2)(iii), (f)(3), (i); 26 CFR 1.36B-1(d)(2)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
