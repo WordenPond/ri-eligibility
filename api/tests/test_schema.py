@@ -30,13 +30,24 @@ def _include(obj: Any, name: str | None, type_: str, reflected: bool, compare_to
     return not (type_ == "index" and name is not None and name.endswith("_valid_period"))
 
 
+def _include_schema(name: str | None, type_: str, parent_names: Any) -> bool:
+    # Compare the application's schemas: public (the default) and fti.
+    return type_ != "schema" or name in (None, "fti")
+
+
 def test_models_match_migrations() -> None:
     url = owner_url()
     engine = create_engine(url)
     try:
         with engine.connect() as conn:
             ctx = MigrationContext.configure(
-                conn, opts={"compare_type": True, "include_object": _include}
+                conn,
+                opts={
+                    "compare_type": True,
+                    "include_object": _include,
+                    "include_schemas": True,
+                    "include_name": _include_schema,
+                },
             )
             diff = compare_metadata(ctx, Base.metadata)
     finally:

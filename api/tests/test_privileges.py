@@ -33,8 +33,11 @@ def _tables(session: Session) -> set[str]:
     return set(
         session.scalars(
             text(
-                "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
-                "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition"
+                "SELECT CASE n.nspname WHEN 'public' THEN c.relname "
+                "ELSE n.nspname || '.' || c.relname END "
+                "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE n.nspname IN ('public', 'fti') AND c.relkind IN ('r', 'p') "
+                "AND NOT c.relispartition"
             )
         )
     )

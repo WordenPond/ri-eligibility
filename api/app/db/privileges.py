@@ -73,7 +73,14 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     "identity_link": TableGrant(insert=True, update_columns=("unlinked_at", "unlink_reason")),
     # Registered at deploy time by the owner (python -m app.facts sync); the API only reads.
     "fact_type": READ_ONLY,
+    # Federal tax information: same rights as evidence, but RLS also requires FTI access.
+    "fti.fti_income": EVIDENCE,
 }
+
+# Row-level security (migration 0010): every table above has exactly one policy for APP_ROLE.
+CONTEXT_POLICY = "rie_context"  # rows only while a signed-in or system context is set
+FTI_POLICY = "rie_fti"  # and, for the fti schema, only when that context may read FTI
+FTI_TABLES = frozenset({"fti.fti_income"})
 
 # Tables the API never touches.
 OWNER_ONLY_TABLES = frozenset({"alembic_version"})

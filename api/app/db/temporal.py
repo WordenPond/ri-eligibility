@@ -26,7 +26,7 @@ Two exclusion constraints keep the timeline consistent:
 import uuid
 from datetime import date
 from enum import StrEnum
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from sqlalchemy import CheckConstraint, Date, Enum, Text, text
 from sqlalchemy.dialects.postgresql import DATERANGE, TSTZRANGE, UUID, Range
@@ -38,6 +38,11 @@ from app.db.base import Base, UUIDPrimaryKeyMixin
 # Unbounded upper (NULL), not 'infinity': upper_inf() is true for both, but only an unbounded
 # range round-trips to Python (psycopg cannot represent an infinite timestamp).
 OPEN_RECORDED = text("tstzrange(now(), NULL, '[)')")
+
+
+# Schema for federal tax information (IRS Pub 1075 segregation).
+# See docs/architecture/database-roles.md.
+FTI_SCHEMA = "fti"
 
 
 class EvidenceSource(StrEnum):
@@ -125,13 +130,23 @@ class BitemporalMixin:
     reported_on: Mapped[date | None] = mapped_column(Date)
     change_reason: Mapped[str | None] = mapped_column(Text)
 
+    # Tables in the fti schema hold federal tax information; everywhere else it is refused.
+    __schema__: ClassVar[str | None] = None
+
     @declared_attr.directive
-    def __table_args__(cls) -> tuple[SchemaItem, ...]:  # noqa: N805
-        return (
+    def __table_args__(cls) -> tuple[Any, ...]:  # noqa: N805
+        args: list[Any] = [
             CheckConstraint("NOT isempty(valid_period)", name="valid_period_not_empty"),
             CheckConstraint("NOT lower_inf(valid_period)", name="valid_period_has_start"),
             *cls.extra_table_args(),
-        )
+        ]
+        if cls.__schema__ != FTI_SCHEMA:
+            # FTI must stay segregated (IRS Pub 1075): only the fti schema may hold it.
+            irs = EvidenceSource.FDSH_IRS.value
+            args.append(CheckConstraint(f"source <> '{irs}'", name="no_fti"))
+        if cls.__schema__:
+            args.append({"schema": cls.__schema__})
+        return tuple(args)
 
     @classmethod
     def extra_table_args(cls) -> tuple[SchemaItem, ...]:

@@ -48,6 +48,13 @@ class Purpose(StrEnum):
     TESTING = "testing"  # refused in production
 
 
+# Purposes for which federal tax information may be used. IRC 6103(l)(7) and (l)(21) disclose
+# return information to state agencies to determine eligibility for, or the correct amount of,
+# benefits; an appeal re-determines eligibility. [design choice; confirm against IRS Pub 1075 and
+# the State's safeguard agreement, which may allow others such as quality control]
+FTI_PURPOSES = frozenset({Purpose.ELIGIBILITY_DETERMINATION, Purpose.APPEAL})
+
+
 class Outcome(StrEnum):
     SUCCESS = "success"
     DENIED = "denied"
@@ -65,6 +72,9 @@ class AuditContext:
     purpose: Purpose
     reason: str | None = None
     on_behalf_of: str | None = None
+    # May this actor read federal tax information (the fti schema)? Granted by authorization
+    # for permitted roles and purposes; enforced by row-level security in the database.
+    fti_access: bool = False
 
     def __post_init__(self) -> None:
         if not self.actor_id.strip():
@@ -73,6 +83,10 @@ class AuditContext:
             raise AuditContextError("break-the-glass access needs a reason")
         if self.purpose is Purpose.TESTING and get_settings().is_production:
             raise AuditContextError("the testing purpose is not allowed in production")
+        # TESTING is refused in production (above), so tests may exercise FTI paths.
+        allowed = FTI_PURPOSES | {Purpose.TESTING}
+        if self.fti_access and self.purpose not in allowed:
+            raise AuditContextError("federal tax information is not available for this purpose")
 
 
 @dataclass(frozen=True)
@@ -94,6 +108,11 @@ def current_context() -> AuditContext:
 
 def current_request() -> RequestInfo:
     return _request.get()
+
+
+def context_or_none() -> AuditContext | None:
+    """The current context, or None (for the database session hook, which must not raise)."""
+    return _context.get()
 
 
 @contextmanager

@@ -6,17 +6,18 @@ import time
 import uuid
 from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from typing import Any
+from typing import Annotated, Any
 
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from fastapi import Depends
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.audit import AuditAction, Outcome, Purpose
+from app.core.audit import AuditAction, Outcome, Purpose, current_context
 from app.core.auth import (
     ROLE_PERMISSIONS,
     AuthError,
@@ -30,7 +31,7 @@ from app.core.auth import (
 from app.core.config import Settings, get_settings
 from app.main import create_app
 from app.models.audit import AuditEvent
-from app.routes.security import api_routes, permission_of
+from app.routes.security import api_routes, authorize, permission_of
 from app.services.audit import default_audit_log
 
 ISSUER = "https://idp.test.invalid/realms/ri-eligibility"
@@ -307,6 +308,33 @@ def test_purpose_of_use_header(
         400,
         "break-the-glass access needs a reason",
     )
+
+
+@pytest.mark.parametrize(
+    ("roles", "purpose", "fti"),
+    [
+        (("eligibility_worker",), "eligibility_determination", True),
+        (("eligibility_worker",), "appeal", True),
+        (("eligibility_worker",), "case_management", False),
+        (("supervisor",), "quality_control", False),
+        (("assister",), "case_management", False),
+        (("auditor",), "audit_review", False),
+    ],
+)
+def test_fti_access_needs_the_permission_and_an_fti_purpose(
+    api: TestClient, mint: Callable[..., str], roles: tuple[str, ...], purpose: str, fti: bool
+) -> None:
+    """Authorization decides FTI access; row-level security then enforces it."""
+
+    def probe(_: Annotated[Principal, Depends(authorize(Permission.PROFILE_READ))]) -> bool:
+        return current_context().fti_access
+
+    api.app.add_api_route("/zz-test/fti", probe)  # type: ignore[attr-defined]
+    response = api.get(
+        "/zz-test/fti", headers=_bearer(mint(roles=roles), **{"X-Purpose-Of-Use": purpose})
+    )
+    assert response.status_code == 200
+    assert response.json() is fti
 
 
 @pytest.mark.db

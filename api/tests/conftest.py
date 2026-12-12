@@ -73,7 +73,7 @@ def db_session() -> Iterator[Session]:
     engine = create_engine(_psycopg(settings.database_url))
     owner = create_engine(_psycopg(settings.owner_database_url))
     tables = ", ".join(
-        t.name for t in Base.metadata.sorted_tables if not t.name.startswith("zz_test_")
+        t.fullname for t in Base.metadata.sorted_tables if not t.name.startswith("zz_test_")
     )
     try:
         with Session(engine, expire_on_commit=False) as s:

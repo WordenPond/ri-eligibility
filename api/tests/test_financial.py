@@ -26,7 +26,7 @@ from app.models.person import Person, PersonStatus
 from app.services import financial as financial_module
 from app.services.evidence import Provenance
 from app.services.financial import FinancialError, FinancialEvidence, account_context, is_fti
-from tests.db_helpers import RegisterFacts
+from tests.db_helpers import RegisterFacts, fti_access
 
 pytestmark = pytest.mark.db
 
@@ -580,7 +580,10 @@ def test_database_enforces_resource_rules(fin: FinancialEvidence) -> None:
 def test_irs_sourced_facts_are_fti(fin: FinancialEvidence) -> None:
     (p,) = _people(fin.session, 1)
     reported = fin.record_income(p, IncomeType.WAGES, D("1"), Frequency.ANNUALLY, SELF, START)
-    from_irs = fin.record_income(p, IncomeType.INTEREST, D("12"), Frequency.ANNUALLY, IRS, START)
+    with fti_access():
+        from_irs = fin.record_income(
+            p, IncomeType.INTEREST, D("12"), Frequency.ANNUALLY, IRS, START
+        )
     assert is_fti(from_irs) is True
     assert is_fti(reported) is False
 

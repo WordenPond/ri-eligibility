@@ -44,7 +44,7 @@ from app.services.financial import FinancialEvidence
 from app.services.household import AddressIn, HouseholdGraph
 from app.services.person import DemographicsIn, NameIn, PersonService
 from app.services.status import StatusEvidence
-from tests.db_helpers import RegisterFacts
+from tests.db_helpers import RegisterFacts, fti_access
 
 pytestmark = pytest.mark.db
 
@@ -84,14 +84,19 @@ def no_context() -> Iterator[None]:
 
 
 def test_audited_operations_fail_closed_without_context(
-    db_session: Session, no_context: None
+    db_session: Session, owner_session: Session, no_context: None
 ) -> None:
     with pytest.raises(AuditContextError, match="no audit context"):
         current_context()
-    with pytest.raises(AuditContextError, match="no audit context"):
+    # Two layers: the database refuses the API role's write (row-level security) ...
+    with pytest.raises(DBAPIError, match="row-level security"):
         _person(db_session)
     db_session.rollback()
-    assert _events(db_session) == []
+    # ... and the application refuses even where RLS does not bind (the owner).
+    with pytest.raises(AuditContextError, match="no audit context"):
+        _person(owner_session)
+    owner_session.rollback()
+    assert owner_session.scalar(text("SELECT count(*) FROM audit_event")) == 0
 
 
 def test_context_validation(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -212,7 +217,11 @@ def test_data_classes_follow_source_table_and_fact_type(
     db_session.commit()
     seq_before = _events(db_session)[-1].seq
     fin = FinancialEvidence(db_session)
-    fin.record_income(person_id, IncomeType.INTEREST, Decimal("5"), Frequency.ANNUALLY, IRS, START)
+    with fti_access():
+        fin.record_income(
+            person_id, IncomeType.INTEREST, Decimal("5"), Frequency.ANNUALLY, IRS, START
+        )
+    fin.record_income(person_id, IncomeType.WAGES, Decimal("9"), Frequency.MONTHLY, SELF, START)
     StatusEvidence(db_session).record_disability(
         person_id, DisabilityType.DISABLED, DisabilitySource.SSA, SELF, START
     )
@@ -221,7 +230,9 @@ def test_data_classes_follow_source_table_and_fact_type(
     )
     db_session.commit()
     classes = {e.resource_type: e.data_classes for e in _events(db_session) if e.seq > seq_before}
-    assert classes["income"] == ["pii", "fti"]
+    # IRS-sourced income is FTI and lives in its own table; reported income is plain PII.
+    assert classes["fti_income"] == ["pii", "fti"]
+    assert classes["income"] == ["pii"]
     assert classes["disability"] == ["phi"]
     pregnancy = REGISTRY.get("pregnancy")
     assert classes["person_fact"] == sorted(

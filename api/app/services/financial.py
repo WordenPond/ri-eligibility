@@ -16,7 +16,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.audit import AuditAction
+from app.core.audit import AuditAction, context_or_none
 from app.core.crypto import FieldCipher
 from app.core.logging import get_logger
 from app.db.temporal import EvidenceBase, EvidenceSource
@@ -30,6 +30,7 @@ from app.models.financial import (
     Expense,
     ExpenseType,
     Frequency,
+    FtiIncome,
     Income,
     IncomeType,
     Resource,
@@ -55,6 +56,11 @@ class OwnedResource:
     resource_id: uuid.UUID
     valuation: ResourceValuation
     ownership: ResourceOwnership
+
+
+def _fti_access() -> bool:
+    ctx = context_or_none()
+    return ctx is not None and ctx.fti_access
 
 
 def is_fti(row: EvidenceBase) -> bool:
@@ -83,6 +89,8 @@ class FinancialEvidence:
         self.registry = registry
         self.employment = EvidenceRepository(session, Employment)
         self.income = EvidenceRepository(session, Income)
+        # IRS-sourced income is FTI and lives apart in the fti schema (IRS Pub 1075).
+        self.fti_income = EvidenceRepository(session, FtiIncome)
         self.expenses = EvidenceRepository(session, Expense)
         self.valuations = EvidenceRepository(session, ResourceValuation)
         self.ownership = EvidenceRepository(session, ResourceOwnership)
@@ -141,7 +149,12 @@ class FinancialEvidence:
         employment: Employment | None = None,
         payer_name: str | None = None,
         attributes: tuple[str, Mapping[str, Any]] | None = None,
-    ) -> Income:
+    ) -> Income | FtiIncome:
+        """Record income; IRS-sourced income is FTI and is stored in ``fti.fti_income``, which
+        needs a context with FTI access (row-level security enforces it too)."""
+        fti = provenance.source in FTI_SOURCES
+        if fti and not _fti_access():
+            raise FinancialError("recording IRS income needs federal tax information access")
         _non_negative(amount, "amount")
         _non_negative(business_expenses, "business expenses")
         if (frequency is Frequency.HOURLY) != (hours_per_week is not None):
@@ -159,7 +172,10 @@ class FinancialEvidence:
                 raise FinancialError(
                     "self-employment income must link to self-employment, wages to a job"
                 )
-        row = self.income.record(
+        repository: EvidenceRepository[Income] | EvidenceRepository[FtiIncome] = (
+            self.fti_income if fti else self.income
+        )
+        row = repository.record(
             provenance,
             valid_from,
             valid_to,
@@ -178,8 +194,13 @@ class FinancialEvidence:
 
     def incomes_of(
         self, person_id: uuid.UUID, on: date, known_at: datetime | None = None
-    ) -> list[Income]:
-        return self.income.as_of(on, known_at, person_id=person_id)
+    ) -> list[Income | FtiIncome]:
+        """Income in effect on ``on``. IRS-sourced income is included only when the current
+        context may read federal tax information."""
+        rows: list[Income | FtiIncome] = list(self.income.as_of(on, known_at, person_id=person_id))
+        if _fti_access():
+            rows.extend(self.fti_income.as_of(on, known_at, person_id=person_id))
+        return rows
 
     def jobs_of(
         self, person_id: uuid.UUID, on: date, known_at: datetime | None = None

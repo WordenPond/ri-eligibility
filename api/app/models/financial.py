@@ -28,7 +28,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql.schema import SchemaItem
 
 from app.db.base import Base, CreatedAtMixin, UUIDPrimaryKeyMixin
-from app.db.temporal import EvidenceBase
+from app.db.temporal import FTI_SCHEMA, EvidenceBase, EvidenceSource
 from app.db.types import str_enum
 
 MONEY = Numeric(12, 2)
@@ -190,10 +190,10 @@ class Employment(AttributesMixin, EvidenceBase):
         )
 
 
-class Income(AttributesMixin, EvidenceBase):
-    """One stream of gross income at a frequency. ``amount`` is per period (per hour if hourly)."""
+class IncomeColumns(AttributesMixin):
+    """One stream of gross income at a frequency. ``amount`` is per period (per hour if hourly).
 
-    __tablename__ = "income"
+    Shared by ``Income`` and ``FtiIncome``: the same fact, stored apart when it is FTI."""
 
     person_id: Mapped[uuid.UUID] = _person_fk()
     income_type: Mapped[IncomeType] = mapped_column(str_enum(IncomeType))
@@ -207,9 +207,9 @@ class Income(AttributesMixin, EvidenceBase):
     payer_name: Mapped[str | None] = mapped_column(String(200))
 
     @classmethod
-    def extra_table_args(cls) -> tuple[SchemaItem, ...]:
+    def income_table_args(cls, table: str) -> tuple[SchemaItem, ...]:
         return (
-            *cls.attributes_table_args("income"),
+            *cls.attributes_table_args(table),
             CheckConstraint("amount >= 0", name="amount_non_negative"),
             CheckConstraint(
                 "(frequency = 'hourly') = (hours_per_week IS NOT NULL)",
@@ -226,6 +226,32 @@ class Income(AttributesMixin, EvidenceBase):
                 "('wages', 'tips', 'self_employment')",
                 name="employment_only_earned",
             ),
+        )
+
+
+class Income(IncomeColumns, EvidenceBase):
+    """Income from any source except IRS data (which is FTI and lives in ``FtiIncome``)."""
+
+    __tablename__ = "income"
+
+    @classmethod
+    def extra_table_args(cls) -> tuple[SchemaItem, ...]:
+        return cls.income_table_args("income")
+
+
+class FtiIncome(IncomeColumns, EvidenceBase):
+    """Income from IRS data (federal tax information, IRS Pub 1075), segregated in the fti
+    schema. Row-level security shows it only to contexts with ``fti_access``."""
+
+    __tablename__ = "fti_income"
+    __schema__ = FTI_SCHEMA
+    audit_data_classes = frozenset({"pii", "fti"})
+
+    @classmethod
+    def extra_table_args(cls) -> tuple[SchemaItem, ...]:
+        return (
+            *cls.income_table_args("fti_income"),
+            CheckConstraint(f"source = '{EvidenceSource.FDSH_IRS.value}'", name="only_fti"),
         )
 
 
