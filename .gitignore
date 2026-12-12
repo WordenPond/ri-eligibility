@@ -11,6 +11,9 @@ venv/
 coverage.xml
 htmlcov/
 
+# Generated policy manual (make manual / make build)
+build/
+
 # Node / frontend
 node_modules/
 dist/

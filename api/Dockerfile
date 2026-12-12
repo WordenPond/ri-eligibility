@@ -16,6 +16,7 @@ CMD ["sh", "-c", "alembic upgrade head && python -m app.db.roles && python -m ap
 FROM base AS prod
 COPY app ./app
 COPY params ./params
+COPY golden ./golden
 COPY alembic ./alembic
 COPY alembic.ini ./
 USER app
