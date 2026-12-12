@@ -1,0 +1,20 @@
+description: >-
+  Net monthly income limit, 100% of the poverty line, by SNAP household size (7 CFR
+  273.9(a)(2)); 48 states and DC, with the amount for each member over eight. Every household
+  that is not wholly categorically eligible must have net income at or below it.
+unit: usd_per_month
+values:
+  - effective: 2025-10-01
+    value: {"1": 1305, "2": 1763, "3": 2221, "4": 2680, "5": 3138, "6": 3596, "7": 4055, "8": 4513, each_additional: 459}
+    citation:
+      source: "USDA FNS, SNAP FY2026 Income Eligibility Standards, Table 1 (100% of Federal Poverty Level)"
+      url: https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy26-incomeEligibilityStandards.pdf
+    provenance: llm-draft
+    change_ref: "#33"
+  - effective: 2026-10-01
+    value: {"1": 1330, "2": 1804, "3": 2277, "4": 2750, "5": 3224, "6": 3697, "7": 4170, "8": 4644, each_additional: 474}
+    citation:
+      source: "USDA FNS, SNAP FY2027 Income Eligibility Standards, Table 1 (100% of Federal Poverty Level); 218-RICR-20-00-1 section 1.15(E), Table II"
+      url: https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy27-incomeEligibilityStandards.pdf
+    provenance: llm-draft
+    change_ref: "#33"

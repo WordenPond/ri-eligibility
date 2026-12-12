@@ -1,0 +1,21 @@
+description: >-
+  SNAP deduction amounts: the monthly medical expense threshold for elderly or disabled members and Rhode Island's standard
+  medical deduction (with the expense level above which actual expenses may be used instead),
+  the homeless shelter estimate, the cap on the excess shelter deduction (not applied when a
+  member is elderly or disabled), the standard utility allowance and the standard telephone allowance.
+unit: usd_per_month
+values:
+  - effective: 2026-10-01
+    value:
+      medical_threshold: 35
+      standard_medical: 183
+      actual_medical_over: 218
+      homeless_shelter_estimate: 205.66
+      excess_shelter_cap: 769
+      standard_utility_allowance: 874
+      telephone_allowance: 28
+    citation:
+      source: "218-RICR-20-00-1 section 1.5.7(A)(6)(a), (c), (e), (B), (C) (version effective 10/25/2026, filed for the FY2027 cost-of-living adjustment); 7 CFR 273.9(d)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#33"

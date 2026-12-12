@@ -1,0 +1,42 @@
+description: >-
+  How SNAP treats each kind of income (7 CFR 273.9(b), (c)): earned, unearned or excluded.
+  Household income is all income from whatever source except the listed exclusions, so
+  untaxed income counts too. Rental income is unearned unless a member manages the property at
+  least 20 hours a week (then record it as self-employment).
+unit: text
+values:
+  - effective: 2025-01-17
+    value:
+      wages: earned                          # 273.9(b)(1)(i)
+      tips: earned
+      self_employment_net: earned            # 273.9(b)(1)(ii)
+      social_security: unearned              # 273.9(b)(2)(ii)
+      ssi: unearned                          # 273.9(b)(2)(i)
+      unemployment: unearned                 # 273.9(b)(2)(ii)
+      workers_compensation: unearned         # 273.9(b)(2)(ii)
+      pension_taxable: unearned              # 273.9(b)(2)(ii)
+      retirement_distribution_taxable: unearned
+      veterans_benefits: unearned            # 273.9(b)(2)(ii)
+      child_support_received: unearned       # 273.9(b)(2)(iii)
+      alimony_pre_2019: unearned             # 273.9(b)(2)(iii)
+      alimony_post_2018: unearned
+      interest: unearned                     # 273.9(b)(2)(ii)
+      dividends: unearned
+      capital_gains: excluded                # 273.9(c)(8): nonrecurring lump sums are resources
+      rental_net: unearned                   # 273.9(b)(1)(ii): earned only with 20 hours' management
+      foreign_earned: earned
+      tanf: unearned                         # 273.9(b)(2)(i)
+      in_kind: excluded                      # 273.9(c)(1)
+      gift: unearned                         # cash gifts; infrequent ones up to $30 a quarter are excluded (273.9(c)(2))
+      lump_sum: excluded                     # 273.9(c)(8)
+      scholarship_for_education: excluded    # 273.9(c)(3)
+      scholarship_for_living: unearned       # 273.9(b)(2)(v)
+      american_indian_alaska_native_protected: excluded  # 273.9(c)(10): excluded by federal law
+      cash_support_from_claimant: unearned   # 273.9(b)(2)(ii) support and contributions
+      other_taxable: unearned
+      other_untaxed: unearned                # 273.9(b): all income unless excluded
+    citation:
+      source: "7 CFR 273.9(b), (c) (as last amended 2025-01-17); 218-RICR-20-00-1 sections 1.5.2, 1.5.3"
+      url: https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.9
+    provenance: llm-draft
+    change_ref: "#33"

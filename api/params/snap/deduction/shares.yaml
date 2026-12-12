@@ -1,0 +1,13 @@
+description: >-
+  SNAP deduction shares: the earned income deduction is 20% of gross earned income (7 CFR
+  273.9(d)(2)); shelter costs above 50% of income after other deductions are excess (7 CFR
+  273.9(d)(6)(ii)).
+unit: ratio
+values:
+  - effective: 2025-01-17
+    value: {earned_income: 0.20, shelter_income: 0.50}
+    citation:
+      source: "7 CFR 273.9(d)(2), (d)(6)(ii) (as last amended 2025-01-17); 7 CFR 273.10(e)(1)(i)(B), (H); 218-RICR-20-00-1 section 1.5.7(A)(6)(a), (e)"
+      url: https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.9
+    provenance: llm-draft
+    change_ref: "#33"

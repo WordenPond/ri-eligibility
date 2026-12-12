@@ -1,0 +1,12 @@
+description: >-
+  SNAP standard deduction by household size (7 CFR 273.9(d)(1)); households of six or more get
+  the six-person amount ("not more than 8.31% of the poverty level for a household of six").
+unit: usd_per_month
+values:
+  - effective: 2026-10-01
+    value: {"1": 217, "2": 217, "3": 217, "4": 229, "5": 268, "6": 308, each_additional: 0}
+    citation:
+      source: "218-RICR-20-00-1 section 1.5.7, standard deduction table (eff. 10/1/26)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#33"

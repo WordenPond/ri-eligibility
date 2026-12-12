@@ -1,0 +1,178 @@
+# SNAP income, deductions and the income and resource tests, FY2027 figures from 218-RICR-20-00-1
+# (version effective 10/25/2026) and FNS FY2027 Income Eligibility Standards. Amounts are worked
+# by hand from 7 CFR 273.10(e)(1). All people and amounts are invented.
+rule: snap.income_and_resource_tests
+x-shared:
+  dates: &dates {benefit_month: 2026-11-01}
+  one: &one {applicant: pat, people: [{id: pat, age: 40}]}
+  elder: &elder {applicant: ruth, people: [{id: ruth, age: 70}]}
+  ricr: &ricr {kind: regulation, reference: "218-RICR-20-00-1 sections 1.5.7, 1.15(E); 7 CFR 273.10(e)(1)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+cases:
+  - name: A worker with rent and heating costs, shelter deduction capped
+    dates: *dates
+    input:
+      household: *one
+      income: [{person: pat, kind: wages, monthly_amount: 1500}]
+      expenses: {rent_or_mortgage: 800, heating_or_cooling_billed: true}
+      countable_resources: 500
+    expect:
+      outcome: pass
+      values:
+        gross_income: 1500
+        earned_income_deduction: 300      # 20%
+        standard_deduction: 217
+        shelter_costs: 1674               # rent + $874 utility allowance
+        excess_shelter_deduction: 769     # 1,674 - 491.50 = 1,182.50, capped at $769
+        net_income: 214                   # 983 - 769
+    source: *ricr
+    provenance: llm-draft
+
+  - name: Gross income over 130% fails without categorical eligibility
+    dates: *dates
+    input:
+      household: *one
+      income: [{person: pat, kind: wages, monthly_amount: 1800}]
+      expenses: {rent_or_mortgage: 800, heating_or_cooling_billed: true}
+      countable_resources: 500
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-GROSS-OVER]
+    source: {kind: regulation, reference: "FNS FY2027 Income Eligibility Standards Table 2: $1,729 for one", url: "https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy27-incomeEligibilityStandards.pdf"}
+    provenance: llm-draft
+
+  - name: The same household qualifies through a TANF-funded service, with no resource test
+    dates: *dates
+    input:
+      household: *one
+      income: [{person: pat, kind: wages, monthly_amount: 1800}]
+      expenses: {rent_or_mortgage: 800, heating_or_cooling_billed: true}
+      categorical: tanf_service
+    expect:
+      outcome: pass
+      values: {gross_income: 1800, net_income: 454}   # 1,800 - 360 - 217 = 1,223; less $769
+      criteria: {Gross income within the categorical eligibility limit: pass}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.15(E)(1)(b), Table IV ($2,461 for one)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: An elderly woman gets the standard medical deduction and uncapped shelter costs
+    dates: *dates
+    input:
+      household: *elder
+      income: [{person: ruth, kind: social_security, monthly_amount: 1900}]
+      expenses: {medical: 100, rent_or_mortgage: 700, energy_assistance_received: true}
+      countable_resources: 4000
+    expect:
+      outcome: pass
+      values:
+        elderly_or_disabled_household: true
+        medical_deduction: 183            # RI standard medical deduction
+        excess_shelter_deduction: 824     # 1,574 - 750, no cap
+        net_income: 676                   # 1,900 - 217 - 183 = 1,500; less 824
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.7(A)(6)(c), (e), (B), (C)(2)(c)(1)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Medical costs over $218 are deducted as actual costs over $35
+    dates: *dates
+    input:
+      household: *elder
+      income: [{person: ruth, kind: social_security, monthly_amount: 1900}]
+      expenses: {medical: 300, rent_or_mortgage: 700, energy_assistance_received: true}
+      countable_resources: 4000
+    expect:
+      outcome: pass
+      values: {medical_deduction: 265, net_income: 553}  # 1,418 - (1,574 - 709)
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.7(B)(3)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Resources over $3,000 fail a household with no elderly or disabled member
+    dates: *dates
+    input:
+      household: *one
+      income: [{person: pat, kind: wages, monthly_amount: 1000}]
+      countable_resources: 3001
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-RESOURCES-OVER]
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.5(B)(1)(b)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Net income over 100% fails even when gross income passes
+    dates: *dates
+    input:
+      household: *one
+      income: [{person: pat, kind: unemployment, monthly_amount: 1700}]
+      countable_resources: 0
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-NET-OVER]
+      values: {net_income: 1483}
+    source: {kind: regulation, reference: "FNS FY2027 Table 1: $1,330 for one", url: "https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy27-incomeEligibilityStandards.pdf"}
+    provenance: llm-draft
+
+  - name: Categorical eligibility through a service still needs the net test
+    dates: *dates
+    input:
+      household: *elder
+      income: [{person: ruth, kind: social_security, monthly_amount: 2600}]
+      categorical: tanf_service
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-NET-OVER]
+      criteria: {Gross income within the categorical eligibility limit: pass}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.15(E)(1)(e), Table V ($2,660 for one)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A household where everyone gets SSI or RI Works meets the tests outright
+    dates: *dates
+    input:
+      household: *one
+      income: [{person: pat, kind: ssi, monthly_amount: 994}, {person: pat, kind: wages, monthly_amount: 5000}]
+      categorical: all_assistance
+    expect:
+      outcome: pass
+    source: {kind: regulation, reference: "7 CFR 273.2(j)(2)(i); 218-RICR-20-00-1 section 1.5.1", url: "https://www.ecfr.gov/current/title-7/section-273.2"}
+    provenance: llm-draft
+
+  - name: A member without an SSN has all but their share of income counted
+    dates: *dates
+    input:
+      household:
+        applicant: mom
+        people: [{id: mom, age: 40}, {id: son, age: 25, ineligibility: no_ssn}]
+        living_together: [[mom, son]]
+        purchase_and_prepare_together: [[mom, son]]
+      income:
+        - {person: mom, kind: wages, monthly_amount: 500}
+        - {person: son, kind: wages, monthly_amount: 1000}
+      countable_resources: 0
+    expect:
+      outcome: pass
+      values: {gross_income: 1000, earned_income_deduction: 200, snap_household_size: 1}
+    source: {kind: regulation, reference: "7 CFR 273.11(c)(2)(ii); 218-RICR-20-00-1 section 1.5.2", url: "https://www.ecfr.gov/current/title-7/section-273.11"}
+    provenance: llm-draft
+
+  - name: Child support paid is excluded from income; the 20% still applies to all earnings
+    dates: *dates
+    input:
+      household: *one
+      income: [{person: pat, kind: wages, monthly_amount: 1500}]
+      expenses: {child_support_paid: 300}
+      countable_resources: 0
+    expect:
+      outcome: pass
+      values: {gross_income: 1200, earned_income_deduction: 300, net_income: 683}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.3; 7 CFR 273.10(e)(1)(i)(B)", url: "https://www.ecfr.gov/current/title-7/section-273.10"}
+    provenance: llm-draft
+
+  - name: A homeless household with shelter costs uses the homeless shelter estimate
+    dates: *dates
+    input:
+      household: *one
+      income: [{person: pat, kind: unemployment, monthly_amount: 600}]
+      expenses: {homeless: true, homeless_shelter_costs: true}
+      countable_resources: 0
+    expect:
+      outcome: pass
+      values: {shelter_costs: 206, excess_shelter_deduction: 14, net_income: 369}  # 205.66 - 191.50
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.7(A)(6)(e)(1)(AA): $205.66", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft

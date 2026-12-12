@@ -1,0 +1,13 @@
+description: >-
+  How legally obligated child support paid by a household member is treated: an income
+  exclusion (7 CFR 273.9(c)(17)) or a deduction (273.9(d)(5)), at State option. Rhode Island
+  excludes it from income.
+unit: text
+values:
+  - effective: 2026-10-25
+    value: exclusion
+    citation:
+      source: "218-RICR-20-00-1 section 1.5.3 (Child Support Income Exclusion), version effective 10/25/2026"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#33"
