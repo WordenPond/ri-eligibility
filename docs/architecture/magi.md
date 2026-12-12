@@ -163,3 +163,43 @@ including turning 19, are applied by renewals and changes (#45).
 - Medicaid vs CHIP funding, and two conditions on parents (#97).
 - Thresholds before 08/17/2025 (#98).
 - The 36B fallback (#95).
+
+## Retroactive coverage (#31)
+
+Rule `magi.retroactive_month`, in `api/app/rules/programs/magi/retroactive.py`. Golden cases are in
+`api/golden/magi/retroactive.yaml`.
+
+**Each retroactive month is decided on its own.** Evaluate the rule once per month, with
+`benefit_month` set to that month and `application_date` set to the application. The person must:
+- have been eligible in that month, on that month's facts (the coverage-group rule runs for the
+  month);
+- have received covered services in the period (435.915(a)(1)).
+
+How far back coverage can reach depends on the group the person was in then. It's read from
+`magi.retroactive.months_by_group` on the **application date**:
+
+| Applications | Pregnant | Child in a 1902(l)(4)(A) group | Parents, caretakers, expansion adults |
+|---|---|---|---|
+| 1/1/2026 – 12/31/2026 | 3 months (435.915(a)) | 3 months | none (1115 waiver) |
+| from 1/1/2027 | 2 months (P.L. 119-21 §71112, 1902(a)(34)(B)) | 2 months | none |
+
+**Sources and gaps**
+- RI's [1115 approval](https://www.medicaid.gov/medicaid/section-1115-demonstrations/downloads/ri-comp-demo-appvl-11282025.pdf)
+  (1/1/2026 – 12/31/2030) waives retroactive eligibility. The waiver does not apply to the
+  1902(l)(4)(A) groups or to ABD people.
+- Without the waiver, the statute would give expansion adults one month (1902(a)(34)(A)).
+- **To confirm with the State:**
+  - 210-RICR-30-00-1 §1.6(A) gives retroactive coverage only to pregnant people, "ninety (90)
+    days" before the eligibility date. The waiver also requires it for poverty-level children.
+    Which RI children are in those groups is #97. Until then the rule asks for
+    `poverty_level_child` and is `unknown` without it.
+  - RICR counts in days; the federal rule counts in months.
+  - RICR doesn't yet reflect the 2027 change (#59).
+- Values before 2026 are #98.
+
+**Reason codes**
+- `MAGI-RETRO-NOT-AVAILABLE`: the group has no retroactive coverage.
+- `MAGI-RETRO-TOO-EARLY`: the month is further back than the group can reach.
+- `MAGI-RETRO-NO-SERVICES`: no covered services were received in the period.
+
+The coverage-group reason codes appear when the person wasn't eligible that month.

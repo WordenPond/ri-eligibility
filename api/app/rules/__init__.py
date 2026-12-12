@@ -410,6 +410,11 @@ class RuleContext:
         used = InputUse(name, value, str(source), verification, verify, fact_id)
         return self._record(used)
 
+    def date(self, kind: RelevantDate) -> date:
+        """Another date of this evaluation (the benefit month for a rule keyed to the
+        application date, say). Raises ``RuleError`` when the evaluation has none."""
+        return self._evaluator.dates.get(kind)
+
     def derive(self, name: str, value: Callable[..., Any], *sources: InputUse) -> InputUse:
         """A value computed from inputs; missing if any input is missing."""
         result = None if any(s.missing for s in sources) else value(*(s.value for s in sources))
