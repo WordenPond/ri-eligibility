@@ -255,6 +255,17 @@ def test_disability_findings(st: StatusEvidence) -> None:
         (DisabilityType.BLIND, DisabilitySource.SELF_REPORTED),
     }
     assert va.va_rating_percent == 70 and ssa.next_review_on == date(2029, 1, 1)
+    # Onset on the day of the determination is valid (boundary of the order check).
+    same_day = st.record_disability(
+        person,
+        DisabilityType.BLIND,
+        DisabilitySource.SSA,
+        SELF,
+        MID,
+        onset_date=MID,
+        determined_on=MID,
+    )
+    assert same_day.onset_date == same_day.determined_on
 
 
 @pytest.mark.parametrize(
