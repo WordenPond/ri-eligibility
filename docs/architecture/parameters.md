@@ -48,7 +48,7 @@ Nothing is overwritten. The bitemporal guard trigger allows only closing `record
 an exclusion constraint keeps one value per parameter per day at any recorded moment.
 
 - **Load history:** each load writes a `parameter_load` row with the git commit
-  (`PARAMS_SOURCE_REF`, set by deploy) and a **snapshot hash** of every current value.
+  (`RELEASE_REF`, set by deploy) and a **snapshot hash** of every current value.
 - **Replay:** `parameter_set(session, as_of=t)` returns exactly the values held at time `t`.
   Determinations (#23) will store the snapshot hash and the load time so they can be replayed.
 - **Access:** the API's role may only read these tables (`READ_ONLY`), and only with a bound

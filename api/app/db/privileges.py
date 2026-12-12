@@ -76,6 +76,9 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     # Loaded by the owner (python -m app.params load); rules only read them.
     "parameter_load": READ_ONLY,
     "parameter_value": READ_ONLY,
+    # Determinations are insert-only; segments close recorded_period when superseded.
+    "determination": APP_APPEND,
+    "eligibility_segment": EVIDENCE,
     # Federal tax information: same rights as evidence, but RLS also requires FTI access.
     "fti.fti_income": EVIDENCE,
 }

@@ -8,6 +8,8 @@ name: rie-deploy
 
 x-api-env: &api-env
   ENVIRONMENT: staging
+  # The commit this build runs; recorded with every determination (#23).
+  RELEASE_REF: ${IMAGE_TAG:-}
   # The API's least-privilege role; only the migrate step knows the owner's password.
   DATABASE_URL: postgresql://rie_api:${DEPLOY_APP_DB_PASSWORD:?run make deploy-local}@db:5432/rie
   SECRET_KEY: ${DEPLOY_SECRET_KEY:?run make deploy-local}
@@ -41,7 +43,6 @@ services:
     environment:
       <<: *api-env
       MIGRATION_DATABASE_URL: postgresql://rie:${DEPLOY_DB_PASSWORD:?run make deploy-local}@db:5432/rie
-      PARAMS_SOURCE_REF: ${IMAGE_TAG:-}
     command: ["sh", "-c", "alembic upgrade head && python -m app.db.roles && python -m app.facts sync && python -m app.params load"]
     depends_on:
       db:

@@ -1,10 +1,9 @@
 """``python -m app.params``: ``check`` the files, ``list`` them, or ``load`` them into Postgres.
 
 ``check`` needs no database and is what CI runs. ``load`` runs as the schema owner at deploy
-time, like ``python -m app.facts sync``; set ``PARAMS_SOURCE_REF`` to record the git commit.
+time, like ``python -m app.facts sync``, recording the release commit (``RELEASE_REF``).
 """
 
-import os
 import sys
 from pathlib import Path
 
@@ -40,11 +39,12 @@ def main(argv: list[str]) -> int:
         return 0
     from sqlalchemy.orm import Session
 
+    from app.core.config import get_settings
     from app.db.session import get_owner_engine
     from app.services.parameters import load_parameters
 
     with Session(get_owner_engine()) as session:
-        result = load_parameters(session, params.values(), os.environ.get("PARAMS_SOURCE_REF"))
+        result = load_parameters(session, params.values(), get_settings().release_ref)
         session.commit()
     print(
         f"parameters: {result.added} added, {result.retired} retired, "

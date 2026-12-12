@@ -52,10 +52,10 @@ and that there are no console or CSP errors. These checks run locally in Docker,
 |---|---|---|
 | applicant, authorized_representative | Own profile; own household's record (scoped in #20) | client_request |
 | assister | Read and write people's data; **not** reveal identifiers | case_management |
-| eligibility_worker | Read and write people's data; reveal identifiers | case management, determination, appeal, break-the-glass |
+| eligibility_worker | Read and write people's data; reveal identifiers; replay determinations | case management, determination, appeal, break-the-glass |
 | supervisor | Worker's permissions plus the audit log | Worker's purposes plus quality control and audit review |
 | policy_admin | Rules and parameters; **no** people's data | system_maintenance |
-| auditor | The audit log; **no** people's data | audit review, quality control, program integrity |
+| auditor | The audit log; replay determinations (outcomes only, never input values); **no** other people's data | audit review, quality control, program integrity |
 
 The mapping is `ROLE_PERMISSIONS` / `ROLE_PURPOSES`; tests pin the least-privilege
 properties (for example, no people's data for policy admins and auditors).
@@ -66,6 +66,7 @@ properties (for example, no people's data for policy admins and auditors).
 |---|---|
 | `GET /v1/me` | profile:read |
 | `GET /v1/audit/people/{person_id}/access-history` | audit:read (this read is itself audited) |
+| `POST /v1/determinations/{id}/replay` | determination:replay (the outcomes shown are audited) |
 
 ## Local identity provider
 

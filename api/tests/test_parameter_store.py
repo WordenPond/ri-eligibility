@@ -178,9 +178,10 @@ def test_the_api_role_reads_parameters_with_a_context_but_cannot_write(
 def test_the_cli_loads_the_repository_parameters(
     owner_session: Session, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from app.core.config import get_settings
     from app.params.__main__ import main
 
-    monkeypatch.setenv("PARAMS_SOURCE_REF", "deadbee")
+    monkeypatch.setattr(get_settings(), "release_ref", "deadbee")
     assert main(["load"]) == 0
     # The last line is the summary (the structured log line may precede it).
     first = capsys.readouterr().out.splitlines()[-1]

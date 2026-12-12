@@ -39,6 +39,8 @@ class Permission(StrEnum):
     # require current disclosure-awareness training and a background check (PS-3, AT-2/3).
     FTI_READ = "fti:read"
     AUDIT_READ = "audit:read"
+    # Re-run a stored determination and compare (appeals, quality control); returns no data.
+    DETERMINATION_REPLAY = "determination:replay"
     POLICY_MANAGE = "policy:manage"  # rules and parameters, never people's data
 
 
@@ -49,6 +51,7 @@ _WORKER = frozenset(
         Permission.PERSON_WRITE,
         Permission.IDENTIFIER_REVEAL,
         Permission.FTI_READ,
+        Permission.DETERMINATION_REPLAY,
     }
 )
 
@@ -66,7 +69,9 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.SUPERVISOR: _WORKER | {Permission.AUDIT_READ},
     # Least privilege: policy admins manage rules, not people; auditors read the audit log.
     Role.POLICY_ADMIN: frozenset({Permission.PROFILE_READ, Permission.POLICY_MANAGE}),
-    Role.AUDITOR: frozenset({Permission.PROFILE_READ, Permission.AUDIT_READ}),
+    Role.AUDITOR: frozenset(
+        {Permission.PROFILE_READ, Permission.AUDIT_READ, Permission.DETERMINATION_REPLAY}
+    ),
 }
 
 # Purposes of use each role may claim; the first is its default.
