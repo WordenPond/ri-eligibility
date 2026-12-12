@@ -1,0 +1,12 @@
+description: >-
+  How long a lawful permanent resident must have lived in the United States as a qualified
+  alien, from the date of entry, to qualify by time alone (8 U.S.C. 1612(a)(2)(L)).
+unit: months
+values:
+  - effective: 2003-04-01
+    value: 60
+    citation:
+      source: "8 U.S.C. 1612(a)(2)(L), added by P.L. 107-171 section 4401(c)(1), effective 2003-04-01 (section 4401(c)(2))"
+      url: https://www.govinfo.gov/content/pkg/USCODE-2024-title8/html/USCODE-2024-title8-chap14-subchapI-sec1612.htm
+    provenance: llm-draft
+    change_ref: "#33"

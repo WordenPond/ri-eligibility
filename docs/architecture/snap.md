@@ -125,8 +125,57 @@ is open in #103.
   effective 10/1/2026; the rules start with the RICR version effective 10/25/2026.
 - The FY2027 standard utility allowance is still sourced only from RICR (#56).
 
-**Not yet covered:**
-- Noncitizen eligibility (273.4) and student eligibility (273.5) are inputs to the household
-  rule (`ineligibility`), not decided here.
-- The benefit amount, the minimum benefit and the denial of 3+ person households with no
-  benefit are #34.
+**Not yet covered:** the benefit amount, the minimum benefit and the denial of households of
+three or more with no benefit are #34.
+
+## Citizenship, immigration status and students (#33)
+
+These rules (`app/rules/programs/snap/person.py`) decide one person each. A person who fails is
+recorded on `snap.household` as `ineligibility: noncitizen` or `student`, and is budgeted as
+that table above says.
+
+### `snap.immigration_status`
+
+The rule follows 7 U.S.C. 2015(f) as rewritten by P.L. 119-21 §10108 (from 2025-07-04) and
+RICR §1.4.2.
+- **Eligible outright:** citizens, nationals, Cuban and Haitian entrants, and COFA residents.
+- **Lawful permanent residents** qualify through one of:
+  - a status held before adjusting (refugee, asylee, withholding, Amerasian, Iraqi or Afghan
+    SIV, Afghan or Ukrainian parolee, trafficking victim, Cuban/Haitian entrant, COFA);
+  - membership of an exempt group (American Indian born abroad, Hmong or Highland Lao);
+  - five years in a qualified status, counted to the benefit month (1612(a)(2)(L));
+  - 40 quarters of work (B);
+  - disability benefits (F);
+  - a military connection (C);
+  - being under 18 (J);
+  - being 65 or older and lawfully residing here on August 22, 1996 (I).
+- **Ineligible:** every other status (refugees and others not yet permanent residents,
+  parolees, other lawful and undocumented people).
+- **Reasons:** `SNAP-STATUS-INELIGIBLE`, `SNAP-LPR-NO-CONDITION`.
+- **Parameters:** `snap.noncitizen.status_treatment`, `lpr_without_conditions`,
+  `lpr_thresholds`, `qualified_months`.
+
+### `snap.student`
+
+The rule follows 7 CFR 273.5 and RICR §1.4.13. Anyone enrolled at least half time in higher
+education must meet one of these exemptions:
+- under 18, or 50 or older;
+- unfit to work;
+- receiving RI Works;
+- 20 paid hours of work a week (and, if self-employed, earnings of at least 20 × the $7.25
+  federal minimum wage);
+- work study;
+- on-the-job training;
+- an employment and training placement;
+- caring for a dependent under 6, or for one aged 6 to 11 without adequate child care (asked
+  only then);
+- a full-time student who is the single parent of a child under 12.
+
+**Reason:** `SNAP-STUDENT-INELIGIBLE`. **Parameters:** `snap.student.limits`,
+`snap.student.minimum_wage`.
+
+**Open questions (#105):**
+- tribal members who are not permanent residents;
+- COFA conditions;
+- the timing of the five-year anniversary;
+- RICR applying the earnings test to every working student.

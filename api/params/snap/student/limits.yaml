@@ -1,0 +1,13 @@
+description: >-
+  Student rule figures (7 CFR 273.5(b)): a student is exempt under 18 or at 50 or older, when
+  working at least 20 hours a week, when caring for a dependent under 6, or a dependent under
+  12 without adequate child care, or as a full-time single parent of a child under 12.
+unit: count
+values:
+  - effective: 2019-06-14
+    value: {exempt_under: 18, exempt_from: 50, weekly_hours: 20, dependent_under: 6, dependent_without_care_under: 12}
+    citation:
+      source: "7 CFR 273.5(b)(1), (5), (8)-(10) (as last amended 2019-06-14); 218-RICR-20-00-1 section 1.4.13(A)"
+      url: https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-B/section-273.5
+    provenance: llm-draft
+    change_ref: "#33"

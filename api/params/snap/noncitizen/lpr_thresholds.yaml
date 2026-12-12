@@ -1,0 +1,13 @@
+description: >-
+  Conditions a lawful permanent resident can meet under 8 U.S.C. 1612(a)(2): 40 qualifying
+  quarters of work (B), under 18 (J), or 65 or older on August 22, 1996 while lawfully residing
+  in the United States (I).
+unit: count
+values:
+  - effective: 2003-10-01
+    value: {work_quarters: 40, child_under: 18, age_on_august_22_1996: 65}
+    citation:
+      source: "8 U.S.C. 1612(a)(2)(B), (I), (J) (children's exception in its current form by P.L. 107-171 section 4401(b)(1), effective 2003-10-01)"
+      url: https://www.govinfo.gov/content/pkg/USCODE-2024-title8/html/USCODE-2024-title8-chap14-subchapI-sec1612.htm
+    provenance: llm-draft
+    change_ref: "#33"

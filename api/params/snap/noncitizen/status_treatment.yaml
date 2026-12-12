@@ -1,0 +1,33 @@
+description: >-
+  Which immigration statuses can make a person eligible for SNAP (7 U.S.C. 2015(f) as rewritten
+  by P.L. 119-21 section 10108): citizens and nationals and lawful permanent residents (who must
+  also meet a condition of 8 U.S.C. 1612(a)(2)), Cuban and Haitian entrants and residents under a
+  Compact of Free Association. Every other status is ineligible until the person becomes a
+  permanent resident.
+unit: text
+values:
+  - effective: 2025-07-04
+    value:
+      citizen: eligible
+      national: eligible
+      lpr: lpr_conditions
+      cuban_haitian_entrant: eligible
+      cofa: eligible
+      refugee: ineligible
+      asylee: ineligible
+      deportation_withheld: ineligible
+      amerasian: ineligible
+      iraqi_afghan_siv: ineligible
+      afghan_parolee: ineligible
+      ukrainian_parolee: ineligible
+      trafficking_victim: ineligible
+      conditional_entrant: ineligible
+      battered: ineligible
+      parolee: ineligible
+      other_lawful: ineligible
+      undocumented: ineligible
+    citation:
+      source: "P.L. 119-21 section 10108 (7 U.S.C. 2015(f)), enacted 2025-07-04; 218-RICR-20-00-1 section 1.4.2(A), (D)"
+      url: https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm
+    provenance: llm-draft
+    change_ref: "#33"

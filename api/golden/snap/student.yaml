@@ -1,0 +1,78 @@
+# The SNAP student rule (7 CFR 273.5; 218-RICR-20-00-1 section 1.4.13). All people are invented.
+rule: snap.student
+x-shared:
+  dates: &dates {benefit_month: 2026-11-01}
+  cfr: &cfr {kind: regulation, reference: "7 CFR 273.5(a), (b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-B/section-273.5"}
+cases:
+  - name: Someone not enrolled in higher education is not affected
+    dates: *dates
+    input: {person: sam, age: 20, enrolled_half_time: false}
+    expect: {outcome: pass}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: A 20-year-old full-time student with no exemption cannot take part
+    dates: *dates
+    input: {person: sam, age: 20, enrolled_half_time: true, full_time: true, weekly_work_hours: 10}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-STUDENT-INELIGIBLE]
+    source: *cfr
+    provenance: llm-draft
+
+  - name: Working 20 paid hours a week exempts a student
+    dates: *dates
+    input: {person: sam, age: 20, enrolled_half_time: true, weekly_work_hours: 20}
+    expect:
+      outcome: pass
+      criteria: {Works 20 paid hours a week: pass}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: A self-employed student must also earn the minimum wage for 20 hours
+    dates: *dates
+    input: {person: sam, age: 20, enrolled_half_time: true, weekly_work_hours: 25, self_employed: true, weekly_earnings: 144.99}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-STUDENT-INELIGIBLE]
+    source: {kind: regulation, reference: "7 CFR 273.5(b)(5); 29 U.S.C. 206(a)(1)(C): 20 x $7.25 = $145", url: "https://www.ecfr.gov/current/title-7/section-273.5"}
+    provenance: llm-draft
+
+  - name: A student aged 50 is exempt
+    dates: *dates
+    input: {person: sam, age: 50, enrolled_half_time: true}
+    expect: {outcome: pass}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: Caring for a child under 6 exempts a student
+    dates: *dates
+    input: {person: sam, age: 24, enrolled_half_time: true, dependent_ages: [5]}
+    expect: {outcome: pass}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: A child of 8 exempts a student only without adequate child care
+    dates: *dates
+    input: {person: sam, age: 24, enrolled_half_time: true, dependent_ages: [8], adequate_child_care: true}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-STUDENT-INELIGIBLE]
+    source: *cfr
+    provenance: llm-draft
+
+  - name: A full-time single parent of a child of 8 is exempt whatever the child care
+    dates: *dates
+    input: {person: sam, age: 24, enrolled_half_time: true, full_time: true, single_parent: true, dependent_ages: [8], adequate_child_care: true}
+    expect:
+      outcome: pass
+      criteria: {Full-time student and single parent of a child under 12: pass}
+    source: {kind: regulation, reference: "7 CFR 273.5(b)(10); 218-RICR-20-00-1 section 1.4.13(A)(6)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Whether child care is adequate is asked when it matters
+    dates: *dates
+    input: {person: sam, age: 24, enrolled_half_time: true, dependent_ages: [8]}
+    expect: {outcome: unknown}
+    source: *cfr
+    provenance: llm-draft

@@ -1,0 +1,28 @@
+description: >-
+  Statuses or groups that free a lawful permanent resident from the conditions of 8 U.S.C.
+  1612(a)(2) (five years, 40 quarters and the rest) when the resident held them before adjusting
+  or belongs to them: true means no further condition.
+unit: boolean
+values:
+  - effective: 2026-10-25
+    value:
+      refugee: true
+      asylee: true
+      deportation_withheld: true
+      cuban_haitian_entrant: true
+      amerasian: true
+      iraqi_afghan_siv: true
+      afghan_parolee: true
+      ukrainian_parolee: true
+      trafficking_victim: true
+      cofa: true
+      american_indian_born_abroad: true
+      hmong_or_highland_lao: true
+      conditional_entrant: false
+      battered: false
+      parolee: false
+    citation:
+      source: "218-RICR-20-00-1 section 1.4.2(D)(2), (3) (version effective 10/25/2026); 8 U.S.C. 1612(a)(2)(A), (G), (K)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#33"
