@@ -55,6 +55,8 @@ httptools==0.9.0
     #   uvicorn
 httpx==0.29.0
     # via ri-eligibility-api (pyproject.toml)
+hypothesis==6.173.2
+    # via ri-eligibility-api (pyproject.toml)
 idna==3.22
     # via
     #   -c requirements.lock
@@ -140,6 +142,8 @@ pyyaml==6.0.4
     #   uvicorn
 ruff==0.17.7
     # via ri-eligibility-api (pyproject.toml)
+sortedcontainers==2.4.0
+    # via hypothesis
 sqlalchemy==2.1.10
     # via
     #   -c requirements.lock

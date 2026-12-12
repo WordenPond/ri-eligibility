@@ -94,8 +94,11 @@ describe('AuthProvider', () => {
       window.history.replaceState(null, '', '/signed-in?code=x&state=y');
       const manager = fakeManager({ callback: Promise.resolve(fakeUser({ url_state: state })) });
       renderWithProviders(<Shell />, { manager, path: '/signed-in' });
-      await waitFor(() => expect(screen.getByTestId('auth')).toHaveTextContent('signedIn'));
-      expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/);
+      // Signing in and the redirect home can land in separate renders: wait for both.
+      await waitFor(() => {
+        expect(screen.getByTestId('auth')).toHaveTextContent('signedIn');
+        expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/);
+      });
     },
   );
 
@@ -104,7 +107,7 @@ describe('AuthProvider', () => {
     const manager = fakeManager({ callback: Promise.reject(new Error('denied')) });
     renderWithProviders(<Shell />, { manager, path: '/signed-in' });
     expect(await screen.findByRole('status')).toHaveTextContent('Sign-in did not complete');
-    expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/);
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/));
     // Signing in again clears the notice.
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(screen.queryByRole('status')).not.toBeInTheDocument();

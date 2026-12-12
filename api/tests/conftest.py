@@ -3,6 +3,7 @@ import os
 
 import pytest
 from fastapi.testclient import TestClient
+from hypothesis import settings
 
 # The suite runs as the API's least-privilege role; the owner migrates and purges between tests.
 os.environ.setdefault(
@@ -55,6 +56,10 @@ from app.main import create_app
 from app.services.facts import SyncResult, sync_registry
 from tests.auth_helpers import AUDIENCE, ISSUER
 from tests.db_helpers import RegisterFacts
+
+# Property tests: the same examples every run (no flaky CI) and no example database on disk.
+settings.register_profile("repo", derandomize=True, database=None, deadline=None)
+settings.load_profile("repo")
 
 
 @pytest.fixture(autouse=True)

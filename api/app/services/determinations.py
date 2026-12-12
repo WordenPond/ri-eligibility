@@ -8,12 +8,11 @@ whether the trace is identical. It names what differs if not, and whether the co
 """
 
 import hashlib
-import inspect
 import json
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Any, get_type_hints
+from typing import Any
 
 from pydantic import BaseModel
 from sqlalchemy import func, literal, select, update
@@ -32,7 +31,9 @@ from app.rules import (
     Outcome,
     Program,
     RuleDef,
+    RuleError,
     RuleRegistry,
+    input_model,
 )
 from app.services.audit import audit_rows
 from app.services.parameters import parameter_set
@@ -57,15 +58,11 @@ def _sha256(obj: Any) -> str:
 
 
 def input_type(rule_def: RuleDef[Any]) -> type[BaseModel]:
-    """The Pydantic model a top-level rule takes: exactly one argument after the context."""
-    params = list(inspect.signature(rule_def.func).parameters)[1:]
-    hints = get_type_hints(rule_def.func)
-    model = hints.get(params[0]) if len(params) == 1 else None
-    if not (isinstance(model, type) and issubclass(model, BaseModel)):
-        raise DeterminationError(
-            f"{rule_def.id} cannot be recorded: a top-level rule takes one Pydantic model"
-        )
-    return model
+    """The Pydantic model a top-level rule takes (see ``app.rules.input_model``)."""
+    try:
+        return input_model(rule_def)
+    except RuleError as exc:
+        raise DeterminationError(f"{exc}; it cannot be recorded") from exc
 
 
 def _dates_dict(dates: EvaluationDates) -> dict[str, str | None]:
