@@ -310,7 +310,7 @@ caught = 23
 total = 23
 
 [[mutation]]
-pr = 0
+pr = 89
 area = "Determinations, replay and eligibility segments"
 caught = 17
 total = 17
