@@ -480,6 +480,26 @@ def test_current_phase_skips_parked_items_in_earlier_phases() -> None:
     assert report.current_phase({"milestones": [{"title": "A", "open": 0, "closed": 1}]}) is None
 
 
+def test_current_phase_moves_past_a_completed_phase() -> None:
+    # Phase 1 just finished while Phase 0 keeps a parked item: the next phase is current.
+    data = {"milestones": [
+        {"title": "P0", "open": 2, "closed": 11},
+        {"title": "P1", "open": 0, "closed": 14},
+        {"title": "P2", "open": 7, "closed": 0},
+        {"title": "P3", "open": 4, "closed": 0},
+    ]}
+    cur = report.current_phase(data)
+    assert cur is not None and cur["title"] == "P2"
+    data["milestones"][3]["closed"] = 1  # work already under way further on
+    cur = report.current_phase(data)
+    assert cur is not None and cur["title"] == "P3"
+    # The last phase complete with an earlier one parked: fall back to the parked one.
+    tail = {"milestones": [{"title": "A", "open": 1, "closed": 3},
+                           {"title": "B", "open": 0, "closed": 2}]}
+    cur = report.current_phase(tail)
+    assert cur is not None and cur["title"] == "A"
+
+
 @pytest.mark.parametrize(
     ("title", "plain"),
     [
