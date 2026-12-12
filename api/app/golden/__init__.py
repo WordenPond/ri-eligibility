@@ -31,6 +31,7 @@ import dataclasses
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Any, Self
@@ -95,6 +96,7 @@ class Expectation(BaseModel):
     outcome: Outcome
     reason_codes: list[str] = Field(default_factory=list)
     criteria: dict[str, Outcome] = Field(default_factory=dict)
+    values: dict[str, Any] = Field(default_factory=dict)  # values the rule established
 
 
 class Dates(BaseModel):
@@ -209,6 +211,23 @@ def _with_overrides(params: ParameterSet, overrides: Mapping[str, Any]) -> Param
     return ParameterSet(values, allow_drafts=True)
 
 
+def _comparable(value: Any) -> Any:
+    """A value in one plain form, so YAML (Decimal numbers) compares with what a rule derived."""
+    if value is None or isinstance(value, bool | str):
+        return value
+    if isinstance(value, int | Decimal):
+        return format(Decimal(value).normalize(), "f")
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, Mapping):
+        return {str(k): _comparable(v) for k, v in sorted(value.items(), key=lambda kv: str(kv[0]))}
+    if isinstance(value, set | frozenset):
+        return sorted((_comparable(v) for v in value), key=str)
+    if isinstance(value, list | tuple):
+        return [_comparable(v) for v in value]
+    return str(value)
+
+
 def run_case(
     case: GoldenCase, params: ParameterSet, registry: RuleRegistry = REGISTRY
 ) -> CaseResult:
@@ -238,6 +257,15 @@ def run_case(
         elif any(o is not outcome for o in found):
             got = ", ".join(sorted({o.value for o in found}))
             mismatches.append(f"criterion {label!r}: expected {outcome}, got {got}")
+    for name, wanted in expect.values.items():
+        found_value = trace.find(name)
+        if found_value is None:
+            mismatches.append(f"value {name!r}: not in the explanation")
+        elif _comparable(found_value.value) != _comparable(wanted):
+            mismatches.append(
+                f"value {name!r}: expected {_comparable(wanted)!r}, "
+                f"got {_comparable(found_value.value)!r}"
+            )
     drafts = sorted(
         {p.parameter_id for p in parameters_used(trace) if p.provenance is Provenance.LLM_DRAFT}
     )

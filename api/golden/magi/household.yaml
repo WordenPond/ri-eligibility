@@ -1,0 +1,260 @@
+# MAGI household composition, one case per branch of 42 CFR 435.603(f) and the family-size
+# rules of 435.603(b), with Rhode Island's State plan elections (SPA 13-0020, page S10):
+# children are under 19 (no full-time-student extension), and a pregnant woman counts as herself
+# plus her expected children in everyone's family size. All people are invented.
+rule: magi.household
+cases:
+  - name: Married parents filing jointly - the taxpayer's own household
+    dates: {benefit_month: 2026-03-01}
+    input:
+      applicant: dad
+      people:
+        - {id: dad, age: 41, expects_to_file: true, files_jointly_with: mom}
+        - {id: mom, age: 39, expects_to_file: true, files_jointly_with: dad}
+        - {id: kid1, age: 10, expects_to_file: false, expects_to_be_claimed_by: dad}
+        - {id: kid2, age: 7, expects_to_file: false, expects_to_be_claimed_by: dad}
+      relationships:
+        - {kind: spouse, a: dad, b: mom}
+        - {kind: parent, a: dad, b: kid1}
+        - {kind: parent, a: mom, b: kid1}
+        - {kind: parent, a: dad, b: kid2}
+        - {kind: parent, a: mom, b: kid2}
+      living_together: [[dad, mom, kid1, kid2]]
+    expect:
+      outcome: pass
+      values:
+        household_members: [dad, kid1, kid2, mom]
+        family_size: 4
+        household_basis: 435.603(f)(1)
+    source: {kind: regulation, reference: "42 CFR 435.603(f)(1) and (f)(4)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: Child claimed by a parent takes the claiming taxpayer's household
+    dates: {benefit_month: 2026-03-01}
+    input:
+      applicant: kid1
+      people:
+        - {id: dad, age: 41, expects_to_file: true, files_jointly_with: mom}
+        - {id: mom, age: 39, expects_to_file: true, files_jointly_with: dad}
+        - {id: kid1, age: 10, expects_to_file: false, expects_to_be_claimed_by: dad}
+        - {id: kid2, age: 7, expects_to_file: false, expects_to_be_claimed_by: dad}
+      relationships:
+        - {kind: spouse, a: dad, b: mom}
+        - {kind: parent, a: dad, b: kid1}
+        - {kind: parent, a: mom, b: kid1}
+        - {kind: parent, a: dad, b: kid2}
+        - {kind: parent, a: mom, b: kid2}
+      living_together: [[dad, mom, kid1, kid2]]
+    expect:
+      outcome: pass
+      values: {household_members: [dad, kid1, kid2, mom], family_size: 4, household_basis: 435.603(f)(2)}
+    source: {kind: regulation, reference: "42 CFR 435.603(f)(2)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: Grandmother claimed by her adult daughter uses the non-filer rules
+    dates: {benefit_month: 2026-03-01}
+    input:
+      applicant: grandma
+      people:
+        - {id: grandma, age: 72, expects_to_file: false, expects_to_be_claimed_by: daughter}
+        - {id: daughter, age: 45, expects_to_file: true}
+        - {id: grandson, age: 12, expects_to_file: false, expects_to_be_claimed_by: daughter}
+      relationships:
+        - {kind: parent, a: grandma, b: daughter}
+        - {kind: parent, a: daughter, b: grandson}
+      living_together: [[grandma, daughter, grandson]]
+    expect:
+      outcome: pass
+      values: {household_members: [grandma], family_size: 1, household_basis: "435.603(f)(2)(i), so 435.603(f)(3)"}
+    source: {kind: regulation, reference: "42 CFR 435.603(f)(2)(i) and (f)(3)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: The daughter's own household includes the grandmother she claims
+    dates: {benefit_month: 2026-03-01}
+    input:
+      applicant: daughter
+      people:
+        - {id: grandma, age: 72, expects_to_file: false, expects_to_be_claimed_by: daughter}
+        - {id: daughter, age: 45, expects_to_file: true}
+        - {id: grandson, age: 12, expects_to_file: false, expects_to_be_claimed_by: daughter}
+      relationships:
+        - {kind: parent, a: grandma, b: daughter}
+        - {kind: parent, a: daughter, b: grandson}
+      living_together: [[grandma, daughter, grandson]]
+    expect:
+      outcome: pass
+      values: {household_members: [daughter, grandma, grandson], family_size: 3, household_basis: 435.603(f)(1)}
+    source: {kind: regulation, reference: "42 CFR 435.603(f)(1)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: Child living with both unmarried parents who file separately
+    dates: {benefit_month: 2026-03-01}
+    input:
+      applicant: child
+      people:
+        - {id: mother, age: 30, expects_to_file: true}
+        - {id: father, age: 32, expects_to_file: true}
+        - {id: child, age: 4, expects_to_file: false, expects_to_be_claimed_by: mother}
+      relationships:
+        - {kind: parent, a: mother, b: child}
+        - {kind: parent, a: father, b: child}
+      living_together: [[mother, father, child]]
+    expect:
+      outcome: pass
+      values: {household_members: [child, father, mother], family_size: 3, household_basis: "435.603(f)(2)(ii), so 435.603(f)(3)"}
+    source: {kind: regulation, reference: "42 CFR 435.603(f)(2)(ii) and (f)(3)(iii)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: Child claimed by the non-custodial parent
+    dates: {benefit_month: 2026-03-01}
+    input:
+      applicant: child
+      people:
+        - {id: mother, age: 34, expects_to_file: true}
+        - {id: father, age: 36, expects_to_file: true}
+        - {id: child, age: 9, expects_to_file: false, expects_to_be_claimed_by: father, claimed_by_non_custodial_parent: true}
+      relationships:
+        - {kind: parent, a: mother, b: child}
+        - {kind: parent, a: father, b: child}
+      living_together: [[mother, child], [father]]
+    expect:
+      outcome: pass
+      values: {household_members: [child, mother], family_size: 2, household_basis: "435.603(f)(2)(iii), so 435.603(f)(3)"}
+    source: {kind: regulation, reference: "42 CFR 435.603(f)(2)(iii)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: Adult siblings who live together are separate households
+    dates: {benefit_month: 2026-03-01}
+    input:
+      applicant: sister
+      people:
+        - {id: sister, age: 27, expects_to_file: false}
+        - {id: brother, age: 25, expects_to_file: false}
+      relationships: [{kind: sibling, a: sister, b: brother}]
+      living_together: [[sister, brother]]
+    expect:
+      outcome: pass
+      values: {household_members: [sister], family_size: 1, household_basis: 435.603(f)(3)}
+    source: {kind: regulation, reference: "42 CFR 435.603(f)(3)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: Non-filer teenager - parent and younger sibling count, a 20-year-old sibling does not
+    dates: {benefit_month: 2026-03-01}
+    input:
+      applicant: teen
+      people:
+        - {id: mom, age: 44, expects_to_file: false}
+        - {id: teen, age: 17, expects_to_file: false}
+        - {id: older, age: 20, expects_to_file: false}
+        - {id: younger, age: 15, expects_to_file: false}
+      relationships:
+        - {kind: parent, a: mom, b: teen}
+        - {kind: parent, a: mom, b: older}
+        - {kind: parent, a: mom, b: younger}
+      living_together: [[mom, teen, older, younger]]
+    expect:
+      outcome: pass
+      values: {household_members: [mom, teen, younger], family_size: 3, household_basis: 435.603(f)(3)}
+    source: {kind: regulation, reference: "42 CFR 435.603(f)(3)(iii) and (iv); RI elected age 19 (SPA 13-0020, S10)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: A 19-year-old full-time student is not a child in Rhode Island
+    dates: {benefit_month: 2026-03-01}
+    input:
+      applicant: student
+      people:
+        - {id: student, age: 19, full_time_student: true, expects_to_file: false}
+        - {id: parent, age: 50, expects_to_file: false}
+      relationships: [{kind: parent, a: parent, b: student}]
+      living_together: [[student, parent]]
+    expect:
+      outcome: pass
+      values: {household_members: [student], family_size: 1}
+    source: {kind: policy_manual, reference: "RI Medicaid SPA 13-0020, page S10: age 19, no full-time-student option", url: "https://www.medicaid.gov/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-13-0020-MM3.pdf"}
+    provenance: llm-draft
+
+  - name: Married couple filing separately are still in each other's household
+    dates: {benefit_month: 2026-03-01}
+    input:
+      applicant: wife
+      people:
+        - {id: wife, age: 52, expects_to_file: true}
+        - {id: husband, age: 55, expects_to_file: true}
+      relationships: [{kind: spouse, a: wife, b: husband}]
+      living_together: [[wife, husband]]
+    expect:
+      outcome: pass
+      values: {household_members: [husband, wife], family_size: 2, household_basis: 435.603(f)(1)}
+    source: {kind: regulation, reference: "42 CFR 435.603(f)(4)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: A pregnant woman expecting twins counts as three in her own household
+    dates: {benefit_month: 2026-03-01}
+    input:
+      applicant: her
+      people:
+        - {id: her, age: 28, expected_children: 2, expects_to_file: false}
+        - {id: spouse, age: 30, expects_to_file: false}
+      relationships: [{kind: spouse, a: her, b: spouse}]
+      living_together: [[her, spouse]]
+    expect:
+      outcome: pass
+      values: {household_members: [her, spouse], family_size: 4}
+    source: {kind: regulation, reference: "42 CFR 435.603(b), family size", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: Her spouse also counts her as three (Rhode Island's election)
+    dates: {benefit_month: 2026-03-01}
+    input:
+      applicant: spouse
+      people:
+        - {id: her, age: 28, expected_children: 2, expects_to_file: false}
+        - {id: spouse, age: 30, expects_to_file: false}
+      relationships: [{kind: spouse, a: her, b: spouse}]
+      living_together: [[her, spouse]]
+    expect:
+      outcome: pass
+      values: {household_members: [her, spouse], family_size: 4}
+    source: {kind: policy_manual, reference: "RI Medicaid SPA 13-0020, page S10; 210-RICR-30-00-5.4(A)(2)(d)", url: "https://www.medicaid.gov/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-13-0020-MM3.pdf"}
+    provenance: llm-draft
+
+  - name: A claim that cannot be established counts only as the non-filer rules would
+    dates: {benefit_month: 2026-03-01}
+    input:
+      applicant: aunt
+      people:
+        - {id: aunt, age: 48, expects_to_file: true}
+        - {id: nephew, age: 16, expects_to_file: false, expects_to_be_claimed_by: aunt, dependency_established: false}
+      living_together: [[aunt, nephew]]
+    expect:
+      outcome: pass
+      values: {household_members: [aunt], family_size: 1, household_basis: 435.603(f)(1)}
+    source: {kind: regulation, reference: "42 CFR 435.603(f)(5)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: Unknown filing plans leave the household undetermined
+    dates: {benefit_month: 2026-03-01}
+    input:
+      applicant: adult
+      people:
+        - {id: adult, age: 33}
+    expect:
+      outcome: unknown
+      values: {facts_needed: [whether adult expects to file taxes]}
+    source: {kind: reviewer, reference: "435.603(f) needs each person's expected filing status"}
+    provenance: llm-draft
+
+  - name: An unknown age where the rules need it leaves the household undetermined
+    dates: {benefit_month: 2026-03-01}
+    input:
+      applicant: parent
+      people:
+        - {id: parent, age: 40, expects_to_file: false}
+        - {id: kid, expects_to_file: false}
+      relationships: [{kind: parent, a: parent, b: kid}]
+      living_together: [[parent, kid]]
+    expect:
+      outcome: unknown
+      values: {facts_needed: [age of kid]}
+    source: {kind: reviewer, reference: "435.603(f)(3)(ii) depends on the child's age"}
+    provenance: llm-draft

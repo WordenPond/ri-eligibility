@@ -6,6 +6,7 @@ Toy rules in a private registry with made-up parameters; real cases arrive with 
 import json
 import sys
 import textwrap
+import uuid
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
@@ -116,6 +117,32 @@ def _registry() -> RuleRegistry:
         always = ctx.is_true(ctx.input("yes", True, EvidenceSource.SELF_ATTESTED), label="Check")
         resident = ctx.input("resident", hh.resident, EvidenceSource.SELF_ATTESTED)
         return ctx.any_of("Either", always, ctx.is_true(resident, label="Check"))
+
+    @rule(
+        id="toy.values",
+        version=1,
+        program=Program.SNAP,
+        citation=CITE,
+        effective=date(2020, 1, 1),
+        relevant_date=RelevantDate.BENEFIT_MONTH,
+        registry=registry,
+    )
+    def values(ctx: RuleContext, hh: Household) -> Criterion:
+        """Establishes values of every kind"""
+        seen = ctx.input("size", hh.size, EvidenceSource.SELF_ATTESTED)
+        made = {
+            "count": hh.size,
+            "amount": Decimal("2.50"),
+            "day": date(2026, 1, 1),
+            "table": {"b": 1, "a": Decimal("2.0")},
+            "members": {"y", "x"},
+            "pair": ("x", 1),
+            "reference": uuid.UUID(int=7),
+            "flag": True,
+        }
+        return ctx.establish(
+            "Values", *(ctx.derive(name, lambda _, v=v: v, seen) for name, v in made.items())
+        )
 
     return registry
 
@@ -363,11 +390,12 @@ def test_loading_reports_every_bad_file_and_accepts_paths(
 
 
 def test_the_repository_cases_all_pass() -> None:
-    """Every case under api/golden/ (none until program rules arrive) agrees with the rules."""
+    """Every case under api/golden/ agrees with the rules."""
     load_rules()
     results = run_all(load_cases(GOLDEN_DIR), repository_parameters(), REGISTRY)
     failures = {r.case.id: r.mismatches for r in results if not r.passed}
     assert failures == {}
+    assert len(results) >= 15  # MAGI household composition (#28) onward
     assert (GOLDEN_DIR / "README.md").is_file()
 
 
@@ -382,7 +410,7 @@ def test_load_rules_imports_every_program_module(
     monkeypatch.syspath_prepend(str(tmp_path))
     assert load_rules("toyrules") == ["toyrules.snap", "toyrules.snap.gross"]
     assert sys.modules["toyrules.snap.gross"].LOADED is True
-    assert load_rules() == []  # no program rules yet
+    assert "app.rules.programs.magi.household" in load_rules()
 
 
 def test_the_cli(
@@ -430,3 +458,32 @@ def test_the_cli(
     )
     assert cli.main([]) == 2
     assert "usage: python -m app.golden" in capsys.readouterr().err
+
+
+def test_expected_values_compare_as_plain_data(write: Callable[..., Path], tmp_path: Path) -> None:
+    write(
+        "values.yaml",
+        _file(
+            _case(
+                "Matches",
+                "1",
+                "{outcome: pass, values: {count: 1.0, amount: 2.5, day: 2026-01-01, "
+                "table: {a: 2, b: 1}, members: [x, y], pair: [x, 1], "
+                "reference: 00000000-0000-0000-0000-000000000007, flag: true}}",
+            ),
+            _case(
+                "Differs",
+                "1",
+                "{outcome: pass, values: {count: 2, members: [y, x], flag: false, absent: 1}}",
+            ),
+            rule_id="toy.values",
+        ),
+    )
+    matches, differs = run_all(load_cases(tmp_path), _params(), _registry())
+    assert matches.mismatches == []
+    assert differs.mismatches == [
+        "value 'count': expected '2', got '1'",
+        "value 'members': expected ['y', 'x'], got ['x', 'y']",
+        "value 'flag': expected False, got True",
+        "value 'absent': not in the explanation",
+    ]

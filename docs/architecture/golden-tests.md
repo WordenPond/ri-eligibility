@@ -22,6 +22,9 @@ cases:
       reason_codes: []                   # exactly these, in any order
       criteria:                          # optional: any labelled step of the explanation
         Gross income test: pass
+      values:                            # optional: values the rule established
+        family_size: 3                   # numbers compare by value (3 = 3.0)
+        household_members: [kid, mom]    # lists compare in order; members are alphabetical
     source:
       kind: worked_example               # regulation | policy_manual | worked_example | reviewer
       reference: SNAP policy manual, example 4

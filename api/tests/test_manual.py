@@ -176,6 +176,7 @@ def test_rules_show_versions_reasons_description_and_cases(tmp_path: Path) -> No
     assert "No golden cases yet." in common
     index = site.pages["rules/index.html"]
     assert re.findall(r'<li><a href="([a-z_]+)\.html">', index) == ["snap", "common"]
+    assert "SNAP</a> (1 rule)</li>" in index and "blocks</a> (1 rule)</li>" in index
     assert "Built from commit <code>abc1234</code>." in index
     assert "rules/msp.html" not in site.pages
 
@@ -191,6 +192,7 @@ def test_the_repository_manual() -> None:
         in figures
     )
     assert '<li><a href="federal.ssi.html">federal.ssi</a> (4 figures)</li>' in figures
+    assert '<li><a href="federal.msp.html">federal.msp</a> (1 figure)</li>' in figures
     ssi = site.pages["parameters/federal.ssi.html"]
     assert '<section id="federal-ssi-federal_benefit_rate">' in ssi
     assert '<td class="num">$1,544</td><td class="num">$1,029</td>' in ssi  # couple, individual

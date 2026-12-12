@@ -185,6 +185,10 @@ class Criterion:
         for child in self.children:
             yield from child.walk()
 
+    def find(self, name: str) -> "InputUse | None":
+        """The value named ``name`` that this step or any step under it read or derived."""
+        return next((i for n in self.walk() for i in n.inputs if i.name == name), None)
+
     def reason_codes(self) -> list[str]:
         """Reason codes of the nodes that agree with the overall outcome, in tree order."""
         return list(
@@ -480,6 +484,23 @@ class RuleContext:
             # so it gives no reason code (reason codes explain decisions, and drive notices).
             outcome, reason = Outcome.PENDING_VERIFICATION, None
         return Criterion(text, outcome, reason, inputs, params, detail=detail)
+
+    def establish(self, label: str, *values: InputUse) -> Criterion:
+        """A step that establishes values rather than deciding (a household, a family size).
+
+        It passes when every value is known, is unknown when any is missing, and is pending
+        while any rests on unverified data. Later rules read the values with ``find``.
+        """
+        if not values:
+            raise RuleError(f"{self.rule.id}: establish needs at least one value")
+        missing = [v.name for v in values if v.missing]
+        if missing:
+            detail = "missing " + ", ".join(missing)
+            return Criterion(label, Outcome.UNKNOWN, None, values, detail=detail)
+        outcome = (
+            Outcome.PENDING_VERIFICATION if any(v.unverified for v in values) else Outcome.PASS
+        )
+        return Criterion(label, outcome, None, values)
 
     def all_of(self, label: str, *criteria: Criterion, reason_fail: str | None = None) -> Criterion:
         outcome = _combine(_ALL_ORDER, [c.outcome for c in criteria])

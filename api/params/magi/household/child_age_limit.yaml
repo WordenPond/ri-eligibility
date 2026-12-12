@@ -1,0 +1,13 @@
+description: >-
+  Age limit for "children" in MAGI household composition (42 CFR 435.603(f)(3)(iv)): a child is
+  under this age; full_time_student_under applies to full-time students. Rhode Island elected
+  age 19 with no full-time-student extension, so both are 19.
+unit: count
+values:
+  - effective: 2014-01-01
+    value: {under: 19, full_time_student_under: 19}
+    citation:
+      source: "RI Medicaid State Plan Amendment 13-0020 (MM3), page S10: age 19 elected for 42 CFR 435.603(f)(3)(iv); approved 02/07/2014, effective 01/01/2014"
+      url: https://www.medicaid.gov/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-13-0020-MM3.pdf
+    provenance: llm-draft
+    change_ref: "#28"
