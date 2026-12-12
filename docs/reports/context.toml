@@ -368,3 +368,10 @@ pr = 102
 area = "SNAP household composition (7 CFR 273.1, 273.11(c), (d))"
 caught = 23
 total = 23
+
+[[mutation]]
+pr = 104
+area = "SNAP net income, deductions and income and resource tests (7 CFR 273.9, 273.10(e); RICR 1.15(E))"
+# 31 mutants; one equivalent (how == "unearned" vs != "excluded") is left out of the total.
+caught = 30
+total = 30
