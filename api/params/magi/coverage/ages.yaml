@@ -1,0 +1,14 @@
+description: >-
+  Ages that define Rhode Island MAGI coverage groups: children are under 19 (section 1.6(A)(3));
+  a dependent child, whose parent or caretaker relative may qualify as a parent/caretaker, is
+  under 18, or under 19 while enrolled full-time in school (section 1.3(A)(3) and 1.6(A)(1));
+  expansion adults are 19 to 64 (42 CFR 435.119(b)(1); section 1.6(A)(4)).
+unit: count
+values:
+  - effective: 2025-08-17
+    value: {child_under: 19, dependent_child_under: 18, dependent_student_under: 19, adult_from: 19, adult_under: 65}
+    citation:
+      source: "210-RICR-30-00-1 sections 1.3(A)(3) (dependent child), 1.6(A)(1), (3), (4); 42 CFR 435.119(b)(1)"
+      url: https://rules.sos.ri.gov/regulations/part/210-30-00-1
+    provenance: llm-draft
+    change_ref: "#30"

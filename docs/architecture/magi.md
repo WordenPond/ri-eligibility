@@ -113,3 +113,53 @@ to the verification workflow (#43). The research is posted there.
 
 **Not yet**
 The 26 CFR 1.36B-1(e) fallback below 100% FPL (435.603(i)) is #95.
+
+## Coverage groups (#30)
+
+Rule `magi.coverage_group`, in `api/app/rules/programs/magi/coverage.py`. Golden cases are in
+`api/golden/magi/coverage.yaml`.
+
+**Input:** the household-income facts from #29, plus:
+- whether the applicant is entitled to or enrolled for Medicare;
+- whether they are a caretaker relative other than a parent.
+
+Age and pregnancy come from the household facts.
+
+**Groups** ([210-RICR-30-00-1 §1.6](https://rules.sos.ri.gov/regulations/part/210-30-00-1), version effective 08/17/2025)
+
+| Group | Who | Threshold | Ceiling with disregard |
+|---|---|---|---|
+| `child` | Under 19 | 261% | 266% |
+| `pregnant` | Pregnant (any age) | 253% | 258% |
+| `parent_caretaker_1931` | Parent or caretaker relative of a dependent child living with them, or their spouse (435.110(b)) | 116% | 121% |
+| `other_parent_caretaker` | Same | 133% | 138% |
+| `expansion_adult` | 19 to 64, not pregnant, no Medicare (435.119(b)) | 133% | 138% |
+
+A **dependent child** is under 18, or under 19 while in school full-time (§1.3(A)(3)).
+
+**The 5% disregard** (435.603(d)(4)) is added only to the highest standard among the groups the
+person could be in. Groups still undecided count as possible, so a decision never rests on a
+disregard the person might not get. Limits are compared exactly (income × 12 against the
+annual guideline × ratio). `disregard_applied` says whether the person needed it.
+
+**Placement**
+The person is placed in the first group they qualify for, in this order: children, pregnant,
+§1931 parents, other parents, adults. The mandatory groups (435.118, 435.116, 435.110) come before
+the adult group, because 435.119(b)(4) excludes people eligible for mandatory coverage.
+
+If an earlier group is undecided, the group can't be told yet, and the result is `unknown`. The
+order among the mandatory groups is an interpretation for the State to confirm.
+
+**Continuous eligibility**
+Children placed in `child` get `continuous_eligibility_months` (12,
+[210-RICR-30-00-5.13(C)](https://rules.sos.ri.gov/regulations/part/210-30-00-5)). The exceptions,
+including turning 19, are applied by renewals and changes (#45).
+
+**Reason codes**
+- `MAGI-NO-GROUP`: in no group.
+- `MAGI-INCOME-OVER`: in at least one group, but over every applicable limit.
+
+**Not yet**
+- Medicaid vs CHIP funding, and two conditions on parents (#97).
+- Thresholds before 08/17/2025 (#98).
+- The 36B fallback (#95).

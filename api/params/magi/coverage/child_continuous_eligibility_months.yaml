@@ -1,0 +1,13 @@
+description: >-
+  Months of continuous eligibility granted to a child found eligible for Medicaid or CHIP,
+  from the date found eligible. It ends early only for the exceptions in the rule, including
+  turning 19.
+unit: months
+values:
+  - effective: 2025-08-28
+    value: 12
+    citation:
+      source: "210-RICR-30-00-5 section 5.13(C): one (1) year of continuous eligibility (version effective 08/28/2025)"
+      url: https://rules.sos.ri.gov/regulations/part/210-30-00-5
+    provenance: llm-draft
+    change_ref: "#30"

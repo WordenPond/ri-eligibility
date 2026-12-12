@@ -1,0 +1,187 @@
+# Rhode Island MAGI coverage groups: 210-RICR-30-00-1 section 1.6(B) thresholds (116, 133, 253,
+# 261, 133 percent FPL; ceilings 121, 138, 258, 266, 138 with the 5% disregard), placement in a
+# mandatory group before the adult group (42 CFR 435.119(b)(4)), and children's 12 months of
+# continuous eligibility (210-RICR-30-00-5.13(C)). 2026 poverty guidelines: $15,960 for one,
+# $21,640 for two, $33,000 for four. All people and amounts are invented.
+rule: magi.coverage_group
+x-families:
+  four: &four
+    people:
+      - {id: dad, age: 41, expects_to_file: true, files_jointly_with: mom}
+      - {id: mom, age: 39, expects_to_file: true, files_jointly_with: dad}
+      - {id: kid1, age: 16, expects_to_file: false, expects_to_be_claimed_by: dad}
+      - {id: kid2, age: 7, expects_to_file: false, expects_to_be_claimed_by: dad}
+    relationships:
+      - {kind: spouse, a: dad, b: mom}
+      - {kind: parent, a: dad, b: kid1}
+      - {kind: parent, a: mom, b: kid1}
+      - {kind: parent, a: dad, b: kid2}
+      - {kind: parent, a: mom, b: kid2}
+    living_together: [[dad, mom, kid1, kid2]]
+  mother_and_son: &mother_and_son
+    applicant: mom
+    people:
+      - {id: mom, age: 30, expects_to_file: true}
+      - {id: son, age: 5, expects_to_file: false, expects_to_be_claimed_by: mom}
+    relationships: [{kind: parent, a: mom, b: son}]
+    living_together: [[mom, son]]
+  single: &single
+    applicant: pat
+    people: [{id: pat, age: 40, expects_to_file: true}]
+  dates: &dates {benefit_month: 2026-03-01, application_date: 2026-02-15}
+  ricr: &ricr {kind: regulation, reference: "210-RICR-30-00-1 section 1.6(A), (B)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-1"}
+cases:
+  - name: A child at 145% FPL is in the children's group with 12 months of continuous eligibility
+    dates: *dates
+    input:
+      income:
+        household: {applicant: kid2, <<: *four}
+        income: [{person: dad, kind: wages, monthly_amount: 4000}]
+    expect:
+      outcome: pass
+      criteria: {Children under 19: pass}
+      values: {coverage_group: child, disregard_applied: false, continuous_eligibility_months: 12}
+    source: {kind: regulation, reference: "210-RICR-30-00-1 section 1.6(B) (261%); 210-RICR-30-00-5.13(C)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: A child at exactly 264% FPL qualifies only with the disregard
+    dates: *dates
+    input:
+      income:
+        household: {applicant: kid2, <<: *four}
+        income: [{person: dad, kind: wages, monthly_amount: 7260}]
+    expect:
+      outcome: pass
+      values: {coverage_group: child, disregard_applied: true}
+    source: {kind: regulation, reference: "210-RICR-30-00-1 section 1.6(B): children 261%, 266% with the disregard; 42 CFR 435.603(d)(4)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-1"}
+    provenance: llm-draft
+
+  - name: A parent at 100% FPL is placed in the section 1931 group, not the adult group
+    dates: *dates
+    input:
+      income:
+        household: *mother_and_son
+        income: [{person: mom, kind: wages, monthly_amount: 1800}]
+      medicare: false
+    expect:
+      outcome: pass
+      values:
+        coverage_group: parent_caretaker_1931
+        eligible_groups: [parent_caretaker_1931, other_parent_caretaker, expansion_adult]
+        disregard_applied: false
+    source: {kind: regulation, reference: "42 CFR 435.119(b)(4): the adult group excludes people eligible for mandatory coverage (435.110)", url: "https://www.ecfr.gov/current/title-42/section-435.119"}
+    provenance: llm-draft
+
+  - name: A parent at 120% FPL is over the 1931 limit, which gets no disregard
+    dates: *dates
+    input:
+      income:
+        household: *mother_and_son
+        income: [{person: mom, kind: wages, monthly_amount: 2160}]
+      medicare: false
+    expect:
+      outcome: pass
+      criteria: {Section 1931 parents and caretaker relatives: fail, Other parents and caretaker relatives: pass}
+      values: {coverage_group: other_parent_caretaker, disregard_applied: false}
+    source: {kind: regulation, reference: "42 CFR 435.603(d)(4): the disregard only for the group with the highest income standard", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: A parent at 136% FPL qualifies through the disregard
+    dates: *dates
+    input:
+      income:
+        household: *mother_and_son
+        income: [{person: mom, kind: wages, monthly_amount: 2450}]
+      medicare: false
+    expect:
+      outcome: pass
+      values: {coverage_group: other_parent_caretaker, disregard_applied: true}
+    source: *ricr
+    provenance: llm-draft
+
+  - name: An adult at exactly 138% FPL qualifies
+    dates: *dates
+    input:
+      income:
+        household: *single
+        income: [{person: pat, kind: wages, monthly_amount: "1835.40"}]
+      medicare: false
+    expect:
+      outcome: pass
+      values: {coverage_group: expansion_adult, disregard_applied: true}
+    source: {kind: regulation, reference: "210-RICR-30-00-1 section 1.6(B): expansion adults 133%, 138% with the disregard ($15,960 x 1.38 / 12 = $1,835.40)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-1"}
+    provenance: llm-draft
+
+  - name: An adult a cent over 138% FPL does not
+    dates: *dates
+    input:
+      income:
+        household: *single
+        income: [{person: pat, kind: wages, monthly_amount: "1835.41"}]
+      medicare: false
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-INCOME-OVER]
+    source: *ricr
+    provenance: llm-draft
+
+  - name: Someone 65 or older with Medicare and no children is in no MAGI group
+    dates: *dates
+    input:
+      income:
+        household: {applicant: pat, people: [{id: pat, age: 67, expects_to_file: true}]}
+        income: [{person: pat, kind: social_security, monthly_amount: 900}]
+      medicare: true
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-NO-GROUP]
+    source: {kind: regulation, reference: "42 CFR 435.119(b)(1), (3)", url: "https://www.ecfr.gov/current/title-42/section-435.119"}
+    provenance: llm-draft
+
+  - name: Whether an adult has Medicare must be known
+    dates: *dates
+    input:
+      income:
+        household: *single
+        income: [{person: pat, kind: wages, monthly_amount: 1000}]
+    expect:
+      outcome: unknown
+      criteria: {ACA expansion adults: unknown}
+    source: {kind: regulation, reference: "42 CFR 435.119(b)(3)", url: "https://www.ecfr.gov/current/title-42/section-435.119"}
+    provenance: llm-draft
+
+  - name: A pregnant woman at 255% FPL qualifies with the disregard
+    dates: *dates
+    input:
+      income:
+        household:
+          applicant: ana
+          people: [{id: ana, age: 28, expects_to_file: true, expected_children: 1}]
+        income: [{person: ana, kind: wages, monthly_amount: 4600}]
+      medicare: false
+    expect:
+      outcome: pass
+      criteria: {ACA expansion adults: fail}
+      values: {coverage_group: pregnant, disregard_applied: true}
+    source: {kind: regulation, reference: "210-RICR-30-00-1 section 1.6(A)(2), (B): pregnant people 253%, 258% with the disregard; family size counts the expected child", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-1"}
+    provenance: llm-draft
+
+  - name: A grandmother caring for her grandson is a caretaker relative
+    dates: *dates
+    input:
+      income:
+        household:
+          applicant: nana
+          people:
+            - {id: nana, age: 70, expects_to_file: true}
+            - {id: boy, age: 9, expects_to_file: false, expects_to_be_claimed_by: nana}
+          living_together: [[nana, boy]]
+        income: [{person: nana, kind: pension_taxable, monthly_amount: 1500}]
+      medicare: true
+      caretaker_relative: true
+    expect:
+      outcome: pass
+      criteria: {ACA expansion adults: fail}
+      values: {coverage_group: parent_caretaker_1931}
+    source: {kind: regulation, reference: "42 CFR 435.110(b), 435.4 (caretaker relative); 210-RICR-30-00-5.3; Medicare does not exclude parents and caretakers", url: "https://www.ecfr.gov/current/title-42/section-435.110"}
+    provenance: llm-draft

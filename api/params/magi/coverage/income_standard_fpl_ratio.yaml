@@ -1,0 +1,14 @@
+description: >-
+  Income threshold of each Rhode Island MAGI (MACC) coverage group, as a ratio of the federal
+  poverty level for the family size, before the 5% disregard. Income up to the threshold
+  qualifies. The 5% disregard (42 CFR 435.603(d)(4)) is added only for the person's
+  highest-standard group, giving the ceilings in the RICR table (121, 138, 258, 266, 138).
+unit: ratio
+values:
+  - effective: 2025-08-17
+    value: {parent_caretaker_1931: 1.16, other_parent_caretaker: 1.33, pregnant: 2.53, child: 2.61, expansion_adult: 1.33}
+    citation:
+      source: "210-RICR-30-00-1 section 1.6(B), MACC Group Income Eligibility table (version effective 08/17/2025, which corrected other parents/caretakers from 136% to 133%)"
+      url: https://rules.sos.ri.gov/regulations/part/210-30-00-1
+    provenance: llm-draft
+    change_ref: "#30"
