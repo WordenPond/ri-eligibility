@@ -18,7 +18,7 @@ Research date: 2026-12-11. Scope: what an open-source eligibility and enrollment
 2. **Reporting:** RI uses **simplified reporting** with 12-month certification and an Interim Report in month 6 for most households. Households that are all elderly or disabled with no earned income (ESAP) are **change reporters** with **36-month** certification and no recertification interview. Migrant and seasonal farmworker households are change reporters with 24-month certification. Source: RI §1.8, §1.13 (URL above).
 3. **Utilities:** RI is a mandatory **HCSUA-only** state. It has no BUA/LUA, plus a Standard Telephone Allowance. Values: **SUA $844 (FY2026) → $874 (FY2027); TUA $27 → $28.** Since **Nov 1, 2025**, households without an elderly or disabled member must show an actual heating or cooling bill, and LIHEAP receipt alone no longer qualifies them (H.R.1 §10103). Sources: FNA FY26 SUA table https://www.fna.usda.gov/sites/default/files/resource-files/2026-05-21-SUA-Table-FY26.xlsx ; RI §1.5.7(C); https://dhs.ri.gov/programs-and-services/supplemental-nutrition-assistance-program-snap/snap-updates
 4. **RI Standard Medical Deduction (SMD) is $183.** Elderly and disabled households with more than $35 in verified medical costs get $183. They may claim actual costs instead if those exceed $218. Source: RI §1.5.7(B).
-5. **FY2027 federal values (Oct 1, 2026):** maximum allotment $306 for 1 person and $1,023 for 4; standard deduction $217/$217/$217/$229/$268/$308; shelter cap $769; homeless shelter deduction $205.66; minimum benefit $25; resource limits $3,000/$4,750. Source: https://www.fna.usda.gov/snap/allotment/cola
+5. **FY2027 federal values (Oct 1, 2026):** maximum allotment $306 for 1 person and $1,023 for 4; standard deduction $217/$217/$217/$229/$268/$308; shelter cap $769; homeless shelter deduction $205.66; minimum benefit $24 (corrected in #34: 7 CFR 273.10(e)(2)(ii)(C) sets it at 8% of the one-person maximum, rounded to the nearest dollar, so $24.48 → **$24**, as RICR §1.15.1(D)(4)(c) says; RICR §1.5.1(A)(7)(b)(2) still says $25); resource limits $3,000/$4,750. Source: https://www.fna.usda.gov/snap/allotment/cola
 6. **H.R.1 in RI:**
    - ABAWD expansion (ages 18–64, dependent child under 14, loss of the veteran, homeless, and former-foster-youth exemptions) took effect in RI on **March 1, 2026**. A new fixed **36-month clock runs Sep 1, 2026 – Aug 31, 2029**.
    - The noncitizen narrowing hit cases from **Feb 1, 2026**.
@@ -110,7 +110,7 @@ RI BBCE details:
 - BBCE households must meet Table IV (185%) or Table V (200%).
 - They get a benefit if the normal calculation is positive.
 - 3+ person households with a zero benefit are denied.
-- **1–2 person categorically eligible households get at least the $25 minimum.**
+- **1–2 person categorically eligible households get at least the minimum benefit** ($24 in FY2027; RICR §1.5.1 still says $25, see #34).
 - There is no resource test.
 - Elderly/disabled households over 200% lose BBCE and face the resource test and the net test.
 
@@ -240,7 +240,7 @@ Sources: https://www.ecfr.gov/current/title-7/section-273.10 ; https://www.ecfr.
 | Max allotment 1 / 2 / 3 / 4 | $298 / $546 / $785 / $994 | **$306 / $562 / $808 / $1,023** | FY26 https://www.fna.usda.gov/sites/default/files/resource-files/snap-fy26maximumAllotments-deductions.pdf ; FY27 https://www.fna.usda.gov/snap/allotment/cola |
 | Max allotment 5 / 6 / 7 / 8 | $1,183 / $1,421 / $1,571 / $1,789 | **$1,217 / $1,463 / $1,616 / $1,841** | same |
 | Each additional person | $218 | **$225** (9–17). The FNA page and RI table show "18+ $3,887". | same ; RI §1.15.1 table |
-| Minimum benefit (1–2 persons) | $24 | **$25** | https://www.fna.usda.gov/sites/default/files/resource-files/snap-fy26MinimumAllotments.pdf ; FY27 COLA page |
+| Minimum benefit (1–2 persons) | $24 | **$24** (8% of $306, rounded; not $25) | https://www.fna.usda.gov/sites/default/files/resource-files/snap-fy26MinimumAllotments.pdf ; FY27 COLA page |
 | Standard deduction 1–3 / 4 / 5 / 6+ | $209 / $223 / $261 / $299 | **$217 / $229 / $268 / $308** | same ; RI §1.5.7 |
 | Earned income deduction | 20% | 20% | 7 CFR 273.9(d)(2) |
 | Excess shelter cap | $744 | **$769** | same ; RI §1.5.7 |

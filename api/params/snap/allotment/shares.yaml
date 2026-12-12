@@ -1,0 +1,13 @@
+description: >-
+  The share of net income households are expected to spend on food, subtracted from the maximum
+  allotment (30%), and the minimum benefit for one- and two-person households as a share of the
+  one-person maximum allotment (8%, rounded to the nearest dollar).
+unit: ratio
+values:
+  - effective: 2025-01-17
+    value: {net_income: 0.30, minimum_benefit: 0.08}
+    citation:
+      source: "7 CFR 273.10(e)(2)(ii)(A), (C) (as last amended 2025-01-17); 218-RICR-20-00-1 section 1.15.1(D)(2)"
+      url: https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.10
+    provenance: llm-draft
+    change_ref: "#34"

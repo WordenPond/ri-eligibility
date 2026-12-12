@@ -1,0 +1,146 @@
+# SNAP allotments for FY2027 in Rhode Island (218-RICR-20-00-1 section 1.15.1; FNS FY2027 Maximum
+# Allotments and Deductions). Examples A and B are the worked examples of
+# docs/research/03-snap.md section 3.6, recomputed by hand. All people and amounts are invented.
+rule: snap.allotment
+x-shared:
+  dates: &dates {benefit_month: 2026-11-01}
+  family: &family
+    applicant: pat
+    people: [{id: pat, age: 34}, {id: kim, age: 7}, {id: lee, age: 4}]
+    relationships: [{kind: parent, a: pat, b: kim}, {kind: parent, a: pat, b: lee}]
+    living_together: [[pat, kim, lee]]
+  example_a: &example_a
+    household: *family
+    income: [{person: pat, kind: wages, monthly_amount: 2000}]
+    expenses: {dependent_care: 300, rent_or_mortgage: 1500, heating_or_cooling_billed: true}
+    categorical: tanf_service
+  ricr: &ricr {kind: regulation, reference: "218-RICR-20-00-1 section 1.15.1(C), (D) (version effective 10/25/2026)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+  research: &research {kind: worked_example, reference: "docs/research/03-snap.md section 3.6, recomputed under RICR 1.15.1(D)(3)", url: "https://github.com/WordenPond/ri-eligibility/blob/main/docs/research/03-snap.md"}
+cases:
+  - name: "Example A: working parent of two, rent and heating, shelter deduction capped"
+    dates: *dates
+    input: {financial: *example_a}
+    expect:
+      outcome: pass
+      values:
+        net_income: 314                   # 2,000 - 400 - 217 - 300 = 1,083; less the $769 cap
+        maximum_allotment: 808
+        expected_contribution: 95         # 30% of 314 = 94.20, rounded up
+        monthly_allotment: 713
+    source: *research
+    provenance: llm-draft
+
+  - name: "Example A with heat included and only a phone: no utility allowance"
+    dates: *dates
+    input:
+      financial:
+        household: *family
+        income: [{person: pat, kind: wages, monthly_amount: 2000}]
+        expenses: {dependent_care: 300, rent_or_mortgage: 900, telephone: true}
+        categorical: tanf_service
+    expect:
+      outcome: pass
+      values: {excess_shelter_deduction: 387, net_income: 696, expected_contribution: 209, monthly_allotment: 599}
+    source: *research
+    provenance: llm-draft
+
+  - name: "Example A applying on November 18: prorated, issued with December"
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-18}
+    input: {financial: *example_a, initial_month: true}
+    expect:
+      outcome: pass
+      values: {monthly_allotment: 713, initial_month_allotment: 308, issued_with_next_month: true}  # 713 x 13 / 30 = 308.97
+    source: *research
+    provenance: llm-draft
+
+  - name: Applying on the 31st counts as the 30th
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-31}
+    input: {financial: *example_a, initial_month: true}
+    expect:
+      outcome: pass
+      values: {initial_month_allotment: 23, issued_with_next_month: true}  # 713 x 1 / 30 = 23.77
+    source: *ricr
+    provenance: llm-draft
+
+  - name: "Example B: elderly woman alone gets the maximum"
+    dates: *dates
+    input:
+      financial:
+        household: {applicant: ruth, people: [{id: ruth, age: 70}]}
+        income: [{person: ruth, kind: social_security, monthly_amount: 1400}]
+        expenses: {medical: 100, rent_or_mortgage: 900, energy_assistance_received: true}
+        countable_resources: 2000
+    expect:
+      outcome: pass
+      values: {net_income: 0, monthly_allotment: 306}
+    source: *research
+    provenance: llm-draft
+
+  - name: A one-person household gets at least the $24 minimum benefit
+    dates: *dates
+    input:
+      financial:
+        household: {applicant: pat, people: [{id: pat, age: 40}]}
+        income: [{person: pat, kind: unemployment, monthly_amount: 1240}]
+        countable_resources: 0
+    expect:
+      outcome: pass
+      values: {net_income: 1023, expected_contribution: 307, minimum_benefit: 24, monthly_allotment: 24}
+    source: {kind: regulation, reference: "7 CFR 273.10(e)(2)(ii)(C): 8% of $306 = $24.48, rounded to $24; RICR 1.15.1(D)(4)(c)", url: "https://www.ecfr.gov/current/title-7/section-273.10"}
+    provenance: llm-draft
+
+  - name: A household of three, all on assistance, entitled to nothing is denied
+    dates: *dates
+    input:
+      financial:
+        household: *family
+        income: [{person: pat, kind: social_security, monthly_amount: 3000}]
+        categorical: all_assistance
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-NO-BENEFIT]
+      values: {net_income: 2783, expected_contribution: 835, monthly_allotment: 0}  # 808 - 835 < 0
+    source: {kind: regulation, reference: "7 CFR 273.10(e)(2)(iii)(A); 218-RICR-20-00-1 section 1.15.1(D)(4)(a)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Applying on the 28th gets three days of the maximum
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-28}
+    input:
+      financial:
+        household: {applicant: ruth, people: [{id: ruth, age: 70}]}
+        income: [{person: ruth, kind: social_security, monthly_amount: 1400}]
+        expenses: {medical: 100, rent_or_mortgage: 900, energy_assistance_received: true}
+        countable_resources: 2000
+      initial_month: true
+    expect:
+      outcome: pass
+      values: {initial_month_allotment: 30, issued_with_next_month: true}  # 306 x 3 / 30 = 30.60
+    source: *ricr
+    provenance: llm-draft
+
+  - name: An initial month under $10 issues nothing, though the monthly allotment is $71
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-30}
+    input:
+      financial:
+        household: {applicant: pat, people: [{id: pat, age: 40}]}
+        income: [{person: pat, kind: unemployment, monthly_amount: 1000}]
+        countable_resources: 0
+      initial_month: true
+    expect:
+      outcome: pass
+      values: {net_income: 783, monthly_allotment: 71, initial_month_allotment: 0}  # 71 / 30 = 2.37
+    source: *ricr
+    provenance: llm-draft
+
+  - name: A household that fails the income tests gets no allotment
+    dates: *dates
+    input:
+      financial:
+        household: {applicant: pat, people: [{id: pat, age: 40}]}
+        income: [{person: pat, kind: wages, monthly_amount: 3000}]
+        countable_resources: 0
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-GROSS-OVER, SNAP-NET-OVER]
+    source: *ricr
+    provenance: llm-draft

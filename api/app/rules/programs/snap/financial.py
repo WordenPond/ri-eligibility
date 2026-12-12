@@ -69,7 +69,8 @@ class SnapExpenses(BaseModel):
     rent_or_mortgage: Money = Field(default=ZERO, ge=0)  # with property taxes and insurance
     heating_or_cooling_billed: bool = False  # billed separately from rent or mortgage
     energy_assistance_received: bool = False  # LIHEAP over $20 in the month or past 12
-    other_utilities: Money = Field(default=ZERO, ge=0)  # actual, when no utility allowance
+    # Actual utilities when no utility allowance applies; never internet (7 U.S.C. 2014(e)(6)(E)).
+    other_utilities: Money = Field(default=ZERO, ge=0)
     telephone: bool = False  # basic service for one telephone
     homeless: bool = False  # all members homeless and not in free shelter all month
     homeless_shelter_costs: bool = False  # the homeless household pays for shelter

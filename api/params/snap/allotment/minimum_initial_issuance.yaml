@@ -1,0 +1,11 @@
+description: >-
+  No benefits are issued for an initial month whose prorated allotment is under this amount.
+unit: usd_per_month
+values:
+  - effective: 2025-01-17
+    value: 10
+    citation:
+      source: "7 CFR 273.10(a)(1)(ii)(C), (e)(2)(ii)(B); 218-RICR-20-00-1 section 1.15.1(C)(3)(c), (D)(4)"
+      url: https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.10
+    provenance: llm-draft
+    change_ref: "#34"
