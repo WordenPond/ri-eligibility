@@ -326,3 +326,9 @@ pr = 91
 area = "Golden case runner and rule property tests"
 caught = 18
 total = 18
+
+[[mutation]]
+pr = 0
+area = "Generated policy manual"
+caught = 12
+total = 12
