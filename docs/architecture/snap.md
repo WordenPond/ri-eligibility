@@ -125,8 +125,8 @@ is open in #103.
   effective 10/1/2026; the rules start with the RICR version effective 10/25/2026.
 - The FY2027 standard utility allowance is still sourced only from RICR (#56).
 
-**Not yet covered:** the benefit amount, the minimum benefit and the denial of households of
-three or more with no benefit are #34.
+**Shelter costs exclude internet** (P.L. 119-21 §10104), and energy assistance confers the
+utility allowance only with an elderly or disabled member (§10103).
 
 ## Citizenship, immigration status and students (#33)
 
@@ -179,3 +179,40 @@ education must meet one of these exemptions:
 - COFA conditions;
 - the timing of the five-year anniversary;
 - RICR applying the earnings test to every working student.
+
+## Allotment (#34)
+
+`snap.allotment` (`app/rules/programs/snap/benefit.py`) builds on
+`snap.income_and_resource_tests`. It runs after a pass or a provisional pass.
+
+**Monthly allotment** = maximum allotment for the size − 30% of net income.
+- The 30% is rounded *up* to the dollar (RICR §1.15.1(D)(3)).
+- FY2027 maximums are $306 for one person, $808 for three and $1,023 for four. Sizes 9–17
+  add $225 each, and households of 18 or more are capped at $3,887 (FNS FY2027 Table 1).
+- Households of one or two get at least the minimum benefit: 8% of the one-person maximum,
+  rounded to the nearest dollar ($24 in FY2027; RICR §1.5.1 still says $25).
+- A household of three or more entitled to nothing is denied with `SNAP-NO-BENEFIT`. Only a
+  wholly categorically eligible household can reach that: with the net test, $808 − 30% of
+  $2,277 is still positive.
+
+**Initial month** (`initial_month: true`, the month of application; RICR §1.15.1(A), (C)):
+- **Proration:** the allotment is prorated as allotment × (31 − day) ÷ 30, with the 31st
+  counting as the 30th, and rounded down.
+- **No minimum benefit** in this month (273.10(e)(2)(ii)(C)), and nothing is issued under
+  $10.
+- **Combined issuance:** after the 15th, the initial month is issued with the first full
+  month (`issued_with_next_month`).
+- **Applied in an earlier month:** a household that applied earlier and becomes eligible from
+  a later month gets that month in full.
+
+**Outputs:**
+- `maximum_allotment`
+- `expected_contribution`
+- `minimum_benefit`
+- `monthly_allotment`
+- `initial_month_allotment`
+- `issued_with_next_month`
+
+The worked examples of the research (§3.6) are golden cases. Recomputed under these rules,
+Example A's phone-only variant gives a $387 excess shelter deduction and $696 net. The research
+had $386.50 and $696.50, but the allotment is the same $599.

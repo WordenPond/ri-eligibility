@@ -1,0 +1,20 @@
+description: >-
+  Maximum monthly SNAP allotment (the Thrifty Food Plan) by household size, 48 states and DC
+  (7 CFR 273.10(e)(4)). FY2027 lists sizes 9 to 17 at $225 per additional person and caps
+  households of 18 or more at $3,887.
+unit: usd_per_month
+values:
+  - effective: 2025-10-01
+    value: {"1": 298, "2": 546, "3": 785, "4": 994, "5": 1183, "6": 1421, "7": 1571, "8": 1789, each_additional: 218}
+    citation:
+      source: "USDA FNS, SNAP FY2026 Maximum Allotments and Deductions, Table 1"
+      url: https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy26maximumAllotments-deductions.pdf
+    provenance: llm-draft
+    change_ref: "#34"
+  - effective: 2026-10-01
+    value: {"1": 306, "2": 562, "3": 808, "4": 1023, "5": 1217, "6": 1463, "7": 1616, "8": 1841, "9": 2066, "10": 2291, "11": 2516, "12": 2741, "13": 2966, "14": 3191, "15": 3416, "16": 3641, "17": 3866, "18": 3887, each_additional: 0}
+    citation:
+      source: "USDA FNS, SNAP FY2027 Maximum Allotments and Deductions, Table 1 (9-17: $225 per additional person; 18+: $3,887); 218-RICR-20-00-1 section 1.15.1(D)(4)(d), eff. 10/1/26"
+      url: https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy27maximumAllotments-deductions.pdf
+    provenance: llm-draft
+    change_ref: "#34"
