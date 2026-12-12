@@ -172,6 +172,10 @@ def parameter_table(parameter: ParameterFile) -> str:
     )
 
 
+def _count(n: int, noun: str) -> str:
+    return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
+
+
 def _group(parameter_id: str) -> str:
     return parameter_id.rsplit(".", 1)[0]
 
@@ -258,7 +262,7 @@ def render_site(
     drafts = sum(1 for f in files for v in periods(f) if v.provenance is Provenance.LLM_DRAFT)
     total = sum(len(f.values) for f in files)
     listing = "".join(
-        f'<li><a href="{escape(g)}.html">{escape(g)}</a> ({len(m)} figures)</li>'
+        f'<li><a href="{escape(g)}.html">{escape(g)}</a> ({_count(len(m), "figure")})</li>'
         for g, m in groups.items()
     )
     pages["parameters/index.html"] = _page(
@@ -286,7 +290,7 @@ def render_site(
         pages[f"rules/{program.value}.html"] = _page(PROGRAM_NAMES[program], body, 1, release_ref)
         program_links.append(
             f'<li><a href="{program.value}.html">{escape(PROGRAM_NAMES[program])}</a> '
-            f"({len(rules)} rules)</li>"
+            f"({_count(len(rules), 'rule')})</li>"
         )
     rules_body = (
         f"<ul>{''.join(program_links)}</ul>"
