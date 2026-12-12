@@ -1,0 +1,13 @@
+description: >-
+  Work registration exemptions (7 CFR 273.7(b)(1)): under 16 or 60 and older; 16 and 17 unless
+  head of household and not in school or training half time; caring for a child under 6; and
+  working at least 30 hours a week (or earning the federal minimum wage times 30).
+unit: count
+values:
+  - effective: 2025-01-17
+    value: {exempt_under: 16, exempt_from: 60, conditional_under: 18, child_under: 6, weekly_hours: 30}
+    citation:
+      source: "7 CFR 273.7(b)(1)(i), (iv), (vii) (as last amended 2025-01-17); 218-RICR-20-00-1 section 1.11.1(A)"
+      url: https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.7
+    provenance: llm-draft
+    change_ref: "#35"

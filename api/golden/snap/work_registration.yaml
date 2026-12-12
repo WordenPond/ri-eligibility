@@ -1,0 +1,69 @@
+# SNAP work registration exemptions (7 U.S.C. 2015(d)(2); 7 CFR 273.7(b)(1); 218-RICR-20-00-1
+# section 1.11.1). All people are invented.
+rule: snap.work_registration
+x-shared:
+  dates: &dates {benefit_month: 2026-11-01}
+  cfr: &cfr {kind: regulation, reference: "7 CFR 273.7(b)(1); 218-RICR-20-00-1 section 1.11.1(A)", url: "https://www.ecfr.gov/current/title-7/section-273.7"}
+cases:
+  - name: An unemployed 30-year-old must register for work
+    dates: *dates
+    input: {person: max, age: 30}
+    expect:
+      outcome: pass
+      values: {work_registrant: true}
+      criteria: {Registers for work: pass, Exempt from work registration: fail}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: A 60-year-old is exempt
+    dates: *dates
+    input: {person: max, age: 60}
+    expect:
+      outcome: pass
+      values: {work_registrant: false}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: A 17-year-old head of household not in school must register
+    dates: *dates
+    input: {person: max, age: 17, head_of_household: true}
+    expect:
+      outcome: pass
+      values: {work_registrant: true}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: A 17-year-old who is not the head of household is exempt
+    dates: *dates
+    input: {person: max, age: 17}
+    expect:
+      outcome: pass
+      values: {work_registrant: false}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: Earning the minimum wage for 30 hours exempts a worker on fewer hours
+    dates: *dates
+    input: {person: max, age: 30, weekly_work_hours: 25, weekly_earnings: 217.50}
+    expect:
+      outcome: pass
+      values: {work_registrant: false}
+      criteria: {Working 30 hours a week or earning the minimum wage for 30: pass}
+    source: {kind: regulation, reference: "7 CFR 273.7(b)(1)(vii): $7.25 x 30 = $217.50", url: "https://www.ecfr.gov/current/title-7/section-273.7"}
+    provenance: llm-draft
+
+  - name: A parent caring for a child under 6 is exempt
+    dates: *dates
+    input: {person: max, age: 30, responsible_for_child_ages: [5]}
+    expect:
+      outcome: pass
+      values: {work_registrant: false}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: Unknown age leaves registration undecided
+    dates: *dates
+    input: {person: max}
+    expect: {outcome: unknown}
+    source: *cfr
+    provenance: llm-draft

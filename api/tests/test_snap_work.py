@@ -1,0 +1,162 @@
+"""SNAP work registration and the ABAWD time limit (#35). Worked cases are in
+api/golden/snap/work_registration.yaml and abawd.yaml."""
+
+from datetime import date
+from typing import Any
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from app.golden import repository_parameters
+from app.rules import EvaluationDates, Evaluator, Outcome
+from app.rules.programs.snap.work import (
+    SnapWorkFacts,
+    snap_abawd_time_limit,
+    snap_work_registration,
+)
+
+PARAMS = repository_parameters()
+DEC = EvaluationDates(benefit_month=date(2026, 12, 1))
+USED = ["2026-09-01", "2026-10-01", "2026-11-01"]
+RANK = {Outcome.PASS: 0, Outcome.UNKNOWN: 1, Outcome.FAIL: 2}
+
+
+def _facts(**kw: Any) -> SnapWorkFacts:
+    return SnapWorkFacts.model_validate({"person": "max", "age": 40, **kw})
+
+
+def _registration(dates: EvaluationDates = DEC, **kw: Any):  # type: ignore[no-untyped-def]
+    return Evaluator(PARAMS, dates).evaluate(snap_work_registration, _facts(**kw))
+
+
+def _limit(dates: EvaluationDates = DEC, **kw: Any):  # type: ignore[no-untyped-def]
+    return Evaluator(PARAMS, dates).evaluate(snap_abawd_time_limit, _facts(**kw))
+
+
+def _value(trace: Any, name: str) -> Any:
+    found = trace.find(name)
+    assert found is not None, name
+    return found.value
+
+
+def _outcomes(trace: Any) -> dict[str, Outcome]:
+    return {c.label: c.outcome for c in trace.walk()}
+
+
+@pytest.mark.parametrize(
+    ("kw", "registrant"),
+    [
+        ({"age": 15}, False),
+        ({"age": 16}, False),  # not the head of household
+        ({"age": 16, "head_of_household": True}, True),
+        ({"age": 17, "head_of_household": True, "in_school_or_training_half_time": True}, False),
+        ({"age": 18}, True),
+        ({"age": 59}, True),
+        ({"unfit": True}, False),
+        ({"complying_with_tanf_work": True}, False),
+        ({"responsible_for_child_ages": [6]}, True),
+        ({"cares_for_incapacitated": True}, False),
+        ({"treatment_program": True}, False),
+        ({"weekly_work_hours": 30}, False),
+        ({"weekly_work_hours": 29, "weekly_earnings": "217.49"}, True),
+        ({"in_school_or_training_half_time": True}, False),
+        ({"ssi_joint_applicant": True}, False),
+    ],
+)
+def test_work_registration(kw: dict[str, Any], registrant: bool) -> None:
+    trace = _registration(**kw)
+    assert trace.outcome is Outcome.PASS
+    assert _value(trace, "work_registrant") is registrant
+
+
+@pytest.mark.parametrize(
+    ("kw", "label"),
+    [
+        ({"age": 17}, "Under 18 or 65 or older"),
+        ({"unfit": True}, "Physically or mentally unfit"),
+        ({"pregnant": True}, "Pregnant"),
+        ({"indian": True}, "Indian, Urban Indian or California Indian"),
+        ({"waived_area": True}, "Lives in a waived area"),
+        ({"responsible_for_child_ages": [5]}, "Exempt under 7 U.S.C. 2015(d)(2)"),
+        ({"workfare": True}, "Works or is in a work program 20 hours a week"),
+    ],
+)
+def test_ways_past_the_limit(kw: dict[str, Any], label: str) -> None:
+    trace = _limit(countable_months=USED, **kw)
+    assert trace.outcome is Outcome.PASS
+    assert _outcomes(trace)[label] is Outcome.PASS
+
+
+def test_registration_exemptions_outside_2015_d_2_do_not_except_from_the_limit() -> None:
+    assert _value(_registration(ssi_joint_applicant=True), "work_registrant") is False
+    trace = _limit(countable_months=USED, ssi_joint_applicant=True)
+    assert trace.outcome is Outcome.FAIL
+
+
+def test_months_are_counted_only_in_the_period_and_before_this_month() -> None:
+    trace = _limit(countable_months=["2026-08-01", "2026-09-01", "2026-12-01", "2027-01-01"])
+    assert _value(trace, "countable_months_used") == 1
+    assert trace.outcome is Outcome.PASS
+
+
+def test_the_period_rolls_forward_with_the_clock() -> None:
+    old = EvaluationDates(benefit_month=date(2026, 11, 1))
+    assert _value(_limit(old), "time_limit_period") == "2026-09-01 to 2029-08-31"
+
+
+def test_a_prorated_first_month_does_not_count() -> None:
+    assert _value(_limit(full_month=False), "countable_month") is False
+    # Nor does a month after the limit is used up.
+    assert (
+        _value(_limit(countable_months=USED, worked_80_hours_in_30_days=True), "countable_month")
+        is False
+    )
+
+
+def test_the_extension_is_three_months_once() -> None:
+    used = _limit(
+        countable_months=USED,
+        lost_regaining_work=True,
+        extension_months=["2026-09-01", "2026-10-01", "2026-11-01"],
+    )
+    assert used.outcome is Outcome.FAIL
+    assert used.reason_codes() == ["SNAP-ABAWD-TIME-LIMIT"]
+    assert _limit(countable_months=USED, extension_months=["2026-11-01"]).outcome is Outcome.FAIL
+
+
+def test_unknown_age_leaves_the_limit_undecided() -> None:
+    trace = _limit(age=None, countable_months=USED)
+    assert trace.outcome is Outcome.UNKNOWN
+    assert _value(trace, "subject_to_time_limit") is None
+    pregnant = _limit(age=None, pregnant=True)
+    assert pregnant.outcome is Outcome.PASS
+    assert _value(pregnant, "countable_month") is False
+
+
+@settings(max_examples=50, deadline=None)
+@given(
+    used=st.lists(st.sampled_from(USED), unique=True),
+    hours=st.integers(min_value=0, max_value=40),
+    more=st.integers(min_value=0, max_value=10),
+    age=st.integers(min_value=16, max_value=70),
+)
+def test_more_work_or_fewer_months_used_never_hurts(
+    used: list[str], hours: int, more: int, age: int
+) -> None:
+    worse = _limit(age=age, weekly_work_hours=hours, countable_months=used).outcome
+    better = _limit(age=age, weekly_work_hours=hours + more, countable_months=used[1:]).outcome
+    assert RANK[better] <= RANK[worse]
+
+
+def test_undecided_registration_leaves_the_registrant_value_missing() -> None:
+    trace = _registration(age=None)
+    assert trace.outcome is Outcome.UNKNOWN
+    assert _value(trace, "work_registrant") is None
+
+
+def test_eighteen_is_subject_and_meeting_the_requirement_never_counts() -> None:
+    assert _limit(age=18, countable_months=USED).outcome is Outcome.FAIL
+    working = _limit(weekly_work_hours=20)
+    assert _value(working, "subject_to_time_limit") is True
+    assert _value(working, "countable_month") is False

@@ -172,7 +172,7 @@ education must meet one of these exemptions:
 - a full-time student who is the single parent of a child under 12.
 
 **Reason:** `SNAP-STUDENT-INELIGIBLE`. **Parameters:** `snap.student.limits`,
-`snap.student.minimum_wage`.
+`snap.federal_minimum_wage`.
 
 **Open questions (#105):**
 - tribal members who are not permanent residents;
@@ -216,3 +216,64 @@ education must meet one of these exemptions:
 The worked examples of the research (§3.6) are golden cases. Recomputed under these rules,
 Example A's phone-only variant gives a $387 excess shelter deduction and $696 net. The research
 had $386.50 and $696.50, but the allotment is the same $599.
+
+## Work registration and the ABAWD time limit (#35)
+
+These rules are in `app/rules/programs/snap/work.py` and decide one person each.
+
+### `snap.work_registration`
+
+The rule follows 7 U.S.C. 2015(d), 7 CFR 273.7(b)(1) and RICR §1.11.1. Everyone registers for
+work (`work_registrant: true`) unless exempt:
+- under 16, or 60 or older;
+- 16 or 17 and not the head of household;
+- unfit to work;
+- an SSI and SNAP joint applicant;
+- one of the 2015(d)(2) exemptions, grouped as **"Exempt under 7 U.S.C. 2015(d)(2)"**:
+  - complying with RI Works or unemployment-compensation work rules;
+  - caring for a child under 6 or an incapacitated person;
+  - a student or trainee at least half time;
+  - in drug or alcohol treatment;
+  - working 30 hours a week, or earning $7.25 × 30.
+
+What happens when a registrant doesn't comply is #108.
+
+### `snap.abawd_time_limit`
+
+The rule follows 7 U.S.C. 2015(o) as amended by P.L. 119-21 §10102, and RICR §1.11.9.
+
+**The limit:** a person 18 through 64 may get SNAP for three countable months in Rhode Island's
+fixed 36-month clock. The clock runs from 2026-09-01 to 2029-08-31 (RI DHS notice of
+7/29/2026, `snap.abawd.clock_start`).
+
+**Exceptions:**
+- under 18 or 65 or older;
+- unfit to work;
+- a household member under 14;
+- pregnant;
+- Indian, Urban Indian or California Indian;
+- living in a waived area;
+- exempt under 2015(d)(2).
+
+People aged 60–64 and SSI joint applicants are exempt from *registration* but **subject to the
+limit**: the statute excepts only the (d)(2) exemptions, and the age limit is in (d)(1).
+
+**Other ways to stay eligible:**
+- **The work requirement:** 20 hours a week of work, work program or a combination
+  (273.24(a)(1)(iii)), or workfare.
+- **Regaining eligibility:** 80 hours in 30 days, with no limit on how often (273.24(d)(3)).
+- **The extension:** up to three more months, once, after losing the work that regained
+  eligibility.
+
+**Counting:**
+- Countable months are counted from the clock's start up to the benefit month, including
+  months counted in other states.
+- A month counts (`countable_month`) when the person is subject, falls short of the
+  requirement and gets a full month's benefits.
+- **Reason:** `SNAP-ABAWD-TIME-LIMIT`. A person who fails is recorded on `snap.household` as
+  `abawd_time_limit`, and their income counts less their share.
+
+**Open (#109):** RICR's wording conflicts with the statute or CFR on three points:
+- whether ages 60–64 are excepted through §1.11.1;
+- regaining eligibility "one time";
+- the combination of hours.
