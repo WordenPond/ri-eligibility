@@ -512,7 +512,7 @@ Sources: [T-MSIS dual guidance](https://www.medicaid.gov/tmsis/dataguide/t-msis-
 | Home equity | $752,000–$1,130,000 (cap $1M from 2028) | same; CIB 11/18/2025 |
 | CE income test | $580/month (federal min wage × 80) | [CMS fact sheet](https://cms.gov/newsroom/fact-sheets/medicaid-community-engagement-requirement-certain-individuals-interim-final-rule-comment-period-cms) |
 
-Note: CMS's Part A premium figures for 2026 were not pulled [unverified]. A 2027 CSRA maximum of $168,720 is reported by CA DHCS (11/2026) [secondary; confirm against the 2027 CMS CIB].
+The figures in this table, plus 2024, 2025 and 2027 values and Part A premiums, are encoded with exact citations in `api/params/federal/` (#24); see `api/params/README.md`. 2027: SSI FBR $1,029 / $1,544, Part B premium $209.40, CSRA $33,744 to $168,720, MSP resources $10,320 / $15,470 and LIS resources $17,210 / $34,340, each read on its primary source.
 
 ---
 

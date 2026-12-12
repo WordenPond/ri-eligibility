@@ -1,0 +1,32 @@
+description: >-
+  Substantial gainful activity monthly earnings amount for non-blind people with a disability and for statutorily blind people.
+unit: usd_per_month
+values:
+  - effective: 2024-01-01
+    value: {non_blind: 1550, blind: 2590}
+    citation:
+      source: "SSA cost-of-living notice for 2024, 88 FR 72565 (Oct 23, 2023)"
+      url: https://www.federalregister.gov/documents/2023/10/23/2023-23317
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2025-01-01
+    value: {non_blind: 1620, blind: 2700}
+    citation:
+      source: "SSA cost-of-living notice for 2025, 89 FR 85283 (Oct 25, 2024)"
+      url: https://www.federalregister.gov/documents/2024/10/25/2024-24871
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2026-01-01
+    value: {non_blind: 1690, blind: 2830}
+    citation:
+      source: "SSA cost-of-living notice for 2026, 90 FR 49465 (Nov 3, 2025)"
+      url: https://www.federalregister.gov/documents/2025/11/03/2025-19763
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2027-01-01
+    value: {non_blind: 1770, blind: 2950}
+    citation:
+      source: "SSA cost-of-living notice for 2027, 91 FR (Oct 26, 2026), FR Doc 2026-21796"
+      url: https://www.federalregister.gov/documents/2026/10/26/2026-21796
+    provenance: llm-draft
+    change_ref: "#24"

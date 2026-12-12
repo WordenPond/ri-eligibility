@@ -32,3 +32,33 @@ Commands (in the API container):
 - `python -m app.params check`: validate every file (CI runs this through the test suite).
 - `python -m app.params list`: each value, its period and citation.
 - `python -m app.params load`: load into Postgres as the schema owner (done at deploy).
+
+## Federal reference figures (`federal/`, #24)
+
+National figures used across programs, from 2024 onward. Every value below was read on its
+primary source; the citation names the exact document.
+
+| Folder | Figures | Source | Changes |
+|---|---|---|---|
+| `fpl/` | Poverty guideline for one person and per additional person, annual, by region | HHS notices in the Federal Register | Each January (date in the notice) |
+| `ssi/` | Federal benefit rate, 300% special income level, SGA, resource limit | SSA cost-of-living notices; CMS SSI standards bulletins; 20 CFR 416.1205 | January 1 |
+| `medicare/` | Part B premium and deductible, Part A premiums and inpatient deductible | CMS annual fact sheets | January 1 |
+| `msp/` | QMB, SLMB and QI resource limit | CMS SSI standards bulletins | January 1 |
+| `lis/` | Extra Help resource limit, with and without burial | CMS low-income subsidy memos | January 1 |
+| `spousal_impoverishment/` | CSRA, maximum and minimum maintenance allowance, housing allowance, home equity | CMS SSI and spousal impoverishment bulletins | January 1; minimum allowance and housing July 1 |
+
+Notes for reviewers:
+
+- **Program use dates differ.** The HHS date is when a guideline takes effect unless a program
+  says otherwise. Each program's rules decide which year applies (for example, SNAP adopts new
+  figures each October 1, and many Medicaid groups apply them later in the year).
+- **2024 Extra Help limits:** CMS's first 2024 memo said $15,510 / $30,950. The CY 2025 memo
+  shows the corrected 2024 figures, $15,720 / $31,360, which SSA's POMS also uses. Those are
+  stored.
+- **Not yet published (as of 2026-12-12):** the 2027 poverty guidelines (normally mid-January)
+  and the July 2027 minimum maintenance and housing allowances. The 2026 values stay in force
+  until they are added.
+- `tests/test_federal_params.py` checks the figures against the published poverty tables and
+  against the relationships the sources state. For example, the special income level is 300% of
+  the SSI rate, the CSRA maximum is five times the minimum, and the housing allowance is 30% of
+  the minimum allowance.

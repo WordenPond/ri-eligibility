@@ -11,7 +11,15 @@ from sqlalchemy.orm import Session
 from app.core import audit as core_audit
 from app.core.audit import ActorType, AuditContext, Purpose, acting_as
 from app.models.parameters import ParameterLoad, ParameterValueRecord
-from app.params import Citation, ParameterError, ParameterValue, Provenance, Unit
+from app.params import (
+    Citation,
+    ParameterError,
+    ParameterValue,
+    Provenance,
+    Unit,
+    load_tree,
+    periods,
+)
 from app.services.parameters import load_parameters, parameter_set
 
 pytestmark = pytest.mark.db
@@ -182,14 +190,17 @@ def test_the_cli_loads_the_repository_parameters(
     from app.params.__main__ import main
 
     monkeypatch.setattr(get_settings(), "release_ref", "deadbee")
+    held = sum(len(periods(f)) for f in load_tree())
+    assert held >= 64  # the MAGI disregard and the federal reference figures (#24)
     assert main(["load"]) == 0
     # The last line is the summary (the structured log line may precede it).
     first = capsys.readouterr().out.splitlines()[-1]
-    assert first.startswith("parameters: 1 added, 0 retired, 0 unchanged; snapshot ")
+    assert first.startswith(f"parameters: {held} added, 0 retired, 0 unchanged; snapshot ")
     assert main(["load"]) == 0
     again = capsys.readouterr().out.splitlines()[-1]
-    assert again.startswith("parameters: 0 added, 0 retired, 1 unchanged; ")
+    assert again.startswith(f"parameters: 0 added, 0 retired, {held} unchanged; ")
     refs = owner_session.scalars(select(ParameterLoad.source_ref)).all()
     assert refs == ["deadbee", "deadbee"]
     stored = parameter_set(owner_session, allow_drafts=True)
     assert stored.get("magi.income_disregard_pct_fpl", date(2026, 1, 1)).value == Decimal("0.05")
+    assert len(stored.values()) == held

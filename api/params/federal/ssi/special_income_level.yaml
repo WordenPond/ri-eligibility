@@ -1,0 +1,32 @@
+description: >-
+  Special income level: 300 percent of the SSI federal benefit rate for an individual (the income cap for institutional and HCBS groups).
+unit: usd_per_month
+values:
+  - effective: 2024-01-01
+    value: 2829
+    citation:
+      source: "CMCS Informational Bulletin, November 14, 2023: 2024 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib11142024.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2025-01-01
+    value: 2901
+    citation:
+      source: "CMCS Informational Bulletin, November 15, 2024: 2025 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib11152024.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2026-01-01
+    value: 2982
+    citation:
+      source: "CMCS Informational Bulletin, December 9, 2025: 2026 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib12092025.pdf
+    provenance: llm-draft
+    change_ref: "#24"
+  - effective: 2027-01-01
+    value: 3087
+    citation:
+      source: "CMCS Informational Bulletin, November 24, 2026: 2027 SSI, Spousal Impoverishment, and Medicare Savings Program Resource Standards"
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib11242026.pdf
+    provenance: llm-draft
+    change_ref: "#24"
