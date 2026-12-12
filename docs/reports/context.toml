@@ -387,3 +387,9 @@ pr = 107
 area = "SNAP allotment, minimum benefit and initial-month proration (7 CFR 273.10; RICR 1.15.1)"
 caught = 17
 total = 17
+
+[[mutation]]
+pr = 110
+area = "SNAP work registration and ABAWD time limit (7 U.S.C. 2015(d), (o) after P.L. 119-21; RICR 1.11)"
+caught = 28
+total = 28
