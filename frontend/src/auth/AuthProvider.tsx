@@ -1,0 +1,109 @@
+import type { User } from 'oidc-client-ts';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+import { CALLBACK_PATH, type AuthManager } from './oidc';
+import { AuthContext, type AuthState, type AuthStatus } from './useAuth';
+
+/** Sign out after 15 minutes without interaction (ARC-AMPE AC-11/AC-12). */
+export const IDLE_MS = 15 * 60 * 1000;
+const ACTIVITY_EVENTS = ['mousedown', 'keydown', 'touchstart', 'scroll'] as const;
+
+// The sign-in callback must be exchanged exactly once, even when React (StrictMode) runs the
+// effect twice: the second exchange would fail because the code is single-use.
+const callbacks = new WeakMap<AuthManager, Promise<User>>();
+function completeSignIn(manager: AuthManager): Promise<User> {
+  let pending = callbacks.get(manager);
+  if (!pending) {
+    pending = manager.signinRedirectCallback();
+    callbacks.set(manager, pending);
+  }
+  return pending;
+}
+
+export function AuthProvider({
+  manager,
+  idleMs = IDLE_MS,
+  children,
+}: {
+  manager: AuthManager;
+  idleMs?: number;
+  children: ReactNode;
+}) {
+  const navigate = useNavigate();
+  const [user, setUser] = useState<User | null>(null);
+  const [status, setStatus] = useState<AuthStatus>('loading');
+  const [notice, setNotice] = useState<AuthState['notice']>(null);
+
+  useEffect(() => {
+    let active = true;
+    const onCallback = window.location.pathname === CALLBACK_PATH;
+    const loaded = onCallback ? completeSignIn(manager) : manager.getUser();
+    loaded
+      .then((u) => {
+        if (!active) return;
+        setUser(u);
+        setStatus(u ? 'signedIn' : 'signedOut');
+        if (onCallback) {
+          const returnTo = typeof u?.url_state === 'string' ? u.url_state : '/';
+          // Only ever return to a path in this app, never an outside URL.
+          void navigate(returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/', {
+            replace: true,
+          });
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setStatus('signedOut');
+        setNotice('failed');
+        if (onCallback) void navigate('/', { replace: true });
+      });
+    const offLoaded = manager.onUserLoaded((u) => {
+      setUser(u);
+      setStatus('signedIn');
+    });
+    const offUnloaded = manager.onUserUnloaded(() => {
+      setUser(null);
+      setStatus('signedOut');
+    });
+    return () => {
+      active = false;
+      offLoaded();
+      offUnloaded();
+    };
+  }, [manager, navigate]);
+
+  useEffect(() => {
+    if (status !== 'signedIn') return;
+    let timer = window.setTimeout(expire, idleMs);
+    function expire() {
+      void manager.removeUser();
+      setUser(null);
+      setStatus('signedOut');
+      setNotice('idle');
+    }
+    function activity() {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(expire, idleMs);
+    }
+    for (const e of ACTIVITY_EVENTS) window.addEventListener(e, activity, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      for (const e of ACTIVITY_EVENTS) window.removeEventListener(e, activity);
+    };
+  }, [status, idleMs, manager]);
+
+  const value: AuthState = {
+    status,
+    user,
+    notice,
+    signIn: (returnTo = window.location.pathname) => {
+      setNotice(null);
+      void manager.signinRedirect(returnTo);
+    },
+    signOut: () => {
+      void manager.signoutRedirect();
+    },
+  };
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}

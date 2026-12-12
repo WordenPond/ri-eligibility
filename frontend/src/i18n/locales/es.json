@@ -12,5 +12,44 @@
     "checking": "Verificando…",
     "ok": "En línea",
     "down": "No disponible"
+  },
+  "auth": {
+    "signIn": "Iniciar sesión",
+    "signOut": "Cerrar sesión",
+    "signedInAs": "Sesión iniciada como {{name}}",
+    "signingIn": "Iniciando sesión…",
+    "idleSignedOut": "Se cerró su sesión después de 15 minutos sin actividad. Inicie sesión de nuevo para continuar.",
+    "failed": "No se completó el inicio de sesión. Inténtelo de nuevo."
+  },
+  "account": {
+    "title": "Mi cuenta",
+    "loading": "Cargando su cuenta…",
+    "signedOut": "Inicie sesión para ver su cuenta.",
+    "error": "No se pudo cargar su cuenta.",
+    "username": "Nombre de usuario",
+    "roles": "Funciones",
+    "purposes": "Propósitos de uso permitidos",
+    "none": "(ninguno)"
+  },
+  "roles": {
+    "applicant": "Solicitante",
+    "authorized_representative": "Representante autorizado",
+    "assister": "Asistente",
+    "eligibility_worker": "Trabajador de elegibilidad",
+    "supervisor": "Supervisor",
+    "policy_admin": "Administrador de políticas",
+    "auditor": "Auditor"
+  },
+  "purposes": {
+    "eligibility_determination": "Determinación de elegibilidad",
+    "case_management": "Gestión de casos",
+    "client_request": "Solicitud de la persona",
+    "quality_control": "Control de calidad",
+    "appeal": "Apelación",
+    "program_integrity": "Integridad del programa",
+    "audit_review": "Revisión de auditoría",
+    "system_maintenance": "Mantenimiento del sistema",
+    "break_the_glass": "Acceso de emergencia (se requiere motivo)",
+    "testing": "Pruebas"
   }
 }

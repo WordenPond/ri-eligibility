@@ -84,6 +84,8 @@ services:
       target: dev
     environment:
       VITE_API_PROXY_TARGET: http://api:8000
+      # In dev, Keycloak runs on its own port; in deploy-local it shares the app's origin at /auth.
+      VITE_OIDC_AUTHORITY: http://localhost:${KEYCLOAK_PORT:-8081}/realms/ri-eligibility
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
     volumes:

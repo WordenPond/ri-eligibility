@@ -12,5 +12,44 @@
     "checking": "Checking…",
     "ok": "Online",
     "down": "Unavailable"
+  },
+  "auth": {
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "signedInAs": "Signed in as {{name}}",
+    "signingIn": "Signing you in…",
+    "idleSignedOut": "You were signed out after 15 minutes without activity. Sign in again to continue.",
+    "failed": "Sign-in did not complete. Please try again."
+  },
+  "account": {
+    "title": "My account",
+    "loading": "Loading your account…",
+    "signedOut": "Sign in to see your account.",
+    "error": "Your account could not be loaded.",
+    "username": "Username",
+    "roles": "Roles",
+    "purposes": "Allowed purposes of use",
+    "none": "(none)"
+  },
+  "roles": {
+    "applicant": "Applicant",
+    "authorized_representative": "Authorized representative",
+    "assister": "Assister",
+    "eligibility_worker": "Eligibility worker",
+    "supervisor": "Supervisor",
+    "policy_admin": "Policy administrator",
+    "auditor": "Auditor"
+  },
+  "purposes": {
+    "eligibility_determination": "Eligibility determination",
+    "case_management": "Case management",
+    "client_request": "Request from the person",
+    "quality_control": "Quality control",
+    "appeal": "Appeal",
+    "program_integrity": "Program integrity",
+    "audit_review": "Audit review",
+    "system_maintenance": "System maintenance",
+    "break_the_glass": "Emergency access (reason required)",
+    "testing": "Testing"
   }
 }

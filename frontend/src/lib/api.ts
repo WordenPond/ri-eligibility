@@ -9,10 +9,11 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
+export async function apiGet<T>(path: string, init?: RequestInit, token?: string): Promise<T> {
+  const auth: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
   const resp = await fetch(`${API_BASE}${path}`, {
     ...init,
-    headers: { Accept: 'application/json', ...init?.headers },
+    headers: { Accept: 'application/json', ...auth, ...init?.headers },
     credentials: 'include',
   });
   if (!resp.ok) {
@@ -26,3 +27,13 @@ export interface Health {
 }
 
 export const getHealth = (): Promise<Health> => apiGet<Health>('/healthz');
+
+export interface Me {
+  subject: string;
+  username: string | null;
+  roles: string[];
+  permissions: string[];
+  purposes: string[];
+}
+
+export const getMe = (token: string): Promise<Me> => apiGet<Me>('/v1/me', undefined, token);
