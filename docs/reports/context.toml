@@ -248,3 +248,9 @@ pr = 75
 area = "Fact-type registry"
 caught = 12
 total = 12
+
+[[mutation]]
+pr = 77
+area = "Financial evidence"
+caught = 18
+total = 18
