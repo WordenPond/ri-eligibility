@@ -375,3 +375,9 @@ area = "SNAP net income, deductions and income and resource tests (7 CFR 273.9, 
 # 31 mutants; one equivalent (how == "unearned" vs != "excluded") is left out of the total.
 caught = 30
 total = 30
+
+[[mutation]]
+pr = 106
+area = "SNAP citizenship and immigration status (P.L. 119-21 s.10108, 8 U.S.C. 1612(a)(2)) and student rule (7 CFR 273.5)"
+caught = 34
+total = 34
