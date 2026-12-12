@@ -33,6 +33,7 @@ from app.models.household import (
     TaxDependentClaim,
     TaxFilingIntent,
 )
+from app.models.parameters import ParameterLoad, ParameterValueRecord
 from app.models.person import (
     IdentifierType,
     IdentityLink,
@@ -80,6 +81,8 @@ __all__ = [
     "MedicareEntitlement",
     "NameUse",
     "OtherCoverage",
+    "ParameterLoad",
+    "ParameterValueRecord",
     "ParentalControl",
     "Person",
     "PersonDemographic",

@@ -136,6 +136,7 @@ python-dotenv==1.2.4
 pyyaml==6.0.4
     # via
     #   -c requirements.lock
+    #   ri-eligibility-api (pyproject.toml)
     #   uvicorn
 ruff==0.17.7
     # via ri-eligibility-api (pyproject.toml)
@@ -152,6 +153,8 @@ structlog==26.1.0
     # via
     #   -c requirements.lock
     #   ri-eligibility-api (pyproject.toml)
+types-pyyaml==6.0.12.20261206
+    # via ri-eligibility-api (pyproject.toml)
 typing-extensions==4.16.0
     # via
     #   -c requirements.lock

@@ -11,10 +11,11 @@ COPY requirements-dev.lock ./
 RUN pip install -r requirements-dev.lock
 COPY . .
 USER app
-CMD ["sh", "-c", "alembic upgrade head && python -m app.db.roles && python -m app.facts sync && uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload"]
+CMD ["sh", "-c", "alembic upgrade head && python -m app.db.roles && python -m app.facts sync && python -m app.params load && uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload"]
 
 FROM base AS prod
 COPY app ./app
+COPY params ./params
 COPY alembic ./alembic
 COPY alembic.ini ./
 USER app

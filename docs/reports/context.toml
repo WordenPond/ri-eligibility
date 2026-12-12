@@ -164,7 +164,7 @@ evidence = "Official v1.04 text not yet obtained (#57); NIST 800-53 Moderate use
 [[federal_conditions]]
 condition = "Modular, flexible design"
 status = "partial"
-evidence = "Service boundaries per domain; decisions recorded as ADRs; rules engine separate from data (ADR 0006, proposed)."
+evidence = "Service boundaries per domain; decisions recorded as ADRs; rules engine separate from data (ADR 0006, proposed). Policy figures live in a dated, cited parameter store outside the code, validated on every pull request and loaded bitemporally so past determinations can be replayed (#21)."
 
 [[federal_conditions]]
 condition = "Industry standards and interoperability"
@@ -294,5 +294,11 @@ total = 14
 [[mutation]]
 pr = 84
 area = "Row-level security and FTI segregation"
+caught = 19
+total = 19
+
+[[mutation]]
+pr = 0
+area = "Policy parameter store"
 caught = 19
 total = 19
