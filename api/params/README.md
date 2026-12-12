@@ -46,6 +46,7 @@ primary source; the citation names the exact document.
 | `msp/` | QMB, SLMB and QI resource limit | CMS SSI standards bulletins | January 1 |
 | `lis/` | Extra Help resource limit, with and without burial | CMS low-income subsidy memos | January 1 |
 | `spousal_impoverishment/` | CSRA, maximum and minimum maintenance allowance, housing allowance, home equity | CMS SSI and spousal impoverishment bulletins | January 1; minimum allowance and housing July 1 |
+| `irs/` | Single filer standard deduction, dependent minimum and earned-income addition, aged or blind addition (who must file, for MAGI 435.603(d)(2)) | IRS Publication 501; Rev. Procs 2023-34, 2024-40, 2025-32 | January 1 (tax year) |
 
 Notes for reviewers:
 

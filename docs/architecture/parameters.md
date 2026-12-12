@@ -12,6 +12,15 @@ v = params.get("magi.income_disregard_pct_fpl", on=benefit_month_start)
 v.value, v.citation.source, v.start, v.end              # the value and why it applies
 ```
 
+Rules read values through typed accessors, which raise `ParameterError` when the file holds a
+different kind of value, so a rule never needs to cast or assert:
+
+```python
+limits.number("under")         # a keyed number; number() for a plain one
+treatment.text("wages")        # text, plain or keyed
+cash_support.flag()            # yes or no
+```
+
 ## Validation (CI)
 
 `load_tree` validates every file and reports every problem at once. The test suite runs it on

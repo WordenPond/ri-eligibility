@@ -1,0 +1,178 @@
+# MAGI household income (42 CFR 435.603(d), (e)) and the poverty-guideline comparison, with
+# Rhode Island's choices: current monthly income, cash support from a claiming taxpayer counted
+# (SPA 13-0020, S10), and the guideline in effect when the applicant applies
+# (210-RICR-30-00-5.6(B)(4)). Expected percentages are of the monthly guideline, rounded down
+# to the cent. All people and amounts are invented.
+rule: magi.household_income
+x-families:
+  four: &four
+    applicant: dad
+    people:
+      - {id: dad, age: 41, expects_to_file: true, files_jointly_with: mom}
+      - {id: mom, age: 39, expects_to_file: true, files_jointly_with: dad}
+      - {id: kid1, age: 16, expects_to_file: false, expects_to_be_claimed_by: dad}
+      - {id: kid2, age: 7, expects_to_file: false, expects_to_be_claimed_by: dad}
+    relationships:
+      - {kind: spouse, a: dad, b: mom}
+      - {kind: parent, a: dad, b: kid1}
+      - {kind: parent, a: mom, b: kid1}
+      - {kind: parent, a: dad, b: kid2}
+      - {kind: parent, a: mom, b: kid2}
+    living_together: [[dad, mom, kid1, kid2]]
+  single: &single
+    applicant: pat
+    people: [{id: pat, age: 40, expects_to_file: false}]
+  three_generations: &three_generations
+    people:
+      - {id: grandma, age: 72, expects_to_file: false, expects_to_be_claimed_by: daughter}
+      - {id: daughter, age: 45, expects_to_file: true}
+      - {id: grandson, age: 12, expects_to_file: false, expects_to_be_claimed_by: daughter}
+    relationships:
+      - {kind: parent, a: grandma, b: daughter}
+      - {kind: parent, a: daughter, b: grandson}
+    living_together: [[grandma, daughter, grandson]]
+cases:
+  - name: A teenager's small earnings are left out
+    dates: {benefit_month: 2026-03-01, application_date: 2026-02-15}
+    input:
+      household: *four
+      income:
+        - {person: dad, kind: wages, monthly_amount: 3000}
+        - {person: mom, kind: wages, monthly_amount: 1000}
+        - {person: kid1, kind: wages, monthly_amount: 200}
+      tax_year:
+        - {person: kid1, expected_annual_earned: 2400, expected_annual_unearned: 0}
+    expect:
+      outcome: pass
+      values:
+        household_income: 4000
+        percent_fpl: 145.45
+        disregard_amount: 137.50
+        percent_fpl_after_disregard: 140.45
+    source: {kind: regulation, reference: "42 CFR 435.603(d)(1), (d)(2)(i); IRS Publication 501 (2025) Table 2", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: A teenager who must file has their earnings counted
+    dates: {benefit_month: 2026-03-01, application_date: 2026-02-15}
+    input:
+      household: *four
+      income:
+        - {person: dad, kind: wages, monthly_amount: 3000}
+        - {person: mom, kind: wages, monthly_amount: 1000}
+        - {person: kid1, kind: wages, monthly_amount: 200}
+      tax_year:
+        - {person: kid1, expected_annual_earned: 16500, expected_annual_unearned: 0}
+    expect:
+      outcome: pass
+      values: {household_income: 4200, percent_fpl: 152.72}
+    source: {kind: regulation, reference: "42 CFR 435.603(d)(2)(i); Rev. Proc. 2025-32 section 4.14 (2026 standard deduction $16,100)", url: "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf"}
+    provenance: llm-draft
+
+  - name: Untaxed benefits are not MAGI income, unemployment is
+    dates: {benefit_month: 2026-03-01, application_date: 2026-02-15}
+    input:
+      household: *single
+      income:
+        - {person: pat, kind: unemployment, monthly_amount: 900}
+        - {person: pat, kind: child_support_received, monthly_amount: 400}
+        - {person: pat, kind: ssi, monthly_amount: 300}
+        - {person: pat, kind: workers_compensation, monthly_amount: 250}
+        - {person: pat, kind: veterans_benefits, monthly_amount: 100}
+    expect:
+      outcome: pass
+      values: {household_income: 900, percent_fpl: 67.66}
+    source: {kind: regulation, reference: "42 CFR 435.603(e); 26 USC 36B(d)(2)(B), 85, 104(a)(1)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: A lump sum counts only in the month it is received
+    dates: {benefit_month: 2026-03-01, application_date: 2026-02-15}
+    input:
+      household: *single
+      income:
+        - {person: pat, kind: lump_sum, monthly_amount: 5000, received_this_month: false}
+        - {person: pat, kind: lump_sum, monthly_amount: 900}
+    expect:
+      outcome: pass
+      values: {household_income: 900}
+    source: {kind: regulation, reference: "42 CFR 435.603(e)(1)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: Alimony counts only under a pre-2019 divorce decree
+    dates: {benefit_month: 2026-03-01, application_date: 2026-02-15}
+    input:
+      household: *single
+      income:
+        - {person: pat, kind: alimony_pre_2019, monthly_amount: 600}
+        - {person: pat, kind: alimony_post_2018, monthly_amount: 700}
+        - {person: pat, kind: scholarship_for_education, monthly_amount: 800}
+        - {person: pat, kind: social_security, monthly_amount: 300}
+    expect:
+      outcome: pass
+      values: {household_income: 900}
+    source: {kind: regulation, reference: "26 USC 36B(d)(2)(B)(iii); P.L. 115-97 section 11051; 42 CFR 435.603(e)(2)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: A claimed grandmother's own household counts her income and her daughter's cash support
+    dates: {benefit_month: 2026-03-01, application_date: 2026-02-15}
+    input:
+      household: {applicant: grandma, <<: *three_generations}
+      income:
+        - {person: grandma, kind: social_security, monthly_amount: 1000}
+        - {person: grandma, kind: cash_support_from_claimant, monthly_amount: 500}
+        - {person: daughter, kind: wages, monthly_amount: 4000}
+    expect:
+      outcome: pass
+      values: {household_income: 1500, percent_fpl: 112.78}
+    source: {kind: policy_manual, reference: "42 CFR 435.603(d)(3); RI SPA 13-0020 page S10 (cash support: Yes)", url: "https://www.medicaid.gov/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-13-0020-MM3.pdf"}
+    provenance: llm-draft
+
+  - name: In the daughter's household, the grandmother's income is left out when she need not file
+    dates: {benefit_month: 2026-03-01, application_date: 2026-02-15}
+    input:
+      household: {applicant: daughter, <<: *three_generations}
+      income:
+        - {person: grandma, kind: social_security, monthly_amount: 1000}
+        - {person: grandma, kind: cash_support_from_claimant, monthly_amount: 500}
+        - {person: daughter, kind: wages, monthly_amount: 4000}
+      tax_year:
+        - {person: grandma, required_to_file: false}
+    expect:
+      outcome: pass
+      values: {household_income: 4000, percent_fpl: 175.69}
+    source: {kind: regulation, reference: "42 CFR 435.603(d)(2)(ii)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: The guideline follows the application date, not the benefit month
+    dates: {benefit_month: 2026-02-01, application_date: 2026-01-10}
+    input:
+      household: *single
+      income: [{person: pat, kind: wages, monthly_amount: 900}]
+    expect:
+      outcome: pass
+      values: {household_income: 900, percent_fpl: 69.00, monthly_fpl: 1304.17}
+    source: {kind: policy_manual, reference: "210-RICR-30-00-5.6(B)(4); 2025 guideline in effect until January 13, 2026 (91 FR 1797)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: A child's income cannot be weighed without knowing whether they must file
+    dates: {benefit_month: 2026-03-01, application_date: 2026-02-15}
+    input:
+      household: *four
+      income:
+        - {person: dad, kind: wages, monthly_amount: 3000}
+        - {person: kid1, kind: wages, monthly_amount: 200}
+    expect:
+      outcome: unknown
+      values: {facts_needed: [whether kid1 is expected to be required to file taxes]}
+    source: {kind: reviewer, reference: "435.603(d)(2)(i) needs the child's expected filing requirement"}
+    provenance: llm-draft
+
+  - name: Unverified income makes the result provisional
+    dates: {benefit_month: 2026-03-01, application_date: 2026-02-15}
+    input:
+      household: *single
+      income: [{person: pat, kind: wages, monthly_amount: 900, verification: pending}]
+    expect:
+      outcome: pending_verification
+      values: {household_income: 900}
+    source: {kind: reviewer, reference: "42 CFR 435.940-435.965: income is verified before a final decision"}
+    provenance: llm-draft

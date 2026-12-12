@@ -358,6 +358,8 @@ def test_parameter_overrides_test_logic_independently_of_the_figures(
         (_file(_case("A", "1", "{outcome: pass}"), rule_id="null"), "rule"),
         ("rule: toy.gross_income\ncases: []\n", "cases"),
         ("cases: [unclosed\n", "while parsing"),
+        ("- just a list\n", "CaseFile"),
+        ("y-shared: 1\n" + _file(_case("A", "1", "{outcome: pass}")), "y-shared"),
     ],
 )
 def test_invalid_case_files_are_refused(
@@ -387,6 +389,21 @@ def test_loading_reports_every_bad_file_and_accepts_paths(
     case = load_cases(tmp_path, [good])[0]
     assert case.input == {"size": Decimal("1"), "gross_monthly_income": Decimal("1")}
     assert isinstance(case.input["gross_monthly_income"], Decimal)  # never float
+
+
+def test_shared_anchors_and_files_outside_the_golden_folder(
+    write: Callable[..., Path], tmp_path: Path
+) -> None:
+    # Keys starting "x-" hold YAML anchors several cases share; they are not cases.
+    body = "x-shared:\n  income: &income 7\n" + _file(_case("A", "*income", "{outcome: pass}"))
+    path = write("shared.yaml", body)
+    (case,) = parse_file(path, tmp_path)
+    assert case.input["gross_monthly_income"] == Decimal(7)
+    assert case.file == "shared.yaml"
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (case,) = parse_file(path, elsewhere)
+    assert case.file == path.resolve().as_posix()
 
 
 def test_the_repository_cases_all_pass() -> None:

@@ -53,3 +53,63 @@ Both belong to MAGI income (#29).
 Under (f)(5), when a claim can't be reasonably established, the person claimed is treated as not
 claimed for their own household too. The regulation speaks only of the taxpayer's household.
 This is recorded in the code and is part of the `llm-draft` review.
+
+## Household income (#29)
+
+Rules `magi.household_income` and `magi.poverty_guideline`, in
+`api/app/rules/programs/magi/income.py`. Golden cases are in `api/golden/magi/income.yaml`.
+
+**Input**
+- The household facts from #28.
+- Each member's income items, as **current monthly** amounts (435.603(h)(1); RI also uses
+  current monthly income for beneficiaries, SPA 13-0020 S10).
+- Optionally, per person, what decides whether they must file a tax return.
+
+The input takes monthly amounts because RI's method for converting weekly, biweekly or hourly pay
+is not published. That question is #94.
+
+**What counts (435.603(e))**
+`magi.income.treatment` maps each `IncomeKind` to one of:
+- `counted`;
+- `excluded`;
+- `month_received` (lump sums count only in the month received);
+- `state_option` (cash support from the person claiming a dependent).
+
+MAGI follows 26 USC 36B(d)(2)(B): AGI plus untaxed foreign earned income, tax-exempt interest
+and the untaxed part of Social Security. So SSI, TANF, child support, workers' compensation,
+veterans' benefits and post-2018 alimony are excluded, and all Social Security is counted.
+
+**Whose income counts (435.603(d)(2), (d)(3))**
+- A **child in a parent's household** has their income left out unless they are expected to be
+  required to file. Such a child is either under the age limit, or claimed by a parent in the
+  household. An adult who takes in their own parent is not one.
+- The same applies to a **tax dependent who is not a spouse or child**, in the household of the
+  taxpayer who claims them.
+- **Who must file** comes from IRS Publication 501, with `federal.irs.filing_requirement` by tax
+  year:
+  - Table 2 for someone claimed as a dependent;
+  - Table 1 (single filer) for anyone else, since nobody is the dependent of someone who need not
+    file;
+  - married people need `required_to_file` recorded directly;
+  - when it can't be told, the rule is `unknown` and asks for it.
+- **Cash support (d)(3):** RI elected to count cash support from the claiming taxpayer
+  (`magi.income.count_claimant_cash_support`). It counts in the dependent's own household only.
+  RI defines no "nominal" amount, so the income item should hold only support above a nominal
+  amount.
+
+**Comparison**
+- `magi.poverty_guideline` uses the guideline **in effect when the applicant applies**
+  (210-RICR-30-00-5.6(B)(4)), so it reads the application date, not the benefit month.
+- The rule gives `household_income`, `annual_fpl`, `monthly_fpl` (for display),
+  `percent_fpl` (rounded down to the cent), `disregard_amount` and
+  `percent_fpl_after_disregard`, plus `income_explained`, one line per item.
+- The 5% disregard (435.603(d)(4)) is only reported here. The coverage-group rules (#30) apply
+  it, because it may be used only for the group with the highest income standard.
+
+**Verification**
+Income items carry their source and verification status, and unverified income makes the result
+`pending_verification`. RI's reasonable-compatibility test (210-RICR-30-00-5.9(B), 10%) belongs
+to the verification workflow (#43). The research is posted there.
+
+**Not yet**
+The 26 CFR 1.36B-1(e) fallback below 100% FPL (435.603(i)) is #95.

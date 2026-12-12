@@ -148,9 +148,18 @@ class CaseFile(BaseModel):
     rule: NonEmpty | None = None
     cases: list[dict[str, Any]] = Field(min_length=1)
 
+    @model_validator(mode="before")
+    @classmethod
+    def _shared(cls, raw: Any) -> Any:
+        # Keys starting "x-" hold shared YAML anchors (a family used by several cases).
+        if isinstance(raw, dict):
+            return {k: v for k, v in raw.items() if not str(k).startswith("x-")}
+        return raw
+
 
 def parse_file(path: Path, root: Path) -> list[GoldenCase]:
-    name = path.relative_to(root).as_posix()
+    path, root = path.resolve(), root.resolve()
+    name = path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix()
     try:
         raw = yaml.load(path.read_text(encoding="utf-8"), Loader=DecimalLoader)  # noqa: S506 (SafeLoader)
         case_file = CaseFile.model_validate(raw)
