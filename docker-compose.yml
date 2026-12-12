@@ -38,6 +38,9 @@ services:
       PII_ACTIVE_KEY_ID: dev1
       BLIND_INDEX_KEY: ZGV2LW9ubHktYmxpbmQtaW5kZXgtbm90LXNlY3JldCE=  # gitleaks:allow (dev-only)
       ALLOW_SYNTHETIC_IDENTIFIERS: "true"
+      # Tokens are issued for the browser-facing URL; keys are fetched over the Docker network.
+      OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8081}/realms/ri-eligibility
+      OIDC_JWKS_URL: http://keycloak:8080/realms/ri-eligibility/protocol/openid-connect/certs
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     volumes:
@@ -50,6 +53,30 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # Local identity provider (OIDC). Synthetic test users only; see keycloak/ and
+  # docs/architecture/authentication.md. A real deployment uses the State's IdP instead.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8081}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: local-dev-admin-not-secret  # gitleaks:allow (dev-only)
+      RIE_TEST_USER_PASSWORD: synthetic-dev-only-password  # gitleaks:allow (dev-only)
+      RIE_WEB_URL: http://localhost:${FRONTEND_PORT:-5173}
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      # The image has no curl or wget: probe the management port with bash.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
 
   frontend:
     build:

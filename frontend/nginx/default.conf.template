@@ -1,5 +1,6 @@
 # Rendered at container start by the nginx image's envsubst step.
-# Only defined environment variables (API_UPSTREAM) are substituted; nginx's own $vars are kept.
+# Only defined environment variables (API_UPSTREAM, AUTH_UPSTREAM) are substituted; nginx's own
+# $vars are kept.
 server {
   listen 8080;
   root /usr/share/nginx/html;
@@ -17,6 +18,18 @@ server {
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header X-Forwarded-Prefix /api;
     proxy_set_header X-Request-ID $http_x_request_id;
+  }
+
+  # Sign-in (Keycloak) on the same origin, so the SPA needs no CORS and testers on the LAN
+  # reach it through one address. Keycloak serves its own pages and headers.
+  location /auth/ {
+    proxy_pass ${AUTH_UPSTREAM}/auth/;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_buffer_size 16k;
+    proxy_buffers 8 16k;
   }
 
   location = /healthz {

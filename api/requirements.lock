@@ -14,7 +14,9 @@ cffi==2.1.1
 click==8.5.1
     # via uvicorn
 cryptography==51.0.1
-    # via ri-eligibility-api (pyproject.toml)
+    # via
+    #   pyjwt
+    #   ri-eligibility-api (pyproject.toml)
 fastapi==0.167.0
     # via ri-eligibility-api (pyproject.toml)
 h11==0.16.0
@@ -43,6 +45,8 @@ pydantic==2.14.4
 pydantic-core==2.50.5
     # via pydantic
 pydantic-settings==2.16.4
+    # via ri-eligibility-api (pyproject.toml)
+pyjwt==2.15.1
     # via ri-eligibility-api (pyproject.toml)
 python-dotenv==1.2.4
     # via

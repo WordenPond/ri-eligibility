@@ -36,6 +36,7 @@ coverage==7.18.0
 cryptography==51.0.1
     # via
     #   -c requirements.lock
+    #   pyjwt
     #   ri-eligibility-api (pyproject.toml)
 fastapi==0.167.0
     # via
@@ -117,6 +118,10 @@ pydantic-settings==2.16.4
     #   ri-eligibility-api (pyproject.toml)
 pygments==2.21.0
     # via pytest
+pyjwt==2.15.1
+    # via
+    #   -c requirements.lock
+    #   ri-eligibility-api (pyproject.toml)
 pytest==9.2.0
     # via
     #   pytest-cov

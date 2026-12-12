@@ -15,3 +15,6 @@ add DEPLOY_DB_PASSWORD "$(openssl rand -hex 24)"
 add DEPLOY_SECRET_KEY "$(openssl rand -hex 32)"
 add DEPLOY_PII_KEY "$(openssl rand -base64 32)"
 add DEPLOY_BLIND_INDEX_KEY "$(openssl rand -base64 32)"
+add DEPLOY_KC_ADMIN_PASSWORD "$(openssl rand -hex 16)"
+# Shared password of the synthetic test users (worker1, auditor1, ...) in local Keycloak.
+add DEPLOY_TEST_USER_PASSWORD "$(openssl rand -hex 12)"
