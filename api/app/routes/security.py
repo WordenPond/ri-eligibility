@@ -20,6 +20,7 @@ from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.audit import (
+    FTI_PURPOSES,
     ActorType,
     AuditAction,
     AuditContext,
@@ -106,6 +107,8 @@ def authorize(permission: Permission) -> Callable[..., Awaitable[Principal]]:
                 ActorType.USER,
                 purpose,
                 reason=request.headers.get(REASON_HEADER),
+                # FTI is visible only to permitted roles, and only for permitted purposes.
+                fti_access=principal.can(Permission.FTI_READ) and purpose in FTI_PURPOSES,
             )
         except AuditContextError as exc:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

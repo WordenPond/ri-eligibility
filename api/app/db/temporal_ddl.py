@@ -43,19 +43,21 @@ $$;
 DROP_GUARD_FUNCTION = "DROP FUNCTION IF EXISTS rie_bitemporal_guard()"
 
 
-def bitemporal_ddl(table: str) -> list[str]:
-    """Statements that install the constraints, indexes and guard trigger on ``table``."""
+def bitemporal_ddl(table: str, schema: str | None = None) -> list[str]:
+    """Statements that install the constraints, indexes and guard trigger on ``table``
+    (in ``schema`` if given; names stay unqualified)."""
+    target = f"{schema}.{table}" if schema else table
     return [
-        f"ALTER TABLE {table} ADD CONSTRAINT ex_{table}_fact_single_version "
+        f"ALTER TABLE {target} ADD CONSTRAINT ex_{table}_fact_single_version "
         f"EXCLUDE USING gist (fact_id WITH =, recorded_period WITH &&)",
-        f"ALTER TABLE {table} ADD CONSTRAINT ex_{table}_lineage_no_overlap "
+        f"ALTER TABLE {target} ADD CONSTRAINT ex_{table}_lineage_no_overlap "
         f"EXCLUDE USING gist (lineage_id WITH =, valid_period WITH &&, recorded_period WITH &&)",
-        f"CREATE INDEX ix_{table}_valid_period ON {table} USING gist (valid_period)",
-        f"CREATE TRIGGER tr_{table}_bitemporal_guard BEFORE UPDATE OR DELETE ON {table} "
-        f"FOR EACH ROW EXECUTE FUNCTION rie_bitemporal_guard()",
+        f"CREATE INDEX ix_{table}_valid_period ON {target} USING gist (valid_period)",
+        f"CREATE TRIGGER tr_{table}_bitemporal_guard BEFORE UPDATE OR DELETE ON {target} "
+        f"FOR EACH ROW EXECUTE FUNCTION public.rie_bitemporal_guard()",
         # Row triggers do not fire on TRUNCATE, so guard it separately.
-        f"CREATE TRIGGER tr_{table}_bitemporal_truncate_guard BEFORE TRUNCATE ON {table} "
-        f"FOR EACH STATEMENT EXECUTE FUNCTION rie_bitemporal_guard()",
+        f"CREATE TRIGGER tr_{table}_bitemporal_truncate_guard BEFORE TRUNCATE ON {target} "
+        f"FOR EACH STATEMENT EXECUTE FUNCTION public.rie_bitemporal_guard()",
     ]
 
 
@@ -94,10 +96,13 @@ def bitemporal_table_args(table: str) -> list[SchemaItem]:
     ]
 
 
-def bitemporal_indexes(table: str) -> list[str]:
+def bitemporal_indexes(table: str, schema: str | None = None) -> list[str]:
+    # Index names follow the models' naming convention, whose column labels include the schema.
+    target = f"{schema}.{table}" if schema else table
+    label = f"{schema}_{table}" if schema else table
     return [
-        f"CREATE INDEX ix_{table}_fact_id ON {table} (fact_id)",
-        f"CREATE INDEX ix_{table}_lineage_id ON {table} (lineage_id)",
+        f"CREATE INDEX ix_{label}_fact_id ON {target} (fact_id)",
+        f"CREATE INDEX ix_{label}_lineage_id ON {target} (lineage_id)",
     ]
 
 

@@ -86,7 +86,7 @@ evidence = "TLS termination depends on hosting decision (#10). Local deploy bind
 framework = "NIST SP 800-53 (Moderate)"
 control = "AC-2/AC-3/AC-6 Account management, access enforcement, least privilege"
 status = "partial"
-evidence = "OIDC bearer tokens from the configured identity provider; seven roles with permissions and purposes of use defined as code and tested for least privilege; every endpoint declares a permission (enforced by a test) and denials are audited (#18). In the database the API runs as a least-privilege role with no delete, truncate or schema rights, column-limited updates, and grants checked against a code spec by tests (#20). Account management (MFA, inactivity disable, provisioning) is the State identity provider's job and documented as deployment requirements. Row-level scoping and FTI isolation are still open (#20)."
+evidence = "OIDC bearer tokens from the configured identity provider; seven roles with permissions and purposes of use defined as code and tested for least privilege; every endpoint declares a permission (enforced by a test) and denials are audited (#18). In the database the API runs as a least-privilege role with no delete, truncate or schema rights, column-limited updates, and grants checked against a code spec by tests (#20). Account management (MFA, inactivity disable, provisioning) is the State identity provider's job and documented as deployment requirements. Row-level security denies every table to the API unless a signed-in or system context is bound (#20); office and caseload scoping waits for the case-management model."
 
 [[controls]]
 framework = "NIST SP 800-53 (Moderate)"
@@ -133,8 +133,8 @@ evidence = "Protected main branch; every change by pull request with required CI
 [[controls]]
 framework = "IRS Publication 1075"
 control = "Federal tax information (FTI) safeguards"
-status = "planned"
-evidence = "FTI data class defined (#16); isolation and access controls in #20. No FTI is or will be stored in this public repository."
+status = "partial"
+evidence = "IRS-sourced data is segregated in its own database schema; every other evidence table refuses the IRS source, so it cannot be commingled. Row-level security shows FTI only to roles with an FTI permission (eligibility workers and supervisors) acting for eligibility determination or appeal, and every FTI read or write is audited with the FTI data class (#20). Still open for a real deployment: separate encryption keys per code authority, FTI labeling in screens, notices and exports, and the training and background-check attestations behind the FTI permission. No FTI is or will be stored in this public repository."
 
 [[controls]]
 framework = "HIPAA Security Rule"
@@ -219,15 +219,15 @@ mitigation = "Cloud-agnostic design; local production-image deployment with smok
 
 [[next]]
 horizon = "Next 30 days"
-items = ["Finish Phase 1: row-level data isolation, including FTI (#20)"]
-
-[[next]]
-horizon = "Next 60 days"
 items = ["Rules engine: cited parameter store (#21), rule framework with explanations (#22), immutable determinations and replay (#23), federal reference parameters (#24)"]
 
 [[next]]
+horizon = "Next 60 days"
+items = ["MAGI Medicaid household and income rules (#28-#30)"]
+
+[[next]]
 horizon = "Next 90 days"
-items = ["MAGI Medicaid household and income rules (#28-#30)", "Begin SNAP household derivation (#32)"]
+items = ["SNAP household derivation and tests (#32-#34)", "Case management model, enabling office and caseload row-level security"]
 
 # Mutation checks run on security- and logic-critical code (deliberate code breaks the
 # test suite must catch). Recorded per pull request.

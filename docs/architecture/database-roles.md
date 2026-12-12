@@ -1,6 +1,6 @@
 # Database roles and privileges
 
-Issue #20 (part 1). Code: `api/app/db/privileges.py` (the spec), `api/app/db/roles.py` (login role
+Issue #20. Code: `api/app/db/privileges.py` (the spec), `api/app/db/roles.py` (login role
 setup), migration `0009`. Tests: `api/tests/test_privileges.py`.
 
 ## Why
@@ -65,7 +65,51 @@ log by accident.
   Fixtures use the owner only to purge between tests, to register fact types, and to test the
   triggers against the owner itself.
 
-## Next (#20)
+## Row-level security (deny by default)
 
-Row-level security policies and FTI isolation build on this: they only bind a role that is not the
-owner.
+Every table the API uses has row-level security enabled, with exactly one policy for `rie_app`.
+It is not forced, so the schema owner (migrations, retention) is not bound.
+
+- **`rie_context`** (all tables): rows are visible and writable only while a context is set
+  (`rie_has_context()`). A code path that forgets to bind an audit context gets an empty table
+  and a refused insert, not someone else's data.
+- **`rie_fti`** (`fti` schema): additionally requires FTI access (`rie_fti_allowed()`).
+
+The context reaches Postgres through `app/db/context.py`.
+
+- **What it sets:** before each statement, the current `AuditContext` is applied as
+  transaction-local settings `rie.actor`, `rie.purpose` and `rie.fti`.
+- **When:** only when the context differs from what this transaction last saw. Entering or
+  leaving `acting_as(...)` takes effect at the very next statement, even mid-transaction.
+- **Resets:** the cached value is cleared at each transaction start and after a savepoint
+  rollback, because both discard the settings.
+
+Office and case scoping (workers see their caseload, applicants their own household) waits for
+the case-management model. It will become further policies on these same settings.
+
+## Federal tax information (FTI)
+
+IRS data (IRC 6103(l)(7) and (l)(21), for example income from the Federal Data Services Hub) is
+kept apart, as IRS Pub 1075 requires for integrated eligibility systems.
+
+- **Where it is stored:** only in the `fti` schema. Today that is `fti.fti_income`. Every public
+  evidence table carries `CHECK (source <> 'fdsh_irs')`, and `fti_income` requires the IRS source,
+  so FTI cannot be commingled even by the owner.
+- **Who may see it:** `authorize` grants FTI access only when the user's roles include
+  `fti:read` and the purpose is in `FTI_PURPOSES`.
+  - `fti:read`: eligibility workers and supervisors; never assisters, policy admins or auditors.
+  - `FTI_PURPOSES`: eligibility determination and appeal. This is a design choice; confirm it
+    against Pub 1075 and the State's safeguard agreement.
+  - `AuditContext` refuses FTI access for any other purpose.
+- **How it is enforced:** RLS hides FTI rows from everyone else, including direct queries.
+  `FinancialEvidence` stores IRS-sourced income in the FTI table, refuses to record it without
+  access, and includes it in `incomes_of` only for contexts with access.
+- **Auditing:** reads and writes of FTI rows carry the `fti` data class.
+- **Existing rows:** migration 0010 moved any IRS-sourced income out of `income`, and its
+  downgrade moves it back.
+
+Still for a real deployment:
+
+- separate encryption keys per code authority;
+- labeling FTI in screens, notices and exports;
+- the training and background attestations behind `fti:read`.

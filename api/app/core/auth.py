@@ -35,6 +35,9 @@ class Permission(StrEnum):
     PERSON_READ = "person:read"
     PERSON_WRITE = "person:write"
     IDENTIFIER_REVEAL = "identifier:reveal"  # decrypt SSNs, account and document numbers
+    # Federal tax information (IRS Pub 1075), only for FTI_PURPOSES. Deployments must also
+    # require current disclosure-awareness training and a background check (PS-3, AT-2/3).
+    FTI_READ = "fti:read"
     AUDIT_READ = "audit:read"
     POLICY_MANAGE = "policy:manage"  # rules and parameters, never people's data
 
@@ -45,6 +48,7 @@ _WORKER = frozenset(
         Permission.PERSON_READ,
         Permission.PERSON_WRITE,
         Permission.IDENTIFIER_REVEAL,
+        Permission.FTI_READ,
     }
 )
 

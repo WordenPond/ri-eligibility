@@ -7,6 +7,7 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
+from app.db import context as _context  # noqa: F401  (installs the RLS context hook)
 
 
 def _psycopg(url: object) -> str:
