@@ -254,3 +254,9 @@ pr = 77
 area = "Financial evidence"
 caught = 18
 total = 18
+
+[[mutation]]
+pr = 78
+area = "Status evidence (immigration, disability, Medicare, coverage, stays)"
+caught = 21
+total = 21

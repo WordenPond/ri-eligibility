@@ -43,10 +43,18 @@ from app.models.person import (
     PersonStatus,
     SexAtBirth,
 )
+from app.models.status import (
+    DisabilityFact,
+    ImmigrationStatusFact,
+    InstitutionalStay,
+    MedicareEntitlement,
+    OtherCoverage,
+)
 
 __all__ = [
     "INVERSE",
     "Address",
+    "DisabilityFact",
     "Employment",
     "Expense",
     "ExpenseType",
@@ -55,15 +63,19 @@ __all__ = [
     "Frequency",
     "IdentifierType",
     "IdentityLink",
+    "ImmigrationStatusFact",
     "Income",
     "IncomeType",
+    "InstitutionalStay",
     "LivingArrangement",
     "LivingGroup",
     "LivingGroupMember",
     "MatchMethod",
     "MealGroup",
     "MealGroupMember",
+    "MedicareEntitlement",
     "NameUse",
+    "OtherCoverage",
     "ParentalControl",
     "Person",
     "PersonDemographic",
