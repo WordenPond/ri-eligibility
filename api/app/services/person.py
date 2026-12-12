@@ -14,6 +14,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.audit import AuditAction
 from app.core.config import get_settings
 from app.core.crypto import FieldCipher
 from app.core.logging import get_logger
@@ -29,6 +30,7 @@ from app.models.person import (
     PersonStatus,
     SexAtBirth,
 )
+from app.services.audit import audit_rows, default_audit_log
 from app.services.evidence import EvidenceRepository, Provenance
 from app.services.identifiers import last4, normalize
 
@@ -123,6 +125,7 @@ class PersonService:
             preferred_language=demographics.preferred_language,
             needs_interpreter=demographics.needs_interpreter,
         )
+        audit_rows(self.session, AuditAction.CREATE, [person])
         log.info("person_created", person_id=str(person.id))
         return person
 
@@ -202,10 +205,23 @@ class PersonService:
             id_type=id_type,
             value_blind_index=self.cipher.blind_index(canonical, id_type.value),
         )
+        # Searching by an identifier is audited even when nothing matches.
+        default_audit_log().record(
+            AuditAction.SEARCH,
+            "person_identifier",
+            [r.id for r in rows],
+            subject_person_ids=[r.person_id for r in rows],
+            data_classes=["pii"],
+            fields=[f"value:{id_type.value}"],
+        )
         return [self.get(r.person_id) for r in rows]
 
     def reveal_identifier(self, row: PersonIdentifier) -> str:
-        """Decrypt an identifier. The only path to plaintext (to be audited, #19)."""
+        """Decrypt an identifier: the only path to plaintext, and always audited."""
+        audit_rows(self.session, AuditAction.REVEAL, [row], fields=["value"])
+        return self._decrypt(row)
+
+    def _decrypt(self, row: PersonIdentifier) -> str:
         return self.cipher.decrypt(
             row.value_ciphertext, identifier_context(row.person_id, row.id_type)
         )
@@ -214,7 +230,7 @@ class PersonService:
         """Re-encrypt under the active key if needed. Returns the new version, or None."""
         if not self.cipher.needs_rotation(row.value_ciphertext):
             return None
-        plaintext = self.reveal_identifier(row)
+        plaintext = self._decrypt(row)  # never leaves the server; the update is audited
         return self.identifiers.correct(
             row.fact_id,
             Provenance(
@@ -248,6 +264,7 @@ class PersonService:
         )
         self.session.add(link)
         self.session.flush()
+        audit_rows(self.session, AuditAction.CREATE, [link])
         return link
 
     def active_link(self, source_system: str, source_record_id: str) -> IdentityLink | None:
@@ -263,6 +280,7 @@ class PersonService:
         link.unlinked_at = self.session.scalar(select(func.now()))
         link.unlink_reason = reason
         self.session.flush()
+        audit_rows(self.session, AuditAction.UPDATE, [link])
 
     def merge(self, duplicate_id: uuid.UUID, survivor_id: uuid.UUID, reason: str) -> Person:
         """Mark ``duplicate`` as merged into ``survivor`` and re-point its active links.
@@ -290,6 +308,7 @@ class PersonService:
             .values(status=PersonStatus.MERGED, merged_into_person_id=survivor.id)
         )
         self.session.expire(duplicate)
+        audit_rows(self.session, AuditAction.UPDATE, [duplicate, survivor])
         log.info("person_merged", duplicate_id=str(duplicate.id), survivor_id=str(survivor.id))
         return survivor
 
@@ -322,5 +341,7 @@ class PersonService:
                     duplicate_id,
                     MatchMethod.MANUAL,
                 )
+        restored = self.get(duplicate_id)
+        audit_rows(self.session, AuditAction.UPDATE, [restored])
         log.info("person_unmerged", person_id=str(duplicate_id))
-        return self.get(duplicate_id)
+        return restored

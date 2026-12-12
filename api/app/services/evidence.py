@@ -26,8 +26,10 @@ from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.audit import AuditAction
 from app.core.logging import get_logger
 from app.db.temporal import EvidenceBase, EvidenceSource, VerificationStatus, valid_range
+from app.services.audit import audit_rows
 
 log = get_logger(__name__)
 
@@ -160,6 +162,7 @@ class EvidenceRepository[T: EvidenceBase]:
             payload=payload,
         )
         self._flush(row)
+        audit_rows(self.session, AuditAction.CREATE, [row])
         log.debug("evidence_recorded", table=self._table, fact_id=str(row.fact_id))
         return row
 
@@ -190,6 +193,7 @@ class EvidenceRepository[T: EvidenceBase]:
             payload={**self._payload(old), **changes},
         )
         self._flush(row)
+        audit_rows(self.session, AuditAction.UPDATE, [row])
         log.debug("evidence_corrected", table=self._table, fact_id=str(fact_id))
         return row
 
@@ -224,6 +228,7 @@ class EvidenceRepository[T: EvidenceBase]:
             payload={**self._payload(old), **changes},
         )
         self._flush(successor)
+        audit_rows(self.session, AuditAction.UPDATE, [truncated, successor])
         log.debug("evidence_changed", table=self._table, lineage_id=str(lineage_id))
         return successor
 
@@ -240,7 +245,9 @@ class EvidenceRepository[T: EvidenceBase]:
 
     def retract(self, fact_id: uuid.UUID) -> None:
         """Stop believing a fact entirely (entered in error). History keeps the old version."""
-        self._supersede(self.current(fact_id))
+        old = self.current(fact_id)
+        self._supersede(old)
+        audit_rows(self.session, AuditAction.DELETE, [old])
         log.debug("evidence_retracted", table=self._table, fact_id=str(fact_id))
 
     # -- internals ----------------------------------------------------------------------

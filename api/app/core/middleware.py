@@ -1,5 +1,6 @@
 """HTTP middleware: request IDs and security headers."""
 
+import ipaddress
 import uuid
 from collections.abc import Awaitable, Callable
 
@@ -8,6 +9,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.core.audit import RequestInfo, set_request
 from app.core.logging import get_logger
 
 log = get_logger(__name__)
@@ -46,6 +48,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         request_id = incoming if _is_uuid(incoming) else str(uuid.uuid4())
         structlog.contextvars.clear_contextvars()
         structlog.contextvars.bind_contextvars(request_id=request_id)
+        set_request(RequestInfo(request_id=request_id, client_ip=_client_ip(request)))
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
         if request.url.path.endswith(DOCS_PATH_SUFFIXES):
@@ -59,6 +62,14 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             status_code=response.status_code,
         )
         return response
+
+
+def _client_ip(request: Request) -> str | None:
+    host = request.client.host if request.client else None
+    try:
+        return str(ipaddress.ip_address(host)) if host else None
+    except ValueError:
+        return None  # e.g. the test client's "testclient"
 
 
 def _is_uuid(value: str) -> bool:

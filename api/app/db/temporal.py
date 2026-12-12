@@ -26,6 +26,7 @@ Two exclusion constraints keep the timeline consistent:
 import uuid
 from datetime import date
 from enum import StrEnum
+from typing import ClassVar
 
 from sqlalchemy import CheckConstraint, Date, Enum, Text, text
 from sqlalchemy.dialects.postgresql import DATERANGE, TSTZRANGE, UUID, Range
@@ -145,5 +146,8 @@ class BitemporalMixin:
 
 class EvidenceBase(UUIDPrimaryKeyMixin, BitemporalMixin, Base):
     """Abstract base for evidence tables: ``id`` is the row-version id."""
+
+    # Data classes a row holds, for the audit log (#19); tables override as needed.
+    audit_data_classes: ClassVar[frozenset[str]] = frozenset({"pii"})
 
     __abstract__ = True

@@ -1,0 +1,79 @@
+# Audit log: who touched whose data, and why
+
+Issue #19. Code: `api/app/core/audit.py` (context), `api/app/services/audit.py` (writer and
+verifier), `api/app/models/audit.py`, migration `0008`. Requirements: research 05 §B5.
+
+## What is recorded
+
+One `audit_event` row per action. It records **what and whose, never a value**:
+
+| Column | Holds |
+|---|---|
+| `actor_id`, `actor_type`, `on_behalf_of` | Who acted: a user, a client service, or this system's own jobs |
+| `action` | create, read (sent in a response), update, delete (retraction), search, reveal (decryption), export, print, login, disclose |
+| `purpose`, `reason` | Purpose of use. Break-the-glass access needs a reason, enforced in both Python and the database |
+| `resource_type`, `resource_ids` | The table and row ids |
+| `subject_person_ids` | The people the rows are about (every `*person_id` column except `reported_by_person_id`) |
+| `data_classes` | PII, PHI, FTI and others: the table's class, plus FTI for IRS-sourced rows, plus the classes of typed attributes |
+| `fields` | For reveals and disclosures, which fields (`value:ssn`, `account_number`) |
+| `outcome` | success, denied or error |
+| `request_id`, `client_ip` | From the request middleware |
+
+What triggers an event:
+
+- **Every evidence write.** `EvidenceRepository` records create, update and delete. Person
+  creation, merges, identity links and new addresses are recorded too.
+- **Every search by identifier,** even with no match.
+- **Every decryption:** `reveal_identifier`, `reveal_account_number`, `reveal_document_number`
+  and `reveal_policy_number`. Key rotation decrypts internally and is recorded as the update
+  it is.
+- **Every response carrying personal data.** Routes must call
+  `AuditLog.record_disclosure(session, rows, fields)`; there are no such routes yet.
+  Internal reads used for validation are not disclosures and are not recorded.
+
+`AuditLog.access_history(person_id)` answers "who accessed my record" (accounting of
+disclosures).
+
+## Fail closed
+
+Audited operations raise `AuditContextError` when no `AuditContext` is set. Until sign-in
+exists (#18), code sets one explicitly:
+
+```python
+with acting_as(AuditContext("renewal-batch", ActorType.SYSTEM, Purpose.ELIGIBILITY_DETERMINATION)):
+    ...
+```
+
+The `testing` purpose is refused in production. The test suite runs as `test-suite` /
+`testing` via an autouse fixture.
+
+## Storage and integrity
+
+- **Separate transactions.** Each event is written in its own short transaction on its own
+  connection. A reveal stays recorded even if the caller's transaction rolls back, since the
+  data was already seen. A write recorded after its flush is still recorded if its transaction
+  later rolls back, so the log errs toward recording attempts.
+- **Append-only.** UPDATE and DELETE are blocked by row triggers (inherited by partitions), and
+  TRUNCATE by statement triggers on the parent and on each partition.
+- **Hash chain.** The `rie_audit_chain` trigger takes an advisory lock, assigns `seq`, and sets
+  `hash = sha256(prev_hash || canonical(row))`. The canonical form is a JSON array rendered in
+  UTC. `AuditLog.verify()` (`rie_audit_verify()`) reports rows whose content changed and links
+  that broke.
+  - It cannot detect removal of the newest rows on its own: anchoring the head outside the
+    database is #79.
+  - The lock serializes audit writes. That is acceptable at this scale; revisit if audit
+    volume makes it a bottleneck.
+- **Monthly partitions.** `rie_audit_ensure_partition(month)` creates `audit_event_yYYYYmMM` on
+  first use, with UTC month bounds. The writer caches months it has ensured.
+
+## Retention (design)
+
+Business audit records are kept **10 years** (ARC-AMPE v1.04, research 05 §B6). Retention drops
+whole partitions older than 120 months. `DROP` is not blocked by triggers, so it must be
+restricted to a dedicated role (#20). Verification skips the link check on the first remaining
+row, so dropping old partitions does not show up as tampering.
+
+## Known limits, tracked
+
+- The purge flag (`rie.allow_purge`) can be set by any session today. Role separation is #20.
+- Moving the log to a separately permissioned store, and anchoring the chain head, is #79.
