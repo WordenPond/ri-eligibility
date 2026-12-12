@@ -85,8 +85,8 @@ evidence = "TLS termination depends on hosting decision (#10). Local deploy bind
 [[controls]]
 framework = "NIST SP 800-53 (Moderate)"
 control = "AC-2/AC-3/AC-6 Account management, access enforcement, least privilege"
-status = "planned"
-evidence = "OIDC sign-in and roles (#18); row-level security and FTI isolation (#20)."
+status = "partial"
+evidence = "OIDC bearer tokens from the configured identity provider; seven roles with permissions and purposes of use defined as code and tested for least privilege; every endpoint declares a permission (enforced by a test) and denials are audited (#18). Account management (MFA, inactivity disable, provisioning) is the State identity provider's job and documented as deployment requirements. Row-level scoping and FTI isolation are #20."
 
 [[controls]]
 framework = "NIST SP 800-53 (Moderate)"
@@ -266,3 +266,9 @@ pr = 80
 area = "Audit log of PII reads and writes"
 caught = 23
 total = 23
+
+[[mutation]]
+pr = 81
+area = "Authentication and authorization"
+caught = 21
+total = 21
