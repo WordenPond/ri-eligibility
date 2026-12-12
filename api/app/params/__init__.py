@@ -192,6 +192,7 @@ def _decimal(loader: yaml.SafeLoader, node: yaml.Node) -> Decimal:
 
 _Loader.add_constructor("tag:yaml.org,2002:float", _decimal)
 _Loader.add_constructor("tag:yaml.org,2002:int", _decimal)
+DecimalLoader = _Loader  # for other YAML readers (golden cases): numbers as Decimal
 
 
 def parse_file(path: Path, root: Path) -> ParameterFile:

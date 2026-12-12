@@ -26,16 +26,20 @@ notices and hearings; ``to_dict`` gives its stored form.
 """
 
 import hashlib
+import importlib
 import inspect
 import json
 import operator
+import pkgutil
 import uuid
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import Any, Concatenate
+from typing import Any, Concatenate, get_type_hints
+
+from pydantic import BaseModel
 
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.params import Citation, ParameterSet, ParameterValue, Value, encode_value
@@ -548,6 +552,29 @@ class Evaluator:
         return ctx.finish(version.func(ctx, *args, **kwargs))
 
 
+def input_model(rule_def: RuleDef[Any]) -> type[BaseModel]:
+    """The Pydantic model a top-level rule takes: exactly one argument after the context.
+
+    Top-level rules (the ones determinations and golden cases run) take a single model, so
+    their input can be stored, replayed and written down as a test case.
+    """
+    names = list(inspect.signature(rule_def.func).parameters)[1:]
+    hints = get_type_hints(rule_def.func)
+    model = hints.get(names[0]) if len(names) == 1 else None
+    if not (isinstance(model, type) and issubclass(model, BaseModel)):
+        raise RuleError(f"{rule_def.id}: a top-level rule takes one Pydantic model")
+    return model
+
+
+def load_rules(package: str = "app.rules.programs") -> list[str]:
+    """Import every module under ``package`` so its rules register; returns the module names."""
+    root = importlib.import_module(package)
+    names = [info.name for info in pkgutil.walk_packages(root.__path__, prefix=f"{package}.")]
+    for name in names:
+        importlib.import_module(name)
+    return names
+
+
 def parameters_used(trace: Criterion) -> list[ParameterValue]:
     """Every parameter value the trace relied on, once each."""
     seen: dict[tuple[str, date], ParameterValue] = {}
@@ -572,6 +599,8 @@ __all__ = [
     "RuleRef",
     "RuleRegistry",
     "Value",
+    "input_model",
+    "load_rules",
     "parameters_used",
     "rule",
 ]

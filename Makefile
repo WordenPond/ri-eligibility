@@ -1,4 +1,4 @@
-.PHONY: help up down logs migrate test lint typecheck check fe-check synthetic \
+.PHONY: help up down logs migrate test lint typecheck check fe-check synthetic golden \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
 	report report-test browser-check browser-check-dev
 
@@ -44,6 +44,9 @@ synthetic: ## Regenerate synthetic household fixtures
 
 test:      ## Backend tests + migration round trip + >=95% coverage gate
 	$(API) sh -c "export $(TEST_ENV) && alembic upgrade head && alembic downgrade base && alembic upgrade head && python -m app.db.roles && pytest --cov=app"
+
+golden:    ## Run the golden policy cases (api/golden/) and print each result
+	$(API) python -m app.golden run
 
 lint:      ## Backend lint + format check
 	$(API) ruff check . && $(API) ruff format --check .
