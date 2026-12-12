@@ -1,0 +1,123 @@
+# The SNAP time limit for able-bodied adults without dependents (7 U.S.C. 2015(o) as amended by
+# P.L. 119-21 section 10102; 218-RICR-20-00-1 section 1.11.9), in Rhode Island's fixed clock of
+# September 1, 2026 to August 31, 2029. All people are invented.
+rule: snap.abawd_time_limit
+x-shared:
+  dates: &dates {benefit_month: 2026-12-01}
+  statute: &statute {kind: regulation, reference: "7 U.S.C. 2015(o)(2), (3) as amended by P.L. 119-21 section 10102; RICR 1.11.9", url: "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm"}
+cases:
+  - name: A 40-year-old with no work and no months used is within the limit, and the month counts
+    dates: *dates
+    input: {person: max, age: 40}
+    expect:
+      outcome: pass
+      values: {subject_to_time_limit: true, countable_months_used: 0, countable_month: true, time_limit_period: "2026-09-01 to 2029-08-31"}
+    source: *statute
+    provenance: llm-draft
+
+  - name: Three countable months in this clock end eligibility
+    dates: *dates
+    input: {person: max, age: 40, countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-ABAWD-TIME-LIMIT]
+      values: {countable_months_used: 3}
+    source: *statute
+    provenance: llm-draft
+
+  - name: Months counted in the previous clock do not count
+    dates: *dates
+    input: {person: max, age: 40, countable_months: [2026-06-01, 2026-07-01, 2026-08-01]}
+    expect:
+      outcome: pass
+      values: {countable_months_used: 0}
+    source: {kind: policy_manual, reference: "RI DHS notice of 7/29/2026: new 36-month clock from September 1, 2026", url: "https://dhs.ri.gov/sites/g/files/xkgbur426/files/2026-07/abawd%20update%202026.final_.pdf"}
+    provenance: llm-draft
+
+  - name: A 64-year-old is subject to the limit after P.L. 119-21
+    dates: *dates
+    input: {person: max, age: 64, countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-ABAWD-TIME-LIMIT]
+    source: *statute
+    provenance: llm-draft
+
+  - name: A 65-year-old is excepted
+    dates: *dates
+    input: {person: max, age: 65, countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+    expect:
+      outcome: pass
+      values: {subject_to_time_limit: false, countable_month: false}
+    source: *statute
+    provenance: llm-draft
+
+  - name: Living with a 14-year-old no longer excepts a parent
+    dates: *dates
+    input: {person: max, age: 40, household_member_ages: [14], countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-ABAWD-TIME-LIMIT]
+    source: *statute
+    provenance: llm-draft
+
+  - name: Living with a 13-year-old excepts an adult
+    dates: *dates
+    input: {person: max, age: 40, household_member_ages: [13], countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+    expect:
+      outcome: pass
+      criteria: {A household member is under 14: pass}
+    source: *statute
+    provenance: llm-draft
+
+  - name: Working 20 hours a week meets the requirement and the month does not count
+    dates: *dates
+    input: {person: max, age: 40, weekly_work_hours: 20, countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+    expect:
+      outcome: pass
+      values: {countable_month: false}
+    source: *statute
+    provenance: llm-draft
+
+  - name: Someone exempt from work registration is excepted
+    dates: *dates
+    input: {person: max, age: 40, unemployment_compensation: true, countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+    expect:
+      outcome: pass
+      criteria: {"Exempt under 7 U.S.C. 2015(d)(2)": pass}
+    source: *statute
+    provenance: llm-draft
+
+  - name: Eighty hours in 30 days regains eligibility
+    dates: *dates
+    input: {person: max, age: 40, worked_80_hours_in_30_days: true, countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "7 CFR 273.24(d); RICR 1.11.9(G)(1)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Losing the work that regained eligibility allows three more months, once
+    dates: *dates
+    input: {person: max, age: 40, lost_regaining_work: true, extension_months: [2026-10-01, 2026-11-01], countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+    expect:
+      outcome: pass
+      criteria: {Extension after losing the work that regained eligibility: pass}
+    source: {kind: regulation, reference: "7 CFR 273.24(e); RICR 1.11.9(G)(2)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A 62-year-old is exempt from work registration but subject to the time limit
+    dates: *dates
+    input: {person: max, age: 62, countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-ABAWD-TIME-LIMIT]
+      values: {subject_to_time_limit: true}
+      criteria: {"Exempt under 7 U.S.C. 2015(d)(2)": fail}
+    source: {kind: regulation, reference: "7 U.S.C. 2015(d)(1)(A), (d)(2), (o)(3)(D) (P.L. 119-21 section 10102); see #109", url: "https://www.govinfo.gov/content/pkg/USCODE-2024-title7/html/USCODE-2024-title7-chap51-sec2015.htm"}
+    provenance: llm-draft
+
+  - name: Twelve hours of work and eight in a work program meet the requirement together
+    dates: *dates
+    input: {person: max, age: 40, weekly_work_hours: 12, work_program_hours: 8, countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "7 CFR 273.24(a)(1)(iii)", url: "https://www.ecfr.gov/current/title-7/section-273.24"}
+    provenance: llm-draft

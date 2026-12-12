@@ -1,0 +1,19 @@
+description: >-
+  Start of Rhode Island's fixed statewide 36-month ABAWD clock (218-RICR-20-00-1 section
+  1.11.9(A)(3)): every household counts months from the same date.
+unit: text
+values:
+  - effective: 2023-09-01
+    value: "2023-09-01"
+    citation:
+      source: "RI DHS, Attention SNAP Customers (7/29/2026): the 36-month clock that ends August 31, 2026"
+      url: https://dhs.ri.gov/sites/g/files/xkgbur426/files/2026-07/abawd%20update%202026.final_.pdf
+    provenance: llm-draft
+    change_ref: "#35"
+  - effective: 2026-09-01
+    value: "2026-09-01"
+    citation:
+      source: "RI DHS, Attention SNAP Customers (7/29/2026): a new 36-month clock begins September 1, 2026 and runs through August 31, 2029"
+      url: https://dhs.ri.gov/sites/g/files/xkgbur426/files/2026-07/abawd%20update%202026.final_.pdf
+    provenance: llm-draft
+    change_ref: "#35"

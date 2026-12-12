@@ -1,0 +1,15 @@
+description: >-
+  The time limit for able-bodied adults without dependents (7 U.S.C. 2015(o) as amended by P.L.
+  119-21 section 10102): people 18 through 64 not otherwise excepted get 3 countable months in a
+  36-month period unless they work or take part in a work program 20 hours a week; a household
+  member under 14 excepts them; 80 hours in 30 days regains eligibility once a period, and losing
+  that work allows up to 3 more consecutive months once.
+unit: count
+values:
+  - effective: 2025-07-04
+    value: {subject_from: 18, subject_under: 65, child_under: 14, weekly_hours: 20, countable_months: 3, period_months: 36, regain_hours: 80, regain_days: 30, extension_months: 3}
+    citation:
+      source: "7 U.S.C. 2015(o)(2), (3) (P.L. 119-21 section 10102, enacted 2025-07-04); 218-RICR-20-00-1 section 1.11.9(A), (B), (F), (G) (version effective 10/25/2026)"
+      url: https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm
+    provenance: llm-draft
+    change_ref: "#35"

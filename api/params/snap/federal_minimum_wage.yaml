@@ -1,6 +1,7 @@
 description: >-
   Federal minimum hourly wage (29 U.S.C. 206(a)(1)). A self-employed student must earn at least
-  this times the weekly hours each week (7 CFR 273.5(b)(5)).
+  this times the weekly hours each week (7 CFR 273.5(b)(5)), and a worker earning it for 30
+  hours a week is exempt from work registration (273.7(b)(1)(vii)).
 unit: usd
 values:
   - effective: 2009-07-24

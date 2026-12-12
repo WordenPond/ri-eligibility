@@ -243,7 +243,7 @@ def snap_student(ctx: RuleContext, facts: SnapStudentFacts) -> Criterion:
     full_time = ctx.input("full_time", facts.full_time, facts.source)
     single = ctx.input("single_parent", facts.single_parent, facts.source)
     weekly_hours = limits.number("weekly_hours")
-    floor = ctx.parameter("snap.student.minimum_wage").number() * weekly_hours
+    floor = ctx.parameter("snap.federal_minimum_wage").number() * weekly_hours
     under_care = limits.number("dependent_under")
     under_12 = limits.number("dependent_without_care_under")
     youngest = min(facts.dependent_ages, default=None)
