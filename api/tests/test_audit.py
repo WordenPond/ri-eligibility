@@ -401,3 +401,18 @@ def test_partitions_are_created_once_per_month(db_session: Session) -> None:
     db_session.commit()
     assert name == again == "audit_event_y2030m01"
     assert "2030-01-01 00:00:00+00" in bounds and "2030-02-01 00:00:00+00" in bounds
+
+
+def test_the_reporter_is_not_a_subject(db_session: Session) -> None:
+    """A parent reporting their child's name is recorded as the reporter, not the subject."""
+    child = _person(db_session)
+    parent = _person(db_session)
+    svc = PersonService(db_session)
+    (name,) = svc.names.as_of(START, person_id=child)
+    reported = Provenance(source=EvidenceSource.SELF_ATTESTED, reported_by_person_id=parent)
+    fixed = svc.names.correct(name.fact_id, reported, given_name="Synthetica")
+    db_session.commit()
+    event = _events(db_session)[-1]
+    assert (event.action, event.resource_ids) == (AuditAction.UPDATE, [fixed.id])
+    assert fixed.reported_by_person_id == parent
+    assert event.subject_person_ids == [child]
