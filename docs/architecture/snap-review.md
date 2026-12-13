@@ -1,22 +1,33 @@
 # SNAP source check and review checklist (#117)
 
-For the person reviewing Rhode Island SNAP policy. Every dated value in `api/params/snap/` and
-every case in `api/golden/snap/` was compared with its primary source on **2026-12-12**. This was
-an automated check, not a review: every entry stays `llm-draft` until a person approves it.
+For the person who reviews Rhode Island SNAP policy. **Start with the
+[instructions](../review/README.md).** This page lists every figure in `api/params/snap/` and every
+case in `api/golden/snap/`. A test fails when a draft is missing here.
 
-**How to use it:** take one batch at a time. Read the corrections and open questions that its
-rows mention, tick each row you agree with, then sign the batch. After sign-off, change those
-entries from `llm-draft` to `reviewed` as [parameters.md](parameters.md) describes.
+**The check was automated. It is not a review.** Every entry stays `llm-draft` until a person
+approves it.
+
+| Entries | Compared with the sources |
+|---|---|
+| The 36 values and 92 cases there were at #117 | December 12, 2026 |
+| The 15 values added since (#113, #114) | December 13, 2026 |
+| The 118 cases added since (#113) | December 13, 2026 (#141) |
+| The 7 cases added with corrections D5 to D8 (#141) | Only when they were written |
 
 **Results**
 - **matches:** the figure, date and expectation were seen in the source.
-- **fixed:** something differed from the source and was corrected here (D1 to D4, or a citation).
+- **fixed:** something differed from the source and was corrected (D1 to D8, a citation, or facts of
+  the case that contradicted each other).
 - **conflict:** it matches the cited source, but another source, or another section, disagrees.
 - **partly not retrievable:** part of it could not be seen in any source.
-- **new:** a case added with a correction.
+- **new:** a case added with a correction. Nothing has checked it a second time.
 
-Golden figures were worked out from the sources by hand or with a separate script, not by
-running the rules.
+The expected figures were worked out from the sources by hand or with a separate script, not by
+running the rules. The 118 cases were worked out a second time from the law alone, without seeing
+the rules or what the cases expect. Every difference was then settled in the text of the law.
+
+**Short forms:** `allotment.counts` is the file `api/params/snap/allotment/counts.yaml`. RICR is
+218-RICR-20-00-1 in its version of October 25, 2026, and 273.10 is a section of 7 CFR.
 
 ## Corrections made
 
@@ -26,13 +37,20 @@ running the rules.
 | D2 | One- and two-person households eligible through a TANF-funded service had to pass the net income test | RICR 1.15(A)(6)(a): they "do not have to meet the net income standard in order to be eligible for the minimum monthly benefit" | They were denied instead of getting at least $25 a month |
 | D3 | Income amounts were added with their cents and rounded once | RICR 1.15(C)(1): "each income information entry is rounded to a whole dollar amount" | Income could be off by a dollar or more when there are several amounts |
 | D4 | The ABAWD extension allowed any three months | 7 CFR 273.24(e), RICR 1.11.9(G)(2): up to three *consecutive* months | Someone could get an extension month after the three-month run had ended |
+| D5 | A household in the Elderly Simplified Application Project had to prove its heating and cooling bills | RICR 1.24.5(B)(1): "Shelter and utility costs will be verified only if they are questionable" | It waited for a decision, or was decided without the utility allowance |
+| D6 | Its word was enough that someone had applied for a Social Security number, or had good cause not to | 273.6(b)(2)(ii): "proof of application from SSA will be required prior to certification"; 273.6(d) | That person could take part without the proof |
+| D7 | A household over a limit with or without an unverified bill waited for the proof | 273.2(f)(3)(ii): it waits if it "would be ineligible unless the expense is allowed"; RICR 1.5.7(C)(4) | It waited up to 30 days for a denial that was certain |
+| D8 | A fact that another source contradicts was passed over when it made no difference as reported | 273.2(f)(4)(iv): the household gets "a reasonable opportunity to resolve the discrepancy prior to a determination"; RICR 1.6.3(A)(1)(b) | It was decided without that chance, and could get less than it was entitled to |
 
 Citation fixes: eCFR links for 273.2, 273.5 and 273.7 named the wrong subpart; five paragraph
 references in `income_treatment.yaml`; and the sources of the age 65 and child under 14 cases.
 
+Facts of a case: a student barred by the time limit, from which RICR exempts students; and someone
+who had two ages.
+
 ## Questions for a person to decide
 
-Nothing was changed for these.
+Nothing was changed for these. C11 to C19 are also in #143.
 
 | | Question | What the sources say | What the rules do now |
 |---|---|---|---|
@@ -45,7 +63,16 @@ Nothing was changed for these.
 | C7 | Are people aged 60 to 64 subject to the time limit? (#109) | The statute's exception covers 2015(d)(2), not the age limit in (d)(1). The USDA paper and California's ACL 25-93 agree. RICR refers to 1.11.1 as a whole | Subject |
 | C8 | Which permanent residents skip the five-year wait? (#105) | RICR 1.4.2(D)(2). A federal court order (D. Or., 6:25-cv-02186, September 17, 2026) supports it for former refugees, asylees, people with deportation withheld and certain Afghan and Ukrainian parolees. USDA's revised memo could not be opened | Follow RICR |
 | C9 | Can a household with a child be in ESAP? | RICR 1.24.2: "all adult members". RICR 1.8(A)(1): "entirely"; 1.13.1(A)(1)(a)(1): "all members" | Adults only |
-| C10 | Does the net test apply to service-eligible households of three or more? | RICR 1.15(E)(1) compares net income with Table II. RICR 1.5.1(A)(7)(b) and 7 CFR 273.2(j)(2) pay whatever the normal calculation gives | Apply the net test |
+| C10 | Does the net test apply to service-eligible households of three or more? | RICR 1.15(E)(1) compares net income with Table II. RICR 1.5.1(A)(7)(b) pays whatever the normal calculation gives. 273.9(a), 273.2(j)(2)(xi)(B) and FNS Handbook 310 section 1061.3 say that no categorically eligible household has to meet the net limit | Apply the net test |
+| C11 | Does a bill count in full when the ineligible member who pays it has no income? | RICR 1.5.6(A)(1)(a)(3)(EE): yes. 273.11(c)(2)(iii) divides every bill such a member pays, with no exception | Count it in full |
+| C12 | Does the cash of a member on SSI or RI Works count toward the $100 limit for expedited service? | 273.2(i)(1)(i) and RICR 1.3.9(A)(1) count cash and accounts and leave nobody's out. RICR 1.5.5(D)(1)(a)(1) calls what such a member owns "exempt for SNAP purposes" | Count it, so benefits may not come within seven days |
+| C13 | How much of a joint account counts when the member owns a part but can draw on all of it? | RICR 1.5.5(J)(5)(d): the part they own or can get at. 273.8(d) goes by access alone: all of it | The part they own |
+| C14 | Is a disability finding by Social Security enough without the benefit? | 271.2, 273.2(f)(1)(viii)(A)(1) and RICR 1.6.7(F)(1)(c)(1) go by receiving it. RICR 1.4.11(A)(2) adds "or is certified to receive" | Yes, once verified |
+| C15 | Do the earnings of a child count who is in school less than half time? | RICR 1.5.3(A)(14)(a) leaves out the earnings only of students "at least half-time". 273.9(c)(7) doesn't ask for half time, and covers GED classes | Count them |
+| C16 | Is a college student who meets no student exemption still exempt from the work rules? | RICR 1.11.1(A)(9)(a): yes, like anyone in school at least half time. 273.7(b)(1)(viii): in higher education only if they meet 273.5 | Exempt. They can't take part either way, but as a student their income doesn't count for the others |
+| C17 | Does a member who refuses to give a Social Security number keep the others from being eligible through SSI or RI Works? | FNS Handbook 310 section 846 leaves that member out of the question, like 273.2(j)(4)(iv)(C) for general assistance. 273.2(j)(2)(ix) and RICR 1.5.1(J)(1) list whom to leave out, and don't name them | Yes. In the golden case a mother on SSI is denied instead of getting $72 a month |
+| C18 | Does energy assistance bring the utility allowance if it came at an earlier address? | 273.9(d)(6)(iii)(D)(3)(vi): yes, "regardless of changes in residence or address". RICR 1.5.7(C)(1)(a): "at its current address" | Only at the current address |
+| C19 | Does every household within 185% of poverty (200% with an elderly or disabled member) have a TANF-funded service? | Probably. The service is DHS's information publication, and DHS compares only the income to see who may have it (RICR 1.5.1(A)(7), (H)(1)(a)). [USDA's chart](https://www.fna.usda.gov/sites/default/files/resource-files/snap-BBCEstatesChart-Nov2026.pdf) of November 2026 says "All households are eligible (publication)", and the [Congressional Research Service](https://www.congress.gov/crs_external_products/R/PDF/R42054/R42054.48.pdf) said so in 2018. Neither says how DHS gives it to them | Ask the worker. After a "no", the limits of 130%, of net income and of resources apply, and the household can be denied |
 
 ## Could not be retrieved
 
@@ -58,14 +85,20 @@ Nothing was changed for these.
 
 ## Rules not covered yet
 
-Found while checking; these are missing features, not wrong values.
-- Earnings of students under 18 are not excluded (273.9(c)(7), RICR 1.5.3).
-- An ineligible member's share of shelter and dependent care costs is not prorated
-  (273.11(c)(2)(iii), RICR 1.5.6(A)(1)(a)(3)).
-- A household with a member disqualified for a program violation can't be categorically eligible
-  (273.2(j)(2)(vii)); the rules don't check this.
-- Simplified reporters subject to the ABAWD limit must report falling below 20 hours
-  (273.12(a)(5)(iii)(G)(2)).
+The full list is in [snap-determination.md](snap-determination.md#not-covered-yet). The first
+comparison found four gaps. #113 closed three: the earnings of students under 18, an ineligible
+member's share of shelter and dependent care costs, and categorical eligibility with a disqualified
+member. The fourth is open: whether simplified reporters under the time limit have to report working
+less than 20 hours (273.12(a)(5)(iii)(G)(2); #133).
+
+The second one (#141) added five to the list:
+- a disqualification has to be verified before anyone is turned down over it (#142);
+- some facts, such as an immigration status that doesn't qualify, are taken as reported even if another
+  source contradicts them (#145);
+- three disability benefits count only if more is shown than the benefit itself;
+- the shelter estimate doesn't apply to a homeless household with free shelter all month;
+- with one RI Works grant for the whole household, the certification ends with the RI Works
+  redetermination.
 
 ## Checklist
 
@@ -81,7 +114,7 @@ Found while checking; these are missing features, not wrong values.
 | `allotment.minimum_initial_issuance` | 2025-01-17 | matches | 273.10(e)(2)(ii)(B); RICR 1.15.1(C)(3)(c) | $10 | [ ] |
 | `allotment.shares` | 2025-01-17 | **fixed** | 273.10(e)(2)(ii)(A); RICR 1.15.1(D)(2) | 30% matches. The 8% share was removed. See D1 | [ ] |
 
-| Golden case in `allotment.yaml` | Result | Source | Working or notes | OK |
+| Golden case in [`allotment.yaml`](../../api/golden/snap/allotment.yaml) | Result | Source | Working or notes | OK |
 |---|---|---|---|---|
 | Example A: working parent of two, rent and heating, shelter deduction capped | matches | [Worked by hand from 218-RICR-20-00-1 sections 1.5.7, 1.15(D), 1.15.1(C), (D) (version effective 10/25/2026)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 1,083 - 769 = 314; 94.2 up to 95; 808 - 95 = 713 | [ ] |
 | Example A with heat included and only a phone: no utility allowance | matches | [Worked by hand from 218-RICR-20-00-1 sections 1.5.7, 1.15(D), 1.15.1(C), (D) (version effective 10/25/2026)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 928 - 541.50 = 386.50, 387; 696; 208.8 up to 209; 599 | [ ] |
@@ -111,8 +144,13 @@ Reviewed by: ____________  Date: __________
 | `income_limit.net_100` | 2025-10-01 | matches | FNS table 1; FY2027 also RICR Table II |  | [ ] |
 | `income_limit.net_100` | 2026-10-01 | matches | FNS table 1; FY2027 also RICR Table II |  | [ ] |
 | `resource_limit` | 2026-10-01 | matches | RICR 1.5.5(B)(1); FNA asset limits | $4,750 and $3,000 | [ ] |
+| `excluded_resources` | 2026-10-25 | matches | RICR 1.5.5(D)(1)(c)(1), (d)(1)(AA); 273.8(e)(2) | One vehicle per adult, at most two; one burial lot per member. The exclusion doesn't say from what age someone is an adult. 18 is read from RICR 1.5.5(M)(4) | [ ] |
+| `expense_averaging_months` | 2026-10-25 | matches | RICR 1.5.7(A)(3), (A)(5)(b); 273.10(d)(3) | The months between two bills | [ ] |
+| `expense_treatment` | 2026-10-25 | matches | RICR 1.5.7(A)(6), (C); 273.9(d); P.L. 119-21 section 10104 | The statute excludes internet costs (7 U.S.C. 2014(e)(6)(E)). 273.9(d)(6)(iii) still lets a limited allowance include them | [ ] |
+| `resource_treatment` | 2026-10-25 | matches | RICR 1.5.5(D), (F), (G)(36), (37), (J)(1); 273.8(c), (e) | Burial funds are asked about: 273.8(e)(2) excludes one funeral agreement per member, and RICR doesn't mention them | [ ] |
+| `vehicle_value` | 2026-10-25 | matches | RICR 1.5.5(H)(6), (M)(1), (M)(5); 273.8(e)(3)(i)(G), (e)(18), (f)(1) | $4,650 and $1,500. At exactly $1,500 RICR disagrees with itself: (H)(6)(c) leaves out a return of "not more than" $1,500, but (M)(1)(a)(2)(CC) equity of "less than" $1,500. The rules leave it out | [ ] |
 
-| Golden case in `income.yaml` | Result | Source | Working or notes | OK |
+| Golden case in [`income.yaml`](../../api/golden/snap/income.yaml) | Result | Source | Working or notes | OK |
 |---|---|---|---|---|
 | A worker with rent and heating costs, shelter deduction capped | matches | [218-RICR-20-00-1 sections 1.5.7, 1.15(E); 7 CFR 273.10(e)(1)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 1,500 - 300 - 217 = 983; 1,674 - 491.50 over cap; 983 - 769 = 214 | [ ] |
 | Gross income over 130% fails without categorical eligibility | matches | [FNS FY2027 Income Eligibility Standards Table 2: $1,729 for one](https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy27-incomeEligibilityStandards.pdf) | 1,800 > 1,729 | [ ] |
@@ -128,6 +166,54 @@ Reviewed by: ____________  Date: __________
 | Each income amount is rounded to a whole dollar before they are added | new | [218-RICR-20-00-1 section 1.15(C)(1); 7 CFR 273.10(e)(1)(ii)(A)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 501 + 11 = 512. See D3 | [ ] |
 | A homeless household with shelter costs uses the homeless shelter estimate | conflict | [218-RICR-20-00-1 section 1.5.7(A)(6)(e)(1)(AA): $205.66](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | RICR: 205.66 - 191.50 = 14.16, net 369. Statute: 600 - 217 - 205.66 = net 177. See C1, C2 | [ ] |
 
+| Golden case in [`expenses.yaml`](../../api/golden/snap/expenses.yaml) | Result | Source | Working or notes | OK |
+|---|---|---|---|---|
+| Rent, child care and a heating bill add up by kind | matches | [218-RICR-20-00-1 section 1.5.7(A)(6), (C); 7 CFR 273.9(d)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| Rent an ineligible parent pays from their own income counts less their share | matches | [7 CFR 273.11(c)(2)(iii); 218-RICR-20-00-1 section 1.5.6(A)(1)(a)(3)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11) | two of three shares | [ ] |
+| The same rent counts in full when the ineligible parent has no income | conflict | [7 CFR 273.11(c)(2)(iii); 218-RICR-20-00-1 section 1.5.6(A)(1)(a)(3)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11) | RICR counts it in full when that member has no income. 273.11(c)(2)(iii) has no such exception and would give 1,000. See C11 | [ ] |
+| A household with a disabled member and no heating bill is asked about energy assistance | matches | [P.L. 119-21 section 10103; 218-RICR-20-00-1 section 1.5.7(C)(2)(c)](https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm) |  | [ ] |
+| Verified energy assistance brings the allowance to a household with an elderly member | matches | [P.L. 119-21 section 10103; 218-RICR-20-00-1 section 1.5.7(C)(2)(c)](https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm) | if it came at an earlier address, see C18 | [ ] |
+| A household without an elderly or disabled member is not asked about energy assistance | matches | [P.L. 119-21 section 10103; 218-RICR-20-00-1 section 1.5.7(C)(2)(c)](https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm) | 273.9(d)(6)(iii)(D)(3) still says otherwise; the statute prevails | [ ] |
+| A bill someone outside the household pays is not the household's expense | matches | [7 CFR 273.11(d)(1); 218-RICR-20-00-1 section 1.5.6(C)(4)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11) |  | [ ] |
+| A homeless household that pays only for water has shelter costs | matches | [218-RICR-20-00-1 section 1.5.7(A)(6)(e)(1)(AA), (DD); 7 CFR 273.9(d)(6)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| Rent below the homeless shelter estimate raises the question whether they are homeless | matches | [218-RICR-20-00-1 section 1.5.7(A)(6)(e)(1)(AA), (DD); 7 CFR 273.9(d)(6)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+
+| Golden case in [`monthly_expense.yaml`](../../api/golden/snap/monthly_expense.yaml) | Result | Source | Working or notes | OK |
+|---|---|---|---|---|
+| Monthly rent is taken as the household reports it | matches | [218-RICR-20-00-1 section 1.5.7; 7 CFR 273.9(d), 273.10(d)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| Weekly rent is converted like weekly income, and the cents are kept | matches | [7 CFR 273.10(d)(5), (e)(1)(ii); 218-RICR-20-00-1 sections 1.6.8(C)(5), 1.15(C)(2)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 225 x 4.3333 = 974.9925 | [ ] |
+| A heating bill has to be verified because it brings the utility allowance | matches | [7 CFR 273.2(f)(1)(iii), (iv), (xii); 218-RICR-20-00-1 section 1.5.7(C)(2)(j)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) |  | [ ] |
+| In the Elderly Simplified Application Project its word is enough for the heating bill | new | [218-RICR-20-00-1 sections 1.24.2(A), 1.24.5(B)(1)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | See D5 | [ ] |
+| The household's word is enough for dependent care | matches | [218-RICR-20-00-1 section 1.6.3(A)(4)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| Verified medical costs of an elderly or disabled member count | matches | [218-RICR-20-00-1 section 1.5.7; 7 CFR 273.9(d), 273.10(d)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| Anyone else's medical costs do not count, so nobody has to verify them | matches | [218-RICR-20-00-1 section 1.5.7; 7 CFR 273.9(d), 273.10(d)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| A medical bill that could be either person's asks whose it is | matches | [218-RICR-20-00-1 section 1.5.7; 7 CFR 273.9(d), 273.10(d)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| A yearly tax bill is averaged when the household chooses that | matches | [7 CFR 273.10(d)(3); 218-RICR-20-00-1 section 1.5.7(A)(3), (A)(5)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.10) |  | [ ] |
+| Until the household has chosen, a yearly bill stays open | matches | [7 CFR 273.10(d)(3); 218-RICR-20-00-1 section 1.5.7(A)(3), (A)(5)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.10) |  | [ ] |
+| A household that does not average says what is billed this month | matches | [7 CFR 273.10(d)(3); 218-RICR-20-00-1 section 1.5.7(A)(3), (A)(5)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.10) |  | [ ] |
+| Dependent care an ineligible member pays counts less the ineligible members' shares | matches | [Wisconsin FoodShare Handbook 4.7.5, applying 7 CFR 273.11(c)(2)(iii)](https://www.emhandbooks.wisconsin.gov/fsh/policy_files/4/47/4.7.5.htm) | 275 x 3/5 | [ ] |
+| Alimony paid is not an expense SNAP deducts | matches | [218-RICR-20-00-1 section 1.5.7; 7 CFR 273.9(d), 273.10(d)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| Another utility has to be described, because internet service is never deducted | matches | [7 U.S.C. 2014(e)(6)(E) as added by P.L. 119-21 section 10104](https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm) | 273.9(d)(6)(ii)(C) still lists internet fees; the statute prevails | [ ] |
+
+| Golden case in [`resources.yaml`](../../api/golden/snap/resources.yaml) | Result | Source | Working or notes | OK |
+|---|---|---|---|---|
+| Cash and bank accounts count, and are the liquid resources | matches | [7 CFR 273.8(c), (e); 218-RICR-20-00-1 section 1.5.5(D), (G), (J)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| The home, retirement savings, life insurance and one burial lot do not count | matches | [7 CFR 273.8(c), (e); 218-RICR-20-00-1 section 1.5.5(D), (G), (J)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| Stocks count but are not liquid for expedited service | matches | [7 CFR 273.8(c), (e); 218-RICR-20-00-1 section 1.5.5(D), (G), (J)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| What is owed on something comes off its value | matches | [7 CFR 273.8(c), (e); 218-RICR-20-00-1 section 1.5.5(D), (G), (J)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| Two adults keep their two most valuable vehicles out of the count | matches | [218-RICR-20-00-1 section 1.5.5(D)(1)(d)(1)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | even if the third counted in full it is $2,500. Counted at the most it can be. One more licensed vehicle per adult could be exempt from the equity test (RICR 1.5.5(M)(4)(a)(2)) | [ ] |
+| One adult's second vehicle is asked about when it could matter | matches | [218-RICR-20-00-1 section 1.5.5(D)(1)(d)(1)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| Nothing a member who receives SSI or RI Works owns counts, but their cash is still liquid | conflict | [7 CFR 273.8(e)(17); 218-RICR-20-00-1 section 1.5.5(G)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.8) | 273.2(i)(1)(i) counts cash and accounts and leaves nobody's out. RICR 1.5.5(D)(1)(a)(1) calls them "exempt for SNAP purposes". See C12 | [ ] |
+| A shown half share of a joint account counts as half | conflict | [7 CFR 273.8(d); 218-RICR-20-00-1 section 1.5.5(J)(5)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.8) | 273.8(d) goes by access, and would count 5,000 if the member can draw on all of it. See C13 | [ ] |
+| A half share nobody has shown keeps the count open when it decides the limit | matches | [7 CFR 273.8(d); 218-RICR-20-00-1 section 1.5.5(J)(5)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.8) |  | [ ] |
+| An account the member has shown they cannot get at does not count | matches | [7 CFR 273.8(d); 218-RICR-20-00-1 section 1.5.5(J)(5)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.8) |  | [ ] |
+| Everything an ineligible member owns counts | matches | [7 CFR 273.11(c)(2)(i); 218-RICR-20-00-1 section 1.5.6(A)(1)(a)(1)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11) |  | [ ] |
+| An ineligible student is not a member, so what they own does not count | matches | [7 CFR 273.11(d)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11) |  | [ ] |
+| Land worth less than the higher limit needs no questions in an elderly member's household | matches | [7 CFR 273.8(c), (e); 218-RICR-20-00-1 section 1.5.5(D), (G), (J)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| The same land is asked about where the lower limit applies | matches | [7 CFR 273.8(c), (e); 218-RICR-20-00-1 section 1.5.5(D), (G), (J)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| A second car that would bring $1,500 or less does not count | matches | [218-RICR-20-00-1 section 1.5.5(H)(6), (M)(1), (M)(5); 7 CFR 273.8(e)(3)(i)(G), (f)(1)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| A second car counts for its value over $4,650 when that is more than what it would bring | matches | [218-RICR-20-00-1 section 1.5.5(H)(6), (M)(1), (M)(5); 7 CFR 273.8(e)(3)(i)(G), (f)(1)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 7,000 - 4,650, not the 2,000 it is worth after the loan | [ ] |
+
 Reviewed by: ____________  Date: __________
 
 ### Batch 3. Household and income treatment
@@ -140,8 +226,10 @@ Reviewed by: ____________  Date: __________
 | `household.elderly_disabled_separate_income_limit` | 2026-10-01 | matches | FNS table 3; FY2027 also RICR Table III |  | [ ] |
 | `income_treatment` | 2025-01-17 | **fixed** | 273.9(b), (c) | Treatments match. Five paragraph references in the comments were wrong or missing and are corrected. Gains on business equipment are earned income ((b)(1)(ii)), but `capital_gains` is excluded: record them as self-employment | [ ] |
 | `ineligible_noncitizen_income` | 2026-10-25 | matches | RICR 1.5.2, 1.5.6(A)(1)(a) | Prorated. The second section is added to the citation | [ ] |
+| `child_earnings` | 2026-10-25 | matches | RICR 1.5.3(A)(14); 273.9(c)(7) | Under 18. RICR asks for at least half-time enrollment, 273.9(c)(7) doesn't. See [the interpretations](snap-determination.md#interpretations-to-confirm) | [ ] |
+| `income_conversion` | 2026-10-25 | matches | RICR 1.5.4(D)(1), 1.6.8(C)(5); 273.10(c)(2) | 4.3333, 2.1666 and 12 are stated. That pay twice a month counts twice is only implied | [ ] |
 
-| Golden case in `household.yaml` | Result | Source | Working or notes | OK |
+| Golden case in [`household.yaml`](../../api/golden/snap/household.yaml) | Result | Source | Working or notes | OK |
 |---|---|---|---|---|
 | Adult siblings who buy and cook together are one household | matches | [7 CFR 273.1(a)(3)](https://www.ecfr.gov/current/title-7/section-273.1) |  | [ ] |
 | Roommates who buy and cook separately are separate households | matches | [7 CFR 273.1(a)(2)](https://www.ecfr.gov/current/title-7/section-273.1) |  | [ ] |
@@ -159,10 +247,31 @@ Reviewed by: ____________  Date: __________
 | A homeless shelter resident is a separate household | matches | [7 CFR 273.1(b)(7)(vi)(E)](https://www.ecfr.gov/current/title-7/section-273.1) |  | [ ] |
 | Ineligible members stay for budgeting but not in the size | matches | [7 CFR 273.11(c)(1)-(3), (d); 218-RICR-20-00-1 section 1.5.2](https://www.ecfr.gov/current/title-7/section-273.11) |  | [ ] |
 | A household nobody can take part in | matches | [7 CFR 273.1(b)(7)(iii)](https://www.ecfr.gov/current/title-7/section-273.1) |  | [ ] |
+| A spouse in a nursing home is not in the household | matches | [7 CFR 273.1(b)(7)(vi); 218-RICR-20-00-1 section 1.2.8(A)](https://www.ecfr.gov/current/title-7/section-273.1) |  | [ ] |
+
+| Golden case in [`monthly_income.yaml`](../../api/golden/snap/monthly_income.yaml) | Result | Source | Working or notes | OK |
+|---|---|---|---|---|
+| Weekly pay counts 4.3333 times | matches | [218-RICR-20-00-1 sections 1.6.8(C)(5), 1.15(C)(1); 7 CFR 273.10(c)(2)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 500 x 4.3333 = 2,166.65 | [ ] |
+| Biweekly pay counts 2.1666 times | matches | [218-RICR-20-00-1 sections 1.6.8(C)(5), 1.15(C)(1); 7 CFR 273.10(c)(2)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 980.40 x 2.1666 = 2,124.13. RICR says only for weekly pay when to round. Rounding before converting would give 2,123 | [ ] |
+| Pay twice a month is doubled and 50 cents rounds up | matches | [218-RICR-20-00-1 sections 1.6.8(C)(5), 1.15(C)(1); 7 CFR 273.10(c)(2)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 1,500.50. Rounding each payment first would give 1,500 | [ ] |
+| An hourly wage is multiplied by the weekly hours first | matches | [218-RICR-20-00-1 sections 1.6.8(C)(5), 1.15(C)(1); 7 CFR 273.10(c)(2)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 16 x 25.5 = 408; x 4.3333 = 1,767.99 | [ ] |
+| An hourly wage with no weekly hours asks for them | matches | [218-RICR-20-00-1 sections 1.6.8(C)(5), 1.15(C)(1); 7 CFR 273.10(c)(2)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| Pay nobody has verified leaves the amount provisional | matches | [7 CFR 273.2(f)(1)(i); 218-RICR-20-00-1 section 1.6.8(C)(4)(a)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) |  | [ ] |
+| Self-employment counts after the costs of the business | matches | [218-RICR-20-00-1 sections 1.5.4(C), (D)(1), 1.6.8(C)(5)(c); 7 CFR 273.11(a)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| A business that loses money counts as nothing, not as a negative amount | matches | [218-RICR-20-00-1 sections 1.5.4(C), (D)(1), 1.6.8(C)(5)(c); 7 CFR 273.11(a)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | a farm's loss would come off other income (RICR 1.5.4(E)(1)(b)), which isn't covered yet | [ ] |
+| A year of self-employment is spread over twelve months | matches | [218-RICR-20-00-1 sections 1.5.4(C), (D)(1), 1.6.8(C)(5)(c); 7 CFR 273.11(a)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 18,000 / 12 | [ ] |
+| Self-employment with no costs recorded asks for them | matches | [218-RICR-20-00-1 sections 1.5.4(C), (D)(1), 1.6.8(C)(5)(c); 7 CFR 273.11(a)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| Income that comes once a quarter needs a monthly amount from the household | matches | [218-RICR-20-00-1 sections 1.6.8(C)(5), 1.15(C)(1); 7 CFR 273.10(c)(2)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| A lump sum is a resource, not income, so nobody has to verify it here | matches | [7 CFR 273.9(c)(8); 218-RICR-20-00-1 section 1.5.5(L)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.9) |  | [ ] |
+| The earnings of a 17-year-old in high school who lives with a parent do not count | matches | [7 CFR 273.9(c)(7); 218-RICR-20-00-1 section 1.5.3(A)(14)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.9) |  | [ ] |
+| At 18 the same earnings count | matches | [7 CFR 273.9(c)(7); 218-RICR-20-00-1 section 1.5.3(A)(14)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.9) | 150 x 4.3333 = 649.995; in the month of the birthday itself they still don't (273.10(e)(2)(i)(E)), which isn't covered yet | [ ] |
+| The earnings of a 17-year-old who is not in school count | conflict | [7 CFR 273.9(c)(7); 218-RICR-20-00-1 section 1.5.3(A)(14)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.9) | 273.9(c)(7) doesn't ask for half time, so it leaves out the earnings of someone who attends less. See C15 | [ ] |
+| A working 17-year-old who may be in school is asked about it | conflict | [7 CFR 273.9(c)(7); 218-RICR-20-00-1 section 1.5.3(A)(14)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.9) | By 273.9(c)(7) the question is whether the person attends school at all. See C15 | [ ] |
+| A child's benefits count even though the child is in school | matches | [7 CFR 273.9(c)(7); 218-RICR-20-00-1 section 1.5.3(A)(14)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.9) |  | [ ] |
 
 Reviewed by: ____________  Date: __________
 
-### Batch 4. Immigration status and students
+### Batch 4. Members: immigration status, students, disability and Social Security numbers
 
 | Parameter `snap.` | Effective | Result | Seen in | Notes | OK |
 |---|---|---|---|---|---|
@@ -172,8 +281,11 @@ Reviewed by: ____________  Date: __________
 | `noncitizen.qualified_months` | 2003-04-01 | matches | 8 U.S.C. 1612(a)(2)(L) | 60 months | [ ] |
 | `noncitizen.status_treatment` | 2025-07-04 | matches | P.L. 119-21 section 10108; RICR 1.4.2 |  | [ ] |
 | `student.limits` | 2019-06-14 | matches | 273.5(b)(1), (5), (8) to (10) | Link corrected (subpart C) | [ ] |
+| `disability_income_from_age` | 2026-10-25 | matches | 20 CFR 404.350(a)(5); 38 CFR 3.57(a)(1), 3.356(a) | 18. It decides only who is asked | [ ] |
+| `ssn_good_cause_months` | 2026-10-25 | matches | RICR 1.4.12(C)(3); 273.6(d) | One month after the month of application | [ ] |
+| `total_disability_rating` | 2026-10-25 | **fixed** | RICR 1.4.11(A)(6); 271.2; 38 CFR 4.22, 4.29 | The citation named only 38 CFR 4.15, which doesn't give the percentage. 4.22 and 4.29 do: "total (100 percent)" | [ ] |
 
-| Golden case in `immigration.yaml` | Result | Source | Working or notes | OK |
+| Golden case in [`immigration.yaml`](../../api/golden/snap/immigration.yaml) | Result | Source | Working or notes | OK |
 |---|---|---|---|---|
 | A citizen can take part | matches | [7 U.S.C. 2015(f) as rewritten by P.L. 119-21 section 10108](https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm) |  | [ ] |
 | A Cuban and Haitian entrant can take part without further conditions | matches | [7 U.S.C. 2015(f) as rewritten by P.L. 119-21 section 10108](https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm) |  | [ ] |
@@ -187,7 +299,7 @@ Reviewed by: ____________  Date: __________
 | A permanent resident's unknown history leaves the decision open | matches | [8 U.S.C. 1612(a)(2)](https://www.govinfo.gov/content/pkg/USCODE-2024-title8/html/USCODE-2024-title8-chap14-subchapI-sec1612.htm) |  | [ ] |
 | Unknown status leaves the decision open | matches | [7 U.S.C. 2015(f) as rewritten by P.L. 119-21 section 10108](https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm) |  | [ ] |
 
-| Golden case in `student.yaml` | Result | Source | Working or notes | OK |
+| Golden case in [`student.yaml`](../../api/golden/snap/student.yaml) | Result | Source | Working or notes | OK |
 |---|---|---|---|---|
 | Someone not enrolled in higher education is not affected | matches | [7 CFR 273.5(a), (b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.5) |  | [ ] |
 | A 20-year-old full-time student with no exemption cannot take part | matches | [7 CFR 273.5(a), (b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.5) |  | [ ] |
@@ -198,6 +310,35 @@ Reviewed by: ____________  Date: __________
 | A child of 8 exempts a student only without adequate child care | matches | [7 CFR 273.5(a), (b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.5) |  | [ ] |
 | A full-time single parent of a child of 8 is exempt whatever the child care | matches | [7 CFR 273.5(b)(10); 218-RICR-20-00-1 section 1.4.13(A)(6)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
 | Whether child care is adequate is asked when it matters | matches | [7 CFR 273.5(a), (b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.5) |  | [ ] |
+| Receiving disability benefits shows that a student is unfit for work | matches | [7 CFR 273.5(b)(2), 273.2(f)(1)(xi)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | 273.2(f)(1)(xi) lets the State ask for proof. The rules don't | [ ] |
+
+| Golden case in [`member.yaml`](../../api/golden/snap/member.yaml) | Result | Source | Working or notes | OK |
+|---|---|---|---|---|
+| A citizen with a number, no disqualification and a full-time job can take part | matches | [218-RICR-20-00-1 section 1.2.5(A)(2); 7 CFR 273.11(c)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| Someone disqualified for an intentional violation cannot | matches | [7 CFR 273.16(b), 273.11(c)(1)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-F/section-273.16) | A match in the national record has to be verified first (273.2(f)(11)(ii)). Not done yet (#142) | [ ] |
+| Someone who refuses to give or apply for a Social Security number cannot | matches | [7 CFR 273.6(c); 218-RICR-20-00-1 section 1.4.12](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.6) |  | [ ] |
+| Someone who has applied for a number can take part while they wait | **fixed** | [7 CFR 273.6(b)(2)(ii); 218-RICR-20-00-1 section 1.4.12(A), (C)(5)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.6) | The household's word was enough before. See D6 | [ ] |
+| An application for a number has to be proved first | new | [7 CFR 273.6(b)(2)(ii); 218-RICR-20-00-1 section 1.4.12(A), (C)(5)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.6) | "proof of application from SSA will be required prior to certification". See D6 | [ ] |
+| Nobody is certified before the disqualification records are checked | matches | [7 CFR 273.16(i)(4)(i)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-F/section-273.16) |  | [ ] |
+| A status that does not qualify settles it, so nothing else is asked | matches | [218-RICR-20-00-1 section 1.2.5(A)(2); 7 CFR 273.11(c)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | a violation that nobody asked about would count all of the income | [ ] |
+| With two reasons both are given and the disqualification decides how income counts | matches | 7 CFR 273.11(c)(1) counts all of a disqualified person's income, whatever else is true of them | no section says which reason decides. Counting all of it is allowed for both (273.11(c)(1), (3)(i)) | [ ] |
+| A student who also refuses to give a number is barred over the number first | **fixed** | 7 CFR 273.11(d)(1) leaves out the income only of nonhousehold members not mentioned in 273.11(c) | The case had a student whom the time limit bars, but RICR exempts students from it (C16). Now the student refuses to give a number | [ ] |
+| A student with no exemption and no other bar is not a household member | matches | [7 CFR 273.1(b)(7)(i), 273.5(a)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.5) |  | [ ] |
+| A fleeing felon cannot take part | matches | [7 CFR 273.11(n), 273.1(b)(7)(ix)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11) | Four things have to be verified first (273.11(n)(1)). Not done yet (#142) | [ ] |
+| Someone with good cause for not having applied for a number can take part for one more month | matches | [7 CFR 273.6(d); 218-RICR-20-00-1 section 1.4.12(C)(3)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.6) |  | [ ] |
+| Out of months, hours that have not been verified leave it open whether someone can | matches | [7 CFR 273.2(f)(1)(xiv)(A)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | The person had two ages, 40 and 22. Corrected | [ ] |
+
+| Golden case in [`disability.yaml`](../../api/golden/snap/disability.yaml) | Result | Source | Working or notes | OK |
+|---|---|---|---|---|
+| Someone who receives SSI is disabled | matches | [7 CFR 271.2 (elderly or disabled member, (2)-(11)); 218-RICR-20-00-1 section 1.4.11(A)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-271/section-271.2) |  | [ ] |
+| A Social Security disability finding has to be verified | conflict | [7 CFR 273.2(f)(1)(viii)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | 271.2 and 273.2(f)(1)(viii)(A)(1) go by receiving the benefit, not by the finding. See C14 | [ ] |
+| A veteran rated 100 percent is disabled | matches | [7 CFR 271.2 (elderly or disabled member, (2)-(11)); 218-RICR-20-00-1 section 1.4.11(A)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-271/section-271.2) |  | [ ] |
+| A veteran rated 70 percent is asked about other benefits | matches | [7 CFR 271.2 (elderly or disabled member, (2)-(11)); 218-RICR-20-00-1 section 1.4.11(A)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-271/section-271.2) |  | [ ] |
+| Saying one is disabled is not enough without a benefit the regulation lists | matches | [7 CFR 271.2 (elderly or disabled member, (2)-(11)); 218-RICR-20-00-1 section 1.4.11(A)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-271/section-271.2) |  | [ ] |
+| Someone who has no such benefit is not disabled for SNAP | matches | [7 CFR 271.2 (elderly or disabled member, (2)-(11)); 218-RICR-20-00-1 section 1.4.11(A)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-271/section-271.2) |  | [ ] |
+| A railroad disability annuity makes a person disabled | matches | [7 CFR 271.2 (elderly or disabled member, (2)-(11)); 218-RICR-20-00-1 section 1.4.11(A)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-271/section-271.2) | The annuity alone isn't enough: 271.2 also asks for Medicare eligibility or SSI's criteria. Not covered yet | [ ] |
+| Someone with Social Security who has not said what it is for is asked | matches | [7 CFR 271.2 (elderly or disabled member, (2)-(11)); 218-RICR-20-00-1 section 1.4.11(A)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-271/section-271.2) |  | [ ] |
+| Survivors' benefits do not make a person disabled | matches | [7 CFR 271.2 (elderly or disabled member, (2)-(11)); 218-RICR-20-00-1 section 1.4.11(A)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-271/section-271.2) |  | [ ] |
 
 Reviewed by: ____________  Date: __________
 
@@ -210,7 +351,7 @@ Reviewed by: ____________  Date: __________
 | `abawd.limits` | 2025-07-04 | conflict | 7 U.S.C. 2015(o)(2), (3); RICR 1.11.9 | Figures match RICR. Age and child wording differ from the statute (C5, C6) | [ ] |
 | `work.registration` | 2025-01-17 | matches | 273.7(b)(1); RICR 1.11.1(A) | Link corrected (subpart C) | [ ] |
 
-| Golden case in `work_registration.yaml` | Result | Source | Working or notes | OK |
+| Golden case in [`work_registration.yaml`](../../api/golden/snap/work_registration.yaml) | Result | Source | Working or notes | OK |
 |---|---|---|---|---|
 | An unemployed 30-year-old must register for work | matches | [7 CFR 273.7(b)(1); 218-RICR-20-00-1 section 1.11.1(A)](https://www.ecfr.gov/current/title-7/section-273.7) |  | [ ] |
 | A 60-year-old is exempt | matches | [7 CFR 273.7(b)(1); 218-RICR-20-00-1 section 1.11.1(A)](https://www.ecfr.gov/current/title-7/section-273.7) |  | [ ] |
@@ -220,7 +361,7 @@ Reviewed by: ____________  Date: __________
 | A parent caring for a child under 6 is exempt | matches | [7 CFR 273.7(b)(1); 218-RICR-20-00-1 section 1.11.1(A)](https://www.ecfr.gov/current/title-7/section-273.7) |  | [ ] |
 | Unknown age leaves registration undecided | matches | [7 CFR 273.7(b)(1); 218-RICR-20-00-1 section 1.11.1(A)](https://www.ecfr.gov/current/title-7/section-273.7) |  | [ ] |
 
-| Golden case in `abawd.yaml` | Result | Source | Working or notes | OK |
+| Golden case in [`abawd.yaml`](../../api/golden/snap/abawd.yaml) | Result | Source | Working or notes | OK |
 |---|---|---|---|---|
 | A 40-year-old with no work and no months used is within the limit, and the month counts | matches | [7 U.S.C. 2015(o)(2), (3) as amended by P.L. 119-21 section 10102; RICR 1.11.9](https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm) |  | [ ] |
 | Three countable months in this clock end eligibility | matches | [7 U.S.C. 2015(o)(2), (3) as amended by P.L. 119-21 section 10102; RICR 1.11.9](https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm) |  | [ ] |
@@ -236,18 +377,25 @@ Reviewed by: ____________  Date: __________
 | The three more months run in a row from the first, even if one went unused | new | [7 CFR 273.24(e); RICR 1.11.9(G)(2)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | First extension month February; ends after April. See D4 | [ ] |
 | A 62-year-old is exempt from work registration but subject to the time limit | conflict | [7 U.S.C. 2015(d)(1)(A), (d)(2), (o)(3)(D) (P.L. 119-21 section 10102); see #109](https://www.govinfo.gov/content/pkg/USCODE-2024-title7/html/USCODE-2024-title7-chap51-sec2015.htm) | 2015(d)(1) against (d)(2); see C7 | [ ] |
 | Twelve hours of work and eight in a work program meet the requirement together | matches | [7 CFR 273.24(a)(1)(iii)](https://www.ecfr.gov/current/title-7/section-273.24) |  | [ ] |
+| Work without pay counts toward the 20 hours like paid work | matches | [7 CFR 273.24(a)(2); RICR 1.11.9(D)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| Receiving disability benefits shows that someone is unfit for work | matches | [7 CFR 273.24(c)(2)(i)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-G/section-273.24) |  | [ ] |
 
 Reviewed by: ____________  Date: __________
 
-### Batch 6. Certification and expedited service
+### Batch 6. Certification, reporting, hearings and expedited service
 
 | Parameter `snap.` | Effective | Result | Seen in | Notes | OK |
 |---|---|---|---|---|---|
 | `certification.periods` | 2026-10-25 | conflict | RICR 1.8(A), 1.13.1, 1.13.2, 1.24.2, 1.24.6 | Figures match. RICR sections disagree on who joins ESAP (C9) | [ ] |
 | `expedited.days` | 2020-07-14 | matches | 273.2(i)(3)(i); RICR 1.3.9(B)(2) | 7 days. Link corrected (subpart A) | [ ] |
 | `expedited.limits` | 2020-07-14 | matches | 273.2(i)(1); RICR 1.3.9(A) | $150 and $100. Link corrected (subpart A) | [ ] |
+| `certification.deadlines` | 2026-10-25 | matches | RICR 1.7(A)(3)(c), 1.13.2(B)(2), (3); 273.14(c)(2) | Form in month 5, report by the 5th, new application by the 15th | [ ] |
+| `expedited.liquid_resources` | 2026-10-25 | matches | 273.2(i)(1)(i); RICR 1.3.9(A)(1) | Stocks and bonds are liquid in 273.8(c)(1), but not in this list. The list also has lump sums, which the form doesn't ask about as a resource | [ ] |
+| `hearing.days` | 2026-10-25 | matches | 273.15(c)(1), (g); RICR 1.23(D)(1), (3) | 90 and 60 | [ ] |
+| `reporting.days` | 2026-10-25 | matches | RICR 1.13.1(A)(1), (A)(2)(a); 273.12(a)(2) | 10 and 10 | [ ] |
+| `reporting.unearned_income_change` | 2026-10-25 | matches | RICR 1.13.1(A)(1)(d)(3) | $150. 273.12(a)(1)(i)(A) says $100, adjusted every year ((D)). The adjusted federal figure was not looked up | [ ] |
 
-| Golden case in `certification.yaml` | Result | Source | Working or notes | OK |
+| Golden case in [`certification.yaml`](../../api/golden/snap/certification.yaml) | Result | Source | Working or notes | OK |
 |---|---|---|---|---|
 | A working parent is a simplified reporter certified for 12 months | matches | [218-RICR-20-00-1 sections 1.8(A), (B), 1.13.1(A)(2), 1.13.2, 1.24.2, 1.24.6](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
 | An elderly couple on Social Security join ESAP for 36 months | matches | [218-RICR-20-00-1 sections 1.8(A), (B), 1.13.1(A)(2), 1.13.2, 1.24.2, 1.24.6](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
@@ -256,12 +404,65 @@ Reviewed by: ____________  Date: __________
 | A household with a farmworker reports changes and is certified for 24 months | matches | [218-RICR-20-00-1 sections 1.8(A), (B), 1.13.1(A)(2), 1.13.2, 1.24.2, 1.24.6](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
 | An adult of unknown age leaves ESAP undecided | matches | [218-RICR-20-00-1 sections 1.8(A), (B), 1.13.1(A)(2), 1.13.2, 1.24.2, 1.24.6](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
 
-| Golden case in `expedited.yaml` | Result | Source | Working or notes | OK |
+| Golden case in [`expedited.yaml`](../../api/golden/snap/expedited.yaml) | Result | Source | Working or notes | OK |
 |---|---|---|---|---|
 | No income and $40 in cash gets benefits within seven days | matches | [7 CFR 273.2(i)(1), (3)(i); 218-RICR-20-00-1 section 1.3.9(A), (B)](https://www.ecfr.gov/current/title-7/section-273.2) |  | [ ] |
 | Income of $149 with $101 in cash is not expedited on the first test | matches | [7 CFR 273.2(i)(1), (3)(i); 218-RICR-20-00-1 section 1.3.9(A), (B)](https://www.ecfr.gov/current/title-7/section-273.2) |  | [ ] |
 | Income and cash below rent and the utility allowance | matches | [7 CFR 273.2(i)(1), (3)(i); 218-RICR-20-00-1 section 1.3.9(A), (B)](https://www.ecfr.gov/current/title-7/section-273.2) |  | [ ] |
 | A destitute farmworker household with $100 is expedited | matches | [7 CFR 273.2(i)(1), (3)(i); 218-RICR-20-00-1 section 1.3.9(A), (B)](https://www.ecfr.gov/current/title-7/section-273.2) |  | [ ] |
 | Unknown cash leaves the screening open | matches | [7 CFR 273.2(i)(1), (3)(i); 218-RICR-20-00-1 section 1.3.9(A), (B)](https://www.ecfr.gov/current/title-7/section-273.2) |  | [ ] |
+
+Reviewed by: ____________  Date: __________
+
+### Batch 7. Whole households
+
+From the facts on record to the allotment and the certification period. They rest on the figures of
+all the other batches, so do this one last.
+
+| Golden case in [`eligibility.yaml`](../../api/golden/snap/eligibility.yaml) | Result | Source | Working or notes | OK |
+|---|---|---|---|---|
+| Worked example A: a working single parent of two who rents and pays for heat | matches | docs/research/03-snap.md section 3.6, example A (RICR 1.5.7, 1.15; FNS FY2027 tables) | 2,000 - 400 - 217 - 300 = 1,083; less $769; 808 - 95; 713 x 13/30 = 308.97; applied after the 15th | [ ] |
+| Worked example B: an elderly woman alone whose energy assistance brings the utility allowance | matches | docs/research/03-snap.md section 3.6, example B (RICR 1.5.7, 1.15, 1.24; FNS FY2027 tables) | nobody has to be asked about farm work; 1,400 - 217 - 183 = 1,000; shelter 1,774 - 500, uncapped; 306 x 29/30 = 295.8 | [ ] |
+| A citizen mother and child keep benefits when the father's status does not qualify | matches | [218-RICR-20-00-1 section 1.5.6(A)(1)(a); 7 CFR 273.11(c)(2), (3)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | two of three shares of 1,800; 1,200 - 240 - 217 = 743; rent 600.50 - 371.50 = 229; 562 - 155. Another way to round gives net 513 and 408 a month (C2) | [ ] |
+| An ineligible student's wages do not count for the rest of the household | matches | [7 CFR 273.1(b)(7)(i), 273.11(d)(1)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11) | and nobody has to verify what Ben earns; 1,000 - 200 - 217; 306 - 175 | [ ] |
+| Income over every limit is denied | matches | [218-RICR-20-00-1 section 1.15(E), Tables I, II and IV](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | over 130% ($1,729) and over 185% ($2,461) | [ ] |
+| Between the limits, a TANF-funded service would decide it, so that is asked | matches | [218-RICR-20-00-1 sections 1.5.1(A)(7), 1.15(E)(1)(b)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | every household within 185% probably has the service, and then nobody has to be asked. See C19 | [ ] |
+| With the service authorized the same household is eligible | matches | [218-RICR-20-00-1 sections 1.5.1(A)(7), (E)(2), 1.15(E)(1)(b)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | with no resource test, so nothing to verify; 306 - 137 | [ ] |
+| The service does not help a household with someone disqualified for an intentional violation | matches | [218-RICR-20-00-1 section 1.5.1(G)(1)(a); 7 CFR 273.2(j)(2)(vii)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | net 1,223 is within $1,330 | [ ] |
+| Nor does it help a household with a fleeing felon | matches | [7 CFR 273.2(j)(2)(vii)(D), 273.11(n)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | RICR 1.5.1(G)(1) doesn't name fleeing felons, but 273.2(j)(2)(vii)(D) does | [ ] |
+| Savings over the limit are denied when no service was authorized | matches | [218-RICR-20-00-1 section 1.5.5(B)(1)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| A household where nobody can take part is denied | matches | [218-RICR-20-00-1 sections 1.2.5(A)(2)(a), 1.4.2](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| A resident of a nursing home is denied without being asked anything else | matches | [7 CFR 273.1(b)(7)(vi)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1) |  | [ ] |
+| What the application form asks is not enough, and the rest is listed | matches | [7 CFR 273.2(f), (i)(1)(i), (i)(3)(i)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | and it still gets benefits within seven days; nothing is asked for the time limit: Rhode Island's clock restarted on September 1, 2026, so nobody can have used three months by November | [ ] |
+| Wages nobody has verified hold the decision, with a provisional allotment | matches | [7 CFR 273.2(f)(1)(i)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | 1,000 - 200 - 217 = 583; 306 - 175 | [ ] |
+| Someone out of work who has used three months in the clock cannot take part | matches | [7 U.S.C. 2015(o) as amended by P.L. 119-21 section 10102; 218-RICR-20-00-1 section 1.11.9](https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm) |  | [ ] |
+| Everyone on SSI meets the limits outright and is not asked for a Social Security number | matches | [7 CFR 273.2(j)(2)(i), (v); 218-RICR-20-00-1 section 1.5.1(A)(2), (E)(1)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | 994 - 217; 306 - 234. RICR 1.5.1(E)(1)(c) deems the number given "without the required verification", which could also mean that only the proof is waived | [ ] |
+| A bill nobody has verified holds the decision, and the amounts with and without it are given | matches | [7 CFR 273.2(f)(3)(ii); 218-RICR-20-00-1 section 1.5.7(C)(4)(a)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 1,400 - 217 - 183 = 1,000; rent 900 - 500; 306 - 180; 1,400 - 217 = 1,183; rent 900 - 591.50 = 309; 306 - 263 | [ ] |
+| Told so, the household is decided without the bill, which can still be verified | matches | [7 CFR 273.2(f)(3)(ii); 218-RICR-20-00-1 section 1.5.7(C)(4)(a)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| An elderly woman without earnings is approved on her word about her heating bill | new | [218-RICR-20-00-1 sections 1.24.2(A), 1.24.5(B)(1)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 1,400 - 217 = 1,183; 700 + 874 - 591.50 = 982.50, so 983; net 200; 306 - 60. See D5 | [ ] |
+| Without a disability that is not shown, a woman of 36 has to show her heating bill too | new | [218-RICR-20-00-1 sections 1.24.2(A), 1.24.5(B)(1)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Without both: 1,183; 900 - 591.50 = 308.50, so 309; 306 - 263. With both: 900 + 874 - 591.50 is all of the 1,183, so the maximum | [ ] |
+| A bill too small to be deducted does not hold the decision | matches | [7 CFR 273.2(f)(1)(iv): costs are verified before a deduction is allowed](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | only costs over $35 count | [ ] |
+| But it does when another source contradicts it, so that she can settle that first | new | [7 CFR 273.2(f)(4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | 306 - 263 with it or without it. See D8 | [ ] |
+| A household that would get nothing without the bill waits for it, whatever it was told | **fixed** | [7 CFR 273.2(f)(3)(ii), last sentence, and (h)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | At 2,000 the bill could not help: net income was 1,500 with it. Now 1,750. 1,533 - 134 = 1,399 is over 1,330; with the bill 1,350 - 225 = 1,125. See D7 | [ ] |
+| A household that would get nothing with the bill either is denied at once | new | [7 CFR 273.2(f)(3)(ii), last sentence, and (h)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | Without it 1,783 - 9 = 1,774, with it 1,600 - 100 = 1,500; both are over 1,330. See D7 | [ ] |
+| But nobody is denied at once while another source contradicts what she owns | new | [7 CFR 273.2(f)(3)(ii), (4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | With the bill she is within the income limit, so the savings decide it: over 4,750 as reported. See D7 and D8 | [ ] |
+| A mother whose permanent residence is not verified holds the decision | matches | [7 CFR 273.2(f)(1)(ii); 218-RICR-20-00-1 sections 1.4.2(D)(6), 1.5.6(A)(1)(a)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 1,200 - 240 - 217 = 743; rent 900 - 371.50 = 529; 808 - 65; her children alone, as below | [ ] |
+| Told so, her children are certified, with her income counted less her share | matches | [7 CFR 273.2(f)(1)(ii); 218-RICR-20-00-1 sections 1.4.2(D)(6), 1.5.6(A)(1)(a)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | two of three shares of 1,200; 800 - 160 - 217 = 423; rent 600 - 211.50 = 389; 562 - 11; rounding only at the end gives net 35 and the same benefit (C2) | [ ] |
+| A family that pays for electricity is asked whether it runs heat or air conditioning | matches | [218-RICR-20-00-1 section 1.5.7(C)(2)(a), (f); 7 CFR 273.9(d)(6)(iii)(D)(1)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| When it does, the standard allowance takes the place of the electric bill | matches | [218-RICR-20-00-1 section 1.5.7(C)(2)(a), (f); 7 CFR 273.9(d)(6)(iii)(D)(1)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 2,000 - 400 - 217 = 1,383; 900 + 874 - 691.50 is over the cap; 1,383 - 769; 808 - 185 | [ ] |
+| When it does not, the bill itself counts | matches | [218-RICR-20-00-1 section 1.5.7(C)(2)(a), (f); 7 CFR 273.9(d)(6)(iii)(D)(1)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 1,020 - 691.50 = 329; 808 - 317; rounding only at the end gives net 1,055 and the same benefit (C2) | [ ] |
+| A bill the ineligible father pays counts less his share, the electric bill like the rent | matches | [218-RICR-20-00-1 sections 1.5.6(A)(1)(a)(3)(AA), 1.5.7(A)(6)(e)(1)(DD)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 1,200 - 240 - 217 = 743; 700 - 371.50 = 329; 562 - 125; rounding only at the end gives net 415 and the same benefit (C2) | [ ] |
+| A father in college whom the family's RI Works grant covers can take part | matches | [218-RICR-20-00-1 sections 1.4.13(A)(4), 1.5.1(A)(1); 7 CFR 273.5(b)(3)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 721 - 217 = 504; rent 1,000 - 252 = 748; the period should end with their RI Works redetermination (RICR 1.8.1(A)(1)), which isn't covered yet | [ ] |
+| A grant paid to an ineligible mother with nothing of her own counts in full, and so does her rent | matches | [218-RICR-20-00-1 section 1.5.6(A)(1)(a)(2)(BB), (3)(EE)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 554 - 217 = 337; rent 200 - 168.50 = 32; 562 - 92; rounding only at the end gives net 306 and the same benefit (C2) | [ ] |
+| A disqualified husband's age keeps the medical and uncapped shelter deductions for his wife | matches | [7 CFR 273.11(c)(1)(i); 218-RICR-20-00-1 section 1.5.6(A)(1)(b)(1)(AA)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | within 130% for one ($1,729), which applies: she is 55; 1,700 - 217 - 365 = 1,118; 1,200 + 874 - 559 = 1,515; the time limit can't matter before December 2026 | [ ] |
+| A mother on SSI does not make up for a son who refuses to give his number | conflict | [7 CFR 273.2(j)(2)(ix); 218-RICR-20-00-1 section 1.5.1(J)(1), which leave out others who cannot take part, but not him](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | he would have to receive assistance too. By FNS Handbook 310 section 846 he isn't counted, and she would be eligible through SSI with 72 a month. See C17 | [ ] |
+| Good cause for having no Social Security number yet lasts through the next month | matches | [7 CFR 273.6(d); 218-RICR-20-00-1 section 1.4.12(C)(3), (5)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.6) | now with proof of the good cause (D6) | [ ] |
+| Out of months, a husband whose work program hours are not verified is left out until they are | matches | [7 CFR 273.2(f)(1)(xiv)(A), 273.24(a)(1), 273.11(c)(2)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | 1,000 - 200 - 217 = 583; 306 - 175; 562 - 175; if the State agency runs the program, its own record is the proof (273.2(f)(1)(xiv)(A)) | [ ] |
+| He is not left out while nobody has said in which months he has used the time limit | matches | [7 CFR 273.2(f)(1)(xiv)(A), 273.24(a)(1), 273.11(c)(2)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | with a month left he needs no hours | [ ] |
+| Someone of 45 whose Social Security puts them over the gross limit is asked if it is for a disability | matches | [7 CFR 271.2 (elderly or disabled member, (2)), 273.9(a); 218-RICR-20-00-1 section 1.4.11(A)(2)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | the limit is $1,729, but not for a disabled member | [ ] |
+| If it is, there is no gross limit, and they are eligible | matches | [7 CFR 271.2 (elderly or disabled member, (2)), 273.9(a); 218-RICR-20-00-1 section 1.4.11(A)(2)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 1,750 - 217 = 1,533; 1,400 - 766.50 = 634; 306 - 270; rounding only at the end gives net 900 and the same benefit (C2) | [ ] |
+| If it is not, they are over the limit | matches | [7 CFR 271.2 (elderly or disabled member, (2)), 273.9(a); 218-RICR-20-00-1 section 1.4.11(A)(2)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
+| A veteran's rating that is not verified is not left out before anyone asks what their Social Security is for | matches | [7 CFR 273.2(f)(1)(viii), 273.9(d)(6)(ii); 218-RICR-20-00-1 section 1.6.7(F)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | 1,200 - 217 = 983; 1,400 - 491.50 = 909; 306 - 23 | [ ] |
+| Once it is known not to be for a disability, the limit on shelter costs applies until the rating is verified | matches | [7 CFR 273.2(f)(1)(viii), 273.9(d)(6)(ii); 218-RICR-20-00-1 section 1.6.7(F)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | at most 769 of 909: 983 - 769 = 214; 306 - 65 | [ ] |
 
 Reviewed by: ____________  Date: __________

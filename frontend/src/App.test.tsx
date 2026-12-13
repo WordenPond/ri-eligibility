@@ -12,6 +12,9 @@ import {
   RELATIONSHIP_KINDS,
   RESOURCE_TYPES,
 } from './lib/snapApplications';
+import { DECISION_ID } from './test/decisions';
+import { fakeManager } from './test/fakeAuth';
+import { APPLICATION_ID, renderApp, stubApi } from './test/intake';
 import { axeViolations, renderWithProviders } from './test/render';
 
 function mockFetch(ok: boolean) {
@@ -89,6 +92,48 @@ describe('App shell', () => {
     const { container } = renderWithProviders(<AppRoutes />);
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Online'));
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe('in DEMO MODE', () => {
+  const PATHS = [
+    '/',
+    '/account',
+    '/snap/apply',
+    '/snap/applications',
+    `/snap/applications/${APPLICATION_ID}`,
+    `/determinations/${DECISION_ID}`,
+    `/determinations/${DECISION_ID}/notice`,
+  ];
+
+  it.each(PATHS)('says so at the top of %s, whoever is looking', async (path) => {
+    stubApi({ demo: true });
+    const { container } = renderApp(path, fakeManager());
+    const banner = await screen.findByRole('complementary', { name: 'DEMO MODE' });
+    expect(banner).toHaveTextContent(
+      /^DEMO MODE\. This system also decides with SNAP figures that nobody has reviewed yet\./,
+    );
+    expect(banner.compareDocumentPosition(screen.getByRole('main'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('says so in Spanish', async () => {
+    await i18n.changeLanguage('es');
+    stubApi({ demo: true });
+    renderApp('/', fakeManager());
+    expect(await screen.findByRole('complementary', { name: 'MODO DEMO' })).toHaveTextContent(
+      'Este sistema también decide con cifras de SNAP que nadie ha revisado todavía.',
+    );
+  });
+
+  it('says nothing when it is off', async () => {
+    stubApi();
+    renderApp('/', fakeManager());
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Online'));
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('DEMO MODE');
   });
 });
 

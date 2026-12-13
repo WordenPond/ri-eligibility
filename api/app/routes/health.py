@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.db.session import get_db
 
@@ -16,8 +17,9 @@ log = get_logger(__name__)
 
 
 @router.get("/healthz")
-def healthz() -> dict[str, str]:
-    return {"status": "ok"}
+def healthz() -> dict[str, str | bool]:
+    """``demo_mode``: every page has to say so while this is true."""
+    return {"status": "ok", "demo_mode": get_settings().demo_mode}
 
 
 @router.get("/readyz")

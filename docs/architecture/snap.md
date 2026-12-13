@@ -2,9 +2,9 @@
 
 Rules for SNAP: 7 CFR part 273, and Rhode Island's
 [218-RICR-20-00-1](https://rules.sos.ri.gov/regulations/part/218-20-00-1). Code is in
-`api/app/rules/programs/snap/`; golden cases are in `api/golden/snap/`. Every parameter is
-`llm-draft` until the State reviews it. [snap-review.md](snap-review.md) compares each value and
-case with its primary source and is the checklist for that review.
+`api/app/rules/programs/snap/`; golden cases are in `api/golden/snap/`. Every parameter and case is
+`llm-draft` until a person reviews it, and only [DEMO MODE](demo-mode.md) decides with them. The
+[instructions](../review/README.md) and the [checklist](snap-review.md) are for that review.
 
 ## Household composition (#32)
 
@@ -384,8 +384,9 @@ verified, it assesses it again without that, and compares the two
 - **RI Works:** the grant is an income of the person it is paid to. Whom it covers is a separate
   question.
 - **Social Security numbers** are deemed given when everyone receives SSI or RI Works (RICR
-  §1.5.1(E)(1)(c)). Good cause for not having applied for one lasts through the month after the
-  application (`snap.ssn_good_cause_months`, 273.6(d)).
+  §1.5.1(E)(1)(c)). An application for one counts once it is verified (273.6(b)(2)(ii)), and so does
+  good cause for not having applied. Good cause lasts through the month after the application
+  (`snap.ssn_good_cause_months`, 273.6(d)).
 - **Reasons:** `SNAP-DISQ-IPV`, `SNAP-DISQ-WORK`, `SNAP-DISQ-FLEEING`, `SNAP-DISQ-FELONY`,
   `SNAP-SSN-REFUSED`, `SNAP-NOT-VERIFIED`, and those of the rules above.
 
@@ -415,7 +416,8 @@ verified, it assesses it again without that, and compares the two
   utilities, dependent care or child support, the bill is divided like their income
   (273.11(c)(2)(iii)). The utility allowance is never divided (RICR §1.5.6(A)(1)(a)(3)(DD)).
 - **Verification:** medical costs, child support paid, heating or cooling bills, and energy
-  assistance. Rent and dependent care only when questionable.
+  assistance. Rent and dependent care only when questionable, and in the Elderly Simplified
+  Application Project heating or cooling too (RICR §1.24.5(B)(1)).
 
 ### `snap.countable_resources`
 

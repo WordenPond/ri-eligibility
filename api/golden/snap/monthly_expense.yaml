@@ -32,6 +32,13 @@ cases:
     source: *proof
     provenance: llm-draft
 
+  - name: In the Elderly Simplified Application Project its word is enough for the heating bill
+    dates: *dates
+    input: {item: {type: heating_cooling, amount: 90, frequency: monthly, paid_by: ana}, utilities_attested: true}
+    expect: {outcome: pass, values: {monthly_expense: 90}}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 sections 1.24.2(A), 1.24.5(B)(1)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
   - name: The household's word is enough for dependent care
     dates: *dates
     input: {item: {type: dependent_care, amount: 300, frequency: monthly, paid_by: ana}}

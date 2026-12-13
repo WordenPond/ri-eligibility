@@ -30,6 +30,13 @@ texts:
     es: "{size} personas"
 
   # -- what the notice is --------------------------------------------------------------------
+  demo:
+    en: >-
+      DEMO MODE. This is not a real decision. It was made with SNAP figures that nobody has
+      checked yet.
+    es: >-
+      MODO DEMO. Esta no es una decisión real. Se tomó con cifras de SNAP que nadie ha revisado
+      todavía.
   disclaimer:
     en: >-
       An independent open-source project made this notice with made-up data. It is not an official

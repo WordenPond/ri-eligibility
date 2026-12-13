@@ -36,7 +36,7 @@ describe('the notice', () => {
     const { container } = renderApp(PATH);
     const article = await screen.findByRole('article');
     expect(article).toHaveTextContent(/^Not official \(en\)Not reviewed \(en\)December 13, 2026/);
-    expect(within(article).getByRole('heading', { level: 2 })).toHaveTextContent('Title (en)');
+    expect(within(article).getByRole('heading', { level: 2 })).toHaveTextContent(/^Title \(en\)$/);
     for (const text of [
       'Amounts (en)A passage with lines',
       'Each month$668',
@@ -65,6 +65,28 @@ describe('the notice', () => {
     expect(article).toHaveTextContent('December 13, 2026');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Aviso para el hogar');
     expect(reads()).toEqual(['es', 'en'].map((language) => `/api/v1${PATH}?language=${language}`));
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('marks the notice of a demo in the language of the notice', async () => {
+    stubApi({
+      demo: true,
+      permissions: WORKER,
+      get: Object.fromEntries(
+        ['en', 'es'].map((language) => [
+          `/v1${PATH}?language=${language}`,
+          () => respond(200, notice(language, true)),
+        ]),
+      ),
+    });
+    const { container } = renderApp(PATH);
+    const title = () => within(screen.getByRole('article')).getByRole('heading', { level: 2 });
+    await screen.findByRole('article');
+    expect(title()).toHaveTextContent('DEMO MODE Title (en)');
+    await userEvent.selectOptions(screen.getByLabelText('Language of the notice'), 'es');
+    await screen.findByText('Title (es)');
+    expect(title()).toHaveTextContent('MODO DEMO Title (es)');
+    expect(screen.getByRole('complementary')).toHaveTextContent(/^DEMO MODE\./);
     expect(await axeViolations(container)).toEqual([]);
   });
 

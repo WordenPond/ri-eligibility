@@ -59,6 +59,8 @@ export const apiPost = <T>(path: string, body: unknown, token: string): Promise<
 
 export interface Health {
   status: string;
+  /** Whether it may decide with policy figures that nobody has reviewed. */
+  demo_mode: boolean;
 }
 
 export const getHealth = (): Promise<Health> => apiGet<Health>('/healthz');

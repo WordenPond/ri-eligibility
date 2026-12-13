@@ -5,6 +5,12 @@
     "language": "Language",
     "disclaimer": "This is an independent open-source project. It is not an official State of Rhode Island website and does not make official eligibility decisions."
   },
+  "demo": {
+    "label": "DEMO MODE",
+    "banner": "This system also decides with SNAP figures that nobody has reviewed yet. It marks those decisions DEMO MODE: they are not real, and nobody gets benefits from them.",
+    "decision": "This is not a real decision, and nobody gets benefits from it. It was made with SNAP figures that nobody has reviewed yet.",
+    "figures": "Figures that nobody has reviewed ({{n}})"
+  },
   "status": {
     "title": "System status",
     "intro": "This project is in early development. The status below shows whether the API is reachable.",
@@ -888,7 +894,8 @@
       "snap_ssn_good_cause_months": "Months of taking part without a number, with good cause",
       "snap_student_limits": "Ages and hours of the student rule",
       "snap_total_disability_rating": "Rating of a total disability",
-      "snap_vehicle_value": "How the value of a vehicle counts"
+      "snap_vehicle_value": "How the value of a vehicle counts",
+      "snap_work_registration": "Ages and hours of the work registration rules"
     },
     "facts": {
       "birth_date": "Date of birth",

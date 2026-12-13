@@ -108,6 +108,11 @@ class _Answers:
         rows = self.rows.get((person, code))
         return rows[-1].attributes.get(field) if rows else None
 
+    def record(self, person: uuid.UUID, code: str) -> Recorded | None:
+        """Where the latest fact of this kind came from, and whether it is verified."""
+        rows = self.rows.get((person, code))
+        return Recorded(**_recorded(rows[-1])) if rows else None
+
     def all(self, person: uuid.UUID, code: str) -> list[Any]:
         """Every fact of this kind, oldest first, as the input the rule takes."""
         model = ANSWERS[code]
@@ -135,7 +140,8 @@ class SnapDeterminationService:
         self, application_id: uuid.UUID, *, leave_out_unverified: bool = False
     ) -> Determination:
         """Decide the application, record the determination, and make each member who can take
-        part eligible for the certification period if it passed. Callers own the transaction.
+        part eligible for the certification period if it passed. A decision made in DEMO MODE
+        makes nobody eligible. Callers own the transaction.
         ``leave_out_unverified``: go on without what still has to be verified, now that the
         household was told that it can be or had its 30 days.
 
@@ -173,7 +179,7 @@ class SnapDeterminationService:
                 "parameters_not_reviewed",
                 "A person has to review the policy figures before anything can be decided",
             ) from exc
-        if row.outcome is Outcome.PASS:
+        if row.outcome is Outcome.PASS and not row.demo:
             found = conclusions(row)
             for person, role in found["member_roles"].items():
                 if role == "member":
@@ -284,6 +290,7 @@ class SnapDeterminationService:
                 else None,
                 living=answers.latest(p, "snap_living_situation"),
                 ssn=ssn(p),
+                ssn_record=None if p in numbers else answers.record(p, "ssn_status"),
                 disqualifications=answers.value(p, "snap_disqualification", "disqualifications"),
                 enrollment=answers.latest(p, "student_status"),
                 work=answers.latest(p, "snap_work_status"),

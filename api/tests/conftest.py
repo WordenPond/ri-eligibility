@@ -30,6 +30,8 @@ os.environ.update(
         "PII_ACTIVE_KEY_ID": "t2",
         "BLIND_INDEX_KEY": "dGVzdC1vbmx5LWJsaW5kLWluZGV4LW5vdC1zZWNyZXQ=",  # gitleaks:allow
         "ALLOW_SYNTHETIC_IDENTIFIERS": "true",
+        # The development stack sets it. A test that needs it turns it on (``demo_mode``).
+        "DEMO_MODE": "false",
         # Tests verify tokens with their own key (tests/test_auth.py); these URLs are never
         # fetched.
         "OIDC_ISSUER": "https://idp.test.invalid/realms/ri-eligibility",
@@ -55,7 +57,7 @@ from app.facts.registry import FactTypeRegistry
 from app.main import create_app
 from app.services.facts import SyncResult, sync_registry
 from tests.auth_helpers import AUDIENCE, ISSUER
-from tests.db_helpers import RegisterFacts
+from tests.db_helpers import DemoMode, RegisterFacts
 
 # Property tests: the same examples every run (no flaky CI) and no example database on disk.
 settings.register_profile("repo", derandomize=True, database=None, deadline=None)
@@ -67,6 +69,19 @@ def audit_actor() -> Iterator[AuditContext]:
     """Audited operations fail closed, so tests act as a clearly-labeled test actor."""
     with acting_as(AuditContext("test-suite", ActorType.SYSTEM, Purpose.TESTING)) as ctx:
         yield ctx
+
+
+@pytest.fixture
+def demo_mode(monkeypatch: pytest.MonkeyPatch) -> Iterator[DemoMode]:
+    """The system in DEMO MODE. Call it to switch the mode off and on again."""
+
+    def switch(on: bool) -> None:
+        monkeypatch.setenv("DEMO_MODE", str(on).lower())
+        get_settings.cache_clear()
+
+    switch(True)
+    yield switch
+    switch(False)
 
 
 @pytest.fixture

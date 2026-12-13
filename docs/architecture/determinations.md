@@ -27,6 +27,7 @@ A top-level rule takes exactly one Pydantic model: the input snapshot. The deter
 | `input_snapshot`, `input_type`, `input_hash` | Exactly what the rule saw |
 | `evidence_as_of` | The recorded time the inputs were read at (bitemporal evidence) |
 | `params_as_of`, `param_snapshot_hash` | Exactly which parameter values were held |
+| `draft_parameters` | The figures it used that nobody had reviewed. With any, it is a demo (`row.demo`), which only [DEMO MODE](demo-mode.md) allows |
 | `release_ref`, `ruleset_fingerprint` | The code: the build's git commit (`RELEASE_REF`) and a hash of every rule's declaration **and source** |
 | `outcome`, `reason_codes`, `trace`, `trace_hash` | The result and its full explanation |
 | `created_by` | The actor id from the audit context, never a name |
@@ -52,7 +53,7 @@ public, and FTI may not be copied into it; #88 moves those into the `fti` schema
 
 `service.replay(id)` rebuilds the input from its snapshot. It reads the parameters as held at
 `params_as_of`, so later corrections do not leak in. It then evaluates with today's code and
-compares traces. The result says:
+compares traces. A demo is replayed with the drafts it used, whatever the setting. The result says:
 
 - **`identical`:** whether the new trace matches the stored one.
 - **Both outcomes:** the original and the replayed one.
@@ -69,7 +70,7 @@ and records the disclosure of the outcome.
 
 `service.grant(determination, start, end=None, eligibility_group=None, person_id=None)` records a
 period of eligibility from a determination that passed, for the person who applied or anyone in
-`other_person_ids`.
+`other_person_ids`. It refuses a demo.
 
 - **Bitemporal:** a later grant closes, in recorded time, every current segment it overlaps.
   The parts of those segments outside the new period are recorded again unchanged, linked to

@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
+import { DemoTag } from '../components/Demo';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
 import { SUPPORTED_LANGUAGES } from '../i18n';
@@ -20,7 +21,10 @@ function NoticeText({ notice }: { notice: Notice }) {
       </div>
       <p>{longDate(notice.dated, notice.language)}</p>
       <p className="mb-4">{notice.addressee}</p>
-      <h2 className="mb-4 text-xl font-bold">{notice.title}</h2>
+      <h2 className="mb-4 text-xl font-bold">
+        {notice.demo && <DemoTag language={notice.language} />}
+        {notice.title}
+      </h2>
       {notice.sections.map((section) => (
         <section key={section.id} className="mb-4">
           <h3 className="mb-1 text-lg font-semibold">{section.heading}</h3>

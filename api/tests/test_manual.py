@@ -14,7 +14,15 @@ from pydantic import BaseModel
 from app.golden import load_cases
 from app.manual import __main__ as cli
 from app.manual import parameter_table, render_site
-from app.params import Citation, DecimalLoader, ParameterFile, Unit, format_value, load_tree
+from app.params import (
+    Citation,
+    DecimalLoader,
+    ParameterFile,
+    Provenance,
+    Unit,
+    format_value,
+    load_tree,
+)
 from app.rules import (
     Criterion,
     Outcome,
@@ -118,10 +126,16 @@ def test_a_parameter_is_a_decision_table_with_sources_and_status() -> None:
     assert rows[0].startswith('<tr><th scope="row">2025-10-01</th><td>2026-09-30</td>')
     assert re.findall(r'<td class="num">([^<]*)</td>', rows[0]) == ["$1,000", "$1,350.50", "$4,000"]
     assert '<a href="https://example.org/x?a=1&amp;b=2" rel="noreferrer">' in rows[0]
-    assert "7 CFR 273.9 &lt;a&gt;" in rows[0] and '<span class="draft">draft</span>' in rows[0]
+    assert "7 CFR 273.9 &lt;a&gt;" in rows[0]
+    # A figure that nobody has reviewed carries the same mark as the decisions made with it.
+    assert (
+        '<td><span class="demo">DEMO MODE</span> '
+        '<span class="draft">draft, not reviewed</span></td>'
+    ) in rows[0]
     # A single value in a keyed table spans every key; reviewed values name the reviewer.
     assert '<td>until changed</td><td class="num" colspan="3">$1,500</td>' in rows[1]
     assert '<span class="reviewed">reviewed</span> by Policy &lt;Office&gt;' in rows[1]
+    assert "DEMO MODE" not in rows[1]
     assert "<caption>toy.limits (dollars a month)</caption>" in table
 
 
@@ -169,7 +183,10 @@ def test_rules_show_versions_reasons_description_and_cases(tmp_path: Path) -> No
         'Manual example 3</a></td><td><span class="reviewed">reviewed</span> by Policy '
         "reviewer</td></tr>"
     ) in page
-    assert "<tr><td>Plain</td><td>pass</td><td>—</td><td>Reviewer reading</td>" in page
+    assert (
+        "<tr><td>Plain</td><td>pass</td><td>—</td><td>Reviewer reading</td>"
+        '<td><span class="draft">draft, not reviewed</span></td></tr>'
+    ) in page
     common = site.pages["rules/common.html"]
     assert "judged on the application date" in common
     assert "This rule gives no reason codes of its own." in common
@@ -185,12 +202,14 @@ def test_the_repository_manual() -> None:
     files = load_tree()
     site = render_site(files, RuleRegistry())
     assert render_site(files, RuleRegistry()).pages == site.pages  # deterministic
-    values = sum(len(f.values) for f in files)
+    values = [v.provenance for f in files for v in f.values]
+    drafts = values.count(Provenance.LLM_DRAFT)
     figures = site.pages["parameters/index.html"]
     assert (
-        f"<p>{len(files)} figures with {values} dated values; {values} values are drafts.</p>"
-        in figures
-    )
+        f"<p>{len(files)} figures with {len(values)} dated values. {drafts} of the values are "
+        "drafts that no person has reviewed, marked "
+        '<span class="demo">DEMO MODE</span>.</p>'
+    ) in figures
     assert '<li><a href="federal.ssi.html">federal.ssi</a> (4 figures)</li>' in figures
     assert '<li><a href="federal.msp.html">federal.msp</a> (1 figure)</li>' in figures
     ssi = site.pages["parameters/federal.ssi.html"]

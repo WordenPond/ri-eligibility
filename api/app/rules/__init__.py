@@ -722,6 +722,8 @@ class OpenFact:
     fact: str  # the input's name
     person: str | None  # the id of the person it is about, when it is about one
     fact_id: uuid.UUID | None  # the evidence row to verify; None when nothing is recorded
+    # Another source says otherwise, so it may turn out to be more than was reported.
+    contradicted: bool = field(default=False, compare=False)
 
     def to_dict(self) -> dict[str, str | None]:
         fact_id = str(self.fact_id) if self.fact_id else None
@@ -785,7 +787,8 @@ def _open_facts(
         conclusion = used.source == DERIVED and not used.derived_from
         if conclusion or not is_open(used):
             return False
-        found.setdefault(OpenFact(name, about, used.fact_id))
+        contradicted = used.verification is VerificationStatus.DISCREPANT
+        found.setdefault(OpenFact(name, about, used.fact_id, contradicted))
         return True
 
     visit(trace, None)

@@ -38,8 +38,9 @@ built = [
   "Tax filing intent and dependent claims, the inputs to MAGI households (42 CFR 435.603(f))",
   "Pregnancy fact type (household size counts expected children, 42 CFR 435.603(b))",
   "Relationship and co-residence graph used by non-filer household rules",
+  "Rules for the MAGI household, income and the 5% disregard, Rhode Island's coverage groups and retroactive coverage (42 CFR 435.603, 435.915; #28 to #31). They run in tests only",
 ]
-next = ["MAGI household derivation (#28)", "Income counting and 5% disregard (#29)", "RI coverage groups and thresholds (#30)"]
+next = ["Human review of the MAGI rules and figures, all unreviewed drafts (no issue yet)", "Applications and determinations for Medicaid (#42)"]
 
 [[programs]]
 name = "SNAP"
@@ -52,10 +53,12 @@ built = [
   "Allotment, minimum benefit and first-month proration (7 CFR 273.10(a), (e); #34)",
   "Work registration and the ABAWD time limit (7 CFR 273.7, 273.24; #35)",
   "Certification periods, reporting and expedited screening (7 CFR 273.2(i), 273.10(f), 273.12; #36)",
-  "Staff application API (#112) and determinations from stored evidence (#113). Every figure is an unreviewed draft, so nothing is decided outside the tests until a person approves them",
-  "Approval and denial notices in English and Spanish, written from the stored determination (7 CFR 273.10(g), 273.15; #114). The wording is an unreviewed draft, and nothing is sent",
+  "Applications by staff and assisters, in English and Spanish (#112, #115), determinations from the stored evidence (#113), and pages that show the result and how it came about (#116)",
+  "Approval and denial notices in English and Spanish, written from the stored determination (7 CFR 273.10(g), 273.15; #114). Nothing is sent",
+  "DEMO MODE for demonstrations with made-up households (#136). Every figure, rule and text is an unreviewed draft, so no real case is decided until people have reviewed them",
+  "210 golden cases compared with the text of the law, which led to eight corrections of rules and figures (#117, #141). The check was automated and is not a review",
 ]
-next = ["Staff intake form (#115)", "Result and explanation view (#116)", "Other notices, mailing, and a record of what was sent (#44)", "Residency, identity, interview, strike and sponsor rules (no issue yet)"]
+next = ["Human review of all SNAP content (#137)", "Recording missing answers and verifying evidence (#124, #125)", "Other notices, mailing, and a record of what was sent (#44, #130, #131)", "Verifying a disqualification before it counts (#142)", "Residency, identity, interview, strike and sponsor rules (no issue yet)"]
 
 [[programs]]
 name = "Aged, blind and disabled Medicaid / long-term care"
@@ -157,7 +160,7 @@ evidence = "Shares the PII protections above; disclosure controls arrive with ro
 framework = "WCAG 2.1 AA / Section 508"
 control = "Accessibility of user interfaces"
 status = "partial"
-evidence = "Automated axe-core checks on every rendered page in tests and strict jsx-a11y linting; English and Spanish. Only the status page exists so far; manual assistive-technology testing not yet done."
+evidence = "Automated axe-core checks on every rendered page in tests and strict jsx-a11y linting; English and Spanish. The SNAP decision and notice pages were also checked with axe in real Chromium and Firefox. Manual assistive-technology testing not yet done."
 
 [[controls]]
 framework = "CMS ARC-AMPE"
@@ -185,6 +188,11 @@ evidence = "Public repository under Apache-2.0; synthetic data only."
 condition = "Accurate, timely reporting"
 status = "partial"
 evidence = "Determinations are stored immutably with their input, parameter and code snapshots and full explanation, and can be replayed exactly; eligibility segments never overlap and keep their history (#23). T-MSIS eligibility files are #50."
+
+[[decisions]]
+title = "Reviewers for the SNAP content"
+issue = 137
+why = "An AI drafted every figure, rule and text. Until people who know Rhode Island SNAP policy, and a fluent Spanish reader, have reviewed them, the system decides only in DEMO MODE."
 
 [[decisions]]
 title = "Hosting platform"
@@ -224,15 +232,15 @@ mitigation = "Cloud-agnostic design; local production-image deployment with smok
 
 [[next]]
 horizon = "Next 30 days"
-items = ["Rules engine: cited parameter store (#21), rule framework with explanations (#22), immutable determinations and replay (#23), federal reference parameters (#24)"]
+items = ["SNAP: record missing answers and verify evidence (#124), and ask the rest on the intake form (#125)"]
 
 [[next]]
 horizon = "Next 60 days"
-items = ["MAGI Medicaid household and income rules (#28-#30)"]
+items = ["SNAP: lists of applications and decisions (#129), notices of change and adverse action (#131)"]
 
 [[next]]
 horizon = "Next 90 days"
-items = ["SNAP household derivation and tests (#32-#34)", "Case management model, enabling office and caseload row-level security"]
+items = ["Human review of all SNAP content (#137)", "Case management model, enabling office and caseload row-level security"]
 
 # Mutation checks run on security- and logic-critical code (deliberate code breaks the
 # test suite must catch). Recorded per pull request.
@@ -420,3 +428,19 @@ area = "SNAP approval and denial notices: what they say, when there is none, and
 # model settings and changes that make no difference.
 caught = 95
 total = 103
+
+[[mutation]]
+pr = 138
+area = "SNAP DEMO MODE: when draft figures may be used, what is labeled, and what a demo decision never does"
+# One was not caught at first: giving the notice of a demo once DEMO MODE is off. It has a test now.
+caught = 61
+total = 61
+
+[[mutation]]
+pr = 146
+area = "SNAP corrections D5 to D8: what has to be proved, and when a missing proof holds up a decision (7 CFR 273.2(f)(3)(ii), (f)(4)(iv), 273.6(b)(2)(ii); RICR 1.24.5(B)(1))"
+# Five were not caught at first and have tests now. One of them would have denied a household that
+# proof of a bill and an answer could have helped together. The one left is a default that only
+# tests use.
+caught = 95
+total = 96

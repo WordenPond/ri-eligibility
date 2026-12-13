@@ -5,6 +5,9 @@ parameters in force *now* (recorded time), and stores everything needed to repro
 result. ``replay`` rebuilds the input from its snapshot, reads the parameters exactly as they
 were held then (``params_as_of``), evaluates the rule again with today's code, and reports
 whether the trace is identical. It names what differs if not, and whether the code changed.
+
+In DEMO MODE a determination may use figures that nobody has reviewed. It lists them for good
+(``draft_parameters``) and can't make anyone eligible: docs/architecture/demo-mode.md.
 """
 
 import hashlib
@@ -130,7 +133,9 @@ class DeterminationService:
         if not isinstance(subject, model):
             raise DeterminationError(f"{rule_def.id} takes {model.__name__}")
         params_as_of = self.session.scalar(select(func.clock_timestamp()))
-        params = parameter_set(self.session, as_of=params_as_of)
+        params = parameter_set(
+            self.session, as_of=params_as_of, allow_drafts=get_settings().demo_mode
+        )
         trace = Evaluator(params, dates, self.registry).evaluate(rule_def, subject)
         if _uses_fti(trace):
             # Determinations live in a public table; FTI may not be copied into it. See #88.
@@ -153,6 +158,7 @@ class DeterminationService:
             evidence_as_of=evidence_as_of,
             params_as_of=params_as_of,
             param_snapshot_hash=params.snapshot_hash(),
+            draft_parameters=sorted(params.drafts_used),
             release_ref=get_settings().release_ref,
             ruleset_fingerprint=self.registry.fingerprint(),
             input_type=f"{model.__module__}.{model.__qualname__}",
@@ -179,7 +185,8 @@ class DeterminationService:
         row = self.get(determination_id)
         handle = self.registry.versions(row.rule_id)[0]  # the evaluator picks the version by date
         subject = input_type(handle).model_validate(row.input_snapshot)
-        params = parameter_set(self.session, as_of=row.params_as_of)
+        # This decides nothing, so it may use the drafts that the decision used.
+        params = parameter_set(self.session, as_of=row.params_as_of, allow_drafts=row.demo)
         trace = Evaluator(params, _dates_from(row.dates), self.registry).evaluate(handle, subject)
         found = differences(row.trace, trace.to_dict())
         if params.snapshot_hash() != row.param_snapshot_hash:
@@ -214,6 +221,8 @@ class DeterminationService:
         new period is recorded again, unchanged, so nothing earlier is lost."""
         if determination.outcome is not Outcome.PASS:
             raise DeterminationError("only a determination that passed can grant eligibility")
+        if determination.demo:
+            raise DeterminationError("a determination made in DEMO MODE grants no eligibility")
         if end is not None and end <= start:
             raise DeterminationError("a segment must end after it starts")
         person_id = person_id or determination.person_id

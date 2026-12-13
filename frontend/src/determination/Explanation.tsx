@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '../components/Button';
+import { DemoTag } from '../components/Demo';
 import type { Source, TraceFigure, TraceInput, TraceStep } from '../lib/determinations';
 import { longDate, money } from '../lib/format';
 import { explain, parseName, type Status, type Step } from './explain';
@@ -49,11 +50,14 @@ function Values({ values, about, words }: { values: TraceInput[]; about: string 
   );
 }
 
+const isDraft = (figure: TraceFigure) => figure.provenance === 'llm-draft';
+
 function Figure({ figure, words }: { figure: TraceFigure } & Props) {
   const { value, unit } = figure;
   const amount = unit.startsWith('usd') ? money : String;
   return (
     <li>
+      {isDraft(figure) && <DemoTag />}
       <ApiText name={`explain.figures.${slug(figure.parameter_id)}`} english={figure.description} />
       {typeof value === 'string' && unit !== 'text' && `: ${amount(value)}`} (
       {words.t('explain.since', { date: longDate(figure.start, words.language) })}).{' '}
@@ -120,6 +124,7 @@ function StepItem({
             {step.figures.length > 0 && (
               <details>
                 <summary className="cursor-pointer">
+                  {step.figures.some(isDraft) && <DemoTag />}
                   {t('explain.figuresUsed', { n: step.figures.length })}
                 </summary>
                 <ul className="list-disc pl-6">

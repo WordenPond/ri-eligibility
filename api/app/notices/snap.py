@@ -5,6 +5,8 @@ What the notice says about the decision is read from the determination: what it 
 amounts and policy figures in its explanation trace, and the facts it was made from. What comes
 after the decision (deadlines, changes to report) takes the policy figures as they were held
 then. So a determination always gives the same notice. The words are in ``api/notices/snap/``.
+
+A notice with a figure that nobody had reviewed says first that it was made in DEMO MODE.
 """
 
 from collections.abc import Iterable, Iterator, Mapping
@@ -121,6 +123,7 @@ class SnapNotice:
         self.id, self.application_id = row.id, row.application_id
         self.kind = KINDS[row.outcome]
         self.approved = self.kind == "approval"
+        self.decided_in_demo = row.demo
         self.reason_codes = row.reason_codes
         self.facts = row.input_snapshot
         self.applied = applied_on(row)
@@ -144,7 +147,9 @@ class SnapNotice:
     def out(self, contacts: Contacts) -> NoticeOut:
         """The whole notice. Raises ``ParameterError`` if a policy figure for what comes after
         the decision was not on record."""
-        draft = [self.say("draft")] if self.wording.draft else []
+        sections = [section for section in self._sections() if section.passages]
+        # Known only now that the notice has read its own figures.
+        demo = self.decided_in_demo or bool(self.params.drafts_used)
         return NoticeOut(
             determination_id=self.id,
             application_id=self.application_id,
@@ -152,11 +157,16 @@ class SnapNotice:
             language=self.language,
             wording_version=self.wording.version,
             draft=self.wording.draft,
+            demo=demo,
             dated=self.decided,
             addressee=self.names[self.facts["applicant"]],
             title=self.say(f"title.{self.kind}"),
-            disclaimers=[self.say("disclaimer"), *draft],
-            sections=[section for section in self._sections() if section.passages],
+            disclaimers=[
+                *([self.say("demo")] if demo else []),
+                self.say("disclaimer"),
+                *([self.say("draft")] if self.wording.draft else []),
+            ],
+            sections=sections,
             contacts=[
                 ContactOut(label=self.say("contact.office"), phone=contacts.office_phone),
                 ContactOut(

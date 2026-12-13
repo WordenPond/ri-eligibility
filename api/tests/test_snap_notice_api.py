@@ -21,13 +21,14 @@ from app.core.config import get_settings
 from app.models.audit import AuditEvent
 from app.models.person import NameUse, PersonName
 from app.params import ParameterValue
-from app.params import Provenance as ParameterProvenance
 from app.rules import EvaluationDates
 from app.rules.programs.snap.eligibility import SnapEligibilityFacts, snap_eligibility
 from app.services.determinations import DeterminationService
 from app.services.parameters import load_parameters
 from app.services.person import NameIn
 from tests.auth_helpers import bearer
+from tests.db_helpers import DemoMode
+from tests.figures import as_draft, draft_figures, reviewed_figures
 from tests.test_determinations import _determine, _limit, _registry
 from tests.test_snap_determinations import (
     FILED,
@@ -35,7 +36,6 @@ from tests.test_snap_determinations import (
     Body,
     Family,
     Mint,
-    _reviewed,
     family,
     registered,
     reviewed,
@@ -111,9 +111,9 @@ def test_the_notice_of_an_approval(family: Family) -> None:
         assert notice["determination_id"] == shown["determination_id"]
         assert notice["application_id"] == family.application
         assert (notice["kind"], notice["language"]) == ("approval", language)
-        assert (notice["wording_version"], notice["draft"]) == (1, True)
+        assert notice["wording_version"] == 1
         assert (notice["dated"], notice["addressee"]) == (decided.date().isoformat(), names[0])
-        assert len(notice["disclaimers"]) == 2
+        assert len(notice["disclaimers"]) == 1 + notice["draft"]  # until the words are reviewed
         assert _section(notice, "people")[0]["items"] == names
         assert _values(_section(notice, "benefits")[0]) == ["$601", "$668"]
         minus = "\N{MINUS SIGN}"
@@ -164,7 +164,7 @@ def test_a_notice_stays_what_it_was(family: Family, owner_session: Session) -> N
         replace(v, value=v.value | {"request_within": Decimal(120)})  # type: ignore[operator]
         if v.parameter_id == "snap.hearing.days"
         else v
-        for v in _reviewed()
+        for v in reviewed_figures()
     ]
     load_parameters(owner_session, longer)
     owner_session.commit()
@@ -233,7 +233,7 @@ def test_only_the_decision_on_an_application_for_snap_has_one(
     family: Family, owner_session: Session
 ) -> None:
     applicant = family.file().complete().ids["ana"]
-    load_parameters(owner_session, [*_reviewed(), _limit("1000")])
+    load_parameters(owner_session, [*reviewed_figures(), _limit("1000")])
     owner_session.commit()
     toy = DeterminationService(family.session, _registry())
     other = _determine(toy, applicant, application=uuid.UUID(family.application))
@@ -270,20 +270,16 @@ def test_everyone_on_it_needs_a_name(family: Family) -> None:
     assert _notice(family, family.determine())["kind"] == "approval"
 
 
-def _unapproved(value: ParameterValue) -> ParameterValue:
-    return replace(value, provenance=ParameterProvenance.LLM_DRAFT, approved_by=None)
-
-
 @pytest.mark.parametrize("figure", ONLY_IN_NOTICES)
 def test_the_figures_in_it_must_have_been_reviewed_when_it_was_decided(
     family: Family, owner_session: Session, figure: str
 ) -> None:
     """The rules do not use these, so the application can be decided without them."""
-    drafts = [_unapproved(v) if v.parameter_id == figure else v for v in _reviewed()]
-    without = [v for v in _reviewed() if v.parameter_id != figure]
+    drafts = [as_draft(v) if v.parameter_id == figure else v for v in reviewed_figures()]
+    without = [v for v in reviewed_figures() if v.parameter_id != figure]
     family.file().complete()
     decided = []
-    for values in (drafts, without, _reviewed()):
+    for values in (drafts, without, reviewed_figures()):
         load_parameters(owner_session, values)
         owner_session.commit()
         decided.append(family.determine())
@@ -291,6 +287,90 @@ def test_the_figures_in_it_must_have_been_reviewed_when_it_was_decided(
     assert _why_none(family, draft) == "parameters_not_reviewed"
     assert _why_none(family, missing) == "parameters_missing"
     assert _notice(family, complete)["kind"] == "approval"
+
+
+# -- in DEMO MODE ---------------------------------------------------------------------------------
+
+DEMO = {"en": "DEMO MODE. This is not a real decision.", "es": "MODO DEMO. Esta no es una"}
+
+
+def _load(owner_session: Session, values: list[ParameterValue]) -> None:
+    load_parameters(owner_session, values)
+    owner_session.commit()
+
+
+def test_the_notice_of_a_decision_made_in_demo_mode_starts_by_saying_so(
+    family: Family, owner_session: Session, demo_mode: DemoMode
+) -> None:
+    _load(owner_session, draft_figures())
+    family.file().complete()
+    approved = family.determine()
+    _earns(family, "9000.00")
+    denied = family.determine()
+    _earns(family, "3100.00")
+    for language, text in DEMO.items():
+        notice = _notice(family, approved, language)
+        assert (notice["demo"], len(notice["disclaimers"])) == (True, 2 + notice["draft"])
+        assert notice["disclaimers"][0].startswith(text)
+    assert _why_none(family, denied) == "changes_benefits"  # as for real decisions
+
+
+def test_a_system_that_decides_for_real_gives_no_notice_of_a_demo(
+    family: Family, owner_session: Session, demo_mode: DemoMode
+) -> None:
+    """Not even when the only draft is a figure that the notice doesn't use, nor once somebody has
+    reviewed it."""
+    one = "snap.work.registration"
+    _load(owner_session, [as_draft(v) if v.parameter_id == one else v for v in reviewed_figures()])
+    family.file().complete()
+    decided = family.determine()
+    assert decided["draft_parameters"] == [one]
+    assert _notice(family, decided)["demo"] is True
+    _load(owner_session, reviewed_figures())
+    demo_mode(False)
+    assert _why_none(family, decided) == "parameters_not_reviewed"
+
+
+@pytest.mark.parametrize("figure", ONLY_IN_NOTICES)
+def test_a_figure_that_only_the_notice_uses_makes_it_a_demo_too(
+    family: Family, owner_session: Session, demo_mode: DemoMode, figure: str
+) -> None:
+    family.file().complete()
+    _load(
+        owner_session,
+        [as_draft(v) if v.parameter_id == figure else v for v in reviewed_figures()],
+    )
+    decided = family.determine()
+    assert decided["demo"] is False
+    notice = _notice(family, decided)
+    assert notice["demo"] is True
+    assert notice["disclaimers"][0].startswith(DEMO["en"])
+
+
+def test_a_decision_made_in_demo_mode_was_never_an_approval(
+    family: Family, owner_session: Session, demo_mode: DemoMode
+) -> None:
+    """So a later real one with other benefits changes nothing that the household was told."""
+    _load(owner_session, draft_figures())
+    family.file().complete()
+    demo = family.determine()
+    _load(owner_session, reviewed_figures())
+    _earns(family, "2600.00")
+    real = family.determine()
+    assert real["values"]["monthly_allotment"] != demo["values"]["monthly_allotment"]
+    notice = _notice(family, real)
+    assert (notice["kind"], notice["demo"]) == ("approval", False)
+    assert len(notice["disclaimers"]) == 1 + notice["draft"]
+
+    # And a demo is not a change to what was approved for real.
+    _load(owner_session, draft_figures())
+    _earns(family, "2000.00")
+    again = family.determine()
+    _load(owner_session, reviewed_figures())
+    _earns(family, "1500.00")
+    assert _why_none(family, family.determine()) == "changes_benefits"
+    _earns(family, "3100.00")
+    assert _why_none(family, again) == "changes_benefits"  # compared with the first demo
 
 
 # -- who may read it -----------------------------------------------------------------------------
