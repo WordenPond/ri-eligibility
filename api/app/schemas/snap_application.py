@@ -1,0 +1,232 @@
+"""The SNAP application contract (#112): docs/architecture/snap-application.md.
+
+People are named by a ``ref`` the client chooses. Every list is required, so an empty one is an
+answer ("no income"), never a question that was skipped. Errors point at the exact field and
+never repeat what was submitted.
+"""
+
+import re
+import uuid
+from collections.abc import Iterator
+from datetime import UTC, date, datetime
+from typing import Annotated, Any, Literal, Self
+
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StringConstraints,
+    ValidationError,
+    model_validator,
+)
+from pydantic_core import InitErrorDetails, PydanticCustomError
+
+from app.models.application import ApplicationStatus
+from app.models.financial import ExpenseType, Frequency, IncomeType, ResourceType
+from app.models.status import ImmigrationStatus
+
+MAX_AGE = 130  # as in the SNAP rule inputs: an older birth date is a typing mistake
+MAX_PEOPLE = 50
+MAX_ITEMS = 200  # per list; bounds the work one request can ask for
+
+
+def _iso_date(value: Any) -> Any:
+    """Only ``YYYY-MM-DD``: Pydantic would also read a number as a Unix timestamp."""
+    if isinstance(value, date) or (
+        isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value)
+    ):
+        return value
+    raise PydanticCustomError("date_format", "Enter a date as YYYY-MM-DD")
+
+
+IsoDate = Annotated[date, BeforeValidator(_iso_date)]
+Ref = Annotated[str, StringConstraints(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
+# No control characters (PostgreSQL cannot store NUL).
+Name = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=100, pattern=r"^[^\x00-\x1f\x7f]+$"
+    ),
+]
+# A decimal string, never a JSON number, so no amount passes through binary floating point.
+Amount = Annotated[
+    str, StringConstraints(pattern=r"^[0-9]{1,10}(\.[0-9]{1,2})?$"), Field(examples=["520.00"])
+]
+
+
+class _Model(BaseModel):
+    # hide_input_in_errors: a validation error that reaches a log has no values in it.
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+
+class PersonIn(_Model):
+    ref: Ref
+    given_name: Name
+    family_name: Name
+    birth_date: IsoDate
+    citizenship_status: ImmigrationStatus
+    disabled: StrictBool
+
+
+class RelationshipItem(_Model):
+    """``parent``: a is the natural, adoptive or step parent of b. ``parental_control``: a, who is
+    not b's parent, has parental control of b. Same direction as ``SnapRelationship``."""
+
+    kind: Literal["spouse", "parent", "parental_control"]
+    a: Ref
+    b: Ref
+
+
+class IncomeItem(_Model):
+    person: Ref
+    type: IncomeType
+    amount: Amount
+    frequency: Frequency
+
+
+class ExpenseItem(_Model):
+    type: ExpenseType
+    amount: Amount
+    frequency: Frequency
+    paid_by: Ref
+
+
+class ResourceItem(_Model):
+    owner: Ref
+    type: ResourceType
+    value: Amount
+
+
+class _ReportedFacts(_Model):
+    application_date: IsoDate
+    applicant: Ref
+    relationships: list[RelationshipItem] = Field(max_length=MAX_ITEMS)
+    living_together: list[list[Ref]] = Field(max_length=MAX_PEOPLE)
+    purchase_and_prepare_together: list[list[Ref]] = Field(max_length=MAX_PEOPLE)
+    income: list[IncomeItem] = Field(max_length=MAX_ITEMS)
+    expenses: list[ExpenseItem] = Field(max_length=MAX_ITEMS)
+    resources: list[ResourceItem] = Field(max_length=MAX_ITEMS)
+
+
+# (error code, where, plain message)
+_Problem = tuple[str, tuple[int | str, ...], str]
+
+
+class SnapApplicationIn(_ReportedFacts):
+    people: list[PersonIn] = Field(min_length=1, max_length=MAX_PEOPLE)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        """Everything that could not be stored as evidence is refused here, before any write."""
+        problems = [
+            *self._people_problems(),
+            *self._ref_problems(),
+            *self._relationship_problems(),
+            *self._group_problems(),
+            *self._hourly_problems(),
+        ]
+        if problems:
+            # Nested line errors keep their own location in FastAPI's 422 response.
+            raise ValidationError.from_exception_data(
+                "SnapApplicationIn",
+                [
+                    InitErrorDetails(type=PydanticCustomError(code, message), loc=loc, input=None)
+                    for code, loc, message in problems
+                ],
+                hide_input=True,
+            )
+        return self
+
+    def _people_problems(self) -> Iterator[_Problem]:
+        # UTC is never behind Rhode Island, so a local "today" always passes.
+        if self.application_date > datetime.now(UTC).date():
+            yield "date_in_future", ("application_date",), "The date cannot be in the future"
+        seen: set[str] = set()
+        for i, person in enumerate(self.people):
+            if person.ref in seen:
+                yield "duplicate_ref", ("people", i, "ref"), "Each person needs a different ref"
+            seen.add(person.ref)
+            where = ("people", i, "birth_date")
+            if person.birth_date > self.application_date:
+                yield "birth_after_application", where, "Born after the application date"
+            elif self.application_date.year - person.birth_date.year > MAX_AGE:
+                yield "birth_too_early", where, f"More than {MAX_AGE} years before the application"
+
+    def _ref_problems(self) -> Iterator[_Problem]:
+        known = {p.ref for p in self.people}
+        used: list[tuple[tuple[int | str, ...], str]] = [(("applicant",), self.applicant)]
+        for i, rel in enumerate(self.relationships):
+            used += [(("relationships", i, "a"), rel.a), (("relationships", i, "b"), rel.b)]
+        for field, groups in self._groups():
+            used += [((field, i, j), r) for i, g in enumerate(groups) for j, r in enumerate(g)]
+        used += [(("income", i, "person"), item.person) for i, item in enumerate(self.income)]
+        used += [(("expenses", i, "paid_by"), e.paid_by) for i, e in enumerate(self.expenses)]
+        used += [(("resources", i, "owner"), r.owner) for i, r in enumerate(self.resources)]
+        for where, ref in used:
+            if ref not in known:
+                yield "unknown_ref", where, "Not one of the people on the application"
+
+    def _relationship_problems(self) -> Iterator[_Problem]:
+        seen: set[tuple[bool, frozenset[str]]] = set()
+        for i, rel in enumerate(self.relationships):
+            if rel.a == rel.b:
+                yield "same_person", ("relationships", i, "b"), "Choose two different people"
+                continue
+            # Spouse and parent are one fact per pair; parental control is a separate fact.
+            key = (rel.kind == "parental_control", frozenset({rel.a, rel.b}))
+            if key in seen:
+                message = "These two people already have a relationship of this kind"
+                yield "duplicate_relationship", ("relationships", i), message
+            seen.add(key)
+
+    def _group_problems(self) -> Iterator[_Problem]:
+        for field, groups in self._groups():
+            seen: set[str] = set()
+            for i, group in enumerate(groups):
+                if not group:
+                    yield "empty_group", (field, i), "A group needs at least one person"
+                for j, ref in enumerate(group):
+                    if ref in seen:
+                        yield "already_in_group", (field, i, j), "A person can be listed only once"
+                    seen.add(ref)
+
+    def _hourly_problems(self) -> Iterator[_Problem]:
+        # Hourly pay means nothing without weekly hours, which this version does not ask for.
+        used = {
+            "income": [item.frequency for item in self.income],
+            "expenses": [item.frequency for item in self.expenses],
+        }
+        for field, frequencies in used.items():
+            for i, frequency in enumerate(frequencies):
+                if frequency is Frequency.HOURLY:
+                    message = "Enter the amount for a day, week, month or other period"
+                    yield "hourly_not_supported", (field, i, "frequency"), message
+
+    def _groups(self) -> tuple[tuple[str, list[list[str]]], ...]:
+        return (
+            ("living_together", self.living_together),
+            ("purchase_and_prepare_together", self.purchase_and_prepare_together),
+        )
+
+
+class PersonRefOut(_Model):
+    ref: Ref
+    person_id: uuid.UUID
+
+
+class SnapApplicationCreated(_Model):
+    application_id: uuid.UUID
+    people: list[PersonRefOut]
+
+
+class PersonOut(PersonIn):
+    person_id: uuid.UUID
+
+
+class SnapApplicationOut(_ReportedFacts):
+    application_id: uuid.UUID
+    status: ApplicationStatus
+    submitted_at: datetime
+    people: list[PersonOut]
