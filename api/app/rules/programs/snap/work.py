@@ -13,6 +13,7 @@ Penalties for registrants who fail to comply, or quit a job, are separate (#108)
 
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -209,9 +210,12 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
     def flag(name: str, value: bool | None, label: str) -> Criterion:
         return ctx.is_true(ctx.input(name, value, facts.source), label=label)
 
-    def in_period(months: list[date]) -> int:
-        # The clock in force contains the benefit month, so earlier months from its start.
-        return sum(1 for m in months if start <= m < month)
+    def in_period(months: list[date] | None) -> Any:  # None when nobody has said
+        if months is None:
+            return None
+        # The clock in force contains the benefit month, so earlier months from its start. A
+        # month counts once, even if two States report it.
+        return len({(m.year, m.month) for m in months if start <= m < month})
 
     excepted = ctx.any_of(
         "Excepted from the time limit",
@@ -256,19 +260,14 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
         ),
         label="Works or is in a work program 20 hours a week",
     )
-    used_months = facts.countable_months
-    counted = ctx.input(
-        "countable_months_used",
-        None if used_months is None else in_period(used_months),
-        facts.source,
-    )
+    counted = ctx.input("countable_months_used", in_period(facts.countable_months), facts.source)
+    extended = in_period(facts.extension_months)
+    lost = ctx.input("lost_regaining_work", facts.lost_regaining_work, facts.source)
     if counted.missing:
         # No more months can have been used than the period has had.
         elapsed = (month.year - start.year) * 12 + month.month - start.month
         if elapsed < limits.number("countable_months"):
             counted = ctx.derive("countable_months_at_most", lambda: elapsed)
-    extended = in_period(facts.extension_months)
-    lost = ctx.input("lost_regaining_work", facts.lost_regaining_work, facts.source)
     within = ctx.compare(
         counted, "<", limits.number("countable_months"), label="Countable months left"
     )

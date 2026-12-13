@@ -219,8 +219,8 @@ def test_people_who_do_not_share_meals_are_neither_counted_nor_asked_about() -> 
 
 
 def test_a_missing_birth_date_is_asked_for_and_never_treated_as_an_age() -> None:
-    # Ben has used his three months. Only a child under 14 could except him, and whether Kim
-    # is one is not known, so nobody can say that he is out.
+    # Ben has used the three months. Only a child under 14 in the household would lift the
+    # limit, and whether Kim is one is not known, so nobody can say that Ben is out.
     worn_out = {
         "unfit": False,
         "complying_with_ri_works": False,
@@ -366,7 +366,7 @@ def test_disability_is_asked_about_only_where_it_could_matter() -> None:
     energy = {"energy_assistance": {"received": False} | VERIFIED}
     young = _decide(_case(_person("ana", **reported), **energy))
     assert (young.outcome, _needed(young)) == (U, [("disability_benefit", "ana")])
-    # From 60 on, a citizen counts as elderly anyway. (She turns 60 this month.)
+    # From 60 on, a citizen counts as elderly anyway. (They turn 60 this month.)
     ruth = _person("ruth", birth_date="1966-11-20", **reported)
     assert _decide(_case(ruth, **energy)).outcome is P
     # For a permanent resident it can be the condition that lets them take part.
@@ -695,7 +695,7 @@ def test_an_ineligible_member_with_only_excluded_income_has_none_of_their_own() 
         theirs = _income("omar", kind, 2)
         nets[kind] = _value(_decide(facts | {"income": [*facts["income"], theirs]}), "net_income")
     # 1,000 - 200 - 217 = 583 and half is 291.50. All of the rent is 208.50 over that; the half
-    # that counts once Omar has income of his own is not over it at all.
+    # that counts once Omar has an income too is not over it at all.
     assert nets["in_kind"] < nets["pension"]
 
 

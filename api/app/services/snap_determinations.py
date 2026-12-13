@@ -146,15 +146,15 @@ class SnapDeterminationService:
         people = [p.person_id for p in listed]
 
         on = application.application_date
-        dates = EvaluationDates(application_date=on, benefit_month=on.replace(day=1))
-        self._check_decidable(people, on.replace(day=1))
+        month = on.replace(day=1)
+        self._check_decidable(people, month)
         known_at = self.session.scalars(select(func.now())).one()
         try:
             row = self.determinations.determine(
                 snap_eligibility,
                 self.facts(application, people, known_at),
                 person_id=application.applicant_person_id,
-                dates=dates,
+                dates=EvaluationDates(application_date=on, benefit_month=month),
                 evidence_as_of=known_at,
                 application_id=application.id,
                 other_person_ids=people,
@@ -289,14 +289,10 @@ class SnapDeterminationService:
     def _income(self, facts: EvidenceReader) -> list[ReportedIncome]:
         """Never ``fti_income``: a determination may not hold federal tax information (#88)."""
         finances = self.applications.finances
-        jobs = {
-            job.lineage_id: job
+        hours: dict[uuid.UUID | None, Any] = {
+            job.lineage_id: job.hours_per_week
             for job in facts.of_people(finances.employment, Employment.person_id)
         }
-
-        def hours(row: Income) -> Any:
-            job = jobs.get(row.employment_lineage_id) if row.employment_lineage_id else None
-            return job.hours_per_week if row.hours_per_week is None and job else row.hours_per_week
 
         return [
             ReportedIncome(
@@ -304,7 +300,9 @@ class SnapDeterminationService:
                 type=row.income_type,
                 amount=row.amount,
                 frequency=row.frequency,
-                hours_per_week=hours(row),
+                hours_per_week=hours.get(row.employment_lineage_id)
+                if row.hours_per_week is None
+                else row.hours_per_week,
                 business_expenses=row.business_expenses,
                 **_recorded(row),
             )

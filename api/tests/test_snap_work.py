@@ -100,6 +100,12 @@ def test_months_are_counted_only_in_the_period_and_before_this_month() -> None:
     assert trace.outcome is Outcome.PASS
 
 
+def test_a_month_two_states_report_counts_once() -> None:
+    twice = ["2026-09-01", "2026-09-30", "2026-10-01"]
+    trace = _limit(countable_months=twice, extension_months=[])
+    assert (_value(trace, "countable_months_used"), trace.outcome) == (2, Outcome.PASS)
+
+
 def test_the_period_rolls_forward_with_the_clock() -> None:
     old = EvaluationDates(benefit_month=date(2026, 11, 1))
     assert _value(_limit(old), "time_limit_period") == "2026-09-01 to 2029-08-31"

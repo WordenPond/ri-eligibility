@@ -348,7 +348,7 @@ def test_an_application_by_itself_says_what_is_needed(
     first = family.determine()
     assert (first["outcome"], first["reason_codes"]) == ("unknown", [])
     assert family.needed(first) == {
-        ("living_arrangement", "ana"),  # the others live with her
+        ("living_arrangement", "ana"),  # the others live with ana
         *(("disqualifications", p) for p in everyone),
         *(("ssn", p) for p in everyone),
         *(("enrolled_half_time", p) for p in ("ana", "ben")),
@@ -615,6 +615,46 @@ def test_the_latest_answer_counts(family: Family) -> None:
     assert (person.ssn, person.work.weekly_hours) == (SsnAnswer.APPLIED, Decimal(8))
     family.numbers("ana")  # a number on record is the answer, whatever was said before
     assert family.person("ana").ssn is SsnAnswer.PROVIDED
+
+
+def test_a_record_made_by_mistake_is_no_answer(family: Family) -> None:
+    family.file().complete()
+    for records in (family.people.demographics, family.status.immigration):
+        (wrong,) = records.as_of(FILED, person_id=family.ids["ben"])
+        records.retract(wrong.fact_id)  # type: ignore[attr-defined]
+    family.session.commit()
+    assert (family.person("ben").birth_date, family.person("ben").status) == (None, None)
+    shown = family.determine()
+    assert (shown["outcome"], family.needed(shown)) == ("unknown", {("birth_date", "ben")})
+
+    family.people.demographics.record(
+        PROVED,
+        FILED,
+        person_id=family.ids["ben"],
+        date_of_birth=date(1986, 10, 21),
+        sex_at_birth=SexAtBirth.UNKNOWN,
+        preferred_language="und",
+    )
+    family.session.commit()
+    assert family.needed(family.determine()) == {("immigration_status", "ben")}
+
+
+def test_a_medical_bill_that_does_not_say_whose_it_is(family: Family) -> None:
+    """Only an elderly or disabled member's is deducted, so it matters whose it is."""
+    body = family.body()
+    body["people"][2]["disabled"] = True  # kim
+    family.file(people=body["people"], expenses=[*body["expenses"], _bill("medical", "80.00")])
+    family.complete()
+    family.answer("disability_benefit", {"benefit": "ssi"}, "kim")
+    (bill,) = [e for e in family.read().expenses if e.type is ExpenseType.MEDICAL]
+    assert bill.for_person is None
+    shown = family.determine()
+    assert family.needed(shown) == {("medical_expense_is_for", "ana")}
+    assert shown["facts_needed"][0]["fact_id"] == str(bill.fact_id)
+
+    family.money.expenses.correct(bill.fact_id, PROVED, for_person_id=family.ids["kim"])
+    family.session.commit()
+    assert family.determine()["outcome"] == "pass"
 
 
 def test_a_pregnancy_on_record_for_another_program_counts(family: Family) -> None:

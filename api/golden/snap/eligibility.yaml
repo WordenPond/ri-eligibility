@@ -130,7 +130,7 @@ cases:
       resources: []
       circumstances: *no_farmwork
     expect:
-      outcome: pass                          # and nobody has to verify what he earns
+      outcome: pass                          # and nobody has to verify what Ben earns
       values:
         snap_household_size: 1
         ineligible_members: {ben: [SNAP-STUDENT-INELIGIBLE]}
