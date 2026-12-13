@@ -263,6 +263,25 @@ def test_an_unverified_permanent_resident() -> None:
     assert (short.outcome, facts_to_verify(short)) == (Outcome.FAIL, [])
 
 
+@pytest.mark.parametrize(
+    ("since", "shown", "outcome"),
+    [
+        ("2021-11-01", "verified", Outcome.PASS),  # five years in November 2026, to the day
+        ("2021-11-01", "unverified", Outcome.PENDING_VERIFICATION),
+        ("2021-11-02", "unverified", Outcome.FAIL),  # proof would change nothing
+    ],
+)
+def test_since_when_they_qualify_is_verified_when_it_is_long_enough(
+    since: str, shown: str, outcome: Outcome
+) -> None:
+    record = {"source": "document", "verification": shown}
+    facts = {**LPR, "qualified_since": since, "verification": "verified"}
+    trace = _status(**facts, evidence={"qualified_since": record})
+    assert trace.outcome is outcome
+    pending = outcome is Outcome.PENDING_VERIFICATION
+    assert [f.fact for f in facts_to_verify(trace)] == (["qualified_since"] if pending else [])
+
+
 NOT_ASKED = {
     "earlier_statuses": None,
     "groups": None,

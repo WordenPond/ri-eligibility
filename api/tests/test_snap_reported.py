@@ -184,6 +184,7 @@ def test_wages_have_no_business_expenses_to_ask_about() -> None:
         ({"age": 17, "in_school_half_time": True}, False),
         ({"age": 18, "in_school_half_time": True}, True),
         ({"age": 17, "in_school_half_time": False}, True),
+        ({"age": 0, "in_school_half_time": False}, True),  # an infant can have an income too
         ({"age": 18}, True),  # at 18 nobody has to say whether they are in school
         ({"in_school_half_time": False}, True),  # nor how old someone out of school is
     ],
@@ -705,6 +706,7 @@ def test_vehicles_are_left_out_by_value_one_for_each_adult_and_two_at_most() -> 
 def test_what_another_vehicle_counts_for(car: dict[str, Any], counts: int) -> None:
     # The first car is the one an adult may have: it would count for more than any other.
     trace = _resources({"type": "vehicle", "value": 50_000}, {"type": "vehicle"} | car)
+    assert _value(trace, "resource[0]")["counts_for"] == 0
     described = _value(trace, "resource[1]")
     assert (described["counts_for"], described["value"]) == (counts, car["value"])
     over = counts > 3000  # then it depends on what the vehicle is used for
