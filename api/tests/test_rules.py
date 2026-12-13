@@ -404,6 +404,25 @@ def test_a_fact_nobody_has_given_is_needed_and_not_to_be_verified(reg: RuleRegis
     assert facts_to_verify(both) == [OpenFact("rent", None, uuid.UUID(int=2))]
 
 
+def test_only_what_needs_proof_and_has_none_is_to_be_verified(reg: RuleRegistry) -> None:
+    ctx = _context(reg)
+    reported, proved = VerificationStatus.UNVERIFIED, VerificationStatus.VERIFIED
+    wages = ctx.input("wages", 9, SELF, verification=reported, verify=True)
+    pension = ctx.input("pension", 9, SELF, verification=proved, verify=True)
+    rent = ctx.input("rent", 9, SELF, verification=reported)
+    budget = ctx.establish("Budget", wages, pension, rent)
+    assert budget.outcome is Outcome.PENDING_VERIFICATION
+    assert facts_to_verify(budget) == [OpenFact("wages", None, None)]
+
+
+def test_a_value_worked_out_in_two_steps_asks_for_the_fact_behind_it(reg: RuleRegistry) -> None:
+    ctx = _context(reg)
+    born = ctx.input("birth_date", None, SELF)
+    age = ctx.derive("age", lambda b: 2026 - b.year, born)
+    elderly = ctx.derive("elderly", lambda a: a >= 60, age)
+    assert facts_needed(ctx.is_true(elderly)) == [OpenFact("birth_date", None, None)]
+
+
 def test_only_facts_that_could_change_the_result_are_needed(reg: RuleRegistry) -> None:
     ctx = _context(reg)
     hours = ctx.input("hours", None, SELF)
