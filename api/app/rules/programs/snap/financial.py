@@ -3,14 +3,16 @@
 
 ``snap.net_income`` counts the household's gross income (all members' income, ineligible
 members' as 273.11(c) says, less exclusions) and subtracts the deductions in the order of
-273.10(e)(1)(i). Amounts are rounded to whole dollars at each step, half up
-(273.10(e)(1)(ii)(A)); shelter costs keep their cents until the deduction is rounded. Rhode
-Island's choice of rounding procedure is to be confirmed (#103).
+273.10(e)(1)(i). Each income amount and each step is rounded to whole dollars, half up
+(273.10(e)(1)(ii)(A); RICR 1.15(C)(1)). Shelter and medical costs keep their cents until the
+deduction is rounded; RICR 1.15(C)(2) says "until totaled", see #103.
 
 ``snap.income_and_resource_tests`` applies the tests of RICR 1.15(E): the 130% gross test and
 the resource limit unless the household is categorically eligible or has an elderly or
 disabled member, Rhode Island's 185% / 200% ceilings for categorical eligibility through a
-TANF-funded service, and the 100% net test for everyone not wholly categorically eligible.
+TANF-funded service, and the 100% net test for everyone not wholly categorically eligible,
+except one- and two-person households eligible through a TANF-funded service (RICR
+1.15(A)(6)(a)).
 """
 
 from datetime import date
@@ -155,7 +157,7 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
             )
         )
         how = treatment.text(item.kind.value)
-        amount = item.monthly_amount
+        amount = dollars(item.monthly_amount)  # each entry (RICR 1.15(C)(1))
         if roles[item.person] == "excluded_prorate":  # 273.11(c)(2): all but their share
             amount = amount * (len(members) - 1) / len(members)
         if how == "earned":
@@ -221,7 +223,7 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
     program=Program.SNAP,
     citation=Citation(
         source="7 CFR 273.2(j)(2), 273.8(b), 273.9(a), 273.10(e)(2)(i); 218-RICR-20-00-1 "
-        "sections 1.5.1, 1.5.5(B), 1.15(E)",
+        "sections 1.5.1, 1.5.5(B), 1.15(A), (E)",
         url="https://rules.sos.ri.gov/regulations/part/218-20-00-1",
     ),
     effective=date(2026, 10, 25),
@@ -241,7 +243,9 @@ def snap_income_and_resource_tests(ctx: RuleContext, facts: SnapFinancialFacts) 
     no gross income or resource test. Other households must have gross income within 130% of
     the poverty line, unless a member is elderly or disabled, and resources within the limit.
     Every household that is not wholly categorically eligible must have net income within
-    100% of the poverty line.
+    100% of the poverty line, except that a household of one or two that is categorically
+    eligible through a TANF-funded service gets at least the minimum benefit whatever its net
+    income.
     """
     income = ctx.apply(snap_net_income, facts)
     gross_used = income.find("gross_income")
@@ -281,6 +285,12 @@ def snap_income_and_resource_tests(ctx: RuleContext, facts: SnapFinancialFacts) 
             label="Gross income within the categorical eligibility limit",
         )
         if within.outcome is not Outcome.FAIL:
+            # RICR 1.15(A)(6)(a), 1.5.1(A)(7)(b)(2): one or two people need not meet the net test.
+            small = ctx.parameter("snap.allotment.counts").number("minimum_benefit_up_to_size")
+            if size <= small:
+                net_test = ctx.compare(
+                    size_used, "<=", small, label="One or two people: no net income test"
+                )
             return ctx.all_of("SNAP income and resource tests", income, within, net_test)
     normal: list[Criterion] = []
     if not ed:

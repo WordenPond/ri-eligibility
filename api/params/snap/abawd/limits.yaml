@@ -2,8 +2,9 @@ description: >-
   The time limit for able-bodied adults without dependents (7 U.S.C. 2015(o) as amended by P.L.
   119-21 section 10102): people 18 through 64 not otherwise excepted get 3 countable months in a
   36-month period unless they work or take part in a work program 20 hours a week; a household
-  member under 14 excepts them; 80 hours in 30 days regains eligibility once a period, and losing
-  that work allows up to 3 more consecutive months once.
+  member under 14 excepts them; 80 hours in 30 days regains eligibility, and losing that work
+  allows up to 3 more consecutive months, once a period. The statute excepts people "over 65";
+  RICR 1.11.9 and USDA read that as 65 or older.
 unit: count
 values:
   - effective: 2025-07-04
