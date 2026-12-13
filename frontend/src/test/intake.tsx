@@ -1,11 +1,11 @@
-/** Helpers for the SNAP intake form tests: a fake API and a synthetic household. */
+/** Helpers for tests of the SNAP pages: a fake API, the app, and a synthetic household. */
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 
 import { AppRoutes } from '../App';
 import { emptyDraft, type Draft } from '../intake/draft';
-import { fakeManager, fakeUser } from './fakeAuth';
+import { fakeManager, fakeUser, type FakeManager } from './fakeAuth';
 import { renderWithProviders } from './render';
 
 export const APPLICATION_ID = '00000000-0000-4000-8000-000000000115';
@@ -17,15 +17,20 @@ const CREATED = {
 const reply = (status: number, body: unknown) =>
   Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
 
-/** Stubs `/v1/me` and the application endpoint; `post` decides what each submission gets. */
+export const WORKER = ['person:read', 'person:write', 'determination:create', 'determination:read'];
+export const ASSISTER = ['person:read', 'person:write'];
+
+/** Stubs the API: `post` decides what each submission gets, and `get` what each path holds. */
 export function stubApi({
   permissions = ['profile:read', 'person:read', 'person:write'],
   meStatus = 200,
   post = () => reply(201, CREATED),
+  get = {},
 }: {
   permissions?: string[];
   meStatus?: number;
   post?: () => Promise<unknown>;
+  get?: Record<string, () => Promise<unknown>>;
 } = {}) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     if (init?.method === 'POST') return post();
@@ -33,7 +38,7 @@ export function stubApi({
       const me = { subject: 'user-0001', username: 'worker1', roles: [], purposes: [] };
       return reply(meStatus, { ...me, permissions });
     }
-    return reply(200, { status: 'ok' });
+    return (get[url.replace('/api', '')] ?? (() => reply(200, { status: 'ok' })))();
   });
   vi.stubGlobal('fetch', fetchMock);
   const posts = () =>
@@ -44,13 +49,19 @@ export function stubApi({
         headers: init?.headers as Record<string, string>,
         body: JSON.parse(init?.body as string) as Record<string, unknown>,
       }));
-  return { fetchMock, posts };
+  /** The paths read, without `/v1/me`. */
+  const reads = () =>
+    fetchMock.mock.calls
+      .filter(([url, init]) => init?.method !== 'POST' && !url.endsWith('/v1/me'))
+      .map(([url]) => url);
+  return { fetchMock, posts, reads };
 }
 export const respond = reply;
 
-export function renderForm(manager = fakeManager({ user: fakeUser() })) {
-  return { manager, ...renderWithProviders(<AppRoutes />, { manager, path: '/snap/apply' }) };
+export function renderApp(path: string, manager = fakeManager({ user: fakeUser() })) {
+  return { manager, ...renderWithProviders(<AppRoutes />, { manager, path }) };
 }
+export const renderForm = (manager?: FakeManager) => renderApp('/snap/apply', manager);
 
 export const button = (name: string | RegExp) => screen.getByRole('button', { name });
 export const click = (name: string | RegExp) => userEvent.click(button(name));

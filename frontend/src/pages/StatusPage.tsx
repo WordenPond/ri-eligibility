@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
+import { Page } from '../components/Page';
 import { getHealth } from '../lib/api';
 
 export function StatusPage() {
@@ -13,10 +14,7 @@ export function StatusPage() {
   else state = t('status.down');
 
   return (
-    <section aria-labelledby="status-heading">
-      <h1 id="status-heading" className="mb-2 text-2xl font-bold">
-        {t('status.title')}
-      </h1>
+    <Page title={t('status.title')}>
       <p className="mb-4">{t('status.intro')}</p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4">
         <dt className="font-semibold">{t('status.api')}</dt>
@@ -26,6 +24,6 @@ export function StatusPage() {
           </span>
         </dd>
       </dl>
-    </section>
+    </Page>
   );
 }

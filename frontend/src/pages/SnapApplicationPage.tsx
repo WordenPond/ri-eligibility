@@ -1,13 +1,22 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 
-import { useAuth } from '../auth/useAuth';
-import { useMe } from '../auth/useMe';
-import { Button } from '../intake/fields';
+import { Guard } from '../auth/Guard';
+import { Button } from '../components/Button';
+import { Page } from '../components/Page';
 import { IntakeForm } from '../intake/IntakeForm';
 import { useIntake } from '../intake/useIntake';
 
-function Submitted({ applicationId, onReset }: { applicationId: string; onReset: () => void }) {
+function Submitted({
+  applicationId,
+  mayDecide,
+  onReset,
+}: {
+  applicationId: string;
+  mayDecide: boolean;
+  onReset: () => void;
+}) {
   const { t } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -20,6 +29,13 @@ function Submitted({ applicationId, onReset }: { applicationId: string; onReset:
         {t('intake.submitted.number')} <strong>{applicationId}</strong>
       </p>
       <p className="mb-4">{t('intake.submitted.next')}</p>
+      {mayDecide && (
+        <p className="mb-4">
+          <Link to={`/snap/applications/${applicationId}`} className="underline">
+            {t('intake.submitted.decide')}
+          </Link>
+        </p>
+      )}
       <Button onClick={onReset}>{t('intake.submitted.another')}</Button>
     </>
   );
@@ -27,44 +43,30 @@ function Submitted({ applicationId, onReset }: { applicationId: string; onReset:
 
 export function SnapApplicationPage() {
   const { t } = useTranslation();
-  const { status, signIn } = useAuth();
-  const me = useMe();
   const { applicationId, reset } = useIntake();
-
-  let body;
-  if (status === 'loading' || (status === 'signedIn' && me.isPending)) {
-    body = <p role="status">{t('account.loading')}</p>;
-  } else if (status === 'signedOut') {
-    body = (
-      <>
-        <p className="mb-4">{t('intake.signedOut')}</p>
-        <Button primary onClick={() => signIn('/snap/apply')}>
-          {t('auth.signIn')}
-        </Button>
-      </>
-    );
-  } else if (!me.data) {
-    body = <p role="alert">{t('account.error')}</p>;
-  } else if (!me.data.permissions.includes('person:write')) {
-    body = <p role="alert">{t('intake.noPermission')}</p>;
-  } else if (applicationId) {
-    body = <Submitted applicationId={applicationId} onReset={reset} />;
-  } else {
-    body = (
-      <>
-        <p className="mb-2">{t('intake.unofficial')}</p>
-        <p className="mb-6">{t('intake.notSaved')}</p>
-        <IntakeForm />
-      </>
-    );
-  }
-
   return (
-    <section aria-labelledby="intake-heading">
-      <h1 id="intake-heading" className="mb-4 text-2xl font-bold">
-        {t('intake.title')}
-      </h1>
-      {body}
-    </section>
+    <Page title={t('intake.title')}>
+      <Guard
+        signedOut={t('intake.signedOut')}
+        permission="person:write"
+        noPermission={t('intake.noPermission')}
+      >
+        {(me) =>
+          applicationId ? (
+            <Submitted
+              applicationId={applicationId}
+              mayDecide={me.permissions.includes('determination:create')}
+              onReset={reset}
+            />
+          ) : (
+            <>
+              <p className="mb-2">{t('intake.unofficial')}</p>
+              <p className="mb-6">{t('intake.notSaved')}</p>
+              <IntakeForm />
+            </>
+          )
+        }
+      </Guard>
+    </Page>
   );
 }

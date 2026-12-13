@@ -13,13 +13,14 @@ export function renderWithProviders(
   { manager = fakeManager(), path = '/' }: { manager?: AuthManager; path?: string } = {},
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const rendered = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <AuthProvider manager={manager}>{ui}</AuthProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return { queryClient, ...rendered };
 }
 
 /** Runs axe-core WCAG 2.1 A/AA rules and returns violations. */

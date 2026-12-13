@@ -1,5 +1,5 @@
 /** Typed client for the SNAP application API, contract v1 (issue #112). */
-import { apiPost } from './api';
+import { apiGet, apiPost } from './api';
 
 // These lists mirror the API's enums: ImmigrationStatus (app/models/status.py), IncomeType,
 // ExpenseType, ResourceType and Frequency (app/models/financial.py), and the kinds of
@@ -144,3 +144,12 @@ export const createSnapApplication = (
   request: SnapApplicationRequest,
   token: string,
 ): Promise<SnapApplicationCreated> => apiPost('/v1/snap/applications', request, token);
+
+/** An application as recorded: what was submitted, with the ids the server assigned. */
+export interface SnapApplication extends Omit<SnapApplicationRequest, 'people'> {
+  application_id: string;
+  people: (SnapApplicationRequest['people'][number] & { person_id: string })[];
+}
+
+export const getSnapApplication = (id: string, token: string): Promise<SnapApplication> =>
+  apiGet(`/v1/snap/applications/${encodeURIComponent(id)}`, undefined, token);

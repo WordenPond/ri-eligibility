@@ -1,0 +1,95 @@
+# SNAP decision pages
+
+Issue #116. The browser side of the SNAP determination (#113) and its notice (#114): eligibility
+workers and supervisors decide an application, see the result and how it came about, and read the
+notice to the household. In English and Spanish.
+
+Code: `frontend/src/pages/` (the four pages), `frontend/src/determination/` (the result and the
+explanation) and `frontend/src/lib/determinations.ts` (typed client).
+
+## Pages
+
+| Page | Permission | What it does |
+|---|---|---|
+| `/snap/applications` | `determination:create` | Opens an application by its number. Assisters can submit applications but not decide them, so a worker needs a place to enter the number |
+| `/snap/applications/:applicationId` | `determination:create` | Shows who applied and when, and decides. The worker can leave out what isn't verified; the page says when that is allowed (7 CFR 273.2(f)(3)(ii)) |
+| `/determinations/:determinationId` | `determination:read` | The result and the explanation |
+| `/determinations/:determinationId/notice` | `determination:read` | The notice in either language, always with its disclaimers |
+
+**Until a person has reviewed the SNAP figures, nothing can be decided outside the tests.** The API
+answers 409, and the page says why.
+
+Deciding again is always safe, because each decision is recorded separately. So after a lost
+connection the page says that it can't confirm the decision, and that the worker can decide again.
+
+## The result
+
+Nobody is eligible until the outcome is `pass`. The other outcomes say what is missing: answers
+(`unknown`) or proof (`pending_verification`). Any amounts they come with are headed "not final",
+and the page says what they count:
+
+| Outcome | Amounts given | What the page says |
+|---|---|---|
+| `pending_verification` | `monthly_allotment`, perhaps `…_without_unverified` | They count everything that was reported |
+| `pending_verification`, after leaving facts out | `monthly_allotment`, `…_if_verified` | They leave out the unverified bills, disabilities and people, and count the rest |
+| `pending_verification` | None | Even if everything is verified as reported, the household gets nothing |
+| `unknown`, after leaving facts out | `…_if_verified` | It counts everything that was reported |
+| `unknown` | `…_without_unverified` | What the household would get without what isn't verified |
+
+A pass is not a full certification decision. The page lists what the rules don't check, such as
+State residency and the interview ([snap-determination.md](snap-determination.md)).
+
+## The explanation
+
+The trace of a determination is complete, so it repeats itself. `explain.ts` turns it into what the
+page shows:
+
+- **Each value is shown once**, at the lowest step that used it.
+- A rule and the one step that holds its result are shown as one.
+- **"Met" is only said of something that was tested.** A step that works out a value passes whatever
+  the value is, so it is called "Worked out" and shows the value. Otherwise the page would say "Met:
+  Has a disability" about everyone who has none.
+- **For a yes or no, the status is the answer**: "Met" is yes, "Not met" is no. The answer is added
+  where that isn't enough. A "yes" that isn't verified can be "Not met", for example.
+- A comparison shows how the two numbers really compare: "Not met: … ($9,000 > $3,575)".
+- A value from the evidence says whether it is verified, and whether the rule needs it to be.
+- When the result isn't a pass, the steps that led to it are open and have a thick line beside them.
+
+It is built from nested lists and `<details>`, not an ARIA tree, so it works with the ordinary keys
+of every screen reader. Status is never shown by color alone.
+
+## Words
+
+The rules name their steps, facts and figures in English. Our words for them, in both languages, are
+under `explain` in the locale files:
+
+| Group | Words for |
+|---|---|
+| `steps`, `notes` | Labels and remarks of steps. The key is the label in lower case, with `_` for everything but letters and digits |
+| `names`, `facts` | Values in the trace, and facts that are still needed or not verified |
+| `choices` | Values that are one of a list |
+| `figures`, `reasons` | Policy figures and reason codes |
+
+**A new step, fact, figure or reason code in the SNAP rules needs its words in both files.** Without
+them the page falls back on the API's English, and no test fails: the rules and these pages were
+built on separate branches. A check that compares the two belongs in the first change after both are
+on `main`.
+
+## People's data
+
+- Pages read through `usePrivateQuery`. The API records every read as a disclosure, so a page reads
+  once, not again when the user returns to the tab. Nothing is kept after the page is closed or the
+  user signs out.
+- After deciding, the result page reads the determination again, which is a second disclosure.
+  Passing it along instead would write personal data to the browser's history.
+- Deciding is not a TanStack mutation, because its cache would keep a copy of the result.
+- Addresses contain only the ids of applications and determinations.
+- Links to the law open in a new tab, because leaving the page signs the user out.
+
+## Not covered yet
+
+- **Recording a missing answer, or verifying a fact.** No screen or endpoint does it yet.
+- **Lists** of applications, or of an application's decisions. There is no endpoint.
+- **Printing and sending the notice** (#44).
+- **A review of the wording.** An AI drafted it in both languages. It needs a policy reviewer and a
+  fluent Spanish reader.

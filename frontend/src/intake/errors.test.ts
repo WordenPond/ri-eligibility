@@ -87,7 +87,7 @@ describe('validation', () => {
 
 describe('fromIssue', () => {
   const draft = relate({ kind: 'parental_control', a: 'p1', b: 'p2' });
-  const at = (...loc: (string | number)[]) => fromIssue(draft, { loc, msg: 'Nope' });
+  const at = (...loc: (string | number)[]) => fromIssue(draft, { type: 'x', loc, msg: 'Nope' });
 
   it('finds the field by section, row and name', () => {
     expect(at('body', 'people', 1, 'birth_date')).toEqual({

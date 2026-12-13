@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../i18n';
 import { useIntake } from '../intake/useIntake';
@@ -17,23 +17,15 @@ import {
   stubApi,
 } from '../test/intake';
 import { axeViolations, renderWithProviders } from '../test/render';
+import { consoleSpies, silentConsole } from '../test/silentConsole';
 
 const step = (name: string) => screen.findByRole('heading', { level: 2, name });
 
-// The form must never write to the console, whatever happens.
-const consoleSpies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) => ({
-  method,
-  spy: vi.spyOn(console, method),
-}));
-
-beforeEach(() => {
-  for (const { spy } of consoleSpies) spy.mockClear();
-});
+silentConsole();
 
 afterEach(async () => {
   cleanup();
   vi.unstubAllGlobals();
-  for (const { method, spy } of consoleSpies) expect(spy, `console.${method}`).not.toBeCalled();
   await i18n.changeLanguage('en');
 });
 

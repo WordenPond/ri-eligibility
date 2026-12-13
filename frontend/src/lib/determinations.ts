@@ -1,0 +1,134 @@
+/** Typed client for determinations and their notices: docs/architecture/snap-result-view.md. */
+import { apiGet, apiPost } from './api';
+
+export type Outcome = 'pass' | 'fail' | 'unknown' | 'pending_verification';
+
+/** A value as a rule read or worked it out. Amounts are decimal strings, dates are YYYY-MM-DD. */
+export type Value = null | boolean | number | string | Value[] | { [field: string]: Value };
+
+export interface Source {
+  source: string;
+  url: string;
+}
+
+export interface TraceInput {
+  name: string;
+  value: Value;
+  source: string;
+  /** Null when nothing has to be verified, or when the value was worked out. */
+  verification: string | null;
+  /** Whether the rule needs it verified before it can decide. */
+  verify: boolean;
+  /** The evidence it was read from. */
+  fact_id: string | null;
+}
+
+/** A policy figure: the value in force on the date the rule went by. */
+export interface TraceFigure {
+  parameter_id: string;
+  description: string;
+  unit: string;
+  /** The first day it was in force. */
+  start: string;
+  value: Value;
+  citation: Source;
+}
+
+/** One step of the explanation. Steps of a rule carry it; the others are the tests inside. */
+export interface TraceStep {
+  label: string;
+  outcome: Outcome;
+  reason_code: string | null;
+  detail: string | null;
+  rule: { id: string; version: number; citation: Source; on: string } | null;
+  inputs: TraceInput[];
+  parameters: TraceFigure[];
+  children: TraceStep[];
+}
+
+export interface OpenFact {
+  fact: string;
+  person: string | null;
+  /** The evidence to verify or complete; null when nothing is on record. */
+  fact_id: string | null;
+}
+
+export type Role = 'member' | 'excluded_full' | 'excluded_prorate' | 'nonmember';
+
+/** What the rule concluded. A value is left out when it isn't known or doesn't apply. */
+export interface SnapValues {
+  household?: string[];
+  member_roles?: Record<string, Role>;
+  ineligible_members?: Record<string, string[]>;
+  members_until?: Record<string, string>;
+  snap_household_size?: number;
+  gross_income?: string;
+  net_income?: string;
+  monthly_allotment?: string;
+  initial_month_allotment?: string;
+  issued_with_next_month?: boolean;
+  monthly_allotment_without_unverified?: string;
+  monthly_allotment_if_verified?: string;
+  certification_start?: string;
+  certification_end?: string;
+  interim_report_month?: string | null;
+  report_income_over?: string | null;
+  expedited?: boolean;
+  benefits_due_by?: string;
+}
+
+export interface Determination {
+  determination_id: string;
+  application_id: string;
+  rule_version: number;
+  dates: { application_date: string; benefit_month: string };
+  created_at: string;
+  outcome: Outcome;
+  reason_codes: string[];
+  values: SnapValues;
+  facts_needed: OpenFact[];
+  facts_to_verify: OpenFact[];
+  trace: TraceStep;
+}
+
+/** Decides the application from the evidence on record, and records the result. */
+export const decideSnapApplication = (
+  applicationId: string,
+  leaveOutUnverified: boolean,
+  token: string,
+): Promise<Determination> =>
+  apiPost(
+    `/v1/snap/applications/${encodeURIComponent(applicationId)}/determine`,
+    { leave_out_unverified: leaveOutUnverified },
+    token,
+  );
+
+export const getDetermination = (id: string, token: string): Promise<Determination> =>
+  apiGet(`/v1/determinations/${encodeURIComponent(id)}`, undefined, token);
+
+export interface Notice {
+  language: string;
+  dated: string;
+  addressee: string;
+  title: string;
+  /** Always shown with the notice. */
+  disclaimers: string[];
+  sections: {
+    id: string;
+    heading: string;
+    passages: {
+      text: string;
+      items: string[];
+      lines: { label: string; value: string }[];
+      sources: Source[];
+    }[];
+  }[];
+  contacts: { label: string; name: string | null; phone: string }[];
+}
+
+export const getNotice = (id: string, language: string, token: string): Promise<Notice> =>
+  apiGet(
+    `/v1/determinations/${encodeURIComponent(id)}/notice?language=${language}`,
+    undefined,
+    token,
+  );

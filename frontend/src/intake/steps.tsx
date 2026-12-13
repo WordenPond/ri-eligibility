@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Button } from '../components/Button';
 import {
   CITIZENSHIP_STATUSES,
   EXPENSE_TYPES,
@@ -24,7 +25,7 @@ import {
   type RowSection,
 } from './draft';
 import { labelKey } from './errors';
-import { Button, SelectField, TextField, YesNoField } from './fields';
+import { SelectField, TextField, YesNoField } from './fields';
 import { groupSentence, personLabel, relationshipSentence } from './labels';
 import { useIntake } from './useIntake';
 

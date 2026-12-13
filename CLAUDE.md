@@ -68,7 +68,7 @@ All facts are **bitemporal and append-only**. Read [docs/architecture/bitemporal
 - **CI runs on pull requests only**: tests and coverage gates, secret scan, CodeQL, and the dependency audit when dependencies change. There are no scheduled or push-to-main workflows; Scorecard is manual. Do not add scheduled jobs.
 - `make check`: ruff, mypy (strict), Alembic round trip, and pytest against `rie_test`. **Always run this in Docker before opening a PR.**
 - `make fe-check`: frontend lint, Prettier, tsc, Vitest (with axe WCAG 2.1 A/AA checks) and build, all in a `node:22-alpine` container. Node isn't installed on the host, so always run npm through Docker.
-- Frontend: React 19, TS strict, Vite, Tailwind 4, TanStack Query, react-i18next. **Every user-facing string goes in `src/i18n/locales/{en,es}.json`**, and a test enforces key parity between them.
+- Frontend: React 19, TS strict, Vite, Tailwind 4, TanStack Query, react-i18next. **Every user-facing string goes in `src/i18n/locales/{en,es}.json`**, and a test enforces key parity between them. The decision pages show the steps, facts, figures and reason codes of the SNAP rules in our own words, so a new one needs its words under `explain` in both files ([docs/architecture/snap-result-view.md](docs/architecture/snap-result-view.md)).
 - Backend layout: `api/app/{core,db,models,schemas,routes,services}`. Migrations go in `api/alembic/versions/`.
 - Dependencies: edit `api/pyproject.toml`, then regenerate `requirements.lock` and `requirements-dev.lock` with pip-compile in a `python:3.13-slim` container.
 

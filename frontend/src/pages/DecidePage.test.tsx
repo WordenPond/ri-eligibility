@@ -1,0 +1,224 @@
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import i18n from '../i18n';
+import { APPLICATION, APPROVED, DECISION_ID } from '../test/decisions';
+import { fakeManager } from '../test/fakeAuth';
+import {
+  APPLICATION_ID,
+  ASSISTER,
+  button,
+  click,
+  fillToReview,
+  renderApp,
+  renderForm,
+  respond,
+  stubApi,
+  WORKER,
+} from '../test/intake';
+import { axeViolations } from '../test/render';
+import { silentConsole } from '../test/silentConsole';
+
+const PATH = `/snap/applications/${APPLICATION_ID}`;
+
+silentConsole();
+
+afterEach(async () => {
+  cleanup();
+  vi.unstubAllGlobals();
+  await i18n.changeLanguage('en');
+});
+
+const stub = (post?: () => Promise<unknown>) =>
+  stubApi({
+    permissions: WORKER,
+    post: post ?? (() => respond(201, APPROVED)),
+    get: {
+      [`/v1${PATH}`]: () => respond(200, APPLICATION),
+      [`/v1/determinations/${DECISION_ID}`]: () => respond(200, APPROVED),
+    },
+  });
+const loaded = () => screen.findByRole('button', { name: /^Deci(de now|dir ahora)$/ });
+
+describe('deciding an application', () => {
+  it('shows what will be decided, decides it and goes to the result', async () => {
+    const { posts } = stub();
+    const { container } = renderApp(PATH);
+    await loaded();
+    const main = screen.getByRole('main');
+    expect(main).toHaveTextContent('not a State service');
+    expect(main).toHaveTextContent(`Application number${APPLICATION_ID}`);
+    expect(main).toHaveTextContent('Date of applicationNovember 4, 2026');
+    expect(main).toHaveTextContent('Ana Prueba, born January 2, 1990 (applicant)');
+    expect(main).toHaveTextContent('Luis Prueba, born March 4, 2015');
+    expect(await axeViolations(container)).toEqual([]);
+
+    await click('Decide now');
+    expect(await screen.findByRole('heading', { level: 1, name: 'SNAP decision' })).toHaveFocus();
+    expect(document.title).toBe('SNAP decision | RI Eligibility (open source)');
+    expect(await screen.findByText('Eligible')).toBeInTheDocument();
+    expect(posts()).toMatchObject([
+      {
+        url: `/api/v1${PATH}/determine`,
+        headers: { Authorization: 'Bearer synthetic-access-token' },
+        body: { leave_out_unverified: false },
+      },
+    ]);
+  });
+
+  it('leaves out what is not verified only when asked, and says when that is allowed', async () => {
+    const { posts } = stub();
+    renderApp(PATH);
+    await loaded();
+    const choice = screen.getByRole('checkbox', {
+      name: 'Decide without what is not verified yet',
+    });
+    expect(choice).toHaveAccessibleDescription(/only if the household was told .* 273\.2\(f\)/);
+    await userEvent.click(choice);
+    await click('Decide now');
+    await waitFor(() => expect(posts()[0]?.body).toEqual({ leave_out_unverified: true }));
+  });
+
+  it('decides once, however often the button is pressed, and stays where the user goes', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const { posts, reads } = stub(() => new Promise((resolve) => (answer = resolve)));
+    renderApp(PATH);
+    (await loaded()).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(button('Deciding…')).toHaveFocus();
+    expect(button('Deciding…')).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Enter}');
+    expect(posts()).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole('link', { name: 'System status' }));
+    await act(async () => answer(await respond(201, APPROVED)));
+    expect(screen.getByRole('heading', { level: 1, name: 'System status' })).toBeInTheDocument();
+    expect(reads()).not.toContain(`/api/v1/determinations/${DECISION_ID}`);
+  });
+
+  const because = (type: string) => [{ type, loc: ['path', 'application_id'], msg: 'English' }];
+  it.each([
+    [409, because('parameters_not_reviewed'), 'Someone has to review the SNAP figures'],
+    [409, because('rules_not_in_force'), 'no SNAP rules for the month of the application'],
+    [409, because('person_merged'), 'was merged into another one'],
+    [409, because('already_being_decided'), 'Someone else is deciding this application'],
+    [409, because('a_later_reason'), 'The system did not accept this request.'],
+    [409, 'in words', 'The system did not accept this request.'],
+    [422, because('missing'), 'The system did not accept this request.'],
+    [401, 'x', 'Your sign-in expired, so nothing was decided.'],
+    [403, 'x', 'Your account is not allowed to decide this application.'],
+    [503, 'x', 'We could not confirm that the decision was recorded.'],
+  ])('explains a %i (%j) and lets the user try again', async (status, detail, message) => {
+    stub(() => respond(status, { detail }));
+    const { container } = renderApp(PATH);
+    await loaded();
+    await click('Decide now');
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(await axeViolations(container)).toEqual([]);
+    expect(button('Decide now')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('does not claim that nothing was decided when the connection fails', async () => {
+    const answers = [() => Promise.reject(new TypeError('network down'))];
+    stub(() => (answers.pop() ?? (() => respond(201, APPROVED)))());
+    renderApp(PATH);
+    await loaded();
+    await click('Decide now');
+    expect(await screen.findByRole('alert')).toHaveTextContent('We could not confirm');
+    await click('Decide now');
+    expect(await screen.findByText('Eligible')).toBeInTheDocument();
+  });
+
+  it('is fully in Spanish when Spanish is chosen', async () => {
+    await i18n.changeLanguage('es');
+    stub(() => respond(409, { detail: because('parameters_not_reviewed') }));
+    const { container } = renderApp(PATH);
+    await loaded();
+    expect(screen.getByRole('main')).toHaveTextContent(
+      'Ana Prueba, fecha de nacimiento: 2 de enero de 1990 (solicitante)',
+    );
+    await click('Decidir ahora');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se decidió nada.');
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe('who may decide', () => {
+  it('asks a signed-out visitor to sign in and brings them back', async () => {
+    const { fetchMock } = stub();
+    const { manager } = renderApp(PATH, fakeManager());
+    expect(await screen.findByText(/^Sign in to decide a SNAP application/)).toBeInTheDocument();
+    await userEvent.click(
+      within(screen.getByRole('main')).getByRole('button', { name: 'Sign in' }),
+    );
+    expect(manager.signinRedirect).toHaveBeenCalledWith(PATH);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('reads nothing for someone who may not decide', async () => {
+    const { reads } = stubApi({ permissions: ASSISTER });
+    renderApp(PATH);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your account cannot decide applications.',
+    );
+    expect(reads()).toEqual([]);
+  });
+
+  it.each([
+    [404, 'There is no application with this number.'],
+    [422, 'There is no application with this number.'],
+    [500, 'The application could not be loaded.'],
+  ])('explains a %i', async (status, message) => {
+    stubApi({
+      permissions: WORKER,
+      get: { [`/v1${PATH}`]: () => respond(status, { detail: 'x' }) },
+    });
+    renderApp(PATH);
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  });
+});
+
+describe('opening an application by its number', () => {
+  const type = async (number: string) => {
+    const input = await screen.findByLabelText('Application number');
+    await userEvent.clear(input);
+    await userEvent.type(input, number);
+    await click('Open');
+  };
+
+  it('is linked in the navigation, and asks for the whole number', async () => {
+    stub();
+    const { container } = renderApp('/');
+    await userEvent.click(screen.getByRole('link', { name: 'Decide a SNAP application' }));
+    await type(APPLICATION_ID.slice(0, 8));
+    const input = screen.getByLabelText('Application number');
+    expect(input).toHaveFocus();
+    expect(input).toBeInvalid();
+    expect(input).toHaveAccessibleDescription(/^The number shown after .* Enter the whole number/);
+    expect(await axeViolations(container)).toEqual([]);
+    await type(` ${APPLICATION_ID} `);
+    expect(await loaded()).toBeInTheDocument();
+  });
+
+  it('is only for those who may decide', async () => {
+    stubApi({ permissions: ASSISTER });
+    renderApp('/snap/applications');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your account cannot decide');
+    expect(screen.queryByLabelText('Application number')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [WORKER, 1],
+    [ASSISTER, 0],
+  ])('is offered after submitting an application with %j: %i', async (permissions, links) => {
+    stubApi({ permissions });
+    renderForm();
+    await fillToReview();
+    await click('Submit application');
+    await screen.findByRole('heading', { name: 'Application recorded' });
+    const link = screen.queryAllByRole('link', { name: 'Decide this application' });
+    expect(link).toHaveLength(links);
+    link.forEach((l) => expect(l).toHaveAttribute('href', PATH));
+  });
+});

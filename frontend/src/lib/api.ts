@@ -1,7 +1,8 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
-/** One entry of a FastAPI 422 response. The submitted value it may echo is never kept. */
+/** One entry of a FastAPI error response. The submitted value it may echo is never kept. */
 export interface ApiIssue {
+  type: string;
   loc: (string | number)[];
   msg: string;
 }
@@ -19,7 +20,7 @@ export class ApiError extends Error {
 async function readIssues(resp: Response): Promise<ApiIssue[]> {
   const body = (await resp.json().catch(() => null)) as { detail?: unknown } | null;
   if (!Array.isArray(body?.detail)) return [];
-  return (body.detail as ApiIssue[]).map(({ loc, msg }) => ({ loc, msg }));
+  return (body.detail as ApiIssue[]).map(({ type, loc, msg }) => ({ type, loc, msg }));
 }
 
 async function request<T>(
@@ -35,8 +36,8 @@ async function request<T>(
     credentials: 'include',
   });
   if (!resp.ok) {
-    const issues = resp.status === 422 ? await readIssues(resp) : [];
-    throw new ApiError(resp.status, `${method} ${path} failed with ${resp.status}`, issues);
+    const message = `${method} ${path} failed with ${resp.status}`;
+    throw new ApiError(resp.status, message, await readIssues(resp));
   }
   return (await resp.json()) as T;
 }
