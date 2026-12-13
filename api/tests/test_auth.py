@@ -34,6 +34,7 @@ from app.models.audit import AuditEvent
 from app.routes.security import api_routes, authorize, permission_of
 from app.services.audit import default_audit_log
 from tests.auth_helpers import AUDIENCE, ISSUER
+from tests.test_config import CONTACTS
 
 PUBLIC_ROUTES = {"/healthz", "/readyz"}
 PERSON = uuid.UUID("00000000-0000-4000-8000-000000000001")
@@ -349,5 +350,5 @@ def test_oidc_settings_fail_closed() -> None:
             allow_synthetic_identifiers=False,
             oidc_jwks_url="http://keycloak:8080/certs",
         )
-    ok = _settings(environment="production", allow_synthetic_identifiers=False)
+    ok = _settings(environment="production", allow_synthetic_identifiers=False, **CONTACTS)
     assert ok.oidc_issuer.startswith("https://") and ok.oidc_audience == AUDIENCE

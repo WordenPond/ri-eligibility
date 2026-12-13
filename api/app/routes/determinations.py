@@ -1,10 +1,10 @@
-"""Show a stored determination (#113), and replay it (#23): does today's system reproduce it
-exactly?"""
+"""Show a stored determination (#113) and its notice (#114), and replay it (#23): does today's
+system reproduce it exactly?"""
 
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -12,16 +12,27 @@ from sqlalchemy.orm import Session
 from app.core.auth import Permission, Principal
 from app.db.session import get_db
 from app.models.determinations import Determination
+from app.notices import Language
 from app.routes.security import authorize
 from app.rules import Outcome
 from app.schemas.determination import DeterminationOut
+from app.schemas.notice import NoticeOut
 from app.services.audit import default_audit_log
 from app.services.determinations import DeterminationService
+from app.services.notices import NoNoticeError, NoticeService
 
 router = APIRouter(prefix="/v1/determinations", tags=["determinations"])
 
 # What the response shows (column names only), for the audit log.
 DISCLOSED_FIELDS = ("application_id", "dates", "outcome", "reason_codes", "trace", "created_at")
+DISCLOSED_NAME_FIELDS = ("given_name", "middle_name", "family_name", "suffix")  # in a notice
+
+
+def _find(session: Session, determination_id: uuid.UUID) -> Determination:
+    try:
+        return DeterminationService(session).get(determination_id)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="determination not found") from None
 
 
 def disclose(session: Session, row: Determination) -> DeterminationOut:
@@ -38,11 +49,32 @@ async def read_determination(
     session: Annotated[Session, Depends(get_db)],
 ) -> DeterminationOut:
     def run() -> DeterminationOut:
+        return disclose(session, _find(session, determination_id))
+
+    return await run_in_threadpool(run)
+
+
+@router.get("/{determination_id}/notice")
+async def read_notice(
+    determination_id: uuid.UUID,
+    language: Language,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_READ))],
+    session: Annotated[Session, Depends(get_db)],
+) -> NoticeOut:
+    """The approval or denial notice of a SNAP decision, in English or Spanish. 409 when there is
+    none to give. The reason has the form of a validation error."""
+
+    def run() -> NoticeOut:
+        row = _find(session, determination_id)
         try:
-            row = DeterminationService(session).get(determination_id)
-        except LookupError:
-            raise HTTPException(status_code=404, detail="determination not found") from None
-        return disclose(session, row)
+            notice = NoticeService(session).notice(row, language)
+        except NoNoticeError as exc:
+            problem = {"type": exc.code, "loc": ["path", "determination_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        log = default_audit_log()
+        log.record_disclosure(session, [row], fields=DISCLOSED_FIELDS)
+        log.record_disclosure(session, notice.names, fields=DISCLOSED_NAME_FIELDS)
+        return notice.out
 
     return await run_in_threadpool(run)
 
@@ -63,15 +95,10 @@ async def replay(
     session: Annotated[Session, Depends(get_db)],
 ) -> ReplayOut:
     def run() -> ReplayOut:
-        service = DeterminationService(session)
-        try:
-            result = service.replay(determination_id)
-        except LookupError:
-            raise HTTPException(status_code=404, detail="determination not found") from None
+        row = _find(session, determination_id)
+        result = DeterminationService(session).replay(determination_id)
         # The outcomes are about a person: record that they left the server.
-        default_audit_log().record_disclosure(
-            session, [service.get(determination_id)], fields=["outcome"]
-        )
+        default_audit_log().record_disclosure(session, [row], fields=["outcome"])
         return ReplayOut(**vars(result))
 
     return await run_in_threadpool(run)

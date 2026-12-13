@@ -1,0 +1,12 @@
+description: >-
+  A change reporter reports a change of more than this in its monthly unearned income. Changes in
+  RI Works and General Public Assistance grants are not reported.
+unit: usd_per_month
+values:
+  - effective: 2026-10-25
+    value: 150
+    citation:
+      source: "218-RICR-20-00-1 section 1.13.1(A)(1)(d)(3) (version effective 10/25/2026); 7 CFR 273.12(a)(1)(i)(A), (D)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#114"

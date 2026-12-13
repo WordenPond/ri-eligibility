@@ -1,0 +1,12 @@
+description: >-
+  Time limits for a SNAP fair hearing: how many days after an action a household can ask for one,
+  and within how many days of the request it gets a decision.
+unit: days
+values:
+  - effective: 2026-10-25
+    value: {request_within: 90, decision_within: 60}
+    citation:
+      source: "7 CFR 273.15(c)(1), (g); 218-RICR-20-00-1 section 1.23(D)(1), (3) (version effective 10/25/2026)"
+      url: https://www.ecfr.gov/current/title-7/section-273.15
+    provenance: llm-draft
+    change_ref: "#114"

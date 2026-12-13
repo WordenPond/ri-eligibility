@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Environment, Settings
 from app.main import create_app
+from tests.test_config import CONTACTS
 
 SECRET = "test-secret-key-not-used-anywhere-real-0123456789"
 DB = "postgresql://rie:x@localhost:5432/rie_test"
@@ -31,6 +32,7 @@ def test_docs_and_openapi_disabled_in_production() -> None:
         environment=Environment.PRODUCTION,
         allow_synthetic_identifiers=False,
         migration_database_url="postgresql://owner:x@localhost:5432/rie_test",
+        **CONTACTS,
     )
     assert settings.is_production is True
     client = TestClient(create_app(settings))

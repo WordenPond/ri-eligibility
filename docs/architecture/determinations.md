@@ -42,6 +42,8 @@ that it derived from no single input, such as an allotment.
 `GET /v1/determinations/{id}` needs `determination:read` (eligibility workers and supervisors). It
 returns the outcome, reason codes, conclusions, the facts still open and the whole trace, and
 records the disclosure. [snap-determination.md](snap-determination.md) describes the response.
+The decision on a SNAP application also has an approval or denial
+[notice](snap-notice.md), `GET /v1/determinations/{id}/notice`.
 
 Determinations whose inputs include federal tax information are refused for now. The table is
 public, and FTI may not be copied into it; #88 moves those into the `fti` schema.
