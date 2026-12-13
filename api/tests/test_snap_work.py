@@ -48,6 +48,7 @@ def _outcomes(trace: Any) -> dict[str, Outcome]:
     ("kw", "registrant"),
     [
         ({"age": 15}, False),
+        ({"age": 15, "head_of_household": True}, False),
         ({"age": 16}, False),  # not the head of household
         ({"age": 16, "head_of_household": True}, True),
         ({"age": 17, "head_of_household": True, "in_school_or_training_half_time": True}, False),
@@ -200,6 +201,13 @@ def test_nothing_is_asked_while_the_clock_is_too_young_for_the_limit() -> None:
     assert _value(trace, "countable_months_at_most") == 2
     assert _value(trace, "subject_to_time_limit") is None
     assert _value(trace, "countable_month") is None  # still to be found out, not assumed
+
+
+@pytest.mark.parametrize("month", [date(2027, 1, 1), date(2027, 9, 1), date(2029, 8, 1)])
+def test_the_answers_are_still_needed_in_later_years(month: date) -> None:
+    trace = _limit(EvaluationDates(benefit_month=month), **NOT_ASKED)
+    assert trace.outcome is Outcome.UNKNOWN
+    assert "countable_months_used" in {f.fact for f in facts_needed(trace)}
 
 
 def test_from_the_fourth_month_of_the_clock_the_answers_are_needed() -> None:

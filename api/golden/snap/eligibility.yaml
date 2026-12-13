@@ -197,6 +197,26 @@ cases:
     source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.1(G)(1)(a); 7 CFR 273.2(j)(2)(vii)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
+  # RICR 1.5.1(G) does not list this one. The federal rule does.
+  - name: Nor does it help a household with a fleeing felon
+    dates: *november
+    input:
+      applicant: ana
+      people: [*ana, {<<: *ben, disqualifications: [fleeing_felon]}]
+      relationships: [{kind: spouse, a: ana, b: ben}]
+      living_together: [[ana, ben]]
+      purchase_and_prepare_together: [[ana, ben]]
+      income: [{person: ana, type: wages, amount: 1800, frequency: monthly, verification: verified}]
+      expenses: []
+      resources: []
+      circumstances: {farmworker: false, tanf_funded_service: true}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-GROSS-OVER]
+      values: {snap_household_size: 1, ineligible_members: {ben: [SNAP-DISQ-FLEEING]}}
+    source: {kind: regulation, reference: "7 CFR 273.2(j)(2)(vii)(D), 273.11(n)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
   - name: Savings over the limit are denied when no service was authorized
     dates: *november
     input:
