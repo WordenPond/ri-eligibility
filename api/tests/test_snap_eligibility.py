@@ -6,20 +6,21 @@ promises: a missing answer never decides anything, and every question can be ans
 """
 
 import copy
+import itertools
 import json
 from collections.abc import Callable
 from datetime import date
 from typing import Any
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import event, given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
 from app.golden import repository_parameters
 from app.models.household import LivingArrangement
 from app.models.status import ImmigrationStatus
-from app.rules import Criterion, EvaluationDates, Evaluator, Outcome
+from app.rules import Criterion, EvaluationDates, Evaluator, Outcome, facts_left_out
 from app.rules.programs.snap.eligibility import (
     FACILITIES,
     PLACES,
@@ -34,7 +35,8 @@ from app.rules.programs.snap.household import Ineligibility, Institution
 
 PARAMS = repository_parameters()
 P, U, W, F = Outcome.PASS, Outcome.UNKNOWN, Outcome.PENDING_VERIFICATION, Outcome.FAIL
-VERIFIED = {"verification": "verified"}
+VERIFIED, UNVERIFIED = {"verification": "verified"}, {"verification": "unverified"}
+CONTRADICTED = {"verification": "discrepant"}  # by another source
 Raw = dict[str, Any]
 
 
@@ -1212,6 +1214,8 @@ def _both_ways(facts: Raw, applied: date = DECEMBER) -> tuple[Criterion, Criteri
         # Without a status nothing else about them matters, so nothing more is asked.
         {"status": {"status": "cofa_migrant"}, "ssn": None, "disqualifications": None},
         {"benefits": [{"benefit": "railroad_disability"}]} | OUT,
+        WORKS | {"ssn": "applied", "ssn_record": UNVERIFIED},
+        WORKS | {"ssn": "good_cause", "ssn_record": UNVERIFIED},
     ],
 )
 def test_someone_is_left_out_when_only_proof_could_let_them_take_part(ben: Raw) -> None:
@@ -1328,6 +1332,75 @@ def test_a_disability_counts_once_it_is_verified_whatever_else_is_not(
     assert set(_to_verify(goes_on)) == set(_to_verify(waits)) == to_verify
 
 
+RUTH = {"birth_date": "1956-01-15"}  # 70
+NOVEMBER = date(2026, 11, 2)
+HEAT = _rent(90, type="heating_cooling")
+
+
+def _bills(*people: Raw, expenses: list[Raw], **kw: Any) -> Raw:
+    """Decided on everything but what the bills bring."""
+    answered: Raw = {"circumstances": SERVICE["no"], "energy_assistance": {"received": False}}
+    pension = [_income("ana", "social_security", 1400)]
+    return _case(*people, expenses=expenses, **({"income": pension} | answered | kw))
+
+
+@pytest.mark.parametrize(
+    ("people", "income", "outcome"),
+    [
+        ([_person("ana", **RUTH)], [], P),
+        ([_person("ana", **RUTH), _person("ben", birth_date="2012-01-01")], [], P),
+        # Someone of 36 lives with them, or someone earns.
+        ([_person("ana", **RUTH), _person("ben", **WORKS)], [], W),
+        ([_person("ana", **RUTH)], [_income("ana", "wages", 100)], W),
+    ],
+)
+def test_an_elderly_household_without_earnings_is_believed_about_its_heating_bill(
+    people: list[Raw], income: list[Raw], outcome: Outcome
+) -> None:
+    """The Elderly Simplified Application Project (RICR 1.24.2(A), 1.24.5(B)(1))."""
+    facts = _bills(*people, expenses=[_rent(700), HEAT])
+    trace = _decide(facts | {"income": facts["income"] + income})
+    assert (trace.outcome, _to_verify(trace)) == (
+        (P, []) if outcome is P else (W, [("expense", "ana")])
+    )
+    if outcome is P:
+        assert _value(trace, "certification_type") == "esap"
+
+
+def test_who_is_believed_about_heat_is_also_believed_that_electricity_runs_it() -> None:
+    facts = _bills(_person("ana", **RUTH), expenses=[_rent(700), _rent(80, type="electric")])
+    said: Raw = {"heating_or_cooling": {"billed": True}}
+    trace = _decide(facts | said)
+    assert (trace.outcome, _to_verify(trace)) == (P, [])
+    said["heating_or_cooling"] |= {"verification": "discrepant"}
+    assert _to_verify(_decide(facts | said)) == [("heating_or_cooling_billed", None)]
+
+
+@pytest.mark.parametrize(
+    ("bills", "fact"),
+    [
+        ([HEAT], ("expense", "ana")),
+        ([_rent(80, type="electric")], ("heating_or_cooling_billed", None)),
+    ],
+)
+def test_without_a_disability_that_is_not_shown_their_bills_have_to_be_shown_too(
+    bills: list[Raw], fact: tuple[str, str | None]
+) -> None:
+    """With it they are in the Elderly Simplified Application Project, and without it not. The
+    bill is then left out as well, so they are told that it needs proof."""
+    ana = _person("ana", benefits=[{"benefit": "railroad_disability"}])
+    facts = _bills(ana, expenses=[_rent(700), *bills], heating_or_cooling={"billed": True})
+    waits, goes_on = _both_ways(facts, NOVEMBER)
+    disability = ("disability_benefit", "ana")
+    assert (waits.outcome, _to_verify(waits)) == (W, [disability])
+    assert (goes_on.outcome, _to_verify(goes_on)) == (P, [disability, fact])
+    assert _value(waits, "certification_type") == "esap"
+    assert _value(goes_on, "certification_type") == "simplified"
+    # Once the disability is shown, their word is enough again.
+    ana["benefits"][0] |= VERIFIED
+    assert _decide(facts).outcome is P
+
+
 @pytest.mark.parametrize(
     "said",
     [
@@ -1398,6 +1471,154 @@ def test_someone_shown_to_be_unfit_is_not_asked_about_the_time_limit() -> None:
     asked = [{"determined_by": "self_reported"}]
     ben = _out(unfit=True, verification="verified") | {"pregnant": None, "findings": asked}
     assert _needed(_decide(_couple(**ben), DECEMBER)) == [("disability_benefit", "ben")]
+
+
+def _over_the_limit(income: int, *bills: Raw, **kw: Any) -> Raw:
+    """Ana is 70, so she has no gross income limit, only the net one ($1,330)."""
+    income_of = [_income("ana", kw.pop("type", "social_security"), income)]
+    return _bills(_person("ana", **RUTH), expenses=list(bills), income=income_of, **kw)
+
+
+MEDICAL = _rent(100, type="medical", fact_id="00000000-0000-4000-8000-000000000001")
+PREMIUM = _rent(90, type="health_insurance_premium", fact_id="00000000-0000-4000-8000-000000000002")
+SUPPORT = _rent(10, type="child_support_paid", fact_id="00000000-0000-4000-8000-000000000003")
+
+
+@pytest.mark.parametrize("bills", [[MEDICAL], [MEDICAL, PREMIUM], [MEDICAL, SUPPORT]])
+def test_nobody_waits_for_proof_of_bills_that_could_not_help(bills: list[Raw]) -> None:
+    """2,000 - 217 - 183 = 1,600, and rent of 900 - 800 = 100. That is 1,500 (or 1,485 with the
+    child support), and 1,774 without the bills."""
+    for trace in _both_ways(_over_the_limit(2000, _rent(900), *bills), NOVEMBER):
+        assert (trace.outcome, trace.reason_codes()) == (F, ["SNAP-NET-OVER"])
+        assert (_needed(trace), _to_verify(trace)) == ([], [])
+        assert _value(trace, "net_income") == 1774
+    # At 1,750 the bills decide it, so they are worth waiting for.
+    for trace in _both_ways(_over_the_limit(1750, _rent(900), *bills), NOVEMBER):
+        assert (trace.outcome, _value(trace, "monthly_allotment")) == (W, 25)
+        assert len(_to_verify(trace)) == len(bills)
+
+
+@pytest.mark.parametrize("runs_heat", [False, True])
+def test_a_household_waits_if_proof_of_only_some_of_its_bills_could_help(runs_heat: bool) -> None:
+    """She earns 2,450 and pays 1,200 for electricity: 1,960 - 217 = 1,743. Without proof, net
+    income is 1,743 - 329 = 1,414. With all of it, it is 1,560 - 94 = 1,466, because the utility
+    allowance (874) is less than her bill. With the medical bill alone it is 1,560 - 420 = 1,140,
+    within the limit of 1,330. A heating bill brings the allowance, or saying that the electric
+    bill covers heat."""
+    heat = HEAT | {"fact_id": "00000000-0000-4000-8000-000000000004"}
+    bills = [_rent(1200, type="electric"), MEDICAL] + ([] if runs_heat else [heat])
+    said = {"heating_or_cooling": {"billed": runs_heat}}
+    facts = _over_the_limit(2450, *bills, type="wages", **said)
+    waits = _decide(facts)
+    assert (waits.outcome, _value(waits, "monthly_allotment")) == (W, None)
+    allowance = ("heating_or_cooling_billed", None) if runs_heat else ("expense", "ana")
+    assert _to_verify(waits) == [("expense", "ana"), allowance]
+    facts["expenses"][1] = MEDICAL | VERIFIED
+    decided = _decide(facts | {"leave_out_unverified": True})
+    assert (decided.outcome, _value(decided, "net_income")) == (P, 1140)
+    # With one thing left to prove there is nothing to combine it with.
+    facts["expenses"][1] = MEDICAL | {"amount": 0}
+    assert _decide(facts).outcome is F
+
+
+def test_nobody_is_denied_while_a_question_about_a_bill_is_open() -> None:
+    """Without the bill she is over the limit. Spread over the year it is $100 a month, with
+    which she would get the minimum."""
+    yearly = MEDICAL | {"amount": 1200, "frequency": "annually"}
+    facts = _over_the_limit(1750, _rent(900), yearly)
+    for trace in _both_ways(facts, NOVEMBER):
+        assert (trace.outcome, _needed(trace)) == (U, [("average_expenses", "ana")])
+    facts["circumstances"]["average_expenses"] = True
+    for trace in _both_ways(facts, NOVEMBER):
+        assert (trace.outcome, _value(trace, "monthly_allotment")) == (W, 25)
+
+
+def test_nobody_is_denied_if_proof_of_a_bill_and_an_answer_could_help_together() -> None:
+    """Without the child support Ana pays, net income is 3,400 - 680 - 217 = 2,503. That is over
+    the limit of 2,277 with or without a TANF-funded service, so there is nothing to ask. With it,
+    net income is 2,103 and only gross income is over a limit (3,000, and 2,960), which a service
+    lifts. They would get 808 - 631 = 177."""
+    children = [_person(id, birth_date="2018-03-03") for id in ("ben", "kim")]
+    facts = _bills(
+        _person("ana"),
+        *children,
+        relationships=[_relation("parent", "ana", child["id"]) for child in children],
+        income=[_income("ana", "wages", 3400)],
+        expenses=[SUPPORT | {"amount": 400}],
+        circumstances={"farmworker": False},
+    )
+    for trace in _both_ways(facts):
+        assert (trace.outcome, _needed(trace)) == (U, [("tanf_funded_service", None)])
+    facts["circumstances"] = SERVICE["yes"]
+    for trace in _both_ways(facts):
+        assert (trace.outcome, _value(trace, "monthly_allotment")) == (W, 177)
+
+
+def test_nobody_is_denied_while_their_savings_are_contradicted_as_well() -> None:
+    """Without the bill she is over the net limit, and with it she is over the limit for what she
+    owns, unless the savings turn out to be less."""
+    savings = _owned("savings", 9000, fact_id="00000000-0000-4000-8000-000000000005")
+    facts = _over_the_limit(1750, _rent(900), MEDICAL, resources=[savings | CONTRADICTED])
+    for trace in _both_ways(facts, NOVEMBER):
+        assert (trace.outcome, _value(trace, "monthly_allotment")) == (W, None)
+        assert set(_to_verify(trace)) == {("expense", "ana"), ("resource", None)}
+    # With that settled, the bill decides. If she does own that much, nothing can help.
+    facts["resources"] = [savings | {"value": 900}]
+    assert _value(_decide(facts), "monthly_allotment") == 25
+    facts["resources"] = [savings]
+    assert (_decide(facts).outcome, _to_verify(_decide(facts))) == (F, [])
+
+
+def test_someone_whose_status_is_not_shown_is_not_passed_over_for_a_denial() -> None:
+    """Only bills are. With Ben, other limits count, and the notice would name the wrong ones."""
+    facts = _couple(**WORKS | {"status": {"status": "cuban_haitian_entrant"}})
+    facts["income"] = [_income("ana", "wages", 5000, hours_per_week=30)]
+    for trace in _both_ways(facts):
+        assert (trace.outcome, _value(trace, "monthly_allotment")) == (W, None)
+        assert _to_verify(trace) == [("immigration_status", "ben")]
+
+
+def test_a_household_can_first_settle_a_bill_that_another_source_contradicts() -> None:
+    """7 CFR 273.2(f)(4)(iv). Medical costs of $20 change nothing, but they may be higher."""
+    small = MEDICAL | {"amount": 20}
+    facts = _over_the_limit(1000, _rent(700), small)
+    trace = _decide(facts)
+    assert (trace.outcome, _value(trace, "monthly_allotment"), _to_verify(trace)) == (P, 163, [])
+    facts["expenses"][1] = small | CONTRADICTED
+    waits, goes_on = _both_ways(facts)
+    about_it = [("medical_expense_is_for", "ana"), ("expense", "ana")]
+    assert (waits.outcome, _value(waits, "monthly_allotment")) == (W, 163)
+    assert _value(waits, "monthly_allotment_without_unverified") == 163
+    assert (goes_on.outcome, _value(goes_on, "monthly_allotment")) == (P, 163)
+    assert (_to_verify(waits), _to_verify(goes_on)) == (about_it, about_it)
+
+
+def test_so_can_one_whose_bill_counts_only_once_a_disability_is_shown() -> None:
+    """Neither the disability nor medical costs of $30 change what she gets. If the costs turn out
+    to be $235, both do: 200 more comes off her income, so she gets $60 more."""
+    disabled = {"benefit": "railroad_disability"}
+    facts = _bills(
+        _person("ana", **WORKS, benefits=[disabled]),
+        income=[_income("ana", "wages", 1000)],
+        expenses=[MEDICAL | {"amount": 30}],
+    )
+    trace = _decide(facts)
+    assert (trace.outcome, _value(trace, "monthly_allotment"), _to_verify(trace)) == (P, 131, [])
+    facts["expenses"][0] |= CONTRADICTED
+    waits, goes_on = _both_ways(facts, NOVEMBER)
+    assert (waits.outcome, goes_on.outcome, _value(goes_on, "monthly_allotment")) == (W, P, 131)
+    assert ("expense", "ana") in _to_verify(waits)
+    facts["expenses"][0] |= {"amount": 235} | VERIFIED
+    facts["people"][0]["benefits"] = [disabled | VERIFIED]
+    assert _value(_decide(facts), "monthly_allotment") == 191
+
+
+@pytest.mark.parametrize("bill", [MEDICAL, SUPPORT])
+def test_nobody_is_denied_over_a_bill_that_another_source_contradicts(bill: Raw) -> None:
+    """As reported it could not help, but it may turn out to be more."""
+    for trace in _both_ways(_over_the_limit(2000, _rent(900), bill | CONTRADICTED)):
+        assert (trace.outcome, _value(trace, "monthly_allotment")) == (W, None)
+        assert ("expense", "ana") in _to_verify(trace)
 
 
 def test_an_amount_is_given_only_where_there_is_one() -> None:
@@ -1593,6 +1814,8 @@ def _people(draw: st.DrawFn, id: str) -> Raw:
             )
         ),
     }
+    if person["ssn"] not in (None, "provided"):
+        person["ssn_record"] = {"verification": draw(verifications)}
     if draw(_mostly(False, st.just(True))):
         person["findings"] = [{"determined_by": draw(st.sampled_from(["ssa", "self_reported"]))}]
     if draw(_mostly(False, st.just(True))):
@@ -1729,7 +1952,12 @@ def test_a_household_is_told_what_it_gets_with_and_without_what_is_not_verified(
         if goes_on.outcome is P:
             assert _value(goes_on, amount) == without
             assert _value(goes_on, "monthly_allotment_if_verified") == _value(waits, amount)
-            assert _to_verify(goes_on) == _to_verify(waits) != []
+            listed, all_listed = _to_verify(waits), _to_verify(goes_on)
+            more = [fact for fact in all_listed if fact not in listed]
+            assert (all_listed, listed != []) == (listed + more, True)
+            if more:  # without the disability its word is not enough for its bills
+                assert {fact for fact, _ in more} <= {"expense", "heating_or_cooling_billed"}
+                assert {"disability_benefit", "disability_finding"} & {fact for fact, _ in listed}
     if waits.outcome is W:
         shown = copy.deepcopy(facts)
         contradicted = any(r.get("verification") == "discrepant" for r in _records(shown))
@@ -1739,6 +1967,85 @@ def test_a_household_is_told_what_it_gets_with_and_without_what_is_not_verified(
         # What another source contradicts is taken in the household's favor until it is settled.
         if settled.outcome is P and not contradicted:
             assert _value(settled, amount) == _value(waits, amount)
+
+
+@settings(max_examples=600)
+@given(applications(), applied_on, st.data())
+def test_the_bill_that_needs_no_proof_is_one_of_the_elderly_simplified_project(
+    facts: Raw, applied: date, data: st.DataObject
+) -> None:
+    """The assessment and the certification period have to agree on who is in it."""
+    record = "00000000-0000-4000-8000-000000000099"
+    bill = _rent(90, type="heating_cooling", fact_id=record)
+    facts["expenses"].append(bill)
+    _settle(facts, applied, lambda: data.draw(st.booleans()), all_verified=True)
+    bill["verification"] = "unverified"
+    trace = _decide(facts, applied)
+    kind = _value(trace, "certification_type")
+    event(f"{trace.outcome}, {kind}")
+    if trace.outcome is F:
+        return
+    read = [i for n in trace.walk() for i in n.inputs if i.name == "expense"]
+    assert {i.verify for i in read if str(i.fact_id) == record} == {kind != "esap"}
+
+
+@st.composite
+def _with_bills_to_verify(draw: st.DrawFn) -> Raw:
+    """One or three people near the net income limit. Their bills are open, and sometimes whether
+    they own too much. Another source can contradict any bill, and then even rent has to be
+    verified."""
+    verification = st.sampled_from(["verified", "unverified", "unverified", "discrepant"])
+    people = [_person("ana", birth_date=draw(st.sampled_from(["1990-05-01", "1956-01-15"])))]
+    if draw(st.booleans()):
+        people += [_person("ben", **WORKS), _person("kim", birth_date="2018-03-03")]
+    kinds = ["medical", "child_support_paid", "heating_cooling", "electric", "rent"]
+    expenses = [
+        _rent(
+            draw(st.sampled_from([60, 250, 1200])),
+            type=draw(st.sampled_from(kinds)),
+            fact_id=f"00000000-0000-4000-8000-{n:012d}",
+            verification=draw(verification),
+        )
+        for n in range(draw(st.integers(1, 3)))
+    ]
+    said = st.fixed_dictionaries({"verification": verification})
+    income = draw(st.sampled_from([1500, 1750, 2000, 2450, 2800, 3400, 4200]))
+    return _case(
+        *people,
+        income=[_income("ana", draw(st.sampled_from(["wages", "unemployment"])), income)],
+        expenses=expenses,
+        circumstances={"farmworker": False, "tanf_funded_service": draw(st.booleans())},
+        energy_assistance=draw(said) | {"received": draw(st.booleans())},
+        heating_or_cooling=draw(said) | {"billed": draw(st.booleans())},
+        resources=draw(st.sampled_from([[], [], [_owned("savings", 9000, **CONTRADICTED)]])),
+    )
+
+
+@settings(max_examples=400)
+@given(_with_bills_to_verify())
+def test_a_household_is_denied_only_if_no_proof_could_help(facts: Raw) -> None:
+    """Every way to prove some of the bills and not the rest is decided one by one. Savings that
+    another source contradicts turn out not to be theirs."""
+    trace = _decide(facts)
+    event(str(trace.outcome))
+    records = [*facts["expenses"], facts["energy_assistance"], facts["heating_or_cooling"]]
+    claims = [r for r in records if r["verification"] != "verified"]
+    contradicted = any(r["verification"] == "discrepant" for r in claims + facts["resources"])
+    settled = facts | {"resources": [], "leave_out_unverified": True}
+    proved = []
+    for ways in itertools.product(*(["verified", r["verification"]] for r in claims)):
+        for claim, verification in zip(claims, ways, strict=True):
+            claim["verification"] = verification
+        proved.append(_decide(settled).outcome)
+    if trace.outcome is F:
+        assert P not in proved
+    # What is contradicted is settled first, and with the utility allowance in play it can wait
+    # for proof that changes nothing.
+    if trace.outcome is W and not contradicted:
+        allowance = {"heating_or_cooling_billed", "energy_assistance_received"}
+        heat = any(c.get("type") == "heating_cooling" for c in claims)
+        if not heat and not allowance & {fact for fact, _ in _to_verify(trace)}:
+            assert P in proved
 
 
 # An answer to each question about someone that lets them take part, if one does.
@@ -1940,7 +2247,7 @@ def _answer(facts: Raw, fact: str, person: str | None, fact_id: str | None, say:
         "arrangement": lambda: who.update(living={"arrangement": "none"}),
         "pays_reasonable_board": lambda: living.update(pays_reasonable_board=say),
         "disqualifications": lambda: who.update(disqualifications=[]),
-        "ssn": lambda: who.update(ssn="provided"),
+        "ssn": lambda: who.update(ssn="provided", ssn_record=None),
         "immigration_status": lambda: who.update(status={"status": "us_citizen"}),
         "qualified_since": lambda: who["status"].update(granted_on="2024-01-01"),
         "work_quarters": lambda: who["status"].update(qualifying_quarters=40 if say else 0),
@@ -2004,12 +2311,13 @@ def _answer(facts: Raw, fact: str, person: str | None, fact_id: str | None, say:
 def _records(facts: Raw) -> list[Raw]:
     """Everything on record that can be verified."""
     records = [*facts["income"], *facts["expenses"], *facts["resources"]]
-    records += [o for r in facts["resources"] for o in r["owners"]]
-    records += [i["hours_record"] for i in facts["income"]]
+    records += [owner for resource in facts["resources"] for owner in resource["owners"]]
+    records += [item.get("hours_record") for item in facts["income"]]
     for person in facts["people"]:
-        records += [person[name] for name in ("status", "conditions", "work", "ri_works")]
+        kinds = ("status", "conditions", "work", "ri_works", "ssn_record")
+        records += [person.get(kind) for kind in kinds]
         records += [*person.get("findings", []), *person.get("benefits", [])]
-    records += [facts["heating_or_cooling"], facts["energy_assistance"]]
+    records += [facts.get("heating_or_cooling"), facts.get("energy_assistance")]
     return [record for record in records if record is not None]
 
 
@@ -2048,8 +2356,22 @@ def test_only_what_makes_a_difference_holds_up_a_decision(ben: Raw, bills: list[
                 _answer(facts, open_fact["fact"], open_fact["person"], open_fact["fact_id"], False)
             without = _decide(facts, DECEMBER)
         assert without.outcome is P
+        contradicted = any(r.get("verification") == "discrepant" for r in _records(facts))
         result = ("member_roles", "monthly_allotment", "members_until", "certification_end")
-        assert [_value(waits, name) for name in result] != [_value(without, n) for n in result]
+        with_it, without_it = ([_value(t, name) for name in result] for t in (waits, without))
+        assert contradicted or with_it != without_it
+
+
+@settings(max_examples=600)
+@given(_people("ben"), bills)
+def test_what_another_source_contradicts_is_settled_before_the_decision(
+    ben: Raw, bills: list[Raw]
+) -> None:
+    """7 CFR 273.2(f)(4)(iv). Unless it has no bearing on the decision at all."""
+    trace = _decide(_all_but(ben, bills), DECEMBER)
+    event(str(trace.outcome))
+    if trace.outcome in (P, F):
+        assert not any(f.contradicted for f in facts_left_out(trace))
 
 
 @settings(max_examples=300)

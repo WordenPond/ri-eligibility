@@ -227,6 +227,7 @@ class SnapExpenseFacts(BaseModel):
     # Whose medical bill it is: an elderly or disabled member's counts. None: not known.
     for_elderly_or_disabled: bool | None = None
     average_expenses: bool | None = None  # the household's choice (273.10(d)(3)); None: not asked
+    utilities_attested: bool = False  # its word is enough for them (ESAP, RICR 1.24.5(B)(1))
 
 
 # By what an expense is deducted as (``snap.expense_treatment``).
@@ -240,7 +241,7 @@ PRORATED = frozenset({"shelter", "utility", "electricity", "dependent_care", "ch
     program=Program.SNAP,
     citation=Citation(
         source="7 CFR 273.2(f)(1)(iv), (xii), 273.9(d), 273.10(d), 273.11(c)(2)(iii); "
-        "218-RICR-20-00-1 sections 1.5.6(A)(1)(a)(3), 1.5.7",
+        "218-RICR-20-00-1 sections 1.5.6(A)(1)(a)(3), 1.5.7, 1.24.5(B)(1)",
         url=RICR_URL,
     ),
     effective=IN_FORCE,
@@ -256,8 +257,11 @@ def snap_monthly_expense(ctx: RuleContext, facts: SnapExpenseFacts) -> Criterion
     Only the kinds SNAP lists can be deducted, and medical costs only for an elderly or
     disabled member. When an ineligible member with income of their own pays the rent, a
     utility, dependent care or child support, the bill is divided evenly among everyone in the
-    household and the shares of the ineligible members are left out. Medical costs, child
-    support paid and heating or cooling bills have to be verified.
+    household and the shares of the ineligible members are left out.
+
+    Medical costs, child support paid and heating or cooling bills have to be verified. In the
+    Elderly Simplified Application Project the household's word is enough for heating and
+    cooling, unless something contradicts it.
     """
     item = facts.item
     treatment = ctx.parameter("snap.expense_treatment").text(item.type.value)
@@ -265,7 +269,8 @@ def snap_monthly_expense(ctx: RuleContext, facts: SnapExpenseFacts) -> Criterion
 
     def reported() -> InputUse:
         value = {"type": item.type.value, "amount": item.amount, "frequency": item.frequency.value}
-        proof = item.amount > 0 and treatment in MUST_BE_PROVED
+        attested = facts.utilities_attested and treatment == "heating_or_cooling"
+        proof = item.amount > 0 and treatment in MUST_BE_PROVED and not attested
         return read(ctx, "expense", value, item, proof=proof)
 
     def not_deducted(label: str, *why: InputUse) -> Criterion:
@@ -333,6 +338,7 @@ class SnapExpensesFacts(BaseModel):
     heating_or_cooling: HeatingOrCooling | None = None  # None: nobody has asked
     energy_assistance: EnergyAssistance | None = None  # the same
     homeless: bool | None = None  # None: no home address is on record
+    utilities_attested: bool = False  # as in ``SnapExpenseFacts``
     verified_only: bool = False
 
 
@@ -352,7 +358,8 @@ TOTALS = {
     version=1,
     program=Program.SNAP,
     citation=Citation(
-        source="7 CFR 273.9(d), 273.10(d), 273.11(c)(2)(iii); 218-RICR-20-00-1 section 1.5.7",
+        source="7 CFR 273.9(d), 273.10(d), 273.11(c)(2)(iii); 218-RICR-20-00-1 sections 1.5.7, "
+        "1.24.5(B)(1)",
         url=RICR_URL,
     ),
     effective=IN_FORCE,
@@ -410,6 +417,7 @@ def snap_expenses(ctx: RuleContext, facts: SnapExpensesFacts) -> Criterion:
                 payer_share_left_out=prorated and item.paid_by in facts.with_own_income,
                 for_elderly_or_disabled=for_special(item),
                 average_expenses=facts.average_expenses,
+                utilities_attested=facts.utilities_attested,
             ),
         )
         deducted = counts(step, "Not deducted until it is verified")
@@ -422,9 +430,11 @@ def snap_expenses(ctx: RuleContext, facts: SnapExpensesFacts) -> Criterion:
         if kind in bills:
             bills[kind] = bills[kind] or found.value > 0
 
-    def allowed(name: str, label: str, answer: bool | None, fact: Recorded | None) -> bool:
+    def allowed(
+        name: str, label: str, answer: bool | None, fact: Recorded | None, *, proof: bool = True
+    ) -> bool:
         """Ask what brings the allowance. Only a yes is verified (RICR 1.5.7(C)(2)(j))."""
-        used = read(ctx, name, answer, fact or Recorded(), proof=bool(answer))
+        used = read(ctx, name, answer, fact or Recorded(), proof=proof and bool(answer))
         brings = counts(ctx.establish(label, used), "No allowance until it is verified")
         return brings and bool(answer)
 
@@ -432,7 +442,13 @@ def snap_expenses(ctx: RuleContext, facts: SnapExpensesFacts) -> Criterion:
     heated = bills["heating_or_cooling"]
     if not heated and bills["electricity"]:
         billed = heat.billed if heat else None
-        heated = allowed("heating_or_cooling_billed", "Heat or air conditioning", billed, heat)
+        heated = allowed(
+            "heating_or_cooling_billed",
+            "Heat or air conditioning",
+            billed,
+            heat,
+            proof=not facts.utilities_attested,
+        )
     if not heated and whole & special:
         energy = facts.energy_assistance
         received = energy.received if energy else None

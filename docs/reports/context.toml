@@ -56,8 +56,9 @@ built = [
   "Applications by staff and assisters, in English and Spanish (#112, #115), determinations from the stored evidence (#113), and pages that show the result and how it came about (#116)",
   "Approval and denial notices in English and Spanish, written from the stored determination (7 CFR 273.10(g), 273.15; #114). Nothing is sent",
   "DEMO MODE for demonstrations with made-up households (#136). Every figure, rule and text is an unreviewed draft, so no real case is decided until people have reviewed them",
+  "210 golden cases compared with the text of the law, which led to eight corrections of rules and figures (#117, #141). The check was automated and is not a review",
 ]
-next = ["Human review of all SNAP content (#137)", "Recording missing answers and verifying evidence (#124, #125)", "Other notices, mailing, and a record of what was sent (#44, #130, #131)", "Residency, identity, interview, strike and sponsor rules (no issue yet)"]
+next = ["Human review of all SNAP content (#137)", "Recording missing answers and verifying evidence (#124, #125)", "Other notices, mailing, and a record of what was sent (#44, #130, #131)", "Verifying a disqualification before it counts (#142)", "Residency, identity, interview, strike and sponsor rules (no issue yet)"]
 
 [[programs]]
 name = "Aged, blind and disabled Medicaid / long-term care"
@@ -434,3 +435,12 @@ area = "SNAP DEMO MODE: when draft figures may be used, what is labeled, and wha
 # One was not caught at first: giving the notice of a demo once DEMO MODE is off. It has a test now.
 caught = 61
 total = 61
+
+[[mutation]]
+pr = 146
+area = "SNAP corrections D5 to D8: what has to be proved, and when a missing proof holds up a decision (7 CFR 273.2(f)(3)(ii), (f)(4)(iv), 273.6(b)(2)(ii); RICR 1.24.5(B)(1))"
+# Five were not caught at first and have tests now. One of them would have denied a household that
+# proof of a bill and an answer could have helped together. The one left is a default that only
+# tests use.
+caught = 95
+total = 96

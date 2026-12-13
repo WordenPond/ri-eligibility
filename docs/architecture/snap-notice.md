@@ -142,6 +142,8 @@ Once notices are in use, don't edit a version. Add `v2.yaml` with the date it ta
 - **Sending and keeping them** (#44, #130): mailing, the household's address, its language, and
   whether it was ever given a notice. The texts mention an Interim Report form and a reminder to
   apply again. Nothing here sends those.
+- **A bill that makes no difference:** when a household is decided at once without it, the notice
+  doesn't say so (#144).
 - **The USDA nondiscrimination statement** (RICR §1.1.3), and languages other than English and
   Spanish.
 - **The name of a person to contact,** which 273.10(g)(1) asks for if possible.
