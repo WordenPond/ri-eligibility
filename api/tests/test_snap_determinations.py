@@ -649,6 +649,8 @@ def test_what_is_on_record_about_a_person(family: Family) -> None:
         "unfit": False,
         "pregnant": False,
         "weekly_hours": "12.5",
+        "unpaid_hours": "6",
+        "program_hours": "1.5",
         "countable_months": ["2026-09-01"],
         "extension_months": ["2026-10-01"],
     }
@@ -687,6 +689,7 @@ def test_what_is_on_record_about_a_person(family: Family) -> None:
     assert (person.living.arrangement, person.living.pays_reasonable_board) == ("boarder", False)
     assert (person.living.place, person.living.joins_household) == ("home", False)
     assert (person.work.unfit, person.work.weekly_hours) == (False, Decimal("12.5"))
+    assert (person.work.unpaid_hours, person.work.program_hours) == (6, Decimal("1.5"))
     assert person.work.countable_months == [date(2026, 9, 1)]
     assert person.work.extension_months == [date(2026, 10, 1)]
     assert person.work.cares_for_incapacitated is None

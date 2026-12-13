@@ -43,6 +43,7 @@ FACTS: dict[str, str] = {
     "unfit": "Whether they are physically or mentally unfit for work",
     "weekly_work_hours": "How many hours a week they work",
     "weekly_earnings": "How much they earn in a week",
+    "unpaid_work_hours": "How many hours a week they work without pay, or for goods or services",
     "work_program_hours": "How many hours a week they take part in a work program",
     "workfare": "Whether they take part in workfare",
     "complying_with_tanf_work": "Whether they are meeting the RI Works work rules",

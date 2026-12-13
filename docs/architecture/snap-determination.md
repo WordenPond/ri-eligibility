@@ -116,11 +116,12 @@ happens next depends on the two results:
    `facts_to_verify` still lists the rest.
 4. **It would get nothing that way.** The application keeps waiting, whatever was sent.
 
-**Nobody is left out while a question is open.** An answer nobody has given could let a member take
-part without the proof. Say that Ben reported being unfit for work, which isn't verified, and nobody
-has asked in which months he used the three-month time limit. With a month left, he can take part
-anyway. So `leave_out_unverified` gives `unknown` first, with `countable_months_used` in
-`facts_needed`, and before that no `monthly_allotment_without_unverified` is given.
+**Nothing is left out while a question is open** that could make the proof unnecessary. Say that Ben
+reported being unfit for work, which isn't verified, and nobody has asked in which months he used
+the three-month time limit. With a month left, he can take part anyway. So `leave_out_unverified`
+gives `unknown` first, with `countable_months_used` in `facts_needed`, and before that no
+`monthly_allotment_without_unverified` is given. In the same way, a finding of disability is left
+out only once `disability_benefit` is answered: another benefit could show the disability.
 
 The choice is stored in the determination's input, so it can be explained and replayed. It leaves
 out everything that isn't verified at once, so ask for the proof first. Proof that comes later is a
@@ -163,11 +164,11 @@ verified provenance.
 | `immigration_status`, `work_quarters` | `immigration_status` |
 | `qualified_since` | The grant date on `immigration_status`, or `immigration_history` |
 | `earlier_statuses`, `exempt_groups`, `military_connection`, `lawfully_residing_on_august_22_1996` | `immigration_history` |
-| `disability_benefit`, `reported_disabled` | `disability_benefit`; `none` means asked and receives none. Someone from 18 to 59 with Social Security, veterans' benefits or a pension is asked too, since it can be paid for a disability |
+| `disability_benefit`, `reported_disabled` | `disability_benefit`; `none` means asked and receives none. Asked of someone who reported a disability or a doctor's statement, or whose finding is about to be left out. Someone from 18 to 59 with Social Security, veterans' benefits or a pension is asked too, since it can be paid for a disability |
 | `disability_finding`, `receives_ssi` | The `disability` or SSI `income` row, verified |
 | `enrolled_half_time`, `in_school_half_time`, `in_school_or_training_half_time`, `work_study`, `on_the_job_training`, `training_program_placement`, `adequate_child_care` | `student_status` (version 2) |
 | `weekly_work_hours`, `hours_per_week` | Hours on the income or its job, or `snap_work_status.weekly_hours`. To verify them, verify the row they are on |
-| `unfit`, `pregnant`, `indian`, `waived_area`, `workfare`, `work_program_hours`, `complying_with_tanf_work`, `cares_for_incapacitated`, `unemployment_compensation`, `treatment_program`, `countable_months_used`, `worked_80_hours_in_30_days`, `lost_regaining_work` | `snap_work_status`. `pregnancy` counts too. Lost work comes with `extension_months`, an empty list for none |
+| `unfit`, `pregnant`, `indian`, `waived_area`, `workfare`, `unpaid_work_hours`, `work_program_hours`, `complying_with_tanf_work`, `cares_for_incapacitated`, `unemployment_compensation`, `treatment_program`, `countable_months_used`, `worked_80_hours_in_30_days`, `lost_regaining_work` | `snap_work_status`. `pregnancy` counts too. Lost work comes with `extension_months`, an empty list for none |
 | `receives_tanf` | `ri_works_coverage`, for each person. The grant itself is an income of the person it is paid to, which doesn't say whom it covers |
 | `tanf_funded_service`, `migrant_or_seasonal_farmworker`, `destitute_migrant`, `average_expenses` | `snap_household`, about the applicant |
 | `energy_assistance_received` | `energy_assistance`, about the applicant |
@@ -224,6 +225,8 @@ confirm each one.
 | When does an ineligible member have "no income of their own"? | When all they have is the family's RI Works grant, or income that doesn't count. Then neither the grant nor the bills they pay are divided | RICR §1.5.6(A)(1)(a)(2)(BB), (3)(EE) |
 | Do a child's earnings count if the child is in school less than half time? | Yes | RICR §1.5.3(A)(14) asks for half time. 273.9(c)(7) doesn't, and covers GED classes |
 | Must the hours behind other work exemptions be verified? | No, only those that lift the time limit. Pay has to be verified in any case | 273.2(f)(1)(xiv)(A) |
+| Do hours of unpaid work, or work for goods or services, count toward the 20 a week? | Yes, once verified, for the time limit only. Students and work registration go by paid work | 273.24(a)(2)(ii), (iii), RICR §1.11.9(D). The State sets the standard for verifying unpaid work; none was found |
+| Who is responsible for the care of a child? | Their parents in the household or, without one, an adult with parental control, as far as the relationships on record say | 273.5(b)(8) to (10), 273.7(b)(1)(iv) |
 
 ## Limits
 

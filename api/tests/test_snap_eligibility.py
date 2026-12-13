@@ -122,6 +122,7 @@ OUT_OF_MONTHS = {
     "cares_for_incapacitated": False,
     "unemployment_claim": False,
     "other_exemption": False,
+    "unpaid_hours": 0,
     "program_hours": 0,
     "workfare": False,
     "indian": False,
@@ -481,6 +482,7 @@ def test_disability_benefits_show_that_someone_is_unfit_for_work() -> None:
     [
         ({"unfit": True}, "unfit"),
         ({"weekly_hours": 20}, "weekly_work_hours"),
+        ({"unpaid_hours": 20}, "unpaid_work_hours"),
         ({"weekly_hours": 12, "program_hours": 8}, "work_program_hours"),
         ({"workfare": True}, "workfare"),
         ({"worked_80_hours_in_30_days": True}, "worked_80_hours_in_30_days"),
@@ -561,6 +563,15 @@ def test_hours_and_pay_on_record_answer_the_work_rules(
     facts = _case(_person("ana", work=work), income=income)
     trace = _decide(facts, date(2026, 12, 1))
     assert trace.outcome is outcome
+
+
+def test_someone_with_no_job_is_asked_whether_they_work_without_pay() -> None:
+    """That counts too (7 CFR 273.24(a)(2)(ii), (iii)), and no income shows it."""
+    ben = _out(unpaid_hours=None)
+    asked = _decide(_couple(**ben), DECEMBER)
+    assert (asked.outcome, _needed(asked)) == (U, [("unpaid_work_hours", "ben")])
+    ben["work"] |= {"unpaid_hours": 20} | VERIFIED
+    assert _value(_decide(_couple(**ben), DECEMBER), "ineligible_members") == {}
 
 
 def test_pay_is_asked_for_when_what_is_on_record_does_not_give_it() -> None:
@@ -1204,6 +1215,7 @@ RESULTS = {
         (_out(unfit=True) | {"pregnant": None}, ["pregnant"]),
         (_out(unfit=True, countable_months=None), ["countable_months_used"]),
         (_out(weekly_hours=25, program_hours=None), ["work_program_hours"]),
+        (_out(weekly_hours=25, unpaid_hours=None), ["unpaid_work_hours"]),
         (_out(weekly_hours=25, workfare=None), ["workfare"]),
         (
             WORKS | {"status": RESIDENT, "conditions": {"military_connection": True}},
@@ -1213,6 +1225,9 @@ RESULTS = {
             OUT | {"pregnant": None, "benefits": [{"benefit": "railroad_disability"}]},
             ["pregnant"],
         ),
+        (_out(unfit=None) | {"benefits": [{"benefit": "railroad_disability"}]}, ["unfit"]),
+        # Another benefit could show the disability.
+        (OUT | {"findings": [{"determined_by": "ssa"}]}, ["disability_benefit"]),
     ],
 )
 def test_nobody_is_left_out_while_an_open_question_could_let_them_take_part(
@@ -1279,6 +1294,58 @@ def test_a_disability_counts_once_it_is_verified_whatever_else_is_not(
     unproved = {("expense", "ana"): bill, ("disability_benefit", "ana"): benefit}
     to_verify = {fact for fact, status in unproved.items() if status == "unverified"}
     assert set(_to_verify(goes_on)) == set(_to_verify(waits)) == to_verify
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        _out(unfit=True) | {"findings": [{"determined_by": "self_reported"}]},
+        _out(unfit=True) | {"findings": [{"determined_by": "ssa"}]},
+        OUT | {"findings": [{"determined_by": "ssa", "verification": "discrepant"}]},
+        OUT | {"findings": [{"determined_by": "veterans_affairs", "va_rating_percent": 100}]},
+    ],
+)
+def test_a_disability_is_left_out_only_once_they_were_asked_which_benefits_they_receive(
+    said: Raw,
+) -> None:
+    facts = _couple(**said) | {"leave_out_unverified": True}
+    ben = facts["people"][1]
+    asked = _decide(facts, DECEMBER)
+    assert (asked.outcome, _needed(asked)) == (U, [("disability_benefit", "ben")])
+    ben["benefits"] = [{"benefit": "none"}]
+    left_out = _decide(facts, DECEMBER)
+    assert (left_out.outcome, _needed(left_out)) == (P, [])
+    assert _value(left_out, "ineligible_members") == {"ben": ["SNAP-NOT-VERIFIED"]}
+    ben["benefits"] = [{"benefit": "social_security_disability"} | VERIFIED]
+    shown = _decide(facts, DECEMBER)
+    assert (shown.outcome, _value(shown, "ineligible_members")) == (P, {})
+
+
+def test_a_disability_that_changes_nothing_is_neither_proved_nor_asked_about() -> None:
+    november = date(2026, 11, 2)
+    facts = _case(
+        _person("ana", findings=[{"determined_by": "ssa"}]),
+        income=[_income("ana", "wages", 1600)],
+        circumstances=SERVICE["no"],
+        energy_assistance={"received": False},
+    )
+    for trace in _both_ways(facts, november):
+        assert (trace.outcome, _needed(trace), _to_verify(trace)) == (P, [], [])
+    # With it, shelter costs count without a limit.
+    waits, goes_on = _both_ways(facts | {"expenses": [_rent(1800)]}, november)
+    for trace in (waits, goes_on):
+        assert _to_verify(trace) == [("disability_finding", "ana")]
+    assert (waits.outcome, _needed(waits)) == (W, [])
+    assert (goes_on.outcome, _needed(goes_on)) == (U, [("disability_benefit", "ana")])
+
+
+def test_nobody_is_asked_which_benefits_they_receive_when_it_is_ssi() -> None:
+    """It is an income, which has to be verified whatever is left out."""
+    facts = _couple(**OUT)
+    facts["income"].append(_income("ben", "ssi", 500, verification="unverified"))
+    for trace in _both_ways(facts):
+        assert (trace.outcome, _needed(trace)) == (W, [])
+        assert ("income", "ben") in _to_verify(trace)
 
 
 def test_unfitness_shown_by_itself_does_not_wait_for_the_disability() -> None:
@@ -1424,6 +1491,7 @@ answers_on_work = st.fixed_dictionaries(
         "unemployment_claim": st.booleans(),
         "other_exemption": st.booleans(),
         "weekly_hours": st.sampled_from([0, 12, 25]),
+        "unpaid_hours": st.sampled_from([0, 10]),
         "program_hours": st.sampled_from([0, 10]),
         "workfare": st.booleans(),
         "indian": st.booleans(),
@@ -1442,6 +1510,7 @@ few = st.dictionaries(
 hours = st.fixed_dictionaries(
     {
         "weekly_hours": st.sampled_from([0, 12, 25]),
+        "unpaid_hours": st.sampled_from([None, 0, 8]),
         "program_hours": st.sampled_from([None, 0, 10, 25]),
         "countable_months": st.sampled_from([None, OUT_OF_MONTHS["countable_months"]]),
         "verification": verifications,
@@ -1650,7 +1719,7 @@ IN_FAVOR: dict[str, Raw] = {
         **dict.fromkeys(("unemployment_claim", "other_exemption", "workfare", "indian"), True),
         **dict.fromkeys(("waived_area", "worked_80_hours_in_30_days"), True),
         "lost_regaining_work": True,
-        "weekly_hours": 30,
+        "unpaid_hours": 30,
         "program_hours": 30,
         "countable_months": [],
     },
@@ -1673,23 +1742,44 @@ def _say_yes(person: Raw) -> None:
     for name, answer in (("ssn", "provided"), ("disqualifications", []), ("pregnant", True)):
         if person[name] is None:
             person[name] = answer
+    if person.get("findings") and not person.get("benefits"):
+        person["benefits"] = [{"benefit": "social_security_disability"} | VERIFIED]
 
 
-@settings(max_examples=600)
-@given(_people("ben"), st.booleans())
-def test_nobody_is_kept_out_while_an_answer_could_let_them_take_part(
-    ben: Raw, left_out: bool
-) -> None:
+# With these, it makes a difference whether Ben is disabled.
+DEAR = [_rent(1800), _rent(135, type="medical", for_person="ben", **VERIFIED)]
+bills = st.sampled_from([DEAR, []])
+
+
+def _all_but(ben: Raw, bills: list[Raw], left_out: bool = False) -> Raw:
     """With everything else settled, so that it is Ben's answers that decide it."""
     settled = {
         name: _person("ben")[name] for name in ("birth_date", "living_arrangement", "living")
     }
-    facts = _couple() | {"leave_out_unverified": left_out}
+    facts = _couple() | {
+        "income": [_income("ana", "wages", 1600, hours_per_week=30)],
+        "expenses": bills,
+        "leave_out_unverified": left_out,
+    }
     facts["people"][1] = ben | settled
-    if _value(_decide(facts, DECEMBER), "ineligible_members"):
-        _say_yes(facts["people"][1])
-        told = _decide(facts, DECEMBER)
+    return facts
+
+
+@settings(max_examples=600)
+@given(_people("ben"), bills, st.booleans())
+def test_no_answer_in_their_favor_would_have_changed_a_decision(
+    ben: Raw, bills: list[Raw], left_out: bool
+) -> None:
+    facts = _all_but(ben, bills, left_out)
+    before = _decide(facts, DECEMBER)
+    _say_yes(facts["people"][1])
+    told = _decide(facts, DECEMBER)
+    if _value(before, "ineligible_members"):
         assert list(_value(told, "ineligible_members")) == ["ben"]
+    if before.outcome is P:
+        assert told.outcome is P
+        for name in ("ineligible_members", "monthly_allotment", "certification_end"):
+            assert _value(told, name) == _value(before, name), name
 
 
 def _without(facts: Raw, draw: Callable[[st.SearchStrategy[Any]], Any]) -> Raw:
@@ -1722,7 +1812,7 @@ def _answer(facts: Raw, fact: str, person: str | None, fact_id: str | None, say:
     """Record an answer to one of the questions, as a worker would."""
     who = next((p for p in facts["people"] if p["id"] == person), facts["people"][0])
     items = facts["income"] + facts["expenses"] + facts["resources"]
-    item = next((i for i in items if i["fact_id"] == fact_id), {})
+    item = next((i for i in items if fact_id and i.get("fact_id") == fact_id), {})
     living = who["living"] or {"arrangement": "none"}
     work, school = who["work"] or {}, who["enrollment"]
     answers: dict[str, Callable[[], None]] = {
@@ -1740,11 +1830,14 @@ def _answer(facts: Raw, fact: str, person: str | None, fact_id: str | None, say:
         ),
         "pregnant": lambda: who.update(pregnant=say),
         "weekly_work_hours": lambda: work.update(weekly_hours=30 if say else 0),
+        "unpaid_work_hours": lambda: work.update(unpaid_hours=20 if say else 0),
         "work_program_hours": lambda: work.update(program_hours=0),
         "complying_with_tanf_work": lambda: work.update(complying_with_ri_works=say),
         "unemployment_compensation": lambda: work.update(unemployment_claim=say),
         "treatment_program": lambda: work.update(other_exemption=say),
-        "countable_months_used": lambda: work.update(countable_months=[]),
+        "countable_months_used": lambda: work.update(
+            countable_months=[] if say else OUT_OF_MONTHS["countable_months"]
+        ),
         "business_expenses": lambda: item.update(business_expenses=10),
         "hours_per_week": lambda: item.update(hours_per_week=25),
         "monthly_amount": lambda: item.update(frequency="monthly"),
@@ -1822,6 +1915,22 @@ def _settle(
         if trace.outcome is W:
             _verify_everything(facts)
     raise AssertionError(f"still open: {_value(trace, 'facts_needed')}")
+
+
+@settings(max_examples=600)
+@given(_people("ben"), bills)
+def test_only_what_makes_a_difference_holds_up_a_decision(ben: Raw, bills: list[Raw]) -> None:
+    waits = _decide(_all_but(ben, bills), DECEMBER)
+    if waits.outcome is W:
+        facts = _all_but(ben, bills, left_out=True)
+        without = _decide(facts, DECEMBER)
+        while without.outcome is U:  # nothing else helps him either
+            for open_fact in _value(without, "facts_needed"):
+                _answer(facts, open_fact["fact"], open_fact["person"], open_fact["fact_id"], False)
+            without = _decide(facts, DECEMBER)
+        assert without.outcome is P
+        result = ("member_roles", "monthly_allotment", "members_until", "certification_end")
+        assert [_value(waits, name) for name in result] != [_value(without, n) for n in result]
 
 
 @settings(max_examples=300)

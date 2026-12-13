@@ -176,7 +176,7 @@ RICR §1.4.2.
 The rule follows 7 CFR 273.5 and RICR §1.4.13. Anyone enrolled at least half time in higher
 education must meet one of these exemptions:
 - under 18, or 50 or older;
-- unfit to work;
+- unfit to work, which receiving disability benefits shows;
 - receiving RI Works;
 - 20 paid hours of work a week (and, if self-employed, earnings of at least 20 × the $7.25
   federal minimum wage);
@@ -243,7 +243,7 @@ The rule follows 7 U.S.C. 2015(d), 7 CFR 273.7(b)(1) and RICR §1.11.1. Everyone
 work (`work_registrant: true`) unless exempt:
 - under 16, or 60 or older;
 - 16 or 17 and not the head of household;
-- unfit to work;
+- unfit to work, which receiving disability benefits shows;
 - an SSI and SNAP joint applicant;
 - one of the 2015(d)(2) exemptions, grouped as **"Exempt under 7 U.S.C. 2015(d)(2)"**:
   - complying with RI Works or unemployment-compensation work rules;
@@ -264,7 +264,7 @@ fixed 36-month clock. The clock runs from 2026-09-01 to 2029-08-31 (RI DHS notic
 
 **Exceptions:**
 - under 18 or 65 or older;
-- unfit to work;
+- unfit to work, which receiving disability benefits shows (273.24(c)(2)(i));
 - a household member under 14;
 - pregnant;
 - Indian, Urban Indian or California Indian;
@@ -276,7 +276,8 @@ limit**: the statute excepts only the (d)(2) exemptions, and the age limit is in
 
 **Other ways to stay eligible:**
 - **The work requirement:** 20 hours a week of work, work program or a combination
-  (273.24(a)(1)(iii)), or workfare.
+  (273.24(a)(1)(iii)), or workfare. Unpaid work and work for goods or services count
+  (273.24(a)(2), RICR §1.11.9(D)).
 - **Regaining eligibility:** 80 hours in 30 days, with no limit on how often (273.24(d)(3)).
 - **The extension:** up to three more months, once, after losing the work that regained
   eligibility.

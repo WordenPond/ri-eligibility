@@ -214,8 +214,10 @@ class SnapWorkStatusV1(BaseModel):
     # Receives unemployment benefits, or applied and is meeting their work rules.
     unemployment_claim: bool | None = classified(DataClass.PII, default=None)
     other_exemption: bool | None = classified(DataClass.PHI, default=None)
-    # Paid hours, and hours in a work program: weekly averages over the month.
+    # Weekly averages over the month: hours of paid work, of unpaid work or work for goods or
+    # services (7 CFR 273.24(a)(2)(ii), (iii)), and in a work program.
     weekly_hours: Decimal | None = classified(DataClass.PII, default=None, ge=0, le=168)
+    unpaid_hours: Decimal | None = classified(DataClass.PII, default=None, ge=0, le=168)
     program_hours: Decimal | None = classified(DataClass.PII, default=None, ge=0, le=168)
     workfare: bool | None = classified(DataClass.PII, default=None)
     indian: bool | None = classified(DataClass.PII, default=None)

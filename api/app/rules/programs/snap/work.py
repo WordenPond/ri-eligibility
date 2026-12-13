@@ -25,6 +25,7 @@ from app.rules.programs.magi.household import Ref
 
 TIME_LIMIT = "SNAP-ABAWD-TIME-LIMIT"
 STATUTORY = "Exempt under 7 U.S.C. 2015(d)(2)"
+SHOWN_UNFIT = "Unfit, as disability benefits show"
 
 
 class SnapWorkFacts(BaseModel):
@@ -38,6 +39,7 @@ class SnapWorkFacts(BaseModel):
     # School, training or eligible student
     in_school_or_training_half_time: bool | None = False
     unfit: bool | None = False  # physically or mentally unfit for employment
+    disabled: bool | None = False  # receives benefits for a disability (``snap.disability``)
     complying_with_tanf_work: bool | None = False  # RI Works employment plan
     # Ages of the dependents in this person's care
     responsible_for_child_ages: list[int] | None = Field(default_factory=list)
@@ -53,6 +55,8 @@ class SnapWorkFacts(BaseModel):
     pregnant: bool | None = False
     indian: bool | None = False  # Indian, Urban Indian or California Indian (IHCIA)
     waived_area: bool | None = False  # lives where the time limit is waived
+    # Work without pay, or for goods or services: it counts for the time limit only
+    unpaid_work_hours: Decimal | None = Field(default=Decimal(0), ge=0)
     # WIOA, Trade Act, E&T
     work_program_hours: Decimal | None = Field(default=Decimal(0), ge=0)
     workfare: bool | None = False  # complying with workfare or E&T work experience
@@ -164,6 +168,7 @@ def snap_work_registration(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
             label="Under 16, 60 or older, or 16 or 17 and not the head or in school",
         ),
         flag("unfit", facts.unfit, "Physically or mentally unfit"),
+        flag("disabled", facts.disabled, SHOWN_UNFIT),
         flag(
             "ssi_joint_applicant", facts.ssi_joint_applicant, "Applying for SSI and SNAP together"
         ),
@@ -194,8 +199,8 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
     """SNAP time limit for able-bodied adults without dependents
 
     A person 18 through 64 can get SNAP for only three months in Rhode Island's 36-month period
-    unless they work, or take part in a work program, 20 hours a week. Those hours have to be
-    verified, and so does being unfit to work. The limit does not apply
+    unless they work, for pay or not, or take part in a work program, 20 hours a week. Those
+    hours have to be verified, and so does being unfit to work. The limit does not apply
     to someone unfit to work, pregnant, living with a household member under 14, an Indian,
     living in a waived area, or exempt from work registration. Working 80 hours in 30 days
     regains eligibility; losing that work allows up to three more months once.
@@ -233,6 +238,7 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
             label="Under 18 or 65 or older",
         ),
         flag("unfit", facts.unfit, "Physically or mentally unfit"),
+        flag("disabled", facts.disabled, SHOWN_UNFIT),  # 273.24(c)(2)(i)
         ctx.is_true(
             ctx.derive(
                 "household_member_under_14",
@@ -248,10 +254,12 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
         # joint applicant exempts from work registration but not from the time limit.
         statutory,
     )
-    # Any combination of work and a work program (273.24(a)(1)(iii)), or workfare alone. Hours
-    # have to be verified (273.2(f)(1)(xiv)(A)), so verified ones are used when they are enough.
+    # Any combination of work, paid or not, and a work program (273.24(a)(1)(iii), (2)), or
+    # workfare alone. Hours have to be verified (273.2(f)(1)(xiv)(A)), so verified ones are used
+    # when they are enough.
     worked = {
         "weekly_work_hours": facts.weekly_work_hours,
+        "unpaid_work_hours": facts.unpaid_work_hours,
         "work_program_hours": facts.work_program_hours,
     }
     unverified = {name for name, record in facts.evidence.items() if not record.accepted}

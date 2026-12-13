@@ -9,7 +9,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from app.golden import repository_parameters
-from app.rules import EvaluationDates, Evaluator, Outcome, facts_needed
+from app.rules import EvaluationDates, Evaluator, Outcome, facts_needed, facts_to_verify
 from app.rules.programs.snap.work import (
     SnapWorkFacts,
     snap_abawd_time_limit,
@@ -55,12 +55,14 @@ def _outcomes(trace: Any) -> dict[str, Outcome]:
         ({"age": 18}, True),
         ({"age": 59}, True),
         ({"unfit": True}, False),
+        ({"disabled": True}, False),
         ({"complying_with_tanf_work": True}, False),
         ({"responsible_for_child_ages": [6]}, True),
         ({"cares_for_incapacitated": True}, False),
         ({"treatment_program": True}, False),
         ({"weekly_work_hours": 30}, False),
         ({"weekly_work_hours": 29, "weekly_earnings": "217.49"}, True),
+        ({"unpaid_work_hours": 40}, True),  # only pay for work exempts
         ({"in_school_or_training_half_time": True}, False),
         ({"ssi_joint_applicant": True}, False),
     ],
@@ -76,6 +78,7 @@ def test_work_registration(kw: dict[str, Any], registrant: bool) -> None:
     [
         ({"age": 17}, "Under 18 or 65 or older"),
         ({"unfit": True}, "Physically or mentally unfit"),
+        ({"disabled": True}, "Unfit, as disability benefits show"),
         ({"pregnant": True}, "Pregnant"),
         ({"indian": True}, "Indian, Urban Indian or California Indian"),
         ({"waived_area": True}, "Lives in a waived area"),
@@ -174,6 +177,7 @@ def test_eighteen_is_subject_and_meeting_the_requirement_never_counts() -> None:
 NOT_ASKED: dict[str, Any] = {
     "in_school_or_training_half_time": None,
     "unfit": None,
+    "disabled": None,
     "complying_with_tanf_work": None,
     "responsible_for_child_ages": None,
     "cares_for_incapacitated": None,
@@ -185,6 +189,7 @@ NOT_ASKED: dict[str, Any] = {
     "pregnant": None,
     "indian": None,
     "waived_area": None,
+    "unpaid_work_hours": None,
     "work_program_hours": None,
     "workfare": None,
     "countable_months": None,
@@ -225,10 +230,12 @@ def test_from_the_fourth_month_of_the_clock_the_answers_are_needed() -> None:
     [
         {"countable_months": USED[:2]},
         {"unfit": True},
+        {"disabled": True},
         {"age": 65},
         {"household_member_ages": [13]},
         {"weekly_work_hours": 20},
         {"weekly_earnings": "217.50"},  # minimum wage for 30 hours: exempt from registration
+        {"unpaid_work_hours": 20},
         {"work_program_hours": 20},
         {"workfare": True},
         {"responsible_for_child_ages": [5]},
@@ -240,9 +247,41 @@ def test_one_known_way_past_the_limit_is_enough(known: dict[str, Any]) -> None:
 
 
 def test_hours_short_of_the_requirement_still_leave_the_rest_to_ask() -> None:
-    trace = _limit(DEC, **{**NOT_ASKED, "weekly_work_hours": 12})
+    trace = _limit(DEC, **{**NOT_ASKED, "weekly_work_hours": 19})
     needed = {f.fact for f in facts_needed(trace)}
-    assert "work_program_hours" in needed and "weekly_work_hours" not in needed
+    assert {"unpaid_work_hours", "work_program_hours", "workfare"} <= needed
+    assert "weekly_work_hours" not in needed
+
+
+KINDS = ("weekly_work_hours", "unpaid_work_hours", "work_program_hours")
+
+
+@pytest.mark.parametrize(
+    ("hours", "shown", "outcome", "to_verify"),
+    [
+        # Verified ones are used when they are enough.
+        ((20, 0, 20), ("unverified", "verified", "verified"), Outcome.PASS, []),
+        ((12, 8, 8), ("verified", "unverified", "verified"), Outcome.PASS, []),
+        ((20, 0, 5), ("verified", "verified", "discrepant"), Outcome.PASS, []),
+        ((12, 8, 0), ("verified", "unverified", "verified"), None, ["unpaid_work_hours"]),
+        ((7, 7, 6), ("verified", "verified", "unverified"), None, ["work_program_hours"]),
+        # Too few, whatever is verified. A contradicted number could turn out to be higher.
+        ((7, 7, 5), ("unverified", "unverified", "unverified"), Outcome.FAIL, []),
+        ((7, 7, 5), ("discrepant", "verified", "verified"), None, ["weekly_work_hours"]),
+    ],
+)
+def test_hours_of_every_kind_add_up_to_the_twenty(
+    hours: tuple[int, ...], shown: tuple[str, ...], outcome: Outcome | None, to_verify: list[str]
+) -> None:
+    """7 CFR 273.24(a)(1)(iii), (2)(iv); 273.2(f)(1)(xiv)(A)."""
+    records = {
+        kind: {"source": "document", "verification": status}
+        for kind, status in zip(KINDS, shown, strict=True)
+    }
+    worked = dict(zip(KINDS, hours, strict=True))
+    trace = _limit(countable_months=USED, evidence=records, **worked)
+    assert trace.outcome is (outcome or Outcome.PENDING_VERIFICATION)
+    assert [f.fact for f in facts_to_verify(trace)] == to_verify
 
 
 def test_whether_a_month_counts() -> None:

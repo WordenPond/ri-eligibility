@@ -305,7 +305,7 @@ cases:
       people:
         - <<: *ana
           pregnant: false
-          work: {unfit: false, complying_with_ri_works: false, cares_for_incapacitated: false, unemployment_claim: false, other_exemption: false, program_hours: 0, workfare: false, indian: false, waived_area: false, worked_80_hours_in_30_days: false, lost_regaining_work: false, countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+          work: {unfit: false, complying_with_ri_works: false, cares_for_incapacitated: false, unemployment_claim: false, other_exemption: false, unpaid_hours: 0, program_hours: 0, workfare: false, indian: false, waived_area: false, worked_80_hours_in_30_days: false, lost_regaining_work: false, countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
       income: []
     expect:
       outcome: fail
@@ -614,6 +614,7 @@ cases:
             fact_id: 00000000-0000-4000-8000-000000000004
             program_hours: 25
             weekly_hours: 0
+            unpaid_hours: 0
             workfare: false
             unfit: false
             complying_with_ri_works: false
@@ -692,4 +693,38 @@ cases:
       people: [{<<: *ana, birth_date: 1981-04-04, benefits: [{benefit: none}]}]
     expect: {outcome: fail, reason_codes: [SNAP-GROSS-OVER]}
     source: *disabled_member
+    provenance: llm-draft
+
+  - name: A veteran's rating that is not verified is not left out before anyone asks what their Social Security is for
+    dates: *november
+    input: &unproved_rating
+      <<: *on_social_security
+      people:
+        - &veteran
+          <<: *ana
+          birth_date: 1981-04-04
+          findings: [{determined_by: veterans_affairs, va_rating_percent: 100, verification: unverified, fact_id: 00000000-0000-4000-8000-000000000006}]
+      income: [{person: ana, type: social_security, amount: 1200, frequency: monthly, verification: verified, fact_id: 00000000-0000-4000-8000-000000000005}]
+      leave_out_unverified: true
+    expect:
+      outcome: unknown
+      values:
+        facts_needed: [{fact: disability_benefit, person: ana, fact_id: 00000000-0000-4000-8000-000000000006}]
+        facts_to_verify: [{fact: disability_finding, person: ana, fact_id: 00000000-0000-4000-8000-000000000006}]
+        monthly_allotment_if_verified: 283   # 1,200 - 217 = 983; 1,400 - 491.50 = 909; 306 - 23
+    source: &disability_verified {kind: regulation, reference: "7 CFR 273.2(f)(1)(viii), 273.9(d)(6)(ii); 218-RICR-20-00-1 section 1.6.7(F)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Once it is known not to be for a disability, the limit on shelter costs applies until the rating is verified
+    dates: *november
+    input:
+      <<: *unproved_rating
+      people: [{<<: *veteran, benefits: [{benefit: none}]}]
+    expect:
+      outcome: pass
+      values:
+        facts_to_verify: [{fact: disability_finding, person: ana, fact_id: 00000000-0000-4000-8000-000000000006}]
+        monthly_allotment: 241               # at most 769 of 909: 983 - 769 = 214; 306 - 65
+        monthly_allotment_if_verified: 283
+    source: *disability_verified
     provenance: llm-draft

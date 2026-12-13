@@ -27,6 +27,7 @@ from app.rules import (
     rule,
 )
 from app.rules.programs.magi.household import Ref
+from app.rules.programs.snap.work import SHOWN_UNFIT
 
 STATUS_INELIGIBLE = "SNAP-STATUS-INELIGIBLE"
 LPR_CONDITION = "SNAP-LPR-NO-CONDITION"
@@ -237,6 +238,8 @@ class SnapStudentFacts(BaseModel):
     enrolled_half_time: bool | None
     full_time: bool | None = False
     unfit: bool | None = False  # physically or mentally unfit
+    # Receives benefits for a disability (``snap.disability``), which show it (273.2(f)(1)(xi)).
+    disabled: bool | None = False
     receives_tanf: bool | None = False  # RI Works
     # Paid work, averaged over a month.
     weekly_work_hours: Decimal | None = Field(default=Decimal(0), ge=0)
@@ -299,6 +302,8 @@ def snap_student(ctx: RuleContext, facts: SnapStudentFacts) -> Criterion:
             settled = [exempt_by_age()]
             if facts.unfit:
                 settled.append(flag("unfit", facts.unfit, "Physically or mentally unfit"))
+            if facts.disabled:
+                settled.append(flag("disabled", facts.disabled, SHOWN_UNFIT))
             if facts.receives_tanf:
                 settled.append(flag("receives_tanf", facts.receives_tanf, "Receives RI Works"))
             if any(c.outcome is Outcome.PASS for c in settled):
@@ -330,6 +335,7 @@ def snap_student(ctx: RuleContext, facts: SnapStudentFacts) -> Criterion:
         "Meets a student exemption",
         exempt_by_age(),
         flag("unfit", facts.unfit, "Physically or mentally unfit"),
+        flag("disabled", facts.disabled, SHOWN_UNFIT),
         flag("receives_tanf", facts.receives_tanf, "Receives RI Works"),
         ctx.is_true(
             ctx.derive("works_20_hours", works, hours, earnings, self_employed),

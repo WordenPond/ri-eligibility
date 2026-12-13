@@ -140,6 +140,7 @@ def test_student_exemptions_one_by_one() -> None:
     assert _student().outcome is Outcome.FAIL
     for flag, label in [
         ("unfit", "Physically or mentally unfit"),
+        ("disabled", "Unfit, as disability benefits show"),
         ("receives_tanf", "Receives RI Works"),
         ("work_study", "In work study"),
         ("on_the_job_training", "In on-the-job training"),
@@ -311,7 +312,13 @@ def test_a_known_earlier_status_that_does_not_exempt_leaves_the_groups_to_ask() 
 
 @pytest.mark.parametrize(
     "known",
-    [{"age": 17}, {"age": 50}, {"age": 22, "unfit": True}, {"age": 22, "receives_tanf": True}],
+    [
+        {"age": 17},
+        {"age": 50},
+        {"age": 22, "unfit": True},
+        {"age": 22, "disabled": True},
+        {"age": 22, "receives_tanf": True},
+    ],
 )
 def test_enrollment_is_not_asked_of_people_the_student_rule_cannot_touch(
     known: dict[str, Any],
@@ -324,6 +331,7 @@ def test_only_enrollment_is_asked_until_it_is_known() -> None:
     unasked: dict[str, Any] = {
         "full_time": None,
         "unfit": None,
+        "disabled": None,
         "receives_tanf": None,
         "weekly_work_hours": None,
         "weekly_earnings": None,
