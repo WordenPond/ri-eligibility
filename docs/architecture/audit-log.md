@@ -28,7 +28,8 @@ What triggers an event:
   and `reveal_policy_number`. Key rotation decrypts internally and is recorded as the update
   it is.
 - **Every response carrying personal data.** Routes must call
-  `AuditLog.record_disclosure(session, rows, fields)`; there are no such routes yet.
+  `AuditLog.record_disclosure(session, rows, fields)`, as
+  [snap-application.md](snap-application.md) does.
   Internal reads used for validation are not disclosures and are not recorded.
 
 `AuditLog.access_history(person_id)` answers "who accessed my record" (accounting of
