@@ -478,8 +478,9 @@ def test_open_ended_segments_and_refusals(
     failed = _determine(service, person, "5000")
     with pytest.raises(DeterminationError, match="only a determination that passed"):
         service.grant(failed, JAN)
-    with pytest.raises(DeterminationError, match="must end after it starts"):
-        service.grant(first, APR, JAN)
+    for end in (JAN, APR):
+        with pytest.raises(DeterminationError, match="must end after it starts"):
+            service.grant(first, APR, end)
     # The database itself refuses overlapping current segments.
     with pytest.raises(DBAPIError, match="ex_eligibility_segment_no_overlap"):
         owner_session.execute(

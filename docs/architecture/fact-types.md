@@ -33,6 +33,28 @@ Registration fails at import time unless all of the following hold:
 
 `FactValidationError` messages give only the field path and the rule that failed. **They never include the submitted value**, because it may be PII.
 
+## Facts SNAP needs (#113)
+
+What the application form does not ask and no table holds. [snap-determination.md](snap-determination.md)
+says which open fact each one answers.
+
+| Code | Holds | About |
+|---|---|---|
+| `student_status` (version 2) | Enrollment, level, work-study, training, child care | Each person |
+| `immigration_history` | A permanent resident's earlier statuses and the conditions for SNAP | Each person |
+| `ssn_status` | Why there is no Social Security number on record. Never a number | Each person |
+| `disability_benefit` | A benefit or finding that makes someone disabled for SNAP | Each person |
+| `snap_living_situation` | Boarder, roomer, foster child and so on, and the kind of place | Each person |
+| `snap_disqualification` | The result of checking the disqualification records | Each person |
+| `snap_work_status` | Answers for work registration and the time limit | Each person |
+| `energy_assistance` | Whether the household received energy assistance | The applicant |
+| `snap_household` | Answers about the household as a whole | The applicant |
+
+- **Unanswered is not "no".** A field nobody has answered is left out or null. An empty list, or
+  `none`, means the person was asked and it doesn't apply.
+- **Sensitive details are never asked for.** `exempt_facility` and `other_exemption` cover treatment
+  programs and shelters without saying which.
+
 ## When to use a typed table instead
 
 Promote a fact type to its own table if any of these apply:

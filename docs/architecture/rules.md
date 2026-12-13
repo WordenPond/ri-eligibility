@@ -58,8 +58,9 @@ A rule declares its reason codes and their meanings. Using an undeclared code is
 so is giving one code two meanings across rules.
 
 - **Where they appear:** only on decided pass or fail nodes. A pending result gives none.
-- **`reason_codes()`:** returns the codes of the nodes that agree with the overall outcome, so a
-  failed alternative never explains a pass.
+- **`reason_codes()`:** returns the codes of the steps that led to the overall outcome. A step
+  that failed inside one that passed anyway is left out, so a failed alternative never explains
+  a result.
 - **Notices:** they are built from these codes (Phase 6).
 
 ## The explanation trace
@@ -81,7 +82,25 @@ form. #23 persists it with:
 
 Together these let a determination be replayed exactly.
 
-No program rules exist yet. They arrive with their phases, starting with MAGI (#28).
+## Open facts
+
+`facts_needed(trace)` and `facts_to_verify(trace)` list what keeps a rule from deciding (#113).
+Each is a fact name, the person it is about, and the evidence row when there is one.
+
+- **Only what could change the result.** Steps that are already decided are not followed. Where a
+  value is worked out from others, the open ones among those are listed instead.
+- **Who it is about:** a rule about one person records them as the input `person`. An input about
+  one of several people is named `name[person]`, and one about an item in a list `name[0]`.
+- **Unanswered is `None`,** never a default. Write a rule so that one known answer that settles a
+  step is enough, whatever else is missing.
+
+## Steps that rest on others, or stand beside them
+
+- **`ctx.resting_on(label, basis, *steps)`:** steps worked out from what `basis` established.
+  While part of the basis is unknown or unverified they used an assumption in its place, so they
+  are shown but decide nothing: the result is unknown or pending, like the basis.
+- **`ctx.alongside(label, *steps)`:** steps shown beside a decision they don't affect, such as the
+  screening for expedited service.
 
 ## Establishing values
 

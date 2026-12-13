@@ -13,6 +13,7 @@ records can be scoped to a person's own household.
 |---|---|---|
 | `POST /v1/snap/applications` | `person:write` | `201 {application_id, people: [{ref, person_id}]}` |
 | `GET /v1/snap/applications/{application_id}` | `person:read` | The application as recorded; 404 if unknown |
+| `POST /v1/snap/applications/{application_id}/determine` | `determination:create` | The decision: [snap-determination.md](snap-determination.md) |
 
 The request names people by a `ref` the client chooses; the server assigns the person ids.
 
@@ -94,7 +95,7 @@ is valid by itself. Their types:
   read, not change, both; `application_person` is immutable even for the owner.
 - **As recorded:** all facts share one recorded time, the application's `created_at`. `GET` reads
   the evidence as known then, so later corrections never alter what was filed. A determination
-  should read the evidence as known when *it* runs.
+  reads the evidence as known when *it* runs.
 - **New people every time.** Without identifiers nobody can be matched, so filing twice creates two
   sets of people. Duplicates are resolved with `PersonService.merge`.
 

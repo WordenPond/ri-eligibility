@@ -599,19 +599,22 @@ def test_a_tanf_funded_service_is_asked_about_only_if_it_would_help(
 
 
 @pytest.mark.parametrize(
-    ("who", "kind", "helps"),
+    ("who", "kinds", "helps"),
     [
-        ("ana", "intentional_program_violation", False),
-        ("ben", "intentional_program_violation", False),
-        ("ana", "work_requirement", False),  # the head of household
-        ("ben", "work_requirement", True),
-        ("ben", "fleeing_felon", True),
+        ("ana", ["intentional_program_violation"], False),
+        ("ben", ["intentional_program_violation"], False),
+        ("ben", ["fleeing_felon"], False),
+        ("ben", ["felony_not_in_compliance"], False),
+        ("ana", ["work_requirement"], False),  # the head of household
+        ("ben", ["work_requirement"], True),
+        ("ben", ["work_requirement", "fleeing_felon"], False),  # whichever comes first
     ],
 )
 def test_which_disqualifications_end_categorical_eligibility(
-    who: str, kind: str, helps: bool
+    who: str, kinds: list[str], helps: bool
 ) -> None:
-    people = [_person(p, disqualifications=[kind] if p == who else []) for p in ("ana", "ben")]
+    """7 CFR 273.2(j)(2)(vii)(A), (C), (D). RICR 1.5.1(G) leaves out the felonies."""
+    people = [_person(p, disqualifications=kinds if p == who else []) for p in ("ana", "ben")]
     facts = _case(
         *people,
         relationships=[{"kind": "spouse", "a": "ana", "b": "ben"}],

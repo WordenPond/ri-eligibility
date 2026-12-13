@@ -34,14 +34,16 @@ people in the applicant's home:
    - Whether board is "reasonable" (compared with the maximum allotment) is an input until the
      allotment rules exist (#34).
 5. **Not eligible at all:** residents of an institution that provides most meals, or of a
-   commercial boarding house (`SNAP-HH-RESIDENCE`).
+   commercial boarding house (`SNAP-HH-RESIDENCE`). Someone who shares the applicant's home on
+   paper but lives in an institution is in nobody's household, and their income does not count
+   ((b)(7)(vi), RICR §1.2.8(A)).
 
 **Ineligible members** stay in the household for budgeting but not in its size. Each gets a
 role in `member_roles`:
 
 | Why ineligible | Role | Income counted for the others |
 |---|---|---|
-| Program violation, drug felony, fleeing felon, work or workfare sanction | `excluded_full` | All (273.11(c)(1)) |
+| Program violation, drug felony, fleeing felon, felon not complying with the sentence (273.11(s)), work or workfare sanction | `excluded_full` | All (273.11(c)(1)) |
 | No SSN, ABAWD time limit, child support, other-program disqualification | `excluded_prorate` | All but their pro rata share (273.11(c)(2)) |
 | Noncitizen | `excluded_prorate` in RI (`snap.ineligible_noncitizen_income`, RICR §1.5.2) | State option (273.11(c)(3)) |
 | Student (273.5) | `nonmember` | None, only cash paid to the household (273.11(d)) |
@@ -52,9 +54,12 @@ role in `member_roles`:
 - `member_roles`.
 - `household_notes`.
 
+With several `excluded_prorate` members, each one's income is divided among everyone and the
+shares of all of them are left out.
+
 If nobody can take part, the outcome is `SNAP-HH-NO-ELIGIBLE-MEMBER`. When something is
 missing, such as a child's age, whether board is reasonable, or the others' income, the result
-is `unknown` and `facts_needed` lists it.
+is `unknown` and the missing facts are reported as open ([rules.md](rules.md)).
 
 **Compared with MAGI:** adult siblings who share food are one SNAP household, but each is their
 own MAGI household. A test runs both rules on the same people.
@@ -154,6 +159,9 @@ RICR §1.4.2.
 - **Reasons:** `SNAP-STATUS-INELIGIBLE`, `SNAP-LPR-NO-CONDITION`.
 - **Parameters:** `snap.noncitizen.status_treatment`, `lpr_without_conditions`,
   `lpr_thresholds`, `qualified_months`.
+- **Verification:** a noncitizen status has to be verified only when it could qualify the person,
+  and citizenship only when it is questionable (RICR §1.6.7(E)(1)). Once proof was submitted,
+  waiting for the answer does not hold up the decision (273.2(f)(1)(ii)(B)).
 
 ### `snap.student`
 
@@ -268,6 +276,8 @@ limit**: the statute excepts only the (d)(2) exemptions, and the age limit is in
 **Counting:**
 - Countable months are counted from the clock's start up to the benefit month, including
   months counted in other states.
+- When nobody has said which months were used, at most the months since the clock started can have
+  been. So nothing is asked before the fourth month of a clock.
 - A month counts (`countable_month`) when the person is subject, falls short of the
   requirement and gets a full month's benefits.
 - **Reason:** `SNAP-ABAWD-TIME-LIMIT`. A person who fails is recorded on `snap.household` as
@@ -312,3 +322,82 @@ if any of these applies:
 **Outputs:** `expedited`, and `benefits_due_by` (application date + 7 days). The screening
 decides the processing track, not eligibility. An undecided screening leaves both values
 missing.
+
+## Reported facts and the decision (#113)
+
+The rules above take worked-out figures: a monthly income, a shelter cost, whether someone is
+disabled. These rules work them out from facts as evidence recorded them, and put the whole
+decision together. [snap-determination.md](snap-determination.md) describes the result, the facts
+it can ask for, and the interpretations a reviewer should confirm.
+
+| Rule | What it works out |
+|---|---|
+| `snap.eligibility` | The decision. This is the rule a determination runs |
+| `snap.member` | Whether one person can take part |
+| `snap.monthly_income` | One income as a monthly amount |
+| `snap.monthly_expense`, `snap.expenses` | One bill as a monthly amount, and the totals by kind |
+| `snap.countable_resources` | What counts of what the household owns |
+| `snap.disability` | Whether a person is disabled as SNAP defines it |
+
+The first two are in `eligibility.py` and the others in `reported.py`.
+
+### `snap.eligibility` and `snap.member`
+
+1. **The household and every member's birth date** come first. Nothing else is worked out before
+   they are known.
+2. **Each member** can take part unless one of these holds, checked in this order: disqualified,
+   immigration status, no Social Security number given or applied for, the time limit, a student
+   with no exemption. The first one known decides how their income counts.
+3. **What counts** of everyone's income, bills and resources.
+4. **The allotment, the certification period and the screening for expedited service.**
+
+- **Age:** someone who turns 60 by the end of the application month already counts as 60 (RICR
+  §1.4.11(A)(1)).
+- **Categorical eligibility** (273.2(j)(2), RICR §1.5.1): everyone taking part receives SSI or RI
+  Works, or the household has been authorized a TANF-funded service. A household over a limit is
+  asked about that service only if it would make it eligible.
+- **Social Security numbers** are deemed given when everyone receives SSI or RI Works (RICR
+  §1.5.1(E)(1)(c)).
+- **Reasons:** `SNAP-DISQ-IPV`, `SNAP-DISQ-WORK`, `SNAP-DISQ-FLEEING`, `SNAP-DISQ-FELONY`,
+  `SNAP-SSN-REFUSED`, and those of the rules above.
+
+### `snap.monthly_income`
+
+- **Conversion** (`snap.income_conversion`): weekly × 4.3333, biweekly × 2.1666, semimonthly × 2
+  (RICR §1.6.8(C)(5)), rounded to the dollar (§1.15(C)(1)). An hourly wage is first multiplied by
+  the weekly hours.
+- **After costs:** income from a business or a rental counts after the costs of earning it.
+  Self-employment income for a year is spread over 12 months (§1.5.4(D)(1)).
+- **Not counted:** excluded kinds, and the earnings of a child under 18 in elementary or high
+  school at least half time under a parent's control (273.9(c)(7), §1.5.3(A)(14)).
+- **Less often than monthly, or once:** the household is asked for a monthly amount.
+- **Verification:** income that counts has to be verified (§1.6.8(C)).
+
+### `snap.monthly_expense` and `snap.expenses`
+
+- **Kinds** (`snap.expense_treatment`): shelter, heating or cooling, other utilities, telephone,
+  dependent care, child support paid, medical. Internet, alimony and others are not deducted. An
+  `other_utility` bill has to be described first.
+- **Quarterly to annual bills** are averaged if the household chooses that (273.10(d)(3)).
+- **Medical costs** count only for an elderly or disabled member.
+- **An ineligible member's bills:** when an `excluded_prorate` member with income pays shelter,
+  dependent care or child support, the bill is divided like their income (273.11(c)(2)(iii)). The
+  utility allowance is never divided (RICR §1.5.6(A)(1)(a)(3)(DD)).
+- **Verification:** medical costs, child support paid and heating or cooling bills. Rent and
+  dependent care only when questionable.
+
+### `snap.countable_resources`
+
+- **Counted:** cash, accounts, certificates, stocks and bonds (`snap.resource_treatment`).
+- **Not counted:** the home, retirement accounts, life insurance, one vehicle for each adult up to
+  two, one burial lot for each member, and whatever belongs to a member who receives SSI or RI
+  Works (RICR §1.5.5(D)).
+- **Jointly owned:** counts in full until a smaller share, or no access, is verified (273.8(d)).
+- **Property whose treatment depends on its use** is asked about only if the total could end up on
+  either side of the limit.
+
+### `snap.disability`
+
+Only certain benefits and findings make a person disabled for SNAP: SSI, Social Security
+disability, a total veterans' rating and others (7 CFR 271.2, RICR §1.4.11(A)). They have to be
+verified. Someone who says they are disabled is asked which they receive.

@@ -46,11 +46,15 @@ name = "SNAP"
 phase = "Phase 4: SNAP"
 status = "foundations"
 built = [
-  "Purchase-and-prepare meal groups (7 CFR 273.1(a))",
-  "Parental control of a child by a non-parent (7 CFR 273.1(b)(1)(iii))",
-  "Student status fact type (7 CFR 273.5)",
+  "Household composition and the budgeting of ineligible members (#32)",
+  "Income, deductions, and the income and resource tests (#33)",
+  "Noncitizen and student rules (#33)",
+  "Allotment, minimum benefit and first-month proration (#34)",
+  "Work registration and the ABAWD time limit (#35)",
+  "Certification periods, reporting and expedited screening (#36)",
+  "Staff application API (#112) and determinations from stored evidence (#113). Every figure is an unreviewed draft, so nothing is decided outside the tests until a person approves them",
 ]
-next = ["SNAP household derivation (#32)", "Income, resource and BBCE tests (#33)", "Benefit computation (#34)"]
+next = ["Approval and denial notice (#114)", "Staff intake form (#115)", "Result and explanation view (#116)", "Residency, identity and interview checks"]
 
 [[programs]]
 name = "Aged, blind and disabled Medicaid / long-term care"
@@ -98,7 +102,7 @@ evidence = "Users sign in at an OIDC identity provider (authorization code with 
 framework = "NIST SP 800-53 (Moderate)"
 control = "AU-2/AU-3/AU-12 Audit events, content, generation"
 status = "partial"
-evidence = "Append-only, hash-chained, monthly-partitioned audit log (#19) records every evidence write, identifier search and decryption with actor, purpose of use, subjects and data classes, never values; operations fail closed without an audit context. Signed-in users are recorded by their identity-provider subject, never a name or email, with their purpose of use, and refused requests are audited (#18); no API routes return personal data yet; external anchoring of the chain is #79."
+evidence = "Append-only, hash-chained, monthly-partitioned audit log (#19) records every evidence write, identifier search and decryption with actor, purpose of use, subjects and data classes, never values; operations fail closed without an audit context. Signed-in users are recorded by their identity-provider subject, never a name or email, with their purpose of use, and refused requests are audited (#18). API routes that return personal data record each disclosure (#112, #113); external anchoring of the chain is #79."
 
 [[controls]]
 framework = "NIST SP 800-53 (Moderate)"

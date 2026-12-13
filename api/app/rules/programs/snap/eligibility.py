@@ -814,10 +814,13 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
     liquid = resources.find("liquid_resources")
     assert deductible and countable and liquid  # noqa: S101 (always established)
 
-    # Categorical eligibility (273.2(j)(2); RICR 1.5.1(A), (G)).
+    # Categorical eligibility (273.2(j)(2); RICR 1.5.1(A), (G)). A disqualified member rules it
+    # out for everyone, but over a work requirement only the head of household does ((vii)).
     service = facts.circumstances.tanf_funded_service
-    barred = "intentional_program_violation" in case.ineligible.values() or (
-        case.ineligible.get(facts.applicant) == "work_requirement"
+    barred = any(
+        kind is not Disqualification.WORK_REQUIREMENT or p == facts.applicant
+        for p in members
+        for kind in case.people[p].disqualifications or []
     )
     known: Categorical = "tanf_service" if service else "none"
     if barred:

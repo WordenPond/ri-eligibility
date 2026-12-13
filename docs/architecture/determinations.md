@@ -2,7 +2,8 @@
 
 Issue #23. Code: `api/app/services/determinations.py`, `api/app/models/determinations.py`,
 `api/app/routes/determinations.py`. Builds on [rules.md](rules.md) and
-[parameters.md](parameters.md).
+[parameters.md](parameters.md). The first use is [deciding a SNAP application](snap-determination.md)
+(#113).
 
 ## Recording a determination
 
@@ -10,7 +11,9 @@ Issue #23. Code: `api/app/services/determinations.py`, `api/app/models/determina
 service = DeterminationService(session)
 row = service.determine(eligibility_rule, applicant_model, person_id=person.id,
                         dates=EvaluationDates(benefit_month=..., application_date=...),
-                        evidence_as_of=when_the_inputs_were_read)
+                        evidence_as_of=when_the_inputs_were_read,
+                        application_id=application.id,        # when it decides one
+                        other_person_ids=everyone_else)       # whose facts the input has
 ```
 
 A top-level rule takes exactly one Pydantic model: the input snapshot. The determination row is
@@ -19,6 +22,8 @@ A top-level rule takes exactly one Pydantic model: the input snapshot. The deter
 | Column | Why |
 |---|---|
 | `rule_id`, `rule_version`, `program`, `dates` | What was decided, for which dates |
+| `person_id`, `other_person_ids` | Who applied, and everyone else whose facts are in the input |
+| `application_id` | The application it decides, if any |
 | `input_snapshot`, `input_type`, `input_hash` | Exactly what the rule saw |
 | `evidence_as_of` | The recorded time the inputs were read at (bitemporal evidence) |
 | `params_as_of`, `param_snapshot_hash` | Exactly which parameter values were held |
@@ -26,7 +31,17 @@ A top-level rule takes exactly one Pydantic model: the input snapshot. The deter
 | `outcome`, `reason_codes`, `trace`, `trace_hash` | The result and its full explanation |
 | `created_by` | The actor id from the audit context, never a name |
 
-Every determination is audited (`create`, data class `pii`).
+Every determination is audited (`create`, data classes `pii` and `phi`), with everyone it has
+facts about as a subject. Since a row can't be changed, both are stored with it.
+
+`conclusions(row)` returns what the rule concluded, by name: the values at the top of its trace
+that it derived from no single input, such as an allotment.
+
+## Reading one
+
+`GET /v1/determinations/{id}` needs `determination:read` (eligibility workers and supervisors). It
+returns the outcome, reason codes, conclusions, the facts still open and the whole trace, and
+records the disclosure. [snap-determination.md](snap-determination.md) describes the response.
 
 Determinations whose inputs include federal tax information are refused for now. The table is
 public, and FTI may not be copied into it; #88 moves those into the `fti` schema.
@@ -50,8 +65,9 @@ and records the disclosure of the outcome.
 
 ## Eligibility segments
 
-`service.grant(determination, start, end=None, eligibility_group=None)` records a period of
-eligibility from a determination that passed.
+`service.grant(determination, start, end=None, eligibility_group=None, person_id=None)` records a
+period of eligibility from a determination that passed, for the person who applied or anyone in
+`other_person_ids`.
 
 - **Bitemporal:** a later grant closes, in recorded time, every current segment it overlaps.
   The parts of those segments outside the new period are recorded again unchanged, linked to

@@ -209,6 +209,39 @@ def test_boarding_is_asked_only_where_it_could_change_the_household() -> None:
     assert _needed(shared) == [("arrangement", "cal"), ("arrangement", "mom")]
 
 
+@pytest.mark.parametrize("age", [10, None])
+def test_a_child_whose_parent_lives_elsewhere_may_be_boarding(age: int | None) -> None:
+    # Nobody at home has to be with the child, so the age does not matter here.
+    trace = _run(
+        applicant="ana",
+        people=[
+            {"id": "ana", "age": 40, "arrangement": None},
+            {"id": "dee", "age": 35, "arrangement": None},
+            {"id": "kid", "age": age, "arrangement": None},
+        ],
+        relationships=[{"kind": "parent", "a": "dee", "b": "kid"}],
+        living_together=[["ana", "kid"], ["dee"]],
+        purchase_and_prepare_together=[["ana", "kid"], ["dee"]],
+    )
+    assert _needed(trace) == [("arrangement", "ana"), ("arrangement", "kid")]
+
+
+def test_who_must_be_together_is_settled_before_anyone_is_asked_about_boarding() -> None:
+    ids = ["cal", "kid", "mom"]
+    trace = _run(
+        applicant="mom",
+        people=[
+            {"id": "mom", "age": 40, "arrangement": None},
+            {"id": "kid", "age": None, "arrangement": None},
+            {"id": "cal", "age": 33, "arrangement": None},
+        ],
+        relationships=[{"kind": "parent", "a": "mom", "b": "kid"}],
+        living_together=[ids],
+        purchase_and_prepare_together=[ids],
+    )
+    assert _needed(trace) == [("age", "kid")]
+
+
 def test_a_child_under_parental_control_may_be_a_foster_child() -> None:
     control = {"relationships": [{"kind": "parental_control", "a": "nana", "b": "tia"}]}
     assert _needed(_unasked(("nana", 66), ("tia", 15), **control)) == [("arrangement", "tia")]
