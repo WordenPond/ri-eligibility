@@ -64,9 +64,8 @@ def _expense(item: dict[str, Any], **about: Any) -> Criterion:
 
 def _expenses(*items: dict[str, Any], **about: Any) -> Criterion:
     given_item = {"type": "rent", "amount": 100, "frequency": "monthly", "paid_by": "ana"}
-    facts = SnapExpensesFacts.model_validate(
-        {"items": [given_item | i for i in items], "roles": {"ana": "member"}, **about}
-    )
+    given = {"roles": {"ana": "member"}, "homeless": False} | about
+    facts = SnapExpensesFacts.model_validate({"items": [given_item | i for i in items]} | given)
     return EVALUATOR.evaluate(snap_expenses, facts)
 
 
@@ -554,6 +553,59 @@ def test_a_homeless_household_that_pays_for_shelter() -> None:
     assert (free["homeless"], free["homeless_shelter_costs"]) == (True, False)
     housed = _value(_expenses({"amount": 50}), "deductible_expenses")
     assert (housed["homeless"], housed["homeless_shelter_costs"]) == (False, False)
+
+
+@pytest.mark.parametrize(
+    ("kind", "pays"),
+    [
+        ("electric", True),
+        ("water_sewer", True),
+        ("telephone", True),
+        ("heating_cooling", True),
+        ("dependent_care", False),
+        ("child_support_paid", False),
+    ],
+)
+def test_utilities_are_shelter_costs_of_a_homeless_household_too(kind: str, pays: bool) -> None:
+    trace = _expenses(
+        {"type": kind, "verification": "verified"},
+        homeless=True,
+        heating_or_cooling={"billed": False},
+    )
+    assert _value(trace, "deductible_expenses")["homeless_shelter_costs"] is pays
+
+
+@pytest.mark.parametrize(
+    ("bills", "asked"),
+    [
+        ([], False),
+        ([("rent", 205)], True),
+        ([("rent", "205.66")], False),
+        ([("rent", 150), ("water_sewer", 60)], False),
+        ([("rent", 180), ("telephone", 9)], False),  # the telephone allowance is $28
+        ([("water_sewer", 60)], True),
+        ([("telephone", 9)], True),
+        ([("heating_cooling", 5)], False),  # the standard utility allowance is far more
+        ([("dependent_care", 100)], False),
+    ],
+)
+def test_whether_they_are_homeless_is_asked_when_the_estimate_would_be_more(
+    bills: list[tuple[str, object]], asked: bool
+) -> None:
+    items = [{"type": k, "amount": amount, "verification": "verified"} for k, amount in bills]
+    trace = _expenses(*items, homeless=None)
+    assert _needed(trace) == ([("homeless", None)] if asked else [])
+    assert trace.outcome is (U if asked else P)
+    assert _value(trace, "deductible_expenses")["homeless"] is False
+
+
+def test_energy_assistance_settles_that_the_estimate_would_not_be_more() -> None:
+    def needed(**about: Any) -> list[tuple[str, str | None]]:
+        return _needed(_expenses({"amount": 50}, homeless=None, **about))
+
+    received = {"energy_assistance": {"received": True, "verification": "verified"}}
+    assert needed(elderly_or_disabled=["ana"], **received) == []
+    assert needed(**received) == [("homeless", None)]  # it brings nobody else the allowance
 
 
 # -- resources ---------------------------------------------------------------------------

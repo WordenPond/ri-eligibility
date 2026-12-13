@@ -30,7 +30,7 @@ from app.rules.programs.snap.eligibility import (
     snap_eligibility,
 )
 from app.rules.programs.snap.facts import FACTS
-from app.rules.programs.snap.household import Ineligibility
+from app.rules.programs.snap.household import Ineligibility, Institution
 
 PARAMS = repository_parameters()
 P, U, W, F = Outcome.PASS, Outcome.UNKNOWN, Outcome.PENDING_VERIFICATION, Outcome.FAIL
@@ -204,6 +204,15 @@ def test_a_member_away_in_an_institution_is_not_in_the_household() -> None:
     # A record of a place that may or may not be an institution has to be settled first.
     asked = decide(living_arrangement="hospital", ssn=None)
     assert (asked.outcome, _needed(asked)) == (U, [("living_arrangement", "ben")])
+
+
+def test_a_stay_in_a_facility_outweighs_the_home_address() -> None:
+    ana = _person("ana", stay="nursing_facility")
+    assert _decide(_case(ana)).reason_codes() == ["SNAP-HH-RESIDENCE"]
+    ana["stay"] = "other"  # a kind of facility that may or may not be an institution
+    assert _needed(_decide(_case(ana))) == [("living_arrangement", "ana")]
+    ana["living"] = {"arrangement": "none", "place": "home"}
+    assert _decide(_case(ana)).outcome is P
 
 
 def test_what_was_found_out_about_a_place_outweighs_the_kind_of_address() -> None:
@@ -1096,6 +1105,29 @@ def test_a_homeless_household_gets_the_shelter_estimate_if_it_pays_anything() ->
     assert _value(housed, "net_income") == 103
 
 
+def test_whether_they_are_homeless_is_asked_when_no_address_is_on_record() -> None:
+    at_home = {"arrangement": "none", "place": "home"}  # it isn't an institution
+    ana = _person("ana", living_arrangement=None, living=at_home)
+    less = [_income("ana", "wages", 400)]
+    facts = _case(ana, income=less, expenses=[_rent(10)])
+    asked = _decide(facts)
+    assert (asked.outcome, _needed(asked)) == (U, [("homeless", None)])
+    assert _value(asked, "monthly_allotment") is None
+    for where, net in (("homeless", 0), ("private_residence", 103)):
+        ana["living_arrangement"] = where
+        trace = _decide(facts)
+        assert (trace.outcome, _value(trace, "net_income")) == (P, net)
+    ana["living_arrangement"], facts["expenses"] = None, []
+    assert _decide(facts).outcome is P  # with nothing to pay it makes no difference
+
+
+def test_a_short_stay_in_a_hospital_does_not_hide_that_they_are_homeless() -> None:
+    at_home = {"arrangement": "none", "place": "home"}
+    ana = _person("ana", living_arrangement="homeless", stay="other", living=at_home)
+    facts = _case(ana, income=[_income("ana", "wages", 400)], expenses=[_rent(10)])
+    assert _value(_decide(facts), "net_income") == 0
+
+
 def test_figures_that_rest_on_missing_facts_are_not_given() -> None:
     ana = _person("ana", ssn=None)
     trace = _decide(_case(ana, income=[_income("ana", "wages", 1000, verification="unverified")]))
@@ -1782,6 +1814,89 @@ def test_no_answer_in_their_favor_would_have_changed_a_decision(
             assert _value(told, name) == _value(before, name), name
 
 
+@st.composite
+def _with_little(draw: st.DrawFn) -> Raw:
+    """One or two people about whom everything is on record, with so little money that any answer
+    about the household as a whole can change its benefit."""
+    yes_or_no = st.booleans()
+    births = st.sampled_from(["1990-05-01", "1950-01-01"])
+    settled = {"living": {"arrangement": "none", "place": "home"}}
+    settled |= {"benefits": [{"benefit": "none"} | VERIFIED]}
+    ids = ["ana", "ben"][: draw(st.integers(1, 2))]
+    facts = _case(*(_person(id, birth_date=draw(births), **settled) for id in ids))
+    if draw(yes_or_no):
+        facts["people"][0]["living_arrangement"] = "homeless"
+    someone = st.sampled_from(ids)
+    facts["income"] = [
+        _income(
+            draw(someone),
+            draw(st.sampled_from(["wages", "self_employment", "social_security"])),
+            draw(st.sampled_from([0, 100, 400, 900])),
+            hours_per_week=draw(st.sampled_from([10, 30])),
+            business_expenses=draw(st.sampled_from([0, 50])),
+        )
+        for _ in range(draw(st.integers(0, 2)))
+    ]
+    bills = ["rent", "heating_cooling", "electric", "water_sewer", "telephone", "medical"]
+    average = draw(yes_or_no)  # if they don't want that, a yearly bill needs a monthly amount
+    facts["expenses"] = [
+        _rent(
+            draw(st.sampled_from([9, 60, 150, 400])),
+            draw(someone),
+            type=draw(st.sampled_from(bills)),
+            frequency=draw(st.sampled_from(["monthly", "annually"] if average else ["monthly"])),
+            for_person=draw(someone),
+            **VERIFIED,
+        )
+        for _ in range(draw(st.integers(0, 3)))
+    ]
+    facts["circumstances"] |= {
+        "tanf_funded_service": draw(yes_or_no),
+        "average_expenses": average,
+    }
+    facts["heating_or_cooling"] = {"billed": draw(yes_or_no)} | VERIFIED
+    facts["energy_assistance"] = {"received": draw(yes_or_no)} | VERIFIED
+    return facts
+
+
+@settings(max_examples=600)
+@given(_with_little(), st.data())
+def test_forgetting_an_answer_about_the_household_never_changes_a_decision(
+    facts: Raw, data: st.DataObject
+) -> None:
+    decided = _decide(facts)
+    assert decided.outcome in (P, F)
+    answers = [(facts["people"][0], "living_arrangement")]
+    answers += [(facts["circumstances"], name) for name in facts["circumstances"]]
+    answers += [(facts, "heating_or_cooling"), (facts, "energy_assistance")]
+    answers += [
+        (i, name) for i in facts["income"] for name in ("hours_per_week", "business_expenses")
+    ]
+    answers += [(bill, "for_person") for bill in facts["expenses"]]
+    where, name = data.draw(st.sampled_from(answers))
+    where[name] = None
+    asked = _decide(facts)
+    if asked.outcome is U:
+        return
+    result = ("monthly_allotment", "initial_month_allotment", "certification_end", "net_income")
+    assert asked.outcome is decided.outcome
+    assert [_value(asked, n) for n in result] == [_value(decided, n) for n in result]
+
+
+def _corrects(person: Raw, name: str) -> bool:
+    """Whether this answer corrects what the rest of the record says about where they live: what
+    was found out about a place outweighs the address, and an address outweighs that a member
+    lives with the applicant. Without a correction, what it corrected counts again."""
+    address, found = person["living_arrangement"], (person["living"] or {}).get("place")
+    with_applicant = None if person["id"] == "ana" else Institution.NONE
+    says = PLACES.get(LivingArrangement(address)) if address else with_applicant
+    if name == "living":
+        return bool(found and says) and FACILITIES[found] is not says
+    if name == "living_arrangement":
+        return not found and with_applicant is not None and says is not with_applicant
+    return False
+
+
 def _without(facts: Raw, draw: Callable[[st.SearchStrategy[Any]], Any]) -> Raw:
     """The same application with one answer forgotten."""
     facts = copy.deepcopy(facts)
@@ -1803,6 +1918,7 @@ def _without(facts: Raw, draw: Callable[[st.SearchStrategy[Any]], Any]) -> Raw:
     if person.get("benefits") and (person.get("findings") or person["id"] in pensioners):
         places += [(person, "benefits")]  # something else says that they could be disabled
     known = [(where, name) for where, name in places if where[name] is not None]
+    known = [(w, n) for w, n in known if w is not person or not _corrects(person, n)]
     where, name = draw(st.sampled_from(known))
     where[name] = [] if name == "benefits" else None
     return facts
@@ -1817,6 +1933,9 @@ def _answer(facts: Raw, fact: str, person: str | None, fact_id: str | None, say:
     work, school = who["work"] or {}, who["enrollment"]
     answers: dict[str, Callable[[], None]] = {
         "birth_date": lambda: who.update(birth_date="1990-05-01"),
+        "homeless": lambda: who.update(
+            living_arrangement="homeless" if say else "private_residence"
+        ),
         "living_arrangement": lambda: who.update(living=living | {"place": "home"}),
         "arrangement": lambda: who.update(living={"arrangement": "none"}),
         "pays_reasonable_board": lambda: living.update(pays_reasonable_board=say),

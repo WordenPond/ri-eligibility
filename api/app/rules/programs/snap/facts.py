@@ -8,6 +8,7 @@ checks that nothing else is ever reported.
 FACTS: dict[str, str] = {
     # The household
     "birth_date": "Date of birth",
+    "homeless": "Whether the household is homeless",
     "living_arrangement": "Where they live, and whether it is an institution that provides most "
     "of their meals",
     "arrangement": "Whether they are a member of the household, a boarder, a roomer, a live-in "

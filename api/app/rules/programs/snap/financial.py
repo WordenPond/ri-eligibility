@@ -82,7 +82,20 @@ class SnapExpenses(BaseModel):
     other_utilities: Money = Field(default=ZERO, ge=0)
     telephone: bool = False  # basic service for one telephone
     homeless: bool = False  # all members homeless and not in free shelter all month
-    homeless_shelter_costs: bool = False  # the homeless household pays for shelter
+    homeless_shelter_costs: bool = False  # the homeless household pays for shelter or utilities
+
+
+def shelter_costs(
+    expenses: SnapExpenses, amounts: ParameterValue, *, keeps_deductions: bool
+) -> Decimal:
+    """A month of shelter: the rent or mortgage, and the utilities or the allowance that stands in
+    for them. ``keeps_deductions``: an elderly or disabled member's deductions apply, so energy
+    assistance brings the allowance too (RICR 1.5.7(C)(2)(c))."""
+    assisted = keeps_deductions and expenses.energy_assistance_received
+    if expenses.heating_or_cooling_billed or assisted:
+        return expenses.rent_or_mortgage + amounts.number("standard_utility_allowance")
+    telephone = amounts.number("telephone_allowance") if expenses.telephone else ZERO
+    return expenses.rent_or_mortgage + expenses.other_utilities + telephone
 
 
 class SnapFinancialFacts(BaseModel):
@@ -208,16 +221,7 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
         ZERO,
     )
 
-    utility = ZERO
-    if expenses.heating_or_cooling_billed or (
-        keeps_deductions and expenses.energy_assistance_received
-    ):
-        utility = amounts.number("standard_utility_allowance")
-    else:
-        utility = expenses.other_utilities
-        if expenses.telephone:
-            utility += amounts.number("telephone_allowance")
-    shelter = expenses.rent_or_mortgage + utility
+    shelter = shelter_costs(expenses, amounts, keeps_deductions=keeps_deductions)
     if expenses.homeless:
         estimate = amounts.number("homeless_shelter_estimate")
         shelter = max(shelter, estimate) if expenses.homeless_shelter_costs else ZERO

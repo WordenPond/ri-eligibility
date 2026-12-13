@@ -809,13 +809,14 @@ def test_a_stay_says_where_someone_is_living(family: Family, facility: FacilityT
         FacilityType.ICF_IID: LivingArrangement.ICF_IID,
         FacilityType.CORRECTIONAL: LivingArrangement.INCARCERATED,
     }
-    place = family.person("ben").living_arrangement
+    place = family.person("ben").stay
     assert place is known.get(facility, LivingArrangement.OTHER)
     assert (place in PLACES) == (facility in known)
-    assert family.person("ana").living_arrangement is LivingArrangement.PRIVATE_RESIDENCE
+    assert family.person("ben").living_arrangement is LivingArrangement.PRIVATE_RESIDENCE
+    assert family.person("ana").stay is None
     family.status.discharge(stay, date(2026, 11, 1), PROVED)
     family.session.commit()
-    assert family.person("ben").living_arrangement is LivingArrangement.PRIVATE_RESIDENCE
+    assert family.person("ben").stay is None
 
 
 def test_income_bills_and_resources(family: Family) -> None:

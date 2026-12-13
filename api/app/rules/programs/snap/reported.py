@@ -32,7 +32,14 @@ from app.rules import (
 )
 from app.rules.programs.magi.household import Ref
 from app.rules.programs.magi.income import IncomeKind
-from app.rules.programs.snap.financial import ZERO, Money, dollars, shares_counted
+from app.rules.programs.snap.financial import (
+    ZERO,
+    Money,
+    SnapExpenses,
+    dollars,
+    shares_counted,
+    shelter_costs,
+)
 
 IN_FORCE = date(2026, 10, 25)
 RICR_URL = "https://rules.sos.ri.gov/regulations/part/218-20-00-1"
@@ -325,7 +332,7 @@ class SnapExpensesFacts(BaseModel):
     average_expenses: bool | None = None
     heating_or_cooling: HeatingOrCooling | None = None  # None: nobody has asked
     energy_assistance: EnergyAssistance | None = None  # the same
-    homeless: bool = False
+    homeless: bool | None = None  # None: no home address is on record
     verified_only: bool = False
 
 
@@ -359,7 +366,9 @@ def snap_expenses(ctx: RuleContext, facts: SnapExpensesFacts) -> Criterion:
     never divided. Electricity can run heat or air conditioning, so a household that pays for
     it and has no heating bill is asked. A household with an elderly or disabled member that
     received energy assistance gets the allowance without a bill, so one with such a member and
-    no heating bill is asked about that too.
+    no heating bill is asked about that too. A homeless household that pays for any of its
+    shelter or utilities can use the standard estimate. So if it isn't known whether a
+    household is homeless, that is asked when its costs are lower than the estimate.
 
     When the household is decided on what has been verified, a bill that still has to be
     verified is left out, and so is an allowance that rests on one.
@@ -432,9 +441,16 @@ def snap_expenses(ctx: RuleContext, facts: SnapExpensesFacts) -> Criterion:
         "heating_or_cooling_billed": heated,
         "telephone": bills["telephone"],
         "energy_assistance_received": help_received,
-        "homeless": facts.homeless,
-        "homeless_shelter_costs": facts.homeless and totals["rent_or_mortgage"] > 0,
     }
+    amounts = ctx.parameter("snap.deduction.amounts")
+    shelter = shelter_costs(
+        SnapExpenses.model_validate(values), amounts, keeps_deductions=bool(whole & special)
+    )
+    estimate = amounts.number("homeless_shelter_estimate")
+    if facts.homeless is None and ZERO < shelter < estimate:
+        steps.append(ctx.establish("Homeless", read(ctx, "homeless", None, Recorded())))
+    homeless = bool(facts.homeless)
+    values |= {"homeless": homeless, "homeless_shelter_costs": homeless and shelter > ZERO}
     totalled = ctx.derive("deductible_expenses", lambda: values)
     return ctx.all_of("SNAP deductible expenses", *steps, ctx.establish("Totals", totalled))
 

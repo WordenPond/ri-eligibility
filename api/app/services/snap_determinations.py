@@ -266,11 +266,6 @@ class SnapDeterminationService:
         for finding in facts.of_people(status.disability, DisabilityFact.person_id):
             findings.setdefault(finding.person_id, []).append(finding)
 
-        def living_arrangement(p: uuid.UUID) -> LivingArrangement | None:
-            if p in stays:
-                return STAYS.get(stays[p].facility_type, LivingArrangement.OTHER)
-            return homes[p].living_arrangement if p in homes else None
-
         def ssn(p: uuid.UUID) -> SsnAnswer | None:
             if p in numbers:
                 return SsnAnswer.PROVIDED
@@ -283,7 +278,10 @@ class SnapDeterminationService:
                 birth_date=born[p].date_of_birth if p in born else None,
                 status=_status(statuses[p]) if p in statuses else None,
                 conditions=answers.latest(p, "immigration_history"),
-                living_arrangement=living_arrangement(p),
+                living_arrangement=homes[p].living_arrangement if p in homes else None,
+                stay=STAYS.get(stays[p].facility_type, LivingArrangement.OTHER)
+                if p in stays
+                else None,
                 living=answers.latest(p, "snap_living_situation"),
                 ssn=ssn(p),
                 disqualifications=answers.value(p, "snap_disqualification", "disqualifications"),

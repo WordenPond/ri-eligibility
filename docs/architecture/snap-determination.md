@@ -157,7 +157,8 @@ verified provenance.
 | Fact | Recorded as |
 |---|---|
 | `birth_date` | The person's demographics |
-| `living_arrangement` | The home residence's `living_arrangement` or a stay in a facility. For a kind of place that may or may not be an institution, `snap_living_situation.place`. Up to 90 days in someone else's home is `homeless` (7 CFR 271.2) |
+| `living_arrangement` | A stay in a facility or, without one, the home residence's `living_arrangement`. `snap_living_situation.place` outweighs both. Use it for a kind of place that may or may not be an institution |
+| `homeless` | The applicant's home residence, as its `living_arrangement`: `homeless` (also for up to 90 days in someone else's home, 7 CFR 271.2) or `shelter`. Asked when no home residence is on record and the shelter costs are lower than the estimate for homeless households |
 | `arrangement`, `pays_reasonable_board` | `snap_living_situation` |
 | `disqualifications` | `snap_disqualification`; an empty list means checked and not disqualified |
 | `ssn` | The number, as an encrypted identifier; or `ssn_status` |
@@ -226,6 +227,7 @@ confirm each one.
 | Do a child's earnings count if the child is in school less than half time? | Yes | RICR §1.5.3(A)(14) asks for half time. 273.9(c)(7) doesn't, and covers GED classes |
 | Must the hours behind other work exemptions be verified? | No, only those that lift the time limit. Pay has to be verified in any case | 273.2(f)(1)(xiv)(A) |
 | Do hours of unpaid work, or work for goods or services, count toward the 20 a week? | Yes, once verified, for the time limit only. Students and work registration go by paid work | 273.24(a)(2)(ii), (iii), RICR §1.11.9(D). The State sets the standard for verifying unpaid work; none was found |
+| Which costs bring a homeless household the shelter estimate? | Any shelter cost, so utilities or a telephone are enough | RICR §1.5.7(A)(6)(e)(1)(AA)(i), (DD) |
 | Who is responsible for the care of a child? | Their parents in the household or, without one, an adult with parental control, as far as the relationships on record say | 273.5(b)(8) to (10), 273.7(b)(1)(iv) |
 
 ## Limits

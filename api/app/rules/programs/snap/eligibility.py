@@ -322,6 +322,7 @@ class ReportedPerson(BaseModel):
     status: ReportedStatus | None
     conditions: ReportedConditions | None = None  # for a permanent resident
     living_arrangement: LivingArrangement | None = None  # of their home address
+    stay: LivingArrangement | None = None  # what the facility they are staying in is like
     living: ReportedLiving | None = None
     ssn: SsnAnswer | None = None
     disqualifications: list[Disqualification] | None = None
@@ -411,6 +412,7 @@ PLACES: dict[LivingArrangement, Institution] = {
     LivingArrangement.ICF_IID: Institution.INSTITUTION,
     LivingArrangement.INCARCERATED: Institution.INSTITUTION,
 }
+HOMELESS = frozenset({LivingArrangement.HOMELESS, LivingArrangement.SHELTER})  # 7 CFR 271.2
 FACILITIES = {
     "home": Institution.NONE,
     "institution": Institution.INSTITUTION,
@@ -628,11 +630,11 @@ class _Case:
         )
 
     def _person(self, p: ReportedPerson, decided: bool) -> SnapPerson:
-        living = p.living
-        place = PLACES.get(p.living_arrangement) if p.living_arrangement else None
+        living, where = p.living, p.stay or p.living_arrangement
+        place = PLACES.get(where) if where else None
         if living is not None and living.place is not None:
             place = FACILITIES[living.place]
-        elif p.living_arrangement is None and p.id != self.facts.applicant:
+        elif where is None and p.id != self.facts.applicant:
             place = Institution.NONE  # nothing says they live anywhere but with the applicant
         why = self.ineligible.get(p.id)
         return SnapPerson(
@@ -983,7 +985,7 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
             average_expenses=facts.circumstances.average_expenses,
             heating_or_cooling=facts.heating_or_cooling,
             energy_assistance=facts.energy_assistance,
-            homeless=home in (LivingArrangement.HOMELESS, LivingArrangement.SHELTER),
+            homeless=home in HOMELESS if home else None,
             verified_only=verified_only,
         ),
     )

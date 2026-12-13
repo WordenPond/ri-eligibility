@@ -109,8 +109,8 @@ own MAGI household. A test runs both rules on the same people.
   disabled member received energy assistance;
 - otherwise, actual utilities plus the $28 telephone allowance.
 
-A homeless household that pays for shelter uses the $205.66 estimate, or its actual costs if
-they are higher.
+A homeless household that pays for shelter or utilities uses the $205.66 estimate, or its actual
+costs if they are higher.
 
 **Rounding:** amounts are whole dollars, half up (273.10(e)(1)(ii)(A)). Rhode Island's election
 is open in #103.
