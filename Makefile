@@ -1,6 +1,6 @@
 .PHONY: help up down logs migrate test lint typecheck check fe-check synthetic golden manual \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
-	report report-test browser-check browser-check-dev
+	report report-test browser-check browser-check-dev demo demo-dev
 
 COMPOSE := docker compose
 API := $(COMPOSE) exec -T api
@@ -39,6 +39,9 @@ migrate:   ## Apply migrations to the dev database
 
 synthetic: ## Regenerate synthetic household fixtures
 	$(API) python -m app.synthetic --out tests/fixtures/synthetic/households.json
+
+demo-dev:  ## Example SNAP decisions in DEMO MODE on the dev stack, with a link to each
+	$(API) python -m app.demo http://localhost:$(or $(FRONTEND_PORT),5173)
 
 # --- Quality gates (same as CI) --------------------------------------------------------
 
@@ -107,6 +110,10 @@ deploy-local: build  ## Build, migrate, start and smoke-test at http://localhost
 	@echo "Sign in as worker1, supervisor1, auditor1, policy1, assister1, rep1 or applicant1;"
 	@echo "the shared synthetic password is DEPLOY_TEST_USER_PASSWORD in $(DEPLOY_ENV)."
 	@echo "Synthetic data only. Expose to your LAN with: make deploy-local DEPLOY_BIND=0.0.0.0"
+	@echo "Example SNAP decisions to look at, in DEMO MODE: make demo"
+
+demo:      ## Example SNAP decisions in DEMO MODE on deploy-local, with a link to each
+	$(DEPLOY) exec -T api python -m app.demo $(DEPLOY_PUBLIC_URL)
 
 smoke:     ## Smoke-test the running local deployment
 	$(SMOKE)
