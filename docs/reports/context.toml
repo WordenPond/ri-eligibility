@@ -412,3 +412,11 @@ area = "SNAP determination from stored evidence: the rule engine and six SNAP ru
 # left out. Those not caught are mostly model settings, version numbers and type checks.
 caught = 1245
 total = 1386
+
+[[mutation]]
+pr = 122
+area = "SNAP approval and denial notices: what they say, when there is none, and the wording loader (7 CFR 273.10(g), 273.15)"
+# Counted like #121. The 15 changes that only broke an import are left out. Those not caught are
+# model settings and changes that make no difference.
+caught = 95
+total = 103
