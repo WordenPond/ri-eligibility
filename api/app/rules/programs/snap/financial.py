@@ -13,6 +13,7 @@ disabled member, Rhode Island's 185% / 200% ceilings for categorical eligibility
 TANF-funded service, and the 100% net test for everyone not wholly categorically eligible.
 """
 
+import uuid
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Literal
@@ -47,6 +48,13 @@ def by_size(table: ParameterValue, size: int) -> Decimal:
     return table.number(str(min(size, largest))) + table.number("each_additional") * extra
 
 
+def shares_counted(roles: dict[str, str]) -> int:
+    """Of the equal shares an ineligible member's income or bills are divided into, one for each
+    person in the household, how many count for the rest of it: all but the shares of the
+    members 273.11(c)(2) covers, whichever of them earned or paid the money."""
+    return sum(1 for role in roles.values() if role not in ("excluded_prorate", "nonmember"))
+
+
 class SnapIncomeItem(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -55,6 +63,7 @@ class SnapIncomeItem(BaseModel):
     monthly_amount: Money = Field(ge=0, max_digits=12, decimal_places=2)
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
     verification: VerificationStatus | None = None
+    fact_id: uuid.UUID | None = None  # the evidence it was worked out from
 
 
 class SnapExpenses(BaseModel):
@@ -129,6 +138,7 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
     ages = ctx.parameter("snap.household.ages")
     people = {p.id: p for p in facts.household.people}
     eligible = [p for p in members if roles[p] == "member"]
+    counted_shares = shares_counted(roles)
     elderly_from = ages.number("elderly_from")
 
     def elderly_or_disabled_member(p: str) -> bool:  # 7 CFR 271.2
@@ -153,12 +163,13 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
                 item.source,
                 verification=item.verification,
                 verify=item.verification is not None,
+                fact_id=item.fact_id,
             )
         )
         how = treatment.text(item.kind.value)
         amount = item.monthly_amount
         if roles[item.person] == "excluded_prorate":  # 273.11(c)(2): all but their share
-            amount = amount * (len(members) - 1) / len(members)
+            amount = amount * counted_shares / len(members)
         if how == "earned":
             earned += amount
         elif how == "unearned":

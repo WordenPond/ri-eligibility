@@ -1,0 +1,148 @@
+# A household's bills added up by kind of deduction (7 CFR 273.9(d), 273.10(d), 273.11(c)(2);
+# 218-RICR-20-00-1 sections 1.5.6, 1.5.7). Worked by hand. All people are invented.
+rule: snap.expenses
+x-shared:
+  dates: &dates {benefit_month: 2026-11-01}
+  deductions: &deductions {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.7(A)(6), (C); 7 CFR 273.9(d)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+  excluded: &excluded {kind: regulation, reference: "7 CFR 273.11(c)(2)(iii); 218-RICR-20-00-1 section 1.5.6(A)(1)(a)(3)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11"}
+  energy: &energy {kind: regulation, reference: "P.L. 119-21 section 10103; 218-RICR-20-00-1 section 1.5.7(C)(2)(c)", url: "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm"}
+cases:
+  - name: Rent, child care and a heating bill add up by kind
+    dates: *dates
+    input:
+      roles: {ana: member, kim: member}
+      items:
+        - {type: rent, amount: 1100, frequency: monthly, paid_by: ana}
+        - {type: homeowners_insurance, amount: 25, frequency: monthly, paid_by: ana}
+        - {type: dependent_care, amount: 300, frequency: monthly, paid_by: ana}
+        - {type: heating_cooling, amount: 90, frequency: monthly, paid_by: ana, verification: verified}
+        - {type: telephone, amount: 45, frequency: monthly, paid_by: ana}
+    expect:
+      outcome: pass
+      values:
+        deductible_expenses:
+          rent_or_mortgage: 1125
+          other_utilities: 0
+          dependent_care: 300
+          child_support_paid: 0
+          medical: 0
+          heating_or_cooling_billed: true
+          telephone: true
+          energy_assistance_received: false
+          homeless: false
+          homeless_shelter_costs: false
+    source: *deductions
+    provenance: llm-draft
+
+  - name: Rent an ineligible parent pays from their own income counts less their share
+    dates: *dates
+    input:
+      roles: {ana: member, kim: member, omar: excluded_prorate}
+      with_own_income: [omar]
+      items: [{type: rent, amount: 1500, frequency: monthly, paid_by: omar}]
+    expect:
+      outcome: pass
+      values:
+        deductible_expenses:
+          rent_or_mortgage: 1000             # two of three shares
+          other_utilities: 0
+          dependent_care: 0
+          child_support_paid: 0
+          medical: 0
+          heating_or_cooling_billed: false
+          telephone: false
+          energy_assistance_received: false
+          homeless: false
+          homeless_shelter_costs: false
+    source: *excluded
+    provenance: llm-draft
+
+  - name: The same rent counts in full when the ineligible parent has no income
+    dates: *dates
+    input:
+      roles: {ana: member, kim: member, omar: excluded_prorate}
+      items: [{type: rent, amount: 1500, frequency: monthly, paid_by: omar}]
+    expect:
+      outcome: pass
+      values:
+        deductible_expenses:
+          rent_or_mortgage: 1500
+          other_utilities: 0
+          dependent_care: 0
+          child_support_paid: 0
+          medical: 0
+          heating_or_cooling_billed: false
+          telephone: false
+          energy_assistance_received: false
+          homeless: false
+          homeless_shelter_costs: false
+    source: *excluded
+    provenance: llm-draft
+
+  - name: A household with a disabled member and no heating bill is asked about energy assistance
+    dates: *dates
+    input:
+      roles: {ruth: member}
+      elderly_or_disabled: [ruth]
+      items: [{type: rent, amount: 700, frequency: monthly, paid_by: ruth}]
+    expect:
+      outcome: unknown
+      values: {energy_assistance_received: null}
+    source: *energy
+    provenance: llm-draft
+
+  - name: Verified energy assistance brings the allowance to a household with an elderly member
+    dates: *dates
+    input:
+      roles: {ruth: member}
+      elderly_or_disabled: [ruth]
+      energy_assistance: {received: true, verification: verified}
+      items: [{type: rent, amount: 700, frequency: monthly, paid_by: ruth}]
+    expect:
+      outcome: pass
+      values:
+        energy_assistance_received: true
+        deductible_expenses:
+          rent_or_mortgage: 700
+          other_utilities: 0
+          dependent_care: 0
+          child_support_paid: 0
+          medical: 0
+          heating_or_cooling_billed: false
+          telephone: false
+          energy_assistance_received: true
+          homeless: false
+          homeless_shelter_costs: false
+    source: *energy
+    provenance: llm-draft
+
+  - name: A household without an elderly or disabled member is not asked about energy assistance
+    dates: *dates
+    input:
+      roles: {ana: member}
+      items: [{type: rent, amount: 700, frequency: monthly, paid_by: ana}]
+    expect: {outcome: pass}
+    source: *energy
+    provenance: llm-draft
+
+  - name: A bill someone outside the household pays is not the household's expense
+    dates: *dates
+    input:
+      roles: {ana: member, sam: nonmember}
+      items: [{type: rent, amount: 700, frequency: monthly, paid_by: sam}]
+    expect:
+      outcome: pass
+      values:
+        deductible_expenses:
+          rent_or_mortgage: 0
+          other_utilities: 0
+          dependent_care: 0
+          child_support_paid: 0
+          medical: 0
+          heating_or_cooling_billed: false
+          telephone: false
+          energy_assistance_received: false
+          homeless: false
+          homeless_shelter_costs: false
+    source: {kind: regulation, reference: "7 CFR 273.11(d)(1); 218-RICR-20-00-1 section 1.5.6(C)(4)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11"}
+    provenance: llm-draft

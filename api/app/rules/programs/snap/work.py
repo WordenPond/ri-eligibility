@@ -142,7 +142,12 @@ def snap_work_registration(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
             "Caring for an incapacitated person",
         ),
         ctx.is_true(school, label="Student or trainee at least half time"),
-        flag("treatment_program", facts.treatment_program, "In drug or alcohol treatment"),
+        # The label covers both, because a trace is no place to reveal substance use treatment.
+        flag(
+            "treatment_program",
+            facts.treatment_program,
+            "In a treatment program, or exempt for another reason not recorded here",
+        ),
         ctx.is_true(
             ctx.derive("works_30_hours", lambda *_: bool(enough), *(enough or (hours, earnings))),
             label="Working 30 hours a week or earning the minimum wage for 30",

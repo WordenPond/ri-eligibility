@@ -190,12 +190,16 @@ class Criterion:
         return next((i for n in self.walk() for i in n.inputs if i.name == name), None)
 
     def reason_codes(self) -> list[str]:
-        """Reason codes of the nodes that agree with the overall outcome, in tree order."""
-        return list(
-            dict.fromkeys(
-                n.reason_code for n in self.walk() if n.reason_code and n.outcome is self.outcome
-            )
-        )
+        """Reason codes of the steps that led to the overall outcome, in tree order.
+
+        Only steps that agree with the outcome are followed. A step that failed inside one
+        that passed anyway (an alternative that was not needed, say) explains nothing.
+        """
+        own = [self.reason_code] if self.reason_code else []
+        below = [
+            code for c in self.children if c.outcome is self.outcome for code in c.reason_codes()
+        ]
+        return list(dict.fromkeys(own + below))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -544,6 +548,11 @@ class RuleContext:
             else "rests on facts still to be verified",
         )
 
+    def alongside(self, label: str, *criteria: Criterion) -> Criterion:
+        """Steps shown beside a decision that they do not affect, whatever their outcome."""
+        detail = "does not affect the decision"
+        return Criterion(label, Outcome.PASS, children=criteria, detail=detail)
+
     def apply[**Q](self, rule_def: RuleDef[Q], *args: Q.args, **kwargs: Q.kwargs) -> Criterion:
         """Evaluate another rule (the version in force on *its* relevant date) as a child."""
         return self._evaluator.evaluate(rule_def, *args, **kwargs)
@@ -646,20 +655,27 @@ def facts_needed(trace: Criterion) -> list[OpenFact]:
 
     Only undecided steps are followed, so a fact that could not change the result is not asked
     for: an alternative that already passed, or a test that already failed, settles its step.
+    Nor is a value that another step works out: what it is worked out from is asked instead.
     """
     return _open_facts(trace, (Outcome.UNKNOWN,), lambda i: i.missing)
 
 
 def facts_to_verify(trace: Criterion) -> list[OpenFact]:
-    """The unverified inputs that keep ``trace`` from being final, in tree order."""
+    """The unverified inputs that keep ``trace`` from being final, in tree order. One nobody
+    has answered is needed before it can be verified, so ``facts_needed`` has it instead."""
     undecided = (Outcome.UNKNOWN, Outcome.PENDING_VERIFICATION)
-    return _open_facts(trace, undecided, lambda i: i.verify and i.verification not in ACCEPTED)
+
+    def unverified(used: InputUse) -> bool:
+        return not used.missing and used.verify and used.verification not in ACCEPTED
+
+    return _open_facts(trace, undecided, unverified)
 
 
 def _open_facts(
     trace: Criterion, undecided: tuple[Outcome, ...], is_open: Callable[[InputUse], bool]
 ) -> list[OpenFact]:
     found: dict[OpenFact, None] = {}
+    worked_out: set[tuple[str, str | None]] = set()
 
     def visit(node: Criterion, person: str | None) -> None:
         if node.outcome not in undecided:
@@ -670,22 +686,26 @@ def _open_facts(
             visit(child, person)
         if not node.children:
             for used in node.inputs:
-                for source in _open_sources(used, is_open):
-                    name, _, key = source.name.partition("[")
-                    key = key.rstrip("]")  # a person's id, or the number of an item in a list
-                    about = key if key and not key.isdigit() else person
-                    found.setdefault(OpenFact(name, about, source.fact_id))
+                collect(used, person)
+
+    def collect(used: InputUse, person: str | None) -> bool:
+        """Note the open inputs ``used`` rests on, or else ``used`` itself. Whether any was."""
+        name, _, key = used.name.partition("[")
+        key = key.rstrip("]")  # a person's id, or the number of an item in a list
+        about = key if key and not key.isdigit() else person
+        if any([collect(source, person) for source in used.derived_from]):
+            worked_out.add((name, about))
+            return True
+        # A conclusion derived from no input at all is nobody's to answer: the steps it was
+        # drawn from say what is open.
+        conclusion = used.source == DERIVED and not used.derived_from
+        if conclusion or not is_open(used):
+            return False
+        found.setdefault(OpenFact(name, about, used.fact_id))
+        return True
 
     visit(trace, None)
-    return list(found)
-
-
-def _open_sources(used: InputUse, is_open: Callable[[InputUse], bool]) -> list[InputUse]:
-    """``used`` itself, or the open inputs it was derived from. A conclusion derived from no
-    input at all is nobody's to answer: the steps it was drawn from say what is open."""
-    sources = [s for d in used.derived_from for s in _open_sources(d, is_open)]
-    conclusion = used.source == DERIVED and not used.derived_from
-    return sources or ([used] if is_open(used) and not conclusion else [])
+    return [f for f in found if (f.fact, f.person) not in worked_out]
 
 
 def parameters_used(trace: Criterion) -> list[ParameterValue]:

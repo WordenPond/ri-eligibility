@@ -52,6 +52,7 @@ class Institution(StrEnum):
     DISABLED_GROUP_LIVING = "disabled_group_living"
     BATTERED_WOMEN_SHELTER = "battered_women_shelter"
     HOMELESS_SHELTER = "homeless_shelter"
+    EXEMPT_FACILITY = "exempt_facility"  # one of those, without saying which
 
 
 class Ineligibility(StrEnum):
@@ -64,6 +65,7 @@ class Ineligibility(StrEnum):
     INTENTIONAL_PROGRAM_VIOLATION = "intentional_program_violation"
     DRUG_FELONY = "drug_felony"
     FLEEING_FELON = "fleeing_felon"
+    FELONY_NOT_IN_COMPLIANCE = "felony_not_in_compliance"  # 273.11(s)
     NO_SSN = "no_ssn"
     ABAWD_TIME_LIMIT = "abawd_time_limit"
     CHILD_SUPPORT = "child_support"
@@ -78,6 +80,7 @@ ROLES: dict[Ineligibility, str] = {
     Ineligibility.INTENTIONAL_PROGRAM_VIOLATION: "excluded_full",
     Ineligibility.DRUG_FELONY: "excluded_full",
     Ineligibility.FLEEING_FELON: "excluded_full",
+    Ineligibility.FELONY_NOT_IN_COMPLIANCE: "excluded_full",
     Ineligibility.NO_SSN: "excluded_prorate",
     Ineligibility.ABAWD_TIME_LIMIT: "excluded_prorate",
     Ineligibility.CHILD_SUPPORT: "excluded_prorate",
@@ -252,7 +255,8 @@ def derive_snap_household(
     household = joiner.group(facts.applicant)
     # Sharing meals with people one need not be with can mean boarding with them, or renting a
     # room or working there as an attendant, and those are treated differently ((b)(3)-(6)).
-    for group in facts.purchase_and_prepare_together:
+    # Who must be together is settled first: it can take an age nobody has given yet.
+    for group in facts.purchase_and_prepare_together if not needed else []:
         for p in household.intersection(group) - children:
             if people[p].arrangement is None and home.intersection(group) - required[p]:
                 needed.append(("arrangement", p))

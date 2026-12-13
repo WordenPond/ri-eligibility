@@ -1,0 +1,13 @@
+description: >-
+  The months in the interval between bills, over which a household may choose to average an
+  expense billed less often than monthly. Without that choice the expense is deducted only in
+  the month it is billed.
+unit: months
+values:
+  - effective: 2026-10-25
+    value: {quarterly: 3, semiannually: 6, annually: 12}
+    citation:
+      source: "218-RICR-20-00-1 section 1.5.7(A)(3), (A)(5)(b) (version effective 10/25/2026); 7 CFR 273.10(d)(3)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#113"

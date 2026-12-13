@@ -270,6 +270,11 @@ def test_reason_codes_come_only_from_nodes_that_agree_with_the_outcome(reg: Rule
     assert either.reason_codes() == []  # the failed alternative does not explain a pass
     both = ctx.all_of("both", over, under)
     assert both.reason_codes() == ["TOY-INC-02"]
+    # Nor does it explain a denial for something else, however deep it is.
+    other = Criterion("other", Outcome.FAIL, "TOY-OTHER")
+    assert ctx.all_of("denied", ctx.all_of("settled", either), other).reason_codes() == [
+        "TOY-OTHER"
+    ]
 
 
 def test_comparisons_and_derived_values(reg: RuleRegistry) -> None:
@@ -346,6 +351,57 @@ def test_steps_resting_on_open_facts_decide_nothing(
 def test_a_step_cannot_rest_on_a_failure(reg: RuleRegistry) -> None:
     with pytest.raises(RuleError, match="cannot rest on a criterion that failed"):
         _context(reg).resting_on("Budget", [Criterion("basis", F)], Criterion("x", P))
+
+
+def test_a_step_shown_alongside_a_decision_has_no_part_in_it(reg: RuleRegistry) -> None:
+    ctx = _context(reg)
+    failed = ctx.compare(5, ">", 9, reason_fail="TOY-INC-01")
+    unknown = ctx.is_true(ctx.input("cash", None, SELF))
+    unverified = ctx.is_true(ctx.input("rent", True, SELF, verify=True))
+    beside = ctx.alongside("Expedited service", failed, unknown, unverified)
+    assert (beside.outcome, beside.detail) == (P, "does not affect the decision")
+    assert beside.children == (failed, unknown, unverified)
+    whole = ctx.all_of("Eligible", ctx.is_true(ctx.input("resident", True, SELF)), beside)
+    assert whole.outcome is P
+    assert (whole.reason_codes(), facts_needed(whole), facts_to_verify(whole)) == ([], [], [])
+    assert whole.find("cash") is not None  # it is still there to be read
+
+
+def test_a_value_another_step_works_out_is_not_asked_for(reg: RuleRegistry) -> None:
+    ctx = _context(reg)
+    born = ctx.input("birth_date[kim]", None, SELF)
+    age = ctx.derive("age[kim]", lambda b: 2026 - b.year, born)
+    ages = ctx.establish("Ages", age)
+    # A rule that is given the age reads it as an input of its own, and finds it missing too.
+    given = Criterion("Household", U, inputs=(InputUse("age[kim]", None, "self_attested"),))
+    for steps in ((ages, given), (given, ages)):
+        assert facts_needed(ctx.all_of("Both", *steps)) == [OpenFact("birth_date", "kim", None)]
+    # Someone else's age is another matter.
+    ben = Criterion("Household", U, inputs=(InputUse("age[ben]", None, "self_attested"),))
+    assert facts_needed(ctx.all_of("Both", ages, ben)) == [
+        OpenFact("birth_date", "kim", None),
+        OpenFact("age", "ben", None),
+    ]
+
+
+def test_every_source_of_a_value_that_is_open_is_asked_for(reg: RuleRegistry) -> None:
+    ctx = _context(reg)
+    hours, rate = ctx.input("hours", None, SELF), ctx.input("rate", None, SELF)
+    known = ctx.input("weeks", 4, SELF)
+    pay = ctx.derive("pay", lambda h, r, w: h * r * w, hours, rate, known)
+    assert facts_needed(ctx.establish("Pay", pay)) == [
+        OpenFact("hours", None, None),
+        OpenFact("rate", None, None),
+    ]
+
+
+def test_a_fact_nobody_has_given_is_needed_and_not_to_be_verified(reg: RuleRegistry) -> None:
+    ctx = _context(reg)
+    missing = ctx.input("wages", None, SELF, verify=True)
+    reported = ctx.input("rent", Decimal(5), SELF, verify=True, fact_id=uuid.UUID(int=2))
+    both = ctx.establish("Both", missing, reported)
+    assert facts_needed(both) == [OpenFact("wages", None, None)]
+    assert facts_to_verify(both) == [OpenFact("rent", None, uuid.UUID(int=2))]
 
 
 def test_only_facts_that_could_change_the_result_are_needed(reg: RuleRegistry) -> None:

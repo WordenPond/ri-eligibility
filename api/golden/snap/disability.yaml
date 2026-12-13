@@ -1,0 +1,55 @@
+# Who is disabled for SNAP (7 CFR 271.2, elderly or disabled member; 218-RICR-20-00-1 section
+# 1.4.11(A)). All people are invented.
+rule: snap.disability
+x-shared:
+  dates: &dates {benefit_month: 2026-11-01}
+  definition: &definition {kind: regulation, reference: "7 CFR 271.2 (elderly or disabled member, (2)-(11)); 218-RICR-20-00-1 section 1.4.11(A)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-271/section-271.2"}
+cases:
+  - name: Someone who receives SSI is disabled
+    dates: *dates
+    input: {person: ruth, ssi: {verification: verified}}
+    expect: {outcome: pass, values: {disabled: true}}
+    source: *definition
+    provenance: llm-draft
+
+  - name: A Social Security disability finding has to be verified
+    dates: *dates
+    input: {person: ruth, findings: [{determined_by: ssa}]}
+    expect: {outcome: pending_verification, values: {disabled: true}}
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(1)(viii)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: A veteran rated 100 percent is disabled
+    dates: *dates
+    input: {person: sam, findings: [{determined_by: veterans_affairs, va_rating_percent: 100, verification: verified}]}
+    expect: {outcome: pass, values: {disabled: true}}
+    source: *definition
+    provenance: llm-draft
+
+  - name: A veteran rated 70 percent is asked about other benefits
+    dates: *dates
+    input: {person: sam, findings: [{determined_by: veterans_affairs, va_rating_percent: 70, verification: verified}]}
+    expect: {outcome: unknown, values: {disability_benefit: null, disabled: null}}
+    source: *definition
+    provenance: llm-draft
+
+  - name: Saying one is disabled is not enough without a benefit the regulation lists
+    dates: *dates
+    input: {person: ana, findings: [{determined_by: self_reported}]}
+    expect: {outcome: unknown, values: {disability_benefit: null, disabled: null}}
+    source: *definition
+    provenance: llm-draft
+
+  - name: Someone who has no such benefit is not disabled for SNAP
+    dates: *dates
+    input: {person: ana, findings: [{determined_by: self_reported}], benefits: [{benefit: none}]}
+    expect: {outcome: pass, values: {disabled: false}}
+    source: *definition
+    provenance: llm-draft
+
+  - name: A railroad disability annuity makes a person disabled
+    dates: *dates
+    input: {person: ana, benefits: [{benefit: railroad_disability, verification: verified}]}
+    expect: {outcome: pass, values: {disabled: true}}
+    source: *definition
+    provenance: llm-draft

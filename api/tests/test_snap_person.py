@@ -92,7 +92,7 @@ def test_every_status_has_a_treatment() -> None:
             {"earlier_statuses": ["iraqi_afghan_siv"]},
             "Was a refugee or similar before adjusting, or belongs to an exempt group",
         ),
-        ({"disability_benefits": True}, "Receives disability benefits"),
+        ({"disabled": True}, "Receives disability benefits"),
         ({"military_connection": True}, "Military connection"),
     ],
 )
@@ -267,7 +267,7 @@ NOT_ASKED = {
     "groups": None,
     "qualified_since": None,
     "work_quarters": None,
-    "disability_benefits": None,
+    "disabled": None,
     "military_connection": None,
     "lawfully_residing_on_august_22_1996": None,
 }
@@ -281,7 +281,7 @@ def test_what_a_permanent_resident_was_not_asked_is_needed() -> None:
         "exempt_groups",
         "qualified_since",
         "work_quarters",
-        "disability_benefits",
+        "disabled",
         "military_connection",
     ]  # too young in 1996 for the last condition, so not where they lived then
     assert _status(status=None).outcome is Outcome.UNKNOWN
@@ -295,7 +295,7 @@ def test_what_a_permanent_resident_was_not_asked_is_needed() -> None:
         {"groups": ["hmong_or_highland_lao"]},
         {"qualified_since": "2021-11-01"},
         {"work_quarters": 40},
-        {"disability_benefits": True},
+        {"disabled": True},
         {"birth_date": "2010-01-01"},
     ],
 )

@@ -1,0 +1,187 @@
+# What a household owns, as countable resources (7 CFR 273.8; 218-RICR-20-00-1 section 1.5.5).
+# The limits in force are $3,000, or $4,750 with an elderly or disabled member. Worked by hand.
+# All people are invented.
+rule: snap.countable_resources
+x-shared:
+  dates: &dates {benefit_month: 2026-11-01}
+  counted: &counted {kind: regulation, reference: "7 CFR 273.8(c), (e); 218-RICR-20-00-1 section 1.5.5(D), (G), (J)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+  joint: &joint {kind: regulation, reference: "7 CFR 273.8(d); 218-RICR-20-00-1 section 1.5.5(J)(5)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.8"}
+  vehicles: &vehicles {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.5(D)(1)(d)(1)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+cases:
+  - name: Cash and bank accounts count, and are the liquid resources
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items:
+        - {type: cash, value: 200, owners: [{person: ana}], verification: verified}
+        - {type: checking, value: 1500.50, owners: [{person: ana}], verification: verified}
+    expect:
+      outcome: pass
+      values: {countable_resources: 1700.50, liquid_resources: 1700.50}
+    source: *counted
+    provenance: llm-draft
+
+  - name: The home, retirement savings, life insurance and one burial lot do not count
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items:
+        - {type: home, value: 350000, owners: [{person: ana}]}
+        - {type: retirement_account, value: 60000, owners: [{person: ana}]}
+        - {type: life_insurance, value: 9000, owners: [{person: ana}]}
+        - {type: burial_space, value: 4000, owners: [{person: ana}]}
+    expect:
+      outcome: pass
+      values: {countable_resources: 0, liquid_resources: 0}
+    source: *counted
+    provenance: llm-draft
+
+  - name: Stocks count but are not liquid for expedited service
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items: [{type: stocks_bonds, value: 2500, owners: [{person: ana}], verification: verified}]
+    expect:
+      outcome: pass
+      values: {countable_resources: 2500, liquid_resources: 0}
+    source: *counted
+    provenance: llm-draft
+
+  - name: What is owed on something comes off its value
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items: [{type: certificate_of_deposit, value: 5000, owed: 4200, owners: [{person: ana}], verification: verified}]
+    expect:
+      outcome: pass
+      values: {countable_resources: 800}
+    source: *counted
+    provenance: llm-draft
+
+  - name: Two adults keep their two most valuable vehicles out of the count
+    dates: *dates
+    input:
+      roles: {ana: member, ben: member}
+      ages: {ana: 36, ben: 38}
+      items:
+        - {type: vehicle, value: 2500, owners: [{person: ana}], verification: verified}
+        - {type: vehicle, value: 14000, owners: [{person: ana}], verification: verified}
+        - {type: vehicle, value: 9000, owners: [{person: ben}], verification: verified}
+    expect:
+      outcome: pass                          # even if the third counted in full it is $2,500
+      values: {countable_resources: 2500}
+    source: *vehicles
+    provenance: llm-draft
+
+  - name: One adult's second vehicle is asked about when it could matter
+    dates: *dates
+    input:
+      roles: {ana: member, kim: member}
+      ages: {ana: 36, kim: 8}
+      items:
+        - {type: vehicle, value: 14000, owners: [{person: ana}], verification: verified}
+        - {type: vehicle, value: 9000, owners: [{person: ana}], verification: verified}
+    expect:
+      outcome: unknown
+      values: {countable_resources: null}
+    source: *vehicles
+    provenance: llm-draft
+
+  - name: Nothing a member who receives SSI or RI Works owns counts, but their cash is still liquid
+    dates: *dates
+    input:
+      roles: {ruth: member}
+      ages: {ruth: 58}
+      receives_assistance: [ruth]
+      elderly_or_disabled: true
+      items: [{type: savings, value: 1900, owners: [{person: ruth}]}]
+    expect:
+      outcome: pass
+      values: {countable_resources: 0, liquid_resources: 1900}
+    source: {kind: regulation, reference: "7 CFR 273.8(e)(17); 218-RICR-20-00-1 section 1.5.5(G)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.8"}
+    provenance: llm-draft
+
+  - name: A shown half share of a joint account counts as half
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items: [{type: savings, value: 5000, owners: [{person: ana, share: 0.5, verification: verified}], verification: verified}]
+    expect:
+      outcome: pass
+      values: {countable_resources: 2500}
+    source: *joint
+    provenance: llm-draft
+
+  - name: A half share nobody has shown keeps the count open when it decides the limit
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items: [{type: savings, value: 5000, owners: [{person: ana, share: 0.5}], verification: verified}]
+    expect: {outcome: pending_verification}
+    source: *joint
+    provenance: llm-draft
+
+  - name: An account the member has shown they cannot get at does not count
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items: [{type: savings, value: 5000, owners: [{person: ana, can_access: false, verification: verified}], verification: verified}]
+    expect:
+      outcome: pass
+      values: {countable_resources: 0, liquid_resources: 0}
+    source: *joint
+    provenance: llm-draft
+
+  - name: Everything an ineligible member owns counts
+    dates: *dates
+    input:
+      roles: {ana: member, omar: excluded_prorate}
+      ages: {ana: 36, omar: 40}
+      items: [{type: savings, value: 3400, owners: [{person: omar}], verification: verified}]
+    expect:
+      outcome: pass
+      values: {countable_resources: 3400}
+    source: {kind: regulation, reference: "7 CFR 273.11(c)(2)(i); 218-RICR-20-00-1 section 1.5.6(A)(1)(a)(1)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11"}
+    provenance: llm-draft
+
+  - name: An ineligible student is not a member, so what they own does not count
+    dates: *dates
+    input:
+      roles: {ana: member, ben: nonmember}
+      ages: {ana: 36, ben: 22}
+      items: [{type: savings, value: 3400, owners: [{person: ben}], verification: verified}]
+    expect:
+      outcome: pass
+      values: {countable_resources: 0, liquid_resources: 0}
+    source: {kind: regulation, reference: "7 CFR 273.11(d)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11"}
+    provenance: llm-draft
+
+  - name: Land worth less than the higher limit needs no questions in an elderly member's household
+    dates: *dates
+    input:
+      roles: {ruth: member}
+      ages: {ruth: 70}
+      elderly_or_disabled: true
+      items: [{type: other_real_property, value: 4000, owners: [{person: ruth}], verification: verified}]
+    expect:
+      outcome: pass
+      values: {countable_resources: 4000}
+    source: *counted
+    provenance: llm-draft
+
+  - name: The same land is asked about where the lower limit applies
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items: [{type: other_real_property, value: 4000, owners: [{person: ana}], verification: verified}]
+    expect: {outcome: unknown}
+    source: *counted
+    provenance: llm-draft

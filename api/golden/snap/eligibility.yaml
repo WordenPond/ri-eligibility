@@ -1,0 +1,304 @@
+# Whole households, from the facts on record to the allotment and certification period
+# (218-RICR-20-00-1 sections 1.2 to 1.15; 7 CFR part 273). Worked by hand with the FY2027
+# figures. All people are invented.
+rule: snap.eligibility
+x-shared:
+  november: &november {benefit_month: 2026-11-01, application_date: 2026-11-02}
+  ricr: &ricr {kind: regulation, reference: "218-RICR-20-00-1 sections 1.5, 1.15", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+  citizen: &citizen {status: us_citizen}
+  not_enrolled: &not_enrolled {enrollment: not_enrolled}
+  no_farmwork: &no_farmwork {farmworker: false}
+  # Adults with every answer on record, and a child.
+  ana: &ana {id: ana, birth_date: 1990-05-01, status: *citizen, living_arrangement: private_residence, ssn: provided, disqualifications: [], enrollment: *not_enrolled}
+  ben: &ben {id: ben, birth_date: 1988-02-02, status: *citizen, living_arrangement: private_residence, ssn: provided, disqualifications: [], enrollment: *not_enrolled}
+  kim: &kim {id: kim, birth_date: 2018-03-03, status: *citizen, living_arrangement: private_residence, ssn: provided, disqualifications: []}
+  ruth: &ruth {id: ruth, birth_date: 1956-01-15, status: *citizen, living_arrangement: private_residence, ssn: provided, disqualifications: [], enrollment: *not_enrolled}
+  alone: &alone
+    applicant: ana
+    people: [*ana]
+    relationships: []
+    living_together: [[ana]]
+    purchase_and_prepare_together: [[ana]]
+    expenses: []
+    resources: []
+    circumstances: *no_farmwork
+cases:
+  - name: "Worked example A: a working single parent of two who rents and pays for heat"
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-18}
+    input:
+      applicant: ana
+      people:
+        - *ana
+        - {id: leo, birth_date: 2022-06-01, status: *citizen, ssn: provided, disqualifications: []}
+        - {id: mia, birth_date: 2019-03-01, status: *citizen, ssn: provided, disqualifications: []}
+      relationships: [{kind: parent, a: ana, b: leo}, {kind: parent, a: ana, b: mia}]
+      living_together: [[ana, leo, mia]]
+      purchase_and_prepare_together: [[ana, leo, mia]]
+      income: [{person: ana, type: wages, amount: 2000, frequency: monthly, verification: verified}]
+      expenses:
+        - {type: dependent_care, amount: 300, frequency: monthly, paid_by: ana}
+        - {type: rent, amount: 1500, frequency: monthly, paid_by: ana}
+        - {type: heating_cooling, amount: 110, frequency: monthly, paid_by: ana, verification: verified}
+      resources: []
+      circumstances: *no_farmwork
+    expect:
+      outcome: pass
+      values:
+        snap_household_size: 3
+        gross_income: 2000
+        net_income: 314                      # 2,000 - 400 - 217 - 300 = 1,083; less $769
+        monthly_allotment: 713               # 808 - 95
+        initial_month_allotment: 308         # 713 x 13/30 = 308.97
+        issued_with_next_month: true         # applied after the 15th
+        certification_type: simplified
+        certification_months: 12
+        certification_end: 2027-10-31
+        interim_report_month: 2027-04-01
+        facts_needed: []
+        facts_to_verify: []
+    source: {kind: reviewer, reference: "docs/research/03-snap.md section 3.6, example A (RICR 1.5.7, 1.15; FNS FY2027 tables)"}
+    provenance: llm-draft
+
+  - name: "Worked example B: an elderly woman alone whose energy assistance brings the utility allowance"
+    dates: *november
+    input:
+      applicant: ruth
+      people: [*ruth]
+      relationships: []
+      living_together: [[ruth]]
+      purchase_and_prepare_together: [[ruth]]
+      income: [{person: ruth, type: social_security, amount: 1400, frequency: monthly, verification: verified}]
+      expenses:
+        - {type: rent, amount: 900, frequency: monthly, paid_by: ruth}
+        - {type: medical, amount: 100, frequency: monthly, paid_by: ruth, verification: verified}
+      resources: []
+      energy_assistance: {received: true, verification: verified}
+    expect:
+      outcome: pass                          # nobody has to be asked about farm work
+      values:
+        gross_income: 1400
+        net_income: 0                        # 1,400 - 217 - 183 = 1,000; shelter 1,774 - 500, uncapped
+        monthly_allotment: 306
+        initial_month_allotment: 295         # 306 x 29/30 = 295.8
+        certification_type: esap
+        certification_months: 36
+        certification_end: 2029-10-31
+        facts_needed: []
+    source: {kind: reviewer, reference: "docs/research/03-snap.md section 3.6, example B (RICR 1.5.7, 1.15, 1.24; FNS FY2027 tables)"}
+    provenance: llm-draft
+
+  - name: A citizen mother and child keep benefits when the father's status does not qualify
+    dates: *november
+    input:
+      applicant: ana
+      people: [*ana, {id: omar, birth_date: 1987-07-07, status: {status: undocumented}}, *kim]
+      relationships: [{kind: spouse, a: ana, b: omar}, {kind: parent, a: ana, b: kim}, {kind: parent, a: omar, b: kim}]
+      living_together: [[ana, omar, kim]]
+      purchase_and_prepare_together: [[ana, omar, kim]]
+      income: [{person: omar, type: wages, amount: 1800, frequency: monthly, verification: verified}]
+      expenses: [{type: rent, amount: 900.75, frequency: monthly, paid_by: omar}]
+      resources: []
+      circumstances: *no_farmwork
+    expect:
+      outcome: pass
+      values:
+        snap_household_size: 2
+        member_roles: {ana: member, kim: member, omar: excluded_prorate}
+        ineligible_members: {omar: [SNAP-STATUS-INELIGIBLE]}
+        gross_income: 1200                   # two of three shares of 1,800
+        net_income: 514                      # 1,200 - 240 - 217 = 743; rent 600.50 - 371.50 = 229
+        monthly_allotment: 407               # 562 - 155
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.6(A)(1)(a); 7 CFR 273.11(c)(2), (3)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: An ineligible student's wages do not count for the rest of the household
+    dates: *november
+    input:
+      applicant: ana
+      people:
+        - *ana
+        - <<: *ben
+          enrollment: {level: post_secondary, enrollment: full_time, work_study: false, on_the_job_training: false, training_program_placement: false}
+          work: {unfit: false}
+      relationships: [{kind: spouse, a: ana, b: ben}]
+      living_together: [[ana, ben]]
+      purchase_and_prepare_together: [[ana, ben]]
+      income:
+        - {person: ana, type: wages, amount: 1000, frequency: monthly, verification: verified}
+        - {person: ben, type: wages, amount: 300, frequency: monthly, hours_per_week: 5}
+      expenses: []
+      resources: []
+      circumstances: *no_farmwork
+    expect:
+      outcome: pass                          # and nobody has to verify what he earns
+      values:
+        snap_household_size: 1
+        ineligible_members: {ben: [SNAP-STUDENT-INELIGIBLE]}
+        gross_income: 1000
+        net_income: 583                      # 1,000 - 200 - 217
+        monthly_allotment: 131               # 306 - 175
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(7)(i), 273.11(d)(1)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11"}
+    provenance: llm-draft
+
+  - name: Income over every limit is denied
+    dates: *november
+    input:
+      <<: *alone
+      income: [{person: ana, type: wages, amount: 2500, frequency: monthly, verification: verified}]
+    expect:
+      outcome: fail                          # over 130% ($1,729) and over 185% ($2,461)
+      reason_codes: [SNAP-GROSS-OVER, SNAP-NET-OVER]
+      values: {gross_income: 2500, facts_needed: []}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.15(E), Tables I, II and IV", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Between the limits, a TANF-funded service would decide it, so that is asked
+    dates: *november
+    input:
+      <<: *alone
+      income: [{person: ana, type: wages, amount: 1800, frequency: monthly, verification: verified}]
+      expenses: [{type: rent, amount: 800, frequency: monthly, paid_by: ana}, {type: heating_cooling, amount: 90, frequency: monthly, paid_by: ana, verification: verified}]
+    expect:
+      outcome: unknown
+      values: {facts_needed: [{fact: tanf_funded_service, person: null, fact_id: null}]}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 sections 1.5.1(A)(7), 1.15(E)(1)(b)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: With the service authorized the same household is eligible
+    dates: *november
+    input:
+      <<: *alone
+      income: [{person: ana, type: wages, amount: 1800, frequency: monthly, verification: verified}]
+      expenses: [{type: rent, amount: 800, frequency: monthly, paid_by: ana}, {type: heating_cooling, amount: 90, frequency: monthly, paid_by: ana, verification: verified}]
+      resources: [{type: savings, value: 8000, owners: [{person: ana}]}]
+      circumstances: {farmworker: false, tanf_funded_service: true}
+    expect:
+      outcome: pass                          # with no resource test, so nothing to verify
+      values: {net_income: 454, monthly_allotment: 169, facts_to_verify: []}   # 306 - 137
+    source: {kind: regulation, reference: "218-RICR-20-00-1 sections 1.5.1(A)(7), (E)(2), 1.15(E)(1)(b)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: The service does not help a household with someone disqualified for an intentional violation
+    dates: *november
+    input:
+      applicant: ana
+      people: [*ana, {<<: *ben, disqualifications: [intentional_program_violation]}]
+      relationships: [{kind: spouse, a: ana, b: ben}]
+      living_together: [[ana, ben]]
+      purchase_and_prepare_together: [[ana, ben]]
+      income: [{person: ana, type: wages, amount: 1800, frequency: monthly, verification: verified}]
+      expenses: []
+      resources: []
+      circumstances: {farmworker: false, tanf_funded_service: true}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-GROSS-OVER]        # net 1,223 is within $1,330
+      values: {snap_household_size: 1, ineligible_members: {ben: [SNAP-DISQ-IPV]}}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.1(G)(1)(a); 7 CFR 273.2(j)(2)(vii)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Savings over the limit are denied when no service was authorized
+    dates: *november
+    input:
+      <<: *alone
+      income: []
+      resources: [{type: savings, value: 3000.01, owners: [{person: ana}], verification: verified}]
+      circumstances: {farmworker: false, tanf_funded_service: false}
+    expect: {outcome: fail, reason_codes: [SNAP-RESOURCES-OVER]}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.5(B)(1)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A household where nobody can take part is denied
+    dates: *november
+    input:
+      <<: *alone
+      people: [{id: ana, birth_date: 1990-05-01, status: {status: undocumented}, living_arrangement: private_residence}]
+      income: []
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-HH-NO-ELIGIBLE-MEMBER]
+      values: {ineligible_members: {ana: [SNAP-STATUS-INELIGIBLE]}, facts_needed: []}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 sections 1.2.5(A)(2)(a), 1.4.2", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A resident of a nursing home is denied without being asked anything else
+    dates: *november
+    input:
+      <<: *alone
+      people: [{id: ana, birth_date: 1990-05-01, status: null, living_arrangement: nursing_facility}]
+      income: []
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-HH-RESIDENCE]
+      values: {facts_needed: []}
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(7)(vi)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+    provenance: llm-draft
+
+  - name: What the application form asks is not enough, and the rest is listed
+    dates: *november
+    input:
+      <<: *alone
+      people: [{id: ana, birth_date: 1990-05-01, status: *citizen}]
+      income: []
+      circumstances: {}
+    expect:
+      outcome: unknown
+      values:
+        facts_needed:
+          - {fact: living_arrangement, person: ana, fact_id: null}
+          - {fact: disqualifications, person: ana, fact_id: null}
+          - {fact: ssn, person: ana, fact_id: null}
+          - {fact: enrolled_half_time, person: ana, fact_id: null}
+          - {fact: migrant_or_seasonal_farmworker, person: null, fact_id: null}
+        expedited: true                      # and it still gets benefits within seven days
+        benefits_due_by: 2026-11-09
+    source: {kind: regulation, reference: "7 CFR 273.2(f), (i)(1)(i), (i)(3)(i)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Wages nobody has verified hold the decision, with a provisional allotment
+    dates: *november
+    input:
+      <<: *alone
+      income: [{person: ana, type: wages, amount: 1000, frequency: monthly, fact_id: 00000000-0000-4000-8000-000000000001}]
+    expect:
+      outcome: pending_verification
+      values:
+        facts_to_verify: [{fact: income, person: ana, fact_id: 00000000-0000-4000-8000-000000000001}]
+        facts_needed: []
+        monthly_allotment: 131               # 1,000 - 200 - 217 = 583; 306 - 175
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(1)(i)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Someone out of work who has used three months in the clock cannot take part
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-01}
+    input:
+      <<: *alone
+      people:
+        - <<: *ana
+          pregnant: false
+          work: {unfit: false, complying_with_ri_works: false, cares_for_incapacitated: false, unemployment_claim: false, other_exemption: false, program_hours: 0, workfare: false, indian: false, waived_area: false, worked_80_hours_in_30_days: false, lost_regaining_work: false, countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+      income: []
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-HH-NO-ELIGIBLE-MEMBER]
+      values: {ineligible_members: {ana: [SNAP-ABAWD-TIME-LIMIT]}}
+    source: {kind: regulation, reference: "7 U.S.C. 2015(o) as amended by P.L. 119-21 section 10102; 218-RICR-20-00-1 section 1.11.9", url: "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm"}
+    provenance: llm-draft
+
+  - name: Everyone on SSI meets the limits outright and is not asked for a Social Security number
+    dates: *november
+    input:
+      applicant: ruth
+      people: [{<<: *ruth, birth_date: 1972-01-15, ssn: null}]
+      relationships: []
+      living_together: [[ruth]]
+      purchase_and_prepare_together: [[ruth]]
+      income: [{person: ruth, type: ssi, amount: 994, frequency: monthly, verification: verified}]
+      expenses: []
+      resources: [{type: savings, value: 1900, owners: [{person: ruth}]}]
+      energy_assistance: {received: false, verification: verified}
+    expect:
+      outcome: pass
+      values: {ssn: deemed, net_income: 777, monthly_allotment: 72, certification_type: esap}   # 994 - 217; 306 - 234
+    source: {kind: regulation, reference: "7 CFR 273.2(j)(2)(i), (v); 218-RICR-20-00-1 section 1.5.1(A)(2), (E)(1)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft

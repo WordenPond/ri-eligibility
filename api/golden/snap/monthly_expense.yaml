@@ -1,0 +1,124 @@
+# One reported bill as a monthly deduction (7 CFR 273.2(f)(1), 273.9(d), 273.10(d),
+# 273.11(c)(2); 218-RICR-20-00-1 sections 1.5.6, 1.5.7). Worked by hand. All people are invented.
+rule: snap.monthly_expense
+x-shared:
+  dates: &dates {benefit_month: 2026-11-01}
+  deductions: &deductions {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.7; 7 CFR 273.9(d), 273.10(d)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+  averaging: &averaging {kind: regulation, reference: "7 CFR 273.10(d)(3); 218-RICR-20-00-1 section 1.5.7(A)(3), (A)(5)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.10"}
+  proof: &proof {kind: regulation, reference: "7 CFR 273.2(f)(1)(iii), (iv), (xii); 218-RICR-20-00-1 section 1.5.7(C)(2)(j)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+cases:
+  - name: Monthly rent is taken as the household reports it
+    dates: *dates
+    input: {item: {type: rent, amount: 900, frequency: monthly, paid_by: ana}}
+    expect:
+      outcome: pass
+      values: {monthly_expense: 900}
+    source: *deductions
+    provenance: llm-draft
+
+  - name: Weekly rent is converted like weekly income, and the cents are kept
+    dates: *dates
+    input: {item: {type: rent, amount: 225, frequency: weekly, paid_by: ana}}
+    expect:
+      outcome: pass
+      values: {monthly_expense: 974.99}     # 225 x 4.3333 = 974.9925
+    source: {kind: regulation, reference: "7 CFR 273.10(d)(5), (e)(1)(ii); 218-RICR-20-00-1 sections 1.6.8(C)(5), 1.15(C)(2)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A heating bill has to be verified because it brings the utility allowance
+    dates: *dates
+    input: {item: {type: heating_cooling, amount: 90, frequency: monthly, paid_by: ana}}
+    expect: {outcome: pending_verification}
+    source: *proof
+    provenance: llm-draft
+
+  - name: The household's word is enough for dependent care
+    dates: *dates
+    input: {item: {type: dependent_care, amount: 300, frequency: monthly, paid_by: ana}}
+    expect:
+      outcome: pass
+      values: {monthly_expense: 300}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.6.3(A)(4)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Verified medical costs of an elderly or disabled member count
+    dates: *dates
+    input: {item: {type: medical, amount: 60, frequency: monthly, paid_by: ruth, verification: verified}, for_elderly_or_disabled: true}
+    expect:
+      outcome: pass
+      values: {monthly_expense: 60}
+    source: *deductions
+    provenance: llm-draft
+
+  - name: Anyone else's medical costs do not count, so nobody has to verify them
+    dates: *dates
+    input: {item: {type: medical, amount: 60, frequency: monthly, paid_by: ana}, for_elderly_or_disabled: false}
+    expect:
+      outcome: pass
+      values: {monthly_expense: 0}
+    source: *deductions
+    provenance: llm-draft
+
+  - name: A medical bill that could be either person's asks whose it is
+    dates: *dates
+    input: {item: {type: medical, amount: 60, frequency: monthly, paid_by: ana, verification: verified}}
+    expect:
+      outcome: unknown
+      values: {medical_expense_is_for: null}
+    source: *deductions
+    provenance: llm-draft
+
+  - name: A yearly tax bill is averaged when the household chooses that
+    dates: *dates
+    input: {item: {type: property_tax, amount: 2400, frequency: annually, paid_by: ana}, average_expenses: true}
+    expect:
+      outcome: pass
+      values: {monthly_expense: 200}
+    source: *averaging
+    provenance: llm-draft
+
+  - name: Until the household has chosen, a yearly bill stays open
+    dates: *dates
+    input: {item: {type: property_tax, amount: 2400, frequency: annually, paid_by: ana}}
+    expect:
+      outcome: unknown
+      values: {average_expenses: null, monthly_expense: null}
+    source: *averaging
+    provenance: llm-draft
+
+  - name: A household that does not average says what is billed this month
+    dates: *dates
+    input: {item: {type: property_tax, amount: 2400, frequency: annually, paid_by: ana}, average_expenses: false}
+    expect:
+      outcome: unknown
+      values: {monthly_amount: null}
+    source: *averaging
+    provenance: llm-draft
+
+  # A published example: a $275 day care bill in a household of five, two of them ineligible.
+  - name: Dependent care an ineligible member pays counts less the ineligible members' shares
+    dates: *dates
+    input: {item: {type: dependent_care, amount: 275, frequency: monthly, paid_by: omar}, people: 5, shares_counted: 3, payer_share_left_out: true}
+    expect:
+      outcome: pass
+      values: {monthly_expense: 165}        # 275 x 3/5
+    source: {kind: worked_example, reference: "Wisconsin FoodShare Handbook 4.7.5, applying 7 CFR 273.11(c)(2)(iii)", url: "https://www.emhandbooks.wisconsin.gov/fsh/policy_files/4/47/4.7.5.htm"}
+    provenance: llm-draft
+
+  - name: Alimony paid is not an expense SNAP deducts
+    dates: *dates
+    input: {item: {type: alimony_paid, amount: 200, frequency: monthly, paid_by: ana}}
+    expect:
+      outcome: pass
+      values: {monthly_expense: 0}
+    source: *deductions
+    provenance: llm-draft
+
+  - name: Another utility has to be described, because internet service is never deducted
+    dates: *dates
+    input: {item: {type: other_utility, amount: 70, frequency: monthly, paid_by: ana}}
+    expect:
+      outcome: unknown
+      values: {utility_kind: null}
+    source: {kind: regulation, reference: "7 U.S.C. 2014(e)(6)(E) as added by P.L. 119-21 section 10104", url: "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm"}
+    provenance: llm-draft

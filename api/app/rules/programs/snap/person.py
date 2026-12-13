@@ -6,6 +6,7 @@ Each rule decides one person. A person who fails is recorded on ``snap.household
 ``ineligibility: noncitizen`` or ``student``, and the household is budgeted as that rule says.
 """
 
+import uuid
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
@@ -71,11 +72,12 @@ class SnapImmigrationFacts(BaseModel):
     groups: list[SnapGroup] | None = Field(default_factory=list)
     qualified_since: date | None = None  # date of entry with a qualified-alien status
     work_quarters: int | None = Field(default=None, ge=0)  # creditable under 8 U.S.C. 1645
-    disability_benefits: bool | None = False  # receiving benefits for blindness or disability
+    disabled: bool | None = False  # as SNAP defines it, through a benefit (``snap.disability``)
     military_connection: bool | None = False  # veteran, active duty, or their spouse or child
     lawfully_residing_on_august_22_1996: bool | None = False
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
     verification: VerificationStatus | None = None
+    fact_id: uuid.UUID | None = None
 
 
 @rule(
@@ -110,15 +112,19 @@ def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Cr
     """
     treatment = ctx.parameter("snap.noncitizen.status_treatment")
     ctx.input("person", facts.person, facts.source)
+    if facts.status in (SnapStatus.CITIZEN, SnapStatus.NATIONAL):  # RICR 1.6.7(E)(1)
+        prove = facts.verification is VerificationStatus.DISCREPANT
+    elif facts.status is None or treatment.text(facts.status.value) == "ineligible":
+        prove = False
+    else:  # 273.2(f)(1)(ii)(A), (B)(1)
+        prove = facts.verification not in (None, VerificationStatus.PENDING)
     status = ctx.input(
         "immigration_status",
         facts.status.value if facts.status else None,
         facts.source,
         verification=facts.verification,
-        # RICR 1.6.7(E)(1); 273.2(f)(1)(ii)(A), (B)(1).
-        verify=facts.verification not in (None, VerificationStatus.PENDING)
-        and facts.status not in (None, SnapStatus.CITIZEN, SnapStatus.NATIONAL)
-        and treatment.text(facts.status.value) != "ineligible",
+        verify=prove,
+        fact_id=facts.fact_id,
     )
     how = ctx.derive("status_treatment", treatment.text, status)
     qualifies = ctx.is_true(
@@ -146,7 +152,7 @@ def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Cr
     birth = ctx.input("birth_date", facts.birth_date, facts.source)
     since = ctx.input("qualified_since", facts.qualified_since, facts.source)
     quarters = ctx.input("work_quarters", facts.work_quarters, facts.source)
-    disability = ctx.input("disability_benefits", facts.disability_benefits, facts.source)
+    disabled = ctx.input("disabled", facts.disabled, facts.source)
     military = ctx.input("military_connection", facts.military_connection, facts.source)
     in_1996 = ctx.input(
         "lawfully_residing_on_august_22_1996",
@@ -170,7 +176,7 @@ def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Cr
             label="Five years in a qualified status",
         ),
         ctx.compare(quarters, ">=", counts.number("work_quarters"), label="40 quarters of work"),
-        ctx.is_true(disability, label="Receives disability benefits"),
+        ctx.is_true(disabled, label="Receives disability benefits"),
         ctx.is_true(military, label="Military connection"),
         ctx.compare(
             ctx.derive("age", lambda b: age_on(b, month), birth),

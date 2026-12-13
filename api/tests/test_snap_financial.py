@@ -82,6 +82,41 @@ def test_a_household_nobody_can_take_part_in_is_denied_for_that_reason() -> None
         assert trace.find("gross_income") is None
 
 
+def _mixed_status(income: str, *ineligible: str, **roles: str) -> Any:
+    """A household of ``dad``, who earns ``income`` and is a noncitizen, and the others."""
+    people = [{"id": "dad", "age": 40, "ineligibility": "noncitizen"}]
+    people += [{"id": p, "age": 38, "ineligibility": "no_ssn"} for p in ineligible]
+    people += [{"id": p, "age": 30} | ({"ineligibility": r} if r else {}) for p, r in roles.items()]
+    ids = [p["id"] for p in people]
+    return _net(
+        SnapFinancialFacts.model_validate(
+            {
+                "household": {
+                    "applicant": ids[-1],
+                    "people": people,
+                    "living_together": [ids],
+                    "purchase_and_prepare_together": [ids],
+                },
+                "income": [{"person": "dad", "kind": "unemployment", "monthly_amount": income}],
+            }
+        )
+    )
+
+
+def test_the_shares_of_all_prorated_members_are_left_out() -> None:
+    """Worked examples published by Wisconsin (FoodShare Handbook 4.7.5, example 2: $128 of one
+    ineligible immigrant, five people, two of them ineligible, counts $76.80) and Santa Clara
+    County ($500, four people, two ineligible, counts $250)."""
+    assert _value(_mixed_status("128", "mom", a="", b="", c=""), "gross_income") == 77
+    assert _value(_mixed_status("500", "mom", a="", b=""), "gross_income") == 250
+    # One ineligible member, as before; a student is not in the household and has no share.
+    assert _value(_mixed_status("500", a="", b="", c=""), "gross_income") == 375
+    assert _value(_mixed_status("300", a="student", b="", c=""), "gross_income") == 200
+    # A member whose income counts in full keeps a counted share.
+    work = _mixed_status("300", a="work_requirement", b="")
+    assert _value(work, "gross_income") == 200
+
+
 def test_unknown_resources_leave_the_tests_undecided() -> None:
     trace = _tests(_facts(income=[{"person": "pat", "kind": "wages", "monthly_amount": 100}]))
     assert trace.outcome is Outcome.UNKNOWN
