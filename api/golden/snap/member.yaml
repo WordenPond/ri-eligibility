@@ -8,6 +8,8 @@ x-shared:
   not_student: &not_student {person: max, age: 40, enrolled_half_time: false}
   student: &student {person: max, age: 22, enrolled_half_time: true, full_time: true, unfit: false, work_study: false, on_the_job_training: false, training_program_placement: false}
   worker: &worker {person: max, age: 40, weekly_work_hours: 35}
+  verified: &verified {disqualifications: {verification: verified}}
+  unverified: &unverified {disqualifications: {verification: unverified}}
 cases:
   - name: A citizen with a number, no disqualification and a full-time job can take part
     dates: *dates
@@ -18,7 +20,7 @@ cases:
 
   - name: Someone disqualified for an intentional violation cannot
     dates: *dates
-    input: {disqualifications: [intentional_program_violation], ssn: provided, immigration: *citizen, student: *not_student, work: *worker}
+    input: {disqualifications: [intentional_program_violation], ssn: provided, immigration: *citizen, student: *not_student, work: *worker, evidence: *verified}
     expect: {outcome: fail, reason_codes: [SNAP-DISQ-IPV], values: {ineligibility: intentional_program_violation}}
     source: {kind: regulation, reference: "7 CFR 273.16(b), 273.11(c)(1)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-F/section-273.16"}
     provenance: llm-draft
@@ -60,7 +62,7 @@ cases:
 
   - name: With two reasons both are given and the disqualification decides how income counts
     dates: *dates
-    input: {disqualifications: [intentional_program_violation], ssn: provided, immigration: {person: max, status: undocumented}, student: *not_student, work: *worker}
+    input: {disqualifications: [intentional_program_violation], ssn: provided, immigration: {person: max, status: undocumented}, student: *not_student, work: *worker, evidence: *verified}
     expect: {outcome: fail, reason_codes: [SNAP-DISQ-IPV, SNAP-STATUS-INELIGIBLE], values: {ineligibility: intentional_program_violation}}
     source: {kind: reviewer, reference: "7 CFR 273.11(c)(1) counts all of a disqualified person's income, whatever else is true of them"}
     provenance: llm-draft
@@ -81,7 +83,7 @@ cases:
 
   - name: A fleeing felon cannot take part
     dates: *dates
-    input: {disqualifications: [fleeing_felon], ssn: provided, immigration: *citizen, student: *not_student, work: *worker}
+    input: {disqualifications: [fleeing_felon], ssn: provided, immigration: *citizen, student: *not_student, work: *worker, evidence: *verified}
     expect: {outcome: fail, reason_codes: [SNAP-DISQ-FLEEING], values: {ineligibility: fleeing_felon}}
     source: {kind: regulation, reference: "7 CFR 273.11(n), 273.1(b)(7)(ix)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11"}
     provenance: llm-draft
@@ -103,4 +105,39 @@ cases:
       work: {person: max, age: 22, weekly_work_hours: 25, countable_months: [2026-09-01, 2026-10-01, 2026-11-01], evidence: {weekly_work_hours: {verification: unverified}}}
     expect: {outcome: pending_verification, values: {ineligibility: null}}
     source: {kind: regulation, reference: "7 CFR 273.2(f)(1)(xiv)(A)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: A match in the disqualification records bars nobody until it is verified
+    dates: *dates
+    input: {disqualifications: [intentional_program_violation], ssn: provided, immigration: *citizen, student: *not_student, work: *worker, evidence: *unverified}
+    expect: {outcome: pass, values: {ineligibility: null}}
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(11)(ii), (iii)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Nor does a warrant that has not been verified
+    dates: *dates
+    input: {disqualifications: [fleeing_felon], ssn: provided, immigration: *citizen, student: *not_student, work: *worker, evidence: *unverified}
+    expect: {outcome: pass, values: {ineligibility: null}}
+    source: {kind: regulation, reference: "7 CFR 273.11(n)(1), (2), (5)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11"}
+    provenance: llm-draft
+
+  - name: Nor a conviction, or a sentence not complied with, that is still in question
+    dates: *dates
+    input: {disqualifications: [felony_not_in_compliance], ssn: provided, immigration: *citizen, student: *not_student, work: *worker, evidence: *unverified}
+    expect: {outcome: pass, values: {ineligibility: null}}
+    source: {kind: regulation, reference: "7 CFR 273.2(o)(3), (4), 273.11(s)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Nor a sanction over the work rules that nobody has confirmed
+    dates: *dates
+    input: {disqualifications: [work_requirement], ssn: provided, immigration: *citizen, student: *not_student, work: *worker, evidence: *unverified}
+    expect: {outcome: pass, values: {ineligibility: null}}
+    source: {kind: regulation, reference: "7 CFR 273.7(f)(1)(ii): it begins only after a notice of adverse action", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.7"}
+    provenance: llm-draft
+
+  - name: Until the match is verified, a status that does not qualify is the only reason
+    dates: *dates
+    input: {disqualifications: [intentional_program_violation], ssn: provided, immigration: {person: max, status: undocumented}, student: *not_student, work: *worker, evidence: *unverified}
+    expect: {outcome: fail, reason_codes: [SNAP-STATUS-INELIGIBLE], values: {ineligibility: noncitizen}}
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(11)(ii), 273.11(c)(3)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11"}
     provenance: llm-draft

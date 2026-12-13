@@ -16,6 +16,7 @@ export const ANA = uuid(1);
 export const LUIS = uuid(2);
 export const DECISION_ID = uuid(116);
 const CHILD_SUPPORT = uuid(3); // the evidence of a bill
+const MATCH = uuid(4); // and of a disqualification
 
 export const input = (name: string, value: Value, more: Partial<TraceInput> = {}): TraceInput => ({
   ...{ name, value, source: 'derived', verification: null, verify: false, fact_id: null },
@@ -253,6 +254,20 @@ export const LEFT_OUT = decision(
     facts_to_verify: unproved,
   },
 );
+
+const onRecord = step('Disqualifications on record', 'pending_verification', {
+  inputs: [
+    input(`disqualifications[${LUIS}]`, ['intentional_program_violation'], {
+      ...{ source: 'caseworker', verification: 'pending', verify: true, fact_id: MATCH },
+    }),
+  ],
+});
+
+/** Somebody has to verify a disqualification of Luis. It is in none of the amounts. */
+export const MATCHED = decision('pending_verification', [ages, onRecord], {
+  values: { ...APPROVED_VALUES, monthly_allotment_without_unverified: '668' },
+  facts_to_verify: [{ fact: 'disqualifications', person: LUIS, fact_id: MATCH }],
+});
 
 export const notice = (language: string, demo = false): Notice => ({
   language,

@@ -22,6 +22,20 @@ x-shared:
     purchase_and_prepare_together: [[ana, ben, kim]]
     resources: []
     circumstances: *no_farmwork
+  couple: &couple
+    applicant: ana
+    people: [*ana, *ben]
+    relationships: [{kind: spouse, a: ana, b: ben}]
+    living_together: [[ana, ben]]
+    purchase_and_prepare_together: [[ana, ben]]
+    expenses: []
+    resources: []
+    circumstances: *no_farmwork
+  # Ben, with a match in the disqualification records that nobody has verified.
+  matched: &matched {<<: *ben, disqualifications: [intentional_program_violation], disqualification_record: {verification: unverified, fact_id: 00000000-0000-4000-8000-000000000005}}
+  match_to_verify: &match_to_verify [{fact: disqualifications, person: ben, fact_id: 00000000-0000-4000-8000-000000000005}]
+  checked_first: &checked_first {kind: regulation, reference: "7 CFR 273.2(f)(11)(ii), 273.16(i)(4)(i)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+  wages_1000: &wages_1000 [{person: ana, type: wages, amount: 1000, frequency: monthly, verification: verified}]
   alone: &alone
     applicant: ana
     people: [*ana]
@@ -191,7 +205,7 @@ cases:
     dates: *november
     input:
       applicant: ana
-      people: [*ana, {<<: *ben, disqualifications: [intentional_program_violation]}]
+      people: [*ana, {<<: *ben, disqualifications: [intentional_program_violation], disqualification_record: {verification: verified}}]
       relationships: [{kind: spouse, a: ana, b: ben}]
       living_together: [[ana, ben]]
       purchase_and_prepare_together: [[ana, ben]]
@@ -211,7 +225,7 @@ cases:
     dates: *november
     input:
       applicant: ana
-      people: [*ana, {<<: *ben, disqualifications: [fleeing_felon]}]
+      people: [*ana, {<<: *ben, disqualifications: [fleeing_felon], disqualification_record: {verification: verified}}]
       relationships: [{kind: spouse, a: ana, b: ben}]
       living_together: [[ana, ben]]
       purchase_and_prepare_together: [[ana, ben]]
@@ -644,7 +658,7 @@ cases:
       applicant: ruth
       people:
         - {<<: *ruth, birth_date: 1971-05-05}
-        - {<<: *ben, id: hugo, birth_date: 1959-04-04, disqualifications: [intentional_program_violation]}
+        - {<<: *ben, id: hugo, birth_date: 1959-04-04, disqualifications: [intentional_program_violation], disqualification_record: {verification: verified}}
       relationships: [{kind: spouse, a: ruth, b: hugo}]
       living_together: [[ruth, hugo]]
       purchase_and_prepare_together: [[ruth, hugo]]
@@ -825,4 +839,146 @@ cases:
         monthly_allotment: 241               # at most 769 of 909: 983 - 769 = 214; 306 - 65
         monthly_allotment_if_verified: 283
     source: *disability_verified
+    provenance: llm-draft
+
+  # Disqualifications that are not verified (#142). The couple's net income is 1,000 - 200 - 217 =
+  # 583, and 30% of it is 175.
+  - name: A couple is not decided before the match for the husband is verified
+    dates: *november
+    input:
+      <<: *couple
+      people: [*ana, *matched]
+      income: *wages_1000
+    expect:
+      outcome: pending_verification
+      values:
+        snap_household_size: 2
+        ineligible_members: {}
+        monthly_allotment: 387                 # 562 - 175
+        monthly_allotment_without_unverified: 387
+        facts_to_verify: *match_to_verify
+    source: *checked_first
+    provenance: llm-draft
+
+  - name: When its time is up, the couple is decided as if there were no match
+    dates: *november
+    input:
+      <<: *couple
+      people: [*ana, *matched]
+      income: *wages_1000
+      leave_out_unverified: true
+    expect:
+      outcome: pass
+      values: {snap_household_size: 2, ineligible_members: {}, monthly_allotment: 387, facts_to_verify: *match_to_verify}
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(11)(ii), (g)(1). 273.2(o)(4) and 273.11(n)(5) say so for felonies and warrants", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Once the match is verified, the wife gets what one person gets
+    dates: *november
+    input:
+      <<: *couple
+      people: [*ana, {<<: *ben, disqualifications: [intentional_program_violation], disqualification_record: {verification: verified}}]
+      income: *wages_1000
+    expect:
+      outcome: pass
+      values: {snap_household_size: 1, ineligible_members: {ben: [SNAP-DISQ-IPV]}, monthly_allotment: 131, facts_to_verify: []}   # 306 - 175
+    source: {kind: regulation, reference: "7 CFR 273.11(c)(1), 273.16(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11"}
+    provenance: llm-draft
+
+  - name: A check that found nothing holds the decision if another source contradicts it
+    dates: *november
+    input:
+      <<: *couple
+      people: [*ana, {<<: *ben, disqualification_record: {verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000005}}]
+      income: *wages_1000
+    expect:
+      outcome: pending_verification
+      values: {ineligible_members: {}, monthly_allotment: 387, facts_to_verify: *match_to_verify}
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv), 273.16(i)(4)(i)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: A couple over the limits with or without the match is denied at once
+    dates: *november
+    input:
+      <<: *couple
+      people: [*ana, *matched]
+      income: [{person: ana, type: wages, amount: 5000, frequency: monthly, verification: verified}]
+    expect:
+      outcome: fail                            # the highest limit is $3,337 for two, $2,461 for one
+      reason_codes: [SNAP-GROSS-OVER, SNAP-NET-OVER]
+      values: {facts_to_verify: []}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.15(E), Tables I, II and IV", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A match that is not verified does not take away what the TANF-funded service brings
+    dates: *november
+    input:
+      <<: *couple
+      people: [*ana, *matched]
+      income: [{person: ana, type: wages, amount: 2800, frequency: monthly, verification: verified}]
+      circumstances: {farmworker: false, tanf_funded_service: true}
+      leave_out_unverified: true
+    expect:
+      outcome: pass                            # over 130% for two ($2,345), within 185%
+      values: {net_income: 2023, monthly_allotment: 25, facts_to_verify: *match_to_verify}   # 562 - 607, so the minimum
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(11)(ii), (j)(2)(vii)(A); 218-RICR-20-00-1 sections 1.5.1(A)(7), (G)(1)(a), 1.15(A)(6)(a)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Nobody is denied while verifying a work sanction could make the household eligible
+    dates: *november
+    input: &sanctioned
+      <<: *couple
+      people: [*ana, {<<: *ben, disqualifications: [work_requirement], disqualification_record: {verification: unverified, fact_id: 00000000-0000-4000-8000-000000000005}}]
+      income: [{person: ana, type: ssi, amount: 900, frequency: monthly, verification: verified}]
+      resources: [{type: savings, value: 9000, owners: [{person: ben}], verification: verified}]
+      circumstances: {farmworker: false, tanf_funded_service: false}
+      energy_assistance: {received: false}
+      leave_out_unverified: true
+    expect:
+      outcome: pending_verification            # with Ben, they are over the limit of $4,500
+      values: {snap_household_size: 2, facts_to_verify: *match_to_verify}
+    source: &without_him {kind: regulation, reference: "7 CFR 273.2(j)(2)(i), (ix)(E); 218-RICR-20-00-1 section 1.5.1(J)(1)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Once the sanction is verified, his wife is eligible through her SSI
+    dates: *november
+    input:
+      <<: *sanctioned
+      people: [*ana, {<<: *ben, disqualifications: [work_requirement], disqualification_record: {verification: verified}}]
+    expect:
+      outcome: pass
+      values: {snap_household_size: 1, net_income: 683, monthly_allotment: 101}   # 900 - 217; 306 - 205
+    source: *without_him
+    provenance: llm-draft
+
+  - name: A match for a student whose wages would then count holds the decision
+    dates: *november
+    input: &student_matched
+      <<: *couple
+      people:
+        - *ana
+        - <<: *matched
+          work: {unfit: false}
+          enrollment: {level: post_secondary, enrollment: full_time, work_study: false, on_the_job_training: false, training_program_placement: false}
+      income:
+        - {person: ana, type: wages, amount: 1000, frequency: monthly, verification: verified}
+        - {person: ben, type: wages, amount: 600, frequency: monthly, hours_per_week: 12, verification: verified}
+    expect:
+      outcome: pending_verification
+      values:
+        ineligible_members: {ben: [SNAP-STUDENT-INELIGIBLE]}
+        monthly_allotment: 131                 # verified: 1,600 - 320 - 217 = 1,063, so $25
+        facts_to_verify: *match_to_verify
+    source: &student_or_not {kind: regulation, reference: "7 CFR 273.11(c)(1), (d)(1), 273.2(f)(11)(ii)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11"}
+    provenance: llm-draft
+
+  - name: If he has no income, it makes no difference, and nobody waits for it
+    dates: *november
+    input:
+      <<: *student_matched
+      income: *wages_1000
+    expect:
+      outcome: pass
+      values: {ineligible_members: {ben: [SNAP-STUDENT-INELIGIBLE]}, monthly_allotment: 131, facts_to_verify: []}
+    source: *student_or_not
     provenance: llm-draft

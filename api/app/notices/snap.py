@@ -338,8 +338,10 @@ class SnapNotice:
             )
 
     def proof(self) -> SectionOut:
-        """What the household reported that was left out until it is verified."""
-        waiting = self.found["facts_to_verify"]
+        """What the household reported that was left out until it is verified. Not a possible
+        disqualification: the State has to verify that, and everyone in the household reads this."""
+        listed = self.found["facts_to_verify"]
+        waiting = [fact for fact in listed if fact["fact"] != "disqualifications"]
         if not waiting:
             return self.section("proof")
         things = self._things()
