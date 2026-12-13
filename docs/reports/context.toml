@@ -427,3 +427,10 @@ area = "SNAP approval and denial notices: what they say, when there is none, and
 # model settings and changes that make no difference.
 caught = 95
 total = 103
+
+[[mutation]]
+pr = 138
+area = "SNAP DEMO MODE: when draft figures may be used, what is labeled, and what a demo decision never does"
+# One was not caught at first: giving the notice of a demo once DEMO MODE is off. It has a test now.
+caught = 61
+total = 61
