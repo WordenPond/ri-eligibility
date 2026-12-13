@@ -7,6 +7,7 @@ import { useIntake } from '../intake/useIntake';
 import { fakeManager, fakeUser } from '../test/fakeAuth';
 import {
   APPLICATION_ID,
+  BEFORE_SIGN_IN,
   button,
   click,
   fillPerson,
@@ -31,7 +32,7 @@ afterEach(async () => {
 
 describe('who may use the form', () => {
   it('asks a signed-out visitor to sign in and brings them back', async () => {
-    const { fetchMock } = stubApi();
+    const { asked } = stubApi();
     const { manager, container } = renderForm(fakeManager());
     expect(await screen.findByText(/^Sign in to enter a SNAP application/)).toBeInTheDocument();
     expect(await axeViolations(container)).toEqual([]);
@@ -39,7 +40,7 @@ describe('who may use the form', () => {
       within(screen.getByRole('main')).getByRole('button', { name: 'Sign in' }),
     );
     expect(manager.signinRedirect).toHaveBeenCalledWith('/snap/apply');
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(asked()).toEqual(BEFORE_SIGN_IN);
   });
 
   it('tells a user without person:write that they cannot enter applications', async () => {

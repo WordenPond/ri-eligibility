@@ -54,6 +54,7 @@ function Harness({ manager }: { manager: FakeManager }) {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
   window.history.replaceState(null, '', '/');
 });
 
@@ -133,13 +134,17 @@ describe('AuthProvider', () => {
 
   it('signs out after the idle period, and activity postpones it', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    const listens = vi.spyOn(window, 'addEventListener');
     const manager = fakeManager({ user: fakeUser() });
     renderWithProviders(
       <AuthProvider manager={manager} idleMs={1000}>
         <Shell />
       </AuthProvider>,
     );
-    await waitFor(() => expect(screen.getAllByTestId('auth')[0]).toHaveTextContent('signedIn'));
+    // The idle timer starts a moment after "signedIn" is on the page, just before the provider
+    // listens for activity.
+    await waitFor(() => expect(listens.mock.calls.map(([event]) => event)).toContain('keydown'));
+    expect(screen.getAllByTestId('auth')[0]).toHaveTextContent('signedIn');
     act(() => vi.advanceTimersByTime(800));
     act(() => window.dispatchEvent(new KeyboardEvent('keydown')));
     act(() => vi.advanceTimersByTime(800));

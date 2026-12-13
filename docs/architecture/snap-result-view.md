@@ -16,8 +16,9 @@ explanation) and `frontend/src/lib/determinations.ts` (typed client).
 | `/determinations/:determinationId` | `determination:read` | The result and the explanation |
 | `/determinations/:determinationId/notice` | `determination:read` | The notice in either language, always with its disclaimers |
 
-**Until a person has reviewed the SNAP figures, nothing can be decided outside the tests.** The API
-answers 409, and the page says why.
+**Until a person has reviewed the SNAP figures, only [DEMO MODE](demo-mode.md) decides anything.**
+Every page then has a banner that says so. Each decision made with a draft figure is marked, and so are
+those figures in its explanation. Outside DEMO MODE the API answers 409, and the page says why.
 
 Deciding again is always safe, because each decision is recorded separately. So after a lost
 connection the page says that it can't confirm the decision, and that the worker can decide again.
@@ -71,9 +72,7 @@ under `explain` in the locale files:
 | `figures`, `reasons` | Policy figures and reason codes |
 
 **A new step, fact, figure or reason code in the SNAP rules needs its words in both files.** Without
-them the page falls back on the API's English, and no test fails: the rules and these pages were
-built on separate branches. A check that compares the two belongs in the first change after both are
-on `main`.
+them the page falls back on the API's English, and no test fails yet (#135).
 
 ## People's data
 
@@ -88,8 +87,9 @@ on `main`.
 
 ## Not covered yet
 
-- **Recording a missing answer, or verifying a fact.** No screen or endpoint does it yet.
-- **Lists** of applications, or of an application's decisions. There is no endpoint.
+- **Recording a missing answer, or verifying a fact** (#124). No screen or endpoint does it yet.
+  `make demo` makes [example decisions](demo-mode.md#example-decisions) that have every answer.
+- **Lists** of applications, or of an application's decisions (#129). There is no endpoint.
 - **Printing and sending the notice** (#44).
 - **A review of the wording.** An AI drafted it in both languages. It needs a policy reviewer and a
-  fluent Spanish reader.
+  fluent Spanish reader ([instructions](../review/README.md)). `make words` puts the two side by side.

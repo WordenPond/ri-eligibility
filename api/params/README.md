@@ -25,7 +25,8 @@ values:
 - **Every value needs a citation** with an `https` link to the law, regulation or guidance. If no
   source can be found, open a `needs-policy-research` issue instead of guessing.
 - **`llm-draft` values are refused at run time** until a person checks the source and changes
-  them to `reviewed` with `approved_by`.
+  them to `reviewed` with `approved_by` ([how](../../docs/review/README.md)). Only
+  [DEMO MODE](../../docs/architecture/demo-mode.md) uses them, with a label.
 
 Commands (in the API container):
 

@@ -27,6 +27,17 @@ def test_docs_and_openapi_available_outside_production() -> None:
     assert "/healthz" in spec.json()["paths"]
 
 
+@pytest.mark.parametrize("on", [True, False])
+def test_the_api_description_and_the_log_say_whether_it_is_in_demo_mode(
+    on: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    client = TestClient(create_app(_settings(demo_mode=on)))
+    assert json.loads(capsys.readouterr().out)["demo_mode"] is on
+    description = client.get("/openapi.json").json()["info"]["description"]
+    assert ("DEMO MODE" in description) is on
+    assert "Not an official State of Rhode Island product." in description
+
+
 def test_docs_and_openapi_disabled_in_production() -> None:
     settings = _settings(
         environment=Environment.PRODUCTION,

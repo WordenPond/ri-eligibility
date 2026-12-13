@@ -37,9 +37,14 @@ YAML numbers are read as `Decimal`, never `float`, so `1.30` stays exactly `1.30
 
 ## Review state
 
-Each value is `reviewed` (with `approved_by`) or `llm-draft`. A language model may draft values,
-but `ParameterSet.get` refuses a draft at run time. A person must check the source and mark it
-reviewed (ADR 0006). The first parameter in the repository is still a draft.
+Each value is `reviewed` (with `approved_by`) or `llm-draft`. A language model may draft values, but
+`ParameterSet.get` refuses a draft at run time. A person must check the source and mark it reviewed
+(ADR 0006). **Today every value is a draft.** [The instructions](../review/README.md) say how the
+SNAP figures get reviewed.
+
+Until then only [DEMO MODE](demo-mode.md) uses drafts, with a label, and never in production.
+`parameter_set(session, allow_drafts=True)` allows them, and `ParameterSet.drafts_used` names those
+that were read. Golden cases and the policy manual read the files and may always use drafts.
 
 ## Storage: bitemporal
 

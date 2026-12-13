@@ -55,6 +55,7 @@ class NoticeOut(BaseModel):
     language: Language
     wording_version: int
     draft: bool  # nobody has reviewed the wording
+    demo: bool  # made in DEMO MODE, with a figure that nobody had reviewed
     dated: date  # the day of the decision in Rhode Island
     addressee: str
     title: str

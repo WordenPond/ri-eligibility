@@ -10,6 +10,11 @@ from app.core.middleware import RequestContextMiddleware
 from app.routes import audit, determinations, health, me, snap_applications
 from app.routes.errors import add_error_handlers
 
+DEMO_MODE = (
+    "**DEMO MODE: it decides with policy figures that nobody has reviewed. Never use a decision "
+    "or a notice for a real household.** "
+)
+
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
@@ -18,7 +23,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title="ri-eligibility API",
         version="0.1.0",
         description=(
-            "Open-source eligibility & enrollment API. "
+            f"{DEMO_MODE if settings.demo_mode else ''}Open-source eligibility & enrollment API. "
             "Not an official State of Rhode Island product."
         ),
         docs_url=None if settings.is_production else "/docs",
@@ -49,5 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(determinations.router)
     app.include_router(snap_applications.router)
     add_error_handlers(app)
-    get_logger(__name__).info("app_started", environment=settings.environment.value)
+    get_logger(__name__).info(
+        "app_started", environment=settings.environment.value, demo_mode=settings.demo_mode
+    )
     return app

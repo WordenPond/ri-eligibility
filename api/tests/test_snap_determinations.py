@@ -8,7 +8,6 @@ import json
 import re
 import uuid
 from collections.abc import Callable, Iterator
-from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -23,7 +22,6 @@ from app.core.audit import AuditAction
 from app.core.audit import Outcome as AuditOutcome
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.facts import REGISTRY as FACT_TYPES
-from app.golden import repository_parameters
 from app.models.audit import AuditEvent
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.financial import ExpenseType, Frequency, IncomeType, ResourceType
@@ -35,8 +33,6 @@ from app.models.status import (
     FacilityType,
     ImmigrationStatus,
 )
-from app.params import ParameterValue
-from app.params import Provenance as ParameterProvenance
 from app.rules import Program
 from app.rules.programs.snap.eligibility import PLACES, SnapEligibilityFacts, SsnAnswer
 from app.rules.programs.snap.facts import FACTS
@@ -51,7 +47,8 @@ from app.services.snap_applications import SnapApplicationService
 from app.services.snap_determinations import ANSWERS, OTHER_FACTS, SnapDeterminationService
 from app.services.status import StatusEvidence
 from tests.auth_helpers import bearer
-from tests.db_helpers import fti_access
+from tests.db_helpers import DemoMode, fti_access
+from tests.figures import as_draft, draft_figures, reviewed_figures
 
 pytestmark = pytest.mark.db
 
@@ -81,14 +78,6 @@ def _household(ref: str) -> dict[str, Any]:
     return next(h for h in households if h["household_ref"] == ref)  # type: ignore[no-any-return]
 
 
-def _reviewed() -> list[ParameterValue]:
-    """Every figure in the repository, as if a person had reviewed it."""
-    return [
-        replace(v, provenance=ParameterProvenance.REVIEWED, approved_by="Test reviewer")
-        for v in repository_parameters().values()
-    ]
-
-
 @pytest.fixture
 def registered(owner_session: Session) -> None:
     sync_registry(owner_session, FACT_TYPES)
@@ -97,7 +86,7 @@ def registered(owner_session: Session) -> None:
 
 @pytest.fixture
 def reviewed(owner_session: Session, registered: None) -> None:
-    load_parameters(owner_session, _reviewed())
+    load_parameters(owner_session, reviewed_figures())
     owner_session.commit()
 
 
@@ -1160,10 +1149,61 @@ def test_unknown_ids_are_not_found(family: Family) -> None:
 def test_nothing_is_decided_with_figures_nobody_has_reviewed(
     api: TestClient, db_session: Session, owner_session: Session, mint: Mint, registered: None
 ) -> None:
-    load_parameters(owner_session, repository_parameters().values())  # drafts, as they are
+    load_parameters(owner_session, draft_figures())
     owner_session.commit()
     family = Family(api, db_session, mint).file()
     assert "review" in _refused(family, "parameters_not_reviewed")
+
+
+def _used(step: Body) -> Iterator[Body]:
+    yield from step["parameters"]
+    for child in step["children"]:
+        yield from _used(child)
+
+
+def test_demo_mode_decides_with_them_and_says_so_for_good(
+    api: TestClient,
+    db_session: Session,
+    owner_session: Session,
+    mint: Mint,
+    registered: None,
+    demo_mode: DemoMode,
+) -> None:
+    load_parameters(owner_session, draft_figures())
+    owner_session.commit()
+    family = Family(api, db_session, mint).file().complete()
+    demo = family.determine()
+    assert (demo["outcome"], demo["demo"]) == ("pass", True)
+    assert Decimal(demo["values"]["monthly_allotment"]) == 668
+    assert {f["provenance"] for f in _used(demo["trace"])} == {"llm-draft"}
+    shown = {f["parameter_id"] for f in _used(demo["trace"])}
+    # The explanation leaves these two out, because they only told what did not apply.
+    unseen = {"snap.work.registration", "snap.federal_minimum_wage"}
+    assert demo["draft_parameters"] == sorted(shown | unseen)
+    assert family.eligible() == {}  # it was approved, but not for real
+
+    # Once a person has reviewed them, a decision is real. The earlier one never becomes so.
+    load_parameters(owner_session, reviewed_figures())
+    owner_session.commit()
+    real = family.determine()
+    assert (real["outcome"], real["demo"], real["draft_parameters"]) == ("pass", False, [])
+    assert real["values"] == demo["values"]
+    assert set(family.eligible()) == set(family.ids)
+    demo_mode(False)
+    url = f"/v1/determinations/{demo['determination_id']}"
+    assert api.get(url, headers=family.worker).json() == demo
+
+
+def test_one_figure_that_nobody_has_reviewed_is_enough_for_a_demo(
+    family: Family, owner_session: Session, demo_mode: DemoMode
+) -> None:
+    one = "snap.federal_minimum_wage"  # not shown in the explanation
+    values = [as_draft(v) if v.parameter_id == one else v for v in reviewed_figures()]
+    load_parameters(owner_session, values)
+    owner_session.commit()
+    shown = family.file().complete().determine()
+    assert (shown["outcome"], shown["demo"], shown["draft_parameters"]) == ("pass", True, [one])
+    assert family.eligible() == {}
 
 
 def test_nothing_is_decided_for_a_month_before_the_rules(family: Family) -> None:
@@ -1198,7 +1238,7 @@ def test_a_figure_that_is_missing_is_an_error_and_not_a_refusal(
 ) -> None:
     """Deployed without one of the figures: nothing a worker can do about it."""
     family.file()
-    kept = [v for v in _reviewed() if v.parameter_id != "snap.household.ages"]
+    kept = [v for v in reviewed_figures() if v.parameter_id != "snap.household.ages"]
     load_parameters(owner_session, kept)
     owner_session.commit()
     with pytest.raises(Exception, match=r"snap\.household\.ages"):

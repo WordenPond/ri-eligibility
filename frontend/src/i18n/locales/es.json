@@ -5,6 +5,12 @@
     "language": "Idioma",
     "disclaimer": "Este es un proyecto independiente de código abierto. No es un sitio web oficial del Estado de Rhode Island y no toma decisiones oficiales de elegibilidad."
   },
+  "demo": {
+    "label": "MODO DEMO",
+    "banner": "Este sistema también decide con cifras de SNAP que nadie ha revisado todavía. Marca esas decisiones con MODO DEMO: no son reales y nadie recibe beneficios por ellas.",
+    "decision": "Esta no es una decisión real y nadie recibe beneficios por ella. Se tomó con cifras de SNAP que nadie ha revisado todavía.",
+    "figures": "Cifras que nadie ha revisado ({{n}})"
+  },
   "status": {
     "title": "Estado del sistema",
     "intro": "Este proyecto está en desarrollo inicial. El estado a continuación muestra si la API está disponible.",
@@ -888,7 +894,8 @@
       "snap_ssn_good_cause_months": "Meses de participación sin número, con un motivo justificado",
       "snap_student_limits": "Edades y horas de la regla para estudiantes",
       "snap_total_disability_rating": "Porcentaje de una discapacidad total",
-      "snap_vehicle_value": "Cómo cuenta el valor de un vehículo"
+      "snap_vehicle_value": "Cómo cuenta el valor de un vehículo",
+      "snap_work_registration": "Edades y horas de las reglas de registro para trabajar"
     },
     "facts": {
       "birth_date": "Fecha de nacimiento",

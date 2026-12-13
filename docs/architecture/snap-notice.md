@@ -10,8 +10,9 @@ A worker can read the approval or denial notice of a
 each time someone asks, and it always comes out the same. Nothing is stored or sent.
 
 **It is not an official notice.** Each one says so at the top: an independent project made it with
-made-up data, and it gives or takes away no benefits. The API returns that as `disclaimers`. Any
-screen or print of a notice has to show them.
+made-up data, and it gives or takes away no benefits. The notice of a decision made in
+[DEMO MODE](demo-mode.md) starts by saying that. The API returns these as `disclaimers`. Any screen
+or print of a notice has to show them.
 
 ## Endpoint
 
@@ -29,7 +30,7 @@ It answers **409 when there is no notice to give**, as
 | `changes_benefits` | The application was approved before, with other members, amounts or dates. The household needs a notice of the change (7 CFR 273.12(c), 273.13), and there is none yet |
 | `not_a_snap_decision` | Another rule made the determination, or it isn't about an application |
 | `name_missing` | Someone on the application had no legal name on record |
-| `parameters_not_reviewed` | Nobody had approved one of the figures that only the notice uses (see [Where its facts come from](#where-its-facts-come-from)) |
+| `parameters_not_reviewed` | The system isn't in [DEMO MODE](demo-mode.md), and nobody had approved a figure that the decision used, or one that only the notice uses (see [Where its facts come from](#where-its-facts-come-from)) |
 | `parameters_missing` | One of those figures was not on record |
 
 For the last three, complete the record and decide the application again. The determination that was
@@ -43,7 +44,7 @@ notice, so the first is the only one the household can know.
 ```json
 {
   "determination_id": "…", "application_id": "…",
-  "kind": "approval", "language": "en", "wording_version": 1, "draft": true,
+  "kind": "approval", "language": "en", "wording_version": 1, "draft": true, "demo": false,
   "dated": "2026-12-14", "addressee": "…", "title": "Your SNAP application is approved",
   "disclaimers": ["An independent open-source project made this notice with made-up data. …", "…"],
   "sections": [{
@@ -60,8 +61,9 @@ notice, so the first is the only one the household can know.
 }
 ```
 
-A passage is one statement, with a list (`items`) or a table (`lines`) under it if it has one, and
-the law it rests on. Section ids are the same in both languages.
+`draft` means that nobody has reviewed the words, and `demo` that a draft figure was used for the
+decision or the notice. A passage is one statement, with a list (`items`) or a table (`lines`) under
+it if it has one, and the law it rests on. Section ids are the same in both languages.
 
 ## What it says
 
@@ -111,13 +113,14 @@ API reads the file when it starts, and refuses to start if a language is missing
 different details, or a source has no known link.
 
 **Nobody has reviewed the wording.** It is `provenance: llm-draft`, and each notice says so. It needs
-a SNAP policy reviewer and a fluent reader of Spanish:
+a SNAP policy reviewer and a fluent reader of Spanish ([instructions](../review/README.md)):
 
-1. Read the samples in `api/tests/fixtures/notices/`: four made-up households, as whole notices in
-   each language. They have nearly every text in the file.
+1. Read the samples in `api/tests/fixtures/notices/`: whole notices to five made-up households, in
+   each language. They have every text in the file but three denial reasons.
 2. Correct the YAML file. Then run `python -m tests.notice_samples` in the API container, and read
    what changed in the samples. A test fails until they match.
-3. Set `provenance: reviewed`, with the reviewers' names in `approved_by`.
+3. Set `provenance: reviewed` and say in `approved_by` who the reviewers were, then write the samples
+   again. `approved_by` is public.
 
 Once notices are in use, don't edit a version. Add `v2.yaml` with the date it takes effect.
 
@@ -125,20 +128,20 @@ Once notices are in use, don't edit a version. Add `v2.yaml` with the date it ta
 
 | Question | What the notice says | Sources |
 |---|---|---|
-| What does a simplified reporter report when income is already over 130% of the poverty line at approval? | The literal rule: a *change* that brings income over it | RICR §1.13.1(A)(2)(a). The State may set a second limit for these households, but RICR names none |
-| Does an adult under the time limit have to report working less than 20 hours a week? | **Nothing.** The sources disagree | 273.12(a)(5)(iii)(G)(2) says yes. RICR §1.13.1(A)(2)(a)(3) says nothing else has to be reported |
+| What does a simplified reporter report when income is already over 130% of the poverty line at approval? | The literal rule: a *change* that brings income over it | RICR §1.13.1(A)(2)(a). The State may set a second limit for these households ([FNS Handbook 310](https://snapqcs.fns.usda.gov/Welcome/Doc/FNS310Handbook.pdf) §726.3), but RICR names none (#133) |
+| Does an adult under the time limit have to report working less than 20 hours a week? | **Nothing.** The sources disagree (#133) | 273.12(a)(5)(iii)(G)(2) says yes. RICR §1.13.1(A)(2)(a)(3) says nothing else has to be reported |
 | From which limit do lottery winnings have to be reported? | $4,750, the resource limit with an elderly or disabled member, for everyone | 273.11(r), RICR §1.13.1(A)(2)(a)(2) |
 | From when do the 90 days to ask for a hearing count? | From the day of the decision, which is the date of the notice | 273.15(g), RICR §1.23(D)(1) |
 
 ## Not covered yet
 
 - **Other notices:** that an application is still pending or needs proof (273.2(h)(2),
-  273.10(g)(1)(iii)), changes and adverse action (273.12(c), 273.13), expedited service before
+  273.10(g)(1)(iii)), changes and adverse action (273.12(c), 273.13; #131), expedited service before
   verification, the end of a certification period (273.14(b)), and the consolidated work notice
   (273.7(c)(1)).
-- **Sending and keeping them** (#44): mailing, the household's address, its language, and whether it
-  was ever given a notice. The texts mention an Interim Report form and a reminder to apply again.
-  Nothing here sends those.
+- **Sending and keeping them** (#44, #130): mailing, the household's address, its language, and
+  whether it was ever given a notice. The texts mention an Interim Report form and a reminder to
+  apply again. Nothing here sends those.
 - **The USDA nondiscrimination statement** (RICR §1.1.3), and languages other than English and
   Spanish.
 - **The name of a person to contact,** which 273.10(g)(1) asks for if possible.

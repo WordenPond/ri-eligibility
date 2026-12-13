@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
+import { DemoTag } from '../components/Demo';
 import type { Determination, OpenFact, Outcome } from '../lib/determinations';
 import { longDate, moment, money, monthOf } from '../lib/format';
 import type { SnapApplication } from '../lib/snapApplications';
 import { detailOf, onRecord, parseName, stepWithReason } from './explain';
 import { Explanation } from './Explanation';
-import { useWords, type Words } from './useWords';
+import { slug, useWords, type Words } from './useWords';
 
 const LOOK: Record<Outcome, string> = {
   pass: 'border-green-800 bg-green-50',
@@ -15,10 +16,21 @@ const LOOK: Record<Outcome, string> = {
   pending_verification: 'border-amber-700 bg-amber-50',
 };
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  demo = false,
+  children,
+}: {
+  title: string;
+  demo?: boolean;
+  children: ReactNode;
+}) {
   return (
     <section className="mb-6">
-      <h2 className="mb-2 text-xl font-bold">{title}</h2>
+      <h2 className="mb-2 text-xl font-bold">
+        {demo && <DemoTag />}
+        {title}
+      </h2>
       {children}
     </section>
   );
@@ -76,6 +88,23 @@ function OpenFacts({
   );
 }
 
+/** What a decision made in DEMO MODE is, and the figures that make it one. */
+function Drafts({ figures, words: { t } }: { figures: string[]; words: Words }) {
+  return (
+    <div className="mt-2">
+      <p className="font-semibold">{t('demo.decision')}</p>
+      <details className="text-sm">
+        <summary className="cursor-pointer">{t('demo.figures', { n: figures.length })}</summary>
+        <ul className="list-disc pl-6">
+          {figures.map((id) => (
+            <li key={id}>{t(`explain.figures.${slug(id)}`, { defaultValue: id })}</li>
+          ))}
+        </ul>
+      </details>
+    </div>
+  );
+}
+
 export function Result({
   determination,
   application,
@@ -86,7 +115,7 @@ export function Result({
   const people = application.people.map((p) => ({ ...p, id: p.person_id }));
   const words = useWords(people);
   const { t, language } = words;
-  const { outcome, values: v, dates, trace } = determination;
+  const { outcome, values: v, dates, trace, demo } = determination;
   const approved = outcome === 'pass';
   const monthly = v.monthly_allotment;
   const without = v.monthly_allotment_without_unverified;
@@ -113,8 +142,12 @@ export function Result({
   return (
     <>
       <div className={`mb-6 border-l-8 p-4 ${LOOK[outcome]}`}>
-        <h2 className="text-xl font-bold">{t(`result.outcome.${outcome}.title`)}</h2>
+        <h2 className="text-xl font-bold">
+          {demo && <DemoTag />}
+          {t(`result.outcome.${outcome}.title`)}
+        </h2>
         <p>{t(`result.outcome.${outcome}.text`)}</p>
+        {demo && <Drafts figures={determination.draft_parameters} words={words} />}
       </div>
 
       {determination.reason_codes.length > 0 && (
@@ -151,7 +184,7 @@ export function Result({
       )}
 
       {(monthly ?? ifVerified ?? without) && (
-        <Section title={t(`result.benefits.${approved ? 'title' : 'provisional'}`)}>
+        <Section title={t(`result.benefits.${approved ? 'title' : 'provisional'}`)} demo={demo}>
           {!approved && (monthly ?? ifVerified) && (
             <p className="mb-2">{t(`result.benefits.${provisional}`)}</p>
           )}

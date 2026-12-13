@@ -94,7 +94,11 @@ def test_lookup_by_date_with_citation_and_draft_refusal(root: Path) -> None:
     with pytest.raises(ParameterError, match=r"unknown parameter snap\.nope"):
         params.get("snap.nope", date(2020, 1, 1))
     drafts = ParameterSet(params.values(), allow_drafts=True)
+    assert drafts.get("snap.gross_limit", date(2020, 9, 30)).value == Decimal("1.30")
+    assert drafts.drafts_used == set()  # that value is reviewed
     assert drafts.get("snap.gross_limit", date(2021, 1, 1)).value == Decimal("1.35")
+    assert drafts.drafts_used == {"snap.gross_limit"}
+    assert params.drafts_used == set()  # it refused the draft
     assert params.ids() == ["snap.gross_limit"]
 
 

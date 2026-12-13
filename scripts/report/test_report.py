@@ -217,7 +217,7 @@ def test_executive_handles_quiet_periods_and_missing_data(inputs: dict[str, Path
 
 def test_state_report_programs_and_policy_questions(inputs: dict[str, Path]) -> None:
     text = _build(inputs)["state"]
-    assert "No eligibility determinations are produced yet" in text
+    assert "No real eligibility determinations are produced yet" in text
     for program in ("### MAGI Medicaid", "### SNAP", "### Medicare Savings Programs"):
         assert program in text
     assert "42 CFR 435.603(f)" in text and "7 CFR 273.1(a)" in text

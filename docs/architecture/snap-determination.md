@@ -2,7 +2,7 @@
 
 Issue #113. Code: `api/app/services/snap_determinations.py` (reads the evidence),
 `api/app/rules/programs/snap/eligibility.py` and `reported.py` (the rules),
-`api/app/routes/snap_applications.py`, `api/app/schemas/determination.py`, migration `0014`.
+`api/app/routes/snap_applications.py`, `api/app/schemas/determination.py`, migrations `0014` and `0015`.
 Tests: `api/tests/test_snap_determinations.py`, `test_snap_eligibility.py`,
 `test_snap_reported.py` and `api/golden/snap/`.
 
@@ -41,7 +41,7 @@ has the shape of a validation error: `{"detail": [{"type", "loc", "msg"}]}`.
 
 | `type` | Meaning |
 |---|---|
-| `parameters_not_reviewed` | A figure the decision needs is an `llm-draft` no person has approved. **This is the answer everywhere but in the tests today,** because every SNAP figure is a draft (see [parameters.md](parameters.md)) |
+| `parameters_not_reviewed` | A figure the decision needs is an `llm-draft` no person has approved. Today every SNAP figure is one, so only [DEMO MODE](demo-mode.md) decides anything |
 | `rules_not_in_force` | There are no SNAP rules here for the month of application. They start with November 2026 |
 | `person_merged` | The record of someone on the application was merged into another |
 | `already_being_decided` | Another request is deciding it right now. Try again |
@@ -53,6 +53,7 @@ has the shape of a validation error: `{"detail": [{"type", "loc", "msg"}]}`.
   "determination_id": "…", "application_id": "…", "created_at": "…",
   "program": "snap", "rule_id": "snap.eligibility", "rule_version": 1,
   "dates": {"application_date": "2026-11-04", "benefit_month": "2026-11-01", "…": null},
+  "demo": true, "draft_parameters": ["snap.abawd.limits", "snap.allotment.counts", "…"],
   "outcome": "pass",
   "reason_codes": [],
   "values": {"monthly_allotment": "668", "certification_end": "2027-10-31", "…": "…"},
@@ -61,6 +62,9 @@ has the shape of a validation error: `{"detail": [{"type", "loc", "msg"}]}`.
   "trace": {"…": "the explanation tree, see rules.md"}
 }
 ```
+
+**`demo`** means that it was decided with the draft figures in `draft_parameters`. Whatever the
+outcome, it is no real decision and makes nobody eligible: [demo-mode.md](demo-mode.md).
 
 | `outcome` | Meaning |
 |---|---|
@@ -151,8 +155,9 @@ above. Anything else is verified only if another source contradicts it.
 
 ### Where each one is recorded
 
-No endpoint records these yet. They go through the evidence services, with a date valid on the
-application date, or the determination won't see them. To verify a fact, `correct` it with a
+No endpoint records these yet (#124). They go through the evidence services, with a date valid on the
+application date, or the determination won't see them. `api/app/demo.py` is an example: it records
+them for the decisions that `make demo` shows. To verify a fact, `correct` it with a
 verified provenance.
 
 | Fact | Recorded as |
@@ -209,7 +214,7 @@ nothing is saved if that fails. The log has only the application and determinati
 ## Interpretations to confirm
 
 The sources leave these open, or the rules go a step beyond their words. A policy reviewer should
-confirm each one.
+confirm each one ([instructions](../review/README.md)).
 
 | Question | What the rules do | Sources |
 |---|---|---|
@@ -219,7 +224,7 @@ confirm each one.
 | How is the income of several ineligible members shared? | Divided among everyone, and the shares of **all** of them are left out | 273.11(c)(2)(ii), RICR §1.5.6(A)(1)(a). Wisconsin and Santa Clara County publish [worked](https://www.emhandbooks.wisconsin.gov/fsh/policy_files/4/47/4.7.5.htm) [examples](https://stgenssa.sccgov.org/debs/program_handbooks/calfresh/assets/CalFresh/ExcludedNHMembers/Examples.htm) |
 | May excluding a member raise the allotment? | **Not applied.** RICR says no household's may be increased this way | RICR §1.5.6(A)(1)(c), for any excluded member. 273.11(c)(1)(ii)(D) has it only for those whose income counts in full |
 | Which disqualifications keep the household from being categorically eligible? | Any member's, but over a work requirement only the head of household's | 273.2(j)(2)(vii)(A), (C), (D). RICR §1.5.1(G) leaves out fleeing felons and felons not complying with their sentence |
-| Does the net income test apply to a household with a TANF-funded service? | Yes. #119 ends it for one or two people and leaves it open for three or more (C10 in its checklist) | RICR §1.15(A)(6) and (E)(1) compare net income with the limit. §1.5.1(A)(7)(b) pays whatever the benefit calculation gives. 273.9(a), 273.2(j)(2)(xi)(B) and [FNS Handbook 310](https://snapqcs.fns.usda.gov/Welcome/Doc/FNS310Handbook.pdf) §1061.3 say that no categorically eligible household has to meet it |
+| Does the net income test apply to a household with a TANF-funded service? | To three people or more. One or two don't have to meet it (D2 and C10 in the [checklist](snap-review.md)) | RICR §1.15(A)(6) and (E)(1) compare net income with the limit. §1.5.1(A)(7)(b) pays whatever the benefit calculation gives. 273.9(a), 273.2(j)(2)(xi)(B) and [FNS Handbook 310](https://snapqcs.fns.usda.gov/Welcome/Doc/FNS310Handbook.pdf) §1061.3 say that no categorically eligible household has to meet it |
 | Who is the head of household? | The applicant | RICR §1.2.7 and 273.1(d) let a family choose a parent, or else name the main earner. Here it matters only for the row above |
 | Does Rhode Island have areas where the time limit is waived? | Asked for each person it matters to | No source found |
 | Where does another household member live when nobody has said? | With the applicant. Someone recorded in an institution is in nobody's household, and their income doesn't count | 273.1(b)(7)(vi), 273.11(d)(1), RICR §1.2.8(A) |
@@ -277,4 +282,4 @@ see to them, often by recording the right monthly amount.
 | Expenses | Child support above what is legally owed, or paid to someone in the household (273.9(c)(17), RICR §1.5.3(A)(7)) |
 | Expenses | A home the household is temporarily away from (RICR §1.5.7(D)), phone service above the allowance (RICR §1.5.7(C)(1)(c)(1)), and medical costs of a former member or an attendant's meals (RICR §1.5.7(A)(6)(c)(4)(BB), (KK)) |
 | Resources | Lump sums in the month received (RICR §1.5.5(L)(2)), and excluded money kept in an account (RICR §1.5.5(G)(1), (I)(1)) |
-| Benefits | After a delay past day 30 that the household caused, the month of application isn't paid (273.2(h)(2)(i), (ii), RICR §1.3.8(C)(1)(b), (d)). The rules always pay it |
+| Benefits | After a delay past day 30 that the household caused, the month of application isn't paid (273.2(h)(2)(i), (ii), RICR §1.3.8(C)(1)(b), (d)). The rules always pay it (#132) |

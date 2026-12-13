@@ -3,11 +3,19 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.db_helpers import DemoMode
+
 
 def test_healthz(client: TestClient) -> None:
     resp = client.get("/healthz")
     assert resp.status_code == 200
-    assert resp.json() == {"status": "ok"}
+    assert resp.json() == {"status": "ok", "demo_mode": False}
+
+
+def test_anyone_can_see_that_it_runs_in_demo_mode(demo_mode: DemoMode, client: TestClient) -> None:
+    assert client.get("/healthz").json() == {"status": "ok", "demo_mode": True}
+    demo_mode(False)
+    assert client.get("/healthz").json()["demo_mode"] is False
 
 
 def test_security_headers_and_request_id(client: TestClient) -> None:

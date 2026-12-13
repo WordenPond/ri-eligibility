@@ -18,6 +18,9 @@ x-api-env: &api-env
   BLIND_INDEX_KEY: ${DEPLOY_BLIND_INDEX_KEY:?run make deploy-local}
   # Local testing uses synthetic data only; real deployments must leave this false.
   ALLOW_SYNTHETIC_IDENTIFIERS: "true"
+  # DEMO MODE: decide with figures that nobody has reviewed, and label every decision. It lets
+  # testers see whole decisions; real deployments must leave it false.
+  DEMO_MODE: ${DEMO_MODE:-true}
   LOG_LEVEL: INFO
   # Keycloak is served under /auth on the same origin as the app (see the web service).
   OIDC_ISSUER: ${DEPLOY_PUBLIC_URL:-http://localhost:8080}/auth/realms/ri-eligibility

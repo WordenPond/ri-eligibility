@@ -135,7 +135,8 @@ class SnapDeterminationService:
         self, application_id: uuid.UUID, *, leave_out_unverified: bool = False
     ) -> Determination:
         """Decide the application, record the determination, and make each member who can take
-        part eligible for the certification period if it passed. Callers own the transaction.
+        part eligible for the certification period if it passed. A decision made in DEMO MODE
+        makes nobody eligible. Callers own the transaction.
         ``leave_out_unverified``: go on without what still has to be verified, now that the
         household was told that it can be or had its 30 days.
 
@@ -173,7 +174,7 @@ class SnapDeterminationService:
                 "parameters_not_reviewed",
                 "A person has to review the policy figures before anything can be decided",
             ) from exc
-        if row.outcome is Outcome.PASS:
+        if row.outcome is Outcome.PASS and not row.demo:
             found = conclusions(row)
             for person, role in found["member_roles"].items():
                 if role == "member":

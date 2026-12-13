@@ -9,13 +9,22 @@ import {
   APPLICATION,
   APPROVED,
   DECISION_ID,
+  DEMO,
   DENIED,
   LEFT_OUT,
   PENDING,
   UNKNOWN,
 } from '../test/decisions';
 import { fakeManager } from '../test/fakeAuth';
-import { APPLICATION_ID, ASSISTER, renderApp, respond, stubApi, WORKER } from '../test/intake';
+import {
+  APPLICATION_ID,
+  ASSISTER,
+  BEFORE_SIGN_IN,
+  renderApp,
+  respond,
+  stubApi,
+  WORKER,
+} from '../test/intake';
 import { axeViolations } from '../test/render';
 import { silentConsole } from '../test/silentConsole';
 
@@ -29,8 +38,9 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-const stub = (determination: Determination) =>
+const stub = (determination: Determination, demo = false) =>
   stubApi({
+    demo,
     permissions: WORKER,
     get: {
       [`/v1${PATH}`]: () => respond(200, determination),
@@ -38,8 +48,8 @@ const stub = (determination: Determination) =>
     },
   });
 
-async function show(determination: Determination) {
-  stub(determination);
+async function show(determination: Determination, demo = false) {
+  stub(determination, demo);
   const rendered = renderApp(PATH);
   await screen.findByRole('heading', { level: 2, name: /^(How it was decided|Cómo se decidió)$/ });
   return rendered;
@@ -267,16 +277,64 @@ describe('the explanation', () => {
   });
 });
 
+describe('in DEMO MODE', () => {
+  it('marks the decision, its benefits, and each figure that nobody has reviewed', async () => {
+    const { container } = await show(DEMO);
+    const result = under('DEMO MODE Eligible');
+    const used = (summary: string) => screen.getByText(summary).closest('details') as HTMLElement;
+    expect(result).toHaveTextContent('This is not a real decision, and nobody gets benefits from');
+    // All of them, also the one that the explanation does not show.
+    const all = within(result).getByText('Figures that nobody has reviewed (3)');
+    expect(
+      [...(all.parentElement?.querySelectorAll('li') ?? [])].map((i) => i.textContent),
+    ).toEqual([
+      'Lowest monthly benefit',
+      'Ages and hours of the work registration rules',
+      'snap.not_in_the_locale_files',
+    ]);
+    expect(under('DEMO MODE Benefits')).toHaveTextContent('Each month$668');
+    const some = used('Policy figures used (2)');
+    expect(some).toHaveTextContent(/^DEMO MODE Policy figures used/);
+    const [minimum, days] = some.querySelectorAll('li');
+    expect(minimum).toHaveTextContent(/^DEMO MODE Lowest monthly benefit: \$24/);
+    expect(days).toHaveTextContent(/^Days within which expedited benefits are due: 7/);
+    expect(used('Policy figures used (1)')).toHaveTextContent(/^Policy figures used/);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('keeps the mark of a decision when the system is no longer in DEMO MODE', async () => {
+    await show(DEMO);
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(under('DEMO MODE Eligible')).toBeInTheDocument();
+  });
+
+  it('puts no mark on a decision that uses only reviewed figures', async () => {
+    await show(DENIED, true);
+    expect(await screen.findByRole('complementary', { name: 'DEMO MODE' })).toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toHaveTextContent('DEMO MODE');
+  });
+
+  it('says so in Spanish', async () => {
+    await i18n.changeLanguage('es');
+    const { container } = await show(DEMO);
+    expect(under('MODO DEMO Cumple los requisitos')).toHaveTextContent(
+      'Esta no es una decisión real y nadie recibe beneficios por ella.',
+    );
+    expect(under('MODO DEMO Beneficios')).toBeInTheDocument();
+    expect(container).not.toHaveTextContent('DEMO MODE');
+  });
+});
+
 describe('who may see it', () => {
   it('asks a signed-out visitor to sign in and brings them back', async () => {
-    const { fetchMock } = stub(APPROVED);
+    const { asked } = stub(APPROVED);
     const { manager } = renderApp(PATH, fakeManager());
     expect(await screen.findByText(/^Sign in to see this decision/)).toBeInTheDocument();
     await userEvent.click(
       within(screen.getByRole('main')).getByRole('button', { name: 'Sign in' }),
     );
     expect(manager.signinRedirect).toHaveBeenCalledWith(PATH);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(asked()).toEqual(BEFORE_SIGN_IN);
   });
 
   it('reads nothing for someone who may not see decisions', async () => {
@@ -321,8 +379,8 @@ describe('privacy', () => {
       await new Promise((resolve) => setTimeout(resolve));
     });
     expect(reads()).toEqual([`/api/v1${PATH}`, `/api/v1/snap/applications/${APPLICATION_ID}`]);
-    for (const [, init] of fetchMock.mock.calls)
-      expect(init?.headers).toMatchObject({ Authorization: 'Bearer synthetic-access-token' });
+    for (const [url, init] of fetchMock.mock.calls.filter(([url]) => url !== '/api/healthz'))
+      expect(init?.headers, url).toMatchObject({ Authorization: 'Bearer synthetic-access-token' });
     act(() => manager.emitUnloaded());
     await vi.waitFor(() =>
       expect(JSON.stringify(queryClient.getQueryCache().findAll({ queryKey: ['private'] }))).toBe(

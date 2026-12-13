@@ -20,7 +20,7 @@ header() { curl -sS -D - -o /dev/null --max-time 10 "$BASE$1" | tr -d '\r' | gre
 [[ "$(status /some/deep/route)" == 200 ]] && ok "SPA fallback for client-side routes" || fail "deep route not served"
 [[ "$(header / content-security-policy)" == *"frame-ancestors 'none'"* ]] && ok "frontend CSP present" || fail "frontend CSP missing"
 [[ "$(header / x-frame-options)" == "DENY" ]] && ok "frontend X-Frame-Options DENY" || fail "X-Frame-Options missing"
-[[ "$(body /api/healthz)" == '{"status":"ok"}' ]] && ok "API healthz through the proxy" || fail "API healthz failed"
+[[ "$(body /api/healthz)" == '{"status":"ok","demo_mode":'* ]] && ok "API healthz through the proxy" || fail "API healthz failed"
 [[ "$(body /api/readyz)" == '{"status":"ok","database":"up"}' ]] && ok "API readyz: database up" || fail "API readyz failed"
 [[ "$(header /api/healthz content-security-policy)" == "default-src 'none'; frame-ancestors 'none'" ]] \
   && ok "API keeps its strict CSP behind the proxy" || fail "API CSP wrong"

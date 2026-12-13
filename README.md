@@ -13,7 +13,11 @@ The system is built from publicly available law, regulation, and guidance — th
 
 ## Status
 
-🚧 **Research & design phase.** See [`docs/research/`](docs/research/) for the requirements research and [`docs/adr/`](docs/adr/) for architecture decisions.
+🚧 **Early development, not for real cases.** SNAP comes first: staff can file an application, decide it, see how the decision came about, and read the notice to the household, in English and Spanish. Not every answer a decision needs can be entered on the screens yet (#124).
+
+**An AI drafted all the SNAP content, and no person has reviewed it yet.** So the system decides only in [DEMO MODE](docs/architecture/demo-mode.md), which labels every decision made with an unreviewed figure. Reviewers start with [these instructions](docs/review/README.md).
+
+See [`docs/research/`](docs/research/) for the requirements research and [`docs/adr/`](docs/adr/) for architecture decisions.
 
 ## Design principles
 
@@ -40,8 +44,8 @@ Requires Docker with Compose v2.
 ```bash
 git config core.hooksPath .githooks   # once: secret / SSN / TODO checks
 make up                                # Postgres 18 + API + frontend (migrations run on start)
-open http://localhost:5173             # frontend (status page)
-curl localhost:8000/healthz            # {"status":"ok"}
+open http://localhost:5173             # the app
+curl localhost:8000/healthz            # {"status":"ok","demo_mode":true}
 open http://localhost:8000/docs        # OpenAPI (non-production only)
 make check                             # backend + frontend lint, type check, tests (in containers)
 make down
@@ -52,8 +56,9 @@ make down
 Builds the **production** images and runs them as a production-like stack: nginx serving the built frontend and proxying `/api` to FastAPI, plus Postgres. It runs separately from the dev stack, so both can run at once. **Synthetic data only.**
 
 ```bash
-make deploy-local                      # build images, migrate, start, run 13 smoke checks
+make deploy-local                      # build images, migrate, start, run 22 smoke checks
 open http://localhost:8080             # the app as a tester sees it
+make demo                              # example SNAP decisions, with a link to each
 open http://localhost:8080/api/docs    # interactive API docs
 make deploy-local DEPLOY_BIND=0.0.0.0  # also reachable from other machines on your LAN
 make deploy-logs                       # follow API and web logs

@@ -40,6 +40,8 @@ services:
       PII_ACTIVE_KEY_ID: dev1
       BLIND_INDEX_KEY: ZGV2LW9ubHktYmxpbmQtaW5kZXgtbm90LXNlY3JldCE=  # gitleaks:allow (dev-only)
       ALLOW_SYNTHETIC_IDENTIFIERS: "true"
+      # Decide with figures that nobody has reviewed, labeled (docs/architecture/demo-mode.md).
+      DEMO_MODE: ${DEMO_MODE:-true}
       # Tokens are issued for the browser-facing URL; keys are fetched over the Docker network.
       OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8081}/realms/ri-eligibility
       OIDC_JWKS_URL: http://keycloak:8080/realms/ri-eligibility/protocol/openid-connect/certs

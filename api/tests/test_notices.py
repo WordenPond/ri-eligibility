@@ -19,6 +19,7 @@ from app.models.determinations import Determination
 from app.models.financial import ExpenseType, ResourceType
 from app.notices import Language, Text, Wording, WordingError, in_force, versions
 from app.notices.snap import KINDS, SnapNotice
+from app.params import Provenance
 from app.rules import REGISTRY, Outcome, Program, load_rules
 from app.rules.programs.snap.eligibility import snap_eligibility
 from app.rules.programs.snap.facts import FACTS
@@ -233,6 +234,11 @@ def test_a_wording_that_is_not_complete_is_refused(
 # -- whole notices ---------------------------------------------------------------------------
 
 
+def _as_draft(wording: Wording) -> Wording:
+    """Whatever the review state in the file, so that no test breaks once it has been reviewed."""
+    return wording.model_copy(update={"provenance": Provenance.LLM_DRAFT, "approved_by": None})
+
+
 @pytest.mark.parametrize("language", Language)
 @pytest.mark.parametrize("sample", SAMPLES)
 def test_the_samples_read_exactly_as_reviewed(sample: str, language: Language) -> None:
@@ -254,21 +260,19 @@ def test_every_text_is_used_in_a_sample() -> None:
     wording = WORDING[-1]
     texts, reasons = Used(wording.texts), Used(wording.reasons)
     texts.keys_read, reasons.keys_read = set(), set()
-    recording = wording.model_copy(update={"texts": texts, "reasons": reasons})
+    recording = _as_draft(wording).model_copy(update={"texts": texts, "reasons": reasons})
     for make in SAMPLES.values():
         row = make()
         names = dict.fromkeys((p["id"] for p in row.input_snapshot["people"]), "A")
         SnapNotice(row, names, PARAMS, recording, EN).out(CONTACTS)
-    # These go with the minimum benefit. Its amount is being corrected (#119), so no sample has it.
-    minimum = {"calculation.minimum", "benefits.one_month"}
-    assert set(wording.texts) - texts.keys_read == minimum
+    assert set(wording.texts) - texts.keys_read == set()
     alone = {"SNAP-HH-RESIDENCE", "SNAP-HH-BOARDER", "SNAP-NO-BENEFIT"}  # one reason, no figures
     assert set(wording.reasons) - reasons.keys_read == alone
 
 
 def test_what_a_notice_is() -> None:
     out = notice(SAMPLES["approval-family"](), ES)
-    assert (out.kind, out.language, out.wording_version, out.draft) == ("approval", "es", 1, True)
+    assert (out.kind, out.language, out.wording_version) == ("approval", "es", 1)
     assert (out.dated, out.addressee) == (date(2026, 12, 13), "Ana Synthetic")
     assert out.disclaimers[0].startswith("Un proyecto independiente")
     assert [(c.label, c.name, c.phone) for c in out.contacts] == [
@@ -278,12 +282,16 @@ def test_what_a_notice_is() -> None:
     assert notice(SAMPLES["denial-family"](), EN).kind == "denial"
 
 
-def test_a_reviewed_wording_is_no_longer_called_a_draft() -> None:
+def test_a_wording_is_called_a_draft_until_somebody_has_reviewed_it() -> None:
     row = SAMPLES["denial-family"]()
-    reviewed = WORDING[-1].model_copy(update={"provenance": "reviewed", "approved_by": "Someone"})
     names = dict.fromkeys((p["id"] for p in row.input_snapshot["people"]), "A")
-    out = SnapNotice(row, names, PARAMS, reviewed, EN).out(CONTACTS)
-    assert (out.draft, len(out.disclaimers)) == (False, 1)
+    draft = _as_draft(WORDING[-1])
+    reviewed = draft.model_copy(
+        update={"provenance": Provenance.REVIEWED, "approved_by": "Someone"}
+    )
+    for wording, says_so in ((draft, True), (reviewed, False)):
+        out = SnapNotice(row, names, PARAMS, wording, EN).out(CONTACTS)
+        assert (out.draft, len(out.disclaimers)) == (says_so, 1 + says_so)
 
 
 # -- every decision ----------------------------------------------------------------------------
