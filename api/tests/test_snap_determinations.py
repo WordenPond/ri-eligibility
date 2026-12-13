@@ -5,6 +5,7 @@ The policy figures are loaded as if a person had reviewed them, in the test data
 """
 
 import json
+import re
 import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import replace
@@ -64,6 +65,14 @@ Body = dict[str, Any]
 PROVED = Provenance(EvidenceSource.DOCUMENT, VerificationStatus.VERIFIED, reported_on=FILED)
 SAID = Provenance(EvidenceSource.SELF_ATTESTED, reported_on=FILED)
 NOT_ENROLLED = {"enrollment": "not_enrolled"}
+
+
+IDS_AND_TIMES = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d{4}-\d\d-\d\d[T ][\d:.]+")
+
+
+def without_ids(written: str) -> str:
+    """A log without its ids and times, which can have the digits of any amount in them."""
+    return IDS_AND_TIMES.sub("", written)
 
 
 def _household(ref: str) -> dict[str, Any]:
@@ -1022,7 +1031,7 @@ def test_nobody_is_named_and_no_number_is_copied(
         family.application,
         shown["determination_id"],
     )
-    assert "3100" not in logged.out and '"pass"' not in logged.out
+    assert "3100" not in without_ids(logged.out) and '"pass"' not in logged.out
 
 
 def test_federal_tax_information_is_never_used(
