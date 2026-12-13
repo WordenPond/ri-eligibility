@@ -46,15 +46,15 @@ name = "SNAP"
 phase = "Phase 4: SNAP"
 status = "foundations"
 built = [
-  "Household composition and the budgeting of ineligible members (#32)",
-  "Income, deductions, and the income and resource tests (#33)",
-  "Noncitizen and student rules (#33)",
-  "Allotment, minimum benefit and first-month proration (#34)",
-  "Work registration and the ABAWD time limit (#35)",
-  "Certification periods, reporting and expedited screening (#36)",
+  "Household composition and the budgeting of ineligible members (7 CFR 273.1(a), (b), 273.11(c); #32)",
+  "Income, deductions, and the income and resource tests (7 CFR 273.8 to 273.10; #33)",
+  "Noncitizen and student rules (7 CFR 273.4, 273.5; #33)",
+  "Allotment, minimum benefit and first-month proration (7 CFR 273.10(a), (e); #34)",
+  "Work registration and the ABAWD time limit (7 CFR 273.7, 273.24; #35)",
+  "Certification periods, reporting and expedited screening (7 CFR 273.2(i), 273.10(f), 273.12; #36)",
   "Staff application API (#112) and determinations from stored evidence (#113). Every figure is an unreviewed draft, so nothing is decided outside the tests until a person approves them",
 ]
-next = ["Approval and denial notice (#114)", "Staff intake form (#115)", "Result and explanation view (#116)", "Residency, identity and interview checks"]
+next = ["Approval and denial notice (#114)", "Staff intake form (#115)", "Result and explanation view (#116)", "Residency, identity, interview, strike and sponsor rules (no issue yet)"]
 
 [[programs]]
 name = "Aged, blind and disabled Medicaid / long-term care"
