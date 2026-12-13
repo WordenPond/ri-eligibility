@@ -275,3 +275,4 @@ see to them, often by recording the right monthly amount.
 | Expenses | Child support above what is legally owed, or paid to someone in the household (273.9(c)(17), RICR §1.5.3(A)(7)) |
 | Expenses | A home the household is temporarily away from (RICR §1.5.7(D)), phone service above the allowance (RICR §1.5.7(C)(1)(c)(1)), and medical costs of a former member or an attendant's meals (RICR §1.5.7(A)(6)(c)(4)(BB), (KK)) |
 | Resources | Lump sums in the month received (RICR §1.5.5(L)(2)), and excluded money kept in an account (RICR §1.5.5(G)(1), (I)(1)) |
+| Benefits | After a delay past day 30 that the household caused, the month of application isn't paid (273.2(h)(2)(i), (ii), RICR §1.3.8(C)(1)(b), (d)). The rules always pay it |
