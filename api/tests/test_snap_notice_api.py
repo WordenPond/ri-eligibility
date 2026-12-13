@@ -111,9 +111,9 @@ def test_the_notice_of_an_approval(family: Family) -> None:
         assert notice["determination_id"] == shown["determination_id"]
         assert notice["application_id"] == family.application
         assert (notice["kind"], notice["language"]) == ("approval", language)
-        assert (notice["wording_version"], notice["draft"]) == (1, True)
+        assert notice["wording_version"] == 1
         assert (notice["dated"], notice["addressee"]) == (decided.date().isoformat(), names[0])
-        assert len(notice["disclaimers"]) == 2
+        assert len(notice["disclaimers"]) == 1 + notice["draft"]  # until the words are reviewed
         assert _section(notice, "people")[0]["items"] == names
         assert _values(_section(notice, "benefits")[0]) == ["$601", "$668"]
         minus = "\N{MINUS SIGN}"
@@ -310,14 +310,25 @@ def test_the_notice_of_a_decision_made_in_demo_mode_starts_by_saying_so(
     _earns(family, "3100.00")
     for language, text in DEMO.items():
         notice = _notice(family, approved, language)
-        assert (notice["demo"], len(notice["disclaimers"])) == (True, 3)
+        assert (notice["demo"], len(notice["disclaimers"])) == (True, 2 + notice["draft"])
         assert notice["disclaimers"][0].startswith(text)
     assert _why_none(family, denied) == "changes_benefits"  # as for real decisions
 
-    # Nobody gets one from a system that decides for real, even once the figures were reviewed.
+
+def test_a_system_that_decides_for_real_gives_no_notice_of_a_demo(
+    family: Family, owner_session: Session, demo_mode: DemoMode
+) -> None:
+    """Not even when the only draft is a figure that the notice doesn't use, nor once somebody has
+    reviewed it."""
+    one = "snap.work.registration"
+    _load(owner_session, [as_draft(v) if v.parameter_id == one else v for v in reviewed_figures()])
+    family.file().complete()
+    decided = family.determine()
+    assert decided["draft_parameters"] == [one]
+    assert _notice(family, decided)["demo"] is True
     _load(owner_session, reviewed_figures())
     demo_mode(False)
-    assert _why_none(family, approved) == "parameters_not_reviewed"
+    assert _why_none(family, decided) == "parameters_not_reviewed"
 
 
 @pytest.mark.parametrize("figure", ONLY_IN_NOTICES)
@@ -348,7 +359,8 @@ def test_a_decision_made_in_demo_mode_was_never_an_approval(
     real = family.determine()
     assert real["values"]["monthly_allotment"] != demo["values"]["monthly_allotment"]
     notice = _notice(family, real)
-    assert (notice["kind"], notice["demo"], len(notice["disclaimers"])) == ("approval", False, 2)
+    assert (notice["kind"], notice["demo"]) == ("approval", False)
+    assert len(notice["disclaimers"]) == 1 + notice["draft"]
 
     # And a demo is not a change to what was approved for real.
     _load(owner_session, draft_figures())

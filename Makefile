@@ -1,6 +1,6 @@
 .PHONY: help up down logs migrate test lint typecheck check fe-check synthetic golden manual \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
-	report report-test browser-check browser-check-dev demo demo-dev
+	report report-test words browser-check browser-check-dev demo demo-dev
 
 COMPOSE := docker compose
 API := $(COMPOSE) exec -T api
@@ -81,10 +81,14 @@ manual:    ## Generate the policy manual into build/manual (open build/manual/in
 	rm -rf build/manual && mkdir -p build/manual
 	$(COMPOSE) run --rm --no-deps -v $(CURDIR)/build/manual:/out api python -m app.manual build /out
 
-report-test: ## Tests for the progress-report generator (>=95% coverage)
+report-test: ## Tests of scripts/report: progress reports and review material (>=95% coverage)
 	$(COMPOSE) run --rm --no-deps -v $(CURDIR):/repo:ro -w /repo/scripts/report -e COVERAGE_FILE=/tmp/.coverage api \
 		python -m pytest -q -p no:cacheprovider -c /dev/null --rootdir . \
 		--cov=. --cov-branch --cov-report=term-missing --cov-fail-under=95
+
+words:     ## All screen texts in English and Spanish side by side, for a reviewer (build/words.csv)
+	mkdir -p build
+	python3 scripts/report/words.py build/words.csv
 
 REPORT_DIR ?= reports/$(shell date +%Y-%m-%d)
 report:    ## Build executive, state, federal and technical progress reports into reports/<date>/

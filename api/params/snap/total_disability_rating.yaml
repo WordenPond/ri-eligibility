@@ -6,7 +6,7 @@ values:
   - effective: 2026-10-25
     value: 100
     citation:
-      source: "218-RICR-20-00-1 section 1.4.11(A)(6) (version effective 10/25/2026); 7 CFR 271.2 (elderly or disabled member, (6)); 38 CFR 4.15"
+      source: "218-RICR-20-00-1 section 1.4.11(A)(6) (version effective 10/25/2026); 7 CFR 271.2 (elderly or disabled member, (6)); 38 CFR 4.15, 4.22, 4.29"
       url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
     provenance: llm-draft
     change_ref: "#113"

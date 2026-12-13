@@ -7,12 +7,13 @@ same sources the system runs on, so it can't drift from them.
 
 | Section | Built from | Shows |
 |---|---|---|
-| Figures | `api/params/` | One decision table per figure (DMN-style). There is a row per effective period and a column per key, such as household size or region. Each row has its citation link and whether it is a **draft** or **reviewed** (and by whom). |
+| Figures | `api/params/` | One decision table per figure (DMN-style). There is a row per effective period and a column per key, such as household size or region. Each row has its citation link and whether it is a **draft**, marked [DEMO MODE](demo-mode.md), or **reviewed** (and by whom). |
 | Rules | The rule registry (`app/rules/programs/`) | Rules by program, each with its versions and effective periods, the date it is judged on, its citation, the description from its docstring, its reason codes and its golden cases. |
 | Golden cases | `api/golden/` | Each case's expected outcome and reason codes, the source of the expectation, and its review status. |
 
 Every page states that the manual is independent and not an official publication of the State,
-CMS or FNS.
+CMS or FNS. People who review the content find it in their
+[instructions](../review/README.md).
 
 ## Building and viewing
 

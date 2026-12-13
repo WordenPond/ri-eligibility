@@ -343,9 +343,10 @@ def render_state(data: dict[str, Any], ctx: dict[str, Any]) -> str:
     out += [
         "## Program coverage",
         "",
-        "No eligibility determinations are produced yet. The rules decide only with policy "
-        "figures a person has reviewed, and every figure is still an unreviewed draft. What "
-        "exists today is built to the cited requirements below.",
+        "No real eligibility determinations are produced yet. They need policy figures that a "
+        "person has reviewed, and every figure is still an unreviewed draft. Demonstrations with "
+        "made-up households use the drafts and are labeled DEMO MODE. What exists today is built "
+        "to the cited requirements below.",
         "",
     ]
     milestones = {m["title"]: m for m in data["milestones"]}

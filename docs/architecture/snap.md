@@ -2,9 +2,9 @@
 
 Rules for SNAP: 7 CFR part 273, and Rhode Island's
 [218-RICR-20-00-1](https://rules.sos.ri.gov/regulations/part/218-20-00-1). Code is in
-`api/app/rules/programs/snap/`; golden cases are in `api/golden/snap/`. Every parameter is
-`llm-draft` until the State reviews it. [snap-review.md](snap-review.md) compares each value and
-case with its primary source and is the checklist for that review.
+`api/app/rules/programs/snap/`; golden cases are in `api/golden/snap/`. Every parameter and case is
+`llm-draft` until a person reviews it, and only [DEMO MODE](demo-mode.md) decides with them. The
+[instructions](../review/README.md) and the [checklist](snap-review.md) are for that review.
 
 ## Household composition (#32)
 
