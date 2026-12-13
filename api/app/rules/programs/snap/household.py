@@ -45,6 +45,17 @@ class Arrangement(StrEnum):
     COMMERCIAL_BOARDING_HOUSE = "commercial_boarding_house"  # (b)(3)(i): not eligible
 
 
+# Who lives in the home on terms of their own, and so may be apart from the people there.
+APART = frozenset(
+    {
+        Arrangement.BOARDER,
+        Arrangement.FOSTER,
+        Arrangement.ROOMER,
+        Arrangement.LIVE_IN_ATTENDANT,
+    }
+)
+
+
 class Institution(StrEnum):
     NONE = "none"
     INSTITUTION = "institution"  # provides over half of three meals a day: not eligible
@@ -193,16 +204,19 @@ def derive_snap_household(
     notes = [f"{p}: in no household, as a resident of an institution" for p in sorted(away)]
     needed: list[Needed] = []
     children: set[str] = set()  # they go wherever the adult they must be with goes
+    along: dict[str, set[str]] = {p: {p} for p in home}  # with each person, whom they bring
 
     def mandatory(a: str, b: str) -> None:
         if a in home and b in home:
             joiner.join(a, b)
+            along[a].add(b)
 
     # 273.1(b)(1): required combinations, whatever the meal arrangements.
     for rel in facts.relationships:
         child = people[rel.b]
         if rel.kind == "spouse":
             mandatory(rel.a, rel.b)
+            mandatory(rel.b, rel.a)
         elif rel.kind == "parent" or child.arrangement is not Arrangement.FOSTER:
             limit = ages.with_parent_under if rel.kind == "parent" else ages.parental_control_under
             if child.age is None and rel.a in home and rel.b in home:
@@ -213,13 +227,35 @@ def derive_snap_household(
                 if rel.kind == "parental_control" and child.arrangement is None:
                     needed.append(("arrangement", rel.b))  # a foster child would not be joined
 
+    def brought_by(p: str) -> set[str]:
+        """``p``, their spouse and their children, and whoever those bring in turn."""
+        found, left = set(), [p]
+        while left:
+            q = left.pop()
+            if q not in found:
+                found.add(q)
+                left.extend(along[q])
+        return found
+
+    def among_relatives(p: str) -> bool:
+        """Whether ``p`` must be in one household with someone who lives there on no terms of
+        their own: a parent, say. Nobody can board with, rent a room from or be the attendant
+        of such a relative (RICR 1.2.6(A)(1)(c); 273.1(b)(5), (6))."""
+        group = joiner.group(p)
+        on_terms = [brought_by(q) for q in group if people[q].arrangement in APART]
+        return not group <= set().union(*on_terms)
+
     def eats_apart(p: str) -> bool:
         person = people[p]
-        if person.arrangement in (Arrangement.ROOMER, Arrangement.LIVE_IN_ATTENDANT):
+        terms = person.arrangement
+        if terms in APART and among_relatives(p):
+            notes.append(f"{p}: lives with relatives, so not a boarder, roomer or attendant")
+            terms = Arrangement.NONE
+        if terms in (Arrangement.ROOMER, Arrangement.LIVE_IN_ATTENDANT):
             return True  # (b)(5), (b)(6): may be separate households
         if person.institution not in (None, Institution.NONE):
             return True  # (b)(7)(vi)(A)-(E): separate from the others they live with
-        if person.arrangement in (Arrangement.BOARDER, Arrangement.FOSTER):
+        if terms in (Arrangement.BOARDER, Arrangement.FOSTER):
             if person.included_at_household_request or person.pays_reasonable_board is False:
                 return False  # a member of the household providing the board
             if person.pays_reasonable_board is None:
@@ -291,9 +327,10 @@ def snap_household(ctx: RuleContext, facts: SnapHouseholdFacts) -> Criterion:
     cook food together, plus anyone who must be included whatever they do (a spouse, a parent
     of someone under 22, an adult with parental control of a child under 18). Boarders,
     roomers, live-in attendants, residents of shelters and similar places, and an elderly
-    person unable to prepare meals may be separate. Someone who lives in an institution that
-    provides most of their meals is in nobody's household. People who cannot take part stay in
-    the household for counting income but not in its size.
+    person unable to prepare meals may be separate. Nobody can be a boarder, roomer or
+    attendant of a relative they must be in one household with. Someone who lives in an
+    institution that provides most of their meals is in nobody's household. People who cannot
+    take part stay in the household for counting income but not in its size.
     """
     raw = ctx.parameter("snap.household.ages")
     ages = Ages(

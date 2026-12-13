@@ -79,3 +79,22 @@ cases:
     expect: {outcome: fail, reason_codes: [SNAP-DISQ-FLEEING], values: {ineligibility: fleeing_felon}}
     source: {kind: regulation, reference: "7 CFR 273.11(n), 273.1(b)(7)(ix)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11"}
     provenance: llm-draft
+
+  - name: Someone with good cause for not having applied for a number can take part for one more month
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-10}
+    input: {disqualifications: [], ssn: good_cause, immigration: *citizen, student: *not_student, work: *worker}
+    expect: {outcome: pass, values: {takes_part_until: 2027-01-31}}
+    source: {kind: regulation, reference: "7 CFR 273.6(d); 218-RICR-20-00-1 section 1.4.12(C)(3)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.6"}
+    provenance: llm-draft
+
+  - name: Out of months, hours that have not been verified leave it open whether someone can
+    dates: *dates
+    input:
+      disqualifications: []
+      ssn: provided
+      immigration: *citizen
+      student: *not_student
+      work: {person: max, age: 22, weekly_work_hours: 25, countable_months: [2026-09-01, 2026-10-01, 2026-11-01], evidence: {weekly_work_hours: {verification: unverified}}}
+    expect: {outcome: pending_verification, values: {ineligibility: null, ineligible_until_verified: abawd_time_limit}}
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(1)(xiv)(A)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft

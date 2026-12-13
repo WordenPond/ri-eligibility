@@ -117,6 +117,115 @@ def test_the_shares_of_all_prorated_members_are_left_out() -> None:
     assert _value(work, "gross_income") == 200
 
 
+@pytest.mark.parametrize(
+    ("others", "gross"),
+    [
+        ([], 554),
+        ([("dad", "in_kind", 50)], 554),  # excluded, so not an income
+        ([("dad", "unemployment", 0)], 554),
+        ([("dad", "unemployment", 300)], 569),  # two thirds of 854
+        ([("dad", "wages", 300)], 569),
+        ([("mom", "unemployment", 300)], 854),  # hers counts in full and does not divide his
+    ],
+)
+def test_a_grant_paid_to_a_prorated_member_is_divided_only_with_income_of_their_own(
+    others: list[tuple[str, str, int]], gross: int
+) -> None:
+    """218-RICR-20-00-1 section 1.5.6(A)(1)(a)(2)(BB)."""
+    income = [("dad", "tanf", 554), *others]
+    trace = _net(
+        SnapFinancialFacts.model_validate(
+            {
+                "household": {
+                    "applicant": "mom",
+                    "people": [
+                        {"id": "mom", "age": 38},
+                        {"id": "dad", "age": 40, "ineligibility": "noncitizen"},
+                        {"id": "kid", "age": 9},
+                    ],
+                    "living_together": [["mom", "dad", "kid"]],
+                    "purchase_and_prepare_together": [["mom", "dad", "kid"]],
+                },
+                "income": [{"person": p, "kind": k, "monthly_amount": a} for p, k, a in income],
+            }
+        )
+    )
+    assert _value(trace, "gross_income") == gross
+
+
+def test_each_prorated_member_is_looked_at_alone() -> None:
+    """The mother's wages are hers, so the grant the father receives still counts in full."""
+    household = {
+        "applicant": "kid",
+        "people": [
+            {"id": "mom", "age": 38, "ineligibility": "noncitizen"},
+            {"id": "dad", "age": 40, "ineligibility": "noncitizen"},
+            {"id": "kid", "age": 9},
+        ],
+        "living_together": [["mom", "dad", "kid"]],
+        "purchase_and_prepare_together": [["mom", "dad", "kid"]],
+    }
+    income = [
+        {"person": "dad", "kind": "tanf", "monthly_amount": 554},
+        {"person": "mom", "kind": "wages", "monthly_amount": 300},
+    ]
+    facts = SnapFinancialFacts.model_validate({"household": household, "income": income})
+    assert _value(_net(facts), "gross_income") == 554 + 100
+
+
+def _with_gran(ineligibility: str | None, **facts: Any) -> SnapFinancialFacts:
+    """``mom``, who is 40, and her mother, who is 70."""
+    household = {
+        "applicant": "mom",
+        "people": [
+            {"id": "mom", "age": 40},
+            {"id": "gran", "age": 70, "ineligibility": ineligibility},
+        ],
+        "living_together": [["mom", "gran"]],
+        "purchase_and_prepare_together": [["mom", "gran"]],
+    }
+    return SnapFinancialFacts.model_validate({"household": household, **facts})
+
+
+@pytest.mark.parametrize(
+    ("ineligibility", "keeps"),
+    [
+        (None, True),
+        ("intentional_program_violation", True),
+        ("work_requirement", True),
+        ("fleeing_felon", True),
+        ("noncitizen", False),
+        ("no_ssn", False),
+        ("student", False),
+    ],
+)
+def test_the_deductions_of_an_elderly_member_stay_while_they_are_disqualified(
+    ineligibility: str | None, keeps: bool
+) -> None:
+    """7 CFR 273.11(c)(1)(i); 218-RICR-20-00-1 section 1.5.6(A)(1)(b)(1)(AA)."""
+    bills = {"rent_or_mortgage": 1200, "medical": 400, "energy_assistance_received": True}
+    income = [{"person": "mom", "kind": "unemployment", "monthly_amount": 1000}]
+    trace = _net(_with_gran(ineligibility, income=income, expenses=bills))
+    names = ("medical_deduction", "shelter_costs", "excess_shelter_deduction", "net_income")
+    assert [_value(trace, name) for name in names] == (
+        # 400 - 35 = 365; 1,000 - 217 - 365 = 418; with the allowance, 2,074 - 209, uncapped
+        [365, 2074, 1865, 0]
+        # 1,000 - 217 = 783; 1,200 - 391.50 is over the cap
+        if keeps
+        else [0, 1200, 769, 14]
+    )
+    # The limits go by those who can take part, so what she brings there ends.
+    assert _value(trace, "elderly_or_disabled_household") is (ineligibility is None)
+
+
+def test_a_disqualified_elderly_member_does_not_lift_the_limits() -> None:
+    income = [{"person": "mom", "kind": "unemployment", "monthly_amount": 1730}]
+    facts = {"income": income, "countable_resources": 3001}
+    trace = _tests(_with_gran("intentional_program_violation", **facts))
+    assert trace.reason_codes() == ["SNAP-GROSS-OVER", "SNAP-RESOURCES-OVER", "SNAP-NET-OVER"]
+    assert _tests(_with_gran(None, **facts)).outcome is Outcome.PASS
+
+
 def test_unknown_resources_leave_the_tests_undecided() -> None:
     trace = _tests(_facts(income=[{"person": "pat", "kind": "wages", "monthly_amount": 100}]))
     assert trace.outcome is Outcome.UNKNOWN

@@ -4,16 +4,26 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Self
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.models.determinations import Determination
 from app.rules import Outcome, Program
 from app.services.determinations import conclusions
 
 
+class DetermineIn(BaseModel):
+    """How to decide. ``leave_out_unverified``: go on without the bills, disabilities and members
+    that still have to be verified. Only once the household has been told that it can be decided
+    without them, or its 30 days are over (7 CFR 273.2(f)(3)(ii))."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    leave_out_unverified: bool = False
+
+
 class OpenFactOut(BaseModel):
-    """A fact the decision waits for. ``fact_id`` is the evidence to verify or complete; without
-    one, nothing is on record."""
+    """A fact the decision waits for, or was made without. ``fact_id`` is the evidence to verify
+    or complete; without one, nothing is on record."""
 
     fact: str
     person: str | None  # the id of the person it is about, when it is about one

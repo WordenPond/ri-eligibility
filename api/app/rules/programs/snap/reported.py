@@ -9,7 +9,6 @@ A detail they cannot do without and nobody has recorded is left missing, so the 
 asks for it. It is never replaced with an assumption.
 """
 
-import uuid
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
@@ -26,6 +25,7 @@ from app.rules import (
     InputUse,
     Outcome,
     Program,
+    Recorded,
     RelevantDate,
     RuleContext,
     rule,
@@ -37,16 +37,6 @@ from app.rules.programs.snap.financial import ZERO, Money, dollars, shares_count
 IN_FORCE = date(2026, 10, 25)
 RICR_URL = "https://rules.sos.ri.gov/regulations/part/218-20-00-1"
 SOURCE = EvidenceSource.SELF_ATTESTED
-
-
-class Recorded(BaseModel):
-    """A fact as evidence holds it: where it came from and whether it has been verified."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    fact_id: uuid.UUID | None = None
-    source: EvidenceSource = SOURCE
-    verification: VerificationStatus = VerificationStatus.UNVERIFIED
 
 
 def read(
@@ -112,6 +102,7 @@ class ReportedIncome(Recorded):
     amount: Money = Field(ge=0, max_digits=12, decimal_places=2)
     frequency: Frequency
     hours_per_week: Decimal | None = Field(default=None, ge=0)
+    hours_record: Recorded | None = None  # where the hours are, if not with the pay
     business_expenses: Money | None = Field(default=None, ge=0)
 
 
@@ -233,7 +224,7 @@ class SnapExpenseFacts(BaseModel):
 
 # By what an expense is deducted as (``snap.expense_treatment``).
 MUST_BE_PROVED = frozenset({"medical", "child_support", "heating_or_cooling"})
-PRORATED = frozenset({"shelter", "dependent_care", "child_support"})
+PRORATED = frozenset({"shelter", "utility", "electricity", "dependent_care", "child_support"})
 
 
 @rule(
@@ -256,10 +247,10 @@ def snap_monthly_expense(ctx: RuleContext, facts: SnapExpenseFacts) -> Criterion
     the months between bills if the household chooses that.
 
     Only the kinds SNAP lists can be deducted, and medical costs only for an elderly or
-    disabled member. When an ineligible member with income of their own pays the rent, dependent
-    care or child support, the bill is divided evenly among everyone in the household and the
-    shares of the ineligible members are left out. Medical costs, child support paid and
-    heating or cooling bills have to be verified.
+    disabled member. When an ineligible member with income of their own pays the rent, a
+    utility, dependent care or child support, the bill is divided evenly among everyone in the
+    household and the shares of the ineligible members are left out. Medical costs, child
+    support paid and heating or cooling bills have to be verified.
     """
     item = facts.item
     treatment = ctx.parameter("snap.expense_treatment").text(item.type.value)
@@ -313,8 +304,17 @@ class EnergyAssistance(Recorded):
     received: bool
 
 
+class HeatingOrCooling(Recorded):
+    """Whether the household pays for heat or air conditioning apart from its rent, when the bill
+    for it is on record as electricity (RICR 1.5.7(C)(2)(a), (f))."""
+
+    billed: bool
+
+
 class SnapExpensesFacts(BaseModel):
-    """The household's bills and what about the household decides how they count."""
+    """The household's bills and what about the household decides how they count.
+
+    ``verified_only``: go on without a bill that still has to be verified (273.2(f)(3)(ii))."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -323,14 +323,17 @@ class SnapExpensesFacts(BaseModel):
     with_own_income: list[Ref] = Field(default_factory=list)
     elderly_or_disabled: list[Ref] = Field(default_factory=list)
     average_expenses: bool | None = None
-    energy_assistance: EnergyAssistance | None = None  # None: nobody has asked
+    heating_or_cooling: HeatingOrCooling | None = None  # None: nobody has asked
+    energy_assistance: EnergyAssistance | None = None  # the same
     homeless: bool = False
+    verified_only: bool = False
 
 
 # What an expense is deducted as -> its total in ``SnapExpenses``.
 TOTALS = {
     "shelter": "rent_or_mortgage",
     "utility": "other_utilities",
+    "electricity": "other_utilities",
     "dependent_care": "dependent_care",
     "child_support": "child_support_paid",
     "medical": "medical",
@@ -353,14 +356,17 @@ def snap_expenses(ctx: RuleContext, facts: SnapExpensesFacts) -> Criterion:
 
     Adds up the household's bills by kind. A heating or cooling bill, separate from the rent,
     brings the standard utility allowance in place of all utility bills, and the allowance is
-    never divided. A household with an elderly or disabled member that received energy
-    assistance gets the allowance without a bill, so a household with such a member and no
-    heating bill is asked about energy assistance.
+    never divided. Electricity can run heat or air conditioning, so a household that pays for
+    it and has no heating bill is asked. A household with an elderly or disabled member that
+    received energy assistance gets the allowance without a bill, so one with such a member and
+    no heating bill is asked about that too.
+
+    When the household is decided on what has been verified, a bill that still has to be
+    verified is left out, and so is an allowance that rests on one.
     """
     in_household = {p for p, role in facts.roles.items() if role != "nonmember"}
     # Medical costs of a member whose expenses count in full, whether or not they take part.
     whole = {p for p, role in facts.roles.items() if role in ("member", "excluded_full")}
-    eligible = {p for p, role in facts.roles.items() if role == "member"}
     special = set(facts.elderly_or_disabled)
     treatment = ctx.parameter("snap.expense_treatment")
 
@@ -372,8 +378,15 @@ def snap_expenses(ctx: RuleContext, facts: SnapExpensesFacts) -> Criterion:
         return True if in_household <= special else None
 
     steps: list[Criterion] = []
-    totals = dict.fromkeys(TOTALS, ZERO)
-    bills: dict[str, bool] = {"heating_or_cooling": False, "telephone": False}
+
+    def counts(step: Criterion, if_not: str) -> bool:
+        """Show ``step``, and say whether to count it."""
+        left_out = facts.verified_only and step.outcome is Outcome.PENDING_VERIFICATION
+        steps.append(ctx.until_verified(if_not, step) if left_out else step)
+        return not left_out
+
+    totals = dict.fromkeys(TOTALS.values(), ZERO)
+    bills = {"heating_or_cooling": False, "telephone": False, "electricity": False}
     for item in facts.items:
         if item.paid_by not in in_household:
             continue  # only what the household pays (RICR 1.5.6(C)(4))
@@ -390,29 +403,37 @@ def snap_expenses(ctx: RuleContext, facts: SnapExpensesFacts) -> Criterion:
                 average_expenses=facts.average_expenses,
             ),
         )
-        steps.append(step)
+        deducted = counts(step, "Not deducted until it is verified")
         found = step.find("monthly_expense")
-        if found is None or found.missing:
+        if not deducted or found is None or found.missing:
             continue
         kind = treatment.text(item.type.value)
-        if kind in totals:
-            totals[kind] += found.value
-        elif kind in bills:
+        if kind in TOTALS:
+            totals[TOTALS[kind]] += found.value
+        if kind in bills:
             bills[kind] = bills[kind] or found.value > 0
 
-    assistance = facts.energy_assistance
-    if eligible & special and not bills["heating_or_cooling"]:
-        received = assistance.received if assistance else None
-        used = read(
-            ctx, "energy_assistance_received", received, assistance or Recorded(), proof=True
-        )
-        steps.append(ctx.establish("Energy assistance", used))
-    values = {TOTALS[kind]: total for kind, total in totals.items()} | {
-        "heating_or_cooling_billed": bills["heating_or_cooling"],
+    def allowed(name: str, label: str, answer: bool | None, fact: Recorded | None) -> bool:
+        """Ask what brings the allowance. Only a yes is verified (RICR 1.5.7(C)(2)(j))."""
+        used = read(ctx, name, answer, fact or Recorded(), proof=bool(answer))
+        brings = counts(ctx.establish(label, used), "No allowance until it is verified")
+        return brings and bool(answer)
+
+    heat, help_received = facts.heating_or_cooling, False
+    heated = bills["heating_or_cooling"]
+    if not heated and bills["electricity"]:
+        billed = heat.billed if heat else None
+        heated = allowed("heating_or_cooling_billed", "Heat or air conditioning", billed, heat)
+    if not heated and whole & special:
+        energy = facts.energy_assistance
+        received = energy.received if energy else None
+        help_received = allowed("energy_assistance_received", "Energy assistance", received, energy)
+    values = totals | {
+        "heating_or_cooling_billed": heated,
         "telephone": bills["telephone"],
-        "energy_assistance_received": bool(assistance and assistance.received),
+        "energy_assistance_received": help_received,
         "homeless": facts.homeless,
-        "homeless_shelter_costs": facts.homeless and totals["shelter"] > 0,
+        "homeless_shelter_costs": facts.homeless and totals["rent_or_mortgage"] > 0,
     }
     totalled = ctx.derive("deductible_expenses", lambda: values)
     return ctx.all_of("SNAP deductible expenses", *steps, ctx.establish("Totals", totalled))
@@ -445,6 +466,8 @@ class SnapResourceFacts(BaseModel):
     roles: dict[Ref, str]
     ages: dict[Ref, int | None] = Field(default_factory=dict)
     receives_assistance: list[Ref] = Field(default_factory=list)  # SSI or RI Works
+    # Nobody has said whether the household's RI Works grant covers them.
+    may_receive_assistance: list[Ref] = Field(default_factory=list)
     elderly_or_disabled: bool = False
 
 
@@ -467,6 +490,9 @@ def snap_countable_resources(ctx: RuleContext, facts: SnapResourceFacts) -> Crit
     two) and a burial lot for each member do not count, nor does anything that belongs to a
     member who receives SSI or RI Works. Everything an ineligible member owns counts.
 
+    Another vehicle does not count if selling it would bring $1,500 or less. Otherwise it counts
+    for what is left after what is owed on it, or for its value over $4,650 if that is more.
+
     Something owned jointly counts in full unless the household has shown that only a share is
     theirs, or that they cannot get at it. For other property, trusts, annuities and extra
     vehicles the answer depends on what they are used for. That is asked only if the total
@@ -474,6 +500,7 @@ def snap_countable_resources(ctx: RuleContext, facts: SnapResourceFacts) -> Crit
     """
     treatment = ctx.parameter("snap.resource_treatment")
     allowed = ctx.parameter("snap.excluded_resources")
+    vehicle = ctx.parameter("snap.vehicle_value")
     liquid_kinds = ctx.parameter("snap.expedited.liquid_resources")
     limit = ctx.parameter("snap.resource_limit").number(
         "elderly_or_disabled" if facts.elderly_or_disabled else "general"
@@ -495,35 +522,52 @@ def snap_countable_resources(ctx: RuleContext, facts: SnapResourceFacts) -> Crit
             if o.person in members and not (counting and o.person in facts.receives_assistance)
         ]
 
-    def worth(item: ReportedResource, held: list[Owner]) -> Money:
-        """What of ``item`` the owners ``held`` can get at, net of what is owed on it."""
-        share = sum((o.share for o in held if o.can_access), ZERO)
-        return max(item.value - item.owed, ZERO) * min(share, Decimal(1))
+    def share(held: list[Owner]) -> Decimal:
+        """How much of something the owners ``held`` can get at."""
+        return min(sum((o.share for o in held if o.can_access), ZERO), Decimal(1))
 
-    # The most valuable vehicles and lots are the ones left out.
-    order = sorted(range(len(facts.items)), key=lambda n: (-facts.items[n].value, n))
+    def worth(item: ReportedResource, part: Decimal) -> Money:
+        """What ``part`` of ``item`` counts for, if it counts."""
+        equity = max(item.value - item.owed, ZERO) * part
+        if treatment.text(item.type.value) != "vehicle":
+            return equity
+        if equity <= vehicle.number("significant_return_over"):
+            return ZERO
+        return max((item.value - vehicle.number("fair_market_value_over")) * part, equity)
+
+    # Unless shown to be less, the whole of a thing is theirs (RICR 1.5.5(J)(5)).
+    holding = [owners(item, counting=True) for item in facts.items]
+    shown = [all(o.verification in ACCEPTED for o in held) for held in holding]
+    claims = [worth(i, share(h)) for i, h in zip(facts.items, holding, strict=True)]
+    wholes = [
+        claims[n] if shown[n] else worth(item, Decimal(1)) for n, item in enumerate(facts.items)
+    ]
     sources: list[InputUse] = []
     open_questions: list[InputUse] = []
+    unsure: set[Ref] = set()
     least = most = liquid = ZERO
-    for n in order:
-        item = facts.items[n]
+    # The vehicles and lots that would count for most are the ones left out.
+    for n in sorted(range(len(facts.items)), key=lambda n: (-wholes[n], n)):
+        item, held, claimed, full = facts.items[n], holding[n], claims[n], wholes[n]
         if liquid_kinds.text(item.type.value) == "liquid":
-            liquid += worth(item, owners(item, counting=False))
-        held = owners(item, counting=True)
-        claimed = worth(item, held)
-        # Unless shown to be less, the whole of it is theirs (RICR 1.5.5(J)(5)).
-        shown = all(o.verification in ACCEPTED for o in held)  # also when nobody's counts
-        full = claimed if shown else max(item.value - item.owed, ZERO)
+            liquid += worth(item, share(owners(item, counting=False)))
         how = treatment.text(item.type.value)
         if full > 0 and left_out.get(how, 0) > 0:
             left_out[how] -= 1
             how = "excluded"
         counts = how != "excluded" and full > 0
-        described = {"type": item.type.value, "value": full, "owners": [o.person for o in held]}
+        described = {
+            "type": item.type.value,
+            "value": item.value,
+            "owed": item.owed,
+            "counts_for": full if counts else ZERO,
+            "owners": [o.person for o in held],
+        }
         used = read(ctx, f"resource[{n}]", described, item, proof=counts)
         if not counts:
             continue
         sources.append(used)
+        unsure |= {o.person for o in held if o.person in facts.may_receive_assistance}
         most += full
         if how == "counted":
             least += claimed
@@ -536,8 +580,10 @@ def snap_countable_resources(ctx: RuleContext, facts: SnapResourceFacts) -> Crit
                 read(ctx, f"resource_ownership[{n}]", claim, doubtful, proof=True)
             )
 
-    if most <= limit or least > limit:
+    if most <= limit or (least > limit and not unsure):
         open_questions = []  # the answers could not change which side of the limit it is
+    else:
+        open_questions += [ctx.input(f"receives_tanf[{p}]", None, SOURCE) for p in sorted(unsure)]
     total = most if most <= limit else least
     countable = ctx.derive("countable_resources", lambda *_: total, *sources, *open_questions)
     return ctx.establish(

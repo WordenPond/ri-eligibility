@@ -185,3 +185,31 @@ cases:
     expect: {outcome: unknown}
     source: *counted
     provenance: llm-draft
+
+  - name: A second car that would bring $1,500 or less does not count
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items:
+        - {type: vehicle, value: 12000, owners: [{person: ana}], verification: verified}
+        - {type: vehicle, value: 1400, owners: [{person: ana}]}   # so nobody has to verify it
+    expect:
+      outcome: pass
+      values: {countable_resources: 0}
+    source: &vehicle {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.5(H)(6), (M)(1), (M)(5); 7 CFR 273.8(e)(3)(i)(G), (f)(1)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A second car counts for its value over $4,650 when that is more than what it would bring
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items:
+        - {type: vehicle, value: 30000, owners: [{person: ana}], verification: verified}
+        - {type: vehicle, value: 7000, owed: 5000, owners: [{person: ana}], verification: verified}
+    expect:
+      outcome: pass
+      values: {countable_resources: 2350}    # 7,000 - 4,650, not the 2,000 it is worth after the loan
+    source: *vehicle
+    provenance: llm-draft

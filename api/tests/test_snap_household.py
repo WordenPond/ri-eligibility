@@ -335,6 +335,78 @@ def test_a_boarders_spouse_goes_with_the_boarder_and_cheap_board_makes_a_member(
     assert _members(_run(applicant="host", people=cheap, **common)) == ["host", "lodger", "wife"]
 
 
+@pytest.mark.parametrize("terms", ["boarder", "roomer", "live_in_attendant", "foster"])
+def test_nobody_boards_with_a_relative_they_must_be_together_with(terms: str) -> None:
+    def members(applicant: str, age: int, **mom: Any) -> Any:
+        trace = _run(
+            applicant=applicant,
+            people=[
+                {"id": "mom", "age": 45, **mom},
+                {"id": "gil", "age": 47},  # the mother's partner
+                {"id": "son", "age": age, "arrangement": terms, "pays_reasonable_board": True},
+            ],
+            relationships=[{"kind": "parent", "a": "mom", "b": "son"}],
+            living_together=[["gil", "mom", "son"]],
+            purchase_and_prepare_together=[["gil", "mom", "son"]],
+        )
+        return trace.outcome, _members(trace)
+
+    everyone = (Outcome.PASS, ["gil", "mom", "son"])
+    assert [members(who, 20) for who in ("mom", "gil", "son")] == [everyone] * 3
+    # From 22 on a child need not be with a parent, so they can live there on such terms.
+    assert members("mom", 22) == (Outcome.PASS, ["gil", "mom"])
+    # A mother who boards there herself brings her child along: the two board with gil.
+    boarding = {"arrangement": "boarder", "pays_reasonable_board": True}
+    assert members("gil", 20, **boarding) == (Outcome.PASS, ["gil"])
+
+
+def test_a_boarders_family_goes_along_however_far_it_reaches() -> None:
+    ids = ["host", "lodger", "wife", "teen", "baby"]
+    trace = _run(
+        applicant="host",
+        people=[
+            {"id": "host", "age": 50},
+            {"id": "lodger", "age": 40, "arrangement": "boarder", "pays_reasonable_board": True},
+            {"id": "wife", "age": 39},
+            {"id": "teen", "age": 17},
+            {"id": "baby", "age": 0},
+        ],
+        relationships=[
+            {"kind": "spouse", "a": "wife", "b": "lodger"},
+            {"kind": "parent", "a": "wife", "b": "teen"},
+            {"kind": "parent", "a": "teen", "b": "baby"},
+        ],
+        living_together=[ids],
+        purchase_and_prepare_together=[ids],
+    )
+    assert (trace.outcome, _members(trace)) == (Outcome.PASS, ["host"])
+    assert trace.find("household_notes").value == []  # type: ignore[union-attr]
+
+
+def test_who_boards_with_whom_is_settled_by_the_whole_family() -> None:
+    # gran looks after kid, whose other parent boards there. All three must be together, and
+    # gran lives there on no terms of her own.
+    ids = ["gran", "kid", "ria"]
+    trace = _run(
+        applicant="gran",
+        people=[
+            {"id": "gran", "age": 60},
+            {"id": "kid", "age": 8},
+            {"id": "ria", "age": 30, "arrangement": "boarder", "pays_reasonable_board": None},
+        ],
+        relationships=[
+            {"kind": "parent", "a": "ria", "b": "kid"},
+            {"kind": "parental_control", "a": "gran", "b": "kid"},
+        ],
+        living_together=[ids],
+        purchase_and_prepare_together=[ids],
+    )
+    assert (trace.outcome, _members(trace)) == (Outcome.PASS, ids)  # and nobody asks about board
+    assert trace.find("household_notes").value == [  # type: ignore[union-attr]
+        "ria: lives with relatives, so not a boarder, roomer or attendant"
+    ]
+
+
 def test_someone_eating_apart_does_not_break_the_others_meal_group() -> None:
     trace = _run(
         applicant="a",

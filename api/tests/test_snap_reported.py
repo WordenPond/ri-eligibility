@@ -18,6 +18,7 @@ from app.rules import (
     EvaluationDates,
     Evaluator,
     Outcome,
+    facts_left_out,
     facts_needed,
     facts_to_verify,
 )
@@ -304,8 +305,11 @@ def test_a_bill_paid_once_has_no_months_to_average_over() -> None:
         ("rent", "60.00"),
         ("dependent_care", "60.00"),
         ("child_support_paid", "60.00"),
-        ("medical", "100.00"),  # 273.11(c)(2)(iii) divides the other three only
-        ("electric", "100.00"),
+        ("electric", "60.00"),  # a shelter cost like the rent (RICR 1.5.7(A)(6)(e)(1)(DD))
+        ("water_sewer", "60.00"),
+        ("medical", "100.00"),  # 273.11(c)(2)(iii) divides only the others
+        ("heating_cooling", "100.00"),  # it brings the allowance, which is never divided
+        ("telephone", "100.00"),
     ],
 )
 def test_the_shares_of_ineligible_payers_are_left_out(kind: str, share: str) -> None:
@@ -338,6 +342,7 @@ def test_bills_are_added_up_by_kind() -> None:
         {"type": "child_support_paid", "amount": 120, "verification": "verified"},
         {"type": "telephone", "amount": 40},
         {"type": "alimony_paid", "amount": 500},
+        heating_or_cooling={"billed": False},
     )
     assert trace.outcome is P
     assert _value(trace, "deductible_expenses") == {
@@ -443,9 +448,9 @@ def test_whose_medical_costs_count(
 
 
 @pytest.mark.parametrize(
-    ("role", "asked"), [("member", True), ("excluded_full", False), ("excluded_prorate", False)]
+    ("role", "asked"), [("member", True), ("excluded_full", True), ("excluded_prorate", False)]
 )
-def test_energy_assistance_is_asked_for_an_elderly_or_disabled_member_who_takes_part(
+def test_energy_assistance_is_asked_where_an_elderly_or_disabled_member_brings_deductions(
     role: str, asked: bool
 ) -> None:
     about = {"roles": {"ana": "member", "ruth": role}, "elderly_or_disabled": ["ruth"]}
@@ -456,12 +461,90 @@ def test_energy_assistance_is_asked_for_an_elderly_or_disabled_member_who_takes_
     assert billed.outcome is P
 
 
-@pytest.mark.parametrize("received", [True, False])
-def test_energy_assistance_has_to_be_verified(received: bool) -> None:
-    about = {"elderly_or_disabled": ["ana"], "energy_assistance": {"received": received}}
-    trace = _expenses(**about)
-    assert (trace.outcome, _to_verify(trace)) == (W, [("energy_assistance_received", None)])
-    assert _value(trace, "deductible_expenses")["energy_assistance_received"] is received
+ENERGY = ("energy_assistance", "received", "energy_assistance_received")
+HEAT = ("heating_or_cooling", "billed", "heating_or_cooling_billed")
+
+
+@pytest.mark.parametrize(("question", "field", "total"), [ENERGY, HEAT])
+def test_only_a_yes_to_what_brings_the_allowance_has_to_be_verified(
+    question: str, field: str, total: str
+) -> None:
+    # Electricity can run heat or air conditioning, and energy assistance stands in for a bill.
+    bill = {"type": "electric", "amount": 120}
+    about = {"elderly_or_disabled": ["ana"]} if question == "energy_assistance" else {}
+    bills = [] if question == "energy_assistance" else [bill]
+
+    def answered(answer: bool, **kw: Any) -> Criterion:
+        return _expenses(*bills, **about, **{question: {field: answer} | kw})
+
+    asked = _expenses(*bills, **about)
+    assert (asked.outcome, _needed(asked)) == (U, [(total, None)])
+    no = answered(False)
+    assert (no.outcome, _value(no, "deductible_expenses")[total]) == (P, False)
+    yes = answered(True, fact_id=FACT)
+    assert yes.outcome is W
+    assert [f.to_dict() for f in facts_to_verify(yes)] == [
+        {"fact": total, "person": None, "fact_id": str(FACT)}
+    ]
+    assert _value(yes, "deductible_expenses")[total] is True
+    proved = answered(True, verification="verified")
+    assert (proved.outcome, _value(proved, "deductible_expenses")[total]) == (P, True)
+
+
+def test_heat_is_asked_about_only_when_electricity_is_the_only_sign_of_it() -> None:
+    electric = {"type": "electric", "amount": 120}
+    for settled in (
+        [{"type": "rent", "amount": 900}],  # nothing is paid but the rent
+        [electric | {"amount": 0}],
+        [electric, {"type": "heating_cooling", "amount": 80, "verification": "verified"}],
+    ):
+        assert _expenses(*settled).outcome is P
+    # With the allowance settled, energy assistance does not matter.
+    special = {"elderly_or_disabled": ["ana"]}
+    heated = {"heating_or_cooling": {"billed": True, "verification": "verified"}}
+    assert _expenses(electric, **special, **heated).outcome is P
+    both = _expenses(electric, **special)
+    assert _needed(both) == [
+        ("heating_or_cooling_billed", None),
+        ("energy_assistance_received", None),
+    ]
+
+
+def test_bills_not_verified_yet_are_left_out_when_only_verified_ones_count() -> None:
+    bills = (
+        {"type": "medical", "amount": 90, "fact_id": FACT},
+        {"type": "medical", "amount": 60, "verification": "verified"},
+        {"type": "heating_cooling", "amount": 80},
+        {"type": "electric", "amount": 50},
+        {"type": "rent", "amount": 700},  # needs no proof
+    )
+    about = {
+        "elderly_or_disabled": ["ana"],
+        "heating_or_cooling": {"billed": False},
+        "energy_assistance": {"received": True},
+    }
+    reported, proved = (_expenses(*bills, **about, verified_only=only) for only in (False, True))
+    assert (reported.outcome, proved.outcome) == (W, P)
+    assert facts_left_out(reported) == []
+    assert [(f.fact, f.person) for f in facts_left_out(proved)] == [
+        ("expense", "ana"),
+        ("expense", "ana"),
+        ("energy_assistance_received", None),
+    ]
+    assert facts_left_out(proved)[0].fact_id == FACT
+    kept = {
+        "medical": (150, 60),
+        "heating_or_cooling_billed": (True, False),
+        "energy_assistance_received": (False, False),
+        "other_utilities": (50, 50),
+        "rent_or_mortgage": (700, 700),
+    }
+    for name, values in kept.items():
+        totals = [_value(t, "deductible_expenses")[name] for t in (reported, proved)]
+        assert tuple(totals) == values, name
+    # What nobody has answered is still asked for.
+    open_bill = _expenses({"frequency": "annually"}, verified_only=True)
+    assert (open_bill.outcome, facts_left_out(open_bill)) == (U, [])
 
 
 def test_a_homeless_household_that_pays_for_shelter() -> None:
@@ -524,18 +607,70 @@ def test_nothing_is_asked_once_cash_alone_is_over_the_limit() -> None:
 
 
 def test_vehicles_are_left_out_by_value_one_for_each_adult_and_two_at_most() -> None:
-    cars = [{"type": "vehicle", "value": v} for v in (1000, 9000, 2000)]
+    cars = [{"type": "vehicle", "value": v} for v in (1600, 9000, 1700)]
+    about = {"elderly_or_disabled": True}
     roles = {p: "member" for p in ("ana", "ben", "cal", "kim")}
     ages = {"ana": 36, "ben": 18, "cal": 60, "kim": 17}
-    three_adults = _resources(*cars, roles=roles, ages=ages)
-    assert _value(three_adults, "countable_resources") == 1000
-    one_adult = _resources(*cars, roles={"ana": "member", "kim": "member"}, ages=ages)
-    assert _value(one_adult, "countable_resources") == 3000  # within the limit, so not asked
+    three_adults = _resources(*cars, roles=roles, ages=ages, **about)
+    assert _value(three_adults, "countable_resources") == 1600
+    one_adult = _resources(*cars, roles={"ana": "member", "kim": "member"}, ages=ages, **about)
+    assert _value(one_adult, "countable_resources") == 3300  # within the limit, so not asked
     adults = {"ana": 36, "ben": 18}
     two = _resources(*cars[:2], roles=dict.fromkeys(adults, "member"), ages=adults)
     assert _value(two, "countable_resources") == 0  # at 18 one is an adult
     no_age = _resources(cars[0], ages={"ana": None})
-    assert _value(no_age, "countable_resources") == 1000
+    assert _value(no_age, "countable_resources") == 1600
+
+
+@pytest.mark.parametrize(
+    ("car", "counts"),
+    [
+        ({"value": 1500}, 0),  # selling it would bring no significant return
+        ({"value": 1501}, 1501),
+        ({"value": 20_000, "owed": 18_500}, 0),  # nor would selling this one
+        ({"value": 20_000, "owed": 18_000}, 15_350),  # over $4,650, whatever is owed on it
+        ({"value": 6000, "owed": 4000}, 2000),  # more than the 1,350 over $4,650
+        ({"value": 4650, "owed": 3000}, 1650),
+        # A proved half of it: 10,000 less 2,325, rather than the 6,000 it would sell for.
+        (
+            {
+                "value": 20_000,
+                "owed": 8000,
+                "owners": [{"person": "ana", "share": "0.5", "verification": "verified"}],
+            },
+            7675,
+        ),
+        # What half of it would bring is not significant.
+        (
+            {
+                "value": 2800,
+                "owners": [{"person": "ana", "share": "0.5", "verification": "verified"}],
+            },
+            0,
+        ),
+    ],
+)
+def test_what_another_vehicle_counts_for(car: dict[str, Any], counts: int) -> None:
+    # The first car is the one an adult may have: it would count for more than any other.
+    trace = _resources({"type": "vehicle", "value": 50_000}, {"type": "vehicle"} | car)
+    described = _value(trace, "resource[1]")
+    assert (described["counts_for"], described["value"]) == (counts, car["value"])
+    over = counts > 3000  # then it depends on what the vehicle is used for
+    assert _needed(trace) == ([("resource_use", None)] if over else [])
+    assert _value(trace, "countable_resources") == (None if over else counts)
+
+
+def test_the_vehicle_left_out_is_the_one_that_would_count_for_most() -> None:
+    trace = _resources(
+        {"type": "vehicle", "value": 30_000, "owed": 29_000},  # would bring nothing to speak of
+        {"type": "vehicle", "value": 9000},
+    )
+    assert (trace.outcome, _value(trace, "countable_resources")) == (P, 0)
+
+
+def test_a_vehicle_not_worth_selling_needs_no_proof() -> None:
+    trace = _resources({"type": "vehicle", "value": 900, "verification": "unverified"}, ages={})
+    assert (trace.outcome, _value(trace, "countable_resources")) == (P, 0)
 
 
 def test_a_vehicle_of_someone_on_assistance_does_not_use_up_the_exclusion() -> None:
@@ -547,6 +682,28 @@ def test_a_vehicle_of_someone_on_assistance_does_not_use_up_the_exclusion() -> N
         receives_assistance=["ruth"],
     )
     assert (trace.outcome, _value(trace, "countable_resources")) == (P, 0)
+
+
+def test_what_someone_owns_counts_until_it_is_known_whether_ri_works_covers_them() -> None:
+    def owned(value: int, *persons: str, **about: Any) -> Criterion:
+        return _resources(
+            *({"value": value, "owners": [{"person": p}]} for p in persons),
+            roles={"ana": "member", "ruth": "member"},
+            ages={"ana": 36, "ruth": 12},
+            **about,
+        )
+
+    unsure = {"may_receive_assistance": ["ruth"]}
+    over = owned(4000, "ruth", **unsure)
+    assert (over.outcome, _needed(over)) == (U, [("receives_tanf", "ruth")])
+    assert _value(over, "countable_resources") is None
+    # Not asked where it could not matter: within the limit, or nothing of hers counts.
+    assert _value(owned(1500, "ana", "ruth", **unsure), "countable_resources") == 3000
+    assert _value(owned(4000, "ana", **unsure), "countable_resources") == 4000
+    # Once answered: hers count in full, or not at all.
+    assert _value(owned(4000, "ruth"), "countable_resources") == 4000
+    covered = owned(4000, "ruth", receives_assistance=["ruth"])
+    assert _value(covered, "countable_resources") == 0
 
 
 def test_one_burial_lot_for_each_member_is_left_out() -> None:
@@ -627,15 +784,16 @@ holdings = st.lists(
 )
 
 
-@given(holdings, st.booleans(), st.booleans())
+@given(holdings, st.booleans(), st.booleans(), st.sampled_from([[], ["ruth"]]))
 def test_the_count_is_settled_only_when_no_answer_could_change_the_side_of_the_limit(
-    items: list[dict[str, Any]], special: bool, assisted: bool
+    items: list[dict[str, Any]], special: bool, assisted: bool, unsure: list[str]
 ) -> None:
     about: dict[str, Any] = {
         "roles": {"ana": "member", "ruth": "member", "sam": "nonmember"},
         "ages": {"ana": 36, "ruth": 70},
         "elderly_or_disabled": special,
         "receives_assistance": ["ruth"] if assisted else [],
+        "may_receive_assistance": [] if assisted else unsure,
     }
     limit = 4750 if special else 3000
     trace = _resources(*items, **about)
@@ -650,7 +808,10 @@ def test_the_count_is_settled_only_when_no_answer_could_change_the_side_of_the_l
         ]
 
     both = (settled(proof), settled(disproof))
-    counts = [_value(_resources(*v, **about), "countable_resources") for v in both]
+    # And once someone has said whether RI Works covers her.
+    said = [about | {"may_receive_assistance": []}]
+    said += [said[0] | {"receives_assistance": ["ruth"]}] if unsure else []
+    counts = [_value(_resources(*v, **a), "countable_resources") for v in both for a in said]
     if trace.outcome is P:
         total = _value(trace, "countable_resources")
         for other in counts:

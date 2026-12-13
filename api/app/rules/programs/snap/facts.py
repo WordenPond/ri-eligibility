@@ -16,6 +16,7 @@ FACTS: dict[str, str] = {
     "migrant_or_seasonal_farmworker": "Whether anyone does migrant or seasonal farm work",
     "destitute_migrant": "Whether a farmworker household is destitute",
     "tanf_funded_service": "Whether the household has been authorized a TANF-funded service",
+    "receives_tanf": "Whether the household's RI Works grant covers them",
     # Who can take part
     "disqualifications": "A check of the disqualification records",
     "ssn": "A Social Security number, or an application for one",
@@ -63,6 +64,8 @@ FACTS: dict[str, str] = {
     "medical_expense_is_for": "Whose medical bill it is",
     "utility_kind": "What kind of utility the bill is for",
     "average_expenses": "Whether the household wants bills averaged over the months they cover",
+    "heating_or_cooling_billed": "Whether the household pays for heat or air conditioning, apart "
+    "from its rent",
     "energy_assistance_received": "Whether the household received energy assistance in the past "
     "12 months",
     "resource": "Something the household owns",

@@ -13,13 +13,14 @@ Penalties for registrants who fail to comply, or quit a job, are separate (#108)
 
 from datetime import date, timedelta
 from decimal import Decimal
+from itertools import combinations
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.db.temporal import EvidenceSource
 from app.params import Citation
-from app.rules import Criterion, Outcome, Program, RelevantDate, RuleContext, rule
+from app.rules import Criterion, Outcome, Program, Recorded, RelevantDate, RuleContext, rule
 from app.rules.programs.magi.household import Ref
 
 TIME_LIMIT = "SNAP-ABAWD-TIME-LIMIT"
@@ -61,6 +62,8 @@ class SnapWorkFacts(BaseModel):
     lost_regaining_work: bool | None = False  # lost the work that regained eligibility
     extension_months: list[date] = Field(default_factory=list)  # months already extended
     full_month: bool = True  # receives a full month's benefits (not a prorated first month)
+    # The records behind the answers the time limit wants verified, by name.
+    evidence: dict[str, Recorded] = Field(default_factory=dict)
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
 
@@ -195,6 +198,8 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
     to someone unfit to work, pregnant, living with a household member under 14, an Indian,
     living in a waived area, or exempt from work registration. Working 80 hours in 30 days
     regains eligibility; losing that work allows up to three more months once.
+
+    Hours that meet the requirement have to be verified, and so does being unfit for work.
     """
     registration = ctx.apply(snap_work_registration, facts)
     limits = ctx.parameter("snap.abawd.limits")
@@ -208,7 +213,8 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
     statutory = next(c for c in registration.walk() if c.label == STATUTORY)
 
     def flag(name: str, value: bool | None, label: str) -> Criterion:
-        return ctx.is_true(ctx.input(name, value, facts.source), label=label)
+        used = ctx.answer(name, value, facts.source, facts.evidence, helps=value)
+        return ctx.is_true(used, label=label)
 
     def in_period(months: list[date] | None) -> Any:  # None when nobody has said
         if months is None:
@@ -243,20 +249,31 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
         # joint applicant exempts from work registration but not from the time limit.
         statutory,
     )
-    hours = ctx.input("weekly_work_hours", facts.weekly_work_hours, facts.source)
-    program = ctx.input("work_program_hours", facts.work_program_hours, facts.source)
-    workfare = ctx.input("workfare", facts.workfare, facts.source)
-    # Any combination of work and a work program (273.24(a)(1)(iii)), or workfare alone.
-    known_hours = [used for used in (hours, program) if not used.missing]
-    if workfare.value:
-        enough = [workfare]
-    else:
-        enough = known_hours if sum(used.value for used in known_hours) >= weekly else []
+    # Any combination of work and a work program (273.24(a)(1)(iii)), or workfare alone. Hours
+    # have to be verified (273.2(f)(1)(xiv)(A)), so verified ones are used when they are enough.
+    worked = {
+        "weekly_work_hours": facts.weekly_work_hours,
+        "work_program_hours": facts.work_program_hours,
+    }
+    unverified = {name for name, record in facts.evidence.items() if not record.accepted}
+    ways = [
+        way
+        for count in range(1, len(worked) + 1)  # either alone if it is enough
+        for way in combinations(worked, count)
+        if sum(worked[name] or 0 for name in way) >= weekly
+    ]
+    if facts.workfare:
+        ways.append(("workfare",))
+    way = min(ways, key=lambda way: not unverified.isdisjoint(way), default=())
+    answers = {
+        name: ctx.answer(name, value, facts.source, facts.evidence, helps=name in way)
+        for name, value in (worked | {"workfare": facts.workfare}).items()
+    }
     meets = ctx.is_true(
         ctx.derive(
             "meets_work_requirement",
-            lambda *_: bool(enough),
-            *(enough or (hours, program, workfare)),
+            lambda *_: bool(way),
+            *([answers[name] for name in way] or answers.values()),
         ),
         label="Works or is in a work program 20 hours a week",
     )

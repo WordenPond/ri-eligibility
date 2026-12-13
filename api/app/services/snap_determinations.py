@@ -26,7 +26,7 @@ from app.models.household import LivingArrangement, ResidenceType
 from app.models.person import IdentifierType
 from app.models.status import DisabilityFact, FacilityType, ImmigrationStatusFact
 from app.params import UnreviewedParameterError
-from app.rules import REGISTRY, EvaluationDates, Outcome, RuleError
+from app.rules import REGISTRY, EvaluationDates, Outcome, Recorded, RuleError
 from app.rules.programs.snap.eligibility import (
     Circumstances,
     ReportedConditions,
@@ -35,6 +35,7 @@ from app.rules.programs.snap.eligibility import (
     ReportedPerson,
     ReportedStatus,
     ReportedWork,
+    RiWorksCoverage,
     SnapEligibilityFacts,
     SsnAnswer,
     snap_eligibility,
@@ -42,8 +43,8 @@ from app.rules.programs.snap.eligibility import (
 from app.rules.programs.snap.household import SnapRelationship
 from app.rules.programs.snap.reported import (
     EnergyAssistance,
+    HeatingOrCooling,
     Owner,
-    Recorded,
     ReportedBenefit,
     ReportedDisability,
     ReportedExpense,
@@ -60,7 +61,9 @@ log = get_logger(__name__)
 ANSWERS: dict[str, type[Recorded]] = {
     "disability_benefit": ReportedBenefit,
     "energy_assistance": EnergyAssistance,
+    "heating_or_cooling": HeatingOrCooling,
     "immigration_history": ReportedConditions,
+    "ri_works_coverage": RiWorksCoverage,
     "snap_household": Circumstances,
     "snap_living_situation": ReportedLiving,
     "snap_work_status": ReportedWork,
@@ -128,9 +131,13 @@ class SnapDeterminationService:
         self.answers = PersonFactService(session)
         self.determinations = DeterminationService(session)
 
-    def determine(self, application_id: uuid.UUID) -> Determination:
+    def determine(
+        self, application_id: uuid.UUID, *, leave_out_unverified: bool = False
+    ) -> Determination:
         """Decide the application, record the determination, and make each member who can take
         part eligible for the certification period if it passed. Callers own the transaction.
+        ``leave_out_unverified``: go on without what still has to be verified, now that the
+        household was told that it can be or had its 30 days.
 
         Raises ``ApplicationNotFoundError``, or ``CannotDecideError`` when the rules or their
         figures cannot be used yet, a person's record was merged into another, or someone else is
@@ -152,7 +159,9 @@ class SnapDeterminationService:
         try:
             row = self.determinations.determine(
                 snap_eligibility,
-                self.facts(application, people, known_at),
+                self.facts(
+                    application, people, known_at, leave_out_unverified=leave_out_unverified
+                ),
                 person_id=application.applicant_person_id,
                 dates=EvaluationDates(application_date=on, benefit_month=month),
                 evidence_as_of=known_at,
@@ -166,10 +175,13 @@ class SnapDeterminationService:
             ) from exc
         if row.outcome is Outcome.PASS:
             found = conclusions(row)
-            until = date.fromisoformat(found["certification_end"]) + timedelta(days=1)
             for person, role in found["member_roles"].items():
                 if role == "member":
-                    self.determinations.grant(row, on, until, person_id=uuid.UUID(person))
+                    last = found["members_until"].get(person, found["certification_end"])
+                    until = date.fromisoformat(min(last, found["certification_end"]))
+                    self.determinations.grant(
+                        row, on, until + timedelta(days=1), person_id=uuid.UUID(person)
+                    )
         log.info(
             "snap_determined",
             application_id=str(application.id),
@@ -194,7 +206,12 @@ class SnapDeterminationService:
     # -- the evidence -------------------------------------------------------------------
 
     def facts(
-        self, application: Application, people: list[uuid.UUID], known_at: datetime
+        self,
+        application: Application,
+        people: list[uuid.UUID],
+        known_at: datetime,
+        *,
+        leave_out_unverified: bool = False,
     ) -> SnapEligibilityFacts:
         """What was true of ``people`` on the application date, as known at ``known_at``."""
         facts = EvidenceReader(application.application_date, known_at, {p: str(p) for p in people})
@@ -230,7 +247,9 @@ class SnapDeterminationService:
             resources=self._resources(facts),
             # Facts about the household as a whole are recorded about the applicant.
             circumstances=answers.latest(applicant, "snap_household") or Circumstances(),
+            heating_or_cooling=answers.latest(applicant, "heating_or_cooling"),
             energy_assistance=answers.latest(applicant, "energy_assistance"),
+            leave_out_unverified=leave_out_unverified,
         )
 
     def _people(self, facts: EvidenceReader, answers: _Answers) -> list[ReportedPerson]:
@@ -273,6 +292,7 @@ class SnapDeterminationService:
                 # A pregnancy on record for another program answers this too.
                 pregnant=bool(answers.rows.get((p, "pregnancy")))
                 or answers.value(p, "snap_work_status", "pregnant"),
+                ri_works=answers.latest(p, "ri_works_coverage"),
                 findings=[
                     ReportedDisability(
                         determined_by=f.determined_by,
@@ -289,25 +309,27 @@ class SnapDeterminationService:
     def _income(self, facts: EvidenceReader) -> list[ReportedIncome]:
         """Never ``fti_income``: a determination may not hold federal tax information (#88)."""
         finances = self.applications.finances
-        hours: dict[uuid.UUID | None, Any] = {
-            job.lineage_id: job.hours_per_week
+        jobs = {
+            job.lineage_id: job
             for job in facts.of_people(finances.employment, Employment.person_id)
         }
 
-        return [
-            ReportedIncome(
+        def reported(row: Income) -> ReportedIncome:
+            # The hours are with the pay, or with the job it is for.
+            job = jobs.get(row.employment_lineage_id) if row.employment_lineage_id else None
+            with_job = row.hours_per_week is None and job is not None
+            return ReportedIncome(
                 person=str(row.person_id),
                 type=row.income_type,
                 amount=row.amount,
                 frequency=row.frequency,
-                hours_per_week=hours.get(row.employment_lineage_id)
-                if row.hours_per_week is None
-                else row.hours_per_week,
+                hours_per_week=job.hours_per_week if with_job and job else row.hours_per_week,
+                hours_record=Recorded(**_recorded(job)) if with_job and job else None,
                 business_expenses=row.business_expenses,
                 **_recorded(row),
             )
-            for row in facts.of_people(finances.income, Income.person_id)
-        ]
+
+        return [reported(row) for row in facts.of_people(finances.income, Income.person_id)]
 
     def _resources(self, facts: EvidenceReader) -> list[ReportedResource]:
         finances = self.applications.finances

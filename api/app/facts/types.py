@@ -242,6 +242,33 @@ class EnergyAssistanceV1(BaseModel):
 
 
 @REGISTRY.fact_type(
+    "heating_or_cooling",
+    1,
+    "Whether the household is billed on a regular basis for heat or air conditioning, apart from "
+    "its rent or mortgage, when no bill of its own shows that: an electric bill can be for "
+    "either (7 CFR 273.9(d)(6)(iii)(D); 218-RICR-20-00-1 section 1.5.7(C)(2)). Recorded about "
+    "the applicant.",
+)
+class HeatingOrCoolingV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    billed: bool = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
+    "ri_works_coverage",
+    1,
+    "Whether the family's RI Works grant covers a person, whoever it is paid to (7 CFR "
+    "273.2(j)(2)(i); 218-RICR-20-00-1 section 1.5.1(A)). It still does while the grant is "
+    "suspended, being recouped or too small to be paid.",
+)
+class RiWorksCoverageV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    covered: bool = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
     "snap_household",
     1,
     "Answers about a SNAP household as a whole, recorded about the applicant: a TANF-funded "

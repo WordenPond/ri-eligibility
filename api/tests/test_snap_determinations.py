@@ -197,20 +197,22 @@ class Family:
                     repository.correct(row.fact_id, PROVED)  # type: ignore[attr-defined]
         self.session.commit()
 
-    def complete(self) -> "Family":
-        """Everything the rules ask of this household, on record and verified."""
+    def complete(self, *verified: str) -> "Family":
+        """Everything the rules ask of this household, on record and verified (or only these
+        kinds of income, bills and resources)."""
         self.at_home()
         self.numbers()
         self.answer("snap_disqualification", {"disqualifications": []})
         self.answer("student_status", NOT_ENROLLED, "ana", "ben")
         self.answer("snap_household", {"farmworker": False}, "ana")
-        self.verify()
+        self.verify(*verified)
         return self
 
     # -- what the API answers -------------------------------------------------------------
 
-    def determine(self) -> Body:
-        response = self.api.post(f"{URL}/{self.application}/determine", headers=self.worker)
+    def determine(self, **how: Any) -> Body:
+        url = f"{URL}/{self.application}/determine"
+        response = self.api.post(url, json=how or None, headers=self.worker)
         assert response.status_code == 201, response.text
         return response.json()  # type: ignore[no-any-return]
 
@@ -394,9 +396,108 @@ def test_an_application_by_itself_says_what_is_needed(
     family.session.commit()
     family.verify("wages", "heating_cooling", "savings")  # not rent or child care
     last = family.determine()
-    assert (last["outcome"], set(family.eligible())) == ("pass", everyone)
+    assert last["outcome"] == "pass"
+    # Good cause for not having applied for a number covers one more month.
+    assert last["values"]["members_until"] == {str(family.ids["leo"]): "2026-12-31"}
+    assert {ref: period[:2] for ref, period in family.eligible().items()} == {
+        **dict.fromkeys(("ana", "ben", "kim"), (FILED, date(2027, 11, 1))),
+        "leo": (FILED, date(2027, 1, 1)),
+    }
     for shown in (first, second, third, last):  # what was recorded has not changed
         replays(shown)
+
+
+# -- deciding without what is not verified ------------------------------------------------------
+
+
+def _amounts(shown: Body) -> dict[str, Decimal]:
+    return {
+        name.removeprefix("monthly_allotment"): Decimal(value)
+        for name, value in shown["values"].items()
+        if name.startswith("monthly_allotment")
+    }
+
+
+def test_a_household_may_be_decided_without_a_bill_it_has_not_verified(
+    family: Family, replays: Callable[[Body], None]
+) -> None:
+    """Without the heating bill of test_an_eligible_household, shelter is 1,600 - 975.50 = 625
+    over half of 1,951, so 1,326 net: 1,023 - 398 = 625 instead of 668."""
+    family.file().complete("wages", "savings")
+    waiting = family.determine()
+    assert waiting["outcome"] == "pending_verification"
+    assert _amounts(waiting) == {"": 668, "_without_unverified": 625}
+    assert family.needed(waiting, "facts_to_verify") == {("expense", "ana")}
+    assert family.determine(leave_out_unverified=False)["outcome"] == "pending_verification"
+    assert family.eligible() == {}
+
+    decided = family.determine(leave_out_unverified=True)
+    assert (decided["outcome"], decided["facts_needed"]) == ("pass", [])
+    assert _amounts(decided) == {"": 625, "_if_verified": 668}
+    assert decided["facts_to_verify"] == waiting["facts_to_verify"]  # still worth proving
+    assert {d for _, _, d in family.eligible().values()} == {uuid.UUID(decided["determination_id"])}
+    # The choice is part of the record, so it can be explained and replayed.
+    chosen = [
+        family.session.get_one(Determination, uuid.UUID(shown["determination_id"])).input_snapshot
+        for shown in (waiting, decided)
+    ]
+    assert [c["leave_out_unverified"] for c in chosen] == [False, True]
+    family.session.commit()
+
+    family.verify("heating_cooling")
+    proved = family.determine(leave_out_unverified=True)  # there is nothing left to leave out
+    assert (proved["outcome"], proved["facts_to_verify"]) == ("pass", [])
+    assert _amounts(proved) == {"": 668}
+    for shown in (waiting, decided, proved):
+        replays(shown)
+
+
+def test_the_rest_of_a_household_may_be_decided_without_a_member_not_yet_verified(
+    family: Family, replays: Callable[[Body], None]
+) -> None:
+    """With Ben: 2,800 - 560 - 229 - 300 = 1,711, less 769 is 942 net; 1,023 - 283 = 740.
+    Without him, as in test_only_members_who_can_take_part_become_eligible, 521."""
+    body = family.body()
+    body["people"][1]["citizenship_status"] = "lawful_permanent_resident"
+    wages = body["income"][0] | {"amount": "2800.00"}
+    family.file(people=body["people"], income=[wages]).complete()
+    ben = family.ids["ben"]
+    (status,) = family.status.immigration.as_of(FILED, person_id=ben)
+    family.status.immigration.correct(status.fact_id, SAID, status_granted_on=date(2015, 3, 1))
+    family.session.commit()
+    waiting = family.determine()
+    assert (waiting["outcome"], waiting["facts_needed"]) == ("pending_verification", [])
+    assert _amounts(waiting) == {"": 740, "_without_unverified": 521}
+    assert family.needed(waiting, "facts_to_verify") == {("immigration_status", "ben")}
+
+    decided = family.determine(leave_out_unverified=True)
+    assert (decided["outcome"], _amounts(decided)) == ("pass", {"": 521, "_if_verified": 740})
+    assert decided["values"]["ineligible_members"] == {str(ben): ["SNAP-NOT-VERIFIED"]}
+    assert set(family.eligible()) == {"ana", "kim", "leo"}
+
+    family.status.immigration.correct(status.fact_id, PROVED)
+    family.session.commit()
+    proved = family.determine()
+    assert (proved["outcome"], _amounts(proved)) == ("pass", {"": 740})
+    assert set(family.eligible()) == {"ana", "ben", "kim", "leo"}
+    for shown in (waiting, decided, proved):
+        replays(shown)
+
+
+def test_income_is_never_left_out(family: Family) -> None:
+    family.file().complete("heating_cooling", "savings")
+    shown = family.determine(leave_out_unverified=True)
+    assert (shown["outcome"], _amounts(shown)) == ("pending_verification", {"": 668})
+    assert family.needed(shown, "facts_to_verify") == {("income", "ana")}
+    assert family.eligible() == {}
+
+
+def test_how_to_decide_is_one_yes_or_no(family: Family) -> None:
+    family.file()
+    url = f"{URL}/{family.application}/determine"
+    for body in ({"leave_out_unverified": None}, {"leave_out": True}, []):
+        assert family.api.post(url, json=body, headers=family.worker).status_code == 422
+    assert family.session.scalar(select(func.count()).select_from(Determination)) == 0
 
 
 # -- who can take part ---------------------------------------------------------------------
@@ -559,6 +660,7 @@ def test_what_is_on_record_about_a_person(family: Family) -> None:
         ("snap_disqualification", {"disqualifications": ["work_requirement"]}),
         ("disability_benefit", {"benefit": "railroad_disability"}),
         ("disability_benefit", {"benefit": "disability_gpa"}),
+        ("ri_works_coverage", {"covered": True}),
     ):
         family.answer(code, attributes, "ben")
     person = family.person("ben")
@@ -589,13 +691,17 @@ def test_what_is_on_record_about_a_person(family: Family) -> None:
     assert person.work.extension_months == [date(2026, 10, 1)]
     assert person.work.cares_for_incapacitated is None
     assert (person.disqualifications, person.pregnant) == (["work_requirement"], False)
+    assert person.ri_works.covered is True
     assert [(f.determined_by, f.va_rating_percent) for f in person.findings] in (
         [("self_reported", None), ("veterans_affairs", 70)],
         [("veterans_affairs", 70), ("self_reported", None)],
     )
     assert [b.benefit for b in person.benefits] == ["railroad_disability", "disability_gpa"]
     # Each carries its source, whether it was verified, and which record it is.
-    for recorded in (person.conditions, person.enrollment, person.living, person.work):
+    for recorded in (
+        *(person.conditions, person.enrollment, person.living, person.work),
+        person.ri_works,
+    ):
         assert recorded.verification is VerificationStatus.VERIFIED
         assert recorded.fact_id is not None
 
@@ -743,11 +849,21 @@ def test_income_bills_and_resources(family: Family) -> None:
     )
     facts = family.read()
     incomes = {(i.person, i.frequency): i for i in facts.income}
-    # Hours come from the pay when it has them, and otherwise from the job.
-    assert incomes["ana", Frequency.BIWEEKLY].hours_per_week == Decimal("31.5")
-    assert incomes["ana", Frequency.HOURLY].hours_per_week == 6
+    # Hours come from the pay when it has them, and otherwise from the job, whose record is then
+    # the one that shows them.
+    with_the_job, with_the_pay = (
+        incomes["ana", frequency] for frequency in (Frequency.BIWEEKLY, Frequency.HOURLY)
+    )
+    assert (with_the_job.hours_per_week, with_the_pay.hours_per_week) == (Decimal("31.5"), 6)
+    assert with_the_job.hours_record is not None
+    assert with_the_job.hours_record.model_dump() == {
+        "fact_id": job.fact_id,
+        "source": EvidenceSource.DOCUMENT,
+        "verification": VerificationStatus.VERIFIED,
+    }
     business = incomes["ben", Frequency.MONTHLY]
     assert (business.hours_per_week, business.business_expenses) == (None, Decimal("250.00"))
+    assert with_the_pay.hours_record is business.hours_record is None
     assert incomes["ana", Frequency.BIWEEKLY].verification is VerificationStatus.VERIFIED
     (bill,) = facts.expenses
     assert (bill.type, bill.amount, bill.paid_by, bill.for_person, bill.fact_id) == (
@@ -844,13 +960,16 @@ def test_facts_about_the_household_are_recorded_about_the_applicant(family: Fami
     }
     family.answer("snap_household", {"farmworker": True}, "ben")
     family.answer("energy_assistance", {"received": True}, "ben")
+    family.answer("heating_or_cooling", {"billed": True}, "ben")
     assert family.read().circumstances.farmworker is None
-    assert family.read().energy_assistance is None
+    assert family.read().energy_assistance is family.read().heating_or_cooling is None
     family.answer("snap_household", everything, "ana")
     family.answer("energy_assistance", {"received": False}, "ana")
+    family.answer("heating_or_cooling", {"billed": False}, "ana")
     facts = family.read()
     assert {k: getattr(facts.circumstances, k) for k in everything} == everything
     assert facts.energy_assistance is not None and facts.energy_assistance.received is False
+    assert facts.heating_or_cooling is not None and facts.heating_or_cooling.billed is False
 
 
 def test_every_field_of_a_registered_fact_is_read() -> None:

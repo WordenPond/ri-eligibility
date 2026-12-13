@@ -17,7 +17,7 @@ from app.core.auth import Permission, Principal
 from app.db.session import get_db
 from app.routes.determinations import disclose
 from app.routes.security import authorize
-from app.schemas.determination import DeterminationOut
+from app.schemas.determination import DeterminationOut, DetermineIn
 from app.schemas.snap_application import (
     PersonRefOut,
     SnapApplicationCreated,
@@ -96,13 +96,17 @@ async def determine_application(
     application_id: uuid.UUID,
     _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_CREATE))],
     session: Annotated[Session, Depends(get_db)],
+    body: DetermineIn | None = None,
 ) -> DeterminationOut:
     """Decide the application from the evidence on record. 409 when nothing can be decided yet,
     and then nothing is recorded. The reason has the form of a validation error."""
+    how = body or DetermineIn()
 
     def run() -> DeterminationOut:
         try:
-            row = SnapDeterminationService(session).determine(application_id)
+            row = SnapDeterminationService(session).determine(
+                application_id, leave_out_unverified=how.leave_out_unverified
+            )
         except ApplicationNotFoundError:
             raise HTTPException(status_code=404, detail="application not found") from None
         except CannotDecideError as exc:

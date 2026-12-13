@@ -7,6 +7,7 @@ Each rule decides one person. A person who fails is recorded on ``snap.household
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
@@ -15,7 +16,16 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.params import Citation
-from app.rules import Criterion, Outcome, Program, RelevantDate, RuleContext, rule
+from app.rules import (
+    Criterion,
+    InputUse,
+    Outcome,
+    Program,
+    Recorded,
+    RelevantDate,
+    RuleContext,
+    rule,
+)
 from app.rules.programs.magi.household import Ref
 
 STATUS_INELIGIBLE = "SNAP-STATUS-INELIGIBLE"
@@ -78,6 +88,8 @@ class SnapImmigrationFacts(BaseModel):
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
     verification: VerificationStatus | None = None
     fact_id: uuid.UUID | None = None
+    # The records behind the answers that do not come with the status, by name.
+    evidence: dict[str, Recorded] = Field(default_factory=dict)
 
 
 @rule(
@@ -108,7 +120,8 @@ def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Cr
 
     A noncitizen status is verified only when it could qualify the person: citizenship is
     verified only when questionable, and nobody verifies a status that does not qualify. Once
-    proof has been submitted, waiting for the answer may not hold up benefits.
+    proof has been submitted, waiting for the answer may not hold up benefits. What makes a
+    permanent resident eligible, such as a military connection, has to be verified too.
     """
     treatment = ctx.parameter("snap.noncitizen.status_treatment")
     ctx.input("person", facts.person, facts.source)
@@ -140,24 +153,37 @@ def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Cr
     month = ctx.date(RelevantDate.BENEFIT_MONTH)
     keys = free.value
     assert isinstance(keys, dict)  # noqa: S101 (a keyed parameter file)
+
+    def answer(name: str, value: object, helps: bool | None) -> InputUse:
+        return ctx.answer(name, value, facts.source, facts.evidence, helps=helps)
+
+    def belongs(name: str, codes: Sequence[StrEnum] | None) -> InputUse:
+        listed = None if codes is None else sorted({c.value for c in codes})
+        return answer(name, listed, any(keys.get(code) is True for code in listed or []))
+
     held = [
-        ctx.input(name, None if codes is None else sorted({c.value for c in codes}), facts.source)
-        for name, codes in (
-            ("earlier_statuses", facts.earlier_statuses),
-            ("exempt_groups", facts.groups),
-        )
+        belongs("earlier_statuses", facts.earlier_statuses),
+        belongs("exempt_groups", facts.groups),
     ]
-    # One exempting status or group is enough, whatever else is not known.
-    exempting = [h for h in held if any(keys.get(code) is True for code in h.value or [])]
+    # One exempting status or group is enough, whatever else is not known: a verified one if any.
+    exempting = sorted(
+        (h for h in held if any(keys.get(code) is True for code in h.value or [])),
+        key=lambda h: h.unverified,
+    )[:1]
     birth = ctx.input("birth_date", facts.birth_date, facts.source)
-    since = ctx.input("qualified_since", facts.qualified_since, facts.source)
+    needed = ctx.parameter("snap.noncitizen.qualified_months")
+    long_enough = (
+        facts.qualified_since is not None
+        and months_between(facts.qualified_since, month) >= needed.number()
+    )
+    since = answer("qualified_since", facts.qualified_since, long_enough)
     quarters = ctx.input("work_quarters", facts.work_quarters, facts.source)
-    disabled = ctx.input("disabled", facts.disabled, facts.source)
-    military = ctx.input("military_connection", facts.military_connection, facts.source)
-    in_1996 = ctx.input(
+    disabled = answer("disabled", facts.disabled, facts.disabled)
+    military = answer("military_connection", facts.military_connection, facts.military_connection)
+    in_1996 = answer(
         "lawfully_residing_on_august_22_1996",
         facts.lawfully_residing_on_august_22_1996,
-        facts.source,
+        facts.lawfully_residing_on_august_22_1996,
     )
     conditions = ctx.any_of(
         "Meets a condition for permanent residents",
@@ -172,7 +198,7 @@ def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Cr
         ctx.compare(
             ctx.derive("months_qualified", lambda s: months_between(s, month), since),
             ">=",
-            ctx.parameter("snap.noncitizen.qualified_months"),
+            needed,
             label="Five years in a qualified status",
         ),
         ctx.compare(quarters, ">=", counts.number("work_quarters"), label="40 quarters of work"),
