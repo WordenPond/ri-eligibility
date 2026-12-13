@@ -28,6 +28,7 @@ from app.rules import (
     RuleContext,
     RuleError,
     RuleRegistry,
+    facts_left_out,
     facts_needed,
     facts_to_verify,
     input_model,
@@ -413,6 +414,32 @@ def test_only_what_needs_proof_and_has_none_is_to_be_verified(reg: RuleRegistry)
     budget = ctx.establish("Budget", wages, pension, rent)
     assert budget.outcome is Outcome.PENDING_VERIFICATION
     assert facts_to_verify(budget) == [OpenFact("wages", None, None)]
+
+
+def test_what_is_not_verified_can_be_left_out_without_holding_up_the_rest(
+    reg: RuleRegistry,
+) -> None:
+    ctx = _context(reg)
+    reported = VerificationStatus.UNVERIFIED
+
+    def bill(name: str, value: object, number: int) -> Criterion:
+        fact = uuid.UUID(int=number)
+        used = ctx.input(name, value, SELF, verification=reported, verify=True, fact_id=fact)
+        return ctx.establish(name, used)
+
+    rent, doctor, unknown = bill("rent", 900, 1), bill("doctor", 80, 2), bill("heat", None, 3)
+    both = ctx.all_of("Doctor and heat", doctor, unknown)
+    left_out = ctx.until_verified("Not deducted until it is verified", both)
+    assert (left_out.outcome, left_out.children) == (P, (both,))
+    whole = ctx.all_of("Bills", left_out, rent)
+    assert whole.outcome is Outcome.PENDING_VERIFICATION
+    assert facts_to_verify(whole) == [OpenFact("rent", None, uuid.UUID(int=1))]
+    # What was left out is listed apart, and only what there is to verify about it.
+    assert facts_left_out(whole) == [OpenFact("doctor", None, uuid.UUID(int=2))]
+    assert facts_needed(whole) == []
+    twice = ctx.all_of("Twice", left_out, left_out)
+    assert (twice.outcome, facts_left_out(twice)) == (P, facts_left_out(whole))
+    assert facts_left_out(rent) == []
 
 
 def test_a_value_worked_out_in_two_steps_asks_for_the_fact_behind_it(reg: RuleRegistry) -> None:

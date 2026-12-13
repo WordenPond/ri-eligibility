@@ -39,7 +39,7 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Concatenate, get_type_hints
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.params import Citation, ParameterSet, ParameterValue, Value, encode_value
@@ -102,6 +102,7 @@ class EvaluationDates:
 # -- what a rule used ------------------------------------------------------------------
 
 DERIVED = "derived"
+LEFT_OUT = "left out until it is verified"
 ACCEPTED = frozenset(
     {
         VerificationStatus.VERIFIED,
@@ -109,6 +110,20 @@ ACCEPTED = frozenset(
         VerificationStatus.NOT_REQUIRED,
     }
 )
+
+
+class Recorded(BaseModel):
+    """A fact as evidence holds it: where it came from and whether it has been verified."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    fact_id: uuid.UUID | None = None
+    source: EvidenceSource = EvidenceSource.SELF_ATTESTED
+    verification: VerificationStatus = VerificationStatus.UNVERIFIED
+
+    @property
+    def accepted(self) -> bool:
+        return self.verification in ACCEPTED
 
 
 @dataclass(frozen=True)
@@ -418,6 +433,30 @@ class RuleContext:
         used = InputUse(name, value, str(source), verification, verify, fact_id)
         return self._record(used)
 
+    def answer(
+        self,
+        name: str,
+        value: Any,
+        source: EvidenceSource | str,
+        evidence: Mapping[str, Recorded],
+        *,
+        helps: bool | None,
+    ) -> InputUse:
+        """Record an answer that has to be verified before it can help someone. ``evidence`` has
+        the record it comes from, by name; an answer without one is taken as given. So is one
+        that does not help (``helps``), unless another source contradicts it."""
+        record = evidence.get(name)
+        if record is None:
+            return self.input(name, value, source)
+        return self.input(
+            name,
+            value,
+            record.source,
+            verification=record.verification,
+            verify=bool(helps) or record.verification is VerificationStatus.DISCREPANT,
+            fact_id=record.fact_id,
+        )
+
     def date(self, kind: RelevantDate) -> date:
         """Another date of this evaluation (the benefit month for a rule keyed to the
         application date, say). Raises ``RuleError`` when the evaluation has none."""
@@ -553,6 +592,12 @@ class RuleContext:
         detail = "does not affect the decision"
         return Criterion(label, Outcome.PASS, children=criteria, detail=detail)
 
+    def until_verified(self, label: str, claim: Criterion) -> Criterion:
+        """``claim`` rests on something not verified yet, and the rule goes on without it: a
+        bill is not deducted, say. The claim stays in the explanation but decides nothing.
+        ``facts_left_out`` lists what would have to be verified."""
+        return Criterion(label, Outcome.PASS, children=(claim,), detail=LEFT_OUT)
+
     def apply[**Q](self, rule_def: RuleDef[Q], *args: Q.args, **kwargs: Q.kwargs) -> Criterion:
         """Evaluate another rule (the version in force on *its* relevant date) as a child."""
         return self._evaluator.evaluate(rule_def, *args, **kwargs)
@@ -671,6 +716,12 @@ def facts_to_verify(trace: Criterion) -> list[OpenFact]:
     return _open_facts(trace, undecided, unverified)
 
 
+def facts_left_out(trace: Criterion) -> list[OpenFact]:
+    """The unverified inputs that ``until_verified`` steps go on without, in tree order."""
+    claims = (c for node in trace.walk() if node.detail == LEFT_OUT for c in node.children)
+    return list(dict.fromkeys(f for claim in claims for f in facts_to_verify(claim)))
+
+
 def _open_facts(
     trace: Criterion, undecided: tuple[Outcome, ...], is_open: Callable[[InputUse], bool]
 ) -> list[OpenFact]:
@@ -728,6 +779,7 @@ __all__ = [
     "OpenFact",
     "Outcome",
     "Program",
+    "Recorded",
     "RelevantDate",
     "RuleContext",
     "RuleDef",
@@ -735,6 +787,7 @@ __all__ = [
     "RuleRef",
     "RuleRegistry",
     "Value",
+    "facts_left_out",
     "facts_needed",
     "facts_to_verify",
     "input_model",
