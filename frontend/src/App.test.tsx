@@ -4,6 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppRoutes } from './App';
 import i18n from './i18n';
+import {
+  CITIZENSHIP_STATUSES,
+  EXPENSE_TYPES,
+  FREQUENCIES,
+  INCOME_TYPES,
+  RELATIONSHIP_KINDS,
+  RESOURCE_TYPES,
+} from './lib/snapApplications';
 import { axeViolations, renderWithProviders } from './test/render';
 
 function mockFetch(ok: boolean) {
@@ -83,5 +91,29 @@ describe('locales', () => {
         typeof v === 'object' && v !== null ? keys(v, `${p}${k}.`) : [`${p}${k}`],
       );
     expect(keys(es).sort()).toEqual(keys(en).sort());
+  });
+
+  it('es uses the same placeholders as en', async () => {
+    const en = (await import('./i18n/locales/en.json')).default;
+    const es = (await import('./i18n/locales/es.json')).default;
+    const texts = (o: object, p = ''): [string, string][] =>
+      Object.entries(o).flatMap(([k, v]): [string, string][] =>
+        typeof v === 'string' ? [[`${p}${k}`, v]] : texts(v as object, `${p}${k}.`),
+      );
+    const placeholders = (o: object) =>
+      texts(o).map(([k, v]) => [k, (v.match(/{{\w+}}/g) ?? []).sort()] as const);
+    expect(Object.fromEntries(placeholders(es))).toEqual(Object.fromEntries(placeholders(en)));
+  });
+
+  it.each([
+    ['citizenship', CITIZENSHIP_STATUSES],
+    ['relationshipKinds', RELATIONSHIP_KINDS],
+    ['incomeTypes', INCOME_TYPES],
+    ['expenseTypes', EXPENSE_TYPES],
+    ['resourceTypes', RESOURCE_TYPES],
+    ['frequencies', FREQUENCIES],
+  ] as const)('names every choice of %s', async (group, values) => {
+    const en = (await import('./i18n/locales/en.json')).default;
+    expect(Object.keys(en.intake[group])).toEqual([...values]);
   });
 });
