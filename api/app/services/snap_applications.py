@@ -112,7 +112,7 @@ class SnapApplicationService:
         self.session.add_all(listed)
         self.session.flush()
         audit_rows(self.session, AuditAction.CREATE, [application, *listed])
-        log.info("application_recorded", application_id=str(application.id), people=len(listed))
+        log.info("application_recorded", application_id=str(application.id))
         return application, listed
 
     def _record_household(

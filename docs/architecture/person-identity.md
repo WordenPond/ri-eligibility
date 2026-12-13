@@ -27,7 +27,7 @@ Each identifier is normalized and validated (`identifiers.normalize`), then stor
 - `value_blind_index`: HMAC-SHA256 under a **separate** key, domain-separated by type, for exact-match lookup without decrypting.
 - `last4`: for display and caseworker confirmation.
 
-Plaintext never touches the database or logs. `PersonService.reveal_identifier` is the only decryption path; read auditing (#19) will instrument it.
+Plaintext never touches the database or logs. The log doesn't get the type either, because an A-number says that someone isn't a citizen (#139). `PersonService.reveal_identifier` is the only decryption path; read auditing (#19) will instrument it.
 
 ### Keys
 

@@ -195,7 +195,7 @@ class HouseholdGraph:
             )
         except IntegrityError as exc:
             self._conflicts(exc)
-        log.info("relationship_recorded", fact_id=str(row.fact_id), rel_type=stored.value)
+        log.info("relationship_recorded", fact_id=str(row.fact_id))
         return row
 
     def relationships_of(

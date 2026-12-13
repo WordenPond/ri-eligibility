@@ -588,9 +588,7 @@ def test_irs_sourced_facts_are_fti(fin: FinancialEvidence) -> None:
     assert is_fti(reported) is False
 
 
-def test_logs_carry_ids_never_amounts(
-    fin: FinancialEvidence, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_logs_carry_ids_only(fin: FinancialEvidence, monkeypatch: pytest.MonkeyPatch) -> None:
     events: list[tuple[str, dict[str, Any]]] = []
 
     class Recorder:
@@ -599,7 +597,7 @@ def test_logs_carry_ids_never_amounts(
 
     monkeypatch.setattr(financial_module, "log", Recorder())
     (p,) = _people(fin.session, 1)
-    fin.record_income(
+    income = fin.record_income(
         p,
         IncomeType.WAGES,
         D("987.65"),
@@ -608,10 +606,10 @@ def test_logs_carry_ids_never_amounts(
         START,
         payer_name="Synthetic Payer",
     )
-    fin.create_resource(
+    savings = fin.create_resource(
         ResourceType.SAVINGS, D("4321.09"), {p: D("1")}, SELF, START, account_number=ACCOUNT
     )
-    assert [e for e, _ in events] == ["income_recorded", "resource_created"]
-    blob = repr(events)
-    for secret in ("987.65", "4321.09", "Synthetic Payer", "3456", "0000"):
-        assert secret not in blob
+    assert events == [
+        ("income_recorded", {"fact_id": str(income.fact_id)}),
+        ("resource_created", {"resource_id": str(savings.id)}),
+    ]

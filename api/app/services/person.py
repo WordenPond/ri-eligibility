@@ -192,7 +192,7 @@ class PersonService:
                     f"{id_type.value} already belongs to another person"
                 ) from exc
             raise
-        log.info("identifier_added", person_id=str(person_id), id_type=id_type.value)
+        log.info("identifier_added", person_id=str(person_id))
         return row
 
     def find_people_by_identifier(

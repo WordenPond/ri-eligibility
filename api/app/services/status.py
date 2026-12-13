@@ -172,7 +172,7 @@ class StatusEvidence:
             sponsor_person_id=sponsor_person_id,
             **_attrs(self.registry, attributes),
         )
-        log.info("immigration_status_recorded", fact_id=str(row.fact_id), status=status.value)
+        log.info("immigration_status_recorded", fact_id=str(row.fact_id))
         return row
 
     def immigration_status(
@@ -376,7 +376,7 @@ class StatusEvidence:
             expected_discharge_on=expected_discharge_on,
             **_attrs(self.registry, attributes),
         )
-        log.info("admitted", fact_id=str(row.fact_id), facility_type=facility_type.value)
+        log.info("admitted", fact_id=str(row.fact_id))
         return row
 
     def discharge(

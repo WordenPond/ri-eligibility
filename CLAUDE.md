@@ -22,7 +22,7 @@ Scope is the full E&E lifecycle: intake/application → verification → determi
 2. **Cite every rule.** Each rule/parameter carries a legal citation (CFR, USC/SSA section, RICR part, CMS/FNS guidance URL) and an effective date range. No unsourced thresholds. If a source can't be found, open an issue labeled `needs-policy-research` instead of guessing.
 3. **People-centric model.** Person, Relationship and Evidence are the source of truth. Program households/units (MAGI, tax, SNAP, LTSS spousal) are **derived** by rules — never hand-maintained tables that duplicate people.
 4. **Time-aware data.** Facts are effective-dated; changes are recorded, not overwritten. Determinations are immutable and store the rule version + input snapshot + explanation trace.
-5. **Never log PII.** Log identifiers (internal UUIDs), never names, SSNs, DOBs, incomes, or addresses.
+5. **Never log PII.** Log identifiers (internal UUIDs), never names, SSNs, DOBs, incomes, addresses, or any other fact about a person, such as an immigration status or a type of income. `api/tests/test_logging.py` lists the fields that may be logged.
 6. **Authorization on every endpoint**, least privilege, and audit every read of PII. Every route takes `Depends(authorize(Permission.X))` (a test enforces it); roles and permissions live in `app/core/auth.py`. See [docs/architecture/authentication.md](docs/architecture/authentication.md).
 7. **Migrations** via Alembic only; never destroy data; reviewable and reversible.
 8. **No TODO/FIXME comments** — open a GitHub issue and reference it (`# See #123`).
