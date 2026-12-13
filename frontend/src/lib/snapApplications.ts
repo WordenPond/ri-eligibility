@@ -1,0 +1,146 @@
+/** Typed client for the SNAP application API, contract v1 (issue #112). */
+import { apiPost } from './api';
+
+// These lists mirror the API's enums: ImmigrationStatus (app/models/status.py), IncomeType,
+// ExpenseType, ResourceType and Frequency (app/models/financial.py), and the kinds of
+// SnapRelationship (app/rules/programs/snap/household.py).
+export const CITIZENSHIP_STATUSES = [
+  'us_citizen',
+  'us_national',
+  'lawful_permanent_resident',
+  'refugee',
+  'asylee',
+  'withholding_of_removal',
+  'cuban_haitian_entrant',
+  'cofa_migrant',
+  'parolee',
+  'conditional_entrant',
+  'battered_noncitizen',
+  'trafficking_victim',
+  'amerasian',
+  'special_immigrant_visa',
+  'american_indian_born_abroad',
+  'temporary_protected_status',
+  'deferred_action',
+  'nonimmigrant',
+  'other_lawfully_present',
+  'undocumented',
+] as const;
+
+export const RELATIONSHIP_KINDS = ['spouse', 'parent', 'parental_control'] as const;
+
+export const INCOME_TYPES = [
+  'wages',
+  'tips',
+  'self_employment',
+  'social_security',
+  'ssi',
+  'unemployment',
+  'workers_compensation',
+  'pension',
+  'retirement_distribution',
+  'veterans_benefits',
+  'child_support_received',
+  'alimony_received',
+  'interest',
+  'dividends',
+  'capital_gains',
+  'rental',
+  'tanf',
+  'in_kind',
+  'lump_sum',
+  'other',
+] as const;
+
+export const EXPENSE_TYPES = [
+  'rent',
+  'mortgage',
+  'property_tax',
+  'homeowners_insurance',
+  'condo_fees',
+  'heating_cooling',
+  'electric',
+  'water_sewer',
+  'telephone',
+  'other_utility',
+  'dependent_care',
+  'child_support_paid',
+  'medical',
+  'health_insurance_premium',
+  'alimony_paid',
+  'student_loan_interest',
+  'other',
+] as const;
+
+export const RESOURCE_TYPES = [
+  'cash',
+  'checking',
+  'savings',
+  'certificate_of_deposit',
+  'stocks_bonds',
+  'retirement_account',
+  'home',
+  'other_real_property',
+  'vehicle',
+  'life_insurance',
+  'burial_fund',
+  'burial_space',
+  'annuity',
+  'trust',
+  'other',
+] as const;
+
+// `hourly` is left out on purpose: the API stores hourly income only with hours per week, which
+// the contract has no field for, and it never accepts an hourly expense.
+export const FREQUENCIES = [
+  'daily',
+  'weekly',
+  'biweekly',
+  'semimonthly',
+  'monthly',
+  'quarterly',
+  'semiannually',
+  'annually',
+  'one_time',
+] as const;
+
+export type CitizenshipStatus = (typeof CITIZENSHIP_STATUSES)[number];
+export type RelationshipKind = (typeof RELATIONSHIP_KINDS)[number];
+export type IncomeType = (typeof INCOME_TYPES)[number];
+export type ExpenseType = (typeof EXPENSE_TYPES)[number];
+export type ResourceType = (typeof RESOURCE_TYPES)[number];
+export type Frequency = (typeof FREQUENCIES)[number];
+
+/** A person in the request, named by the client (`p1`, `p2`); the server assigns the real id. */
+export type PersonRef = string;
+
+export interface SnapApplicationRequest {
+  application_date: string;
+  applicant: PersonRef;
+  people: {
+    ref: PersonRef;
+    given_name: string;
+    family_name: string;
+    birth_date: string;
+    citizenship_status: CitizenshipStatus;
+    disabled: boolean;
+  }[];
+  /** `parent`: a is the parent of b. `parental_control`: a has parental control of b. */
+  relationships: { kind: RelationshipKind; a: PersonRef; b: PersonRef }[];
+  living_together: PersonRef[][];
+  purchase_and_prepare_together: PersonRef[][];
+  /** Amounts are decimal strings, never numbers. */
+  income: { person: PersonRef; type: IncomeType; amount: string; frequency: Frequency }[];
+  expenses: { type: ExpenseType; amount: string; frequency: Frequency; paid_by: PersonRef }[];
+  resources: { owner: PersonRef; type: ResourceType; value: string }[];
+}
+
+export interface SnapApplicationCreated {
+  application_id: string;
+  people: { ref: PersonRef; person_id: string }[];
+}
+
+export const createSnapApplication = (
+  request: SnapApplicationRequest,
+  token: string,
+): Promise<SnapApplicationCreated> => apiPost('/v1/snap/applications', request, token);

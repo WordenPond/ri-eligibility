@@ -51,5 +51,291 @@
     "system_maintenance": "Mantenimiento del sistema",
     "break_the_glass": "Acceso de emergencia (se requiere motivo)",
     "testing": "Pruebas"
+  },
+  "nav": {
+    "label": "Principal",
+    "status": "Estado del sistema",
+    "apply": "Nueva solicitud de SNAP"
+  },
+  "intake": {
+    "title": "Solicitud de SNAP",
+    "signedOut": "Inicie sesión para ingresar una solicitud de SNAP. Esta página es para el personal y los asistentes.",
+    "noPermission": "Su cuenta no puede ingresar solicitudes. Solo el personal y los asistentes autorizados a registrar información de personas pueden usar esta página.",
+    "unofficial": "Este es un proyecto de prueba independiente, no un servicio del Estado. Ingresar una solicitud aquí no equivale a pedir beneficios. Use solo personas ficticias.",
+    "notSaved": "Nada se guarda hasta que envíe la solicitud. Si cierra o recarga esta página, cierra la sesión o pasa 15 minutos sin actividad, se borra lo que ingresó.",
+    "stepOf": "Paso {{n}} de {{total}}: {{title}}",
+    "steps": {
+      "people": "Personas",
+      "relationships": "Parentescos",
+      "living": "Vivienda y comidas",
+      "income": "Ingresos",
+      "expenses": "Gastos",
+      "resources": "Recursos",
+      "review": "Revisar y enviar"
+    },
+    "intro": {
+      "people": "Agregue al solicitante y a todas las personas que viven o comen con él o ella, aunque no pidan SNAP. Responda todas las preguntas.",
+      "relationships": "Agregue cada matrimonio, cada madre o padre con su hija o hijo, y cada adulto que tiene autoridad de madre o padre sobre un menor que no es su hijo. No incluya otras relaciones, como hermanos o compañeros de vivienda.",
+      "living": "Indique quiénes comparten la vivienda y quiénes comparten la comida.",
+      "income": "Agregue todo el dinero que recibe cada persona, una entrada por cada fuente. Si nadie tiene ingresos, continúe.",
+      "expenses": "Agregue lo que las personas pagan por vivienda, servicios públicos, cuidado, manutención de menores y gastos médicos. Si no hay gastos, continúe.",
+      "resources": "Agregue lo que las personas poseen, como dinero en efectivo, cuentas bancarias y vehículos. Si no hay nada que agregar, continúe.",
+      "review": "Revise las respuestas con la persona antes de enviar."
+    },
+    "choose": "Elija una opción",
+    "yes": "Sí",
+    "no": "No",
+    "next": "Siguiente",
+    "back": "Atrás",
+    "toReview": "Volver a la revisión",
+    "submit": "Enviar solicitud",
+    "submitting": "Enviando…",
+    "remove": "Quitar {{row}}",
+    "onePerson": "Solo hay una persona, así que no hay nada que responder aquí.",
+    "rows": {
+      "people": "Persona {{n}}",
+      "relationships": "Parentesco {{n}}",
+      "income": "Ingreso {{n}}",
+      "expenses": "Gasto {{n}}",
+      "resources": "Recurso {{n}}"
+    },
+    "add": {
+      "people": "Agregar otra persona",
+      "relationships": "Agregar un parentesco",
+      "income": "Agregar un ingreso",
+      "expenses": "Agregar un gasto",
+      "resources": "Agregar un recurso"
+    },
+    "none": {
+      "relationships": "No se ingresó ningún parentesco.",
+      "income": "No se ingresó ningún ingreso.",
+      "expenses": "No se ingresó ningún gasto.",
+      "resources": "No se ingresó ningún recurso."
+    },
+    "fields": {
+      "application_date": "Fecha de la solicitud",
+      "applicant": "¿Quién es el solicitante?",
+      "people": {
+        "given_name": "Nombre",
+        "family_name": "Apellidos",
+        "birth_date": "Fecha de nacimiento",
+        "citizenship_status": "Ciudadanía o estatus migratorio",
+        "disabled": "¿Tiene esta persona una discapacidad?"
+      },
+      "relationships": {
+        "kind": "¿Cuál es el parentesco?"
+      },
+      "income": {
+        "person": "¿Quién lo recibe?",
+        "type": "Tipo de ingreso",
+        "amount": "Cantidad cada vez, antes de impuestos",
+        "frequency": "¿Con qué frecuencia se recibe?"
+      },
+      "expenses": {
+        "type": "Tipo de gasto",
+        "amount": "Cantidad cada vez",
+        "frequency": "¿Con qué frecuencia se paga?",
+        "paid_by": "¿Quién lo paga?"
+      },
+      "resources": {
+        "type": "Tipo de recurso",
+        "value": "Valor actual",
+        "owner": "¿A quién pertenece?"
+      }
+    },
+    "roles": {
+      "spouse": {
+        "a": "Primer cónyuge",
+        "b": "Segundo cónyuge"
+      },
+      "parent": {
+        "a": "¿Quién es la madre o el padre?",
+        "b": "¿Quién es la hija o el hijo?"
+      },
+      "parental_control": {
+        "a": "¿Quién es el adulto que tiene la autoridad?",
+        "b": "¿Quién es el menor bajo la autoridad de ese adulto?"
+      }
+    },
+    "relationshipKinds": {
+      "spouse": "Casados entre sí",
+      "parent": "Madre o padre con hija o hijo",
+      "parental_control": "Adulto con autoridad sobre un menor"
+    },
+    "sentence": {
+      "spouse": "{{a}} y {{b}} están casados entre sí.",
+      "parent": "{{a}} es la madre o el padre de {{b}}.",
+      "parental_control": "{{a}} tiene autoridad de madre o padre sobre {{b}}."
+    },
+    "relationships": {
+      "kindHint": "«Madre o padre con hija o hijo» incluye padres biológicos, adoptivos y padrastros o madrastras, e hijos de cualquier edad. «Adulto con autoridad sobre un menor» es para un menor que está a cargo de un adulto que no es su madre ni su padre.",
+      "youEntered": "Usted ingresó:",
+      "reversed": "Revise el orden: según las fechas de nacimiento, {{a}} no es mayor que {{b}}.",
+      "swap": "Intercambiar a estas dos personas"
+    },
+    "people": {
+      "citizenshipHint": "Elija lo que la persona le diga. Si no quiere decirlo, no adivine: este formulario todavía no puede registrar esa respuesta, así que deténgase aquí.",
+      "disabledHint": "Anote lo que la persona le diga.",
+      "confirmRemove": "¿Quitar a {{name}} y todos los parentescos, ingresos, gastos y recursos ingresados para esa persona? También tendrá que volver a indicar quiénes viven y comen juntos."
+    },
+    "grouping": {
+      "living_together": {
+        "short": "Vivienda",
+        "question": "¿Viven todas estas personas en la misma vivienda?",
+        "hint": "Cada persona puede estar en una sola vivienda.",
+        "assign": "¿En qué vivienda vive cada persona?",
+        "group": "Vivienda {{n}}",
+        "together": "Viven juntos: {{people}}",
+        "alone": "Vive aparte de los demás: {{people}}"
+      },
+      "purchase_and_prepare_together": {
+        "short": "Compra y preparación de comida",
+        "question": "¿Suelen todas estas personas comprar alimentos y preparar las comidas juntas?",
+        "hint": "Responda según lo que ocurre normalmente, aunque a veces coman por separado.",
+        "assign": "¿En qué grupo de comida está cada persona?",
+        "group": "Grupo de comida {{n}}",
+        "together": "Compran y preparan la comida juntos: {{people}}",
+        "alone": "Compra y prepara su comida por separado: {{people}}"
+      }
+    },
+    "income": {
+      "amountHint": "Por ejemplo, 1250.50. Si a la persona le pagan por hora, ingrese el total de un período de pago habitual."
+    },
+    "expenses": {
+      "amountHint": "Por ejemplo, 1250.50."
+    },
+    "resources": {
+      "valueHint": "Lo que vale ahora, sin restar lo que se deba. Por ejemplo, 1250.50.",
+      "ownerHint": "Si pertenece a varias personas, ingréselo una sola vez y elija a una de ellas. Este formulario todavía no puede registrar que se comparte."
+    },
+    "review": {
+      "change": "Cambiar: {{section}}",
+      "applicationDate": "Fecha de la solicitud: {{date}}",
+      "applicant": "Solicitante: {{name}}",
+      "person": "{{name}}: fecha de nacimiento, {{date}}; {{status}}; {{disability}}",
+      "disabled": {
+        "yes": "tiene una discapacidad",
+        "no": "sin discapacidad"
+      },
+      "income": "{{person}}: {{type}}, {{amount}} ({{frequency}})",
+      "expense": "{{type}}, {{amount}} ({{frequency}}), lo paga {{person}}",
+      "resource": "{{type}}, {{value}}, pertenece a {{person}}",
+      "beforeSubmit": "Al enviar, estas respuestas quedan registradas como lo que informó la persona. Esto no decide si alguien cumple los requisitos."
+    },
+    "errors": {
+      "title": "Hay un problema. Corrija estas respuestas para continuar.",
+      "required": "Responda esta pregunta.",
+      "date": "Ingrese una fecha completa.",
+      "futureDate": "Ingrese una fecha que no sea futura.",
+      "year": "Revise el año.",
+      "amount": "Ingrese una cantidad en dólares, por ejemplo 1250.50. Use un punto para los centavos.",
+      "samePerson": "Elija dos personas diferentes.",
+      "duplicatePair": "Estas dos personas ya tienen un parentesco ingresado arriba.",
+      "sameGroup": "Todos están en el mismo grupo. Responda Sí o cambie un grupo abajo.",
+      "server": "El sistema no aceptó esta respuesta."
+    },
+    "failure": {
+      "signedOut": "Su sesión venció y la solicitud no se registró. Si inicia sesión de nuevo, se borra lo que ingresó aquí.",
+      "forbidden": "Su cuenta no tiene permiso para enviar esta solicitud. No se registró.",
+      "rejected": "La solicitud no se registró porque no se aceptaron algunas respuestas.",
+      "unknown": "No pudimos confirmar que la solicitud se registró. Si la envía de nuevo, podría registrarse dos veces; consulte primero con su supervisor o con soporte. Sus respuestas siguen aquí."
+    },
+    "submitted": {
+      "title": "Solicitud registrada",
+      "number": "Número de solicitud:",
+      "next": "Anote este número: no se volverá a mostrar. No se ha tomado ninguna decisión de elegibilidad y no se envió nada al Estado.",
+      "another": "Ingresar otra solicitud"
+    },
+    "citizenship": {
+      "us_citizen": "Ciudadanía de EE. UU.",
+      "us_national": "Nacional de EE. UU.",
+      "lawful_permanent_resident": "Residencia permanente legal (tarjeta verde)",
+      "refugee": "Condición de refugiado",
+      "asylee": "Asilo concedido",
+      "withholding_of_removal": "Suspensión de deportación o expulsión (withholding of removal)",
+      "cuban_haitian_entrant": "Entrante de Cuba o Haití",
+      "cofa_migrant": "Ciudadanía de Micronesia, Islas Marshall o Palaos (COFA)",
+      "parolee": "Permiso humanitario o «parole»",
+      "conditional_entrant": "Entrada condicional",
+      "battered_noncitizen": "Víctima de maltrato sin ciudadanía (cónyuge, hijo o padre)",
+      "trafficking_victim": "Víctima de trata de personas",
+      "amerasian": "Inmigrante amerasiático",
+      "special_immigrant_visa": "Visa especial de inmigrante (Irak o Afganistán)",
+      "american_indian_born_abroad": "Indígena americano nacido fuera de EE. UU.",
+      "temporary_protected_status": "Estatus de Protección Temporal (TPS)",
+      "deferred_action": "Acción diferida",
+      "nonimmigrant": "Visa temporal (no inmigrante)",
+      "other_lawfully_present": "Otra presencia legal",
+      "undocumented": "Sin estatus migratorio"
+    },
+    "frequencies": {
+      "daily": "Cada día",
+      "weekly": "Cada semana",
+      "biweekly": "Cada dos semanas",
+      "semimonthly": "Dos veces al mes",
+      "monthly": "Cada mes",
+      "quarterly": "Cada tres meses",
+      "semiannually": "Cada seis meses",
+      "annually": "Cada año",
+      "one_time": "Una sola vez"
+    },
+    "incomeTypes": {
+      "wages": "Sueldo o salario",
+      "tips": "Propinas",
+      "self_employment": "Trabajo por cuenta propia",
+      "social_security": "Seguro Social (jubilación, sobrevivientes o discapacidad)",
+      "ssi": "Seguridad de Ingreso Suplementario (SSI)",
+      "unemployment": "Beneficios por desempleo",
+      "workers_compensation": "Compensación por accidente laboral",
+      "pension": "Pensión de jubilación",
+      "retirement_distribution": "Retiro de una cuenta de jubilación",
+      "veterans_benefits": "Beneficios para veteranos",
+      "child_support_received": "Manutención de menores recibida",
+      "alimony_received": "Pensión conyugal recibida",
+      "interest": "Intereses",
+      "dividends": "Dividendos",
+      "capital_gains": "Ganancias de capital",
+      "rental": "Ingresos por alquiler",
+      "tanf": "Asistencia en efectivo (TANF, RI Works)",
+      "in_kind": "Bienes o servicios en lugar de dinero",
+      "lump_sum": "Pago único",
+      "other": "Otro ingreso"
+    },
+    "expenseTypes": {
+      "rent": "Alquiler",
+      "mortgage": "Hipoteca",
+      "property_tax": "Impuesto a la propiedad",
+      "homeowners_insurance": "Seguro de la vivienda",
+      "condo_fees": "Cuotas de condominio",
+      "heating_cooling": "Calefacción o aire acondicionado",
+      "electric": "Electricidad",
+      "water_sewer": "Agua y alcantarillado",
+      "telephone": "Teléfono",
+      "other_utility": "Otro servicio público",
+      "dependent_care": "Cuidado de un menor u otro dependiente",
+      "child_support_paid": "Manutención de menores pagada",
+      "medical": "Gastos médicos",
+      "health_insurance_premium": "Prima del seguro médico",
+      "alimony_paid": "Pensión conyugal pagada",
+      "student_loan_interest": "Intereses de préstamos estudiantiles",
+      "other": "Otro gasto"
+    },
+    "resourceTypes": {
+      "cash": "Dinero en efectivo",
+      "checking": "Cuenta corriente",
+      "savings": "Cuenta de ahorros",
+      "certificate_of_deposit": "Certificado de depósito",
+      "stocks_bonds": "Acciones o bonos",
+      "retirement_account": "Cuenta de jubilación",
+      "home": "Vivienda donde viven",
+      "other_real_property": "Otros terrenos o edificios",
+      "vehicle": "Vehículo",
+      "life_insurance": "Seguro de vida",
+      "burial_fund": "Fondo para gastos funerarios",
+      "burial_space": "Espacio en un cementerio",
+      "annuity": "Anualidad",
+      "trust": "Fideicomiso",
+      "other": "Otro recurso"
+    }
   }
 }

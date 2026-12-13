@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+
+import { twoPeople } from '../test/intake';
+import { emptyDraft, today, type Draft, type Rows } from './draft';
+import { fromIssue, validateAll, validateStep } from './errors';
+
+const summary = (errors: ReturnType<typeof validateAll>) => errors.map((e) => [e.id, e.code]);
+const relate = (...rows: Omit<Rows['relationships'], 'id'>[]): Draft => ({
+  ...twoPeople(),
+  relationships: rows.map((r, i) => ({ id: `r${i + 1}`, ...r })),
+});
+
+describe('validation', () => {
+  it('accepts a complete household', () => {
+    expect(validateAll(twoPeople())).toEqual([]);
+  });
+
+  it('asks for every unanswered question about a person', () => {
+    const draft = { ...emptyDraft(), application_date: '', applicant: '' };
+    expect(summary(validateStep(draft, 'people'))).toEqual([
+      ['application_date', 'date'],
+      ['people-p1-given_name', 'required'],
+      ['people-p1-family_name', 'required'],
+      ['people-p1-birth_date', 'date'],
+      ['people-p1-citizenship_status', 'required'],
+      ['people-p1-disabled', 'required'],
+      ['applicant', 'required'],
+    ]);
+  });
+
+  it('refuses future dates and impossible years, and accepts today', () => {
+    expect(validateStep({ ...twoPeople(), application_date: today() }, 'people')).toEqual([]);
+    const codes = (application_date: string) =>
+      summary(validateStep({ ...twoPeople(), application_date }, 'people'));
+    expect(codes('2999-01-01')).toEqual([['application_date', 'futureDate']]);
+    expect(codes('0199-01-01')).toEqual([['application_date', 'year']]);
+  });
+
+  it('checks the kind of relationship before the people in it', () => {
+    expect(summary(validateStep(relate({ kind: '', a: '', b: '' }), 'relationships'))).toEqual([
+      ['relationships-r1-kind', 'required'],
+    ]);
+    expect(
+      summary(validateStep(relate({ kind: 'parent', a: '', b: '' }), 'relationships')),
+    ).toEqual([
+      ['relationships-r1-a', 'required'],
+      ['relationships-r1-b', 'required'],
+    ]);
+  });
+
+  it('refuses a relationship with oneself, and a second one for the same two people', () => {
+    const errors = validateStep(
+      relate(
+        { kind: 'parent', a: 'p1', b: 'p1' },
+        { kind: 'parent', a: 'p1', b: 'p2' },
+        { kind: 'parent', a: 'p2', b: 'p1' },
+      ),
+      'relationships',
+    );
+    expect(summary(errors)).toEqual([
+      ['relationships-r1-b', 'samePerson'],
+      ['relationships-r3-b', 'duplicatePair'],
+    ]);
+    expect(errors[1]).toMatchObject({
+      label: 'intake.roles.parent.b',
+      row: { section: 'relationships', number: 3 },
+    });
+  });
+
+  it('needs an answer, a group for each person, and more than one group', () => {
+    const living = (everyone: '' | 'no', groups: Record<string, string>) =>
+      summary(validateStep({ ...twoPeople(), living_together: { everyone, groups } }, 'living'));
+    expect(living('', {})).toEqual([['living_together', 'required']]);
+    expect(living('no', { p1: '1' })).toEqual([['living_together-p2', 'required']]);
+    expect(living('no', { p1: '1', p2: '1' })).toEqual([['living_together', 'sameGroup']]);
+    expect(living('no', { p1: '1', p2: '2' })).toEqual([]);
+  });
+
+  it('checks amounts', () => {
+    const draft: Draft = {
+      ...twoPeople(),
+      resources: [{ id: 'r1', type: 'cash', value: '12,50', owner: 'p1' }],
+    };
+    expect(summary(validateAll(draft))).toEqual([['resources-r1-value', 'amount']]);
+  });
+});
+
+describe('fromIssue', () => {
+  const draft = relate({ kind: 'parental_control', a: 'p1', b: 'p2' });
+  const at = (...loc: (string | number)[]) => fromIssue(draft, { loc, msg: 'Nope' });
+
+  it('finds the field by section, row and name', () => {
+    expect(at('body', 'people', 1, 'birth_date')).toEqual({
+      code: 'server',
+      detail: 'Nope',
+      step: 'people',
+      id: 'people-p2-birth_date',
+      label: 'intake.fields.people.birth_date',
+      row: { section: 'people', number: 2 },
+    });
+    expect(at('body', 'relationships', 0, 'a')).toMatchObject({
+      id: 'relationships-r1-a',
+      label: 'intake.roles.parental_control.a',
+    });
+    expect(at('body', 'applicant')).toMatchObject({ step: 'people', id: 'applicant' });
+    expect(at('body', 'living_together', 0)).toMatchObject({
+      step: 'living',
+      id: 'living_together',
+    });
+  });
+
+  it('falls back to the row, then to no field at all', () => {
+    expect(at('body', 'people', 0)).toMatchObject({ id: 'people-p1-given_name' });
+    expect(at('body', 'people', 0, 'ref')).toMatchObject({ id: 'people-p1-given_name' });
+    for (const loc of [['body'], ['body', 'people', 9, 'ref'], ['body', 'income']]) {
+      expect(at(...loc)).toMatchObject({ step: null, id: null, label: null, detail: 'Nope' });
+    }
+  });
+});
