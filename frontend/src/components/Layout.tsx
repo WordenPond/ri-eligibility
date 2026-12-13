@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 
 import { SUPPORTED_LANGUAGES } from '../i18n';
 import { AuthControls, AuthNotice } from './AuthControls';
@@ -15,9 +16,17 @@ export function Layout({ children }: { children: ReactNode }) {
         {t('app.skipToContent')}
       </a>
       <header className="border-b border-slate-200 bg-slate-50">
-        <div className="mx-auto flex max-w-5xl items-center justify-between p-4">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 p-4">
           <p className="text-lg font-semibold">{t('app.name')}</p>
-          <div className="flex items-center gap-4">
+          <nav aria-label={t('nav.label')} className="flex gap-4 text-sm">
+            <Link to="/" className="underline">
+              {t('nav.status')}
+            </Link>
+            <Link to="/snap/apply" className="underline">
+              {t('nav.apply')}
+            </Link>
+          </nav>
+          <div className="flex flex-wrap items-center gap-4">
             <AuthControls />
             <label className="flex items-center gap-2 text-sm">
               {t('app.language')}

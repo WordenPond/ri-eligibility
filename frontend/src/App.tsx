@@ -5,8 +5,11 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 
 import { AuthProvider } from './auth/AuthProvider';
 import { CALLBACK_PATH, createAuthManager, type AuthManager } from './auth/oidc';
+import { useAuth } from './auth/useAuth';
 import { Layout } from './components/Layout';
+import { IntakeProvider } from './intake/IntakeProvider';
 import { AccountPage } from './pages/AccountPage';
+import { SnapApplicationPage } from './pages/SnapApplicationPage';
 import { StatusPage } from './pages/StatusPage';
 
 function SigningIn() {
@@ -15,13 +18,18 @@ function SigningIn() {
 }
 
 export function AppRoutes() {
+  const { user } = useAuth();
   return (
     <Layout>
-      <Routes>
-        <Route path="/" element={<StatusPage />} />
-        <Route path="/account" element={<AccountPage />} />
-        <Route path={CALLBACK_PATH} element={<SigningIn />} />
-      </Routes>
+      {/* Keyed by user: signing out, or the idle lock, erases an application being entered. */}
+      <IntakeProvider key={user?.profile.sub}>
+        <Routes>
+          <Route path="/" element={<StatusPage />} />
+          <Route path="/account" element={<AccountPage />} />
+          <Route path="/snap/apply" element={<SnapApplicationPage />} />
+          <Route path={CALLBACK_PATH} element={<SigningIn />} />
+        </Routes>
+      </IntakeProvider>
     </Layout>
   );
 }
