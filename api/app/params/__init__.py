@@ -23,7 +23,8 @@ Each value applies from ``effective`` until the next value's ``effective`` (or i
 periods, a value of the wrong kind for the unit, and a file whose path does not match its id.
 
 ``provenance: llm-draft`` marks a value drafted by a language model. It cannot carry
-``approved_by`` and is refused at run time until a person reviews it (ADR 0006).
+``approved_by`` and is refused at run time until a person reviews it (ADR 0006). Only DEMO MODE
+uses it, with a label (docs/architecture/demo-mode.md).
 """
 
 import hashlib
@@ -379,6 +380,7 @@ class ParameterSet:
         for bucket in self._by_id.values():
             bucket.sort(key=lambda v: v.start)
         self.allow_drafts = allow_drafts
+        self.drafts_used: set[str] = set()  # every draft handed out, shown in a trace or not
 
     @classmethod
     def from_files(cls, files: Iterable[ParameterFile], *, allow_drafts: bool = False) -> Self:
@@ -398,10 +400,12 @@ class ParameterSet:
         match = next((v for v in bucket if v.applies_on(on)), None)
         if match is None:
             raise ParameterError(f"{parameter_id} has no value on {on.isoformat()}")
-        if match.provenance is Provenance.LLM_DRAFT and not self.allow_drafts:
-            raise UnreviewedParameterError(
-                f"{parameter_id} on {on.isoformat()} is an unreviewed llm-draft value"
-            )
+        if match.provenance is Provenance.LLM_DRAFT:
+            if not self.allow_drafts:
+                raise UnreviewedParameterError(
+                    f"{parameter_id} on {on.isoformat()} is an unreviewed llm-draft value"
+                )
+            self.drafts_used.add(parameter_id)
         return match
 
     def snapshot_hash(self) -> str:

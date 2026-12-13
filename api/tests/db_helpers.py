@@ -9,6 +9,8 @@ from app.services.facts import SyncResult
 
 # conftest's register_facts fixture: registers fact types as the owner, committed.
 RegisterFacts = Callable[[FactTypeRegistry], SyncResult]
+# conftest's demo_mode fixture: switches DEMO MODE on or off.
+DemoMode = Callable[[bool], None]
 
 
 def owner_url() -> str:

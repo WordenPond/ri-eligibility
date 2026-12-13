@@ -259,9 +259,7 @@ def test_every_text_is_used_in_a_sample() -> None:
         row = make()
         names = dict.fromkeys((p["id"] for p in row.input_snapshot["people"]), "A")
         SnapNotice(row, names, PARAMS, recording, EN).out(CONTACTS)
-    # These go with the minimum benefit. Its amount is being corrected (#119), so no sample has it.
-    minimum = {"calculation.minimum", "benefits.one_month"}
-    assert set(wording.texts) - texts.keys_read == minimum
+    assert set(wording.texts) - texts.keys_read == set()
     alone = {"SNAP-HH-RESIDENCE", "SNAP-HH-BOARDER", "SNAP-NO-BENEFIT"}  # one reason, no figures
     assert set(wording.reasons) - reasons.keys_read == alone
 

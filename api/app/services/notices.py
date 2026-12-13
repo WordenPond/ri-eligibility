@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -58,6 +58,12 @@ class NoticeService:
             )
         if row.outcome not in KINDS:
             raise NoNoticeError("not_decided", "The application is not decided yet")
+        settings = get_settings()
+        if row.demo and not settings.demo_mode:
+            raise NoNoticeError(
+                "parameters_not_reviewed",
+                "This was decided in DEMO MODE, with policy figures that nobody had reviewed",
+            )
         if self._changes_benefits(row):
             raise NoNoticeError(
                 "changes_benefits",
@@ -65,11 +71,10 @@ class NoticeService:
                 "the change. There is none yet.",
             )
         names = self._names(row)
-        settings = get_settings()
         written = SnapNotice(
             row,
             {str(n.person_id): _full(n) for n in names},
-            parameter_set(self.session, as_of=row.params_as_of),
+            parameter_set(self.session, as_of=row.params_as_of, allow_drafts=settings.demo_mode),
             in_force(SNAP_WORDING, decided_on(row)),
             language,
         )
@@ -94,13 +99,16 @@ class NoticeService:
         return Notice(out, names)
 
     def _changes_benefits(self, row: Determination) -> bool:
-        """Whether the application was approved before, for anything else than now."""
+        """Whether the application was approved before, for anything else than now. What was
+        decided in DEMO MODE was never real, so it doesn't count for a real decision, nor the
+        other way around."""
         approved = self.session.scalars(
             select(Determination)
             .where(
                 Determination.application_id == row.application_id,
                 Determination.rule_id == row.rule_id,
                 Determination.outcome == Outcome.PASS,
+                (func.cardinality(Determination.draft_parameters) > 0).is_(row.demo),
                 Determination.params_as_of < row.params_as_of,
             )
             .order_by(Determination.params_as_of)

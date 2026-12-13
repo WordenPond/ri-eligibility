@@ -60,6 +60,11 @@ class Settings(BaseSettings):
     # synthetic test data can never be loaded into a real deployment.
     allow_synthetic_identifiers: bool = False
 
+    # DEMO MODE (#136): decide with policy figures that no person has reviewed. Every decision and
+    # notice made with one is labeled, and none of them makes anyone eligible. See
+    # docs/architecture/demo-mode.md.
+    demo_mode: bool = False
+
     # OpenID Connect (see app.core.auth). The issuer must match tokens' ``iss`` exactly; the
     # JWKS URL may be an internal address for the same provider (e.g. inside Docker).
     oidc_issuer: str
@@ -95,6 +100,10 @@ class Settings(BaseSettings):
             raise ValueError("PII_ACTIVE_KEY_ID must name a key in PII_KEYS")
         if self.is_production and self.allow_synthetic_identifiers:
             raise ValueError("ALLOW_SYNTHETIC_IDENTIFIERS must be false in production")
+        if self.is_production and self.demo_mode:
+            raise ValueError(
+                "DEMO_MODE must be false in production: it decides with figures nobody has reviewed"
+            )
         for name in ("oidc_issuer", "oidc_jwks_url"):
             url = getattr(self, name)
             if not url.startswith(("https://", "http://")):

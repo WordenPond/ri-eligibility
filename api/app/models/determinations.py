@@ -2,7 +2,8 @@
 
 A determination records everything needed to reproduce it: the rule and version, the dates
 evaluated, the recorded time of the evidence read, the parameter snapshot, the rule set and
-release, the input snapshot, the outcome with reason codes, and the full explanation trace.
+release, the input snapshot, the outcome with reason codes, and the full explanation trace. It
+also lists the figures it used that nobody had reviewed, which only DEMO MODE allows (#136).
 Rows are insert-only (``rie_immutable_guard``), so whom and which application it is about are
 recorded with it.
 
@@ -49,6 +50,9 @@ class Determination(UUIDPrimaryKeyMixin, Base):
     evidence_as_of: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     params_as_of: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     param_snapshot_hash: Mapped[str] = mapped_column(String(64))
+    draft_parameters: Mapped[list[str]] = mapped_column(
+        ARRAY(String(120)), default=list, server_default=text("'{}'")
+    )
     release_ref: Mapped[str | None] = mapped_column(String(64))
     ruleset_fingerprint: Mapped[str] = mapped_column(String(64))
     input_type: Mapped[str] = mapped_column(String(200))
@@ -60,6 +64,11 @@ class Determination(UUIDPrimaryKeyMixin, Base):
     trace_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     created_by: Mapped[str] = mapped_column(String(200))  # actor id, never a name
+
+    @property
+    def demo(self) -> bool:
+        """Made in DEMO MODE, with a figure that nobody had reviewed. Never a real decision."""
+        return bool(self.draft_parameters)
 
 
 class EligibilitySegment(UUIDPrimaryKeyMixin, Base):

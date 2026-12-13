@@ -40,7 +40,8 @@ PROGRAM_NAMES = {
 NOTICE = (
     "This manual is generated from the ri-eligibility open-source project. It is independent "
     "and is not an official publication of the State of Rhode Island, CMS or FNS. Figures marked "
-    "<strong>draft</strong> have not yet been reviewed by a person against their source."
+    "<strong>DEMO MODE</strong> are drafts that no person has checked against their source yet. "
+    "They are for demonstrations only, and no real decision may use them."
 )
 STYLE = """
 body{font-family:system-ui,sans-serif;max-width:72rem;margin:0 auto;padding:1rem 1.5rem;
@@ -54,6 +55,8 @@ th,td{border:1px solid #9a9a9a;padding:.3rem .6rem;text-align:left;vertical-alig
 thead th{background:#eef2f6}
 td.num{text-align:right}
 .draft{background:#fde2e1;color:#7a1a14;padding:0 .4rem;border-radius:.25rem;font-size:.85rem}
+.demo{background:#4c1d95;color:#fff;font-weight:700;padding:0 .4rem;border-radius:.25rem;
+font-size:.85rem;white-space:nowrap}
 .reviewed{background:#e3f4e1;color:#1d5a17;padding:0 .4rem;border-radius:.25rem;font-size:.85rem}
 code{font-size:.9em}
 footer{margin-top:3rem;font-size:.85rem;color:#4a4a4a}
@@ -112,7 +115,8 @@ def _period(start: date, end: date | None) -> tuple[str, str]:
 
 def _status(value: ParameterValue | GoldenCase) -> str:
     if value.provenance is Provenance.LLM_DRAFT:
-        return '<span class="draft">draft</span>'
+        demo = '<span class="demo">DEMO MODE</span> ' if isinstance(value, ParameterValue) else ""
+        return f'{demo}<span class="draft">draft, not reviewed</span>'
     return f'<span class="reviewed">reviewed</span> by {escape(value.approved_by or "")}'
 
 
@@ -256,7 +260,8 @@ def render_site(
     )
     pages["parameters/index.html"] = _page(
         "Figures",
-        f"<p>{len(files)} figures with {total} dated values; {drafts} values are drafts.</p>"
+        f"<p>{len(files)} figures with {total} dated values. {drafts} of the values are drafts "
+        'that no person has reviewed, marked <span class="demo">DEMO MODE</span>.</p>'
         f"<ul>{listing}</ul>",
         1,
         release_ref,

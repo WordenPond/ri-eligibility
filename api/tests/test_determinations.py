@@ -3,6 +3,7 @@
 Toy rules in a private registry; real program rules arrive with their phases.
 """
 
+import json
 import uuid
 from collections.abc import Callable, Iterable
 from datetime import UTC, date, datetime
@@ -21,7 +22,14 @@ from app.models.application import Application, ApplicationStatus
 from app.models.audit import AuditEvent
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.person import Person
-from app.params import Citation, ParameterError, ParameterValue, Provenance, Unit
+from app.params import (
+    Citation,
+    ParameterError,
+    ParameterValue,
+    Provenance,
+    Unit,
+    UnreviewedParameterError,
+)
 from app.routes import determinations as determinations_route
 from app.rules import (
     Criterion,
@@ -43,6 +51,8 @@ from app.services.determinations import (
 )
 from app.services.parameters import load_parameters
 from tests.auth_helpers import bearer as _bearer
+from tests.db_helpers import DemoMode
+from tests.figures import as_draft
 
 pytestmark = pytest.mark.db
 
@@ -191,6 +201,82 @@ def test_a_determination_stores_everything_needed_to_reproduce_it(
     assert {(e.action, tuple(e.subject_person_ids), tuple(e.data_classes)) for e in created} == {
         (AuditAction.CREATE, (person,), ("pii", "phi"))
     }
+
+
+@pytest.fixture
+def unreviewed(
+    setup: tuple[DeterminationService, uuid.UUID], owner_session: Session
+) -> tuple[DeterminationService, uuid.UUID]:
+    load_parameters(owner_session, [as_draft(_limit("1000"))])
+    owner_session.commit()
+    return setup
+
+
+def test_only_demo_mode_decides_with_a_figure_nobody_has_reviewed(
+    unreviewed: tuple[DeterminationService, uuid.UUID], demo_mode: DemoMode
+) -> None:
+    service, person = unreviewed
+    demo_mode(False)
+    with pytest.raises(UnreviewedParameterError):
+        _determine(service, person)
+    service.session.rollback()
+    demo_mode(True)
+    row = _determine(service, person)
+    assert (row.outcome, row.demo) == (Outcome.PASS, True)
+    assert row.draft_parameters == ["toy.income_limit"]
+    assert row.trace["parameters"][0]["provenance"] == "llm-draft"
+
+    # It stays what it is, also for a system that no longer runs in DEMO MODE.
+    demo_mode(False)
+    service.session.expire_all()
+    assert service.get(row.id).demo
+    assert service.replay(row.id).identical
+    with pytest.raises(DeterminationError, match="made in DEMO MODE grants no eligibility"):
+        service.grant(row, JAN)
+    assert _periods(service, person) == []
+
+
+def test_demo_mode_changes_nothing_about_a_decision_with_reviewed_figures(
+    setup: tuple[DeterminationService, uuid.UUID], demo_mode: DemoMode
+) -> None:
+    service, person = setup
+    row = _determine(service, person)
+    assert (row.demo, row.draft_parameters) == (False, [])
+    service.grant(row, JAN, JUL)
+    service.session.commit()
+    assert _periods(service, person) == [(JAN, JUL, row.id)]
+
+
+def test_a_draft_that_the_explanation_does_not_show_still_counts(
+    unreviewed: tuple[DeterminationService, uuid.UUID], demo_mode: DemoMode
+) -> None:
+    """A rule can use the result of another one without showing its steps."""
+    service, person = unreviewed
+    hidden = _registry()
+
+    @rule(
+        id="toy.summary",
+        version=1,
+        program=Program.SNAP,
+        citation=CITE,
+        effective=date(2020, 1, 1),
+        relevant_date=RelevantDate.BENEFIT_MONTH,
+        registry=hidden,
+    )
+    def summary(ctx: RuleContext, a: Applicant) -> Criterion:
+        """Only says how it ended"""
+        (inner,) = hidden.versions("toy.eligibility")
+        return Criterion("Income is low enough", ctx.apply(inner, a).outcome)
+
+    row = DeterminationService(service.session, hidden).determine(
+        summary,
+        Applicant(monthly_income=Decimal(900)),
+        person_id=person,
+        dates=DATES,
+        evidence_as_of=NOW,
+    )
+    assert "toy.income_limit" not in json.dumps(row.trace)
+    assert row.draft_parameters == ["toy.income_limit"]
 
 
 def test_determinations_are_immutable(

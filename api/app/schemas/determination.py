@@ -38,6 +38,8 @@ class DeterminationOut(BaseModel):
     rule_version: int
     dates: dict[str, date | None]
     created_at: datetime
+    demo: bool  # made in DEMO MODE: not a real decision, and it makes nobody eligible
+    draft_parameters: list[str]  # the figures it used that nobody had reviewed
     outcome: Outcome
     reason_codes: list[str]
     values: dict[str, Any]  # what the rule concluded, by name; amounts are decimal strings
@@ -56,6 +58,8 @@ class DeterminationOut(BaseModel):
             rule_version=row.rule_version,
             dates=row.dates,
             created_at=row.created_at,
+            demo=row.demo,
+            draft_parameters=row.draft_parameters,
             outcome=row.outcome,
             reason_codes=row.reason_codes,
             facts_needed=values.pop("facts_needed", []),

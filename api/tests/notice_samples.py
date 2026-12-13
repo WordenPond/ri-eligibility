@@ -11,13 +11,14 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from app.golden import repository_parameters
 from app.models.determinations import Determination
 from app.notices import Language, in_force, versions
 from app.notices.snap import Contacts, SnapNotice, decided_on
+from app.params import ParameterSet
 from app.rules import EvaluationDates, Evaluator
 from app.rules.programs.snap.eligibility import SnapEligibilityFacts, snap_eligibility
 from app.schemas.notice import NoticeOut
+from tests.figures import draft_figures, reviewed_figures
 from tests.test_snap_eligibility import (
     OUT_OF_MONTHS,
     RESIDENT,
@@ -33,7 +34,7 @@ from tests.test_snap_eligibility import (
 )
 
 FOLDER = Path(__file__).resolve().parent / "fixtures/notices"
-PARAMS = repository_parameters()
+PARAMS = ParameterSet(reviewed_figures())
 WORDING = versions("snap")
 CONTACTS = Contacts("401-555-0100", "Example Legal Aid (fictional)", "401-555-0101")
 
@@ -44,11 +45,13 @@ def bill(type: str, amount: object, number: int, **kw: Any) -> Raw:
     return _rent(amount, type=type, fact_id=fact_id) | {"for_person": "ana"} | kw
 
 
-def decided(facts: Raw, applied: date, at: datetime) -> Determination:
+def decided(
+    facts: Raw, applied: date, at: datetime, params: ParameterSet = PARAMS
+) -> Determination:
     """The determination of these facts, made ``at`` this moment (and never stored)."""
     dates = EvaluationDates(application_date=applied, benefit_month=applied.replace(day=1))
     subject = SnapEligibilityFacts.model_validate(facts)
-    trace = Evaluator(PARAMS, dates).evaluate(snap_eligibility, subject)
+    trace = Evaluator(params, dates).evaluate(snap_eligibility, subject)
     return Determination(
         id=uuid.UUID(int=1),
         application_id=uuid.UUID(int=2),
@@ -60,6 +63,7 @@ def decided(facts: Raw, applied: date, at: datetime) -> Determination:
         outcome=trace.outcome,
         reason_codes=trace.reason_codes(),
         trace=trace.to_dict(),
+        draft_parameters=sorted(params.drafts_used),
         created_at=at,
     )
 
@@ -155,7 +159,19 @@ def _nobody_can_take_part() -> Determination:
     return decided(facts, date(2026, 12, 1), datetime(2026, 12, 9, 15, tzinfo=UTC))
 
 
+def _minimum_in_demo_mode() -> Determination:
+    """Someone alone, who applied on the 1st and gets the minimum benefit. Decided in DEMO MODE."""
+    facts = _case(
+        _person("ruth", birth_date="1950-01-15"),
+        income=[_income("ruth", "social_security", 1500)],
+        energy_assistance={"received": False} | VERIFIED,
+    )
+    drafts = ParameterSet(draft_figures(), allow_drafts=True)
+    return decided(facts, date(2026, 12, 1), datetime(2026, 12, 9, 15, tzinfo=UTC), drafts)
+
+
 SAMPLES = {
+    "approval-demo-mode": _minimum_in_demo_mode,
     "approval-family": _family_approved,
     "approval-older-couple": _couple_approved,
     "denial-family": _family_denied,
