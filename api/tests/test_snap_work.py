@@ -125,6 +125,21 @@ def test_the_extension_is_three_months_once() -> None:
     assert _limit(countable_months=USED, extension_months=["2026-11-01"]).outcome is Outcome.FAIL
 
 
+@pytest.mark.parametrize(
+    ("month", "outcome"),
+    [(2, Outcome.PASS), (4, Outcome.PASS), (5, Outcome.FAIL)],
+)
+def test_the_extension_months_are_consecutive(month: int, outcome: Outcome) -> None:
+    # 7 CFR 273.24(e): February to April, whether or not March was used.
+    trace = _limit(
+        EvaluationDates(benefit_month=date(2027, month, 1)),
+        countable_months=USED,
+        lost_regaining_work=True,
+        extension_months=["2027-02-01"] if month > 2 else [],
+    )
+    assert trace.outcome is outcome
+
+
 def test_unknown_age_leaves_the_limit_undecided() -> None:
     trace = _limit(age=None, countable_months=USED)
     assert trace.outcome is Outcome.UNKNOWN

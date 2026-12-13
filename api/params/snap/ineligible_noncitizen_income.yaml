@@ -7,7 +7,7 @@ values:
   - effective: 2026-10-25
     value: prorate
     citation:
-      source: "218-RICR-20-00-1 section 1.5.2, version effective 10/25/2026 (Income from Excluded Household Members: the earned income of an ineligible alien is counted less the pro rata share for the individual); 7 CFR 273.11(c)(3)"
+      source: "218-RICR-20-00-1 sections 1.5.2, 1.5.6(A)(1)(a), version effective 10/25/2026 (Income from Excluded Household Members: the earned income of an ineligible alien is counted less the pro rata share for the individual); 7 CFR 273.11(c)(3)"
       url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
     provenance: llm-draft
     change_ref: "#32"

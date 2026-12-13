@@ -2,7 +2,7 @@
 rule: snap.student
 x-shared:
   dates: &dates {benefit_month: 2026-11-01}
-  cfr: &cfr {kind: regulation, reference: "7 CFR 273.5(a), (b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-B/section-273.5"}
+  cfr: &cfr {kind: regulation, reference: "7 CFR 273.5(a), (b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.5"}
 cases:
   - name: Someone not enrolled in higher education is not affected
     dates: *dates
