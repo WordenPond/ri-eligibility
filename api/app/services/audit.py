@@ -39,16 +39,19 @@ class ChainProblem:
 
 
 def subjects_of(row: Base) -> list[uuid.UUID]:
-    """The people a row is about: its ``*person_id`` columns (a person row is about itself)."""
+    """The people a row is about: its ``*person_id`` and ``*person_ids`` columns (a person row
+    is about itself)."""
     found: list[uuid.UUID] = []
     if row.__tablename__ == "person":
         found.append(row.id)  # type: ignore[attr-defined]
     for column in row.__table__.columns:
-        if column.name.endswith("person_id") and column.name not in NOT_A_SUBJECT:
+        if column.name.endswith("person_ids"):
+            found += getattr(row, column.key)
+        elif column.name.endswith("person_id") and column.name not in NOT_A_SUBJECT:
             value = getattr(row, column.key)
-            if value is not None and value not in found:
+            if value is not None:
                 found.append(value)
-    return found
+    return list(dict.fromkeys(found))
 
 
 def classes_of(session: Session, row: Base) -> list[str]:

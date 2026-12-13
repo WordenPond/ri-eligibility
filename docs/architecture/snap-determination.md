@@ -1,0 +1,279 @@
+# Deciding a SNAP application
+
+Issue #113. Code: `api/app/services/snap_determinations.py` (reads the evidence),
+`api/app/rules/programs/snap/eligibility.py` and `reported.py` (the rules),
+`api/app/routes/snap_applications.py`, `api/app/schemas/determination.py`, migration `0014`.
+Tests: `api/tests/test_snap_determinations.py`, `test_snap_eligibility.py`,
+`test_snap_reported.py` and `api/golden/snap/`.
+
+A worker asks for a decision on an application. The service reads the evidence, runs the rule
+`snap.eligibility` ([snap.md](snap.md)) and records the result
+([determinations.md](determinations.md)). Once more facts are known the worker asks again: each
+request records a new determination, and none is ever changed.
+
+**A pass is not yet a full certification decision.** No rule here checks, or asks about:
+- State residency (7 CFR 273.3, RICR §1.4.1);
+- the applicant's identity (273.2(f)(1)(vii), RICR §1.6.7(A));
+- the interview (273.2(e), RICR §1.3.4);
+- members on strike (273.1(e), RICR §1.4.4);
+- the income and resources of a permanent resident's sponsor (273.4(c), RICR §1.5.8);
+- benefits cut by a sanction in another program, such as RI Works (273.11(j), RICR §1.5.9);
+- resources given away in the three months before applying (273.8(h), RICR §1.5.5(O)).
+
+Nor are all the special cases of income, expenses and resources covered. See
+[Not covered yet](#not-covered-yet).
+
+## Endpoints
+
+| Endpoint | Permission | Returns |
+|---|---|---|
+| `POST /v1/snap/applications/{application_id}/determine` | `determination:create` | `201` and the determination |
+| `GET /v1/determinations/{determination_id}` | `determination:read` | The same, as recorded |
+
+Only eligibility workers and supervisors hold these permissions. An unknown id is a 404.
+
+`determine` takes an optional body, `{"leave_out_unverified": true}`. See
+[Deciding without what is not verified](#deciding-without-what-is-not-verified).
+
+`determine` answers **409 when nothing can be decided**, and then nothing is recorded. The error
+has the shape of a validation error: `{"detail": [{"type", "loc", "msg"}]}`.
+
+| `type` | Meaning |
+|---|---|
+| `parameters_not_reviewed` | A figure the decision needs is an `llm-draft` no person has approved. **This is the answer everywhere but in the tests today,** because every SNAP figure is a draft (see [parameters.md](parameters.md)) |
+| `rules_not_in_force` | There are no SNAP rules here for the month of application. They start with November 2026 |
+| `person_merged` | The record of someone on the application was merged into another |
+| `already_being_decided` | Another request is deciding it right now. Try again |
+
+### The response
+
+```json
+{
+  "determination_id": "…", "application_id": "…", "created_at": "…",
+  "program": "snap", "rule_id": "snap.eligibility", "rule_version": 1,
+  "dates": {"application_date": "2026-11-04", "benefit_month": "2026-11-01", "…": null},
+  "outcome": "pass",
+  "reason_codes": [],
+  "values": {"monthly_allotment": "668", "certification_end": "2027-10-31", "…": "…"},
+  "facts_needed": [],
+  "facts_to_verify": [],
+  "trace": {"…": "the explanation tree, see rules.md"}
+}
+```
+
+| `outcome` | Meaning |
+|---|---|
+| `pass` | Eligible. Each member who can take part has an eligibility segment from the application date through `certification_end` |
+| `fail` | Denied, for `reason_codes` |
+| `unknown` | `facts_needed` lists what nobody has answered. `monthly_allotment` and the figures behind it are not given, because they could turn out wrong |
+| `pending_verification` | Everything is answered, but `facts_to_verify` has to be verified. `monthly_allotment` is what the household would get then, with anything contradicted settled in its favor. If it isn't given, what was reported is over a limit. Nobody is eligible yet |
+
+**`values`** holds what the rule concluded. Amounts are strings, and dates are `YYYY-MM-DD`.
+
+| Value | When | Meaning |
+|---|---|---|
+| `household` | Once known | Everyone who buys and prepares food together, by person id |
+| `expedited`, `benefits_due_by` | Once known, unless denied | Expedited service, from what was reported |
+| `member_roles` | Not `unknown` | Each one's part: `member` takes part; the income of `excluded_full` counts in full, and of `excluded_prorate` less a share; `nonmember` is a student who doesn't count |
+| `ineligible_members` | Not `unknown` | Who can't take part, with the reason codes |
+| `snap_household_size`, `gross_income`, `net_income` | Not `unknown`, once worked out | The eligible members only; monthly amounts |
+| `monthly_allotment`, `initial_month_allotment`, `issued_with_next_month` | Eligible, also provisionally | The benefit, and the prorated first month |
+| `certification_type`, `certification_months`, `certification_start`, `certification_end` | The same | The period; `certification_end` is its last day |
+| `reporting`, `interim_report_month`, `report_income_over` | The same | What the household has to report |
+| `members_until` | The same | The last day for members who can take part for a limited time only. Someone with good cause for having no Social Security number yet gets the month of application and one more (273.6(d)). Their eligibility ends then, so decide the household again before that day |
+| `monthly_allotment_without_unverified` | `unknown` or `pending_verification` | What the household would get without the facts that aren't verified. Not given when it would get nothing, or when something else is still open |
+| `monthly_allotment_if_verified` | `leave_out_unverified` was sent and made a difference | What it would get once they are verified |
+
+**Reason codes.** `reason_codes` says why the household was denied: `SNAP-GROSS-OVER`,
+`SNAP-NET-OVER`, `SNAP-RESOURCES-OVER`, `SNAP-NO-BENEFIT`, `SNAP-HH-RESIDENCE`,
+`SNAP-HH-BOARDER` or `SNAP-HH-NO-ELIGIBLE-MEMBER`. `ineligible_members` says why a person can't
+take part, whatever the outcome: `SNAP-DISQ-IPV`, `SNAP-DISQ-WORK`, `SNAP-DISQ-FLEEING`,
+`SNAP-DISQ-FELONY`, `SNAP-SSN-REFUSED`, `SNAP-STATUS-INELIGIBLE`, `SNAP-LPR-NO-CONDITION`,
+`SNAP-ABAWD-TIME-LIMIT`, `SNAP-STUDENT-INELIGIBLE` or, when the household was decided without
+them, `SNAP-NOT-VERIFIED`.
+
+## Deciding without what is not verified
+
+Some facts only add to what a household gets. They have to be verified before they count, but they
+needn't hold up the rest:
+
+| Not verified yet | What the household can be decided without |
+|---|---|
+| A medical, child support, heating or cooling bill, or energy assistance | The deduction (273.2(f)(3)(ii), RICR §1.5.7(C)(4)(a)) |
+| A disability benefit | Being treated as a household with a disabled member |
+| A noncitizen's status, the conditions for permanent residents, or the hours of work or unfitness that lift the time limit | That member. Their income counts like that of others who can't take part (273.2(f)(1)(ii), RICR §1.4.2(D)(6)(b)) |
+
+**Income and resources are never left out.** They have to be verified first.
+
+The household is assessed on everything it reported, and again only on what is verified. What
+happens next depends on the two results:
+
+1. **They come to the same benefit.** The household is decided, and nothing is left to verify.
+2. **They differ.** The result waits, as `pending_verification`, and gives both amounts. The
+   worker tells the household that it can be decided without the fact.
+3. **The household chose that, or its 30 days are over.** The worker sends
+   `leave_out_unverified: true`. The household is decided on what is verified, and
+   `facts_to_verify` still lists the rest.
+4. **It would get nothing that way.** The application keeps waiting, whatever was sent.
+
+**Nothing is left out while a question is open** that could make the proof unnecessary. Say that Ben
+reported being unfit for work, which isn't verified, and nobody has asked in which months he used
+the three-month time limit. With a month left, he can take part anyway. So `leave_out_unverified`
+gives `unknown` first, with `countable_months_used` in `facts_needed`, and before that no
+`monthly_allotment_without_unverified` is given. In the same way, a finding of disability is left
+out only once `disability_benefit` is answered: another benefit could show the disability.
+
+The choice is stored in the determination's input, so it can be explained and replayed. It leaves
+out everything that isn't verified at once, so ask for the proof first. Proof that comes later is a
+change: verify the fact and decide again.
+
+Nothing here counts the days. `leave_out_unverified` is for a worker to send, and no application is
+denied because proof never came (273.2(h)).
+
+## Facts still needed
+
+`facts_needed` and `facts_to_verify` are lists of `{fact, person, fact_id}`.
+- **`fact`** is one of the names in `api/app/rules/programs/snap/facts.py`. The list is closed, and
+  a test checks that nothing else is reported.
+- **`person`** is null for a fact about the household, or about something that can have several
+  owners.
+- **`fact_id`** is the evidence to verify or complete. It is null when nothing is on record.
+
+**A missing answer is never a "no".** It also never falls back on a default of the rule. Only
+facts that could change the result are asked for, so they can come in rounds. Who is in the
+household and each member's birth date come first, and the rest after that. An answer can raise
+another question: someone in college is asked about work-study, for example. Nothing more is asked
+about someone who is already known not to be able to take part.
+
+**What has to be verified,** and only where it counts: income, resources and the facts in the table
+above. Anything else is verified only if another source contradicts it.
+
+### Where each one is recorded
+
+No endpoint records these yet. They go through the evidence services, with a date valid on the
+application date, or the determination won't see them. To verify a fact, `correct` it with a
+verified provenance.
+
+| Fact | Recorded as |
+|---|---|
+| `birth_date` | The person's demographics |
+| `living_arrangement` | A stay in a facility or, without one, the home residence's `living_arrangement`. `snap_living_situation.place` outweighs both. Use it for a kind of place that may or may not be an institution |
+| `homeless` | The applicant's home residence, as its `living_arrangement`: `homeless` (also for up to 90 days in someone else's home, 7 CFR 271.2) or `shelter`. Asked when no home residence is on record and the shelter costs are lower than the estimate for homeless households |
+| `arrangement`, `pays_reasonable_board` | `snap_living_situation` |
+| `disqualifications` | `snap_disqualification`; an empty list means checked and not disqualified |
+| `ssn` | The number, as an encrypted identifier; or `ssn_status` |
+| `immigration_status`, `work_quarters` | `immigration_status` |
+| `qualified_since` | The grant date on `immigration_status`, or `immigration_history` |
+| `earlier_statuses`, `exempt_groups`, `military_connection`, `lawfully_residing_on_august_22_1996` | `immigration_history` |
+| `disability_benefit`, `reported_disabled` | `disability_benefit`; `none` means asked and receives none. Asked of someone who reported a disability or a doctor's statement, or whose finding is about to be left out. Someone from 18 to 59 with Social Security, veterans' benefits or a pension is asked too, since it can be paid for a disability |
+| `disability_finding`, `receives_ssi` | The `disability` or SSI `income` row, verified |
+| `enrolled_half_time`, `in_school_half_time`, `in_school_or_training_half_time`, `work_study`, `on_the_job_training`, `training_program_placement`, `adequate_child_care` | `student_status` (version 2) |
+| `weekly_work_hours`, `hours_per_week` | Hours on the income or its job, or `snap_work_status.weekly_hours`. To verify them, verify the row they are on |
+| `unfit`, `pregnant`, `indian`, `waived_area`, `workfare`, `unpaid_work_hours`, `work_program_hours`, `complying_with_tanf_work`, `cares_for_incapacitated`, `unemployment_compensation`, `treatment_program`, `countable_months_used`, `worked_80_hours_in_30_days`, `lost_regaining_work` | `snap_work_status`. `pregnancy` counts too. Lost work comes with `extension_months`, an empty list for none |
+| `receives_tanf` | `ri_works_coverage`, for each person. The grant itself is an income of the person it is paid to, which doesn't say whom it covers |
+| `tanf_funded_service`, `migrant_or_seasonal_farmworker`, `destitute_migrant`, `average_expenses` | `snap_household`, about the applicant |
+| `energy_assistance_received` | `energy_assistance`, about the applicant |
+| `heating_or_cooling_billed` | `heating_or_cooling`, about the applicant. Asked when there is an electric bill and no heating bill |
+| `income`, `expense`, `resource`, `resource_ownership` | The row itself, verified |
+| `business_expenses` | The income row |
+| `weekly_earnings`, `monthly_amount`, `utility_kind`, `medical_expense_is_for` | Correct the row: a monthly amount, the kind of bill, whose bill it is |
+| `resource_use` | Nowhere yet. See the limits below |
+
+**Sensitive places and programs are never named.** `exempt_facility` covers treatment centers,
+shelters and group homes, and `other_exemption` covers treatment programs, without saying which.
+When someone is staying in such a place, the determination asks about it without naming the kind.
+
+## What is read
+
+- **Facts true on the application date, as known now.** "Now" is when the transaction began, and it
+  is stored as `evidence_as_of`. A change that starts later is for a later determination.
+- **The latest answer counts** when the same registered fact was recorded more than once. Every
+  disability benefit counts.
+- **Answers recorded together are verified together.** Verifying a `snap_work_status` row verifies
+  every answer in it.
+- **Placeholders are not answers.** A `military_connection` of `false` reaches the rule as
+  unknown (see [snap-application.md](snap-application.md)). Two placeholders about resources do
+  count as they stand: nothing owed, and full access. So **whoever verifies a resource has to
+  confirm what is owed on it and whether the owner can get at it**.
+- **People are called by their person id,** in the input and the trace alike. No name, Social
+  Security number or client `ref` is copied, only whether a number is on record.
+- **Federal tax information is never read** (#88).
+- **One decision at a time.** A second request for the same application is refused instead of
+  waiting, because recorded time is when a transaction began.
+
+**Audit.** The determination is recorded as about everyone on the application, with the classes
+`pii` and `phi`. Both endpoints record a disclosure. `determine` does so before its commit, so
+nothing is saved if that fails. The log has only the application and determination ids.
+
+## Interpretations to confirm
+
+The sources leave these open, or the rules go a step beyond their words. A policy reviewer should
+confirm each one.
+
+| Question | What the rules do | Sources |
+|---|---|---|
+| Do resources need proof before certification? | Yes, every resource that counts | RICR §1.5.5(C)(1) names documents as the primary source. 273.2(f)(2) asks for proof only of what is questionable |
+| Whose disqualification records are checked? | Every household member's, children included | 273.16(i)(4)(i). States may exempt minors |
+| When several reasons bar a person, which one decides how their income counts? | The first known, in the order disqualified, immigration status, SSN, time limit, student. The others aren't asked about | 273.11(c) and (d) say how each counts, not which comes first |
+| How is the income of several ineligible members shared? | Divided among everyone, and the shares of **all** of them are left out | 273.11(c)(2)(ii), RICR §1.5.6(A)(1)(a). Wisconsin and Santa Clara County publish [worked](https://www.emhandbooks.wisconsin.gov/fsh/policy_files/4/47/4.7.5.htm) [examples](https://stgenssa.sccgov.org/debs/program_handbooks/calfresh/assets/CalFresh/ExcludedNHMembers/Examples.htm) |
+| May excluding a member raise the allotment? | **Not applied.** RICR says no household's may be increased this way | RICR §1.5.6(A)(1)(c), for any excluded member. 273.11(c)(1)(ii)(D) has it only for those whose income counts in full |
+| Which disqualifications keep the household from being categorically eligible? | Any member's, but over a work requirement only the head of household's | 273.2(j)(2)(vii)(A), (C), (D). RICR §1.5.1(G) leaves out fleeing felons and felons not complying with their sentence |
+| Does the net income test apply to a household with a TANF-funded service? | Yes. #119 ends it for one or two people and leaves it open for three or more (C10 in its checklist) | RICR §1.15(A)(6) and (E)(1) compare net income with the limit. §1.5.1(A)(7)(b) pays whatever the benefit calculation gives. 273.9(a), 273.2(j)(2)(xi)(B) and [FNS Handbook 310](https://snapqcs.fns.usda.gov/Welcome/Doc/FNS310Handbook.pdf) §1061.3 say that no categorically eligible household has to meet it |
+| Who is the head of household? | The applicant | RICR §1.2.7 and 273.1(d) let a family choose a parent, or else name the main earner. Here it matters only for the row above |
+| Does Rhode Island have areas where the time limit is waived? | Asked for each person it matters to | No source found |
+| Where does another household member live when nobody has said? | With the applicant. Someone recorded in an institution is in nobody's household, and their income doesn't count | 273.1(b)(7)(vi), 273.11(d)(1), RICR §1.2.8(A) |
+| What can be left out until it is verified? | The facts in [the table above](#deciding-without-what-is-not-verified), all at once | 273.2(f)(3)(ii) and RICR §1.5.7(C)(4)(a) speak of one expense, RICR §1.4.2(D)(6)(b) of a noncitizen. The rules treat a disability and the time limit alike |
+| What stays of a disqualified elderly or disabled member's deductions? | Their medical costs, shelter costs above the cap, and the utility allowance that energy assistance brings. The income and resource limits go by who can take part | 273.11(c)(1)(i) and RICR §1.5.6(A)(1)(b)(1)(AA) say that the deductions continue. Neither names the cap |
+| When does an ineligible member have "no income of their own"? | When all they have is the family's RI Works grant, or income that doesn't count. Then neither the grant nor the bills they pay are divided | RICR §1.5.6(A)(1)(a)(2)(BB), (3)(EE) |
+| Do a child's earnings count if the child is in school less than half time? | Yes | RICR §1.5.3(A)(14) asks for half time. 273.9(c)(7) doesn't, and covers GED classes |
+| Must the hours behind other work exemptions be verified? | No, only those that lift the time limit. Pay has to be verified in any case | 273.2(f)(1)(xiv)(A) |
+| Do hours of unpaid work, or work for goods or services, count toward the 20 a week? | Yes, once verified, for the time limit only. Students and work registration go by paid work | 273.24(a)(2)(ii), (iii), RICR §1.11.9(D). The State sets the standard for verifying unpaid work; none was found |
+| Which costs bring a homeless household the shelter estimate? | Any shelter cost, so utilities or a telephone are enough | RICR §1.5.7(A)(6)(e)(1)(AA)(i), (DD) |
+| Who is responsible for the care of a child? | Their parents in the household or, without one, an adult with parental control, as far as the relationships on record say | 273.5(b)(8) to (10), 273.7(b)(1)(iv) |
+
+## Limits
+
+- **After a pass:** a later determination that fails, or in which a member can no longer take part,
+  does not end eligibility granted before. That needs a notice of adverse action (273.13).
+- **Expedited service** is only screened. Benefits before verification (273.2(i)(4)) aren't
+  implemented, so an expedited household still waits for `facts_to_verify`.
+- **Resources that depend on their use** (other property, trusts, annuities, an extra vehicle) can't
+  be described yet. They keep the result `unknown` when they could put the household over the
+  limit, unless it has been authorized a TANF-funded service.
+- **Good cause for having no Social Security number** can't be extended by showing it again, as RICR
+  §1.4.12(C)(5) allows.
+- **Rental income** always asks for `business_expenses`, because the database keeps those for
+  self-employment only.
+- **Farm losses** are not offset against other income, and General Public Assistance is not an
+  income kind of its own.
+- **Replay** notices a changed rule, but not a changed helper function the rules call. The trace
+  is still compared in full.
+
+### Not covered yet
+
+The rules decide as if these provisions did not exist. Until they are covered, a worker has to
+see to them, often by recording the right monthly amount.
+
+| Area | Provision |
+|---|---|
+| Household | Someone 60 or older who can't prepare meals can be a household of their own (273.1(b)(2), RICR §1.2.3) |
+| Household | People applying from an institution before their release (273.11(i), RICR §1.2.9, §1.4.10) |
+| Members | A newborn's number can wait up to six months (273.6(b)(4)) |
+| Members | The extension after losing qualifying work is given once in three years, even across two clocks (273.24(e), RICR §1.11.9(G)(2)(a)) |
+| Assistance | SSI that is suspended or being recouped still counts as receiving it (RICR §1.5.1(A)(4)). For RI Works, record `ri_works_coverage`: without a grant on record nobody is asked |
+| Assistance | With RI Works or SSI pending, a denial waits until day 30 (273.2(j)(1)(iv), RICR §1.5.1(I)(1)(a)) |
+| Assistance | In a household with a TANF-funded service, what a member disqualified over a work requirement owns still counts (RICR §1.5.1(J)(1)(d)(1)) |
+| Income | Changes expected during the period, and income starting or stopping mid-month (273.10(a)(3), (c)(1), RICR §1.6.8(C)(1), §1.15.1(B)) |
+| Income | Contract or school-year pay spread over 12 months (273.10(c)(3)(ii), RICR §1.4.6) |
+| Income | A destitute farmworker household's first month (273.10(e)(3)(iv), RICR §1.3.9(H)(4)(a)), and full benefits for one certified within the past month (RICR §1.15.1(A)(1)(c)(3)) |
+| Income | Earnings of a student who turns 18 (273.10(e)(2)(i)(E)) |
+| Income | Gains from selling business equipment (273.9(b)(1)(ii), RICR §1.5.4(B)(2)), and rent as earned income for a member managing the property 20 hours a week (RICR §1.5.4(A)(1)) |
+| Income | Payments from boarders, roomers and ineligible students (RICR §1.2.6(A)(2)(a), §1.5.6(C)(2)) |
+| Income | Money withheld to repay an overpayment, and child support an RI Works family hands over (273.9(b)(5), RICR §1.5.3(A)(22), (23)) |
+| Income | Excluded income with no kind of its own: loans, school aid, reimbursements, small irregular amounts and others (273.9(c)(2) to (6), (12), (15), (16), (20)). As `other` it counts |
+| Expenses | Bills someone else pays, and care given by a household member (RICR §1.5.7(A)(2)) |
+| Expenses | Whether dependent care is needed for work, training or school (RICR §1.5.7(A)(6)(d)(1)) |
+| Expenses | Child support above what is legally owed, or paid to someone in the household (273.9(c)(17), RICR §1.5.3(A)(7)) |
+| Expenses | A home the household is temporarily away from (RICR §1.5.7(D)), phone service above the allowance (RICR §1.5.7(C)(1)(c)(1)), and medical costs of a former member or an attendant's meals (RICR §1.5.7(A)(6)(c)(4)(BB), (KK)) |
+| Resources | Lump sums in the month received (RICR §1.5.5(L)(2)), and excluded money kept in an account (RICR §1.5.5(G)(1), (I)(1)) |
+| Benefits | After a delay past day 30 that the household caused, the month of application isn't paid (273.2(h)(2)(i), (ii), RICR §1.3.8(C)(1)(b), (d)). The rules always pay it |

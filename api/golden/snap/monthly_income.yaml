@@ -1,0 +1,161 @@
+# Reported income as a monthly amount (7 CFR 273.9(b), (c), 273.10(c)(2); 218-RICR-20-00-1
+# sections 1.5.3(A)(14), 1.5.4, 1.6.8(C), 1.15(C)(1)). Worked by hand. All people are invented.
+rule: snap.monthly_income
+x-shared:
+  dates: &dates {benefit_month: 2026-11-01}
+  conversion: &conversion {kind: regulation, reference: "218-RICR-20-00-1 sections 1.6.8(C)(5), 1.15(C)(1); 7 CFR 273.10(c)(2)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+  business: &business {kind: regulation, reference: "218-RICR-20-00-1 sections 1.5.4(C), (D)(1), 1.6.8(C)(5)(c); 7 CFR 273.11(a)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+  child: &child {kind: regulation, reference: "7 CFR 273.9(c)(7); 218-RICR-20-00-1 section 1.5.3(A)(14)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.9"}
+cases:
+  - name: Weekly pay counts 4.3333 times
+    dates: *dates
+    input: {item: {person: ana, type: wages, amount: 500, frequency: weekly, verification: verified}}
+    expect:
+      outcome: pass
+      values: {monthly_income: 2167}        # 500 x 4.3333 = 2,166.65
+    source: *conversion
+    provenance: llm-draft
+
+  - name: Biweekly pay counts 2.1666 times
+    dates: *dates
+    input: {item: {person: ana, type: wages, amount: 980.40, frequency: biweekly, verification: verified}}
+    expect:
+      outcome: pass
+      values: {monthly_income: 2124}        # 980.40 x 2.1666 = 2,124.13
+    source: *conversion
+    provenance: llm-draft
+
+  - name: Pay twice a month is doubled and 50 cents rounds up
+    dates: *dates
+    input: {item: {person: ana, type: wages, amount: 750.25, frequency: semimonthly, verification: verified}}
+    expect:
+      outcome: pass
+      values: {monthly_income: 1501}        # 1,500.50
+    source: *conversion
+    provenance: llm-draft
+
+  - name: An hourly wage is multiplied by the weekly hours first
+    dates: *dates
+    input: {item: {person: ana, type: wages, amount: 16, frequency: hourly, hours_per_week: 25.5, verification: verified}}
+    expect:
+      outcome: pass
+      values: {monthly_income: 1768}        # 16 x 25.5 = 408; x 4.3333 = 1,767.99
+    source: *conversion
+    provenance: llm-draft
+
+  - name: An hourly wage with no weekly hours asks for them
+    dates: *dates
+    input: {item: {person: ana, type: wages, amount: 16, frequency: hourly, verification: verified}}
+    expect:
+      outcome: unknown
+      values: {hours_per_week: null, monthly_income: null}
+    source: *conversion
+    provenance: llm-draft
+
+  - name: Pay nobody has verified leaves the amount provisional
+    dates: *dates
+    input: {item: {person: ana, type: wages, amount: 500, frequency: weekly}}
+    expect:
+      outcome: pending_verification
+      values: {monthly_income: 2167}
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(1)(i); 218-RICR-20-00-1 section 1.6.8(C)(4)(a)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Self-employment counts after the costs of the business
+    dates: *dates
+    input: {item: {person: ana, type: self_employment, amount: 1200, frequency: monthly, business_expenses: 300, verification: verified}}
+    expect:
+      outcome: pass
+      values: {monthly_income: 900}
+    source: *business
+    provenance: llm-draft
+
+  - name: A business that loses money counts as nothing, not as a negative amount
+    dates: *dates
+    input: {item: {person: ana, type: self_employment, amount: 500, frequency: monthly, business_expenses: 800, verification: verified}}
+    expect:
+      outcome: pass
+      values: {monthly_income: 0}
+    source: *business
+    provenance: llm-draft
+
+  - name: A year of self-employment is spread over twelve months
+    dates: *dates
+    input: {item: {person: ana, type: self_employment, amount: 24000, frequency: annually, business_expenses: 6000, verification: verified}}
+    expect:
+      outcome: pass
+      values: {monthly_income: 1500}        # 18,000 / 12
+    source: *business
+    provenance: llm-draft
+
+  - name: Self-employment with no costs recorded asks for them
+    dates: *dates
+    input: {item: {person: ana, type: self_employment, amount: 1200, frequency: monthly, verification: verified}}
+    expect:
+      outcome: unknown
+      values: {business_expenses: null}
+    source: *business
+    provenance: llm-draft
+
+  - name: Income that comes once a quarter needs a monthly amount from the household
+    dates: *dates
+    input: {item: {person: ana, type: interest, amount: 90, frequency: quarterly, verification: verified}}
+    expect:
+      outcome: unknown
+      values: {monthly_amount: null}
+    source: *conversion
+    provenance: llm-draft
+
+  - name: A lump sum is a resource, not income, so nobody has to verify it here
+    dates: *dates
+    input: {item: {person: ana, type: lump_sum, amount: 4000, frequency: one_time}}
+    expect:
+      outcome: pass
+      values: {monthly_income: 0}
+    source: {kind: regulation, reference: "7 CFR 273.9(c)(8); 218-RICR-20-00-1 section 1.5.5(L)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.9"}
+    provenance: llm-draft
+
+  - name: The earnings of a 17-year-old in high school who lives with a parent do not count
+    dates: *dates
+    input: {item: {person: kim, type: wages, amount: 150, frequency: weekly}, age: 17, under_parental_control: true, in_school_half_time: true}
+    expect:
+      outcome: pass
+      values: {monthly_income: 0}
+    source: *child
+    provenance: llm-draft
+
+  - name: At 18 the same earnings count
+    dates: *dates
+    input: {item: {person: kim, type: wages, amount: 150, frequency: weekly, verification: verified}, age: 18, under_parental_control: true, in_school_half_time: true}
+    expect:
+      outcome: pass
+      values: {monthly_income: 650}         # 150 x 4.3333 = 649.995
+    source: *child
+    provenance: llm-draft
+
+  - name: The earnings of a 17-year-old who is not in school count
+    dates: *dates
+    input: {item: {person: kim, type: wages, amount: 150, frequency: weekly, verification: verified}, age: 17, under_parental_control: true, in_school_half_time: false}
+    expect:
+      outcome: pass
+      values: {monthly_income: 650}
+    source: *child
+    provenance: llm-draft
+
+  - name: A working 17-year-old who may be in school is asked about it
+    dates: *dates
+    input: {item: {person: kim, type: wages, amount: 150, frequency: weekly, verification: verified}, age: 17, under_parental_control: true}
+    expect:
+      outcome: unknown
+      values: {in_school_half_time: null, monthly_income: null}
+    source: *child
+    provenance: llm-draft
+
+  - name: A child's benefits count even though the child is in school
+    dates: *dates
+    input: {item: {person: kim, type: social_security, amount: 400, frequency: monthly, verification: verified}, age: 12, under_parental_control: true, in_school_half_time: true}
+    expect:
+      outcome: pass
+      values: {monthly_income: 400}
+    source: *child
+    provenance: llm-draft

@@ -63,6 +63,10 @@ class ParameterError(Exception):
     """A parameter file is invalid, or a lookup cannot be answered."""
 
 
+class UnreviewedParameterError(ParameterError):
+    """The value is a draft that no person has reviewed, so nothing may be decided with it."""
+
+
 class Unit(StrEnum):
     RATIO = "ratio"  # 1.30 = 130 percent
     USD = "usd"  # a dollar amount; say the period in the id or description
@@ -378,7 +382,7 @@ class ParameterSet:
         if match is None:
             raise ParameterError(f"{parameter_id} has no value on {on.isoformat()}")
         if match.provenance is Provenance.LLM_DRAFT and not self.allow_drafts:
-            raise ParameterError(
+            raise UnreviewedParameterError(
                 f"{parameter_id} on {on.isoformat()} is an unreviewed llm-draft value"
             )
         return match

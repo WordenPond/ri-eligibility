@@ -9,7 +9,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from app.golden import repository_parameters
-from app.rules import EvaluationDates, Evaluator, Outcome
+from app.rules import EvaluationDates, Evaluator, Outcome, facts_needed, facts_to_verify
 from app.rules.programs.snap.work import (
     SnapWorkFacts,
     snap_abawd_time_limit,
@@ -48,18 +48,21 @@ def _outcomes(trace: Any) -> dict[str, Outcome]:
     ("kw", "registrant"),
     [
         ({"age": 15}, False),
+        ({"age": 15, "head_of_household": True}, False),
         ({"age": 16}, False),  # not the head of household
         ({"age": 16, "head_of_household": True}, True),
         ({"age": 17, "head_of_household": True, "in_school_or_training_half_time": True}, False),
         ({"age": 18}, True),
         ({"age": 59}, True),
         ({"unfit": True}, False),
+        ({"disabled": True}, False),
         ({"complying_with_tanf_work": True}, False),
         ({"responsible_for_child_ages": [6]}, True),
         ({"cares_for_incapacitated": True}, False),
         ({"treatment_program": True}, False),
         ({"weekly_work_hours": 30}, False),
         ({"weekly_work_hours": 29, "weekly_earnings": "217.49"}, True),
+        ({"unpaid_work_hours": 40}, True),  # only pay for work exempts
         ({"in_school_or_training_half_time": True}, False),
         ({"ssi_joint_applicant": True}, False),
     ],
@@ -75,6 +78,7 @@ def test_work_registration(kw: dict[str, Any], registrant: bool) -> None:
     [
         ({"age": 17}, "Under 18 or 65 or older"),
         ({"unfit": True}, "Physically or mentally unfit"),
+        ({"disabled": True}, "Unfit, as disability benefits show"),
         ({"pregnant": True}, "Pregnant"),
         ({"indian": True}, "Indian, Urban Indian or California Indian"),
         ({"waived_area": True}, "Lives in a waived area"),
@@ -98,6 +102,12 @@ def test_months_are_counted_only_in_the_period_and_before_this_month() -> None:
     trace = _limit(countable_months=["2026-08-01", "2026-09-01", "2026-12-01", "2027-01-01"])
     assert _value(trace, "countable_months_used") == 1
     assert trace.outcome is Outcome.PASS
+
+
+def test_a_month_two_states_report_counts_once() -> None:
+    twice = ["2026-09-01", "2026-09-30", "2026-10-01"]
+    trace = _limit(countable_months=twice, extension_months=[])
+    assert (_value(trace, "countable_months_used"), trace.outcome) == (2, Outcome.PASS)
 
 
 def test_the_period_rolls_forward_with_the_clock() -> None:
@@ -175,3 +185,136 @@ def test_eighteen_is_subject_and_meeting_the_requirement_never_counts() -> None:
     working = _limit(weekly_work_hours=20)
     assert _value(working, "subject_to_time_limit") is True
     assert _value(working, "countable_month") is False
+
+
+# -- unanswered questions (#113) --------------------------------------------------------------
+
+NOT_ASKED: dict[str, Any] = {
+    "in_school_or_training_half_time": None,
+    "unfit": None,
+    "disabled": None,
+    "complying_with_tanf_work": None,
+    "responsible_for_child_ages": None,
+    "cares_for_incapacitated": None,
+    "unemployment_compensation": None,
+    "treatment_program": None,
+    "weekly_work_hours": None,
+    "weekly_earnings": None,
+    "ssi_joint_applicant": None,
+    "pregnant": None,
+    "indian": None,
+    "waived_area": None,
+    "unpaid_work_hours": None,
+    "work_program_hours": None,
+    "workfare": None,
+    "countable_months": None,
+    "worked_80_hours_in_30_days": None,
+    "lost_regaining_work": None,
+}
+NOV = EvaluationDates(benefit_month=date(2026, 11, 1))
+
+
+def test_nothing_is_asked_while_the_clock_is_too_young_for_the_limit() -> None:
+    # The period began September 2026, so at most two months can have been used by November.
+    trace = _limit(NOV, **NOT_ASKED)
+    assert (trace.outcome, facts_needed(trace)) == (Outcome.PASS, [])
+    assert _value(trace, "countable_months_at_most") == 2
+    assert _value(trace, "subject_to_time_limit") is None
+    assert _value(trace, "countable_month") is None  # still to be found out, not assumed
+
+
+@pytest.mark.parametrize("month", [date(2027, 1, 1), date(2027, 9, 1), date(2029, 8, 1)])
+def test_the_answers_are_still_needed_in_later_years(month: date) -> None:
+    trace = _limit(EvaluationDates(benefit_month=month), **NOT_ASKED)
+    assert trace.outcome is Outcome.UNKNOWN
+    assert "countable_months_used" in {f.fact for f in facts_needed(trace)}
+
+
+def test_from_the_fourth_month_of_the_clock_the_answers_are_needed() -> None:
+    trace = _limit(DEC, **NOT_ASKED)
+    assert trace.outcome is Outcome.UNKNOWN
+    facts = facts_needed(trace)
+    assert {f.person for f in facts} == {"max"}
+    # Applying for SSI too exempts from registering, not from the limit.
+    expected = {*NOT_ASKED, "countable_months_used"} - {"countable_months", "ssi_joint_applicant"}
+    assert {f.fact for f in facts} == expected
+
+
+@pytest.mark.parametrize(
+    "known",
+    [
+        {"countable_months": USED[:2]},
+        {"unfit": True},
+        {"disabled": True},
+        {"age": 65},
+        {"household_member_ages": [13]},
+        {"weekly_work_hours": 20},
+        {"weekly_earnings": "217.50"},  # minimum wage for 30 hours: exempt from registration
+        {"unpaid_work_hours": 20},
+        {"work_program_hours": 20},
+        {"workfare": True},
+        {"responsible_for_child_ages": [5]},
+    ],
+)
+def test_one_known_way_past_the_limit_is_enough(known: dict[str, Any]) -> None:
+    trace = _limit(DEC, **{**NOT_ASKED, **known})
+    assert (trace.outcome, facts_needed(trace)) == (Outcome.PASS, [])
+
+
+def test_hours_short_of_the_requirement_still_leave_the_rest_to_ask() -> None:
+    trace = _limit(DEC, **{**NOT_ASKED, "weekly_work_hours": 19})
+    needed = {f.fact for f in facts_needed(trace)}
+    assert {"unpaid_work_hours", "work_program_hours", "workfare"} <= needed
+    assert "weekly_work_hours" not in needed
+
+
+KINDS = ("weekly_work_hours", "unpaid_work_hours", "work_program_hours")
+
+
+@pytest.mark.parametrize(
+    ("hours", "shown", "outcome", "to_verify"),
+    [
+        # Verified ones are used when they are enough.
+        ((20, 0, 20), ("unverified", "verified", "verified"), Outcome.PASS, []),
+        ((12, 8, 8), ("verified", "unverified", "verified"), Outcome.PASS, []),
+        ((20, 0, 5), ("verified", "verified", "discrepant"), Outcome.PASS, []),
+        ((12, 8, 0), ("verified", "unverified", "verified"), None, ["unpaid_work_hours"]),
+        ((7, 7, 6), ("verified", "verified", "unverified"), None, ["work_program_hours"]),
+        # Too few, whatever is verified. A contradicted number could turn out to be higher.
+        ((7, 7, 5), ("unverified", "unverified", "unverified"), Outcome.FAIL, []),
+        ((7, 7, 5), ("discrepant", "verified", "verified"), None, ["weekly_work_hours"]),
+    ],
+)
+def test_hours_of_every_kind_add_up_to_the_twenty(
+    hours: tuple[int, ...], shown: tuple[str, ...], outcome: Outcome | None, to_verify: list[str]
+) -> None:
+    """7 CFR 273.24(a)(1)(iii), (2)(iv); 273.2(f)(1)(xiv)(A)."""
+    records = {
+        kind: {"source": "document", "verification": status}
+        for kind, status in zip(KINDS, shown, strict=True)
+    }
+    worked = dict(zip(KINDS, hours, strict=True))
+    trace = _limit(countable_months=USED, evidence=records, **worked)
+    assert trace.outcome is (outcome or Outcome.PENDING_VERIFICATION)
+    assert [f.fact for f in facts_to_verify(trace)] == to_verify
+
+
+def test_whether_a_month_counts() -> None:
+    def counts(**kw: Any) -> Any:
+        return _value(_limit(NOV, **kw), "countable_month")
+
+    assert counts() is True
+    assert counts(weekly_work_hours=None) is None
+    assert counts(weekly_work_hours=None, full_month=False) is False
+    assert counts(unfit=None, weekly_work_hours=20) is False  # met either way
+
+
+def test_either_enough_hours_or_enough_earnings_exempts_from_registration() -> None:
+    assert _value(_registration(weekly_work_hours=30, weekly_earnings=None), "work_registrant") is (
+        False
+    )
+    assert _value(
+        _registration(weekly_work_hours=None, weekly_earnings="217.50"), "work_registrant"
+    ) is (False)
+    open_question = _registration(weekly_work_hours=10, weekly_earnings=None)
+    assert [f.fact for f in facts_needed(open_question)] == ["weekly_earnings"]

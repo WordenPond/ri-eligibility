@@ -343,9 +343,9 @@ def render_state(data: dict[str, Any], ctx: dict[str, Any]) -> str:
     out += [
         "## Program coverage",
         "",
-        "No eligibility determinations are produced yet: the rules engine is Phase 2. What "
-        "exists today is the shared data foundation each program's rules will read, built to "
-        "the cited requirements below.",
+        "No eligibility determinations are produced yet. The rules decide only with policy "
+        "figures a person has reviewed, and every figure is still an unreviewed draft. What "
+        "exists today is built to the cited requirements below.",
         "",
     ]
     milestones = {m["title"]: m for m in data["milestones"]}

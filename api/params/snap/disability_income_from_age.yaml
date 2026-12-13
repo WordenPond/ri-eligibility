@@ -1,0 +1,13 @@
+description: >-
+  Age from which Social Security, veterans' benefits or a pension can be paid for a person's own
+  disability, so that a SNAP household is asked whether it is. Someone under 18 gets the first
+  two as the child of a worker or a veteran, whether or not they are disabled.
+unit: count
+values:
+  - effective: 2026-10-25
+    value: 18
+    citation:
+      source: "20 CFR 404.350(a)(5); 38 CFR 3.57(a)(1)(i), (ii), 3.356(a) (text in force 2026-12-01)"
+      url: https://www.ecfr.gov/current/title-20/chapter-III/part-404/subpart-D/subject-group-ECFR68553cb38c2306b/section-404.350
+    provenance: llm-draft
+    change_ref: "#113"

@@ -15,6 +15,7 @@ except one- and two-person households eligible through a TANF-funded service (RI
 1.15(A)(6)(a)).
 """
 
+import uuid
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Literal
@@ -49,6 +50,13 @@ def by_size(table: ParameterValue, size: int) -> Decimal:
     return table.number(str(min(size, largest))) + table.number("each_additional") * extra
 
 
+def shares_counted(roles: dict[str, str]) -> int:
+    """Of the equal shares an ineligible member's income or bills are divided into, one for each
+    person in the household, how many count for the rest of it: all but the shares of the
+    members 273.11(c)(2) covers, whichever of them earned or paid the money."""
+    return sum(1 for role in roles.values() if role not in ("excluded_prorate", "nonmember"))
+
+
 class SnapIncomeItem(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -57,6 +65,7 @@ class SnapIncomeItem(BaseModel):
     monthly_amount: Money = Field(ge=0, max_digits=12, decimal_places=2)
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
     verification: VerificationStatus | None = None
+    fact_id: uuid.UUID | None = None  # the evidence it was worked out from
 
 
 class SnapExpenses(BaseModel):
@@ -75,7 +84,20 @@ class SnapExpenses(BaseModel):
     other_utilities: Money = Field(default=ZERO, ge=0)
     telephone: bool = False  # basic service for one telephone
     homeless: bool = False  # all members homeless and not in free shelter all month
-    homeless_shelter_costs: bool = False  # the homeless household pays for shelter
+    homeless_shelter_costs: bool = False  # the homeless household pays for shelter or utilities
+
+
+def shelter_costs(
+    expenses: SnapExpenses, amounts: ParameterValue, *, keeps_deductions: bool
+) -> Decimal:
+    """A month of shelter: the rent or mortgage, and the utilities or the allowance that stands in
+    for them. ``keeps_deductions``: an elderly or disabled member's deductions apply, so energy
+    assistance brings the allowance too (RICR 1.5.7(C)(2)(c))."""
+    assisted = keeps_deductions and expenses.energy_assistance_received
+    if expenses.heating_or_cooling_billed or assisted:
+        return expenses.rent_or_mortgage + amounts.number("standard_utility_allowance")
+    telephone = amounts.number("telephone_allowance") if expenses.telephone else ZERO
+    return expenses.rent_or_mortgage + expenses.other_utilities + telephone
 
 
 class SnapFinancialFacts(BaseModel):
@@ -113,11 +135,13 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
     support the household pays. From that gross income it subtracts the earned income
     deduction (20%), the standard deduction, medical costs of elderly or disabled members over
     $35, dependent care, and shelter costs above half the remaining income (capped unless a
-    member is elderly or disabled).
+    member is elderly or disabled). The household keeps the deductions an elderly or disabled
+    member brings while that member is disqualified.
     """
     household = ctx.apply(snap_household, facts.household)
     members_used = household.find("snap_household_members")
-    if members_used is None or members_used.missing:
+    # Unknown members, or nobody who can take part: there is no household to budget for.
+    if members_used is None or household.outcome is Outcome.FAIL:
         return ctx.all_of("SNAP net income", household)
     roles_used, size_used = household.find("member_roles"), household.find("snap_household_size")
     assert roles_used is not None and size_used is not None  # noqa: S101 (set with the members)
@@ -130,6 +154,7 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
     ages = ctx.parameter("snap.household.ages")
     people = {p.id: p for p in facts.household.people}
     eligible = [p for p in members if roles[p] == "member"]
+    counted_shares = shares_counted(roles)
     elderly_from = ages.number("elderly_from")
 
     def elderly_or_disabled_member(p: str) -> bool:  # 7 CFR 271.2
@@ -137,6 +162,20 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
         return p in facts.disabled or (age is not None and age >= elderly_from)
 
     elderly_or_disabled = any(elderly_or_disabled_member(p) for p in eligible)
+    # The deductions such a member brings go on applying to the others while they are
+    # disqualified (273.11(c)(1)(i); RICR 1.5.6(A)(1)(b)(1)(AA)).
+    keeps_deductions = elderly_or_disabled or any(
+        elderly_or_disabled_member(p) for p in members if roles[p] == "excluded_full"
+    )
+
+    # An RI Works grant is the family's, whoever it is paid to: not an income of their own.
+    own_income = {
+        i.person
+        for i in facts.income
+        if i.kind is not IncomeKind.TANF
+        and i.monthly_amount > 0
+        and treatment.text(i.kind.value) in ("earned", "unearned")
+    }
 
     items: list[InputUse] = []
     earned = unearned = ZERO
@@ -154,12 +193,15 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
                 item.source,
                 verification=item.verification,
                 verify=item.verification is not None,
+                fact_id=item.fact_id,
             )
         )
         how = treatment.text(item.kind.value)
         amount = dollars(item.monthly_amount)  # each entry (RICR 1.15(C)(1))
         if roles[item.person] == "excluded_prorate":  # 273.11(c)(2): all but their share
-            amount = amount * (len(members) - 1) / len(members)
+            # A grant is divided only if they have income too (RICR 1.5.6(A)(1)(a)(2)(BB)).
+            whole = item.kind is IncomeKind.TANF and item.person not in own_income
+            amount = amount * (len(members) if whole else counted_shares) / len(members)
         if how == "earned":
             earned += amount
         elif how == "unearned":
@@ -172,7 +214,7 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
     earned_deduction = dollars(earned * shares.number("earned_income"))
     standard = by_size(ctx.parameter("snap.deduction.standard"), max(size, 1))
     medical = ZERO
-    if elderly_or_disabled and expenses.medical > amounts.number("medical_threshold"):
+    if keeps_deductions and expenses.medical > amounts.number("medical_threshold"):
         actual = expenses.medical - amounts.number("medical_threshold")
         use_actual = expenses.medical > amounts.number("actual_medical_over")
         medical = dollars(actual if use_actual else amounts.number("standard_medical"))
@@ -181,21 +223,12 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
         ZERO,
     )
 
-    utility = ZERO
-    if expenses.heating_or_cooling_billed or (
-        elderly_or_disabled and expenses.energy_assistance_received
-    ):
-        utility = amounts.number("standard_utility_allowance")
-    else:
-        utility = expenses.other_utilities
-        if expenses.telephone:
-            utility += amounts.number("telephone_allowance")
-    shelter = expenses.rent_or_mortgage + utility
+    shelter = shelter_costs(expenses, amounts, keeps_deductions=keeps_deductions)
     if expenses.homeless:
         estimate = amounts.number("homeless_shelter_estimate")
         shelter = max(shelter, estimate) if expenses.homeless_shelter_costs else ZERO
     excess = max(shelter - adjusted * shares.number("shelter_income"), ZERO)
-    if not elderly_or_disabled:
+    if not keeps_deductions:
         excess = min(excess, amounts.number("excess_shelter_cap"))
     shelter_deduction = dollars(excess)
     net = max(adjusted - shelter_deduction, ZERO)

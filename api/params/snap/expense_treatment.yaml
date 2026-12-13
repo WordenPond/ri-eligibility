@@ -1,0 +1,33 @@
+description: >-
+  What each kind of expense can be deducted as: shelter, a heating or cooling bill that brings
+  the standard utility allowance, another utility, the telephone allowance, dependent care,
+  child support paid, or medical costs of an elderly or disabled member. A household that pays
+  for electricity has to say whether it runs heat or air conditioning, which brings the
+  allowance too. A kind marked depends needs to be described first: internet service is not
+  deductible.
+unit: text
+values:
+  - effective: 2026-10-25
+    value:
+      rent: shelter                       # RICR 1.5.7(A)(6)(e)(1)(BB)
+      mortgage: shelter
+      property_tax: shelter               # (CC)
+      homeowners_insurance: shelter       # (CC): on the structure itself
+      condo_fees: shelter                 # (GG)
+      heating_cooling: heating_or_cooling # (DD)(ii), 1.5.7(C)(2)
+      electric: electricity               # (DD); it can also run heat or air conditioning
+      water_sewer: utility
+      other_utility: depends              # trash and cooking fuel count; internet does not
+      telephone: telephone                # 1.5.7(C)(1)(c)
+      dependent_care: dependent_care      # 1.5.7(A)(6)(d)
+      child_support_paid: child_support   # 1.5.3(A): an exclusion from income
+      medical: medical                    # 1.5.7(A)(6)(c)
+      health_insurance_premium: medical   # (c)(4)(DD)
+      alimony_paid: not_deductible        # 1.5.7(A): only the deductions listed
+      student_loan_interest: not_deductible
+      other: not_deductible
+    citation:
+      source: "218-RICR-20-00-1 section 1.5.7 (version effective 10/25/2026); 7 CFR 273.9(d); 7 U.S.C. 2014(e)(6)(E)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#113"

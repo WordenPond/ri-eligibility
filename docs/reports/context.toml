@@ -46,11 +46,15 @@ name = "SNAP"
 phase = "Phase 4: SNAP"
 status = "foundations"
 built = [
-  "Purchase-and-prepare meal groups (7 CFR 273.1(a))",
-  "Parental control of a child by a non-parent (7 CFR 273.1(b)(1)(iii))",
-  "Student status fact type (7 CFR 273.5)",
+  "Household composition and the budgeting of ineligible members (7 CFR 273.1(a), (b), 273.11(c); #32)",
+  "Income, deductions, and the income and resource tests (7 CFR 273.8 to 273.10; #33)",
+  "Noncitizen and student rules (7 CFR 273.4, 273.5; #33)",
+  "Allotment, minimum benefit and first-month proration (7 CFR 273.10(a), (e); #34)",
+  "Work registration and the ABAWD time limit (7 CFR 273.7, 273.24; #35)",
+  "Certification periods, reporting and expedited screening (7 CFR 273.2(i), 273.10(f), 273.12; #36)",
+  "Staff application API (#112) and determinations from stored evidence (#113). Every figure is an unreviewed draft, so nothing is decided outside the tests until a person approves them",
 ]
-next = ["SNAP household derivation (#32)", "Income, resource and BBCE tests (#33)", "Benefit computation (#34)"]
+next = ["Approval and denial notice (#114)", "Staff intake form (#115)", "Result and explanation view (#116)", "Residency, identity, interview, strike and sponsor rules (no issue yet)"]
 
 [[programs]]
 name = "Aged, blind and disabled Medicaid / long-term care"
@@ -98,7 +102,7 @@ evidence = "Users sign in at an OIDC identity provider (authorization code with 
 framework = "NIST SP 800-53 (Moderate)"
 control = "AU-2/AU-3/AU-12 Audit events, content, generation"
 status = "partial"
-evidence = "Append-only, hash-chained, monthly-partitioned audit log (#19) records every evidence write, identifier search and decryption with actor, purpose of use, subjects and data classes, never values; operations fail closed without an audit context. Signed-in users are recorded by their identity-provider subject, never a name or email, with their purpose of use, and refused requests are audited (#18); no API routes return personal data yet; external anchoring of the chain is #79."
+evidence = "Append-only, hash-chained, monthly-partitioned audit log (#19) records every evidence write, identifier search and decryption with actor, purpose of use, subjects and data classes, never values; operations fail closed without an audit context. Signed-in users are recorded by their identity-provider subject, never a name or email, with their purpose of use, and refused requests are audited (#18). API routes that return personal data record each disclosure (#112, #113); external anchoring of the chain is #79."
 
 [[controls]]
 framework = "NIST SP 800-53 (Moderate)"
@@ -399,3 +403,11 @@ pr = 111
 area = "SNAP certification periods, reporting and expedited service (7 CFR 273.2(i), 273.10(f); RICR 1.8, 1.13, 1.24)"
 caught = 21
 total = 21
+
+[[mutation]]
+pr = 121
+area = "SNAP determination from stored evidence: the rule engine and six SNAP rule files, new and changed (7 CFR 273.1 to 273.11, 273.24; RICR 1.2 to 1.15)"
+# Every operator and constant, changed by a script. The 14 changes that only broke an import are
+# left out. Those not caught are mostly model settings, version numbers and type checks.
+caught = 1245
+total = 1386

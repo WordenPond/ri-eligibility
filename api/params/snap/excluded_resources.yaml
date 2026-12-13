@@ -1,0 +1,12 @@
+description: >-
+  Resources left out of the count up to a number: one vehicle for each adult member, at most
+  two for a household, and one burial lot for each member.
+unit: count
+values:
+  - effective: 2026-10-25
+    value: {vehicles_per_adult: 1, vehicles_per_household: 2, adult_from: 18, burial_lots_per_member: 1}
+    citation:
+      source: "218-RICR-20-00-1 section 1.5.5(D)(1)(c)(1), (d)(1)(AA) (version effective 10/25/2026); 7 CFR 273.8(e)(2)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#113"

@@ -22,7 +22,7 @@ from app.db.base import Base
 from app.db.temporal import EvidenceBase, EvidenceSource
 from app.models.application import Application, ApplicationPerson, ApplicationStatus
 from app.models.financial import Expense, Income, ResourceOwnership, ResourceValuation
-from app.models.household import ParentalControl, Relationship, RelationshipType
+from app.models.household import INVERSE, ParentalControl, Relationship, RelationshipType
 from app.models.person import NameUse, SexAtBirth
 from app.models.status import DisabilitySource, DisabilityType
 from app.rules import Program
@@ -47,6 +47,9 @@ log = get_logger(__name__)
 # ISO 639-2 "undetermined": the application does not ask, so "en" would be a made-up answer.
 LANGUAGE_NOT_ASKED = "und"
 SOLE_OWNER = Decimal(1)
+PARENT_TYPES = frozenset(
+    {RelationshipType.PARENT, RelationshipType.STEP_PARENT, RelationshipType.ADOPTIVE_PARENT}
+)
 
 
 class ApplicationNotFoundError(LookupError):
@@ -166,7 +169,8 @@ class SnapApplicationService:
 
     def as_recorded(self, application_id: uuid.UUID) -> RecordedApplication:
         application, listed = self.get(application_id)
-        facts = _Reader(application.application_date, application.created_at, listed)
+        refs = {p.person_id: p.ref for p in listed}
+        facts = EvidenceReader(application.application_date, application.created_at, refs)
         people = self._people_out(facts)
         applicant = facts.refs[application.applicant_person_id]
         out = SnapApplicationOut(
@@ -176,7 +180,7 @@ class SnapApplicationService:
             application_date=application.application_date,
             applicant=applicant,
             people=people,
-            relationships=self._relationships_out(facts),
+            relationships=self.relationships(facts),
             living_together=facts.groups(self.graph.living_members, "living_group_id"),
             purchase_and_prepare_together=facts.groups(self.graph.meal_members, "meal_group_id"),
             income=[
@@ -202,7 +206,7 @@ class SnapApplicationService:
         )
         return RecordedApplication(out, [application, *listed, *facts.rows])
 
-    def _people_out(self, facts: "_Reader") -> list[PersonOut]:
+    def _people_out(self, facts: "EvidenceReader") -> list[PersonOut]:
         people = self.people
         names = facts.by_person(people.names, name_use=NameUse.LEGAL)
         demographics = facts.by_person(people.demographics)
@@ -221,7 +225,9 @@ class SnapApplicationService:
             for person_id, ref in facts.refs.items()
         ]
 
-    def _relationships_out(self, facts: "_Reader") -> list[RelationshipItem]:
+    def relationships(self, facts: "EvidenceReader") -> list[RelationshipItem]:
+        """Who is whose spouse or parent (natural, adoptive or step), and who has parental
+        control of a child. Other relationships make no difference to SNAP."""
         ids = list(facts.refs)
         out: list[RelationshipItem] = []
         for row in facts.read(
@@ -233,9 +239,9 @@ class SnapApplicationService:
             if row.rel_type is RelationshipType.SPOUSE:
                 first, second = sorted((a, b), key=facts.order.__getitem__)
                 out.append(RelationshipItem(kind="spouse", a=first, b=second))
-            elif row.rel_type is RelationshipType.PARENT:
+            elif row.rel_type in PARENT_TYPES:
                 out.append(RelationshipItem(kind="parent", a=a, b=b))
-            else:  # submit() records spouse and parent only, so this is the inverse of parent
+            elif INVERSE[row.rel_type] in PARENT_TYPES:
                 out.append(RelationshipItem(kind="parent", a=b, b=a))
         out += [
             RelationshipItem(
@@ -244,10 +250,11 @@ class SnapApplicationService:
                 b=facts.refs[c.child_person_id],
             )
             for c in facts.of_people(self.graph.parental_controls, ParentalControl.child_person_id)
+            if c.controlling_person_id in facts.refs
         ]
         return sorted(out, key=lambda r: (facts.order[r.a], facts.order[r.b], r.kind))
 
-    def _resources_out(self, facts: "_Reader") -> list[ResourceItem]:
+    def _resources_out(self, facts: "EvidenceReader") -> list[ResourceItem]:
         owned = facts.of_people(self.finances.ownership, ResourceOwnership.person_id)
         valuations = {
             v.resource_id: v
@@ -266,29 +273,31 @@ class SnapApplicationService:
         ]
 
 
-class _Reader:
-    """Reads the evidence about an application's people as known when it was submitted, and
-    keeps every row read so the disclosure can be audited."""
+class EvidenceReader:
+    """Reads the evidence about an application's people that was true on ``on``, as known at
+    ``known_at``, and keeps every row read so that a disclosure can be audited.
 
-    def __init__(self, on: date, known_at: datetime, listed: list[ApplicationPerson]) -> None:
+    ``refs`` is what to call each person, in the order they are listed."""
+
+    def __init__(self, on: date, known_at: datetime, refs: dict[uuid.UUID, str]) -> None:
         self.on = on
         self.known_at = known_at
-        self.refs = {p.person_id: p.ref for p in listed}
-        self.order = {p.ref: p.position for p in listed}
+        self.refs = refs
+        self.order = {ref: n for n, ref in enumerate(refs.values())}
         self.rows: list[Base] = []
 
     def read[T: EvidenceBase](
-        self, repository: EvidenceRepository[T], condition: Any, **filters: Any
+        self, repository: EvidenceRepository[T], *conditions: Any, **filters: Any
     ) -> list[T]:
-        found = repository.as_of(self.on, self.known_at, where=[condition], **filters)
+        found = repository.as_of(self.on, self.known_at, where=conditions, **filters)
         self.rows += found
         return found
 
     def of_people[T: EvidenceBase](
-        self, repository: EvidenceRepository[T], column: Any, **filters: Any
+        self, repository: EvidenceRepository[T], column: Any, *conditions: Any, **filters: Any
     ) -> list[T]:
         """In the order people were listed; facts about one person in a stable order."""
-        found = self.read(repository, column.in_(list(self.refs)), **filters)
+        found = self.read(repository, column.in_(list(self.refs)), *conditions, **filters)
         place = self.order
         return sorted(found, key=lambda r: (place[self.refs[getattr(r, column.key)]], r.id))
 

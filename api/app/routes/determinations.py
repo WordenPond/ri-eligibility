@@ -1,4 +1,5 @@
-"""Replaying a stored determination (#23): does today's system reproduce it exactly?"""
+"""Show a stored determination (#113), and replay it (#23): does today's system reproduce it
+exactly?"""
 
 import uuid
 from typing import Annotated
@@ -10,12 +11,40 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import Permission, Principal
 from app.db.session import get_db
+from app.models.determinations import Determination
 from app.routes.security import authorize
 from app.rules import Outcome
+from app.schemas.determination import DeterminationOut
 from app.services.audit import default_audit_log
 from app.services.determinations import DeterminationService
 
 router = APIRouter(prefix="/v1/determinations", tags=["determinations"])
+
+# What the response shows (column names only), for the audit log.
+DISCLOSED_FIELDS = ("application_id", "dates", "outcome", "reason_codes", "trace", "created_at")
+
+
+def disclose(session: Session, row: Determination) -> DeterminationOut:
+    """The determination as a response, recorded as shown to the user. The trace has facts about
+    everyone on the application, and the audit event names all of them."""
+    default_audit_log().record_disclosure(session, [row], fields=DISCLOSED_FIELDS)
+    return DeterminationOut.of(row)
+
+
+@router.get("/{determination_id}")
+async def read_determination(
+    determination_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_READ))],
+    session: Annotated[Session, Depends(get_db)],
+) -> DeterminationOut:
+    def run() -> DeterminationOut:
+        try:
+            row = DeterminationService(session).get(determination_id)
+        except LookupError:
+            raise HTTPException(status_code=404, detail="determination not found") from None
+        return disclose(session, row)
+
+    return await run_in_threadpool(run)
 
 
 class ReplayOut(BaseModel):

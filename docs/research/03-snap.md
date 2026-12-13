@@ -541,7 +541,7 @@ RI's monthly PER spiked to **21.6% in Dec 2025**, which officials partly blamed 
 - **FY2025 PER:** RI **12.42%** (over 11.63, under 0.79); national 10.62%. FY2024 RI was 12.29%. https://www.fna.usda.gov/sites/default/files/resource-files/snap-qcfy25-per.pdf ; https://www.fna.usda.gov/sites/default/files/resource-files/snap-fy24QC-PER.pdf ; https://www.fna.usda.gov/newsroom/usda-0082.26
 - **Data the system must retain so QC reviewers can reconstruct the sample-month budget.** The FNS-380-1 QC review worksheet elements below are [unverified field-by-field]:
   - case ID, sample month, and household composition with member-level age, relationship, citizenship status, SSN, work registration and ABAWD status, disability, and student status;
-  - every income source by person, with amount, frequency, verification source and date, and the budgeting method (anticipated, averaged, converted using weekly × 4.3 or biweekly × 2.15);
+  - every income source by person, with amount, frequency, verification source and date, and the budgeting method (anticipated, averaged, converted: Rhode Island uses weekly × 4.3333 and biweekly × 2.1666, RICR §1.6.8(C)(5));
   - resources, or the BBCE flag and basis;
   - each deduction with amount and verification (dependent care, child support, medical, SMD election, rent, SUA basis, TUA);
   - reporting type, certification dates, last action date, and interim report receipt;

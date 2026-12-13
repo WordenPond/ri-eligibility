@@ -32,14 +32,14 @@ import json
 import operator
 import pkgutil
 import uuid
-from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Concatenate, get_type_hints
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.params import Citation, ParameterSet, ParameterValue, Value, encode_value
@@ -102,6 +102,7 @@ class EvaluationDates:
 # -- what a rule used ------------------------------------------------------------------
 
 DERIVED = "derived"
+LEFT_OUT = "left out until it is verified"
 ACCEPTED = frozenset(
     {
         VerificationStatus.VERIFIED,
@@ -109,6 +110,20 @@ ACCEPTED = frozenset(
         VerificationStatus.NOT_REQUIRED,
     }
 )
+
+
+class Recorded(BaseModel):
+    """A fact as evidence holds it: where it came from and whether it has been verified."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    fact_id: uuid.UUID | None = None
+    source: EvidenceSource = EvidenceSource.SELF_ATTESTED
+    verification: VerificationStatus = VerificationStatus.UNVERIFIED
+
+    @property
+    def accepted(self) -> bool:
+        return self.verification in ACCEPTED
 
 
 @dataclass(frozen=True)
@@ -179,6 +194,7 @@ class Criterion:
     children: tuple["Criterion", ...] = ()
     rule: RuleRef | None = None
     detail: str | None = None  # e.g. "1200 <= 1580"
+    would_fail: bool = False  # still to be verified, and what is on record fails it
 
     def walk(self) -> Iterator["Criterion"]:
         yield self
@@ -190,12 +206,16 @@ class Criterion:
         return next((i for n in self.walk() for i in n.inputs if i.name == name), None)
 
     def reason_codes(self) -> list[str]:
-        """Reason codes of the nodes that agree with the overall outcome, in tree order."""
-        return list(
-            dict.fromkeys(
-                n.reason_code for n in self.walk() if n.reason_code and n.outcome is self.outcome
-            )
-        )
+        """Reason codes of the steps that led to the overall outcome, in tree order.
+
+        Only steps that agree with the outcome are followed. A step that failed inside one
+        that passed anyway (an alternative that was not needed, say) explains nothing.
+        """
+        own = [self.reason_code] if self.reason_code else []
+        below = [
+            code for c in self.children if c.outcome is self.outcome for code in c.reason_codes()
+        ]
+        return list(dict.fromkeys(own + below))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -406,9 +426,37 @@ class RuleContext:
         fact_id: uuid.UUID | None = None,
     ) -> InputUse:
         """Record an input. ``value=None`` means it is missing; ``verify=True`` means the rule
-        may only decide provisionally until its verification is accepted."""
+        may only decide provisionally until its verification is accepted.
+
+        A rule about one person records them as the input ``person``. An input about one of
+        several people is named ``name[person]``. ``facts_needed`` reports whom a fact is
+        about from either."""
         used = InputUse(name, value, str(source), verification, verify, fact_id)
         return self._record(used)
+
+    def answer(
+        self,
+        name: str,
+        value: Any,
+        source: EvidenceSource | str,
+        evidence: Mapping[str, Recorded],
+        *,
+        helps: bool | None,
+    ) -> InputUse:
+        """Record an answer that has to be verified before it can help someone. ``evidence`` has
+        the record it comes from, by name; an answer without one is taken as given. So is one
+        that does not help (``helps``), unless another source contradicts it."""
+        record = evidence.get(name)
+        if record is None:
+            return self.input(name, value, source)
+        return self.input(
+            name,
+            value,
+            record.source,
+            verification=record.verification,
+            verify=bool(helps) or record.verification is VerificationStatus.DISCREPANT,
+            fact_id=record.fact_id,
+        )
 
     def date(self, kind: RelevantDate) -> date:
         """Another date of this evaluation (the benefit month for a rule keyed to the
@@ -487,8 +535,11 @@ class RuleContext:
         if any(i.unverified for i in inputs):
             # Decided on unverified data: provisional either way until verification arrives,
             # so it gives no reason code (reason codes explain decisions, and drive notices).
-            outcome, reason = Outcome.PENDING_VERIFICATION, None
-        return Criterion(text, outcome, reason, inputs, params, detail=detail)
+            outcome, reason = self._evaluator.while_unverified, None
+        would_fail = outcome is Outcome.PENDING_VERIFICATION and not passed
+        return Criterion(
+            text, outcome, reason, inputs, params, detail=detail, would_fail=would_fail
+        )
 
     def establish(self, label: str, *values: InputUse) -> Criterion:
         """A step that establishes values rather than deciding (a household, a family size).
@@ -502,24 +553,76 @@ class RuleContext:
         if missing:
             detail = "missing " + ", ".join(missing)
             return Criterion(label, Outcome.UNKNOWN, None, values, detail=detail)
-        outcome = (
-            Outcome.PENDING_VERIFICATION if any(v.unverified for v in values) else Outcome.PASS
-        )
+        unverified = any(v.unverified for v in values)
+        outcome = self._evaluator.while_unverified if unverified else Outcome.PASS
         return Criterion(label, outcome, None, values)
 
     def all_of(self, label: str, *criteria: Criterion, reason_fail: str | None = None) -> Criterion:
         outcome = _combine(_ALL_ORDER, [c.outcome for c in criteria])
         reason = self._reason(reason_fail) if outcome is Outcome.FAIL else None
-        return Criterion(label, outcome, reason, children=criteria)
+        would_fail = outcome is Outcome.PENDING_VERIFICATION and any(c.would_fail for c in criteria)
+        return Criterion(label, outcome, reason, children=criteria, would_fail=would_fail)
 
     def any_of(self, label: str, *criteria: Criterion, reason_fail: str | None = None) -> Criterion:
-        outcome = _combine(_ANY_ORDER, [c.outcome for c in criteria])
+        """One of the steps is enough. One that only waits for verification is too, so nothing
+        more has to be asked, unless what is on record fails it: then the others matter."""
+        outcome = _combine(
+            _ANY_ORDER, [Outcome.FAIL if c.would_fail else c.outcome for c in criteria]
+        )
+        would_fail = outcome is Outcome.FAIL and any(c.would_fail for c in criteria)
+        if would_fail:
+            outcome = Outcome.PENDING_VERIFICATION
         reason = self._reason(reason_fail) if outcome is Outcome.FAIL else None
-        return Criterion(label, outcome, reason, children=criteria)
+        return Criterion(label, outcome, reason, children=criteria, would_fail=would_fail)
+
+    def resting_on(self, label: str, basis: Iterable[Criterion], *criteria: Criterion) -> Criterion:
+        """Steps worked out from what ``basis`` established.
+
+        While part of the basis is unknown or unverified, the steps used an assumption in its
+        place. They are still shown, and still say which facts they would need, but they decide
+        nothing: the result is unknown or pending verification, like the basis.
+        """
+        worked_out = self.all_of(label, *criteria)
+        weakest = _combine(_ALL_ORDER, [Outcome.PASS, *(b.outcome for b in basis)])
+        if weakest is Outcome.PASS:
+            return worked_out
+        if weakest is Outcome.FAIL:
+            raise RuleError(f"{self.rule.id}: a step cannot rest on a criterion that failed")
+        unknown = Outcome.UNKNOWN in (weakest, worked_out.outcome)
+        return replace(
+            worked_out,
+            outcome=Outcome.UNKNOWN if unknown else Outcome.PENDING_VERIFICATION,
+            reason_code=None,
+            detail="rests on facts still missing"
+            if weakest is Outcome.UNKNOWN
+            else "rests on facts still to be verified",
+            would_fail=not unknown
+            and (worked_out.would_fail or worked_out.outcome is Outcome.FAIL),
+        )
+
+    def alongside(self, label: str, *criteria: Criterion) -> Criterion:
+        """Steps shown beside a decision that they do not affect, whatever their outcome."""
+        detail = "does not affect the decision"
+        return Criterion(label, Outcome.PASS, children=criteria, detail=detail)
+
+    def until_verified(self, label: str, claim: Criterion) -> Criterion:
+        """``claim`` rests on something not verified yet, and the rule goes on without it: a
+        bill is not deducted, say. The claim stays in the explanation but decides nothing.
+        ``facts_left_out`` lists what would have to be verified."""
+        return Criterion(label, Outcome.PASS, children=(claim,), detail=LEFT_OUT)
 
     def apply[**Q](self, rule_def: RuleDef[Q], *args: Q.args, **kwargs: Q.kwargs) -> Criterion:
         """Evaluate another rule (the version in force on *its* relevant date) as a child."""
         return self._evaluator.evaluate(rule_def, *args, **kwargs)
+
+    def apply_verified_only[**Q](
+        self, rule_def: RuleDef[Q], *args: Q.args, **kwargs: Q.kwargs
+    ) -> Criterion:
+        """Evaluate another rule on what is verified only: a step that rests on anything else
+        fails. So the rule fails if nothing but verification could make it pass, and is unknown
+        while an answer nobody has given could. Its reason codes are not for a notice: nothing
+        was decided against what the person reported."""
+        return self._evaluator.verified_only().evaluate(rule_def, *args, **kwargs)
 
     def _reason(self, code: str | None) -> str | None:
         if code is not None and code not in self.rule.reasons:
@@ -544,6 +647,7 @@ class RuleContext:
                 relevant_date=self.rule.relevant_date,
                 on=self.on,
             ),
+            would_fail=result.would_fail,
         )
 
 
@@ -565,11 +669,21 @@ class Evaluator:
     """Evaluates rules for one set of dates against one set of parameter values."""
 
     def __init__(
-        self, params: ParameterSet, dates: EvaluationDates, registry: RuleRegistry = REGISTRY
+        self,
+        params: ParameterSet,
+        dates: EvaluationDates,
+        registry: RuleRegistry = REGISTRY,
+        *,
+        while_unverified: Outcome = Outcome.PENDING_VERIFICATION,
     ) -> None:
         self.params = params
         self.dates = dates
         self.registry = registry
+        self.while_unverified = while_unverified  # what a step on unverified data comes to
+
+    def verified_only(self) -> "Evaluator":
+        """The same, but a step that rests on unverified data fails."""
+        return Evaluator(self.params, self.dates, self.registry, while_unverified=Outcome.FAIL)
 
     def evaluate[**Q](self, rule_def: RuleDef[Q], *args: Q.args, **kwargs: Q.kwargs) -> Criterion:
         on = self.dates.get(rule_def.relevant_date)
@@ -601,6 +715,83 @@ def load_rules(package: str = "app.rules.programs") -> list[str]:
     return names
 
 
+@dataclass(frozen=True)
+class OpenFact:
+    """A fact that keeps a rule from deciding: missing, or still to be verified."""
+
+    fact: str  # the input's name
+    person: str | None  # the id of the person it is about, when it is about one
+    fact_id: uuid.UUID | None  # the evidence row to verify; None when nothing is recorded
+
+    def to_dict(self) -> dict[str, str | None]:
+        fact_id = str(self.fact_id) if self.fact_id else None
+        return {"fact": self.fact, "person": self.person, "fact_id": fact_id}
+
+
+def facts_needed(trace: Criterion) -> list[OpenFact]:
+    """The missing inputs that keep ``trace`` unknown, in tree order.
+
+    Only undecided steps are followed, so a fact that could not change the result is not asked
+    for: an alternative that already passed, or a test that already failed, settles its step.
+    Nor is a value that another step works out: what it is worked out from is asked instead.
+    """
+    return _open_facts(trace, (Outcome.UNKNOWN,), lambda i: i.missing)
+
+
+def facts_to_verify(trace: Criterion) -> list[OpenFact]:
+    """The unverified inputs that keep ``trace`` from being final, in tree order. One nobody
+    has answered is needed before it can be verified, so ``facts_needed`` has it instead."""
+    undecided = (Outcome.UNKNOWN, Outcome.PENDING_VERIFICATION)
+
+    def unverified(used: InputUse) -> bool:
+        return not used.missing and used.verify and used.verification not in ACCEPTED
+
+    return _open_facts(trace, undecided, unverified)
+
+
+def facts_left_out(trace: Criterion) -> list[OpenFact]:
+    """The unverified inputs that ``until_verified`` steps go on without, in tree order."""
+    claims = (c for node in trace.walk() if node.detail == LEFT_OUT for c in node.children)
+    return list(dict.fromkeys(f for claim in claims for f in facts_to_verify(claim)))
+
+
+def _open_facts(
+    trace: Criterion, undecided: tuple[Outcome, ...], is_open: Callable[[InputUse], bool]
+) -> list[OpenFact]:
+    found: dict[OpenFact, None] = {}
+    worked_out: set[tuple[str, str | None]] = set()
+
+    def visit(node: Criterion, person: str | None) -> None:
+        if node.outcome not in undecided:
+            return
+        if node.rule is not None:
+            person = next((str(i.value) for i in node.inputs if i.name == "person"), person)
+        for child in node.children:
+            visit(child, person)
+        if not node.children:
+            for used in node.inputs:
+                collect(used, person)
+
+    def collect(used: InputUse, person: str | None) -> bool:
+        """Note the open inputs ``used`` rests on, or else ``used`` itself. Whether any was."""
+        name, _, key = used.name.partition("[")
+        key = key.rstrip("]")  # a person's id, or the number of an item in a list
+        about = key if key and not key.isdigit() else person
+        if any([collect(source, person) for source in used.derived_from]):
+            worked_out.add((name, about))
+            return True
+        # A conclusion derived from no input at all is nobody's to answer: the steps it was
+        # drawn from say what is open.
+        conclusion = used.source == DERIVED and not used.derived_from
+        if conclusion or not is_open(used):
+            return False
+        found.setdefault(OpenFact(name, about, used.fact_id))
+        return True
+
+    visit(trace, None)
+    return [f for f in found if (f.fact, f.person) not in worked_out]
+
+
 def parameters_used(trace: Criterion) -> list[ParameterValue]:
     """Every parameter value the trace relied on, once each."""
     seen: dict[tuple[str, date], ParameterValue] = {}
@@ -611,13 +802,17 @@ def parameters_used(trace: Criterion) -> list[ParameterValue]:
 
 
 __all__ = [
+    "ACCEPTED",
+    "DERIVED",
     "REGISTRY",
     "Criterion",
     "EvaluationDates",
     "Evaluator",
     "InputUse",
+    "OpenFact",
     "Outcome",
     "Program",
+    "Recorded",
     "RelevantDate",
     "RuleContext",
     "RuleDef",
@@ -625,6 +820,9 @@ __all__ = [
     "RuleRef",
     "RuleRegistry",
     "Value",
+    "facts_left_out",
+    "facts_needed",
+    "facts_to_verify",
     "input_model",
     "load_rules",
     "parameters_used",
