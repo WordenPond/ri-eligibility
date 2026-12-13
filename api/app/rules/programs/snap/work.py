@@ -268,13 +268,15 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
         name: ctx.answer(name, value, facts.source, facts.evidence, helps=name in way)
         for name, value in (worked | {"workfare": facts.workfare}).items()
     }
-    meets = ctx.is_true(
-        ctx.derive(
-            "meets_work_requirement",
-            lambda *_: bool(way),
-            *([answers[name] for name in way] or answers.values()),
+    unanswered = [answer for answer in answers.values() if answer.missing]
+    used = [answers[name] for name in way] or [a for a in answers.values() if not a.missing]
+    meets = ctx.any_of(
+        "Works or is in a work program 20 hours a week",
+        ctx.is_true(
+            ctx.derive("meets_work_requirement", lambda *_: bool(way), *used),
+            label="Enough hours, or workfare, on record",
         ),
-        label="Works or is in a work program 20 hours a week",
+        *(ctx.is_true(answer) for answer in unanswered),
     )
     counted = ctx.input("countable_months_used", in_period(facts.countable_months), facts.source)
     extended = in_period(facts.extension_months)

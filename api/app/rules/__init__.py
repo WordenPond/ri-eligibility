@@ -194,6 +194,7 @@ class Criterion:
     children: tuple["Criterion", ...] = ()
     rule: RuleRef | None = None
     detail: str | None = None  # e.g. "1200 <= 1580"
+    would_fail: bool = False  # still to be verified, and what is on record fails it
 
     def walk(self) -> Iterator["Criterion"]:
         yield self
@@ -534,8 +535,11 @@ class RuleContext:
         if any(i.unverified for i in inputs):
             # Decided on unverified data: provisional either way until verification arrives,
             # so it gives no reason code (reason codes explain decisions, and drive notices).
-            outcome, reason = Outcome.PENDING_VERIFICATION, None
-        return Criterion(text, outcome, reason, inputs, params, detail=detail)
+            outcome, reason = self._evaluator.while_unverified, None
+        would_fail = outcome is Outcome.PENDING_VERIFICATION and not passed
+        return Criterion(
+            text, outcome, reason, inputs, params, detail=detail, would_fail=would_fail
+        )
 
     def establish(self, label: str, *values: InputUse) -> Criterion:
         """A step that establishes values rather than deciding (a household, a family size).
@@ -549,20 +553,27 @@ class RuleContext:
         if missing:
             detail = "missing " + ", ".join(missing)
             return Criterion(label, Outcome.UNKNOWN, None, values, detail=detail)
-        outcome = (
-            Outcome.PENDING_VERIFICATION if any(v.unverified for v in values) else Outcome.PASS
-        )
+        unverified = any(v.unverified for v in values)
+        outcome = self._evaluator.while_unverified if unverified else Outcome.PASS
         return Criterion(label, outcome, None, values)
 
     def all_of(self, label: str, *criteria: Criterion, reason_fail: str | None = None) -> Criterion:
         outcome = _combine(_ALL_ORDER, [c.outcome for c in criteria])
         reason = self._reason(reason_fail) if outcome is Outcome.FAIL else None
-        return Criterion(label, outcome, reason, children=criteria)
+        would_fail = outcome is Outcome.PENDING_VERIFICATION and any(c.would_fail for c in criteria)
+        return Criterion(label, outcome, reason, children=criteria, would_fail=would_fail)
 
     def any_of(self, label: str, *criteria: Criterion, reason_fail: str | None = None) -> Criterion:
-        outcome = _combine(_ANY_ORDER, [c.outcome for c in criteria])
+        """One of the steps is enough. One that only waits for verification is too, so nothing
+        more has to be asked, unless what is on record fails it: then the others matter."""
+        outcome = _combine(
+            _ANY_ORDER, [Outcome.FAIL if c.would_fail else c.outcome for c in criteria]
+        )
+        would_fail = outcome is Outcome.FAIL and any(c.would_fail for c in criteria)
+        if would_fail:
+            outcome = Outcome.PENDING_VERIFICATION
         reason = self._reason(reason_fail) if outcome is Outcome.FAIL else None
-        return Criterion(label, outcome, reason, children=criteria)
+        return Criterion(label, outcome, reason, children=criteria, would_fail=would_fail)
 
     def resting_on(self, label: str, basis: Iterable[Criterion], *criteria: Criterion) -> Criterion:
         """Steps worked out from what ``basis`` established.
@@ -585,6 +596,8 @@ class RuleContext:
             detail="rests on facts still missing"
             if weakest is Outcome.UNKNOWN
             else "rests on facts still to be verified",
+            would_fail=not unknown
+            and (worked_out.would_fail or worked_out.outcome is Outcome.FAIL),
         )
 
     def alongside(self, label: str, *criteria: Criterion) -> Criterion:
@@ -601,6 +614,15 @@ class RuleContext:
     def apply[**Q](self, rule_def: RuleDef[Q], *args: Q.args, **kwargs: Q.kwargs) -> Criterion:
         """Evaluate another rule (the version in force on *its* relevant date) as a child."""
         return self._evaluator.evaluate(rule_def, *args, **kwargs)
+
+    def apply_verified_only[**Q](
+        self, rule_def: RuleDef[Q], *args: Q.args, **kwargs: Q.kwargs
+    ) -> Criterion:
+        """Evaluate another rule on what is verified only: a step that rests on anything else
+        fails. So the rule fails if nothing but verification could make it pass, and is unknown
+        while an answer nobody has given could. Its reason codes are not for a notice: nothing
+        was decided against what the person reported."""
+        return self._evaluator.verified_only().evaluate(rule_def, *args, **kwargs)
 
     def _reason(self, code: str | None) -> str | None:
         if code is not None and code not in self.rule.reasons:
@@ -625,6 +647,7 @@ class RuleContext:
                 relevant_date=self.rule.relevant_date,
                 on=self.on,
             ),
+            would_fail=result.would_fail,
         )
 
 
@@ -646,11 +669,21 @@ class Evaluator:
     """Evaluates rules for one set of dates against one set of parameter values."""
 
     def __init__(
-        self, params: ParameterSet, dates: EvaluationDates, registry: RuleRegistry = REGISTRY
+        self,
+        params: ParameterSet,
+        dates: EvaluationDates,
+        registry: RuleRegistry = REGISTRY,
+        *,
+        while_unverified: Outcome = Outcome.PENDING_VERIFICATION,
     ) -> None:
         self.params = params
         self.dates = dates
         self.registry = registry
+        self.while_unverified = while_unverified  # what a step on unverified data comes to
+
+    def verified_only(self) -> "Evaluator":
+        """The same, but a step that rests on unverified data fails."""
+        return Evaluator(self.params, self.dates, self.registry, while_unverified=Outcome.FAIL)
 
     def evaluate[**Q](self, rule_def: RuleDef[Q], *args: Q.args, **kwargs: Q.kwargs) -> Criterion:
         on = self.dates.get(rule_def.relevant_date)

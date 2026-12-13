@@ -604,11 +604,27 @@ cases:
 
   - name: Out of months, a husband whose work program hours are not verified is left out until they are
     dates: {benefit_month: 2026-12-01, application_date: 2026-12-01}
-    input:
+    input: &unproved_hours
       <<: *alone
       people:
         - *ana
-        - {<<: *ben, pregnant: false, work: {unfit: false, weekly_hours: 0, program_hours: 25, countable_months: [2026-09-01, 2026-10-01, 2026-11-01], fact_id: 00000000-0000-4000-8000-000000000004}}
+        - <<: *ben
+          pregnant: false
+          work: &no_other_way
+            fact_id: 00000000-0000-4000-8000-000000000004
+            program_hours: 25
+            weekly_hours: 0
+            workfare: false
+            unfit: false
+            complying_with_ri_works: false
+            cares_for_incapacitated: false
+            unemployment_claim: false
+            other_exemption: false
+            indian: false
+            waived_area: false
+            countable_months: [2026-09-01, 2026-10-01, 2026-11-01]
+            worked_80_hours_in_30_days: false
+            lost_regaining_work: false
       relationships: [{kind: spouse, a: ana, b: ben}]
       living_together: [[ana, ben]]
       purchase_and_prepare_together: [[ana, ben]]
@@ -622,7 +638,25 @@ cases:
         monthly_allotment: 131               # 1,000 - 200 - 217 = 583; 306 - 175
         monthly_allotment_if_verified: 387   # 562 - 175
         facts_to_verify: [{fact: work_program_hours, person: ben, fact_id: 00000000-0000-4000-8000-000000000004}]
-    source: {kind: regulation, reference: "7 CFR 273.2(f)(1)(xiv)(A), 273.24(a)(1), 273.11(c)(2)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    source: &hours_verified {kind: regulation, reference: "7 CFR 273.2(f)(1)(xiv)(A), 273.24(a)(1), 273.11(c)(2)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: He is not left out while nobody has said in which months he has used the time limit
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-01}
+    input:
+      <<: *unproved_hours
+      people:
+        - *ana
+        - <<: *ben
+          pregnant: false
+          work: {<<: *no_other_way, countable_months: null}
+    expect:
+      outcome: unknown                       # with a month left he needs no hours
+      values:
+        facts_needed: [{fact: countable_months_used, person: ben, fact_id: null}]
+        facts_to_verify: [{fact: work_program_hours, person: ben, fact_id: 00000000-0000-4000-8000-000000000004}]
+        monthly_allotment_if_verified: 387
+    source: *hours_verified
     provenance: llm-draft
 
   - name: Someone of 45 whose Social Security puts them over the gross limit is asked if it is for a disability
@@ -631,7 +665,7 @@ cases:
       <<: *alone
       people: [{<<: *ana, birth_date: 1981-04-04}]
       income: [{person: ana, type: social_security, amount: 1750, frequency: monthly, verification: verified, fact_id: 00000000-0000-4000-8000-000000000005}]
-      expenses: [{type: rent, amount: 1000, frequency: monthly, paid_by: ana}]
+      expenses: [{type: rent, amount: 1400, frequency: monthly, paid_by: ana}]
       circumstances: {farmworker: false, tanf_funded_service: false}
       energy_assistance: {received: false}
     expect:
@@ -647,7 +681,7 @@ cases:
       people: [{<<: *ana, birth_date: 1981-04-04, benefits: [{benefit: social_security_disability, verification: verified}]}]
     expect:
       outcome: pass
-      values: {net_income: 1299, monthly_allotment: 24}   # 1,750 - 217 = 1,533; 1,000 - 766.50 = 234; 8% of 306
+      values: {net_income: 899, monthly_allotment: 36}   # 1,750 - 217 = 1,533; 1,400 - 766.50 = 634; 306 - 270
     source: *disabled_member
     provenance: llm-draft
 

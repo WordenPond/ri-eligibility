@@ -93,6 +93,9 @@ Each is a fact name, the person it is about, and the evidence row when there is 
   one of several people is named `name[person]`, and one about an item in a list `name[0]`.
 - **Unanswered is `None`,** never a default. Write a rule so that one known answer that settles a
   step is enough, whatever else is missing.
+- **In `any_of`, a step that waits for verification is enough,** so the other alternatives are not
+  asked about. If what is on record would fail it, such as a "no" that another source
+  contradicts (`would_fail`), it is not enough, and the others are asked about too.
 - **Answers with records of their own:** `ctx.answer(name, value, source, evidence, helps=...)`
   reads an answer together with the record it comes from (`evidence[name]`, a `Recorded`). It has
   to be verified only if it helps the person, or if another source contradicts it.
@@ -107,6 +110,10 @@ Each is a fact name, the person it is about, and the evidence row when there is 
 - **`ctx.until_verified(label, claim)`:** the rule goes on without `claim`, which still has to be
   verified: a bill is not deducted, say. The claim stays in the trace but decides nothing, and
   `facts_left_out(trace)` lists what would have to be verified.
+- **`ctx.apply_verified_only(rule, ...)`:** another rule, going by what is verified only. A step
+  that rests on anything else fails. The rule fails when only proof could make it pass, and is
+  unknown while an answer nobody has given could. Use it before leaving something out, so that an
+  open question is asked instead of being taken for a "no". Its reason codes are not for a notice.
 
 ## Establishing values
 

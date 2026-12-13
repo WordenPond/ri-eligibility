@@ -65,8 +65,8 @@ has the shape of a validation error: `{"detail": [{"type", "loc", "msg"}]}`.
 |---|---|
 | `pass` | Eligible. Each member who can take part has an eligibility segment from the application date through `certification_end` |
 | `fail` | Denied, for `reason_codes` |
-| `unknown` | `facts_needed` lists what nobody has answered. No figure is given, because it could turn out wrong |
-| `pending_verification` | Everything is answered, but `facts_to_verify` has to be verified. `monthly_allotment` is what the household would get then. If it isn't given, what was reported is over a limit. Nobody is eligible yet |
+| `unknown` | `facts_needed` lists what nobody has answered. `monthly_allotment` and the figures behind it are not given, because they could turn out wrong |
+| `pending_verification` | Everything is answered, but `facts_to_verify` has to be verified. `monthly_allotment` is what the household would get then, with anything contradicted settled in its favor. If it isn't given, what was reported is over a limit. Nobody is eligible yet |
 
 **`values`** holds what the rule concluded. Amounts are strings, and dates are `YYYY-MM-DD`.
 
@@ -82,7 +82,7 @@ has the shape of a validation error: `{"detail": [{"type", "loc", "msg"}]}`.
 | `reporting`, `interim_report_month`, `report_income_over` | The same | What the household has to report |
 | `members_until` | The same | The last day for members who can take part for a limited time only. Someone with good cause for having no Social Security number yet gets the month of application and one more (273.6(d)). Their eligibility ends then, so decide the household again before that day |
 | `monthly_allotment_without_unverified` | `unknown` or `pending_verification` | What the household would get without the facts that aren't verified. Not given when it would get nothing, or when something else is still open |
-| `monthly_allotment_if_verified` | Decided without them | What it would get once they are verified |
+| `monthly_allotment_if_verified` | `leave_out_unverified` was sent and made a difference | What it would get once they are verified |
 
 **Reason codes.** `reason_codes` says why the household was denied: `SNAP-GROSS-OVER`,
 `SNAP-NET-OVER`, `SNAP-RESOURCES-OVER`, `SNAP-NO-BENEFIT`, `SNAP-HH-RESIDENCE`,
@@ -115,6 +115,12 @@ happens next depends on the two results:
    `leave_out_unverified: true`. The household is decided on what is verified, and
    `facts_to_verify` still lists the rest.
 4. **It would get nothing that way.** The application keeps waiting, whatever was sent.
+
+**Nobody is left out while a question is open.** An answer nobody has given could let a member take
+part without the proof. Say that Ben reported being unfit for work, which isn't verified, and nobody
+has asked in which months he used the three-month time limit. With a month left, he can take part
+anyway. So `leave_out_unverified` gives `unknown` first, with `countable_months_used` in
+`facts_needed`, and before that no `monthly_allotment_without_unverified` is given.
 
 The choice is stored in the determination's input, so it can be explained and replayed. It leaves
 out everything that isn't verified at once, so ask for the proof first. Proof that comes later is a
@@ -210,7 +216,7 @@ confirm each one.
 | How is the income of several ineligible members shared? | Divided among everyone, and the shares of **all** of them are left out | 273.11(c)(2)(ii), RICR §1.5.6(A)(1)(a). Wisconsin and Santa Clara County publish [worked](https://www.emhandbooks.wisconsin.gov/fsh/policy_files/4/47/4.7.5.htm) [examples](https://stgenssa.sccgov.org/debs/program_handbooks/calfresh/assets/CalFresh/ExcludedNHMembers/Examples.htm) |
 | May excluding a member raise the allotment? | **Not applied.** RICR says no household's may be increased this way | RICR §1.5.6(A)(1)(c), for any excluded member. 273.11(c)(1)(ii)(D) has it only for those whose income counts in full |
 | Which disqualifications keep the household from being categorically eligible? | Any member's, but over a work requirement only the head of household's | 273.2(j)(2)(vii)(A), (C), (D). RICR §1.5.1(G) leaves out fleeing felons and felons not complying with their sentence |
-| Who is the head of household? | The applicant | RICR §1.2.7 and 273.1(d) let a family choose a parent, or else name the main earner. It matters for work registration at 16 and 17, and for the row above |
+| Who is the head of household? | The applicant | RICR §1.2.7 and 273.1(d) let a family choose a parent, or else name the main earner. Here it matters only for the row above |
 | Does Rhode Island have areas where the time limit is waived? | Asked for each person it matters to | No source found |
 | Where does another household member live when nobody has said? | With the applicant. Someone recorded in an institution is in nobody's household, and their income doesn't count | 273.1(b)(7)(vi), 273.11(d)(1), RICR §1.2.8(A) |
 | What can be left out until it is verified? | The facts in [the table above](#deciding-without-what-is-not-verified), all at once | 273.2(f)(3)(ii) and RICR §1.5.7(C)(4)(a) speak of one expense, RICR §1.4.2(D)(6)(b) of a noncitizen. The rules treat a disability and the time limit alike |

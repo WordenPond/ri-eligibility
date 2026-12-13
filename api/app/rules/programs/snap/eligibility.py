@@ -29,6 +29,7 @@ from app.params import Citation
 from app.rules import (
     DERIVED,
     Criterion,
+    InputUse,
     Outcome,
     Program,
     Recorded,
@@ -219,14 +220,11 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
         (Ineligibility.STUDENT, ctx.apply(snap_student, facts.student)),
     ]
 
-    def first(outcome: Outcome) -> str | None:
-        return next((kind.value for kind, step in steps if step.outcome is outcome), None)
-
-    ctx.derive("ineligibility", lambda: first(Outcome.FAIL))
-    ctx.derive("ineligible_until_verified", lambda: first(Outcome.PENDING_VERIFICATION))
+    first = next((kind.value for kind, step in steps if step.outcome is Outcome.FAIL), None)
+    ctx.derive("ineligibility", lambda: first)
     if facts.ssn is SsnAnswer.GOOD_CAUSE:
         more = int(ctx.parameter("snap.ssn_good_cause_months").number())
-        applied = ctx.date(RelevantDate.APPLICATION_DATE).replace(day=1)
+        applied = ctx.date(RelevantDate.APPLICATION_DATE)
         last = add_months(applied, 1 + more) - timedelta(days=1)
         ctx.derive("takes_part_until", lambda _: last, number)
     return ctx.all_of("Can take part in SNAP", *(step for _, step in steps))
@@ -445,7 +443,7 @@ def snap_age(born: date, applied: date, elderly_from: int) -> int:
     def age_on(day: date) -> int:
         return day.year - born.year - ((day.month, day.day) < (born.month, born.day))
 
-    month_end = add_months(applied.replace(day=1), 1) - timedelta(days=1)
+    month_end = add_months(applied, 1) - timedelta(days=1)
     return elderly_from if age_on(month_end) == elderly_from else age_on(applied)
 
 
@@ -509,7 +507,8 @@ class _Case:
             if item.person in self.members:
                 steps[n] = self.ctx.apply(snap_monthly_income, self._income(item))
                 found = steps[n].find("monthly_income")
-                self.monthly[n] = found.value if found else None
+                assert found is not None  # noqa: S101 (always derived)
+                self.monthly[n] = found.value
         return steps
 
     def disabilities(self) -> dict[Ref, Criterion]:
@@ -557,28 +556,18 @@ class _Case:
 
     def taking_part(self) -> list[Criterion]:
         """Whether each member can take part. One person who cannot does not stop the others:
-        what matters for them is that it is settled. Nor does one who cannot until something is
-        verified, when the household is decided without what is not."""
+        what matters for them is that it is settled."""
         steps = []
         for p in self.members:
-            check = self.ctx.apply(snap_member, self._member(p))
-            why, waits = check.find("ineligibility"), check.find("ineligible_until_verified")
-            assert why is not None and waits is not None  # noqa: S101 (always derived)
-            last = check.find("takes_part_until")
+            about = self._member(p)
+            check = self.ctx.apply(snap_member, about)
+            why, last = check.find("ineligibility"), check.find("takes_part_until")
             if last is not None:
                 self.until[p] = last.value
-            if self.verified_only and check.outcome is not Outcome.FAIL and not waits.missing:
-                why = waits
-                check = self.ctx.all_of(
-                    "Cannot take part until it is verified",
-                    self.ctx.until_verified("What they reported", check),
-                    self.ctx.is_true(
-                        self.ctx.derive(f"verified[{p}]", lambda _: False, waits),
-                        label="It is verified",
-                        reason_fail=NOT_VERIFIED,
-                    ),
-                )
+            if self.verified_only and check.outcome is not Outcome.FAIL and facts_to_verify(check):
+                check, why = self._without_claims(p, about, check)
             if check.outcome is Outcome.FAIL:
+                assert why is not None  # noqa: S101 (always derived)
                 self.ineligible[p], self.reasons[p] = why.value, check.reason_codes()
                 settled = self.ctx.derive(f"does_not_take_part[{p}]", lambda why: why, why)
                 check = self.ctx.any_of(
@@ -588,6 +577,24 @@ class _Case:
                 )
             steps.append(check)
         return steps
+
+    def _without_claims(
+        self, person: Ref, about: SnapMemberFacts, reported: Criterion
+    ) -> tuple[Criterion, InputUse | None]:
+        """Whether someone can take part without what still has to be verified about them, and
+        why not. They cannot until it is verified, unless an answer nobody has given yet could
+        let them take part without it. Then that is asked first."""
+        claims = self.ctx.until_verified("What they reported", reported)
+        shown = self.ctx.apply_verified_only(snap_member, about)
+        why = shown.find("ineligibility")
+        if shown.outcome is not Outcome.FAIL or why is None:
+            return self.ctx.all_of("Without what is not verified", claims, shown), why
+        verified = self.ctx.derive(f"verified[{person}]", lambda _: False, why)
+        return self.ctx.all_of(
+            "Cannot take part until it is verified",
+            claims,
+            self.ctx.is_true(verified, label="It is verified", reason_fail=NOT_VERIFIED),
+        ), why
 
     # -- the household --------------------------------------------------------------------
 

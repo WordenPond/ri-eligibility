@@ -95,6 +95,6 @@ cases:
       immigration: *citizen
       student: *not_student
       work: {person: max, age: 22, weekly_work_hours: 25, countable_months: [2026-09-01, 2026-10-01, 2026-11-01], evidence: {weekly_work_hours: {verification: unverified}}}
-    expect: {outcome: pending_verification, values: {ineligibility: null, ineligible_until_verified: abawd_time_limit}}
+    expect: {outcome: pending_verification, values: {ineligibility: null}}
     source: {kind: regulation, reference: "7 CFR 273.2(f)(1)(xiv)(A)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft

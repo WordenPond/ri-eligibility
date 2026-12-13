@@ -9,6 +9,7 @@ import json
 import uuid
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 import pytest
 from pydantic import BaseModel
@@ -366,6 +367,97 @@ def test_a_step_shown_alongside_a_decision_has_no_part_in_it(reg: RuleRegistry) 
     assert whole.outcome is P
     assert (whole.reason_codes(), facts_needed(whole), facts_to_verify(whole)) == ([], [], [])
     assert whole.find("cash") is not None  # it is still there to be read
+
+
+@pytest.mark.parametrize(
+    ("others", "outcome"),
+    [
+        ([], V),  # it could still turn out to be a yes
+        ([F], V),
+        ([U], U),  # but another answer could be enough without it, so that is asked too
+        ([F, U], U),
+        ([V], V),
+        ([U, V], V),
+        ([U, P], P),
+    ],
+)
+def test_an_alternative_that_fails_as_recorded_does_not_hide_an_open_one(
+    reg: RuleRegistry, others: list[Outcome], outcome: Outcome
+) -> None:
+    ctx = _context(reg)
+    no = ctx.is_true(ctx.input("unfit", False, SELF, verify=True))
+    assert (no.outcome, no.would_fail) == (V, True)
+    rest = [Criterion(str(n), o) for n, o in enumerate(others)]
+    either = ctx.any_of("Either", no, *rest, reason_fail="TOY-INC-01")
+    assert (either.outcome, either.reason_code) == (outcome, None)
+    assert either.would_fail is (outcome is V and V not in others)
+
+
+def test_a_step_that_fails_as_recorded_says_so_until_something_else_settles_it(
+    reg: RuleRegistry,
+) -> None:
+    ctx = _context(reg)
+    no = ctx.compare(ctx.input("hours", 5, SELF, verify=True), ">=", 20)
+    yes = ctx.compare(ctx.input("pay", 5, SELF, verify=True), ">=", 2)
+    passed, failed, unknown, waits = (Criterion(o.value, o) for o in (P, F, U, V))
+    assert (no.would_fail, yes.would_fail, failed.would_fail) == (True, False, False)
+    for steps, would_fail in (
+        ([no, passed], True),
+        ([yes, no], True),
+        ([yes, passed], False),
+        ([no, failed], False),  # it fails
+        ([no, unknown], False),  # what is missing comes first
+    ):
+        assert ctx.all_of("All", *steps).would_fail is would_fail
+    for basis, step, would_fail in (
+        (waits, failed, True),
+        (waits, no, True),
+        (waits, passed, False),
+        (unknown, failed, False),
+    ):
+        assert ctx.resting_on("Rests", [basis], step).would_fail is would_fail
+    assert (ctx.finish(no).would_fail, ctx.finish(yes).would_fail) == (True, False)
+
+
+def test_a_rule_can_go_by_what_is_verified_only(reg: RuleRegistry) -> None:
+    def toy(id: str) -> Any:
+        return rule(
+            id=id,
+            version=1,
+            program=Program.SNAP,
+            citation=CITE,
+            effective=date(2020, 1, 1),
+            relevant_date=RelevantDate.BENEFIT_MONTH,
+            registry=reg,
+        )
+
+    @toy("toy.exempt")
+    def exempt(ctx: RuleContext, unfit: VerificationStatus, pregnant: bool | None) -> Criterion:
+        """Exempt"""
+        used = ctx.input("unfit", True, SELF, verification=unfit, verify=True)
+        expecting = ctx.is_true(ctx.input("pregnant", pregnant, SELF))
+        return ctx.any_of("Either", ctx.is_true(used), expecting)
+
+    @toy("toy.member")
+    def member(ctx: RuleContext, unfit: VerificationStatus, pregnant: bool | None) -> Criterion:
+        """Member"""
+        return ctx.apply(exempt, unfit, pregnant)
+
+    claimed, proved = VerificationStatus.UNVERIFIED, VerificationStatus.VERIFIED
+    ctx = _context(reg)
+    for pregnant, outcome in ((None, U), (False, F), (True, P)):
+        assert ctx.apply(member, claimed, pregnant).outcome is (P if pregnant else V)
+        strict = ctx.apply_verified_only(member, claimed, pregnant)  # and the rules it applies
+        assert strict.outcome is outcome
+        assert facts_needed(strict) == ([OpenFact("pregnant", None, None)] if outcome is U else [])
+        assert ctx.apply_verified_only(member, proved, pregnant).outcome is P
+    # Nothing else in the rule that asks is judged that way.
+    rent = ctx.input("rent", 900, SELF, verify=True)
+    assert ctx.establish("Rent", rent).outcome is V
+    strict_ctx = RuleContext(
+        Evaluator(PARAMS, EvaluationDates(), reg).verified_only(), ctx.rule, ctx.on
+    )
+    assert strict_ctx.establish("Rent", rent).outcome is F
 
 
 def test_a_value_another_step_works_out_is_not_asked_for(reg: RuleRegistry) -> None:
