@@ -364,6 +364,20 @@ def test_a_bill_of_nothing_brings_no_allowance() -> None:
     assert (totals["heating_or_cooling_billed"], totals["telephone"]) == (True, False)
     none = _expenses({"type": "heating_cooling", "amount": 0})
     assert _value(none, "deductible_expenses")["heating_or_cooling_billed"] is False
+    # One bill is enough, whichever comes first.
+    later_nothing = _expenses(
+        {"type": "telephone", "amount": 40}, {"type": "telephone", "amount": 0}
+    )
+    assert _value(later_nothing, "deductible_expenses")["telephone"] is True
+
+
+def test_only_a_bill_an_ineligible_member_pays_is_divided() -> None:
+    roles = {"ana": "member", "omar": "excluded_prorate"}
+    for payer, rent in (("ana", 600), ("omar", 300)):
+        trace = _expenses(
+            {"amount": 600, "paid_by": payer}, roles=roles, with_own_income=["ana", "omar"]
+        )
+        assert _value(trace, "deductible_expenses")["rent_or_mortgage"] == rent
 
 
 def test_a_bill_still_open_is_left_out_of_the_totals_until_it_is_answered() -> None:
@@ -496,6 +510,12 @@ def test_the_use_of_property_is_asked_only_past_the_limit(
     assert _value(trace, "countable_resources") == (None if asked else value)
 
 
+def test_the_use_of_property_is_asked_when_cash_alone_is_exactly_at_the_limit() -> None:
+    cash, land = {"value": 3000}, {"type": "other_real_property", "value": 1}
+    trace = _resources(cash, land)
+    assert (trace.outcome, _needed(trace)) == (U, [("resource_use", None)])
+
+
 def test_nothing_is_asked_once_cash_alone_is_over_the_limit() -> None:
     trace = _resources(
         {"value": 3000.01}, {"type": "trust", "value": 90_000}, {"type": "trust", "value": 5}
@@ -511,6 +531,9 @@ def test_vehicles_are_left_out_by_value_one_for_each_adult_and_two_at_most() -> 
     assert _value(three_adults, "countable_resources") == 1000
     one_adult = _resources(*cars, roles={"ana": "member", "kim": "member"}, ages=ages)
     assert _value(one_adult, "countable_resources") == 3000  # within the limit, so not asked
+    adults = {"ana": 36, "ben": 18}
+    two = _resources(*cars[:2], roles=dict.fromkeys(adults, "member"), ages=adults)
+    assert _value(two, "countable_resources") == 0  # at 18 one is an adult
     no_age = _resources(cars[0], ages={"ana": None})
     assert _value(no_age, "countable_resources") == 1000
 
@@ -678,6 +701,13 @@ def test_one_verified_proof_is_enough() -> None:
         ],
     )
     assert (trace.outcome, _value(trace, "disabled")) == (P, True)
+
+
+def test_an_answer_that_contradicts_another_source_has_to_be_verified() -> None:
+    answer = {"benefit": "none", "verification": "discrepant", "fact_id": FACT}
+    trace = _disability(findings=[{"determined_by": "self_reported"}], benefits=[answer])
+    assert (trace.outcome, _to_verify(trace)) == (W, [("reported_disabled", "ana")])
+    assert facts_to_verify(trace)[0].fact_id == FACT
 
 
 def test_someone_asked_who_has_no_benefit_is_not_disabled() -> None:

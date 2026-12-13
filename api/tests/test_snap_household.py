@@ -123,11 +123,51 @@ def test_where_the_applicant_lives_is_needed_but_the_household_is_still_worked_o
     assert trace.outcome is Outcome.UNKNOWN
     assert _needed(trace) == [("living_arrangement", "ana")]
     assert _members(trace) == ["ana", "dev"]
-    # Not needed for anyone else, nor where a boarding house already settles it.
-    others = [{"id": "ana", "age": 30}, people[1] | {"institution": None}]
-    assert _run(people=others, **facts).outcome is Outcome.PASS
+    # Not needed where a boarding house already settles it.
     boarding = [people[0] | {"arrangement": "commercial_boarding_house"}, people[1]]
     assert _run(people=boarding, **facts).reason_codes() == ["SNAP-HH-RESIDENCE"]
+
+
+@pytest.mark.parametrize("related", [True, False])
+def test_someone_who_lives_in_an_institution_is_in_nobodys_household(related: bool) -> None:
+    """Even a spouse, and whatever the application says about living and eating together."""
+
+    def run(place: str | None) -> Any:
+        ids = ["ana", "dev", "kid"]
+        return _run(
+            applicant="ana",
+            people=[
+                {"id": "ana", "age": 30},
+                {"id": "dev", "age": 31, "institution": place},
+                {"id": "kid", "age": 8},
+            ],
+            relationships=[
+                {"kind": "parent", "a": "dev", "b": "kid"},
+                *([{"kind": "spouse", "a": "ana", "b": "dev"}] if related else []),
+            ],
+            living_together=[ids],
+            purchase_and_prepare_together=[ids],
+        )
+
+    assert _members(run("none")) == ["ana", "dev", "kid"]
+    away = run("institution")
+    assert (away.outcome, _members(away)) == (Outcome.PASS, ["ana", "kid"])
+    assert away.find("household_notes").value == [
+        "dev: in no household, as a resident of an institution"
+    ]
+    # Their own place is asked about first: everything else can depend on it.
+    asked = run(None)
+    assert (asked.outcome, _needed(asked)) == (Outcome.UNKNOWN, [("living_arrangement", "dev")])
+    assert _members(asked) is None
+
+
+def test_where_someone_lives_is_not_asked_when_they_are_not_in_the_household() -> None:
+    trace = _run(
+        applicant="ana",
+        people=[{"id": "ana", "age": 30}, {"id": "cal", "age": 33, "institution": None}],
+        living_together=[["ana", "cal"]],
+    )
+    assert (trace.outcome, _members(trace)) == (Outcome.PASS, ["ana"])
 
 
 def _unasked(*people: tuple[str, int], **extra: Any) -> Any:

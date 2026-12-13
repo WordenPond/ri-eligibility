@@ -4,7 +4,7 @@ Toy rules in a private registry; real program rules arrive with their phases.
 """
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import AuditAction
 from app.db.temporal import EvidenceSource, VerificationStatus
+from app.models.application import Application, ApplicationStatus
 from app.models.audit import AuditEvent
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.person import Person
@@ -36,6 +37,7 @@ from app.rules import (
 from app.services.determinations import (
     DeterminationError,
     DeterminationService,
+    conclusions,
     differences,
     input_type,
 )
@@ -122,11 +124,25 @@ def setup(db_session: Session, owner_session: Session) -> tuple[DeterminationSer
 
 
 def _determine(
-    service: DeterminationService, person: uuid.UUID, income: str | None = "900", **kw: object
+    service: DeterminationService,
+    person: uuid.UUID,
+    income: str | None = "900",
+    *,
+    people: Iterable[uuid.UUID] = (),
+    application: uuid.UUID | None = None,
+    **kw: object,
 ) -> Determination:
     rule_def = service.registry.select("toy.eligibility", JAN)
     subject = Applicant(monthly_income=Decimal(income) if income else None, **kw)  # type: ignore[arg-type]
-    row = service.determine(rule_def, subject, person_id=person, dates=DATES, evidence_as_of=NOW)
+    row = service.determine(
+        rule_def,
+        subject,
+        person_id=person,
+        dates=DATES,
+        evidence_as_of=NOW,
+        application_id=application,
+        other_person_ids=people,
+    )
     service.session.commit()
     return row
 
@@ -173,7 +189,7 @@ def test_a_determination_stores_everything_needed_to_reproduce_it(
     ).all()
     assert len(created) == 4
     assert {(e.action, tuple(e.subject_person_ids), tuple(e.data_classes)) for e in created} == {
-        (AuditAction.CREATE, (person,), ("pii",))
+        (AuditAction.CREATE, (person,), ("pii", "phi"))
     }
 
 
@@ -241,6 +257,79 @@ def test_what_cannot_be_recorded(setup: tuple[DeterminationService, uuid.UUID]) 
             input_type(bad)
     with pytest.raises(LookupError, match="not found"):
         service.get(uuid.uuid4())
+
+
+def test_a_determination_about_several_people_names_each_of_them(
+    setup: tuple[DeterminationService, uuid.UUID],
+) -> None:
+    service, applicant = setup
+    family = [Person(), Person(), Person()]
+    service.session.add_all(family)
+    service.session.commit()
+    spouse, child, stranger = (p.id for p in family)
+    row = _determine(service, applicant, people=[spouse, applicant, child])
+    assert (row.person_id, row.other_person_ids) == (applicant, [spouse, child])
+    (event,) = service.session.scalars(
+        select(AuditEvent).where(AuditEvent.resource_type == "determination")
+    )
+    assert event.subject_person_ids == [applicant, spouse, child]
+
+    service.grant(row, JAN, JUL, person_id=child)
+    service.grant(row, JAN, APR)
+    service.session.commit()
+    assert _periods(service, child) == [(JAN, JUL, row.id)]
+    assert _periods(service, applicant) == [(JAN, APR, row.id)]
+    assert _periods(service, spouse) == []
+    with pytest.raises(DeterminationError, match="not about this person"):
+        service.grant(row, JAN, JUL, person_id=stranger)
+
+
+def test_a_determination_can_say_which_application_it_decides(
+    setup: tuple[DeterminationService, uuid.UUID],
+) -> None:
+    service, person = setup
+    application = Application(
+        program=Program.SNAP,
+        applicant_person_id=person,
+        application_date=JAN,
+        status=ApplicationStatus.SUBMITTED,
+        created_by="test-suite",
+    )
+    service.session.add(application)
+    service.session.commit()
+    assert _determine(service, person).application_id is None
+    row = _determine(service, person, application=application.id)
+    assert row.application_id == application.id
+    with pytest.raises(DBAPIError, match="fk_determination_application_id_application"):
+        _determine(service, person, application=uuid.uuid4())
+
+
+def test_conclusions_are_what_the_rule_worked_out_at_the_top(
+    setup: tuple[DeterminationService, uuid.UUID],
+) -> None:
+    service, person = setup
+    registry = RuleRegistry()
+
+    @rule(
+        id="toy.eligibility",
+        version=1,
+        program=Program.SNAP,
+        citation=CITE,
+        effective=date(2020, 1, 1),
+        relevant_date=RelevantDate.BENEFIT_MONTH,
+        registry=registry,
+    )
+    def concluding(ctx: RuleContext, a: Applicant) -> Criterion:
+        """Concludes"""
+        income = ctx.input("monthly_income", a.monthly_income, a.income_source)
+        yearly = ctx.derive("yearly_income", lambda v: v * 12, income)
+        ctx.derive("allotment", lambda: Decimal("291.00"))
+        ctx.derive("facts_needed", lambda: [{"fact": "income"}])
+        return ctx.establish("Income", yearly)
+
+    row = _determine(DeterminationService(service.session, registry), person)
+    # As the trace stores them: neither what was reported nor a step on the way.
+    assert conclusions(row) == {"allotment": "291.00", "facts_needed": [{"fact": "income"}]}
 
 
 # -- replay ------------------------------------------------------------------------------

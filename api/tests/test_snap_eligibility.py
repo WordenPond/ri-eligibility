@@ -100,6 +100,7 @@ def _to_verify(trace: Criterion) -> list[tuple[str, str | None]]:
     return [(f["fact"], f["person"]) for f in _value(trace, "facts_to_verify")]
 
 
+STUDENT_CODE = "SNAP-STUDENT-INELIGIBLE"
 STUDENT = {
     "level": "post_secondary",
     "enrollment": "full_time",
@@ -113,16 +114,19 @@ STUDENT = {
 
 
 @pytest.mark.parametrize(
-    ("applied", "age"),
+    ("born", "applied", "age"),
     [
-        (date(2026, 11, 2), 59),
-        (date(2026, 12, 1), 60),  # 60 on December 31
-        (date(2026, 12, 31), 60),
-        (date(2027, 12, 30), 60),  # only 60 is counted early
+        (date(1966, 12, 31), date(2026, 11, 2), 59),
+        (date(1966, 12, 31), date(2026, 12, 1), 60),
+        (date(1966, 12, 31), date(2026, 12, 31), 60),
+        (date(1966, 12, 31), date(2027, 12, 30), 60),  # only 60 is counted early
+        (date(1967, 1, 1), date(2026, 12, 31), 59),  # the next month is too late
     ],
 )
-def test_turning_60_in_the_month_of_application_already_counts(applied: date, age: int) -> None:
-    assert snap_age(date(1966, 12, 31), applied, 60) == age
+def test_turning_60_in_the_month_of_application_already_counts(
+    born: date, applied: date, age: int
+) -> None:
+    assert snap_age(born, applied, 60) == age
 
 
 def test_every_status_and_living_arrangement_is_placed_or_asked_about() -> None:
@@ -149,6 +153,34 @@ def test_what_kind_of_place_it_is_is_asked_when_the_address_does_not_say(
         ana["living"] = {"arrangement": "none", "place": place}
         outcomes[place] = _decide(_case(ana)).outcome
     assert outcomes == {"home": P, "institution": F, "exempt_facility": P}
+
+
+def test_a_member_away_in_an_institution_is_not_in_the_household() -> None:
+    def decide(**ben: Any) -> Criterion:
+        return _decide(
+            _case(
+                _person("ana"),
+                _person("ben", **ben),
+                relationships=[_relation("spouse", "ana", "ben")],
+                income=[_income("ana", "wages", 900), _income("ben", "wages", 900)],
+            )
+        )
+
+    at_home = {"arrangement": "none", "place": "home"}
+    # Nothing on record about ben's place: ana says they live together, and where.
+    for here in (
+        {},
+        {"living_arrangement": None},
+        {"living_arrangement": "other", "living": at_home},
+    ):
+        trace = decide(**here)
+        assert (_value(trace, "household"), _value(trace, "gross_income")) == (["ana", "ben"], 1800)
+    away = decide(living_arrangement="incarcerated")
+    assert (away.outcome, _value(away, "household")) == (P, ["ana"])
+    assert (_value(away, "gross_income"), _value(away, "snap_household_size")) == (900, 1)
+    # A record of a place that may or may not be an institution has to be settled first.
+    asked = decide(living_arrangement="hospital", ssn=None)
+    assert (asked.outcome, _needed(asked)) == (U, [("living_arrangement", "ben")])
 
 
 def test_what_was_found_out_about_a_place_outweighs_the_kind_of_address() -> None:
@@ -290,6 +322,15 @@ RESIDENT = {"status": "lawful_permanent_resident", "granted_on": "2024-01-15"} |
             },
             F,
         ),
+        # Elderly and here lawfully in August 1996 is a condition only if they say so.
+        (
+            {
+                "birth_date": "1930-01-01",
+                "conditions": {},
+                "status": RESIDENT | {"qualifying_quarters": 0},
+            },
+            F,
+        ),
         ({"birth_date": "2010-01-01"}, P),
         (
             {
@@ -325,8 +366,8 @@ def test_disability_is_asked_about_only_where_it_could_matter() -> None:
     energy = {"energy_assistance": {"received": False} | VERIFIED}
     young = _decide(_case(_person("ana", **reported), **energy))
     assert (young.outcome, _needed(young)) == (U, [("disability_benefit", "ana")])
-    # From 60 on, a citizen counts as elderly anyway.
-    ruth = _person("ruth", birth_date="1960-01-01", **reported)
+    # From 60 on, a citizen counts as elderly anyway. (She turns 60 this month.)
+    ruth = _person("ruth", birth_date="1966-11-20", **reported)
     assert _decide(_case(ruth, **energy)).outcome is P
     # For a permanent resident it can be the condition that lets them take part.
     resident = ruth | {"status": RESIDENT | {"qualifying_quarters": 0}, "conditions": {}}
@@ -361,6 +402,7 @@ def test_disability_benefits_show_that_someone_is_unfit_for_work() -> None:
         (None, [{"amount": 942.50}], P),  # 30 hours at $7.25 is 217.50 a week, 942.49 a month
         (None, [{"amount": 940}], U),
         (None, [{"amount": 500}, {"amount": 450, "type": "tips"}], P),
+        (None, [{"type": "social_security", "amount": 1500}], U),  # not pay for work
         ({"weekly_hours": 20}, [{"hours_per_week": 5}], P),  # averaged over the month
         ({"weekly_hours": 15, "program_hours": 5}, [], P),
     ],
@@ -429,6 +471,27 @@ def test_children_are_cared_for_by_their_parents_or_else_who_has_parental_contro
     assert caring(control) == {"ana": False, "ruth": True, "leo": False}
 
 
+def test_being_in_high_school_is_not_being_in_college() -> None:
+    work = {"unfit": False}
+    school = {"level": "secondary", "enrollment": "full_time"}
+    for level, students in (("secondary", {}), ("post_secondary", {"ana": [STUDENT_CODE]})):
+        ana = _person(
+            "ana", birth_date="2007-01-01", work=work, enrollment=STUDENT | {"level": level}
+        )
+        assert _value(_decide(_case(ana, _person("ben"))), "ineligible_members") == students
+    # A child's earnings do not count while they are in school, which college is not here.
+    kim = _person("kim", birth_date="2010-01-01", enrollment=school)
+    family = _case(
+        _person("ana"),
+        kim,
+        relationships=[_relation("parent", "ana", "kim")],
+        income=[_income("kim", "wages", 500)],
+    )
+    assert _value(_decide(family), "gross_income") == 0
+    kim["enrollment"] = STUDENT
+    assert _value(_decide(family), "gross_income") == 500
+
+
 @pytest.mark.parametrize(
     ("born", "relationships", "single"),
     [
@@ -442,6 +505,10 @@ def test_children_are_cared_for_by_their_parents_or_else_who_has_parental_contro
         ("2018-03-03", [("parental_control", "ana", "kim")], True),
         ("2018-03-03", [("parental_control", "ana", "kim"), ("spouse", "ben", "ana")], False),
         ("2018-03-03", [("parental_control", "ana", "kim"), ("parent", "ben", "kim")], False),
+        ("2018-03-03", [("parental_control", "ana", "kim"), ("spouse", "ben", "cam")], True),
+        # Cam and Dan are on the application but live elsewhere.
+        ("2018-03-03", [("parent", "ana", "kim"), ("parent", "dan", "kim")], True),
+        ("2018-03-03", [("parental_control", "ana", "kim"), ("spouse", "ana", "dan")], True),
         ("2014-01-01", [("parent", "ana", "kim")], False),  # 12 already
     ],
 )
@@ -450,22 +517,30 @@ def test_a_single_parent_studying_full_time_needs_no_other_exemption(
 ) -> None:
     ana = _person("ana", enrollment=STUDENT | {"adequate_child_care": True}, work={"unfit": False})
     kim = _person("kim", birth_date=born, enrollment=None)
-    related = [_relation(*r) for r in relationships]
-    trace = _decide(_case(ana, _person("ben"), kim, relationships=related))
-    assert trace.outcome is P
-    students = {} if single else {"ana": ["SNAP-STUDENT-INELIGIBLE"]}
+    people = [ana, _person("ben"), _person("cam"), kim, _person("dan")]
+    here = [["ana", "ben", "cam", "kim"], ["dan"]]
+    trace = _decide(
+        _case(
+            *people,
+            relationships=[_relation(*r) for r in relationships],
+            living_together=here,
+            purchase_and_prepare_together=here,
+        )
+    )
+    assert (trace.outcome, _value(trace, "household")) == (P, here[0])
+    students = {} if single else {"ana": [STUDENT_CODE]}
     assert _value(trace, "ineligible_members") == students
 
 
 def test_being_the_single_parent_of_an_older_child_does_not_exempt() -> None:
-    # Ana's teenager has no other parent here, but the child under 12 does.
+    # Ana's twelve-year-old has no other parent here, but the child under 12 does.
     ana = _person("ana", enrollment=STUDENT | {"adequate_child_care": True}, work={"unfit": False})
     kim = _person("kim", birth_date="2018-03-03", enrollment=None)
-    tom = _person("tom", birth_date="2011-03-03", enrollment=None)
+    tom = _person("tom", birth_date="2014-03-03", enrollment=None)
     related = [_relation("parent", p, "kim") for p in ("ana", "ben")]
     related.append(_relation("parent", "ana", "tom"))
     trace = _decide(_case(ana, _person("ben"), kim, tom, relationships=related))
-    assert _value(trace, "ineligible_members") == {"ana": ["SNAP-STUDENT-INELIGIBLE"]}
+    assert _value(trace, "ineligible_members") == {"ana": [STUDENT_CODE]}
 
 
 def test_whether_child_care_is_adequate_is_asked_about_a_child_of_two_parents() -> None:
@@ -566,6 +641,62 @@ def test_a_household_where_those_taking_part_receive_assistance_has_no_limits() 
     assert _to_verify(trace) == []  # what they own does not matter
     facts["income"][0]["amount"] = 0  # a grant of nothing is not assistance
     assert _decide(facts).reason_codes()[0] == "SNAP-GROSS-OVER"
+
+
+def test_an_assistance_household_is_not_asked_about_another_way_to_be_eligible() -> None:
+    ids = ("ana", "ben", "kim")
+    facts = _case(
+        *(_person(p) for p in ids),
+        relationships=[_relation("spouse", "ana", "ben"), _relation("parent", "ana", "kim")],
+        income=[*(_income(p, "tanf", 10) for p in ids), _income("ana", "wages", 4100)],
+        circumstances=SERVICE["unknown"],
+    )
+    trace = _decide(facts)  # no limit applies, but the benefit comes to nothing
+    assert (trace.outcome, _needed(trace)) == (F, [])
+    assert all(n.label != "Through a TANF-funded service" for n in trace.walk())
+
+
+def test_a_disabled_member_is_treated_as_an_elderly_one() -> None:
+    energy = {"energy_assistance": {"received": False} | VERIFIED}
+    facts = _case(
+        _person("ana"),
+        income=[_income("ana", "social_security", 1300)],
+        expenses=[_rent(135, type="medical", **VERIFIED)],
+        resources=[_owned("other_real_property", 4000)],
+        circumstances=SERVICE["no"],
+        **energy,
+    )
+    people = {
+        "neither": _person("ana"),
+        "elderly": _person("ana", birth_date="1950-01-01"),
+        "disabled": _person("ana", benefits=[{"benefit": "social_security_disability"} | VERIFIED]),
+    }
+    asked, nets = {}, {}
+    for name, ana in people.items():
+        trace = _decide(facts | {"people": [ana]})
+        asked[name], nets[name] = _needed(trace), _value(trace, "net_income")
+    # The resource limit is $4,750 instead of $3,000, and medical costs over $35 bring the
+    # standard medical deduction: 1,300 - 217 - 183 = 900.
+    assert asked == {"neither": [("resource_use", None)], "elderly": [], "disabled": []}
+    assert nets == {"neither": None, "elderly": 900, "disabled": 900}
+
+
+def test_an_ineligible_member_with_only_excluded_income_has_none_of_their_own() -> None:
+    omar = {"id": "omar", "birth_date": "1987-07-07", "status": {"status": "undocumented"}}
+    facts = _case(
+        _person("ana"),
+        omar,
+        relationships=[_relation("spouse", "ana", "omar")],
+        income=[_income("ana", "wages", 1000)],
+        expenses=[_rent(500, "omar")],
+    )
+    nets = {}
+    for kind in ("in_kind", "pension"):
+        theirs = _income("omar", kind, 2)
+        nets[kind] = _value(_decide(facts | {"income": [*facts["income"], theirs]}), "net_income")
+    # 1,000 - 200 - 217 = 583 and half is 291.50. All of the rent is 208.50 over that; the half
+    # that counts once Omar has income of his own is not over it at all.
+    assert nets["in_kind"] < nets["pension"]
 
 
 def test_resources_hold_the_decision_only_when_they_could_change_it() -> None:
@@ -670,6 +801,8 @@ def test_figures_that_rest_on_missing_facts_are_not_given() -> None:
     assert provisional.outcome is W
     assert _value(provisional, "monthly_allotment") == 131
     assert provisional.reason_codes() == []
+    assert _value(provisional, "interim_report_month") is not None
+    assert "report_income_over" in {i.name for i in provisional.inputs}
     denied = _decide(_case(ana, income=[_income("ana", "wages", 9000)]))
     assert denied.outcome is F
     assert _value(denied, "gross_income") == 9000
@@ -1077,15 +1210,17 @@ def test_forgetting_an_answer_never_turns_a_decision_around(
     assert after.outcome is not W  # nobody can verify what has not been answered
     if after.outcome is U:
         return
-    # The answer did not matter, so nothing at all has changed.
+    # The answer did not matter. Nothing more is asked about someone who cannot take part, so it
+    # can have been a second reason they cannot, but who cannot is the same.
+    known, all_known = (_value(t, "ineligible_members") or {} for t in (after, before))
+    assert set(known) == set(all_known)
+    assert all(set(known[p]) <= set(all_known[p]) for p in known)
+    if _value(after, "member_roles") != _value(before, "member_roles"):
+        assert known != all_known  # how their income counts goes by the reasons known
+        return
     assert after.outcome is before.outcome
     if after.outcome is P:
-        for name in (
-            "monthly_allotment",
-            "initial_month_allotment",
-            "certification_end",
-            "ineligible_members",
-        ):
+        for name in ("monthly_allotment", "initial_month_allotment", "certification_end"):
             assert _value(after, name) == _value(before, name), name
 
 

@@ -265,9 +265,9 @@ def snap_monthly_expense(ctx: RuleContext, facts: SnapExpenseFacts) -> Criterion
     treatment = ctx.parameter("snap.expense_treatment").text(item.type.value)
     ctx.input("person", item.paid_by, item.source)
 
-    def reported(*, counted: bool) -> InputUse:
+    def reported() -> InputUse:
         value = {"type": item.type.value, "amount": item.amount, "frequency": item.frequency.value}
-        proof = counted and item.amount > 0 and treatment in MUST_BE_PROVED
+        proof = item.amount > 0 and treatment in MUST_BE_PROVED
         return read(ctx, "expense", value, item, proof=proof)
 
     def not_deducted(label: str, *why: InputUse) -> Criterion:
@@ -275,7 +275,7 @@ def snap_monthly_expense(ctx: RuleContext, facts: SnapExpenseFacts) -> Criterion
         return ctx.establish(label, nothing)
 
     if treatment == "not_deductible":
-        return not_deducted("Not an expense SNAP deducts", reported(counted=False))
+        return not_deducted("Not an expense SNAP deducts", reported())
     sources = []
     if treatment == "medical":
         whose = read(ctx, "medical_expense_is_for", facts.for_elderly_or_disabled, item)
@@ -284,7 +284,7 @@ def snap_monthly_expense(ctx: RuleContext, facts: SnapExpenseFacts) -> Criterion
         sources.append(whose)
     if treatment == "depends":
         sources.append(read(ctx, "utility_kind", None, item))
-    sources.append(reported(counted=True))
+    sources.append(reported())
 
     factor = monthly_factor(ctx, item.frequency)
     intervals = ctx.parameter("snap.expense_averaging_months")
@@ -512,8 +512,8 @@ def snap_countable_resources(ctx: RuleContext, facts: SnapResourceFacts) -> Crit
         held = owners(item, counting=True)
         claimed = worth(item, held)
         # Unless shown to be less, the whole of it is theirs (RICR 1.5.5(J)(5)).
-        shown = all(o.verification in ACCEPTED for o in held)
-        full = claimed if shown or not held else max(item.value - item.owed, ZERO)
+        shown = all(o.verification in ACCEPTED for o in held)  # also when nobody's counts
+        full = claimed if shown else max(item.value - item.owed, ZERO)
         how = treatment.text(item.type.value)
         if full > 0 and left_out.get(how, 0) > 0:
             left_out[how] -= 1

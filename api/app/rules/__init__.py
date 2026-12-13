@@ -718,6 +718,8 @@ def parameters_used(trace: Criterion) -> list[ParameterValue]:
 
 
 __all__ = [
+    "ACCEPTED",
+    "DERIVED",
     "REGISTRY",
     "Criterion",
     "EvaluationDates",

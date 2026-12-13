@@ -1,0 +1,353 @@
+"""Decide a SNAP application from the evidence on record (#113):
+docs/architecture/snap-determination.md.
+
+The evidence read is what was true on the application date, as known now. It goes to
+``snap.eligibility`` as it was recorded. What nobody has answered is ``None``, and so is a column
+that only holds a placeholder because the application does not ask: the rule then reports the
+fact as needed. People are called by their person id, never by a name or by the ``ref`` the
+client chose for them.
+"""
+
+import uuid
+from collections.abc import Iterable
+from datetime import date, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.logging import get_logger
+from app.db.temporal import EvidenceBase
+from app.models.application import Application
+from app.models.determinations import Determination
+from app.models.facts import PersonFact
+from app.models.financial import Employment, Expense, Income, ResourceOwnership, ResourceValuation
+from app.models.household import LivingArrangement, ResidenceType
+from app.models.person import IdentifierType
+from app.models.status import DisabilityFact, FacilityType, ImmigrationStatusFact
+from app.params import UnreviewedParameterError
+from app.rules import REGISTRY, EvaluationDates, Outcome, RuleError
+from app.rules.programs.snap.eligibility import (
+    Circumstances,
+    ReportedConditions,
+    ReportedEnrollment,
+    ReportedLiving,
+    ReportedPerson,
+    ReportedStatus,
+    ReportedWork,
+    SnapEligibilityFacts,
+    SsnAnswer,
+    snap_eligibility,
+)
+from app.rules.programs.snap.household import SnapRelationship
+from app.rules.programs.snap.reported import (
+    EnergyAssistance,
+    Owner,
+    Recorded,
+    ReportedBenefit,
+    ReportedDisability,
+    ReportedExpense,
+    ReportedIncome,
+    ReportedResource,
+)
+from app.services.determinations import DeterminationService, conclusions
+from app.services.facts import PersonFactService
+from app.services.snap_applications import EvidenceReader, SnapApplicationService
+
+log = get_logger(__name__)
+
+# The registered facts a determination reads, and the rule input each becomes.
+ANSWERS: dict[str, type[Recorded]] = {
+    "disability_benefit": ReportedBenefit,
+    "energy_assistance": EnergyAssistance,
+    "immigration_history": ReportedConditions,
+    "snap_household": Circumstances,
+    "snap_living_situation": ReportedLiving,
+    "snap_work_status": ReportedWork,
+    "student_status": ReportedEnrollment,
+}
+OTHER_FACTS = ("pregnancy", "snap_disqualification", "ssn_status")
+# A stay in a facility says more than the home address about where someone is living. The kinds
+# left out may or may not be institutions, so the rule asks. It never says which kind it was.
+STAYS = {
+    FacilityType.NURSING_FACILITY: LivingArrangement.NURSING_FACILITY,
+    FacilityType.ICF_IID: LivingArrangement.ICF_IID,
+    FacilityType.CORRECTIONAL: LivingArrangement.INCARCERATED,
+}
+
+
+class CannotDecideError(Exception):
+    """Nothing can be decided about the application yet, so nothing was recorded."""
+
+    def __init__(self, code: str, message: str) -> None:
+        self.code = code
+        super().__init__(message)
+
+
+def _recorded(row: EvidenceBase) -> dict[str, Any]:
+    return {
+        "fact_id": row.fact_id,
+        "source": row.source,
+        "verification": row.verification_status,
+    }
+
+
+class _Answers:
+    """Registered facts about the people on an application."""
+
+    def __init__(self, rows: Iterable[PersonFact]) -> None:
+        self.rows: dict[tuple[uuid.UUID, str], list[PersonFact]] = {}
+        for row in sorted(rows, key=lambda r: (r.recorded_period.lower, r.id)):
+            self.rows.setdefault((row.person_id, row.fact_type_code), []).append(row)
+
+    def value(self, person: uuid.UUID, code: str, field: str) -> Any:
+        """``field`` of the latest fact of this kind, or None when there is none."""
+        rows = self.rows.get((person, code))
+        return rows[-1].attributes.get(field) if rows else None
+
+    def all(self, person: uuid.UUID, code: str) -> list[Any]:
+        """Every fact of this kind, oldest first, as the input the rule takes."""
+        model = ANSWERS[code]
+        return [
+            model.model_validate(
+                {k: v for k, v in row.attributes.items() if k in model.model_fields}
+                | _recorded(row)
+            )
+            for row in self.rows.get((person, code), [])
+        ]
+
+    def latest(self, person: uuid.UUID, code: str) -> Any:
+        found = self.all(person, code)
+        return found[-1] if found else None
+
+
+class SnapDeterminationService:
+    def __init__(self, session: Session) -> None:
+        self.session = session
+        self.applications = SnapApplicationService(session)
+        self.answers = PersonFactService(session)
+        self.determinations = DeterminationService(session)
+
+    def determine(self, application_id: uuid.UUID) -> Determination:
+        """Decide the application, record the determination, and make each member who can take
+        part eligible for the certification period if it passed. Callers own the transaction.
+
+        Raises ``ApplicationNotFoundError``, or ``CannotDecideError`` when the rules or their
+        figures cannot be used yet, a person's record was merged into another, or someone else is
+        deciding the same application."""
+        # Two at once would both try to replace the same people's eligibility. Waiting would not
+        # do: recorded time is when a transaction began, which may be before the other's.
+        lock = func.hashtextextended(str(application_id), 0)
+        if not self.session.scalar(select(func.pg_try_advisory_xact_lock(lock))):
+            raise CannotDecideError(
+                "already_being_decided", "The application is being decided right now. Try again."
+            )
+        application, listed = self.applications.get(application_id)
+        people = [p.person_id for p in listed]
+
+        on = application.application_date
+        dates = EvaluationDates(application_date=on, benefit_month=on.replace(day=1))
+        self._check_decidable(people, on.replace(day=1))
+        known_at = self.session.scalars(select(func.now())).one()
+        try:
+            row = self.determinations.determine(
+                snap_eligibility,
+                self.facts(application, people, known_at),
+                person_id=application.applicant_person_id,
+                dates=dates,
+                evidence_as_of=known_at,
+                application_id=application.id,
+                other_person_ids=people,
+            )
+        except UnreviewedParameterError as exc:
+            raise CannotDecideError(
+                "parameters_not_reviewed",
+                "A person has to review the policy figures before anything can be decided",
+            ) from exc
+        if row.outcome is Outcome.PASS:
+            found = conclusions(row)
+            until = date.fromisoformat(found["certification_end"]) + timedelta(days=1)
+            for person, role in found["member_roles"].items():
+                if role == "member":
+                    self.determinations.grant(row, on, until, person_id=uuid.UUID(person))
+        log.info(
+            "snap_determined",
+            application_id=str(application.id),
+            determination_id=str(row.id),
+        )
+        return row
+
+    def _check_decidable(self, people: list[uuid.UUID], benefit_month: date) -> None:
+        try:
+            REGISTRY.select(snap_eligibility.id, benefit_month)
+        except RuleError as exc:
+            raise CannotDecideError(
+                "rules_not_in_force",
+                f"There are no SNAP rules here for {benefit_month:%B %Y}",
+            ) from exc
+        # What was reported stays with the merged record and later facts go to the other one.
+        if any(self.applications.people.resolve(p).id != p for p in people):
+            raise CannotDecideError(
+                "person_merged", "The record of a person on it was merged into another"
+            )
+
+    # -- the evidence -------------------------------------------------------------------
+
+    def facts(
+        self, application: Application, people: list[uuid.UUID], known_at: datetime
+    ) -> SnapEligibilityFacts:
+        """What was true of ``people`` on the application date, as known at ``known_at``."""
+        facts = EvidenceReader(application.application_date, known_at, {p: str(p) for p in people})
+        graph, applicant = self.applications.graph, application.applicant_person_id
+        answers = _Answers(
+            facts.of_people(
+                self.answers.facts,
+                PersonFact.person_id,
+                PersonFact.fact_type_code.in_([*ANSWERS, *OTHER_FACTS]),
+            )
+        )
+        return SnapEligibilityFacts(
+            applicant=str(applicant),
+            people=self._people(facts, answers),
+            relationships=[
+                SnapRelationship(kind=r.kind, a=r.a, b=r.b)
+                for r in self.applications.relationships(facts)
+            ],
+            living_together=facts.groups(graph.living_members, "living_group_id"),
+            purchase_and_prepare_together=facts.groups(graph.meal_members, "meal_group_id"),
+            income=self._income(facts),
+            expenses=[
+                ReportedExpense(
+                    type=row.expense_type,
+                    amount=row.amount,
+                    frequency=row.frequency,
+                    paid_by=str(row.person_id),
+                    for_person=str(row.for_person_id) if row.for_person_id else None,
+                    **_recorded(row),
+                )
+                for row in facts.of_people(self.applications.finances.expenses, Expense.person_id)
+            ],
+            resources=self._resources(facts),
+            # Facts about the household as a whole are recorded about the applicant.
+            circumstances=answers.latest(applicant, "snap_household") or Circumstances(),
+            energy_assistance=answers.latest(applicant, "energy_assistance"),
+        )
+
+    def _people(self, facts: EvidenceReader, answers: _Answers) -> list[ReportedPerson]:
+        records, status = self.applications.people, self.applications.status
+        born = facts.by_person(records.demographics)
+        statuses = facts.by_person(status.immigration)
+        homes = facts.by_person(
+            self.applications.graph.residences, residence_type=ResidenceType.HOME
+        )
+        stays = facts.by_person(status.stays)
+        # Only that there is a number: it stays encrypted, and the rule does not need it.
+        numbers = facts.by_person(records.identifiers, id_type=IdentifierType.SSN)
+        findings: dict[uuid.UUID, list[DisabilityFact]] = {}
+        for finding in facts.of_people(status.disability, DisabilityFact.person_id):
+            findings.setdefault(finding.person_id, []).append(finding)
+
+        def living_arrangement(p: uuid.UUID) -> LivingArrangement | None:
+            if p in stays:
+                return STAYS.get(stays[p].facility_type, LivingArrangement.OTHER)
+            return homes[p].living_arrangement if p in homes else None
+
+        def ssn(p: uuid.UUID) -> SsnAnswer | None:
+            if p in numbers:
+                return SsnAnswer.PROVIDED
+            answer = answers.value(p, "ssn_status", "status")
+            return SsnAnswer(answer) if answer else None
+
+        return [
+            ReportedPerson(
+                id=ref,
+                birth_date=born[p].date_of_birth if p in born else None,
+                status=_status(statuses[p]) if p in statuses else None,
+                conditions=answers.latest(p, "immigration_history"),
+                living_arrangement=living_arrangement(p),
+                living=answers.latest(p, "snap_living_situation"),
+                ssn=ssn(p),
+                disqualifications=answers.value(p, "snap_disqualification", "disqualifications"),
+                enrollment=answers.latest(p, "student_status"),
+                work=answers.latest(p, "snap_work_status"),
+                # A pregnancy on record for another program answers this too.
+                pregnant=bool(answers.rows.get((p, "pregnancy")))
+                or answers.value(p, "snap_work_status", "pregnant"),
+                findings=[
+                    ReportedDisability(
+                        determined_by=f.determined_by,
+                        va_rating_percent=f.va_rating_percent,
+                        **_recorded(f),
+                    )
+                    for f in findings.get(p, [])
+                ],
+                benefits=answers.all(p, "disability_benefit"),
+            )
+            for p, ref in facts.refs.items()
+        ]
+
+    def _income(self, facts: EvidenceReader) -> list[ReportedIncome]:
+        """Never ``fti_income``: a determination may not hold federal tax information (#88)."""
+        finances = self.applications.finances
+        jobs = {
+            job.lineage_id: job
+            for job in facts.of_people(finances.employment, Employment.person_id)
+        }
+
+        def hours(row: Income) -> Any:
+            job = jobs.get(row.employment_lineage_id) if row.employment_lineage_id else None
+            return job.hours_per_week if row.hours_per_week is None and job else row.hours_per_week
+
+        return [
+            ReportedIncome(
+                person=str(row.person_id),
+                type=row.income_type,
+                amount=row.amount,
+                frequency=row.frequency,
+                hours_per_week=hours(row),
+                business_expenses=row.business_expenses,
+                **_recorded(row),
+            )
+            for row in facts.of_people(finances.income, Income.person_id)
+        ]
+
+    def _resources(self, facts: EvidenceReader) -> list[ReportedResource]:
+        finances = self.applications.finances
+        owned: dict[uuid.UUID, list[ResourceOwnership]] = {}
+        for share in facts.of_people(finances.ownership, ResourceOwnership.person_id):
+            owned.setdefault(share.resource_id, []).append(share)
+        worth = {
+            v.resource_id: v
+            for v in facts.read(finances.valuations, ResourceValuation.resource_id.in_(list(owned)))
+        }
+        return [
+            ReportedResource(
+                type=worth[r].resource_type,
+                value=worth[r].fair_market_value,
+                owed=worth[r].encumbrance,
+                owners=[
+                    Owner(
+                        person=str(o.person_id),
+                        share=o.ownership_share,
+                        can_access=o.can_access,
+                        **_recorded(o),
+                    )
+                    for o in owners
+                ],
+                **_recorded(worth[r]),
+            )
+            for r, owners in owned.items()
+            if r in worth  # retracted: it was never theirs
+        ]
+
+
+def _status(row: ImmigrationStatusFact) -> ReportedStatus:
+    return ReportedStatus(
+        status=row.status,
+        granted_on=row.status_granted_on,
+        prior_status=row.prior_status,
+        qualifying_quarters=row.qualifying_quarters,
+        # False is what the column holds when nobody has asked.
+        military_connection=row.military_connection or None,
+        **_recorded(row),
+    )

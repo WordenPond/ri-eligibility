@@ -2,12 +2,17 @@
 
 Facts that are queried heavily or used across programs get typed tables instead
 (income, resources, immigration status, ...: #14, #15). These are the generic ones.
+
+In the SNAP types (#113), an answer nobody has given is ``None`` or has no fact at all, never a
+"no". Values are spelled out here rather than taken from an enum the rules use: a registered
+version must not change when the rules do.
 """
 
 from datetime import date
-from typing import Literal
+from decimal import Decimal
+from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from app.facts.classification import DataClass, classified
 from app.facts.registry import REGISTRY
@@ -38,3 +43,216 @@ class StudentStatusV1(BaseModel):
     level: Literal["secondary", "post_secondary"] = classified(DataClass.PII)
     enrollment: Literal["full_time", "half_time", "less_than_half_time"] = classified(DataClass.PII)
     school_name: str | None = classified(DataClass.PII, default=None, max_length=200)
+
+
+@REGISTRY.fact_type(
+    "student_status",
+    2,
+    "School, college or training, or that the person is not enrolled, with what exempts a "
+    "student from the SNAP student rule. Used by SNAP student eligibility (7 CFR 273.5; "
+    "218-RICR-20-00-1 section 1.4.13), the SNAP work rules (7 CFR 273.7(b)(1)(viii)) and the "
+    "MAGI full-time-student age option (42 CFR 435.603(f)(3)(iv)).",
+)
+class StudentStatusV2(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enrollment: Literal["not_enrolled", "less_than_half_time", "half_time", "full_time"] = (
+        classified(DataClass.PII)
+    )
+    level: Literal["secondary", "post_secondary"] | None = classified(DataClass.PII, default=None)
+    school_name: str | None = classified(DataClass.PII, default=None, max_length=200)
+    work_study: bool | None = classified(DataClass.PII, default=None)
+    on_the_job_training: bool | None = classified(DataClass.PII, default=None)
+    # Placed there by an employment and training program.
+    training_program_placement: bool | None = classified(DataClass.PII, default=None)
+    adequate_child_care: bool | None = classified(DataClass.PII, default=None)
+
+    @model_validator(mode="after")
+    def _level_when_enrolled(self) -> Self:
+        if (self.level is None) != (self.enrollment == "not_enrolled"):
+            raise ValueError("give the level of someone enrolled, and only then")
+        return self
+
+
+@REGISTRY.fact_type(
+    "immigration_history",
+    1,
+    "What a lawful permanent resident answered about earlier statuses and the conditions under "
+    "which SNAP lets a permanent resident take part (8 U.S.C. 1612(a)(2); 7 CFR 273.4(a)(6); "
+    "218-RICR-20-00-1 section 1.4.2(D)). An empty list, no date or false means they were asked "
+    "and it does not apply.",
+)
+class ImmigrationHistoryV1(BaseModel):
+    """Every field is required, so that nothing left out is taken for a "no"."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    earlier_statuses: list[
+        Literal[
+            "refugee",
+            "asylee",
+            "withholding_of_removal",
+            "cuban_haitian_entrant",
+            "cofa_migrant",
+            "parolee",
+            "conditional_entrant",
+            "battered_noncitizen",
+            "trafficking_victim",
+            "amerasian",
+            "special_immigrant_visa",
+            "american_indian_born_abroad",
+            "temporary_protected_status",
+            "deferred_action",
+            "nonimmigrant",
+            "other_lawfully_present",
+            "undocumented",
+        ]
+    ] = classified(DataClass.PII)
+    # In a qualified status since then, when it began before permanent residence.
+    qualified_since: date | None = classified(DataClass.PII)
+    groups: list[Literal["american_indian_born_abroad", "hmong_or_highland_lao"]] = classified(
+        DataClass.PII
+    )
+    # Themselves, a spouse or (for a child) a parent: a veteran or on active duty.
+    military_connection: bool = classified(DataClass.PII)
+    lawfully_residing_on_august_22_1996: bool = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
+    "ssn_status",
+    1,
+    "Why a person has no Social Security number on record: they applied for one, have good "
+    "cause, or would not give or apply for one (7 CFR 273.6; 218-RICR-20-00-1 section 1.4.12). "
+    "A number itself is a person identifier, never a fact of this kind.",
+)
+class SsnStatusV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["applied", "good_cause", "refused"] = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
+    "disability_benefit",
+    1,
+    "A benefit or finding that makes a person disabled for SNAP (7 CFR 271.2; 218-RICR-20-00-1 "
+    "section 1.4.11(A)). 'none' means they were asked and receive none of them.",
+)
+class DisabilityBenefitV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    benefit: Literal[
+        "none",
+        "ssi",
+        "social_security_disability",
+        "state_supplement",
+        "disability_medicaid",
+        "disability_gpa",
+        "government_disability_retirement",
+        "va_total_disability",
+        "va_aid_and_attendance",
+        "va_survivor_with_disability",
+        "railroad_disability",
+    ] = classified(DataClass.PHI)
+
+
+@REGISTRY.fact_type(
+    "snap_living_situation",
+    1,
+    "How a person lives with the others in the home, and in what kind of place, for the SNAP "
+    "household (7 CFR 273.1(b); 218-RICR-20-00-1 section 1.2). 'institution': it provides most "
+    "of their meals. 'exempt_facility': one of the kinds whose residents may still take part "
+    "(273.1(b)(7)(vi)). Never record which kind: it can reveal treatment or a shelter.",
+)
+class SnapLivingSituationV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    arrangement: Literal[
+        "none", "boarder", "foster", "roomer", "live_in_attendant", "commercial_boarding_house"
+    ] = classified(DataClass.PII)
+    pays_reasonable_board: bool | None = classified(DataClass.PII, default=None)
+    # The household has asked to include a boarder or a foster child.
+    joins_household: bool = classified(DataClass.PII, default=False)
+    place: Literal["home", "institution", "exempt_facility"] | None = classified(
+        DataClass.PII, default=None
+    )
+
+
+@REGISTRY.fact_type(
+    "snap_disqualification",
+    1,
+    "The result of checking whether a person is disqualified from SNAP (7 CFR 273.11(c)(1), "
+    "273.16(i)(4)(i); 218-RICR-20-00-1 sections 1.2.5(A)(2), 1.9). An empty list means they "
+    "were checked and are not.",
+)
+class SnapDisqualificationV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    disqualifications: list[
+        Literal[
+            "intentional_program_violation",
+            "work_requirement",
+            "fleeing_felon",
+            "felony_not_in_compliance",
+        ]
+    ] = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
+    "snap_work_status",
+    1,
+    "Answers the SNAP work rules need beyond the income on record (7 U.S.C. 2015(d)(2), (o); "
+    "7 CFR 273.7(b), 273.24; 218-RICR-20-00-1 sections 1.11.1, 1.11.9). 'other_exemption' "
+    "covers treatment programs among others. Never record which: it can reveal treatment.",
+)
+class SnapWorkStatusV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    unfit: bool | None = classified(DataClass.PHI, default=None)
+    pregnant: bool | None = classified(DataClass.PHI, default=None)
+    complying_with_ri_works: bool | None = classified(DataClass.PII, default=None)
+    cares_for_incapacitated: bool | None = classified(DataClass.PII, default=None)
+    # Receives unemployment benefits, or applied and is meeting their work rules.
+    unemployment_claim: bool | None = classified(DataClass.PII, default=None)
+    other_exemption: bool | None = classified(DataClass.PHI, default=None)
+    # Paid hours, and hours in a work program: weekly averages over the month.
+    weekly_hours: Decimal | None = classified(DataClass.PII, default=None, ge=0, le=168)
+    program_hours: Decimal | None = classified(DataClass.PII, default=None, ge=0, le=168)
+    workfare: bool | None = classified(DataClass.PII, default=None)
+    indian: bool | None = classified(DataClass.PII, default=None)
+    waived_area: bool | None = classified(DataClass.PII, default=None)
+    # First days of the months used so far, here or in another State.
+    countable_months: list[date] | None = classified(DataClass.PII, default=None)
+    worked_80_hours_in_30_days: bool | None = classified(DataClass.PII, default=None)
+    lost_regaining_work: bool | None = classified(DataClass.PII, default=None)
+    extension_months: list[date] = classified(DataClass.PII, default_factory=list)
+
+
+@REGISTRY.fact_type(
+    "energy_assistance",
+    1,
+    "Whether the household received more than $20 under the Low-Income Home Energy Assistance "
+    "Act or a similar program, at its current address, in the month of application or the 12 "
+    "months before (7 U.S.C. 2014(e)(6)(C)(iv); 218-RICR-20-00-1 section 1.5.7(C)(2)(c)(1)). "
+    "Recorded about the applicant.",
+)
+class EnergyAssistanceV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    received: bool = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
+    "snap_household",
+    1,
+    "Answers about a SNAP household as a whole, recorded about the applicant: a TANF-funded "
+    "service it has been authorized (7 CFR 273.2(j)(2); 218-RICR-20-00-1 section 1.5.1(A)(7)), "
+    "migrant or seasonal farm work (273.10(f)), whether it is destitute (273.10(e)(3)) "
+    "and whether it wants bills averaged (273.10(d)(3)).",
+)
+class SnapHouseholdV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tanf_funded_service: bool | None = classified(DataClass.PII, default=None)
+    farmworker: bool | None = classified(DataClass.PII, default=None)
+    destitute: bool | None = classified(DataClass.PII, default=None)
+    average_expenses: bool | None = classified(DataClass.PII, default=None)

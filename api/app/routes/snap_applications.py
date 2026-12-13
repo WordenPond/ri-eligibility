@@ -1,7 +1,8 @@
-"""File a SNAP application and read it back (#112): docs/architecture/snap-application.md.
+"""File a SNAP application and read it back (#112): docs/architecture/snap-application.md. Decide
+it (#113): docs/architecture/snap-determination.md.
 
-For staff and assisters. Applicants get no access until records can be scoped to their own
-household.
+For staff and assisters; only staff decide. Applicants get no access until records can be scoped
+to their own household.
 """
 
 import uuid
@@ -14,7 +15,9 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import Permission, Principal
 from app.db.session import get_db
+from app.routes.determinations import disclose
 from app.routes.security import authorize
+from app.schemas.determination import DeterminationOut
 from app.schemas.snap_application import (
     PersonRefOut,
     SnapApplicationCreated,
@@ -23,6 +26,7 @@ from app.schemas.snap_application import (
 )
 from app.services.audit import default_audit_log
 from app.services.snap_applications import ApplicationNotFoundError, SnapApplicationService
+from app.services.snap_determinations import CannotDecideError, SnapDeterminationService
 
 router = APIRouter(prefix="/v1/snap/applications", tags=["snap"])
 
@@ -83,5 +87,29 @@ async def read_application(
                 session, list(rows), fields=DISCLOSED_FIELDS[table]
             )
         return recorded.out
+
+    return await run_in_threadpool(run)
+
+
+@router.post("/{application_id}/determine", status_code=status.HTTP_201_CREATED)
+async def determine_application(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_CREATE))],
+    session: Annotated[Session, Depends(get_db)],
+) -> DeterminationOut:
+    """Decide the application from the evidence on record. 409 when nothing can be decided yet,
+    and then nothing is recorded. The reason has the form of a validation error."""
+
+    def run() -> DeterminationOut:
+        try:
+            row = SnapDeterminationService(session).determine(application_id)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        except CannotDecideError as exc:
+            problem = {"type": exc.code, "loc": ["path", "application_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        shown = disclose(session, row)  # before the commit: unrecorded, nothing is saved
+        session.commit()
+        return shown
 
     return await run_in_threadpool(run)

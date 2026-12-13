@@ -187,6 +187,20 @@ cases:
     source: {kind: regulation, reference: "7 CFR 273.1(b)(7)(vi)", url: "https://www.ecfr.gov/current/title-7/section-273.1"}
     provenance: llm-draft
 
+  - name: A spouse in a nursing home is not in the household
+    dates: *dates
+    input:
+      applicant: pat
+      people: [{id: pat, age: 70}, {id: lee, age: 72, institution: institution}]
+      relationships: [{kind: spouse, a: pat, b: lee}]
+      living_together: [[pat, lee]]
+      purchase_and_prepare_together: [[pat, lee]]
+    expect:
+      outcome: pass
+      values: {snap_household_members: [pat], snap_household_size: 1}
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(7)(vi); 218-RICR-20-00-1 section 1.2.8(A)", url: "https://www.ecfr.gov/current/title-7/section-273.1"}
+    provenance: llm-draft
+
   - name: A homeless shelter resident is a separate household
     dates: *dates
     input:

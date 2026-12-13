@@ -439,7 +439,7 @@ class _Case:
         self.ages: dict[Ref, int] = {
             p: a.value for p, a in self.age_on_record.items() if not a.missing
         }
-        self.members: list[Ref] = []  # who buys and prepares food together
+        self.members: list[Ref] = []  # who buys and prepares food together, as listed
         self.disabled: dict[Ref, bool | None] = {}
         self.monthly: dict[int, Decimal | None] = {}  # income by its place in the list
         self.ineligible: dict[Ref, str] = {}  # who cannot take part, and why
@@ -495,7 +495,7 @@ class _Case:
             why = check.find("ineligibility")
             if check.outcome is Outcome.FAIL and why is not None:
                 self.ineligible[p], self.reasons[p] = why.value, check.reason_codes()
-                settled = self.ctx.derive(f"does_not_take_part[{p}]", lambda why=why.value: why)
+                settled = self.ctx.derive(f"does_not_take_part[{p}]", lambda why: why, why)
                 check = self.ctx.any_of(
                     "Does not take part, which does not stop the others",
                     check,
@@ -508,8 +508,8 @@ class _Case:
 
     def household(self, *, decided: bool = False) -> SnapHouseholdFacts:
         """Who cannot take part is worked out from the household, so at first it is left out.
-        ``decided``: with it, for budgeting. A place nobody has described is then taken for a
-        home: the first household step still asks."""
+        ``decided``: with it, for budgeting. Where the applicant lives is then taken for a home
+        if nobody has said: the first household step still asks."""
         return SnapHouseholdFacts(
             applicant=self.facts.applicant,
             people=[self._person(p, decided) for p in self.facts.people],
@@ -523,6 +523,8 @@ class _Case:
         place = PLACES.get(p.living_arrangement) if p.living_arrangement else None
         if living is not None and living.place is not None:
             place = FACILITIES[living.place]
+        elif p.living_arrangement is None and p.id != self.facts.applicant:
+            place = Institution.NONE  # nothing says they live anywhere but with the applicant
         why = self.ineligible.get(p.id)
         return SnapPerson(
             id=p.id,
@@ -746,9 +748,9 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
     # Who buys and prepares food together, whether or not each of them can take part.
     household = ctx.apply(snap_household, case.household())
     if household.outcome is Outcome.FAIL:
-        return _concluded(ctx, ctx.all_of(title, household))
+        return _concluded(ctx, ctx.all_of(title, household), case)
     together = household.find("snap_household_members")
-    case.members = list(together.value) if together else []
+    case.members = [p for p in case.people if together and p in together.value]
     ages = case.known_ages(case.members or case.people)
     if together is None or ages.outcome is Outcome.UNKNOWN:
         # What holds for each person depends on who is in the household and how old they are (a
@@ -851,7 +853,7 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
 
     benefit = benefits(countable.value)
     limited = benefit.find("countable_resources") is not None
-    if limited and benefit.outcome is Outcome.FAIL and resources.outcome is not Outcome.PASS:
+    if resources.outcome is not Outcome.PASS:
         whatever_it_owns = benefits(None)
         if whatever_it_owns.outcome is Outcome.FAIL:  # over an income limit in any case
             benefit, limited = whatever_it_owns, False
@@ -888,7 +890,7 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
 def _concluded(
     ctx: RuleContext,
     result: Criterion,
-    case: _Case | None = None,
+    case: _Case,
     standing: Criterion | None = None,
     benefit: Iterable[Criterion] = (),
     screening: Criterion | None = None,
@@ -896,15 +898,15 @@ def _concluded(
     """Repeat the conclusions at the top of the determination: who takes part, the figures and
     what is still needed. While facts are missing, only what does not rest on them is given."""
 
-    def repeat(steps: Iterable[Criterion | None], *names: str) -> None:
+    def repeat(steps: Iterable[Criterion], *names: str) -> None:
         for name in names:
-            found = next((f for s in steps if s and (f := s.find(name)) and not f.missing), None)
+            found = next((f for s in steps if (f := s.find(name)) and not f.missing), None)
             if found is not None:
                 ctx.derive(name, lambda value=found.value: value)
 
-    if case is not None and case.members:
+    if case.members:
         ctx.derive("household", lambda: case.members)  # everyone who eats together
-    if case is not None and result.outcome is not Outcome.UNKNOWN:
+    if standing is not None and result.outcome is not Outcome.UNKNOWN:
         repeat([standing], "member_roles", "snap_household_size")
         ctx.derive("ineligible_members", lambda: case.reasons)
         repeat(benefit, "gross_income", "net_income")

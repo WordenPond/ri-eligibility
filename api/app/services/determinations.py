@@ -10,6 +10,7 @@ whether the trace is identical. It names what differs if not, and whether the co
 import hashlib
 import json
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
@@ -24,6 +25,7 @@ from app.core.config import get_settings
 from app.db.temporal import EvidenceSource
 from app.models.determinations import Determination, EligibilitySegment
 from app.rules import (
+    DERIVED,
     REGISTRY,
     Criterion,
     EvaluationDates,
@@ -77,6 +79,16 @@ def _uses_fti(trace: Criterion) -> bool:
     return any(i.source == EvidenceSource.FDSH_IRS for n in trace.walk() for i in n.inputs)
 
 
+def conclusions(determination: Determination) -> dict[str, Any]:
+    """What the rule concluded, by name: the values it worked out at the top of the trace, such
+    as an allotment or the facts still needed. In the JSON form the trace stores."""
+    return {
+        i["name"]: i["value"]
+        for i in determination.trace["inputs"]
+        if i["source"] == DERIVED and not i["derived_from"]
+    }
+
+
 def differences(old: Any, new: Any, path: str = "$") -> list[str]:
     """Paths where two JSON documents differ."""
     if isinstance(old, dict) and isinstance(new, dict):
@@ -107,8 +119,13 @@ class DeterminationService:
         person_id: uuid.UUID,
         dates: EvaluationDates,
         evidence_as_of: datetime,
+        application_id: uuid.UUID | None = None,
+        other_person_ids: Iterable[uuid.UUID] = (),
     ) -> Determination:
-        """Evaluate and store. ``evidence_as_of`` is the recorded time the inputs were read at."""
+        """Evaluate and store. ``evidence_as_of`` is the recorded time the inputs were read at.
+
+        ``other_person_ids``: everyone besides ``person_id`` the input has facts about. The audit
+        log names them too, and ``grant`` can make any of them eligible."""
         model = input_type(rule_def)
         if not isinstance(subject, model):
             raise DeterminationError(f"{rule_def.id} takes {model.__name__}")
@@ -127,6 +144,8 @@ class DeterminationService:
         stored_trace = trace.to_dict()
         row = Determination(
             person_id=person_id,
+            other_person_ids=[p for p in other_person_ids if p != person_id],
+            application_id=application_id,
             program=ref.program,
             rule_id=ref.id,
             rule_version=ref.version,
@@ -185,8 +204,11 @@ class DeterminationService:
         start: date,
         end: date | None = None,
         eligibility_group: str | None = None,
+        *,
+        person_id: uuid.UUID | None = None,
     ) -> EligibilitySegment:
-        """Record that ``determination`` makes its person eligible over ``[start, end)``.
+        """Record that ``determination`` makes ``person_id`` (by default, who applied) eligible
+        over ``[start, end)``.
 
         Current segments it overlaps are closed in recorded time; any part of them outside the
         new period is recorded again, unchanged, so nothing earlier is lost."""
@@ -194,11 +216,14 @@ class DeterminationService:
             raise DeterminationError("only a determination that passed can grant eligibility")
         if end is not None and end <= start:
             raise DeterminationError("a segment must end after it starts")
+        person_id = person_id or determination.person_id
+        if person_id not in (determination.person_id, *determination.other_person_ids):
+            raise DeterminationError("the determination is not about this person")
         period = Range(start, end, bounds="[)")
         overlapping = list(
             self.session.scalars(
                 select(EligibilitySegment).where(
-                    EligibilitySegment.person_id == determination.person_id,
+                    EligibilitySegment.person_id == person_id,
                     EligibilitySegment.program == determination.program,
                     func.upper_inf(EligibilitySegment.recorded_period),
                     EligibilitySegment.period.overlaps(period),
@@ -224,7 +249,7 @@ class DeterminationService:
             if end is not None and (upper is None or upper > end):
                 created.append(self._segment(old, end, upper))
         segment = EligibilitySegment(
-            person_id=determination.person_id,
+            person_id=person_id,
             program=determination.program,
             eligibility_group=eligibility_group,
             period=period,

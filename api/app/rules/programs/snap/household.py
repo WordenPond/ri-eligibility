@@ -5,6 +5,7 @@ together (273.1(a)), joined whatever they do by the mandatory combinations of 27
 spouses, a person under 22 and their parent, and a child under 18 and the adult with parental
 control. Boarders, foster individuals, roomers, live-in attendants, residents of the exempt
 institutions and elderly people unable to prepare meals are handled as 273.1(b)(2)-(7) say.
+Residents of any other institution are in nobody's household ((b)(7)(vi); RICR 1.2.8(A)).
 
 Ineligible people stay in the household for budgeting but not in its size (273.11(c)); how much
 of their income counts depends on why they are ineligible, and is recorded as each member's
@@ -185,9 +186,11 @@ def derive_snap_household(
     household providing their board, notes, facts needed). ``separate_limit(n)`` is 165% of the
     monthly poverty line for n people."""
     people = {p.id: p for p in facts.people}
-    home = next((set(g) for g in facts.living_together if facts.applicant in g), {facts.applicant})
+    listed = next((set(g) for g in facts.living_together if facts.applicant in g), set())
+    away = {p for p in listed if people[p].institution is Institution.INSTITUTION}
+    home = {facts.applicant} | listed - away
     joiner = _Joiner(sorted(home))
-    notes: list[str] = []
+    notes = [f"{p}: in no household, as a resident of an institution" for p in sorted(away)]
     needed: list[Needed] = []
     children: set[str] = set()  # they go wherever the adult they must be with goes
 
@@ -214,7 +217,7 @@ def derive_snap_household(
         person = people[p]
         if person.arrangement in (Arrangement.ROOMER, Arrangement.LIVE_IN_ATTENDANT):
             return True  # (b)(5), (b)(6): may be separate households
-        if person.institution not in (None, Institution.NONE, Institution.INSTITUTION):
+        if person.institution not in (None, Institution.NONE):
             return True  # (b)(7)(vi)(A)-(E): separate from the others they live with
         if person.arrangement in (Arrangement.BOARDER, Arrangement.FOSTER):
             if person.included_at_household_request or person.pays_reasonable_board is False:
@@ -253,6 +256,9 @@ def derive_snap_household(
         for a, b in pairwise(members):
             joiner.join(a, b)
     household = joiner.group(facts.applicant)
+    for p in household - {facts.applicant}:  # the rule asks where the applicant lives
+        if people[p].institution is None:
+            needed.append(("living_arrangement", p))
     # Sharing meals with people one need not be with can mean boarding with them, or renting a
     # room or working there as an attendant, and those are treated differently ((b)(3)-(6)).
     # Who must be together is settled first: it can take an age nobody has given yet.
@@ -285,8 +291,9 @@ def snap_household(ctx: RuleContext, facts: SnapHouseholdFacts) -> Criterion:
     cook food together, plus anyone who must be included whatever they do (a spouse, a parent
     of someone under 22, an adult with parental control of a child under 18). Boarders,
     roomers, live-in attendants, residents of shelters and similar places, and an elderly
-    person unable to prepare meals may be separate. People who cannot take part stay in the
-    household for counting income but not in its size.
+    person unable to prepare meals may be separate. Someone who lives in an institution that
+    provides most of their meals is in nobody's household. People who cannot take part stay in
+    the household for counting income but not in its size.
     """
     raw = ctx.parameter("snap.household.ages")
     ages = Ages(
