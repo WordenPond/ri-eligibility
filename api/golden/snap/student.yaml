@@ -2,7 +2,7 @@
 rule: snap.student
 x-shared:
   dates: &dates {benefit_month: 2026-11-01}
-  cfr: &cfr {kind: regulation, reference: "7 CFR 273.5(a), (b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-B/section-273.5"}
+  cfr: &cfr {kind: regulation, reference: "7 CFR 273.5(a), (b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.5"}
 cases:
   - name: Someone not enrolled in higher education is not affected
     dates: *dates
@@ -75,4 +75,13 @@ cases:
     input: {person: sam, age: 24, enrolled_half_time: true, dependent_ages: [8]}
     expect: {outcome: unknown}
     source: *cfr
+    provenance: llm-draft
+
+  - name: Receiving disability benefits shows that a student is unfit for work
+    dates: *dates
+    input: {person: sam, age: 20, enrolled_half_time: true, disabled: true}
+    expect:
+      outcome: pass
+      criteria: {"Unfit, as disability benefits show": pass}
+    source: {kind: regulation, reference: "7 CFR 273.5(b)(2), 273.2(f)(1)(xi)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft

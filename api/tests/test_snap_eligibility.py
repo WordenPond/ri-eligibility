@@ -1,0 +1,2115 @@
+"""SNAP eligibility from the facts on record (#113). Worked households are in
+api/golden/snap/eligibility.yaml and member.yaml.
+
+The property tests make up applications with any mix of answers, and check what the rule
+promises: a missing answer never decides anything, and every question can be answered.
+"""
+
+import copy
+import json
+from collections.abc import Callable
+from datetime import date
+from typing import Any
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+from pydantic import ValidationError
+
+from app.golden import repository_parameters
+from app.models.household import LivingArrangement
+from app.models.status import ImmigrationStatus
+from app.rules import Criterion, EvaluationDates, Evaluator, Outcome
+from app.rules.programs.snap.eligibility import (
+    FACILITIES,
+    PLACES,
+    STATUSES,
+    SnapEligibilityFacts,
+    SnapMemberFacts,
+    snap_age,
+    snap_eligibility,
+)
+from app.rules.programs.snap.facts import FACTS
+from app.rules.programs.snap.household import Ineligibility, Institution
+
+PARAMS = repository_parameters()
+P, U, W, F = Outcome.PASS, Outcome.UNKNOWN, Outcome.PENDING_VERIFICATION, Outcome.FAIL
+VERIFIED = {"verification": "verified"}
+Raw = dict[str, Any]
+
+
+def _decide(facts: Raw, applied: date = date(2026, 11, 2)) -> Criterion:
+    dates = EvaluationDates(application_date=applied, benefit_month=applied.replace(day=1))
+    subject = SnapEligibilityFacts.model_validate(facts)
+    return Evaluator(PARAMS, dates).evaluate(snap_eligibility, subject)
+
+
+def _person(id: str, **kw: Any) -> Raw:
+    """An adult citizen with every answer on record."""
+    return {
+        "id": id,
+        "birth_date": "1990-05-01",
+        "status": {"status": "us_citizen"},
+        "living_arrangement": "private_residence",
+        "living": {"arrangement": "none"},
+        "ssn": "provided",
+        "disqualifications": [],
+        "enrollment": {"enrollment": "not_enrolled"},
+    } | kw
+
+
+def _case(*people: Raw, **kw: Any) -> Raw:
+    ids = [p["id"] for p in people]
+    return {
+        "applicant": ids[0],
+        "people": list(people),
+        "relationships": [],
+        "living_together": [ids],
+        "purchase_and_prepare_together": [ids],
+        "income": [],
+        "expenses": [],
+        "resources": [],
+        "circumstances": {"farmworker": False},
+    } | kw
+
+
+def _income(person: str, type: str, amount: object, **kw: Any) -> Raw:
+    return (
+        {"person": person, "type": type, "amount": amount, "frequency": "monthly"} | VERIFIED | kw
+    )
+
+
+def _rent(amount: object, paid_by: str = "ana", **kw: Any) -> Raw:
+    return {"type": "rent", "amount": amount, "frequency": "monthly", "paid_by": paid_by} | kw
+
+
+def _owned(type: str, value: object, person: str = "ana", **kw: Any) -> Raw:
+    return {"type": type, "value": value, "owners": [{"person": person}]} | VERIFIED | kw
+
+
+def _value(trace: Criterion, name: str) -> Any:
+    """A value at the top of the determination; None when it is not given."""
+    return next((i.value for i in trace.inputs if i.name == name), None)
+
+
+def _needed(trace: Criterion) -> list[tuple[str, str | None]]:
+    return [(f["fact"], f["person"]) for f in _value(trace, "facts_needed")]
+
+
+def _to_verify(trace: Criterion) -> list[tuple[str, str | None]]:
+    return [(f["fact"], f["person"]) for f in _value(trace, "facts_to_verify")]
+
+
+def _steps(trace: Criterion) -> list[str]:
+    """The steps of the assessment the decision rests on."""
+    assessment = next(n for n in trace.walk() if n.rule and n.rule.id == "snap.assessment")
+    return [step.label for step in assessment.children[0].children]
+
+
+STUDENT_CODE = "SNAP-STUDENT-INELIGIBLE"
+STUDENT = {
+    "level": "post_secondary",
+    "enrollment": "full_time",
+    "work_study": False,
+    "on_the_job_training": False,
+    "training_program_placement": False,
+}
+
+# Someone not working who has used the three months, and what else there is to ask.
+OUT_OF_MONTHS = {
+    "unfit": False,
+    "complying_with_ri_works": False,
+    "cares_for_incapacitated": False,
+    "unemployment_claim": False,
+    "other_exemption": False,
+    "unpaid_hours": 0,
+    "program_hours": 0,
+    "workfare": False,
+    "indian": False,
+    "waived_area": False,
+    "countable_months": ["2026-09-01", "2026-10-01", "2026-11-01"],
+    "worked_80_hours_in_30_days": False,
+    "lost_regaining_work": False,
+}
+
+
+# -- who is in the household --------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("born", "applied", "age"),
+    [
+        (date(1966, 12, 31), date(2026, 11, 2), 59),
+        (date(1966, 12, 31), date(2026, 12, 1), 60),
+        (date(1966, 12, 31), date(2026, 12, 31), 60),
+        (date(1966, 12, 31), date(2027, 12, 30), 60),  # only 60 is counted early
+        (date(1967, 1, 1), date(2026, 12, 31), 59),  # the next month is too late
+    ],
+)
+def test_turning_60_in_the_month_of_application_already_counts(
+    born: date, applied: date, age: int
+) -> None:
+    assert snap_age(born, applied, 60) == age
+
+
+def test_every_status_and_living_arrangement_is_placed_or_asked_about() -> None:
+    assert set(ImmigrationStatus) - set(STATUSES) == {ImmigrationStatus.AMERICAN_INDIAN_BORN_ABROAD}
+    assert set(LivingArrangement) - set(PLACES) == {
+        LivingArrangement.HOSPITAL,
+        LivingArrangement.ASSISTED_LIVING,
+        LivingArrangement.GROUP_HOME,
+        LivingArrangement.OTHER,
+    }
+
+
+@pytest.mark.parametrize(
+    "arrangement", [None, "hospital", "assisted_living", "group_home", "other"]
+)
+def test_what_kind_of_place_it_is_is_asked_when_the_address_does_not_say(
+    arrangement: str | None,
+) -> None:
+    ana = _person("ana", living_arrangement=arrangement)
+    asked = _decide(_case(ana))
+    assert (asked.outcome, _needed(asked)) == (U, [("living_arrangement", "ana")])
+    outcomes = {}
+    for place in FACILITIES:
+        ana["living"] = {"arrangement": "none", "place": place}
+        outcomes[place] = _decide(_case(ana)).outcome
+    assert outcomes == {"home": P, "institution": F, "exempt_facility": P}
+
+
+def test_a_member_away_in_an_institution_is_not_in_the_household() -> None:
+    def decide(**ben: Any) -> Criterion:
+        return _decide(
+            _case(
+                _person("ana"),
+                _person("ben", **ben),
+                relationships=[_relation("spouse", "ana", "ben")],
+                income=[_income("ana", "wages", 900), _income("ben", "wages", 900)],
+            )
+        )
+
+    at_home = {"arrangement": "none", "place": "home"}
+    # Nothing on record about ben's place: ana says they live together, and where.
+    for here in (
+        {},
+        {"living_arrangement": None},
+        {"living_arrangement": "other", "living": at_home},
+    ):
+        trace = decide(**here)
+        assert (_value(trace, "household"), _value(trace, "gross_income")) == (["ana", "ben"], 1800)
+    away = decide(living_arrangement="incarcerated")
+    assert (away.outcome, _value(away, "household")) == (P, ["ana"])
+    assert (_value(away, "gross_income"), _value(away, "snap_household_size")) == (900, 1)
+    # A record of a place that may or may not be an institution has to be settled first.
+    asked = decide(living_arrangement="hospital", ssn=None)
+    assert (asked.outcome, _needed(asked)) == (U, [("living_arrangement", "ben")])
+
+
+def test_a_stay_in_a_facility_outweighs_the_home_address() -> None:
+    ana = _person("ana", stay="nursing_facility")
+    assert _decide(_case(ana)).reason_codes() == ["SNAP-HH-RESIDENCE"]
+    ana["stay"] = "other"  # a kind of facility that may or may not be an institution
+    assert _needed(_decide(_case(ana))) == [("living_arrangement", "ana")]
+    ana["living"] = {"arrangement": "none", "place": "home"}
+    assert _decide(_case(ana)).outcome is P
+
+
+def test_what_was_found_out_about_a_place_outweighs_the_kind_of_address() -> None:
+    ana = _person("ana", living_arrangement="nursing_facility")
+    assert _decide(_case(ana)).reason_codes() == ["SNAP-HH-RESIDENCE"]
+    ana["living"] = {"arrangement": "none", "place": "home"}
+    assert _decide(_case(ana)).outcome is P
+
+
+def test_sharing_meals_with_someone_unrelated_asks_how_they_live_together() -> None:
+    people = [_person(p, living=None) for p in ("ana", "ben")]
+    trace = _decide(_case(*people))
+    assert (trace.outcome, _needed(trace)) == (U, [("arrangement", "ana"), ("arrangement", "ben")])
+    assert _value(trace, "household") is None
+    # A boarder is asked whether what they pay for meals is reasonable, and may be included.
+    ana, ben = _person("ana"), _person("ben", living={"arrangement": "boarder"})
+    asked = _decide(_case(ana, ben))
+    assert _needed(asked) == [("pays_reasonable_board", "ben")]
+    for living, household in (
+        ({"pays_reasonable_board": True}, ["ana"]),
+        ({"pays_reasonable_board": False}, ["ana", "ben"]),
+        ({"pays_reasonable_board": True, "joins_household": True}, ["ana", "ben"]),
+    ):
+        ben["living"] = {"arrangement": "boarder"} | living
+        assert _value(_decide(_case(ana, ben)), "household") == household
+
+
+def test_people_who_do_not_share_meals_are_neither_counted_nor_asked_about() -> None:
+    sam = {"id": "sam", "birth_date": None, "status": None}
+    facts = _case(_person("ana"), sam, purchase_and_prepare_together=[["ana"]])
+    facts["income"] = [_income("sam", "wages", 9000, verification="unverified")]
+    facts["resources"] = [_owned("savings", 90_000, "sam")]
+    trace = _decide(facts)
+    assert (trace.outcome, _value(trace, "household")) == (P, ["ana"])
+    assert (_value(trace, "gross_income"), _value(trace, "monthly_allotment")) == (0, 306)
+
+
+def test_a_missing_birth_date_is_asked_for_and_never_treated_as_an_age() -> None:
+    # Ben has used the three months. Only a child under 14 in the household would lift the
+    # limit, and whether Kim is one is not known, so nobody can say that Ben is out.
+    ana = _person("ana", work=OUT_OF_MONTHS, pregnant=False)
+    kim = _person("kim", birth_date=None, status={"status": "undocumented"})
+    trace = _decide(_case(ana, kim), date(2026, 12, 1))
+    assert (trace.outcome, _needed(trace)) == (U, [("birth_date", "kim")])
+    assert _value(trace, "ineligible_members") is None
+    kim["birth_date"] = "2015-01-01"
+    trace = _decide(_case(ana, kim), date(2026, 12, 1))
+    assert (trace.outcome, _value(trace, "ineligible_members")) == (
+        P,
+        {"kim": ["SNAP-STATUS-INELIGIBLE"]},
+    )
+    kim["birth_date"] = "2012-01-01"
+    trace = _decide(_case(ana, kim), date(2026, 12, 1))
+    assert (trace.outcome, trace.reason_codes()) == (F, ["SNAP-HH-NO-ELIGIBLE-MEMBER"])
+    assert _value(trace, "ineligible_members")["ana"] == ["SNAP-ABAWD-TIME-LIMIT"]
+
+
+# -- who can take part --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("kind", list(Ineligibility))
+def test_only_reasons_rhode_island_uses_are_ever_given(kind: Ineligibility) -> None:
+    unused = {"workfare", "drug_felony", "child_support", "other_program"}
+    given_for = {
+        "noncitizen": {"status": {"status": "undocumented"}},
+        "no_ssn": {"ssn": "refused"},
+        "student": {"enrollment": STUDENT, "work": {"unfit": False}},
+    }
+    if kind in unused | {"abawd_time_limit"}:  # the time limit has its own test above
+        return
+    ben = _person("ben", **given_for.get(kind.value, {"disqualifications": [kind.value]}))
+    spouse = [{"kind": "spouse", "a": "ana", "b": "ben"}]
+    trace = _decide(_case(_person("ana"), ben, relationships=spouse))
+    assert (trace.outcome, _value(trace, "snap_household_size")) == (P, 1)
+    roles = {"noncitizen": "excluded_prorate", "no_ssn": "excluded_prorate", "student": "nonmember"}
+    assert _value(trace, "member_roles")["ben"] == roles.get(kind.value, "excluded_full")
+    assert list(_value(trace, "ineligible_members")) == ["ben"]
+
+
+def test_the_steps_about_disqualification_read_as_sentences() -> None:
+    trace = _decide(_case(_person("ana", disqualifications=["fleeing_felon"])))
+    failed = next(n for n in trace.walk() if n.reason_code == "SNAP-DISQ-FLEEING")
+    assert failed.label == (
+        "Not: fleeing prosecution, custody or confinement, or violating probation or parole"
+    )
+
+
+def test_someone_known_to_be_ineligible_is_not_asked_anything_else() -> None:
+    omar = {"id": "omar", "birth_date": "1987-07-07", "status": {"status": "undocumented"}}
+    spouse = [{"kind": "spouse", "a": "ana", "b": "omar"}]
+    trace = _decide(_case(_person("ana"), omar, relationships=spouse))
+    assert (trace.outcome, _needed(trace)) == (P, [])
+
+
+def test_a_member_whose_status_nobody_has_recorded_is_asked_for_it() -> None:
+    trace = _decide(_case(_person("ana", status=None)))
+    assert (trace.outcome, _needed(trace)) == (U, [("immigration_status", "ana")])
+    # Nothing says they could be disabled, so that is not looked into.
+    assert all(n.rule is None or n.rule.id != "snap.disability" for n in trace.walk())
+
+
+def test_a_status_recorded_as_discrepant_has_to_be_verified_even_for_a_citizen() -> None:
+    status = {"status": "us_citizen", "verification": "discrepant"}
+    trace = _decide(_case(_person("ana", status=status)))
+    assert (trace.outcome, _to_verify(trace)) == (W, [("immigration_status", "ana")])
+
+
+RESIDENT = {"status": "lawful_permanent_resident", "granted_on": "2024-01-15"} | VERIFIED
+NO_DATE = {"status": "lawful_permanent_resident"} | VERIFIED
+
+
+@pytest.mark.parametrize(
+    ("about", "outcome"),
+    [
+        ({}, U),  # the conditions nobody has asked about could still let them take part
+        ({"conditions": {}}, U),  # 40 quarters could too
+        ({"conditions": {}, "status": RESIDENT | {"qualifying_quarters": 4}}, F),
+        ({"status": RESIDENT | {"qualifying_quarters": 40}}, P),
+        ({"status": RESIDENT | {"granted_on": "2021-11-01"}}, P),  # five years on November 1
+        ({"status": RESIDENT | {"prior_status": "refugee"}}, P),
+        ({"status": RESIDENT | {"prior_status": "parolee"}}, U),
+        ({"status": RESIDENT | {"prior_status": "american_indian_born_abroad"}}, P),
+        ({"status": RESIDENT | {"military_connection": True}}, P),
+        ({"conditions": {"military_connection": True} | VERIFIED}, P),
+        ({"conditions": {"earlier_statuses": ["asylee"]} | VERIFIED}, P),
+        ({"conditions": {"groups": ["hmong_or_highland_lao"]} | VERIFIED}, P),
+        # Time in an earlier qualified status counts toward the five years.
+        ({"conditions": {"qualified_since": "2020-06-01"} | VERIFIED}, P),
+        ({"status": NO_DATE, "conditions": {"qualified_since": "2020-06-01"} | VERIFIED}, P),
+        ({"status": NO_DATE | {"qualifying_quarters": 0}, "conditions": {}}, U),
+        (
+            {
+                "conditions": {"earlier_statuses": ["parolee"], "qualified_since": "2022-06-01"},
+                "status": RESIDENT | {"qualifying_quarters": 0},
+            },
+            F,
+        ),
+        # Elderly and here lawfully in August 1996 is a condition only if they say so.
+        (
+            {
+                "birth_date": "1930-01-01",
+                "conditions": {},
+                "status": RESIDENT | {"qualifying_quarters": 0},
+            },
+            F,
+        ),
+        ({"birth_date": "2010-01-01"}, P),
+        (
+            {
+                "birth_date": "1930-01-01",
+                "conditions": {"lawfully_residing_on_august_22_1996": True} | VERIFIED,
+            },
+            P,
+        ),
+    ],
+)
+def test_a_permanent_resident_is_out_only_once_every_condition_is_answered(
+    about: Raw, outcome: Outcome
+) -> None:
+    trace = _decide(
+        _case(
+            _person("ana", **{"status": RESIDENT} | about),
+            energy_assistance={"received": False} | VERIFIED,
+        )
+    )
+    assert trace.outcome is outcome
+    if outcome is F:
+        assert _value(trace, "ineligible_members") == {"ana": ["SNAP-LPR-NO-CONDITION"]}
+
+
+@pytest.mark.parametrize(
+    ("about", "waits_for"),
+    [
+        ({"conditions": {"military_connection": True}}, "military_connection"),
+        ({"conditions": {"earlier_statuses": ["asylee"]}}, "earlier_statuses"),
+        ({"conditions": {"groups": ["hmong_or_highland_lao"]}}, "exempt_groups"),
+        ({"conditions": {"qualified_since": "2020-06-01"}}, "qualified_since"),
+        (
+            {
+                "birth_date": "1930-01-01",
+                "conditions": {"lawfully_residing_on_august_22_1996": True},
+            },
+            "lawfully_residing_on_august_22_1996",
+        ),
+        # What the status record shows is verified with it, and is enough without the rest.
+        (
+            {
+                "status": RESIDENT | {"prior_status": "refugee"},
+                "conditions": {"earlier_statuses": ["asylee"], "groups": ["hmong_or_highland_lao"]},
+            },
+            None,
+        ),
+        (
+            {
+                "status": RESIDENT | {"prior_status": "american_indian_born_abroad"},
+                "conditions": {"groups": ["hmong_or_highland_lao"]},
+            },
+            None,
+        ),
+        (
+            {
+                "status": RESIDENT | {"granted_on": "2021-11-01"},
+                "conditions": {"qualified_since": "2015-01-01"},
+            },
+            None,
+        ),
+        (
+            {
+                "status": RESIDENT | {"military_connection": True},
+                "conditions": {"military_connection": True},
+            },
+            None,
+        ),
+        # A "no" that another source contradicts could still turn out to be a yes.
+        (
+            {
+                "status": RESIDENT | {"qualifying_quarters": 0},
+                "conditions": {"verification": "discrepant"},
+            },
+            "military_connection",
+        ),
+    ],
+)
+def test_what_makes_a_permanent_resident_eligible_has_to_be_verified(
+    about: Raw, waits_for: str | None
+) -> None:
+    """7 CFR 273.2(f)(1)(ii)(A)."""
+    energy = {"energy_assistance": {"received": False}}
+    trace = _decide(_case(_person("ana", **{"status": RESIDENT} | about), **energy))
+    if waits_for is None:
+        assert (trace.outcome, _to_verify(trace)) == (P, [])
+    else:
+        assert trace.outcome is W
+        assert (waits_for, "ana") in _to_verify(trace)
+        assert {person for _, person in _to_verify(trace)} == {"ana"}
+
+
+def test_a_permanent_resident_nobody_has_asked_is_asked_every_condition() -> None:
+    trace = _decide(_case(_person("ana", status=RESIDENT)))
+    conditions = {"earlier_statuses", "work_quarters", "military_connection", "exempt_groups"}
+    assert set(_needed(trace)) == {(fact, "ana") for fact in conditions}
+
+
+def test_disability_is_asked_about_only_where_it_could_matter() -> None:
+    reported = {"findings": [{"determined_by": "self_reported"}]}
+    energy = {"energy_assistance": {"received": False} | VERIFIED}
+    young = _decide(_case(_person("ana", **reported), **energy))
+    assert (young.outcome, _needed(young)) == (U, [("disability_benefit", "ana")])
+    # From 60 on, a citizen counts as elderly anyway. (They turn 60 this month.)
+    ruth = _person("ruth", birth_date="1966-11-20", **reported)
+    assert _decide(_case(ruth, **energy)).outcome is P
+    # For a permanent resident it can be the condition that lets them take part.
+    resident = ruth | {"status": RESIDENT | {"qualifying_quarters": 0}, "conditions": {}}
+    trace = _decide(_case(resident, **energy))
+    assert (trace.outcome, _needed(trace)) == (U, [("disability_benefit", "ruth")])
+    for benefit, outcome in (("social_security_disability", P), ("none", F)):
+        resident["benefits"] = [{"benefit": benefit} | VERIFIED]
+        assert _decide(_case(resident, **energy)).outcome is outcome
+
+
+def test_disability_benefits_show_that_someone_is_unfit_for_work() -> None:
+    december = date(2026, 12, 1)
+    ana = _person("ana", benefits=[{"benefit": "va_total_disability"} | VERIFIED])
+    energy = {"energy_assistance": {"received": False} | VERIFIED}
+    assert _decide(_case(ana, **energy), december).outcome is P
+    ana["benefits"] = [{"benefit": "none"}]
+    asked = _decide(_case(ana, **energy), december)
+    assert asked.outcome is U
+    assert ("unfit", "ana") in _needed(asked)
+    ana["work"] = {"unfit": True} | VERIFIED
+    assert _decide(_case(ana, **energy), december).outcome is P
+
+
+@pytest.mark.parametrize(
+    ("work", "waits_for"),
+    [
+        ({"unfit": True}, "unfit"),
+        ({"weekly_hours": 20}, "weekly_work_hours"),
+        ({"unpaid_hours": 20}, "unpaid_work_hours"),
+        ({"weekly_hours": 12, "program_hours": 8}, "work_program_hours"),
+        ({"workfare": True}, "workfare"),
+        ({"worked_80_hours_in_30_days": True}, "worked_80_hours_in_30_days"),
+    ],
+)
+def test_what_lifts_the_time_limit_has_to_be_verified_once_it_matters(
+    work: Raw, waits_for: str
+) -> None:
+    """7 CFR 273.2(f)(1)(xiv)(A), 273.24(c)(2)."""
+    facts = _case(_person("ana", work=work), circumstances=SERVICE["no"])
+    january = date(2027, 1, 1)
+    used = {"countable_months": ["2026-09-01", "2026-10-01", "2026-11-01"]}
+    waiting = _decide(facts | {"people": [_person("ana", work=work | used)]}, january)
+    assert waiting.outcome is W
+    assert (waits_for, "ana") in _to_verify(waiting)
+    shown = _decide(facts | {"people": [_person("ana", work=work | used | VERIFIED)]}, january)
+    assert (shown.outcome, _to_verify(shown)) == (P, [])
+    # With months left, they can take part whatever the answer is.
+    left = _decide(facts | {"people": [_person("ana", work=work | {"countable_months": []})]})
+    assert (left.outcome, _to_verify(left)) == (P, [])
+
+
+def test_hours_are_verified_where_they_were_recorded() -> None:
+    job = {"fact_id": "00000000-0000-4000-8000-000000000001", "verification": "unverified"}
+    pay = [_income("ana", "wages", 300, hours_per_week=12, hours_record=job)]
+    pay.append(_income("ana", "wages", 200, hours_per_week=8))
+    trace = _decide(_case(_person("ana"), income=pay), date(2026, 12, 1))
+    assert trace.outcome is W
+    assert _value(trace, "facts_to_verify") == [
+        {"fact": "weekly_work_hours", "person": "ana", "fact_id": job["fact_id"]}
+    ]
+    job["verification"] = "verified"
+    trace = _decide(_case(_person("ana"), income=pay), date(2026, 12, 1))
+    assert (trace.outcome, _to_verify(trace)) == (P, [])
+
+
+@pytest.mark.parametrize(
+    ("paid", "in_program", "to_verify"),
+    [
+        ({"hours_per_week": 20}, 10, []),  # the verified ones are enough
+        ({"hours_per_week": 25, "verification": "unverified"}, 20, ["weekly_work_hours", "income"]),
+        ({"hours_per_week": 12}, 20, ["work_program_hours"]),  # these are enough alone
+        ({"hours_per_week": 12}, 8, ["work_program_hours"]),  # these are needed as well
+    ],
+)
+def test_only_the_hours_that_are_needed_have_to_be_verified(
+    paid: Raw, in_program: int, to_verify: list[str]
+) -> None:
+    ana = _person("ana", work={"program_hours": in_program})
+    trace = _decide(_case(ana, income=[_income("ana", "wages", 400, **paid)]), date(2026, 12, 1))
+    assert [fact for fact, _ in _to_verify(trace)] == to_verify
+    assert trace.outcome is (W if to_verify else P)
+
+
+@pytest.mark.parametrize(
+    ("work", "jobs", "outcome"),
+    [
+        (None, [], U),
+        (None, [{"hours_per_week": 20}], P),
+        (None, [{"hours_per_week": 12}, {"hours_per_week": 8, "type": "self_employment"}], P),
+        (None, [{"hours_per_week": 12}, {"hours_per_week": 7}], U),
+        (None, [{"hours_per_week": 19}, {}], U),  # the hours of one job are not known
+        (None, [{"amount": 942.50}], P),  # 30 hours at $7.25 is 217.50 a week, 942.49 a month
+        (None, [{"amount": 940}], U),
+        (None, [{"amount": 500}, {"amount": 450, "type": "tips"}], P),
+        (None, [{"type": "alimony_received", "amount": 1500}], U),  # not pay for work
+        ({"weekly_hours": 20} | VERIFIED, [{"hours_per_week": 5}], P),  # averaged over the month
+        ({"weekly_hours": 15, "program_hours": 5} | VERIFIED, [], P),
+    ],
+)
+def test_hours_and_pay_on_record_answer_the_work_rules(
+    work: Raw | None, jobs: list[Raw], outcome: Outcome
+) -> None:
+    income = [_income("ana", "wages", 300, business_expenses=0) | j for j in jobs]
+    for i in income:
+        if i["type"] != "self_employment":
+            del i["business_expenses"]
+    facts = _case(_person("ana", work=work), income=income)
+    trace = _decide(facts, date(2026, 12, 1))
+    assert trace.outcome is outcome
+
+
+def test_someone_with_no_job_is_asked_whether_they_work_without_pay() -> None:
+    """That counts too (7 CFR 273.24(a)(2)(ii), (iii)), and no income shows it."""
+    ben = _out(unpaid_hours=None)
+    asked = _decide(_couple(**ben), DECEMBER)
+    assert (asked.outcome, _needed(asked)) == (U, [("unpaid_work_hours", "ben")])
+    ben["work"] |= {"unpaid_hours": 20} | VERIFIED
+    assert _value(_decide(_couple(**ben), DECEMBER), "ineligible_members") == {}
+
+
+def test_pay_is_asked_for_when_what_is_on_record_does_not_give_it() -> None:
+    trace = _decide(_case(_person("ana"), income=[_income("ana", "wages", 15, frequency="hourly")]))
+    assert (trace.outcome, _needed(trace)) == (U, [("hours_per_week", "ana")])
+
+
+def test_hours_are_asked_for_when_those_of_one_job_are_not_known() -> None:
+    december = date(2026, 12, 1)
+    jobs = [_income("ana", "wages", 200, hours_per_week=19), _income("ana", "wages", 200)]
+    asked = ("weekly_work_hours", "ana")
+    assert asked in _needed(_decide(_case(_person("ana"), income=jobs), december))
+    jobs[1]["hours_per_week"] = 0.5
+    assert asked not in _needed(_decide(_case(_person("ana"), income=jobs), december))
+
+
+def test_an_unemployment_benefit_or_claim_excepts_from_the_time_limit() -> None:
+    december = date(2026, 12, 1)
+    received = _case(_person("ana"), income=[_income("ana", "unemployment", 900)])
+    assert _decide(received, december).outcome is P
+    claimed = _case(_person("ana", work={"unemployment_claim": True}))
+    assert _decide(claimed, december).outcome is P
+
+
+def test_a_month_of_application_counts_toward_the_time_limit_only_from_its_first_day() -> None:
+    for day, full in ((1, True), (2, False)):
+        trace = _decide(_case(_person("ana", work={"unfit": False})), date(2026, 11, day))
+        counts = next(n for n in trace.walk() if n.label == "Time limit")
+        value = next((i.value for i in counts.inputs if i.name == "countable_month"), None)
+        assert value is (None if full else False)  # on the 1st it depends on other answers
+
+
+def _relation(kind: str, a: str, b: str) -> Raw:
+    return {"kind": kind, "a": a, "b": b}
+
+
+def test_children_are_cared_for_by_their_parents_or_else_who_has_parental_control() -> None:
+    ana, ruth = _person("ana"), _person("ruth", birth_date="1975-01-01")
+    leo = _person("leo", birth_date="2022-06-01", enrollment=None)
+    grandmother = _relation("parent", "ruth", "ana")
+    control, parent = (
+        _relation("parental_control", "ruth", "leo"),
+        _relation("parent", "ana", "leo"),
+    )
+
+    def caring(*relationships: Raw) -> dict[str, bool]:
+        trace = _decide(_case(ana, ruth, leo, relationships=[grandmother, *relationships]))
+        members = [n for n in trace.walk() if n.rule and n.rule.id == "snap.member"]
+        return {
+            next(i.value for i in n.inputs if i.name == "person"): next(
+                s.outcome is P for s in n.walk() if s.label == "Caring for a child under 6"
+            )
+            for n in members
+        }
+
+    assert caring(parent, control) == {"ana": True, "ruth": False, "leo": False}
+    assert caring(control) == {"ana": False, "ruth": True, "leo": False}
+
+
+def test_being_in_high_school_is_not_being_in_college() -> None:
+    work = {"unfit": False}
+    school = {"level": "secondary", "enrollment": "full_time"}
+    for level, students in (("secondary", {}), ("post_secondary", {"ana": [STUDENT_CODE]})):
+        ana = _person(
+            "ana", birth_date="2007-01-01", work=work, enrollment=STUDENT | {"level": level}
+        )
+        assert _value(_decide(_case(ana, _person("ben"))), "ineligible_members") == students
+    # A child's earnings do not count while they are in school, which college is not here.
+    kim = _person("kim", birth_date="2010-01-01", enrollment=school)
+    family = _case(
+        _person("ana"),
+        kim,
+        relationships=[_relation("parent", "ana", "kim")],
+        income=[_income("kim", "wages", 500)],
+    )
+    assert _value(_decide(family), "gross_income") == 0
+    kim["enrollment"] = STUDENT
+    assert _value(_decide(family), "gross_income") == 500
+
+
+@pytest.mark.parametrize(
+    ("born", "relationships", "single"),
+    [
+        ("2018-03-03", [("parent", "ana", "kim")], True),
+        (
+            "2018-03-03",
+            [("parent", "ana", "kim"), ("spouse", "ana", "ben")],
+            True,
+        ),  # married or not
+        ("2018-03-03", [("parent", "ana", "kim"), ("parent", "ben", "kim")], False),
+        ("2018-03-03", [("parental_control", "ana", "kim")], True),
+        ("2018-03-03", [("parental_control", "ana", "kim"), ("spouse", "ben", "ana")], False),
+        ("2018-03-03", [("parental_control", "ana", "kim"), ("parent", "ben", "kim")], False),
+        ("2018-03-03", [("parental_control", "ana", "kim"), ("spouse", "ben", "cam")], True),
+        # Cam and Dan are on the application but live elsewhere.
+        ("2018-03-03", [("parent", "ana", "kim"), ("parent", "dan", "kim")], True),
+        ("2018-03-03", [("parental_control", "ana", "kim"), ("spouse", "ana", "dan")], True),
+        ("2014-01-01", [("parent", "ana", "kim")], False),  # 12 already
+    ],
+)
+def test_a_single_parent_studying_full_time_needs_no_other_exemption(
+    born: str, relationships: list[tuple[str, str, str]], single: bool
+) -> None:
+    ana = _person("ana", enrollment=STUDENT | {"adequate_child_care": True}, work={"unfit": False})
+    kim = _person("kim", birth_date=born, enrollment=None)
+    people = [ana, _person("ben"), _person("cam"), kim, _person("dan")]
+    here = [["ana", "ben", "cam", "kim"], ["dan"]]
+    trace = _decide(
+        _case(
+            *people,
+            relationships=[_relation(*r) for r in relationships],
+            living_together=here,
+            purchase_and_prepare_together=here,
+        )
+    )
+    assert (trace.outcome, _value(trace, "household")) == (P, here[0])
+    students = {} if single else {"ana": [STUDENT_CODE]}
+    assert _value(trace, "ineligible_members") == students
+
+
+def test_being_the_single_parent_of_an_older_child_does_not_exempt() -> None:
+    # Ana's twelve-year-old has no other parent here, but the child under 12 does.
+    ana = _person("ana", enrollment=STUDENT | {"adequate_child_care": True}, work={"unfit": False})
+    kim = _person("kim", birth_date="2018-03-03", enrollment=None)
+    tom = _person("tom", birth_date="2014-03-03", enrollment=None)
+    related = [_relation("parent", p, "kim") for p in ("ana", "ben")]
+    related.append(_relation("parent", "ana", "tom"))
+    trace = _decide(_case(ana, _person("ben"), kim, tom, relationships=related))
+    assert _value(trace, "ineligible_members") == {"ana": [STUDENT_CODE]}
+
+
+def test_whether_child_care_is_adequate_is_asked_about_a_child_of_two_parents() -> None:
+    ana = _person("ana", enrollment=STUDENT, work={"unfit": False})
+    kim = _person("kim", birth_date="2018-03-03", enrollment=None)
+    parents = [_relation("parent", p, "kim") for p in ("ana", "ben")]
+    asked = _decide(_case(ana, _person("ben"), kim, relationships=parents))
+    assert (asked.outcome, _needed(asked)) == (U, [("adequate_child_care", "ana")])
+
+
+COVERED = {"ri_works": {"covered": True}}
+
+
+def test_numbers_are_deemed_given_only_when_everyone_receives_ssi_or_ri_works() -> None:
+    energy = {"energy_assistance": {"received": False} | VERIFIED}
+    spouse = {"relationships": [{"kind": "spouse", "a": "ana", "b": "ben"}]}
+    people = [_person("ana", ssn=None), _person("ben", ssn=None, **COVERED)]
+    ssi, tanf = _income("ana", "ssi", 900), _income("ben", "tanf", 300)
+    both = _decide(_case(*people, income=[ssi, tanf], **spouse, **energy))
+    assert (both.outcome, _needed(both)) == (P, [])
+    # The grant is paid to Ben. Whom it covers is another matter.
+    unsaid = [people[0], people[1] | {"ri_works": None}]
+    asked = _decide(_case(*unsaid, income=[ssi, tanf], **spouse, **energy))
+    assert (asked.outcome, _needed(asked)) == (U, [("ssn", "ana"), ("ssn", "ben")])
+    people[1]["ri_works"] = None
+    one = _decide(_case(*people, income=[ssi], **spouse, **energy))
+    assert (one.outcome, _needed(one)) == (U, [("ssn", "ana"), ("ssn", "ben")])
+    people[0]["ssn"], people[1]["ri_works"] = "refused", {"covered": True}
+    refused = _decide(_case(*people, income=[ssi, tanf], **spouse, **energy))
+    assert _value(refused, "ineligible_members") == {"ana": ["SNAP-SSN-REFUSED"]}
+
+
+# -- limits and categorical eligibility ---------------------------------------------------
+
+SERVICE: dict[str, Raw] = {
+    "unknown": {"farmworker": False},
+    "no": {"farmworker": False, "tanf_funded_service": False},
+    "yes": {"farmworker": False, "tanf_funded_service": True},
+}
+
+
+@pytest.mark.parametrize(
+    ("wages", "savings", "outcomes"),
+    [
+        (1000, 500, {"unknown": P, "no": P, "yes": P}),
+        (1800, 500, {"unknown": U, "no": F, "yes": P}),  # over 130%, within 185%
+        (1000, 9000, {"unknown": U, "no": F, "yes": P}),
+        (2462, 500, {"unknown": F, "no": F, "yes": F}),  # over 185%
+    ],
+)
+def test_a_tanf_funded_service_is_asked_about_only_if_it_would_help(
+    wages: int, savings: int, outcomes: dict[str, Outcome]
+) -> None:
+    facts = _case(
+        _person("ana"),
+        income=[_income("ana", "wages", wages)],
+        expenses=[_rent(800), _rent(90, type="heating_cooling", **VERIFIED)],
+        resources=[_owned("savings", savings)],
+    )
+    for answer, outcome in outcomes.items():
+        trace = _decide(facts | {"circumstances": SERVICE[answer]})
+        assert trace.outcome is outcome, answer
+        assert _needed(trace) == ([("tanf_funded_service", None)] if outcome is U else [])
+        looked_into = any(n.label == "Through a TANF-funded service" for n in trace.walk())
+        assert looked_into is (answer == "unknown" and outcome is not P)
+
+
+@pytest.mark.parametrize(
+    ("who", "kinds", "helps"),
+    [
+        ("ana", ["intentional_program_violation"], False),
+        ("ben", ["intentional_program_violation"], False),
+        ("ben", ["fleeing_felon"], False),
+        ("ben", ["felony_not_in_compliance"], False),
+        ("ana", ["work_requirement"], False),  # the head of household
+        ("ben", ["work_requirement"], True),
+        ("ben", ["work_requirement", "fleeing_felon"], False),  # whichever comes first
+    ],
+)
+def test_which_disqualifications_end_categorical_eligibility(
+    who: str, kinds: list[str], helps: bool
+) -> None:
+    """7 CFR 273.2(j)(2)(vii)(A), (C), (D). RICR 1.5.1(G) leaves out the felonies."""
+    people = [_person(p, disqualifications=kinds if p == who else []) for p in ("ana", "ben")]
+    facts = _case(
+        *people,
+        relationships=[{"kind": "spouse", "a": "ana", "b": "ben"}],
+        income=[_income("ana", "wages", 1800)],
+        expenses=[_rent(1500)],
+    )
+    for answer, outcome in (("yes", P if helps else F), ("unknown", U if helps else F)):
+        assert _decide(facts | {"circumstances": SERVICE[answer]}).outcome is outcome
+    # Nor can everyone receiving RI Works make it eligible, or make it worth asking about.
+    facts |= {"income": [*facts["income"], _income("ana", "tanf", 600)]}
+    facts |= {"circumstances": SERVICE["no"]}
+    trace = _decide(facts)  # someone out over a work requirement need not receive it (1.5.1(J))
+    assert (trace.outcome, _needed(trace)) == (
+        (U, [("receives_tanf", "ana")]) if helps else (F, [])
+    )
+    facts["people"] = [p | COVERED for p in people]
+    assert _decide(facts).outcome is (P if helps else F)
+
+
+def test_a_household_where_those_taking_part_receive_assistance_has_no_limits() -> None:
+    omar = {"id": "omar", "birth_date": "1987-07-07", "status": {"status": "undocumented"}}
+    facts = _case(
+        _person("ana", **COVERED),
+        omar,
+        relationships=[{"kind": "spouse", "a": "ana", "b": "omar"}],
+        income=[_income("ana", "tanf", 300), _income("omar", "wages", 4000)],
+        expenses=[_rent(1500)],
+        resources=[_owned("savings", 9000, "omar", verification="unverified")],
+        circumstances=SERVICE["no"],
+    )
+    trace = _decide(facts)
+    assert (trace.outcome, _value(trace, "gross_income")) == (P, 2300)
+    assert _to_verify(trace) == []  # what they own does not matter
+    # A grant that is suspended or too small to be paid still counts as received. Without an
+    # answer, a grant of nothing does not.
+    facts["income"][0]["amount"] = 0
+    assert _decide(facts).outcome is P
+    del facts["people"][0]["ri_works"]
+    assert _decide(facts).reason_codes()[0] == "SNAP-GROSS-OVER"
+
+
+WORKS = {"work": {"weekly_hours": 30} | VERIFIED}
+
+
+@pytest.mark.parametrize(
+    ("ben", "eligible"),
+    [
+        (WORKS, False),
+        (WORKS | {"ri_works": {"covered": True}}, True),
+        ({"status": {"status": "undocumented"}}, True),
+        ({"disqualifications": ["work_requirement"]}, True),
+        ({"enrollment": STUDENT, "work": {"unfit": False, "weekly_hours": 0}}, True),
+        # These are still members whose income and savings count, and they receive nothing.
+        ({"ssn": "refused"}, False),
+        ({"work": OUT_OF_MONTHS, "pregnant": False}, False),
+        ({"disqualifications": ["intentional_program_violation"]}, False),
+    ],
+)
+def test_everyone_who_counts_has_to_receive_assistance_for_the_limits_to_fall_away(
+    ben: Raw, eligible: bool
+) -> None:
+    """7 CFR 273.2(j)(2)(ix); 218-RICR-20-00-1 section 1.5.1(J)(1)."""
+    facts = _case(
+        _person("ana"),
+        _person("ben", **ben),
+        relationships=[_relation("spouse", "ana", "ben")],
+        income=[_income("ana", "ssi", 900)],
+        resources=[_owned("savings", 9000, "ben")],
+        circumstances=SERVICE["no"],
+        energy_assistance={"received": False},
+    )
+    trace = _decide(facts, date(2026, 12, 1))
+    assert trace.outcome is (P if eligible else F), _needed(trace)
+    assert trace.reason_codes() == ([] if eligible else ["SNAP-RESOURCES-OVER"])
+
+
+def test_an_assistance_household_is_not_asked_about_another_way_to_be_eligible() -> None:
+    ids = ("ana", "ben", "kim")
+    facts = _case(
+        *(_person(p, **COVERED) for p in ids),
+        relationships=[_relation("spouse", "ana", "ben"), _relation("parent", "ana", "kim")],
+        income=[_income("ana", "tanf", 30), _income("ana", "wages", 4100)],
+        circumstances=SERVICE["unknown"],
+    )
+    trace = _decide(facts)  # no limit applies, but the benefit comes to nothing
+    assert (trace.outcome, _needed(trace)) == (F, [])
+    assert all(n.label != "Through a TANF-funded service" for n in trace.walk())
+
+
+def test_a_disabled_member_is_treated_as_an_elderly_one() -> None:
+    energy = {"energy_assistance": {"received": False} | VERIFIED}
+    facts = _case(
+        _person("ana"),
+        income=[_income("ana", "social_security", 1300)],
+        expenses=[_rent(135, type="medical", **VERIFIED)],
+        resources=[_owned("other_real_property", 4000)],
+        circumstances=SERVICE["no"],
+        **energy,
+    )
+    people = {
+        "neither": _person("ana", benefits=[{"benefit": "none"}]),
+        "elderly": _person("ana", birth_date="1966-11-30"),  # 60 this month
+        "disabled": _person("ana", benefits=[{"benefit": "social_security_disability"} | VERIFIED]),
+    }
+    asked, nets = {}, {}
+    for name, ana in people.items():
+        trace = _decide(facts | {"people": [ana]})
+        asked[name], nets[name] = _needed(trace), _value(trace, "net_income")
+    # The resource limit is $4,750 instead of $3,000, and medical costs over $35 bring the
+    # standard medical deduction: 1,300 - 217 - 183 = 900.
+    assert asked == {"neither": [("resource_use", None)], "elderly": [], "disabled": []}
+    assert nets == {"neither": None, "elderly": 900, "disabled": 900}
+
+
+@pytest.mark.parametrize(
+    ("kind", "born", "asked"),
+    [
+        ("social_security", "1990-05-01", True),
+        ("veterans_benefits", "1990-05-01", True),
+        ("pension", "1990-05-01", True),
+        ("unemployment", "1990-05-01", False),
+        ("retirement_distribution", "1990-05-01", False),
+        ("social_security", "2008-11-02", True),  # 18 that day
+        ("social_security", "2008-11-03", False),  # a child's, whoever it is for
+        ("social_security", "1966-12-01", True),  # 59
+        ("social_security", "1966-11-30", False),  # counts as 60, so it changes nothing
+    ],
+)
+def test_whether_an_income_is_for_a_disability_is_asked_where_it_could_be(
+    kind: str, born: str, asked: bool
+) -> None:
+    """218-RICR-20-00-1 section 1.4.11(A). The form asks only whether someone has a disability."""
+    ben = _person("ben", birth_date=born)
+    paid = _income("ben", kind, 300, fact_id="00000000-0000-4000-8000-000000000001")
+    facts = _case(
+        _person("ana", birth_date="1970-05-01"),
+        ben,
+        relationships=[_relation("parent", "ana", "ben")] if born > "2000" else [],
+        income=[paid],
+        energy_assistance={"received": False},
+    )
+    trace = _decide(facts)
+    if not asked:
+        assert (trace.outcome, _needed(trace)) == (P, [])
+        return
+    assert trace.outcome is U
+    question = {"fact": "disability_benefit", "person": "ben", "fact_id": paid["fact_id"]}
+    assert _value(trace, "facts_needed") == [question]
+    ben["benefits"] = [{"benefit": "none"}]
+    assert _decide(facts).outcome is P
+
+
+@pytest.mark.parametrize(
+    ("about", "matters"),
+    [
+        ({}, True),
+        ({"disqualifications": ["intentional_program_violation"]}, True),  # deductions go on
+        ({"status": {"status": "undocumented"}}, False),
+        ({"ssn": "refused"}, False),
+        ({"ssn": "refused", "enrollment": STUDENT, "work": {"unfit": False}}, False),
+        # It could be what makes them eligible, so it is asked after all.
+        ({"status": RESIDENT | {"qualifying_quarters": 0}, "conditions": {}}, True),
+    ],
+)
+def test_a_disability_is_settled_only_for_someone_it_matters_for(about: Raw, matters: bool) -> None:
+    ben = _person("ben", findings=[{"determined_by": "self_reported"}], **about)
+    facts = _case(
+        _person("ana"),
+        ben,
+        relationships=[_relation("spouse", "ana", "ben")],
+        income=[_income("ana", "wages", 1600)],
+        expenses=[_rent(1800)],  # over the cap that does not apply with a disabled member
+        circumstances=SERVICE["yes"],
+        energy_assistance={"received": False},
+    )
+    trace = _decide(facts)
+    assert _needed(trace) == ([("disability_benefit", "ben")] if matters else [])
+    assert trace.outcome is (U if matters else P)
+    beside = {n.label for n in trace.walk() if "changes nothing while they do not" in n.label}
+    assert beside == (
+        set() if matters else {"ben: disability, which changes nothing while they do not take part"}
+    )
+    # Nor does it have to be verified.
+    ben["benefits"] = [{"benefit": "railroad_disability"}]
+    trace = _decide(facts)
+    assert _to_verify(trace) == ([("disability_benefit", "ben")] if matters else [])
+
+
+@pytest.mark.parametrize(
+    ("about", "reason"),
+    [
+        ({"enrollment": STUDENT, "work": {"unfit": False, "weekly_hours": 0}}, STUDENT_CODE),
+        ({"work": OUT_OF_MONTHS, "pregnant": False}, "SNAP-ABAWD-TIME-LIMIT"),
+    ],
+)
+def test_nobody_is_left_out_before_it_is_settled_whether_they_are_disabled(
+    about: Raw, reason: str
+) -> None:
+    """A disability benefit shows that they are unfit for work (7 CFR 273.24(c)(2)(i)), whatever
+    was answered about that."""
+    ben = _person("ben", findings=[{"determined_by": "self_reported"}], **about)
+    facts = _case(ben, energy_assistance={"received": False})
+    december = date(2026, 12, 1)
+    asked = _decide(facts, december)
+    assert asked.outcome is U  # not denied because nobody can take part
+    assert ("disability_benefit", "ben") in _needed(asked)
+    ben["benefits"] = [{"benefit": "none"}]
+    denied = _decide(facts, december)
+    assert (denied.outcome, _needed(denied)) == (F, [])
+    assert _value(denied, "ineligible_members") == {"ben": [reason]}
+    ben["benefits"] = [{"benefit": "social_security_disability"} | VERIFIED]
+    assert _decide(facts, december).outcome is P
+
+
+def test_an_ineligible_member_with_only_excluded_income_has_none_of_their_own() -> None:
+    omar = {"id": "omar", "birth_date": "1987-07-07", "status": {"status": "undocumented"}}
+    facts = _case(
+        _person("ana"),
+        omar,
+        relationships=[_relation("spouse", "ana", "omar")],
+        income=[_income("ana", "wages", 1000)],
+        expenses=[_rent(500, "omar")],
+    )
+    nets = {}
+    for kind in ("in_kind", "pension"):
+        theirs = _income("omar", kind, 2)
+        nets[kind] = _value(_decide(facts | {"income": [*facts["income"], theirs]}), "net_income")
+    # 1,000 - 200 - 217 = 583 and half is 291.50. All of the rent is 208.50 over that, rounded to
+    # 209. Once Omar has an income of his own, half of it and of the rent count: 584, and 250 is
+    # not over half of that.
+    assert nets == {"in_kind": 374, "pension": 584}
+
+
+def test_resources_hold_the_decision_only_when_they_could_change_it() -> None:
+    land = _owned("other_real_property", 9000, verification="unverified")
+    ana = _person("ana")
+    within = _case(ana, resources=[land], circumstances=SERVICE["no"])
+    assert _needed(_decide(within)) == [("resource_use", None)]
+    over_income = within | {"income": [_income("ana", "wages", 4000)]}
+    trace = _decide(over_income)
+    assert trace.outcome is F
+    assert trace.reason_codes() == ["SNAP-GROSS-OVER", "SNAP-NET-OVER"]
+    service = _decide(within | {"circumstances": SERVICE["yes"]})
+    assert (service.outcome, _needed(service), _to_verify(service)) == (P, [], [])
+    shown = next(n for n in service.walk() if n.label == "Resources, which do not decide it")
+    assert shown.find("liquid_resources") is not None
+    # Over the limit only on their word: to be verified, not denied.
+    savings = within | {"resources": [_owned("savings", 9000, verification="unverified")]}
+    held = _decide(savings)
+    assert (held.outcome, _to_verify(held)) == (W, [("resource", None)])
+    assert _steps(held)[-2:] == ["Benefit and certification", "Expedited service"]
+    # Once it is proved, a denial gives every limit the household is over.
+    over_both = over_income | {"resources": [_owned("savings", 9000)]}
+    assert _decide(over_both).reason_codes() == [
+        "SNAP-GROSS-OVER",
+        "SNAP-RESOURCES-OVER",
+        "SNAP-NET-OVER",
+    ]
+
+
+# -- certification, expedited service and what is shown ------------------------------------
+
+
+def test_farm_work_is_asked_about_where_it_changes_the_period() -> None:
+    ana = _person("ana")
+    asked = _decide(_case(ana, circumstances={}))
+    assert (asked.outcome, _needed(asked)) == (U, [("migrant_or_seasonal_farmworker", None)])
+    farm = _case(ana, circumstances={"farmworker": True}, income=[_income("ana", "wages", 1000)])
+    trace = _decide(farm)
+    assert (trace.outcome, _value(trace, "certification_type")) == (P, "migrant")
+    # Whether they are destitute matters for expedited service only, so it waits for an answer
+    # without holding up the decision.
+    assert _needed(trace) == [("destitute_migrant", None)]
+    assert "expedited" not in {i.name for i in trace.inputs}
+    for destitute in (True, False):
+        farm["circumstances"]["destitute"] = destitute
+        assert _value(_decide(farm), "expedited") is destitute
+    # An elderly household is certified for 36 months either way.
+    ruth = _person("ruth", birth_date="1950-01-01")
+    energy = {"energy_assistance": {"received": False} | VERIFIED}
+    assert _decide(_case(ruth, circumstances={}, **energy)).outcome is P
+
+
+def test_expedited_service_rests_on_what_was_reported_not_on_proof() -> None:
+    ana = _person("ana", ssn=None)
+    cash = _owned("cash", 100, verification="unverified")
+    trace = _decide(_case(ana, resources=[cash], income=[_income("ana", "wages", 149)]))
+    assert (trace.outcome, _value(trace, "expedited")) == (U, True)
+    assert _value(trace, "benefits_due_by") == date(2026, 11, 9)
+    cash["value"] = 101
+    assert _value(_decide(_case(ana, resources=[cash])), "expedited") is False
+    denied = _decide(_case(_person("ana"), income=[_income("ana", "wages", 9000)]))
+    assert (denied.outcome, _value(denied, "expedited")) == (F, None)
+
+
+def test_a_homeless_household_gets_the_shelter_estimate_if_it_pays_anything() -> None:
+    wages = [_income("ana", "wages", 1000)]
+    nets = {}
+    for place in ("homeless", "shelter", "private_residence"):
+        ana = _person("ana", living_arrangement=place)
+        nets[place] = _value(_decide(_case(ana, income=wages, expenses=[_rent(10)])), "net_income")
+    # 1,000 - 200 - 217 = 583; 205.66 is under half of it, so raise the stakes with less income.
+    assert nets == {"homeless": 583, "shelter": 583, "private_residence": 583}
+    less = [_income("ana", "wages", 400)]
+    ana = _person("ana", living_arrangement="homeless")
+    trace = _decide(_case(ana, income=less, expenses=[_rent(10)]))
+    assert _value(trace, "net_income") == 0  # 400 - 80 - 217 = 103; 205.66 - 51.50 covers it
+    housed = _decide(_case(_person("ana"), income=less, expenses=[_rent(10)]))
+    assert _value(housed, "net_income") == 103
+
+
+def test_whether_they_are_homeless_is_asked_when_no_address_is_on_record() -> None:
+    at_home = {"arrangement": "none", "place": "home"}  # it isn't an institution
+    ana = _person("ana", living_arrangement=None, living=at_home)
+    less = [_income("ana", "wages", 400)]
+    facts = _case(ana, income=less, expenses=[_rent(10)])
+    asked = _decide(facts)
+    assert (asked.outcome, _needed(asked)) == (U, [("homeless", None)])
+    assert _value(asked, "monthly_allotment") is None
+    for where, net in (("homeless", 0), ("private_residence", 103)):
+        ana["living_arrangement"] = where
+        trace = _decide(facts)
+        assert (trace.outcome, _value(trace, "net_income")) == (P, net)
+    ana["living_arrangement"], facts["expenses"] = None, []
+    assert _decide(facts).outcome is P  # with nothing to pay it makes no difference
+
+
+def test_a_short_stay_in_a_hospital_does_not_hide_that_they_are_homeless() -> None:
+    at_home = {"arrangement": "none", "place": "home"}
+    ana = _person("ana", living_arrangement="homeless", stay="other", living=at_home)
+    facts = _case(ana, income=[_income("ana", "wages", 400)], expenses=[_rent(10)])
+    assert _value(_decide(facts), "net_income") == 0
+
+
+def test_figures_that_rest_on_missing_facts_are_not_given() -> None:
+    ana = _person("ana", ssn=None)
+    trace = _decide(_case(ana, income=[_income("ana", "wages", 1000, verification="unverified")]))
+    shown = {i.name.partition("[")[0] for i in trace.inputs}
+    assert trace.outcome is U
+    assert shown == {"household", "expedited", "facts_needed", "facts_to_verify"}
+    ana["ssn"] = "applied"
+    provisional = _decide(
+        _case(ana, income=[_income("ana", "wages", 1000, verification="unverified")])
+    )
+    assert provisional.outcome is W
+    assert _value(provisional, "monthly_allotment") == 131
+    assert provisional.reason_codes() == []
+    assert _value(provisional, "interim_report_month") is not None
+    assert "report_income_over" in {i.name for i in provisional.inputs}
+    denied = _decide(_case(ana, income=[_income("ana", "wages", 9000)]))
+    assert denied.outcome is F
+    assert _value(denied, "gross_income") == 9000
+    for name in ("monthly_allotment", "certification_end", "expedited"):
+        assert _value(denied, name) is None
+
+
+def test_the_nested_rules_never_wait_for_proof_the_decision_already_waits_for() -> None:
+    income = [_income("ana", "wages", 1000, verification="unverified")]
+    trace = _decide(_case(_person("ana"), income=income))
+    step = next(n for n in trace.walk() if n.label == "Benefit and certification")
+    assert (step.outcome, step.detail) == (W, "rests on facts still to be verified")
+    assert {c.outcome for c in step.children} == {P}
+    # Income is never left out, so there is no second way to look at it.
+    assert all(n.label != "Without what is not verified" for n in trace.walk())
+
+
+def test_what_is_missing_and_what_is_not_verified_are_both_listed() -> None:
+    heat = _rent(90, type="heating_cooling")
+    trace = _decide(
+        _case(_person("ana", ssn=None), income=[_income("ana", "wages", 1000)], expenses=[heat])
+    )
+    assert (trace.outcome, _needed(trace)) == (U, [("ssn", "ana")])
+    assert _to_verify(trace) == [("expense", "ana")]
+
+
+# -- deciding without what is not verified --------------------------------------------------
+
+DECEMBER = date(2026, 12, 1)  # the first month that three used months can leave someone out of
+OUT = {"pregnant": False, "work": OUT_OF_MONTHS | {"weekly_hours": 0}}  # every answer is a no
+
+
+def _out(**work: Any) -> Raw:
+    return OUT | {"work": OUT["work"] | work}
+
+
+def _couple(**ben: Any) -> Raw:
+    """Ana works. Whether Ben can take part turns on what is given."""
+    return _case(
+        _person("ana"),
+        _person("ben", **ben),
+        relationships=[_relation("spouse", "ana", "ben")],
+        income=[_income("ana", "wages", 1000, hours_per_week=30)],
+        circumstances=SERVICE["no"],
+        energy_assistance={"received": False},
+    )
+
+
+def _both_ways(facts: Raw, applied: date = DECEMBER) -> tuple[Criterion, Criterion]:
+    """Decided when everything is verified, and without what is not."""
+    waits = _decide(facts, applied)
+    return waits, _decide(facts | {"leave_out_unverified": True}, applied)
+
+
+@pytest.mark.parametrize(
+    "ben",
+    [
+        _out(unfit=True),
+        _out(weekly_hours=25),
+        _out(worked_80_hours_in_30_days=True),
+        _out(verification="discrepant"),  # another source says otherwise, so it waits too
+        WORKS
+        | {
+            "status": RESIDENT | {"qualifying_quarters": 0},
+            "conditions": {"military_connection": True},
+        },
+        # Without a status nothing else about them matters, so nothing more is asked.
+        {"status": {"status": "cofa_migrant"}, "ssn": None, "disqualifications": None},
+        {"benefits": [{"benefit": "railroad_disability"}]} | OUT,
+    ],
+)
+def test_someone_is_left_out_when_only_proof_could_let_them_take_part(ben: Raw) -> None:
+    waits, goes_on = _both_ways(_couple(**ben))
+    assert waits.outcome is (W if ben.get("ssn", "provided") else U)
+    assert (goes_on.outcome, _needed(goes_on)) == (P, [])
+    assert _value(goes_on, "ineligible_members") == {"ben": ["SNAP-NOT-VERIFIED"]}
+    assert _value(goes_on, "member_roles") == {"ana": "member", "ben": "excluded_prorate"}
+    # 1,000 - 200 - 217 = 583; 306 - 175, and 562 - 175 for two.
+    assert _value(goes_on, "monthly_allotment") == 131
+    assert _value(waits, "monthly_allotment_without_unverified") == 131
+    if waits.outcome is W:
+        assert _value(waits, "monthly_allotment") == 387
+        assert _value(goes_on, "monthly_allotment_if_verified") == 387
+    assert _to_verify(goes_on) == _to_verify(waits) != []
+    assert {name.partition("[")[0] for name in (i.name for i in goes_on.inputs)} <= RESULTS
+
+
+# What a result can have at the top.
+RESULTS = {
+    *("household", "member_roles", "snap_household_size", "ineligible_members", "members_until"),
+    *("gross_income", "net_income", "monthly_allotment", "initial_month_allotment"),
+    *("issued_with_next_month", "certification_type", "reporting", "certification_months"),
+    *("certification_start", "certification_end", "interim_report_month", "report_income_over"),
+    *("monthly_allotment_if_verified", "monthly_allotment_without_unverified"),
+    *("expedited", "benefits_due_by", "facts_needed", "facts_to_verify"),
+}
+
+
+@pytest.mark.parametrize(
+    ("ben", "unanswered"),
+    [
+        (_out(unfit=True) | {"pregnant": None}, ["pregnant"]),
+        (_out(unfit=True, countable_months=None), ["countable_months_used"]),
+        (_out(weekly_hours=25, program_hours=None), ["work_program_hours"]),
+        (_out(weekly_hours=25, unpaid_hours=None), ["unpaid_work_hours"]),
+        (_out(weekly_hours=25, workfare=None), ["workfare"]),
+        (
+            WORKS | {"status": RESIDENT, "conditions": {"military_connection": True}},
+            ["work_quarters"],
+        ),
+        (
+            OUT | {"pregnant": None, "benefits": [{"benefit": "railroad_disability"}]},
+            ["pregnant"],
+        ),
+        (_out(unfit=None) | {"benefits": [{"benefit": "railroad_disability"}]}, ["unfit"]),
+        # Another benefit could show the disability.
+        (OUT | {"findings": [{"determined_by": "ssa"}]}, ["disability_benefit"]),
+    ],
+)
+def test_nobody_is_left_out_while_an_open_question_could_let_them_take_part(
+    ben: Raw, unanswered: list[str]
+) -> None:
+    """An answer nobody has given is never taken for a "no", whatever is left out."""
+    waits, goes_on = _both_ways(_couple(**ben))
+    assert (waits.outcome, _needed(waits)) == (W, [])  # with proof, nothing more matters
+    assert "monthly_allotment_without_unverified" not in {i.name for i in waits.inputs}
+    assert (goes_on.outcome, _needed(goes_on)) == (U, [(fact, "ben") for fact in unanswered])
+    assert _to_verify(goes_on) == _to_verify(waits) != []
+    assert _value(goes_on, "monthly_allotment_if_verified") == 387
+
+
+def test_a_contradicted_no_is_asked_about_together_with_what_is_still_open() -> None:
+    """It can still turn out to be a yes, but another answer could be enough without it."""
+    doubtful = _out(countable_months=None, verification="discrepant")
+    waits, goes_on = _both_ways(_couple(**doubtful))
+    for trace in (waits, goes_on):
+        assert (trace.outcome, _needed(trace)) == (U, [("countable_months_used", "ben")])
+        assert ("unfit", "ben") in _to_verify(trace)
+
+
+def test_someone_barred_for_another_reason_is_not_left_out_for_want_of_proof() -> None:
+    ben = {
+        "disqualifications": ["intentional_program_violation"],
+        "status": {"status": "cofa_migrant"},
+    }
+    facts = _couple(**ben) | {"expenses": [_rent(90, type="heating_cooling")]}
+    waits, goes_on = _both_ways(facts)
+    assert (waits.outcome, goes_on.outcome) == (W, P)
+    for trace in (waits, goes_on):
+        assert _to_verify(trace) == [("expense", "ana")]
+        assert _value(trace, "ineligible_members") == {"ben": ["SNAP-DISQ-IPV"]}
+        assert _value(trace, "member_roles")["ben"] == "excluded_full"
+
+
+@pytest.mark.parametrize(
+    ("bill", "benefit", "allotment"),
+    [
+        ("verified", "verified", 291),  # 1,400 - 217 - 183 = 1,000; 1,450 - 500; 306 - 15
+        ("unverified", "verified", 208),  # 1,183; 1,450 - 591.50 = 858.50; 324; 306 - 98
+        ("verified", "unverified", 181),  # 1,183; at most 769; 414; 306 - 125
+        ("unverified", "unverified", 181),
+    ],
+)
+def test_a_disability_counts_once_it_is_verified_whatever_else_is_not(
+    bill: str, benefit: str, allotment: int
+) -> None:
+    """It brings medical costs, and shelter costs over the limit (7 CFR 273.9(d)(3), (6)(ii))."""
+    ana = _person(
+        "ana", benefits=[{"benefit": "social_security_disability", "verification": benefit}]
+    )
+    facts = _case(
+        ana,
+        income=[_income("ana", "social_security", 1400)],
+        expenses=[_rent(1450), _rent(135, type="medical", verification=bill)],
+        energy_assistance={"received": False},
+        circumstances=SERVICE["no"],
+    )
+    waits, goes_on = _both_ways(facts, date(2026, 11, 2))
+    assert (_value(goes_on, "monthly_allotment"), goes_on.outcome) == (allotment, P)
+    assert _value(waits, "monthly_allotment") == 291
+    unproved = {("expense", "ana"): bill, ("disability_benefit", "ana"): benefit}
+    to_verify = {fact for fact, status in unproved.items() if status == "unverified"}
+    assert set(_to_verify(goes_on)) == set(_to_verify(waits)) == to_verify
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        _out(unfit=True) | {"findings": [{"determined_by": "self_reported"}]},
+        _out(unfit=True) | {"findings": [{"determined_by": "ssa"}]},
+        OUT | {"findings": [{"determined_by": "ssa", "verification": "discrepant"}]},
+        OUT | {"findings": [{"determined_by": "veterans_affairs", "va_rating_percent": 100}]},
+    ],
+)
+def test_a_disability_is_left_out_only_once_they_were_asked_which_benefits_they_receive(
+    said: Raw,
+) -> None:
+    facts = _couple(**said) | {"leave_out_unverified": True}
+    ben = facts["people"][1]
+    asked = _decide(facts, DECEMBER)
+    assert (asked.outcome, _needed(asked)) == (U, [("disability_benefit", "ben")])
+    ben["benefits"] = [{"benefit": "none"}]
+    left_out = _decide(facts, DECEMBER)
+    assert (left_out.outcome, _needed(left_out)) == (P, [])
+    assert _value(left_out, "ineligible_members") == {"ben": ["SNAP-NOT-VERIFIED"]}
+    ben["benefits"] = [{"benefit": "social_security_disability"} | VERIFIED]
+    shown = _decide(facts, DECEMBER)
+    assert (shown.outcome, _value(shown, "ineligible_members")) == (P, {})
+
+
+def test_a_disability_that_changes_nothing_is_neither_proved_nor_asked_about() -> None:
+    november = date(2026, 11, 2)
+    facts = _case(
+        _person("ana", findings=[{"determined_by": "ssa"}]),
+        income=[_income("ana", "wages", 1600)],
+        circumstances=SERVICE["no"],
+        energy_assistance={"received": False},
+    )
+    for trace in _both_ways(facts, november):
+        assert (trace.outcome, _needed(trace), _to_verify(trace)) == (P, [], [])
+    # With it, shelter costs count without a limit.
+    waits, goes_on = _both_ways(facts | {"expenses": [_rent(1800)]}, november)
+    for trace in (waits, goes_on):
+        assert _to_verify(trace) == [("disability_finding", "ana")]
+    assert (waits.outcome, _needed(waits)) == (W, [])
+    assert (goes_on.outcome, _needed(goes_on)) == (U, [("disability_benefit", "ana")])
+
+
+def test_nobody_is_asked_which_benefits_they_receive_when_it_is_ssi() -> None:
+    """It is an income, which has to be verified whatever is left out."""
+    facts = _couple(**OUT)
+    facts["income"].append(_income("ben", "ssi", 500, verification="unverified"))
+    for trace in _both_ways(facts):
+        assert (trace.outcome, _needed(trace)) == (W, [])
+        assert ("income", "ben") in _to_verify(trace)
+
+
+def test_unfitness_shown_by_itself_does_not_wait_for_the_disability() -> None:
+    claimed = {"benefits": [{"benefit": "railroad_disability"}]}
+    ben = OUT | claimed | {"work": OUT["work"] | {"unfit": True} | VERIFIED}
+    doctor = _rent(135, type="medical", for_person="ben", **VERIFIED)  # counts if he is disabled
+    waits, goes_on = _both_ways(_couple(**ben) | {"expenses": [doctor]})
+    assert (waits.outcome, goes_on.outcome) == (W, P)
+    assert _value(goes_on, "ineligible_members") == {}
+    assert _to_verify(goes_on) == [("disability_benefit", "ben")]
+    # A verified "no" is not the last word on it while a disability is to be verified.
+    ben["work"] |= {"unfit": False}
+    waits, goes_on = _both_ways(_couple(**ben))
+    assert _value(goes_on, "ineligible_members") == {"ben": ["SNAP-NOT-VERIFIED"]}
+
+
+def test_someone_shown_to_be_unfit_is_not_asked_about_the_time_limit() -> None:
+    asked = [{"determined_by": "self_reported"}]
+    ben = _out(unfit=True, verification="verified") | {"pregnant": None, "findings": asked}
+    assert _needed(_decide(_couple(**ben), DECEMBER)) == [("disability_benefit", "ben")]
+
+
+def test_an_amount_is_given_only_where_there_is_one() -> None:
+    """With Ben's status verified all of his pay counts, and that is over the limit for two.
+    Until then half of it does."""
+    ben = {"status": {"status": "cofa_migrant"}}
+    facts = _couple(**ben) | {"income": [_income("ben", "wages", 2600, hours_per_week=30)]}
+    waits, goes_on = _both_ways(facts, date(2026, 11, 2))
+    assert (waits.outcome, goes_on.outcome) == (W, P)
+    assert _value(goes_on, "monthly_allotment") == 59  # 1,300 - 260 - 217 = 823; 306 - 247
+    assert _value(waits, "monthly_allotment_without_unverified") == 59
+    assert "monthly_allotment" not in {i.name for i in waits.inputs}
+    assert "monthly_allotment_if_verified" not in {i.name for i in goes_on.inputs}
+
+
+# -- the input ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        {"people": [_person("ana"), _person("ana")]},
+        {"income": [_income("zed", "wages", 1)]},
+        {"expenses": [_rent(1, paid_by="zed")]},
+        {"resources": [_owned("cash", 1, "zed")]},
+        {"people": [_person("ana", enrollment={"enrollment": "full_time"})]},
+        {
+            "people": [
+                _person("ana", enrollment={"enrollment": "not_enrolled", "level": "secondary"})
+            ]
+        },
+    ],
+)
+def test_facts_about_nobody_on_the_application_are_rejected(broken: Raw) -> None:
+    with pytest.raises(ValidationError):
+        SnapEligibilityFacts.model_validate(_case(_person("ana")) | broken)
+
+
+def test_the_facts_about_a_member_are_about_one_person() -> None:
+    about = {
+        "immigration": {"status": "citizen"},
+        "student": {"age": 30, "enrolled_half_time": False},
+        "work": {"age": 30},
+    }
+
+    def facts(**persons: str) -> SnapMemberFacts:
+        people = {"immigration": "ana", "student": "ana", "work": "ana"} | persons
+        parts = {name: about[name] | {"person": people[name]} for name in about}
+        return SnapMemberFacts.model_validate({"disqualifications": [], "ssn": "provided"} | parts)
+
+    assert facts().work.person == "ana"
+    for name in about:
+        with pytest.raises(ValidationError, match="about one person"):
+            facts(**{name: "ben"})
+
+
+# -- what holds for any application --------------------------------------------------------
+
+maybe = st.one_of(st.none(), st.booleans())
+verifications = st.sampled_from(["verified", "unverified", "pending", "discrepant"])
+BIRTHS = ["1950-03-01", "1966-11-20", "1975-06-15", "1990-05-01", "2004-02-02", "2010-01-01"]
+BIRTHS += ["2014-08-08", "2021-09-09"]
+
+
+def _optional(strategy: st.SearchStrategy[Any]) -> st.SearchStrategy[Any]:
+    return st.one_of(st.none(), strategy)
+
+
+def _mostly(usual: Any, *others: st.SearchStrategy[Any]) -> st.SearchStrategy[Any]:
+    """``usual`` two times out of three, so that ordinary households come up often."""
+    return st.integers(0, 2).flatmap(lambda n: st.one_of(*others) if n == 2 else st.just(usual))
+
+
+statuses = st.one_of(
+    st.just({"status": "us_citizen"}),
+    st.fixed_dictionaries(
+        {"status": st.sampled_from(sorted(STATUSES)), "verification": verifications},
+        optional={
+            "granted_on": st.sampled_from(["2015-01-01", "2024-01-01"]),
+            "prior_status": st.sampled_from(["refugee", "parolee"]),
+            "qualifying_quarters": st.sampled_from([0, 40]),
+        },
+    ),
+    # A permanent resident whose conditions decide it.
+    st.fixed_dictionaries(
+        {
+            "status": st.just("lawful_permanent_resident"),
+            "granted_on": st.just("2024-01-01"),
+            "qualifying_quarters": st.sampled_from([None, 0]),
+            "verification": st.sampled_from(["verified", "unverified"]),
+        }
+    ),
+)
+conditions = st.fixed_dictionaries(
+    {"verification": verifications},
+    optional={
+        "earlier_statuses": st.sampled_from([["asylee"], ["parolee"]]),
+        "military_connection": st.booleans(),
+        "qualified_since": st.just("2019-01-01"),
+    },
+)
+enrollments = st.one_of(
+    st.just({"enrollment": "not_enrolled"}),
+    st.fixed_dictionaries(
+        {
+            "level": st.sampled_from(["secondary", "post_secondary"]),
+            "enrollment": st.sampled_from(["less_than_half_time", "half_time", "full_time"]),
+        },
+        optional={
+            "work_study": st.booleans(),
+            "on_the_job_training": st.booleans(),
+            "training_program_placement": st.booleans(),
+            "adequate_child_care": st.booleans(),
+        },
+    ),
+)
+answers_on_work = st.fixed_dictionaries(
+    {"verification": verifications},
+    optional={
+        "unfit": st.booleans(),
+        "complying_with_ri_works": st.booleans(),
+        "cares_for_incapacitated": st.booleans(),
+        "unemployment_claim": st.booleans(),
+        "other_exemption": st.booleans(),
+        "weekly_hours": st.sampled_from([0, 12, 25]),
+        "unpaid_hours": st.sampled_from([0, 10]),
+        "program_hours": st.sampled_from([0, 10]),
+        "workfare": st.booleans(),
+        "indian": st.booleans(),
+        "waived_area": st.booleans(),
+        "countable_months": st.sampled_from([[], ["2026-09-01", "2026-10-01", "2026-11-01"]]),
+        "worked_80_hours_in_30_days": st.booleans(),
+        "lost_regaining_work": st.booleans(),
+    },
+)
+# Often out of months but for one or two of the answers, so that each of them decides something.
+few = st.dictionaries(
+    st.sampled_from(["unfit", "workfare", "indian", "waived_area", "worked_80_hours_in_30_days"]),
+    maybe,
+    max_size=2,
+)
+hours = st.fixed_dictionaries(
+    {
+        "weekly_hours": st.sampled_from([0, 12, 25]),
+        "unpaid_hours": st.sampled_from([None, 0, 8]),
+        "program_hours": st.sampled_from([None, 0, 10, 25]),
+        "countable_months": st.sampled_from([None, OUT_OF_MONTHS["countable_months"]]),
+        "verification": verifications,
+    }
+)
+works = st.one_of(answers_on_work, st.builds(lambda a, b: OUT_OF_MONTHS | a | b, hours, few))
+
+
+PAID = ["wages", "tips", "self_employment", "ssi", "tanf", "unemployment", "social_security"]
+livings = st.fixed_dictionaries(
+    {"arrangement": st.sampled_from(["none", "roomer", "boarder"])},
+    optional={
+        "pays_reasonable_board": st.booleans(),
+        "place": st.sampled_from(sorted(FACILITIES)),
+    },
+)
+
+
+@st.composite
+def _people(draw: st.DrawFn, id: str) -> Raw:
+    person: Raw = {
+        "id": id,
+        "birth_date": draw(_mostly("1990-05-01", st.sampled_from([*BIRTHS, None]))),
+        "status": draw(_mostly({"status": "us_citizen"}, _optional(statuses))),
+        "conditions": draw(_optional(conditions)),
+        "living_arrangement": draw(
+            _mostly("private_residence", _optional(st.sampled_from(sorted(LivingArrangement))))
+        ),
+        "living": draw(_mostly({"arrangement": "none"}, _optional(livings))),
+        "ssn": draw(
+            _mostly(
+                "provided",
+                _optional(st.sampled_from(["provided", "applied", "good_cause", "refused"])),
+            )
+        ),
+        "disqualifications": draw(
+            _mostly(
+                [],
+                st.sampled_from([None, ["intentional_program_violation"], ["work_requirement"]]),
+            )
+        ),
+        "enrollment": draw(_mostly({"enrollment": "not_enrolled"}, _optional(enrollments))),
+        "work": draw(_optional(works)),
+        "pregnant": draw(maybe),
+        "ri_works": draw(
+            _optional(
+                st.fixed_dictionaries({"covered": st.booleans(), "verification": verifications})
+            )
+        ),
+    }
+    if draw(_mostly(False, st.just(True))):
+        person["findings"] = [{"determined_by": draw(st.sampled_from(["ssa", "self_reported"]))}]
+    if draw(_mostly(False, st.just(True))):
+        benefit = draw(st.sampled_from(["none", "railroad_disability"]))
+        person["benefits"] = [{"benefit": benefit, "verification": draw(verifications)}]
+    return person
+
+
+@st.composite
+def applications(draw: st.DrawFn) -> Raw:
+    ids = ["ana", "ben", "kim"][: draw(st.integers(1, 3))]
+    record = iter(range(1, 100))
+
+    def fact() -> Raw:
+        number = next(record)
+        return {
+            "fact_id": f"00000000-0000-4000-8000-{number:012d}",
+            "verification": draw(verifications),
+        }
+
+    someone = st.sampled_from(ids)
+    frequencies = st.sampled_from(["hourly", "weekly", "monthly", "annually"])
+    income = [
+        {
+            "person": draw(someone),
+            "type": draw(st.sampled_from(PAID)),
+            "amount": draw(st.sampled_from([0, 15, 300, 1200, 3000])),
+            "frequency": draw(frequencies),
+            "hours_per_week": draw(st.sampled_from([None, 10, 20, 30])),
+            "hours_record": draw(
+                st.one_of(st.none(), st.fixed_dictionaries({"verification": verifications}))
+            ),
+            "business_expenses": draw(st.sampled_from([None, 0, 100])),
+        }
+        | fact()
+        for _ in range(draw(st.integers(0, 2)))
+    ]
+    expenses = [
+        {
+            "type": draw(
+                st.sampled_from(["rent", "heating_cooling", "medical", "other_utility", "electric"])
+            ),
+            "amount": draw(st.sampled_from([0, 80, 900])),
+            "frequency": draw(st.sampled_from(["monthly", "annually", "one_time"])),
+            "paid_by": draw(someone),
+        }
+        | fact()
+        for _ in range(draw(st.integers(0, 2)))
+    ]
+    resources = [
+        {
+            "type": draw(st.sampled_from(["savings", "vehicle", "trust", "home"])),
+            "value": draw(st.sampled_from([50, 2500, 8000])),
+            "owners": [
+                {"person": draw(someone), "share": draw(st.sampled_from(["0.5", "1"]))} | fact()
+            ],
+        }
+        | fact()
+        for _ in range(draw(st.integers(0, 2)))
+    ]
+    relationships = []
+    if len(ids) > 1 and draw(st.booleans()):
+        relationships.append({"kind": "spouse", "a": "ana", "b": "ben"})
+    if len(ids) > 2 and draw(st.booleans()):
+        relationships.append({"kind": "parent", "a": draw(st.sampled_from(ids[:2])), "b": "kim"})
+    circumstances = {
+        name: draw(maybe)
+        for name in ("tanf_funded_service", "farmworker", "destitute", "average_expenses")
+    }
+    return {
+        "applicant": "ana",
+        "people": [draw(_people(i)) for i in ids],
+        "relationships": relationships,
+        "living_together": [ids],
+        "purchase_and_prepare_together": [draw(st.sampled_from([ids, ids[:1]]))],
+        "income": income,
+        "expenses": expenses,
+        "resources": resources,
+        "circumstances": circumstances,
+        "heating_or_cooling": draw(
+            _optional(
+                st.fixed_dictionaries({"billed": st.booleans(), "verification": verifications})
+            )
+        ),
+        "energy_assistance": draw(
+            _optional(
+                st.fixed_dictionaries({"received": st.booleans(), "verification": verifications})
+            )
+        ),
+        "leave_out_unverified": draw(st.booleans()),
+    }
+
+
+applied_on = st.sampled_from([date(2026, 11, 2), date(2026, 12, 1), date(2027, 3, 20)])
+
+
+@settings(max_examples=300)
+@given(applications(), applied_on)
+def test_an_open_decision_always_says_what_it_waits_for(facts: Raw, applied: date) -> None:
+    trace = _decide(facts, applied)
+    needed, to_verify = _value(trace, "facts_needed"), _value(trace, "facts_to_verify")
+    assert {f["fact"] for f in needed + to_verify} <= set(FACTS)
+    if trace.outcome is U:
+        assert needed
+    elif trace.outcome is W:
+        assert to_verify
+        assert {f["fact"] for f in needed} <= {"destitute_migrant"}
+    else:
+        if trace.outcome is F or not facts["leave_out_unverified"]:
+            assert to_verify == []
+        assert {f["fact"] for f in needed} <= (
+            {"destitute_migrant"} if trace.outcome is P else set()
+        )
+    assert len({json.dumps(f) for f in needed}) == len(needed)  # each is asked once
+    json.dumps(trace.to_dict())  # it can be stored
+
+
+@settings(max_examples=300)
+@given(applications(), applied_on)
+def test_a_household_is_told_what_it_gets_with_and_without_what_is_not_verified(
+    facts: Raw, applied: date
+) -> None:
+    waits, goes_on = (
+        _decide(facts | {"leave_out_unverified": choice}, applied) for choice in (False, True)
+    )
+    amount = "monthly_allotment"
+    if waits.outcome in (P, F):  # there is nothing to choose
+        assert (goes_on.outcome, _value(goes_on, amount)) == (waits.outcome, _value(waits, amount))
+        assert (_to_verify(waits), _to_verify(goes_on)) == ([], [])
+    else:
+        without = _value(waits, "monthly_allotment_without_unverified")
+        assert goes_on.outcome is not F  # it would be denied something it may be able to show
+        assert (goes_on.outcome is P) == (without is not None)
+        if goes_on.outcome is P:
+            assert _value(goes_on, amount) == without
+            assert _value(goes_on, "monthly_allotment_if_verified") == _value(waits, amount)
+            assert _to_verify(goes_on) == _to_verify(waits) != []
+    if waits.outcome is W:
+        shown = copy.deepcopy(facts)
+        contradicted = any(r.get("verification") == "discrepant" for r in _records(shown))
+        _verify_everything(shown)
+        settled = _decide(shown, applied)
+        assert settled.outcome in (P, F)  # everything was answered
+        # What another source contradicts is taken in the household's favor until it is settled.
+        if settled.outcome is P and not contradicted:
+            assert _value(settled, amount) == _value(waits, amount)
+
+
+# An answer to each question about someone that lets them take part, if one does.
+IN_FAVOR: dict[str, Raw] = {
+    "status": {"status": "us_citizen"},
+    "conditions": {"military_connection": True, "earlier_statuses": ["asylee"]} | VERIFIED,
+    "enrollment": {"enrollment": "not_enrolled"},
+    "work": {
+        **dict.fromkeys(("unfit", "complying_with_ri_works", "cares_for_incapacitated"), True),
+        **dict.fromkeys(("unemployment_claim", "other_exemption", "workfare", "indian"), True),
+        **dict.fromkeys(("waived_area", "worked_80_hours_in_30_days"), True),
+        "lost_regaining_work": True,
+        "unpaid_hours": 30,
+        "program_hours": 30,
+        "countable_months": [],
+    },
+}
+
+
+def _say_yes(person: Raw) -> None:
+    """Answer whatever nobody has asked about ``person`` in their favor."""
+    given = {name: dict(person[name] or {}) for name in IN_FAVOR}
+    for name, answers in IN_FAVOR.items():
+        if person[name] is None:
+            person[name] = answers | VERIFIED
+    person["work"] = IN_FAVOR["work"] | {k: v for k, v in person["work"].items() if v is not None}
+    if given["status"]:
+        details = {"qualifying_quarters": 40, "granted_on": "2015-01-01"}
+        person["status"] = details | given["status"]
+    if given["enrollment"]:
+        studies = ("work_study", "on_the_job_training", "training_program_placement")
+        person["enrollment"] = dict.fromkeys(studies, True) | given["enrollment"]
+    for name, answer in (("ssn", "provided"), ("disqualifications", []), ("pregnant", True)):
+        if person[name] is None:
+            person[name] = answer
+    if person.get("findings") and not person.get("benefits"):
+        person["benefits"] = [{"benefit": "social_security_disability"} | VERIFIED]
+
+
+# With these, it makes a difference whether Ben is disabled.
+DEAR = [_rent(1800), _rent(135, type="medical", for_person="ben", **VERIFIED)]
+bills = st.sampled_from([DEAR, []])
+
+
+def _all_but(ben: Raw, bills: list[Raw], left_out: bool = False) -> Raw:
+    """With everything else settled, so that it is Ben's answers that decide it."""
+    settled = {
+        name: _person("ben")[name] for name in ("birth_date", "living_arrangement", "living")
+    }
+    facts = _couple() | {
+        "income": [_income("ana", "wages", 1600, hours_per_week=30)],
+        "expenses": bills,
+        "leave_out_unverified": left_out,
+    }
+    facts["people"][1] = ben | settled
+    return facts
+
+
+@settings(max_examples=600)
+@given(_people("ben"), bills, st.booleans())
+def test_no_answer_in_their_favor_would_have_changed_a_decision(
+    ben: Raw, bills: list[Raw], left_out: bool
+) -> None:
+    facts = _all_but(ben, bills, left_out)
+    before = _decide(facts, DECEMBER)
+    _say_yes(facts["people"][1])
+    told = _decide(facts, DECEMBER)
+    if _value(before, "ineligible_members"):
+        assert list(_value(told, "ineligible_members")) == ["ben"]
+    if before.outcome is P:
+        assert told.outcome is P
+        for name in ("ineligible_members", "monthly_allotment", "certification_end"):
+            assert _value(told, name) == _value(before, name), name
+
+
+@st.composite
+def _with_little(draw: st.DrawFn) -> Raw:
+    """One or two people about whom everything is on record, with so little money that any answer
+    about the household as a whole can change its benefit."""
+    yes_or_no = st.booleans()
+    births = st.sampled_from(["1990-05-01", "1950-01-01"])
+    settled = {"living": {"arrangement": "none", "place": "home"}}
+    settled |= {"benefits": [{"benefit": "none"} | VERIFIED]}
+    ids = ["ana", "ben"][: draw(st.integers(1, 2))]
+    facts = _case(*(_person(id, birth_date=draw(births), **settled) for id in ids))
+    if draw(yes_or_no):
+        facts["people"][0]["living_arrangement"] = "homeless"
+    someone = st.sampled_from(ids)
+    facts["income"] = [
+        _income(
+            draw(someone),
+            draw(st.sampled_from(["wages", "self_employment", "social_security"])),
+            draw(st.sampled_from([0, 100, 400, 900])),
+            hours_per_week=draw(st.sampled_from([10, 30])),
+            business_expenses=draw(st.sampled_from([0, 50])),
+        )
+        for _ in range(draw(st.integers(0, 2)))
+    ]
+    bills = ["rent", "heating_cooling", "electric", "water_sewer", "telephone", "medical"]
+    average = draw(yes_or_no)  # if they don't want that, a yearly bill needs a monthly amount
+    facts["expenses"] = [
+        _rent(
+            draw(st.sampled_from([9, 60, 150, 400])),
+            draw(someone),
+            type=draw(st.sampled_from(bills)),
+            frequency=draw(st.sampled_from(["monthly", "annually"] if average else ["monthly"])),
+            for_person=draw(someone),
+            **VERIFIED,
+        )
+        for _ in range(draw(st.integers(0, 3)))
+    ]
+    facts["circumstances"] |= {
+        "tanf_funded_service": draw(yes_or_no),
+        "average_expenses": average,
+    }
+    facts["heating_or_cooling"] = {"billed": draw(yes_or_no)} | VERIFIED
+    facts["energy_assistance"] = {"received": draw(yes_or_no)} | VERIFIED
+    return facts
+
+
+@settings(max_examples=600)
+@given(_with_little(), st.data())
+def test_forgetting_an_answer_about_the_household_never_changes_a_decision(
+    facts: Raw, data: st.DataObject
+) -> None:
+    decided = _decide(facts)
+    assert decided.outcome in (P, F)
+    answers = [(facts["people"][0], "living_arrangement")]
+    answers += [(facts["circumstances"], name) for name in facts["circumstances"]]
+    answers += [(facts, "heating_or_cooling"), (facts, "energy_assistance")]
+    answers += [
+        (i, name) for i in facts["income"] for name in ("hours_per_week", "business_expenses")
+    ]
+    answers += [(bill, "for_person") for bill in facts["expenses"]]
+    where, name = data.draw(st.sampled_from(answers))
+    where[name] = None
+    asked = _decide(facts)
+    if asked.outcome is U:
+        return
+    result = ("monthly_allotment", "initial_month_allotment", "certification_end", "net_income")
+    assert asked.outcome is decided.outcome
+    assert [_value(asked, n) for n in result] == [_value(decided, n) for n in result]
+
+
+def _corrects(person: Raw, name: str) -> bool:
+    """Whether this answer corrects what the rest of the record says about where they live: what
+    was found out about a place outweighs the address, and an address outweighs that a member
+    lives with the applicant. Without a correction, what it corrected counts again."""
+    address, found = person["living_arrangement"], (person["living"] or {}).get("place")
+    with_applicant = None if person["id"] == "ana" else Institution.NONE
+    says = PLACES.get(LivingArrangement(address)) if address else with_applicant
+    if name == "living":
+        return bool(found and says) and FACILITIES[found] is not says
+    if name == "living_arrangement":
+        return not found and with_applicant is not None and says is not with_applicant
+    return False
+
+
+def _without(facts: Raw, draw: Callable[[st.SearchStrategy[Any]], Any]) -> Raw:
+    """The same application with one answer forgotten."""
+    facts = copy.deepcopy(facts)
+    person = draw(st.sampled_from(facts["people"]))
+    places: list[tuple[Raw, str]] = [
+        (person, name)
+        for name in ("birth_date", "status", "conditions", "living_arrangement", "living", "ssn")
+    ]
+    places += [(person, n) for n in ("disqualifications", "enrollment", "work", "pregnant")]
+    places += [(person["work"], name) for name in person["work"] or {} if name != "verification"]
+    places += [(facts["circumstances"], name) for name in facts["circumstances"]]
+    places += [(facts, "energy_assistance"), (facts, "heating_or_cooling")]
+    if any(i["type"] == "tanf" and i["amount"] for i in facts["income"]):
+        places += [(person, "ri_works")]  # with no grant on record nobody is asked whom it covers
+    places += [
+        (i, name) for i in facts["income"] for name in ("hours_per_week", "business_expenses")
+    ]
+    pensioners = {i["person"] for i in facts["income"] if i["type"] == "social_security"}
+    if person.get("benefits") and (person.get("findings") or person["id"] in pensioners):
+        places += [(person, "benefits")]  # something else says that they could be disabled
+    known = [(where, name) for where, name in places if where[name] is not None]
+    known = [(w, n) for w, n in known if w is not person or not _corrects(person, n)]
+    where, name = draw(st.sampled_from(known))
+    where[name] = [] if name == "benefits" else None
+    return facts
+
+
+def _answer(facts: Raw, fact: str, person: str | None, fact_id: str | None, say: bool) -> None:
+    """Record an answer to one of the questions, as a worker would."""
+    who = next((p for p in facts["people"] if p["id"] == person), facts["people"][0])
+    items = facts["income"] + facts["expenses"] + facts["resources"]
+    item = next((i for i in items if fact_id and i.get("fact_id") == fact_id), {})
+    living = who["living"] or {"arrangement": "none"}
+    work, school = who["work"] or {}, who["enrollment"]
+    answers: dict[str, Callable[[], None]] = {
+        "birth_date": lambda: who.update(birth_date="1990-05-01"),
+        "homeless": lambda: who.update(
+            living_arrangement="homeless" if say else "private_residence"
+        ),
+        "living_arrangement": lambda: who.update(living=living | {"place": "home"}),
+        "arrangement": lambda: who.update(living={"arrangement": "none"}),
+        "pays_reasonable_board": lambda: living.update(pays_reasonable_board=say),
+        "disqualifications": lambda: who.update(disqualifications=[]),
+        "ssn": lambda: who.update(ssn="provided"),
+        "immigration_status": lambda: who.update(status={"status": "us_citizen"}),
+        "qualified_since": lambda: who["status"].update(granted_on="2024-01-01"),
+        "work_quarters": lambda: who["status"].update(qualifying_quarters=40 if say else 0),
+        "disability_benefit": lambda: who.update(
+            benefits=[{"benefit": "railroad_disability" if say else "none"}]
+        ),
+        "pregnant": lambda: who.update(pregnant=say),
+        "weekly_work_hours": lambda: work.update(weekly_hours=30 if say else 0),
+        "unpaid_work_hours": lambda: work.update(unpaid_hours=20 if say else 0),
+        "work_program_hours": lambda: work.update(program_hours=0),
+        "complying_with_tanf_work": lambda: work.update(complying_with_ri_works=say),
+        "unemployment_compensation": lambda: work.update(unemployment_claim=say),
+        "treatment_program": lambda: work.update(other_exemption=say),
+        "countable_months_used": lambda: work.update(
+            countable_months=[] if say else OUT_OF_MONTHS["countable_months"]
+        ),
+        "business_expenses": lambda: item.update(business_expenses=10),
+        "hours_per_week": lambda: item.update(hours_per_week=25),
+        "monthly_amount": lambda: item.update(frequency="monthly"),
+        "medical_expense_is_for": lambda: item.update(for_person=person),
+        "utility_kind": lambda: item.update(type="water_sewer"),
+        "resource_use": lambda: item.update(type="home" if say else "savings"),
+        "average_expenses": lambda: facts["circumstances"].update(average_expenses=say),
+        "migrant_or_seasonal_farmworker": lambda: facts["circumstances"].update(farmworker=say),
+        "destitute_migrant": lambda: facts["circumstances"].update(destitute=say),
+        "tanf_funded_service": lambda: facts["circumstances"].update(tanf_funded_service=say),
+        "energy_assistance_received": lambda: facts.update(energy_assistance={"received": say}),
+        "heating_or_cooling_billed": lambda: facts.update(heating_or_cooling={"billed": say}),
+        "receives_tanf": lambda: who.update(ri_works={"covered": say}),
+    }
+    answers |= {
+        n: lambda: who.update(conditions=(who["conditions"] or {}))
+        for n in (
+            "earlier_statuses",
+            "exempt_groups",
+            "military_connection",
+            "lawfully_residing_on_august_22_1996",
+        )
+    }
+    answers |= {
+        n: lambda: who.update(enrollment={"enrollment": "not_enrolled"})
+        for n in ("enrolled_half_time", "in_school_half_time", "in_school_or_training_half_time")
+    }
+    flags = ("unfit", "workfare", "cares_for_incapacitated", "indian", "waived_area")
+    flags += ("worked_80_hours_in_30_days", "lost_regaining_work")
+    answers |= {n: lambda n=n: work.update({n: say}) for n in flags}  # type: ignore[misc]
+    of_school = ("work_study", "on_the_job_training", "training_program_placement")
+    answers |= {
+        n: lambda n=n: school.update({n: say})  # type: ignore[misc, union-attr]
+        for n in (*of_school, "adequate_child_care")
+    }
+    if fact == "weekly_earnings":  # it comes from the income, which is asked about too
+        return
+    answers[fact]()
+    if fact == "pays_reasonable_board":
+        who["living"] = living
+    if work:
+        who["work"] = work
+
+
+def _records(facts: Raw) -> list[Raw]:
+    """Everything on record that can be verified."""
+    records = [*facts["income"], *facts["expenses"], *facts["resources"]]
+    records += [o for r in facts["resources"] for o in r["owners"]]
+    records += [i["hours_record"] for i in facts["income"]]
+    for person in facts["people"]:
+        records += [person[name] for name in ("status", "conditions", "work", "ri_works")]
+        records += [*person.get("findings", []), *person.get("benefits", [])]
+    records += [facts["heating_or_cooling"], facts["energy_assistance"]]
+    return [record for record in records if record is not None]
+
+
+def _verify_everything(facts: Raw) -> None:
+    for record in _records(facts):
+        record["verification"] = "verified"
+
+
+def _settle(
+    facts: Raw, applied: date, say: Callable[[], bool], *, all_verified: bool = False
+) -> Criterion:
+    """Answer whatever is asked, and verify whatever has to be (or everything), until there is a
+    decision."""
+    for _ in range(12):
+        if all_verified:
+            _verify_everything(facts)
+        trace = _decide(facts, applied)
+        if trace.outcome in (P, F):
+            return trace
+        for open_fact in _value(trace, "facts_needed"):
+            _answer(facts, open_fact["fact"], open_fact["person"], open_fact["fact_id"], say())
+        if trace.outcome is W:
+            _verify_everything(facts)
+    raise AssertionError(f"still open: {_value(trace, 'facts_needed')}")
+
+
+@settings(max_examples=600)
+@given(_people("ben"), bills)
+def test_only_what_makes_a_difference_holds_up_a_decision(ben: Raw, bills: list[Raw]) -> None:
+    waits = _decide(_all_but(ben, bills), DECEMBER)
+    if waits.outcome is W:
+        facts = _all_but(ben, bills, left_out=True)
+        without = _decide(facts, DECEMBER)
+        while without.outcome is U:  # nothing else helps him either
+            for open_fact in _value(without, "facts_needed"):
+                _answer(facts, open_fact["fact"], open_fact["person"], open_fact["fact_id"], False)
+            without = _decide(facts, DECEMBER)
+        assert without.outcome is P
+        result = ("member_roles", "monthly_allotment", "members_until", "certification_end")
+        assert [_value(waits, name) for name in result] != [_value(without, n) for n in result]
+
+
+@settings(max_examples=300)
+@given(applications(), applied_on, st.data())
+def test_answering_every_question_always_leads_to_a_decision(
+    facts: Raw, applied: date, data: st.DataObject
+) -> None:
+    trace = _settle(facts, applied, lambda: data.draw(st.booleans()))
+    if trace.outcome is P:
+        assert _value(trace, "monthly_allotment") > 0
+        assert _value(trace, "certification_end") > applied
+        assert "member" in _value(trace, "member_roles").values()
+    else:
+        assert trace.reason_codes()
+
+
+@settings(max_examples=600)
+@given(applications(), applied_on, st.data())
+def test_forgetting_an_answer_never_turns_a_decision_around(
+    facts: Raw, applied: date, data: st.DataObject
+) -> None:
+    all_verified = data.draw(st.booleans())
+    before = _settle(facts, applied, lambda: data.draw(st.booleans()), all_verified=all_verified)
+    after = _decide(_without(facts, data.draw), applied)
+    if after.outcome is W:  # the answer had made something irrelevant that is not verified
+        assert not all_verified  # nobody can verify what has not been answered
+    if after.outcome in (U, W):
+        return
+    if after.outcome is before.outcome is F:
+        return  # a household can be denied for several reasons, and one is enough
+    # The answer did not matter. Nothing more is asked about someone who cannot take part, so it
+    # can have been a second reason they cannot, but who cannot is the same. Without it, the
+    # reason can be something that is not verified, which nobody needed to verify before.
+    known, all_known = (_value(t, "ineligible_members") or {} for t in (after, before))
+    left_out = set() if all_verified else {"SNAP-NOT-VERIFIED"}
+    assert set(known) == set(all_known)
+    assert all(set(known[p]) <= set(all_known[p]) | left_out for p in known)
+    if _value(after, "member_roles") != _value(before, "member_roles"):
+        assert known != all_known  # how their income counts goes by the reasons known
+        return
+    assert after.outcome is before.outcome
+    if after.outcome is P:
+        for name in ("monthly_allotment", "initial_month_allotment", "certification_end"):
+            assert _value(after, name) == _value(before, name), name
+
+
+@settings(max_examples=300)
+@given(applications(), applied_on, st.integers(1, 2000), st.data())
+def test_more_unearned_income_never_helps(
+    facts: Raw, applied: date, more: int, data: st.DataObject
+) -> None:
+    _settle(facts, applied, lambda: data.draw(st.booleans()))
+
+    def outcome(amount: int) -> tuple[Outcome, int]:
+        pension = _income("ana", "pension", amount, fact_id="00000000-0000-4000-8000-000000000099")
+        trace = _decide(facts | {"income": [*facts["income"], pension]}, applied)
+        return trace.outcome, _value(trace, "monthly_allotment") or 0
+
+    (before, less_income), (after, more_income) = outcome(500), outcome(500 + more)
+    if before is F:
+        assert after is F
+    if before is P and after is P:
+        assert more_income <= less_income

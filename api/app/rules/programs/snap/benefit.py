@@ -13,7 +13,7 @@ month. After the 15th, Rhode Island issues the initial and first full month toge
 
 import math
 from datetime import date
-from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
+from decimal import ROUND_DOWN, Decimal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -78,9 +78,7 @@ def snap_allotment(ctx: RuleContext, facts: SnapBenefitFacts) -> Criterion:
     maximum = by_size(table, size)
     expected = Decimal(math.ceil(net_used.value * shares.number("net_income")))
     computed = max(maximum - expected, Decimal(0))
-    minimum = (by_size(table, 1) * shares.number("minimum_benefit")).quantize(
-        Decimal(1), rounding=ROUND_HALF_UP
-    )
+    minimum = ctx.parameter("snap.allotment.minimum").number()  # published each year
     small = size <= counts.number("minimum_benefit_up_to_size")
     monthly = max(computed, minimum) if small else computed
 

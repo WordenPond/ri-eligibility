@@ -28,7 +28,9 @@ from app.db.temporal import EvidenceSource
 from app.facts import REGISTRY
 from app.main import create_app
 from app.models.audit import AuditEvent
+from app.models.determinations import Determination
 from app.models.financial import Frequency, IncomeType, ResourceType
+from app.models.household import Relationship
 from app.models.person import IdentifierType, SexAtBirth
 from app.models.status import (
     CoverageType,
@@ -37,7 +39,7 @@ from app.models.status import (
     ImmigrationDocumentType,
     ImmigrationStatus,
 )
-from app.services.audit import AuditLog, default_audit_log
+from app.services.audit import AuditLog, default_audit_log, subjects_of
 from app.services.evidence import Provenance
 from app.services.facts import PersonFactService
 from app.services.financial import FinancialEvidence
@@ -420,6 +422,14 @@ def test_partitions_are_created_once_per_month(db_session: Session, owner_sessio
     owner_session.commit()
     assert name == again == "audit_event_y2030m01"
     assert "2030-01-01 00:00:00+00" in bounds and "2030-02-01 00:00:00+00" in bounds
+
+
+def test_everyone_a_row_names_is_a_subject_once() -> None:
+    a, b, c = (uuid.uuid4() for _ in range(3))
+    assert subjects_of(Determination(person_id=b, other_person_ids=[a, b, c])) == [b, a, c]
+    assert subjects_of(Determination(person_id=b, other_person_ids=[])) == [b]
+    assert subjects_of(Relationship(from_person_id=a, to_person_id=b)) == [a, b]
+    assert subjects_of(Relationship(from_person_id=a, to_person_id=None)) == [a]
 
 
 def test_the_reporter_is_not_a_subject(db_session: Session) -> None:

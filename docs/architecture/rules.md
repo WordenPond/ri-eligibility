@@ -58,8 +58,9 @@ A rule declares its reason codes and their meanings. Using an undeclared code is
 so is giving one code two meanings across rules.
 
 - **Where they appear:** only on decided pass or fail nodes. A pending result gives none.
-- **`reason_codes()`:** returns the codes of the nodes that agree with the overall outcome, so a
-  failed alternative never explains a pass.
+- **`reason_codes()`:** returns the codes of the steps that led to the overall outcome. A step
+  that failed inside one that passed anyway is left out, so a failed alternative never explains
+  a result.
 - **Notices:** they are built from these codes (Phase 6).
 
 ## The explanation trace
@@ -81,7 +82,38 @@ form. #23 persists it with:
 
 Together these let a determination be replayed exactly.
 
-No program rules exist yet. They arrive with their phases, starting with MAGI (#28).
+## Open facts
+
+`facts_needed(trace)` and `facts_to_verify(trace)` list what keeps a rule from deciding (#113).
+Each is a fact name, the person it is about, and the evidence row when there is one.
+
+- **Only what could change the result.** Steps that are already decided are not followed. Where a
+  value is worked out from others, the open ones among those are listed instead.
+- **Who it is about:** a rule about one person records them as the input `person`. An input about
+  one of several people is named `name[person]`, and one about an item in a list `name[0]`.
+- **Unanswered is `None`,** never a default. Write a rule so that one known answer that settles a
+  step is enough, whatever else is missing.
+- **In `any_of`, a step that waits for verification is enough,** so the other alternatives are not
+  asked about. If what is on record would fail it, such as a "no" that another source
+  contradicts (`would_fail`), it is not enough, and the others are asked about too.
+- **Answers with records of their own:** `ctx.answer(name, value, source, evidence, helps=...)`
+  reads an answer together with the record it comes from (`evidence[name]`, a `Recorded`). It has
+  to be verified only if it helps the person, or if another source contradicts it.
+
+## Steps that rest on others, or stand beside them
+
+- **`ctx.resting_on(label, basis, *steps)`:** steps worked out from what `basis` established.
+  While part of the basis is unknown or unverified they used an assumption in its place, so they
+  are shown but decide nothing: the result is unknown or pending, like the basis.
+- **`ctx.alongside(label, *steps)`:** steps shown beside a decision they don't affect, such as the
+  screening for expedited service.
+- **`ctx.until_verified(label, claim)`:** the rule goes on without `claim`, which still has to be
+  verified: a bill is not deducted, say. The claim stays in the trace but decides nothing, and
+  `facts_left_out(trace)` lists what would have to be verified.
+- **`ctx.apply_verified_only(rule, ...)`:** another rule, going by what is verified only. A step
+  that rests on anything else fails. The rule fails when only proof could make it pass, and is
+  unknown while an answer nobody has given could. Use it before leaving something out, so that an
+  open question is asked instead of being taken for a "no". Its reason codes are not for a notice.
 
 ## Establishing values
 

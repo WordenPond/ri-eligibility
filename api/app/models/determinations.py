@@ -3,7 +3,8 @@
 A determination records everything needed to reproduce it: the rule and version, the dates
 evaluated, the recorded time of the evidence read, the parameter snapshot, the rule set and
 release, the input snapshot, the outcome with reason codes, and the full explanation trace.
-Rows are insert-only (``rie_immutable_guard``).
+Rows are insert-only (``rie_immutable_guard``), so whom and which application it is about are
+recorded with it.
 
 An eligibility segment is a period a person is eligible for a program, granted by one
 determination. Segments are bitemporal: a later determination covering part of a period closes
@@ -25,10 +26,21 @@ from app.rules import Outcome, Program
 
 
 class Determination(UUIDPrimaryKeyMixin, Base):
+    """``person_id`` is who applied. ``other_person_ids`` is everyone else whose facts are in the
+    snapshot and the trace, so that the audit log can name all of them."""
+
     __tablename__ = "determination"
+    # The facts can include a disability, a pregnancy or whether someone is fit for work.
+    audit_data_classes = frozenset({"pii", "phi"})
 
     person_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("person.id"), index=True
+    )
+    other_person_ids: Mapped[list[uuid.UUID]] = mapped_column(
+        ARRAY(UUID(as_uuid=True)), default=list, server_default=text("'{}'")
+    )
+    application_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("application.id"), index=True
     )
     program: Mapped[Program] = mapped_column(str_enum(Program, 30))
     rule_id: Mapped[str] = mapped_column(String(120))

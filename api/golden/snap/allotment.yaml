@@ -1,6 +1,7 @@
 # SNAP allotments for FY2027 in Rhode Island (218-RICR-20-00-1 section 1.15.1; FNS FY2027 Maximum
-# Allotments and Deductions). Examples A and B are the worked examples of
-# docs/research/03-snap.md section 3.6, recomputed by hand. All people and amounts are invented.
+# Allotments and Deductions, and Minimum Allotments). Examples A and B follow the worked examples
+# of docs/research/03-snap.md section 3.6; the figures were recomputed by hand from RICR 1.15(D)
+# and 1.15.1. All people and amounts are invented.
 rule: snap.allotment
 x-shared:
   dates: &dates {benefit_month: 2026-11-01}
@@ -15,7 +16,7 @@ x-shared:
     expenses: {dependent_care: 300, rent_or_mortgage: 1500, heating_or_cooling_billed: true}
     categorical: tanf_service
   ricr: &ricr {kind: regulation, reference: "218-RICR-20-00-1 section 1.15.1(C), (D) (version effective 10/25/2026)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
-  research: &research {kind: worked_example, reference: "docs/research/03-snap.md section 3.6, recomputed under RICR 1.15.1(D)(3)", url: "https://github.com/WordenPond/ri-eligibility/blob/main/docs/research/03-snap.md"}
+  research: &research {kind: worked_example, reference: "Worked by hand from 218-RICR-20-00-1 sections 1.5.7, 1.15(D), 1.15.1(C), (D) (version effective 10/25/2026)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
 cases:
   - name: "Example A: working parent of two, rent and heating, shelter deduction capped"
     dates: *dates
@@ -76,7 +77,7 @@ cases:
     source: *research
     provenance: llm-draft
 
-  - name: A one-person household gets at least the $24 minimum benefit
+  - name: A one-person household gets at least the $25 minimum benefit
     dates: *dates
     input:
       financial:
@@ -85,8 +86,21 @@ cases:
         countable_resources: 0
     expect:
       outcome: pass
-      values: {net_income: 1023, expected_contribution: 307, minimum_benefit: 24, monthly_allotment: 24}
-    source: {kind: regulation, reference: "7 CFR 273.10(e)(2)(ii)(C): 8% of $306 = $24.48, rounded to $24; RICR 1.15.1(D)(4)(c)", url: "https://www.ecfr.gov/current/title-7/section-273.10"}
+      values: {net_income: 1023, expected_contribution: 307, minimum_benefit: 25, monthly_allotment: 25}
+    source: {kind: regulation, reference: "USDA FNA, SNAP FY2027 Minimum Allotments, Table 1 ($25); 7 U.S.C. 2017(a)", url: "https://www.fna.usda.gov/sites/default/files/resource-files/snap-fy27MinimumAllotments.pdf"}
+    provenance: llm-draft
+
+  - name: A woman alone, categorically eligible but over the net limit, gets the $25 minimum
+    dates: *dates
+    input:
+      financial:
+        household: {applicant: ruth, people: [{id: ruth, age: 70}]}
+        income: [{person: ruth, kind: social_security, monthly_amount: 2400}]
+        categorical: tanf_service
+    expect:
+      outcome: pass
+      values: {net_income: 2183, expected_contribution: 655, monthly_allotment: 25}  # 30% of 2,183 = 654.90
+    source: {kind: regulation, reference: "218-RICR-20-00-1 sections 1.5.1(A)(7)(b)(2), 1.15(A)(6)(a)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
   - name: A household of three, all on assistance, entitled to nothing is denied

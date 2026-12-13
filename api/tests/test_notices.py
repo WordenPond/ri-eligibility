@@ -1,0 +1,693 @@
+"""The wording of notices, and SNAP notices written from a determination (#114). The endpoint is
+tested in test_snap_notice_api.py. Whole notices to read are in fixtures/notices/.
+"""
+
+import re
+import uuid
+from collections.abc import Iterator
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+
+from app.golden import GoldenCase, load_cases
+from app.models.determinations import Determination
+from app.models.financial import ExpenseType, ResourceType
+from app.notices import Language, Text, Wording, WordingError, in_force, versions
+from app.notices.snap import KINDS, SnapNotice
+from app.rules import REGISTRY, Outcome, Program, load_rules
+from app.rules.programs.snap.eligibility import snap_eligibility
+from app.rules.programs.snap.facts import FACTS
+from app.schemas.notice import NoticeOut, PassageOut, SectionOut
+from app.services.determinations import conclusions
+from tests.notice_samples import (
+    CONTACTS,
+    PARAMS,
+    SAMPLES,
+    WORDING,
+    as_text,
+    bill,
+    decided,
+    notice,
+    path,
+)
+from tests.test_snap_eligibility import (
+    VERIFIED,
+    Raw,
+    _case,
+    _income,
+    _owned,
+    _person,
+    _relation,
+    _with_little,
+    applications,
+    applied_on,
+)
+
+EN, ES = Language.EN, Language.ES
+# The time limit for adults who do not work never applies to them, and they are not disabled.
+ANA = _person("ana", work={"unfit": True} | VERIFIED, benefits=[{"benefit": "none"} | VERIFIED])
+CHILDREN = [_person(i, birth_date="2018-01-01", enrollment=None) for i in ("kim", "leo")]
+WITH_CHILDREN = {"relationships": [_relation("parent", "ana", c["id"]) for c in CHILDREN]}
+NO_HELP = {"energy_assistance": {"received": False} | VERIFIED}
+
+
+def _service(authorized: bool | None) -> Raw:
+    return {"circumstances": {"farmworker": False, "tanf_funded_service": authorized}}
+
+
+def _section(out: NoticeOut, id: str) -> SectionOut:
+    return next(s for s in out.sections if s.id == id)
+
+
+def _passages(out: NoticeOut) -> Iterator[PassageOut]:
+    return (p for s in out.sections for p in s.passages)
+
+
+def _texts(out: NoticeOut) -> list[str]:
+    """Everything a notice says."""
+    said = [out.title, *out.disclaimers, *(s.heading for s in out.sections)]
+    for p in _passages(out):
+        said += [p.text, *p.items, *(line.label for line in p.lines)]
+    return said + [c.label for c in out.contacts]
+
+
+def _says(out: NoticeOut, id: str) -> str:
+    return " ".join(p.text for p in _section(out, id).passages)
+
+
+def _lines(out: NoticeOut, id: str) -> list[tuple[str, str]]:
+    return [(line.label, line.value) for p in _section(out, id).passages for line in p.lines]
+
+
+def _noon(day: date) -> datetime:
+    return datetime(day.year, day.month, day.day, 17, tzinfo=UTC)
+
+
+def _approved(*people: Raw, applied: date = date(2026, 11, 2), **kw: Any) -> NoticeOut:
+    at = kw.pop("at", _noon(applied))
+    row = decided(_case(*(people or [ANA]), **NO_HELP | kw), applied, at)
+    assert row.outcome is Outcome.PASS
+    return notice(row, EN)
+
+
+def _denied(*people: Raw, applied: date = date(2026, 12, 1), **kw: Any) -> NoticeOut:
+    row = decided(_case(*(people or [ANA]), **NO_HELP | kw), applied, _noon(applied))
+    assert row.outcome is Outcome.FAIL
+    return notice(row, EN)
+
+
+# -- the wording ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("wording", WORDING, ids=lambda w: f"v{w.version}")
+def test_every_reason_fact_bill_and_resource_is_worded_in_both_languages(wording: Wording) -> None:
+    load_rules()
+    codes = {c for r in REGISTRY.all() if r.program is Program.SNAP for c in r.reasons}
+    assert len(codes) == 17
+    assert set(wording.reasons) == codes
+    assert set(wording.facts) == set(FACTS)
+    assert set(wording.bills) == set(ExpenseType)
+    assert set(wording.resources) == set(ResourceType)
+    groups = (wording.texts, wording.reasons, wording.facts, wording.bills, wording.resources)
+    for key, text in [item for group in groups for item in group.items()]:
+        words = [re.sub(r"\{\w+\}", "", getattr(text, language)) for language in Language]
+        # A text that is only details and punctuation is the same everywhere; no other is.
+        if any(re.search(r"\w", w) for w in words):
+            assert words[0] != words[1], key
+
+
+@pytest.mark.parametrize("wording", WORDING, ids=lambda w: f"v{w.version}")
+def test_every_reason_says_what_it_rests_on(wording: Wording) -> None:
+    for code, text in wording.reasons.items():
+        assert [c.source for c in text.cite if "RICR" in c.source], code
+        assert [c.source for c in text.cite if " CFR " in c.source], code
+
+
+def test_sources_link_to_where_they_are_published() -> None:
+    cite = ["7 CFR 273.10(g)(1), 273.15(f)", "218-RICR-20-00-1 section 1.3.6(B)"]
+    text = Text(en="a", es="b", cite=cite)  # type: ignore[arg-type]
+    assert [(c.source, str(c.url)) for c in text.cite] == [
+        (cite[0], "https://www.ecfr.gov/current/title-7/section-273.10"),
+        (cite[1], "https://rules.sos.ri.gov/regulations/part/218-20-00-1"),
+    ]
+    with pytest.raises(ValueError, match="no link is known for the source 'my notes'"):
+        Text(en="a", es="b", cite=["my notes"])  # type: ignore[list-item]
+
+
+def test_the_languages_have_to_fill_in_the_same_details() -> None:
+    text = Text(en="{name} gets {amount}", es="{amount} para {name}")
+    assert text.details == {"name", "amount"}
+    assert text.say(ES, name="Ana", amount="$5") == "$5 para Ana"
+    for es in ("{name}", "{name} {amount} {date}"):
+        with pytest.raises(ValueError, match="do not fill in the same details"):
+            Text(en="{name} gets {amount}", es=es)
+
+
+HEAD = "id: snap\nversion: 1\neffective: 2026-10-25\nprovenance: llm-draft\n"
+MONTHS = (
+    "months: {en: [a, b, c, d, e, f, g, h, i, j, k, l], es: [a, b, c, d, e, f, g, h, i, j, k, l]}\n"
+)
+REST = "texts: {}\nreasons: {}\nfacts: {}\nbills: {}\nresources: {}\n"
+
+
+def _folder(root: Path, **files: str) -> Path:
+    (root / "snap").mkdir()
+    for name, content in files.items():
+        (root / "snap" / f"{name}.yaml").write_text(content)
+    return root
+
+
+def test_the_version_in_force_on_the_day_is_used(tmp_path: Path) -> None:
+    later = HEAD.replace("version: 1", "version: 2").replace("2026-10-25", "2027-04-01")
+    reviewed = later.replace("llm-draft", "reviewed\napproved_by: A reviewer")
+    root = _folder(tmp_path, v1=HEAD + MONTHS + REST, v2=reviewed + MONTHS + REST)
+    found = versions("snap", root)
+    assert [(w.version, w.draft) for w in found] == [(1, True), (2, False)]
+    for day, version in (
+        (date(2026, 10, 25), 1),
+        (date(2027, 3, 31), 1),
+        (date(2027, 4, 1), 2),
+    ):
+        assert in_force(found, day).version == version
+    with pytest.raises(WordingError, match="no wording for 2026-10-24"):
+        in_force(found, date(2026, 10, 24))
+
+
+@pytest.mark.parametrize(
+    ("files", "problem"),
+    [
+        ({}, "snap: there is no wording"),
+        ({"v1": "id: ["}, r"snap/v1.yaml: not valid YAML \(ParserError\)"),
+        ({"v1": HEAD + REST}, "snap/v1.yaml: months: Field required"),
+        (
+            {"v1": HEAD + MONTHS.replace(", l], es", "], es") + REST},
+            "months.en: List should have at least 12 items",
+        ),
+        (
+            {"v1": HEAD + MONTHS.replace(", l], es", ", l, m], es") + REST},
+            "months.en: List should have at most 12 items",
+        ),
+        (
+            {"v1": HEAD + re.sub(r", es: \[.*\]", "", MONTHS) + REST},
+            "v1.yaml: file: .*name the months in every language",
+        ),
+        (
+            {"v1": HEAD + MONTHS + REST.replace("texts: {}", "texts: {a: {en: one}}")},
+            "texts.a.es: Field required",
+        ),
+        (
+            {"v1": HEAD + MONTHS + REST.replace("bills: {}", "bills: {toys: {en: a, es: b}}")},
+            "bills.toys",
+        ),
+        (
+            {"v1": HEAD.replace("llm-draft", "reviewed") + MONTHS + REST},
+            "approved_by names who reviewed the wording",
+        ),
+        (
+            {"v1": HEAD + "approved_by: Me\n" + MONTHS + REST},
+            "approved_by names who reviewed the wording",
+        ),
+        ({"v2": HEAD + MONTHS + REST}, "snap/v2.yaml: is version 1 of snap"),
+        ({"v1": HEAD.replace("id: snap", "id: magi") + MONTHS + REST}, "is version 1 of magi"),
+        (
+            {
+                "v1": HEAD + MONTHS + REST,
+                "v2": HEAD.replace("version: 1", "version: 2") + MONTHS + REST,
+            },
+            "snap: each version must take effect after the one before it",
+        ),
+    ],
+)
+def test_a_wording_that_is_not_complete_is_refused(
+    tmp_path: Path, files: dict[str, str], problem: str
+) -> None:
+    with pytest.raises(WordingError, match=problem):
+        versions("snap", _folder(tmp_path, **files))
+
+
+# -- whole notices ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("language", Language)
+@pytest.mark.parametrize("sample", SAMPLES)
+def test_the_samples_read_exactly_as_reviewed(sample: str, language: Language) -> None:
+    """After a change made on purpose: ``python -m tests.notice_samples``."""
+    assert as_text(notice(SAMPLES[sample](), language)) == path(sample, language).read_text()
+
+
+def test_every_text_is_used_in_a_sample() -> None:
+    """Nothing in the file is left over, and a reviewer sees nearly all of it in the samples. The
+    rest is tested further down."""
+
+    class Used(dict[str, Text]):
+        keys_read: set[str]
+
+        def __getitem__(self, key: str) -> Text:
+            self.keys_read.add(key)
+            return super().__getitem__(key)
+
+    wording = WORDING[-1]
+    texts, reasons = Used(wording.texts), Used(wording.reasons)
+    texts.keys_read, reasons.keys_read = set(), set()
+    recording = wording.model_copy(update={"texts": texts, "reasons": reasons})
+    for make in SAMPLES.values():
+        row = make()
+        names = dict.fromkeys((p["id"] for p in row.input_snapshot["people"]), "A")
+        SnapNotice(row, names, PARAMS, recording, EN).out(CONTACTS)
+    # These go with the minimum benefit. Its amount is being corrected (#119), so no sample has it.
+    minimum = {"calculation.minimum", "benefits.one_month"}
+    assert set(wording.texts) - texts.keys_read == minimum
+    alone = {"SNAP-HH-RESIDENCE", "SNAP-HH-BOARDER", "SNAP-NO-BENEFIT"}  # one reason, no figures
+    assert set(wording.reasons) - reasons.keys_read == alone
+
+
+def test_what_a_notice_is() -> None:
+    out = notice(SAMPLES["approval-family"](), ES)
+    assert (out.kind, out.language, out.wording_version, out.draft) == ("approval", "es", 1, True)
+    assert (out.dated, out.addressee) == (date(2026, 12, 13), "Ana Synthetic")
+    assert out.disclaimers[0].startswith("Un proyecto independiente")
+    assert [(c.label, c.name, c.phone) for c in out.contacts] == [
+        ("Oficina de SNAP", None, "401-555-0100"),
+        ("Ayuda legal gratuita", "Example Legal Aid (fictional)", "401-555-0101"),
+    ]
+    assert notice(SAMPLES["denial-family"](), EN).kind == "denial"
+
+
+def test_a_reviewed_wording_is_no_longer_called_a_draft() -> None:
+    row = SAMPLES["denial-family"]()
+    reviewed = WORDING[-1].model_copy(update={"provenance": "reviewed", "approved_by": "Someone"})
+    names = dict.fromkeys((p["id"] for p in row.input_snapshot["people"]), "A")
+    out = SnapNotice(row, names, PARAMS, reviewed, EN).out(CONTACTS)
+    assert (out.draft, len(out.disclaimers)) == (False, 1)
+
+
+# -- every decision ----------------------------------------------------------------------------
+
+
+@st.composite
+def _with_gaps(draw: st.DrawFn) -> Raw:
+    """A small household that is decided without what is not verified about it."""
+    facts = draw(_with_little())
+    checked = st.sampled_from(["verified", "unverified", "discrepant"])
+    for n, record in enumerate(facts["expenses"], 1):
+        record |= {"fact_id": str(uuid.UUID(int=n)), "verification": draw(checked)}
+    facts["energy_assistance"]["verification"] = draw(checked)
+    statuses = ["us_citizen", "lawful_permanent_resident", "undocumented"]
+    for person in facts["people"]:
+        person["work"] = {"unfit": True} | VERIFIED
+        status = {"status": draw(st.sampled_from(statuses)), "granted_on": "2010-01-15"}
+        person["status"] = status | {"verification": draw(checked)}
+        person["ssn"] = draw(st.sampled_from(["provided", "applied", "good_cause", "refused"]))
+    return facts | {"leave_out_unverified": True}
+
+
+DECIDED_CASES = [
+    case
+    for case in load_cases()
+    if case.rule == snap_eligibility.id and case.expect.outcome in KINDS
+]
+
+
+def _amounts(text: str) -> Decimal:
+    return Decimal(re.sub(r"[$,]", "", text).replace("\N{MINUS SIGN}", "-"))
+
+
+@settings(max_examples=600, suppress_health_check=[HealthCheck.too_slow])
+@given(st.one_of(applications(), _with_gaps()), applied_on, st.integers(0, 120))
+def test_every_decision_has_a_complete_notice_that_is_the_same_in_both_languages(
+    facts: Raw, applied: date, days: int
+) -> None:
+    row = decided(facts, applied, _noon(applied + timedelta(days=days)))
+    if row.outcome in KINDS:
+        _check(row)
+
+
+@pytest.mark.parametrize("case", DECIDED_CASES, ids=lambda case: case.name)
+def test_so_does_every_golden_case_that_is_decided(case: GoldenCase) -> None:
+    applied = case.dates.application_date
+    assert applied is not None
+    row = decided(case.input, applied, _noon(applied))
+    assert (row.outcome, row.reason_codes) == (case.expect.outcome, case.expect.reason_codes)
+    _check(row)
+
+
+def _check(row: Determination) -> None:
+    en, es = (notice(row, language) for language in Language)
+    for said, dicho in zip(_texts(en), _texts(es), strict=True):
+        assert not re.search(r"None|[{}]|  ", said + dicho)
+
+    def shape(out: NoticeOut) -> list[Any]:
+        return [
+            (s.id, [(len(p.items), [x.value for x in p.lines], p.reason_code) for p in s.passages])
+            for s in out.sections
+        ]
+
+    assert shape(en) == shape(es)
+    assert [p.sources for p in _passages(en)] == [p.sources for p in _passages(es)]
+    assert all(p.sources for p in _passages(en))
+
+    # It gives each reason once: the household's, and those of each person, with their name.
+    found = conclusions(row)
+    why = found.get("ineligible_members", {})
+    given_for_people = [
+        (p.text.split()[0].lower(), p.reason_code)
+        for p in _passages(en)
+        if p.reason_code and " Synthetic " in p.text
+    ]
+    listed = [p["id"] for p in row.input_snapshot["people"]]
+    assert given_for_people == [(who, c) for who in listed for c in why.get(who, [])]
+    # Someone left out until something is verified is told what that is.
+    left_out = [
+        item for s in en.sections if s.id == "proof" for p in s.passages for item in p.items
+    ]
+    for person, codes in why.items():
+        if "SNAP-NOT-VERIFIED" in codes:
+            assert [x for x in left_out if x.startswith(f"{person.title()} Synthetic: ")]
+    if row.outcome is Outcome.FAIL:
+        reasons = [p.reason_code for p in _section(en, "reasons").passages if p.reason_code]
+        assert reasons == row.reason_codes != []
+        return
+
+    # What was left out is there, and the figures add up.
+    assert bool(left_out) is bool(found["facts_to_verify"])
+    size, gross, *deductions, net, maximum, share, monthly = [
+        _amounts(value) for _, value in _lines(en, "calculation")
+    ]
+    assert size == found["snap_household_size"]
+    assert net == max(gross + sum(deductions), Decimal(0))
+    least = "that is the least that" in _says(en, "calculation")
+    assert (monthly > max(maximum + share, Decimal(0))) is least
+    assert monthly == Decimal(found["monthly_allotment"])
+    first, *rest = [_amounts(value) for _, value in _lines(en, "benefits")]
+    assert first == Decimal(found["initial_month_allotment"])
+    assert rest in ([monthly], [] if first == monthly else [monthly])
+
+
+# -- dates and amounts ----------------------------------------------------------------------------
+
+
+def test_a_notice_is_dated_the_day_it_is_in_rhode_island() -> None:
+    late = datetime(2026, 12, 14, 4, 59, tzinfo=UTC)  # 11:59 p.m. in Providence
+    assert _approved(at=late).dated == date(2026, 12, 13)
+    assert _approved(at=late + timedelta(minutes=1)).dated == date(2026, 12, 14)
+    summer = datetime(2027, 7, 2, 3, 59, tzinfo=UTC)
+    assert _approved(at=summer).dated == date(2027, 7, 1)
+
+
+@pytest.mark.parametrize(
+    ("applied", "at", "first", "covers"),
+    [
+        # The first month in full, and nothing else to pay yet.
+        ("2026-12-01", "2026-12-20", None, None),
+        # Decided in the month of application, filed by the 15th and after it.
+        ("2026-11-15", "2026-11-30", "$163", None),
+        ("2026-11-16", "2026-11-30", "$153", "November 2026 to December 2026, which come to $459"),
+        # Decided later: every month up to then.
+        ("2026-11-15", "2026-12-01", "$163", "November 2026 to December 2026, which come to $469"),
+        ("2026-11-15", "2027-01-31", "$163", "November 2026 to January 2027, which come to $775"),
+        ("2026-11-16", "2027-01-31", "$153", "November 2026 to January 2027, which come to $765"),
+        ("2026-12-01", "2027-02-01", None, "December 2026 to February 2027, which come to $918"),
+        # Never past the end of the certification period.
+        ("2026-12-01", "2028-03-01", None, "December 2026 to November 2027, which come to $3,672"),
+    ],
+)
+def test_the_first_payment_covers_the_months_up_to_the_decision(
+    applied: str, at: str, first: str | None, covers: str | None
+) -> None:
+    out = _approved(applied=date.fromisoformat(applied), at=_noon(date.fromisoformat(at)))
+    if first:
+        assert _lines(out, "benefits") == [
+            ("November 2026, from the day you applied", first),
+            ("Each month from December 2026 to October 2027", "$306"),
+        ]
+    else:
+        assert _lines(out, "benefits") == [
+            ("Each month from December 2026 to November 2027", "$306")
+        ]
+    said = _says(out, "benefits")
+    assert ("only part of a month" in said) is bool(first)
+    assert ("more than one month" in said) is bool(covers)
+    assert covers is None or f"It is for all of your benefits from {covers}." in said
+
+
+def test_a_first_month_that_is_not_paid() -> None:
+    # 306 for the month is 10 from the 31st on, which counts as the 30th, and 10 is paid.
+    out = _approved(applied=date(2026, 12, 31), at=_noon(date(2027, 2, 10)))
+    assert _lines(out, "benefits")[0][1] == "$10"
+    assert "from December 2026 to February 2027, which come to $622" in _says(out, "benefits")
+    # With 24 a month less, it would be 9: nothing is paid, and nothing is part of a payment.
+    income = [_income("ana", "social_security", 297)]
+    out = _approved(applied=date(2026, 12, 31), at=_noon(date(2027, 2, 10)), income=income)
+    assert _lines(out, "benefits")[0][1] == "$0"
+    said = _says(out, "benefits")
+    assert "There is no payment for December 2026" in said and "less than $10" in said
+    assert "only part of a month" not in said
+    assert "from January 2027 to February 2027, which come to $564" in said
+
+
+def test_the_least_a_small_household_gets_does_not_count_for_the_first_month() -> None:
+    """1,200 less 217 is 983, and 306 less 30% of that, rounded up, is 11."""
+    income = [_income("ana", "social_security", 1200)]
+    applied = date(2026, 12, 1)
+    row = decided(_case(ANA, **NO_HELP, income=income), applied, _noon(applied))
+    least = int(Decimal(conclusions(row)["monthly_allotment"]))
+    assert least > 11
+    out = notice(row, EN)
+    assert _lines(out, "benefits") == [
+        ("December 2026", "$11"),
+        ("Each month from January 2027 to November 2027", f"${least}"),
+    ]
+    assert _says(out, "calculation").endswith(
+        f"Your household gets ${least} a month because that is the least that a household of up to "
+        "2 people gets after the first month."
+    )
+
+
+# -- why not --------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("about", "code", "says"),
+    [
+        (
+            {"living_arrangement": "nursing_facility"},
+            "SNAP-HH-RESIDENCE",
+            "You live in an institution that gives you most of your meals",
+        ),
+        (
+            {"living": {"arrangement": "boarder", "pays_reasonable_board": True}},
+            "SNAP-HH-BOARDER",
+            "You pay the people you live with for your meals",
+        ),
+    ],
+)
+def test_someone_who_cannot_be_a_household_is_told_why(about: Raw, code: str, says: str) -> None:
+    out = _denied(ANA | about)
+    (reason,) = _section(out, "reasons").passages
+    assert (reason.reason_code, reason.text[: len(says)]) == (code, says)
+    # Nobody was counted, and no income or assistance would change it.
+    assert [s.id for s in out.sections] == ["decision", "reasons", "next", "hearing", "help"]
+    assert len(_section(out, "next").passages) == 1
+
+
+def test_a_household_for_which_nothing_is_left() -> None:
+    """All three are on RI Works, so no limit applies: 3,730 less 20% of 3,630 and the standard
+    deduction of 217 is 2,787. 30% of that, rounded up, is 837."""
+    family = [p | {"ri_works": {"covered": True} | VERIFIED} for p in (ANA, *CHILDREN)]
+    income = [_income("ana", "wages", 3630), _income("ana", "tanf", 100)]
+    out = _denied(*family, income=income, **WITH_CHILDREN)
+    assert [p.text for p in _section(out, "reasons").passages] == [
+        "Your household's income is too high to get a benefit. The most that a household of 3 "
+        "people can get is $808 a month. We take off 30% of your income after deductions, which is "
+        "$837, and nothing is left."
+    ]
+    # They have RI Works, so they are not told to come back with it.
+    assert len(_section(out, "next").passages) == 1
+
+
+def test_a_household_over_a_limit_is_told_of_the_help_that_would_lift_it() -> None:
+    """2,500 is within 130% of the poverty line for one person, 1,729, only with RI Works, SSI or
+    GPA, which lift the limits."""
+    out = _denied(income=[_income("ana", "unemployment", 2500)], **_service(False))
+    assert [p.reason_code for p in _section(out, "reasons").passages] == [
+        "SNAP-GROSS-OVER",
+        "SNAP-NET-OVER",
+    ]
+    again, help = (p.text for p in _section(out, "next").passages)
+    assert "apply again at any time" in again
+    assert "approved for RI Works, Supplemental Security Income (SSI)" in help
+
+
+@pytest.mark.parametrize(
+    ("unemployment", "authorized", "said"),
+    [(4212, True, False), (4213, True, True), (4213, None, False), (4213, False, False)],
+)
+def test_the_limit_for_a_service_is_given_to_those_who_have_one_and_are_over_it(
+    unemployment: int, authorized: bool | None, said: bool
+) -> None:
+    income = [_income("ana", "unemployment", unemployment)]
+    out = _denied(ANA, *CHILDREN, income=income, **WITH_CHILDREN, **_service(authorized))
+    limit = "before deductions were $4,212 a month or less. It is $4,213."
+    assert (limit in _says(out, "reasons")) is said
+    assert ("Your household was authorized a service" in _says(out, "reasons")) is said
+
+
+@pytest.mark.parametrize(
+    ("birth_date", "limit"), [("1990-05-01", "$3,000"), ("1950-01-15", "$4,750")]
+)
+def test_the_resource_limit_is_the_one_for_the_household(birth_date: str, limit: str) -> None:
+    ana = ANA | {"birth_date": birth_date}
+    out = _denied(ana, resources=[_owned("savings", "8000.50")], **_service(False))
+    assert _says(out, "reasons").endswith(
+        f"What counts for SNAP comes to $8,000.50. The limit for your household is {limit}."
+    )
+
+
+# -- what is left out until it is proved -------------------------------------------------------
+
+
+def _proof(*people: Raw, language: Language = EN, **kw: Any) -> tuple[list[str], str]:
+    """What is listed as not proved yet, and the rest of what that section says."""
+    facts = _case(*people, leave_out_unverified=True, **NO_HELP | kw)
+    row = decided(facts, date(2026, 11, 2), _noon(date(2026, 11, 2)))
+    assert row.outcome is Outcome.PASS
+    listed, *more = _section(notice(row, language), "proof").passages
+    return listed.items, " ".join(p.text for p in more)
+
+
+def test_a_bill_is_named_once_with_its_amount_whatever_is_open_about_it() -> None:
+    """Of the second one, both what it comes to and whose it is wait for proof."""
+    ruth = ANA | {"id": "ruth", "birth_date": "1950-01-15"}
+    income = [_income("ruth", "social_security", 1000)]
+    hers = {"paid_by": "ruth", "for_person": "ruth"}
+    bills = [
+        bill("medical", 250, 1, **hers, verification="unverified"),
+        bill("medical", "90.50", 2, **hers, verification="discrepant"),
+    ]
+    listed, more = _proof(ruth, income=income, expenses=bills)
+    assert listed == [
+        "Ruth Synthetic: medical costs ($250)",
+        "Ruth Synthetic: medical costs ($90.50)",
+    ]
+    # 1,000 - 217 = 783, and 306 - 235 = 71. The costs less 35 are a deduction of 306, which
+    # leaves 477, and 306 - 144 = 162.
+    assert "your household would get $162 a month instead of $71" in more
+
+
+def test_something_owned_is_named_with_its_value_and_not_its_owners() -> None:
+    """RI Works covers Ana only. With Ben the household would have a limit on resources, so what
+    the two own would have to be proved as well."""
+    ana = ANA | {"ri_works": {"covered": True} | VERIFIED}
+    resident = {"status": "lawful_permanent_resident", "granted_on": "2010-01-15"}
+    ben = ANA | {"id": "ben", "status": resident | {"verification": "unverified"}}
+    both = [{"person": p, "fact_id": str(uuid.UUID(int=n))} for n, p in ((6, "ana"), (7, "ben"))]
+    savings = _owned("savings", 900, fact_id=str(uuid.UUID(int=5)), verification="unverified")
+    household = {
+        "relationships": [_relation("spouse", "ana", "ben")],
+        "income": [_income("ana", "tanf", 300)],
+        "resources": [savings | {"owners": both}],
+    }
+    assert _proof(ana, ben, **household)[0] == [
+        "Ben Synthetic: citizenship or immigration status",
+        "savings account ($900)",
+    ]
+    assert _proof(ana, ben, **household, language=ES)[0] == [
+        "Ben Synthetic: ciudadanía o estatus migratorio",
+        "cuenta de ahorros ($900)",
+    ]
+
+
+def test_proof_that_would_not_change_the_amount_is_asked_for_without_promising_more() -> None:
+    """Ana gets the least there is: 900 and half of Ben's 1,115, less 217, is 1,241 net, and 30% of
+    that is more than 306. The two would get it too: 1,798 net, and 562 - 540 is 22."""
+    resident = {"status": "lawful_permanent_resident", "granted_on": "2010-01-15"}
+    ben = ANA | {"id": "ben", "status": resident | {"verification": "unverified"}}
+    couple = {"relationships": [_relation("spouse", "ana", "ben")]}
+    income = [_income("ana", "unemployment", 900), _income("ben", "unemployment", 1115)]
+    listed, more = _proof(ANA, ben, **couple, income=income)
+    assert listed == ["Ben Synthetic: citizenship or immigration status"]
+    assert more == "When you send us proof, we will work out your benefits again."
+
+
+# -- what comes after -----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("applied", "form", "due", "last", "end", "again"),
+    [
+        (
+            date(2026, 11, 20),
+            *("March 2027", "April 5, 2027", "April 30, 2027"),
+            *("October 31, 2027", "October 15, 2027"),
+        ),
+        (  # over a year's end, in a leap year
+            date(2027, 9, 10),
+            *("January 2028", "February 5, 2028", "February 29, 2028"),
+            *("August 31, 2028", "August 15, 2028"),
+        ),
+    ],
+)
+def test_the_dates_of_a_certification_period(
+    applied: date, form: str, due: str, last: str, end: str, again: str
+) -> None:
+    out = _approved(applied=applied)
+    assert (
+        f"We will mail you an Interim Report form in {form}. Fill it in and send it back by {due} "
+        "with the proof it asks for, even if nothing has changed. If we do not get it, your "
+        f"benefits will stop after {last}."
+    ) in _says(out, "reporting")
+    assert f"stop after {end} unless you apply again" in _says(out, "apply_again")
+    assert f"Apply by {again} so that" in _says(out, "apply_again")
+
+
+def test_a_farmworker_household_reports_every_change_and_gets_no_interim_report() -> None:
+    income = [_income("ana", "wages", 900)]
+    season = {"circumstances": {"farmworker": True, "destitute": False}}
+    out = _approved(income=income, **season)
+    assert "Your certification period is 24 months long." in _says(out, "decision")
+    changes, how = _section(out, "reporting").passages
+    assert "within 10 days of learning of it" in changes.text
+    assert "in person, by phone or by mail" in how.text
+    assert len(changes.items) == 9
+    said = " ".join(changes.items)
+    assert "Income that is not from work changes by more than $150 a month" in said
+    # The limit for a household with nobody who is elderly or disabled. Winnings always count
+    # from the higher one (7 CFR 273.11(r)).
+    assert "Your cash, bank accounts, stocks and bonds reach $3,000 in all" in said
+    assert "wins $4,750 or more, before taxes" in said
+
+
+def test_income_is_reported_over_130_percent_of_poverty_for_the_households_size() -> None:
+    """Also when a service allows more: the limit to report by is the same (RICR 1.13.1(A)(2))."""
+    for people, limit in (([ANA], "$1,729"), ([ANA, *CHILDREN], "$2,960")):
+        relations = WITH_CHILDREN if len(people) > 1 else {}
+        out = _approved(*people, **relations, **_service(True))
+        assert f"income for a month, before deductions, over {limit}." in _says(out, "reporting")
+
+
+def test_the_last_day_to_ask_for_a_hearing_counts_from_the_decision() -> None:
+    applied = date(2026, 11, 2)
+    for decided_on, until in (
+        (date(2026, 11, 2), "January 31, 2027"),
+        (date(2027, 11, 30), "February 28, 2028"),
+        (date(2027, 12, 1), "February 29, 2028"),
+    ):
+        out = _approved(applied=applied, at=_noon(decided_on))
+        assert f"Ask for one by {until}, which is 90 days" in _says(out, "hearing")
+
+
+def test_only_the_decision_shapes_a_notice() -> None:
+    """The trace also has an assessment of everything that was reported, proved or not, which comes
+    to other amounts. Nothing is taken from it."""
+    row = SAMPLES["approval-family"]()
+    said = notice(row, EN)
+    (eligibility,) = row.trace["children"]
+    decision, *beside = eligibility["children"]
+    assert [step["label"] for step in beside] == ["What was reported, if it is verified"]
+    row.trace = row.trace | {"children": [eligibility | {"children": [decision]}]}
+    assert notice(row, EN) == said

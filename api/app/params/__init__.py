@@ -63,6 +63,10 @@ class ParameterError(Exception):
     """A parameter file is invalid, or a lookup cannot be answered."""
 
 
+class UnreviewedParameterError(ParameterError):
+    """The value is a draft that no person has reviewed, so nothing may be decided with it."""
+
+
 class Unit(StrEnum):
     RATIO = "ratio"  # 1.30 = 130 percent
     USD = "usd"  # a dollar amount; say the period in the id or description
@@ -302,6 +306,23 @@ class ParameterValue:
         return self.start <= day and (self.end is None or day < self.end)
 
 
+def format_value(unit: Unit, value: Any) -> str:
+    """A value as people read it: dollars with separators, ratios as percentages."""
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, Decimal):
+        if unit is Unit.RATIO:
+            return f"{_number(value * 100)}%"
+        if unit in {Unit.USD, Unit.USD_PER_MONTH, Unit.USD_PER_YEAR}:
+            return f"${_number(value)}"
+        return _number(value)
+    return str(value)
+
+
+def _number(value: Decimal) -> str:
+    return f"{value:,.2f}".removesuffix(".00")
+
+
 def encode_value(value: Value) -> Any:
     if isinstance(value, dict):
         return {k: encode_value(v) for k, v in sorted(value.items())}
@@ -378,7 +399,7 @@ class ParameterSet:
         if match is None:
             raise ParameterError(f"{parameter_id} has no value on {on.isoformat()}")
         if match.provenance is Provenance.LLM_DRAFT and not self.allow_drafts:
-            raise ParameterError(
+            raise UnreviewedParameterError(
                 f"{parameter_id} on {on.isoformat()} is an unreviewed llm-draft value"
             )
         return match

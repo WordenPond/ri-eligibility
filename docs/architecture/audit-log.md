@@ -13,7 +13,7 @@ One `audit_event` row per action. It records **what and whose, never a value**:
 | `action` | create, read (sent in a response), update, delete (retraction), search, reveal (decryption), export, print, login, disclose |
 | `purpose`, `reason` | Purpose of use. Break-the-glass access needs a reason, enforced in both Python and the database |
 | `resource_type`, `resource_ids` | The table and row ids |
-| `subject_person_ids` | The people the rows are about (every `*person_id` column except `reported_by_person_id`) |
+| `subject_person_ids` | The people the rows are about (every `*person_id` and `*person_ids` column except `reported_by_person_id`) |
 | `data_classes` | PII, PHI, FTI and others: the table's class, plus FTI for IRS-sourced rows, plus the classes of typed attributes |
 | `fields` | For reveals and disclosures, which fields (`value:ssn`, `account_number`) |
 | `outcome` | success, denied or error |

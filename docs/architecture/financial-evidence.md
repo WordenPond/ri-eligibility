@@ -13,7 +13,7 @@ how much, differs by program:
 | Child support received | Not income | Unearned income | Unearned income (1/3 of a child's excluded) |
 | Alimony, pre-2019 divorce | Income | Unearned income | Unearned income |
 | Self-employment | Net of business expenses | Gross minus costs of doing business | Net earnings from self-employment |
-| Hourly wages | Converted to annual/monthly | Converted to monthly (×4.3 weekly, ×2.15 biweekly) | Monthly as received |
+| Hourly wages | Converted to annual/monthly | Converted to monthly (×4.3333 weekly, ×2.1666 biweekly in Rhode Island; `snap.income_conversion`) | Monthly as received |
 
 Those conversions and exclusions are rules (Phase 2, ADR 0006), each with a citation and an
 effective date. Putting them in columns would hard-code one program's view into shared data.

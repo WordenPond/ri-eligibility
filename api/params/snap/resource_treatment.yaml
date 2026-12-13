@@ -1,0 +1,29 @@
+description: >-
+  How SNAP treats each kind of resource: counted, excluded, or depending on a fact about it that
+  has to be established (what property is used for, what an annuity or trust allows). Vehicles
+  and burial lots are excluded up to a number. Nothing that belongs to a member who receives SSI
+  or RI Works is counted, whatever the kind.
+unit: text
+values:
+  - effective: 2026-10-25
+    value:
+      cash: counted                  # RICR 1.5.5(J)(1)(a)
+      checking: counted
+      savings: counted
+      certificate_of_deposit: counted
+      stocks_bonds: counted
+      retirement_account: excluded   # RICR 1.5.5(G)(36), (37)
+      home: excluded                 # RICR 1.5.5(D)(1)(b)
+      other_real_property: depends   # income-producing or for sale: 1.5.5(D)(1)(d)(6), (F)(1)
+      vehicle: vehicle               # RICR 1.5.5(D)(1)(d)(1)
+      life_insurance: excluded       # RICR 1.5.5(D)(1)(c)(1)
+      burial_fund: depends
+      burial_space: burial_space     # one lot per member: RICR 1.5.5(D)(1)(c)(1)
+      annuity: depends               # a qualified plan is excluded (1.5.5(G)(36))
+      trust: depends                 # RICR 1.5.5(F)(2)
+      other: depends
+    citation:
+      source: "218-RICR-20-00-1 section 1.5.5(D)-(J) (version effective 10/25/2026); 7 CFR 273.8(c), (e)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#113"

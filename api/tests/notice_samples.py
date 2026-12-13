@@ -1,0 +1,194 @@
+"""Sample SNAP notices (#114): whole notices as people would read them, in each language.
+
+They are for whoever reviews the wording, and ``test_notices.py`` checks that notices still
+read exactly like them. After changing a notice on purpose, run
+``python -m tests.notice_samples`` in the API container and read what it changed.
+"""
+
+import uuid
+from collections.abc import Iterator
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Any
+
+from app.golden import repository_parameters
+from app.models.determinations import Determination
+from app.notices import Language, in_force, versions
+from app.notices.snap import Contacts, SnapNotice, decided_on
+from app.rules import EvaluationDates, Evaluator
+from app.rules.programs.snap.eligibility import SnapEligibilityFacts, snap_eligibility
+from app.schemas.notice import NoticeOut
+from tests.test_snap_eligibility import (
+    OUT_OF_MONTHS,
+    RESIDENT,
+    STUDENT,
+    VERIFIED,
+    Raw,
+    _case,
+    _income,
+    _owned,
+    _person,
+    _relation,
+    _rent,
+)
+
+FOLDER = Path(__file__).resolve().parent / "fixtures/notices"
+PARAMS = repository_parameters()
+WORDING = versions("snap")
+CONTACTS = Contacts("401-555-0100", "Example Legal Aid (fictional)", "401-555-0101")
+
+
+def bill(type: str, amount: object, number: int, **kw: Any) -> Raw:
+    """A bill with a record of its own, so that the notice can say which one it is."""
+    fact_id = str(uuid.UUID(int=number))
+    return _rent(amount, type=type, fact_id=fact_id) | {"for_person": "ana"} | kw
+
+
+def decided(facts: Raw, applied: date, at: datetime) -> Determination:
+    """The determination of these facts, made ``at`` this moment (and never stored)."""
+    dates = EvaluationDates(application_date=applied, benefit_month=applied.replace(day=1))
+    subject = SnapEligibilityFacts.model_validate(facts)
+    trace = Evaluator(PARAMS, dates).evaluate(snap_eligibility, subject)
+    return Determination(
+        id=uuid.UUID(int=1),
+        application_id=uuid.UUID(int=2),
+        dates={
+            "application_date": applied.isoformat(),
+            "benefit_month": applied.replace(day=1).isoformat(),
+        },
+        input_snapshot=subject.model_dump(mode="json"),
+        outcome=trace.outcome,
+        reason_codes=trace.reason_codes(),
+        trace=trace.to_dict(),
+        created_at=at,
+    )
+
+
+def notice(row: Determination, language: Language) -> NoticeOut:
+    names = {p["id"]: f"{p['id'].title()} Synthetic" for p in row.input_snapshot["people"]}
+    wording = in_force(WORDING, decided_on(row))
+    return SnapNotice(row, names, PARAMS, wording, language).out(CONTACTS)
+
+
+def _family_approved() -> Determination:
+    """Filed after the 15th and decided the month after. One parent has until the end of the
+    second month to get a Social Security number, the other is barred for two reasons, and a
+    third adult and a bill are left out until they are verified. Sam buys food separately."""
+    resident = {"status": "lawful_permanent_resident", "granted_on": "2010-01-15"}
+    facts = _case(
+        _person("ana", birth_date="1960-02-01", ssn="good_cause"),
+        _person(
+            "ben",
+            birth_date="1962-01-01",
+            status={"status": "undocumented"},
+            disqualifications=["work_requirement"],
+        ),
+        _person("kim", birth_date="2015-01-01"),
+        _person("lee", status=resident | {"verification": "unverified"}),
+        {"id": "sam", "birth_date": None, "status": None},
+        relationships=[_relation("spouse", "ana", "ben"), _relation("parent", "ana", "kim")],
+        purchase_and_prepare_together=[["ana", "ben", "kim", "lee"]],
+        income=[_income("ana", "wages", 900), _income("ben", "wages", 400)],
+        expenses=[
+            _rent(1100),
+            bill("dependent_care", 120, 1, **VERIFIED),
+            bill("child_support_paid", 80, 2, **VERIFIED),
+            bill("medical", 250, 3, verification="unverified"),
+        ],
+        energy_assistance={"received": False} | VERIFIED,
+        leave_out_unverified=True,
+    )
+    return decided(facts, date(2026, 11, 20), datetime(2026, 12, 14, 2, tzinfo=UTC))
+
+
+def _couple_approved() -> Determination:
+    """An older couple, one of whom cannot take part. They applied so late in the month that
+    nothing is paid for it. They are approved for 36 months, in which they report changes."""
+    facts = _case(
+        _person("ruth", birth_date="1950-01-15"),
+        _person("omar", birth_date="1948-03-02", status={"status": "undocumented"}),
+        relationships=[_relation("spouse", "ruth", "omar")],
+        income=[_income("ruth", "social_security", 1100)],
+        expenses=[bill("medical", 60, 1, paid_by="ruth", for_person="ruth", **VERIFIED)],
+        energy_assistance={"received": False} | VERIFIED,
+    )
+    return decided(facts, date(2026, 12, 28), datetime(2027, 1, 5, 15, tzinfo=UTC))
+
+
+def _family_denied() -> Determination:
+    """Over the income limits, also the higher one for a household that was authorized a service
+    paid for with TANF money, and over the resource limit. One member is an ineligible student
+    and one is ineligible for their immigration status."""
+    facts = _case(
+        _person("ana"),
+        _person("ben", birth_date="2006-05-05", enrollment=STUDENT, work={"unfit": False}),
+        _person("omar", status={"status": "undocumented"}),
+        _person("kim", birth_date="2015-01-01"),
+        relationships=[
+            _relation("spouse", "ana", "omar"),
+            _relation("parent", "ana", "ben"),
+            _relation("parent", "ana", "kim"),
+        ],
+        income=[_income("ana", "wages", 5200), _income("omar", "wages", 600)],
+        expenses=[_rent(900)],
+        resources=[_owned("savings", 8200.5)],
+        circumstances={"farmworker": False, "tanf_funded_service": True},
+        energy_assistance={"received": False} | VERIFIED,
+    )
+    return decided(facts, date(2026, 12, 1), datetime(2026, 12, 9, 15, tzinfo=UTC))
+
+
+def _nobody_can_take_part() -> Determination:
+    """Nobody in the household can take part, for one reason or several."""
+    barred = ["intentional_program_violation", "fleeing_felon", "felony_not_in_compliance"]
+    facts = _case(
+        _person("ana", disqualifications=barred, ssn="refused"),
+        _person("ben", work=OUT_OF_MONTHS, pregnant=False),
+        _person(
+            "lee",
+            status=RESIDENT | {"qualifying_quarters": 8},
+            conditions={"earlier_statuses": [], "military_connection": False} | VERIFIED,
+            benefits=[{"benefit": "none"} | VERIFIED],
+        ),
+        relationships=[_relation("spouse", "ana", "ben")],
+    )
+    return decided(facts, date(2026, 12, 1), datetime(2026, 12, 9, 15, tzinfo=UTC))
+
+
+SAMPLES = {
+    "approval-family": _family_approved,
+    "approval-older-couple": _couple_approved,
+    "denial-family": _family_denied,
+    "denial-nobody-eligible": _nobody_can_take_part,
+}
+
+
+def as_text(out: NoticeOut) -> str:
+    """The notice as plain text. The statements' sources are left out."""
+
+    def lines() -> Iterator[str]:
+        yield from (out.title.upper(), "", out.dated.isoformat(), out.addressee, "")
+        yield from out.disclaimers
+        for section in out.sections:
+            yield from ("", section.heading.upper())
+            for passage in section.passages:
+                yield from ("", passage.text)
+                yield from (f"  - {item}" for item in passage.items)
+                yield from (f"  {line.label + ' ':.<74} {line.value}" for line in passage.lines)
+        yield ""
+        yield from (
+            ": ".join(part for part in (c.label, c.name, c.phone) if part) for c in out.contacts
+        )
+
+    return "\n".join(lines()) + "\n"
+
+
+def path(sample: str, language: Language) -> Path:
+    return FOLDER / f"{sample}.{language.value}.txt"
+
+
+if __name__ == "__main__":  # pragma: no cover
+    FOLDER.mkdir(exist_ok=True)
+    for sample, make in SAMPLES.items():
+        for language in Language:
+            path(sample, language).write_text(as_text(notice(make(), language)), encoding="utf-8")

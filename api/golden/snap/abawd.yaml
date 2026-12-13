@@ -49,7 +49,7 @@ cases:
     expect:
       outcome: pass
       values: {subject_to_time_limit: false, countable_month: false}
-    source: *statute
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.11.9(F)(1)(a); 7 U.S.C. 2015(o)(3)(A) says over 65; see #109", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
   - name: Living with a 14-year-old no longer excepts a parent
@@ -67,7 +67,7 @@ cases:
     expect:
       outcome: pass
       criteria: {A household member is under 14: pass}
-    source: *statute
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.11.9(F)(1)(c), (e); 7 U.S.C. 2015(o)(3)(C) requires responsibility for the child; see #109", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
   - name: Working 20 hours a week meets the requirement and the month does not count
@@ -96,11 +96,20 @@ cases:
     provenance: llm-draft
 
   - name: Losing the work that regained eligibility allows three more months, once
-    dates: *dates
-    input: {person: max, age: 40, lost_regaining_work: true, extension_months: [2026-10-01, 2026-11-01], countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+    dates: {benefit_month: 2027-04-01}
+    input: {person: max, age: 40, lost_regaining_work: true, extension_months: [2027-02-01, 2027-03-01], countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
     expect:
       outcome: pass
       criteria: {Extension after losing the work that regained eligibility: pass}
+    source: {kind: regulation, reference: "7 CFR 273.24(e); RICR 1.11.9(G)(2)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: The three more months run in a row from the first, even if one went unused
+    dates: {benefit_month: 2027-05-01}
+    input: {person: max, age: 40, lost_regaining_work: true, extension_months: [2027-02-01], countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-ABAWD-TIME-LIMIT]
     source: {kind: regulation, reference: "7 CFR 273.24(e); RICR 1.11.9(G)(2)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
@@ -120,4 +129,24 @@ cases:
     input: {person: max, age: 40, weekly_work_hours: 12, work_program_hours: 8, countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
     expect: {outcome: pass}
     source: {kind: regulation, reference: "7 CFR 273.24(a)(1)(iii)", url: "https://www.ecfr.gov/current/title-7/section-273.24"}
+    provenance: llm-draft
+
+  - name: Work without pay counts toward the 20 hours like paid work
+    dates: *dates
+    input: {person: max, age: 40, weekly_work_hours: 12, unpaid_work_hours: 8, countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+    expect:
+      outcome: pass
+      values: {subject_to_time_limit: true, countable_month: false}
+      criteria: {Works or is in a work program 20 hours a week: pass}
+    source: {kind: regulation, reference: "7 CFR 273.24(a)(2); RICR 1.11.9(D)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Receiving disability benefits shows that someone is unfit for work
+    dates: *dates
+    input: {person: max, age: 40, disabled: true, countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
+    expect:
+      outcome: pass
+      values: {subject_to_time_limit: false}
+      criteria: {"Unfit, as disability benefits show": pass, Physically or mentally unfit: fail}
+    source: {kind: regulation, reference: "7 CFR 273.24(c)(2)(i)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-G/section-273.24"}
     provenance: llm-draft

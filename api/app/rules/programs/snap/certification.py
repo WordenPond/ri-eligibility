@@ -35,7 +35,8 @@ class SnapCertificationFacts(BaseModel):
     migrant_farmworker: bool = False  # a member is a migrant or seasonal farmworker
     # Cash on hand, checking and savings, savings certificates and lump sums (273.2(i)(1)).
     liquid_resources: Decimal | None = Field(default=None, ge=0)
-    destitute_migrant: bool = False  # destitute migrant or seasonal farmworker household
+    # Destitute migrant or seasonal farmworker household; None when nobody has asked.
+    destitute_migrant: bool | None = False
 
 
 @rule(
@@ -142,7 +143,7 @@ def snap_certification(ctx: RuleContext, facts: SnapCertificationFacts) -> Crite
     program=Program.SNAP,
     citation=Citation(
         source="7 CFR 273.2(i); 218-RICR-20-00-1 section 1.3.9",
-        url="https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-B/section-273.2",
+        url="https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2",
     ),
     effective=date(2026, 10, 25),
     relevant_date=RelevantDate.APPLICATION_DATE,

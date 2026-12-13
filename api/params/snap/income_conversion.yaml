@@ -1,0 +1,21 @@
+description: >-
+  How pay received at each frequency becomes a monthly amount: the number of payments counted
+  in a month for weekly, biweekly, semimonthly and monthly income, and the months over which
+  income earned once a year is averaged. Federal rules allow 4.3 and 2.15 or the State's
+  public assistance conversion standard; Rhode Island uses the longer figures. The same
+  factors convert expenses billed weekly or biweekly. An hourly wage is first turned into a
+  weekly average.
+unit: count
+values:
+  - effective: 2026-10-25
+    value:
+      weekly: 4.3333         # RICR 1.6.8(C)(5)(a)
+      biweekly: 2.1666       # RICR 1.6.8(C)(5)(b)
+      semimonthly: 2         # 273.10(c)(2)(iii): the month's two payments, whenever they arrive
+      monthly: 1             # 273.10(c)(2)(iii)
+      annual_income_months: 12  # RICR 1.5.4(D)(1), 1.6.8(C)(5)(c)
+    citation:
+      source: "218-RICR-20-00-1 sections 1.5.4(D)(1), 1.6.8(C)(5)(a)-(c) (version effective 10/25/2026); 7 CFR 273.10(c)(2)(i), (iii), (d)(5)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#113"

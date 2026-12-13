@@ -66,6 +66,12 @@ class Settings(BaseSettings):
     oidc_jwks_url: str
     oidc_audience: str = "ri-eligibility-api"
 
+    # Whom a notice says to call (see app.services.notices). These are made up, so that a notice
+    # from a test system never sends anyone to a real office. Production has to name the real ones.
+    notice_office_phone: str = Field(default="401-555-0100", min_length=1)
+    notice_legal_aid_name: str = Field(default="Example Legal Aid (fictional)", min_length=1)
+    notice_legal_aid_phone: str = Field(default="401-555-0101", min_length=1)
+
     @field_validator("pii_keys")
     @classmethod
     def _keys_are_256_bit(cls, v: dict[str, SecretStr]) -> dict[str, SecretStr]:
@@ -95,6 +101,12 @@ class Settings(BaseSettings):
                 raise ValueError(f"{name.upper()} must be an http(s) URL")
             if self.is_production and not url.startswith("https://"):
                 raise ValueError(f"{name.upper()} must use https in production")
+        contacts = {"notice_office_phone", "notice_legal_aid_name", "notice_legal_aid_phone"}
+        if self.is_production and not contacts <= self.model_fields_set:
+            raise ValueError(
+                "NOTICE_OFFICE_PHONE, NOTICE_LEGAL_AID_NAME and NOTICE_LEGAL_AID_PHONE must be set "
+                "in production: the ones built in are made up"
+            )
         if self.is_production and (
             self.migration_database_url is None
             or self.migration_database_url.hosts()[0]["username"]

@@ -9,6 +9,7 @@ import json
 import uuid
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 import pytest
 from pydantic import BaseModel
@@ -21,12 +22,16 @@ from app.rules import (
     EvaluationDates,
     Evaluator,
     InputUse,
+    OpenFact,
     Outcome,
     Program,
     RelevantDate,
     RuleContext,
     RuleError,
     RuleRegistry,
+    facts_left_out,
+    facts_needed,
+    facts_to_verify,
     input_model,
     load_rules,
     parameters_used,
@@ -267,6 +272,11 @@ def test_reason_codes_come_only_from_nodes_that_agree_with_the_outcome(reg: Rule
     assert either.reason_codes() == []  # the failed alternative does not explain a pass
     both = ctx.all_of("both", over, under)
     assert both.reason_codes() == ["TOY-INC-02"]
+    # Nor does it explain a denial for something else, however deep it is.
+    other = Criterion("other", Outcome.FAIL, "TOY-OTHER")
+    assert ctx.all_of("denied", ctx.all_of("settled", either), other).reason_codes() == [
+        "TOY-OTHER"
+    ]
 
 
 def test_comparisons_and_derived_values(reg: RuleRegistry) -> None:
@@ -301,6 +311,330 @@ def test_comparisons_and_derived_values(reg: RuleRegistry) -> None:
 
 
 # -- the stored explanation -------------------------------------------------------------
+
+
+# -- open facts and provisional steps -------------------------------------------------------
+
+P, F, U, V = Outcome.PASS, Outcome.FAIL, Outcome.UNKNOWN, Outcome.PENDING_VERIFICATION
+
+
+def _context(reg: RuleRegistry) -> RuleContext:
+    evaluator = Evaluator(PARAMS, EvaluationDates(benefit_month=SEP), reg)
+    return RuleContext(evaluator, reg.select("toy.income", SEP), SEP)
+
+
+MISSING, TO_VERIFY = "rests on facts still missing", "rests on facts still to be verified"
+
+
+@pytest.mark.parametrize(
+    ("basis", "steps", "result", "detail"),
+    [
+        ([], P, P, None),
+        ([P, P], F, F, None),
+        ([P], U, U, None),
+        ([P, U], P, U, MISSING),
+        ([U, V], F, U, MISSING),
+        ([V], F, V, TO_VERIFY),
+        ([V], P, V, TO_VERIFY),
+        ([V], U, U, TO_VERIFY),
+    ],
+)
+def test_steps_resting_on_open_facts_decide_nothing(
+    reg: RuleRegistry, basis: list[Outcome], steps: Outcome, result: Outcome, detail: str | None
+) -> None:
+    worked_out = Criterion("Limit", steps, "TOY-INC-01" if steps is F else None)
+    node = _context(reg).resting_on("Budget", [Criterion("basis", b) for b in basis], worked_out)
+    assert (node.label, node.outcome, node.detail) == ("Budget", result, detail)
+    assert node.children == (worked_out,)
+    # A denial worked out on an assumption gives no reason for a notice.
+    assert node.reason_codes() == (["TOY-INC-01"] if result is F else [])
+
+
+def test_a_step_cannot_rest_on_a_failure(reg: RuleRegistry) -> None:
+    with pytest.raises(RuleError, match="cannot rest on a criterion that failed"):
+        _context(reg).resting_on("Budget", [Criterion("basis", F)], Criterion("x", P))
+
+
+def test_a_step_shown_alongside_a_decision_has_no_part_in_it(reg: RuleRegistry) -> None:
+    ctx = _context(reg)
+    failed = ctx.compare(5, ">", 9, reason_fail="TOY-INC-01")
+    unknown = ctx.is_true(ctx.input("cash", None, SELF))
+    unverified = ctx.is_true(ctx.input("rent", True, SELF, verify=True))
+    beside = ctx.alongside("Expedited service", failed, unknown, unverified)
+    assert (beside.outcome, beside.detail) == (P, "does not affect the decision")
+    assert beside.children == (failed, unknown, unverified)
+    whole = ctx.all_of("Eligible", ctx.is_true(ctx.input("resident", True, SELF)), beside)
+    assert whole.outcome is P
+    assert (whole.reason_codes(), facts_needed(whole), facts_to_verify(whole)) == ([], [], [])
+    assert whole.find("cash") is not None  # it is still there to be read
+
+
+@pytest.mark.parametrize(
+    ("others", "outcome"),
+    [
+        ([], V),  # it could still turn out to be a yes
+        ([F], V),
+        ([U], U),  # but another answer could be enough without it, so that is asked too
+        ([F, U], U),
+        ([V], V),
+        ([U, V], V),
+        ([U, P], P),
+    ],
+)
+def test_an_alternative_that_fails_as_recorded_does_not_hide_an_open_one(
+    reg: RuleRegistry, others: list[Outcome], outcome: Outcome
+) -> None:
+    ctx = _context(reg)
+    no = ctx.is_true(ctx.input("unfit", False, SELF, verify=True))
+    assert (no.outcome, no.would_fail) == (V, True)
+    rest = [Criterion(str(n), o) for n, o in enumerate(others)]
+    either = ctx.any_of("Either", no, *rest, reason_fail="TOY-INC-01")
+    assert (either.outcome, either.reason_code) == (outcome, None)
+    assert either.would_fail is (outcome is V and V not in others)
+
+
+def test_a_step_that_fails_as_recorded_says_so_until_something_else_settles_it(
+    reg: RuleRegistry,
+) -> None:
+    ctx = _context(reg)
+    no = ctx.compare(ctx.input("hours", 5, SELF, verify=True), ">=", 20)
+    yes = ctx.compare(ctx.input("pay", 5, SELF, verify=True), ">=", 2)
+    passed, failed, unknown, waits = (Criterion(o.value, o) for o in (P, F, U, V))
+    assert (no.would_fail, yes.would_fail, failed.would_fail) == (True, False, False)
+    for steps, would_fail in (
+        ([no, passed], True),
+        ([yes, no], True),
+        ([yes, passed], False),
+        ([no, failed], False),  # it fails
+        ([no, unknown], False),  # what is missing comes first
+    ):
+        assert ctx.all_of("All", *steps).would_fail is would_fail
+    for basis, step, would_fail in (
+        (waits, failed, True),
+        (waits, no, True),
+        (waits, passed, False),
+        (unknown, failed, False),
+    ):
+        assert ctx.resting_on("Rests", [basis], step).would_fail is would_fail
+    assert (ctx.finish(no).would_fail, ctx.finish(yes).would_fail) == (True, False)
+
+
+def test_a_rule_can_go_by_what_is_verified_only(reg: RuleRegistry) -> None:
+    def toy(id: str) -> Any:
+        return rule(
+            id=id,
+            version=1,
+            program=Program.SNAP,
+            citation=CITE,
+            effective=date(2020, 1, 1),
+            relevant_date=RelevantDate.BENEFIT_MONTH,
+            registry=reg,
+        )
+
+    @toy("toy.exempt")
+    def exempt(ctx: RuleContext, unfit: VerificationStatus, pregnant: bool | None) -> Criterion:
+        """Exempt"""
+        used = ctx.input("unfit", True, SELF, verification=unfit, verify=True)
+        expecting = ctx.is_true(ctx.input("pregnant", pregnant, SELF))
+        return ctx.any_of("Either", ctx.is_true(used), expecting)
+
+    @toy("toy.member")
+    def member(ctx: RuleContext, unfit: VerificationStatus, pregnant: bool | None) -> Criterion:
+        """Member"""
+        return ctx.apply(exempt, unfit, pregnant)
+
+    claimed, proved = VerificationStatus.UNVERIFIED, VerificationStatus.VERIFIED
+    ctx = _context(reg)
+    for pregnant, outcome in ((None, U), (False, F), (True, P)):
+        assert ctx.apply(member, claimed, pregnant).outcome is (P if pregnant else V)
+        strict = ctx.apply_verified_only(member, claimed, pregnant)  # and the rules it applies
+        assert strict.outcome is outcome
+        assert facts_needed(strict) == ([OpenFact("pregnant", None, None)] if outcome is U else [])
+        assert ctx.apply_verified_only(member, proved, pregnant).outcome is P
+    # Nothing else in the rule that asks is judged that way.
+    rent = ctx.input("rent", 900, SELF, verify=True)
+    assert ctx.establish("Rent", rent).outcome is V
+    strict_ctx = RuleContext(
+        Evaluator(PARAMS, EvaluationDates(), reg).verified_only(), ctx.rule, ctx.on
+    )
+    assert strict_ctx.establish("Rent", rent).outcome is F
+
+
+def test_a_value_another_step_works_out_is_not_asked_for(reg: RuleRegistry) -> None:
+    ctx = _context(reg)
+    born = ctx.input("birth_date[kim]", None, SELF)
+    age = ctx.derive("age[kim]", lambda b: 2026 - b.year, born)
+    ages = ctx.establish("Ages", age)
+    # A rule that is given the age reads it as an input of its own, and finds it missing too.
+    given = Criterion("Household", U, inputs=(InputUse("age[kim]", None, "self_attested"),))
+    for steps in ((ages, given), (given, ages)):
+        assert facts_needed(ctx.all_of("Both", *steps)) == [OpenFact("birth_date", "kim", None)]
+    # Someone else's age is another matter.
+    ben = Criterion("Household", U, inputs=(InputUse("age[ben]", None, "self_attested"),))
+    assert facts_needed(ctx.all_of("Both", ages, ben)) == [
+        OpenFact("birth_date", "kim", None),
+        OpenFact("age", "ben", None),
+    ]
+
+
+def test_every_source_of_a_value_that_is_open_is_asked_for(reg: RuleRegistry) -> None:
+    ctx = _context(reg)
+    hours, rate = ctx.input("hours", None, SELF), ctx.input("rate", None, SELF)
+    known = ctx.input("weeks", 4, SELF)
+    pay = ctx.derive("pay", lambda h, r, w: h * r * w, hours, rate, known)
+    assert facts_needed(ctx.establish("Pay", pay)) == [
+        OpenFact("hours", None, None),
+        OpenFact("rate", None, None),
+    ]
+
+
+def test_a_fact_nobody_has_given_is_needed_and_not_to_be_verified(reg: RuleRegistry) -> None:
+    ctx = _context(reg)
+    missing = ctx.input("wages", None, SELF, verify=True)
+    reported = ctx.input("rent", Decimal(5), SELF, verify=True, fact_id=uuid.UUID(int=2))
+    both = ctx.establish("Both", missing, reported)
+    assert facts_needed(both) == [OpenFact("wages", None, None)]
+    assert facts_to_verify(both) == [OpenFact("rent", None, uuid.UUID(int=2))]
+
+
+def test_only_what_needs_proof_and_has_none_is_to_be_verified(reg: RuleRegistry) -> None:
+    ctx = _context(reg)
+    reported, proved = VerificationStatus.UNVERIFIED, VerificationStatus.VERIFIED
+    wages = ctx.input("wages", 9, SELF, verification=reported, verify=True)
+    pension = ctx.input("pension", 9, SELF, verification=proved, verify=True)
+    rent = ctx.input("rent", 9, SELF, verification=reported)
+    budget = ctx.establish("Budget", wages, pension, rent)
+    assert budget.outcome is Outcome.PENDING_VERIFICATION
+    assert facts_to_verify(budget) == [OpenFact("wages", None, None)]
+
+
+def test_what_is_not_verified_can_be_left_out_without_holding_up_the_rest(
+    reg: RuleRegistry,
+) -> None:
+    ctx = _context(reg)
+    reported = VerificationStatus.UNVERIFIED
+
+    def bill(name: str, value: object, number: int) -> Criterion:
+        fact = uuid.UUID(int=number)
+        used = ctx.input(name, value, SELF, verification=reported, verify=True, fact_id=fact)
+        return ctx.establish(name, used)
+
+    rent, doctor, unknown = bill("rent", 900, 1), bill("doctor", 80, 2), bill("heat", None, 3)
+    both = ctx.all_of("Doctor and heat", doctor, unknown)
+    left_out = ctx.until_verified("Not deducted until it is verified", both)
+    assert (left_out.outcome, left_out.children) == (P, (both,))
+    whole = ctx.all_of("Bills", left_out, rent)
+    assert whole.outcome is Outcome.PENDING_VERIFICATION
+    assert facts_to_verify(whole) == [OpenFact("rent", None, uuid.UUID(int=1))]
+    # What was left out is listed apart, and only what there is to verify about it.
+    assert facts_left_out(whole) == [OpenFact("doctor", None, uuid.UUID(int=2))]
+    assert facts_needed(whole) == []
+    twice = ctx.all_of("Twice", left_out, left_out)
+    assert (twice.outcome, facts_left_out(twice)) == (P, facts_left_out(whole))
+    assert facts_left_out(rent) == []
+
+
+def test_a_value_worked_out_in_two_steps_asks_for_the_fact_behind_it(reg: RuleRegistry) -> None:
+    ctx = _context(reg)
+    born = ctx.input("birth_date", None, SELF)
+    age = ctx.derive("age", lambda b: 2026 - b.year, born)
+    elderly = ctx.derive("elderly", lambda a: a >= 60, age)
+    assert facts_needed(ctx.is_true(elderly)) == [OpenFact("birth_date", None, None)]
+
+
+def test_only_facts_that_could_change_the_result_are_needed(reg: RuleRegistry) -> None:
+    ctx = _context(reg)
+    hours = ctx.input("hours", None, SELF)
+    student = ctx.is_true(ctx.input("student[kim]", None, SELF))
+    works = ctx.is_true(ctx.derive("works_enough", lambda h: h >= 20, hours))
+    yes = ctx.is_true(ctx.input("exempt", True, SELF))
+    no = ctx.is_true(ctx.input("resident", False, SELF))
+    undecided = ctx.any_of("Either", no, student, works)
+    assert facts_needed(undecided) == [
+        OpenFact("student", "kim", None),
+        OpenFact("hours", None, None),
+    ]
+    assert facts_needed(ctx.any_of("Settled by the exemption", yes, student, works)) == []
+    assert facts_needed(ctx.all_of("Settled by the failure", no, student, works)) == []
+    # A value that cannot be worked out from known inputs is itself what is needed, once.
+    proof = ctx.derive("disabled", lambda r: None, ctx.input("reported", True, SELF))
+    assert facts_needed(ctx.all_of("Both", ctx.is_true(proof), ctx.establish("x", proof))) == [
+        OpenFact("disabled", None, None)
+    ]
+    # A conclusion drawn from other steps is nobody's to answer.
+    concluded = ctx.is_true(ctx.derive("registers", lambda: None))
+    assert concluded.outcome is U
+    assert facts_needed(ctx.any_of("Registers", student, concluded)) == [
+        OpenFact("student", "kim", None)
+    ]
+    # One of several items is not a person.
+    item = ctx.establish("Income", ctx.input("income[0]", None, SELF))
+    assert facts_needed(item) == [OpenFact("income", None, None)]
+
+
+def test_facts_are_about_the_person_of_the_rule_that_reads_them() -> None:
+    registry = RuleRegistry()
+
+    class Member(BaseModel):
+        person: str
+        income: Decimal | None
+        status: VerificationStatus
+
+    def declare(id: str) -> object:
+        return rule(
+            id=id,
+            version=1,
+            program=Program.SNAP,
+            citation=CITE,
+            effective=date(2020, 1, 1),
+            relevant_date=RelevantDate.BENEFIT_MONTH,
+            registry=registry,
+        )
+
+    def wages(ctx: RuleContext, m: Member) -> Criterion:
+        """Wages are known"""
+        used = ctx.input(
+            "wages", m.income, SELF, verification=m.status, verify=True, fact_id=uuid.UUID(int=1)
+        )
+        return ctx.establish("Wages", used)
+
+    inner = declare("toy.wages")(wages)  # type: ignore[operator]
+
+    def member(ctx: RuleContext, m: Member) -> Criterion:
+        """One member"""
+        ctx.input("person", m.person, SELF)
+        return ctx.apply(inner, m)
+
+    outer = declare("toy.member")(member)  # type: ignore[operator]
+
+    class Family(BaseModel):
+        members: list[Member]
+
+    def family(ctx: RuleContext, f: Family) -> Criterion:
+        """Everyone"""
+        return ctx.all_of("Everyone", *(ctx.apply(outer, m) for m in f.members))
+
+    whole = declare("toy.family")(family)  # type: ignore[operator]
+    unverified, verified = VerificationStatus.UNVERIFIED, VerificationStatus.VERIFIED
+    ann = Member(person="ann", income=None, status=verified)
+    bob = Member(person="bob", income=Decimal(5), status=unverified)
+    cam = Member(person="cam", income=Decimal(5), status=verified)
+    evaluator = Evaluator(PARAMS, EvaluationDates(benefit_month=SEP), registry)
+    trace = evaluator.evaluate(whole, Family(members=[ann, bob, cam]))
+    needed, to_verify = facts_needed(trace), facts_to_verify(trace)
+    assert needed == [OpenFact("wages", "ann", uuid.UUID(int=1))]
+    assert to_verify == [OpenFact("wages", "bob", uuid.UUID(int=1))]
+    assert to_verify[0].to_dict() == {
+        "fact": "wages",
+        "person": "bob",
+        "fact_id": str(uuid.UUID(int=1)),
+    }
+    assert OpenFact("wages", None, None).to_dict()["fact_id"] is None
+    only_verifying = evaluator.evaluate(whole, Family(members=[bob, cam]))
+    assert only_verifying.outcome is V
+    assert (facts_needed(only_verifying), facts_to_verify(only_verifying)) == ([], to_verify)
+    settled = evaluator.evaluate(whole, Family(members=[cam]))
+    assert (facts_needed(settled), facts_to_verify(settled)) == ([], [])
 
 
 def test_the_trace_serializes_with_inputs_sources_and_citations(reg: RuleRegistry) -> None:

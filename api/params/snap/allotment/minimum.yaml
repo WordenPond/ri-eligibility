@@ -1,0 +1,22 @@
+description: >-
+  Minimum monthly SNAP benefit for an eligible household of one or two, except in an initial
+  month; 48 states and DC. By law it is 8% of the cost of the Thrifty Food Plan for one person,
+  rounded to the nearest dollar (7 U.S.C. 2017(a)). USDA publishes the amount each year. It is
+  not recomputed from the one-person maximum allotment, which is itself rounded down: 8% of $306
+  is $24.48, but the published FY2027 minimum is $25.
+unit: usd_per_month
+values:
+  - effective: 2025-10-01
+    value: 24
+    citation:
+      source: "USDA FNS, SNAP FY2026 Minimum Allotments, Table 1 (48 States and DC, household size 1-2)"
+      url: https://www.fna.usda.gov/sites/default/files/resource-files/snap-fy26MinimumAllotments.pdf
+    provenance: llm-draft
+    change_ref: "#117"
+  - effective: 2026-10-01
+    value: 25
+    citation:
+      source: "USDA FNA, SNAP FY2027 Minimum Allotments, Table 1 (48 States and DC, household size 1-2); 218-RICR-20-00-1 sections 1.5.1(A)(7)(b)(2), 1.15(A)(6)(a) (section 1.15.1(D)(4)(c) still says $24)"
+      url: https://www.fna.usda.gov/sites/default/files/resource-files/snap-fy27MinimumAllotments.pdf
+    provenance: llm-draft
+    change_ref: "#117"

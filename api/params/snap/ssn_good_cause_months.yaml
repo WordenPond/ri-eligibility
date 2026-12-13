@@ -1,0 +1,12 @@
+description: >-
+  The months someone can take part in, after the month of application, while they have good cause
+  for not having applied for a Social Security number yet.
+unit: months
+values:
+  - effective: 2026-10-25
+    value: 1
+    citation:
+      source: "218-RICR-20-00-1 section 1.4.12(C)(3) (version effective 10/25/2026); 7 CFR 273.6(d)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#113"

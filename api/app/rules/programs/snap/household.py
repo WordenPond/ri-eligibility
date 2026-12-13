@@ -5,6 +5,7 @@ together (273.1(a)), joined whatever they do by the mandatory combinations of 27
 spouses, a person under 22 and their parent, and a child under 18 and the adult with parental
 control. Boarders, foster individuals, roomers, live-in attendants, residents of the exempt
 institutions and elderly people unable to prepare meals are handled as 273.1(b)(2)-(7) say.
+Residents of any other institution are in nobody's household ((b)(7)(vi); RICR 1.2.8(A)).
 
 Ineligible people stay in the household for budgeting but not in its size (273.11(c)); how much
 of their income counts depends on why they are ineligible, and is recorded as each member's
@@ -44,6 +45,17 @@ class Arrangement(StrEnum):
     COMMERCIAL_BOARDING_HOUSE = "commercial_boarding_house"  # (b)(3)(i): not eligible
 
 
+# Who lives in the home on terms of their own, and so may be apart from the people there.
+APART = frozenset(
+    {
+        Arrangement.BOARDER,
+        Arrangement.FOSTER,
+        Arrangement.ROOMER,
+        Arrangement.LIVE_IN_ATTENDANT,
+    }
+)
+
+
 class Institution(StrEnum):
     NONE = "none"
     INSTITUTION = "institution"  # provides over half of three meals a day: not eligible
@@ -52,6 +64,7 @@ class Institution(StrEnum):
     DISABLED_GROUP_LIVING = "disabled_group_living"
     BATTERED_WOMEN_SHELTER = "battered_women_shelter"
     HOMELESS_SHELTER = "homeless_shelter"
+    EXEMPT_FACILITY = "exempt_facility"  # one of those, without saying which
 
 
 class Ineligibility(StrEnum):
@@ -64,6 +77,7 @@ class Ineligibility(StrEnum):
     INTENTIONAL_PROGRAM_VIOLATION = "intentional_program_violation"
     DRUG_FELONY = "drug_felony"
     FLEEING_FELON = "fleeing_felon"
+    FELONY_NOT_IN_COMPLIANCE = "felony_not_in_compliance"  # 273.11(s)
     NO_SSN = "no_ssn"
     ABAWD_TIME_LIMIT = "abawd_time_limit"
     CHILD_SUPPORT = "child_support"
@@ -78,6 +92,7 @@ ROLES: dict[Ineligibility, str] = {
     Ineligibility.INTENTIONAL_PROGRAM_VIOLATION: "excluded_full",
     Ineligibility.DRUG_FELONY: "excluded_full",
     Ineligibility.FLEEING_FELON: "excluded_full",
+    Ineligibility.FELONY_NOT_IN_COMPLIANCE: "excluded_full",
     Ineligibility.NO_SSN: "excluded_prorate",
     Ineligibility.ABAWD_TIME_LIMIT: "excluded_prorate",
     Ineligibility.CHILD_SUPPORT: "excluded_prorate",
@@ -91,12 +106,12 @@ class SnapPerson(BaseModel):
 
     id: Ref
     age: int | None = Field(default=None, ge=0, le=130)
-    arrangement: Arrangement = Arrangement.NONE
+    arrangement: Arrangement | None = Arrangement.NONE  # None: nobody has asked
     # Boarders and foster individuals: whether they pay a reasonable amount for board
     # (273.1(b)(3)(ii)(A), (B)), and whether the household asks to include them.
     pays_reasonable_board: bool | None = None
     included_at_household_request: bool = False
-    institution: Institution = Institution.NONE
+    institution: Institution | None = Institution.NONE  # None: nobody has asked
     ineligibility: Ineligibility | None = None
     # 273.1(b)(2): 60 or older and unable to purchase and prepare meals because of a permanent
     # disability; separate household status asked for.
@@ -172,55 +187,89 @@ class Ages:
     elderly_from: int  # 273.1(b)(2)
 
 
+Needed = tuple[str, str]  # (fact, the person it is about)
+
+
 def derive_snap_household(
     facts: SnapHouseholdFacts, ages: Ages, separate_limit: Callable[[int], Decimal]
-) -> tuple[set[str], set[str], list[str], list[str]]:
+) -> tuple[set[str], set[str], list[str], list[Needed]]:
     """(household, the people in the applicant's home who may not participate apart from the
     household providing their board, notes, facts needed). ``separate_limit(n)`` is 165% of the
     monthly poverty line for n people."""
     people = {p.id: p for p in facts.people}
-    home = next((set(g) for g in facts.living_together if facts.applicant in g), {facts.applicant})
+    listed = next((set(g) for g in facts.living_together if facts.applicant in g), set())
+    away = {p for p in listed if people[p].institution is Institution.INSTITUTION}
+    home = {facts.applicant} | listed - away
     joiner = _Joiner(sorted(home))
-    notes: list[str] = []
-    needed: list[str] = []
+    notes = [f"{p}: in no household, as a resident of an institution" for p in sorted(away)]
+    needed: list[Needed] = []
+    children: set[str] = set()  # they go wherever the adult they must be with goes
+    along: dict[str, set[str]] = {p: {p} for p in home}  # with each person, whom they bring
 
     def mandatory(a: str, b: str) -> None:
         if a in home and b in home:
             joiner.join(a, b)
+            along[a].add(b)
 
     # 273.1(b)(1): required combinations, whatever the meal arrangements.
     for rel in facts.relationships:
         child = people[rel.b]
         if rel.kind == "spouse":
             mandatory(rel.a, rel.b)
+            mandatory(rel.b, rel.a)
         elif rel.kind == "parent" or child.arrangement is not Arrangement.FOSTER:
             limit = ages.with_parent_under if rel.kind == "parent" else ages.parental_control_under
             if child.age is None and rel.a in home and rel.b in home:
-                needed.append(f"age of {rel.b}")
-            elif child.age is not None and child.age < limit:
+                needed.append(("age", rel.b))
+            elif child.age is not None and child.age < limit and rel.a in home and rel.b in home:
                 mandatory(rel.a, rel.b)
+                children.add(rel.b)
+                if rel.kind == "parental_control" and child.arrangement is None:
+                    needed.append(("arrangement", rel.b))  # a foster child would not be joined
+
+    def brought_by(p: str) -> set[str]:
+        """``p``, their spouse and their children, and whoever those bring in turn."""
+        found, left = set(), [p]
+        while left:
+            q = left.pop()
+            if q not in found:
+                found.add(q)
+                left.extend(along[q])
+        return found
+
+    def among_relatives(p: str) -> bool:
+        """Whether ``p`` must be in one household with someone who lives there on no terms of
+        their own: a parent, say. Nobody can board with, rent a room from or be the attendant
+        of such a relative (RICR 1.2.6(A)(1)(c); 273.1(b)(5), (6))."""
+        group = joiner.group(p)
+        on_terms = [brought_by(q) for q in group if people[q].arrangement in APART]
+        return not group <= set().union(*on_terms)
 
     def eats_apart(p: str) -> bool:
         person = people[p]
-        if person.arrangement in (Arrangement.ROOMER, Arrangement.LIVE_IN_ATTENDANT):
+        terms = person.arrangement
+        if terms in APART and among_relatives(p):
+            notes.append(f"{p}: lives with relatives, so not a boarder, roomer or attendant")
+            terms = Arrangement.NONE
+        if terms in (Arrangement.ROOMER, Arrangement.LIVE_IN_ATTENDANT):
             return True  # (b)(5), (b)(6): may be separate households
-        if person.institution not in (Institution.NONE, Institution.INSTITUTION):
+        if person.institution not in (None, Institution.NONE):
             return True  # (b)(7)(vi)(A)-(E): separate from the others they live with
-        if person.arrangement in (Arrangement.BOARDER, Arrangement.FOSTER):
+        if terms in (Arrangement.BOARDER, Arrangement.FOSTER):
             if person.included_at_household_request or person.pays_reasonable_board is False:
                 return False  # a member of the household providing the board
             if person.pays_reasonable_board is None:
-                needed.append(f"whether {p} pays a reasonable amount for board")
+                needed.append(("pays_reasonable_board", p))
             boarders.add(p)
             return True
         if person.separate_household_requested and person.unable_to_prepare_meals:
             if person.age is None:
-                needed.append(f"age of {p}")
+                needed.append(("age", p))
                 return False
             if person.age < ages.elderly_from:
                 return False
             if facts.others_gross_monthly_income is None:
-                needed.append("gross monthly income of the others in the home")
+                needed.append(("others_gross_monthly_income", p))
                 return False
             others = len(home - joiner.group(p))  # not the person, spouse or young children
             if others and facts.others_gross_monthly_income > separate_limit(others):
@@ -233,6 +282,7 @@ def derive_snap_household(
         return False
 
     boarders: set[str] = set()
+    required = {p: joiner.group(p) for p in home}
     # Those apart take their spouse and children with them ((b)(2), (b)(3)(ii), (b)(4)): the
     # people already joined to them by the required combinations.
     apart = {q for p in sorted(home) if eats_apart(p) for q in joiner.group(p)}
@@ -241,7 +291,18 @@ def derive_snap_household(
         members = [p for p in group if p in home and p not in apart]
         for a, b in pairwise(members):
             joiner.join(a, b)
-    return joiner.group(facts.applicant), boarded, notes, sorted(set(needed))
+    household = joiner.group(facts.applicant)
+    for p in household - {facts.applicant}:  # the rule asks where the applicant lives
+        if people[p].institution is None:
+            needed.append(("living_arrangement", p))
+    # Sharing meals with people one need not be with can mean boarding with them, or renting a
+    # room or working there as an attendant, and those are treated differently ((b)(3)-(6)).
+    # Who must be together is settled first: it can take an age nobody has given yet.
+    for group in facts.purchase_and_prepare_together if not needed else []:
+        for p in household.intersection(group) - children:
+            if people[p].arrangement is None and home.intersection(group) - required[p]:
+                needed.append(("arrangement", p))
+    return household, boarded, notes, sorted(set(needed))
 
 
 @rule(
@@ -266,8 +327,10 @@ def snap_household(ctx: RuleContext, facts: SnapHouseholdFacts) -> Criterion:
     cook food together, plus anyone who must be included whatever they do (a spouse, a parent
     of someone under 22, an adult with parental control of a child under 18). Boarders,
     roomers, live-in attendants, residents of shelters and similar places, and an elderly
-    person unable to prepare meals may be separate. People who cannot take part stay in the
-    household for counting income but not in its size.
+    person unable to prepare meals may be separate. Nobody can be a boarder, roomer or
+    attendant of a relative they must be in one household with. Someone who lives in an
+    institution that provides most of their meals is in nobody's household. People who cannot
+    take part stay in the household for counting income but not in its size.
     """
     raw = ctx.parameter("snap.household.ages")
     ages = Ages(
@@ -284,13 +347,13 @@ def snap_household(ctx: RuleContext, facts: SnapHouseholdFacts) -> Criterion:
 
     me = next(p for p in facts.people if p.id == facts.applicant)
     used = ctx.input("household_facts", facts.model_dump(mode="json"), facts.source)
+    boarding_house = me.arrangement is Arrangement.COMMERCIAL_BOARDING_HOUSE
+    place = me.institution.value if me.institution else None
+    living = ctx.input(f"living_arrangement[{me.id}]", place, facts.source)
     residence = ctx.derive(
         "eligible_residence",
-        lambda _: (
-            me.institution is not Institution.INSTITUTION
-            and me.arrangement is not Arrangement.COMMERCIAL_BOARDING_HOUSE
-        ),
-        used,
+        lambda _: not boarding_house and me.institution is not Institution.INSTITUTION,
+        used if boarding_house else living,
     )
     lives = ctx.is_true(
         residence, label="Not in an institution or boarding house", reason_fail=RESIDENCE
@@ -299,9 +362,8 @@ def snap_household(ctx: RuleContext, facts: SnapHouseholdFacts) -> Criterion:
         return ctx.all_of("SNAP household", lives)
     members, boarded, notes, needed = derive_snap_household(facts, ages, separate_limit)
     if needed:
-        missing = ctx.derive("facts_needed", lambda _: needed, used)
-        unknown = ctx.derive("snap_household_members", lambda _: None, used)
-        return ctx.all_of("SNAP household", lives, ctx.establish("Household", unknown, missing))
+        missing = [ctx.input(f"{fact}[{person}]", None, facts.source) for fact, person in needed]
+        return ctx.all_of("SNAP household", lives, ctx.establish("Household", *missing))
     independent = ctx.derive("not_a_boarder_alone", lambda _: facts.applicant not in boarded, used)
     board = ctx.is_true(independent, label="Not a boarder taking part alone", reason_fail=BOARDER)
     if facts.applicant in boarded:

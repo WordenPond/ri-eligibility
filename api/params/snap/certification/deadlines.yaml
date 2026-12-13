@@ -1,0 +1,14 @@
+description: >-
+  Deadlines during a SNAP certification period: the month of the period in which a simplified
+  reporter is sent the interim report form, the day of the report month by which it is due, and
+  the day of the last month by which a household applies again to keep its benefits without a
+  break.
+unit: count
+values:
+  - effective: 2026-10-25
+    value: {interim_form_month: 5, interim_report_by_day: 5, apply_again_by_day: 15}
+    citation:
+      source: "218-RICR-20-00-1 sections 1.7(A)(3)(c), 1.13.2(B)(2), (3) (version effective 10/25/2026); 7 CFR 273.14(c)(2)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#114"

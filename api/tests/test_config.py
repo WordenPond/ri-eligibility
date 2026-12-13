@@ -52,6 +52,21 @@ def test_bad_key_settings_fail_closed(
         Settings(_env_file=None)  # type: ignore[call-arg]
 
 
+# Whom a notice names. Production has to say it.
+CONTACTS = dict.fromkeys(
+    ("notice_office_phone", "notice_legal_aid_name", "notice_legal_aid_phone"),
+    "from the deployment",
+)
+
+
+def _production(monkeypatch: pytest.MonkeyPatch) -> None:
+    _valid_env(monkeypatch)
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("ALLOW_SYNTHETIC_IDENTIFIERS", "false")
+    for name, value in CONTACTS.items():
+        monkeypatch.setenv(name.upper(), value)
+
+
 @pytest.mark.parametrize("var", ["PII_KEYS", "PII_ACTIVE_KEY_ID", "BLIND_INDEX_KEY"])
 def test_key_settings_are_required(monkeypatch: pytest.MonkeyPatch, var: str) -> None:
     _valid_env(monkeypatch)
@@ -61,8 +76,7 @@ def test_key_settings_are_required(monkeypatch: pytest.MonkeyPatch, var: str) ->
 
 
 def test_production_refuses_synthetic_identifiers(monkeypatch: pytest.MonkeyPatch) -> None:
-    _valid_env(monkeypatch)
-    monkeypatch.setenv("ENVIRONMENT", "production")
+    _production(monkeypatch)
     monkeypatch.setenv("ALLOW_SYNTHETIC_IDENTIFIERS", "true")
     with pytest.raises(ValidationError, match="must be false in production"):
         Settings(_env_file=None)  # type: ignore[call-arg]
@@ -74,9 +88,7 @@ def test_production_refuses_synthetic_identifiers(monkeypatch: pytest.MonkeyPatc
 
 
 def test_production_api_must_not_connect_as_the_owner(monkeypatch: pytest.MonkeyPatch) -> None:
-    _valid_env(monkeypatch)
-    monkeypatch.setenv("ENVIRONMENT", "production")
-    monkeypatch.setenv("ALLOW_SYNTHETIC_IDENTIFIERS", "false")
+    _production(monkeypatch)
     monkeypatch.setenv("DATABASE_URL", "postgresql://rie_api:a@db:5432/rie")
     monkeypatch.delenv("MIGRATION_DATABASE_URL", raising=False)
     with pytest.raises(ValidationError, match="must not connect as the schema owner"):
@@ -88,6 +100,26 @@ def test_production_api_must_not_connect_as_the_owner(monkeypatch: pytest.Monkey
     s = Settings(_env_file=None)  # type: ignore[call-arg]
     assert s.owner_database_url.hosts()[0]["username"] == "rie"
     assert s.database_url.hosts()[0]["username"] == "rie_api"
+
+
+@pytest.mark.parametrize("name", CONTACTS)
+def test_production_has_to_say_whom_a_notice_names(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """Elsewhere a notice names an office and a legal aid that do not exist."""
+    var = name.upper()
+    _production(monkeypatch)
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert getattr(s, name) == "from the deployment"
+    monkeypatch.setenv(var, "")
+    with pytest.raises(ValidationError, match="at least 1 character"):
+        Settings(_env_file=None)  # type: ignore[call-arg]
+    monkeypatch.delenv(var)
+    with pytest.raises(ValidationError, match=f"{var}.* must be set in production"):
+        Settings(_env_file=None)  # type: ignore[call-arg]
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    made_up = getattr(Settings(_env_file=None), name)  # type: ignore[call-arg]
+    assert "fictional" in made_up or made_up.startswith("401-555-01")
 
 
 def test_owner_url_defaults_to_the_api_url_outside_production(

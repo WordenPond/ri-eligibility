@@ -1,0 +1,14 @@
+description: >-
+  How a vehicle counts that is not left out as one of the adults' vehicles. One whose sale would
+  bring no more than the significant return does not count. Otherwise the greater of two amounts
+  does: its fair market value over the first figure, whatever is owed on it, and its value less
+  what is owed on it.
+unit: usd
+values:
+  - effective: 2026-10-25
+    value: {fair_market_value_over: 4650, significant_return_over: 1500}
+    citation:
+      source: "218-RICR-20-00-1 section 1.5.5(D)(1)(d)(5), (H)(6), (M)(1), (M)(5) (version effective 10/25/2026); 7 CFR 273.8(e)(3)(i)(G), (e)(18), (f)(1)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#113"

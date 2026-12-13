@@ -39,6 +39,9 @@ class Permission(StrEnum):
     # require current disclosure-awareness training and a background check (PS-3, AT-2/3).
     FTI_READ = "fti:read"
     AUDIT_READ = "audit:read"
+    # Decide an application, and see a determination: everyone's facts and how they were used.
+    DETERMINATION_CREATE = "determination:create"
+    DETERMINATION_READ = "determination:read"
     # Re-run a stored determination and compare (appeals, quality control); returns no data.
     DETERMINATION_REPLAY = "determination:replay"
     POLICY_MANAGE = "policy:manage"  # rules and parameters, never people's data
@@ -51,6 +54,8 @@ _WORKER = frozenset(
         Permission.PERSON_WRITE,
         Permission.IDENTIFIER_REVEAL,
         Permission.FTI_READ,
+        Permission.DETERMINATION_CREATE,
+        Permission.DETERMINATION_READ,
         Permission.DETERMINATION_REPLAY,
     }
 )
@@ -60,7 +65,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.AUTHORIZED_REPRESENTATIVE: frozenset(
         {Permission.PROFILE_READ, Permission.OWN_RECORD_READ}
     ),
-    # Assisters help people apply; they never see decrypted identifiers.
+    # Assisters help people apply; they never see decrypted identifiers or determinations.
     Role.ASSISTER: frozenset(
         {Permission.PROFILE_READ, Permission.PERSON_READ, Permission.PERSON_WRITE}
     ),
