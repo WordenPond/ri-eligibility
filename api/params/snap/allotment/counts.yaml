@@ -1,13 +1,14 @@
 description: >-
-  Allotment counts: households up to this size get at least the minimum benefit (larger ones
-  entitled to nothing are denied); the standard month used to prorate the initial month; and
+  Allotment counts: households up to this size get at least the minimum benefit, and need not
+  meet the net income test when categorically eligible through a TANF-funded service (larger
+  ones entitled to nothing are denied); the standard month used to prorate the initial month; and
   the application day after which Rhode Island issues the initial and first full month together.
 unit: count
 values:
   - effective: 2026-10-25
     value: {minimum_benefit_up_to_size: 2, standard_month_days: 30, combine_after_day: 15}
     citation:
-      source: "7 CFR 273.10(a)(1)(ii), (e)(2)(ii)(C), (e)(2)(iii)(A); 218-RICR-20-00-1 section 1.15.1(A)(1), (C)(2), (D)(4) (version effective 10/25/2026)"
+      source: "7 CFR 273.10(a)(1)(ii), (e)(2)(ii)(C), (e)(2)(iii)(A); 218-RICR-20-00-1 sections 1.15(A)(6)(a), 1.15.1(A)(1), (C)(2), (D)(4) (version effective 10/25/2026)"
       url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
     provenance: llm-draft
     change_ref: "#34"

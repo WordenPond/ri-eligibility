@@ -1,0 +1,314 @@
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import {
+  CITIZENSHIP_STATUSES,
+  EXPENSE_TYPES,
+  FREQUENCIES,
+  INCOME_TYPES,
+  RELATIONSHIP_KINDS,
+  RESOURCE_TYPES,
+} from '../lib/snapApplications';
+import {
+  addRow,
+  fieldId,
+  fieldNames,
+  GROUPINGS,
+  groupsOf,
+  removeRow,
+  rowsOf,
+  updateRow,
+  type Grouping,
+  type GroupingName,
+  type Rows,
+  type RowSection,
+} from './draft';
+import { labelKey } from './errors';
+import { Button, SelectField, TextField, YesNoField } from './fields';
+import { groupSentence, personLabel, relationshipSentence } from './labels';
+import { useIntake } from './useIntake';
+
+interface StepProps {
+  focus: (id: string) => void;
+}
+
+/** Choices and field wiring shared by every row of a section. */
+function useSection<S extends RowSection>(section: S) {
+  const { t } = useTranslation();
+  const { draft, setDraft } = useIntake();
+  const people = draft.people.map((p) => ({ value: p.id, label: personLabel(draft, p.id, t) }));
+  const choices = (group: string, values: readonly string[]) =>
+    values.map((value) => ({ value, label: t(`intake.${group}.${value}`) }));
+  const field = (row: Rows[S], name: string & keyof Rows[S]) => ({
+    id: fieldId(section, row.id, name),
+    label: t(labelKey(draft, section, row.id, name)),
+    value: row[name] as string,
+    onChange: (value: string) =>
+      setDraft(updateRow(draft, section, row.id, { [name]: value } as Partial<Rows[S]>)),
+  });
+  return { t, draft, setDraft, people, choices, field };
+}
+
+/** The rows of one section, with add and remove. Focus follows the row added or removed. */
+function RowList<S extends RowSection>({
+  section,
+  focus,
+  children,
+}: StepProps & { section: S; children: (row: Rows[S]) => ReactNode }) {
+  const { t } = useTranslation();
+  const { draft, setDraft } = useIntake();
+  const rows = rowsOf(draft, section);
+  const key: string = section;
+  const addId = `${section}-add`;
+
+  function add() {
+    const [next, id] = addRow(draft, section);
+    setDraft(next);
+    focus(fieldId(section, id, fieldNames(section)[0] as string));
+  }
+  function remove(id: string) {
+    if (section === 'people') {
+      const name = personLabel(draft, id, t);
+      if (!window.confirm(t('intake.people.confirmRemove', { name }))) return;
+    }
+    setDraft(removeRow(draft, section, id));
+    focus(addId);
+  }
+
+  return (
+    <>
+      {section !== 'people' && rows.length === 0 && (
+        <p className="mb-4">{t(`intake.none.${key}`)}</p>
+      )}
+      {rows.map((row, i) => (
+        <fieldset key={row.id} className="mb-4 rounded border border-slate-400 p-4">
+          <legend className="px-1 text-lg font-semibold">
+            {t(`intake.rows.${key}`, { n: i + 1 })}
+          </legend>
+          {children(row)}
+          {(section !== 'people' || rows.length > 1) && (
+            <Button onClick={() => remove(row.id)}>
+              {t('intake.remove', { row: t(`intake.rows.${key}`, { n: i + 1 }) })}
+            </Button>
+          )}
+        </fieldset>
+      ))}
+      <div className="mb-6">
+        <Button id={addId} onClick={add}>
+          {t(`intake.add.${key}`)}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+export function PeopleStep({ focus }: StepProps) {
+  const { t, draft, setDraft, people, choices, field } = useSection('people');
+  return (
+    <>
+      <TextField
+        id="application_date"
+        type="date"
+        label={t('intake.fields.application_date')}
+        value={draft.application_date}
+        onChange={(application_date) => setDraft({ ...draft, application_date })}
+      />
+      <RowList section="people" focus={focus}>
+        {(p) => (
+          <>
+            <TextField {...field(p, 'given_name')} maxLength={100} />
+            <TextField {...field(p, 'family_name')} maxLength={100} />
+            <TextField {...field(p, 'birth_date')} type="date" />
+            <SelectField
+              {...field(p, 'citizenship_status')}
+              hint={t('intake.people.citizenshipHint')}
+              options={choices('citizenship', CITIZENSHIP_STATUSES)}
+            />
+            <YesNoField {...field(p, 'disabled')} hint={t('intake.people.disabledHint')} />
+          </>
+        )}
+      </RowList>
+      <SelectField
+        id="applicant"
+        label={t('intake.fields.applicant')}
+        value={draft.applicant}
+        onChange={(applicant) => setDraft({ ...draft, applicant })}
+        options={people}
+      />
+    </>
+  );
+}
+
+/** True when the dates of birth suggest that the two people were entered the wrong way round. */
+function looksReversed(people: Rows['people'][], { kind, a, b }: Rows['relationships']): boolean {
+  if (kind === 'spouse') return false;
+  const born = (ref: string) => people.find((p) => p.id === ref)?.birth_date;
+  const [first, second] = [born(a), born(b)];
+  return !!first && !!second && a !== b && first >= second;
+}
+
+export function RelationshipsStep({ focus }: StepProps) {
+  const { t, draft, setDraft, people, choices, field } = useSection('relationships');
+  if (draft.people.length === 1) return <p className="mb-4">{t('intake.onePerson')}</p>;
+  return (
+    <RowList section="relationships" focus={focus}>
+      {(r) => (
+        <>
+          <SelectField
+            {...field(r, 'kind')}
+            hint={t('intake.relationships.kindHint')}
+            options={choices('relationshipKinds', RELATIONSHIP_KINDS)}
+          />
+          {r.kind && (
+            <>
+              <SelectField {...field(r, 'a')} options={people} />
+              <SelectField {...field(r, 'b')} options={people} />
+            </>
+          )}
+          <div aria-live="polite">
+            {r.kind && r.a && r.b && r.a !== r.b && (
+              <p className="mb-4 rounded bg-slate-100 p-3">
+                {t('intake.relationships.youEntered')}{' '}
+                <strong>{relationshipSentence(draft, r, t)}</strong>
+              </p>
+            )}
+            {looksReversed(draft.people, r) && (
+              <p className="mb-2 rounded border border-amber-600 bg-amber-50 p-3">
+                {t('intake.relationships.reversed', {
+                  a: personLabel(draft, r.a, t),
+                  b: personLabel(draft, r.b, t),
+                })}
+              </p>
+            )}
+          </div>
+          {looksReversed(draft.people, r) && (
+            <div className="mb-4">
+              <Button
+                onClick={() => {
+                  setDraft(updateRow(draft, 'relationships', r.id, { a: r.b, b: r.a }));
+                  focus(fieldId('relationships', r.id, 'a'));
+                }}
+              >
+                {t('intake.relationships.swap')}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </RowList>
+  );
+}
+
+function GroupingQuestion({ name }: { name: GroupingName }) {
+  const { t } = useTranslation();
+  const { draft, setDraft } = useIntake();
+  const grouping = draft[name];
+  const set = (patch: Partial<Grouping>) =>
+    setDraft({ ...draft, [name]: { ...grouping, ...patch } });
+  const options = draft.people.map((_, i) => ({
+    value: String(i + 1),
+    label: t(`intake.grouping.${name}.group`, { n: i + 1 }),
+  }));
+  return (
+    <div className="mb-8">
+      <YesNoField
+        id={name}
+        label={t(`intake.grouping.${name}.question`)}
+        hint={t(`intake.grouping.${name}.hint`)}
+        value={grouping.everyone}
+        onChange={(everyone) => set({ everyone })}
+      />
+      {grouping.everyone === 'no' && (
+        <fieldset className="rounded border border-slate-400 p-4">
+          <legend className="px-1 font-semibold">{t(`intake.grouping.${name}.assign`)}</legend>
+          {draft.people.map((p) => (
+            <SelectField
+              key={p.id}
+              id={`${name}-${p.id}`}
+              label={personLabel(draft, p.id, t)}
+              value={grouping.groups[p.id] ?? ''}
+              onChange={(g) => set({ groups: { ...grouping.groups, [p.id]: g } })}
+              options={options}
+            />
+          ))}
+        </fieldset>
+      )}
+      <ul aria-live="polite" className="mt-2 list-disc pl-6">
+        {grouping.everyone &&
+          groupsOf(draft, name).map((g) => (
+            <li key={g.join()}>{groupSentence(draft, name, g, t)}</li>
+          ))}
+      </ul>
+    </div>
+  );
+}
+
+export function LivingStep() {
+  const { t } = useTranslation();
+  const { draft } = useIntake();
+  if (draft.people.length === 1) return <p className="mb-4">{t('intake.onePerson')}</p>;
+  return GROUPINGS.map((g) => <GroupingQuestion key={g} name={g} />);
+}
+
+export function IncomeStep({ focus }: StepProps) {
+  const { t, people, choices, field } = useSection('income');
+  return (
+    <RowList section="income" focus={focus}>
+      {(r) => (
+        <>
+          <SelectField {...field(r, 'person')} options={people} />
+          <SelectField {...field(r, 'type')} options={choices('incomeTypes', INCOME_TYPES)} />
+          <TextField
+            {...field(r, 'amount')}
+            hint={t('intake.income.amountHint')}
+            inputMode="decimal"
+          />
+          <SelectField {...field(r, 'frequency')} options={choices('frequencies', FREQUENCIES)} />
+        </>
+      )}
+    </RowList>
+  );
+}
+
+export function ExpensesStep({ focus }: StepProps) {
+  const { t, people, choices, field } = useSection('expenses');
+  return (
+    <RowList section="expenses" focus={focus}>
+      {(r) => (
+        <>
+          <SelectField {...field(r, 'type')} options={choices('expenseTypes', EXPENSE_TYPES)} />
+          <TextField
+            {...field(r, 'amount')}
+            hint={t('intake.expenses.amountHint')}
+            inputMode="decimal"
+          />
+          <SelectField {...field(r, 'frequency')} options={choices('frequencies', FREQUENCIES)} />
+          <SelectField {...field(r, 'paid_by')} options={people} />
+        </>
+      )}
+    </RowList>
+  );
+}
+
+export function ResourcesStep({ focus }: StepProps) {
+  const { t, people, choices, field } = useSection('resources');
+  return (
+    <RowList section="resources" focus={focus}>
+      {(r) => (
+        <>
+          <SelectField {...field(r, 'type')} options={choices('resourceTypes', RESOURCE_TYPES)} />
+          <TextField
+            {...field(r, 'value')}
+            hint={t('intake.resources.valueHint')}
+            inputMode="decimal"
+          />
+          <SelectField
+            {...field(r, 'owner')}
+            hint={t('intake.resources.ownerHint')}
+            options={people}
+          />
+        </>
+      )}
+    </RowList>
+  );
+}

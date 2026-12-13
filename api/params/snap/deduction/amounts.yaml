@@ -15,7 +15,7 @@ values:
       standard_utility_allowance: 874
       telephone_allowance: 28
     citation:
-      source: "218-RICR-20-00-1 section 1.5.7(A)(6)(a), (c), (e), (B), (C) (version effective 10/25/2026, filed for the FY2027 cost-of-living adjustment); 7 CFR 273.9(d)"
+      source: "218-RICR-20-00-1 section 1.5.7(A)(6)(a), (c), (e), (B), (C) (version effective 10/25/2026, filed for the FY2027 cost-of-living adjustment); 7 CFR 273.9(d); USDA FNA, SNAP FY2027 Maximum Allotments and Deductions, Tables 3 and 4 (shelter cap and homeless amount)"
       url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
     provenance: llm-draft
     change_ref: "#33"

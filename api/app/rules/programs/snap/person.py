@@ -261,7 +261,7 @@ class SnapStudentFacts(BaseModel):
     program=Program.SNAP,
     citation=Citation(
         source="7 CFR 273.5; 218-RICR-20-00-1 section 1.4.13",
-        url="https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-B/section-273.5",
+        url="https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.5",
     ),
     effective=date(2026, 10, 25),
     relevant_date=RelevantDate.BENEFIT_MONTH,

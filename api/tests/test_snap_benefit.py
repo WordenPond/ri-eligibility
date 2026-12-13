@@ -1,6 +1,5 @@
 """SNAP allotment (#34). Worked cases are in api/golden/snap/allotment.yaml."""
 
-import dataclasses
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -10,7 +9,6 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from app.golden import repository_parameters
-from app.params import ParameterSet
 from app.rules import EvaluationDates, Evaluator, Outcome, RuleError
 from app.rules.programs.snap.benefit import SnapBenefitFacts, prorated, snap_allotment
 
@@ -76,7 +74,7 @@ def test_the_minimum_benefit_does_not_apply_in_the_initial_month() -> None:
         initial=True,
         income=[{"person": "pat", "kind": "unemployment", "monthly_amount": 1240}],
     )
-    assert _value(trace, "monthly_allotment") == 24
+    assert _value(trace, "monthly_allotment") == 25
     assert _value(trace, "initial_month_allotment") == 0
     assert trace.outcome is Outcome.PASS
 
@@ -116,7 +114,7 @@ def test_a_two_person_household_gets_the_minimum() -> None:
         income=[{"person": "pat", "kind": "ssi", "monthly_amount": 3000}],
         categorical="all_assistance",
     )
-    assert _value(trace, "monthly_allotment") == 24
+    assert _value(trace, "monthly_allotment") == 25
     assert trace.outcome is Outcome.PASS
 
 
@@ -155,7 +153,7 @@ def test_more_income_never_raises_the_allotment(income: Decimal, more: Decimal, 
     assert high[0] <= low[0]
     assert high[1] <= low[1]
     assert (
-        low[1] <= low[0] or low[0] == 24
+        low[1] <= low[0] or low[0] == 25
     )  # prorated never exceeds the month (but for the minimum)
 
 
@@ -174,17 +172,7 @@ def test_a_provisional_pass_still_computes_the_allotment() -> None:
     assert _value(trace, "monthly_allotment") == 71
 
 
-def test_the_minimum_benefit_rounds_to_the_nearest_dollar() -> None:
-    values = [
-        dataclasses.replace(v, value={**v.value, "1": Decimal(307)})
-        if v.parameter_id == "snap.allotment.maximum" and v.start == date(2026, 10, 1)
-        else v
-        for v in PARAMS.values()
-    ]
-    facts = SnapBenefitFacts.model_validate(
-        {"financial": {"household": ONE, "countable_resources": 0}}
-    )
-    trace = Evaluator(
-        ParameterSet(values, allow_drafts=True), EvaluationDates(benefit_month=NOV)
-    ).evaluate(snap_allotment, facts)
-    assert _value(trace, "minimum_benefit") == 25  # 8% of 307 = 24.56
+@pytest.mark.parametrize(("on", "published"), [(date(2026, 9, 1), 24), (date(2026, 10, 1), 25)])
+def test_the_minimum_benefit_is_the_published_amount(on: date, published: int) -> None:
+    """USDA FY2026 and FY2027 Minimum Allotments, Table 1: not 8% of the rounded maximum."""
+    assert PARAMS.get("snap.allotment.minimum", on).number() == published

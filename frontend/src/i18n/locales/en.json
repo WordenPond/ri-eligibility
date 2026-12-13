@@ -51,5 +51,291 @@
     "system_maintenance": "System maintenance",
     "break_the_glass": "Emergency access (reason required)",
     "testing": "Testing"
+  },
+  "nav": {
+    "label": "Main",
+    "status": "System status",
+    "apply": "New SNAP application"
+  },
+  "intake": {
+    "title": "SNAP application",
+    "signedOut": "Sign in to enter a SNAP application. This page is for staff and assisters.",
+    "noPermission": "Your account cannot enter applications. Only staff and assisters who may record people's information can use this page.",
+    "unofficial": "This is an independent test project, not a State service. Entering an application here does not apply for benefits. Use made-up people only.",
+    "notSaved": "Nothing is saved until you submit. Closing or reloading this page, signing out, or 15 minutes without activity erases what you entered.",
+    "stepOf": "Step {{n}} of {{total}}: {{title}}",
+    "steps": {
+      "people": "People",
+      "relationships": "Relationships",
+      "living": "Living and eating together",
+      "income": "Income",
+      "expenses": "Expenses",
+      "resources": "Resources",
+      "review": "Review and submit"
+    },
+    "intro": {
+      "people": "Add the applicant and everyone who lives or eats with them, even if they are not asking for SNAP. Answer every question.",
+      "relationships": "Add each married couple, each parent and child, and each adult who has parental control of a child who is not their own. Leave out other relationships, such as brothers and sisters or roommates.",
+      "living": "Tell us who shares a home and who shares food.",
+      "income": "Add all money that anyone receives, one entry for each source. If no one has income, continue.",
+      "expenses": "Add what people pay for housing, utilities, care, child support and medical costs. If there are no expenses, continue.",
+      "resources": "Add what people own, such as cash, bank accounts and vehicles. If there is nothing to add, continue.",
+      "review": "Check the answers with the person before you submit."
+    },
+    "choose": "Choose one",
+    "yes": "Yes",
+    "no": "No",
+    "next": "Next",
+    "back": "Back",
+    "toReview": "Return to review",
+    "submit": "Submit application",
+    "submitting": "Submitting…",
+    "remove": "Remove {{row}}",
+    "onePerson": "There is only one person, so there is nothing to answer here.",
+    "rows": {
+      "people": "Person {{n}}",
+      "relationships": "Relationship {{n}}",
+      "income": "Income {{n}}",
+      "expenses": "Expense {{n}}",
+      "resources": "Resource {{n}}"
+    },
+    "add": {
+      "people": "Add another person",
+      "relationships": "Add a relationship",
+      "income": "Add income",
+      "expenses": "Add an expense",
+      "resources": "Add a resource"
+    },
+    "none": {
+      "relationships": "No relationships entered.",
+      "income": "No income entered.",
+      "expenses": "No expenses entered.",
+      "resources": "No resources entered."
+    },
+    "fields": {
+      "application_date": "Date of application",
+      "applicant": "Who is the applicant?",
+      "people": {
+        "given_name": "First name",
+        "family_name": "Last name",
+        "birth_date": "Date of birth",
+        "citizenship_status": "Citizenship or immigration status",
+        "disabled": "Does this person have a disability?"
+      },
+      "relationships": {
+        "kind": "What is the relationship?"
+      },
+      "income": {
+        "person": "Who receives it?",
+        "type": "Type of income",
+        "amount": "Amount each time, before taxes",
+        "frequency": "How often is it received?"
+      },
+      "expenses": {
+        "type": "Type of expense",
+        "amount": "Amount each time",
+        "frequency": "How often is it paid?",
+        "paid_by": "Who pays it?"
+      },
+      "resources": {
+        "type": "Type of resource",
+        "value": "Value today",
+        "owner": "Who owns it?"
+      }
+    },
+    "roles": {
+      "spouse": {
+        "a": "First spouse",
+        "b": "Second spouse"
+      },
+      "parent": {
+        "a": "Who is the parent?",
+        "b": "Who is the child?"
+      },
+      "parental_control": {
+        "a": "Who is the adult with parental control?",
+        "b": "Who is the child under that adult's control?"
+      }
+    },
+    "relationshipKinds": {
+      "spouse": "Married to each other",
+      "parent": "Parent and child",
+      "parental_control": "Adult with parental control of a child"
+    },
+    "sentence": {
+      "spouse": "{{a}} and {{b}} are married to each other.",
+      "parent": "{{a}} is the parent of {{b}}.",
+      "parental_control": "{{a}} has parental control of {{b}}."
+    },
+    "relationships": {
+      "kindHint": "“Parent and child” covers birth, adoptive and step-parents, and children of any age. “Parental control” is for a child who lives under the care of an adult who is not their parent.",
+      "youEntered": "You entered:",
+      "reversed": "Check the order: by their dates of birth, {{a}} is not older than {{b}}.",
+      "swap": "Swap these two people"
+    },
+    "people": {
+      "citizenshipHint": "Choose what the person tells you. If they do not want to say, do not guess: this form cannot record that yet, so stop here.",
+      "disabledHint": "Record what the person tells you.",
+      "confirmRemove": "Remove {{name}}, and every relationship, income, expense and resource entered for them? You will also answer again who lives and eats together."
+    },
+    "grouping": {
+      "living_together": {
+        "short": "Living together",
+        "question": "Do all these people live in the same home?",
+        "hint": "A person can be in only one home.",
+        "assign": "Which home does each person live in?",
+        "group": "Home {{n}}",
+        "together": "Live together: {{people}}",
+        "alone": "Lives apart from the others: {{people}}"
+      },
+      "purchase_and_prepare_together": {
+        "short": "Buying and preparing food together",
+        "question": "Do all these people usually buy food and prepare meals together?",
+        "hint": "Answer for what usually happens, even if people sometimes eat apart.",
+        "assign": "Which food group is each person in?",
+        "group": "Food group {{n}}",
+        "together": "Buy and prepare food together: {{people}}",
+        "alone": "Buys and prepares food separately: {{people}}"
+      }
+    },
+    "income": {
+      "amountHint": "For example, 1250.50. If the person is paid by the hour, enter the total for a usual pay period."
+    },
+    "expenses": {
+      "amountHint": "For example, 1250.50."
+    },
+    "resources": {
+      "valueHint": "What it is worth now, before subtracting anything owed on it. For example, 1250.50.",
+      "ownerHint": "If several people own it, enter it once and choose one of them. This form cannot record shared ownership yet."
+    },
+    "review": {
+      "change": "Change: {{section}}",
+      "applicationDate": "Date of application: {{date}}",
+      "applicant": "Applicant: {{name}}",
+      "person": "{{name}}: born {{date}}; {{status}}; {{disability}}",
+      "disabled": {
+        "yes": "has a disability",
+        "no": "no disability"
+      },
+      "income": "{{person}}: {{type}}, {{amount}} ({{frequency}})",
+      "expense": "{{type}}, {{amount}} ({{frequency}}), paid by {{person}}",
+      "resource": "{{type}}, {{value}}, owned by {{person}}",
+      "beforeSubmit": "Submitting records these answers as what the person reported. It does not decide whether anyone is eligible."
+    },
+    "errors": {
+      "title": "There is a problem. Fix these answers to continue.",
+      "required": "Answer this question.",
+      "date": "Enter a complete date.",
+      "futureDate": "Enter a date that is not in the future.",
+      "year": "Check the year.",
+      "amount": "Enter an amount in dollars, such as 1250.50. Use a period for cents.",
+      "samePerson": "Choose two different people.",
+      "duplicatePair": "These two people already have a relationship above.",
+      "sameGroup": "Everyone is in the same group. Answer Yes, or change a group below.",
+      "server": "The system did not accept this answer."
+    },
+    "failure": {
+      "signedOut": "Your sign-in expired, so the application was not recorded. Signing in again erases what you entered here.",
+      "forbidden": "Your account is not allowed to submit this application. It was not recorded.",
+      "rejected": "The application was not recorded because some answers were not accepted.",
+      "unknown": "We could not confirm that the application was recorded. Submitting again could record it twice, so check with your supervisor or support first. Your answers are still here."
+    },
+    "submitted": {
+      "title": "Application recorded",
+      "number": "Application number:",
+      "next": "Write down this number: it is not shown again. No eligibility decision has been made, and nothing was sent to the State.",
+      "another": "Enter another application"
+    },
+    "citizenship": {
+      "us_citizen": "U.S. citizen",
+      "us_national": "U.S. national",
+      "lawful_permanent_resident": "Lawful permanent resident (green card)",
+      "refugee": "Refugee",
+      "asylee": "Asylum granted",
+      "withholding_of_removal": "Deportation or removal withheld",
+      "cuban_haitian_entrant": "Cuban or Haitian entrant",
+      "cofa_migrant": "Citizen of Micronesia, the Marshall Islands or Palau (COFA)",
+      "parolee": "Paroled into the U.S.",
+      "conditional_entrant": "Conditional entrant",
+      "battered_noncitizen": "Battered noncitizen (abused spouse, child or parent)",
+      "trafficking_victim": "Victim of trafficking",
+      "amerasian": "Amerasian immigrant",
+      "special_immigrant_visa": "Special immigrant visa (Iraqi or Afghan)",
+      "american_indian_born_abroad": "American Indian born outside the U.S.",
+      "temporary_protected_status": "Temporary Protected Status (TPS)",
+      "deferred_action": "Deferred action",
+      "nonimmigrant": "Temporary visa (nonimmigrant)",
+      "other_lawfully_present": "Other lawful presence",
+      "undocumented": "No immigration status"
+    },
+    "frequencies": {
+      "daily": "Every day",
+      "weekly": "Every week",
+      "biweekly": "Every two weeks",
+      "semimonthly": "Twice a month",
+      "monthly": "Every month",
+      "quarterly": "Every three months",
+      "semiannually": "Every six months",
+      "annually": "Every year",
+      "one_time": "One time only"
+    },
+    "incomeTypes": {
+      "wages": "Wages or salary",
+      "tips": "Tips",
+      "self_employment": "Self-employment",
+      "social_security": "Social Security (retirement, survivors or disability)",
+      "ssi": "Supplemental Security Income (SSI)",
+      "unemployment": "Unemployment benefits",
+      "workers_compensation": "Workers' compensation",
+      "pension": "Pension",
+      "retirement_distribution": "Withdrawal from a retirement account",
+      "veterans_benefits": "Veterans benefits",
+      "child_support_received": "Child support received",
+      "alimony_received": "Alimony received",
+      "interest": "Interest",
+      "dividends": "Dividends",
+      "capital_gains": "Capital gains",
+      "rental": "Rental income",
+      "tanf": "Cash assistance (TANF, RI Works)",
+      "in_kind": "Goods or services instead of money",
+      "lump_sum": "Lump sum",
+      "other": "Other income"
+    },
+    "expenseTypes": {
+      "rent": "Rent",
+      "mortgage": "Mortgage",
+      "property_tax": "Property tax",
+      "homeowners_insurance": "Homeowners insurance",
+      "condo_fees": "Condo fees",
+      "heating_cooling": "Heating or cooling",
+      "electric": "Electricity",
+      "water_sewer": "Water and sewer",
+      "telephone": "Telephone",
+      "other_utility": "Other utility",
+      "dependent_care": "Care for a child or other dependent",
+      "child_support_paid": "Child support paid",
+      "medical": "Medical costs",
+      "health_insurance_premium": "Health insurance premium",
+      "alimony_paid": "Alimony paid",
+      "student_loan_interest": "Student loan interest",
+      "other": "Other expense"
+    },
+    "resourceTypes": {
+      "cash": "Cash",
+      "checking": "Checking account",
+      "savings": "Savings account",
+      "certificate_of_deposit": "Certificate of deposit",
+      "stocks_bonds": "Stocks or bonds",
+      "retirement_account": "Retirement account",
+      "home": "Home they live in",
+      "other_real_property": "Other land or buildings",
+      "vehicle": "Vehicle",
+      "life_insurance": "Life insurance",
+      "burial_fund": "Burial fund",
+      "burial_space": "Burial space",
+      "annuity": "Annuity",
+      "trust": "Trust",
+      "other": "Other resource"
+    }
   }
 }
