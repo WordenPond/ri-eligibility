@@ -15,7 +15,8 @@ Code: `frontend/src/intake/` (draft, checks, steps), `frontend/src/lib/snapAppli
 3. **Living and eating together**: everyone, or separate homes and food groups. Adding or removing
    a person asks these again.
 4. **Income**, 5. **Expenses**, 6. **Resources**: one entry per source, or none.
-7. **Review and submit**.
+7. **Review and submit**. Afterwards the form shows the number of the application and, to those who
+   can decide it, a link to the [decision](snap-result-view.md).
 
 ## Entered data stays in memory
 

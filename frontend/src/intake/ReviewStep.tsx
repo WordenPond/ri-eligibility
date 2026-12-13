@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { longDate, money } from '../lib/format';
 import { GROUPINGS, groupsOf, parseMoney, type Step } from './draft';
 import { groupSentence, personLabel, relationshipSentence } from './labels';
 import { useIntake } from './useIntake';
@@ -9,12 +10,8 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
   const { t, i18n } = useTranslation();
   const { draft } = useIntake();
   const name = (ref: string) => personLabel(draft, ref, t);
-  const money = (text: string) =>
-    `$${(parseMoney(text) as string).replace(/\B(?=(\d{3})+(\.|$))/g, ',')}`;
-  const date = (iso: string) =>
-    new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long', timeZone: 'UTC' }).format(
-      new Date(iso),
-    );
+  const amount = (text: string) => money(parseMoney(text) as string);
+  const date = (iso: string) => longDate(iso, i18n.language);
 
   const section = (step: Step, body: ReactNode) => (
     <section aria-labelledby={`review-${step}`} className="mb-6 border-t border-slate-300 pt-4">
@@ -88,7 +85,7 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
             text: t('intake.review.income', {
               person: name(r.person),
               type: t(`intake.incomeTypes.${r.type}`),
-              amount: money(r.amount),
+              amount: amount(r.amount),
               frequency: t(`intake.frequencies.${r.frequency}`),
             }),
           })),
@@ -103,7 +100,7 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
             text: t('intake.review.expense', {
               person: name(r.paid_by),
               type: t(`intake.expenseTypes.${r.type}`),
-              amount: money(r.amount),
+              amount: amount(r.amount),
               frequency: t(`intake.frequencies.${r.frequency}`),
             }),
           })),
@@ -118,7 +115,7 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
             text: t('intake.review.resource', {
               person: name(r.owner),
               type: t(`intake.resourceTypes.${r.type}`),
-              value: money(r.value),
+              value: amount(r.value),
             }),
           })),
           t('intake.none.resources'),

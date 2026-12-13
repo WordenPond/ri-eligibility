@@ -64,6 +64,16 @@ describe('App shell', () => {
     expect(document.documentElement.lang).toBe('es');
   });
 
+  it('names the browser tab after the page, and leaves the focus alone at first', async () => {
+    mockFetch(true);
+    renderWithProviders(<AppRoutes />);
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Online'));
+    expect(document.title).toBe('System status | RI Eligibility (open source)');
+    expect(document.body).toHaveFocus();
+    await userEvent.selectOptions(screen.getByLabelText('Language'), 'es');
+    expect(document.title).toMatch(/^Estado del sistema \| /);
+  });
+
   it('provides a skip link whose target is the main landmark', async () => {
     mockFetch(true);
     renderWithProviders(<AppRoutes />);

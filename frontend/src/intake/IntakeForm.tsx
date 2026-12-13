@@ -1,9 +1,9 @@
 import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Button } from '../components/Button';
 import { STEPS, type Step } from './draft';
 import { validateAll, validateStep, type FieldError } from './errors';
-import { Button } from './fields';
 import { ReviewStep } from './ReviewStep';
 import {
   ExpensesStep,

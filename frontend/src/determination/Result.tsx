@@ -1,0 +1,263 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+
+import type { Determination, OpenFact, Outcome } from '../lib/determinations';
+import { longDate, moment, money, monthOf } from '../lib/format';
+import type { SnapApplication } from '../lib/snapApplications';
+import { detailOf, onRecord, parseName, stepWithReason } from './explain';
+import { Explanation } from './Explanation';
+import { useWords, type Words } from './useWords';
+
+const LOOK: Record<Outcome, string> = {
+  pass: 'border-green-800 bg-green-50',
+  fail: 'border-red-800 bg-red-50',
+  unknown: 'border-amber-700 bg-amber-50',
+  pending_verification: 'border-amber-700 bg-amber-50',
+};
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mb-6">
+      <h2 className="mb-2 text-xl font-bold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** Names and values, without those that are not known. */
+function Table({ rows }: { rows: [label: string, value: string | false | undefined][] }) {
+  return (
+    <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[auto_1fr]">
+      {rows.map(
+        ([label, value]) =>
+          value && (
+            <div key={label} className="contents">
+              <dt className="font-semibold">{label}</dt>
+              <dd className="mb-2 sm:mb-0">{value}</dd>
+            </div>
+          ),
+      )}
+    </dl>
+  );
+}
+
+function OpenFacts({
+  facts,
+  determination,
+  words,
+}: {
+  facts: OpenFact[];
+  determination: Determination;
+  words: Words;
+}) {
+  const { t } = words;
+  const about = [...new Set(facts.map((f) => f.person))];
+  return (
+    <ul>
+      {about.map((person) => (
+        <li key={person} className="mb-2">
+          <strong>{person ? words.person(person) : t('result.wholeHousehold')}</strong>
+          <ul className="list-disc pl-6">
+            {facts
+              .filter((f) => f.person === person)
+              .map((f) => {
+                const known = onRecord(determination.trace, f);
+                return (
+                  <li key={`${f.fact} ${f.fact_id}`}>
+                    {words.fact(f.fact)}
+                    {known && ` (${words.value(known.value, parseName(known.name).name)})`}
+                  </li>
+                );
+              })}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Result({
+  determination,
+  application,
+}: {
+  determination: Determination;
+  application: SnapApplication;
+}) {
+  const people = application.people.map((p) => ({ ...p, id: p.person_id }));
+  const words = useWords(people);
+  const { t, language } = words;
+  const { outcome, values: v, dates, trace } = determination;
+  const approved = outcome === 'pass';
+  const monthly = v.monthly_allotment;
+  const without = v.monthly_allotment_without_unverified;
+  const ifVerified = v.monthly_allotment_if_verified;
+  // With both, `monthly` leaves out what isn't verified. With one, it counts all that was reported.
+  const provisional = monthly && ifVerified ? 'leftOutText' : 'provisionalText';
+  const date = (iso: string) => longDate(iso, language);
+  const dollars = (amount?: string | null) => (amount ? money(amount) : undefined);
+  const roles = v.member_roles;
+  const role = (id: string) =>
+    !approved && roles?.[id] === 'member' ? 'counted' : (roles?.[id] ?? 'apart');
+
+  const reason = (code: string) => {
+    const step = stepWithReason(trace, code);
+    const detail = step && detailOf(step);
+    return (
+      <>
+        {t(`explain.reasons.${code}`)}
+        {detail && ` (${words.detail(detail)})`} <span className="text-sm">[{code}]</span>
+      </>
+    );
+  };
+
+  return (
+    <>
+      <div className={`mb-6 border-l-8 p-4 ${LOOK[outcome]}`}>
+        <h2 className="text-xl font-bold">{t(`result.outcome.${outcome}.title`)}</h2>
+        <p>{t(`result.outcome.${outcome}.text`)}</p>
+      </div>
+
+      {determination.reason_codes.length > 0 && (
+        <Section title={t('result.why')}>
+          <ul className="list-disc pl-6">
+            {determination.reason_codes.map((code) => (
+              <li key={code}>{reason(code)}</li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {determination.facts_needed.length > 0 && (
+        <Section title={t('result.needed.title')}>
+          <p className="mb-2">
+            {t(`result.needed.${outcome === 'unknown' ? 'text' : 'expeditedOnly'}`)}
+          </p>
+          <OpenFacts
+            facts={determination.facts_needed}
+            determination={determination}
+            words={words}
+          />
+        </Section>
+      )}
+
+      {determination.facts_to_verify.length > 0 && (
+        <Section title={t(`result.verify.${approved ? 'leftOut' : 'title'}`)}>
+          <OpenFacts
+            facts={determination.facts_to_verify}
+            determination={determination}
+            words={words}
+          />
+        </Section>
+      )}
+
+      {(monthly ?? ifVerified ?? without) && (
+        <Section title={t(`result.benefits.${approved ? 'title' : 'provisional'}`)}>
+          {!approved && (monthly ?? ifVerified) && (
+            <p className="mb-2">{t(`result.benefits.${provisional}`)}</p>
+          )}
+          <Table
+            rows={[
+              [t('result.benefits.monthly'), dollars(monthly ?? ifVerified)],
+              [t('result.benefits.without'), dollars(without)],
+              [t('result.benefits.ifVerified'), !!monthly && dollars(ifVerified)],
+              [
+                t('result.benefits.first', { month: monthOf(dates.benefit_month, language) }),
+                v.issued_with_next_month
+                  ? t('result.benefits.withNext', { amount: dollars(v.initial_month_allotment) })
+                  : dollars(v.initial_month_allotment),
+              ],
+              [
+                t('result.benefits.period'),
+                v.certification_start &&
+                  v.certification_end &&
+                  t('explain.period', {
+                    from: date(v.certification_start),
+                    to: date(v.certification_end),
+                  }),
+              ],
+              [
+                t('result.benefits.interim'),
+                !!v.interim_report_month && monthOf(v.interim_report_month, language),
+              ],
+              [t('result.benefits.reportOver'), dollars(v.report_income_over)],
+            ]}
+          />
+        </Section>
+      )}
+
+      {outcome === 'pending_verification' && !monthly && !ifVerified && (
+        <Section title={t('result.benefits.provisional')}>
+          <p>{t('result.benefits.none')}</p>
+        </Section>
+      )}
+
+      {roles && (
+        <Section title={t('result.people')}>
+          <ul className="list-disc pl-6">
+            {people.map(({ id }) => (
+              <li key={id} className="mb-1">
+                <strong>{words.person(id)}</strong>: {t(`result.roles.${role(id)}`)}
+                {v.members_until?.[id] &&
+                  ` ${t('result.until', { date: date(v.members_until[id]) })}`}
+                {v.ineligible_members?.[id] && (
+                  <ul className="list-disc pl-6">
+                    {v.ineligible_members[id].map((code) => (
+                      <li key={code}>{reason(code)}</li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      <Section title={t('result.about.title')}>
+        <Table
+          rows={[
+            [
+              t('result.about.expedited'),
+              v.expedited !== undefined &&
+                (v.benefits_due_by
+                  ? t('result.about.dueBy', { date: date(v.benefits_due_by) })
+                  : words.value(v.expedited, '')),
+            ],
+            [t('explain.names.gross_income'), dollars(v.gross_income)],
+            [t('explain.names.net_income'), dollars(v.net_income)],
+            [t('result.about.applied'), date(dates.application_date)],
+            [t('result.about.decided'), moment(determination.created_at, language)],
+            [t('result.about.number'), determination.determination_id],
+          ]}
+        />
+      </Section>
+
+      {outcome !== 'fail' && (
+        <Section title={t('result.notChecked.title')}>
+          <p>{t('result.notChecked.text')}</p>
+        </Section>
+      )}
+
+      <Section title={t('result.next.title')}>
+        <ul className="list-disc pl-6">
+          {(outcome === 'pass' || outcome === 'fail') && (
+            <li>
+              <Link
+                to={`/determinations/${determination.determination_id}/notice`}
+                className="underline"
+              >
+                {t('result.next.notice')}
+              </Link>
+            </li>
+          )}
+          <li>
+            <Link to={`/snap/applications/${determination.application_id}`} className="underline">
+              {t('result.next.again')}
+            </Link>
+          </li>
+        </ul>
+      </Section>
+
+      <Explanation trace={trace} words={words} />
+    </>
+  );
+}

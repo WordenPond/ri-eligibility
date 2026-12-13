@@ -73,12 +73,12 @@ describe('apiPost', () => {
     });
   });
 
-  it('keeps where and why of a 422, but not the submitted value it echoes', async () => {
+  it('keeps what, where and why of a 422, but not the submitted value it echoes', async () => {
     const issue = { loc: ['body', 'a'], msg: 'Not a number', type: 'x', input: 'private' };
     stubFetch({ ok: false, status: 422, body: { detail: [issue] } });
     const err = (await apiPost('/x', {}, 'tok').catch((e: unknown) => e)) as ApiError;
     expect(err.message).toBe('POST /x failed with 422');
-    expect(err.issues).toEqual([{ loc: ['body', 'a'], msg: 'Not a number' }]);
+    expect(err.issues).toEqual([{ type: 'x', loc: ['body', 'a'], msg: 'Not a number' }]);
     expect(JSON.stringify(err)).not.toContain('private');
   });
 

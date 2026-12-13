@@ -1,0 +1,337 @@
+import { act, cleanup, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import i18n from '../i18n';
+import type { Determination } from '../lib/determinations';
+import {
+  ANA,
+  APPLICATION,
+  APPROVED,
+  DECISION_ID,
+  DENIED,
+  LEFT_OUT,
+  PENDING,
+  UNKNOWN,
+} from '../test/decisions';
+import { fakeManager } from '../test/fakeAuth';
+import { APPLICATION_ID, ASSISTER, renderApp, respond, stubApi, WORKER } from '../test/intake';
+import { axeViolations } from '../test/render';
+import { silentConsole } from '../test/silentConsole';
+
+const PATH = `/determinations/${DECISION_ID}`;
+
+silentConsole();
+
+afterEach(async () => {
+  cleanup();
+  vi.unstubAllGlobals();
+  await i18n.changeLanguage('en');
+});
+
+const stub = (determination: Determination) =>
+  stubApi({
+    permissions: WORKER,
+    get: {
+      [`/v1${PATH}`]: () => respond(200, determination),
+      [`/v1/snap/applications/${APPLICATION_ID}`]: () => respond(200, APPLICATION),
+    },
+  });
+
+async function show(determination: Determination) {
+  stub(determination);
+  const rendered = renderApp(PATH);
+  await screen.findByRole('heading', { level: 2, name: /^(How it was decided|Cómo se decidió)$/ });
+  return rendered;
+}
+
+/** The text of the part of the page under this heading. */
+const under = (name: string) =>
+  screen.getByRole('heading', { level: 2, name }).parentElement as HTMLElement;
+const step = (name: string | RegExp) =>
+  screen.getByText(name, { selector: 'summary, summary *' }).closest('details') as HTMLElement;
+
+describe('the result', () => {
+  it('shows an approval with its benefits and dates', async () => {
+    const { container } = await show(APPROVED);
+    expect(under('Eligible')).toHaveTextContent('can get SNAP under the rules checked here');
+    const benefits = under('Benefits');
+    for (const text of [
+      'Each month$668',
+      'For November 2026$601',
+      'Certification periodNovember 1, 2026 to October 31, 2027',
+      'Month of the Interim ReportApril 2027',
+      'Has to report monthly income over$3,575',
+    ])
+      expect(benefits).toHaveTextContent(text);
+    expect(benefits).not.toHaveTextContent('These amounts and dates');
+    expect(under('People on the application')).toHaveTextContent('Ana Prueba: takes part.');
+    const about = under('About this decision');
+    expect(about).toHaveTextContent('Expedited serviceNo');
+    expect(about).toHaveTextContent('Net monthly income, after deductions$1,182.50');
+    expect(about).toHaveTextContent('Date of applicationNovember 4, 2026');
+    expect(about).toHaveTextContent(/Decided onDecember 13, 2026\b.* 10:18\sAM/);
+    expect(about).toHaveTextContent(DECISION_ID);
+    expect(under('What these rules do not check')).toHaveTextContent('State residency, identity');
+    for (const absent of ['Why', 'What is missing', 'What has to be verified'])
+      expect(screen.queryByRole('heading', { name: absent })).not.toBeInTheDocument();
+    expect(screen.queryByText(/thick line/)).not.toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('shows a denial with its reasons, and nobody as taking part', async () => {
+    const { container } = await show(DENIED);
+    expect(under('Not eligible')).toHaveTextContent('The household cannot get SNAP now.');
+    expect(under('Why')).toHaveTextContent(
+      'Monthly income before deductions is over the limit ($9,000 > $2,345) [SNAP-GROSS-OVER]',
+    );
+    const people = under('People on the application');
+    expect(people).toHaveTextContent('Ana Prueba: counted as a member of the household.');
+    expect(people).toHaveTextContent(
+      /Luis Prueba: cannot take part\. All of .* count\.Disqualified for an intentional program/,
+    );
+    expect(people).not.toHaveTextContent('takes part');
+    expect(screen.queryByRole('heading', { name: /Benefits/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/State residency/)).not.toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('lists the answers that are missing, by person, and offers no notice', async () => {
+    const { container } = await show(UNKNOWN);
+    const missing = under('What is missing');
+    expect(missing).toHaveTextContent('Nobody has answered these questions.');
+    const [ana, household] = missing.querySelectorAll(':scope > ul > li');
+    expect(ana).toHaveTextContent(/^Ana PruebaA check of the .* recordsA Social Security number/);
+    expect(household).toHaveTextContent(/^The householdWhether anyone does migrant/);
+    expect(screen.queryByRole('heading', { name: 'People on the application' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Read the notice to the household' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Decide this application again' })).toHaveAttribute(
+      'href',
+      `/snap/applications/${APPLICATION_ID}`,
+    );
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('shows provisional benefits as what they are, with what has to be verified', async () => {
+    const { container } = await show(PENDING);
+    expect(under('Not decided: proof is missing')).toHaveTextContent('Nobody is eligible yet.');
+    expect(under('What has to be verified')).toHaveTextContent(
+      'Ana PruebaA bill (Child support paid; $150; Every month)',
+    );
+    const benefits = under('Benefits, not final');
+    expect(benefits).toHaveTextContent('count everything that was reported, as if it was verified');
+    expect(benefits).toHaveTextContent('Each month$713');
+    expect(benefits).toHaveTextContent('Each month, without what is not verified$668');
+    expect(under('People on the application')).toHaveTextContent('Ana Prueba: counted as a member');
+    expect(screen.queryByRole('link', { name: 'Read the notice to the household' })).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('says what an approval left out, and until when someone can take part', async () => {
+    await show(LEFT_OUT);
+    expect(under('Left out, because it is not verified')).toHaveTextContent('Child support paid');
+    const benefits = under('Benefits');
+    expect(benefits).toHaveTextContent('Each month, if what was left out is verified$713');
+    expect(benefits).not.toHaveTextContent('These amounts and dates');
+    expect(benefits).toHaveTextContent('$601, paid together with the next month');
+    expect(screen.getByText(/Only until December 31, 2026/)).toBeInTheDocument();
+    expect(screen.getByText('Yes, with benefits available by November 11, 2026')).toBeVisible();
+    // Missing answers of an approval are only about expedited service.
+    expect(under('What is missing')).toHaveTextContent('The decision does not depend on these');
+  });
+
+  it('says who is not in the household, and who takes part only through their income', async () => {
+    const roles = { [ANA]: 'excluded_prorate' } as const;
+    await show({ ...APPROVED, values: { ...APPROVED.values, member_roles: roles } });
+    const people = under('People on the application');
+    expect(people).toHaveTextContent('Ana Prueba: cannot take part. Part of their income');
+    expect(people).toHaveTextContent('Luis Prueba: not in this SNAP household.');
+  });
+
+  // Which amounts there are depends on what is open, and on whether unverified facts were left out.
+  const ALL = 'These amounts and dates count everything that was reported, as if it was verified.';
+  const LESS =
+    'These amounts and dates leave out the bills, disabilities and people that are not verified. ' +
+    'They count the rest, such as income, as if it was verified.';
+  it.each<[string, Determination, Determination['values'], string]>([
+    [
+      'an answer is missing, and facts were left out',
+      UNKNOWN,
+      { monthly_allotment_if_verified: '713' },
+      `${ALL}Each month$713`,
+    ],
+    [
+      'an answer is missing that only the unverified facts need',
+      UNKNOWN,
+      { monthly_allotment_without_unverified: '668' },
+      'Each month, without what is not verified$668',
+    ],
+    [
+      'facts were left out, and income still has to be verified',
+      PENDING,
+      { monthly_allotment: '668', monthly_allotment_if_verified: '713' },
+      `${LESS}Each month$668Each month, if what was left out is verified$713`,
+    ],
+    [
+      'facts were left out, and the household would get nothing without them',
+      PENDING,
+      { monthly_allotment_if_verified: '713' },
+      `${ALL}Each month$713`,
+    ],
+    [
+      'the household would get nothing, even with all of it verified',
+      PENDING,
+      {},
+      'If everything is verified as it was reported, the household gets no benefits.',
+    ],
+  ])('says what the amounts count when %s', async (_, determination, values, shown) => {
+    await show({ ...determination, values });
+    const section = under('Benefits, not final');
+    expect(section.textContent).toBe(`Benefits, not final${shown}`);
+  });
+
+  it('is fully in Spanish when Spanish is chosen', async () => {
+    await i18n.changeLanguage('es');
+    const { container } = await show(DENIED);
+    expect(under('No cumple los requisitos')).toHaveTextContent('no puede recibir SNAP por ahora');
+    expect(under('Por qué')).toHaveTextContent(
+      'El ingreso mensual antes de las deducciones pasa del límite ($9,000 > $2,345)',
+    );
+    expect(under('Sobre esta decisión')).toHaveTextContent('4 de noviembre de 2026');
+    expect(step(/Límites de ingreso y recursos/)).toHaveTextContent('Límite de ingreso bruto');
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe('the explanation', () => {
+  it('opens the way to what decided, with the law and the figures', async () => {
+    await show(DENIED);
+    const tests = step('Income and resource limits');
+    expect(tests).toHaveAttribute('open');
+    const law = within(tests).getByRole('link', { name: '7 CFR 273.10' });
+    expect(law).toHaveAttribute('href', 'https://example.org/law');
+    expect(law).toHaveAttribute('target', '_blank');
+    // A table of figures has no single amount to show; figures without words of ours stay English.
+    const figures = within(tests).getByText('Policy figures used (3)').closest('details');
+    expect(figures).not.toHaveAttribute('open');
+    const [table, amount, unknown] = figures?.querySelectorAll('li') ?? [];
+    expect(table).toHaveTextContent(
+      /^Gross income limit, 130% of poverty \(in effect from October 1, 2026\)\. A table/,
+    );
+    expect(amount).toHaveTextContent(/^Lowest monthly benefit: \$24 \(in effect/);
+    expect(
+      within(unknown as HTMLElement).getByText('A figure described in English'),
+    ).toHaveAttribute('lang');
+    const decided = screen.getByText(/^Gross income at or below 130%/).closest('li');
+    expect(decided).toHaveTextContent(
+      '✗ Not met: Gross income at or below 130% of poverty ($9,000 > $2,345). This decided the result',
+    );
+    expect(decided).toHaveTextContent('Reason code: SNAP-GROSS-OVER');
+    expect(screen.getByText(/Resources within the limit/)).toHaveTextContent(
+      '✓ Met: Resources within the limit ($812.40 < $3,000)',
+    );
+  });
+
+  it('names people once, and says what holds up the decision', async () => {
+    await show(UNKNOWN);
+    const ana = step(/Ana Prueba: Can take part in SNAP/);
+    expect(ana).toHaveAttribute('open');
+    expect(step('Student rule')).not.toHaveAttribute('open');
+    expect(step('Student rule')).toHaveTextContent(/^= Worked out: Student ruleAge: 36Rule/);
+    expect(ana).toHaveTextContent(
+      '? Not known yet: No disqualification for an intentional program violation. The result waits for this',
+    );
+    expect(screen.getByText(/Does not affect the decision/).closest('li')).toHaveTextContent(
+      'Ana Prueba: Disability, which changes nothing while they do not take part',
+    );
+    expect(screen.getByText(/\(missing: Whether anyone does migrant/)).toBeInTheDocument();
+    expect(screen.getByText('A step the locale files do not know')).toHaveAttribute('lang', 'en');
+  });
+
+  it('opens and closes every step', async () => {
+    const { container } = await show(APPROVED);
+    const open = () => [...container.querySelectorAll('details')].map((d) => d.open);
+    expect(new Set(open())).toEqual(new Set([true, false]));
+    await userEvent.click(screen.getByRole('button', { name: 'Open all steps' }));
+    expect(new Set(open())).toEqual(new Set([true]));
+    expect(await axeViolations(container)).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Close all steps' }));
+    expect(new Set(open())).toEqual(new Set([false]));
+  });
+
+  it('shows how far a reported value is verified', async () => {
+    await show(PENDING);
+    expect(screen.getByText(/^Bill: Child support paid/)).toHaveTextContent(
+      'Bill: Child support paid; $150; Every month (not verified)',
+    );
+  });
+});
+
+describe('who may see it', () => {
+  it('asks a signed-out visitor to sign in and brings them back', async () => {
+    const { fetchMock } = stub(APPROVED);
+    const { manager } = renderApp(PATH, fakeManager());
+    expect(await screen.findByText(/^Sign in to see this decision/)).toBeInTheDocument();
+    await userEvent.click(
+      within(screen.getByRole('main')).getByRole('button', { name: 'Sign in' }),
+    );
+    expect(manager.signinRedirect).toHaveBeenCalledWith(PATH);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('reads nothing for someone who may not see decisions', async () => {
+    const { reads } = stubApi({ permissions: ASSISTER });
+    renderApp(PATH);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your account cannot see decisions');
+    expect(reads()).toEqual([]);
+  });
+
+  it('says that it is loading', async () => {
+    stubApi({
+      permissions: WORKER,
+      get: { [`/v1${PATH}`]: () => new Promise(() => undefined) },
+    });
+    renderApp(PATH);
+    expect(await screen.findByText('Loading the decision…')).toHaveAttribute('role', 'status');
+  });
+
+  it.each([
+    [404, 'There is no decision with this number.'],
+    [422, 'There is no decision with this number.'],
+    [500, 'The decision could not be loaded.'],
+  ])('explains a %i', async (status, message) => {
+    const { reads } = stubApi({
+      permissions: WORKER,
+      get: { [`/v1${PATH}`]: () => respond(status, { detail: 'x' }) },
+    });
+    renderApp(PATH);
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(reads()).toHaveLength(1);
+  });
+});
+
+describe('privacy', () => {
+  it('reads once, and keeps nothing after signing out', async () => {
+    const { fetchMock, reads } = stub(DENIED);
+    const { manager, queryClient } = renderApp(PATH);
+    await screen.findByText('Not eligible');
+    // Returning to the tab would read stale data again, a moment later.
+    await act(async () => {
+      window.dispatchEvent(new Event('visibilitychange'));
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+    expect(reads()).toEqual([`/api/v1${PATH}`, `/api/v1/snap/applications/${APPLICATION_ID}`]);
+    for (const [, init] of fetchMock.mock.calls)
+      expect(init?.headers).toMatchObject({ Authorization: 'Bearer synthetic-access-token' });
+    act(() => manager.emitUnloaded());
+    await vi.waitFor(() =>
+      expect(JSON.stringify(queryClient.getQueryCache().findAll({ queryKey: ['private'] }))).toBe(
+        '[]',
+      ),
+    );
+    expect(screen.getByRole('main')).not.toHaveTextContent('Prueba');
+    expect(localStorage).toHaveLength(0);
+    expect(sessionStorage).toHaveLength(0);
+    expect(JSON.stringify(window.history.state) + document.title).not.toContain('Prueba');
+  });
+});

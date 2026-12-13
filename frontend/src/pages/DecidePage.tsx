@@ -1,0 +1,142 @@
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate, useParams } from 'react-router-dom';
+
+import { Guard } from '../auth/Guard';
+import { useAuth } from '../auth/useAuth';
+import { usePrivateQuery } from '../auth/usePrivateQuery';
+import { Button } from '../components/Button';
+import { Loaded } from '../components/Loaded';
+import { Page } from '../components/Page';
+import { personLabel } from '../intake/labels';
+import { ApiError } from '../lib/api';
+import { decideSnapApplication } from '../lib/determinations';
+import { longDate } from '../lib/format';
+import { getSnapApplication, type SnapApplication } from '../lib/snapApplications';
+
+/** Why nothing was decided, as a key under `decide.problem`. */
+function problemOf(error: unknown): string {
+  const { status, issues } = error instanceof ApiError ? error : { status: 0, issues: [] };
+  const type = issues[0]?.type;
+  if (status === 409 && type) return type;
+  if (status === 401) return 'signedOut';
+  if (status === 403) return 'forbidden';
+  // Any other 4xx was refused. No answer, or a 5xx from a server or proxy, proves nothing.
+  return status >= 400 && status < 500 ? 'refused' : 'unknown';
+}
+
+function Decide({ application }: { application: SnapApplication }) {
+  const { t, i18n } = useTranslation();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [leaveOut, setLeaveOut] = useState(false);
+  const [deciding, setDeciding] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const people = application.people.map((p) => ({ ...p, id: p.person_id }));
+  const date = (iso: string) => longDate(iso, i18n.language);
+
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+
+  // Not a TanStack mutation, because its cache would keep a copy of the decision.
+  async function decide() {
+    setDeciding(true);
+    setProblem(null);
+    try {
+      const token = user?.access_token as string;
+      const made = await decideSnapApplication(application.application_id, leaveOut, token);
+      // Whoever has left this page in the meantime is not pulled away from the next one.
+      if (open.current) await navigate(`/determinations/${made.determination_id}`);
+    } catch (error) {
+      setProblem(problemOf(error));
+      setDeciding(false);
+    }
+  }
+
+  return (
+    <>
+      <p className="mb-2">{t('decide.unofficial')}</p>
+      <dl className="mb-6">
+        <dt className="font-semibold">{t('decide.number')}</dt>
+        <dd className="mb-2">{application.application_id}</dd>
+        <dt className="font-semibold">{t('decide.applied')}</dt>
+        <dd className="mb-2">{date(application.application_date)}</dd>
+        <dt className="font-semibold">{t('decide.people')}</dt>
+        <dd>
+          <ul className="list-disc pl-6">
+            {people.map((p) => (
+              <li key={p.id}>
+                {t(p.ref === application.applicant ? 'decide.applicant' : 'decide.person', {
+                  name: personLabel({ people }, p.id, t),
+                  date: date(p.birth_date),
+                })}
+              </li>
+            ))}
+          </ul>
+        </dd>
+      </dl>
+      <p className="mb-4">{t('decide.what')}</p>
+      <div className="mb-6 flex items-start gap-3">
+        <input
+          id="leave-out"
+          type="checkbox"
+          className="mt-1 size-5 shrink-0"
+          checked={leaveOut}
+          onChange={(e) => setLeaveOut(e.target.checked)}
+          aria-describedby="leave-out-hint"
+        />
+        <div>
+          <label htmlFor="leave-out" className="font-semibold">
+            {t('decide.leaveOut')}
+          </label>
+          <p id="leave-out-hint" className="text-sm text-slate-700">
+            {t('decide.leaveOutHint')}
+          </p>
+        </div>
+      </div>
+      {problem && (
+        <p role="alert" className="mb-4 border-l-8 border-red-800 bg-red-50 p-4">
+          {t([`decide.problem.${problem}`, 'decide.problem.refused'])}
+        </p>
+      )}
+      <Button primary busy={deciding} onClick={() => void decide()}>
+        {t(deciding ? 'decide.submitting' : 'decide.submit')}
+      </Button>
+    </>
+  );
+}
+
+function Application({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const query = usePrivateQuery(['application', id], (token) => getSnapApplication(id, token));
+  return (
+    <Loaded
+      query={query}
+      loading={t('decide.loading')}
+      problem={(status) => t(status === 404 || status === 422 ? 'decide.notFound' : 'decide.error')}
+    >
+      {(application) => <Decide application={application} />}
+    </Loaded>
+  );
+}
+
+export function DecidePage() {
+  const { t } = useTranslation();
+  const { applicationId = '' } = useParams();
+  return (
+    <Page title={t('decide.title')}>
+      <Guard
+        signedOut={t('decide.signedOut')}
+        permission="determination:create"
+        noPermission={t('decide.noPermission')}
+      >
+        {() => <Application id={applicationId} />}
+      </Guard>
+    </Page>
+  );
+}
