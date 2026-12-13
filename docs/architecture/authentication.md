@@ -66,6 +66,8 @@ properties (for example, no people's data for policy admins and auditors).
 |---|---|
 | `GET /v1/me` | profile:read |
 | `GET /v1/audit/people/{person_id}/access-history` | audit:read (this read is itself audited) |
+| `POST /v1/snap/applications` | person:write (see [snap-application.md](snap-application.md)) |
+| `GET /v1/snap/applications/{id}` | person:read (every row shown is audited) |
 | `POST /v1/determinations/{id}/replay` | determination:replay (the outcomes shown are audited) |
 
 ## Local identity provider
