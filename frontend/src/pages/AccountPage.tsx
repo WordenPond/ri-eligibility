@@ -1,19 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '../auth/useAuth';
-import { getMe } from '../lib/api';
+import { useMe } from '../auth/useMe';
 
 export function AccountPage() {
   const { t } = useTranslation();
-  const { status, user, signIn } = useAuth();
-  const token = user?.access_token;
-  const me = useQuery({
-    queryKey: ['me', token],
-    queryFn: () => getMe(token as string),
-    enabled: status === 'signedIn' && !!token,
-    retry: false,
-  });
+  const { status, signIn } = useAuth();
+  const me = useMe();
 
   let body;
   if (status === 'loading' || (status === 'signedIn' && me.isPending)) {

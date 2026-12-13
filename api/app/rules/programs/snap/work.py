@@ -22,6 +22,7 @@ from app.db.temporal import EvidenceSource
 from app.params import Citation
 from app.rules import Criterion, Outcome, Program, Recorded, RelevantDate, RuleContext, rule
 from app.rules.programs.magi.household import Ref
+from app.rules.programs.snap.certification import add_months
 
 TIME_LIMIT = "SNAP-ABAWD-TIME-LIMIT"
 STATUTORY = "Exempt under 7 U.S.C. 2015(d)(2)"
@@ -77,7 +78,7 @@ class SnapWorkFacts(BaseModel):
     program=Program.SNAP,
     citation=Citation(
         source="7 U.S.C. 2015(d)(2); 7 CFR 273.7(b)(1); 218-RICR-20-00-1 section 1.11.1",
-        url="https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.7",
+        url="https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.7",
     ),
     effective=date(2026, 10, 25),
     relevant_date=RelevantDate.BENEFIT_MONTH,
@@ -203,7 +204,7 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
     hours have to be verified, and so does being unfit to work. The limit does not apply
     to someone unfit to work, pregnant, living with a household member under 14, an Indian,
     living in a waived area, or exempt from work registration. Working 80 hours in 30 days
-    regains eligibility; losing that work allows up to three more months once.
+    regains eligibility; losing that work allows up to three more months in a row, once.
     """
     registration = ctx.apply(snap_work_registration, facts)
     limits = ctx.parameter("snap.abawd.limits")
@@ -287,7 +288,8 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
         *(ctx.is_true(answer) for answer in unanswered),
     )
     counted = ctx.input("countable_months_used", in_period(facts.countable_months), facts.source)
-    extended = in_period(facts.extension_months)
+    first_extended = min((m for m in facts.extension_months if start <= m < month), default=month)
+    extension_ends = add_months(first_extended, int(limits.number("extension_months")))
     lost = ctx.input("lost_regaining_work", facts.lost_regaining_work, facts.source)
     if counted.missing:
         # No more months can have been used than the period has had.
@@ -308,7 +310,7 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
         ctx.is_true(
             ctx.derive(
                 "extension_month",
-                lambda lw: lw and extended < limits.number("extension_months"),
+                lambda lw: lw and month < extension_ends,  # consecutive (273.24(e))
                 lost,
             ),
             label="Extension after losing the work that regained eligibility",

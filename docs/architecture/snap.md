@@ -3,7 +3,8 @@
 Rules for SNAP: 7 CFR part 273, and Rhode Island's
 [218-RICR-20-00-1](https://rules.sos.ri.gov/regulations/part/218-20-00-1). Code is in
 `api/app/rules/programs/snap/`; golden cases are in `api/golden/snap/`. Every parameter is
-`llm-draft` until the State reviews it.
+`llm-draft` until the State reviews it. [snap-review.md](snap-review.md) compares each value and
+case with its primary source and is the checklist for that review.
 
 ## Household composition (#32)
 
@@ -112,15 +113,16 @@ own MAGI household. A test runs both rules on the same people.
 A homeless household that pays for shelter or utilities uses the $205.66 estimate, or its actual
 costs if they are higher.
 
-**Rounding:** amounts are whole dollars, half up (273.10(e)(1)(ii)(A)). Rhode Island's election
-is open in #103.
+**Rounding:** each income amount, and each step, is rounded to whole dollars, half up
+(273.10(e)(1)(ii)(A), RICR §1.15(C)(1)). Shelter and medical costs keep their cents until
+totaled (§1.15(C)(2)); whether the shelter total is then rounded first is open in #103.
 
 **Tests** (`snap.income_and_resource_tests`, RICR §1.15(E)):
 
 | Household | Gross test | Resource test | Net test (100%) |
 |---|---|---|---|
 | Everyone receives RI Works, SSI or GPA | none | none | none |
-| TANF-funded service, gross at or below 185% (200% with an elderly or disabled member) | none | none | yes |
+| TANF-funded service, gross at or below 185% (200% with an elderly or disabled member) | none | none | only for three or more people (RICR §1.15(A)(6)(a)) |
 | Otherwise, with an elderly or disabled member | none | $4,750 | yes |
 | Otherwise | 130% | $3,000 | yes |
 
@@ -205,8 +207,9 @@ education must meet one of these exemptions:
 - The 30% is rounded *up* to the dollar (RICR §1.15.1(D)(3)).
 - FY2027 maximums are $306 for one person, $808 for three and $1,023 for four. Sizes 9–17
   add $225 each, and households of 18 or more are capped at $3,887 (FNS FY2027 Table 1).
-- Households of one or two get at least the minimum benefit: 8% of the one-person maximum,
-  rounded to the nearest dollar ($24 in FY2027; RICR §1.5.1 still says $25).
+- Households of one or two get at least the minimum benefit USDA publishes
+  (`snap.allotment.minimum`): $24 in FY2026 and $25 in FY2027. RICR §1.5.1 and §1.15(A)(6)
+  say $25; §1.15.1(D)(4)(c) still says $24.
 - A household of three or more entitled to nothing is denied with `SNAP-NO-BENEFIT`. Only a
   wholly categorically eligible household can reach that: with the net test, $808 − 30% of
   $2,277 is still positive.
@@ -279,7 +282,7 @@ limit**: the statute excepts only the (d)(2) exemptions, and the age limit is in
   (273.24(a)(1)(iii)), or workfare. Unpaid work and work for goods or services count
   (273.24(a)(2), RICR §1.11.9(D)).
 - **Regaining eligibility:** 80 hours in 30 days, with no limit on how often (273.24(d)(3)).
-- **The extension:** up to three more months, once, after losing the work that regained
+- **The extension:** up to three more months in a row, once, after losing the work that regained
   eligibility.
 
 **Verification:** the hours that meet the requirement, the 80 hours that regain eligibility, and
@@ -318,7 +321,7 @@ These rules are in `app/rules/programs/snap/certification.py`, keyed to the appl
 - **ESAP wording:** RICR §1.24.2 (the ESAP section) says "all adult members", while §1.8(A)(1)
   says "entirely of elderly or disabled members". The rule follows §1.24.2: a grandparent
   raising a grandchild qualifies.
-- **Not implemented:** 7 CFR 273.12(a)(5)(vi) also requires simplified reporters subject to
+- **Not implemented:** 7 CFR 273.12(a)(5)(iii)(G)(2) also requires simplified reporters subject to
   the ABAWD limit to report when their hours fall below 20 a week. RICR §1.13.1 does not repeat
   this (see #109).
 

@@ -452,3 +452,48 @@ def test_net_limit_is_inclusive(unemployment: int, outcome: Outcome) -> None:
     )
     assert _value(trace, "net_income") == unemployment - 217  # the limit for one is $1,330
     assert trace.outcome is outcome
+
+
+@pytest.mark.parametrize(
+    ("size", "outcome"), [(1, Outcome.PASS), (2, Outcome.PASS), (3, Outcome.FAIL)]
+)
+def test_one_and_two_person_service_households_skip_the_net_test(
+    size: int, outcome: Outcome
+) -> None:
+    """RICR 1.15(A)(6)(a). Gross is within 185% and net is over 100% for every size."""
+    people = [{"id": f"p{n}", "age": 40} for n in range(size)]
+    home = [[p["id"] for p in people]]
+    trace = _tests(
+        SnapFinancialFacts.model_validate(
+            {
+                "household": {
+                    "applicant": "p0",
+                    "people": people,
+                    "living_together": home,
+                    "purchase_and_prepare_together": home,
+                },
+                "income": [
+                    {
+                        "person": "p0",
+                        "kind": "unemployment",
+                        "monthly_amount": {1: 2461, 2: 3337, 3: 4212}[size],
+                    }
+                ],
+                "categorical": "tanf_service",
+            }
+        )
+    )
+    assert trace.outcome is outcome
+    assert trace.reason_codes() == ([] if size < 3 else ["SNAP-NET-OVER"])
+
+
+def test_each_income_entry_is_rounded_before_adding() -> None:
+    trace = _net(
+        _facts(
+            income=[
+                {"person": "pat", "kind": "wages", "monthly_amount": "100.49"},
+                {"person": "pat", "kind": "tips", "monthly_amount": "100.49"},
+            ]
+        )
+    )
+    assert _value(trace, "gross_income") == 200  # not 200.98, rounded to 201

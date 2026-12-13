@@ -1,0 +1,73 @@
+import { useEffect, useState, type ReactNode } from 'react';
+
+import { useAuth } from '../auth/useAuth';
+import { ApiError } from '../lib/api';
+import { createSnapApplication } from '../lib/snapApplications';
+import { toRequest } from './draft';
+import { fromIssue } from './errors';
+import { initialState, IntakeContext, type Failure, type IntakeState } from './useIntake';
+
+function failureOf(error: unknown): Failure {
+  const status = error instanceof ApiError ? error.status : 0;
+  if (status === 401) return 'signedOut';
+  if (status === 403) return 'forbidden';
+  // Any other 4xx was refused. No answer, or a 5xx from a server or proxy, proves nothing.
+  return status >= 400 && status < 500 ? 'rejected' : 'unknown';
+}
+
+/**
+ * Holds the application being entered, in memory only. It sits above the routes so that the
+ * browser's Back button doesn't lose it, and is keyed by user (see App) so that signing out, or
+ * the idle lock, erases it. The request isn't a TanStack mutation because its cache would keep
+ * a copy of the household after submission.
+ */
+export function IntakeProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const [state, setState] = useState<IntakeState>(initialState);
+  const { draft, dirty, submitting } = state;
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  async function submit() {
+    if (submitting) return;
+    setState((s) => ({ ...s, submitting: true, errors: [], failure: null }));
+    try {
+      const created = await createSnapApplication(toRequest(draft), user?.access_token ?? '');
+      setState({ ...initialState(), applicationId: created.application_id });
+    } catch (error) {
+      const issues = error instanceof ApiError ? error.issues : [];
+      setState((s) => ({
+        ...s,
+        submitting: false,
+        failure: failureOf(error),
+        errors: issues.map((i) => fromIssue(draft, i)),
+      }));
+    }
+  }
+
+  return (
+    <IntakeContext.Provider
+      value={{
+        ...state,
+        setDraft: (next) => setState((s) => ({ ...s, draft: next, dirty: true })),
+        goTo: (step, errors = []) =>
+          setState((s) => ({
+            ...s,
+            step,
+            errors,
+            failure: null,
+            reviewed: s.reviewed || step === 'review',
+          })),
+        submit,
+        reset: () => setState(initialState()),
+      }}
+    >
+      {children}
+    </IntakeContext.Provider>
+  );
+}

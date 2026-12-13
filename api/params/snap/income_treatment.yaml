@@ -20,19 +20,19 @@ values:
       child_support_received: unearned       # 273.9(b)(2)(iii)
       alimony_pre_2019: unearned             # 273.9(b)(2)(iii)
       alimony_post_2018: unearned
-      interest: unearned                     # 273.9(b)(2)(ii)
-      dividends: unearned
+      interest: unearned                     # 273.9(b)(2)(v)
+      dividends: unearned                    # 273.9(b)(2)(v)
       capital_gains: excluded                # 273.9(c)(8): nonrecurring lump sums are resources
-      rental_net: unearned                   # 273.9(b)(1)(ii): earned only with 20 hours' management
+      rental_net: unearned                   # 273.9(b)(2)(ii): earned only with 20 hours' management
       foreign_earned: earned
       tanf: unearned                         # 273.9(b)(2)(i)
       in_kind: excluded                      # 273.9(c)(1)
       gift: unearned                         # cash gifts; infrequent ones up to $30 a quarter are excluded (273.9(c)(2))
       lump_sum: excluded                     # 273.9(c)(8)
       scholarship_for_education: excluded    # 273.9(c)(3)
-      scholarship_for_living: unearned       # 273.9(b)(2)(v)
+      scholarship_for_living: unearned       # 273.9(b)(2)(iv)
       american_indian_alaska_native_protected: excluded  # 273.9(c)(10): excluded by federal law
-      cash_support_from_claimant: unearned   # 273.9(b)(2)(ii) support and contributions
+      cash_support_from_claimant: unearned   # 273.9(b)(2)(iii), (v): support, other direct payments
       other_taxable: unearned
       other_untaxed: unearned                # 273.9(b): all income unless excluded
     citation:

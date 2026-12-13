@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ApiError, apiGet, getHealth, getMe } from './api';
+import { ApiError, apiGet, apiPost, getHealth, getMe } from './api';
 
 function stubFetch(response: { ok: boolean; status: number; body?: unknown }) {
   const fetchMock = vi.fn().mockResolvedValue({
@@ -55,5 +55,38 @@ describe('getMe', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('/api/v1/me');
     expect(init.headers).toEqual({ Accept: 'application/json', Authorization: 'Bearer tok' });
+  });
+});
+
+describe('apiPost', () => {
+  it('sends JSON with the bearer token and returns the body', async () => {
+    const fetchMock = stubFetch({ ok: true, status: 201, body: { id: 1 } });
+    await expect(apiPost('/x', { a: '1.50' }, 'tok')).resolves.toEqual({ id: 1 });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/x');
+    expect(init.method).toBe('POST');
+    expect(init.body).toBe('{"a":"1.50"}');
+    expect(init.headers).toEqual({
+      Accept: 'application/json',
+      Authorization: 'Bearer tok',
+      'Content-Type': 'application/json',
+    });
+  });
+
+  it('keeps where and why of a 422, but not the submitted value it echoes', async () => {
+    const issue = { loc: ['body', 'a'], msg: 'Not a number', type: 'x', input: 'private' };
+    stubFetch({ ok: false, status: 422, body: { detail: [issue] } });
+    const err = (await apiPost('/x', {}, 'tok').catch((e: unknown) => e)) as ApiError;
+    expect(err.message).toBe('POST /x failed with 422');
+    expect(err.issues).toEqual([{ loc: ['body', 'a'], msg: 'Not a number' }]);
+    expect(JSON.stringify(err)).not.toContain('private');
+  });
+
+  it('has no issues when a 422 has another shape or is not JSON', async () => {
+    stubFetch({ ok: false, status: 422, body: { detail: 'nope' } });
+    await expect(apiPost('/x', {}, 'tok')).rejects.toMatchObject({ status: 422, issues: [] });
+    const json = () => Promise.reject(new SyntaxError('not JSON'));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 422, json }));
+    await expect(apiPost('/x', {}, 'tok')).rejects.toMatchObject({ status: 422, issues: [] });
   });
 });
