@@ -1,7 +1,11 @@
 """Structured logging with PII redaction.
 
-Rule: never log PII. Log internal UUIDs only. As a defense in depth, this module
-redacts values under sensitive keys and scrubs SSN-shaped strings from every event.
+Rule: never log PII. An event says which record was saved, by its UUID, and never what is in it:
+the ids lead to the person, so an immigration status or a type of income is PII without a name
+too. ``tests/test_logging.py`` lists the fields that may be logged (#139).
+
+As a defense in depth, this module redacts values under sensitive keys and scrubs SSN-shaped
+strings from every event.
 """
 
 import logging

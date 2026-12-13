@@ -60,5 +60,5 @@ amounts or account numbers.
   display. `reveal_account_number` is the only decryption path; #19 will audit it.
 - **FTI.** Facts sourced from IRS data (`EvidenceSource.FDSH_IRS`) are federal tax information.
   `is_fti(row)` identifies them; isolation and access control come in #20.
-- **Logs** carry ids and income types only, never amounts, payers or account digits (a test
-  checks this).
+- **Logs** carry ids only, never types, amounts, payers or account digits. Of an income from the
+  IRS, even the type is FTI. Tests check this (#139).

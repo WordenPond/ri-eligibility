@@ -572,9 +572,7 @@ def test_database_enforces_stay_rules(st: StatusEvidence) -> None:
 # -- logging -------------------------------------------------------------------------------
 
 
-def test_logs_carry_ids_and_categories_only(
-    st: StatusEvidence, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_logs_carry_ids_only(st: StatusEvidence, monkeypatch: pytest.MonkeyPatch) -> None:
     events: list[tuple[str, dict[str, Any]]] = []
 
     class Recorder:
@@ -583,7 +581,7 @@ def test_logs_carry_ids_and_categories_only(
 
     monkeypatch.setattr(status_module, "log", Recorder())
     (person,) = _people(st.session, 1)
-    st.record_immigration_status(
+    status = st.record_immigration_status(
         person,
         IS.PAROLEE,
         SELF,
@@ -592,8 +590,8 @@ def test_logs_carry_ids_and_categories_only(
         document_number=A_DOC,
         save_case_number=SAVE_CASE,
     )
-    st.admit(person, FacilityType.HOSPITAL, "Synthetic Named Hospital", SELF, START)
-    assert [e for e, _ in events] == ["immigration_status_recorded", "admitted"]
-    blob = repr(events)
-    for secret in ("A000", "000000001", SAVE_CASE, "Synthetic Named Hospital"):
-        assert secret not in blob
+    stay = st.admit(person, FacilityType.HOSPITAL, "Synthetic Named Hospital", SELF, START)
+    assert events == [
+        ("immigration_status_recorded", {"fact_id": str(status.fact_id)}),
+        ("admitted", {"fact_id": str(stay.fact_id)}),
+    ]

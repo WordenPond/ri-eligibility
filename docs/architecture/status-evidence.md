@@ -49,5 +49,5 @@ All are bitemporal evidence tables with typed `attributes` (see
   changes. Policies also keep a last-4 for display.
 - `reveal_document_number` and `reveal_policy_number` are the only decryption paths; #19 will
   audit them.
-- Logs carry ids and categories (status, facility type) only, never document numbers, SAVE
-  case numbers or facility names. A test checks this.
+- Logs carry ids only, never a status, a type of facility, a document number, a SAVE case number
+  or a facility name. Tests check this (#139).

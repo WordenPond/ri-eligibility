@@ -257,9 +257,7 @@ def test_key_rotation_reencrypts_as_a_correction(session: Session) -> None:
     assert new.rotate_identifier(rotated) is None
 
 
-def test_service_logs_ids_never_identifier_values(
-    svc: PersonService, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_logs_carry_ids_only(svc: PersonService, monkeypatch: pytest.MonkeyPatch) -> None:
     events: list[tuple[str, dict[str, Any]]] = []
 
     class Recorder:
@@ -269,10 +267,10 @@ def test_service_logs_ids_never_identifier_values(
     monkeypatch.setattr(person_module, "log", Recorder())
     p = _person(svc)
     svc.add_identifier(p.id, SSN, SSN_A, SELF, START)
-    assert [e for e, _ in events] == ["person_created", "identifier_added"]
-    blob = repr(events)
-    for pii in ("900110001", "0001", "Ana", "Synthetica", "1990"):
-        assert pii not in blob
+    assert events == [
+        ("person_created", {"person_id": str(p.id)}),
+        ("identifier_added", {"person_id": str(p.id)}),
+    ]
 
 
 # -- master person index -------------------------------------------------------------------

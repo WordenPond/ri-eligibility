@@ -189,7 +189,7 @@ class FinancialEvidence:
             payer_name=payer_name,
             **self._attributes(attributes),
         )
-        log.info("income_recorded", fact_id=str(row.fact_id), income_type=income_type.value)
+        log.info("income_recorded", fact_id=str(row.fact_id))
         return row
 
     def incomes_of(
@@ -309,7 +309,7 @@ class FinancialEvidence:
                 ownership_share=share,
                 can_access=True,
             )
-        log.info("resource_created", resource_id=str(resource.id), owners=len(owners))
+        log.info("resource_created", resource_id=str(resource.id))
         return resource
 
     @staticmethod

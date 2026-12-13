@@ -1,8 +1,69 @@
+import ast
 import json
+from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
+import app
 from app.core.logging import REDACTED, configure_logging, get_logger, redact_pii
+
+# The only fields a log event may have. None of them says anything about a person: the first
+# group says which record it is about, the second how the system is doing. An immigration status
+# or a type of income never belongs here, because the ids lead to the person (#139).
+IDS = {
+    *("actor_id", "application_id", "determination_id", "duplicate_id", "fact_id", "lineage_id"),
+    *("person_id", "request_id", "resource_id", "survivor_id"),
+}
+ABOUT_THE_SYSTEM = {
+    *("added", "constraint", "demo_mode", "environment", "error", "exc_info", "method", "path"),
+    *("permission", "retired", "snapshot_hash", "sqlstate", "status_code", "table", "unchanged"),
+}
+LOG_CALLS = {
+    *("debug", "info", "warning", "error", "exception", "critical"),
+    *("bind", "bind_contextvars", "bound_contextvars"),
+}
+
+
+def _more_than_ids(source: str) -> Iterator[str]:
+    """The log calls that say more than which record it is: a field that is not on the lists
+    above, fields that can't be read here (``**fields``), or an event name put together from
+    something."""
+    for call in ast.walk(ast.parse(source)):
+        if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute):
+            continue
+        if call.func.attr not in LOG_CALLS or "log" not in ast.unparse(call.func.value).lower():
+            continue
+        fields = {field.arg for field in call.keywords}
+        fixed_name = all(isinstance(name, ast.Constant) for name in call.args)
+        if fields - IDS - ABOUT_THE_SYSTEM or not fixed_name:
+            yield f"line {call.lineno}: {ast.unparse(call)}"
+
+
+def test_the_log_says_which_record_and_never_what_is_in_it() -> None:
+    (folder,) = map(Path, app.__path__)
+    found = {
+        str(path.relative_to(folder)): calls
+        for path in folder.rglob("*.py")
+        if (calls := list(_more_than_ids(path.read_text())))
+    }
+    assert found == {}
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        'log.info("income_recorded", fact_id=str(row.fact_id), income_type=kind.value)',
+        'log.info("income_recorded", **fields)',
+        'log.info(f"{kind.value}_recorded")',
+        'log.info("income_recorded", kind.value)',
+        'get_logger(__name__).warning("income_recorded", kind=kind.value)',
+        'log.bind(status=status.value).info("saved")',
+        "structlog.contextvars.bind_contextvars(status=status.value)",
+    ],
+)
+def test_a_log_call_that_says_more_is_found(call: str) -> None:
+    assert len(list(_more_than_ids(call))) == 1
 
 
 def test_redacts_sensitive_keys() -> None:
