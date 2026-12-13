@@ -1819,6 +1819,36 @@ def test_a_disqualification_and_a_bill_wait_side_by_side() -> None:
     assert amounts == [(562, 417), (562, 417)]
 
 
+def test_whether_it_matters_is_open_while_something_else_is() -> None:
+    """Ben can't take part as a student, and he has no income. But what Ana earns isn't verified."""
+    student = {"enrollment": STUDENT, "work": {"unfit": False, "weekly_hours": 0}}
+    facts = _couple(**student, **_matched(IPV))
+    for trace in _both_ways(facts):
+        assert (trace.outcome, _to_verify(trace)) == (P, [])
+    facts["income"] = [_income("ana", "wages", 1000, **UNVERIFIED)]
+    for trace in _both_ways(facts):
+        assert (trace.outcome, _to_verify(trace)) == (W, [("income", "ana"), *TO_VERIFY])
+
+
+def test_who_takes_part_is_part_of_the_decision_even_if_the_benefit_is_the_same() -> None:
+    """2,300 - 217 = 2,083 is too much for more than the minimum, for two people or for one. But
+    only who takes part gets SNAP."""
+    facts = _couple(birth_date="1960-02-02") | {
+        "income": [_income("ana", "social_security", 2300)],
+        "circumstances": SERVICE["yes"],
+    }
+    facts["people"][0]["birth_date"] = "1956-01-15"
+    sanctioned = _with_ben(facts, _matched("work_requirement", verification="verified"))
+    with_him, without_him = _decide(facts, DECEMBER), _decide(sanctioned, DECEMBER)
+    assert _value(with_him, "member_roles")["ben"] == "member"
+    assert _value(without_him, "member_roles")["ben"] == "excluded_full"
+    for name in ("monthly_allotment", "certification_end", "report_income_over"):
+        assert _value(with_him, name) == _value(without_him, name)
+    waits, goes_on = _both_ways(_with_ben(facts, _matched("work_requirement")))
+    assert (waits.outcome, goes_on.outcome) == (W, P)
+    assert _to_verify(waits) == _to_verify(goes_on) == TO_VERIFY
+
+
 def test_what_else_is_missing_is_asked_before_it_is_verified() -> None:
     """Someone known to be disqualified isn't asked anything else. Ben is."""
     for trace in _both_ways(_couple(**WORKS, **_matched(IPV), ssn=None)):

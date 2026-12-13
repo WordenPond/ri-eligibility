@@ -1297,7 +1297,8 @@ def _makes_no_difference(
     (273.11(c)(1)). And someone out over a work requirement need not receive assistance for the
     household to count as receiving it (273.2(j)(2)(ix)).
 
-    With more than one to verify, or one that another source contradicts, nobody can say yet."""
+    With more than one to verify, one that another source contradicts, or something else that is
+    still open, nobody can say yet."""
     kinds = [kind for answer in to_verify for kind in answer.value]
     contradicted = any(a.verification is VerificationStatus.DISCREPANT for a in to_verify)
     if len(kinds) != 1 or contradicted or found.result.outcome not in (Outcome.PASS, Outcome.FAIL):
