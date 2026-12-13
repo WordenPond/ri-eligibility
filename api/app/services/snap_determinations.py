@@ -108,6 +108,11 @@ class _Answers:
         rows = self.rows.get((person, code))
         return rows[-1].attributes.get(field) if rows else None
 
+    def record(self, person: uuid.UUID, code: str) -> Recorded | None:
+        """Where the latest fact of this kind came from, and whether it is verified."""
+        rows = self.rows.get((person, code))
+        return Recorded(**_recorded(rows[-1])) if rows else None
+
     def all(self, person: uuid.UUID, code: str) -> list[Any]:
         """Every fact of this kind, oldest first, as the input the rule takes."""
         model = ANSWERS[code]
@@ -285,6 +290,7 @@ class SnapDeterminationService:
                 else None,
                 living=answers.latest(p, "snap_living_situation"),
                 ssn=ssn(p),
+                ssn_record=None if p in numbers else answers.record(p, "ssn_status"),
                 disqualifications=answers.value(p, "snap_disqualification", "disqualifications"),
                 enrollment=answers.latest(p, "student_status"),
                 work=answers.latest(p, "snap_work_status"),

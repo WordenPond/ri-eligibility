@@ -195,11 +195,11 @@ class Family:
                     repository.correct(row.fact_id, PROVED)  # type: ignore[attr-defined]
         self.session.commit()
 
-    def complete(self, *verified: str) -> "Family":
+    def complete(self, *verified: str, numbers: tuple[str, ...] = ()) -> "Family":
         """Everything the rules ask of this household, on record and verified (or only these
-        kinds of income, bills and resources)."""
+        kinds of income, bills and resources). ``numbers``: who has one, if not everyone."""
         self.at_home()
-        self.numbers()
+        self.numbers(*numbers)
         self.answer("snap_disqualification", {"disqualifications": []})
         self.answer("student_status", NOT_ENROLLED, "ana", "ben")
         self.answer("snap_household", {"farmworker": False}, "ana")
@@ -480,6 +480,44 @@ def test_the_rest_of_a_household_may_be_decided_without_a_member_not_yet_verifie
     assert set(family.eligible()) == {"ana", "ben", "kim", "leo"}
     for shown in (waiting, decided, proved):
         replays(shown)
+
+
+def test_an_application_for_a_number_counts_once_it_is_proved(
+    family: Family, replays: Callable[[Body], None]
+) -> None:
+    """Leo has no number yet (7 CFR 273.6(b)(2)(ii)), and like Ben no income, so the amounts are
+    those of the test above."""
+    wages = family.body()["income"][0] | {"amount": "2800.00"}
+    family.file(income=[wages]).complete(numbers=("ana", "ben", "kim"))
+    leo = family.ids["leo"]
+    family.answer("ssn_status", {"status": "applied"}, "leo", source=SAID)
+    (said,) = family.facts.as_of(leo, "ssn_status", FILED)
+    family.session.commit()
+    waiting = family.determine()
+    assert (waiting["outcome"], waiting["facts_needed"]) == ("pending_verification", [])
+    assert _amounts(waiting) == {"": 740, "_without_unverified": 521}
+    assert waiting["facts_to_verify"] == [
+        {"fact": "ssn", "person": str(leo), "fact_id": str(said.fact.fact_id)}
+    ]
+
+    decided = family.determine(leave_out_unverified=True)
+    assert (decided["outcome"], _amounts(decided)) == ("pass", {"": 521, "_if_verified": 740})
+    assert decided["values"]["ineligible_members"] == {str(leo): ["SNAP-NOT-VERIFIED"]}
+    assert set(family.eligible()) == {"ana", "ben", "kim"}
+
+    family.facts.correct(said.fact.fact_id, {"status": "applied"}, PROVED)
+    family.session.commit()
+    proved = family.determine()
+    assert (proved["outcome"], _amounts(proved)) == ("pass", {"": 740})
+    assert set(family.eligible()) == {"ana", "ben", "kim", "leo"}
+    for shown in (waiting, decided, proved):
+        replays(shown)
+
+    # With a number on record, what was said before no longer matters.
+    family.answer("ssn_status", {"status": "applied"}, "leo", source=SAID)
+    family.numbers("leo")
+    assert family.person("leo").ssn_record is None
+    assert family.determine()["outcome"] == "pass"
 
 
 def test_income_is_never_left_out(family: Family) -> None:

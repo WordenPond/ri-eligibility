@@ -8,7 +8,6 @@ x-shared:
   not_student: &not_student {person: max, age: 40, enrolled_half_time: false}
   student: &student {person: max, age: 22, enrolled_half_time: true, full_time: true, unfit: false, work_study: false, on_the_job_training: false, training_program_placement: false}
   worker: &worker {person: max, age: 40, weekly_work_hours: 35}
-  no_months_left: &no_months_left {person: max, age: 22, weekly_work_hours: 0, countable_months: [2026-09-01, 2026-10-01, 2026-11-01]}
 cases:
   - name: A citizen with a number, no disqualification and a full-time job can take part
     dates: *dates
@@ -33,9 +32,16 @@ cases:
 
   - name: Someone who has applied for a number can take part while they wait
     dates: *dates
-    input: {disqualifications: [], ssn: applied, immigration: *citizen, student: *not_student, work: *worker}
+    input: {disqualifications: [], ssn: applied, immigration: *citizen, student: *not_student, work: *worker, evidence: {ssn: {verification: verified}}}
     expect: {outcome: pass}
-    source: {kind: regulation, reference: "7 CFR 273.6(b)(2); 218-RICR-20-00-1 section 1.4.12(C)(5)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.6"}
+    source: &applied {kind: regulation, reference: "7 CFR 273.6(b)(2)(ii); 218-RICR-20-00-1 section 1.4.12(A), (C)(5)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.6"}
+    provenance: llm-draft
+
+  - name: An application for a number has to be proved first
+    dates: *dates
+    input: {disqualifications: [], ssn: applied, immigration: *citizen, student: *not_student, work: *worker, evidence: {ssn: {verification: unverified}}}
+    expect: {outcome: pending_verification, values: {ineligibility: null}}
+    source: *applied
     provenance: llm-draft
 
   - name: Nobody is certified before the disqualification records are checked
@@ -59,10 +65,10 @@ cases:
     source: {kind: reviewer, reference: "7 CFR 273.11(c)(1) counts all of a disqualified person's income, whatever else is true of them"}
     provenance: llm-draft
 
-  - name: A student who has also used up the time limit is barred by the time limit first
+  - name: A student who also refuses to give a number is barred over the number first
     dates: *dates
-    input: {disqualifications: [], ssn: provided, immigration: *citizen, student: *student, work: *no_months_left}
-    expect: {outcome: fail, reason_codes: [SNAP-ABAWD-TIME-LIMIT, SNAP-STUDENT-INELIGIBLE], values: {ineligibility: abawd_time_limit}}
+    input: {disqualifications: [], ssn: refused, immigration: *citizen, student: *student, work: {person: max, age: 22, in_school_or_training_half_time: true}}
+    expect: {outcome: fail, reason_codes: [SNAP-SSN-REFUSED, SNAP-STUDENT-INELIGIBLE], values: {ineligibility: no_ssn}}
     source: {kind: reviewer, reference: "7 CFR 273.11(d)(1) leaves out the income only of nonhousehold members not mentioned in 273.11(c)"}
     provenance: llm-draft
 
@@ -82,7 +88,7 @@ cases:
 
   - name: Someone with good cause for not having applied for a number can take part for one more month
     dates: {benefit_month: 2026-12-01, application_date: 2026-12-10}
-    input: {disqualifications: [], ssn: good_cause, immigration: *citizen, student: *not_student, work: *worker}
+    input: {disqualifications: [], ssn: good_cause, immigration: *citizen, student: *not_student, work: *worker, evidence: {ssn: {verification: verified}}}
     expect: {outcome: pass, values: {takes_part_until: 2027-01-31}}
     source: {kind: regulation, reference: "7 CFR 273.6(d); 218-RICR-20-00-1 section 1.4.12(C)(3)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.6"}
     provenance: llm-draft
@@ -93,7 +99,7 @@ cases:
       disqualifications: []
       ssn: provided
       immigration: *citizen
-      student: *not_student
+      student: {person: max, age: 22, enrolled_half_time: false}
       work: {person: max, age: 22, weekly_work_hours: 25, countable_months: [2026-09-01, 2026-10-01, 2026-11-01], evidence: {weekly_work_hours: {verification: unverified}}}
     expect: {outcome: pending_verification, values: {ineligibility: null}}
     source: {kind: regulation, reference: "7 CFR 273.2(f)(1)(xiv)(A)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}

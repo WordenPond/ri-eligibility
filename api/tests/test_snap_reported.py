@@ -272,12 +272,33 @@ def test_which_expenses_have_to_be_verified(kind: str, outcome: Outcome) -> None
     trace = _expense({"type": kind}, for_elderly_or_disabled=True)
     assert trace.outcome is outcome
     assert _to_verify(trace) == ([("expense", "ana")] if outcome is W else [])
-    assert _expense({"type": kind, "amount": 0}, for_elderly_or_disabled=True).outcome is P
+    for amount, proof in ((0, P), (1, outcome)):  # only a bill of nothing has nothing to prove
+        bill = {"type": kind, "amount": amount}
+        assert _expense(bill, for_elderly_or_disabled=True).outcome is proof
     # Anything that contradicts another source is questionable (RICR 1.6.2(A)(1)).
     questionable = _expense(
         {"type": kind, "verification": "discrepant"}, for_elderly_or_disabled=True
     )
     assert questionable.outcome is W
+
+
+@pytest.mark.parametrize(
+    ("kind", "verification", "outcome"),
+    [
+        ("heating_cooling", "unverified", P),
+        ("heating_cooling", "discrepant", W),  # questionable
+        ("medical", "unverified", W),
+        ("health_insurance_premium", "unverified", W),
+        ("child_support_paid", "unverified", W),
+    ],
+)
+def test_in_the_elderly_simplified_project_its_word_is_enough_for_heating_and_cooling(
+    kind: str, verification: str, outcome: Outcome
+) -> None:
+    """RICR 1.24.5(A), (B)(1), (C)(1)."""
+    bill = {"type": kind, "verification": verification}
+    trace = _expense(bill, for_elderly_or_disabled=True, utilities_attested=True)
+    assert (trace.outcome, _value(trace, "monthly_expense")) == (outcome, 100)
 
 
 @pytest.mark.parametrize(
@@ -489,6 +510,47 @@ def test_only_a_yes_to_what_brings_the_allowance_has_to_be_verified(
     assert _value(yes, "deductible_expenses")[total] is True
     proved = answered(True, verification="verified")
     assert (proved.outcome, _value(proved, "deductible_expenses")[total]) == (P, True)
+
+
+SIMPLIFIED = {"elderly_or_disabled": ["ana"], "utilities_attested": True}
+
+
+@pytest.mark.parametrize("verified_only", [False, True])
+@pytest.mark.parametrize(
+    ("bill", "answer"),
+    [
+        ({"type": "heating_cooling", "amount": 80}, None),
+        ({"type": "electric", "amount": 120}, {"billed": True}),
+    ],
+)
+def test_in_the_elderly_simplified_project_its_word_brings_the_allowance(
+    bill: dict[str, Any], answer: dict[str, Any] | None, verified_only: bool
+) -> None:
+    trace = _expenses(bill, **SIMPLIFIED, heating_or_cooling=answer, verified_only=verified_only)
+    assert (trace.outcome, facts_left_out(trace)) == (P, [])
+    assert _value(trace, "deductible_expenses")["heating_or_cooling_billed"] is True
+
+
+@pytest.mark.parametrize(
+    ("bills", "answer", "fact"),
+    [
+        (  # something contradicts it
+            [{"type": "electric", "amount": 120}],
+            {"heating_or_cooling": {"billed": True, "verification": "discrepant"}},
+            "heating_or_cooling_billed",
+        ),
+        # Energy assistance is no cost of theirs (RICR 1.5.7(C)(2)(j)(2)).
+        ([], {"energy_assistance": {"received": True}}, "energy_assistance_received"),
+    ],
+)
+def test_in_the_elderly_simplified_project_some_answers_still_have_to_be_shown(
+    bills: list[dict[str, Any]], answer: dict[str, Any], fact: str
+) -> None:
+    waits = _expenses(*bills, **SIMPLIFIED, **answer)
+    assert (waits.outcome, _to_verify(waits)) == (W, [(fact, None)])
+    without = _expenses(*bills, **SIMPLIFIED, **answer, verified_only=True)
+    assert [f.fact for f in facts_left_out(without)] == [fact]
+    assert _value(without, "deductible_expenses")[fact] is False
 
 
 def test_heat_is_asked_about_only_when_electricity_is_the_only_sign_of_it() -> None:

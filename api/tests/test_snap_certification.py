@@ -95,6 +95,17 @@ def test_an_ineligible_member_does_not_count_for_esap() -> None:
     assert _value(_certify(_facts(household)), "certification_type") == "esap"
 
 
+@pytest.mark.parametrize(("age", "kind"), [(17, "esap"), (18, "simplified")])
+def test_someone_counts_as_an_adult_for_esap_from_18(age: int, kind: str) -> None:
+    household = {
+        "applicant": "ruth",
+        "people": [{"id": "ruth", "age": 70}, {"id": "kim", "age": age}],
+        "living_together": [["ruth", "kim"]],
+        "purchase_and_prepare_together": [["ruth", "kim"]],
+    }
+    assert _value(_certify(_facts(household)), "certification_type") == kind
+
+
 def test_a_disabled_adult_of_unknown_age_is_esap() -> None:
     facts = _facts({"applicant": "ruth", "people": [{"id": "ruth"}]}, {"disabled": ["ruth"]})
     assert _value(_certify(facts), "certification_type") == "esap"

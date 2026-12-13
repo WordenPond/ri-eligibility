@@ -369,6 +369,54 @@ cases:
     source: *without_the_bill
     provenance: llm-draft
 
+  - name: An elderly woman without earnings is approved on her word about her heating bill
+    dates: *november
+    input:
+      applicant: ruth
+      people: [*ruth]
+      relationships: []
+      living_together: [[ruth]]
+      purchase_and_prepare_together: [[ruth]]
+      income: [{person: ruth, type: social_security, amount: 1400, frequency: monthly, verification: verified}]
+      expenses:
+        - {type: rent, amount: 700, frequency: monthly, paid_by: ruth}
+        - {type: heating_cooling, amount: 90, frequency: monthly, paid_by: ruth}   # nobody has verified it
+      resources: []
+    expect:
+      outcome: pass
+      values:
+        net_income: 200                      # 1,400 - 217 = 1,183; 700 + 874 - 591.50 = 982.50, so 983
+        monthly_allotment: 246               # 306 - 60
+        certification_type: esap
+        facts_to_verify: []
+    source: &word_is_enough {kind: regulation, reference: "218-RICR-20-00-1 sections 1.24.2(A), 1.24.5(B)(1)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Without a disability that is not shown, a woman of 36 has to show her heating bill too
+    dates: *november
+    input:
+      <<: *alone
+      people:
+        - <<: *ana
+          benefits: [{benefit: railroad_disability, fact_id: 00000000-0000-4000-8000-000000000007}]
+      income: [{person: ana, type: social_security, amount: 1400, frequency: monthly, verification: verified}]
+      expenses:
+        - {type: rent, amount: 900, frequency: monthly, paid_by: ana}
+        - {type: heating_cooling, amount: 90, frequency: monthly, paid_by: ana, fact_id: 00000000-0000-4000-8000-000000000008}
+      energy_assistance: {received: false}
+      leave_out_unverified: true
+    expect:
+      outcome: pass
+      values:
+        certification_type: simplified       # with a disability she would be in the project
+        monthly_allotment: 43                # 1,183; 900 - 591.50 = 308.50, so 309; 306 - 263
+        monthly_allotment_if_verified: 306   # 900 + 874 - 591.50 = 1,182.50, so 1,183; net 0
+        facts_to_verify:
+          - {fact: disability_benefit, person: ana, fact_id: 00000000-0000-4000-8000-000000000007}
+          - {fact: expense, person: ana, fact_id: 00000000-0000-4000-8000-000000000008}
+    source: *word_is_enough
+    provenance: llm-draft
+
   - name: A bill too small to be deducted does not hold the decision
     dates: *november
     input:
@@ -382,17 +430,67 @@ cases:
     source: {kind: regulation, reference: "7 CFR 273.2(f)(1)(iv): costs are verified before a deduction is allowed", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
 
-  - name: A household that would get nothing without the bill waits for it, whatever it was told
+  - name: But it does when another source contradicts it, so that she can settle that first
     dates: *november
     input:
       <<: *ruth_with_a_bill
-      income: [{person: ruth, type: social_security, amount: 2000, frequency: monthly, verification: verified}]
+      expenses:
+        - {type: rent, amount: 900, frequency: monthly, paid_by: ruth}
+        - {type: medical, amount: 35, frequency: monthly, paid_by: ruth, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000002}
+    expect:
+      outcome: pending_verification          # it may turn out to be more
+      values:
+        monthly_allotment: 43
+        monthly_allotment_without_unverified: 43
+        facts_to_verify:
+          - {fact: medical_expense_is_for, person: ruth, fact_id: 00000000-0000-4000-8000-000000000002}
+          - {fact: expense, person: ruth, fact_id: 00000000-0000-4000-8000-000000000002}
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: A household that would get nothing without the bill waits for it, whatever it was told
+    dates: *november
+    input: &ruth_over_the_limit
+      <<: *ruth_with_a_bill
+      income: [{person: ruth, type: social_security, amount: 1750, frequency: monthly, verification: verified}]
       circumstances: {tanf_funded_service: false}
       leave_out_unverified: true
     expect:
-      outcome: pending_verification          # 2,000 - 217 = 1,783 is over the net limit of $1,330
-      values: {facts_to_verify: [{fact: expense, person: ruth, fact_id: 00000000-0000-4000-8000-000000000002}]}
-    source: {kind: regulation, reference: "7 CFR 273.2(f)(3)(ii), last sentence, and (h)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+      outcome: pending_verification          # 1,533; rent 900 - 766.50 = 134; 1,399 is over the net limit of $1,330
+      values:
+        monthly_allotment: 25                # with it 1,350; 900 - 675 = 225; 1,125; 338 is more than 306, so the minimum
+        facts_to_verify: [{fact: expense, person: ruth, fact_id: 00000000-0000-4000-8000-000000000002}]
+    source: &unless_allowed {kind: regulation, reference: "7 CFR 273.2(f)(3)(ii), last sentence, and (h)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: A household that would get nothing with the bill either is denied at once
+    dates: *november
+    input:
+      <<: *ruth_over_the_limit
+      income: [{person: ruth, type: social_security, amount: 2000, frequency: monthly, verification: verified}]
+      leave_out_unverified: false
+    expect:
+      outcome: fail                          # with it 1,600; 900 - 800 = 100; 1,500 is over the limit too
+      reason_codes: [SNAP-NET-OVER]
+      values:
+        net_income: 1774                     # 1,783; 900 - 891.50 = 8.50, so 9
+        facts_to_verify: []
+    source: *unless_allowed
+    provenance: llm-draft
+
+  - name: But nobody is denied at once while another source contradicts what she owns
+    dates: *november
+    input:
+      <<: *ruth_over_the_limit                # with the bill her income is within the limit
+      resources: [{type: savings, value: 9000, owners: [{person: ruth}], verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000003}]
+      leave_out_unverified: false
+    expect:
+      outcome: pending_verification          # over the limit of $4,750, unless it turns out to be less
+      values:
+        facts_to_verify:
+          - {fact: expense, person: ruth, fact_id: 00000000-0000-4000-8000-000000000002}
+          - {fact: resource, person: null, fact_id: 00000000-0000-4000-8000-000000000003}
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(3)(ii), (4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
 
   - name: A mother whose permanent residence is not verified holds the decision
@@ -592,7 +690,7 @@ cases:
     dates: *november
     input:
       <<: *alone
-      people: [{<<: *ana, ssn: good_cause}]
+      people: [{<<: *ana, ssn: good_cause, ssn_record: {verification: verified}}]
       income: []
     expect:
       outcome: pass

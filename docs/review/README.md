@@ -45,8 +45,8 @@ Take the steps in this order. An answer in step 1 can change what comes after it
 
 | Step | What | How much |
 |---|---|---|
-| [1](#1-open-questions) | Questions that the sources leave open | About 30 |
-| [2](#2-figures-and-golden-cases) | Figures (limits, deductions, deadlines) and golden cases (made-up households and what the rules must decide) | About 50 and 210, in 7 batches |
+| [1](#1-open-questions) | Questions that the sources leave open | About 45 |
+| [2](#2-figures-and-golden-cases) | Figures (limits, deductions, deadlines) and golden cases (made-up households and what the rules must decide) | About 50 and 215, in 7 batches |
 | [3](#3-the-rules-in-words) | The rules in words | 18 |
 | [4](#4-the-notices) | The approval and denial notices, in English and Spanish | 5 samples |
 | [5](#5-the-screens) | The words on the screens, in English and Spanish | About 830 |
@@ -56,7 +56,8 @@ Take the steps in this order. An answer in step 1 can change what comes after it
 
 Decide each one, or ask the State. Say which source settles it.
 
-- [C1 to C10](../architecture/snap-review.md#questions-for-a-person-to-decide) in the checklist.
+- [C1 to C19](../architecture/snap-review.md#questions-for-a-person-to-decide) in the checklist. Start
+  with C19: it decides whether some households are denied or get benefits.
 - The interpretations behind
   [decisions](../architecture/snap-determination.md#interpretations-to-confirm) and
   [notices](../architecture/snap-notice.md#interpretations-to-confirm). The one that could matter
@@ -82,8 +83,8 @@ figures, then the cases that rest on them.
 2. Work out the result yourself.
 3. Only then read what the case expects (`expect`).
 
-Take most time for the cases marked **"not compared"**: nothing has checked them a second time. Is a
-common situation missing? Write it down as well, with the result you expect.
+Take most time for the cases marked **conflict**, **fixed** or **new**. Is a common situation missing?
+Write it down as well, with the result you expect.
 
 To read a file: `*ana` stands for what follows `&ana` near the top. What follows a `#` is a remark,
 often the arithmetic.

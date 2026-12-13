@@ -12,6 +12,7 @@ days for households with almost no income and cash, or whose income and cash fal
 housing costs.
 """
 
+from collections.abc import Iterable
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -26,6 +27,27 @@ def add_months(month: date, n: int) -> date:
     """The first day of the month ``n`` months after ``month``."""
     index = month.year * 12 + month.month - 1 + n
     return date(index // 12, index % 12 + 1, 1)
+
+
+def adults_elderly_or_disabled(
+    members: Iterable[tuple[int | None, bool]],
+    adult_from: Decimal | int,
+    elderly_from: Decimal | int,
+) -> bool | None:
+    """Whether every adult among ``members`` is elderly or disabled, as the Elderly Simplified
+    Application Project asks (RICR 1.24.2). Each is an age and whether they are disabled. None
+    while an age that decides it is unknown."""
+    verdicts: list[bool | None] = []
+    for age, disabled in members:
+        if disabled:
+            verdicts.append(True)
+        elif age is None:
+            verdicts.append(None)
+        elif age >= adult_from:
+            verdicts.append(age >= elderly_from)
+    if False in verdicts:
+        return False
+    return None if None in verdicts else True
 
 
 class SnapCertificationFacts(BaseModel):
@@ -72,30 +94,19 @@ def snap_certification(ctx: RuleContext, facts: SnapCertificationFacts) -> Crite
     adult_from = periods.number("adult_from")
     people = {p.id: p for p in facts.financial.household.people}
     roles: dict[str, str] = dict(roles_used.value)
-    adults = [p for p in members_used.value if roles[p] == "member"]
     disabled = set(facts.financial.disabled)
-
-    def elderly_or_disabled_adults(_: object) -> bool | None:
-        """Every adult member is elderly or disabled; unknown while an age is."""
-        verdicts: list[bool | None] = []
-        for p in adults:
-            age = people[p].age
-            if p in disabled:
-                verdicts.append(True)
-            elif age is None:
-                verdicts.append(None)
-            elif age >= adult_from:
-                verdicts.append(age >= elderly_from)
-        if False in verdicts:
-            return False
-        return None if None in verdicts else True
+    taking_part = [(people[p].age, p in disabled) for p in people if roles.get(p) == "member"]
 
     migrant = ctx.input("migrant_farmworker", facts.migrant_farmworker, facts.financial.source)
     esap = ctx.all_of(
         "Elderly Simplified Application Project",
         ctx.compare(earned_used, "==", Decimal(0), label="No earned income"),
         ctx.is_true(
-            ctx.derive("adults_elderly_or_disabled", elderly_or_disabled_adults, members_used),
+            ctx.derive(
+                "adults_elderly_or_disabled",
+                lambda _: adults_elderly_or_disabled(taking_part, adult_from, elderly_from),
+                members_used,
+            ),
             label="All adults are 60 or older or disabled",
         ),
     )

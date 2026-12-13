@@ -22,7 +22,7 @@ from typing import Any, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.db.temporal import EvidenceSource, VerificationStatus
-from app.models.financial import IncomeType
+from app.models.financial import ExpenseType, IncomeType
 from app.models.household import LivingArrangement
 from app.models.status import DisabilitySource, ImmigrationStatus
 from app.params import Citation
@@ -30,6 +30,7 @@ from app.rules import (
     DERIVED,
     Criterion,
     InputUse,
+    OpenFact,
     Outcome,
     Program,
     Recorded,
@@ -45,6 +46,7 @@ from app.rules.programs.snap.benefit import SnapBenefitFacts, snap_allotment
 from app.rules.programs.snap.certification import (
     SnapCertificationFacts,
     add_months,
+    adults_elderly_or_disabled,
     snap_certification,
     snap_expedited_service,
 )
@@ -150,6 +152,8 @@ class SnapMemberFacts(BaseModel):
     immigration: SnapImmigrationFacts
     student: SnapStudentFacts
     work: SnapWorkFacts
+    # The record behind ``ssn`` when it isn't a number, by that name.
+    evidence: dict[str, Recorded] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _one_person(self) -> Self:
@@ -187,8 +191,9 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
     the first in the order above decides how the person's income counts. Students come last
     because the regulations leave a student's income out only if nothing else bars them.
 
-    Someone with good cause for not having applied for a number yet can take part in the month
-    of application and one more.
+    Someone without a number can take part once there is proof that they applied for one. With
+    good cause for not having applied yet, which has to be shown too, they can take part in the
+    month of application and one more.
     """
     person = facts.immigration.person
     ctx.input("person", person, SOURCE)
@@ -204,7 +209,13 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
         )
         for kind, (code, text) in DISQUALIFIED.items()
     }
-    number = ctx.input("ssn", facts.ssn.value if facts.ssn else None, SOURCE)
+    number = ctx.answer(
+        "ssn",
+        facts.ssn.value if facts.ssn else None,
+        SOURCE,
+        facts.evidence,
+        helps=facts.ssn in (SsnAnswer.APPLIED, SsnAnswer.GOOD_CAUSE),  # 273.6(b)(2)(ii), (d)
+    )
     steps: list[tuple[Ineligibility, Criterion]] = [
         *((Ineligibility(kind.value), step) for kind, step in barred.items()),
         (Ineligibility.NONCITIZEN, ctx.apply(snap_immigration_status, facts.immigration)),
@@ -325,6 +336,7 @@ class ReportedPerson(BaseModel):
     stay: LivingArrangement | None = None  # what the facility they are staying in is like
     living: ReportedLiving | None = None
     ssn: SsnAnswer | None = None
+    ssn_record: Recorded | None = None  # behind an answer that isn't a number
     disqualifications: list[Disqualification] | None = None
     enrollment: ReportedEnrollment | None = None
     work: ReportedWork | None = None
@@ -811,6 +823,7 @@ class _Case:
                 full_month=self.applied <= month,
                 evidence={name: record for name, record in evidence.items() if record},
             ),
+            evidence={"ssn": p.ssn_record} if p.ssn_record else {},
         )
 
     def _immigration(self, p: ReportedPerson) -> SnapImmigrationFacts:
@@ -974,6 +987,20 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
         for n, item in enumerate(facts.income)
         if item.person in counted and (amount := case.monthly[n])
     ]
+    # With no earnings and only elderly or disabled adults, the household's word is enough for
+    # its utility costs (the Elderly Simplified Application Project, RICR 1.24.2, 1.24.5(B)(1)).
+    treatment = ctx.parameter("snap.income_treatment")
+    earns = any(
+        item.person in counted
+        and treatment.text(INCOME_KINDS[item.type].value) == "earned"
+        and case.monthly[n] != ZERO
+        for n, item in enumerate(facts.income)
+    )
+    simplified = adults_elderly_or_disabled(
+        ((case.ages[p], case.is_disabled(p)) for p in takes_part),
+        ctx.parameter("snap.certification.periods").number("adult_from"),
+        case.elderly_from,
+    )
     home = case.people[facts.applicant].living_arrangement
     expenses = ctx.apply(
         snap_expenses,
@@ -986,6 +1013,7 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
             heating_or_cooling=facts.heating_or_cooling,
             energy_assistance=facts.energy_assistance,
             homeless=home in HOMELESS if home else None,
+            utilities_attested=bool(simplified) and not earns,
             verified_only=verified_only,
         ),
     )
@@ -1131,6 +1159,25 @@ def _concluded(
     return result
 
 
+# What ``snap.expenses`` takes on its word in the Elderly Simplified Application Project.
+UTILITY_BILLS = frozenset({"expense", "heating_or_cooling_billed"})
+DEDUCTIONS = UTILITY_BILLS | {"energy_assistance_received"}
+
+
+def _proof_could_not_help(facts: SnapEligibilityFacts, unsettled: set[OpenFact]) -> bool:
+    """Whether a household that gets nothing with all of its bills allowed, or with none, gets
+    nothing with some of them either. ``unsettled`` is all that has to be verified.
+
+    That is certain of one bill, and of medical and child support bills, because each takes more
+    off the income. What brings the utility allowance also takes the place of other bills, which
+    can be more than the allowance. And if anything but bills is unsettled, such as what the
+    household owns, settling it could help together with the bills."""
+    heat = {bill.fact_id for bill in facts.expenses if bill.type is ExpenseType.HEATING_COOLING}
+    allowance = any(f.fact != "expense" or f.fact_id in heat for f in unsettled)
+    only_bills = all(f.fact in DEDUCTIONS for f in unsettled)
+    return only_bills and (len(unsettled) == 1 or not allowance)
+
+
 def _conclusions(assessment: Criterion) -> dict[str, Any]:
     """What an assessment concluded, by name."""
     return {
@@ -1165,7 +1212,8 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
     then again when it is verified. So the result also says what the household would get
     without it. If it would get nothing, the application waits. Questions whose answers could
     make the proof unnecessary are asked first. What would make no difference does not hold up
-    the decision.
+    the decision: a household that is over a limit even with its bills allowed is denied at once.
+    But what another source contradicts does, so that the household can settle it first.
 
     Whether the household is entitled to expedited service is worked out from what it reported,
     and never holds up the decision.
@@ -1181,9 +1229,18 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
     without = None
     if reported.outcome in (Outcome.UNKNOWN, Outcome.PENDING_VERIFICATION):
         without = assess(verified_only=True)
-    if without is not None and facts_left_out(without):
+    if without is not None and (left_out := facts_left_out(without)):
         less = _conclusions(without)
-        if without.outcome is Outcome.PASS and _same_decision(concluded, less):
+        unsettled = {*left_out, *waiting}
+        if any(f.contradicted for f in unsettled):
+            same = False  # the household can settle that first (273.2(f)(4)(iv))
+        elif reported.outcome is Outcome.PENDING_VERIFICATION and without.outcome is Outcome.FAIL:
+            # Would it be eligible if the bills were allowed (273.2(f)(3)(ii), last sentence)?
+            nothing = not concluded.get("monthly_allotment")
+            same = nothing and _proof_could_not_help(facts, unsettled)
+        else:
+            same = without.outcome is Outcome.PASS and _same_decision(concluded, less)
+        if same:
             decided, concluded, waiting = without, less, []
             beside.append(ctx.alongside("What was reported, which makes no difference", reported))
         else:
@@ -1192,6 +1249,9 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
             less, more = _conclusions(without), concluded.get("monthly_allotment")
             if facts.leave_out_unverified and without.outcome is not Outcome.FAIL:
                 decided = without
+                # Its word is not enough for its bills when a disability is left out.
+                bills = [f for f in facts_left_out(without) if f.fact in UTILITY_BILLS]
+                waiting += [f for f in bills if f not in waiting]
                 concluded = less | ({"monthly_allotment_if_verified": more} if more else {})
                 beside.append(ctx.alongside("What was reported, if it is verified", reported))
             else:
