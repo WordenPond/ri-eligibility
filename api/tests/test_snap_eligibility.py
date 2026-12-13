@@ -2081,10 +2081,12 @@ def test_forgetting_an_answer_never_turns_a_decision_around(
     if after.outcome is before.outcome is F:
         return  # a household can be denied for several reasons, and one is enough
     # The answer did not matter. Nothing more is asked about someone who cannot take part, so it
-    # can have been a second reason they cannot, but who cannot is the same.
+    # can have been a second reason they cannot, but who cannot is the same. Without it, the
+    # reason can be something that is not verified, which nobody needed to verify before.
     known, all_known = (_value(t, "ineligible_members") or {} for t in (after, before))
+    left_out = set() if all_verified else {"SNAP-NOT-VERIFIED"}
     assert set(known) == set(all_known)
-    assert all(set(known[p]) <= set(all_known[p]) for p in known)
+    assert all(set(known[p]) <= set(all_known[p]) | left_out for p in known)
     if _value(after, "member_roles") != _value(before, "member_roles"):
         assert known != all_known  # how their income counts goes by the reasons known
         return

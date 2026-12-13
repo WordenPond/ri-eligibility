@@ -105,7 +105,7 @@ needn't hold up the rest:
 
 **Income and resources are never left out.** They have to be verified first.
 
-The household is assessed twice: on everything it reported, and only on what is verified. What
+The household is assessed on everything it reported, and again only on what is verified. What
 happens next depends on the two results:
 
 1. **They come to the same benefit.** The household is decided, and nothing is left to verify.
