@@ -32,8 +32,8 @@ import json
 import operator
 import pkgutil
 import uuid
-from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
@@ -406,7 +406,11 @@ class RuleContext:
         fact_id: uuid.UUID | None = None,
     ) -> InputUse:
         """Record an input. ``value=None`` means it is missing; ``verify=True`` means the rule
-        may only decide provisionally until its verification is accepted."""
+        may only decide provisionally until its verification is accepted.
+
+        A rule about one person records them as the input ``person``. An input about one of
+        several people is named ``name[person]``. ``facts_needed`` reports whom a fact is
+        about from either."""
         used = InputUse(name, value, str(source), verification, verify, fact_id)
         return self._record(used)
 
@@ -517,6 +521,29 @@ class RuleContext:
         reason = self._reason(reason_fail) if outcome is Outcome.FAIL else None
         return Criterion(label, outcome, reason, children=criteria)
 
+    def resting_on(self, label: str, basis: Iterable[Criterion], *criteria: Criterion) -> Criterion:
+        """Steps worked out from what ``basis`` established.
+
+        While part of the basis is unknown or unverified, the steps used an assumption in its
+        place. They are still shown, and still say which facts they would need, but they decide
+        nothing: the result is unknown or pending verification, like the basis.
+        """
+        worked_out = self.all_of(label, *criteria)
+        weakest = _combine(_ALL_ORDER, [Outcome.PASS, *(b.outcome for b in basis)])
+        if weakest is Outcome.PASS:
+            return worked_out
+        if weakest is Outcome.FAIL:
+            raise RuleError(f"{self.rule.id}: a step cannot rest on a criterion that failed")
+        unknown = Outcome.UNKNOWN in (weakest, worked_out.outcome)
+        return replace(
+            worked_out,
+            outcome=Outcome.UNKNOWN if unknown else Outcome.PENDING_VERIFICATION,
+            reason_code=None,
+            detail="rests on facts still missing"
+            if weakest is Outcome.UNKNOWN
+            else "rests on facts still to be verified",
+        )
+
     def apply[**Q](self, rule_def: RuleDef[Q], *args: Q.args, **kwargs: Q.kwargs) -> Criterion:
         """Evaluate another rule (the version in force on *its* relevant date) as a child."""
         return self._evaluator.evaluate(rule_def, *args, **kwargs)
@@ -601,6 +628,66 @@ def load_rules(package: str = "app.rules.programs") -> list[str]:
     return names
 
 
+@dataclass(frozen=True)
+class OpenFact:
+    """A fact that keeps a rule from deciding: missing, or still to be verified."""
+
+    fact: str  # the input's name
+    person: str | None  # the id of the person it is about, when it is about one
+    fact_id: uuid.UUID | None  # the evidence row to verify; None when nothing is recorded
+
+    def to_dict(self) -> dict[str, str | None]:
+        fact_id = str(self.fact_id) if self.fact_id else None
+        return {"fact": self.fact, "person": self.person, "fact_id": fact_id}
+
+
+def facts_needed(trace: Criterion) -> list[OpenFact]:
+    """The missing inputs that keep ``trace`` unknown, in tree order.
+
+    Only undecided steps are followed, so a fact that could not change the result is not asked
+    for: an alternative that already passed, or a test that already failed, settles its step.
+    """
+    return _open_facts(trace, (Outcome.UNKNOWN,), lambda i: i.missing)
+
+
+def facts_to_verify(trace: Criterion) -> list[OpenFact]:
+    """The unverified inputs that keep ``trace`` from being final, in tree order."""
+    undecided = (Outcome.UNKNOWN, Outcome.PENDING_VERIFICATION)
+    return _open_facts(trace, undecided, lambda i: i.verify and i.verification not in ACCEPTED)
+
+
+def _open_facts(
+    trace: Criterion, undecided: tuple[Outcome, ...], is_open: Callable[[InputUse], bool]
+) -> list[OpenFact]:
+    found: dict[OpenFact, None] = {}
+
+    def visit(node: Criterion, person: str | None) -> None:
+        if node.outcome not in undecided:
+            return
+        if node.rule is not None:
+            person = next((str(i.value) for i in node.inputs if i.name == "person"), person)
+        for child in node.children:
+            visit(child, person)
+        if not node.children:
+            for used in node.inputs:
+                for source in _open_sources(used, is_open):
+                    name, _, key = source.name.partition("[")
+                    key = key.rstrip("]")  # a person's id, or the number of an item in a list
+                    about = key if key and not key.isdigit() else person
+                    found.setdefault(OpenFact(name, about, source.fact_id))
+
+    visit(trace, None)
+    return list(found)
+
+
+def _open_sources(used: InputUse, is_open: Callable[[InputUse], bool]) -> list[InputUse]:
+    """``used`` itself, or the open inputs it was derived from. A conclusion derived from no
+    input at all is nobody's to answer: the steps it was drawn from say what is open."""
+    sources = [s for d in used.derived_from for s in _open_sources(d, is_open)]
+    conclusion = used.source == DERIVED and not used.derived_from
+    return sources or ([used] if is_open(used) and not conclusion else [])
+
+
 def parameters_used(trace: Criterion) -> list[ParameterValue]:
     """Every parameter value the trace relied on, once each."""
     seen: dict[tuple[str, date], ParameterValue] = {}
@@ -616,6 +703,7 @@ __all__ = [
     "EvaluationDates",
     "Evaluator",
     "InputUse",
+    "OpenFact",
     "Outcome",
     "Program",
     "RelevantDate",
@@ -625,6 +713,8 @@ __all__ = [
     "RuleRef",
     "RuleRegistry",
     "Value",
+    "facts_needed",
+    "facts_to_verify",
     "input_model",
     "load_rules",
     "parameters_used",

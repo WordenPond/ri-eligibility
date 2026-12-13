@@ -73,6 +73,15 @@ def test_an_undecided_household_leaves_income_and_tests_undecided() -> None:
     assert trace.find("gross_income") is None
 
 
+def test_a_household_nobody_can_take_part_in_is_denied_for_that_reason() -> None:
+    nobody = {"applicant": "pat", "people": [{"id": "pat", "age": 40, "ineligibility": "student"}]}
+    facts = _facts(household=nobody, countable_resources=0)
+    for trace in (_net(facts), _tests(facts)):  # no budget, and no limit for a size of zero
+        assert trace.outcome is Outcome.FAIL
+        assert trace.reason_codes() == ["SNAP-HH-NO-ELIGIBLE-MEMBER"]
+        assert trace.find("gross_income") is None
+
+
 def test_unknown_resources_leave_the_tests_undecided() -> None:
     trace = _tests(_facts(income=[{"person": "pat", "kind": "wages", "monthly_amount": 100}]))
     assert trace.outcome is Outcome.UNKNOWN

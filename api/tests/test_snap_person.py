@@ -10,7 +10,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from app.golden import repository_parameters
-from app.rules import EvaluationDates, Evaluator, Outcome
+from app.rules import EvaluationDates, Evaluator, Outcome, facts_needed, facts_to_verify
 from app.rules.programs.snap.person import (
     SnapImmigrationFacts,
     SnapStatus,
@@ -216,3 +216,127 @@ def test_child_care_is_asked_only_for_the_youngest_dependent_aged_6_to_11() -> N
         _outcomes(trace)["Cares for a dependent under 12 without adequate child care"]
         is Outcome.PASS
     )
+
+
+# -- verification and unanswered questions (#113) -------------------------------------------
+
+
+def _needed(trace: Any) -> list[str]:
+    facts = facts_needed(trace)
+    assert all(f.person in ("ana", "sam") for f in facts)
+    return [f.fact for f in facts]
+
+
+@pytest.mark.parametrize(
+    ("status", "verification", "outcome"),
+    [
+        # Citizenship is verified only when it is questionable (RICR 1.6.7(E)(1)).
+        ("citizen", "unverified", Outcome.PASS),
+        ("national", "unverified", Outcome.PASS),
+        # A status that could qualify the person must be verified (273.2(f)(1)(ii)(A)) ...
+        ("cofa", "unverified", Outcome.PENDING_VERIFICATION),
+        ("cuban_haitian_entrant", "discrepant", Outcome.PENDING_VERIFICATION),
+        ("cofa", "verified", Outcome.PASS),
+        # ... but waiting for the answer may not hold up benefits ((B)(1)).
+        ("cofa", "pending", Outcome.PASS),
+        # Nobody is asked to prove a status that does not qualify.
+        ("undocumented", "unverified", Outcome.FAIL),
+        ("refugee", "unverified", Outcome.FAIL),
+    ],
+)
+def test_only_a_status_that_could_qualify_is_verified(
+    status: str, verification: str, outcome: Outcome
+) -> None:
+    trace = _status(status=status, verification=verification)
+    assert trace.outcome is outcome
+    to_verify = [(f.fact, f.person) for f in facts_to_verify(trace)]
+    pending = outcome is Outcome.PENDING_VERIFICATION
+    assert to_verify == ([("immigration_status", "ana")] if pending else [])
+
+
+def test_an_unverified_permanent_resident() -> None:
+    meets = _status(**{**LPR, "military_connection": True, "verification": "unverified"})
+    assert meets.outcome is Outcome.PENDING_VERIFICATION
+    # Meeting no condition ends it: verifying the status would change nothing.
+    short = _status(**{**LPR, "verification": "unverified"})
+    assert (short.outcome, facts_to_verify(short)) == (Outcome.FAIL, [])
+
+
+NOT_ASKED = {
+    "earlier_statuses": None,
+    "groups": None,
+    "qualified_since": None,
+    "work_quarters": None,
+    "disability_benefits": None,
+    "military_connection": None,
+    "lawfully_residing_on_august_22_1996": None,
+}
+
+
+def test_what_a_permanent_resident_was_not_asked_is_needed() -> None:
+    trace = _status(status="lpr", birth_date="1980-01-01", **NOT_ASKED)
+    assert trace.outcome is Outcome.UNKNOWN
+    assert _needed(trace) == [
+        "earlier_statuses",
+        "exempt_groups",
+        "qualified_since",
+        "work_quarters",
+        "disability_benefits",
+        "military_connection",
+    ]  # too young in 1996 for the last condition, so not where they lived then
+    assert _status(status=None).outcome is Outcome.UNKNOWN
+    assert _needed(_status(status=None)) == ["immigration_status"]
+
+
+@pytest.mark.parametrize(
+    "known",
+    [
+        {"earlier_statuses": ["refugee"]},
+        {"groups": ["hmong_or_highland_lao"]},
+        {"qualified_since": "2021-11-01"},
+        {"work_quarters": 40},
+        {"disability_benefits": True},
+        {"birth_date": "2010-01-01"},
+    ],
+)
+def test_one_condition_known_to_be_met_is_enough(known: dict[str, Any]) -> None:
+    facts = {"status": "lpr", "birth_date": "1980-01-01", **NOT_ASKED, **known}
+    assert _status(**facts).outcome is Outcome.PASS
+
+
+def test_a_known_earlier_status_that_does_not_exempt_leaves_the_groups_to_ask() -> None:
+    trace = _status(**{**LPR, "earlier_statuses": ["parolee"], "groups": None})
+    assert (trace.outcome, _needed(trace)) == (Outcome.UNKNOWN, ["exempt_groups"])
+
+
+@pytest.mark.parametrize(
+    "known",
+    [{"age": 17}, {"age": 50}, {"age": 22, "unfit": True}, {"age": 22, "receives_tanf": True}],
+)
+def test_enrollment_is_not_asked_of_people_the_student_rule_cannot_touch(
+    known: dict[str, Any],
+) -> None:
+    trace = _student(enrolled_half_time=None, **known)
+    assert (trace.outcome, _needed(trace)) == (Outcome.PASS, [])
+
+
+def test_only_enrollment_is_asked_until_it_is_known() -> None:
+    unasked: dict[str, Any] = {
+        "full_time": None,
+        "unfit": None,
+        "receives_tanf": None,
+        "weekly_work_hours": None,
+        "weekly_earnings": None,
+        "work_study": None,
+        "on_the_job_training": None,
+        "training_program_placement": None,
+        "dependent_ages": None,
+        "single_parent": None,
+    }
+    assert _needed(_student(enrolled_half_time=None, **unasked)) == ["enrolled_half_time"]
+    student = _student(**unasked)
+    assert student.outcome is Outcome.UNKNOWN
+    assert sorted(_needed(student)) == sorted(unasked)
+    # With no dependents, being a single parent or full-time does not come into it.
+    childless = _student(**{**unasked, "dependent_ages": []})
+    assert "dependent_ages" not in _needed(childless)

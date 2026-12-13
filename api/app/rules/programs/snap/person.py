@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.params import Citation
-from app.rules import Criterion, Program, RelevantDate, RuleContext, rule
+from app.rules import Criterion, Outcome, Program, RelevantDate, RuleContext, rule
 from app.rules.programs.magi.household import Ref
 
 STATUS_INELIGIBLE = "SNAP-STATUS-INELIGIBLE"
@@ -59,19 +59,21 @@ class SnapGroup(StrEnum):
 
 
 class SnapImmigrationFacts(BaseModel):
+    """``None`` means nobody has answered. It is never taken for a "no"."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     person: Ref
     status: SnapStatus | None
     birth_date: date | None = None
     # For a permanent resident: statuses held before adjusting, and groups belonged to.
-    earlier_statuses: list[SnapStatus] = Field(default_factory=list)
-    groups: list[SnapGroup] = Field(default_factory=list)
+    earlier_statuses: list[SnapStatus] | None = Field(default_factory=list)
+    groups: list[SnapGroup] | None = Field(default_factory=list)
     qualified_since: date | None = None  # date of entry with a qualified-alien status
     work_quarters: int | None = Field(default=None, ge=0)  # creditable under 8 U.S.C. 1645
-    disability_benefits: bool = False  # receiving benefits for blindness or disability
-    military_connection: bool = False  # veteran, active duty, or their spouse or child
-    lawfully_residing_on_august_22_1996: bool = False
+    disability_benefits: bool | None = False  # receiving benefits for blindness or disability
+    military_connection: bool | None = False  # veteran, active duty, or their spouse or child
+    lawfully_residing_on_august_22_1996: bool | None = False
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
     verification: VerificationStatus | None = None
 
@@ -101,14 +103,22 @@ def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Cr
     of these: five years in a qualified status, 40 quarters of work, receiving disability
     benefits, a military connection, under 18, or 65 or older and lawfully here on August
     22, 1996. Other noncitizens cannot take part, but the rest of their household can.
+
+    A noncitizen status is verified only when it could qualify the person: citizenship is
+    verified only when questionable, and nobody verifies a status that does not qualify. Once
+    proof has been submitted, waiting for the answer may not hold up benefits.
     """
     treatment = ctx.parameter("snap.noncitizen.status_treatment")
+    ctx.input("person", facts.person, facts.source)
     status = ctx.input(
         "immigration_status",
         facts.status.value if facts.status else None,
         facts.source,
         verification=facts.verification,
-        verify=facts.verification is not None,
+        # RICR 1.6.7(E)(1); 273.2(f)(1)(ii)(A), (B)(1).
+        verify=facts.verification not in (None, VerificationStatus.PENDING)
+        and facts.status not in (None, SnapStatus.CITIZEN, SnapStatus.NATIONAL)
+        and treatment.text(facts.status.value) != "ineligible",
     )
     how = ctx.derive("status_treatment", treatment.text, status)
     qualifies = ctx.is_true(
@@ -122,11 +132,17 @@ def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Cr
     free = ctx.parameter("snap.noncitizen.lpr_without_conditions")
     counts = ctx.parameter("snap.noncitizen.lpr_thresholds")
     month = ctx.date(RelevantDate.BENEFIT_MONTH)
-    held = ctx.input(
-        "earlier_statuses_and_groups",
-        sorted({*(s.value for s in facts.earlier_statuses), *(g.value for g in facts.groups)}),
-        facts.source,
-    )
+    keys = free.value
+    assert isinstance(keys, dict)  # noqa: S101 (a keyed parameter file)
+    held = [
+        ctx.input(name, None if codes is None else sorted({c.value for c in codes}), facts.source)
+        for name, codes in (
+            ("earlier_statuses", facts.earlier_statuses),
+            ("exempt_groups", facts.groups),
+        )
+    ]
+    # One exempting status or group is enough, whatever else is not known.
+    exempting = [h for h in held if any(keys.get(code) is True for code in h.value or [])]
     birth = ctx.input("birth_date", facts.birth_date, facts.source)
     since = ctx.input("qualified_since", facts.qualified_since, facts.source)
     quarters = ctx.input("work_quarters", facts.work_quarters, facts.source)
@@ -137,15 +153,13 @@ def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Cr
         facts.lawfully_residing_on_august_22_1996,
         facts.source,
     )
-    keys = free.value
-    assert isinstance(keys, dict)  # noqa: S101 (a keyed parameter file)
     conditions = ctx.any_of(
         "Meets a condition for permanent residents",
         ctx.is_true(
             ctx.derive(
                 "exempting_status_or_group",
-                lambda h: any(keys.get(k) is True for k in h),
-                held,
+                lambda *_: bool(exempting),
+                *(exempting or held),
             ),
             label="Was a refugee or similar before adjusting, or belongs to an exempt group",
         ),
@@ -180,6 +194,8 @@ def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Cr
 
 
 class SnapStudentFacts(BaseModel):
+    """``None`` means nobody has answered. It is never taken for a "no"."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     person: Ref
@@ -187,19 +203,20 @@ class SnapStudentFacts(BaseModel):
     # Enrolled at least half time in a college, university, or a trade, technical or
     # vocational school that normally requires a high school diploma (7 CFR 273.5(a)).
     enrolled_half_time: bool | None
-    full_time: bool = False
-    unfit: bool = False  # physically or mentally unfit
-    receives_tanf: bool = False  # RI Works
-    weekly_work_hours: Decimal = Field(default=Decimal(0), ge=0)  # paid, averaged over a month
+    full_time: bool | None = False
+    unfit: bool | None = False  # physically or mentally unfit
+    receives_tanf: bool | None = False  # RI Works
+    # Paid work, averaged over a month.
+    weekly_work_hours: Decimal | None = Field(default=Decimal(0), ge=0)
     self_employed: bool = False
-    weekly_earnings: Decimal = Field(default=Decimal(0), ge=0)  # self-employment
-    work_study: bool = False  # approved for the term and expecting to work
-    on_the_job_training: bool = False
-    training_program_placement: bool = False  # WIOA, SNAP E&T, Trade Act or similar
+    weekly_earnings: Decimal | None = Field(default=Decimal(0), ge=0)  # self-employment
+    work_study: bool | None = False  # approved for the term and expecting to work
+    on_the_job_training: bool | None = False
+    training_program_placement: bool | None = False  # WIOA, SNAP E&T, Trade Act or similar
     # Ages of the dependent household members in the student's care; empty when none.
-    dependent_ages: list[int] = Field(default_factory=list)
+    dependent_ages: list[int] | None = Field(default_factory=list)
     adequate_child_care: bool | None = None  # asked when the youngest is 6 to 11
-    single_parent: bool = False  # the only parent (or parental-control adult) of the child
+    single_parent: bool | None = False  # the only parent (or parental-control adult)
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
 
@@ -225,34 +242,52 @@ def snap_student(ctx: RuleContext, facts: SnapStudentFacts) -> Criterion:
     who is the single parent of a child under 12.
     """
     limits = ctx.parameter("snap.student.limits")
+    ctx.input("person", facts.person, facts.source)
     enrolled = ctx.input("enrolled_half_time", facts.enrolled_half_time, facts.source)
-    if enrolled.value is not True:
-        return ctx.all_of(
-            "SNAP student rule",
-            ctx.is_true(
-                ctx.derive("not_a_student", lambda e: not e, enrolled),
-                label="Not enrolled at least half time in higher education",
+
+    def flag(name: str, value: bool | None, label: str) -> Criterion:
+        return ctx.is_true(ctx.input(name, value, facts.source), label=label)
+
+    def exempt_by_age() -> Criterion:
+        return ctx.is_true(
+            ctx.derive(
+                "exempt_age",
+                lambda a: a < limits.number("exempt_under") or a >= limits.number("exempt_from"),
+                ctx.input("age", facts.age, facts.source),
             ),
+            label="Under 18 or 50 or older",
         )
 
-    age = ctx.input("age", facts.age, facts.source)
+    if enrolled.value is not True:
+        not_a_student = ctx.is_true(
+            ctx.derive("not_a_student", lambda e: not e, enrolled),
+            label="Not enrolled at least half time in higher education",
+        )
+        if enrolled.missing:  # no need to ask someone the rule could not touch anyway
+            settled = [exempt_by_age()]
+            if facts.unfit:
+                settled.append(flag("unfit", facts.unfit, "Physically or mentally unfit"))
+            if facts.receives_tanf:
+                settled.append(flag("receives_tanf", facts.receives_tanf, "Receives RI Works"))
+            if any(c.outcome is Outcome.PASS for c in settled):
+                return ctx.any_of("SNAP student rule", not_a_student, *settled)
+        return ctx.all_of("SNAP student rule", not_a_student)
+
     hours = ctx.input("weekly_work_hours", facts.weekly_work_hours, facts.source)
     earnings = ctx.input("weekly_earnings", facts.weekly_earnings, facts.source)
     self_employed = ctx.input("self_employed", facts.self_employed, facts.source)
-    dependents = ctx.input("dependent_ages", sorted(facts.dependent_ages), facts.source)
+    ages = None if facts.dependent_ages is None else sorted(facts.dependent_ages)
+    dependents = ctx.input("dependent_ages", ages, facts.source)
     full_time = ctx.input("full_time", facts.full_time, facts.source)
     single = ctx.input("single_parent", facts.single_parent, facts.source)
     weekly_hours = limits.number("weekly_hours")
     floor = ctx.parameter("snap.federal_minimum_wage").number() * weekly_hours
     under_care = limits.number("dependent_under")
     under_12 = limits.number("dependent_without_care_under")
-    youngest = min(facts.dependent_ages, default=None)
+    youngest = min(ages or [], default=None)
 
     def works(h: Decimal, e: Decimal, own: bool) -> bool:
         return h >= weekly_hours and (not own or e >= floor)
-
-    def flag(name: str, value: bool, label: str) -> Criterion:
-        return ctx.is_true(ctx.input(name, value, facts.source), label=label)
 
     if youngest is not None and under_care <= youngest < under_12:
         care = ctx.input("adequate_child_care", facts.adequate_child_care, facts.source)
@@ -261,14 +296,7 @@ def snap_student(ctx: RuleContext, facts: SnapStudentFacts) -> Criterion:
         no_care = ctx.derive("no_adequate_child_care", lambda _: False, dependents)
     exemptions = ctx.any_of(
         "Meets a student exemption",
-        ctx.is_true(
-            ctx.derive(
-                "exempt_age",
-                lambda a: a < limits.number("exempt_under") or a >= limits.number("exempt_from"),
-                age,
-            ),
-            label="Under 18 or 50 or older",
-        ),
+        exempt_by_age(),
         flag("unfit", facts.unfit, "Physically or mentally unfit"),
         flag("receives_tanf", facts.receives_tanf, "Receives RI Works"),
         ctx.is_true(

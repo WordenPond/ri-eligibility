@@ -26,32 +26,38 @@ STATUTORY = "Exempt under 7 U.S.C. 2015(d)(2)"
 
 
 class SnapWorkFacts(BaseModel):
+    """``None`` means nobody has answered. It is never taken for a "no"."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     person: Ref
     age: int | None = Field(default=None, ge=0)
     head_of_household: bool = False
-    in_school_or_training_half_time: bool = False  # school, training or eligible student
-    unfit: bool = False  # physically or mentally unfit for employment
-    complying_with_tanf_work: bool = False  # RI Works employment plan
-    responsible_for_child_ages: list[int] = Field(default_factory=list)  # dependents in care
-    cares_for_incapacitated: bool = False
-    unemployment_compensation: bool = False  # receiving it, or applied and complying
-    treatment_program: bool = False  # drug or alcohol treatment and rehabilitation
-    weekly_work_hours: Decimal = Field(default=Decimal(0), ge=0)  # paid work, weekly average
-    weekly_earnings: Decimal = Field(default=Decimal(0), ge=0)
-    ssi_joint_applicant: bool = False  # applying for SSI and SNAP together
+    # School, training or eligible student
+    in_school_or_training_half_time: bool | None = False
+    unfit: bool | None = False  # physically or mentally unfit for employment
+    complying_with_tanf_work: bool | None = False  # RI Works employment plan
+    # Ages of the dependents in this person's care
+    responsible_for_child_ages: list[int] | None = Field(default_factory=list)
+    cares_for_incapacitated: bool | None = False
+    unemployment_compensation: bool | None = False  # receiving it, or applied and complying
+    treatment_program: bool | None = False  # drug or alcohol treatment and rehabilitation
+    # Paid work, weekly average
+    weekly_work_hours: Decimal | None = Field(default=Decimal(0), ge=0)
+    weekly_earnings: Decimal | None = Field(default=Decimal(0), ge=0)
+    ssi_joint_applicant: bool | None = False  # applying for SSI and SNAP together
     # The time limit
     household_member_ages: list[int] = Field(default_factory=list)  # every other member
-    pregnant: bool = False
-    indian: bool = False  # Indian, Urban Indian or California Indian (IHCIA)
-    waived_area: bool = False  # lives where the time limit is waived
-    work_program_hours: Decimal = Field(default=Decimal(0), ge=0)  # WIOA, Trade Act, E&T
-    workfare: bool = False  # complying with workfare or E&T work experience
+    pregnant: bool | None = False
+    indian: bool | None = False  # Indian, Urban Indian or California Indian (IHCIA)
+    waived_area: bool | None = False  # lives where the time limit is waived
+    # WIOA, Trade Act, E&T
+    work_program_hours: Decimal | None = Field(default=Decimal(0), ge=0)
+    workfare: bool | None = False  # complying with workfare or E&T work experience
     # Months already counted against the limit, here or in another state.
-    countable_months: list[date] = Field(default_factory=list)
-    worked_80_hours_in_30_days: bool = False  # regains eligibility
-    lost_regaining_work: bool = False  # lost the work that regained eligibility
+    countable_months: list[date] | None = Field(default_factory=list)
+    worked_80_hours_in_30_days: bool | None = False  # regains eligibility
+    lost_regaining_work: bool | None = False  # lost the work that regained eligibility
     extension_months: list[date] = Field(default_factory=list)  # months already extended
     full_month: bool = True  # receives a full month's benefits (not a prorated first month)
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
@@ -81,18 +87,26 @@ def snap_work_registration(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
     limits = ctx.parameter("snap.work.registration")
     weekly = limits.number("weekly_hours")
     floor = ctx.parameter("snap.federal_minimum_wage").number() * weekly
+    ctx.input("person", facts.person, facts.source)
     age = ctx.input("age", facts.age, facts.source)
     head = ctx.input("head_of_household", facts.head_of_household, facts.source)
     school = ctx.input(
         "in_school_or_training_half_time", facts.in_school_or_training_half_time, facts.source
     )
+    in_care = facts.responsible_for_child_ages
     children = ctx.input(
-        "responsible_for_child_ages", sorted(facts.responsible_for_child_ages), facts.source
+        "responsible_for_child_ages", None if in_care is None else sorted(in_care), facts.source
     )
     hours = ctx.input("weekly_work_hours", facts.weekly_work_hours, facts.source)
     earnings = ctx.input("weekly_earnings", facts.weekly_earnings, facts.source)
+    # Enough hours or enough earnings will do, so the other need not be known.
+    enough = [
+        used
+        for used, least in ((hours, weekly), (earnings, floor))
+        if not used.missing and used.value >= least
+    ]
 
-    def flag(name: str, value: bool, label: str) -> Criterion:
+    def flag(name: str, value: bool | None, label: str) -> Criterion:
         return ctx.is_true(ctx.input(name, value, facts.source), label=label)
 
     def age_exempt(a: int, h: bool) -> bool:
@@ -130,7 +144,7 @@ def snap_work_registration(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
         ctx.is_true(school, label="Student or trainee at least half time"),
         flag("treatment_program", facts.treatment_program, "In drug or alcohol treatment"),
         ctx.is_true(
-            ctx.derive("works_30_hours", lambda h, e: h >= weekly or e >= floor, hours, earnings),
+            ctx.derive("works_30_hours", lambda *_: bool(enough), *(enough or (hours, earnings))),
             label="Working 30 hours a week or earning the minimum wage for 30",
         ),
     )
@@ -182,11 +196,12 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
     start = date.fromisoformat(ctx.parameter("snap.abawd.clock_start").text())
     period = int(limits.number("period_months"))
     weekly = limits.number("weekly_hours")
+    ctx.input("person", facts.person, facts.source)
     age = ctx.input("age", facts.age, facts.source)
     members = ctx.input("household_member_ages", sorted(facts.household_member_ages), facts.source)
     statutory = next(c for c in registration.walk() if c.label == STATUTORY)
 
-    def flag(name: str, value: bool, label: str) -> Criterion:
+    def flag(name: str, value: bool | None, label: str) -> Criterion:
         return ctx.is_true(ctx.input(name, value, facts.source), label=label)
 
     def in_period(months: list[date]) -> int:
@@ -222,17 +237,31 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
     hours = ctx.input("weekly_work_hours", facts.weekly_work_hours, facts.source)
     program = ctx.input("work_program_hours", facts.work_program_hours, facts.source)
     workfare = ctx.input("workfare", facts.workfare, facts.source)
+    # Any combination of work and a work program (273.24(a)(1)(iii)), or workfare alone.
+    known_hours = [used for used in (hours, program) if not used.missing]
+    if workfare.value:
+        enough = [workfare]
+    else:
+        enough = known_hours if sum(used.value for used in known_hours) >= weekly else []
     meets = ctx.is_true(
         ctx.derive(
             "meets_work_requirement",
-            lambda h, p, w: h + p >= weekly or w,  # any combination (273.24(a)(1)(iii))
-            hours,
-            program,
-            workfare,
+            lambda *_: bool(enough),
+            *(enough or (hours, program, workfare)),
         ),
         label="Works or is in a work program 20 hours a week",
     )
-    counted = ctx.input("countable_months_used", in_period(facts.countable_months), facts.source)
+    used_months = facts.countable_months
+    counted = ctx.input(
+        "countable_months_used",
+        None if used_months is None else in_period(used_months),
+        facts.source,
+    )
+    if counted.missing:
+        # No more months can have been used than the period has had.
+        elapsed = (month.year - start.year) * 12 + month.month - start.month
+        if elapsed < limits.number("countable_months"):
+            counted = ctx.derive("countable_months_at_most", lambda: elapsed)
     extended = in_period(facts.extension_months)
     lost = ctx.input("lost_regaining_work", facts.lost_regaining_work, facts.source)
     within = ctx.compare(
@@ -259,10 +288,13 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
     # A month counts when the person is subject, falls short of the work requirement and gets
     # a full month's benefits (RICR 1.11.9(A)(2)).
     subject = None if excepted.outcome is Outcome.UNKNOWN else excepted.outcome is Outcome.FAIL
-    countable = None
-    if subject is not None:
-        short = meets.outcome is Outcome.FAIL and within.outcome is Outcome.PASS
-        countable = subject and short and facts.full_month
+    conditions = [
+        subject,
+        {Outcome.PASS: False, Outcome.FAIL: True}.get(meets.outcome),  # falls short
+        {Outcome.PASS: True, Outcome.FAIL: False}.get(within.outcome),
+        facts.full_month,
+    ]
+    countable = False if False in conditions else None if None in conditions else True
     end = date(
         start.year + (start.month - 1 + period) // 12, (start.month - 1 + period) % 12 + 1, 1
     )
@@ -274,4 +306,7 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
             lambda: f"{start.isoformat()} to {(end - timedelta(days=1)).isoformat()}",
         ),
     ]
-    return ctx.all_of("SNAP time limit", allowed, ctx.establish("Time limit", *values))
+    # Whether this month will count matters for later months, not for taking part in this one,
+    # so an open answer stays visible above without holding up the decision.
+    known = [v for v in values if not v.missing]
+    return ctx.all_of("SNAP time limit", allowed, ctx.establish("Time limit", *known))

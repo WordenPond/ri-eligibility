@@ -9,7 +9,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from app.golden import repository_parameters
-from app.rules import EvaluationDates, Evaluator, Outcome
+from app.rules import EvaluationDates, Evaluator, Outcome, facts_needed
 from app.rules.programs.snap.work import (
     SnapWorkFacts,
     snap_abawd_time_limit,
@@ -160,3 +160,93 @@ def test_eighteen_is_subject_and_meeting_the_requirement_never_counts() -> None:
     working = _limit(weekly_work_hours=20)
     assert _value(working, "subject_to_time_limit") is True
     assert _value(working, "countable_month") is False
+
+
+# -- unanswered questions (#113) --------------------------------------------------------------
+
+NOT_ASKED: dict[str, Any] = {
+    "in_school_or_training_half_time": None,
+    "unfit": None,
+    "complying_with_tanf_work": None,
+    "responsible_for_child_ages": None,
+    "cares_for_incapacitated": None,
+    "unemployment_compensation": None,
+    "treatment_program": None,
+    "weekly_work_hours": None,
+    "weekly_earnings": None,
+    "ssi_joint_applicant": None,
+    "pregnant": None,
+    "indian": None,
+    "waived_area": None,
+    "work_program_hours": None,
+    "workfare": None,
+    "countable_months": None,
+    "worked_80_hours_in_30_days": None,
+    "lost_regaining_work": None,
+}
+NOV = EvaluationDates(benefit_month=date(2026, 11, 1))
+
+
+def test_nothing_is_asked_while_the_clock_is_too_young_for_the_limit() -> None:
+    # The period began September 2026, so at most two months can have been used by November.
+    trace = _limit(NOV, **NOT_ASKED)
+    assert (trace.outcome, facts_needed(trace)) == (Outcome.PASS, [])
+    assert _value(trace, "countable_months_at_most") == 2
+    assert _value(trace, "subject_to_time_limit") is None
+    assert _value(trace, "countable_month") is None  # still to be found out, not assumed
+
+
+def test_from_the_fourth_month_of_the_clock_the_answers_are_needed() -> None:
+    trace = _limit(DEC, **NOT_ASKED)
+    assert trace.outcome is Outcome.UNKNOWN
+    facts = facts_needed(trace)
+    assert {f.person for f in facts} == {"max"}
+    # Applying for SSI too exempts from registering, not from the limit.
+    expected = {*NOT_ASKED, "countable_months_used"} - {"countable_months", "ssi_joint_applicant"}
+    assert {f.fact for f in facts} == expected
+
+
+@pytest.mark.parametrize(
+    "known",
+    [
+        {"countable_months": USED[:2]},
+        {"unfit": True},
+        {"age": 65},
+        {"household_member_ages": [13]},
+        {"weekly_work_hours": 20},
+        {"weekly_earnings": "217.50"},  # minimum wage for 30 hours: exempt from registration
+        {"work_program_hours": 20},
+        {"workfare": True},
+        {"responsible_for_child_ages": [5]},
+    ],
+)
+def test_one_known_way_past_the_limit_is_enough(known: dict[str, Any]) -> None:
+    trace = _limit(DEC, **{**NOT_ASKED, **known})
+    assert (trace.outcome, facts_needed(trace)) == (Outcome.PASS, [])
+
+
+def test_hours_short_of_the_requirement_still_leave_the_rest_to_ask() -> None:
+    trace = _limit(DEC, **{**NOT_ASKED, "weekly_work_hours": 12})
+    needed = {f.fact for f in facts_needed(trace)}
+    assert "work_program_hours" in needed and "weekly_work_hours" not in needed
+
+
+def test_whether_a_month_counts() -> None:
+    def counts(**kw: Any) -> Any:
+        return _value(_limit(NOV, **kw), "countable_month")
+
+    assert counts() is True
+    assert counts(weekly_work_hours=None) is None
+    assert counts(weekly_work_hours=None, full_month=False) is False
+    assert counts(unfit=None, weekly_work_hours=20) is False  # met either way
+
+
+def test_either_enough_hours_or_enough_earnings_exempts_from_registration() -> None:
+    assert _value(_registration(weekly_work_hours=30, weekly_earnings=None), "work_registrant") is (
+        False
+    )
+    assert _value(
+        _registration(weekly_work_hours=None, weekly_earnings="217.50"), "work_registrant"
+    ) is (False)
+    open_question = _registration(weekly_work_hours=10, weekly_earnings=None)
+    assert [f.fact for f in facts_needed(open_question)] == ["weekly_earnings"]

@@ -115,7 +115,8 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
     """
     household = ctx.apply(snap_household, facts.household)
     members_used = household.find("snap_household_members")
-    if members_used is None or members_used.missing:
+    # Unknown members, or nobody who can take part: there is no household to budget for.
+    if members_used is None or household.outcome is Outcome.FAIL:
         return ctx.all_of("SNAP net income", household)
     roles_used, size_used = household.find("member_roles"), household.find("snap_household_size")
     assert roles_used is not None and size_used is not None  # noqa: S101 (set with the members)

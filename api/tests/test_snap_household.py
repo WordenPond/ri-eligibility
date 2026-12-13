@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.golden import repository_parameters
-from app.rules import EvaluationDates, Evaluator, Outcome
+from app.rules import EvaluationDates, Evaluator, Outcome, facts_needed
 from app.rules.programs.magi.household import HouseholdFacts, magi_household
 from app.rules.programs.snap.household import SnapHouseholdFacts, snap_household
 
@@ -20,6 +20,10 @@ def _run(**facts: Any):  # type: ignore[no-untyped-def]
     return Evaluator(PARAMS, DATES).evaluate(
         snap_household, SnapHouseholdFacts.model_validate(facts)
     )
+
+
+def _needed(trace: Any) -> list[tuple[str, str | None]]:
+    return [(f.fact, f.person) for f in facts_needed(trace)]
 
 
 def _members(trace: Any) -> Any:
@@ -58,12 +62,12 @@ def test_refused_inputs() -> None:
         (
             [{"id": "mom", "age": 40}, {"id": "kid"}],
             {"relationships": [{"kind": "parent", "a": "mom", "b": "kid"}]},
-            ["age of kid"],
+            [("age", "kid")],
         ),
         (
             [{"id": "mom", "age": 40}, {"id": "lodger", "arrangement": "boarder"}],
             {},
-            ["whether lodger pays a reasonable amount for board"],
+            [("pays_reasonable_board", "lodger")],
         ),
         (
             [
@@ -75,7 +79,7 @@ def test_refused_inputs() -> None:
                 {"id": "son", "age": 30},
             ],
             {},
-            ["age of mom"],
+            [("age", "mom")],
         ),
         (
             [
@@ -88,12 +92,12 @@ def test_refused_inputs() -> None:
                 {"id": "son", "age": 30},
             ],
             {},
-            ["gross monthly income of the others in the home"],
+            [("others_gross_monthly_income", "mom")],
         ),
     ],
 )
 def test_missing_facts_are_asked_for(
-    people: list[dict[str, Any]], extra: dict[str, Any], needed: list[str]
+    people: list[dict[str, Any]], extra: dict[str, Any], needed: list[tuple[str, str]]
 ) -> None:
     ids = [p["id"] for p in people]
     trace = _run(
@@ -104,7 +108,74 @@ def test_missing_facts_are_asked_for(
         **extra,
     )
     assert trace.outcome is Outcome.UNKNOWN
-    assert trace.find("facts_needed").value == needed  # type: ignore[union-attr]
+    assert _needed(trace) == needed
+    assert _members(trace) is None
+
+
+def test_where_the_applicant_lives_is_needed_but_the_household_is_still_worked_out() -> None:
+    people = [{"id": "ana", "age": 30, "institution": None}, {"id": "dev", "age": 31}]
+    facts = {
+        "applicant": "ana",
+        "relationships": [{"kind": "spouse", "a": "ana", "b": "dev"}],
+        "living_together": [["ana", "dev"]],
+    }
+    trace = _run(people=people, **facts)
+    assert trace.outcome is Outcome.UNKNOWN
+    assert _needed(trace) == [("living_arrangement", "ana")]
+    assert _members(trace) == ["ana", "dev"]
+    # Not needed for anyone else, nor where a boarding house already settles it.
+    others = [{"id": "ana", "age": 30}, people[1] | {"institution": None}]
+    assert _run(people=others, **facts).outcome is Outcome.PASS
+    boarding = [people[0] | {"arrangement": "commercial_boarding_house"}, people[1]]
+    assert _run(people=boarding, **facts).reason_codes() == ["SNAP-HH-RESIDENCE"]
+
+
+def _unasked(*people: tuple[str, int], **extra: Any) -> Any:
+    """Everyone shares one home and its meals, and nobody was asked who is a boarder."""
+    ids = [p for p, _ in people]
+    return _run(
+        applicant=ids[0],
+        people=[{"id": p, "age": age, "arrangement": None} for p, age in people],
+        **{"living_together": [ids], "purchase_and_prepare_together": [ids], **extra},
+    )
+
+
+def test_boarding_is_asked_only_where_it_could_change_the_household() -> None:
+    alone = _unasked(("ana", 30))
+    assert (alone.outcome, _needed(alone)) == (Outcome.PASS, [])
+    # A family joined by the required combinations is one household whatever the arrangement.
+    family = _unasked(
+        ("mom", 40),
+        ("dad", 41),
+        ("kid", 8),
+        relationships=[
+            {"kind": "spouse", "a": "mom", "b": "dad"},
+            {"kind": "parent", "a": "mom", "b": "kid"},
+        ],
+    )
+    assert (family.outcome, _members(family)) == (Outcome.PASS, ["dad", "kid", "mom"])
+    # Roommates who buy and cook apart are separate already.
+    apart = _unasked(("ana", 30), ("cal", 33), purchase_and_prepare_together=[["ana"], ["cal"]])
+    assert (apart.outcome, _members(apart)) == (Outcome.PASS, ["ana"])
+    # Sharing meals with someone unrelated: either of them could be boarding. The child goes
+    # with the parent, so nobody asks about the child.
+    shared = _unasked(
+        ("mom", 40),
+        ("kid", 8),
+        ("cal", 33),
+        relationships=[{"kind": "parent", "a": "mom", "b": "kid"}],
+    )
+    assert shared.outcome is Outcome.UNKNOWN
+    assert _needed(shared) == [("arrangement", "cal"), ("arrangement", "mom")]
+
+
+def test_a_child_under_parental_control_may_be_a_foster_child() -> None:
+    control = {"relationships": [{"kind": "parental_control", "a": "nana", "b": "tia"}]}
+    assert _needed(_unasked(("nana", 66), ("tia", 15), **control)) == [("arrangement", "tia")]
+    adult = _unasked(("nana", 66), ("tia", 19), purchase_and_prepare_together=[], **control)
+    assert (adult.outcome, _members(adult)) == (Outcome.PASS, ["nana"])
+    elsewhere = _unasked(("nana", 66), ("tia", 15), living_together=[["nana"], ["tia"]], **control)
+    assert (elsewhere.outcome, _members(elsewhere)) == (Outcome.PASS, ["nana"])
 
 
 def test_a_parent_and_child_in_different_homes_are_not_combined() -> None:
