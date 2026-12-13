@@ -194,12 +194,11 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
     """SNAP time limit for able-bodied adults without dependents
 
     A person 18 through 64 can get SNAP for only three months in Rhode Island's 36-month period
-    unless they work, or take part in a work program, 20 hours a week. The limit does not apply
+    unless they work, or take part in a work program, 20 hours a week. Those hours have to be
+    verified, and so does being unfit to work. The limit does not apply
     to someone unfit to work, pregnant, living with a household member under 14, an Indian,
     living in a waived area, or exempt from work registration. Working 80 hours in 30 days
     regains eligibility; losing that work allows up to three more months once.
-
-    Hours that meet the requirement have to be verified, and so does being unfit for work.
     """
     registration = ctx.apply(snap_work_registration, facts)
     limits = ctx.parameter("snap.abawd.limits")
