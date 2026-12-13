@@ -56,9 +56,9 @@ built = [
   "Applications by staff and assisters, in English and Spanish (#112, #115), determinations from the stored evidence (#113), and pages that show the result and how it came about (#116)",
   "Approval and denial notices in English and Spanish, written from the stored determination (7 CFR 273.10(g), 273.15; #114). Nothing is sent",
   "DEMO MODE for demonstrations with made-up households (#136). Every figure, rule and text is an unreviewed draft, so no real case is decided until people have reviewed them",
-  "210 golden cases compared with the text of the law, which led to eight corrections of rules and figures (#117, #141). The check was automated and is not a review",
+  "210 golden cases compared with the text of the law, which led to nine corrections of rules and figures (#117, #141, #142). The check was automated and is not a review",
 ]
-next = ["Human review of all SNAP content (#137)", "Recording missing answers and verifying evidence (#124, #125)", "Other notices, mailing, and a record of what was sent (#44, #130, #131)", "Verifying a disqualification before it counts (#142)", "Residency, identity, interview, strike and sponsor rules (no issue yet)"]
+next = ["Human review of all SNAP content (#137)", "Recording missing answers and verifying evidence (#124, #125)", "Other notices, mailing, and a record of what was sent (#44, #130, #131)", "Settling facts that another source contradicts before a decision (#145)", "Residency, identity, interview, strike and sponsor rules (no issue yet)"]
 
 [[programs]]
 name = "Aged, blind and disabled Medicaid / long-term care"

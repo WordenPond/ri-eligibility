@@ -692,6 +692,7 @@ facts:
   receives_tanf:
     en: whether your family's RI Works payment covers them
     es: si el pago de RI Works de su familia incluye a esta persona
+  # Not used: the notice doesn't mention a disqualification that is not verified.
   disqualifications: {en: whether they are disqualified from SNAP, es: si tiene una descalificación de SNAP}
   ssn:
     en: a Social Security number, or an application for one
