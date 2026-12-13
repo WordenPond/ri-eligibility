@@ -403,3 +403,11 @@ pr = 111
 area = "SNAP certification periods, reporting and expedited service (7 CFR 273.2(i), 273.10(f); RICR 1.8, 1.13, 1.24)"
 caught = 21
 total = 21
+
+[[mutation]]
+pr = 121
+area = "SNAP determination from stored evidence: the rule engine and six SNAP rule files, new and changed (7 CFR 273.1 to 273.11, 273.24; RICR 1.2 to 1.15)"
+# Every operator and constant, changed by a script. The 14 changes that only broke an import are
+# left out. Those not caught are mostly model settings, version numbers and type checks.
+caught = 1245
+total = 1386
