@@ -1,0 +1,308 @@
+"""Record a SNAP application as self-attested evidence, and read it back (#112).
+
+Callers own the transaction: everything :meth:`SnapApplicationService.submit` writes is committed
+or rolled back together, so every fact shares one recorded time, the application's ``created_at``.
+:meth:`SnapApplicationService.as_recorded` reads the evidence as known at that moment, which is
+exactly what was reported, even after later corrections.
+"""
+
+import uuid
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import and_, select
+from sqlalchemy.orm import Session
+
+from app.core.audit import AuditAction, current_context
+from app.core.logging import get_logger
+from app.db.base import Base
+from app.db.temporal import EvidenceBase, EvidenceSource
+from app.models.application import Application, ApplicationPerson, ApplicationStatus
+from app.models.financial import Expense, Income, ResourceOwnership, ResourceValuation
+from app.models.household import ParentalControl, Relationship, RelationshipType
+from app.models.person import NameUse, SexAtBirth
+from app.models.status import DisabilitySource, DisabilityType
+from app.rules import Program
+from app.schemas.snap_application import (
+    ExpenseItem,
+    IncomeItem,
+    PersonOut,
+    RelationshipItem,
+    ResourceItem,
+    SnapApplicationIn,
+    SnapApplicationOut,
+)
+from app.services.audit import audit_rows
+from app.services.evidence import EvidenceRepository, Provenance
+from app.services.financial import FinancialEvidence
+from app.services.household import HouseholdGraph
+from app.services.person import DemographicsIn, NameIn, PersonService
+from app.services.status import StatusEvidence
+
+log = get_logger(__name__)
+
+# ISO 639-2 "undetermined": the application does not ask, so "en" would be a made-up answer.
+LANGUAGE_NOT_ASKED = "und"
+SOLE_OWNER = Decimal(1)
+
+
+class ApplicationNotFoundError(LookupError):
+    pass
+
+
+@dataclass(frozen=True)
+class RecordedApplication:
+    out: SnapApplicationOut
+    rows: list[Base]  # every row the response discloses, for the audit log
+
+
+class SnapApplicationService:
+    def __init__(self, session: Session) -> None:
+        self.session = session
+        self.people = PersonService(session)
+        self.graph = HouseholdGraph(session)
+        self.finances = FinancialEvidence(session)
+        self.status = StatusEvidence(session)
+
+    # -- writing ------------------------------------------------------------------------
+
+    def submit(self, body: SnapApplicationIn) -> tuple[Application, list[ApplicationPerson]]:
+        on = body.application_date
+        reported = Provenance(source=EvidenceSource.SELF_ATTESTED, reported_on=on)
+        ids: dict[str, uuid.UUID] = {}
+        for person in body.people:
+            row = self.people.create_person(
+                reported,
+                on,
+                NameIn(person.given_name, person.family_name),
+                DemographicsIn(
+                    person.birth_date, SexAtBirth.UNKNOWN, preferred_language=LANGUAGE_NOT_ASKED
+                ),
+            )
+            ids[person.ref] = row.id
+            self.status.record_immigration_status(row.id, person.citizenship_status, reported, on)
+            if person.disabled:
+                self.status.record_disability(
+                    row.id, DisabilityType.DISABLED, DisabilitySource.SELF_REPORTED, reported, on
+                )
+        self._record_household(body, ids, reported)
+        self._record_finances(body, ids, reported)
+
+        application = Application(
+            program=Program.SNAP,
+            application_date=on,
+            applicant_person_id=ids[body.applicant],
+            status=ApplicationStatus.SUBMITTED,
+            created_by=current_context().actor_id,
+        )
+        self.session.add(application)
+        self.session.flush()
+        listed = [
+            ApplicationPerson(
+                application_id=application.id, person_id=ids[p.ref], ref=p.ref, position=n
+            )
+            for n, p in enumerate(body.people)
+        ]
+        self.session.add_all(listed)
+        self.session.flush()
+        audit_rows(self.session, AuditAction.CREATE, [application, *listed])
+        log.info("application_recorded", application_id=str(application.id), people=len(listed))
+        return application, listed
+
+    def _record_household(
+        self, body: SnapApplicationIn, ids: dict[str, uuid.UUID], reported: Provenance
+    ) -> None:
+        on = body.application_date
+        for rel in body.relationships:
+            a, b = ids[rel.a], ids[rel.b]
+            if rel.kind == "parental_control":
+                self.graph.set_parental_control(
+                    child_id=b, controller_id=a, provenance=reported, valid_from=on
+                )
+            else:  # "a is the spouse / the parent of b", as relate() reads it
+                self.graph.relate(a, b, RelationshipType(rel.kind), reported, on)
+        for group in body.living_together:
+            self.graph.form_living_group([ids[r] for r in group], reported, on)
+        for group in body.purchase_and_prepare_together:
+            self.graph.form_meal_group([ids[r] for r in group], reported, on)
+
+    def _record_finances(
+        self, body: SnapApplicationIn, ids: dict[str, uuid.UUID], reported: Provenance
+    ) -> None:
+        on = body.application_date
+        for i in body.income:
+            self.finances.record_income(
+                ids[i.person], i.type, Decimal(i.amount), i.frequency, reported, on
+            )
+        for e in body.expenses:
+            self.finances.record_expense(
+                ids[e.paid_by], e.type, Decimal(e.amount), e.frequency, reported, on
+            )
+        for r in body.resources:
+            self.finances.create_resource(
+                r.type, Decimal(r.value), {ids[r.owner]: SOLE_OWNER}, reported, on
+            )
+
+    # -- reading ------------------------------------------------------------------------
+
+    def get(self, application_id: uuid.UUID) -> tuple[Application, list[ApplicationPerson]]:
+        """The filing record and the people on it, in the order they were listed."""
+        application = self.session.scalar(
+            select(Application).where(
+                Application.id == application_id, Application.program == Program.SNAP
+            )
+        )
+        if application is None:
+            raise ApplicationNotFoundError(str(application_id))
+        listed = self.session.scalars(
+            select(ApplicationPerson)
+            .where(ApplicationPerson.application_id == application_id)
+            .order_by(ApplicationPerson.position)
+        )
+        return application, list(listed)
+
+    def as_recorded(self, application_id: uuid.UUID) -> RecordedApplication:
+        application, listed = self.get(application_id)
+        facts = _Reader(application.application_date, application.created_at, listed)
+        people = self._people_out(facts)
+        applicant = facts.refs[application.applicant_person_id]
+        out = SnapApplicationOut(
+            application_id=application.id,
+            status=application.status,
+            submitted_at=application.created_at,
+            application_date=application.application_date,
+            applicant=applicant,
+            people=people,
+            relationships=self._relationships_out(facts),
+            living_together=facts.groups(self.graph.living_members, "living_group_id"),
+            purchase_and_prepare_together=facts.groups(self.graph.meal_members, "meal_group_id"),
+            income=[
+                IncomeItem(
+                    person=facts.refs[r.person_id],
+                    type=r.income_type,
+                    amount=str(r.amount),
+                    frequency=r.frequency,
+                )
+                # Never fti_income: an application holds only what the household reported.
+                for r in facts.of_people(self.finances.income, Income.person_id)
+            ],
+            expenses=[
+                ExpenseItem(
+                    type=r.expense_type,
+                    amount=str(r.amount),
+                    frequency=r.frequency,
+                    paid_by=facts.refs[r.person_id],
+                )
+                for r in facts.of_people(self.finances.expenses, Expense.person_id)
+            ],
+            resources=self._resources_out(facts),
+        )
+        return RecordedApplication(out, [application, *listed, *facts.rows])
+
+    def _people_out(self, facts: "_Reader") -> list[PersonOut]:
+        people = self.people
+        names = facts.by_person(people.names, name_use=NameUse.LEGAL)
+        demographics = facts.by_person(people.demographics)
+        statuses = facts.by_person(self.status.immigration)
+        disabled = facts.by_person(self.status.disability)
+        return [
+            PersonOut(
+                ref=ref,
+                person_id=person_id,
+                given_name=names[person_id].given_name,
+                family_name=names[person_id].family_name,
+                birth_date=demographics[person_id].date_of_birth,
+                citizenship_status=statuses[person_id].status,
+                disabled=person_id in disabled,
+            )
+            for person_id, ref in facts.refs.items()
+        ]
+
+    def _relationships_out(self, facts: "_Reader") -> list[RelationshipItem]:
+        ids = list(facts.refs)
+        out: list[RelationshipItem] = []
+        for row in facts.read(
+            self.graph.relationships,
+            and_(Relationship.from_person_id.in_(ids), Relationship.to_person_id.in_(ids)),
+        ):
+            # Stored once per pair, ordered by UUID, so the direction may need turning round.
+            a, b = facts.refs[row.from_person_id], facts.refs[row.to_person_id]
+            if row.rel_type is RelationshipType.SPOUSE:
+                first, second = sorted((a, b), key=facts.order.__getitem__)
+                out.append(RelationshipItem(kind="spouse", a=first, b=second))
+            elif row.rel_type is RelationshipType.PARENT:
+                out.append(RelationshipItem(kind="parent", a=a, b=b))
+            else:  # submit() records spouse and parent only, so this is the inverse of parent
+                out.append(RelationshipItem(kind="parent", a=b, b=a))
+        out += [
+            RelationshipItem(
+                kind="parental_control",
+                a=facts.refs[c.controlling_person_id],
+                b=facts.refs[c.child_person_id],
+            )
+            for c in facts.of_people(self.graph.parental_controls, ParentalControl.child_person_id)
+        ]
+        return sorted(out, key=lambda r: (facts.order[r.a], facts.order[r.b], r.kind))
+
+    def _resources_out(self, facts: "_Reader") -> list[ResourceItem]:
+        owned = facts.of_people(self.finances.ownership, ResourceOwnership.person_id)
+        valuations = {
+            v.resource_id: v
+            for v in facts.read(
+                self.finances.valuations,
+                ResourceValuation.resource_id.in_([o.resource_id for o in owned]),
+            )
+        }
+        return [
+            ResourceItem(
+                owner=facts.refs[o.person_id],
+                type=valuations[o.resource_id].resource_type,
+                value=str(valuations[o.resource_id].fair_market_value),
+            )
+            for o in owned
+        ]
+
+
+class _Reader:
+    """Reads the evidence about an application's people as known when it was submitted, and
+    keeps every row read so the disclosure can be audited."""
+
+    def __init__(self, on: date, known_at: datetime, listed: list[ApplicationPerson]) -> None:
+        self.on = on
+        self.known_at = known_at
+        self.refs = {p.person_id: p.ref for p in listed}
+        self.order = {p.ref: p.position for p in listed}
+        self.rows: list[Base] = []
+
+    def read[T: EvidenceBase](
+        self, repository: EvidenceRepository[T], condition: Any, **filters: Any
+    ) -> list[T]:
+        found = repository.as_of(self.on, self.known_at, where=[condition], **filters)
+        self.rows += found
+        return found
+
+    def of_people[T: EvidenceBase](
+        self, repository: EvidenceRepository[T], column: Any, **filters: Any
+    ) -> list[T]:
+        """In the order people were listed; facts about one person in a stable order."""
+        found = self.read(repository, column.in_(list(self.refs)), **filters)
+        place = self.order
+        return sorted(found, key=lambda r: (place[self.refs[getattr(r, column.key)]], r.id))
+
+    def by_person[T: EvidenceBase](
+        self, repository: EvidenceRepository[T], **filters: Any
+    ) -> dict[uuid.UUID, Any]:
+        column = repository.model.person_id  # type: ignore[attr-defined]
+        return {r.person_id: r for r in self.of_people(repository, column, **filters)}  # type: ignore[attr-defined]
+
+    def groups[T: EvidenceBase](
+        self, repository: EvidenceRepository[T], group_column: str
+    ) -> list[list[str]]:
+        groups: dict[uuid.UUID, list[str]] = {}
+        members: Iterable[Any] = self.of_people(repository, repository.model.person_id)  # type: ignore[attr-defined]
+        for member in members:
+            groups.setdefault(getattr(member, group_column), []).append(self.refs[member.person_id])
+        return list(groups.values())

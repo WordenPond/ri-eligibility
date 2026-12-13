@@ -1,0 +1,87 @@
+"""File a SNAP application and read it back (#112): docs/architecture/snap-application.md.
+
+For staff and assisters. Applicants get no access until records can be scoped to their own
+household.
+"""
+
+import uuid
+from itertools import groupby
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy.orm import Session
+
+from app.core.auth import Permission, Principal
+from app.db.session import get_db
+from app.routes.security import authorize
+from app.schemas.snap_application import (
+    PersonRefOut,
+    SnapApplicationCreated,
+    SnapApplicationIn,
+    SnapApplicationOut,
+)
+from app.services.audit import default_audit_log
+from app.services.snap_applications import ApplicationNotFoundError, SnapApplicationService
+
+router = APIRouter(prefix="/v1/snap/applications", tags=["snap"])
+
+# What GET shows from each table (column names only), for the audit log.
+DISCLOSED_FIELDS = {
+    "application": ("application_date", "applicant_person_id", "status", "created_at"),
+    "application_person": ("person_id", "ref"),
+    "person_name": ("given_name", "family_name"),
+    "person_demographic": ("date_of_birth",),
+    "immigration_status": ("status",),
+    "disability": ("disability_type",),
+    "relationship": ("from_person_id", "to_person_id", "rel_type"),
+    "parental_control": ("controlling_person_id", "child_person_id"),
+    "living_group_member": ("person_id",),
+    "meal_group_member": ("person_id",),
+    "income": ("income_type", "amount", "frequency"),
+    "expense": ("expense_type", "amount", "frequency"),
+    "resource_ownership": ("person_id",),
+    "resource_valuation": ("resource_type", "fair_market_value"),
+}
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def submit_application(
+    body: SnapApplicationIn,
+    _: Annotated[Principal, Depends(authorize(Permission.PERSON_WRITE))],
+    session: Annotated[Session, Depends(get_db)],
+) -> SnapApplicationCreated:
+    def run() -> SnapApplicationCreated:
+        application, listed = SnapApplicationService(session).submit(body)
+        # The new ids are about to leave the server. Recorded before the commit: if it cannot
+        # be recorded, nothing is saved.
+        default_audit_log().record_disclosure(
+            session, listed, fields=["application_id", "person_id", "ref"]
+        )
+        session.commit()
+        return SnapApplicationCreated(
+            application_id=application.id,
+            people=[PersonRefOut(ref=p.ref, person_id=p.person_id) for p in listed],
+        )
+
+    return await run_in_threadpool(run)
+
+
+@router.get("/{application_id}")
+async def read_application(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.PERSON_READ))],
+    session: Annotated[Session, Depends(get_db)],
+) -> SnapApplicationOut:
+    def run() -> SnapApplicationOut:
+        try:
+            recorded = SnapApplicationService(session).as_recorded(application_id)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        for table, rows in groupby(recorded.rows, key=lambda row: row.__tablename__):
+            default_audit_log().record_disclosure(
+                session, list(rows), fields=DISCLOSED_FIELDS[table]
+            )
+        return recorded.out
+
+    return await run_in_threadpool(run)

@@ -64,6 +64,8 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     ),
     # Insert-only records and anchors.
     "address": APP_APPEND,
+    "application": APP_APPEND,
+    "application_person": APP_APPEND,
     "audit_event": APP_APPEND,
     "living_group": APP_APPEND,
     "meal_group": APP_APPEND,

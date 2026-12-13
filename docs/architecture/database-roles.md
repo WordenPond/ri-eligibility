@@ -30,7 +30,8 @@ What `rie_app` may do:
   trigger further limits that to closing an open period.
 - **`person`:** UPDATE of `status` and `merged_into_person_id` only (merge and unmerge).
 - **`identity_link`:** UPDATE of `unlinked_at` and `unlink_reason` only.
-- **`audit_event`, `address`, and the anchor tables:** SELECT and INSERT.
+- **`audit_event`, `address`, `application`, `application_person` and the anchor tables:** SELECT
+  and INSERT.
 - **`fact_type`:** SELECT only. Registration is a deploy step run by the owner.
 - **`alembic_version`:** nothing.
 - **Never:** DELETE, TRUNCATE, DDL, `session_replication_role`, or disabling triggers.
