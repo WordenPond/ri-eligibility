@@ -128,3 +128,15 @@ def test_the_level_is_given_for_someone_enrolled(school: dict[str, str], valid: 
         return
     with pytest.raises(FactValidationError, match="give the level of someone enrolled"):
         REGISTRY.validate("student_status", school)
+
+
+def test_losing_qualifying_work_says_which_months_were_already_extended() -> None:
+    """The extension is given once (7 CFR 273.24(e)), so an earlier one may not be left out."""
+    with pytest.raises(FactValidationError, match="which months were already extended"):
+        REGISTRY.validate("snap_work_status", {"lost_regaining_work": True})
+    for answers in (
+        {"lost_regaining_work": True, "extension_months": []},
+        {"lost_regaining_work": True, "extension_months": ["2026-11-01"]},
+        {"lost_regaining_work": False},
+    ):
+        REGISTRY.validate("snap_work_status", answers)

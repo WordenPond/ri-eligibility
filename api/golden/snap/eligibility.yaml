@@ -624,3 +624,38 @@ cases:
         facts_to_verify: [{fact: work_program_hours, person: ben, fact_id: 00000000-0000-4000-8000-000000000004}]
     source: {kind: regulation, reference: "7 CFR 273.2(f)(1)(xiv)(A), 273.24(a)(1), 273.11(c)(2)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
+
+  - name: Someone of 45 whose Social Security puts them over the gross limit is asked if it is for a disability
+    dates: *november
+    input: &on_social_security
+      <<: *alone
+      people: [{<<: *ana, birth_date: 1981-04-04}]
+      income: [{person: ana, type: social_security, amount: 1750, frequency: monthly, verification: verified, fact_id: 00000000-0000-4000-8000-000000000005}]
+      expenses: [{type: rent, amount: 1000, frequency: monthly, paid_by: ana}]
+      circumstances: {farmworker: false, tanf_funded_service: false}
+      energy_assistance: {received: false}
+    expect:
+      outcome: unknown                       # the limit is $1,729, but not for a disabled member
+      values: {facts_needed: [{fact: disability_benefit, person: ana, fact_id: 00000000-0000-4000-8000-000000000005}]}
+    source: &disabled_member {kind: regulation, reference: "7 CFR 271.2 (elderly or disabled member, (2)), 273.9(a); 218-RICR-20-00-1 section 1.4.11(A)(2)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: If it is, there is no gross limit, and they are eligible
+    dates: *november
+    input:
+      <<: *on_social_security
+      people: [{<<: *ana, birth_date: 1981-04-04, benefits: [{benefit: social_security_disability, verification: verified}]}]
+    expect:
+      outcome: pass
+      values: {net_income: 1299, monthly_allotment: 24}   # 1,750 - 217 = 1,533; 1,000 - 766.50 = 234; 8% of 306
+    source: *disabled_member
+    provenance: llm-draft
+
+  - name: If it is not, they are over the limit
+    dates: *november
+    input:
+      <<: *on_social_security
+      people: [{<<: *ana, birth_date: 1981-04-04, benefits: [{benefit: none}]}]
+    expect: {outcome: fail, reason_codes: [SNAP-GROSS-OVER]}
+    source: *disabled_member
+    provenance: llm-draft

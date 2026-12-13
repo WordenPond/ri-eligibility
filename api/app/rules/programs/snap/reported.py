@@ -625,6 +625,7 @@ class SnapDisabilityFacts(BaseModel):
 
     person: Ref
     ssi: Recorded | None = None  # an SSI income on record
+    other_income: Recorded | None = None  # of a kind that can be paid for a disability
     findings: list[ReportedDisability] = Field(default_factory=list)
     benefits: list[ReportedBenefit] = Field(default_factory=list)
 
@@ -647,8 +648,9 @@ def snap_disability(ctx: RuleContext, facts: SnapDisabilityFacts) -> Criterion:
     A person is disabled for SNAP only through certain benefits or findings: SSI, Social
     Security disability, a total veterans' disability rating, and the others the regulation
     lists. These have to be verified. Someone who says they are disabled, or whose doctor says
-    so, is asked which of these benefits they receive. Someone nobody has reported as disabled
-    is not.
+    so, is asked which of these benefits they receive. So is someone 18 or older with Social
+    Security, veterans' benefits or a pension, which can be paid for a disability. Anyone else
+    nobody has reported as disabled is not.
     """
     ctx.input("person", facts.person, SOURCE)
     total = ctx.parameter("snap.total_disability_rating").number()
@@ -670,8 +672,9 @@ def snap_disability(ctx: RuleContext, facts: SnapDisabilityFacts) -> Criterion:
         name, value, fact = min(proofs, key=lambda p: p[2].verification not in ACCEPTED)
         proof = read(ctx, name, value, fact, proof=True)
         return _disabled(ctx, True, proof)
-    if facts.findings and not facts.benefits:
-        return _disabled(ctx, True, read(ctx, "disability_benefit", None, facts.findings[0]))
+    unexplained = next(iter(facts.findings), facts.other_income)
+    if unexplained is not None and not facts.benefits:
+        return _disabled(ctx, True, read(ctx, "disability_benefit", None, unexplained))
     answered = facts.benefits[0] if facts.benefits else Recorded()
     reported = read(ctx, "reported_disabled", bool(facts.findings), answered)
     return _disabled(ctx, False, reported)

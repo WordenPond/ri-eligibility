@@ -47,7 +47,9 @@ says which open fact each one answers.
 | `snap_living_situation` | Boarder, roomer, foster child and so on, and the kind of place | Each person |
 | `snap_disqualification` | The result of checking the disqualification records | Each person |
 | `snap_work_status` | Answers for work registration and the time limit | Each person |
+| `ri_works_coverage` | Whether the family's RI Works grant covers the person | Each person |
 | `energy_assistance` | Whether the household received energy assistance | The applicant |
+| `heating_or_cooling` | Whether it is billed for heat or air conditioning, when no bill shows that | The applicant |
 | `snap_household` | Answers about the household as a whole | The applicant |
 
 - **Unanswered is not "no".** A field nobody has answered is left out or null. An empty list, or

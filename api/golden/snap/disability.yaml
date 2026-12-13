@@ -53,3 +53,17 @@ cases:
     expect: {outcome: pass, values: {disabled: true}}
     source: *definition
     provenance: llm-draft
+
+  - name: Someone with Social Security who has not said what it is for is asked
+    dates: *dates
+    input: {person: ana, other_income: {verification: verified}}
+    expect: {outcome: unknown, values: {disability_benefit: null, disabled: null}}
+    source: *definition
+    provenance: llm-draft
+
+  - name: Survivors' benefits do not make a person disabled
+    dates: *dates
+    input: {person: ana, other_income: {verification: verified}, benefits: [{benefit: none}]}
+    expect: {outcome: pass, values: {disabled: false}}
+    source: *definition
+    provenance: llm-draft

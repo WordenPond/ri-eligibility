@@ -1,7 +1,8 @@
 description: >-
   The age under which the earnings of an elementary or high school student, enrolled at least
   half time and under the parental control of another household member, are not counted as
-  income.
+  income. RICR asks for half-time enrollment; 7 CFR 273.9(c)(7) has the same age but does not,
+  and covers GED classes.
 unit: count
 values:
   - effective: 2026-10-25

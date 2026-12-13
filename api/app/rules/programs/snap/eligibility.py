@@ -418,6 +418,10 @@ FACILITIES = {
     "exempt_facility": Institution.EXEMPT_FACILITY,
 }
 JOBS = frozenset({IncomeType.WAGES, IncomeType.SELF_EMPLOYMENT})
+# Kinds that can be one of the benefits that make someone disabled (RICR 1.4.11(A)(2), (5)-(9)).
+MAY_BE_FOR_DISABILITY = frozenset(
+    {IncomeType.SOCIAL_SECURITY, IncomeType.VETERANS_BENEFITS, IncomeType.PENSION}
+)
 EARNINGS = JOBS | {IncomeType.TIPS}
 # The answers on the work record that the time limit wants verified (273.2(f)(1)(xiv)(A),
 # 273.24(c)(2)), by the name the rule reads them under.
@@ -508,9 +512,11 @@ class _Case:
                 self.monthly[n] = found.value if found else None
         return steps
 
-    def disabilities(self) -> list[Criterion]:
-        """Whether each member anyone has reported as disabled is, where that could matter."""
-        steps = []
+    def disabilities(self) -> dict[Ref, Criterion]:
+        """Whether each member is disabled, where something on record says they could be and it
+        could matter."""
+        adult = self.ctx.parameter("snap.disability_income_from_age").number()
+        steps = {}
         for p in self.members:
             person = self.people[p]
             ssi = next(iter(self._received(p, {IncomeType.SSI})), None)
@@ -519,13 +525,20 @@ class _Case:
             resident = person.status is not None and (
                 person.status.status is ImmigrationStatus.LAWFUL_PERMANENT_RESIDENT
             )
+            paid = self._received(p, MAY_BE_FOR_DISABILITY)
+            paid = paid if adult <= self.ages[p] < self.elderly_from else []
             self.disabled[p] = False
-            if (settled and not resident) or not (ssi or person.findings or person.benefits):
+            on_record = ssi or paid or person.findings or person.benefits
+            if (settled and not resident) or not on_record:
                 continue
             step = self.ctx.apply(
                 snap_disability,
                 SnapDisabilityFacts(
-                    person=p, ssi=ssi, findings=person.findings, benefits=person.benefits
+                    person=p,
+                    ssi=ssi,
+                    other_income=next(iter(paid), None),
+                    findings=person.findings,
+                    benefits=person.benefits,
                 ),
             )
             answer = step.find("disabled")
@@ -539,7 +552,7 @@ class _Case:
                     verification=shown_by.verification or VerificationStatus.UNVERIFIED,
                 )
                 step = self.ctx.until_verified("Not disabled until it is verified", step)
-            steps.append(step)
+            steps[p] = step
         return steps
 
     def taking_part(self) -> list[Criterion]:
@@ -666,8 +679,7 @@ class _Case:
         answer = self.people[person].ri_works
         if answer is not None:
             return answer.covered
-        granted = any(self.receives(m, IncomeType.TANF) for m in self.members)
-        return None if granted and len(self.members) > 1 else granted
+        return None if any(self.receives(m, IncomeType.TANF) for m in self.members) else False
 
     def assisted(self, person: Ref) -> bool | None:
         """Whether they receive SSI or RI Works, or None when nobody has said."""
@@ -679,12 +691,15 @@ class _Case:
 
     def _unfit(self, person: Ref) -> tuple[bool | None, Recorded | None]:
         """Whether they are unfit for work, and the record that still has to show it. Receiving
-        disability benefits does (273.24(c)(2)(i)); they are verified in a step of their own."""
+        disability benefits does (273.24(c)(2)(i)); they are verified in a step of their own.
+        While nobody has said whether they receive any, a "no" is not the last word."""
         work, claim = self.people[person].work, self.not_shown.get(person)
         if work is None:
             return self.disabled[person] or None, claim
         if self.disabled[person] and not (claim and work.unfit and work.accepted):
             return True, claim
+        if self.disabled[person] is None and not work.unfit:
+            return None, None
         return work.unfit, work
 
     def _weekly_hours(self, person: Ref) -> tuple[Decimal | None, Recorded | None]:
@@ -908,8 +923,8 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
     members = case.members
 
     # What each of them receives, whether they are disabled, and who can take part.
-    incomes = case.incomes()
-    basis = [household, ages, *case.disabilities(), *case.taking_part()]
+    incomes, disabilities = case.incomes(), case.disabilities()
+    basis = [household, ages, *case.taking_part()]
     budgeted = case.household(decided=True)
     standing = ctx.apply(snap_household, budgeted)
     if standing.outcome is Outcome.FAIL:  # nobody can take part
@@ -920,6 +935,14 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
     counted = [p for p in members if roles[p] != "nonmember"]
     takes_part = [p for p in counted if roles[p] == "member"]
     special = [p for p in counted if case.ages[p] >= case.elderly_from or case.is_disabled(p)]
+    # A disability counts for those who take part, or whose deductions go on without them.
+    whole = [p for p in counted if roles[p] in ("member", "excluded_full")]
+    basis += [step for p, step in disabilities.items() if p in whole]
+    beside = [
+        ctx.alongside(f"{p}: disability, which changes nothing while they do not take part", step)
+        for p, step in disabilities.items()
+        if p not in whole
+    ]
 
     # What counts of the income, bills and resources of everyone in the household.
     basis += [step for n, step in incomes.items() if facts.income[n].person in counted]
@@ -1048,7 +1071,6 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
         if kind is None or kind.value != "esap":  # it would change the period
             asked = read(ctx, "migrant_or_seasonal_farmworker", farmworker, facts.circumstances)
             steps.append(ctx.establish("Migrant or seasonal farm work", asked))
-    beside = []
     if not verified_only:  # expedited service goes by what was reported
         screening = ctx.apply(snap_expedited_service, terms)
         beside.append(ctx.alongside("Expedited service", screening))

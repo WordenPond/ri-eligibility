@@ -226,6 +226,12 @@ class SnapWorkStatusV1(BaseModel):
     lost_regaining_work: bool | None = classified(DataClass.PII, default=None)
     extension_months: list[date] = classified(DataClass.PII, default_factory=list)
 
+    @model_validator(mode="after")
+    def _extension_answered(self) -> Self:
+        if self.lost_regaining_work and "extension_months" not in self.model_fields_set:
+            raise ValueError("say which months were already extended, or give an empty list")
+        return self
+
 
 @REGISTRY.fact_type(
     "energy_assistance",

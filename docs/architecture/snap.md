@@ -55,7 +55,13 @@ role in `member_roles`:
 - `household_notes`.
 
 With several `excluded_prorate` members, each one's income is divided among everyone and the
-shares of all of them are left out.
+shares of all of them are left out. An RI Works grant paid to such a member is divided only if they
+also have income of their own (RICR §1.5.6(A)(1)(a)(2)(BB)).
+
+While an elderly or disabled member is `excluded_full`, the others keep the deductions that member
+brings: medical costs, uncapped shelter costs, and the utility allowance through energy assistance
+(273.11(c)(1)(i), RICR §1.5.6(A)(1)(b)(1)(AA)). The income and resource limits go by the members who
+take part.
 
 If nobody can take part, the outcome is `SNAP-HH-NO-ELIGIBLE-MEMBER`. When something is
 missing, such as a child's age, whether board is reasonable, or the others' income, the result
@@ -161,7 +167,9 @@ RICR §1.4.2.
   `lpr_thresholds`, `qualified_months`.
 - **Verification:** a noncitizen status has to be verified only when it could qualify the person,
   and citizenship only when it is questionable (RICR §1.6.7(E)(1)). Once proof was submitted,
-  waiting for the answer does not hold up the decision (273.2(f)(1)(ii)(B)).
+  waiting for the answer does not hold up the decision (273.2(f)(1)(ii)(B)). What a permanent
+  resident answers about the conditions has to be verified too, unless the status record is enough
+  without it.
 
 ### `snap.student`
 
@@ -273,6 +281,10 @@ limit**: the statute excepts only the (d)(2) exemptions, and the age limit is in
 - **The extension:** up to three more months, once, after losing the work that regained
   eligibility.
 
+**Verification:** the hours that meet the requirement, the 80 hours that regain eligibility, and
+being unfit to work (273.2(f)(1)(xiv)(A), 273.24(c)(2)). Only the hours that are needed: verified
+ones are used first.
+
 **Counting:**
 - Countable months are counted from the clock's start up to the benefit month, including
   months counted in other states.
@@ -333,15 +345,20 @@ it can ask for, and the interpretations a reviewer should confirm.
 | Rule | What it works out |
 |---|---|
 | `snap.eligibility` | The decision. This is the rule a determination runs |
+| `snap.assessment` | The household, its income and its benefit, on everything reported or only on what is verified |
 | `snap.member` | Whether one person can take part |
 | `snap.monthly_income` | One income as a monthly amount |
 | `snap.monthly_expense`, `snap.expenses` | One bill as a monthly amount, and the totals by kind |
 | `snap.countable_resources` | What counts of what the household owns |
 | `snap.disability` | Whether a person is disabled as SNAP defines it |
 
-The first two are in `eligibility.py` and the others in `reported.py`.
+The first three are in `eligibility.py` and the others in `reported.py`.
 
-### `snap.eligibility` and `snap.member`
+### `snap.eligibility`, `snap.assessment` and `snap.member`
+
+`snap.eligibility` assesses the household on everything it reported. If something still has to be
+verified, it assesses it again without that, and compares the two
+([how](snap-determination.md#deciding-without-what-is-not-verified)). An assessment goes like this:
 
 1. **The household and every member's birth date** come first. Nothing else is worked out before
    they are known.
@@ -353,13 +370,20 @@ The first two are in `eligibility.py` and the others in `reported.py`.
 
 - **Age:** someone who turns 60 by the end of the application month already counts as 60 (RICR
   §1.4.11(A)(1)).
-- **Categorical eligibility** (273.2(j)(2), RICR §1.5.1): everyone taking part receives SSI or RI
-  Works, or the household has been authorized a TANF-funded service. A household over a limit is
-  asked about that service only if it would make it eligible.
+- **Categorical eligibility** (273.2(j)(2), RICR §1.5.1): everyone receives SSI or RI Works, or the
+  household has been authorized a TANF-funded service.
+  - Noncitizens who can't take part and members disqualified over a work requirement don't have to
+    receive anything (RICR §1.5.1(J)(1)). Someone who refuses to give a Social Security number or
+    is over the time limit does.
+  - A household over a limit is asked about a service, or whom its RI Works grant covers, only if
+    that would make it eligible.
+- **RI Works:** the grant is an income of the person it is paid to. Whom it covers is a separate
+  question.
 - **Social Security numbers** are deemed given when everyone receives SSI or RI Works (RICR
-  §1.5.1(E)(1)(c)).
+  §1.5.1(E)(1)(c)). Good cause for not having applied for one lasts through the month after the
+  application (`snap.ssn_good_cause_months`, 273.6(d)).
 - **Reasons:** `SNAP-DISQ-IPV`, `SNAP-DISQ-WORK`, `SNAP-DISQ-FLEEING`, `SNAP-DISQ-FELONY`,
-  `SNAP-SSN-REFUSED`, and those of the rules above.
+  `SNAP-SSN-REFUSED`, `SNAP-NOT-VERIFIED`, and those of the rules above.
 
 ### `snap.monthly_income`
 
@@ -369,7 +393,8 @@ The first two are in `eligibility.py` and the others in `reported.py`.
 - **After costs:** income from a business or a rental counts after the costs of earning it.
   Self-employment income for a year is spread over 12 months (§1.5.4(D)(1)).
 - **Not counted:** excluded kinds, and the earnings of a child under 18 in elementary or high
-  school at least half time under a parent's control (273.9(c)(7), §1.5.3(A)(14)).
+  school at least half time under a parent's control (§1.5.3(A)(14); 273.9(c)(7) doesn't ask for
+  half time).
 - **Less often than monthly, or once:** the household is asked for a monthly amount.
 - **Verification:** income that counts has to be verified (§1.6.8(C)).
 
@@ -380,11 +405,13 @@ The first two are in `eligibility.py` and the others in `reported.py`.
   `other_utility` bill has to be described first.
 - **Quarterly to annual bills** are averaged if the household chooses that (273.10(d)(3)).
 - **Medical costs** count only for an elderly or disabled member.
+- **Electricity** can run heat or air conditioning, which brings the standard utility allowance. A
+  household with an electric bill and no heating bill is asked (RICR §1.5.7(C)(2)).
 - **An ineligible member's bills:** when an `excluded_prorate` member with income pays shelter,
-  dependent care or child support, the bill is divided like their income (273.11(c)(2)(iii)). The
-  utility allowance is never divided (RICR §1.5.6(A)(1)(a)(3)(DD)).
-- **Verification:** medical costs, child support paid and heating or cooling bills. Rent and
-  dependent care only when questionable.
+  utilities, dependent care or child support, the bill is divided like their income
+  (273.11(c)(2)(iii)). The utility allowance is never divided (RICR §1.5.6(A)(1)(a)(3)(DD)).
+- **Verification:** medical costs, child support paid, heating or cooling bills, and energy
+  assistance. Rent and dependent care only when questionable.
 
 ### `snap.countable_resources`
 
@@ -392,6 +419,10 @@ The first two are in `eligibility.py` and the others in `reported.py`.
 - **Not counted:** the home, retirement accounts, life insurance, one vehicle for each adult up to
   two, one burial lot for each member, and whatever belongs to a member who receives SSI or RI
   Works (RICR §1.5.5(D)).
+- **Another vehicle** doesn't count if selling it would bring $1,500 or less. Otherwise it counts for
+  what is left after what is owed on it, or for its value over $4,650 if that is more
+  (`snap.vehicle_value`, RICR §1.5.5(H)(6), (M)). The vehicles that would count for most are the
+  ones the adults may keep.
 - **Jointly owned:** counts in full until a smaller share, or no access, is verified (273.8(d)).
 - **Property whose treatment depends on its use** is asked about only if the total could end up on
   either side of the limit.
@@ -400,4 +431,6 @@ The first two are in `eligibility.py` and the others in `reported.py`.
 
 Only certain benefits and findings make a person disabled for SNAP: SSI, Social Security
 disability, a total veterans' rating and others (7 CFR 271.2, RICR §1.4.11(A)). They have to be
-verified. Someone who says they are disabled is asked which they receive.
+verified. Someone who says they are disabled is asked which they receive. So is someone from 18 to
+59 with Social Security, veterans' benefits or a pension, which can be paid for a disability
+(`snap.disability_income_from_age`).
