@@ -1,0 +1,844 @@
+# The wording of SNAP approval and denial notices: docs/architecture/snap-notice.md.
+#
+# Each text is the same statement in every language. {curly} details are filled in from the
+# determination; the languages have to use the same ones. Figures are never written out here:
+# they come from the determination or from api/params/. "cite" lists what a statement rests on.
+#
+# To change the wording once it is in use, add a file with the next version and the date it takes
+# effect. A notice keeps the wording that was in force when the decision was made.
+id: snap
+version: 1
+effective: 2026-10-25
+provenance: llm-draft
+
+months:
+  en: [January, February, March, April, May, June, July, August, September, October, November, December]
+  es: [enero, febrero, marzo, abril, mayo, junio, julio, agosto, septiembre, octubre, noviembre, diciembre]
+
+texts:
+  date.day:
+    en: "{month} {day}, {year}"
+    es: "{day} de {month} de {year}"
+  date.month:
+    en: "{month} {year}"
+    es: "{month} de {year}"
+  size.one:
+    en: 1 person
+    es: 1 persona
+  size.several:
+    en: "{size} people"
+    es: "{size} personas"
+
+  # -- what the notice is --------------------------------------------------------------------
+  disclaimer:
+    en: >-
+      An independent open-source project made this notice with made-up data. It is not an official
+      notice of the State of Rhode Island. It does not give anyone benefits or take them away.
+    es: >-
+      Un proyecto independiente de código abierto creó este aviso con datos ficticios. No es un
+      aviso oficial del Estado de Rhode Island. No otorga ni quita beneficios a nadie.
+  draft:
+    en: Nobody has checked the wording of this notice yet.
+    es: Nadie ha revisado todavía el texto de este aviso.
+  title.approval:
+    en: Your SNAP application is approved
+    es: Su solicitud de SNAP fue aprobada
+  title.denial:
+    en: Your SNAP application is denied
+    es: Su solicitud de SNAP fue denegada
+
+  # -- the decision --------------------------------------------------------------------------
+  heading.decision:
+    en: Our decision
+    es: Nuestra decisión
+  decision.approval:
+    en: >-
+      We approved your application for food benefits from SNAP, the Supplemental Nutrition
+      Assistance Program. You applied on {applied}.
+    es: >-
+      Aprobamos su solicitud de beneficios para alimentos de SNAP, el Programa de Asistencia
+      Nutricional Suplementaria. Usted la presentó el {applied}.
+    cite: ["7 CFR 273.10(g)(1)(i)(A)", "218-RICR-20-00-1 section 1.3.6(A)"]
+  decision.period:
+    en: >-
+      Your certification period is {months} months long. It begins on {start} and ends on {end}.
+    es: >-
+      Su período de certificación dura {months} meses. Comienza el {start} y termina el {end}.
+    cite:
+      - "7 CFR 273.10(f), (g)(1)(i)(A)"
+      - "218-RICR-20-00-1 sections 1.3.6(A)(2)(b), 1.8"
+  decision.denial:
+    en: >-
+      We denied your application for food benefits from SNAP, the Supplemental Nutrition Assistance
+      Program. You applied on {applied}.
+    es: >-
+      Denegamos su solicitud de beneficios para alimentos de SNAP, el Programa de Asistencia
+      Nutricional Suplementaria. Usted la presentó el {applied}.
+    cite: ["7 CFR 273.10(g)(1)(ii)", "218-RICR-20-00-1 section 1.3.6(B)"]
+
+  # -- how much, and when --------------------------------------------------------------------
+  heading.benefits:
+    en: How much you get
+    es: Cuánto recibe
+  benefits.amounts:
+    en: "Your household's SNAP benefits:"
+    es: "Los beneficios de SNAP de su hogar:"
+    cite:
+      - "7 CFR 273.10(e)(2), (g)(1)(i)(A)"
+      - "218-RICR-20-00-1 sections 1.3.6(A)(2)(a), 1.15.1"
+  benefits.one_month:
+    en: "{month}"
+    es: "En {month}"
+  benefits.partial_month:
+    en: "{month}, from the day you applied"
+    es: "En {month}, desde el día en que presentó la solicitud"
+  benefits.each_month:
+    en: "Each month from {first} to {last}"
+    es: "Cada mes, de {first} a {last}"
+  benefits.prorated:
+    en: >-
+      For {month} you get only part of a month's benefits: the days from {applied}, when you
+      applied, to the end of the month.
+    es: >-
+      En {month} recibe solo una parte de los beneficios del mes: la de los días desde el {applied},
+      cuando presentó la solicitud, hasta el final del mes.
+    cite: ["7 CFR 273.10(a)(1)(ii)", "218-RICR-20-00-1 section 1.15.1(A)(1), (C)"]
+  benefits.too_small:
+    en: >-
+      There is no payment for {month}. The amount for that month came to less than {minimum}, and
+      amounts that small are not paid for the first month.
+    es: >-
+      No hay pago por {month}. La cantidad de ese mes fue de menos de {minimum}, y en el primer mes
+      no se pagan cantidades tan pequeñas.
+    cite: ["7 CFR 273.10(e)(2)(ii)(B)", "218-RICR-20-00-1 section 1.15.1(D)(4)"]
+  benefits.first_payment:
+    en: >-
+      Your first payment covers more than one month. It is for all of your benefits from {first} to
+      {last}, which come to {total}.
+    es: >-
+      Su primer pago cubre más de un mes. Es por todos sus beneficios de {first} a {last}, que suman
+      {total}.
+    cite: ["7 CFR 273.10(g)(1)(i)(A)", "218-RICR-20-00-1 section 1.15.1(A)(1)(b)"]
+
+  benefits.can_change:
+    en: >-
+      The monthly amount can change during that time, for example when the SNAP figures are updated
+      each October.
+    es: >-
+      La cantidad mensual puede cambiar durante ese tiempo, por ejemplo, cuando se actualizan las
+      cifras de SNAP cada octubre.
+    cite: ["7 CFR 273.10(e)(4)(ii), (g)(1)(i)(A), 273.12(e)(1)"]
+
+  # -- why not -------------------------------------------------------------------------------
+  heading.reasons:
+    en: Why we denied it
+    es: Por qué la denegamos
+  reasons.service_limit:
+    en: >-
+      Your household was authorized a service paid for with TANF money. That would help only if your
+      income before deductions were {limit} a month or less. It is {income}.
+    es: >-
+      A su hogar se le autorizó un servicio pagado con fondos de TANF. Eso ayudaría solo si su ingreso
+      antes de las deducciones fuera de {limit} al mes o menos. Es de {income}.
+    cite: ["7 CFR 273.2(j)(2)", "218-RICR-20-00-1 sections 1.5.1(A)(7), 1.15(E)"]
+
+  # -- the people ----------------------------------------------------------------------------
+  heading.people:
+    en: The people on your application
+    es: Las personas de su solicitud
+  people.members:
+    en: "The benefits are for:"
+    es: "Los beneficios son para:"
+    cite: ["7 CFR 273.1(a), (b)", "218-RICR-20-00-1 section 1.2"]
+  people.counted:
+    en: "In the size of your household we counted:"
+    es: "En el tamaño de su hogar contamos a:"
+    cite: ["7 CFR 273.1(a), (b)", "218-RICR-20-00-1 section 1.2"]
+  people.apart:
+    en: >-
+      Anyone listed here is on your application, but not in your SNAP household. They can ask us
+      whether they can get SNAP on their own. A SNAP household is the people who live together and buy
+      and cook their food together, along with some close relatives who have to be included.
+    es: >-
+      Quienes aparecen en esta lista están en su solicitud, pero no en su hogar de SNAP. Pueden
+      preguntarnos si pueden recibir SNAP por su cuenta. Un hogar de SNAP son las personas que viven
+      juntas y compran y preparan juntas la comida, además de algunos familiares cercanos que hay que
+      incluir.
+    cite: ["7 CFR 273.1(a), (b)", "218-RICR-20-00-1 sections 1.2.1, 1.2.2, 1.2.4"]
+  people.income_in_full:
+    en: "We still count all of the income and resources of {name}."
+    es: "Seguimos contando todos los ingresos y recursos de {name}."
+    cite: ["7 CFR 273.11(c)(1)", "218-RICR-20-00-1 section 1.5.6(A)(1)(b)"]
+  people.income_in_part:
+    en: "We count part of the income of {name}, and all of their resources."
+    es: "Contamos una parte de los ingresos de {name} y todos sus recursos."
+    cite: ["7 CFR 273.11(c)(2)", "218-RICR-20-00-1 section 1.5.6(A)(1)(a)"]
+  people.income_left_out:
+    en: "We do not count the income or resources of {name}."
+    es: "No contamos los ingresos ni los recursos de {name}."
+    cite: ["7 CFR 273.11(d)(1)", "218-RICR-20-00-1 section 1.5.6(C)(1)"]
+  people.until:
+    en: >-
+      {name} gets SNAP only until {date}. To keep getting it, they have to give us a Social Security
+      number by then, show us that they have applied for one, or show us again why they could not. If
+      they do not, your household's benefits will change.
+    es: >-
+      {name} recibe SNAP solo hasta el {date}. Para seguir recibiéndolo, a más tardar ese día tiene que
+      darnos un número de Seguro Social, mostrarnos que lo solicitó o mostrarnos de nuevo por qué no
+      pudo hacerlo. Si no lo hace, los beneficios de su hogar cambiarán.
+    cite: ["7 CFR 273.6(d), 273.10(g)(1)(i)(A)", "218-RICR-20-00-1 section 1.4.12(C)(3), (5)"]
+
+  # -- what is left out until it is proved ---------------------------------------------------
+  heading.proof:
+    en: What we still need proof of
+    es: Comprobantes que todavía necesitamos
+  proof.left_out:
+    en: "We do not have proof of these things yet, so we decided without them:"
+    es: "Todavía no tenemos comprobantes de lo siguiente, así que decidimos sin tomarlo en cuenta:"
+    cite:
+      - "7 CFR 273.2(f)(1)(ii), (f)(3)(ii)"
+      - "218-RICR-20-00-1 sections 1.4.2(D)(6)(b), 1.5.7(C)(4)(a)"
+  proof.about_someone:
+    en: "{name}: {fact}"
+    es: "{name}: {fact}"
+  proof.with_amount:
+    en: "{thing} ({amount})"
+    es: "{thing} ({amount})"
+  proof.again:
+    en: When you send us proof, we will work out your benefits again.
+    es: Cuando nos envíe los comprobantes, calcularemos de nuevo sus beneficios.
+    cite:
+      - "7 CFR 273.2(f)(3)(ii), 273.12(c)"
+      - "218-RICR-20-00-1 section 1.4.2(D)(6)(b)(3)(AA)"
+  proof.amount:
+    en: >-
+      With proof of everything on this list, your household would get {amount} a month instead of
+      {monthly}, if nothing else changes.
+    es: >-
+      Con los comprobantes de todo lo que está en esta lista, su hogar recibiría {amount} al mes en
+      lugar de {monthly}, si nada más cambia.
+    cite: ["7 CFR 273.2(f)(3)(ii)", "218-RICR-20-00-1 section 1.5.7(C)(4)(a)"]
+
+  # -- how it was worked out -----------------------------------------------------------------
+  heading.calculation:
+    en: How we worked out your monthly benefits
+    es: Cómo calculamos sus beneficios mensuales
+  calculation.explained:
+    en: >-
+      We started with your household's monthly income and took off the deductions that SNAP allows.
+      Your benefits are the most that a household of your size can get, minus {share} of the income
+      that was left. We rounded every amount to whole dollars.
+    es: >-
+      Partimos del ingreso mensual de su hogar y le restamos las deducciones que SNAP permite. Sus
+      beneficios son lo máximo que puede recibir un hogar del tamaño del suyo, menos el {share} del
+      ingreso que quedó. Redondeamos todas las cantidades a dólares enteros.
+    cite: ["7 CFR 273.9(d), 273.10(e)", "218-RICR-20-00-1 sections 1.5.7, 1.15.1(D)"]
+  calculation.taken_off:
+    en: "−{amount}"
+    es: "−{amount}"
+  calculation.snap_household_size:
+    en: People in your household who get SNAP
+    es: Personas de su hogar que reciben SNAP
+  calculation.gross_income:
+    en: Monthly income before deductions
+    es: Ingreso mensual antes de las deducciones
+  calculation.earned_income_deduction:
+    en: Deduction for income from work
+    es: Deducción por ingresos del trabajo
+  calculation.standard_deduction:
+    en: Standard deduction
+    es: Deducción estándar
+  calculation.medical_deduction:
+    en: Deduction for medical costs
+    es: Deducción por gastos médicos
+  calculation.dependent_care_deduction:
+    en: Deduction for care of a child or other dependent
+    es: Deducción por el cuidado de un menor u otro dependiente
+  calculation.excess_shelter_deduction:
+    en: Deduction for high housing and utility costs
+    es: Deducción por costos altos de vivienda y servicios públicos
+  calculation.net_income:
+    en: Monthly income after deductions
+    es: Ingreso mensual después de las deducciones
+  calculation.maximum_allotment:
+    en: The most that a household of {people} can get
+    es: Lo máximo que puede recibir un hogar de {people}
+  calculation.expected_contribution:
+    en: "{share} of your income after deductions, rounded up"
+    es: "El {share} de su ingreso después de las deducciones, redondeado hacia arriba"
+  calculation.monthly_allotment:
+    en: Your monthly benefits
+    es: Sus beneficios mensuales
+  calculation.child_support:
+    en: >-
+      The income above is what is left after the {amount} a month that your household pays in child
+      support.
+    es: >-
+      El ingreso de arriba es lo que queda después de los {amount} al mes que su hogar paga de
+      manutención de menores.
+    cite: ["7 CFR 273.9(c)(17)", "218-RICR-20-00-1 section 1.5.3(A)(7)"]
+  calculation.minimum:
+    en: >-
+      Your household gets {minimum} a month because that is the least that a household of up to {size}
+      people gets after the first month.
+    es: >-
+      Su hogar recibe {minimum} al mes porque es lo mínimo que recibe un hogar de hasta {size}
+      personas después del primer mes.
+    cite: ["7 CFR 273.10(e)(2)(ii)(C)", "218-RICR-20-00-1 section 1.15.1(D)(4)(c)"]
+
+  # -- what to report ------------------------------------------------------------------------
+  heading.reporting:
+    en: Changes you have to tell us about
+    es: Cambios que debe informarnos
+  reporting.income_over:
+    en: >-
+      Tell us when a change brings your household's total income for a month, before deductions, over
+      {limit}. Tell us within {days} days after the end of that month. If you got the money with fewer
+      than {days} days left in the month, tell us within {days} days of getting it.
+    es: >-
+      Avísenos cuando un cambio haga que el ingreso total de su hogar en un mes, antes de las
+      deducciones, pase de {limit}. Avísenos dentro de los {days} días después del final de ese mes. Si
+      recibió el dinero cuando faltaban menos de {days} días para el final del mes, avísenos dentro de
+      los {days} días después de recibirlo.
+    cite: ["7 CFR 273.12(a)(2), (a)(5)(v)", "218-RICR-20-00-1 section 1.13.1(A)(2)(a)"]
+  reporting.winnings:
+    en: >-
+      Tell us within the same time if someone in your household wins {amount} or more, before taxes,
+      in a single lottery or gambling game.
+    es: >-
+      Avísenos en el mismo plazo si alguien de su hogar gana {amount} o más, antes de impuestos, en un
+      solo juego de lotería o de azar.
+    cite:
+      - "7 CFR 273.11(r), 273.12(a)(2), (a)(5)(iii)(G)(3)"
+      - "218-RICR-20-00-1 section 1.13.1(A)(2)(a)(2)"
+  reporting.interim:
+    en: >-
+      We will mail you an Interim Report form in {form_month}. Fill it in and send it back by {due}
+      with the proof it asks for, even if nothing has changed. If we do not get it, your benefits will
+      stop after {last}.
+    es: >-
+      En {form_month} le enviaremos por correo un formulario de informe provisional (Interim Report).
+      Llénelo y devuélvalo a más tardar el {due} con los comprobantes que pide, aunque nada haya
+      cambiado. Si no lo recibimos, sus beneficios terminarán después del {last}.
+    cite: ["7 CFR 273.12(a)(5)(iii)", "218-RICR-20-00-1 section 1.13.2"]
+  reporting.may_increase:
+    en: >-
+      You can also tell us if your income goes down or someone joins your household. Your benefits may
+      go up then.
+    es: >-
+      También puede avisarnos si sus ingresos bajan o si alguien se une a su hogar. Es posible que
+      entonces aumenten sus beneficios.
+    cite: ["7 CFR 273.12(a)(5)(vi), (c)(1)", "218-RICR-20-00-1 section 1.13.1(D)(2)"]
+  reporting.changes:
+    en: "Tell us about any of these changes within {days} days of learning of it:"
+    es: "Avísenos de cualquiera de estos cambios dentro de los {days} días después de enterarse:"
+    cite: ["7 CFR 273.12(a)(1), (a)(2)", "218-RICR-20-00-1 section 1.13.1(A)(1)"]
+  reporting.change.source:
+    en: Someone starts, leaves or changes a job, or the source of your income changes in another way
+    es: >-
+      Alguien empieza, deja o cambia un trabajo, o la fuente de sus ingresos cambia de otra manera
+  reporting.change.pay:
+    en: Someone's pay rate changes, or they move between full-time and part-time work
+    es: Cambia la tarifa de pago de alguien, o pasa de tiempo completo a tiempo parcial o al revés
+  reporting.change.unearned:
+    en: >-
+      Income that is not from work changes by more than {amount} a month, except payments from RI Works
+      or General Public Assistance (GPA)
+    es: >-
+      Los ingresos que no provienen del trabajo cambian en más de {amount} al mes, salvo los pagos de
+      RI Works o de la Asistencia Pública General (GPA)
+  reporting.change.people:
+    en: Someone joins your household or leaves it
+    es: Alguien se une a su hogar o lo deja
+  reporting.change.address:
+    en: You move, or your housing costs change because you moved
+    es: Usted se muda, o sus gastos de vivienda cambian porque se mudó
+  reporting.change.vehicle:
+    en: Someone gets a car or another licensed vehicle
+    es: Alguien obtiene un auto u otro vehículo con matrícula
+  reporting.change.resources:
+    en: Your cash, bank accounts, stocks and bonds reach {limit} in all
+    es: Su efectivo, cuentas bancarias, acciones y bonos llegan a {limit} en total
+  reporting.change.support:
+    en: The child support that someone in your household is legally required to pay changes
+    es: Cambia la manutención de menores que alguien de su hogar debe pagar por ley
+  reporting.change.winnings:
+    en: >-
+      Someone in your household wins {amount} or more, before taxes, in a single lottery or gambling
+      game
+    es: >-
+      Alguien de su hogar gana {amount} o más, antes de impuestos, en un solo juego de lotería o de
+      azar
+
+  reporting.how:
+    en: You can tell us about a change in person, by phone or by mail.
+    es: Puede avisarnos de un cambio en persona, por teléfono o por correo.
+    cite: ["7 CFR 273.12(b)(3)", "218-RICR-20-00-1 section 1.13.1(A)(1)(c)"]
+
+  # -- keeping benefits ----------------------------------------------------------------------
+  heading.apply_again:
+    en: When your certification period ends
+    es: Cuando termine su período de certificación
+  apply_again.by:
+    en: >-
+      Your benefits stop after {end} unless you apply again and are approved. Apply by {date} so that
+      they can go on without a break. We will send you a reminder before then.
+    es: >-
+      Sus beneficios terminan después del {end}, a menos que presente otra solicitud y se apruebe.
+      Preséntela a más tardar el {date} para que puedan continuar sin interrupción. Le enviaremos un
+      recordatorio antes de esa fecha.
+    cite:
+      - "7 CFR 273.10(g)(1)(i)(A), 273.14(b)(1), (c)(2)"
+      - "218-RICR-20-00-1 sections 1.3.6(A)(2)(d), 1.7(A), (C)(1)"
+
+  # -- after a denial ------------------------------------------------------------------------
+  heading.next:
+    en: What you can do now
+    es: Qué puede hacer ahora
+  next.apply_again:
+    en: >-
+      You can apply again at any time, for example if your income, your household or where you live
+      changes.
+    es: >-
+      Puede presentar otra solicitud en cualquier momento, por ejemplo, si cambian sus ingresos, su
+      hogar o el lugar donde vive.
+    cite: ["7 CFR 273.2(c)(1)", "218-RICR-20-00-1 section 1.3.2(A)"]
+  next.assistance:
+    en: >-
+      Tell us if someone in your household is approved for RI Works, Supplemental Security Income (SSI)
+      or General Public Assistance (GPA). You might be able to get SNAP then.
+    es: >-
+      Avísenos si a alguien de su hogar le aprueban RI Works, Seguridad de Ingreso Suplementario (SSI)
+      o Asistencia Pública General (GPA). Es posible que entonces pueda recibir SNAP.
+    cite: ["7 CFR 273.10(g)(1)(ii)", "218-RICR-20-00-1 section 1.5.1(A), (L)(2)"]
+
+  # -- hearing rights ------------------------------------------------------------------------
+  heading.hearing:
+    en: If you think we are wrong
+    es: Si cree que nos equivocamos
+  hearing.right:
+    en: >-
+      You have the right to a fair hearing, where an appeals officer reviews our decision. Ask for one
+      by {date}, which is {days} days after the date of this notice.
+    es: >-
+      Tiene derecho a una audiencia imparcial, en la que un funcionario de apelaciones revisa nuestra
+      decisión. Pídala a más tardar el {date}, es decir, {days} días después de la fecha de este aviso.
+    cite:
+      - "7 CFR 273.15(a), (g)"
+      - "218-RICR-20-00-1 section 1.23(A), (D)(1)"
+      - "210-RICR-10-05-2 section 2.2.1(A)"
+  hearing.benefit_level:
+    en: >-
+      If you think the amount of your benefits is wrong, you can also ask for a hearing at any time
+      during your certification period.
+    es: >-
+      Si cree que la cantidad de sus beneficios es incorrecta, también puede pedir una audiencia en
+      cualquier momento de su período de certificación.
+    cite: ["7 CFR 273.15(g)", "218-RICR-20-00-1 section 1.23(D)(2)"]
+  hearing.how:
+    en: >-
+      You can ask in person, by phone or in writing. We will help you to ask if you want. After you ask,
+      you should have a decision within {days} days.
+    es: >-
+      Puede pedirla en persona, por teléfono o por escrito. Si quiere, le ayudaremos a pedirla. Después
+      de pedirla, debería recibir una decisión dentro de {days} días.
+    cite: ["7 CFR 273.15(c)(1), (h), (i)(1)", "218-RICR-20-00-1 section 1.23(D)(3)"]
+  hearing.representative:
+    en: >-
+      You can present your case yourself. A lawyer, a relative, a friend or someone else can also do it
+      for you.
+    es: >-
+      Puede presentar su caso por su cuenta. También puede hacerlo por usted un abogado, un familiar,
+      una amistad u otra persona.
+    cite:
+      - "7 CFR 273.15(f)"
+      - "218-RICR-20-00-1 section 1.23(A)(1)"
+      - "210-RICR-10-05-2 section 2.2.1(A)"
+  hearing.case_file:
+    en: >-
+      Before the hearing and during it, you can look at your case file and the documents that we will
+      use. If you ask, we will give you free copies.
+    es: >-
+      Antes de la audiencia y durante ella, puede ver su expediente y los documentos que usaremos. Si
+      pide copias, se las daremos gratis.
+    cite:
+      - "7 CFR 273.15(i)(1), (p)(1)"
+      - "218-RICR-20-00-1 section 1.23(I)(4)"
+      - "210-RICR-10-05-2 section 2.2.1(A)"
+  hearing.legal_help:
+    en: You may be able to get free legal help. The number to call is at the end of this notice.
+    es: >-
+      Es posible que pueda recibir ayuda legal gratuita. Al final de este aviso está el número al que
+      puede llamar.
+    cite: ["7 CFR 273.10(g)(1), 273.15(f)", "218-RICR-20-00-1 sections 1.3.6, 1.23(A)(2)"]
+
+  # -- whom to call --------------------------------------------------------------------------
+  heading.help:
+    en: If you have questions
+    es: Si tiene preguntas
+  help.call:
+    en: Call the SNAP office if anything in this notice is not clear.
+    es: Llame a la oficina de SNAP si algo de este aviso no está claro.
+    cite: ["7 CFR 273.10(g)(1)", "218-RICR-20-00-1 section 1.3.6(B)(1)(c)"]
+  contact.office:
+    en: SNAP office
+    es: Oficina de SNAP
+  contact.legal_aid:
+    en: Free legal help
+    es: Ayuda legal gratuita
+
+# One for every reason code the SNAP rules can give. Those about a person name them.
+reasons:
+  SNAP-GROSS-OVER:
+    en: >-
+      Your household's income is too high. Before deductions it is {income} a month. The limit for a
+      household of {people} is {limit}.
+    es: >-
+      El ingreso de su hogar es demasiado alto. Antes de las deducciones es de {income} al mes. El
+      límite para un hogar de {people} es de {limit}.
+    cite: ["7 CFR 273.9(a)(1)", "218-RICR-20-00-1 section 1.15(E)"]
+  SNAP-NET-OVER:
+    en: >-
+      Your household's income is too high. After deductions it is {income} a month. The limit for a
+      household of {people} is {limit}.
+    es: >-
+      El ingreso de su hogar es demasiado alto. Después de las deducciones es de {income} al mes. El
+      límite para un hogar de {people} es de {limit}.
+    cite: ["7 CFR 273.9(a)(2)", "218-RICR-20-00-1 section 1.15(E)"]
+  SNAP-RESOURCES-OVER:
+    en: >-
+      Your household has too much in resources, which are things like cash, money in the bank and some
+      vehicles. What counts for SNAP comes to {amount}. The limit for your household is {limit}.
+    es: >-
+      Su hogar tiene demasiados recursos, es decir, cosas como efectivo, dinero en el banco y algunos
+      vehículos. Lo que cuenta para SNAP suma {amount}. El límite para su hogar es de {limit}.
+    cite: ["7 CFR 273.8(b)", "218-RICR-20-00-1 section 1.5.5(B)(1)"]
+  SNAP-NO-BENEFIT:
+    en: >-
+      Your household's income is too high to get a benefit. The most that a household of {people} can
+      get is {maximum} a month. We take off {share} of your income after deductions, which is
+      {contribution}, and nothing is left.
+    es: >-
+      El ingreso de su hogar es demasiado alto para recibir un beneficio. Lo máximo que puede recibir un
+      hogar de {people} es de {maximum} al mes. Restamos el {share} de su ingreso después de las
+      deducciones, es decir, {contribution}, y no queda nada.
+    cite: ["7 CFR 273.10(e)(2)(iii)(A)", "218-RICR-20-00-1 section 1.15.1(D)(4)(a)"]
+  SNAP-HH-RESIDENCE:
+    en: >-
+      You live in an institution that gives you most of your meals, or in a commercial boarding house.
+      People who live there cannot get SNAP. There are exceptions, such as shelters and some group homes
+      and treatment centers. Tell us if you live in one of those.
+    es: >-
+      Usted vive en una institución que le da la mayoría de sus comidas, o en una casa de huéspedes
+      comercial. Quienes viven allí no pueden recibir SNAP. Hay excepciones, como los refugios y algunos
+      hogares grupales y centros de tratamiento. Avísenos si vive en uno de ellos.
+    cite: ["7 CFR 273.1(b)(3)(i), (b)(7)(vi)", "218-RICR-20-00-1 sections 1.2.6(A)(3), 1.2.8"]
+  SNAP-HH-BOARDER:
+    en: >-
+      You pay the people you live with for your meals, or you are in foster care with them. This means
+      that you cannot get SNAP on your own. You can get it only as part of their household, if they ask
+      for that.
+    es: >-
+      Usted paga sus comidas a las personas con quienes vive, o ellas le cuidan en crianza temporal. Por
+      eso no puede recibir SNAP por su cuenta. Solo puede recibirlo como parte del hogar de esas
+      personas, si ellas lo piden.
+    cite: ["7 CFR 273.1(b)(3)(ii), (b)(4)", "218-RICR-20-00-1 section 1.2.6(A)(1)"]
+  SNAP-HH-NO-ELIGIBLE-MEMBER:
+    en: Nobody in your household can get SNAP now. The reasons are below, for each person.
+    es: >-
+      Ninguna persona de su hogar puede recibir SNAP por ahora. Los motivos están más abajo, para cada
+      persona.
+    cite: ["7 CFR 273.1(b)(7)", "218-RICR-20-00-1 section 1.2.5"]
+  SNAP-DISQ-IPV:
+    en: >-
+      {name} cannot get SNAP because they were disqualified for breaking SNAP rules on purpose. They can
+      ask for SNAP again when the disqualification is over, unless it is permanent.
+    es: >-
+      {name} no puede recibir SNAP porque se le descalificó por violar a propósito las reglas de SNAP.
+      Podrá pedirlo de nuevo cuando termine la descalificación, a menos que sea permanente.
+    cite: ["7 CFR 273.1(b)(7)(v), 273.16(b)", "218-RICR-20-00-1 section 1.9(A)(3)"]
+  SNAP-DISQ-WORK:
+    en: >-
+      {name} cannot get SNAP because they were disqualified for not meeting a SNAP work requirement.
+      They can get it again when the disqualification is over and they meet the requirement, or if the
+      requirement stops applying to them.
+    es: >-
+      {name} no puede recibir SNAP porque se le descalificó por no cumplir un requisito de trabajo de
+      SNAP. Podrá recibirlo de nuevo cuando termine la descalificación y cumpla el requisito, o si el
+      requisito deja de aplicársele.
+    cite:
+      - "7 CFR 273.1(b)(7)(iii), 273.7(f)"
+      - "218-RICR-20-00-1 sections 1.11.5, 1.11.7"
+  SNAP-DISQ-FLEEING:
+    en: >-
+      {name} cannot get SNAP because our records say that they are fleeing a felony charge or sentence,
+      or are violating probation or parole. They can get it again once that is settled. Tell us if the
+      records are wrong.
+    es: >-
+      {name} no puede recibir SNAP porque, según nuestros registros, huye de un cargo o de una condena
+      por un delito grave, o no cumple las condiciones de su libertad condicional o bajo palabra. Podrá
+      recibirlo de nuevo cuando eso se resuelva. Avísenos si los registros son incorrectos.
+    cite:
+      - "7 CFR 273.1(b)(7)(ix), 273.11(n)"
+      - "218-RICR-20-00-1 section 1.2.5(A)(2)(g)"
+  SNAP-DISQ-FELONY:
+    en: >-
+      {name} cannot get SNAP because our records say that they were convicted of one of certain serious
+      crimes and are not complying with their sentence. They can get it again once they comply. Tell us
+      if the records are wrong.
+    es: >-
+      {name} no puede recibir SNAP porque, según nuestros registros, recibió una condena por uno de
+      ciertos delitos graves y no cumple las condiciones de esa condena. Podrá recibirlo de nuevo cuando
+      las cumpla. Avísenos si los registros son incorrectos.
+    cite: ["7 CFR 273.11(s)", "218-RICR-20-00-1 section 1.9(A)(3)(j)"]
+  SNAP-SSN-REFUSED:
+    en: >-
+      {name} cannot get SNAP because they did not give us a Social Security number or apply for one. They
+      can get it once they give us the number or show us that they have applied for one.
+    es: >-
+      {name} no puede recibir SNAP porque no nos dio un número de Seguro Social ni lo solicitó. Podrá
+      recibirlo cuando nos dé el número o nos muestre que lo solicitó.
+    cite: ["7 CFR 273.1(b)(7)(iv), 273.6(c)", "218-RICR-20-00-1 section 1.4.12(B)"]
+  SNAP-STATUS-INELIGIBLE:
+    en: >-
+      {name} cannot get SNAP because of their immigration status. SNAP is for citizens and nationals of
+      the United States and for people with certain immigration statuses. Tell us if their status
+      changes.
+    es: >-
+      {name} no puede recibir SNAP por su estatus migratorio. SNAP es para ciudadanos y nacionales de los
+      Estados Unidos y para personas con ciertos estatus migratorios. Avísenos si su estatus cambia.
+    cite: ["7 CFR 273.1(b)(7)(i), 273.4(a)", "218-RICR-20-00-1 section 1.4.2"]
+  SNAP-LPR-NO-CONDITION:
+    en: >-
+      {name} cannot get SNAP yet. Permanent residents have to meet one more condition, and we did not
+      find one that they meet. For example, they can get SNAP after {years} years in a qualified
+      immigration status, with {quarters} quarters of work, while they are under {age}, or if they get
+      benefits for a disability. Tell us if one of these is true now or becomes true.
+    es: >-
+      {name} todavía no puede recibir SNAP. Los residentes permanentes tienen que cumplir una condición
+      más, y no encontramos ninguna que cumpla. Por ejemplo, puede recibir SNAP después de {years} años
+      con un estatus migratorio calificado, con {quarters} trimestres de trabajo, mientras tenga menos de
+      {age} años o si recibe beneficios por una discapacidad. Avísenos si algo de esto ya se cumple o
+      llega a cumplirse.
+    cite:
+      - "7 CFR 273.4(a)(6)(ii), (iii)"
+      - "218-RICR-20-00-1 section 1.4.2(D)(4)"
+  SNAP-ABAWD-TIME-LIMIT:
+    en: >-
+      {name} cannot get SNAP because they have used the {months} months that SNAP allows in {period}
+      months to adults who are not working, or in a work program, at least {hours} hours a week. They may
+      be able to get it again after {regain_hours} hours of work or a work program in {regain_days} days.
+      They can also get it if the limit does not apply to them, for example because they are pregnant,
+      cannot work for health reasons or live with a child under {child}. Tell us if one of these is true.
+    es: >-
+      {name} no puede recibir SNAP porque ya usó los {months} meses que SNAP permite en {period} meses a
+      los adultos que no trabajan ni participan en un programa de trabajo al menos {hours} horas por
+      semana. Es posible que pueda recibirlo de nuevo después de {regain_hours} horas de trabajo o de un
+      programa de trabajo en {regain_days} días. También puede recibirlo si el límite no se le aplica, por
+      ejemplo, por un embarazo, porque no puede trabajar por motivos de salud o porque vive con un menor de
+      {child} años. Avísenos si algo de esto se cumple.
+    cite: ["7 CFR 273.24(b), (c), (d)", "218-RICR-20-00-1 section 1.11.9"]
+  SNAP-STUDENT-INELIGIBLE:
+    en: >-
+      {name} cannot get SNAP because they study at least half time at a college or another school after
+      high school, and we did not find an exception that applies to them. Exceptions include working for
+      pay {hours} hours a week, having a work-study job, getting RI Works and caring for a child under
+      {child}. Tell us if one applies now or later.
+    es: >-
+      {name} no puede recibir SNAP porque estudia al menos medio tiempo en una universidad u otra escuela
+      después de la secundaria, y no encontramos una excepción que se le aplique. Algunas excepciones son
+      trabajar con pago {hours} horas por semana, tener un empleo de trabajo y estudio (work-study),
+      recibir RI Works y cuidar a un menor de {child} años. Avísenos si alguna se le aplica ahora o más
+      adelante.
+    cite: ["7 CFR 273.1(b)(7)(i), 273.5", "218-RICR-20-00-1 sections 1.2.4(B), 1.4.13"]
+  SNAP-NOT-VERIFIED:
+    en: >-
+      {name} cannot get SNAP until we have proof of something that you told us about them. What we need
+      is listed below.
+    es: >-
+      {name} no puede recibir SNAP hasta que tengamos comprobantes de algo que usted nos dijo sobre esta
+      persona. Lo que necesitamos está en la lista de más abajo.
+    cite: ["7 CFR 273.2(f)(1)(ii)", "218-RICR-20-00-1 section 1.4.2(D)(6)"]
+
+# One for every fact a determination can wait for or leave out (app/rules/programs/snap/facts.py).
+facts:
+  birth_date: {en: date of birth, es: fecha de nacimiento}
+  homeless: {en: whether your household is homeless, es: si su hogar no tiene una vivienda fija}
+  living_arrangement: {en: the kind of place they live in, es: el tipo de lugar donde vive}
+  arrangement:
+    en: >-
+      whether they are part of your household, or pay for meals or a room, work as a live-in attendant or
+      are in foster care
+    es: >-
+      si es parte de su hogar, o si paga por comidas o por una habitación, trabaja allí cuidando a alguien
+      o está en crianza temporal
+  pays_reasonable_board: {en: how much they pay for meals, es: cuánto paga por las comidas}
+  migrant_or_seasonal_farmworker:
+    en: whether anyone does migrant or seasonal farm work
+    es: si alguien hace trabajo agrícola migratorio o de temporada
+  destitute_migrant:
+    en: whether your farmworker household expects more income this month
+    es: si su hogar de trabajadores agrícolas espera más ingresos este mes
+  tanf_funded_service:
+    en: whether your household was authorized a service paid for with TANF money
+    es: si a su hogar se le autorizó un servicio pagado con fondos de TANF
+  receives_tanf:
+    en: whether your family's RI Works payment covers them
+    es: si el pago de RI Works de su familia incluye a esta persona
+  disqualifications: {en: whether they are disqualified from SNAP, es: si tiene una descalificación de SNAP}
+  ssn:
+    en: a Social Security number, or an application for one
+    es: un número de Seguro Social, o la solicitud de uno
+  immigration_status: {en: citizenship or immigration status, es: ciudadanía o estatus migratorio}
+  qualified_since:
+    en: when their qualified immigration status started
+    es: cuándo empezó su estatus migratorio calificado
+  work_quarters:
+    en: how many quarters of work Social Security credits them with
+    es: cuántos trimestres de trabajo le acredita el Seguro Social
+  earlier_statuses:
+    en: their immigration status before permanent residence
+    es: su estatus migratorio antes de la residencia permanente
+  exempt_groups:
+    en: whether they are in a group that does not have to meet the conditions for permanent residents
+    es: si está en un grupo que no tiene que cumplir las condiciones para residentes permanentes
+  military_connection:
+    en: military service, their own or that of a spouse or parent
+    es: servicio militar propio, de su cónyuge o de su madre o padre
+  lawfully_residing_on_august_22_1996:
+    en: whether they lived lawfully in the United States on August 22, 1996
+    es: si vivía legalmente en los Estados Unidos el 22 de agosto de 1996
+  disability_benefit:
+    en: which disability benefit they get, if any
+    es: qué beneficio por discapacidad recibe, si recibe alguno
+  disability_finding: {en: a disability, es: una discapacidad}
+  receives_ssi:
+    en: Supplemental Security Income (SSI)
+    es: Seguridad de Ingreso Suplementario (SSI)
+  reported_disabled:
+    en: whether they get any disability benefit
+    es: si recibe algún beneficio por discapacidad
+  enrolled_half_time:
+    en: whether they study at least half time at a college or another school after high school
+    es: si estudia al menos medio tiempo en una universidad u otra escuela después de la secundaria
+  in_school_half_time:
+    en: whether they go to elementary or high school at least half time
+    es: si va a la escuela primaria o secundaria al menos medio tiempo
+  in_school_or_training_half_time:
+    en: whether they are in school or training at least half time
+    es: si estudia o se capacita al menos medio tiempo
+  work_study: {en: a work-study job, es: un empleo de trabajo y estudio (work-study)}
+  on_the_job_training: {en: on-the-job training, es: capacitación en el trabajo}
+  training_program_placement:
+    en: whether a training program placed them in school
+    es: si un programa de capacitación le envió a estudiar
+  adequate_child_care:
+    en: whether they have the child care they need to study and work
+    es: si tiene el cuidado de menores que necesita para estudiar y trabajar
+  unfit:
+    en: whether they cannot work for physical or mental health reasons
+    es: si no puede trabajar por motivos de salud física o mental
+  weekly_work_hours: {en: how many hours a week they work, es: cuántas horas por semana trabaja}
+  weekly_earnings: {en: how much they earn in a week, es: cuánto gana por semana}
+  unpaid_work_hours:
+    en: how many hours a week they work without pay, or for goods or services
+    es: cuántas horas por semana trabaja sin pago, o a cambio de bienes o servicios
+  work_program_hours:
+    en: how many hours a week they take part in a work program
+    es: cuántas horas por semana participa en un programa de trabajo
+  workfare:
+    en: whether they do unpaid work in return for benefits (workfare)
+    es: si hace trabajo sin pago a cambio de beneficios (workfare)
+  complying_with_tanf_work:
+    en: whether they are meeting the RI Works work rules
+    es: si cumple las reglas de trabajo de RI Works
+  unemployment_compensation:
+    en: whether they get unemployment benefits or have applied for them
+    es: si recibe beneficios por desempleo o los ha solicitado
+  cares_for_incapacitated:
+    en: whether they care for someone who cannot look after themselves
+    es: si cuida a alguien que no puede valerse por sí mismo
+  treatment_program:
+    en: whether the work rules do not apply to them for another reason
+    es: si por otro motivo no se le aplican las reglas de trabajo
+  pregnant: {en: a pregnancy, es: un embarazo}
+  indian:
+    en: whether they are an Indian, Urban Indian or California Indian as the law defines it
+    es: si es indígena estadounidense según la ley (Indian, Urban Indian o California Indian)
+  waived_area:
+    en: whether they live in a place where the SNAP time limit does not apply
+    es: si vive en un lugar donde no se aplica el límite de tiempo de SNAP
+  countable_months_used:
+    en: which months they have used of the SNAP time limit
+    es: qué meses ha usado del límite de tiempo de SNAP
+  worked_80_hours_in_30_days:
+    en: whether they have worked enough since losing SNAP to get it again
+    es: si ha trabajado lo suficiente desde que perdió SNAP para recibirlo de nuevo
+  lost_regaining_work:
+    en: whether they lost the work that let them get SNAP again
+    es: si perdió el trabajo que le permitió recibir SNAP de nuevo
+  income: {en: income, es: ingresos}
+  business_expenses:
+    en: the costs of their business or rental
+    es: los gastos de su negocio o de lo que alquila
+  hours_per_week: {en: how many hours a week they are paid for, es: cuántas horas por semana le pagan}
+  monthly_amount:
+    en: how much a month something comes to that does not come every month
+    es: cuánto suma al mes algo que no llega todos los meses
+  expense: {en: a bill, es: un gasto}
+  medical_expense_is_for: {en: whose medical costs they are, es: de quién son los gastos médicos}
+  utility_kind: {en: what kind of utility a bill is for, es: de qué servicio público es una factura}
+  average_expenses:
+    en: whether you want bills spread over the months they cover
+    es: si quiere que los gastos se repartan entre los meses que cubren
+  heating_or_cooling_billed:
+    en: whether you pay for heating or air conditioning apart from your rent
+    es: si paga la calefacción o el aire acondicionado aparte del alquiler
+  energy_assistance_received:
+    en: whether your household got energy assistance in the past year
+    es: si su hogar recibió asistencia de energía en el último año
+  resource: {en: something your household owns, es: algo que posee su hogar}
+  resource_use:
+    en: how a property, a trust or another resource is used
+    es: cómo se usa una propiedad, un fideicomiso u otro recurso
+  resource_ownership:
+    en: what share of a resource is theirs, and whether they can get at it
+    es: qué parte de un recurso le pertenece y si puede disponer de ella
+
+# One for every kind of bill and of resource, worded as in the intake form.
+bills:
+  rent: {en: rent, es: alquiler}
+  mortgage: {en: mortgage, es: hipoteca}
+  property_tax: {en: property tax, es: impuesto a la propiedad}
+  homeowners_insurance: {en: homeowners insurance, es: seguro de la vivienda}
+  condo_fees: {en: condo fees, es: cuotas de condominio}
+  heating_cooling: {en: heating or cooling, es: calefacción o aire acondicionado}
+  electric: {en: electricity, es: electricidad}
+  water_sewer: {en: water and sewer, es: agua y alcantarillado}
+  telephone: {en: telephone, es: teléfono}
+  other_utility: {en: other utility, es: otro servicio público}
+  dependent_care:
+    en: care for a child or other dependent
+    es: cuidado de un menor u otro dependiente
+  child_support_paid: {en: child support paid, es: manutención de menores pagada}
+  medical: {en: medical costs, es: gastos médicos}
+  health_insurance_premium: {en: health insurance premium, es: prima del seguro médico}
+  alimony_paid: {en: alimony paid, es: pensión conyugal pagada}
+  student_loan_interest: {en: student loan interest, es: intereses de préstamos estudiantiles}
+  other: {en: other expense, es: otro gasto}
+resources:
+  cash: {en: cash, es: dinero en efectivo}
+  checking: {en: checking account, es: cuenta corriente}
+  savings: {en: savings account, es: cuenta de ahorros}
+  certificate_of_deposit: {en: certificate of deposit, es: certificado de depósito}
+  stocks_bonds: {en: stocks or bonds, es: acciones o bonos}
+  retirement_account: {en: retirement account, es: cuenta de jubilación}
+  home: {en: home you live in, es: vivienda donde viven}
+  other_real_property: {en: other land or buildings, es: otros terrenos o edificios}
+  vehicle: {en: vehicle, es: vehículo}
+  life_insurance: {en: life insurance, es: seguro de vida}
+  burial_fund: {en: burial fund, es: fondo para gastos funerarios}
+  burial_space: {en: burial space, es: espacio en un cementerio}
+  annuity: {en: annuity, es: anualidad}
+  trust: {en: trust, es: fideicomiso}
+  other: {en: other resource, es: otro recurso}

@@ -29,6 +29,7 @@ Nor are all the special cases of income, expenses and resources covered. See
 |---|---|---|
 | `POST /v1/snap/applications/{application_id}/determine` | `determination:create` | `201` and the determination |
 | `GET /v1/determinations/{determination_id}` | `determination:read` | The same, as recorded |
+| `GET /v1/determinations/{determination_id}/notice` | `determination:read` | The approval or denial notice: [snap-notice.md](snap-notice.md) |
 
 Only eligibility workers and supervisors hold these permissions. An unknown id is a 404.
 

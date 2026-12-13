@@ -13,8 +13,8 @@ from pydantic import BaseModel
 
 from app.golden import load_cases
 from app.manual import __main__ as cli
-from app.manual import format_value, parameter_table, render_site
-from app.params import Citation, DecimalLoader, ParameterFile, Unit, load_tree
+from app.manual import parameter_table, render_site
+from app.params import Citation, DecimalLoader, ParameterFile, Unit, format_value, load_tree
 from app.rules import (
     Criterion,
     Outcome,

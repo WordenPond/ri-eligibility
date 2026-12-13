@@ -53,8 +53,9 @@ built = [
   "Work registration and the ABAWD time limit (7 CFR 273.7, 273.24; #35)",
   "Certification periods, reporting and expedited screening (7 CFR 273.2(i), 273.10(f), 273.12; #36)",
   "Staff application API (#112) and determinations from stored evidence (#113). Every figure is an unreviewed draft, so nothing is decided outside the tests until a person approves them",
+  "Approval and denial notices in English and Spanish, written from the stored determination (7 CFR 273.10(g), 273.15; #114). The wording is an unreviewed draft, and nothing is sent",
 ]
-next = ["Approval and denial notice (#114)", "Staff intake form (#115)", "Result and explanation view (#116)", "Residency, identity, interview, strike and sponsor rules (no issue yet)"]
+next = ["Staff intake form (#115)", "Result and explanation view (#116)", "Other notices, mailing, and a record of what was sent (#44)", "Residency, identity, interview, strike and sponsor rules (no issue yet)"]
 
 [[programs]]
 name = "Aged, blind and disabled Medicaid / long-term care"

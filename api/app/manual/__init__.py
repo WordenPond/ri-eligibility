@@ -19,7 +19,14 @@ from html import escape
 from typing import Any
 
 from app.golden import GoldenCase
-from app.params import ParameterFile, ParameterValue, Provenance, Unit, periods
+from app.params import (
+    ParameterFile,
+    ParameterValue,
+    Provenance,
+    Unit,
+    format_value,
+    periods,
+)
 from app.rules import Program, RuleDef, RuleRegistry
 
 PROGRAM_NAMES = {
@@ -76,24 +83,6 @@ def _page(title: str, body: str, depth: int, ref: str | None) -> str:
 
 
 # -- formatting --------------------------------------------------------------------------
-
-
-def _number(value: Decimal) -> str:
-    text = f"{value:,.2f}"
-    return text[:-3] if text.endswith(".00") else text
-
-
-def format_value(unit: Unit, value: Any) -> str:
-    """A value as a reviewer reads it: dollars with separators, ratios as percentages."""
-    if isinstance(value, bool):
-        return "yes" if value else "no"
-    if isinstance(value, Decimal):
-        if unit is Unit.RATIO:
-            return f"{_number(value * 100)}%"
-        if unit in {Unit.USD, Unit.USD_PER_MONTH, Unit.USD_PER_YEAR}:
-            return f"${_number(value)}"
-        return _number(value)
-    return str(value)
 
 
 UNIT_NAMES = {
@@ -312,4 +301,4 @@ def render_site(
     return Site(pages)
 
 
-__all__ = ["Site", "format_value", "parameter_table", "render_site", "rule_section"]
+__all__ = ["Site", "parameter_table", "render_site", "rule_section"]
