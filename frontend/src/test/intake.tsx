@@ -20,13 +20,18 @@ const reply = (status: number, body: unknown) =>
 export const WORKER = ['person:read', 'person:write', 'determination:create', 'determination:read'];
 export const ASSISTER = ['person:read', 'person:write'];
 
+/** All that a page asks before anyone signs in: whether the API runs, and if in DEMO MODE. */
+export const BEFORE_SIGN_IN = ['/api/healthz'];
+
 /** Stubs the API: `post` decides what each submission gets, and `get` what each path holds. */
 export function stubApi({
+  demo = false,
   permissions = ['profile:read', 'person:read', 'person:write'],
   meStatus = 200,
   post = () => reply(201, CREATED),
   get = {},
 }: {
+  demo?: boolean;
   permissions?: string[];
   meStatus?: number;
   post?: () => Promise<unknown>;
@@ -38,9 +43,12 @@ export function stubApi({
       const me = { subject: 'user-0001', username: 'worker1', roles: [], purposes: [] };
       return reply(meStatus, { ...me, permissions });
     }
-    return (get[url.replace('/api', '')] ?? (() => reply(200, { status: 'ok' })))();
+    if (url === '/api/healthz') return reply(200, { status: 'ok', demo_mode: demo });
+    return (get[url.replace('/api', '')] ?? (() => reply(404, {})))();
   });
   vi.stubGlobal('fetch', fetchMock);
+  /** Every path asked, in order. */
+  const asked = () => fetchMock.mock.calls.map(([url]) => url);
   const posts = () =>
     fetchMock.mock.calls
       .filter(([, init]) => init?.method === 'POST')
@@ -49,12 +57,12 @@ export function stubApi({
         headers: init?.headers as Record<string, string>,
         body: JSON.parse(init?.body as string) as Record<string, unknown>,
       }));
-  /** The paths read, without `/v1/me`. */
+  /** The paths read, without `/v1/me` and `/healthz`, which every page reads. */
   const reads = () =>
     fetchMock.mock.calls
-      .filter(([url, init]) => init?.method !== 'POST' && !url.endsWith('/v1/me'))
+      .filter(([url, init]) => init?.method !== 'POST' && !/\/(me|healthz)$/.test(url))
       .map(([url]) => url);
-  return { fetchMock, posts, reads };
+  return { fetchMock, asked, posts, reads };
 }
 export const respond = reply;
 

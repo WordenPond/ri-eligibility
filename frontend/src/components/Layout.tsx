@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 
 import { SUPPORTED_LANGUAGES } from '../i18n';
 import { AuthControls, AuthNotice } from './AuthControls';
+import { DemoBanner } from './Demo';
 
 export function Layout({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
@@ -48,6 +49,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+      <DemoBanner />
       <main id="main" className="mx-auto w-full max-w-5xl flex-1 p-4">
         <AuthNotice />
         {children}

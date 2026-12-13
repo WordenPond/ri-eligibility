@@ -8,6 +8,7 @@ import { fakeManager } from '../test/fakeAuth';
 import {
   APPLICATION_ID,
   ASSISTER,
+  BEFORE_SIGN_IN,
   button,
   click,
   fillToReview,
@@ -146,14 +147,14 @@ describe('deciding an application', () => {
 
 describe('who may decide', () => {
   it('asks a signed-out visitor to sign in and brings them back', async () => {
-    const { fetchMock } = stub();
+    const { asked } = stub();
     const { manager } = renderApp(PATH, fakeManager());
     expect(await screen.findByText(/^Sign in to decide a SNAP application/)).toBeInTheDocument();
     await userEvent.click(
       within(screen.getByRole('main')).getByRole('button', { name: 'Sign in' }),
     );
     expect(manager.signinRedirect).toHaveBeenCalledWith(PATH);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(asked()).toEqual(BEFORE_SIGN_IN);
   });
 
   it('reads nothing for someone who may not decide', async () => {

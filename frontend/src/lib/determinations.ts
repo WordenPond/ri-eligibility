@@ -32,6 +32,8 @@ export interface TraceFigure {
   start: string;
   value: Value;
   citation: Source;
+  /** `llm-draft` until a person has reviewed it. */
+  provenance: string;
 }
 
 /** One step of the explanation. Steps of a rule carry it; the others are the tests inside. */
@@ -89,6 +91,10 @@ export interface Determination {
   facts_needed: OpenFact[];
   facts_to_verify: OpenFact[];
   trace: TraceStep;
+  /** Whether it was made in DEMO MODE, with a figure that nobody had reviewed. */
+  demo: boolean;
+  /** The ids of those figures, also of any that the trace does not show. */
+  draft_parameters: string[];
 }
 
 /** Decides the application from the evidence on record, and records the result. */
@@ -111,6 +117,8 @@ export interface Notice {
   dated: string;
   addressee: string;
   title: string;
+  /** Whether the decision or the notice uses a figure that nobody had reviewed. */
+  demo: boolean;
   /** Always shown with the notice. */
   disclaimers: string[];
   sections: {

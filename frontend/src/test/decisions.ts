@@ -45,8 +45,13 @@ export const rule = (
     children: [step(`${label}, worked out`, outcome, result)],
   });
 
-const figure = (parameter_id: string, unit: string, value: Value): TraceFigure => ({
-  ...{ parameter_id, unit, value, start: '2026-10-01' },
+const figure = (
+  parameter_id: string,
+  unit: string,
+  value: Value,
+  provenance = 'reviewed',
+): TraceFigure => ({
+  ...{ parameter_id, unit, value, start: '2026-10-01', provenance },
   description: 'A figure described in English',
   citation: { source: 'A table of figures', url: 'https://example.org/figures' },
 });
@@ -84,6 +89,7 @@ const decision = (
   dates: { application_date: '2026-11-04', benefit_month: '2026-11-01' },
   created_at: '2026-12-13T15:18:00Z',
   ...{ outcome, reason_codes: [], values: {}, facts_needed: [], facts_to_verify: [] },
+  ...{ demo: false, draft_parameters: [] },
   trace: rule('SNAP eligibility and benefits', outcome, { children: steps }),
   ...more,
 });
@@ -117,6 +123,30 @@ const screening = step('Expedited service', 'pass', {
 });
 
 export const APPROVED = decision('pass', [ages, screening], { values: APPROVED_VALUES });
+
+/** Made in DEMO MODE with three drafts, one of which the trace does not show. */
+export const DEMO = decision(
+  'pass',
+  [
+    rule('SNAP household, income and benefit', 'pass', {
+      parameters: [
+        figure('snap.allotment.minimum', 'usd_per_month', '24', 'llm-draft'),
+        figure('snap.expedited.days', 'days', '7'),
+      ],
+      children: [ages],
+    }),
+    screening,
+  ],
+  {
+    values: APPROVED_VALUES,
+    demo: true,
+    draft_parameters: [
+      'snap.allotment.minimum',
+      'snap.work.registration',
+      'snap.not_in_the_locale_files',
+    ],
+  },
+);
 
 const overTheLimit = rule('SNAP income and resource tests', 'fail', {
   parameters: [
@@ -224,8 +254,9 @@ export const LEFT_OUT = decision(
   },
 );
 
-export const notice = (language: string): Notice => ({
+export const notice = (language: string, demo = false): Notice => ({
   language,
+  demo,
   dated: '2026-12-13',
   addressee: 'Ana Prueba',
   title: `Title (${language})`,
