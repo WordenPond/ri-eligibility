@@ -1,0 +1,298 @@
+# Recording answers and proof after a SNAP application is filed
+
+Issue #124 (the API). Code: `api/app/routes/snap_answers.py`, `api/app/schemas/snap_answers.py`
+(the contract), `api/app/services/snap_answers.py` (writing), `api/app/services/snap_records.py`
+(what is on record) and `api/app/services/snap_open_facts.py` (where each open fact is settled).
+Tests: `api/tests/test_snap_answers.py`.
+
+A decision lists what nobody has answered (`facts_needed`) and what still has to be verified
+(`facts_to_verify`). These endpoints record both. Afterwards the worker decides again with the
+existing `POST …/determine` ([snap-determination.md](snap-determination.md)). Recording never
+decides anything by itself.
+
+## From an open fact to the request that settles it
+
+Each entry of `facts_needed` and `facts_to_verify` in a determination has three more fields, besides
+`fact`, `person` and `fact_id`:
+
+```json
+{
+  "fact": "unfit", "person": "<person id>", "fact_id": "<record id>",
+  "answer_with": [{"request": "work-status", "person_id": "<person id>", "record_id": "<record id>"}],
+  "record_actions": ["verify", "contradict"],
+  "not_recordable_yet": false
+}
+```
+
+- **`answer_with`**: the requests that can record or correct the answer, the usual one first.
+  - `person_id` is null for a request about the household, and `record_id` is null when there is no
+    record to correct yet.
+  - `fact_id` is not always the record that holds the answer: whether bills are averaged is asked
+    because of a bill, for example, but answered for the household. So use `answer_with`.
+- **`record_actions`**: what can be done with the record `fact_id` as it is. Empty without one.
+- **`not_recordable_yet`**: true for the two things nothing can record yet (#148). Both lists are
+  then empty.
+
+`GET …/records` has the same names, with the values to fill a form with.
+
+## Endpoints
+
+All of them start with `/v1/snap/applications/{application_id}` and need the permission
+`evidence:record`.
+
+### What is on record
+
+`GET /records` returns `{"records": [Record, …]}`: what a decision would read, true on the
+application date as known now.
+
+```json
+{
+  "record_id": "…", "version": "…", "kind": "work-status", "person_id": "…",
+  "answers": {"unfit": true, "weekly_hours": null, "…": null},
+  "source": "self_attested", "reported_on": "2026-11-04", "verification": "unverified",
+  "contradicted_by": null, "contradicted_on": null,
+  "valid_from": "2026-11-04", "valid_to": null, "counts": true,
+  "actions": ["answer", "verify", "contradict"]
+}
+```
+
+- **`record_id`** is the `fact_id` of the determination. It stays the same when the record is
+  corrected. **`version`** changes every time.
+- **`kind`** is the name of the request that corrects it, or one of `stay`, `disability-finding`,
+  `pregnancy`, `job` and `resource-ownership`, which have no request of their own.
+- **`answers`** has the fields of that request. `null` means that nobody has answered.
+- **`counts`** is false for a change after the application date. `GET /records` leaves those out.
+- **`person_id`** is null for a record about the household and for a resource. No names are given.
+  `GET /v1/snap/applications/{application_id}` has them.
+
+### Recording an answer
+
+Each kind of answer has its own typed request. There is no request that sets any field by name.
+
+| Request (`POST`) | `answers` |
+|---|---|
+| `/people/{person_id}/birth-date` | `birth_date` |
+| `/people/{person_id}/home` | `living_arrangement`: `private_residence` or `homeless`; `address`: `{line1, line2, city, state, zip5}`, needed for a home unless one is on record |
+| `/people/{person_id}/living-situation` | `arrangement`: `none`, `boarder`, `foster`, `roomer`, `live_in_attendant`, `commercial_boarding_house`; `pays_reasonable_board`; `joins_household`; `place`: `home`, `institution`, `exempt_facility` |
+| `/people/{person_id}/lives-together` | `together`: whether they live in the applicant's home |
+| `/people/{person_id}/eats-together` | `together`: whether they buy and prepare food with the applicant |
+| `/people/{person_id}/ssn` | Either `number`, or `status`: `applied`, `good_cause`, `refused` |
+| `/people/{person_id}/immigration-status` | `status`, `granted_on`, `prior_status`, `qualifying_quarters`, `military_connection` (only `true`) |
+| `/people/{person_id}/immigration-history` | `earlier_statuses`, `qualified_since` (a date, or `"none"`), `groups`, `military_connection`, `lawfully_residing_on_august_22_1996` |
+| `/people/{person_id}/disability-benefits` | `benefit`: one of them, or `none` |
+| `/people/{person_id}/disqualifications` | `disqualifications`: every match, or an empty list |
+| `/people/{person_id}/student-status` | `enrollment`, `level`, `work_study`, `on_the_job_training`, `training_program_placement`, `adequate_child_care` |
+| `/people/{person_id}/work-status` | `unfit`, `pregnant`, `complying_with_ri_works`, `cares_for_incapacitated`, `unemployment_claim`, `other_exemption`, `weekly_hours`, `unpaid_hours`, `program_hours`, `workfare`, `indian`, `waived_area`, `countable_months`, `worked_80_hours_in_30_days`, `lost_regaining_work`, `extension_months` |
+| `/people/{person_id}/ri-works-coverage` | `covered` |
+| `/household` | `tanf_funded_service`, `farmworker`, `destitute`, `average_expenses` |
+| `/energy-assistance` | `received` |
+| `/heating-or-cooling` | `billed` |
+| `/relationships` | `a`, `b`, `kind`: `spouse`, `parent` (a is the parent of b), `parental_control` (a has it of b) or `none` |
+| `/income/{record_id}` | `type`, `amount`, `frequency`, `hours_per_week`, `business_expenses` |
+| `/expenses/{record_id}` | `type`, `amount`, `frequency`, `for_person_id` |
+| `/resources/{record_id}` | `type`, `value`, `owed`, `owners`: `[{person_id, share, can_access}]`, all of them. `record_id` can be that of an ownership too |
+
+The values are those of the fact types ([fact-types.md](fact-types.md)) and of the application
+([snap-application.md](snap-application.md)). Amounts, hours and shares are decimal strings, and
+dates are `YYYY-MM-DD`. Months are given by their first day.
+
+```json
+{
+  "answers": {"weekly_hours": "25", "unfit": false},
+  "source": "self_attested",
+  "reported_on": "2026-11-20",
+  "verified": false,
+  "version": null,
+  "changed_on": null
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `source` | Who or what says so. Default `self_attested`, the household |
+| `reported_on` | When they said it or, if verified, when the proof was seen. Never in the future |
+| `verified` | There is proof of everything in `answers`. Default false. The household's own word is no proof |
+| `version` | The `version` the form was filled from. Needed to change an answer that is on record |
+| `changed_on` | Only if something changed in the household after it applied: since when. Not for `birth-date`, `ssn`, `lives-together`, `eats-together`, `disability-benefits`, `disqualifications`, `relationships` and `resources` |
+
+It answers `200` with `{"records": [Record, …]}`: the records as they are now.
+
+**What nobody knows stays unknown:**
+- A field that is left out says nothing. What is on record for it stays.
+- `null` means "not known after all" and clears an answer that was recorded by mistake.
+- Neither is ever stored as a "no". If nothing in `answers` is an answer, and there is nothing to
+  clear, the request is refused (`nothing_answered`).
+- `immigration-history` needs all five answers before it can be stored, because the fact type holds
+  no unknowns. If only some are known, record those that help with `immigration-status`:
+  `prior_status`, `granted_on` or `military_connection`.
+
+**A record is verified as a whole.** A record can hold several answers, with one source and one
+verification status. So when some of them are sent and others stay:
+
+| On record | Sent | The record is then |
+|---|---|---|
+| Verified | More answers, verified | Verified |
+| Verified | More answers, not verified | Not verified. Otherwise the new ones would pass for proved |
+| Not verified | Some answers, verified | Not verified. Send every answer, or use `verify` |
+| Contradicted | Some answers, or any that are not verified | Still contradicted |
+| Any | Every answer on record, verified | Verified. This is how a contradiction is settled with other values |
+| Any | What is on record already, not verified | Unchanged |
+
+**A correction or a change.** Without `changed_on`, the answer is for the application date. It is
+recorded as valid from then or corrects what is on record, so the next decision sees it. With
+`changed_on` it was true only from that day, after the application date: what was there until then
+stays, and this application's decision does not count it (`counts` is false).
+
+**Two workers at once.** Answers are added to what is on record at that moment, so two workers who
+answer different questions keep both. Changing an answer that is on record needs its `version`. If
+someone else has changed the record since, or no version was sent, the request is refused
+(`record_changed`) and nothing is saved.
+
+#### By kind
+
+- **`disqualifications`.** A match is only a lead: it is recorded as `pending` and bars nobody. Once
+  it is confirmed, `verify` the record. An empty list means "checked, and nothing found".
+  - To take a match off, send the rest with `verified: true`: ruling it out needs a source too.
+  - `verified: true` with a new match is refused, unless the record is verified already. Then it is
+    required, because an unverified match would suspend the verified one.
+- **`ssn`.** The number is encrypted and never given back, not even in part. `status` says why there
+  is none. Whether SSA confirms the number is not recorded here, because nothing waits for it.
+- **`home` and `living-situation`.** Nobody is asked to name a treatment center, a shelter or a group
+  home. `homeless` covers shelters. For someone in a place whose residents may still take part, send
+  `place: "exempt_facility"` without saying which kind, and no address. `place` outweighs the home.
+- **`work-status`.** `other_exemption` is any other exemption from the work rules. Never say which.
+- **`lives-together`, `eats-together`.** A "no" records them as living or eating on their own.
+- **`income`, `expenses`.** Something that turned out not to exist is recorded with the amount
+  `"0"`, which keeps the proof.
+- **`income`.** `hours_per_week` goes with `hourly`, and only with it. An income that comes less often
+  than monthly needs its monthly amount: send `frequency: "monthly"` and that amount.
+- **`resources`.** Verified only here, not with `verify`: the application asks neither what is owed
+  nor whether the owner can get at it, so `verified: true` needs `value`, `owed` and `owners`.
+
+### Proof and contradictions
+
+These are about a record as it is. Each needs the `version` that the worker saw, and answers like the
+requests above.
+
+| Request (`POST`) | Body | What it records |
+|---|---|---|
+| `/records/{record_id}/verify` | `version`, `source`, `verified_on` | There is proof of everything on the record |
+| `/records/{record_id}/contradict` | `version`, `contradicted_by`, `found_on` | Another source says otherwise (`discrepant`). The answers stay as they are. Decisions wait until it is settled, if it matters |
+| `/records/{record_id}/rule-out` | `version`, `source`, `verified_on` | It turned out not to be so at all. Only for `stay`, `disability-finding`, `disability-benefits`, `pregnancy` and `job` |
+| `/records/{record_id}/uscis-check` | `version`, `sent_on` | USCIS is checking a noncitizen's status (Form G-845). It is `pending`, and nobody is delayed or denied over it |
+
+**Sources** that can prove or contradict something: `caseworker`, `document`, `collateral_contact`,
+`fdsh_ssa`, `fdsh_vlp`, `work_number`, `swica`, `ssa_sves`. IRS data is refused everywhere: it is
+federal tax information, and so is the fact that it disagrees.
+
+**What the other source says is not asked for,** only which source it is and when that was found.
+
+**To settle a contradiction,** `verify` the record if it was right, send the right answers with
+`verified: true`, or rule it out.
+
+**Two contradictions are not recorded this way:**
+- A Social Security number that SSA can't confirm. It must not delay the household
+  (7 CFR 273.2(f)(1)(v)).
+- An immigration status that USCIS is checking. Use `uscis-check` (7 CFR 273.2(f)(10)(iii)). While it
+  is `pending`, `contradict` is refused. Record the result with `verify` or `immigration-status`.
+
+## Errors
+
+422 and 409 have the shape of a validation error, `{"detail": [{"type", "loc", "msg"}]}`, and never
+repeat what was sent. Nothing is saved.
+
+| Status | `type` | Meaning |
+|---|---|---|
+| 404 | | `{"detail": "not found"}`: the application, or a person or record that is not about it. It never says whether the id exists elsewhere. This goes for ids in the body too |
+| 422 | `nothing_answered` | Nothing in `answers` is an answer |
+| 422 | `answer_needed` | Another answer has to come with it. `loc` says which |
+| 422 | `answers_conflict` | Two answers can't both be true, or the record can't hold them together |
+| 422 | `proof_needed` | `verified: true` with the household's own word, or a match taken off without proof |
+| 422 | `verify_separately` | A new match can't be recorded as verified at once |
+| 422 | `date_in_future`, `date_format`, `birth_after_application`, `birth_too_early` | As for the application |
+| 422 | `change_not_after_application` | `changed_on` is not after the application date. Leave it out |
+| 422 | `first_of_month` | A month that isn't given by its first day |
+| 422 | `ssn_invalid` | Not a number SSA could have issued |
+| 422 | `not_recordable_yet` | The costs of rental income, or what a resource is used for (#148) |
+| 409 | `record_changed` | Someone changed the record, or no `version` was sent. Read it again |
+| 409 | `being_changed` | Someone is recording or deciding right now. Try again |
+| 409 | `not_for_this_record` | The record doesn't allow this action. See `actions` |
+| 409 | `ssn_in_use` | The number is on record for someone else, who may be the same person |
+| 409 | `person_merged` | The record of someone on the application was merged into another |
+
+Other 422 types are Pydantic's, such as `missing` and `extra_forbidden`.
+
+## Who may do this
+
+| Role | `evidence:record` | Why |
+|---|---|---|
+| Eligibility worker, supervisor | Yes | They decide the application |
+| Assister | **No** | They help a household apply, so they must not be the ones who vouch for its proof, and they may not see a match in the disqualification records. They can't see what a decision still needs either. `person:write` still lets them file an application |
+| Everyone else | No | They have no access to other people's data |
+
+So recording has a permission of its own instead of `person:write`. A refusal is audited.
+
+## Audit and logs
+
+- **Every write** is audited by the evidence services, with the record, the people and the data
+  classes.
+- **Every response** is a disclosure of the records in it, with the column names. It is recorded
+  before the commit, so nothing is saved if that fails.
+- **An SSN that turns out to be someone else's** is audited as a search, since it shows that the
+  number is on record.
+- **No value gets into the audit log or the application log,** nor which source contradicts something.
+  Logs have the application and record ids only.
+- **How it is stored:** a contradicted record keeps the household as its source. Which source
+  contradicts it, and since when, is in the record's `change_reason` in a fixed form. No free text is
+  accepted anywhere.
+- **`rule-out`** leaves no new version to hold the source and the date of the proof. The audit log has
+  who did it and when, and the last version stays in the history.
+
+## Every fact
+
+`answer` is the request that records or corrects it. `verify` and `contradict` are the requests about
+its record. `snap_open_facts.py` holds this table as code, and a test checks that it covers `FACTS`.
+
+| Fact | `answer` | `verify` | `contradict` |
+|---|---|---|---|
+| `birth_date` | `birth-date` | Yes | Yes |
+| `homeless` | `home`, for the applicant | Yes | Yes |
+| `living_arrangement` | `home` or `living-situation`. A stay: none, but `rule-out` | Yes | Yes |
+| `arrangement`, `pays_reasonable_board` | `living-situation` | Yes | Yes |
+| `lives_together` | `lives-together` | Yes | Yes |
+| `eats_together` | `eats-together` | Yes | Yes |
+| `relationship` | `relationships` | Yes | Yes |
+| `migrant_or_seasonal_farmworker`, `destitute_migrant`, `tanf_funded_service`, `average_expenses` | `household` | Yes | Yes |
+| `receives_tanf` | `ri-works-coverage` | Yes | Yes |
+| `disqualifications` | `disqualifications` | Yes | Yes |
+| `ssn` | `ssn` | `status` only | `status` only |
+| `immigration_status`, `work_quarters` | `immigration-status` | Yes | Yes, unless USCIS is checking it |
+| `qualified_since` | `immigration-status` or `immigration-history` | Yes | Yes |
+| `earlier_statuses`, `military_connection` | `immigration-history` or `immigration-status` | Yes | Yes |
+| `exempt_groups`, `lawfully_residing_on_august_22_1996` | `immigration-history` | Yes | Yes |
+| `disability_benefit`, `reported_disabled` | `disability-benefits` | Yes | Yes |
+| `disability_finding` | `disability-benefits`, for another benefit | Yes | Yes |
+| `receives_ssi` | `income` | Yes | Yes |
+| `enrolled_half_time`, `in_school_half_time`, `in_school_or_training_half_time`, `work_study`, `on_the_job_training`, `training_program_placement`, `adequate_child_care` | `student-status` | Yes | Yes |
+| `weekly_work_hours` | `work-status` or `income` | Yes | Yes |
+| `unfit`, `pregnant`, `indian`, `waived_area`, `workfare`, `unpaid_work_hours`, `work_program_hours`, `complying_with_tanf_work`, `cares_for_incapacitated`, `unemployment_compensation`, `treatment_program`, `countable_months_used`, `worked_80_hours_in_30_days`, `lost_regaining_work` | `work-status` | Yes | Yes |
+| `weekly_earnings`, `income`, `hours_per_week` | `income` | Yes | Yes |
+| `monthly_amount` | `income` or `expenses`, as its record | Yes | Yes |
+| `business_expenses` | `income`, for self-employment. **Rental income: not yet** (#148) | Yes | Yes |
+| `expense`, `medical_expense_is_for`, `utility_kind` | `expenses` | Yes | Yes |
+| `heating_or_cooling_billed` | `heating-or-cooling` | Yes | Yes |
+| `energy_assistance_received` | `energy-assistance` | Yes | Yes |
+| `resource`, `resource_ownership` | `resources` | With `resources` | Yes |
+| `resource_use` | **Not yet** (#148) | No | No |
+
+## Out of scope
+
+- **What a property, trust, annuity, burial fund or extra vehicle is used for, and the costs of rental
+  income** (#148). Open facts about them have `not_recordable_yet: true`, and sending them gives a 422
+  with the type `not_recordable_yet`.
+- **An immigration status of `american_indian_born_abroad`** stays open after it is recorded, until
+  #105 is answered.
+- **Adding or ending** an income, bill, resource or person after filing. Only what is on record can be
+  corrected.
+- **Deciding for a later date.** A change after the application date is stored for a later
+  determination (#149).
