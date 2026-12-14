@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -343,6 +344,26 @@ def test_a_real_none_is_shown_where_the_record_can_tell(filed: Worker) -> None:
     worth = filed.record("resources")  # what was proved about the rest is still known
     assert (worth["verification"], worth["proved"]) == ("unverified", ["owed", "type"])
     assert (worth["answers"]["owed"], worth["answers"]["owners"]) == ("0.00", [owner])
+
+
+def test_answers_that_were_recorded_some_other_way(filed: Worker) -> None:
+    """By a script, for example. No month was extended, which goes together with the yes. What is
+    recorded about the household counts only if it is about the applicant."""
+    regained = {"lost_regaining_work": True, "extension_months": []}
+    filed.answer("snap_work_status", regained, "ana")
+    assert filed.record(WORK, "ana")["answers"]["extension_months"] == []
+    filed.answer("snap_work_status", {"lost_regaining_work": False}, "ben")
+    assert filed.record(WORK, "ben")["answers"]["extension_months"] is None
+    filed.answer("snap_household", {"farmworker": True}, "ben")
+    assert filed.records("household") == []
+
+
+def test_a_validation_error_has_no_values_in_it() -> None:
+    """It can reach a log."""
+    with pytest.raises(ValidationError) as caught:
+        WorkStatus.model_validate({"weekly_hours": "synthetic value"})
+    assert "weekly_hours" in str(caught.value)
+    assert "synthetic value" not in str(caught.value)
 
 
 @pytest.mark.parametrize("proof", [False, True])
@@ -1387,6 +1408,27 @@ def test_owners_nobody_has_seen_are_not_overwritten(filed: Worker) -> None:
     (gone,) = filed.money.ownership.history(uuid.UUID(share["record_id"]))[-1:]
     assert (gone.source, gone.change_reason) == ("document", f"ruled out by document on {LATER}")
     filed.session.commit()
+
+
+def test_the_share_of_an_owner_changes_only_for_who_has_seen_it(filed: Worker) -> None:
+    ana, ben = str(filed.ids["ana"]), str(filed.ids["ben"])
+    seen = filed.record("resources")
+
+    def split(of_ana: str, of_ben: str) -> Body:
+        shares = ((ana, of_ana), (ben, of_ben))
+        return {"owners": [{"person_id": p, "share": s, "can_access": True} for p, s in shares]}
+
+    filed.say("resources", seen["record_id"], split("0.5", "0.5"), version=seen["version"])
+    now = filed.record("resources")
+    other = split("0.4", "0.6")
+    stale = filed.refused(
+        "resources", seen["record_id"], other, status=409, version=seen["version"]
+    )
+    assert stale == ("record_changed", ["body", "version"])
+    assert filed.record("resources") == now
+    filed.say("resources", seen["record_id"], other, version=now["version"])
+    owners = filed.record("resources")["answers"]["owners"]
+    assert {o["person_id"]: o["share"] for o in owners} == {ana: "0.4", ben: "0.6"}
 
 
 def test_owners_that_cannot_be(filed: Worker) -> None:
