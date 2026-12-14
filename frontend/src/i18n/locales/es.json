@@ -375,7 +375,7 @@
     "keepsProof": "Lo que el hogar ya comprobó sigue comprobado. Si una de estas respuestas también necesita comprobante, esta página se lo dirá y no se pierde nada.",
     "onTheirWord": "Se acepta la palabra del hogar, sin comprobante: {{names}}.",
     "proofOfAll": "Sí, y de todo lo demás que aquí todavía no está comprobado",
-    "changedHint": "Deje esto en blanco, a menos que algo haya cambiado después de que el hogar presentó la solicitud el {{date}}. Lo que cambió después se guarda para una decisión posterior.",
+    "changedHint": "Deje esto en blanco, a menos que algo haya cambiado después de que el hogar presentó la solicitud el {{date}}. Lo que cambió después cuenta cuando se decide sobre un mes posterior.",
     "ssnAgain": "El número no se guarda en esta página, así que ingréselo de nuevo antes de registrar.",
     "someOnly": "Registrar solo las respuestas que saben",
     "eatsWithApplicant": "En los registros nadie compra ni prepara la comida con el solicitante. Si alguien lo hace, regístrelo para esa persona:",
@@ -405,7 +405,7 @@
     "contradictedOn": "Otra fuente tiene información diferente: {{source}}, {{date}}.",
     "done": {
       "saved": "Registrado. Cuando tenga todo lo que se pueda conseguir, decida de nuevo.",
-      "later": "Registrado, para una decisión posterior. Una decisión sobre esta solicitud se basa en el día en que el hogar la presentó, así que no cuenta este cambio."
+      "later": "Registrado, para una decisión posterior. Cuenta cuando la solicitud esté aprobada y usted decida sobre un mes posterior. Una decisión sobre el mes de la solicitud se basa en el día en que el hogar la presentó."
     },
     "progress": {
       "answered": "Ya hay una respuesta registrada. La próxima decisión mostrará si hace falta algo más.",

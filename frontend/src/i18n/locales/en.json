@@ -375,7 +375,7 @@
     "keepsProof": "What the household has proved already stays proved. If an answer here needs proof as well, this page will tell you, and nothing is lost.",
     "onTheirWord": "Taken on the household's word, no proof needed: {{names}}.",
     "proofOfAll": "Yes, and of everything else here that is not proved yet",
-    "changedHint": "Leave this empty unless something changed after the household applied on {{date}}. What changed later is kept for a later decision.",
+    "changedHint": "Leave this empty unless something changed after the household applied on {{date}}. What changed later counts when a later month is decided.",
     "ssnAgain": "The number is not kept on this page, so enter it again before you record.",
     "someOnly": "Record only the answers they know",
     "eatsWithApplicant": "Nobody is on record as buying and preparing food with the applicant. If someone does, record it for that person:",
@@ -405,7 +405,7 @@
     "contradictedOn": "Another source has different information: {{source}}, {{date}}.",
     "done": {
       "saved": "Recorded. When you have everything you can get, decide again.",
-      "later": "Recorded, for a later decision. A decision on this application goes by the day the household applied, so it does not count this change."
+      "later": "Recorded, for a later decision. It counts once the application is approved and you decide for a later month. A decision for the month of application goes by the day the household applied."
     },
     "progress": {
       "answered": "There is an answer on record now. The next decision will show whether more is needed.",

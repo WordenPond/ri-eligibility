@@ -105,6 +105,9 @@ the other language, changes nothing more.
 
 - **Someone who joins the household** after the application, such as a newborn. The people on an
   application can't be changed yet, so this can't be decided here.
+- **Recording every kind of change.** The [answer pages](snap-answer-pages.md) take the day of a
+  change for what is on record, but can't add or end an income, bill or resource, and take no day in
+  the future.
 - **Changes expected later in the period** are only decided when a worker decides that month. Nothing
   reminds anyone.
 - **Benefits for past months** that were too low or too high (273.17 and 273.18, RICR §1.19). The
