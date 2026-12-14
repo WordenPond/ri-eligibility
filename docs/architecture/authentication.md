@@ -51,7 +51,7 @@ and that there are no console or CSP errors. These checks run locally in Docker,
 | Role | May | Purposes |
 |---|---|---|
 | applicant, authorized_representative | Own profile; own household's record (scoped in #20) | client_request |
-| assister | Read and write people's data; **not** reveal identifiers | case_management |
+| assister | Read and write people's data; **not** reveal identifiers, record proof or see decisions | case_management |
 | eligibility_worker | Read and write people's data; reveal identifiers; decide applications, and read and replay determinations | case management, determination, appeal, break-the-glass |
 | supervisor | Worker's permissions plus the audit log | Worker's purposes plus quality control and audit review |
 | policy_admin | Rules and parameters; **no** people's data | system_maintenance |
@@ -69,6 +69,7 @@ properties (for example, no people's data for policy admins and auditors).
 | `POST /v1/snap/applications` | person:write (see [snap-application.md](snap-application.md)) |
 | `GET /v1/snap/applications/{id}` | person:read (every row shown is audited) |
 | `POST /v1/snap/applications/{id}/determine` | determination:create (see [snap-determination.md](snap-determination.md)) |
+| `GET /v1/snap/applications/{id}/records`, and every `POST` that records answers or proof | evidence:record (see [snap-answers.md](snap-answers.md)) |
 | `GET /v1/determinations/{id}` | determination:read (audited for everyone it has facts about) |
 | `GET /v1/determinations/{id}/notice` | determination:read (see [snap-notice.md](snap-notice.md)) |
 | `POST /v1/determinations/{id}/notice/given` | notice:record (can reduce or end benefits: [snap-changes.md](snap-changes.md)) |

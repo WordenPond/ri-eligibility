@@ -92,7 +92,8 @@ them the page falls back on the API's English, and no test fails yet (#135).
 
 ## Not covered yet
 
-- **Recording a missing answer, or verifying a fact** (#124). No screen or endpoint does it yet.
+- **Recording a missing answer, or verifying a fact** (#124). The endpoints are there
+  ([snap-answers.md](snap-answers.md)), and no screen uses them yet.
   `make demo` makes [example decisions](demo-mode.md#example-decisions) that have every answer.
 - **Printing and sending the notice** (#44). A giving is recorded by hand on the notice page
   ([snap-notice.md](snap-notice.md)); nothing is mailed.

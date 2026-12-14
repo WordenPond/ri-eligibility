@@ -248,6 +248,11 @@ class Family:
         }
 
 
+def without_requests(open_facts: list[Body]) -> list[Body]:
+    """Without what test_snap_answers_facts.py tests: which requests settle each (#124)."""
+    return [{k: f[k] for k in ("fact", "person", "fact_id")} for f in open_facts]
+
+
 def _bill(kind: str, amount: str, paid_by: str = "ana") -> Body:
     return {"type": kind, "amount": amount, "frequency": "monthly", "paid_by": paid_by}
 
@@ -498,7 +503,7 @@ def test_an_application_for_a_number_counts_once_it_is_proved(
     waiting = family.determine()
     assert (waiting["outcome"], waiting["facts_needed"]) == ("pending_verification", [])
     assert _amounts(waiting) == {"": 740, "_without_unverified": 521}
-    assert waiting["facts_to_verify"] == [
+    assert without_requests(waiting["facts_to_verify"]) == [
         {"fact": "ssn", "person": str(leo), "fact_id": str(said.fact.fact_id)}
     ]
 
@@ -539,7 +544,7 @@ def test_a_disqualification_counts_once_it_is_verified(
     waiting = family.determine()
     assert (waiting["outcome"], waiting["facts_needed"]) == ("pending_verification", [])
     assert _amounts(waiting) == {"": 740, "_without_unverified": 740}
-    assert waiting["facts_to_verify"] == [
+    assert without_requests(waiting["facts_to_verify"]) == [
         {"fact": "disqualifications", "person": str(ben), "fact_id": str(found.fact.fact_id)}
     ]
     assert waiting["values"]["ineligible_members"] == {}
@@ -1105,7 +1110,7 @@ def test_what_another_source_contradicts_is_settled_before_the_decision(
 
     waits = now(DOUBTED)
     assert waits["outcome"] == "pending_verification"
-    assert waits["facts_to_verify"] == [
+    assert without_requests(waits["facts_to_verify"]) == [
         {"fact": fact, "person": str(ben), "fact_id": str(record.fact_id)}
     ]
     assert (waits["facts_needed"], family.eligible()) == ([], {})
