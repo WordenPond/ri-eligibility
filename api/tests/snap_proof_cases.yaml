@@ -1,0 +1,221 @@
+# Every case of "What is proved stays proved" in docs/architecture/snap-answers.md, which has the
+# same rows (scripts/report/test_snap_answers_doc.py). tests/test_snap_answers_proof.py runs them.
+#
+# given:  what is recorded first. sent: the request in question.
+# say:    the answers, about Ana and her work unless "to" names another request.
+#         proof: the day it was seen, or none. from: changed_on.
+# do:     an action on the record. decide: a decision.
+# then:   what the response shows of the record, or "refused", or "nothing new".
+# before: the record that counts on the application date, if "from" was sent.
+
+- record: None
+  sent: Answers with proof
+  then: Verified
+  given: []
+  request: {say: {unfit: true, pregnant: true}, proof: 2026-11-20}
+  is: {verification: verified, source: document, reported_on: "2026-11-20"}
+
+- record: None
+  sent: Answers without proof
+  then: Not verified
+  given: []
+  request: {say: {unfit: true, pregnant: true}}
+  is: {verification: unverified, source: self_attested}
+
+- record: Verified
+  sent: More answers, with proof
+  then: Verified
+  given: [{say: {unfit: true}, proof: 2026-11-20}]
+  request: {say: {weekly_hours: "9"}, proof: 2026-11-22}
+  is: {verification: verified, reported_on: "2026-11-22"}
+
+- record: Verified
+  sent: An answer that needs no proof, without it
+  then: Still verified. `without_proof` lists the answer
+  given: [{say: {unfit: true}, proof: 2026-11-20}]
+  request: {say: {pregnant: true}}
+  is: {verification: verified, source: document, reported_on: "2026-11-20", without_proof: [pregnant]}
+
+- record: Verified
+  sent: A "no" or a zero, without proof
+  then: Still verified. `without_proof` lists the answer
+  given: [{say: {unfit: true}, proof: 2026-11-20}]
+  request: {say: {workfare: false, program_hours: "0"}}
+  is: {verification: verified, without_proof: [program_hours, workfare]}
+
+- record: Verified
+  sent: An answer that needs proof, without it. The last decision knew the record as it is and asked for this answer
+  then: Not verified. `proved` lists what was proved
+  given:
+    - {say: {unfit: false, weekly_hours: "10"}, proof: 2026-11-20}
+    - {decide: true}
+  request: {say: {program_hours: "12"}}
+  is: {verification: unverified, source: self_attested, proved: [unfit, weekly_hours]}
+
+- record: Verified
+  sent: The same, but no decision has asked for it since the record last changed
+  then: Unchanged. The request is refused with `proof_on_record`, and the worker chooses (below)
+  given:
+    - {decide: true}
+    - {say: {unfit: false, weekly_hours: "10"}, proof: 2026-11-20}
+  request: {say: {program_hours: "12"}}
+  is: refused
+
+- record: Verified
+  sent: The same, with `wait_for_proof`
+  then: Not verified. `proved` lists what was proved
+  given: [{say: {unfit: true}, proof: 2026-11-20}]
+  request: {say: {program_hours: "12"}, wait: true}
+  is: {verification: unverified, proved: [unfit]}
+
+- record: Verified
+  sent: Another value for the only answer that had to be proved, without proof
+  then: Not verified. That answer is no longer proved
+  given: [{say: {unfit: true, pregnant: true}, proof: 2026-11-20}]
+  request: {say: {unfit: false, weekly_hours: "9"}}
+  is: {verification: unverified, source: self_attested, proved: [pregnant]}
+
+- record: Verified
+  sent: Another value of the one thing that the record is about (an income, a bill, a home, a resource), without proof
+  then: Not verified. `proved` lists the rest
+  given: [{to: income, say: {type: wages, amount: "3100.00", frequency: monthly}, proof: 2026-11-20}]
+  request: {to: income, say: {amount: "2000.00"}}
+  is: {verification: unverified, source: self_attested, proved: [frequency, type]}
+
+- record: Verified
+  sent: "`null` for one of the proved answers"
+  then: Still verified
+  given: [{say: {unfit: true, weekly_hours: "9"}, proof: 2026-11-20}]
+  request: {say: {weekly_hours: null}}
+  is: {verification: verified, source: document}
+
+- record: Not verified
+  sent: Some answers, with proof. The others need none or are in `proved`
+  then: Verified. `without_proof` lists those that are not proved
+  given:
+    - {say: {unfit: true, weekly_hours: "9", indian: true}}
+    - {say: {unfit: true}, proof: 2026-11-20}
+  request: {say: {weekly_hours: "9"}, proof: 2026-11-22}
+  is: {verification: verified, reported_on: "2026-11-22", without_proof: [indian]}
+
+- record: Not verified
+  sent: Some answers, with proof. Another one still needs it
+  then: Not verified. `proved` lists what was proved, and nobody has to prove it again
+  given: [{say: {unfit: true, weekly_hours: "9"}}]
+  request: {say: {weekly_hours: "9"}, proof: 2026-11-20}
+  is: {verification: unverified, source: self_attested, proved: [weekly_hours]}
+
+- record: Not verified, some answers proved
+  sent: Another answer, without proof
+  then: Not verified. `proved` stays as it is
+  given:
+    - {say: {unfit: true, weekly_hours: "9"}}
+    - {say: {weekly_hours: "9"}, proof: 2026-11-20}
+  request: {say: {program_hours: "12"}}
+  is: {verification: unverified, proved: [weekly_hours]}
+
+- record: Not verified, some answers proved
+  sent: Another value for a proved answer, without proof
+  then: Not verified. That answer is no longer proved
+  given:
+    - {say: {unfit: true, weekly_hours: "9", unpaid_hours: "3"}}
+    - {say: {weekly_hours: "9", unpaid_hours: "3"}, proof: 2026-11-20}
+  request: {say: {weekly_hours: "12"}}
+  is: {verification: unverified, proved: [unpaid_hours]}
+
+- record: Not verified, some answers proved
+  sent: "`null` for the only answer that still needs proof"
+  then: Verified again, by the proof of the answers that are left
+  given:
+    - {say: {unfit: true, weekly_hours: "9", unpaid_hours: "3"}}
+    - {say: {weekly_hours: "9"}, proof: 2026-11-20}
+    - {say: {unpaid_hours: "3"}, proof: 2026-11-22}
+    - {say: {unpaid_hours: null}}
+  request: {say: {unfit: null}}
+  is: {verification: verified, source: document, reported_on: "2026-11-20"}
+
+- record: Not verified, some answers proved
+  sent: A "no" or a zero for the only answer that still needs proof
+  then: Verified again in the same way. `without_proof` lists the answer
+  given:
+    - {say: {unfit: true, weekly_hours: "9"}}
+    - {say: {weekly_hours: "9"}, proof: 2026-11-20}
+  request: {say: {unfit: false}}
+  is: {verification: verified, reported_on: "2026-11-20", without_proof: [unfit]}
+
+- record: Contradicted
+  sent: Anything without proof
+  then: Still contradicted
+  given: [{say: {unfit: true, weekly_hours: "9"}}, {do: contradict}]
+  request: {say: {weekly_hours: "12"}}
+  is: {verification: discrepant, contradicted_by: swica}
+
+- record: Contradicted
+  sent: Some answers, with proof
+  then: Still contradicted. `proved` lists what was proved since
+  given:
+    - {say: {unfit: true, weekly_hours: "9"}, proof: 2026-11-18}
+    - {do: contradict}
+  request: {say: {weekly_hours: "9"}, proof: 2026-11-22}
+  is: {verification: discrepant, contradicted_by: swica, proved: [weekly_hours]}
+
+- record: Contradicted
+  sent: Every answer that is not in `proved`, with proof. The values may be others than before
+  then: Verified. The contradiction is settled
+  given:
+    - {say: {unfit: true, weekly_hours: "9"}}
+    - {do: contradict}
+    - {say: {weekly_hours: "9"}, proof: 2026-11-22}
+  request: {say: {unfit: false}, proof: 2026-11-23}
+  is: {verification: verified, contradicted_by: null, reported_on: "2026-11-23"}
+
+- record: Being checked by USCIS
+  sent: Anything but the status
+  then: Still being checked. `proved` lists what was proved
+  given:
+    - {to: immigration-status, say: {status: refugee, granted_on: "2020-05-01"}}
+    - {do: uscis-check}
+  request: {to: immigration-status, say: {granted_on: "2020-05-01"}, proof: 2026-11-22}
+  is: {verification: pending, proved: [granted_on]}
+
+- record: Being checked by USCIS
+  sent: The status, with proof
+  then: Verified if the other answers are proved too. Otherwise not verified, and `proved` lists the status
+  given:
+    - {to: immigration-status, say: {status: refugee, granted_on: "2020-05-01"}}
+    - {do: uscis-check}
+    - {to: immigration-status, say: {granted_on: "2020-05-01"}, proof: 2026-11-22}
+  request: {to: immigration-status, say: {status: refugee}, proof: 2026-11-23}
+  is: {verification: verified, reported_on: "2026-11-23"}
+
+- record: Being checked by USCIS
+  sent: Another status, without proof
+  then: Not verified, and no longer being checked
+  given:
+    - {to: immigration-status, say: {status: refugee}}
+    - {do: uscis-check}
+  request: {to: immigration-status, say: {status: asylee}}
+  is: {verification: unverified, source: self_attested}
+
+- record: Any
+  sent: What is on record already, without proof
+  then: Unchanged
+  given: [{say: {unfit: true, weekly_hours: "9"}, proof: 2026-11-20}]
+  request: {say: {weekly_hours: "9"}}
+  is: nothing new
+
+- record: Verified
+  sent: Another value with `changed_on`, without proof
+  then: Verified until that day. From that day on not verified
+  given: [{say: {weekly_hours: "25"}, proof: 2026-11-20}]
+  request: {say: {weekly_hours: "9"}, from: 2026-11-15}
+  is: {verification: unverified, valid_from: "2026-11-15", proved: []}
+  before: {verification: verified, valid_to: "2026-11-15"}
+
+- record: Not verified
+  sent: Another value with `changed_on`, with proof
+  then: Not verified until that day. From that day on verified, if the other answers need no proof or are in `proved`
+  given: [{say: {weekly_hours: "25", pregnant: true}}]
+  request: {say: {weekly_hours: "9"}, from: 2026-11-15, proof: 2026-11-20}
+  is: {verification: verified, valid_from: "2026-11-15", without_proof: [pregnant]}
+  before: {verification: unverified, valid_to: "2026-11-15", proved: []}

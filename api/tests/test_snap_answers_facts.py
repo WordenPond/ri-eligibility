@@ -508,3 +508,185 @@ def test_every_fact_and_every_request_is_covered() -> None:
     assert {request for all_of in REQUESTS.values() for request in all_of} == (
         set(RecordKind) - NO_REQUEST
     )
+
+
+# -- a report that can't be proved yet, beside proof of something else ------------------------
+
+
+def _only(shown: Body, worker: Worker) -> tuple[set[str], set[str]]:
+    """What is open about Ana: what nobody has answered, and what has to be verified."""
+    return tuple(  # type: ignore[return-value]
+        {f["fact"] for f in shown[key] if f["person"] == str(worker.ids["ana"])}
+        for key in ("facts_needed", "facts_to_verify")
+    )
+
+
+SETTLED = {
+    "pregnant": False,
+    "indian": False,
+    "waived_area": False,
+    "workfare": False,
+    "unpaid_hours": "0",
+    "complying_with_ri_works": False,
+    "cares_for_incapacitated": False,
+    "unemployment_claim": False,
+    "other_exemption": False,
+    "countable_months": ["2026-09-01", "2026-10-01", "2026-11-01"],
+    "worked_80_hours_in_30_days": False,
+    "lost_regaining_work": False,
+    "extension_months": [],
+}
+UNABLE = {"unfit": True}
+
+
+def with_ben(ana: Body | None = None) -> Setup:
+    """Ana and Ben, who is past the age of the work rules. He can be decided without her."""
+
+    def setup(worker: Worker) -> None:
+        forms = {p["ref"]: p for p in worker.body()["people"]}
+        both = [["ana", "ben"]]
+        people = [forms["ana"] | (ana or {}), forms["ben"] | {"birth_date": "1958-03-04"}]
+        spouses = [r for r in worker.body()["relationships"] if r["kind"] == "spouse"]
+        assert len(spouses) == 1
+        together = {"living_together": both, "purchase_and_prepare_together": both}
+        alone(people=people, relationships=spouses, **together)(worker)
+        worker.say("energy-assistance", None, {"received": False})
+
+    return setup
+
+
+def _without_ana(worker: Worker, fact: str) -> None:
+    """The 30 days are over: Ben gets a decision, and Ana can still bring her proof."""
+    waits = worker.determine()
+    assert waits["outcome"] == "pending_verification"
+    assert waits["facts_needed"] == [] and fact in _only(waits, worker)[1]
+    decided = worker.determine(leave_out_unverified=True)
+    assert (decided["outcome"], decided["facts_needed"]) == ("pass", [])
+    assert Decimal(decided["values"]["monthly_allotment"]) > 0
+    assert list(decided["values"]["ineligible_members"]) == [str(worker.ids["ana"])]
+    assert fact in _only(decided, worker)[1]
+
+
+def test_hours_that_cannot_be_proved_yet_do_not_block_a_decision(worker: Worker) -> None:
+    """10 hours of work are proved, which is not enough. 12 in a program are only reported. The
+    decision asked for those, so the report goes on record and waits for its proof."""
+    with_ben()(worker)
+    worker.say("student-status", "ana", {"enrollment": "not_enrolled"})
+    (proved,) = worker.say(WORK, "ana", SETTLED | {"unfit": False, "weekly_hours": "10"}, PROOF)
+    for leave_out in (False, True):  # an answer that is missing can't be left out
+        asks = worker.determine(leave_out_unverified=leave_out)
+        assert asks["outcome"] == "unknown"
+        assert _only(asks, worker) == ({"work_program_hours"}, set())
+
+    (record,) = worker.say(WORK, "ana", {"program_hours": "12"})
+    assert (record["verification"], record["source"]) == ("unverified", "self_attested")
+    assert record["answers"] == proved["answers"] | {"program_hours": "12"}
+    assert {"weekly_hours", "countable_months"} <= set(record["proved"])
+    _without_ana(worker, "work_program_hours")
+
+    (record,) = worker.say(WORK, "ana", {"program_hours": "12"}, PROOF)  # and nothing else
+    assert (record["verification"], record["proved"]) == ("verified", [])
+    last = worker.determine()
+    assert (last["outcome"], last["values"]["ineligible_members"]) == ("pass", {})
+
+
+def test_a_report_that_is_taken_back_leaves_the_proof(worker: Worker) -> None:
+    """By herself, Ana would get nothing without her hours, so the application keeps waiting
+    (snap-determination.md). A report that is taken back is no "no": it is asked for again."""
+    alone()(worker)
+    worker.say("student-status", "ana", {"enrollment": "not_enrolled"})
+    worker.say(WORK, "ana", SETTLED | {"unfit": False, "weekly_hours": "10"}, PROOF)
+    worker.determine()
+    (record,) = worker.say(WORK, "ana", {"program_hours": "12"})
+    for leave_out in (False, True):
+        assert worker.determine(leave_out_unverified=leave_out)["outcome"] == "pending_verification"
+    (back,) = worker.say(WORK, "ana", {"program_hours": None}, version=record["version"])
+    assert (back["verification"], back["source"]) == ("verified", "document")
+    asks = worker.determine()
+    assert (asks["outcome"], _only(asks, worker)) == ("unknown", ({"work_program_hours"}, set()))
+
+
+def test_proof_of_something_else_is_enough_once_the_report_is_taken_back(worker: Worker) -> None:
+    """Ana's hours in a program wait for their proof when she proves that she can't work. That
+    alone lifts the time limit, so the report must not cost her the decision."""
+    alone()(worker)
+    worker.say("student-status", "ana", {"enrollment": "not_enrolled"})
+    worker.say(WORK, "ana", SETTLED | {"unfit": False, "weekly_hours": "10"}, PROOF)
+    worker.determine()
+    (record,) = worker.say(WORK, "ana", {"program_hours": "12"})
+    (record,) = worker.say(WORK, "ana", {"unfit": True}, PROOF, version=record["version"])
+    assert (record["verification"], "unfit" in record["proved"]) == ("unverified", True)
+    assert worker.determine()["outcome"] == "pending_verification"
+    (record,) = worker.say(WORK, "ana", {"program_hours": None}, version=record["version"])
+    assert (record["verification"], record["source"]) == ("verified", "document")
+    assert worker.determine()["outcome"] == "pass"
+    # The proof is newer than the decision that asked for the hours, so they don't undo it.
+    error = worker.refused(WORK, "ana", {"workfare": True}, status=409, version=record["version"])
+    assert error == ("proof_on_record", ["body", "answers", "workfare"])
+
+
+def test_proof_that_is_enough_is_not_put_in_doubt(worker: Worker) -> None:
+    """Being unfit for work is proved and settles it, so hours without proof would only delay
+    the decision. They are refused, unless the worker chooses to wait for them."""
+    alone()(worker)
+    worker.say("student-status", "ana", {"enrollment": "not_enrolled"})
+    (record,) = worker.say(WORK, "ana", UNABLE, PROOF)
+    assert worker.determine()["outcome"] == "pass"
+    error = worker.refused(WORK, "ana", {"weekly_hours": "5"}, status=409)
+    assert error == ("proof_on_record", ["body", "answers", "weekly_hours"])
+    assert worker.determine()["outcome"] == "pass"
+    (record,) = worker.say(WORK, "ana", {"weekly_hours": "5"}, wait_for_proof=True)
+    assert (record["verification"], record["proved"]) == ("unverified", ["unfit"])
+    assert worker.determine()["outcome"] == "pending_verification"
+
+
+@pytest.mark.parametrize(
+    "answer", ["work_study", "on_the_job_training", "training_program_placement"]
+)
+def test_school_answers_never_wait_for_proof(worker: Worker, answer: str) -> None:
+    """Enrollment is proved, and work study is only reported: the rules take that on the
+    household's word, so it is recorded beside the proof and settles the question."""
+    student(alone())(worker)
+    worker.say(WORK, "ana", UNABLE | {"unfit": False}, PROOF)
+    (record,) = worker.say("student-status", "ana", {answer: True})
+    assert (record["verification"], record["without_proof"]) == ("verified", [answer])
+    shown = worker.determine()
+    assert (shown["outcome"], shown["facts_to_verify"]) == ("pass", [])
+
+
+@pytest.mark.parametrize("enrollment", ["full_time", "not_enrolled"])
+def test_enrollment_that_cannot_be_proved_does_not_block_a_decision(
+    worker: Worker, enrollment: str
+) -> None:
+    """Work study is proved, and what she says about her enrollment changes. With or without the
+    30 days, nothing about school is left open, and neither answer is lost."""
+    student(alone(), work_study=True)(worker)
+    worker.say(WORK, "ana", UNABLE, PROOF)
+    level = {"level": "secondary" if enrollment == "full_time" else None}
+    version = worker.record("student-status", "ana")["version"]
+    said = {"enrollment": enrollment} | level
+    (record,) = worker.say("student-status", "ana", said, version=version)
+    assert said.items() <= record["answers"].items()
+    assert (record["verification"], record["answers"]["work_study"]) == ("verified", True)
+    assert "enrollment" in record["without_proof"]
+    for leave_out in (False, True):
+        shown = worker.determine(leave_out_unverified=leave_out)
+        assert (shown["outcome"], _only(shown, worker)) == ("pass", (set(), set()))
+
+
+def test_quarters_of_work_that_cannot_be_proved_yet(worker: Worker) -> None:
+    """The same for a permanent resident whose status is proved."""
+    with_ben(RESIDENT)(worker)
+    worker.say("student-status", "ana", {"enrollment": "not_enrolled"})
+    worker.say(WORK, "ana", UNABLE, PROOF)
+    recent = HISTORY | {"qualified_since": "2025-03-01"}
+    worker.say(PAST, "ana", recent, PROOF)
+    worker.act(worker.record(STATUS, "ana"), "verify")
+    assert _only(worker.determine(), worker) == ({"work_quarters"}, set())
+    (record,) = worker.say(STATUS, "ana", {"qualifying_quarters": 44})
+    assert (record["verification"], record["proved"]) == ("unverified", ["status"])
+    _without_ana(worker, "immigration_status")
+    (record,) = worker.say(STATUS, "ana", {"qualifying_quarters": 44}, PROOF)
+    assert record["verification"] == "verified"
+    last = worker.determine()
+    assert (last["outcome"], last["values"]["ineligible_members"]) == ("pass", {})

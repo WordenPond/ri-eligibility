@@ -3,7 +3,7 @@
 Issue #124 (the API). Code: `api/app/routes/snap_answers.py`, `api/app/schemas/snap_answers.py`
 (the contract), `api/app/services/snap_answers.py` (writing), `api/app/services/snap_records.py`
 (what is on record) and `api/app/services/snap_open_facts.py` (where each open fact is settled).
-Tests: `api/tests/test_snap_answers.py`.
+Tests: `api/tests/test_snap_answers*.py`.
 
 A decision lists what nobody has answered (`facts_needed`) and what still has to be verified
 (`facts_to_verify`). These endpoints record both. Afterwards the worker decides again with the
@@ -60,7 +60,7 @@ All of them start with `/v1/snap/applications/{application_id}` and need the per
   "record_id": "…", "version": "…", "kind": "work-status", "person_id": "…",
   "answers": {"unfit": true, "weekly_hours": null, "…": null},
   "source": "self_attested", "reported_on": "2026-11-04", "verification": "unverified",
-  "without_proof": [], "contradicted_by": null, "contradicted_on": null,
+  "without_proof": [], "proved": [], "contradicted_by": null, "contradicted_on": null,
   "valid_from": "2026-11-04", "valid_to": null, "counts": true,
   "actions": ["answer", "verify", "contradict"]
 }
@@ -83,7 +83,9 @@ All of them start with `/v1/snap/applications/{application_id}` and need the per
   | `ssn`, with a number on file | `{"on_file": true, "status": null}`. Never the number or a part of it |
   | `ssn`, without one | `{"on_file": false, "status": "applied"}`, for example |
 - **`without_proof`** names the answers on a verified record that were not proved, because a decision
-  takes them on the household's word.
+  takes them on the household's word. **`proved`** names those on a record that is not verified yet
+  that are proved already. It waits for the others. On a contradicted record these are the ones that
+  were proved since.
 - **`counts`** is false for a change after the application date. `GET /records` leaves those out.
 - **`person_id`** is null for a record about the household and for a resource. No names are given.
   `GET /v1/snap/applications/{application_id}` has them.
@@ -125,6 +127,7 @@ dates are `YYYY-MM-DD`. Months are given by their first day.
   "source": "self_attested",
   "reported_on": "2026-11-20",
   "verified": false,
+  "wait_for_proof": false,
   "version": null,
   "changed_on": null
 }
@@ -135,6 +138,7 @@ dates are `YYYY-MM-DD`. Months are given by their first day.
 | `source` | Who or what says so. Default `self_attested`, the household |
 | `reported_on` | When they said it or, if verified, when the proof was seen. Never in the future |
 | `verified` | There is proof of everything in `answers`. Default false. The household's own word is no proof |
+| `wait_for_proof` | Record an answer without proof beside proved ones, although decisions then wait for it. Default false. See below |
 | `version` | The `version` the form was filled from. Needed to change an answer that is on record |
 | `changed_on` | Only if something changed in the household after it applied: since when. Not for `birth-date`, `ssn`, `lives-together`, `eats-together`, `disability-benefits`, `disqualifications`, `relationships` and `resources` |
 
@@ -153,20 +157,72 @@ are now, including those with `counts: false`. After `rule-out` the list is empt
 
 **What is proved stays proved.** A record can hold several answers, with one source and one
 verification status. The rules want proof of some of them, such as being unfit for work or the hours
-worked, and take others on the household's word, such as a pregnancy. So when only some answers are
-sent:
+worked, and take others on the household's word, such as a pregnancy. So:
+
+- **A record is verified** when every answer that has to be proved is. A "no" or a zero claims nothing
+  and needs no proof, except where it is what the record is about, such as an income or who owns
+  something.
+- **An answer is proved** only by proof of that value, for that day. Another value needs its own.
+- **`proved`** keeps what has been proved while the record waits for the rest, each with its source and
+  date. Nothing has to be proved twice.
 
 | On record | Sent | The record is then |
 |---|---|---|
-| Verified | Some answers, with proof | Verified |
-| Verified | An answer that needs no proof, without it | Still verified. The answer is listed in `without_proof` |
-| Verified | An answer that needs proof, without it, while another one is proved | Unchanged. The request is refused (`proof_on_record`), because the proof of the others would be lost. Send it with its proof |
-| Verified | Another value of the one thing that the record is about (an income, a bill, a home, a resource) | Not verified: that value has to be proved |
-| Not verified | Some answers, with proof, and the others need none | Verified. The others are listed in `without_proof` |
-| Not verified | Some answers, with proof, and another one needs it too | Not verified. Send both with proof, or use `verify` |
-| Contradicted | Some answers, or any without proof | Still contradicted |
-| Any | Every answer on record, with proof | Verified. This is how a contradiction is settled with other values |
+| None | Answers with proof | Verified |
+| None | Answers without proof | Not verified |
+| Verified | More answers, with proof | Verified |
+| Verified | An answer that needs no proof, without it | Still verified. `without_proof` lists the answer |
+| Verified | A "no" or a zero, without proof | Still verified. `without_proof` lists the answer |
+| Verified | An answer that needs proof, without it. The last decision knew the record as it is and asked for this answer | Not verified. `proved` lists what was proved |
+| Verified | The same, but no decision has asked for it since the record last changed | Unchanged. The request is refused with `proof_on_record`, and the worker chooses (below) |
+| Verified | The same, with `wait_for_proof` | Not verified. `proved` lists what was proved |
+| Verified | Another value for the only answer that had to be proved, without proof | Not verified. That answer is no longer proved |
+| Verified | Another value of the one thing that the record is about (an income, a bill, a home, a resource), without proof | Not verified. `proved` lists the rest |
+| Verified | `null` for one of the proved answers | Still verified |
+| Not verified | Some answers, with proof. The others need none or are in `proved` | Verified. `without_proof` lists those that are not proved |
+| Not verified | Some answers, with proof. Another one still needs it | Not verified. `proved` lists what was proved, and nobody has to prove it again |
+| Not verified, some answers proved | Another answer, without proof | Not verified. `proved` stays as it is |
+| Not verified, some answers proved | Another value for a proved answer, without proof | Not verified. That answer is no longer proved |
+| Not verified, some answers proved | `null` for the only answer that still needs proof | Verified again, by the proof of the answers that are left |
+| Not verified, some answers proved | A "no" or a zero for the only answer that still needs proof | Verified again in the same way. `without_proof` lists the answer |
+| Contradicted | Anything without proof | Still contradicted |
+| Contradicted | Some answers, with proof | Still contradicted. `proved` lists what was proved since |
+| Contradicted | Every answer that is not in `proved`, with proof. The values may be others than before | Verified. The contradiction is settled |
+| Being checked by USCIS | Anything but the status | Still being checked. `proved` lists what was proved |
+| Being checked by USCIS | The status, with proof | Verified if the other answers are proved too. Otherwise not verified, and `proved` lists the status |
+| Being checked by USCIS | Another status, without proof | Not verified, and no longer being checked |
 | Any | What is on record already, without proof | Unchanged |
+| Verified | Another value with `changed_on`, without proof | Verified until that day. From that day on not verified |
+| Not verified | Another value with `changed_on`, with proof | Not verified until that day. From that day on verified, if the other answers need no proof or are in `proved` |
+
+`api/tests/snap_proof_cases.yaml` has the same rows, and the tests go through all of them.
+
+**A report that can't be proved yet, beside something that is proved.** A decision goes by the status
+of the whole record. So recording the report makes the decision wait for its proof, and for the
+proved answers with it. The two have to be weighed:
+
+- **If the last decision asked for this answer** (it is in `facts_needed`) and the record has not
+  changed since, the proof on it was not enough. Without the report there would never be a decision. So
+  it is recorded at once and moves to `facts_to_verify`. If the proof doesn't come within the 30 days,
+  the worker can decide with `leave_out_unverified`. The others in the household then get their
+  decision without this person. If nobody would get anything that way, the application keeps waiting
+  and nobody is denied ([snap-determination.md](snap-determination.md#deciding-without-what-is-not-verified)).
+- **Otherwise the proof may be enough,** and waiting could only harm the household. The request is
+  refused with `proof_on_record`. The worker has these choices:
+
+| Choice | What the next decision does |
+|---|---|
+| Keep the proof and decide. This is the default | Goes by what is proved. If that is not enough, it asks for the answer, and the report can then be recorded |
+| Send the report with its proof (`verified: true`) | Goes by both |
+| Send it again with `wait_for_proof: true` | Waits until the report is proved too. With `leave_out_unverified` it goes by neither (#155) |
+
+- **If proof comes for something else while a report waits,** that may be enough by itself. Take the
+  report back (`null`, with the `version`): the record is verified again, and the decision goes by the
+  proof. Do this before a decision with `leave_out_unverified`, which leaves out the whole record. The
+  report stays in the history, and can be sent again.
+- **`wait_for_proof` changes nothing else.** It is never needed for a record that isn't verified.
+- **`student-status`, `household` and `living-situation` never need it,** because decisions take all
+  of their answers on the household's word.
 
 **A correction or a change.** Without `changed_on`, the answer is for the application date. It is
 recorded as valid from then or corrects what is on record, so the next decision sees it. With
@@ -224,7 +280,7 @@ on the corrected record.
 **What the other source says is not asked for,** only which source it is and when that was found.
 
 **To settle a contradiction,** `verify` the record if it was right, send the right answers with
-`verified: true`, or rule it out.
+`verified: true`, or rule it out. The answers can be proved one after the other.
 
 **Two contradictions are not recorded this way:**
 - A Social Security number that SSA can't confirm. It must not delay the household
@@ -264,7 +320,7 @@ repeat what was sent. Nothing is saved. `msg` is in English and neutral; transla
 | 422 | `ssn_invalid` | Not a number SSA could have issued |
 | 422 | `not_recordable_yet` | The costs of rental income, or what a resource is used for (#148) |
 | 409 | `record_changed` | Someone changed the record, or no `version` was sent. Read it again |
-| 409 | `proof_on_record` | Other answers on the record are proved and would no longer be. Send this one with its proof |
+| 409 | `proof_on_record` | Other answers on the record are proved, and no decision has asked for this one since the record last changed. Decide first, or send it with its proof or with `wait_for_proof` |
 | 409 | `being_changed` | Someone is recording or deciding right now. Try again |
 | 409 | `not_for_this_record` | The record doesn't allow this action. See `actions` |
 | 409 | `ssn_in_use` | The number is on record for someone else, who may be the same person |
@@ -335,15 +391,14 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 
 ## Limits and out of scope
 
-- **Proof is kept for a record, not for each answer.** If two answers on one record need proof and only
-  one has it, the record stays unverified until both have. No decision takes that for a "no": it waits.
-- **A record has one source.** If a second match is added to the disqualifications, the record names
-  the source of the latest. The history has both.
+- **A decision reads proof for a record, not for each answer** (#155). A record notes which of its
+  answers are proved, but decisions wait for the whole record, or leave out all of it.
+- **A record has one source.** A verified record names the proof that was recorded last, also for a
+  second match that is added to the disqualifications. The history has the others.
 - **Changing a later change.** `GET /records` gives only what counts for this application. So what
   changed afterwards can be changed again only with the `version` that the response gave.
 - **History is kept but not shown.** What shows that something was ruled out, and who said what before a
-  correction, is in the database. No endpoint gives it yet.
-
+  correction, is in the database. No endpoint gives it yet (#156).
 - **What a property, trust, annuity, burial fund or extra vehicle is used for, and the costs of rental
   income** (#148). Open facts about them have `not_recordable_yet: true`, and sending them gives a 422
   with the type `not_recordable_yet`.

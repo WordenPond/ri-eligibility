@@ -6,7 +6,7 @@ Each test commits between steps so every operation gets its own transaction time
 
 import uuid
 from collections.abc import Iterator
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -194,6 +194,30 @@ def test_correcting_a_superseded_or_unknown_fact_fails(
     session.commit()
     with pytest.raises(FactNotFoundError):
         repo.correct(original.fact_id, WORKER, amount=Decimal("1"))
+
+
+def test_what_shows_that_a_fact_was_never_so_is_kept_and_never_believed(
+    repo: EvidenceRepository[Income], session: Session
+) -> None:
+    original = _wage(repo, date(2026, 1, 1))
+    recorded = session.scalars(select(func.now())).one()
+    session.commit()
+    repo.retract(original.fact_id, WORKER)
+    session.commit()
+    session.expire_all()
+    for known_at in (None, recorded, datetime.now(UTC) + timedelta(days=1)):
+        believed = [row.id for row in repo.as_of(date(2026, 2, 1), known_at)]
+        assert believed == ([original.id] if known_at == recorded else [])
+    assert repo.timeline(original.lineage_id) == []
+    old, closing = repo.history(original.fact_id)
+    assert (old.id, closing.recorded_period.isempty) == (original.id, True)
+    assert (closing.source, closing.verification_status) == (
+        WORKER.source,
+        WORKER.verification_status,
+    )
+    assert closing.amount == old.amount
+    with pytest.raises(FactNotFoundError):
+        repo.correct(original.fact_id, WORKER)
 
 
 # -- change (succession) -------------------------------------------------------------------

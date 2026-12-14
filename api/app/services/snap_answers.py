@@ -10,7 +10,7 @@ decides the same application.
 import time
 import uuid
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from typing import Any, cast
@@ -23,6 +23,7 @@ from app.core.logging import get_logger
 from app.db.base import Base
 from app.db.temporal import EvidenceBase, EvidenceSource, VerificationStatus
 from app.facts import REGISTRY
+from app.models.determinations import Determination
 from app.models.facts import PersonFact
 from app.models.financial import (
     BENEFICIARY_EXPENSE_TYPES,
@@ -73,6 +74,7 @@ from app.schemas.snap_answers import (
 )
 from app.schemas.snap_application import MAX_AGE
 from app.services.audit import default_audit_log
+from app.services.determinations import conclusions
 from app.services.evidence import EvidenceRepository, Provenance, SameTransactionError
 from app.services.household import AddressIn, GraphError
 from app.services.identifiers import IdentifierValidationError
@@ -84,8 +86,10 @@ from app.services.snap_applications import (
 )
 from app.services.snap_records import (
     FACT_TYPES,
+    Proof,
     Record,
     SnapRecords,
+    already_proved,
     contradicted,
     ruled_out,
     without,
@@ -114,6 +118,19 @@ NO_PROOF_NEEDED: dict[RecordKind, frozenset[str]] = {
 }
 # Their answers are about one thing, so one that is different has to be proved with the others.
 ONE_FACT = frozenset({K.HOME, K.INCOME, K.EXPENSES, K.RESOURCES})
+
+# An answer that claims nothing has nothing to prove, unless it is all that the record is about.
+NOTHING_TO_PROVE: tuple[Any, ...] = (None, False, [], "0", "none")
+# Answers that decisions ask for by another name (``FACTS``).
+ASKED_AS = {
+    "weekly_hours": "weekly_work_hours",
+    "unpaid_hours": "unpaid_work_hours",
+    "program_hours": "work_program_hours",
+    "status": "immigration_status",
+    "prior_status": "earlier_statuses",
+    "granted_on": "qualified_since",
+    "qualifying_quarters": "work_quarters",
+}
 
 
 class NotFoundError(LookupError):
@@ -228,68 +245,98 @@ class SnapAnswerService:
         """Where a record comes from and whether it is verified once ``sent`` is added to
         ``now``, or None if nothing would change.
 
-        A record has one verification status for all of its answers. What a household has proved
-        must not be lost because it says something more, and what it only said must not pass for
-        proved. So answers that nobody has to prove are added to a verified record by name
-        (``without_proof``), and one that has to be proved is refused until it is."""
+        A record has one verification status, and decisions go by that. So it is verified when
+        every answer that has to be proved is, and it says by name which answers are not proved
+        or, until it is verified, which are already, by what and when. What a household has
+        proved is never lost because it says something more, and what it only said never passes
+        for proved. The cases are in docs/architecture/snap-answers.md."""
         changed = {name for name, value in sent.items() if now.get(name) != value}
-        if all(value is None for value in sent.values()) and not changed:
+        if not changed and all(value is None for value in sent.values()):
             raise AnswerError("nothing_answered", _answer(), "Nothing here is an answer")
-
-        def new(*without_proof: str) -> Provenance:
-            return Provenance(
-                EvidenceSource(body.source),
-                VerificationStatus.VERIFIED if body.verified else VerificationStatus.UNVERIFIED,
-                reported_on=body.reported_on,
-                change_reason=without(without_proof),
-            )
-
-        if record is None:
-            return new()
-        if any(now.get(name) is not None for name in changed) and body.version != record.version:
+        replaces = record is not None and any(now.get(name) is not None for name in changed)
+        if record and replaces and body.version != record.version:
             raise _record_changed()
+        if not changed and not body.verified:
+            return None
 
-        def kept(reason: str | None) -> Provenance:
+        answers = {name: value for name, value in {**now, **sent}.items() if value is not None}
+        before = record.proved if record else {}
+        proved = {n: proof for n, proof in before.items() if n in answers and n not in changed}
+        shown = [name for name in sent if name in answers] if body.verified else []
+        proved |= dict.fromkeys(shown, Proof(EvidenceSource(body.source), body.reported_on))
+        said = Provenance(EvidenceSource(body.source), reported_on=body.reported_on)
+        held = record is not None and self._held(record, answers.keys() - proved.keys(), changed)
+        if record and (held or body.verified):  # the rest is still what was said before
             row = record.row
-            return Provenance(
-                row.source,
-                row.verification_status,
-                row.reported_by_person_id,
-                row.reported_on,
-                reason,
+            said = Provenance(
+                row.source, row.verification_status, row.reported_by_person_id, row.reported_on
             )
+        if record and held:
+            if not changed and proved == before:
+                return None
+            return replace(said, change_reason=already_proved(record.reason, proved))
 
-        def to_prove(name: str, value: Any) -> bool:
-            counts = value not in (None, False, [], "0", "none")
-            return counts and name not in NO_PROOF_NEEDED.get(record.kind, ())
+        to_prove = self._to_prove(record.kind if record else None, answers)
+        if proved and to_prove <= proved.keys():
+            newest = max(proved.values(), key=lambda proof: proof.seen_on or date.min)
+            proof = proved[shown[0]] if shown else newest
+            return Provenance(
+                proof.source,
+                VerificationStatus.VERIFIED,
+                record.row.reported_by_person_id if record else None,
+                proof.seen_on,
+                without(answers.keys() - proved.keys()),
+            )
+        if record and record.accepted and to_prove & proved.keys() and record.kind not in ONE_FACT:
+            self._may_wait(record, body, to_prove - proved.keys())
+        return replace(
+            said,
+            verification_status=VerificationStatus.UNVERIFIED,
+            change_reason=already_proved(None, proved),
+        )
 
-        as_it_is = kept(record.row.change_reason) if changed else None
-        stay = {n for n, v in now.items() if v is not None and n not in sent}
-        noted = record.without_proof
-        if body.verified:
-            unproved = stay & noted if record.accepted else stay
-            left_open = record.waiting or any(to_prove(n, now[n]) for n in unproved)
-            if not record.accepted and unproved and left_open:
-                return as_it_is
-            return new(*unproved)
-        if not changed or (record.waiting and "status" not in changed) or record.discrepant:
-            return as_it_is
-        if all(sent[name] is None for name in changed):  # says nothing about the rest
-            return kept(without(noted - changed)) if record.accepted else as_it_is
-        proved = {n for n, v in now.items() if n not in changed | noted and to_prove(n, v)}
-        if not record.accepted or not proved:
-            return new()
-        unproved = {name for name in sent if name in changed and to_prove(name, sent[name])}
-        if not unproved:
-            said = {name for name in changed if sent[name] is not None}
-            return kept(without((noted - changed) | said))
-        if record.kind in ONE_FACT:
-            return new()
+    @staticmethod
+    def _held(record: Record, unproved: set[str], changed: set[str]) -> bool:
+        """Whether a contradiction, or a check by USCIS, is still open. All answers have to be
+        proved to settle the first. The second is about the status."""
+        if record.checking and record.kind is K.IMMIGRATION_STATUS:
+            return "status" in unproved - changed
+        return (record.discrepant or record.checking) and bool(unproved)
+
+    @staticmethod
+    def _to_prove(kind: RecordKind | None, answers: Mapping[str, Any]) -> set[str]:
+        """The answers without whose proof a record is not verified."""
+        free = NO_PROOF_NEEDED.get(kind, frozenset()) if kind else frozenset()
+        claims = {
+            name
+            for name, value in answers.items()
+            if kind in ONE_FACT or value not in NOTHING_TO_PROVE
+        }
+        return claims - free
+
+    def _may_wait(self, record: Record, body: AnswerIn[Any], unproved: set[str]) -> None:
+        """Whether a verified record may wait for the proof of one more answer. Decisions then
+        wait for it as well, so it has to be worth it: the last decision asked for the answer
+        although it knew the record as it is, so the proof on it was not enough. Or the worker
+        chooses it."""
+        if body.wait_for_proof or self._asked_for(record, unproved):
+            return
         message = (
-            "Other answers on this record are proved and would no longer be. "
-            "Send this one with what shows it"
+            "Other answers on this record are proved. Send this one with what shows it, or choose "
+            "to record it now and wait for its proof"
         )
         raise AnswerError("proof_on_record", _answer(min(unproved)), message, conflict=True)
+
+    def _asked_for(self, record: Record, names: set[str]) -> bool:
+        latest = self.records.latest_determination()
+        if latest is None:
+            return False
+        decision = self.session.get_one(Determination, latest)
+        if decision.evidence_as_of not in record.row.recorded_period:
+            return False  # it did not know this version, and what was added may be enough
+        needed = conclusions(decision).get("facts_needed", [])
+        facts = {ASKED_AS.get(name, name) for name in names}
+        return any(f["fact"] in facts and f["person"] == str(record.person_id) for f in needed)
 
     def _day(self, body: AnswerIn[Any]) -> date:
         """The day an answer is for."""
@@ -511,8 +558,12 @@ class SnapAnswerService:
             message = "Give the address of the home"
             raise AnswerError("answer_needed", _answer("address"), message)
         columns = {"living_arrangement": arrangement, "address_id": address}
-        now = {name: getattr(row, name) for name in columns} if record else {}
-        provenance = self._provenance(record, body, now, columns)
+        now = {
+            "living_arrangement": row.living_arrangement if row else None,
+            "address": row.address_id if row else None,
+        }
+        sent = {"living_arrangement": arrangement, "address": address}
+        provenance = self._provenance(record, body, now, sent)
         if provenance is not None:
             identity = {"person_id": person, "residence_type": ResidenceType.HOME}
             row = self._store(graph.residences, row, day, provenance, columns, identity)
@@ -801,6 +852,8 @@ class SnapAnswerService:
             if now["for_person_id"] is not None:
                 sent["for_person_id"] = None
         also = {} if kind in SHELTER_EXPENSE_TYPES else {"address_id": None}
+        if kind not in BENEFICIARY_EXPENSE_TYPES:  # nor for someone who is not shown
+            also["for_person_id"] = None
         names = {"type": "expense_type"}
         return self._item(self.evidence.finances.expenses, record, day, body, sent, names, **also)
 
@@ -916,20 +969,16 @@ class SnapAnswerService:
                 touched.append(money.ownership.record(new, self.applied, **who, **columns))
                 continue
             row = shares[person]
-            record = Record(K.RESOURCES, row, person, {}, found.with_it)
             asked = not row.can_access or row.verification_status in ACCEPTED
-            now = {
-                "ownership_share": row.ownership_share,
-                "can_access": row.can_access if asked else None,
-            }
+            now = {"share": row.ownership_share, "can_access": row.can_access if asked else None}
+            sent = {"share": columns["ownership_share"], "can_access": owner.can_access}
             # The worker saw the owners with the resource, so its version is what counts.
-            changed = now["ownership_share"] != columns["ownership_share"] or (
-                asked and now["can_access"] != columns["can_access"]
-            )
+            changed = any(now[name] not in (None, sent[name]) for name in sent)
             if changed and body.version != found.version:
                 raise _record_changed()
+            record = Record(K.RESOURCES, row, person, now)
             same = body.model_copy(update={"version": record.version})
-            provenance = self._provenance(record, same, now, columns)
+            provenance = self._provenance(record, same, now, sent)
             if provenance is not None:
                 touched.append(money.ownership.correct(row.fact_id, provenance, **columns))
         return touched
@@ -966,7 +1015,8 @@ class SnapAnswerService:
     def uscis_check(self, record_id: uuid.UUID, body: UscisCheckIn) -> Touched:
         """USCIS is checking a status, which holds up nobody (7 CFR 273.2(f)(10)(iii))."""
         record = self._acting(record_id, body.version, RecordAction.USCIS_CHECK)
-        reason = f"sent to USCIS on {body.sent_on.isoformat()}"
+        sent = f"sent to USCIS on {body.sent_on.isoformat()}"
+        reason = already_proved(sent, record.proved) or sent  # proof of the rest stays
         return self._touched(self._mark(record, VerificationStatus.PENDING, reason))
 
     def _mark(self, record: Record, status: VerificationStatus, reason: str) -> EvidenceBase:

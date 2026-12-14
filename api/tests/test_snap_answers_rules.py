@@ -241,6 +241,7 @@ def test_an_answer_can_be_taken_back(filed: Worker) -> None:
     (said,) = filed.say(WORK, "ana", {"unfit": True, "indian": True})
     (back,) = filed.say(WORK, "ana", {"unfit": None}, version=said["version"])
     assert (back["answers"]["unfit"], back["answers"]["indian"]) == (None, True)
+    assert (back["verification"], back["proved"]) == ("unverified", [])
     assert filed.refused(WORK, "ana", {"unfit": None}) == ("nothing_answered", ANSWERS)
     assert filed.refused(WORK, "ben", {"unfit": None}) == ("nothing_answered", ANSWERS)
     assert filed.refused("household", None, {}) == ("nothing_answered", ANSWERS)
@@ -285,11 +286,76 @@ def test_an_answer_without_proof_can_be_proved_later(filed: Worker) -> None:
     assert (record["verification"], record["without_proof"]) == ("verified", [])
 
 
+def test_proof_of_one_answer_after_the_other(filed: Worker) -> None:
+    """Nothing has to be proved twice."""
+    filed.say(WORK, "ana", {"unfit": True, "weekly_hours": "9", "indian": True})
+    (half,) = filed.say(WORK, "ana", {"weekly_hours": "9"}, PROOF)
+    assert (half["verification"], half["proved"]) == ("unverified", ["weekly_hours"])
+    (more,) = filed.say(WORK, "ana", {"pregnant": True})
+    assert (more["verification"], more["proved"]) == ("unverified", ["weekly_hours"])
+    (both,) = filed.say(WORK, "ana", {"unfit": True}, PROOF)
+    assert (both["verification"], both["proved"]) == ("verified", [])
+    assert both["without_proof"] == ["indian", "pregnant"]
+
+
+@pytest.mark.parametrize("instead", [None, False])
+def test_proof_counts_again_once_an_unproved_answer_is_taken_back(
+    filed: Worker, instead: bool | None
+) -> None:
+    filed.say(WORK, "ana", {"unfit": True, "weekly_hours": "9"})
+    (half,) = filed.say(WORK, "ana", {"weekly_hours": "9"}, PROOF)
+    later = SAID | {"reported_on": "2026-11-25"}
+    (again,) = filed.say(WORK, "ana", {"indian": True}, later)
+    assert (again["source"], again["proved"]) == ("self_attested", half["proved"])
+    (back,) = filed.say(WORK, "ana", {"unfit": instead}, later, version=again["version"])
+    assert (back["verification"], back["source"]) == ("verified", "document")
+    assert back["reported_on"] == LATER  # when the proof was seen
+    assert back["without_proof"] == ["indian", *([] if instead is None else ["unfit"])]
+
+
+def test_a_worker_can_record_an_answer_and_wait_for_its_proof(filed: Worker) -> None:
+    (proved,) = filed.say(WORK, "ana", {"unfit": True}, PROOF)
+    error = filed.refused(WORK, "ana", {"weekly_hours": "9"}, status=409)
+    assert error == ("proof_on_record", _place("weekly_hours"))
+    (waits,) = filed.say(WORK, "ana", {"weekly_hours": "9"}, wait_for_proof=True)
+    assert (waits["verification"], waits["proved"]) == ("unverified", ["unfit"])
+    assert waits["record_id"] == proved["record_id"]
+    (both,) = filed.say(WORK, "ana", {"weekly_hours": "9"}, PROOF)
+    assert (both["verification"], both["without_proof"]) == ("verified", [])
+
+
+def test_proof_and_a_report_at_the_same_time(filed: Worker) -> None:
+    """Whoever comes first, neither is lost, and the report doesn't pass for proved."""
+    sent: list[tuple[Body, Body, Body]] = [
+        ({"unfit": True}, PROOF, {}),
+        ({"weekly_hours": "9"}, SAID, {"wait_for_proof": True}),
+    ]
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(lambda one: filed.say(WORK, "ana", one[0], one[1], **one[2]), sent))
+    record = filed.record(WORK, "ana")
+    assert (record["answers"]["unfit"], record["answers"]["weekly_hours"]) == (True, "9")
+    assert (record["verification"], record["proved"]) == ("unverified", ["unfit"])
+
+
+def test_what_was_proved_before_uscis_checks_the_status_stays_proved(filed: Worker) -> None:
+    status = "immigration-status"
+    version = filed.record(status, "ben")["version"]
+    said = {"status": "refugee", "granted_on": "2020-05-01"}
+    filed.say(status, "ben", said, version=version)
+    (record,) = filed.say(status, "ben", {"granted_on": "2020-05-01"}, PROOF)
+    (checking,) = filed.act(record, "uscis-check")["records"]
+    assert (checking["verification"], checking["proved"]) == ("pending", ["granted_on"])
+    (confirmed,) = filed.say(status, "ben", {"status": "refugee"}, PROOF | {"source": "fdsh_vlp"})
+    assert (confirmed["verification"], confirmed["source"]) == ("verified", "fdsh_vlp")
+
+
 def test_the_household_can_say_something_else_about_one_income(filed: Worker) -> None:
     wages = filed.record("income")
     (proved,) = filed.act(wages, "verify")["records"]
     (said,) = filed.say("income", wages["record_id"], {"amount": "2000"}, version=proved["version"])
     assert (said["answers"]["amount"], said["verification"]) == ("2000.00", "unverified")
+    (proved,) = filed.say("income", wages["record_id"], {"amount": "2000"}, PROOF)
+    assert proved["verification"] == "verified"  # the rest was proved already
 
 
 # -- what changed after the application --------------------------------------------------------
@@ -954,6 +1020,28 @@ def test_whose_bill_it_is(filed: Worker) -> None:
     assert proved["record_id"] == care["record_id"]
 
 
+def test_a_bill_for_someone_who_is_not_on_the_application(filed: Worker) -> None:
+    """Nothing says who it is for, and correcting the bill still works."""
+    name, born = (
+        NameIn("Synthetic", "Relative"),
+        DemographicsIn(date(1950, 1, 1), SexAtBirth.UNKNOWN),
+    )
+    outsider = filed.people.create_person(REPORTED, FILED, name, born)
+    care = filed.record("expenses", type="dependent_care")
+    filed.money.expenses.correct(uuid.UUID(care["record_id"]), REPORTED, for_person_id=outsider.id)
+    filed.session.commit()
+    shown = filed.record("expenses", type="dependent_care")
+    assert shown["answers"]["for_person_id"] is None
+    assert str(outsider.id) not in json.dumps(filed.on_record())
+    (bill,) = filed.say(
+        "expenses", care["record_id"], {"type": "water_sewer"}, version=shown["version"]
+    )
+    assert bill["answers"]["type"] == "water_sewer"
+    (row,) = filed.money.expenses.as_of(FILED, fact_id=uuid.UUID(care["record_id"]))
+    assert row.for_person_id is None
+    filed.session.commit()
+
+
 def test_proof_of_a_resource_covers_all_of_it(filed: Worker) -> None:
     savings, ana = filed.record("resources"), str(filed.ids["ana"])
     owner = {"person_id": ana, "share": "1", "can_access": True}
@@ -972,6 +1060,20 @@ def test_proof_of_a_resource_covers_all_of_it(filed: Worker) -> None:
         "owed": "0.00",
         "owners": [owner],
     }
+
+
+def test_that_nobody_can_get_at_something_has_to_be_proved_too(filed: Worker) -> None:
+    """It is a "no", but the one that keeps the savings from counting."""
+    savings, ana = filed.record("resources"), str(filed.ids["ana"])
+    owner = {"person_id": ana, "share": "1", "can_access": True}
+    everything = {"value": "812.40", "owed": "0", "owners": [owner]}
+    filed.say("resources", savings["record_id"], everything, PROOF)
+    version = filed.record("resources")["version"]
+    locked = {"owners": [owner | {"can_access": False}]}
+    filed.say("resources", savings["record_id"], locked, version=version)
+    share = filed.record("resource-ownership", "ana")
+    assert share["answers"]["can_access"] is False
+    assert (share["verification"], share["proved"]) == ("unverified", ["share"])
 
 
 def test_owners_nobody_has_seen_are_not_overwritten(filed: Worker) -> None:

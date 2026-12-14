@@ -7,7 +7,7 @@ answer. Places and facilities that are sensitive are not named.
 
 import re
 import uuid
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -56,6 +56,16 @@ _VERSIONS = uuid.UUID("5d0f3a52-9a53-4a0e-9f0e-0f7a3b1c7a11")  # namespace for a
 _NOTE = re.compile(r"(contradicted|ruled out) by ([a-z_]+) on (\d{4}-\d{2}-\d{2})")
 
 _WITHOUT = "answers without proof: "
+_PROVED = "proved already: "
+_PROOF = re.compile(r"(\w+) by ([a-z_]+)(?: on (\d{4}-\d{2}-\d{2}))?")
+
+
+@dataclass(frozen=True)
+class Proof:
+    """What shows that an answer is right, and when that was seen."""
+
+    source: EvidenceSource
+    seen_on: date | None
 
 
 def contradicted(source: EvidenceSource, on: date) -> str:
@@ -72,10 +82,27 @@ def without(answers: Iterable[str]) -> str | None:
     return f"{_WITHOUT}{names}" if names else None
 
 
+def already_proved(reason: str | None, proved: Mapping[str, Proof]) -> str | None:
+    """``reason``, and the answers that are proved on a record that is not verified as a whole,
+    each with its own proof."""
+    each = (
+        f"{name} by {proof.source.value}" + (f" on {proof.seen_on}" if proof.seen_on else "")
+        for name, proof in sorted(proved.items())
+    )
+    note = f"{_PROVED}{', '.join(each)}" if proved else None
+    return "; ".join(part for part in (reason, note) if part) or None
+
+
+def _reason(row: EvidenceBase) -> tuple[str, str]:
+    """Why a record is as it is, and then what is proved on it already."""
+    reason, _, proved = (row.change_reason or "").partition(_PROVED)
+    return reason.removesuffix("; "), proved
+
+
 def _contradiction(row: EvidenceBase) -> tuple[EvidenceSource | None, date | None]:
     if row.verification_status is not VerificationStatus.DISCREPANT:
         return None, None
-    note = _NOTE.fullmatch(row.change_reason or "")
+    note = _NOTE.fullmatch(_reason(row)[0])
     if note is None or note[2] not in PROOFS:
         return None, None  # recorded some other way
     return EvidenceSource(note[2]), date.fromisoformat(note[3])
@@ -116,16 +143,31 @@ class Record:
         return self.row.verification_status is VerificationStatus.DISCREPANT
 
     @property
-    def waiting(self) -> bool:
-        """Contradicted, or being checked."""
-        checking = self.row.verification_status is VerificationStatus.PENDING
-        return self.discrepant or checking
+    def checking(self) -> bool:
+        return self.row.verification_status is VerificationStatus.PENDING
+
+    @property
+    def reason(self) -> str:
+        """Why it is contradicted or being checked."""
+        return _reason(self.row)[0]
 
     @property
     def without_proof(self) -> set[str]:
-        reason = self.row.change_reason or ""
-        noted = reason.removeprefix(_WITHOUT) if reason.startswith(_WITHOUT) else ""
-        return set(noted.split(", ")) if noted and self.accepted else set()
+        noted = self.row.change_reason or ""
+        listed = self.accepted and noted.startswith(_WITHOUT)
+        return set(noted.removeprefix(_WITHOUT).split(", ")) if listed else set()
+
+    @property
+    def proved(self) -> dict[str, Proof]:
+        """The answers that are, whether or not that is enough to verify the record."""
+        if self.accepted:
+            proof = Proof(self.row.source, self.row.reported_on)
+            answered = {name for name, value in self.answers.items() if value is not None}
+            return dict.fromkeys(answered - self.without_proof, proof)
+        return {
+            name: Proof(EvidenceSource(source), date.fromisoformat(on) if on else None)
+            for name, source, on in _PROOF.findall(_reason(self.row)[1])
+        }
 
     @property
     def rows(self) -> list[Base]:
@@ -146,6 +188,7 @@ class Record:
             reported_on=row.reported_on,
             verification=row.verification_status,
             without_proof=sorted(self.without_proof),
+            proved=[] if self.accepted else sorted(self.proved),
             contradicted_by=by,
             contradicted_on=found_on,
             valid_from=start,

@@ -173,6 +173,8 @@ class AnswerIn[T: _Model](_Model):
     reported_on: PastDate
     verified: StrictBool = False
     version: uuid.UUID | None = None
+    # Record an answer without proof beside proved ones, though decisions then wait for it.
+    wait_for_proof: StrictBool = False
 
     @model_validator(mode="after")
     def _proof(self) -> Self:
@@ -412,6 +414,7 @@ class RecordOut(_Model):
     reported_on: date | None
     verification: VerificationStatus
     without_proof: list[str]  # answers on a verified record that nobody had to prove
+    proved: list[str]  # answers on a record that is not verified yet that are proved already
     contradicted_by: EvidenceSource | None
     contradicted_on: date | None
     valid_from: date
