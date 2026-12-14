@@ -37,6 +37,9 @@ What `rie_app` may do:
 - **Never:** DELETE, TRUNCATE, DDL, `session_replication_role`, or disabling triggers.
 - **Audit partitions:** created only through `rie_audit_ensure_partition`, a `SECURITY DEFINER`
   function with a pinned `search_path`. PUBLIC may not execute it.
+- **Who wrote a row:** `rie_audit_writers`, the same kind of function, gives the actor ids of the
+  audit events that wrote these rows, and nothing without an audit context (#156). Under row-level
+  security the API's role can't use an index on an array column and would read the whole log.
 
 The triggers stay as a second layer: they stop even the owner from rewriting evidence or the audit
 log by accident.

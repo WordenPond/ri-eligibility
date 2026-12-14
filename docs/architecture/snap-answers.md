@@ -295,6 +295,48 @@ on the corrected record.
 - An immigration status that USCIS is checking. Use `uscis-check` (7 CFR 273.2(f)(10)(iii)). While it
   is `pending`, `contradict` is refused. Record the result with `verify` or `immigration-status`.
 
+## The history of a record
+
+`GET /v1/snap/applications/{id}/history` (#156) gives every version of every record that was ever on
+file for the day of application or later, also of those that were ruled out or taken back since and are
+no longer in `GET /records`. `?record_id=` gives only that one, so that no more is shown than needed. It
+changes nothing. Code: `api/app/services/snap_history.py`.
+
+A household can contest a decision, and may examine its case file and the proof that was used
+(7 CFR 273.15(p)(1)). So a hearing has to be able to see what a decision rested on.
+
+| Field | What it says |
+|---|---|
+| `record_id`, `kind`, `person_id` | As in `GET /records` |
+| `series_id` | The same for records that follow each other, because something changed on a date (`changed_on`) |
+| `on_record` | Whether it is on record now. `false` if it was ruled out or taken back |
+| `versions` | Oldest first |
+
+Each version has its `answers`, `source`, `reported_on`, `verification`, `without_proof`,
+`contradicted_by`, `contradicted_on`, `valid_from` and `valid_to`, like a record, and:
+
+| Field | What it says |
+|---|---|
+| `recorded_at`, `superseded_at` | From when until when this was on record. A decision rested on the version with `recorded_at <= created_at < superseded_at`, or no `superseded_at` |
+| `recorded_by` | Who recorded it, from the audit log: an id, never a name. `null` if there is no audit event |
+| `proved` | The answers that are proved on a record that isn't verified as a whole, each with its source and date |
+| `ruled_out` | `true` for the last version of a record that turned out not to be so. Its `source` and `reported_on` are those of what shows that. It repeats the answers it rules out, and was never believed itself |
+
+- **Who may read it:** those with `determination:read`, so eligibility workers and supervisors.
+  Assisters may not: they would see a match in the disqualification records. A role for hearing
+  officials comes with #47.
+- **Every read is audited** as a disclosure of each version shown.
+- **The same is left out as in `GET /records`:** where someone stays, what kind of facility it is, a
+  pregnancy's details, and Social Security numbers.
+- **`resources`, `lives-together` and `eats-together`** depend on other people's records too. A
+  version shows them as they were when it was recorded. What someone else's record changed
+  afterwards is in the history of that one.
+
+**Before it is given to a household,** someone has to take out what may not be released: who gave
+information about the household without its knowledge, and anything about pending criminal prosecutions
+(273.15(p)(1)). A match for a fleeing felon can be about one, and a `collateral_contact` can be such a
+person. The response doesn't mark either.
+
 ## Errors
 
 422 and 409 have the shape of a validation error, `{"detail": [{"type", "loc", "msg"}]}`, and never
@@ -417,8 +459,7 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
   second match that is added to the disqualifications. The history has the others.
 - **Changing a later change.** `GET /records` gives only what counts for this application. So what
   changed afterwards can be changed again only with the `version` that the response gave.
-- **History is kept but not shown.** What shows that something was ruled out, and who said what before a
-  correction, is in the database. No endpoint gives it yet (#156).
+- **No page shows the history of a record yet.** Only the API gives it (#47, #48).
 - **What a property, trust, annuity, burial fund or extra vehicle is used for** (#148). Open facts
   about it have `not_recordable_yet: true`, and sending it gives a 422 with the type
   `not_recordable_yet`.
