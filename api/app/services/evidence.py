@@ -243,11 +243,28 @@ class EvidenceRepository[T: EvidenceBase]:
             return None
         return self.correct(old.fact_id, provenance, valid_to=effective)
 
-    def retract(self, fact_id: uuid.UUID) -> None:
-        """Stop believing a fact entirely (entered in error). History keeps the old version."""
+    def retract(self, fact_id: uuid.UUID, provenance: Provenance | None = None) -> None:
+        """Stop believing a fact entirely (entered in error). History keeps the old version.
+
+        ``provenance``: what shows that it was never so. It is kept on a closing version whose
+        recorded period is empty: it was never believed, so no read "as known at" any time
+        returns it, and :meth:`history` has it last.
+        """
         old = self.current(fact_id)
         self._supersede(old)
-        audit_rows(self.session, AuditAction.DELETE, [old])
+        rows = [old]
+        if provenance is not None:
+            closing = self._new_version(
+                fact_id=old.fact_id,
+                lineage_id=old.lineage_id,
+                valid_period=old.valid_period,
+                provenance=provenance,
+                payload=self._payload(old),
+            )
+            closing.recorded_period = Range(empty=True)
+            self._flush(closing)
+            rows.append(closing)
+        audit_rows(self.session, AuditAction.DELETE, rows)
         log.debug("evidence_retracted", table=self._table, fact_id=str(fact_id))
 
     # -- internals ----------------------------------------------------------------------

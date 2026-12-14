@@ -367,3 +367,111 @@ def test_only_enrollment_is_asked_until_it_is_known() -> None:
     # With no dependents, being a single parent or full-time does not come into it.
     childless = _student(**{**unasked, "dependent_ages": []})
     assert "dependent_ages" not in _needed(childless)
+
+
+# -- what another source contradicts (#145) --------------------------------------------------
+
+
+def _record(verification: str) -> dict[str, str]:
+    return {"source": "self_attested", "verification": verification}
+
+
+@pytest.mark.parametrize(
+    ("facts", "settled"),
+    [
+        ({"status": "citizen"}, Outcome.PASS),
+        ({"status": "refugee"}, Outcome.FAIL),  # no longer one that qualifies
+        ({"status": "undocumented"}, Outcome.FAIL),
+        ({**LPR, "work_quarters": 40}, Outcome.PASS),
+        (LPR, Outcome.FAIL),  # with another status the conditions would not matter
+    ],
+)
+def test_no_status_decides_anything_while_another_source_contradicts_it(
+    facts: dict[str, Any], settled: Outcome
+) -> None:
+    """7 CFR 273.2(f)(4)(iv)."""
+    doubtful = _status(**facts, verification="discrepant")
+    assert (doubtful.outcome, doubtful.reason_codes()) == (Outcome.PENDING_VERIFICATION, [])
+    assert [f.fact for f in facts_to_verify(doubtful)] == ["immigration_status"]
+    assert _status(**facts, verification="verified").outcome is settled
+
+
+def test_what_a_permanent_resident_was_not_asked_is_needed_while_the_status_is_in_doubt() -> None:
+    trace = _status(status="lpr", birth_date="1980-01-01", verification="discrepant", **NOT_ASKED)
+    assert trace.outcome is Outcome.UNKNOWN
+    assert "work_quarters" in _needed(trace)
+
+
+@pytest.mark.parametrize(("enrolled", "settled"), [(True, Outcome.FAIL), (False, Outcome.PASS)])
+def test_whether_someone_is_a_student_is_settled_unless_they_are_exempt(
+    enrolled: bool, settled: Outcome
+) -> None:
+    def student(verification: str, **about: Any) -> Any:
+        record = {"enrolled_half_time": _record(verification)}
+        return _student(enrolled_half_time=enrolled, evidence=record, **about)
+
+    doubtful = student("discrepant")
+    assert (doubtful.outcome, doubtful.reason_codes()) == (Outcome.PENDING_VERIFICATION, [])
+    assert [f.fact for f in facts_to_verify(doubtful)] == ["enrolled_half_time"]
+    assert student("verified").outcome is settled
+    for exempt in ({"age": 50}, {"weekly_work_hours": 20}, {"work_study": True}):
+        trace = student("discrepant", **exempt)
+        assert (trace.outcome, facts_to_verify(trace)) == (Outcome.PASS, [])
+    # What else nobody has said matters to a student. Someone who says they are none only has to
+    # show that first.
+    asked = student("discrepant", work_study=None)
+    waits_for = (Outcome.UNKNOWN, ["work_study"]) if enrolled else (doubtful.outcome, [])
+    assert (asked.outcome, _needed(asked)) == waits_for
+
+
+def test_a_contradicted_record_that_does_not_say_if_someone_is_enrolled_is_asked_only_that() -> (
+    None
+):
+    record = {"enrolled_half_time": _record("discrepant")}
+    trace = _student(enrolled_half_time=None, work_study=None, evidence=record)
+    assert (trace.outcome, _needed(trace)) == (Outcome.UNKNOWN, ["enrolled_half_time"])
+
+
+@pytest.mark.parametrize(
+    ("name", "yes", "no", "about"),
+    [
+        ("unfit", True, False, {}),
+        ("disabled", True, False, {}),
+        ("receives_tanf", True, False, {}),
+        ("weekly_work_hours", 20, 19, {}),
+        ("work_study", True, False, {}),
+        ("on_the_job_training", True, False, {}),
+        ("training_program_placement", True, False, {}),
+        ("adequate_child_care", False, True, {"dependent_ages": [8]}),
+        (
+            "full_time",
+            True,
+            False,
+            {"dependent_ages": [8], "adequate_child_care": True} | {"single_parent": True},
+        ),
+        ("weekly_earnings", 145, 144, {"self_employed": True, "weekly_work_hours": 20}),
+    ],
+)
+def test_an_answer_about_a_student_counts_either_way_only_once_it_is_settled(
+    name: str, yes: object, no: object, about: dict[str, Any]
+) -> None:
+    for answer, settled in ((yes, Outcome.PASS), (no, Outcome.FAIL)):
+        facts = about | {name: answer}
+        doubtful = _student(**facts, evidence={name: _record("discrepant")})
+        assert doubtful.outcome is Outcome.PENDING_VERIFICATION
+        assert [f.fact for f in facts_to_verify(doubtful)] == [name]
+        assert _student(**facts, evidence={name: _record("verified")}).outcome is settled
+        # With something else that is enough, nobody has to settle it.
+        enough = {"unfit": True} if name != "unfit" else {"work_study": True}
+        exempt = _student(**facts | enough, evidence={name: _record("discrepant")})
+        assert (exempt.outcome, facts_to_verify(exempt)) == (Outcome.PASS, [])
+
+
+def test_how_much_someone_studies_is_settled_only_for_a_single_parent() -> None:
+    def studies(**about: Any) -> list[str]:
+        record = {"full_time": _record("discrepant")}
+        trace = _student(full_time=False, dependent_ages=[8], evidence=record, **about)
+        return [f.fact for f in facts_to_verify(trace)]
+
+    assert studies(adequate_child_care=True, single_parent=True) == ["full_time"]
+    assert studies(adequate_child_care=True, single_parent=False) == []

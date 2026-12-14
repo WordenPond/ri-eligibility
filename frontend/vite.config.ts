@@ -19,6 +19,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
+    // Finding things by role takes long in the bigger forms, above all on a busy machine.
+    testTimeout: 60_000,
     setupFiles: ['./src/test/setup.ts'],
     coverage: {
       provider: 'v8',

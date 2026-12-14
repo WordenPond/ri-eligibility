@@ -104,6 +104,8 @@ describe('in DEMO MODE', () => {
     `/snap/applications/${APPLICATION_ID}`,
     `/determinations/${DECISION_ID}`,
     `/determinations/${DECISION_ID}/notice`,
+    `/determinations/${DECISION_ID}/answers`,
+    `/snap/applications/${APPLICATION_ID}/answers`,
   ];
 
   it.each(PATHS)('says so at the top of %s, whoever is looking', async (path) => {

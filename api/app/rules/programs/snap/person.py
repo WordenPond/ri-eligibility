@@ -98,8 +98,8 @@ class SnapImmigrationFacts(BaseModel):
     version=1,
     program=Program.SNAP,
     citation=Citation(
-        source="7 U.S.C. 2015(f) (P.L. 119-21 section 10108); 8 U.S.C. 1612(a)(2); "
-        "218-RICR-20-00-1 section 1.4.2",
+        source="7 U.S.C. 2015(f) (P.L. 119-21 section 10108); 8 U.S.C. 1612(a)(2); 7 CFR "
+        "273.2(f)(4)(iv); 218-RICR-20-00-1 section 1.4.2",
         url="https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
     ),
     effective=date(2026, 10, 25),
@@ -122,13 +122,16 @@ def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Cr
     A noncitizen status is verified only when it could qualify the person: citizenship is
     verified only when questionable, and nobody verifies a status that does not qualify. Once
     proof has been submitted, waiting for the answer may not hold up benefits. What makes a
-    permanent resident eligible, such as a military connection, has to be verified too.
+    permanent resident eligible, such as a military connection, has to be verified too. Any
+    status that another source contradicts is settled before it decides anything.
     """
     treatment = ctx.parameter("snap.noncitizen.status_treatment")
     ctx.input("person", facts.person, facts.source)
-    if facts.status in (SnapStatus.CITIZEN, SnapStatus.NATIONAL):  # RICR 1.6.7(E)(1)
-        prove = facts.verification is VerificationStatus.DISCREPANT
-    elif facts.status is None or treatment.text(facts.status.value) == "ineligible":
+    contradicted = facts.verification is VerificationStatus.DISCREPANT
+    citizen = facts.status in (SnapStatus.CITIZEN, SnapStatus.NATIONAL)  # RICR 1.6.7(E)(1)
+    if contradicted:  # 273.2(f)(4)(iv)
+        prove = True
+    elif citizen or facts.status is None or treatment.text(facts.status.value) == "ineligible":
         prove = False
     else:  # 273.2(f)(1)(ii)(A), (B)(1)
         prove = facts.verification not in (None, VerificationStatus.PENDING)
@@ -223,6 +226,9 @@ def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Cr
         ),
         reason_fail=LPR_CONDITION,
     )
+    if contradicted and qualifies.outcome is not Outcome.FAIL:
+        # With another status the conditions would not matter.
+        conditions = ctx.resting_on("As a permanent resident", [qualifies], conditions)
     return ctx.all_of("SNAP citizenship and immigration status", qualifies, conditions)
 
 
@@ -253,6 +259,8 @@ class SnapStudentFacts(BaseModel):
     adequate_child_care: bool | None = None  # asked when the youngest is 6 to 11
     single_parent: bool | None = False  # the only parent (or parental-control adult)
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
+    # The records behind the answers, by name.
+    evidence: dict[str, Recorded] = Field(default_factory=dict)
 
 
 @rule(
@@ -260,7 +268,7 @@ class SnapStudentFacts(BaseModel):
     version=1,
     program=Program.SNAP,
     citation=Citation(
-        source="7 CFR 273.5; 218-RICR-20-00-1 section 1.4.13",
+        source="7 CFR 273.2(f)(4)(iv), 273.5; 218-RICR-20-00-1 section 1.4.13",
         url="https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.5",
     ),
     effective=date(2026, 10, 25),
@@ -275,13 +283,20 @@ def snap_student(ctx: RuleContext, facts: SnapStudentFacts) -> Criterion:
     a week, in work study, on-the-job training or an employment and training placement, caring
     for a dependent under 6 (or under 12 without adequate child care), or a full-time student
     who is the single parent of a child under 12.
+
+    An answer that another source contradicts is settled first, unless another exemption is
+    enough without it.
     """
     limits = ctx.parameter("snap.student.limits")
     ctx.input("person", facts.person, facts.source)
-    enrolled = ctx.input("enrolled_half_time", facts.enrolled_half_time, facts.source)
+
+    def answer(name: str, value: object) -> InputUse:
+        return ctx.answer(name, value, facts.source, facts.evidence, helps=False)
 
     def flag(name: str, value: bool | None, label: str) -> Criterion:
-        return ctx.is_true(ctx.input(name, value, facts.source), label=label)
+        return ctx.is_true(answer(name, value), label=label)
+
+    enrolled = answer("enrolled_half_time", facts.enrolled_half_time)
 
     def exempt_by_age() -> Criterion:
         return ctx.is_true(
@@ -293,11 +308,14 @@ def snap_student(ctx: RuleContext, facts: SnapStudentFacts) -> Criterion:
             label="Under 18 or 50 or older",
         )
 
-    if enrolled.value is not True:
-        not_a_student = ctx.is_true(
+    def not_a_student() -> Criterion:
+        return ctx.is_true(
             ctx.derive("not_a_student", lambda e: not e, enrolled),
             label="Not enrolled at least half time in higher education",
         )
+
+    may_be_a_student = enrolled.value or enrolled.unverified
+    if enrolled.missing or not may_be_a_student:
         if enrolled.missing:  # no need to ask someone the rule could not touch anyway
             settled = [exempt_by_age()]
             if facts.unfit:
@@ -307,15 +325,15 @@ def snap_student(ctx: RuleContext, facts: SnapStudentFacts) -> Criterion:
             if facts.receives_tanf:
                 settled.append(flag("receives_tanf", facts.receives_tanf, "Receives RI Works"))
             if any(c.outcome is Outcome.PASS for c in settled):
-                return ctx.any_of("SNAP student rule", not_a_student, *settled)
-        return ctx.all_of("SNAP student rule", not_a_student)
+                return ctx.any_of("SNAP student rule", not_a_student(), *settled)
+        return ctx.all_of("SNAP student rule", not_a_student())
 
-    hours = ctx.input("weekly_work_hours", facts.weekly_work_hours, facts.source)
-    earnings = ctx.input("weekly_earnings", facts.weekly_earnings, facts.source)
+    hours = answer("weekly_work_hours", facts.weekly_work_hours)
+    earnings = answer("weekly_earnings", facts.weekly_earnings)
     self_employed = ctx.input("self_employed", facts.self_employed, facts.source)
     ages = None if facts.dependent_ages is None else sorted(facts.dependent_ages)
     dependents = ctx.input("dependent_ages", ages, facts.source)
-    full_time = ctx.input("full_time", facts.full_time, facts.source)
+    full_time = answer("full_time", facts.full_time)
     single = ctx.input("single_parent", facts.single_parent, facts.source)
     weekly_hours = limits.number("weekly_hours")
     floor = ctx.parameter("snap.federal_minimum_wage").number() * weekly_hours
@@ -327,10 +345,20 @@ def snap_student(ctx: RuleContext, facts: SnapStudentFacts) -> Criterion:
         return h >= weekly_hours and (not own or e >= floor)
 
     if youngest is not None and under_care <= youngest < under_12:
-        care = ctx.input("adequate_child_care", facts.adequate_child_care, facts.source)
+        care = answer("adequate_child_care", facts.adequate_child_care)
         no_care = ctx.derive("no_adequate_child_care", lambda c: not c, care)
     else:
         no_care = ctx.derive("no_adequate_child_care", lambda _: False, dependents)
+    if single.value is False:  # then it makes no difference whether they study full time
+        alone = ctx.derive("full_time_single_parent", lambda _: False, single)
+    else:
+        alone = ctx.derive(
+            "full_time_single_parent",
+            lambda f, s, d: f and s and any(a < under_12 for a in d),
+            full_time,
+            single,
+            dependents,
+        )
     exemptions = ctx.any_of(
         "Meets a student exemption",
         exempt_by_age(),
@@ -353,16 +381,9 @@ def snap_student(ctx: RuleContext, facts: SnapStudentFacts) -> Criterion:
             label="Cares for a dependent under 6",
         ),
         ctx.is_true(no_care, label="Cares for a dependent under 12 without adequate child care"),
-        ctx.is_true(
-            ctx.derive(
-                "full_time_single_parent",
-                lambda f, s, d: f and s and any(a < under_12 for a in d),
-                full_time,
-                single,
-                dependents,
-            ),
-            label="Full-time student and single parent of a child under 12",
-        ),
+        ctx.is_true(alone, label="Full-time student and single parent of a child under 12"),
         reason_fail=STUDENT,
     )
+    if enrolled.unverified:  # they may turn out not to be one
+        return ctx.any_of("SNAP student rule", not_a_student(), exemptions)
     return ctx.all_of("SNAP student rule", exemptions)

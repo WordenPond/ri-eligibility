@@ -4,6 +4,7 @@
  * Here each value is shown once, at the step that used it.
  */
 import type { OpenFact, Outcome, TraceInput, TraceStep, Value } from '../lib/determinations';
+import { mayBeIncluded } from '../record/questions';
 
 /** How a step came out. An `established` step tests nothing: it works out a value. */
 export type Status = Outcome | 'established' | 'beside' | 'left_out';
@@ -70,6 +71,7 @@ function shows({ name, value }: TraceInput): boolean {
 
 // Steps that hold an answer the rules go by. They pass whatever it is, and their label is no question.
 const ANSWERS = [
+  'Another source has different information',
   'Disabled as SNAP defines it',
   'Energy assistance',
   'Heat or air conditioning',
@@ -173,8 +175,32 @@ const walk = (step: TraceStep): TraceStep[] => [step, ...step.children.flatMap(w
 export const stepWithReason = (trace: TraceStep, reason: string): TraceStep | undefined =>
   walk(trace).find((s) => s.reason_code === reason);
 
+/**
+ * The foster children and boarders that a decision left out because the household did not ask to
+ * include them. It holds the same when nobody asked the household (#160).
+ */
+export function notIncluded(trace: TraceStep): string[] {
+  const facts = walk(trace)
+    .flatMap((s) => s.inputs)
+    .find((i) => i.name === 'household_facts')?.value as
+    | {
+        people?: {
+          id: string;
+          arrangement: string | null;
+          included_at_household_request: boolean;
+        }[];
+      }
+    | undefined;
+  return (facts?.people ?? [])
+    .filter((p) => mayBeIncluded(p) && !p.included_at_household_request)
+    .map((p) => p.id);
+}
+
 /** What is on record about an open fact: what was reported, or the income or bill it is part of. */
-export function onRecord(trace: TraceStep, { fact, fact_id }: OpenFact): TraceInput | undefined {
+export function onRecord(
+  trace: TraceStep,
+  { fact, fact_id }: Pick<OpenFact, 'fact' | 'fact_id'>,
+): TraceInput | undefined {
   const known = walk(trace)
     .flatMap((s) => s.inputs)
     .filter((i) => fact_id !== null && i.fact_id === fact_id && i.value !== null);

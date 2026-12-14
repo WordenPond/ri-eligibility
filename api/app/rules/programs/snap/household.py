@@ -366,8 +366,8 @@ def snap_household(ctx: RuleContext, facts: SnapHouseholdFacts) -> Criterion:
         return ctx.all_of("SNAP household", lives, ctx.establish("Household", *missing))
     independent = ctx.derive("not_a_boarder_alone", lambda _: facts.applicant not in boarded, used)
     board = ctx.is_true(independent, label="Not a boarder taking part alone", reason_fail=BOARDER)
-    if facts.applicant in boarded:
-        return ctx.all_of("SNAP household", lives, board)
+    if facts.applicant in boarded:  # unless they live in a shelter, say: that is asked first
+        return ctx.resting_on("SNAP household", [lives], lives, board)
 
     people = {p.id: p for p in facts.people}
     roles: dict[str, str] = {}

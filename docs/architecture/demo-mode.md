@@ -53,9 +53,9 @@ instructions leave the figures for last.
 
 ## Example decisions
 
-An application that someone files by hand ends with "answers are missing": the form doesn't ask
-everything yet, and no screen records the rest (#124, #125). `make demo` gets further (on the
-development stack, `make demo-dev`). It files applications for eight generated households, records
+An application that someone files by hand first ends with "answers are missing": the form doesn't ask
+everything yet (#125), so a worker [records the rest](snap-answer-pages.md) and decides again.
+`make demo` does that for you (on the development stack, `make demo-dev`). It files applications for eight generated households, records
 the other answers as a worker would, decides, and prints a link to each decision:
 
 | Result | Household |

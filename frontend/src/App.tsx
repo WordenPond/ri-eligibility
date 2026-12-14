@@ -9,6 +9,7 @@ import { useAuth } from './auth/useAuth';
 import { Layout } from './components/Layout';
 import { IntakeProvider } from './intake/IntakeProvider';
 import { AccountPage } from './pages/AccountPage';
+import { ApplicationAnswersPage, DecisionAnswersPage } from './pages/AnswersPage';
 import { DecidePage } from './pages/DecidePage';
 import { DeterminationPage } from './pages/DeterminationPage';
 import { NoticePage } from './pages/NoticePage';
@@ -33,6 +34,14 @@ export function AppRoutes() {
           <Route path="/snap/apply" element={<SnapApplicationPage />} />
           <Route path="/snap/applications" element={<OpenApplicationPage />} />
           <Route path="/snap/applications/:applicationId" element={<DecidePage />} />
+          <Route
+            path="/snap/applications/:applicationId/answers"
+            element={<ApplicationAnswersPage />}
+          />
+          <Route
+            path="/determinations/:determinationId/answers/:item?"
+            element={<DecisionAnswersPage />}
+          />
           <Route path="/determinations/:determinationId" element={<DeterminationPage />} />
           <Route path="/determinations/:determinationId/notice" element={<NoticePage />} />
           <Route path={CALLBACK_PATH} element={<SigningIn />} />

@@ -90,7 +90,8 @@ Each is a fact name, the person it is about, and the evidence row when there is 
 - **Only what could change the result.** Steps that are already decided are not followed. Where a
   value is worked out from others, the open ones among those are listed instead.
 - **Who it is about:** a rule about one person records them as the input `person`. An input about
-  one of several people is named `name[person]`, and one about an item in a list `name[0]`.
+  one of several people is named `name[person]`, and one about an item in a list `name[0]`. What
+  such a value is worked out from is about the same person, unless its own name says otherwise.
 - **Unanswered is `None`,** never a default. Write a rule so that one known answer that settles a
   step is enough, whatever else is missing.
 - **In `any_of`, a step that waits for verification is enough,** so the other alternatives are not

@@ -25,10 +25,14 @@ This lets a determination be **replayed exactly as it was made**: `as_of(valid_a
 | `correct` | We were wrong | Supersede the current version; insert a new version of the **same fact** |
 | `change` | The world changed on a date | Cut the fact at the effective date; a **successor fact** carries the change |
 | `end` | The fact stopped being true | Correct the end date (retract if it ends on its first day) |
-| `retract` | Entered in error | Stop believing it; no replacement |
+| `retract` | Entered in error, or shown to be wrong | Stop believing it; no replacement. What shows that can be kept on a closing version (below) |
 | `as_of` / `timeline` / `history` | Reads | By valid date and known-at time / across a lineage / all versions of a fact |
 
 Example: wages of $520 from Jan 1. On Jul 1 they rose to $600, which is a **change**. Later we learn the January figure was actually $540, which is a **correction** of the first fact. A determination made in March still replays with $520, because that's what was known then.
+
+**Closing versions.** `retract` with a provenance adds a version of the fact with an **empty**
+`recorded_period`. It holds the source and date of the proof that the fact was never so. The system
+never believed it, so no `as_of` or `timeline` returns it. `history` does, last.
 
 ## Guarantees enforced by PostgreSQL
 

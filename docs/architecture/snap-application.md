@@ -17,6 +17,7 @@ records can be scoped to a person's own household.
 | `GET /v1/snap/applications/{application_id}` | `person:read` | The application as recorded; 404 if unknown |
 | `POST /v1/snap/applications/{application_id}/determine` | `determination:create` | The decision: [snap-determination.md](snap-determination.md) |
 | `GET /v1/snap/applications/{application_id}/determinations` | `determination:read` | The decisions on it, newest first: [below](#listing-decisions-on-an-application) |
+| The answers and proof that come after filing | `evidence:record` | [snap-answers.md](snap-answers.md) |
 
 The request names people by a `ref` the client chooses; the server assigns the person ids.
 

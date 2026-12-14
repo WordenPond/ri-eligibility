@@ -45,11 +45,11 @@ Take the steps in this order. An answer in step 1 can change what comes after it
 
 | Step | What | How much |
 |---|---|---|
-| [1](#1-open-questions) | Questions that the sources leave open | About 50 |
-| [2](#2-figures-and-golden-cases) | Figures (limits, deductions, deadlines) and golden cases (made-up households and what the rules must decide) | About 50 and 230, in 7 batches |
+| [1](#1-open-questions) | Questions that the sources leave open | About 55 |
+| [2](#2-figures-and-golden-cases) | Figures (limits, deductions, deadlines) and golden cases (made-up households and what the rules must decide) | About 50 and 260, in 7 batches |
 | [3](#3-the-rules-in-words) | The rules in words | 18 |
 | [4](#4-the-notices) | The approval and denial notices, in English and Spanish | 5 samples |
-| [5](#5-the-screens) | The words on the screens, in English and Spanish | About 840 |
+| [5](#5-the-screens) | The words on the screens, in English and Spanish | About 1,200 |
 | [6](#6-what-is-missing) | What the system doesn't do yet | 3 lists |
 
 ### 1. Open questions
@@ -113,8 +113,8 @@ for corrections. Open it in a spreadsheet. To see the texts in place, change the
 of any page.
 
 The first part of a key says where a text is: `intake` is the application form, `decide` and `result`
-are the decision, `explain` is how it came about, and `notice` is the page around a notice. Leave
-words in `{{double braces}}` as they are.
+are the decision, `record` is where answers and proof are recorded, `explain` is how the decision came
+about, and `notice` is the page around a notice. Leave words in `{{double braces}}` as they are.
 
 ### 6. What is missing
 
@@ -124,7 +124,8 @@ Is anything missing from these lists, and which gaps would do the most harm?
   and the interview, and
   [which provisions aren't covered](../architecture/snap-determination.md#not-covered-yet)
 - [Notices](../architecture/snap-notice.md#not-covered-yet)
-- [Screens](../architecture/snap-result-view.md#not-covered-yet)
+- [Screens](../architecture/snap-result-view.md#not-covered-yet), and
+  [those for answers and proof](../architecture/snap-answer-pages.md#not-covered-yet)
 
 ## When something is wrong
 

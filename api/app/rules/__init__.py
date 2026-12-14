@@ -125,6 +125,11 @@ class Recorded(BaseModel):
     def accepted(self) -> bool:
         return self.verification in ACCEPTED
 
+    @property
+    def contradicted(self) -> bool:
+        """Another source says otherwise."""
+        return self.verification is VerificationStatus.DISCREPANT
+
 
 @dataclass(frozen=True)
 class InputUse:
@@ -454,7 +459,7 @@ class RuleContext:
             value,
             record.source,
             verification=record.verification,
-            verify=bool(helps) or record.verification is VerificationStatus.DISCREPANT,
+            verify=bool(helps) or record.contradicted,
             fact_id=record.fact_id,
         )
 
@@ -779,7 +784,8 @@ def _open_facts(
         name, _, key = used.name.partition("[")
         key = key.rstrip("]")  # a person's id, or the number of an item in a list
         about = key if key and not key.isdigit() else person
-        if any([collect(source, person) for source in used.derived_from]):
+        # What a value about someone is worked out from is about them too, unless it says whom.
+        if any([collect(source, about) for source in used.derived_from]):
             worked_out.add((name, about))
             return True
         # A conclusion derived from no input at all is nobody's to answer: the steps it was

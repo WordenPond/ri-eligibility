@@ -6,8 +6,10 @@ import type { Determination, NoticeDelivery, OpenFact, Outcome } from '../lib/de
 import { longDate, moment, money, monthOf } from '../lib/format';
 import type { SnapApplication } from '../lib/snapApplications';
 import { Deliveries } from './Deliveries';
+import { AskToInclude } from './AskToInclude';
 import { detailOf, onRecord, parseName, stepWithReason } from './explain';
 import { Explanation } from './Explanation';
+import { OpenFactName } from './OpenFactName';
 import { slug, useWords, type Words } from './useWords';
 
 const LOOK: Record<Outcome, string> = {
@@ -77,8 +79,9 @@ function OpenFacts({
                 const known = onRecord(determination.trace, f);
                 return (
                   <li key={`${f.fact} ${f.fact_id}`}>
-                    {words.fact(f.fact)}
+                    <OpenFactName fact={f} determination={determination} words={words} />
                     {known && ` (${words.value(known.value, parseName(known.name).name)})`}
+                    {f.not_recordable_yet && ` ${t('record.notYetPossible')}`}
                   </li>
                 );
               })}
@@ -123,7 +126,8 @@ export function Result({
   const monthly = v.monthly_allotment;
   const without = v.monthly_allotment_without_unverified;
   const ifVerified = v.monthly_allotment_if_verified;
-  // With both, `monthly` leaves out what isn't verified. With one, it counts all that was reported.
+  // With both, `monthly` leaves out what isn't verified. With one, it counts what was reported, but
+  // turns nobody down over an answer when another source has different information.
   const provisional = monthly && ifVerified ? 'leftOutText' : 'provisionalText';
   // One that isn't verified counts against nobody, so it is in none of the amounts.
   const disqualification = determination.facts_to_verify.some(
@@ -166,6 +170,8 @@ export function Result({
           </ul>
         </Section>
       )}
+
+      <AskToInclude determination={determination} words={words} />
 
       {determination.facts_needed.length > 0 && (
         <Section title={t('result.needed.title')}>

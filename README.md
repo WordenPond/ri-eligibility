@@ -13,7 +13,7 @@ The system is built from publicly available law, regulation, and guidance — th
 
 ## Status
 
-🚧 **Early development, not for real cases.** SNAP comes first: staff can file an application, decide it, see how the decision came about, and read the notice to the household, in English and Spanish. Not every answer a decision needs can be entered on the screens yet (#124).
+🚧 **Early development, not for real cases.** SNAP comes first: staff can file an application, decide it, see how the decision came about, record missing answers and proof, and read the notice to the household, in English and Spanish. A few answers can't be recorded yet (#148).
 
 **An AI drafted all the SNAP content, and no person has reviewed it yet.** So the system decides only in [DEMO MODE](docs/architecture/demo-mode.md), which labels every decision made with an unreviewed figure. Reviewers start with [these instructions](docs/review/README.md).
 
