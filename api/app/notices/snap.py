@@ -117,14 +117,20 @@ class Change:
     end_before: date
 
 
+def postponed(row: Determination) -> bool:
+    """Whether it was an approval before everything is verified (7 CFR 273.2(i)(4))."""
+    return "postponed_proof_due_by" in conclusions(row)
+
+
 def worked_out(row: Determination) -> tuple[dict[str, Any], dict[str, Any]]:
     """Each amount that was worked out and each policy figure that was used, from the first step
-    that has it. The decision rests on the first assessment. One of what was reported but not
-    proved can stand beside it."""
+    that has it. The decision rests on the first assessment, or on the second if it
+    was made before everything is verified, because the identity was looked at first. One of what
+    was reported but not proved can stand beside it."""
     amounts: dict[str, Any] = {}
     figures: dict[str, Any] = {}
     (eligibility,) = row.trace["children"]
-    for step in _steps(eligibility["children"][0]):
+    for step in _steps(eligibility["children"][1 if postponed(row) else 0]):
         for used in step["inputs"]:
             if used["value"] is not None:
                 amounts.setdefault(used["name"], used["value"])
@@ -161,6 +167,7 @@ class SnapNotice:
         self.decided = decided_on(row)
         self.found = conclusions(row)
         self.amounts, self.figures = worked_out(row)
+        self.postponed = postponed(row)
         self.roles: dict[str, str] = self.found.get("member_roles", {})
         self.listed = [p["id"] for p in self.facts["people"]]
 
@@ -313,16 +320,23 @@ class SnapNotice:
             return self.change.end
         return date.fromisoformat(self.found["certification_end"])
 
+    @property
+    def proof_due(self) -> date | None:
+        """By when the postponed proof is due. None if that was before this decision."""
+        due = date.fromisoformat(self.found["postponed_proof_due_by"])
+        return due if due >= self.decided else None
+
     def approval(self) -> SectionOut:
+        months = self.found["certification_months"]
         return self.section(
             "decision",
             self.passage("decision.approval", applied=self.applied),
-            self.passage(
-                "decision.period",
-                months=str(self.found["certification_months"]),
-                start=self.start,
-                end=self.end,
+            self.passage("decision.one_month", start=self.start, end=self.end)
+            if months == 1
+            else self.passage(
+                "decision.period", months=str(months), start=self.start, end=self.end
             ),
+            *([self.passage("decision.before_proof")] if self.postponed else []),
         )
 
     def benefits(self) -> SectionOut:
@@ -334,14 +348,20 @@ class SnapNotice:
             key = "benefits.one_month" if whole else "benefits.partial_month"
             lines.append(self.line(key, money(first), month=month))
         following = add_months(self.start, len(lines))
-        lines.append(
-            self.line(
-                "benefits.each_month",
-                money(monthly),
-                first=self.month(following),
-                last=self.month(self.end),
+        left = self.found["certification_months"] - len(lines)
+        if left == 1:
+            lines.append(
+                self.line("benefits.one_month", money(monthly), month=self.month(following))
             )
-        )
+        elif left:
+            lines.append(
+                self.line(
+                    "benefits.each_month",
+                    money(monthly),
+                    first=self.month(following),
+                    last=self.month(self.end),
+                )
+            )
         passages = [self.passage("benefits.amounts", lines=lines)]
         if not first:
             minimum = money(self.figures["snap.allotment.minimum_initial_issuance"])
@@ -352,7 +372,7 @@ class SnapNotice:
             "benefits",
             *passages,
             *self._first_payment(first, monthly),
-            self.passage("benefits.can_change"),
+            *([] if self.postponed else [self.passage("benefits.can_change")]),
         )
 
     def _first_payment(self, first: Decimal, monthly: Decimal) -> Iterator[PassageOut]:
@@ -375,6 +395,8 @@ class SnapNotice:
     def proof(self) -> SectionOut:
         """What the household reported that was left out until it is verified. Not a possible
         disqualification: the State has to verify that, and everyone in the household reads this."""
+        if self.postponed:
+            return self._postponed_proof()
         listed = self.found["facts_to_verify"]
         waiting = [fact for fact in listed if fact["fact"] != "disqualifications"]
         things = self._things()
@@ -403,6 +425,25 @@ class SnapNotice:
                 self.passage("proof.amount", amount=money(proved), monthly=money(monthly))
             )
         return self.section("proof", *passages)
+
+    def _postponed_proof(self) -> SectionOut:
+        """What the household still owes, now that it got its first benefits without it. A Social
+        Security number that nobody gave yet is owed as well."""
+        listed = [*self.found["facts_needed"], *self.found["facts_to_verify"]]
+        waiting = [fact for fact in listed if fact["fact"] != "disqualifications"]
+        passages = []
+        if waiting:
+            things = self._things()
+            items = dict.fromkeys(self._to_prove(fact, things) for fact in waiting)
+            passages += [
+                self.passage("proof.postponed", items=items, due=self.proof_due)
+                if self.proof_due
+                else self.passage("proof.postponed_soon", items=items),
+                self.passage("proof.assistance"),
+            ]
+        if len(waiting) < len(listed):
+            passages.append(self.passage("proof.checking"))
+        return self.section("proof", *passages, self.passage("proof.without_warning"))
 
     def _things(self) -> dict[str | None, str]:
         """Each bill and resource on record with its amount, by the ids of the facts about it."""
@@ -469,7 +510,7 @@ class SnapNotice:
                     days=count(self.after("snap.reporting.days", "income_over_limit")),
                 ),
                 self.passage("reporting.winnings", amount=winnings),
-                self._interim_report(),
+                *([] if self.postponed else [self._interim_report()]),
                 self.passage("reporting.may_increase"),
                 self.passage("reporting.how"),
             )
@@ -505,6 +546,13 @@ class SnapNotice:
         )
 
     def applying_again(self) -> SectionOut:
+        if self.postponed:
+            return self.section(
+                "apply_again",
+                self.passage("apply_again.after_proof", end=self.end, due=self.proof_due)
+                if self.proof_due
+                else self.passage("apply_again.after_proof_late", end=self.end),
+            )
         by = int(self.after("snap.certification.deadlines", "apply_again_by_day"))
         return self.section(
             "apply_again",

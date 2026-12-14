@@ -1847,6 +1847,7 @@ def _before_proof(
     sooner.steps, sooner.outcome = [identity, postponed], Outcome.PASS
     # What has to be verified, or given, is what it was: this only lets it come later.
     sooner.needed, sooner.waiting = found.needed, found.waiting
+    sooner.decision.without_effect = []  # whether proof matters is for the next decision to say
     return sooner
 
 

@@ -59,7 +59,8 @@ def test_the_answers_that_are_not_models_of_their_own() -> None:
     barred = _field(REGISTRY.get("snap_disqualification").model, "disqualifications")
     assert barred == _field(ReportedPerson, "disqualifications")
     # A number on record and one given to another program are not answers of this kind.
-    given = {SsnAnswer.PROVIDED.value, SsnAnswer.DEEMED.value}
+    # Nor is one that only comes later.
+    given = {SsnAnswer.PROVIDED.value, SsnAnswer.DEEMED.value, SsnAnswer.POSTPONED.value}
     assert _field(REGISTRY.get("ssn_status").model, "status") == _options(SsnAnswer) - given
 
 

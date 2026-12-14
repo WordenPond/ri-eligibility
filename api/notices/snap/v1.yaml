@@ -83,6 +83,23 @@ texts:
     cite:
       - "7 CFR 273.10(f), (g)(1)(i)(A)"
       - "218-RICR-20-00-1 sections 1.3.6(A)(2)(b), 1.8"
+  decision.one_month:
+    en: Your certification period is one month long. It begins on {start} and ends on {end}.
+    es: Su período de certificación dura un mes. Comienza el {start} y termina el {end}.
+    cite:
+      - "7 CFR 273.2(i)(4)(iii)(A), 273.10(g)(1)(i)(A)"
+      - "218-RICR-20-00-1 sections 1.3.6(A)(2)(b), 1.3.9(F)(4)"
+  decision.before_proof:
+    en: >-
+      Your household needs help quickly, so we did not wait for proof of everything. We decided on
+      what you told us, for a short time. You can get benefits for longer once we have the proof.
+    es: >-
+      Su hogar necesita ayuda pronto, así que no esperamos los comprobantes de todo. Decidimos con lo
+      que usted nos dijo, por poco tiempo. Puede recibir beneficios por más tiempo cuando tengamos los
+      comprobantes.
+    cite:
+      - "7 CFR 273.2(i)(4)(i)(B), (iii)"
+      - "218-RICR-20-00-1 section 1.3.9(D), (F)(4)"
   decision.denial:
     en: >-
       We denied your application for food benefits from SNAP, the Supplemental Nutrition Assistance
@@ -317,6 +334,39 @@ texts:
       lugar de {monthly}, si nada más cambia.
     cite: ["7 CFR 273.2(f)(3)(ii)", "218-RICR-20-00-1 section 1.5.7(C)(4)(a)"]
 
+  proof.postponed:
+    en: "Please give us these things by {due}:"
+    es: "Entréguenos lo siguiente a más tardar el {due}:"
+    cite:
+      - "7 CFR 273.2(i)(4)(iii)"
+      - "218-RICR-20-00-1 section 1.3.9(D)(5)(a), (F)(4)"
+  proof.postponed_soon:
+    en: "Please give us these things as soon as you can:"
+    es: "Entréguenos lo siguiente lo antes posible:"
+    cite:
+      - "7 CFR 273.2(i)(4)(iii)"
+      - "218-RICR-20-00-1 section 1.3.9(F)(4)"
+  proof.assistance:
+    en: If it is hard for you to get something on this list, tell us. We have to help you get it.
+    es: Si le cuesta conseguir algo de esta lista, avísenos. Tenemos que ayudarle a conseguirlo.
+    cite: ["7 CFR 273.2(f)(5)(i)"]
+  proof.checking:
+    en: We are still checking some information ourselves. You do not have to do anything about that.
+    es: >-
+      Nosotros todavía estamos verificando cierta información. Usted no tiene que hacer nada al
+      respecto.
+    cite: ["7 CFR 273.2(i)(4)(i)(B)"]
+  proof.without_warning:
+    en: >-
+      If what we find out is different from what you told us, your benefits may go up, go down or
+      stop. We can make that change without telling you ahead of time.
+    es: >-
+      Si lo que averiguamos es diferente de lo que usted nos dijo, sus beneficios pueden subir, bajar
+      o terminar. Podemos hacer ese cambio sin avisarle con anticipación.
+    cite:
+      - "7 CFR 273.2(i)(4)(iii)(B)"
+      - "218-RICR-20-00-1 section 1.3.9(F)(3)(a)"
+
   # -- how it was worked out -----------------------------------------------------------------
   heading.calculation:
     en: How we worked out your monthly benefits
@@ -488,6 +538,31 @@ texts:
     cite:
       - "7 CFR 273.10(g)(1)(i)(A), 273.14(b)(1), (c)(2)"
       - "218-RICR-20-00-1 sections 1.3.6(A)(2)(d), 1.7(A), (C)(1)"
+
+  apply_again.after_proof:
+    en: >-
+      We will not pay benefits for the time after {end} until everything is verified. If we have what
+      we need from you by {due}, you do not have to apply again: we will decide on the months after
+      that. If we do not, you have to apply again to get more benefits.
+    es: >-
+      No pagaremos beneficios por el tiempo después del {end} hasta que todo esté verificado. Si
+      tenemos lo que necesitamos de usted a más tardar el {due}, no tiene que presentar otra solicitud:
+      decidiremos sobre los meses siguientes. Si no, tendrá que presentar otra solicitud para recibir
+      más beneficios.
+    cite:
+      - "7 CFR 273.2(i)(4)(iii)"
+      - "218-RICR-20-00-1 section 1.3.9(D)(5)(a), (F)(4)"
+  apply_again.after_proof_late:
+    en: >-
+      We will not pay benefits for the time after {end} until everything is verified. You may have to
+      apply again to get more benefits. Call the SNAP office to ask what to do.
+    es: >-
+      No pagaremos beneficios por el tiempo después del {end} hasta que todo esté verificado. Es
+      posible que tenga que presentar otra solicitud para recibir más beneficios. Llame a la oficina de
+      SNAP para preguntar qué debe hacer.
+    cite:
+      - "7 CFR 273.2(i)(4)(iii)"
+      - "218-RICR-20-00-1 section 1.3.9(D)(5)(a), (F)(4)"
 
   # -- after a denial ------------------------------------------------------------------------
   heading.next:

@@ -167,6 +167,16 @@ def no_address(worker: Worker) -> None:
     worker.say("living-situation", "ana", {"arrangement": "none", "place": "home"}, PROOF)
 
 
+def urgent(worker: Worker) -> None:
+    """The family has nearly nothing, and has not proved anything yet."""
+    worker.file(income=[_income("wages", "100.00")], resources=[])
+    worker.answer_everything()
+    for ref in ("ana", "ben"):
+        worker.say("student-status", ref, {"enrollment": "not_enrolled"})
+    for ref in worker.ids:
+        worker.say("living-situation", ref, {"arrangement": "none"})
+
+
 def form_only(worker: Worker) -> None:
     worker.file()
 
@@ -240,6 +250,8 @@ WORK, SCHOOL, STATUS, PAST = (
 # For each fact: what raises the question, and the request and the answers that settle it. Or
 # VERIFY, when there is proof of what is on record.
 CASES: list[tuple[str, Setup, str, Body]] = [
+    ("identity", urgent, "identity", {"confirmed": True}),
+    ("identity", then(urgent, said("identity", "ana", {"confirmed": True})), VERIFY, {}),
     ("birth_date", doubted("birth-date"), "birth-date", {"birth_date": "1988-02-03"}),
     ("birth_date", doubted("birth-date"), VERIFY, {}),
     ("homeless", no_address, "home", {"living_arrangement": "homeless"}),
@@ -655,9 +667,10 @@ def test_a_grant_that_another_source_knows_of_is_settled_on_its_record(worker: W
 
 
 def _only(shown: Body, worker: Worker) -> tuple[set[str], set[str]]:
-    """What is open about Ana: what nobody has answered, and what has to be verified."""
+    """What is open about Ana: what nobody has answered, and what has to be verified. Without
+    proof of her identity, which would only bring the decision sooner."""
     return tuple(  # type: ignore[return-value]
-        {f["fact"] for f in shown[key] if f["person"] == str(worker.ids["ana"])}
+        {f["fact"] for f in shown[key] if f["person"] == str(worker.ids["ana"])} - {"identity"}
         for key in ("facts_needed", "facts_to_verify")
     )
 
@@ -700,7 +713,8 @@ def _without_ana(worker: Worker, fact: str) -> None:
     """The 30 days are over: Ben gets a decision, and Ana can still bring her proof."""
     waits = worker.determine()
     assert waits["outcome"] == "pending_verification"
-    assert waits["facts_needed"] == [] and fact in _only(waits, worker)[1]
+    assert {f["fact"] for f in waits["facts_needed"]} <= {"identity"}
+    assert fact in _only(waits, worker)[1]
     decided = worker.determine(leave_out_unverified=True)
     assert (decided["outcome"], decided["facts_needed"]) == ("pass", [])
     assert Decimal(decided["values"]["monthly_allotment"]) > 0

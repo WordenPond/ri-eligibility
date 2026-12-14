@@ -35,6 +35,7 @@ from app.services.snap_open_facts import ABOUT_HOUSEHOLD, actions
 K = RecordKind
 # The registered fact behind each request that has one.
 FACT_TYPES: dict[RecordKind, str] = {
+    K.IDENTITY: "identity",
     K.LIVING_SITUATION: "snap_living_situation",
     K.SSN: "ssn_status",
     K.IMMIGRATION_HISTORY: "immigration_history",

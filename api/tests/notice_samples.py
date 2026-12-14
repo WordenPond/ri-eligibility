@@ -119,6 +119,35 @@ def _couple_approved() -> Determination:
     return decided(facts, date(2026, 12, 28), datetime(2027, 1, 5, 15, tzinfo=UTC))
 
 
+def _before_proof(applied: date, *people: Raw, **kw: Any) -> Determination:
+    """Nearly no money, and only the identity is verified so far."""
+    facts = _case(
+        *people,
+        income=[_income("ana", "wages", 100, verification="unverified")],
+        resources=[_owned("cash", 40, verification="unverified", fact_id=str(uuid.UUID(int=9)))],
+        identity=VERIFIED,
+        **kw,
+    )
+    return decided(facts, applied, datetime(2026, 11, applied.day + 2, 15, tzinfo=UTC))
+
+
+def _one_month_before_proof() -> Determination:
+    """Someone alone who applied early in the month, and has not given a number yet."""
+    return _before_proof(date(2026, 11, 9), _person("ana", ssn=None))
+
+
+def _two_months_before_proof() -> Determination:
+    """A parent and child who applied late in the month. The State has a match in the
+    disqualification records to check, which the notice doesn't name."""
+    match = {"disqualifications": ["fleeing_felon"], "disqualification_record": {}}
+    return _before_proof(
+        date(2026, 11, 20),
+        _person("ana", **match),
+        _person("kim", birth_date="2015-01-01"),
+        relationships=[_relation("parent", "ana", "kim")],
+    )
+
+
 def _family_denied() -> Determination:
     """Over the income limits, also the higher one for a household that was authorized a service
     paid for with TANF money, and over the resource limit. One member is an ineligible student
@@ -255,6 +284,8 @@ CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "termination-family": _ended,
 }
 SAMPLES = {
+    "approval-before-proof-one-month": _one_month_before_proof,
+    "approval-before-proof-two-months": _two_months_before_proof,
     "approval-demo-mode": _minimum_in_demo_mode,
     "approval-family": _family_approved,
     "approval-older-couple": _couple_approved,
