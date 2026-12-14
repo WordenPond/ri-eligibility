@@ -18,6 +18,7 @@ from app.core.audit import AuditAction
 from app.core.auth import ROLE_PERMISSIONS, Permission
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.facts import REGISTRY
+from app.models.application import Application
 from app.models.audit import AuditEvent
 from app.models.financial import Frequency, IncomeType
 from app.models.household import INVERSE, LivingArrangement, RelationshipType
@@ -28,7 +29,7 @@ from app.services import snap_answers
 from app.services.evidence import Provenance, SameTransactionError
 from app.services.person import DemographicsIn, NameIn
 from app.services.snap_open_facts import NO_REQUEST
-from app.services.snap_records import FACT_TYPES, NOT_ASKED
+from app.services.snap_records import FACT_TYPES, NOT_ASKED, Proof, SnapRecords
 from tests.auth_helpers import bearer
 from tests.snap_answers_helpers import FILED, LATER, PROOF, SAID, Worker
 from tests.test_snap_determinations import (
@@ -356,6 +357,12 @@ def test_answers_that_were_recorded_some_other_way(filed: Worker) -> None:
     assert filed.record(WORK, "ben")["answers"]["extension_months"] is None
     filed.answer("snap_household", {"farmworker": True}, "ben")
     assert filed.records("household") == []
+
+
+def test_only_the_months_go_together_with_a_yes_to_the_work_lost() -> None:
+    """``fact_answers`` takes an empty list as an answer because of that yes. If a work record
+    held another answer that can be a placeholder, it would have to be told apart by itself."""
+    assert NOT_ASKED.keys() & WorkStatus.model_fields.keys() == {"extension_months"}
 
 
 def test_a_validation_error_has_no_values_in_it() -> None:
@@ -852,6 +859,26 @@ def test_a_number_takes_the_place_of_the_reason_there_was_none(filed: Worker) ->
     assert error == ("answers_conflict", _place("status"))
 
 
+def test_nothing_of_a_refused_answer_is_kept(
+    filed: Worker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not even if it is refused after something was written already."""
+    answer = snap_answers.SnapAnswerService.eats_together
+
+    def refuse(service: Any, *about: Any) -> None:
+        answer(service, *about)
+        raise snap_answers.AnswerError("answers_conflict", ("body", "answers"), "Refused")
+
+    before = filed.on_record()
+    monkeypatch.setattr(snap_answers.SnapAnswerService, "eats_together", refuse)
+    version = filed.record(EATS, "ben")["version"]
+    error = filed.refused(EATS, "ben", {"together": False}, version=version)
+    assert error == ("answers_conflict", ["body", "answers"])
+    assert filed.on_record() == before
+    filed.say(WORK, "ana", {"unfit": True})  # and nothing of it is saved by the next one
+    assert filed.records(EATS) == [r for r in before["records"] if r["kind"] == EATS]
+
+
 def test_a_number_that_is_on_record_for_someone_else(filed: Worker) -> None:
     number = filed.home["people"][0]["ssn"]
     filed.say("ssn", "ana", {"number": number})
@@ -1134,6 +1161,17 @@ def test_proof_that_someone_eats_with_the_applicant_does_not_prove_the_opposite(
     assert _eats(filed, "ben") == (False, "unverified", "self_attested")
     _eat(filed, "ana", False, PROOF)
     assert _eats(filed, "ben") == (False, "verified", "document")
+
+
+def test_whose_proof_stands_behind_an_answer_that_someone_else_changed(filed: Worker) -> None:
+    """Proof of the applicant's "no" never passes for proof of the "yes", not even by name."""
+    _eat(filed, "ana", False, PROOF | {"source": "collateral_contact"})
+    _eat(filed, "ben", True, PROOF)
+    application = filed.session.get_one(Application, uuid.UUID(filed.application))
+    found = SnapRecords(filed.session, application, [*filed.ids.values()]).on()
+    (ana,) = [r for r in found if (r.kind, r.person_id) == (EATS, filed.ids["ana"])]
+    assert ana.proved == {"together": Proof(EvidenceSource.DOCUMENT, date.fromisoformat(LATER))}
+    filed.session.commit()
 
 
 def test_that_nobody_eats_with_the_applicant_takes_proof_about_everyone(filed: Worker) -> None:
