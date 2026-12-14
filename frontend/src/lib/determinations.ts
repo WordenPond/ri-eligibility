@@ -84,6 +84,8 @@ export interface SnapValues {
   report_income_over?: string | null;
   expedited?: boolean;
   benefits_due_by?: string;
+  /** Only if it was approved before everything is verified: by when the rest has to be. */
+  postponed_proof_due_by?: string;
   /** What each choice would bring, if the household can include a foster child or a boarder. */
   household_choices?: HouseholdChoice[];
 }

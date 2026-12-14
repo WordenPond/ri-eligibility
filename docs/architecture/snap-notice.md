@@ -75,10 +75,10 @@ it if it has one, and the law it rests on. Section ids are the same in both lang
 | `benefits` | Yes | | The amount for the first month and for the others. What the first payment covers, or why there is none |
 | `reasons` | | Yes | Each reason code of the household, with the income or resources and the limit |
 | `people` | Yes | If it says anything | Who was counted, who can't take part and why, how their income counts, and who isn't in the SNAP household |
-| `proof` | If something was left out | If something was left out | What was left out until it is verified, and what the household would get with it. An unverified [disqualification](snap-determination.md#a-disqualification-that-is-not-verified) isn't mentioned. Or what was [not counted because it makes no difference](snap-determination.md#what-makes-no-difference) (#144) |
+| `proof` | If something was left out | If something was left out | What was left out until it is verified, and what the household would get with it. An unverified [disqualification](snap-determination.md#a-disqualification-that-is-not-verified) isn't mentioned. Or what was [not counted because it makes no difference](snap-determination.md#what-makes-no-difference) (#144). [Before everything is verified](snap-determination.md#expedited-service-before-everything-is-verified): what is still owed and by when, that we help to get it, and that a change after that comes without advance notice (273.2(i)(4)(iii)) |
 | `calculation` | Yes | | From gross income to the monthly amount, line by line |
 | `reporting` | Yes | | What to report and by when. The Interim Report, for simplified reporters |
-| `apply_again` | Yes | | The last day to apply again without a break |
+| `apply_again` | Yes | | The last day to apply again without a break. After a short expedited period: that nothing more is paid until everything is verified |
 | `next` | | Yes | That they can apply again. Over a limit, also which assistance would lift it (273.10(g)(1)(ii)) |
 | `hearing` | Yes | Yes | The right to a fair hearing, the last day to ask, how, who can help, and the case file (273.15) |
 | `help` | Yes | Yes | Whom to call, with `contacts` |
@@ -185,7 +185,7 @@ next determination's notice, never this record of what already went out.
 ## Not covered yet
 
 - **Other notices:** that an application is still pending or needs proof (273.2(h)(2),
-  273.10(g)(1)(iii)), a match in the disqualification records (273.2(f)(11)(ii)), expedited service before verification, the end of a
+  273.10(g)(1)(iii)), a match in the disqualification records (273.2(f)(11)(ii)), the end of a
   certification period (273.14(b)), and the consolidated work notice (273.7(c)(1)).
 - **Sending them** (#44): mailing to the household's address in its language. The texts mention an
   Interim Report form and a reminder to apply again. Nothing here sends those; a giving is recorded

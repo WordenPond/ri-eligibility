@@ -16,6 +16,7 @@ const LOOK: Record<Status, { icon: string; color: string }> = {
   established: { icon: '=', color: 'text-slate-700' },
   beside: { icon: '–', color: 'text-slate-700' },
   left_out: { icon: '–', color: 'text-slate-700' },
+  counted: { icon: '–', color: 'text-slate-700' },
 };
 
 /** Our words for something the API names or, if there are none yet, its own name in English. */

@@ -342,7 +342,8 @@ if any of these applies:
 
 **Outputs:** `expedited`, and `benefits_due_by` (application date + 7 days). The screening
 decides the processing track, not eligibility. An undecided screening leaves both values
-missing.
+missing. `snap.eligibility` uses it to approve a household
+[before everything is verified](snap-determination.md#expedited-service-before-everything-is-verified).
 
 ## Reported facts and the decision (#113)
 

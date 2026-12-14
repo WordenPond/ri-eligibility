@@ -4,6 +4,7 @@ import type { Value } from './determinations';
 
 /** Requests about one person. */
 export const PERSON_REQUESTS = [
+  'identity',
   'birth-date',
   'home',
   'living-situation',

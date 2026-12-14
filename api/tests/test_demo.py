@@ -58,7 +58,13 @@ def test_every_example_is_what_its_title_says(
     assert reasons["adult_siblings_sharing_food"] == ["SNAP-GROSS-OVER", "SNAP-NET-OVER"]
     (student,) = found["college_student"]["ineligible_members"].values()
     assert student == ["SNAP-STUDENT-INELIGIBLE"]
-    assert found["single_low_wage_adult"]["facts_needed"] == []
+    by_title = {e.title: conclusions(row) for e, row in made}
+    waits = by_title["Not decided: proof is missing"]
+    # With that, they would get benefits before the rest is verified. The next example has it.
+    assert [f["fact"] for f in waits["facts_needed"]] == ["identity"]
+    (sooner,) = [v for title, v in by_title.items() if "before everything" in title]
+    assert (sooner["certification_months"], sooner["facts_needed"]) == (1, [])
+    assert sooner["facts_to_verify"] == waits["facts_to_verify"] != []
     assert len(found["multigenerational"]["facts_needed"]) > 1
 
 

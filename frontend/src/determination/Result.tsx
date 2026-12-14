@@ -160,6 +160,15 @@ export function Result({
   const disqualification = determination.facts_to_verify.some(
     (f) => f.fact === 'disqualifications',
   );
+  const postponed = v.postponed_proof_due_by;
+  // All that keeps a household from getting benefits before the rest is verified.
+  const identity =
+    !approved &&
+    [...determination.facts_needed, ...determination.facts_to_verify].some(
+      (f) => f.fact === 'identity',
+    );
+  const missing = outcome === 'unknown' ? 'text' : postponed ? 'later' : 'expeditedOnly';
+  const toVerify = postponed ? 'postponed' : approved ? 'leftOut' : 'title';
   const date = (iso: string) => longDate(iso, language);
   const dollars = (amount?: string | null) => (amount ? money(amount) : undefined);
   const roles = v.member_roles;
@@ -198,11 +207,20 @@ export function Result({
         </Section>
       )}
 
+      {(postponed || identity) && (
+        <Section title={t('result.sooner.title')}>
+          <p>{t(`result.sooner.${postponed ? 'text' : 'identity'}`)}</p>
+          {postponed && v.certification_end && (
+            <p className="mt-2">
+              {t('result.sooner.due', { due: date(postponed), end: date(v.certification_end) })}
+            </p>
+          )}
+        </Section>
+      )}
+
       {determination.facts_needed.length > 0 && (
         <Section title={t('result.needed.title')}>
-          <p className="mb-2">
-            {t(`result.needed.${outcome === 'unknown' ? 'text' : 'expeditedOnly'}`)}
-          </p>
+          <p className="mb-2">{t(`result.needed.${missing}`)}</p>
           <OpenFacts
             facts={determination.facts_needed}
             determination={determination}
@@ -218,7 +236,7 @@ export function Result({
       )}
 
       {determination.facts_to_verify.length > 0 && (
-        <Section title={t(`result.verify.${approved ? 'leftOut' : 'title'}`)}>
+        <Section title={t(`result.verify.${toVerify}`)}>
           <OpenFacts
             facts={determination.facts_to_verify}
             determination={determination}

@@ -1806,7 +1806,7 @@ def _before_proof(
     if not Decimal(concluded.get("monthly_allotment") or 0):
         return None
 
-    postponed = ctx.until_verified(
+    postponed = ctx.before_verified(
         "Everything else, which can be verified later", ctx.all_of("As reported", *sooner.steps)
     )
     label = "Expedited service before everything is verified"
