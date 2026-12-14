@@ -199,6 +199,22 @@ describe('past decisions on an application', () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it('marks only the decisions that were made in DEMO MODE', async () => {
+    const made = (demo: boolean, created_at: string) => ({
+      ...{ determination_id: demo ? DECISION_ID : '00000000-0000-4000-8000-000000000121' },
+      ...{ created_at, outcome: 'pass' as const, demo },
+    });
+    stub(undefined, [made(true, '2026-11-05T09:30:00Z'), made(false, '2026-11-04T10:00:00Z')]);
+    renderApp(PATH);
+    await loaded();
+    const heading = await screen.findByRole('heading', { name: 'Decisions on this application' });
+    const rows = within(heading.parentElement as HTMLElement).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^DEMO MODE Eligible, /),
+      expect.stringMatching(/^Eligible, /),
+    ]);
+  });
+
   it('shows nothing when the application has no decisions yet', async () => {
     stub();
     renderApp(PATH);
