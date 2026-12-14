@@ -71,14 +71,14 @@ outcome, it is no real decision and makes nobody eligible: [demo-mode.md](demo-m
 | `pass` | Eligible. Each member who can take part has an eligibility segment from the application date through `certification_end` |
 | `fail` | Denied, for `reason_codes` |
 | `unknown` | `facts_needed` lists what nobody has answered. `monthly_allotment` and the figures behind it are not given, because they could turn out wrong |
-| `pending_verification` | Everything is answered, but `facts_to_verify` has to be verified. `monthly_allotment` is what the household would get then, with anything contradicted settled in its favor and without any disqualification that isn't verified. If it isn't given, what was reported is over a limit. Nobody is eligible yet |
+| `pending_verification` | Everything is answered, but `facts_to_verify` has to be verified. `monthly_allotment` goes by what was reported, except that nobody is turned down over something about which another source has different information, and no disqualification counts before it is verified. If it isn't given, what was reported is over a limit. Nobody is eligible yet |
 
 **`values`** holds what the rule concluded. Amounts are strings, and dates are `YYYY-MM-DD`.
 
 | Value | When | Meaning |
 |---|---|---|
 | `household` | Once known | Everyone who buys and prepares food together, by person id |
-| `expedited`, `benefits_due_by` | Once known, unless denied | Expedited service, from what was reported |
+| `expedited`, `benefits_due_by` | Once known, unless denied | Expedited service, from what was reported, even if another source has different information |
 | `member_roles` | Not `unknown` | Each one's part: `member` takes part; the income of `excluded_full` counts in full, and of `excluded_prorate` less a share; `nonmember` is a student who doesn't count |
 | `ineligible_members` | Not `unknown` | Who can't take part, with the reason codes |
 | `snap_household_size`, `gross_income`, `net_income` | Not `unknown`, once worked out | The eligible members only; monthly amounts |
@@ -120,9 +120,8 @@ The household is assessed on everything it reported, and again only on what is v
 happens next depends on the two results:
 
 1. **They come to the same benefit.** The household is decided, and nothing is left to verify.
-   The exception is a fact that another source contradicts. It may turn out to be more than was
-   reported, and the household has to get the chance to settle it first (273.2(f)(4)(iv), RICR
-   §1.6.3(A)(1)(b)). So the result waits as in 2.
+   The exception is a fact that [another source contradicts](#a-fact-that-another-source-contradicts).
+   It may turn out to be more than was reported, so the result waits as in 2.
 2. **They differ.** The result waits, as `pending_verification`, and gives both amounts. The
    worker tells the household that it can be decided without the fact.
 3. **The household chose that, or its 30 days are over.** The worker sends
@@ -178,6 +177,70 @@ over the resource limit. Once a sanction of Ben's over the work rules is verifie
 counts, and she is eligible through her SSI. So they aren't denied before that is settled, even if
 `leave_out_unverified` was sent.
 
+### A fact that another source contradicts
+
+When another source says something else than the household, the household gets the chance to settle
+it before the decision (273.2(f)(4)(iv), RICR §1.6.3(A)(1)(b)). A record is contradicted when its
+verification status is `discrepant`. Until #124 nothing but a script can record that.
+
+**Neither version counts until it is settled.** Nobody is denied or left out over what the household
+reported, and nobody is approved on it either. The result is `pending_verification`, and
+`facts_to_verify` lists the fact. This goes for every kind of record the rules read: income, bills,
+resources and who owns them, immigration status, school, work and the months of the time limit, a
+disability, assistance, pregnancy, birth dates, where people live, whom they eat with, and how they
+are related.
+
+**The household reads "another source has different information",** in both languages. Nothing
+suggests that it said something untrue: the other source can be the one that is wrong.
+
+**Two kinds of facts come first,** in the step "Another source has different information", because
+everything else rests on them: who lives in the home and how (`lives_together`, `living_arrangement`,
+`arrangement`, `eats_together`), and how old and how related they are (`birth_date`, `relationship`).
+Of someone who is recorded as living elsewhere, only `lives_together` is asked.
+
+**It holds up nothing it can't change:**
+- A household over every limit is denied, whatever is said about a TANF-funded service.
+- Work study doesn't matter for a student who has 20 paid hours a week.
+- Nobody has to settle whose savings they are while the household is below the resource limit anyway.
+- The months someone has used don't matter before the clock has run for three.
+- If only one fact of the kinds that come first is open, the household is decided with every way it
+  could turn out: every age, for example. If all of them give the same result, that is the decision.
+  The trace has the fact as "Different information, which makes no difference".
+
+It still waits with two such facts, or over something else that is contradicted and makes no
+difference: an income, a bill, a resource, a disability, energy assistance, a disqualification, an
+immigration status, or an answer about school or work (#153).
+
+**An income can decide who takes part.** Of someone who is out over the time limit, as a student or
+as a permanent resident without a condition, a contradicted income is settled first. It could turn
+out to be wages, unemployment compensation or SSI, which can let them in.
+
+**Different information doesn't take away expedited service.** Whether the household is entitled to it
+goes by what was reported, even if what the other source says would take that away
+(273.2(i)(4)(i)(B)). If nobody could take part as reported, there is nothing to screen. **The decision
+itself still waits,** now for the facts above as well, because benefits before verification aren't
+implemented. So a household can get them after its seven days. That has to be fixed before real use
+(#154, [limits](#limits)).
+
+**A record is in doubt as a whole.** The contradiction isn't tied to one of its answers, so every
+answer on the record that matters is listed. A `snap_work_status` row can bring several.
+
+**How a worker settles it:** `correct` the record to what turned out to be right, as verified. That
+can be what the household said, what the other source said, or something else.
+
+**When the 30 days are over,** `leave_out_unverified: true` leaves out what is in the
+[table above](#deciding-without-what-is-not-verified), contradicted or not. So someone whose status is in
+question doesn't take part until it is settled (RICR §1.4.2(D)(6)(b)). It can't settle who is in the
+household, how old or related they are, or whether someone is a student, since none of a student's
+income would count. Those keep waiting, like income and resources.
+
+**Two contradictions must not hold up a decision:**
+- **A Social Security number that SSA can't confirm.** An otherwise eligible household isn't delayed
+  over it (273.2(f)(1)(v)), and the rules never wait for it.
+- **An immigration status that USCIS is checking** because the State sent it Form G-845. Meanwhile
+  nobody is delayed or denied over it (273.2(f)(10)(iii)). Record that status as `pending`, not as
+  `discrepant`.
+
 ## Facts still needed
 
 `facts_needed` and `facts_to_verify` are lists of `{fact, person, fact_id}`.
@@ -194,8 +257,8 @@ another question: someone in college is asked about work-study, for example. Not
 about someone who is already known not to be able to take part.
 
 **What has to be verified,** and only where it counts: income, resources, the facts in the table
-above and a disqualification. Anything else is verified only if another source contradicts it, and some facts not even then
-yet (#145).
+above and a disqualification. Anything else is verified only if
+[another source contradicts it](#a-fact-that-another-source-contradicts).
 
 ### Where each one is recorded
 
@@ -210,12 +273,14 @@ verified provenance.
 | `living_arrangement` | A stay in a facility or, without one, the home residence's `living_arrangement`. `snap_living_situation.place` outweighs both. Use it for a kind of place that may or may not be an institution |
 | `homeless` | The applicant's home residence, as its `living_arrangement`: `homeless` (also for up to 90 days in someone else's home, 7 CFR 271.2) or `shelter`. Asked when no home residence is on record and the shelter costs are lower than the estimate for homeless households |
 | `arrangement`, `pays_reasonable_board` | `snap_living_situation` |
+| `lives_together`, `eats_together` | Membership in the applicant's living group or meal group, only ever to verify |
+| `relationship` | The relationship row of the person and the applicant, or someone else in the home, only ever to verify |
 | `disqualifications` | `snap_disqualification`; an empty list means checked and not disqualified. Record a match as `pending` with its kind. Once it is settled, `correct` it: verified, or an empty list |
 | `ssn` | The number, as an encrypted identifier; or `ssn_status`. `applied` and `good_cause` have to be verified |
 | `immigration_status`, `work_quarters` | `immigration_status` |
 | `qualified_since` | The grant date on `immigration_status`, or `immigration_history` |
 | `earlier_statuses`, `exempt_groups`, `military_connection`, `lawfully_residing_on_august_22_1996` | `immigration_history` |
-| `disability_benefit`, `reported_disabled` | `disability_benefit`; `none` means asked and receives none. Asked of someone who reported a disability or a doctor's statement, or whose finding is about to be left out. Someone from 18 to 59 with Social Security, veterans' benefits or a pension is asked too, since it can be paid for a disability |
+| `disability_benefit`, `reported_disabled` | `disability_benefit`; `none` means asked and receives none. Asked of someone who reported a disability or a doctor's statement, or whose finding is about to be left out. Someone from 18 to 59 with Social Security, veterans' benefits or a pension is asked too, since it can be paid for a disability. From 60 on, only if it could let them take part |
 | `disability_finding`, `receives_ssi` | The `disability` or SSI `income` row, verified |
 | `enrolled_half_time`, `in_school_half_time`, `in_school_or_training_half_time`, `work_study`, `on_the_job_training`, `training_program_placement`, `adequate_child_care` | `student_status` (version 2) |
 | `weekly_work_hours`, `hours_per_week` | Hours on the income or its job, or `snap_work_status.weekly_hours`. To verify them, verify the row they are on |
@@ -263,6 +328,12 @@ confirm each one ([instructions](../review/README.md)).
 | Question | What the rules do | Sources |
 |---|---|---|
 | Do resources need proof before certification? | Yes, every resource that counts | RICR §1.5.5(C)(1) names documents as the primary source. 273.2(f)(2) asks for proof only of what is questionable |
+| Does a contradiction hold up the decision when it can't change it? | No. The household is decided, and nothing is asked. A few still wait ([which](#a-fact-that-another-source-contradicts)) | 273.2(f)(4)(iv) gives the household the chance to settle a discrepancy "prior to a determination of eligibility or benefits". Read strictly, that is for every discrepancy, and everyone waits |
+| Does a contradiction take away expedited service? | No, it goes by what the household reported. Once the fact is settled, it goes by that | 273.2(i)(4)(i)(B) says that benefits "shall not be delayed" beyond the deadline "solely because" eligibility factors weren't verified. No source speaks of contradicted ones. Read strictly, the household could be screened only once it is settled |
+| What counts until a contradiction is settled, once the 30 days are over? | The person, bill or disability is left out, as if nothing had been verified. What can't be left out keeps waiting | RICR §1.4.2(D)(6)(b) says so for a noncitizen's status. For the rest no source names a deadline |
+| Can a contradicted bill or resource turn out to be something else altogether? | Not for the rules: a contradiction is taken to be about the amount, the owner or whether it exists. So nobody is asked about a contradicted home or first car, which never counts. An income can turn out to be of another kind if that could let someone take part | 273.2(f)(4)(iv) speaks of any statement that is contradicted. Read strictly, a home about which another source says something else is settled first as well |
+| Is something settled first that is recorded as someone else's, who isn't in the SNAP household? | No. An income or savings of a housemate who eats separately isn't looked at, even if another source has different information about it | 273.2(f)(4)(iv) is about what the household said. Read strictly, the other source could mean that it belongs to the household, and that is settled first as well |
+| Is a household over the limits asked about an RI Works grant of someone outside the SNAP household? | Yes, whether it covers them too, if that decides. It can be someone who lives with them and eats separately, or someone on the application who lives elsewhere. The same if only another source knows of a grant | 273.2(j)(2)(i) and RICR §1.5.1(A)(1) go by who receives assistance, not by who is paid. Read strictly, a grant outside the SNAP household doesn't count, and the household is denied at once |
 | Whose disqualification records are checked? | Every household member's, children included | 273.16(i)(4)(i). States may exempt minors |
 | Can a household be decided without a match for an intentional violation, or a work sanction, that nobody could verify in time? | Yes, as with a felony or a warrant | 273.2(o)(4) and 273.11(n)(5) say so for those two. 273.2(f)(11)(ii) allows no adverse action on an unverified match and names no deadline for verifying it |
 | Is a household denied on time if verifying a disqualification could make it eligible? | No, it waits, as for a bill that could help | 273.2(o)(4) and 273.11(n)(5) say that the State "shall process the application without consideration" of an unverified felony or warrant. Read strictly, that is a denial. For those two it only matters when the person can't take part for another reason as well: their income and bills would then count in full (273.11(c)(1)) |
@@ -295,7 +366,7 @@ confirm each one ([instructions](../review/README.md)).
 - **After a pass:** a later determination that gives less or nothing changes eligibility only once its
   notice is recorded as given (273.13): [snap-changes.md](snap-changes.md).
 - **Expedited service** is only screened. Benefits before verification (273.2(i)(4)) aren't
-  implemented, so an expedited household still waits for `facts_to_verify`.
+  implemented, so an expedited household still waits for `facts_to_verify`, contradicted or not (#154).
 - **Resources that depend on their use** (other property, trusts, annuities, an extra vehicle) can't
   be described yet. They keep the result `unknown` when they could put the household over the
   limit, unless it has been authorized a TANF-funded service.
@@ -319,9 +390,8 @@ see to them, often by recording the right monthly amount.
 | Household | People applying from an institution before their release (273.11(i), RICR §1.2.9, §1.4.10) |
 | Members | A newborn's number can wait up to six months (273.6(b)(4)) |
 | Members | The extension after losing qualifying work is given once in three years, even across two clocks (273.24(e), RICR §1.11.9(G)(2)(a)) |
-| Members | A fact that another source contradicts has to be settled first (273.2(f)(4)(iv)). Not so yet: an immigration status that doesn't qualify, school enrollment, living arrangement, whom the RI Works grant covers, a TANF-funded service, who owns something, and the months used under the time limit. Nothing can mark a record as contradicted yet (#145) |
 | Members | What else three disability benefits ask for: Medicare eligibility or SSI's criteria for a railroad annuity, and a disability considered permanent for a government disability retirement and for a veteran's survivor (271.2, RICR §1.4.11(A)(5), (7) to (9)). `disability_benefit` doesn't say |
-| Assistance | SSI that is suspended or being recouped still counts as receiving it (RICR §1.5.1(A)(4)). For RI Works, record `ri_works_coverage`: without a grant on record nobody is asked |
+| Assistance | SSI that is suspended or being recouped still counts as receiving it (RICR §1.5.1(A)(4)). For RI Works, record `ri_works_coverage`: nobody is asked unless a grant is on record for someone on the application, or another source knows of one |
 | Assistance | With RI Works or SSI pending, a denial waits until day 30 (273.2(j)(1)(iv), RICR §1.5.1(I)(1)(a)) |
 | Assistance | In a household with a TANF-funded service, what a member disqualified over a work requirement owns still counts (RICR §1.5.1(J)(1)(d)(1)) |
 | Income | Changes expected during the period, and income starting or stopping mid-month (273.10(a)(3), (c)(1), RICR §1.6.8(C)(1), §1.15.1(B)) |

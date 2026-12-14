@@ -85,3 +85,28 @@ cases:
       criteria: {"Unfit, as disability benefits show": pass}
     source: {kind: regulation, reference: "7 CFR 273.5(b)(2), 273.2(f)(1)(xi)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
+
+  - name: Work study that another source contradicts is settled before it exempts a student
+    dates: *dates
+    input:
+      person: sam
+      age: 20
+      enrolled_half_time: true
+      work_study: true
+      evidence: {work_study: {verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000001}}
+    expect: {outcome: pending_verification}
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv), 273.5(b)(6)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: With 20 paid hours a week nobody has to settle the work study
+    dates: *dates
+    input:
+      person: sam
+      age: 20
+      enrolled_half_time: true
+      weekly_work_hours: 20
+      work_study: true
+      evidence: {work_study: {verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000001}}
+    expect: {outcome: pass, criteria: {Works 20 paid hours a week: pass}}
+    source: *cfr
+    provenance: llm-draft

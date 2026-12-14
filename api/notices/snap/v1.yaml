@@ -776,6 +776,13 @@ facts:
   birth_date: {en: date of birth, es: fecha de nacimiento}
   homeless: {en: whether your household is homeless, es: si su hogar no tiene una vivienda fija}
   living_arrangement: {en: the kind of place they live in, es: el tipo de lugar donde vive}
+  lives_together: {en: whether they live in your home, es: si vive en su casa}
+  eats_together:
+    en: whether they buy and prepare food with the others in your home
+    es: si compra y prepara la comida con las demás personas de su casa
+  relationship:
+    en: how they are related to the others in your home
+    es: qué parentesco tiene con las demás personas de su casa
   arrangement:
     en: >-
       whether they are part of your household, or pay for meals or a room, work as a live-in attendant or

@@ -70,6 +70,7 @@ function shows({ name, value }: TraceInput): boolean {
 
 // Steps that hold an answer the rules go by. They pass whatever it is, and their label is no question.
 const ANSWERS = [
+  'Another source has different information',
   'Disabled as SNAP defines it',
   'Energy assistance',
   'Heat or air conditioning',

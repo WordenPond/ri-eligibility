@@ -54,12 +54,13 @@ built = [
   "Work registration and the ABAWD time limit (7 CFR 273.7, 273.24; #35)",
   "Certification periods, reporting and expedited screening (7 CFR 273.2(i), 273.10(f), 273.12; #36)",
   "Applications by staff and assisters, in English and Spanish (#112, #115), determinations from the stored evidence (#113), and pages that show the result and how it came about (#116)",
+  "Decisions wait for what another source contradicts and for disqualifications that nobody has verified, where they could make a difference (7 CFR 273.2(f)(4)(iv), (f)(11)(ii); #142, #145)",
   "Approval and denial notices in English and Spanish, written from the stored determination (7 CFR 273.10(g), 273.15; #114). Nothing is sent",
   "Notices of a reduction, an end or another change. Benefits are reduced or ended only after the notice was recorded as given in time (7 CFR 273.12(c), 273.13; #131, #157)",
   "DEMO MODE for demonstrations with made-up households (#136). Every figure, rule and text is an unreviewed draft, so no real case is decided until people have reviewed them",
-  "210 golden cases compared with the text of the law, which led to nine corrections of rules and figures (#117, #141, #142). The check was automated and is not a review",
+  "210 golden cases compared with the text of the law, which led to ten corrections of rules and figures, and an eleventh from a random search (#117, #141, #142, #145). The checks were automated and are not a review",
 ]
-next = ["Human review of all SNAP content (#137)", "Recording missing answers and verifying evidence (#124, #125)", "Other notices, and mailing them (#44)", "Settling facts that another source contradicts before a decision (#145)", "Residency, identity, interview, strike and sponsor rules (no issue yet)"]
+next = ["Human review of all SNAP content (#137)", "Recording missing answers and verifying evidence (#124, #125)", "Other notices, and mailing them (#44)", "Residency, identity, interview, strike and sponsor rules (no issue yet)"]
 
 [[programs]]
 name = "Aged, blind and disabled Medicaid / long-term care"
@@ -445,3 +446,19 @@ area = "SNAP corrections D5 to D8: what has to be proved, and when a missing pro
 # tests use.
 caught = 95
 total = 96
+
+[[mutation]]
+pr = 147
+area = "SNAP correction D9: a disqualification that isn't verified bars nobody (7 CFR 273.2(f)(11)(ii), (o)(3), (4), 273.11(n))"
+# Two were not caught at first and have tests now. The three left can't change a result.
+caught = 88
+total = 91
+
+[[mutation]]
+pr = 161
+area = "SNAP corrections D10 and D11: what another source contradicts is settled first, unless it changes nothing (7 CFR 273.2(f)(4)(iv), (j)(2); RICR 1.6.3(A)(1)(b))"
+# The 14 changes to type annotations are left out. Of the 26 left, three only change which proofs
+# are listed together in rare cases. The others make no difference to a decision. A random search
+# found denials that these tests had missed. They are corrected and have tests now.
+caught = 594
+total = 620

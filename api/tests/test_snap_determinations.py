@@ -61,6 +61,8 @@ Body = dict[str, Any]
 # What a worker records from a document or another source, and what the household says later.
 PROVED = Provenance(EvidenceSource.DOCUMENT, VerificationStatus.VERIFIED, reported_on=FILED)
 SAID = Provenance(EvidenceSource.SELF_ATTESTED, reported_on=FILED)
+# What the household said, and another source contradicts.
+DOUBTED = Provenance(EvidenceSource.SELF_ATTESTED, VerificationStatus.DISCREPANT, reported_on=FILED)
 NOT_ENROLLED = {"enrollment": "not_enrolled"}
 
 
@@ -664,7 +666,12 @@ def test_columns_the_form_does_not_fill_are_not_answers(family: Family) -> None:
         assert status is not None and status.status is ImmigrationStatus.US_CITIZEN
         assert (status.granted_on, status.qualifying_quarters) == (None, None)
         assert status.military_connection is None  # the column says false
-        unanswered = person.model_dump(exclude={"id", "birth_date", "status"})
+        for record in (person.birth_record, person.lives_with_record, person.eats_with_record):
+            assert record is not None and record.fact_id is not None
+            assert record.verification is VerificationStatus.UNVERIFIED
+        answered = {"id", "birth_date", "status"}
+        answered |= {"birth_record", "lives_with_record", "eats_with_record"}
+        unanswered = person.model_dump(exclude=answered)
         assert unanswered.pop("findings") == unanswered.pop("benefits") == []
         assert set(unanswered.values()) == {None}
     assert facts.circumstances.model_dump(exclude={"source", "verification"}) == {
@@ -836,10 +843,14 @@ def test_a_medical_bill_that_does_not_say_whose_it_is(family: Family) -> None:
 
 def test_a_pregnancy_on_record_for_another_program_counts(family: Family) -> None:
     family.file()
-    family.answer("snap_work_status", {"pregnant": False}, "ana")
-    assert family.person("ana").pregnant is False
+    family.answer("snap_work_status", {"pregnant": False}, "ana", source=DOUBTED)
+    ana = family.person("ana")
+    assert (ana.pregnant, ana.pregnancy_record.fact_id) == (False, ana.work.fact_id)
+    assert ana.pregnancy_record.contradicted
     family.answer("pregnancy", {"expected_due_date": "2027-03-01"}, "ana")
-    assert (family.person("ana").pregnant, family.person("ben").pregnant) == (True, None)
+    ana, ben = family.person("ana"), family.person("ben")
+    assert (ana.pregnant, ana.pregnancy_record.accepted) == (True, True)
+    assert (ben.pregnant, ben.pregnancy_record) == (None, None)
 
 
 def test_an_older_version_of_a_fact_still_counts(
@@ -1010,16 +1021,20 @@ def test_relationships_that_matter_to_snap(
         (outsider, leo, RelationshipType.PARENT),
     ):
         graph.relate(person, other, kind, SAID, FILED)
-    graph.set_parental_control(leo, ben, SAID, FILED)
+    control = graph.set_parental_control(leo, ben, DOUBTED, FILED)
     graph.set_parental_control(kim, outsider, SAID, FILED)
     family.session.commit()
-    assert [(r.kind, r.a, r.b) for r in family.read().relationships] == [
+    found = family.read().relationships
+    assert [(r.kind, r.a, r.b) for r in found] == [
         ("spouse", "ana", "ben"),
         ("parent", "ana", "kim"),
         ("parent", "ana", "leo"),
         ("parent", "ben", "kim"),
         ("parental_control", "ben", "leo"),
     ]
+    # Each comes with its own record.
+    assert len({r.fact_id for r in found} - {None}) == len(found)
+    assert [r.fact_id for r in found if r.contradicted] == [control.fact_id]
 
 
 def test_facts_about_the_household_are_recorded_about_the_applicant(family: Family) -> None:
@@ -1035,13 +1050,102 @@ def test_facts_about_the_household_are_recorded_about_the_applicant(family: Fami
     family.answer("heating_or_cooling", {"billed": True}, "ben")
     assert family.read().circumstances.farmworker is None
     assert family.read().energy_assistance is family.read().heating_or_cooling is None
-    family.answer("snap_household", everything, "ana")
+    family.answer("snap_household", everything, "ana", source=DOUBTED)
     family.answer("energy_assistance", {"received": False}, "ana")
     family.answer("heating_or_cooling", {"billed": False}, "ana")
     facts = family.read()
     assert {k: getattr(facts.circumstances, k) for k in everything} == everything
+    assert facts.circumstances.contradicted and facts.circumstances.fact_id is not None
     assert facts.energy_assistance is not None and facts.energy_assistance.received is False
     assert facts.heating_or_cooling is not None and facts.heating_or_cooling.billed is False
+
+
+# The records about Ben that the form or a worker made, by the open fact each of them is for.
+RECORDS: dict[str, tuple[Callable[[Family], Any], dict[str, Any]]] = {
+    "birth_date": (lambda f: f.people.demographics, {}),
+    "living_arrangement": (lambda f: f.graph.residences, {}),
+    "lives_together": (lambda f: f.graph.living_members, {}),
+    "eats_together": (lambda f: f.graph.meal_members, {}),
+    "immigration_status": (lambda f: f.status.immigration, {}),
+    "enrolled_half_time": (lambda f: f.facts.facts, {"fact_type_code": "student_status"}),
+    "disqualifications": (lambda f: f.facts.facts, {"fact_type_code": "snap_disqualification"}),
+    "relationship": (lambda f: f.graph.relationships, {"rel_type": RelationshipType.SPOUSE}),
+}
+
+
+# Spouses are one household however they eat, and people who share meals are one whoever they
+# are. So each of these is settled only in a family where it makes a difference.
+ANAS_CHILDREN = [{"kind": "parent", "a": "ana", "b": child} for child in ("kim", "leo")]
+IT_MATTERS: dict[str, dict[str, Any]] = {
+    "eats_together": {"relationships": ANAS_CHILDREN},
+    "relationship": {
+        "relationships": [{"kind": "spouse", "a": "ana", "b": "ben"}, *ANAS_CHILDREN],
+        "purchase_and_prepare_together": [["ana", "kim", "leo"], ["ben"]],
+    },
+}
+
+
+@pytest.mark.parametrize("fact", RECORDS)
+def test_what_another_source_contradicts_is_settled_before_the_decision(
+    family: Family, replays: Callable[[Body], None], fact: str
+) -> None:
+    """7 CFR 273.2(f)(4)(iv). Whichever kind of record it is, and even if it was verified."""
+    family.file(**IT_MATTERS.get(fact, {})).complete()
+    if fact == "eats_together":  # housemates are asked whether one is the other's boarder
+        family.answer("snap_living_situation", {"arrangement": "none"}, "ana", "ben")
+    records, which = RECORDS[fact]
+    ben = family.ids["ben"]
+    about = which if fact == "relationship" else which | {"person_id": ben}
+    (record,) = records(family).as_of(FILED, **about)
+
+    def now(how: Provenance) -> Body:
+        records(family).correct(record.fact_id, how)
+        family.session.commit()
+        return family.determine()
+
+    waits = now(DOUBTED)
+    assert waits["outcome"] == "pending_verification"
+    assert waits["facts_to_verify"] == [
+        {"fact": fact, "person": str(ben), "fact_id": str(record.fact_id)}
+    ]
+    assert (waits["facts_needed"], family.eligible()) == ([], {})
+    replays(waits)
+    assert now(PROVED)["outcome"] == "pass"
+
+
+@pytest.mark.parametrize("fact", IT_MATTERS)
+def test_nobody_waits_over_what_leaves_the_household_the_same(
+    family: Family, replays: Callable[[Body], None], fact: str
+) -> None:
+    """7 CFR 273.1(b)(1)(i): a married couple who share meals, if one of the two is in doubt."""
+    family.file().complete()
+    settled = family.determine()
+    records, which = RECORDS[fact]
+    about = which if fact == "relationship" else which | {"person_id": family.ids["ben"]}
+    (record,) = records(family).as_of(FILED, **about)
+    records(family).correct(record.fact_id, DOUBTED)
+    family.session.commit()
+    decided = family.determine()
+    assert (settled["outcome"], decided["outcome"]) == ("pass", "pass")
+    assert (decided["facts_needed"], decided["facts_to_verify"]) == ([], [])
+    assert set(family.eligible()) == set(family.ids)
+    replays(decided)
+
+
+def test_where_someone_stays_outweighs_an_address_in_doubt(family: Family) -> None:
+    family.file().complete()
+    (home,) = family.graph.residences.as_of(FILED, person_id=family.ids["ben"])
+    family.graph.residences.correct(home.fact_id, DOUBTED)
+    stay = family.status.admit(
+        family.ids["ben"],
+        FacilityType.NURSING_FACILITY,
+        "Synthetic Facility",
+        SAID,
+        date(2026, 10, 1),
+    )
+    family.session.commit()
+    place = family.person("ben").place_record
+    assert (place.fact_id, place.contradicted) == (stay.fact_id, False)
 
 
 def test_every_field_of_a_registered_fact_is_read() -> None:

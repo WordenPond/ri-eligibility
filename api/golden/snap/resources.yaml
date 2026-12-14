@@ -213,3 +213,13 @@ cases:
       values: {countable_resources: 2350}    # 7,000 - 4,650, not the 2,000 it is worth after the loan
     source: *vehicle
     provenance: llm-draft
+
+  - name: Below the limit nobody has to settle whose savings they are
+    dates: *dates
+    input:
+      items: [{type: savings, value: 2500, owners: [{person: ana, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000001}], verification: verified}]
+      roles: {ana: member}
+      ages: {ana: 36}
+    expect: {outcome: pass, values: {countable_resources: 2500}}
+    source: {kind: regulation, reference: "7 CFR 273.8(b); 218-RICR-20-00-1 section 1.5.5(B)(1)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
