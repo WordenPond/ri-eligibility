@@ -113,15 +113,17 @@ export interface Determination {
   draft_parameters: string[];
 }
 
-/** Decides the application from the evidence on record, and records the result. */
+/** Decides the application from the evidence on record, and records the result. `month` is the
+ * first day of a later month of the certification period; null is the month of application. */
 export const decideSnapApplication = (
   applicationId: string,
   leaveOutUnverified: boolean,
+  month: string | null,
   token: string,
 ): Promise<Determination> =>
   apiPost(
     `/v1/snap/applications/${encodeURIComponent(applicationId)}/determine`,
-    { leave_out_unverified: leaveOutUnverified },
+    { leave_out_unverified: leaveOutUnverified, ...(month && { month }) },
     token,
   );
 

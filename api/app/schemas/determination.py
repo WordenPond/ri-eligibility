@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.determinations import Determination
 from app.rules import Outcome, Program
@@ -17,11 +17,22 @@ from app.services.snap_open_facts import records_in, settle
 class DetermineIn(BaseModel):
     """How to decide. ``leave_out_unverified``: go on without the bills, disabilities and members
     that still have to be verified. Only once the household has been told that it can be decided
-    without them, or its 30 days are over (7 CFR 273.2(f)(3)(ii))."""
+    without them, or its 30 days are over (7 CFR 273.2(f)(3)(ii)).
+
+    ``month``: the first day of a later month of the certification period, to decide again when
+    something changes by then (7 CFR 273.12(c)). Without it, the month of application."""
 
     model_config = ConfigDict(extra="forbid")
 
     leave_out_unverified: bool = False
+    month: date | None = Field(default=None, lt=date(9999, 1, 1))
+
+    @field_validator("month")
+    @classmethod
+    def _first_day(cls, month: date | None) -> date | None:
+        if month and month.day != 1:
+            raise ValueError("must be the first day of a month")
+        return month
 
 
 class AnswerWithOut(BaseModel):

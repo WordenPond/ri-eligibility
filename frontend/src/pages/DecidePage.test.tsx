@@ -238,6 +238,58 @@ describe('past decisions on an application', () => {
   });
 });
 
+describe('deciding for a later month', () => {
+  const past = (outcome: string) => [
+    { determination_id: DECISION_ID, created_at: '2026-11-04T10:00:00Z', outcome, demo: true },
+  ];
+  const choice = () => screen.queryByLabelText('Decide for');
+
+  it.each(['fail', 'unknown', 'pending_verification'])(
+    'is not offered before an approval: %s',
+    async (outcome) => {
+      stub(undefined, past(outcome));
+      renderApp(PATH);
+      await loaded();
+      expect(choice()).toBeNull();
+    },
+  );
+
+  it('offers the next twelve months once approved, and sends the first day of one', async () => {
+    const { posts } = stub(undefined, past('pass'));
+    const { container } = renderApp(PATH);
+    await loaded();
+    const months = within(choice() as HTMLElement).getAllByRole<HTMLOptionElement>('option');
+    expect(months).toHaveLength(13);
+    expect(months[0]).toHaveTextContent('The month of application');
+    const now = new Date();
+    const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const value = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-01`;
+    expect(months[1]).toHaveValue(value);
+    expect(months[1]).toHaveTextContent(
+      next.toLocaleDateString('en', { month: 'long', year: 'numeric' }),
+    );
+    expect(await axeViolations(container)).toEqual([]);
+    await userEvent.selectOptions(choice() as HTMLElement, value);
+    await click('Decide now');
+    await waitFor(() =>
+      expect(posts()[0]?.body).toEqual({ leave_out_unverified: false, month: value }),
+    );
+  });
+
+  it.each([
+    ['not_approved_yet', 'once the application is approved'],
+    ['month_has_begun', 'That month has already begun'],
+    ['later_month_decided', 'A later month was already decided'],
+    ['period_over', 'The certification period ends before that month'],
+  ])('explains why a month cannot be decided: %s', async (type, message) => {
+    stub(() => respond(409, { detail: [{ type, loc: [], msg: 'English' }] }), past('pass'));
+    renderApp(PATH);
+    await loaded();
+    await click('Decide now');
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  });
+});
+
 describe('who may decide', () => {
   it('asks a signed-out visitor to sign in and brings them back', async () => {
     const { asked } = stub();

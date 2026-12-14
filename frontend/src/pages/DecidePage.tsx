@@ -13,7 +13,7 @@ import { AnswersLink } from '../record/AnswersLink';
 import { personLabel } from '../intake/labels';
 import { ApiError } from '../lib/api';
 import { decideSnapApplication, listDeterminations } from '../lib/determinations';
-import { longDate, moment } from '../lib/format';
+import { longDate, moment, monthOf } from '../lib/format';
 import { getSnapApplication, type SnapApplication } from '../lib/snapApplications';
 
 /** Why nothing was decided, as a key under `decide.problem`. */
@@ -27,12 +27,26 @@ function problemOf(error: unknown): string {
   return status >= 400 && status < 500 ? 'refused' : 'unknown';
 }
 
+/** How many later months can be picked. The API knows when the certification period ends. */
+const MONTHS_AHEAD = 12;
+
+/** The first days of the months after this one, as YYYY-MM-DD. */
+function laterMonths(): string[] {
+  const now = new Date();
+  return Array.from({ length: MONTHS_AHEAD }, (_, n) =>
+    new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1 + n, 1)).toISOString().slice(0, 10),
+  );
+}
+
+const usePastDecisions = (applicationId: string) =>
+  usePrivateQuery(['determinations', applicationId], (token) =>
+    listDeterminations(applicationId, token),
+  );
+
 /** The decisions already recorded on this application, newest first. */
 function PastDecisions({ applicationId }: { applicationId: string }) {
   const { t, i18n } = useTranslation();
-  const query = usePrivateQuery(['determinations', applicationId], (token) =>
-    listDeterminations(applicationId, token),
-  );
+  const query = usePastDecisions(applicationId);
   return (
     <Loaded
       query={query}
@@ -67,6 +81,10 @@ function Decide({ application }: { application: SnapApplication }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [leaveOut, setLeaveOut] = useState(false);
+  const [month, setMonth] = useState('');
+  const approved = usePastDecisions(application.application_id).data?.some(
+    (d) => d.outcome === 'pass',
+  );
   const [deciding, setDeciding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const people = application.people.map((p) => ({ ...p, id: p.person_id }));
@@ -86,7 +104,8 @@ function Decide({ application }: { application: SnapApplication }) {
     setProblem(null);
     try {
       const token = user?.access_token as string;
-      const made = await decideSnapApplication(application.application_id, leaveOut, token);
+      const id = application.application_id;
+      const made = await decideSnapApplication(id, leaveOut, month || null, token);
       // Whoever has left this page in the meantime is not pulled away from the next one.
       if (open.current) await navigate(`/determinations/${made.determination_id}`);
     } catch (error) {
@@ -120,6 +139,30 @@ function Decide({ application }: { application: SnapApplication }) {
       <PastDecisions applicationId={application.application_id} />
       <AnswersLink applicationId={application.application_id} />
       <p className="mb-4">{t('decide.what')}</p>
+      {approved && (
+        <div className="mb-6">
+          <label htmlFor="month" className="font-semibold">
+            {t('decide.month.label')}
+          </label>
+          <select
+            id="month"
+            className="mt-1 block rounded border border-slate-500 bg-white p-2"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+            aria-describedby="month-hint"
+          >
+            <option value="">{t('decide.month.application')}</option>
+            {laterMonths().map((first) => (
+              <option key={first} value={first}>
+                {monthOf(first, i18n.language)}
+              </option>
+            ))}
+          </select>
+          <p id="month-hint" className="mt-1 text-sm text-slate-700">
+            {t('decide.month.hint')}
+          </p>
+        </div>
+      )}
       <div className="mb-6 flex items-start gap-3">
         <input
           id="leave-out"

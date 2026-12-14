@@ -558,15 +558,15 @@ class SnapNotice:
         value = self.say("change.was", before=before, now=now)
         return self.line(f"calculation.{name}", value, **details)
 
-    def continuing(self, change: Change) -> list[PassageOut]:
+    def continuing(self, change: Change, last: date) -> list[PassageOut]:
         """That benefits stay as they are if the household asks for a hearing before they are
-        reduced or ended (273.13(a)(2), 273.15(k)(1))."""
+        reduced or ended (273.13(a)(2), 273.15(k)(1)), and by ``last``, the last day to ask."""
         if change.kind == "change":
             return []
         return [
             self.passage(
                 "hearing.continue",
-                date=change.effective - timedelta(days=1),
+                date=min(change.effective - timedelta(days=1), last),
                 amount=money(self._monthly(change.before)),
             ),
             self.passage("hearing.repay"),
@@ -667,7 +667,7 @@ class SnapNotice:
             )
         ]
         if self.change:
-            passages += self.continuing(self.change)
+            passages += self.continuing(self.change, self.decided + timedelta(days=int(within)))
         if self.approved:
             passages.append(self.passage("hearing.benefit_level"))
         return self.section(
