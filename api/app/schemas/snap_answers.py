@@ -34,9 +34,8 @@ from app.rules.programs.snap.eligibility import Disqualification
 from app.rules.programs.snap.household import Arrangement
 from app.rules.programs.snap.person import SnapGroup
 from app.rules.programs.snap.reported import DisabilityBenefit
-from app.schemas.snap_application import MAX_ITEMS, MAX_PEOPLE, Amount, IsoDate
+from app.schemas.snap_application import MAX_ITEMS, MAX_PEOPLE, Amount, Hours, IsoDate
 
-MAX_HOURS = 168  # in a week
 # Who or what can prove or contradict something. Never the IRS: what it says is federal tax
 # information, and so is that it says something else (IRS Pub 1075).
 Proof = Literal[
@@ -104,12 +103,6 @@ def _first_of_month(value: date) -> date:
     return value
 
 
-def _hours(value: str) -> str:
-    if Decimal(value) > MAX_HOURS:
-        raise PydanticCustomError("too_many_hours", "A week has 168 hours")
-    return format(Decimal(value).normalize(), "f")  # as it is compared: 20, not 20.0
-
-
 def _share(value: str) -> str:
     if not 0 < Decimal(value) <= 1:
         raise PydanticCustomError("share_range", "A share is more than 0 and at most 1")
@@ -128,12 +121,6 @@ def _since(value: Any) -> Any:
 
 Since = Annotated[date | str, BeforeValidator(_since)]
 Month = Annotated[PastDate, AfterValidator(_first_of_month)]
-Hours = Annotated[
-    str,
-    StringConstraints(pattern=r"^[0-9]{1,3}(\.[0-9]{1,2})?$"),
-    AfterValidator(_hours),
-    Field(examples=["25"]),
-]
 Share = Annotated[
     str,
     StringConstraints(pattern=r"^[0-9](\.[0-9]{1,4})?$"),

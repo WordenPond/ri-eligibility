@@ -14,7 +14,10 @@ Code: `frontend/src/intake/` (draft, checks, steps), `frontend/src/lib/snapAppli
    parent is not older than the child (a step-parent may not be, so it is only a warning).
 3. **Living and eating together**: everyone, or separate homes and food groups. Adding or removing
    a person asks these again.
-4. **Income**, 5. **Expenses**, 6. **Resources**: one entry per source, or none.
+4. **Income**, 5. **Expenses**, 6. **Resources**: one entry per source, or none. Choosing "By the
+   hour" asks for the paid hours a week, and the amount becomes the pay for one hour. The form says
+   how to enter hours that change from week to week: the average of the last four weeks, or what
+   the person expects from now on ([the sources](snap-application.md)).
 7. **Review and submit**. Afterwards the form shows the number of the application and, to those who
    can decide it, a link to the [decision](snap-result-view.md).
 
@@ -43,8 +46,6 @@ Code: `frontend/src/intake/` (draft, checks, steps), `frontend/src/lib/snapAppli
 
 The form doesn't invent fields for these; where it matters, it tells the user.
 
-- **Hourly pay.** The API stores `hourly` income only with hours per week, and the contract has no
-  field for hours, so the form doesn't offer it and asks for the total of a usual pay period.
 - **A citizenship status the person doesn't want to give.** Every person needs one.
 - **Shared ownership** of a resource, and what is owed on it.
 - **Who an expense is for** (dependent care, medical costs), and self-employment costs.

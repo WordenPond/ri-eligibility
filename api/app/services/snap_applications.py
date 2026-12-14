@@ -71,8 +71,9 @@ class SubmissionConflictError(Exception):
 
 def _content_hash(body: SnapApplicationIn) -> str:
     """A hash of everything reported, so a repeat of the same key can be told from the key reused
-    for other content. The key itself is not part of it."""
-    payload = body.model_dump(mode="json", exclude={"submission_key"})
+    for other content. The key itself is not part of it. Nor is an optional field left empty, so a
+    field added to the contract later doesn't change the hash of what was sent before."""
+    payload = body.model_dump(mode="json", exclude={"submission_key"}, exclude_none=True)
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
@@ -208,7 +209,13 @@ class SnapApplicationService:
         on = body.application_date
         for i in body.income:
             self.finances.record_income(
-                ids[i.person], i.type, Decimal(i.amount), i.frequency, reported, on
+                ids[i.person],
+                i.type,
+                Decimal(i.amount),
+                i.frequency,
+                reported,
+                on,
+                hours_per_week=None if i.hours_per_week is None else Decimal(i.hours_per_week),
             )
         for e in body.expenses:
             self.finances.record_expense(
@@ -340,6 +347,7 @@ class SnapApplicationService:
                     type=r.income_type,
                     amount=str(r.amount),
                     frequency=r.frequency,
+                    hours_per_week=None if r.hours_per_week is None else str(r.hours_per_week),
                 )
                 # Never fti_income: an application holds only what the household reported.
                 for r in facts.of_people(self.finances.income, Income.person_id)

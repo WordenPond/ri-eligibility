@@ -37,8 +37,22 @@ describe('people', () => {
       ...twoPeople(),
       relationships: [{ id: 'r1', kind: 'parent', a: 'p1', b: 'p2' }],
       income: [
-        { id: 'r2', person: 'p1', type: 'wages', amount: '1', frequency: 'weekly' },
-        { id: 'r3', person: 'p2', type: 'ssi', amount: '2', frequency: 'monthly' },
+        {
+          id: 'r2',
+          person: 'p1',
+          type: 'wages',
+          amount: '1',
+          frequency: 'weekly',
+          hours_per_week: '',
+        },
+        {
+          id: 'r3',
+          person: 'p2',
+          type: 'ssi',
+          amount: '2',
+          frequency: 'monthly',
+          hours_per_week: '',
+        },
       ],
       expenses: [{ id: 'r4', type: 'rent', amount: '3', frequency: 'monthly', paid_by: 'p1' }],
       resources: [{ id: 'r5', type: 'cash', value: '4', owner: 'p1' }],
@@ -63,6 +77,16 @@ describe('groupsOf', () => {
     draft.living_together = { everyone: 'no', groups: { p1: '2', p2: '1' } };
     expect(groupsOf(draft, 'living_together')).toEqual([['p2'], ['p1']]);
   });
+});
+
+it('toRequest sends the weekly hours only with hourly pay', () => {
+  const pay = { id: 'r1', person: 'p1', type: 'wages', amount: '18.50' } as const;
+  const sent = (frequency: 'hourly' | 'weekly') =>
+    toRequest({ ...twoPeople(), income: [{ ...pay, frequency, hours_per_week: ' 22.5 ' }] }).income;
+  const { id, ...rest } = pay;
+  expect(id).toBe('r1');
+  expect(sent('hourly')).toEqual([{ ...rest, frequency: 'hourly', hours_per_week: '22.5' }]);
+  expect(sent('weekly')).toEqual([{ ...rest, frequency: 'weekly' }]);
 });
 
 it('toRequest trims names and sends yes/no as a boolean', () => {

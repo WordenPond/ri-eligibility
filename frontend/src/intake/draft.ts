@@ -3,6 +3,7 @@ import type {
   CitizenshipStatus,
   ExpenseType,
   Frequency,
+  IncomeFrequency,
   IncomeType,
   PersonRef,
   RelationshipKind,
@@ -40,7 +41,9 @@ export interface Rows {
     person: PersonRef;
     type: IncomeType | '';
     amount: string;
-    frequency: Frequency | '';
+    frequency: IncomeFrequency | '';
+    /** Asked only for hourly pay. What was typed stays here, unsent, if that changes. */
+    hours_per_week: string;
   };
   expenses: {
     id: string;
@@ -76,7 +79,7 @@ export type Draft = {
 const BLANK: { [S in RowSection]: Omit<Rows[S], 'id'> } = {
   people: { given_name: '', family_name: '', birth_date: '', citizenship_status: '', disabled: '' },
   relationships: { kind: '', a: '', b: '' },
-  income: { person: '', type: '', amount: '', frequency: '' },
+  income: { person: '', type: '', amount: '', frequency: '', hours_per_week: '' },
   expenses: { type: '', amount: '', frequency: '', paid_by: '' },
   resources: { type: '', value: '', owner: '' },
 };
@@ -189,6 +192,11 @@ export function parseMoney(text: string): string | null {
   return /^\d{1,10}(\.|$)/.test(plain) ? plain : null; // the API stores 10 whole digits
 }
 
+/** Hours in a week as the API takes them. */
+export function parseHours(text: string): string | null {
+  return /^\d{1,3}(\.\d{1,2})?$/.test(text) && Number(text) <= 168 ? text : null;
+}
+
 /** The request body for a draft that has passed validation. */
 export function toRequest(draft: Draft): SnapApplicationRequest {
   const body = {
@@ -205,11 +213,12 @@ export function toRequest(draft: Draft): SnapApplicationRequest {
     relationships: draft.relationships.map(({ kind, a, b }) => ({ kind, a, b })),
     living_together: groupsOf(draft, 'living_together'),
     purchase_and_prepare_together: groupsOf(draft, 'purchase_and_prepare_together'),
-    income: draft.income.map(({ person, type, amount, frequency }) => ({
+    income: draft.income.map(({ person, type, amount, frequency, hours_per_week }) => ({
       person,
       type,
       amount: parseMoney(amount),
       frequency,
+      ...(frequency === 'hourly' && { hours_per_week: parseHours(hours_per_week.trim()) }),
     })),
     expenses: draft.expenses.map(({ type, amount, frequency, paid_by }) => ({
       type,

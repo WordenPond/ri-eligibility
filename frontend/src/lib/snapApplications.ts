@@ -90,8 +90,7 @@ export const RESOURCE_TYPES = [
   'other',
 ] as const;
 
-// `hourly` is left out on purpose: the API stores hourly income only with hours per week, which
-// the contract has no field for, and it never accepts an hourly expense.
+// Without `hourly`, which only income can be, and then with the hours paid in a week.
 export const FREQUENCIES = [
   'daily',
   'weekly',
@@ -103,6 +102,7 @@ export const FREQUENCIES = [
   'annually',
   'one_time',
 ] as const;
+export const INCOME_FREQUENCIES = ['hourly', ...FREQUENCIES] as const;
 
 export type CitizenshipStatus = (typeof CITIZENSHIP_STATUSES)[number];
 export type RelationshipKind = (typeof RELATIONSHIP_KINDS)[number];
@@ -110,6 +110,7 @@ export type IncomeType = (typeof INCOME_TYPES)[number];
 export type ExpenseType = (typeof EXPENSE_TYPES)[number];
 export type ResourceType = (typeof RESOURCE_TYPES)[number];
 export type Frequency = (typeof FREQUENCIES)[number];
+export type IncomeFrequency = (typeof INCOME_FREQUENCIES)[number];
 
 /** A person in the request, named by the client (`p1`, `p2`); the server assigns the real id. */
 export type PersonRef = string;
@@ -132,7 +133,15 @@ export interface SnapApplicationRequest {
   living_together: PersonRef[][];
   purchase_and_prepare_together: PersonRef[][];
   /** Amounts are decimal strings, never numbers. */
-  income: { person: PersonRef; type: IncomeType; amount: string; frequency: Frequency }[];
+  income: {
+    person: PersonRef;
+    type: IncomeType;
+    /** For one hour when the frequency is `hourly`. */
+    amount: string;
+    frequency: IncomeFrequency;
+    /** Exactly when the frequency is `hourly`. */
+    hours_per_week?: string;
+  }[];
   expenses: { type: ExpenseType; amount: string; frequency: Frequency; paid_by: PersonRef }[];
   resources: { owner: PersonRef; type: ResourceType; value: string }[];
 }

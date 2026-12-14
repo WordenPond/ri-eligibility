@@ -7,7 +7,7 @@ import i18n from './i18n';
 import {
   CITIZENSHIP_STATUSES,
   EXPENSE_TYPES,
-  FREQUENCIES,
+  INCOME_FREQUENCIES,
   INCOME_TYPES,
   RELATIONSHIP_KINDS,
   RESOURCE_TYPES,
@@ -168,7 +168,7 @@ describe('locales', () => {
     ['incomeTypes', INCOME_TYPES],
     ['expenseTypes', EXPENSE_TYPES],
     ['resourceTypes', RESOURCE_TYPES],
-    ['frequencies', FREQUENCIES],
+    ['frequencies', INCOME_FREQUENCIES],
   ] as const)('names every choice of %s', async (group, values) => {
     const en = (await import('./i18n/locales/en.json')).default;
     expect(Object.keys(en.intake[group])).toEqual([...values]);
