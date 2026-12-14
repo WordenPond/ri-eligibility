@@ -12,7 +12,7 @@ records can be scoped to a person's own household.
 
 | Endpoint | Permission | Returns |
 |---|---|---|
-| `POST /v1/snap/applications` | `person:write` | `201 {application_id, people: [{ref, person_id}]}` |
+| `POST /v1/snap/applications` | `person:write` | `201 {application_id, people: [{ref, person_id}]}`; a retry with the same `submission_key` returns the one already recorded (`200`), different content is `409` |
 | `GET /v1/snap/applications` | `person:read` | A page of applications: [below](#listing-applications) |
 | `GET /v1/snap/applications/{application_id}` | `person:read` | The application as recorded; 404 if unknown |
 | `POST /v1/snap/applications/{application_id}/determine` | `determination:create` | The decision: [snap-determination.md](snap-determination.md) |
@@ -41,6 +41,12 @@ The request names people by a `ref` the client chooses; the server assigns the p
 
 - **Every field is required.** An empty list is an answer ("no income"); a missing one is refused,
   so a skipped question is never taken for a "no".
+- **A retried submission is safe (#127).** `submission_key` is an optional random id the client
+  makes once per draft and resends on every attempt. The same key with the same content returns
+  the application already recorded (`200`, not `201`); the same key with different content is a
+  `409` and records nothing. A unique index enforces it, so two attempts at once can't both be
+  recorded. The key says nothing about a person, and neither it nor the body is logged. A request
+  with no key is always recorded as a new application.
 - **Relationships:** `parent` means a is the natural, adoptive or step parent of b.
   `parental_control` means a, who is not b's parent, has parental control of b. `spouse` has no
   direction. This is the direction of `SnapRelationship` (7 CFR 273.1(b)(1)).

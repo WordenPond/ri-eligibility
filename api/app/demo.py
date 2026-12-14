@@ -203,7 +203,7 @@ def _verify(session: Session, ids: dict[str, uuid.UUID], on: date) -> None:
 
 def decide(session: Session, example: Example, home: Household, on: date) -> Determination:
     """Files, completes and decides one application, each step in its own transaction."""
-    application, listed = SnapApplicationService(session).submit(application_of(home, on))
+    application, listed, _ = SnapApplicationService(session).submit(application_of(home, on))
     session.commit()
     ids = {p.ref: p.person_id for p in listed}
     if example.answered:

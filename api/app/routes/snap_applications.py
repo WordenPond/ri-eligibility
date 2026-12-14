@@ -9,7 +9,7 @@ import uuid
 from itertools import groupby
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
@@ -28,7 +28,11 @@ from app.schemas.snap_application import (
     SnapDeterminationSummary,
 )
 from app.services.audit import default_audit_log
-from app.services.snap_applications import ApplicationNotFoundError, SnapApplicationService
+from app.services.snap_applications import (
+    ApplicationNotFoundError,
+    SnapApplicationService,
+    SubmissionConflictError,
+)
 from app.services.snap_determinations import CannotDecideError, SnapDeterminationService
 
 router = APIRouter(prefix="/v1/snap/applications", tags=["snap"])
@@ -60,13 +64,28 @@ LIST_DISCLOSED_FIELDS = {
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def submit_application(
     body: SnapApplicationIn,
+    response: Response,
     _: Annotated[Principal, Depends(authorize(Permission.PERSON_WRITE))],
     session: Annotated[Session, Depends(get_db)],
 ) -> SnapApplicationCreated:
+    """Record the application. A retry with the same ``submission_key`` and the same content
+    returns the one already recorded (200, not 201); the same key with other content is a 409 and
+    records nothing (#127)."""
+
     def run() -> SnapApplicationCreated:
-        application, listed = SnapApplicationService(session).submit(body)
-        # The new ids are about to leave the server. Recorded before the commit: if it cannot
-        # be recorded, nothing is saved.
+        try:
+            application, listed, replayed = SnapApplicationService(session).submit(body)
+        except SubmissionConflictError:
+            problem = {
+                "type": "submission_changed",
+                "loc": ["body", "submission_key"],
+                "msg": "This submission was already recorded with different answers",
+            }
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        if replayed:
+            response.status_code = status.HTTP_200_OK
+        # The ids are about to leave the server. Recorded before the commit: if it cannot be
+        # recorded, nothing is saved.
         default_audit_log().record_disclosure(
             session, listed, fields=["application_id", "person_id", "ref"]
         )

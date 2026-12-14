@@ -117,6 +117,9 @@ _Problem = tuple[str, tuple[int | str, ...], str]
 
 class SnapApplicationIn(_ReportedFacts):
     people: list[PersonIn] = Field(min_length=1, max_length=MAX_PEOPLE)
+    # A random key the form makes once per draft and resends on every attempt, so a retry after a
+    # dropped connection is safe (#127). It is not part of the reported facts and never echoed back.
+    submission_key: uuid.UUID | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:

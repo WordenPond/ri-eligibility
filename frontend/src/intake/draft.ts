@@ -67,6 +67,9 @@ export type Draft = {
   nextRow: number;
   application_date: string;
   applicant: PersonRef;
+  /** A random key made once for this draft and resent on every attempt, so a retry after a
+   * dropped connection cannot record the application twice (#127). */
+  submission_key: string;
 } & Record<GroupingName, Grouping> &
   RowLists;
 
@@ -93,12 +96,13 @@ export function today(now = new Date()): string {
 
 const unanswered = (): Grouping => ({ everyone: '', groups: {} });
 
-export function emptyDraft(): Draft {
+export function emptyDraft(submissionKey: string = crypto.randomUUID()): Draft {
   return {
     nextPerson: 2,
     nextRow: 1,
     application_date: today(),
     applicant: 'p1',
+    submission_key: submissionKey,
     people: [{ id: 'p1', ...BLANK.people }],
     relationships: [],
     living_together: unanswered(),
@@ -188,6 +192,7 @@ export function parseMoney(text: string): string | null {
 /** The request body for a draft that has passed validation. */
 export function toRequest(draft: Draft): SnapApplicationRequest {
   const body = {
+    submission_key: draft.submission_key,
     application_date: draft.application_date,
     applicant: draft.applicant,
     people: draft.people.map(({ id, ...p }) => ({

@@ -11,7 +11,10 @@ function failureOf(error: unknown): Failure {
   const status = error instanceof ApiError ? error.status : 0;
   if (status === 401) return 'signedOut';
   if (status === 403) return 'forbidden';
-  // Any other 4xx was refused. No answer, or a 5xx from a server or proxy, proves nothing.
+  // The same draft key reused for different answers: it was already recorded (#127).
+  if (status === 409) return 'conflict';
+  // Any other 4xx was refused. No answer, or a 5xx from a server or proxy, proves nothing — but a
+  // retry sends the same key, so it cannot record a second application.
   return status >= 400 && status < 500 ? 'rejected' : 'unknown';
 }
 

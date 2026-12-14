@@ -115,6 +115,8 @@ export type Frequency = (typeof FREQUENCIES)[number];
 export type PersonRef = string;
 
 export interface SnapApplicationRequest {
+  /** A random key, the same on every attempt at one draft, so a retry is safe (#127). */
+  submission_key: string;
   application_date: string;
   applicant: PersonRef;
   people: {
@@ -145,8 +147,9 @@ export const createSnapApplication = (
   token: string,
 ): Promise<SnapApplicationCreated> => apiPost('/v1/snap/applications', request, token);
 
-/** An application as recorded: what was submitted, with the ids the server assigned. */
-export interface SnapApplication extends Omit<SnapApplicationRequest, 'people'> {
+/** An application as recorded: what was submitted, with the ids the server assigned. The
+ * submission key is never read back. */
+export interface SnapApplication extends Omit<SnapApplicationRequest, 'people' | 'submission_key'> {
   application_id: string;
   people: (SnapApplicationRequest['people'][number] & { person_id: string })[];
 }

@@ -245,7 +245,8 @@
       "signedOut": "Su sesión venció y la solicitud no se registró. Si inicia sesión de nuevo, se borra lo que ingresó aquí.",
       "forbidden": "Su cuenta no tiene permiso para enviar esta solicitud. No se registró.",
       "rejected": "La solicitud no se registró porque no se aceptaron algunas respuestas.",
-      "unknown": "No pudimos confirmar que la solicitud se registró. Si la envía de nuevo, podría registrarse dos veces; consulte primero con su supervisor o con soporte. Sus respuestas siguen aquí."
+      "conflict": "Esta solicitud ya se registró. Si cambió respuestas después de enviarla, búsquela por su número en vez de enviarla de nuevo.",
+      "unknown": "No pudimos conectar con el servidor. Sus respuestas siguen aquí; inténtelo de nuevo. Enviar otra vez es seguro: no registrará la solicitud dos veces."
     },
     "submitted": {
       "title": "Solicitud registrada",

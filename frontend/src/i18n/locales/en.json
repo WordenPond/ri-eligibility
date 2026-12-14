@@ -245,7 +245,8 @@
       "signedOut": "Your sign-in expired, so the application was not recorded. Signing in again erases what you entered here.",
       "forbidden": "Your account is not allowed to submit this application. It was not recorded.",
       "rejected": "The application was not recorded because some answers were not accepted.",
-      "unknown": "We could not confirm that the application was recorded. Submitting again could record it twice, so check with your supervisor or support first. Your answers are still here."
+      "conflict": "This application was already recorded. If you changed answers after submitting, look it up by its number instead of submitting again.",
+      "unknown": "We could not reach the server. Your answers are still here — try again. Submitting again is safe: it will not record the application twice."
     },
     "submitted": {
       "title": "Application recorded",
