@@ -10,6 +10,11 @@ A decision lists what nobody has answered (`facts_needed`) and what still has to
 existing `POST …/determine` ([snap-determination.md](snap-determination.md)). Recording never
 decides anything by itself.
 
+**Where there is a choice, it protects the household:**
+- Doubt is never recorded as a "no", and an answer that helps is as easy to record as any other.
+- What the household has proved stays proved when it says something more.
+- A match, a contradiction or a fact that is ruled out keeps the source it rests on, and since when.
+
 ## From an open fact to the request that settles it
 
 Each entry of `facts_needed` and `facts_to_verify` in a determination has three more fields, besides
@@ -30,6 +35,8 @@ Each entry of `facts_needed` and `facts_to_verify` in a determination has three 
   - `fact_id` is not always the record that holds the answer: whether bills are averaged is asked
     because of a bill, for example, but answered for the household. So use `answer_with`.
 - **`record_actions`**: what can be done with the record `fact_id` as it is. Empty without one.
+  `answer_with` can be empty too, when only these settle it: a contradicted stay is either verified or
+  ruled out.
 - **`not_recordable_yet`**: true for the two things nothing can record yet (#148). Both lists are
   then empty.
 
@@ -42,25 +49,41 @@ All of them start with `/v1/snap/applications/{application_id}` and need the per
 
 ### What is on record
 
-`GET /records` returns `{"records": [Record, …]}`: what a decision would read, true on the
-application date as known now.
+`GET /records` returns `{"records": [Record, …], "latest_determination_id": "…"}`.
+
+- `records` is what a decision would read: true on the application date, as known now.
+- `latest_determination_id` is the latest SNAP decision on this application, or null. It is only the
+  id, with no outcome. Everyone with `evidence:record` also has `determination:read`.
 
 ```json
 {
   "record_id": "…", "version": "…", "kind": "work-status", "person_id": "…",
   "answers": {"unfit": true, "weekly_hours": null, "…": null},
   "source": "self_attested", "reported_on": "2026-11-04", "verification": "unverified",
-  "contradicted_by": null, "contradicted_on": null,
+  "without_proof": [], "contradicted_by": null, "contradicted_on": null,
   "valid_from": "2026-11-04", "valid_to": null, "counts": true,
   "actions": ["answer", "verify", "contradict"]
 }
 ```
 
 - **`record_id`** is the `fact_id` of the determination. It stays the same when the record is
-  corrected. **`version`** changes every time.
+  corrected. **`version`** changes every time. A resource's `version` covers its owners as well: it
+  changes when one of them does.
 - **`kind`** is the name of the request that corrects it, or one of `stay`, `disability-finding`,
   `pregnancy`, `job` and `resource-ownership`, which have no request of their own.
-- **`answers`** has the fields of that request. `null` means that nobody has answered.
+- **`answers`** has the fields of that request. `null` means that nobody has answered. The kinds
+  without a request, and a Social Security number, have these:
+
+  | `kind` | `answers` |
+  |---|---|
+  | `stay`, `pregnancy` | `{}`. Never what kind of place it is, or its name |
+  | `disability-finding` | `{"determined_by"}` |
+  | `job` | `{"hours_per_week"}` |
+  | `resource-ownership` | `{"resource_id", "share", "can_access"}`. `resource_id` is the `record_id` of the resource |
+  | `ssn`, with a number on file | `{"on_file": true, "status": null}`. Never the number or a part of it |
+  | `ssn`, without one | `{"on_file": false, "status": "applied"}`, for example |
+- **`without_proof`** names the answers on a verified record that were not proved, because a decision
+  takes them on the household's word.
 - **`counts`** is false for a change after the application date. `GET /records` leaves those out.
 - **`person_id`** is null for a record about the household and for a resource. No names are given.
   `GET /v1/snap/applications/{application_id}` has them.
@@ -90,7 +113,7 @@ Each kind of answer has its own typed request. There is no request that sets any
 | `/relationships` | `a`, `b`, `kind`: `spouse`, `parent` (a is the parent of b), `parental_control` (a has it of b) or `none` |
 | `/income/{record_id}` | `type`, `amount`, `frequency`, `hours_per_week`, `business_expenses` |
 | `/expenses/{record_id}` | `type`, `amount`, `frequency`, `for_person_id` |
-| `/resources/{record_id}` | `type`, `value`, `owed`, `owners`: `[{person_id, share, can_access}]`, all of them. `record_id` can be that of an ownership too |
+| `/resources/{record_id}` | `type`, `value`, `owed`, `owners`: `[{person_id, share, can_access}]`, all of them. `record_id` is the resource's own, which is also what `answer_with` gives for `resource_ownership` |
 
 The values are those of the fact types ([fact-types.md](fact-types.md)) and of the application
 ([snap-application.md](snap-application.md)). Amounts, hours and shares are decimal strings, and
@@ -115,7 +138,9 @@ dates are `YYYY-MM-DD`. Months are given by their first day.
 | `version` | The `version` the form was filled from. Needed to change an answer that is on record |
 | `changed_on` | Only if something changed in the household after it applied: since when. Not for `birth-date`, `ssn`, `lives-together`, `eats-together`, `disability-benefits`, `disqualifications`, `relationships` and `resources` |
 
-It answers `200` with `{"records": [Record, …]}`: the records as they are now.
+It answers `200` with `{"records": [Record, …]}`: only the records that the request touched, as they
+are now, including those with `counts: false`. After `rule-out` the list is empty. Read
+`GET /records` again after each request.
 
 **What nobody knows stays unknown:**
 - A field that is left out says nothing. What is on record for it stays.
@@ -126,17 +151,22 @@ It answers `200` with `{"records": [Record, …]}`: the records as they are now.
   no unknowns. If only some are known, record those that help with `immigration-status`:
   `prior_status`, `granted_on` or `military_connection`.
 
-**A record is verified as a whole.** A record can hold several answers, with one source and one
-verification status. So when some of them are sent and others stay:
+**What is proved stays proved.** A record can hold several answers, with one source and one
+verification status. The rules want proof of some of them, such as being unfit for work or the hours
+worked, and take others on the household's word, such as a pregnancy. So when only some answers are
+sent:
 
 | On record | Sent | The record is then |
 |---|---|---|
-| Verified | More answers, verified | Verified |
-| Verified | More answers, not verified | Not verified. Otherwise the new ones would pass for proved |
-| Not verified | Some answers, verified | Not verified. Send every answer, or use `verify` |
-| Contradicted | Some answers, or any that are not verified | Still contradicted |
-| Any | Every answer on record, verified | Verified. This is how a contradiction is settled with other values |
-| Any | What is on record already, not verified | Unchanged |
+| Verified | Some answers, with proof | Verified |
+| Verified | An answer that needs no proof, without it | Still verified. The answer is listed in `without_proof` |
+| Verified | An answer that needs proof, without it, while another one is proved | Unchanged. The request is refused (`proof_on_record`), because the proof of the others would be lost. Send it with its proof |
+| Verified | Another value of the one thing that the record is about (an income, a bill, a home, a resource) | Not verified: that value has to be proved |
+| Not verified | Some answers, with proof, and the others need none | Verified. The others are listed in `without_proof` |
+| Not verified | Some answers, with proof, and another one needs it too | Not verified. Send both with proof, or use `verify` |
+| Contradicted | Some answers, or any without proof | Still contradicted |
+| Any | Every answer on record, with proof | Verified. This is how a contradiction is settled with other values |
+| Any | What is on record already, without proof | Unchanged |
 
 **A correction or a change.** Without `changed_on`, the answer is for the application date. It is
 recorded as valid from then or corrects what is on record, so the next decision sees it. With
@@ -158,7 +188,8 @@ someone else has changed the record since, or no version was sent, the request i
 - **`ssn`.** The number is encrypted and never given back, not even in part. `status` says why there
   is none. Whether SSA confirms the number is not recorded here, because nothing waits for it.
 - **`home` and `living-situation`.** Nobody is asked to name a treatment center, a shelter or a group
-  home. `homeless` covers shelters. For someone in a place whose residents may still take part, send
+  home. `homeless` covers shelters, and
+  staying in someone else's home for up to 90 days (7 CFR 271.2). For someone in a place whose residents may still take part, send
   `place: "exempt_facility"` without saying which kind, and no address. `place` outweighs the home.
 - **`work-status`.** `other_exemption` is any other exemption from the work rules. Never say which.
 - **`lives-together`, `eats-together`.** A "no" records them as living or eating on their own.
@@ -185,6 +216,11 @@ requests above.
 `fdsh_ssa`, `fdsh_vlp`, `work_number`, `swica`, `ssa_sves`. IRS data is refused everywhere: it is
 federal tax information, and so is the fact that it disagrees.
 
+**A fact that is ruled out keeps its proof.** `rule-out` closes the record with a last version that
+holds the source and the date ([bitemporal-evidence.md](bitemporal-evidence.md)). So does a
+relationship or an owner that is taken off. A match that is taken off the disqualifications has them
+on the corrected record.
+
 **What the other source says is not asked for,** only which source it is and when that was found.
 
 **To settle a contradiction,** `verify` the record if it was right, send the right answers with
@@ -199,7 +235,20 @@ federal tax information, and so is the fact that it disagrees.
 ## Errors
 
 422 and 409 have the shape of a validation error, `{"detail": [{"type", "loc", "msg"}]}`, and never
-repeat what was sent. Nothing is saved.
+repeat what was sent. Nothing is saved. `msg` is in English and neutral; translate by `type`.
+
+**`loc`** says where:
+
+| Where | `loc` |
+|---|---|
+| A field of `answers` | `["body", "answers", "weekly_hours"]` |
+| `answers` as a whole | `["body", "answers"]` |
+| Any other field of the body | `["body", "reported_on"]` |
+| A field of an object | `["body", "answers", "address", "zip5"]` |
+| An item of a list | `["body", "answers", "disqualifications", 0]` |
+| A field of an item | `["body", "answers", "owners", 0, "share"]` |
+| The owners together | `["body", "answers", "owners"]` |
+| An id in the address | `["path", "record_id"]`, `["path", "person_id"]` or `["path", "application_id"]` |
 
 | Status | `type` | Meaning |
 |---|---|---|
@@ -215,6 +264,7 @@ repeat what was sent. Nothing is saved.
 | 422 | `ssn_invalid` | Not a number SSA could have issued |
 | 422 | `not_recordable_yet` | The costs of rental income, or what a resource is used for (#148) |
 | 409 | `record_changed` | Someone changed the record, or no `version` was sent. Read it again |
+| 409 | `proof_on_record` | Other answers on the record are proved and would no longer be. Send this one with its proof |
 | 409 | `being_changed` | Someone is recording or deciding right now. Try again |
 | 409 | `not_for_this_record` | The record doesn't allow this action. See `actions` |
 | 409 | `ssn_in_use` | The number is on record for someone else, who may be the same person |
@@ -245,8 +295,6 @@ So recording has a permission of its own instead of `person:write`. A refusal is
 - **How it is stored:** a contradicted record keeps the household as its source. Which source
   contradicts it, and since when, is in the record's `change_reason` in a fixed form. No free text is
   accepted anywhere.
-- **`rule-out`** leaves no new version to hold the source and the date of the proof. The audit log has
-  who did it and when, and the last version stays in the history.
 
 ## Every fact
 
@@ -257,7 +305,7 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 |---|---|---|---|
 | `birth_date` | `birth-date` | Yes | Yes |
 | `homeless` | `home`, for the applicant | Yes | Yes |
-| `living_arrangement` | `home` or `living-situation`. A stay: none, but `rule-out` | Yes | Yes |
+| `living_arrangement` | `home` or `living-situation`. A contradicted home: `home`. A contradicted stay: none, so `answer_with` is empty and `verify` or `rule-out` settles it | Yes | Yes |
 | `arrangement`, `pays_reasonable_board` | `living-situation` | Yes | Yes |
 | `lives_together` | `lives-together` | Yes | Yes |
 | `eats_together` | `eats-together` | Yes | Yes |
@@ -285,7 +333,16 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 | `resource`, `resource_ownership` | `resources` | With `resources` | Yes |
 | `resource_use` | **Not yet** (#148) | No | No |
 
-## Out of scope
+## Limits and out of scope
+
+- **Proof is kept for a record, not for each answer.** If two answers on one record need proof and only
+  one has it, the record stays unverified until both have. No decision takes that for a "no": it waits.
+- **A record has one source.** If a second match is added to the disqualifications, the record names
+  the source of the latest. The history has both.
+- **Changing a later change.** `GET /records` gives only what counts for this application. So what
+  changed afterwards can be changed again only with the `version` that the response gave.
+- **History is kept but not shown.** What shows that something was ruled out, and who said what before a
+  correction, is in the database. No endpoint gives it yet.
 
 - **What a property, trust, annuity, burial fund or extra vehicle is used for, and the costs of rental
   income** (#148). Open facts about them have `not_recordable_yet: true`, and sending them gives a 422

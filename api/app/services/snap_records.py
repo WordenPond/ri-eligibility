@@ -1,0 +1,347 @@
+"""What is on record about the people on a SNAP application, record by record (#124): the
+evidence a determination reads, in the terms of the requests that correct it.
+
+A value that only holds a place because nobody was asked is shown as ``None``, never as an
+answer. Places and facilities that are sensitive are not named.
+"""
+
+import re
+import uuid
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.db.base import Base
+from app.db.temporal import EvidenceBase, EvidenceSource, VerificationStatus
+from app.facts import REGISTRY
+from app.models.application import Application
+from app.models.determinations import Determination
+from app.models.facts import PersonFact
+from app.models.financial import Employment, Expense, Income, ResourceOwnership, ResourceValuation
+from app.models.household import Address, LivingArrangement, ResidenceType
+from app.models.person import IdentifierType
+from app.models.status import DisabilityFact
+from app.rules import ACCEPTED, Program
+from app.schemas.snap_answers import PROOFS, RecordKind, RecordOut
+from app.services.facts import PersonFactService
+from app.services.snap_applications import EvidenceReader, SnapApplicationService
+from app.services.snap_open_facts import ABOUT_HOUSEHOLD, actions
+
+K = RecordKind
+# The registered fact behind each request that has one.
+FACT_TYPES: dict[RecordKind, str] = {
+    K.LIVING_SITUATION: "snap_living_situation",
+    K.SSN: "ssn_status",
+    K.IMMIGRATION_HISTORY: "immigration_history",
+    K.DISABILITY_BENEFITS: "disability_benefit",
+    K.DISQUALIFICATIONS: "snap_disqualification",
+    K.STUDENT_STATUS: "student_status",
+    K.WORK_STATUS: "snap_work_status",
+    K.RI_WORKS_COVERAGE: "ri_works_coverage",
+    K.PREGNANCY: "pregnancy",
+    K.HOUSEHOLD: "snap_household",
+    K.ENERGY_ASSISTANCE: "energy_assistance",
+    K.HEATING_OR_COOLING: "heating_or_cooling",
+}
+KINDS = {code: kind for kind, code in FACT_TYPES.items()}
+NOT_SHOWN = frozenset({"school_name"})  # kept, but no answer the rules ask for
+_VERSIONS = uuid.UUID("5d0f3a52-9a53-4a0e-9f0e-0f7a3b1c7a11")  # namespace for a resource's version
+
+# Which source says otherwise, or ruled something out, and when: the only words kept with it.
+_NOTE = re.compile(r"(contradicted|ruled out) by ([a-z_]+) on (\d{4}-\d{2}-\d{2})")
+
+_WITHOUT = "answers without proof: "
+
+
+def contradicted(source: EvidenceSource, on: date) -> str:
+    return f"contradicted by {source.value} on {on.isoformat()}"
+
+
+def ruled_out(source: EvidenceSource, on: date) -> str:
+    return f"ruled out by {source.value} on {on.isoformat()}"
+
+
+def without(answers: Iterable[str]) -> str | None:
+    """Answers on a verified record that nobody had to prove, by name."""
+    names = ", ".join(sorted(answers))
+    return f"{_WITHOUT}{names}" if names else None
+
+
+def _contradiction(row: EvidenceBase) -> tuple[EvidenceSource | None, date | None]:
+    if row.verification_status is not VerificationStatus.DISCREPANT:
+        return None, None
+    note = _NOTE.fullmatch(row.change_reason or "")
+    if note is None or note[2] not in PROOFS:
+        return None, None  # recorded some other way
+    return EvidenceSource(note[2]), date.fromisoformat(note[3])
+
+
+def fact_answers(row: PersonFact) -> dict[str, Any]:
+    """The answers in a registered fact, in the terms of its latest version."""
+    _, answers = REGISTRY.validate(row.fact_type_code, row.attributes)
+    return {name: value for name, value in answers.items() if name not in NOT_SHOWN}
+
+
+@dataclass(frozen=True)
+class Record:
+    kind: RecordKind
+    row: EvidenceBase
+    person_id: uuid.UUID | None  # None: about the household, or something several can own
+    answers: dict[str, Any]
+    with_it: tuple[Base, ...] = ()  # other rows the answers come from
+
+    @property
+    def id(self) -> uuid.UUID:
+        return self.row.fact_id
+
+    @property
+    def version(self) -> uuid.UUID:
+        """What someone has to have seen to change it. A resource changes with its owners."""
+        if self.kind is not K.RESOURCES:
+            return self.row.id
+        rows = sorted(str(r.id) for r in (self.row, *self.with_it))  # type: ignore[attr-defined]
+        return uuid.uuid5(_VERSIONS, " ".join(rows))
+
+    @property
+    def accepted(self) -> bool:
+        return self.row.verification_status in ACCEPTED
+
+    @property
+    def discrepant(self) -> bool:
+        return self.row.verification_status is VerificationStatus.DISCREPANT
+
+    @property
+    def waiting(self) -> bool:
+        """Contradicted, or being checked."""
+        checking = self.row.verification_status is VerificationStatus.PENDING
+        return self.discrepant or checking
+
+    @property
+    def without_proof(self) -> set[str]:
+        reason = self.row.change_reason or ""
+        noted = reason.removeprefix(_WITHOUT) if reason.startswith(_WITHOUT) else ""
+        return set(noted.split(", ")) if noted and self.accepted else set()
+
+    @property
+    def rows(self) -> list[Base]:
+        return [self.row, *self.with_it]
+
+    def out(self, application: Application) -> RecordOut:
+        row, on = self.row, application.application_date
+        by, found_on = _contradiction(row)
+        start = row.valid_period.lower
+        assert start is not None  # noqa: S101 (a check constraint)
+        return RecordOut(
+            record_id=self.id,
+            version=self.version,
+            kind=self.kind,
+            person_id=self.person_id,
+            answers=self.answers,
+            source=row.source,
+            reported_on=row.reported_on,
+            verification=row.verification_status,
+            without_proof=sorted(self.without_proof),
+            contradicted_by=by,
+            contradicted_on=found_on,
+            valid_from=start,
+            valid_to=row.valid_period.upper,
+            counts=on in row.valid_period,
+            actions=actions(self.kind, row.verification_status, self.answers),
+        )
+
+
+class SnapRecords:
+    """Reads the records about ``people`` (everyone on ``application``)."""
+
+    def __init__(self, session: Session, application: Application, people: list[uuid.UUID]) -> None:
+        self.session = session
+        self.application = application
+        self.applicant = application.applicant_person_id
+        self.people = people
+        self.evidence = SnapApplicationService(session)
+        self.facts = PersonFactService(session)
+
+    def on(self, day: date | None = None) -> list[Record]:
+        """What was true on ``day``, the application date if not given, as known this moment.
+
+        Not as known at ``now()``, when the transaction began: something recorded since would
+        be missed, and then recorded twice."""
+        known_at = self.session.scalars(select(func.clock_timestamp())).one()
+        refs = {p: str(p) for p in self.people}
+        return list(
+            self._read(EvidenceReader(day or self.application.application_date, known_at, refs))
+        )
+
+    def latest_determination(self) -> uuid.UUID | None:
+        return self.session.scalar(
+            select(Determination.id)
+            .where(
+                Determination.application_id == self.application.id,
+                Determination.program == Program.SNAP,
+            )
+            .order_by(Determination.created_at.desc(), Determination.id)
+            .limit(1)
+        )
+
+    def _read(self, facts: EvidenceReader) -> Iterator[Record]:
+        people, graph, status = self.evidence.people, self.evidence.graph, self.evidence.status
+        for row in facts.by_person(people.demographics).values():
+            born = {"birth_date": row.date_of_birth.isoformat()}
+            yield Record(K.BIRTH_DATE, row, row.person_id, born)
+        for row in facts.by_person(graph.residences, residence_type=ResidenceType.HOME).values():
+            yield self._home(row)
+        yield from self._together(facts)
+        for row in facts.by_person(people.identifiers, id_type=IdentifierType.SSN).values():
+            yield Record(K.SSN, row, row.person_id, {"on_file": True, "status": None})
+        for row in facts.by_person(status.immigration).values():
+            answers = {
+                "status": row.status.value,
+                "granted_on": row.status_granted_on and row.status_granted_on.isoformat(),
+                "prior_status": row.prior_status and row.prior_status.value,
+                "qualifying_quarters": row.qualifying_quarters,
+                # False is what the column holds when nobody has asked.
+                "military_connection": row.military_connection or None,
+            }
+            yield Record(K.IMMIGRATION_STATUS, row, row.person_id, answers)
+        for row in facts.by_person(status.stays).values():
+            yield Record(K.STAY, row, row.person_id, {})  # never where, or what kind of place
+        for finding in facts.of_people(status.disability, DisabilityFact.person_id):
+            by = {"determined_by": finding.determined_by.value}
+            yield Record(K.DISABILITY_FINDING, finding, finding.person_id, by)
+        yield from self._facts(facts)
+        yield from self._relationships(facts)
+        yield from self._money(facts)
+
+    def _home(self, row: Any) -> Record:
+        kinds = (LivingArrangement.PRIVATE_RESIDENCE, LivingArrangement.HOMELESS)
+        at_home = row.living_arrangement is LivingArrangement.PRIVATE_RESIDENCE
+        address = self.session.get(Address, row.address_id) if at_home and row.address_id else None
+        fields = ("line1", "line2", "city", "state", "zip5")
+        answers = {
+            # Any other kind of place is a facility, and which one is not said.
+            "living_arrangement": row.living_arrangement.value
+            if row.living_arrangement in kinds
+            else None,
+            "address": {f: getattr(address, f) for f in fields} if address else None,
+        }
+        return Record(K.HOME, row, row.person_id, answers, (address,) if address else ())
+
+    def _together(self, facts: EvidenceReader) -> Iterator[Record]:
+        graph = self.evidence.graph
+        homes = facts.by_person(graph.living_members)
+        mine = homes.get(self.applicant)
+        for p, row in homes.items():
+            same = mine is not None and row.living_group_id == mine.living_group_id
+            yield Record(K.LIVES_TOGETHER, row, p, {"together": same})
+        meals = facts.by_person(graph.meal_members)
+        table = meals.get(self.applicant)
+        with_applicant = [
+            p for p, row in meals.items() if table and row.meal_group_id == table.meal_group_id
+        ]
+        for p, row in meals.items():
+            # Of the applicant: whether anyone eats with them.
+            together = p in with_applicant and len(with_applicant) > 1
+            yield Record(K.EATS_TOGETHER, row, p, {"together": together})
+
+    def _facts(self, facts: EvidenceReader) -> Iterator[Record]:
+        latest: dict[tuple[uuid.UUID, RecordKind], Record] = {}
+        identifiers = self.evidence.people.identifiers
+        numbered = facts.by_person(identifiers, id_type=IdentifierType.SSN)
+        rows = facts.of_people(
+            self.facts.facts, PersonFact.person_id, PersonFact.fact_type_code.in_(KINDS)
+        )
+        for row in sorted(rows, key=lambda r: (r.recorded_period.lower, r.id)):
+            kind = KINDS[row.fact_type_code]
+            whole = kind in ABOUT_HOUSEHOLD
+            if whole and row.person_id != self.applicant:
+                continue  # facts about the household count if recorded about the applicant
+            answers = {} if kind is K.PREGNANCY else fact_answers(row)
+            if kind is K.SSN and row.person_id in numbered:
+                continue  # why there was no number does not matter any more
+            if kind is K.SSN:
+                answers = {"on_file": False} | answers
+            elif kind is K.IMMIGRATION_HISTORY:
+                answers["qualified_since"] = answers["qualified_since"] or "none"
+            record = Record(kind, row, None if whole else row.person_id, answers)
+            if kind is K.DISABILITY_BENEFITS:
+                yield record  # each of them counts
+            else:
+                latest[row.person_id, kind] = record  # only the latest does
+        yield from latest.values()
+
+    def _relationships(self, facts: EvidenceReader) -> Iterator[Record]:
+        for item, row in self.evidence.related(facts):
+            yield relationship(item.kind, uuid.UUID(item.a), uuid.UUID(item.b), row)
+
+    def _money(self, facts: EvidenceReader) -> Iterator[Record]:
+        money = self.evidence.finances
+        for job in facts.of_people(money.employment, Employment.person_id):
+            hours = {"hours_per_week": _text(job.hours_per_week)}
+            yield Record(K.JOB, job, job.person_id, hours)
+        # Never ``fti_income``: nothing from the IRS is shown or corrected here.
+        for i in facts.of_people(money.income, Income.person_id):
+            answers = {
+                "type": i.income_type.value,
+                "amount": str(i.amount),
+                "frequency": i.frequency.value,
+                "hours_per_week": _text(i.hours_per_week),
+                "business_expenses": None
+                if i.business_expenses is None
+                else str(i.business_expenses),
+            }
+            yield Record(K.INCOME, i, i.person_id, answers)
+        for e in facts.of_people(money.expenses, Expense.person_id):
+            answers = {
+                "type": e.expense_type.value,
+                "amount": str(e.amount),
+                "frequency": e.frequency.value,
+                # Someone who is not on the application is not shown.
+                "for_person_id": str(e.for_person_id) if e.for_person_id in facts.refs else None,
+            }
+            yield Record(K.EXPENSES, e, e.person_id, answers)
+        yield from self._resources(facts)
+
+    def _resources(self, facts: EvidenceReader) -> Iterator[Record]:
+        money = self.evidence.finances
+        owned: dict[uuid.UUID, list[ResourceOwnership]] = {}
+        for share in facts.of_people(money.ownership, ResourceOwnership.person_id):
+            owned.setdefault(share.resource_id, []).append(share)
+        which = ResourceValuation.resource_id.in_(list(owned))
+        for worth in facts.read(money.valuations, which):
+            shares = owned[worth.resource_id]
+            yield resource(worth, shares)
+            for share in shares:
+                says = {"resource_id": str(worth.fact_id)} | _ownership(share)
+                yield Record(K.RESOURCE_OWNERSHIP, share, share.person_id, says)
+
+
+def relationship(kind: str, a: uuid.UUID, b: uuid.UUID, row: EvidenceBase) -> Record:
+    return Record(K.RELATIONSHIPS, row, b, {"a": str(a), "b": str(b), "kind": kind})
+
+
+def resource(worth: ResourceValuation, shares: Iterable[ResourceOwnership]) -> Record:
+    """Something owned. The application does not ask what is owed on it or who can get at it, and
+    what the columns hold until then is no answer."""
+    shares = tuple(shares)
+    asked = worth.encumbrance > 0 or worth.verification_status in ACCEPTED
+    answers = {
+        "type": worth.resource_type.value,
+        "value": str(worth.fair_market_value),
+        "owed": str(worth.encumbrance) if asked else None,
+        "owners": [{"person_id": str(o.person_id)} | _ownership(o) for o in shares],
+    }
+    return Record(K.RESOURCES, worth, None, answers, shares)
+
+
+def _ownership(row: ResourceOwnership) -> dict[str, Any]:
+    asked = not row.can_access or row.verification_status in ACCEPTED
+    return {"share": _text(row.ownership_share), "can_access": row.can_access if asked else None}
+
+
+def _text(value: Decimal | None) -> str | None:
+    return None if value is None else format(value.normalize(), "f")

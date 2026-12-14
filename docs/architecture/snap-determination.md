@@ -181,7 +181,8 @@ counts, and she is eligible through her SSI. So they aren't denied before that i
 
 When another source says something else than the household, the household gets the chance to settle
 it before the decision (273.2(f)(4)(iv), RICR §1.6.3(A)(1)(b)). A record is contradicted when its
-verification status is `discrepant`. Until #124 nothing but a script can record that.
+verification status is `discrepant`. A worker
+records that with the endpoints in [snap-answers.md](snap-answers.md).
 
 **Neither version counts until it is settled.** Nobody is denied or left out over what the household
 reported, and nobody is approved on it either. The result is `pending_verification`, and
@@ -262,10 +263,11 @@ above and a disqualification. Anything else is verified only if
 
 ### Where each one is recorded
 
-No endpoint records these yet (#124). They go through the evidence services, with a date valid on the
-application date, or the determination won't see them. `api/app/demo.py` is an example: it records
-them for the decisions that `make demo` shows. To verify a fact, `correct` it with a
-verified provenance.
+Workers record them with the endpoints in [snap-answers.md](snap-answers.md), and each open fact of a
+decision says which request settles it. Code goes through the evidence services, with a date valid on
+the application date, or the determination won't see them. `api/app/demo.py` is an example: it records
+them for the decisions that `make demo` shows. To verify a fact, `correct` it with a verified
+provenance.
 
 | Fact | Recorded as |
 |---|---|

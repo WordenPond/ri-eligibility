@@ -7,8 +7,11 @@ the single choke point that audit logging (#19) will instrument.
 """
 
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date
+from typing import Any
 
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -173,27 +176,55 @@ class PersonService:
         issuer: str | None = None,
     ) -> PersonIdentifier:
         canonical = normalize(id_type, raw_value, allow_synthetic=self.allow_synthetic)
-        try:
+        with self._one_owner(id_type):
             row = self.identifiers.record(
                 provenance,
                 valid_from,
                 person_id=person_id,
                 id_type=id_type,
-                value_ciphertext=self.cipher.encrypt(
-                    canonical, identifier_context(person_id, id_type)
-                ),
-                value_blind_index=self.cipher.blind_index(canonical, id_type.value),
-                last4=last4(canonical),
                 issuer=issuer,
+                **self._stored(person_id, id_type, canonical),
             )
+        log.info("identifier_added", person_id=str(person_id))
+        return row
+
+    def correct_identifier(
+        self, row: PersonIdentifier, raw_value: str, provenance: Provenance
+    ) -> PersonIdentifier:
+        """Replace a value that was recorded wrongly, or say what shows that it is right."""
+        canonical = normalize(row.id_type, raw_value, allow_synthetic=self.allow_synthetic)
+        with self._one_owner(row.id_type):
+            return self.identifiers.correct(
+                row.fact_id, provenance, **self._stored(row.person_id, row.id_type, canonical)
+            )
+
+    def is_value(self, row: PersonIdentifier, raw_value: str) -> bool:
+        """Whether ``raw_value`` is what is on record, without decrypting that."""
+        canonical = normalize(row.id_type, raw_value, allow_synthetic=self.allow_synthetic)
+        return self.cipher.blind_index(canonical, row.id_type.value) == row.value_blind_index
+
+    def _stored(
+        self, person_id: uuid.UUID, id_type: IdentifierType, canonical: str
+    ) -> dict[str, Any]:
+        return {
+            "value_ciphertext": self.cipher.encrypt(
+                canonical, identifier_context(person_id, id_type)
+            ),
+            "value_blind_index": self.cipher.blind_index(canonical, id_type.value),
+            "last4": last4(canonical),
+        }
+
+    @staticmethod
+    @contextmanager
+    def _one_owner(id_type: IdentifierType) -> Iterator[None]:
+        try:
+            yield
         except IntegrityError as exc:
             if "ex_person_identifier_value_unique" in str(exc.orig):
                 raise DuplicateIdentifierError(
                     f"{id_type.value} already belongs to another person"
                 ) from exc
             raise
-        log.info("identifier_added", person_id=str(person_id))
-        return row
 
     def find_people_by_identifier(
         self, id_type: IdentifierType, raw_value: str, on: date | None = None

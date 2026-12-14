@@ -8,7 +8,10 @@ from pydantic import BaseModel, ConfigDict
 
 from app.models.determinations import Determination
 from app.rules import Outcome, Program
+from app.rules.programs.snap.eligibility import snap_eligibility
+from app.schemas.snap_answers import RecordAction, RecordKind
 from app.services.determinations import conclusions
+from app.services.snap_open_facts import records_in, settle
 
 
 class DetermineIn(BaseModel):
@@ -21,6 +24,14 @@ class DetermineIn(BaseModel):
     leave_out_unverified: bool = False
 
 
+class AnswerWithOut(BaseModel):
+    """A request that records an answer (#124): docs/architecture/snap-answers.md."""
+
+    request: RecordKind
+    person_id: uuid.UUID | None  # None: it is about the household
+    record_id: uuid.UUID | None  # None: there is no record to correct yet
+
+
 class OpenFactOut(BaseModel):
     """A fact the decision waits for, or was made without. ``fact_id`` is the evidence to verify
     or complete; without one, nothing is on record."""
@@ -28,6 +39,9 @@ class OpenFactOut(BaseModel):
     fact: str
     person: str | None  # the id of the person it is about, when it is about one
     fact_id: uuid.UUID | None
+    answer_with: list[AnswerWithOut] = []  # the requests that record the answer, usual one first
+    record_actions: list[RecordAction] = []  # what can be done with ``fact_id`` as it is
+    not_recordable_yet: bool = False  # #148
 
 
 class DeterminationOut(BaseModel):
@@ -62,8 +76,20 @@ class DeterminationOut(BaseModel):
             draft_parameters=row.draft_parameters,
             outcome=row.outcome,
             reason_codes=row.reason_codes,
-            facts_needed=values.pop("facts_needed", []),
-            facts_to_verify=values.pop("facts_to_verify", []),
+            facts_needed=_where_to_settle(row, values.pop("facts_needed", [])),
+            facts_to_verify=_where_to_settle(row, values.pop("facts_to_verify", [])),
             values=values,
             trace=row.trace,
         )
+
+
+def _where_to_settle(row: Determination, facts: list[dict[str, Any]]) -> list[OpenFactOut]:
+    """The open facts, each with the requests that settle it if they are about SNAP."""
+    if row.rule_id != snap_eligibility.id:
+        return [OpenFactOut(**f) for f in facts]
+    given = row.input_snapshot
+    records = records_in(given)
+    return [
+        OpenFactOut(**f, **vars(settle(**f, applicant=given["applicant"], records=records)))
+        for f in facts
+    ]

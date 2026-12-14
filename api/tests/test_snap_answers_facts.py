@@ -1,0 +1,510 @@
+"""Every fact a SNAP decision can ask for is settled by the requests that the decision names for it
+(#124), or is known not to be recordable yet. Each case brings about the question, follows
+``answer_with`` or ``record_actions``, and decides again."""
+
+from collections.abc import Callable
+from decimal import Decimal
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.models.financial import Frequency, IncomeType
+from app.models.status import DisabilitySource, DisabilityType, FacilityType
+from app.rules.programs.snap.facts import FACTS
+from app.schemas.snap_answers import RecordKind
+from app.services.snap_open_facts import NO_REQUEST, REQUESTS
+from tests.snap_answers_helpers import FILED, PROOF, SAID, Worker
+from tests.test_snap_determinations import PROVED, Body, Mint, registered, reviewed
+from tests.test_snap_determinations import SAID as REPORTED
+
+__all__ = ["registered", "reviewed"]  # the fixtures
+
+pytestmark = pytest.mark.db
+Setup = Callable[[Worker], Any]
+
+
+@pytest.fixture
+def worker(api: TestClient, db_session: Session, mint: Mint, reviewed: None) -> Worker:
+    return Worker(api, db_session, mint)
+
+
+def _income(kind: str, amount: str, frequency: str = "monthly", person: str = "ana") -> Body:
+    return {"person": person, "type": kind, "amount": amount, "frequency": frequency}
+
+
+def _bill(kind: str, amount: str, frequency: str = "monthly") -> Body:
+    return {"type": kind, "amount": amount, "frequency": frequency, "paid_by": "ana"}
+
+
+def family(**changes: Any) -> Setup:
+    """The couple with two children, with everything else on record and verified."""
+    return lambda worker: worker.file(**changes).complete()
+
+
+def alone(born: str | None = None, ana: Body | None = None, **changes: Any) -> Setup:
+    """Ana by herself. At her age the work rules apply, and no child excepts her from them."""
+
+    def setup(worker: Worker) -> None:
+        body = worker.body()
+        (form,) = [p for p in body["people"] if p["ref"] == "ana"]
+        just = {
+            # The State's clock for the time limit began in September, and the first three
+            # months are nobody's last.
+            "application_date": "2026-12-01",
+            "people": [form | ({"birth_date": born} if born else {}) | (ana or {})],
+            "relationships": [],
+            "living_together": [["ana"]],
+            "purchase_and_prepare_together": [["ana"]],
+            "income": [],
+            "expenses": [],
+            "resources": [],
+        }
+        worker.file(**just | changes)
+        worker.answer_everything()
+        for income in worker.records("income"):
+            worker.act(income, "verify")
+
+    return setup
+
+
+def student(setup: Setup, **answers: Any) -> Setup:
+    def enrolled(worker: Worker) -> None:
+        setup(worker)
+        everything = {"enrollment": "half_time", "level": "post_secondary"} | answers
+        said("student-status", "ana", everything, PROOF)(worker)
+
+    return enrolled
+
+
+def doubted(what: str, setup: Setup | None = None, ref: str | None = "ben", **which: Any) -> Setup:
+    """Another source contradicts a record of this kind."""
+
+    def contradict(worker: Worker) -> None:
+        (setup or family())(worker)
+        worker.act(worker.record(what, ref, **which), "contradict")
+
+    return contradict
+
+
+def then(setup: Setup, *more: Setup) -> Setup:
+    def both(worker: Worker) -> None:
+        for step in (setup, *more):
+            step(worker)
+
+    return both
+
+
+def said(request: str, about: str | None, answers: Body, how: Body = SAID) -> Setup:
+    def say(worker: Worker) -> None:
+        current = worker.records(request, about)
+        version = {"version": current[0]["version"]} if current else {}
+        worker.say(request, about, answers, how, **version)
+
+    return say
+
+
+def person(ref: str, **changes: Any) -> Setup:
+    """The family, with something else on the form about one of them."""
+
+    def setup(worker: Worker) -> None:
+        people = [p | (changes if p["ref"] == ref else {}) for p in worker.body()["people"]]
+        worker.file(people=people).complete()
+
+    return setup
+
+
+def lodger(worker: Worker) -> None:
+    """Ben rents a room from Ana and eats with her."""
+    people = [p for p in worker.body()["people"] if p["ref"] in ("ana", "ben")]
+    both = [["ana", "ben"]]
+    worker.file(
+        people=people,
+        relationships=[],
+        living_together=both,
+        purchase_and_prepare_together=both,
+    )
+    worker.answer_everything()
+    worker.say("living-situation", "ben", {"arrangement": "boarder"}, PROOF)
+
+
+def no_address(worker: Worker) -> None:
+    """Ana lives in a home, and nobody has said whether it is her own."""
+    worker.file(expenses=[_bill("rent", "50.00")])
+    worker.numbers()
+    worker.answer("snap_disqualification", {"disqualifications": []})
+    worker.answer("student_status", {"enrollment": "not_enrolled"}, "ana", "ben")
+    worker.answer("snap_household", {"farmworker": False}, "ana")
+    worker.verify()
+    worker.say("living-situation", "ana", {"arrangement": "none", "place": "home"}, PROOF)
+
+
+def form_only(worker: Worker) -> None:
+    worker.file()
+
+
+def applied_for_number(worker: Worker) -> None:
+    worker.file().complete(numbers=("ana", "kim", "leo"))
+    worker.say("ssn", "ben", {"status": "applied"})
+
+
+def finding(worker: Worker) -> None:
+    family()(worker)
+    worker.status.record_disability(
+        worker.ids["ben"], DisabilityType.DISABLED, DisabilitySource.SSA, REPORTED, FILED
+    )
+    worker.session.commit()
+
+
+def hourly(worker: Worker) -> None:
+    """The form takes no hourly pay yet (#128), but another program can have recorded some."""
+    family(income=[])(worker)
+    ana = worker.ids["ana"]
+    rate, how = Decimal("18.00"), Frequency.HOURLY
+    hours = {"hours_per_week": Decimal(25)}
+    worker.money.record_income(ana, IncomeType.WAGES, rate, how, REPORTED, FILED, **hours)
+    worker.session.commit()
+
+
+def stay(worker: Worker, kind: FacilityType = FacilityType.NURSING_FACILITY) -> None:
+    family()(worker)
+    worker.status.admit(worker.ids["ben"], kind, "Synthetic Facility", PROVED, FILED)
+    worker.session.commit()
+
+
+def stay_somewhere(worker: Worker) -> None:
+    """What the facility is like does not show whether its residents can take part."""
+    stay(worker, FacilityType.ASSISTED_LIVING)
+
+
+def half_of_the_savings(worker: Worker) -> None:
+    family(resources=[{"owner": "ana", "type": "savings", "value": "5000.00"}])(worker)
+    savings = worker.record("resources")
+    half = {"person_id": str(worker.ids["ana"]), "share": "0.5", "can_access": True}
+    worker.say("resources", savings["record_id"], {"owners": [half]}, version=savings["version"])
+
+
+HISTORY = {
+    "earlier_statuses": [],
+    "qualified_since": "2015-03-01",
+    "groups": [],
+    "military_connection": False,
+    "lawfully_residing_on_august_22_1996": False,
+}
+BORN_1929 = "1929-05-01"  # 65 or older on August 22, 1996
+RESIDENT = {"citizenship_status": "lawful_permanent_resident"}
+resident = alone(ana=RESIDENT)
+# Little enough that being destitute would bring the benefit sooner.
+little = family(income=[_income("wages", "1000.00")], expenses=[], resources=[])
+no_hours = alone(income=[_income("wages", "900.00")])
+quarterly_bill = [_bill("rent", "900.00"), _bill("water_sewer", "240.00", "quarterly")]
+over = [_income("wages", "4000.00")]
+grant = [*over, _income("tanf", "300.00")]
+elderly = person("ben", birth_date="1951-03-04")
+ssi = family(income=[_income("wages", "1500.00"), _income("ssi", "500.00", person="ben")])
+VERIFY, NOT_YET = "verify", "not yet"
+WORK, SCHOOL, STATUS, PAST = (
+    *("work-status", "student-status"),
+    *("immigration-status", "immigration-history"),
+)
+# For each fact: what raises the question, and the request and the answers that settle it. Or
+# VERIFY, when there is proof of what is on record.
+CASES: list[tuple[str, Setup, str, Body]] = [
+    ("birth_date", doubted("birth-date"), "birth-date", {"birth_date": "1988-02-03"}),
+    ("birth_date", doubted("birth-date"), VERIFY, {}),
+    ("homeless", no_address, "home", {"living_arrangement": "homeless"}),
+    ("living_arrangement", form_only, "home", {"living_arrangement": "homeless"}),
+    (
+        "living_arrangement",
+        form_only,
+        "living-situation",
+        {"arrangement": "none", "place": "exempt_facility"},
+    ),
+    ("living_arrangement", doubted("home"), VERIFY, {}),
+    ("living_arrangement", doubted("stay", stay), VERIFY, {}),
+    ("living_arrangement", doubted("stay", stay), "rule-out", {}),
+    (
+        "living_arrangement",
+        stay_somewhere,
+        "living-situation",
+        {"arrangement": "none", "place": "exempt_facility"},
+    ),
+    (
+        "arrangement",
+        doubted(
+            "living-situation",
+            then(family(), said("living-situation", "ben", {"arrangement": "none"})),
+        ),
+        "living-situation",
+        {"arrangement": "foster"},
+    ),
+    ("pays_reasonable_board", lodger, "living-situation", {"pays_reasonable_board": True}),
+    ("lives_together", doubted("lives-together"), "lives-together", {"together": False}),
+    ("lives_together", doubted("lives-together"), VERIFY, {}),
+    ("eats_together", doubted("eats-together"), "eats-together", {"together": True}),
+    ("eats_together", doubted("eats-together"), VERIFY, {}),
+    ("relationship", doubted("relationships", kind="spouse"), "relationships", {"kind": "none"}),
+    ("relationship", doubted("relationships", kind="spouse"), VERIFY, {}),
+    ("migrant_or_seasonal_farmworker", form_only, "household", {"farmworker": False}),
+    (
+        "destitute_migrant",
+        then(little, said("household", None, {"farmworker": True})),
+        "household",
+        {"destitute": False},
+    ),
+    ("tanf_funded_service", family(income=over), "household", {"tanf_funded_service": False}),
+    (
+        "average_expenses",
+        family(expenses=quarterly_bill),
+        "household",
+        {"average_expenses": True},
+    ),
+    ("receives_tanf", family(income=grant), "ri-works-coverage", {"covered": True}),
+    ("disqualifications", form_only, "disqualifications", {"disqualifications": []}),
+    ("disqualifications", doubted("disqualifications"), VERIFY, {}),
+    ("ssn", form_only, "ssn", {"status": "refused"}),
+    ("ssn", applied_for_number, VERIFY, {}),
+    ("immigration_status", doubted(STATUS), STATUS, {"status": "us_national"}),
+    ("immigration_status", doubted(STATUS), VERIFY, {}),
+    ("work_quarters", resident, STATUS, {"qualifying_quarters": 40}),
+    ("qualified_since", resident, STATUS, {"granted_on": "2015-03-01"}),
+    ("qualified_since", resident, PAST, HISTORY),
+    ("earlier_statuses", resident, PAST, HISTORY),
+    ("earlier_statuses", resident, STATUS, {"prior_status": "refugee"}),
+    ("military_connection", resident, PAST, HISTORY),
+    ("military_connection", resident, STATUS, {"military_connection": True}),
+    ("exempt_groups", resident, PAST, HISTORY),
+    (
+        "lawfully_residing_on_august_22_1996",
+        alone(BORN_1929, ana=RESIDENT),
+        PAST,
+        HISTORY | {"qualified_since": "none", "lawfully_residing_on_august_22_1996": True},
+    ),
+    (
+        "disability_benefit",
+        person("ben", disabled=True),
+        "disability-benefits",
+        {"benefit": "none"},
+    ),
+    ("disability_finding", finding, VERIFY, {}),
+    ("disability_finding", finding, "disability-benefits", {"benefit": "railroad_disability"}),
+    ("disability_finding", finding, "rule-out", {}),
+    (
+        "reported_disabled",
+        doubted(
+            "disability-benefits",
+            then(
+                person("ben", disabled=True),
+                said("disability-benefits", "ben", {"benefit": "none"}),
+            ),
+        ),
+        "disability-benefits",
+        {"benefit": "ssi"},
+    ),
+    (
+        "receives_ssi",
+        doubted("income", ssi, type="ssi"),
+        "income",
+        {"type": "ssi", "amount": "0", "frequency": "monthly"},
+    ),
+    ("receives_ssi", doubted("income", ssi, type="ssi"), VERIFY, {}),
+    ("enrolled_half_time", form_only, SCHOOL, {"enrollment": "not_enrolled"}),
+    (
+        "in_school_half_time",
+        family(income=[*over, _income("wages", "200.00", person="leo")]),
+        SCHOOL,
+        {"enrollment": "full_time", "level": "secondary"},
+    ),
+    (
+        "in_school_or_training_half_time",
+        alone(),
+        SCHOOL,
+        {"enrollment": "half_time", "level": "secondary"},
+    ),
+    ("work_study", student(alone()), SCHOOL, {"work_study": False}),
+    ("on_the_job_training", student(alone()), SCHOOL, {"on_the_job_training": False}),
+    (
+        "training_program_placement",
+        student(alone()),
+        SCHOOL,
+        {"training_program_placement": False},
+    ),
+    ("adequate_child_care", student(family()), SCHOOL, {"adequate_child_care": True}),
+    ("weekly_work_hours", no_hours, WORK, {"weekly_hours": "10"}),
+    (
+        "weekly_work_hours",
+        no_hours,
+        "income",
+        {"type": "wages", "amount": "15.00", "frequency": "hourly", "hours_per_week": "12"},
+    ),
+    *(
+        (fact, alone(), WORK, {answer: value})
+        for fact, answer, value in (
+            ("unfit", "unfit", False),
+            ("pregnant", "pregnant", False),
+            ("indian", "indian", False),
+            ("waived_area", "waived_area", False),
+            ("workfare", "workfare", False),
+            ("unpaid_work_hours", "unpaid_hours", "0"),
+            ("work_program_hours", "program_hours", "0"),
+            ("complying_with_tanf_work", "complying_with_ri_works", False),
+            ("cares_for_incapacitated", "cares_for_incapacitated", False),
+            ("unemployment_compensation", "unemployment_claim", False),
+            ("treatment_program", "other_exemption", False),
+            ("countable_months_used", "countable_months", []),
+            ("worked_80_hours_in_30_days", "worked_80_hours_in_30_days", False),
+            ("lost_regaining_work", "lost_regaining_work", False),
+        )
+    ),
+    (
+        "weekly_earnings",
+        doubted("income", alone(income=[_income("wages", "1500.00")]), "ana"),
+        VERIFY,
+        {},
+    ),
+    (
+        "weekly_earnings",
+        doubted("income", alone(income=[_income("wages", "1500.00")]), "ana"),
+        "income",
+        {"type": "wages", "amount": "1600.00", "frequency": "monthly"},
+    ),
+    ("income", doubted("income", ref="ana"), VERIFY, {}),
+    (
+        "income",
+        doubted("income", ref="ana"),
+        "income",
+        {"type": "wages", "amount": "2900.00", "frequency": "monthly"},
+    ),
+    ("hours_per_week", hourly, VERIFY, {}),
+    (
+        "hours_per_week",
+        hourly,
+        "income",
+        {"type": "wages", "amount": "18.00", "frequency": "hourly", "hours_per_week": "30"},
+    ),
+    (
+        "business_expenses",
+        family(income=[_income("self_employment", "1500.00")]),
+        "income",
+        {"business_expenses": "200.00"},
+    ),
+    ("business_expenses", family(income=[_income("rental", "900.00")]), NOT_YET, {}),
+    (
+        "monthly_amount",
+        family(income=[_income("alimony_received", "900.00", "quarterly")]),
+        "income",
+        {"frequency": "monthly", "amount": "300.00"},
+    ),
+    (
+        "monthly_amount",
+        family(expenses=[_bill("rent", "900.00"), _bill("dependent_care", "80.00", "one_time")]),
+        "expenses",
+        {"frequency": "monthly", "amount": "80.00"},
+    ),
+    ("expense", doubted("expenses", ref="ana", type="rent"), VERIFY, {}),
+    (
+        "expense",
+        doubted("expenses", ref="ana", type="rent"),
+        "expenses",
+        {"type": "rent", "amount": "0", "frequency": "monthly"},
+    ),
+    (
+        "utility_kind",
+        family(expenses=[_bill("other_utility", "40.00")]),
+        "expenses",
+        {"type": "water_sewer"},
+    ),
+    (
+        "heating_or_cooling_billed",
+        family(expenses=[_bill("rent", "900.00"), _bill("electric", "60.00")]),
+        "heating-or-cooling",
+        {"billed": True},
+    ),
+    ("resource", doubted("resources", ref=None), "resources", {"value": "700.00", "owed": "0"}),
+    ("resource_ownership", half_of_the_savings, "resources", {"value": "5000.00", "owed": "0"}),
+    (
+        "resource_use",
+        family(resources=[{"owner": "ana", "type": "other_real_property", "value": "9000.00"}]),
+        NOT_YET,
+        {},
+    ),
+]
+
+
+def with_elderly_member(fact: str) -> Setup:
+    """Ben is 75, and no bill brings the utility allowance."""
+
+    def setup(worker: Worker) -> None:
+        people = [
+            p | ({"birth_date": "1951-03-04"} if p["ref"] == "ben" else {})
+            for p in worker.body()["people"]
+        ]
+        worker.file(people=people, expenses=[_bill("rent", "900.00"), _bill("medical", "90.00")])
+        worker.complete()
+
+    assert fact in FACTS
+    return setup
+
+
+CASES += [
+    (fact, with_elderly_member(fact), request, answers)
+    for fact, request, answers in (
+        ("energy_assistance_received", "energy-assistance", {"received": True}),
+        ("medical_expense_is_for", "expenses", {"for_person_id": "ben"}),
+    )
+]
+
+
+def _open(worker: Worker, shown: Body, fact: str) -> list[Body]:
+    return [f for f in (*shown["facts_needed"], *shown["facts_to_verify"]) if f["fact"] == fact]
+
+
+@pytest.mark.parametrize(
+    ("fact", "setup", "way", "answers"),
+    CASES,
+    ids=[f"{n:02}-{c[0]}-{c[2].replace(' ', '-')}" for n, c in enumerate(CASES)],
+)
+def test_each_fact_is_settled_by_the_request_named_for_it(
+    worker: Worker, fact: str, setup: Setup, way: str, answers: Body
+) -> None:
+    setup(worker)
+    shown = worker.determine()
+    entry, *_ = _open(worker, shown, fact)
+    records = {r["record_id"]: r for r in worker.records()}
+    if way == NOT_YET:
+        assert entry["not_recordable_yet"] is True
+        assert (entry["answer_with"], entry["record_actions"]) == ([], [])
+        return
+    assert entry["not_recordable_yet"] is False
+    if way in (VERIFY, "rule-out"):
+        assert way in entry["record_actions"]
+        worker.act(records[entry["fact_id"]], way)
+    else:
+        (named,) = [a for a in entry["answer_with"] if a["request"] == way]
+        record = records.get(named["record_id"])
+        assert (record is None) or record["kind"] == way
+        more = {"version": record["version"]} if record else {}
+        if way == "relationships" and record:
+            answers = record["answers"] | answers
+        if way == "resources" and record:
+            owners = record["answers"]["owners"]
+            answers = answers | {"owners": [o | {"can_access": True} for o in owners]}
+        if answers.get("for_person_id"):
+            answers = {"for_person_id": str(worker.ids[answers["for_person_id"]])}
+        about = record["record_id"] if way in ("income", "expenses", "resources") else None
+        worker.say(way, about or named["person_id"], answers, PROOF, **more)
+    again = _open(worker, worker.determine(), fact)
+    assert (fact, entry["person"]) not in {(f["fact"], f["person"]) for f in again}
+
+
+def test_every_fact_and_every_request_is_covered() -> None:
+    """A new fact has to be given its requests, and a case here."""
+    assert set(REQUESTS) == set(FACTS)
+    covered = {(fact, way) for fact, _, way, _ in CASES if way not in (VERIFY, "rule-out")}
+    named = {(fact, str(request)) for fact, all_of in REQUESTS.items() for request in all_of}
+    not_yet = {(fact, NOT_YET) for fact, all_of in REQUESTS.items() if not all_of}
+    assert covered == named | not_yet | {("business_expenses", NOT_YET)}  # of a rental
+    assert {request for all_of in REQUESTS.values() for request in all_of} == (
+        set(RecordKind) - NO_REQUEST
+    )
