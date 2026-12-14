@@ -473,8 +473,9 @@ def test_whom_to_call_is_as_it_is_set_up_now(
 
 
 def test_a_bill_that_makes_no_difference_is_named(family: Family) -> None:
-    """Shelter costs are over the cap without it, so nobody has to wait for proof (#144)."""
-    bills = [*family.body()["expenses"], _bill("property_tax", "50.00")]
+    """Child support of $1 makes net income 1,181 instead of 1,182. 30% of either is 355 when it
+    is rounded up, so nobody has to wait for proof (#144)."""
+    bills = [*family.body()["expenses"], _bill("child_support_paid", "1.00")]
     family.file(expenses=bills)
     family.complete("wages", "savings", "rent", "dependent_care", "heating_cooling")
     shown = family.determine()
@@ -484,4 +485,4 @@ def test_a_bill_that_makes_no_difference_is_named(family: Family) -> None:
     assert "facts_without_effect" not in shown["values"]
     first, _ = _section(_notice(family, shown), "proof")
     (named,) = first["items"]
-    assert named.endswith("($50)")
+    assert named.endswith("($1)")
