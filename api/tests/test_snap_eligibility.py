@@ -40,8 +40,9 @@ CONTRADICTED = {"verification": "discrepant"}  # by another source
 Raw = dict[str, Any]
 
 
-def _decide(facts: Raw, applied: date = date(2026, 11, 2)) -> Criterion:
-    dates = EvaluationDates(application_date=applied, benefit_month=applied.replace(day=1))
+def _decide(facts: Raw, applied: date = date(2026, 11, 2), month: date | None = None) -> Criterion:
+    month = month or applied.replace(day=1)
+    dates = EvaluationDates(application_date=applied, benefit_month=month)
     subject = SnapEligibilityFacts.model_validate(facts)
     return Evaluator(PARAMS, dates).evaluate(snap_eligibility, subject)
 
@@ -152,6 +153,46 @@ def test_turning_60_in_the_month_of_application_already_counts(
     born: date, applied: date, age: int
 ) -> None:
     assert snap_age(born, applied, 60) == age
+
+
+# -- a later month of the certification period (#149) ------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("month", "age"),
+    [
+        (date(2026, 11, 1), 17),
+        (date(2027, 2, 1), 17),  # the birthday is on February 2
+        (date(2027, 3, 1), 18),
+    ],
+)
+def test_ages_are_those_of_the_month_that_is_decided(month: date, age: int) -> None:
+    trace = _decide(_case(_person("ana"), _person("leo", birth_date="2009-02-02")), month=month)
+    ages = [i.value for n in trace.walk() for i in n.inputs if i.name == "age[leo]"]
+    assert set(ages) == {age}
+
+
+def test_a_later_month_has_no_first_month_and_no_expedited_service() -> None:
+    """The same household gets the same, for the same certification period."""
+    facts = _couple(**WORKS)
+    first, later = _decide(facts), _decide(facts, month=date(2027, 2, 1))
+    assert first.outcome is P
+    only_at_first = ("initial_month_allotment", "issued_with_next_month", "expedited")
+    for name in only_at_first:
+        assert _value(first, name) is not None
+        assert _value(later, name) is None
+    for name in ("monthly_allotment", "certification_start", "certification_end"):
+        assert _value(later, name) == _value(first, name) is not None
+    assert later.outcome is first.outcome
+
+
+def test_good_cause_for_having_no_number_runs_out() -> None:
+    """The month of application and one more (273.6(d)). After that they have to be asked."""
+    facts = _case(_person("ana"), _person("ben", ssn="good_cause", ssn_record=VERIFIED))
+    december, january = (_decide(facts, month=date(y, m, 1)) for y, m in ((2026, 12), (2027, 1)))
+    assert ("ssn", "ben") not in _needed(december)
+    assert ("ssn", "ben") in _needed(january)
+    assert january.outcome is U
 
 
 def test_every_status_and_living_arrangement_is_placed_or_asked_about() -> None:

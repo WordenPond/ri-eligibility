@@ -266,6 +266,7 @@ export function Result({
             [t('explain.names.gross_income'), dollars(v.gross_income)],
             [t('explain.names.net_income'), dollars(v.net_income)],
             [t('result.about.applied'), date(dates.application_date)],
+            [t('result.about.month'), monthOf(dates.benefit_month, language)],
             [t('result.about.decided'), moment(determination.created_at, language)],
             [t('result.about.number'), determination.determination_id],
           ]}

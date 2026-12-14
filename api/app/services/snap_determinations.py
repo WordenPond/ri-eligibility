@@ -1,8 +1,9 @@
 """Decide a SNAP application from the evidence on record (#113):
 docs/architecture/snap-determination.md.
 
-The evidence read is what was true on the application date, as known now. It goes to
-``snap.eligibility`` as it was recorded. What nobody has answered is ``None``, and so is a column
+The evidence read is what was true on the application date, or on the first day of a later month
+that is decided (#149), as known now. It goes to ``snap.eligibility`` as it was recorded. What
+nobody has answered is ``None``, and so is a column
 that only holds a placeholder because the application does not ask: the rule then reports the
 fact as needed. People are called by their person id, never by a name or by the ``ref`` the
 client chose for them.
@@ -54,7 +55,7 @@ from app.rules.programs.snap.reported import (
 from app.services.determinations import DeterminationService
 from app.services.facts import PersonFactService
 from app.services.snap_applications import EvidenceReader, SnapApplicationService
-from app.services.snap_changes import SnapChanges
+from app.services.snap_changes import NoChangeError, SnapChanges
 
 log = get_logger(__name__)
 
@@ -139,7 +140,11 @@ class SnapDeterminationService:
         self.changes = SnapChanges(session)
 
     def determine(
-        self, application_id: uuid.UUID, *, leave_out_unverified: bool = False
+        self,
+        application_id: uuid.UUID,
+        *,
+        leave_out_unverified: bool = False,
+        month: date | None = None,
     ) -> Determination:
         """Decide the application, record the determination, and make each member who can take
         part eligible for the certification period if it passed. When the application was approved
@@ -147,11 +152,13 @@ class SnapDeterminationService:
         before the household was given the notice of it. A decision made in DEMO MODE makes nobody
         eligible. Callers own the transaction.
         ``leave_out_unverified``: go on without what still has to be verified, now that the
-        household was told that it can be or had its 30 days.
+        household was told that it can be or had its 30 days. ``month``: the first day of a later
+        month of the certification period to decide for, when something changes by then (7 CFR
+        273.12(c); 218-RICR-20-00-1 section 1.13.1(D)). Without it, the month of application.
 
         Raises ``ApplicationNotFoundError``, or ``CannotDecideError`` when the rules or their
-        figures cannot be used yet, a person's record was merged into another, or someone else is
-        deciding the same application."""
+        figures cannot be used yet, a person's record was merged into another, someone else is
+        deciding the same application, or that month can't be decided."""
         # Two at once would both try to replace the same people's eligibility.
         if not self.changes.lock(application_id):
             raise CannotDecideError(
@@ -160,18 +167,19 @@ class SnapDeterminationService:
         application, listed = self.applications.get(application_id)
         people = [p.person_id for p in listed]
 
-        on = application.application_date
-        month = on.replace(day=1)
+        applied = application.application_date
+        month = month or applied.replace(day=1)
+        on = max(applied, month)
         self._check_decidable(people, month)
         known_at = self.session.scalars(select(func.now())).one()
         try:
             row = self.determinations.determine(
                 snap_eligibility,
                 self.facts(
-                    application, people, known_at, leave_out_unverified=leave_out_unverified
+                    application, people, known_at, on, leave_out_unverified=leave_out_unverified
                 ),
                 person_id=application.applicant_person_id,
-                dates=EvaluationDates(application_date=on, benefit_month=month),
+                dates=EvaluationDates(application_date=applied, benefit_month=month),
                 evidence_as_of=known_at,
                 application_id=application.id,
                 other_person_ids=people,
@@ -181,6 +189,10 @@ class SnapDeterminationService:
                 "parameters_not_reviewed",
                 "A person has to review the policy figures before anything can be decided",
             ) from exc
+        try:
+            self.changes.check_month(row)
+        except NoChangeError as exc:
+            raise CannotDecideError(exc.code, str(exc)) from exc
         if row.outcome in (Outcome.PASS, Outcome.FAIL):
             self.changes.decided(row)
         log.info(
@@ -211,11 +223,14 @@ class SnapDeterminationService:
         application: Application,
         people: list[uuid.UUID],
         known_at: datetime,
+        on: date | None = None,
         *,
         leave_out_unverified: bool = False,
     ) -> SnapEligibilityFacts:
-        """What was true of ``people`` on the application date, as known at ``known_at``."""
-        facts = EvidenceReader(application.application_date, known_at, {p: str(p) for p in people})
+        """What was true of ``people`` on ``on`` (the application date by default), as known at
+        ``known_at``."""
+        on = on or application.application_date
+        facts = EvidenceReader(on, known_at, {p: str(p) for p in people})
         graph, applicant = self.applications.graph, application.applicant_person_id
         answers = _Answers(
             facts.of_people(

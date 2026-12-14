@@ -197,7 +197,7 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
 
     Someone without a number can take part once there is proof that they applied for one. With
     good cause for not having applied yet, which has to be shown too, they can take part in the
-    month of application and one more.
+    month of application and one more. For a later month they have to be asked again.
     """
     person = facts.immigration.person
     ctx.input("person", person, SOURCE)
@@ -222,9 +222,15 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
         on_record = ctx.all_of("Not disqualified", *barred.values())
         doubtful = [ctx.until_verified("Not disqualified until it is verified", on_record)]
         barred = {}
+    until = None
+    if facts.ssn is SsnAnswer.GOOD_CAUSE:
+        more = int(ctx.parameter("snap.ssn_good_cause_months").number())
+        applied = ctx.date(RelevantDate.APPLICATION_DATE)
+        until = add_months(applied, 1 + more) - timedelta(days=1)
+    over = until is not None and until < ctx.date(RelevantDate.BENEFIT_MONTH)
     number = ctx.answer(
         "ssn",
-        facts.ssn.value if facts.ssn else None,
+        facts.ssn.value if facts.ssn and not over else None,
         SOURCE,
         facts.evidence,
         helps=facts.ssn in (SsnAnswer.APPLIED, SsnAnswer.GOOD_CAUSE),  # 273.6(b)(2)(ii), (d)
@@ -246,11 +252,8 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
 
     first = next((kind.value for kind, step in steps if step.outcome is Outcome.FAIL), None)
     ctx.derive("ineligibility", lambda: first)
-    if facts.ssn is SsnAnswer.GOOD_CAUSE:
-        more = int(ctx.parameter("snap.ssn_good_cause_months").number())
-        applied = ctx.date(RelevantDate.APPLICATION_DATE)
-        last = add_months(applied, 1 + more) - timedelta(days=1)
-        ctx.derive("takes_part_until", lambda _: last, number)
+    if until and not over:
+        ctx.derive("takes_part_until", lambda _: until, number)
     return ctx.all_of("Can take part in SNAP", *doubtful, *(step for _, step in steps))
 
 
@@ -473,8 +476,8 @@ Categorical = Literal["none", "all_assistance", "tanf_service"]
 
 
 def snap_age(born: date, applied: date, elderly_from: int) -> int:
-    """Age on the application date. Someone who turns 60 before the end of that month already
-    counts as 60 (RICR 1.4.11(A)(1))."""
+    """Age on the application date, or on the first day of a later month that is decided. Someone
+    who turns 60 before the end of that month already counts as 60 (RICR 1.4.11(A)(1))."""
 
     def age_on(day: date) -> int:
         return day.year - born.year - ((day.month, day.day) < (born.month, born.day))
@@ -507,12 +510,14 @@ class _Case:
         self.verified_only, self.ask_first = given.verified_only, given.ask_first
         self.people = {p.id: p for p in facts.people}
         self.applied = ctx.date(RelevantDate.APPLICATION_DATE)
+        on = max(self.applied, ctx.date(RelevantDate.BENEFIT_MONTH))
+        self.later_month = on > self.applied
         elderly_from = ctx.parameter("snap.household.ages").number("elderly_from")
         self.elderly_from = int(elderly_from)
         self.age_on_record = {
             p.id: ctx.derive(
                 f"age[{p.id}]",
-                lambda born: snap_age(born, self.applied, self.elderly_from),
+                lambda born: snap_age(born, on, self.elderly_from),
                 ctx.input(f"birth_date[{p.id}]", p.birth_date, SOURCE),
             )
             for p in facts.people
@@ -533,7 +538,8 @@ class _Case:
 
     def known_ages(self, people: Iterable[Ref]) -> Criterion:
         ages = [self.age_on_record[p] for p in people]
-        return self.ctx.establish("Ages on the application date", *ages)
+        day = "first day of the month" if self.later_month else "application date"
+        return self.ctx.establish(f"Ages on the {day}", *ages)
 
     def incomes(self) -> dict[int, Criterion]:
         """The monthly amount of each income of someone in the household."""
@@ -1087,7 +1093,9 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
         )
 
     def allotment(categorical: Categorical, owned: Decimal | None) -> Criterion:
-        terms = SnapBenefitFacts(financial=budget(categorical, owned), initial_month=True)
+        terms = SnapBenefitFacts(
+            financial=budget(categorical, owned), initial_month=not case.later_month
+        )
         return ctx.apply(snap_allotment, terms)
 
     def benefits(owned: Decimal | None) -> Criterion:
@@ -1143,7 +1151,8 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
         if kind is None or kind.value != "esap":  # it would change the period
             asked = read(ctx, "migrant_or_seasonal_farmworker", farmworker, facts.circumstances)
             steps.append(ctx.establish("Migrant or seasonal farm work", asked))
-    if not verified_only:  # expedited service goes by what was reported
+    # Expedited service goes by what was reported, and is for new applications only.
+    if not verified_only and not case.later_month:
         screening = ctx.apply(snap_expedited_service, terms)
         beside.append(ctx.alongside("Expedited service", screening))
     if not limited:
@@ -1345,6 +1354,10 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
 
     Whether the household is entitled to expedited service is worked out from what it reported,
     and never holds up the decision.
+
+    A household that was approved can be decided again for a later month of its certification
+    period, on the facts and ages of the first day of that month. Expedited service and the amount
+    for the first month are only worked out for the month of application.
     """
     found = _decide(ctx, facts)
     steps, beside, waiting = [found.result], found.beside, found.to_verify
