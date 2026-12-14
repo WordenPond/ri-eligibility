@@ -139,7 +139,7 @@ Query parameters, all optional:
 |---|---|
 | `page` (default 1), `page_size` (default 25, max 100) | Which page, and how many rows. `422` if `page_size` is out of range |
 | `filed_from`, `filed_to` | Bound `application_date`, inclusive. `422 date_range` if `filed_from` is after `filed_to` |
-| `decided` | `true` for applications with a determination recorded, `false` for those without one, omitted for both |
+| `decided` | `true` when the latest determination is `pass` or `fail`, `false` otherwise (no determination, or the latest is `unknown` or `pending_verification` — something is still missing), omitted for both (#172) |
 
 ```json
 {

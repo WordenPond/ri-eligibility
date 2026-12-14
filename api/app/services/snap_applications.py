@@ -16,6 +16,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import and_, func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -29,7 +30,7 @@ from app.models.financial import Expense, Income, ResourceOwnership, ResourceVal
 from app.models.household import INVERSE, ParentalControl, Relationship, RelationshipType
 from app.models.person import NameUse, PersonName, SexAtBirth
 from app.models.status import DisabilitySource, DisabilityType
-from app.rules import Program
+from app.rules import Outcome, Program
 from app.schemas.snap_application import (
     ExpenseItem,
     IncomeItem,
@@ -238,11 +239,20 @@ class SnapApplicationService:
 
     def list_applications(self, how: SnapApplicationListIn) -> ApplicationPage:
         """A page of applications, newest first, for a worker who lost the number. Filters by
-        ``application_date`` and by whether a determination has been recorded for it."""
-        decided = (
-            select(Determination.application_id)
+        ``application_date`` and by whether it is decided: an application is decided when its
+        latest determination is ``pass`` or ``fail``, not merely when any determination exists
+        (``unknown`` and ``pending_verification`` mean something is still missing) (#172)."""
+        # The latest determination per application (Postgres DISTINCT ON), and the applications
+        # whose latest one actually decided it.
+        latest = (
+            select(Determination.application_id, Determination.outcome.label("outcome"))
             .where(Determination.application_id.is_not(None))
-            .distinct()
+            .ext(distinct_on(Determination.application_id))
+            .order_by(Determination.application_id, Determination.created_at.desc())
+            .subquery()
+        )
+        decided = select(latest.c.application_id).where(
+            latest.c.outcome.in_([Outcome.PASS, Outcome.FAIL])
         )
         base = select(Application).where(Application.program == Program.SNAP)
         if how.filed_from is not None:
@@ -261,11 +271,7 @@ class SnapApplicationService:
         ).all()
         applicants = {a.applicant_person_id for a in page}
         decided_ids = set(
-            self.session.scalars(
-                select(Determination.application_id).where(
-                    Determination.application_id.in_([a.id for a in page])
-                )
-            )
+            self.session.scalars(decided.where(latest.c.application_id.in_([a.id for a in page])))
         )
         names = {
             n.person_id: n
