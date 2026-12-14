@@ -1,21 +1,26 @@
 """Give the notice of a stored determination (#114): docs/architecture/snap-notice.md."""
 
+import uuid
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.audit import AuditAction, current_context
 from app.core.config import get_settings
 from app.models.determinations import Determination
+from app.models.notices import DeliveryMethod, NoticeDelivery
 from app.models.person import NameUse, PersonName
 from app.notices import Language, in_force, versions
-from app.notices.snap import KINDS, Contacts, SnapNotice, decided_on
+from app.notices.snap import KINDS, RHODE_ISLAND, Contacts, SnapNotice, decided_on
 from app.params import ParameterError, UnreviewedParameterError
 from app.rules import Outcome
 from app.rules.programs.snap.eligibility import snap_eligibility
 from app.schemas.notice import NoticeOut
+from app.services.audit import audit_rows
 from app.services.determinations import conclusions
 from app.services.parameters import parameter_set
 from app.services.person import PersonService
@@ -36,6 +41,10 @@ class NoNoticeError(Exception):
     def __init__(self, code: str, message: str) -> None:
         self.code = code
         super().__init__(message)
+
+
+class DeliveryError(Exception):
+    """A notice cannot be recorded as given with the date asked for."""
 
 
 @dataclass(frozen=True)
@@ -98,6 +107,53 @@ class NoticeService:
             ) from exc
         return Notice(out, names)
 
+    def record_given(
+        self,
+        row: Determination,
+        language: Language,
+        method: DeliveryMethod,
+        given_on: date | None = None,
+    ) -> NoticeDelivery:
+        """Record that the household was given this notice, in this language, on ``given_on``
+        (today in Rhode Island by default), and how. Rendering it first makes sure there is a
+        notice to give (otherwise ``NoNoticeError``) and pins the wording version that went out,
+        so what was given stays reproducible even after the words change. The whole household is
+        named in the audit log. Append-only: a giving is never changed or undone."""
+        out = self.notice(row, language).out
+        now = self.session.scalar(select(func.now()))
+        assert now is not None  # noqa: S101 (the database clock is never null)
+        today = now.astimezone(RHODE_ISLAND).date()
+        given = given_on or today
+        if given > today:
+            raise DeliveryError("a notice cannot be recorded as given in the future")
+        if given < decided_on(row):
+            raise DeliveryError("a notice cannot be given before the decision was made")
+        record = NoticeDelivery(
+            determination_id=row.id,
+            person_id=row.person_id,
+            other_person_ids=list(row.other_person_ids),
+            language=language.value,
+            wording_version=out.wording_version,
+            kind=out.kind,
+            method=method,
+            given_on=given,
+            created_by=current_context().actor_id,
+        )
+        self.session.add(record)
+        self.session.flush()
+        audit_rows(self.session, AuditAction.CREATE, [record])
+        return record
+
+    def deliveries(self, determination_id: uuid.UUID) -> list[NoticeDelivery]:
+        """Every record of this determination's notice being given, earliest first."""
+        return list(
+            self.session.scalars(
+                select(NoticeDelivery)
+                .where(NoticeDelivery.determination_id == determination_id)
+                .order_by(NoticeDelivery.given_on, NoticeDelivery.created_at)
+            )
+        )
+
     def _changes_benefits(self, row: Determination) -> bool:
         """Whether the application was approved before, for anything else than now. What was
         decided in DEMO MODE was never real, so it doesn't count for a real decision, nor the
@@ -138,4 +194,4 @@ def _full(name: PersonName) -> str:
     return " ".join(part for part in parts if part)
 
 
-__all__ = ["NoNoticeError", "Notice", "NoticeService"]
+__all__ = ["DeliveryError", "NoNoticeError", "Notice", "NoticeService"]

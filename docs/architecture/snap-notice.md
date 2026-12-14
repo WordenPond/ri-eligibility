@@ -134,15 +134,46 @@ Once notices are in use, don't edit a version. Add `v2.yaml` with the date it ta
 | Does an approval have to say that a disqualification is still being checked? | **Nothing.** The whole household reads the notice, and the State has to verify it, not they | 273.2(f)(11)(ii) wants the person to have the chance to contest a match. That takes a notice of its own, which doesn't exist yet |
 | From when do the 90 days to ask for a hearing count? | From the day of the decision, which is the date of the notice | 273.15(g), RICR §1.23(D)(1) |
 
+## Recording that it was given (#130)
+
+A notice is written on demand and nothing is sent, so on its own the record does not show whether a
+household was ever told. That matters: the 90 days to ask for a fair hearing run from the date of
+the notice (273.15(g), RICR §1.23(D)(1)), and a household that says it was never told can only be
+answered from a record. `notice_delivery` keeps one, added to and never changed:
+
+| Field | Holds |
+|---|---|
+| `determination_id` | The decision whose notice was given |
+| `language`, `wording_version`, `kind` | What was given, so it stays reproducible even after the words change |
+| `method` | How: `in_person` (by hand) or `by_mail`. Sending (#44) will add more ways |
+| `given_on` | The day the household was given it (today in Rhode Island by default) |
+| `created_by`, `created_at` | Who recorded it (an actor id, never a name), and when |
+
+`person_id` and `other_person_ids` are copied from the determination so the audit log names the
+whole household. The table is insert-only (`rie_immutable_guard`) and deny-by-default under RLS.
+
+- `POST /v1/determinations/{id}/notice/given` takes `notice:record` (eligibility workers and
+  supervisors). The notice is rendered first, so there must be one to give: the body is
+  `{language, method, given_on?}`, the answers are **409** for the same reasons as reading it and
+  **422** when `given_on` is in the future or before the decision. The create is audited, naming
+  everyone on the application.
+- `GET /v1/determinations/{id}/notice/given` takes `determination:read` and lists the givings,
+  earliest first. The [result page](snap-result-view.md) shows them; the notice page offers
+  **Record as given** and lists them.
+
+What was given stays reproducible because the notice is rendered from the determination, which pins
+the day of the decision and so the wording version in force then. A later correction changes the
+next determination's notice, never this record of what already went out.
+
 ## Not covered yet
 
 - **Other notices:** that an application is still pending or needs proof (273.2(h)(2),
   273.10(g)(1)(iii)), a match in the disqualification records (273.2(f)(11)(ii)), changes and
   adverse action (273.12(c), 273.13; #131), expedited service before verification, the end of a
   certification period (273.14(b)), and the consolidated work notice (273.7(c)(1)).
-- **Sending and keeping them** (#44, #130): mailing, the household's address, its language, and
-  whether it was ever given a notice. The texts mention an Interim Report form and a reminder to
-  apply again. Nothing here sends those.
+- **Sending them** (#44): mailing to the household's address in its language. The texts mention an
+  Interim Report form and a reminder to apply again. Nothing here sends those; a giving is recorded
+  by hand (#130).
 - **A bill that makes no difference:** when a household is decided at once without it, the notice
   doesn't say so (#144).
 - **The USDA nondiscrimination statement** (RICR §1.1.3), and languages other than English and

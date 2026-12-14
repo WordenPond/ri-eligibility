@@ -17,7 +17,13 @@ const CREATED = {
 const reply = (status: number, body: unknown) =>
   Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
 
-export const WORKER = ['person:read', 'person:write', 'determination:create', 'determination:read'];
+export const WORKER = [
+  'person:read',
+  'person:write',
+  'determination:create',
+  'determination:read',
+  'notice:record',
+];
 export const ASSISTER = ['person:read', 'person:write'];
 
 /** All that a page asks before anyone signs in: whether the API runs, and if in DEMO MODE. */

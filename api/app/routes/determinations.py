@@ -16,16 +16,18 @@ from app.notices import Language
 from app.routes.security import authorize
 from app.rules import Outcome
 from app.schemas.determination import DeterminationOut
-from app.schemas.notice import NoticeOut
+from app.schemas.notice import DeliveryOut, NoticeOut, RecordDeliveryIn
 from app.services.audit import default_audit_log
 from app.services.determinations import DeterminationService
-from app.services.notices import NoNoticeError, NoticeService
+from app.services.notices import DeliveryError, NoNoticeError, NoticeService
 
 router = APIRouter(prefix="/v1/determinations", tags=["determinations"])
 
 # What the response shows (column names only), for the audit log.
 DISCLOSED_FIELDS = ("application_id", "dates", "outcome", "reason_codes", "trace", "created_at")
 DISCLOSED_NAME_FIELDS = ("given_name", "middle_name", "family_name", "suffix")  # in a notice
+# A record that a notice was given (no applicant values, only how and when).
+DISCLOSED_DELIVERY_FIELDS = ("language", "wording_version", "kind", "method", "given_on")
 
 
 def _find(session: Session, determination_id: uuid.UUID) -> Determination:
@@ -75,6 +77,57 @@ async def read_notice(
         log.record_disclosure(session, [row], fields=DISCLOSED_FIELDS)
         log.record_disclosure(session, notice.names, fields=DISCLOSED_NAME_FIELDS)
         return notice.out
+
+    return await run_in_threadpool(run)
+
+
+@router.post("/{determination_id}/notice/given", status_code=status.HTTP_201_CREATED)
+async def record_notice_given(
+    determination_id: uuid.UUID,
+    body: RecordDeliveryIn,
+    _: Annotated[Principal, Depends(authorize(Permission.NOTICE_RECORD))],
+    session: Annotated[Session, Depends(get_db)],
+) -> DeliveryOut:
+    """Record that the household was given this SNAP notice, in which language, when and how.
+    409 when there is no such notice to give (same reasons as reading it); 422 when the date is
+    in the future or before the decision."""
+
+    def run() -> DeliveryOut:
+        row = _find(session, determination_id)
+        try:
+            record = NoticeService(session).record_given(
+                row, body.language, body.method, body.given_on
+            )
+        except NoNoticeError as exc:
+            problem = {"type": exc.code, "loc": ["path", "determination_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        except DeliveryError as exc:
+            problem = {"type": "invalid_date", "loc": ["body", "given_on"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=[problem]) from None
+        shown = DeliveryOut.of(record)  # before the commit: unrecorded, nothing is saved
+        default_audit_log().record_disclosure(session, [record], fields=DISCLOSED_DELIVERY_FIELDS)
+        session.commit()
+        return shown
+
+    return await run_in_threadpool(run)
+
+
+@router.get("/{determination_id}/notice/given")
+async def list_notice_given(
+    determination_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_READ))],
+    session: Annotated[Session, Depends(get_db)],
+) -> list[DeliveryOut]:
+    """Every record of this determination's notice being given, earliest first."""
+
+    def run() -> list[DeliveryOut]:
+        _find(session, determination_id)
+        records = NoticeService(session).deliveries(determination_id)
+        if records:
+            default_audit_log().record_disclosure(
+                session, records, fields=DISCLOSED_DELIVERY_FIELDS
+            )
+        return [DeliveryOut.of(r) for r in records]
 
     return await run_in_threadpool(run)
 

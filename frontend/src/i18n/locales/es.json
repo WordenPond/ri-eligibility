@@ -475,6 +475,25 @@
       "parameters_not_reviewed": "No hay aviso, porque nadie había revisado una de las cifras que necesita. Cuando se revise, decida de nuevo.",
       "parameters_missing": "No hay aviso, porque una de las cifras que necesita no estaba registrada. Cuando lo esté, decida de nuevo.",
       "other": "No hay aviso de esta decisión."
+    },
+    "given": {
+      "title": "Entregado al hogar",
+      "none": "Todavía no se registró como entregado.",
+      "loading": "Cargando…",
+      "loadError": "No se pudo cargar el registro de avisos entregados.",
+      "line": "{{method}} — {{date}} ({{language}})",
+      "methodLabel": "Cómo se entregó",
+      "method": {
+        "in_person": "En mano",
+        "by_mail": "Por correo"
+      },
+      "record": "Registrar como entregado",
+      "problem": {
+        "signedOut": "Su sesión terminó. Inicie sesión e inténtelo de nuevo.",
+        "forbidden": "No tiene permiso para registrar esto.",
+        "noNotice": "No hay aviso para registrar como entregado.",
+        "error": "No se pudo registrar. Inténtelo de nuevo."
+      }
     }
   },
   "explain": {
