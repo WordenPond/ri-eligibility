@@ -203,7 +203,7 @@ over = [_income("wages", "4000.00")]
 grant = [*over, _income("tanf", "300.00")]
 elderly = person("ben", birth_date="1951-03-04")
 ssi = family(income=[_income("wages", "1500.00"), _income("ssi", "500.00", person="ben")])
-VERIFY, NOT_YET = "verify", "not yet"
+VERIFY, NOT_YET, GRANT = "verify", "not yet", "ri-works-coverage"
 WORK, SCHOOL, STATUS, PAST = (
     *("work-status", "student-status"),
     *("immigration-status", "immigration-history"),
@@ -508,6 +508,72 @@ def test_every_fact_and_every_request_is_covered() -> None:
     assert {request for all_of in REQUESTS.values() for request in all_of} == (
         set(RecordKind) - NO_REQUEST
     )
+
+
+@pytest.mark.parametrize("covered", [True, False])
+@pytest.mark.parametrize("known_by", ["grant", "coverage", "another source"])
+@pytest.mark.parametrize("same_home", [True, False])
+def test_a_grant_outside_the_household_is_settled_for_the_person_it_may_cover(
+    worker: Worker, same_home: bool, known_by: str, covered: bool
+) -> None:
+    """Ben eats separately or lives elsewhere, and an RI Works grant is on record for him. Ana is
+    over the limits unless it covers her too, so she is asked, and the answer is recorded for
+    her and not for him (7 CFR 273.2(j)(2)(i))."""
+    people = [p for p in worker.body()["people"] if p["ref"] in ("ana", "ben")]
+    apart = [["ana"], ["ben"]]
+    wages = _income("wages", "4000.00")
+    grant = [_income("tanf", "300.00", person="ben")] if known_by == "grant" else []
+    worker.file(
+        people=people,
+        relationships=[],
+        living_together=[["ana", "ben"]] if same_home else apart,
+        purchase_and_prepare_together=apart,
+        income=[wages, *grant],
+        expenses=[],
+        resources=[],
+    )
+    worker.answer_everything()
+    worker.say("household", None, {"tanf_funded_service": False})
+    for ref in ("ana", "ben"):
+        worker.say("living-situation", ref, {"arrangement": "none"}, PROOF)
+        worker.say("student-status", ref, {"enrollment": "not_enrolled"})
+    worker.act(worker.record("income", "ana"), "verify")
+    if known_by != "grant":
+        (his,) = worker.say(GRANT, "ben", {"covered": known_by == "coverage"}, PROOF)
+        if known_by == "another source":
+            worker.act(his, "contradict")
+    before = worker.records(GRANT, "ben")
+
+    ana = str(worker.ids["ana"])
+    shown = worker.determine()
+    assert shown["outcome"] == "unknown"
+    (asked,) = [f for f in shown["facts_needed"] if f["fact"] == "receives_tanf"]
+    assert (asked["person"], asked["fact_id"], asked["record_actions"]) == (ana, None, [])
+    assert asked["answer_with"] == [{"request": GRANT, "person_id": ana, "record_id": None}]
+    (record,) = worker.say(GRANT, ana, {"covered": covered}, PROOF)
+    assert (record["person_id"], worker.records(GRANT, "ben")) == (ana, before)
+    last = worker.determine()
+    assert not _open(worker, last, "receives_tanf")
+    assert last["outcome"] == ("pass" if covered else "fail")
+
+
+def test_a_grant_that_another_source_knows_of_is_settled_on_its_record(worker: Worker) -> None:
+    family(income=over)(worker)
+    worker.say("household", None, {"tanf_funded_service": False})
+    (said_no,) = worker.say(GRANT, "ben", {"covered": False})
+    worker.act(said_no, "contradict")
+    shown = worker.determine()
+    asked = {f["person"]: f for f in _open(worker, shown, "receives_tanf")}
+    ben = asked.pop(str(worker.ids["ben"]))
+    assert ben in shown["facts_to_verify"]
+    assert (ben["fact_id"], ben["record_actions"][0]) == (said_no["record_id"], "verify")
+    assert ben["answer_with"] == [
+        {"request": GRANT, "person_id": ben["person"], "record_id": said_no["record_id"]}
+    ]
+    assert asked.keys() == {str(worker.ids[ref]) for ref in ("ana", "kim", "leo")}
+    worker.act(worker.record(GRANT, "ben"), "verify")  # there is none, so nobody is asked
+    last = worker.determine()
+    assert (last["outcome"], _open(worker, last, "receives_tanf")) == ("fail", [])
 
 
 # -- a report that can't be proved yet, beside proof of something else ------------------------
