@@ -6,6 +6,7 @@ import {
   CITIZENSHIP_STATUSES,
   EXPENSE_TYPES,
   FREQUENCIES,
+  INCOME_FREQUENCIES,
   INCOME_TYPES,
   RELATIONSHIP_KINDS,
   RESOURCE_TYPES,
@@ -264,7 +265,17 @@ export function IncomeStep({ focus }: StepProps) {
             hint={t('intake.income.amountHint')}
             inputMode="decimal"
           />
-          <SelectField {...field(r, 'frequency')} options={choices('frequencies', FREQUENCIES)} />
+          <SelectField
+            {...field(r, 'frequency')}
+            options={choices('frequencies', INCOME_FREQUENCIES)}
+          />
+          {r.frequency === 'hourly' && (
+            <TextField
+              {...field(r, 'hours_per_week')}
+              hint={t('intake.income.hoursHint')}
+              inputMode="decimal"
+            />
+          )}
         </>
       )}
     </RowList>

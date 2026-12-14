@@ -126,14 +126,28 @@ describe('entering a household', () => {
     await userEvent.selectOptions(g.getByLabelText('Type of income'), 'Wages or salary');
     await userEvent.type(g.getByLabelText(/^Amount each time/), '$1,250.50');
     const often = g.getByLabelText('How often is it received?');
-    expect(within(often).queryByRole('option', { name: /hour/i })).not.toBeInTheDocument();
     await userEvent.selectOptions(often, 'Every two weeks');
+    expect(g.queryByLabelText(/hours a week/)).not.toBeInTheDocument();
+    await click('Add income');
+    g = group('Income 2');
+    await userEvent.selectOptions(g.getByLabelText('Who receives it?'), 'Rosa Prueba');
+    await userEvent.selectOptions(g.getByLabelText('Type of income'), 'Wages or salary');
+    await userEvent.selectOptions(g.getByLabelText('How often is it received?'), 'By the hour');
+    await userEvent.type(g.getByLabelText(/^Pay for one hour, before taxes/), '18.50');
+    await click('Next');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Income 2, Paid hours a week: Enter hours in a week, from 0 to 168',
+    );
+    const hours = g.getByLabelText(/^Paid hours a week/);
+    expect(hours).toHaveAccessibleDescription(/add up the last four weeks and divide by four/);
+    await userEvent.type(hours, '22.5');
     await accessible();
     await click('Next');
 
     await step('Step 5 of 7: Expenses');
     await click('Add an expense');
     g = group('Expense 1');
+    expect(g.queryByRole('option', { name: 'By the hour' })).not.toBeInTheDocument();
     await userEvent.selectOptions(g.getByLabelText('Type of expense'), 'Rent');
     await userEvent.type(g.getByLabelText('Amount each time'), '900');
     await userEvent.selectOptions(g.getByLabelText('How often is it paid?'), 'Every month');
@@ -159,6 +173,7 @@ describe('entering a household', () => {
       'Ana Prueba is the parent of Luis Prueba.',
       'Buy and prepare food together: Ana Prueba, Luis Prueba',
       'Ana Prueba: Wages or salary, $1,250.50 (Every two weeks)',
+      'Rosa Prueba: Wages or salary, $18.50 for each hour; paid hours a week: 22.5',
       'Rent, $900 (Every month), paid by Rosa Prueba',
       'Savings account, $1,234,567, owned by Ana Prueba',
     ]) {
@@ -201,7 +216,16 @@ describe('entering a household', () => {
           relationships: [{ kind: 'parent', a: 'p1', b: 'p2' }],
           living_together: [['p1', 'p2', 'p3']],
           purchase_and_prepare_together: [['p1', 'p2'], ['p3']],
-          income: [{ person: 'p1', type: 'wages', amount: '1250.50', frequency: 'biweekly' }],
+          income: [
+            { person: 'p1', type: 'wages', amount: '1250.50', frequency: 'biweekly' },
+            {
+              person: 'p3',
+              type: 'wages',
+              amount: '18.50',
+              frequency: 'hourly',
+              hours_per_week: '22.5',
+            },
+          ],
           expenses: [{ type: 'rent', amount: '900', frequency: 'monthly', paid_by: 'p3' }],
           resources: [{ owner: 'p1', type: 'savings', value: '1234567' }],
         },

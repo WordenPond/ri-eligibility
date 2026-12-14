@@ -5,7 +5,7 @@
  * again without losing anything, and a question that nobody touched is left out of the request.
  * It lives in React state only. A Social Security number is not in it at all (see SsnNumber).
  */
-import { parseMoney, today } from '../intake/draft';
+import { parseHours, parseMoney, today } from '../intake/draft';
 import type { Value } from '../lib/determinations';
 import type { AnswerBody, Answers, AnswerWith, SnapRecord } from '../lib/snapAnswers';
 import {
@@ -74,11 +74,6 @@ const readDate = (id: string, value: string): Reading => {
   const code = dateError(value);
   return code ? wrong(id, code) : answer(value);
 };
-
-/** Hours in a week as the API takes them. */
-export function parseHours(text: string): string | null {
-  return /^\d{1,3}(\.\d{1,2})?$/.test(text) && Number(text) <= 168 ? text : null;
-}
 
 /** "33.33" percent is a share of "0.3333". */
 export function parseShare(text: string): string | null {

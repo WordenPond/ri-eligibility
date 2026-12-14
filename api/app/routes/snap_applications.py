@@ -119,7 +119,7 @@ async def list_applications(
     return await run_in_threadpool(run)
 
 
-@router.get("/{application_id}")
+@router.get("/{application_id}", response_model_exclude_none=True)
 async def read_application(
     application_id: uuid.UUID,
     _: Annotated[Principal, Depends(authorize(Permission.PERSON_READ))],

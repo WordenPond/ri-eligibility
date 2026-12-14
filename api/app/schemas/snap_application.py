@@ -9,9 +9,11 @@ import re
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -31,6 +33,7 @@ from app.rules import Outcome
 MAX_AGE = 130  # as in the SNAP rule inputs: an older birth date is a typing mistake
 MAX_PEOPLE = 50
 MAX_ITEMS = 200  # per list; bounds the work one request can ask for
+MAX_HOURS = 168  # in a week
 
 
 def _iso_date(value: Any) -> Any:
@@ -40,6 +43,12 @@ def _iso_date(value: Any) -> Any:
     ):
         return value
     raise PydanticCustomError("date_format", "Enter a date as YYYY-MM-DD")
+
+
+def _hours(value: str) -> str:
+    if Decimal(value) > MAX_HOURS:
+        raise PydanticCustomError("too_many_hours", "A week has 168 hours")
+    return format(Decimal(value).normalize(), "f")  # as it is compared: 20, not 20.0
 
 
 IsoDate = Annotated[date, BeforeValidator(_iso_date)]
@@ -54,6 +63,12 @@ Name = Annotated[
 # A decimal string, never a JSON number, so no amount passes through binary floating point.
 Amount = Annotated[
     str, StringConstraints(pattern=r"^[0-9]{1,10}(\.[0-9]{1,2})?$"), Field(examples=["520.00"])
+]
+Hours = Annotated[
+    str,
+    StringConstraints(pattern=r"^[0-9]{1,3}(\.[0-9]{1,2})?$"),
+    AfterValidator(_hours),
+    Field(examples=["25"]),
 ]
 
 
@@ -83,8 +98,10 @@ class RelationshipItem(_Model):
 class IncomeItem(_Model):
     person: Ref
     type: IncomeType
-    amount: Amount
+    amount: Amount  # for one hour when the frequency is hourly
     frequency: Frequency
+    # Exactly for hourly pay. Only then is it in a response.
+    hours_per_week: Hours | None = None
 
 
 class ExpenseItem(_Model):
@@ -197,16 +214,17 @@ class SnapApplicationIn(_ReportedFacts):
                     seen.add(ref)
 
     def _hourly_problems(self) -> Iterator[_Problem]:
-        # Hourly pay means nothing without weekly hours, which this version does not ask for.
-        used = {
-            "income": [item.frequency for item in self.income],
-            "expenses": [item.frequency for item in self.expenses],
-        }
-        for field, frequencies in used.items():
-            for i, frequency in enumerate(frequencies):
-                if frequency is Frequency.HOURLY:
-                    message = "Enter the amount for a day, week, month or other period"
-                    yield "hourly_not_supported", (field, i, "frequency"), message
+        # A rate for an hour says nothing without the hours, and the rules never guess them.
+        for i, item in enumerate(self.income):
+            where = ("income", i, "hours_per_week")
+            if item.frequency is Frequency.HOURLY and item.hours_per_week is None:
+                yield "hours_required", where, "Enter how many hours a week are paid"
+            elif item.frequency is not Frequency.HOURLY and item.hours_per_week is not None:
+                yield "hours_not_hourly", where, "Hours go only with pay by the hour"
+        for i, expense in enumerate(self.expenses):
+            if expense.frequency is Frequency.HOURLY:
+                message = "Enter the amount for a day, week, month or other period"
+                yield "hourly_not_supported", ("expenses", i, "frequency"), message
 
     def _groups(self) -> tuple[tuple[str, list[list[str]]], ...]:
         return (

@@ -47,7 +47,8 @@ The request names people by a `ref` the client chooses; the server assigns the p
   the application already recorded (`200`, not `201`); the same key with different content is a
   `409` and records nothing. A unique index enforces it, so two attempts at once can't both be
   recorded. The key says nothing about a person, and neither it nor the body is logged. A request
-  with no key is always recorded as a new application.
+  with no key is always recorded as a new application. An optional field left empty is not part of
+  what is compared, so a later version of the contract doesn't turn a retry into a conflict.
 - **Relationships:** `parent` means a is the natural, adoptive or step parent of b.
   `parental_control` means a, who is not b's parent, has parental control of b. `spouse` has no
   direction. This is the direction of `SnapRelationship` (7 CFR 273.1(b)(1)).
@@ -57,8 +58,13 @@ The request names people by a `ref` the client chooses; the server assigns the p
   JSON numbers.
 - **Allowed values** are the existing enums: `ImmigrationStatus`, `IncomeType`, `ExpenseType`,
   `ResourceType` and `Frequency`.
-- **Hourly amounts are refused.** `hourly` is a `Frequency`, but it says nothing without weekly
-  hours, which this version does not ask for. The evidence tables reject it too.
+- **Hourly pay** is an income with the frequency `hourly`. Its `amount` is the pay for one hour, and
+  `hours_per_week` (a string, 0 to 168, up to 2 decimals) is how many hours a week are paid. The
+  hours are required then and refused otherwise; a response has them only then. The rules convert
+  the pay (RICR §1.6.8(C)(5), `snap.income_conversion`). The hours also say how much someone works.
+- **Hours that change from week to week** are the average of the last four weeks (RICR
+  §1.6.8(C)(3)(b)), unless the person expects something else from now on (7 CFR 273.10(c)(1)(ii)).
+- **An expense by the hour is refused.** The evidence tables reject it too.
 - **Limits:** 50 people and 200 entries per list. These bound the work of one request.
 
 `GET` returns the same fields plus `application_id`, `status` (`submitted`), `submitted_at`, and
@@ -82,7 +88,9 @@ is valid by itself. Their types:
 | `already_in_group`, `empty_group` | A person listed twice in one kind of group; a group of nobody |
 | `date_in_future`, `birth_after_application`, `birth_too_early` | Impossible or mistyped dates |
 | `date_format` | Not `YYYY-MM-DD` |
-| `hourly_not_supported` | See above |
+| `hours_required`, `hours_not_hourly` | Hourly pay without its weekly hours; hours with any other pay |
+| `too_many_hours` | More than 168 hours in a week |
+| `hourly_not_supported` | An expense by the hour |
 
 ## How it is stored
 
