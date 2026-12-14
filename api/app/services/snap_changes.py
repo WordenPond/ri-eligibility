@@ -1,0 +1,262 @@
+"""What a later decision on a SNAP application changes, and from when (#131, #157):
+docs/architecture/snap-changes.md.
+
+**Nothing gets worse without notice.** A decision that lowers or ends the benefits changes nothing
+by itself. It takes effect once the household was given the notice of it, on the day the notice
+names (7 CFR 273.13(a), 273.12(c)(2); 218-RICR-20-00-1 sections 1.13.1(D)(3), 1.14(B)). Any other
+change takes effect the month after the decision (273.12(c)(1); RICR section 1.13.1(D)(2)).
+
+**The certification period never gets shorter.** While a household stays eligible, the period it
+was given may not be cut (7 CFR 273.10(f)(4); RICR sections 1.8(A)(1)(a), 1.24.8(B)(2)). So the end
+of it stands, even if a later decision would have given a shorter one.
+
+All of this follows from the decisions on record and the notices given by the time of each one, so
+the notice of a decision never changes.
+"""
+
+import uuid
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import Select, func, select
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.models.determinations import Determination
+from app.models.notices import NoticeDelivery
+from app.notices.snap import Change, applied_on, decided_on
+from app.params import ParameterSet
+from app.rules import Outcome
+from app.rules.programs.snap.certification import add_months
+from app.services.determinations import DeterminationService, conclusions
+from app.services.parameters import parameter_set
+
+# What an approval tells a household it gets, for whom, and what it has to report.
+AMOUNTS = ("monthly_allotment", "initial_month_allotment")
+TERMS = ("member_roles", "members_until", "certification_start", "reporting")
+
+
+@dataclass(frozen=True)
+class Standing:
+    """A decision that stands, from a day until the next one that does."""
+
+    start: date
+    row: Determination
+    end: date  # the last day of the certification period, as it stands with this decision
+    first: bool = False  # the approval of the application
+
+
+class NoChangeError(Exception):
+    """A decision changes nothing that the household could be told."""
+
+    def __init__(self, code: str, message: str) -> None:
+        self.code = code
+        super().__init__(message)
+
+
+def granted(row: Determination) -> list[Any]:
+    """What a decision gives the household, but for how long. Nothing, if it was denied."""
+    if row.outcome is not Outcome.PASS:
+        return []
+    found = conclusions(row)
+    amounts = [Decimal(found.get(name, 0)) for name in AMOUNTS]
+    return [*amounts, *(found.get(name) for name in TERMS)]
+
+
+def last_day(row: Determination) -> date:
+    """The last day of the certification period of an approval."""
+    return date.fromisoformat(conclusions(row)["certification_end"])
+
+
+def is_worse(new: Determination, old: Determination) -> bool:
+    """Whether ``new`` reduces or ends what ``old`` gives."""
+    if old.outcome is not Outcome.PASS:
+        return False
+    if new.outcome is not Outcome.PASS:
+        return True
+    now, before = (Decimal(conclusions(row)["monthly_allotment"]) for row in (new, old))
+    return now < before
+
+
+def _with(standing: Standing, row: Determination, start: date) -> Standing:
+    """``row`` from ``start`` on, after ``standing``. The period may get longer, never shorter."""
+    approved = row.outcome is Outcome.PASS
+    return Standing(start, row, max(standing.end, last_day(row)) if approved else standing.end)
+
+
+def _same(new: Standing, old: Standing) -> bool:
+    return (granted(new.row), new.end) == (granted(old.row), old.end)
+
+
+def month_after(day: date) -> date:
+    return add_months(day.replace(day=1), 1)
+
+
+class SnapChanges:
+    def __init__(self, session: Session) -> None:
+        self.session = session
+        self.determinations = DeterminationService(session)
+
+    def lock(self, application_id: uuid.UUID) -> bool:
+        """Whether this transaction is now the only one that decides about the application or
+        records its notices. Waiting would not do: recorded time is when a transaction began,
+        which may be before the other's."""
+        key = func.hashtextextended(str(application_id), 0)
+        return bool(self.session.scalar(select(func.pg_try_advisory_xact_lock(key))))
+
+    def notice_days(self, row: Determination, params: ParameterSet | None = None) -> int:
+        """How many days before a reduction the household has to be told, as held and in force
+        when it was decided."""
+        params = params or parameter_set(
+            self.session, as_of=row.params_as_of, allow_drafts=get_settings().demo_mode
+        )
+        return int(params.get("snap.adverse_action.days", decided_on(row)).number("notice"))
+
+    def change(self, row: Determination, params: ParameterSet | None = None) -> Change | None:
+        """What ``row`` changes for a household that was approved before. None when it is the
+        first approval, the same one again, or a denial of what was never approved.
+
+        Raises ``NoChangeError`` when an earlier decision made the same change, or when the
+        certification period is over before this one could take effect."""
+        standing = self._standing(row)
+        if not standing:
+            return None
+        last = standing[-1]
+        worse = is_worse(row, last.row)
+        if _same(_with(last, row, last.start), last):
+            if last.first:
+                return None
+            raise NoChangeError(
+                "same_as_before",
+                "An earlier decision already made this change. The notice of that one tells the "
+                "household.",
+            )
+        if worse:
+            # The month after the one in which the notice period runs out.
+            start = month_after(decided_on(row) + timedelta(days=self.notice_days(row, params)))
+        else:
+            start = self._better_from(standing, row)
+        new = _with(last, row, start)
+        if start > new.end:
+            raise NoChangeError(
+                "period_over",
+                "The certification period ends before this could change anything. The household "
+                "has to apply again.",
+            )
+        if row.outcome is not Outcome.PASS:
+            return Change("termination", last.row, start, new.end, last.end)
+        return Change("reduction" if worse else "change", last.row, start, new.end, last.end)
+
+    def decided(self, row: Determination) -> None:
+        """Let a decision that was just made take effect, unless it takes something away. Then
+        the household has to be told first, and nothing changes until the notice is recorded as
+        given (``NoticeService.record_given``)."""
+        standing = self._standing(row)
+        if not standing:
+            if row.outcome is Outcome.PASS:
+                self.take_effect(row, applied_on(row), last_day(row))
+            return
+        last = standing[-1]
+        if _same(_with(last, row, last.start), last):
+            if last.first:
+                self.take_effect(row, last.start, last.end)
+            return
+        if is_worse(row, last.row):
+            return
+        new = _with(last, row, self._better_from(standing, row))
+        if new.start <= new.end:
+            self.take_effect(row, new.start, new.end)
+
+    def take_effect(self, row: Determination, start: date, end: date) -> None:
+        """Make the members eligible from ``start`` to ``end``, as ``row`` decided, and end from
+        then on what an earlier decision on the application gave anyone. Nothing in DEMO MODE."""
+        if row.demo:
+            return
+        found = conclusions(row)
+        roles = found.get("member_roles", {}) if row.outcome is Outcome.PASS else {}
+        for person in dict.fromkeys((row.person_id, *row.other_person_ids)):
+            self.determinations.end(row, start, person_id=person)
+            if roles.get(str(person)) != "member":
+                continue
+            until = date.fromisoformat(found["members_until"].get(str(person), end.isoformat()))
+            if start <= min(until, end):
+                self.determinations.grant(
+                    row, start, min(until, end) + timedelta(days=1), person_id=person
+                )
+
+    def is_latest(self, row: Determination) -> bool:
+        """Whether no decision on the application was made after ``row``."""
+        later = self._decisions(row).where(Determination.params_as_of > row.params_as_of)
+        return self.session.scalars(later.limit(1)).first() is None
+
+    def _decisions(self, row: Determination) -> Select[Determination]:
+        """The decisions on the same application, oldest first. What was decided in DEMO MODE was
+        never real, so it doesn't count for a real decision, nor the other way around."""
+        return (
+            select(Determination)
+            .where(
+                Determination.application_id == row.application_id,
+                Determination.rule_id == row.rule_id,
+                Determination.outcome.in_((Outcome.PASS, Outcome.FAIL)),
+                (func.cardinality(Determination.draft_parameters) > 0).is_(row.demo),
+            )
+            .order_by(Determination.params_as_of)
+        )
+
+    def _standing(self, row: Determination) -> list[Standing]:
+        """The decisions that stood when ``row`` was made, by the day each takes effect. Empty if
+        the application had not been approved."""
+        earlier = self.session.scalars(
+            self._decisions(row).where(Determination.params_as_of < row.params_as_of)
+        ).all()
+        told = self._told(row)
+        standing: list[Standing] = []
+        for past in earlier:
+            if not standing:
+                if past.outcome is Outcome.PASS:
+                    standing = [Standing(applied_on(past), past, last_day(past), first=True)]
+                continue
+            last = standing[-1]
+            if _same(_with(last, past, last.start), last):
+                continue
+            if is_worse(past, last.row):
+                if past.id not in told:
+                    continue  # the household was not told, so it changed nothing
+                new = _with(last, past, told[past.id])
+            else:
+                new = _with(last, past, self._better_from(standing, past))
+                if new.start > new.end:
+                    continue
+            standing = [s for s in standing if s.start < new.start] + [new]
+        return standing
+
+    def _told(self, row: Determination) -> dict[uuid.UUID, date]:
+        """From when each change that the household had been told about by the time of ``row``
+        takes effect."""
+        given = self.session.execute(
+            select(NoticeDelivery.determination_id, NoticeDelivery.effective_on)
+            .join(Determination, Determination.id == NoticeDelivery.determination_id)
+            .where(
+                Determination.application_id == row.application_id,
+                NoticeDelivery.effective_on.is_not(None),
+                NoticeDelivery.created_at < row.created_at,
+            )
+        )
+        return {determination: day for determination, day in given if day is not None}
+
+    def _better_from(self, standing: list[Standing], row: Determination) -> date:
+        """The first month after the decision from which ``row`` takes nothing away. While a
+        reduction that the household was told about has not started, it still gets more than
+        that, and a decision in between must not end it early."""
+        soonest = month_after(decided_on(row))
+        starts = [soonest, *(s.start for s in standing if s.start > soonest)]
+        return next(
+            start
+            for start in starts
+            if not is_worse(row, [s.row for s in standing if s.start <= start][-1])
+        )
+
+
+__all__ = ["NoChangeError", "SnapChanges", "granted", "is_worse", "last_day", "month_after"]

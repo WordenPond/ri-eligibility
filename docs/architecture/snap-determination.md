@@ -29,7 +29,7 @@ Nor are all the special cases of income, expenses and resources covered. See
 |---|---|---|
 | `POST /v1/snap/applications/{application_id}/determine` | `determination:create` | `201` and the determination |
 | `GET /v1/determinations/{determination_id}` | `determination:read` | The same, as recorded |
-| `GET /v1/determinations/{determination_id}/notice` | `determination:read` | The approval or denial notice: [snap-notice.md](snap-notice.md) |
+| `GET /v1/determinations/{determination_id}/notice` | `determination:read` | The notice to the household: [snap-notice.md](snap-notice.md) |
 
 Only eligibility workers and supervisors hold these permissions. An unknown id is a 404.
 
@@ -396,8 +396,8 @@ confirm each one ([instructions](../review/README.md)).
 
 ## Limits
 
-- **After a pass:** a later determination that fails, or in which a member can no longer take part,
-  does not end eligibility granted before. That needs a notice of adverse action (273.13).
+- **After a pass:** a later determination that gives less or nothing changes eligibility only once its
+  notice is recorded as given (273.13): [snap-changes.md](snap-changes.md).
 - **Expedited service** is only screened. Benefits before verification (273.2(i)(4)) aren't
   implemented, so an expedited household still waits for `facts_to_verify`, contradicted or not (#154).
 - **Resources that depend on their use** (other property, trusts, annuities, an extra vehicle) can't

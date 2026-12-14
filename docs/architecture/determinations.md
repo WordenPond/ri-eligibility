@@ -43,7 +43,7 @@ that it derived from no single input, such as an allotment.
 `GET /v1/determinations/{id}` needs `determination:read` (eligibility workers and supervisors). It
 returns the outcome, reason codes, conclusions, the facts still open and the whole trace, and
 records the disclosure. [snap-determination.md](snap-determination.md) describes the response.
-The decision on a SNAP application also has an approval or denial
+The decision on a SNAP application also has a
 [notice](snap-notice.md), `GET /v1/determinations/{id}/notice`.
 
 Determinations whose inputs include federal tax information are refused for now. The table is
@@ -71,6 +71,12 @@ and records the disclosure of the outcome.
 `service.grant(determination, start, end=None, eligibility_group=None, person_id=None)` records a
 period of eligibility from a determination that passed, for the person who applied or anyone in
 `other_person_ids`. It refuses a demo.
+
+`service.end(determination, start, person_id=...)` records that a later decision on the same
+application ends a person's eligibility from `start` on. It leaves other applications' segments
+alone and refuses a demo. The caller makes sure that the household was told first
+([snap-changes.md](snap-changes.md)). A segment cut short by either one names the decision that did it
+in `ended_by_determination_id`.
 
 - **Bitemporal:** a later grant closes, in recorded time, every current segment it overlaps.
   The parts of those segments outside the new period are recorded again unchanged, linked to

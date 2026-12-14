@@ -229,32 +229,14 @@ class DeterminationService:
         if person_id not in (determination.person_id, *determination.other_person_ids):
             raise DeterminationError("the determination is not about this person")
         period = Range(start, end, bounds="[)")
-        overlapping = list(
-            self.session.scalars(
-                select(EligibilitySegment).where(
-                    EligibilitySegment.person_id == person_id,
-                    EligibilitySegment.program == determination.program,
-                    func.upper_inf(EligibilitySegment.recorded_period),
-                    EligibilitySegment.period.overlaps(period),
-                )
-            )
-        )
-        if overlapping:
-            self.session.execute(
-                update(EligibilitySegment)
-                .where(EligibilitySegment.id.in_([s.id for s in overlapping]))
-                .values(
-                    recorded_period=func.tstzrange(
-                        func.lower(EligibilitySegment.recorded_period), func.now(), literal("[)")
-                    )
-                )
-            )
+        overlapping = self._current(person_id, determination.program, period)
+        self._close(overlapping)
         created: list[EligibilitySegment] = []
         for old in overlapping:
             lower: date = old.period.lower  # type: ignore[assignment]
             upper: date | None = old.period.upper
             if lower < start:
-                created.append(self._segment(old, lower, start))
+                created.append(self._segment(old, lower, start, ended_by=determination.id))
             if end is not None and (upper is None or upper > end):
                 created.append(self._segment(old, end, upper))
         segment = EligibilitySegment(
@@ -269,15 +251,83 @@ class DeterminationService:
         audit_rows(self.session, AuditAction.CREATE, [*created, segment])
         return segment
 
+    def end(self, determination: Determination, start: date, *, person_id: uuid.UUID) -> None:
+        """Record that ``person_id`` is not eligible from ``start`` on, because of
+        ``determination``, a later decision on the same application. What an earlier decision on
+        it granted is cut short there. Eligibility from another application is left alone.
+
+        Callers make sure that benefits may end on that day: a household has to be told before
+        they are reduced or ended."""
+        if determination.outcome not in (Outcome.PASS, Outcome.FAIL):
+            raise DeterminationError("only a decision can end eligibility")
+        if determination.demo:
+            raise DeterminationError("a determination made in DEMO MODE ends no eligibility")
+        if determination.application_id is None:
+            raise DeterminationError("the determination is not about an application")
+        if person_id not in (determination.person_id, *determination.other_person_ids):
+            raise DeterminationError("the determination is not about this person")
+        ending = [
+            s
+            for s in self._current(
+                person_id, determination.program, Range(start, None, bounds="[)")
+            )
+            if self.get(s.determination_id).application_id == determination.application_id
+        ]
+        self._close(ending)
+        kept = [
+            self._segment(old, old.period.lower, start, ended_by=determination.id)
+            for old in ending
+            if old.period.lower is not None and old.period.lower < start
+        ]
+        self.session.add_all(kept)
+        self.session.flush()
+        if kept:
+            audit_rows(self.session, AuditAction.CREATE, kept)
+
+    def _current(
+        self, person_id: uuid.UUID, program: Program, period: Range[date]
+    ) -> list[EligibilitySegment]:
+        """The person's segments on record now that overlap ``period``."""
+        return list(
+            self.session.scalars(
+                select(EligibilitySegment).where(
+                    EligibilitySegment.person_id == person_id,
+                    EligibilitySegment.program == program,
+                    func.upper_inf(EligibilitySegment.recorded_period),
+                    EligibilitySegment.period.overlaps(period),
+                )
+            )
+        )
+
+    def _close(self, segments: list[EligibilitySegment]) -> None:
+        """They are no longer what is on record, as of now."""
+        if segments:
+            self.session.execute(
+                update(EligibilitySegment)
+                .where(EligibilitySegment.id.in_([s.id for s in segments]))
+                .values(
+                    recorded_period=func.tstzrange(
+                        func.lower(EligibilitySegment.recorded_period), func.now(), literal("[)")
+                    )
+                )
+            )
+
     def _segment(
-        self, old: EligibilitySegment, start: date, end: date | None
+        self,
+        old: EligibilitySegment,
+        start: date,
+        end: date | None,
+        *,
+        ended_by: uuid.UUID | None = None,
     ) -> EligibilitySegment:
+        """Part of a segment, recorded again. ``ended_by``: the decision that cut it short."""
         return EligibilitySegment(
             person_id=old.person_id,
             program=old.program,
             eligibility_group=old.eligibility_group,
             period=Range(start, end, bounds="[)"),
             determination_id=old.determination_id,
+            ended_by_determination_id=ended_by or old.ended_by_determination_id,
         )
 
     def segments(

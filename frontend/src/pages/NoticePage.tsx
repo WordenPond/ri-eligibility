@@ -73,6 +73,17 @@ function NoticeText({ notice }: { notice: Notice }) {
   );
 }
 
+/** Why a notice could not be recorded as given: the key of the words that say so. */
+function problemOf(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'error';
+  if (error.status === 401) return 'signedOut';
+  if (error.status === 403) return 'forbidden';
+  if (error.status === 422) return 'tooLate';
+  if (error.status !== 409) return 'error';
+  const type = error.issues[0]?.type;
+  return type === 'decided_again' || type === 'already_being_decided' ? type : 'noNotice';
+}
+
 /** Records that the notice on screen was given, in the language being read, and how. */
 function RecordGiven({
   id,
@@ -96,16 +107,7 @@ function RecordGiven({
       await recordNoticeGiven(id, { language, method }, user?.access_token as string);
       onRecorded();
     } catch (error) {
-      const status = error instanceof ApiError ? error.status : 0;
-      setProblem(
-        status === 401
-          ? 'signedOut'
-          : status === 403
-            ? 'forbidden'
-            : status === 409
-              ? 'noNotice'
-              : 'error',
-      );
+      setProblem(problemOf(error));
     } finally {
       setSaving(false);
     }
@@ -176,6 +178,14 @@ function ReadNotice({ id, canRecord }: { id: string; canRecord: boolean }) {
         {(loaded) => (
           <>
             <NoticeText notice={loaded} />
+            {(loaded.kind === 'reduction' || loaded.kind === 'termination') &&
+              deliveries.data?.length === 0 && (
+                <p className="mt-4 border-l-8 border-amber-700 bg-amber-50 p-4">
+                  {t(`notice.waits.${loaded.kind}`, {
+                    date: longDate(loaded.effective_on as string, i18n.language),
+                  })}
+                </p>
+              )}
             {canRecord && (
               <RecordGiven
                 id={id}
