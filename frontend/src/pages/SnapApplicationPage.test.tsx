@@ -184,6 +184,7 @@ describe('entering a household', () => {
           'Content-Type': 'application/json',
         },
         body: {
+          submission_key: expect.any(String),
           application_date: '2026-11-03',
           applicant: 'p1',
           people: [
@@ -394,7 +395,8 @@ describe('errors', () => {
     [401, 'Your sign-in expired, so the application was not recorded.'],
     [403, 'Your account is not allowed to submit this application.'],
     [404, 'The application was not recorded'],
-    [503, 'We could not confirm that the application was recorded.'],
+    [409, 'This application was already recorded.'],
+    [503, 'We could not reach the server.'],
   ])('explains a %i and keeps the answers', async (status, message) => {
     stubApi({ post: () => respond(status, { detail: 'x' }) });
     renderForm();
@@ -404,12 +406,19 @@ describe('errors', () => {
     expect(screen.getByRole('main')).toHaveTextContent('Applicant: Ana Prueba');
   });
 
-  it('does not claim that nothing was recorded when the connection fails', async () => {
-    stubApi({ post: () => Promise.reject(new TypeError('network down')) });
+  it('says a retry is safe when the connection fails, and resends the same key', async () => {
+    const { posts } = stubApi({ post: () => Promise.reject(new TypeError('network down')) });
     renderForm();
     await fillToReview();
     await click('Submit application');
-    expect(await screen.findByRole('alert')).toHaveTextContent('could record it twice');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Submitting again is safe: it will not record the application twice.',
+    );
+    await click('Submit application'); // "Try again"
+    const keys = posts().map((p) => p.body.submission_key);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toEqual(keys[1]); // the same draft key on every attempt
+    expect(keys[0]).toEqual(expect.any(String));
   });
 
   it('submits once, however often the button is pressed, and stays put while it waits', async () => {

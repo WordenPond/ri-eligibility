@@ -34,8 +34,10 @@ Code: `frontend/src/intake/` (draft, checks, steps), `frontend/src/lib/snapAppli
 - The form checks for missing or malformed answers. Eligibility rules stay in the API.
 - A 422 is tied to its field through the error's `loc`; `ApiError` keeps `loc` and `msg` and drops
   the submitted value that FastAPI echoes.
-- After a lost connection or a 5xx the form says it doesn't know whether the application was
-  recorded, because the API has no idempotency key and a second attempt could record it twice.
+- The form makes a random `submission_key` once per draft and resends it on every attempt. After a
+  lost connection or a 5xx it offers a plain retry: the same key with the same answers returns the
+  application already recorded, so a retry cannot record it twice (#127). The same key reused for
+  different answers is a 409, and the form says the application was already recorded.
 
 ## What contract v1 cannot record
 

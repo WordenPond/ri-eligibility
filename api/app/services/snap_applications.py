@@ -6,6 +6,8 @@ or rolled back together, so every fact shares one recorded time, the application
 exactly what was reported, even after later corrections.
 """
 
+import hashlib
+import json
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -14,6 +16,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import and_, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.audit import AuditAction, current_context
@@ -61,6 +64,17 @@ class ApplicationNotFoundError(LookupError):
     pass
 
 
+class SubmissionConflictError(Exception):
+    """The same submission key was reused for different content, so nothing was recorded (#127)."""
+
+
+def _content_hash(body: SnapApplicationIn) -> str:
+    """A hash of everything reported, so a repeat of the same key can be told from the key reused
+    for other content. The key itself is not part of it."""
+    payload = body.model_dump(mode="json", exclude={"submission_key"})
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
 @dataclass(frozen=True)
 class RecordedApplication:
     out: SnapApplicationOut
@@ -89,7 +103,43 @@ class SnapApplicationService:
 
     # -- writing ------------------------------------------------------------------------
 
-    def submit(self, body: SnapApplicationIn) -> tuple[Application, list[ApplicationPerson]]:
+    def submit(self, body: SnapApplicationIn) -> tuple[Application, list[ApplicationPerson], bool]:
+        """Record the application, or, when the same ``submission_key`` was already recorded,
+        return that one unchanged (#127). The third value is ``True`` when nothing new was written
+        (a retry). Raises :class:`SubmissionConflictError` when the key was reused for different
+        content."""
+        key, digest = body.submission_key, _content_hash(body)
+        if key is not None and (existing := self._by_submission_key(key)) is not None:
+            return self._already_recorded(existing, digest)
+        try:
+            return self._record(body, key, digest)
+        except IntegrityError:
+            # A concurrent attempt with the same key won the unique index. Nothing of this one is
+            # kept; return the one that was recorded (or report a true content conflict).
+            self.session.rollback()
+            existing = self._by_submission_key(key) if key is not None else None
+            if existing is None:
+                raise
+            return self._already_recorded(existing, digest)
+
+    def _by_submission_key(self, key: uuid.UUID) -> Application | None:
+        return self.session.scalar(
+            select(Application).where(
+                Application.submission_key == key, Application.program == Program.SNAP
+            )
+        )
+
+    def _already_recorded(
+        self, existing: Application, digest: str
+    ) -> tuple[Application, list[ApplicationPerson], bool]:
+        if existing.content_hash != digest:
+            raise SubmissionConflictError(str(existing.id))
+        _, listed = self.get(existing.id)
+        return existing, listed, True
+
+    def _record(
+        self, body: SnapApplicationIn, key: uuid.UUID | None, digest: str
+    ) -> tuple[Application, list[ApplicationPerson], bool]:
         on = body.application_date
         reported = Provenance(source=EvidenceSource.SELF_ATTESTED, reported_on=on)
         ids: dict[str, uuid.UUID] = {}
@@ -117,6 +167,8 @@ class SnapApplicationService:
             applicant_person_id=ids[body.applicant],
             status=ApplicationStatus.SUBMITTED,
             created_by=current_context().actor_id,
+            submission_key=key,
+            content_hash=digest if key is not None else None,
         )
         self.session.add(application)
         self.session.flush()
@@ -130,7 +182,7 @@ class SnapApplicationService:
         self.session.flush()
         audit_rows(self.session, AuditAction.CREATE, [application, *listed])
         log.info("application_recorded", application_id=str(application.id))
-        return application, listed
+        return application, listed, False
 
     def _record_household(
         self, body: SnapApplicationIn, ids: dict[str, uuid.UUID], reported: Provenance

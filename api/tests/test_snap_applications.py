@@ -578,6 +578,9 @@ def test_an_application_cannot_be_changed(
 
 
 def test_every_field_is_required(api: TestClient, body: Body) -> None:
-    """An empty list is an answer; a missing one is not."""
+    """An empty list is an answer; a missing one is not. The only field a client may leave out is
+    the optional ``submission_key`` (#127)."""
     schema = api.get("/openapi.json").json()["components"]["schemas"]["SnapApplicationIn"]
-    assert set(schema["properties"]) == set(schema["required"]) == set(body)
+    optional = {"submission_key"}
+    assert set(schema["required"]) == set(body)
+    assert set(schema["properties"]) == set(body) | optional

@@ -27,6 +27,12 @@ class Application(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     """``created_at`` is the recorded time of every fact reported on the application."""
 
     __tablename__ = "application"
+    __table_args__ = (
+        # A retried submission carries the same key; the unique index lets the database, not the
+        # application, keep two attempts from both being recorded (#127). Many rows may have no
+        # key (NULLs are distinct in a unique index).
+        UniqueConstraint("submission_key", name="uq_application_submission_key"),
+    )
 
     program: Mapped[Program] = mapped_column(str_enum(Program, 30))
     application_date: Mapped[date] = mapped_column(Date)
@@ -35,6 +41,10 @@ class Application(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     )
     status: Mapped[ApplicationStatus] = mapped_column(str_enum(ApplicationStatus))
     created_by: Mapped[str] = mapped_column(String(200))  # actor id, never a name
+    # The client's random key for one draft, and a hash of what it submitted. The key says nothing
+    # about anyone; neither it nor the body is ever logged.
+    submission_key: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    content_hash: Mapped[str | None] = mapped_column(String(64))
 
 
 class ApplicationPerson(UUIDPrimaryKeyMixin, Base):
