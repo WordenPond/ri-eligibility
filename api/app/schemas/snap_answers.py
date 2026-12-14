@@ -429,6 +429,50 @@ class RecordsOut(_Model):
     records: list[RecordOut]
 
 
+class ProvedOut(_Model):
+    """An answer that is proved on a record that is not verified as a whole."""
+
+    answer: str
+    source: EvidenceSource
+    seen_on: date | None
+
+
+class VersionOut(_Model):
+    """A record as it was on file from ``recorded_at`` until ``superseded_at``."""
+
+    version: uuid.UUID
+    answers: dict[str, Any]
+    source: EvidenceSource
+    reported_on: date | None
+    verification: VerificationStatus
+    without_proof: list[str]
+    proved: list[ProvedOut]
+    contradicted_by: EvidenceSource | None
+    contradicted_on: date | None
+    valid_from: date
+    valid_to: date | None
+    recorded_at: datetime
+    recorded_by: str | None  # an actor id, never a name
+    superseded_at: datetime | None  # None: it is what is on record now
+    # The last version of a record that turned out not to be so. ``source`` and ``reported_on``
+    # are those of what shows that, and it was never believed itself.
+    ruled_out: bool
+
+
+class RecordHistoryOut(_Model):
+    record_id: uuid.UUID
+    # The same for records that follow each other, because something changed on a date.
+    series_id: uuid.UUID
+    kind: RecordKind
+    person_id: uuid.UUID | None
+    on_record: bool  # False: ruled out or taken back
+    versions: list[VersionOut]  # oldest first
+
+
+class HistoryOut(_Model):
+    records: list[RecordHistoryOut]
+
+
 class OnRecordOut(RecordsOut):
     """Everything on record, and the latest decision that was made from it, if any."""
 

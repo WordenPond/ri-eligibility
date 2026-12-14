@@ -70,6 +70,7 @@ properties (for example, no people's data for policy admins and auditors).
 | `GET /v1/snap/applications/{id}` | person:read (every row shown is audited) |
 | `POST /v1/snap/applications/{id}/determine` | determination:create (see [snap-determination.md](snap-determination.md)) |
 | `GET /v1/snap/applications/{id}/records`, and every `POST` that records answers or proof | evidence:record (see [snap-answers.md](snap-answers.md)) |
+| `GET /v1/snap/applications/{id}/history` | determination:read (every version shown is audited; see [snap-answers.md](snap-answers.md#the-history-of-a-record)) |
 | `GET /v1/determinations/{id}` | determination:read (audited for everyone it has facts about) |
 | `GET /v1/determinations/{id}/notice` | determination:read (see [snap-notice.md](snap-notice.md)) |
 | `POST /v1/determinations/{id}/notice/given` | notice:record (can reduce or end benefits: [snap-changes.md](snap-changes.md)) |

@@ -10,6 +10,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
+from app.core.audit import AuditAction
 from app.core.config import get_settings
 from app.db import roles
 from app.db.privileges import (
@@ -22,6 +23,7 @@ from app.db.privileges import (
     revoke_ddl,
 )
 from app.db.session import get_owner_engine
+from app.services.audit import default_audit_log
 from tests.db_helpers import owner_url
 
 pytestmark = pytest.mark.db
@@ -148,6 +150,29 @@ def test_partition_function_is_definer_rights_and_not_public(db_session: Session
         )
     )
     assert public_grants == 0
+
+
+def test_the_writers_function_is_definer_rights_and_gives_nothing_without_a_context(
+    db_session: Session,
+) -> None:
+    """It reads past row-level security, so it has to check the context itself (#156)."""
+    secdef, config, public = db_session.execute(
+        text(
+            "SELECT prosecdef, proconfig, "
+            "(SELECT count(*) FROM aclexplode(proacl) a WHERE a.grantee = 0) "
+            "FROM pg_proc WHERE proname = 'rie_audit_writers'"
+        )
+    ).one()
+    assert (secdef, config, public) == (True, ["search_path=public, pg_temp"], 0)
+    row = uuid.uuid4()
+    default_audit_log().record(AuditAction.CREATE, "income", [row])
+    default_audit_log().record(AuditAction.READ, "income", [other := uuid.uuid4()])
+    asked = text("SELECT row_id, actor_id FROM rie_audit_writers(:ids)")
+    ids = {"ids": [row, other]}
+    assert db_session.execute(asked, ids).all() == [(row, "test-suite")]
+    db_session.execute(text("SELECT set_config('rie.actor', '', true)"))
+    assert db_session.execute(asked, ids).all() == []
+    db_session.rollback()
 
 
 def test_grant_ddl_is_exact() -> None:
