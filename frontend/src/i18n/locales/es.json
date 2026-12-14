@@ -366,9 +366,40 @@
     "submitting": "Decidiendo…",
     "open": {
       "title": "Abrir una solicitud de SNAP",
+      "signedOut": "Inicie sesión para buscar una solicitud de SNAP. Esta página es para el personal de elegibilidad y los asistentes.",
+      "noPermission": "Su cuenta no puede leer solicitudes.",
       "hint": "El número que apareció después de enviar la solicitud.",
       "wrong": "Ingrese el número completo: 32 letras y dígitos en cinco grupos, con guiones entre ellos.",
       "submit": "Abrir"
+    },
+    "list": {
+      "title": "Solicitudes",
+      "hint": "Busque una solicitud que no puede abrir por su número.",
+      "filter": {
+        "title": "Filtrar",
+        "from": "Presentada desde",
+        "to": "Presentada hasta",
+        "decided": "Decidida",
+        "decidedAny": "Cualquiera",
+        "decidedYes": "Sí",
+        "decidedNo": "Todavía no"
+      },
+      "applicant": "Solicitante",
+      "status": "Decidida",
+      "decided": "Sí",
+      "notDecided": "Todavía no",
+      "none": "No hay solicitudes que coincidan.",
+      "loading": "Cargando las solicitudes…",
+      "error": "No se pudieron cargar las solicitudes.",
+      "pageNav": "Páginas de solicitudes",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "pageOf": "Página {{page}} de {{pages}}",
+      "decisions": {
+        "title": "Decisiones sobre esta solicitud",
+        "loading": "Cargando las decisiones…",
+        "error": "No se pudieron cargar las decisiones."
+      }
     },
     "problem": {
       "parameters_not_reviewed": "No se decidió nada. Antes de usar las cifras de SNAP que requiere esta decisión, como los límites de ingreso, una persona tiene que revisarlas.",

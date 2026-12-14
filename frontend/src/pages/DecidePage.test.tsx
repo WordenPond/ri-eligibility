@@ -1,4 +1,11 @@
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  screen,
+  waitFor,
+  waitForElementToBeRemoved,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -31,16 +38,24 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-const stub = (post?: () => Promise<unknown>) =>
+const stub = (post?: () => Promise<unknown>, decisions: unknown[] = []) =>
   stubApi({
     permissions: WORKER,
     post: post ?? (() => respond(201, APPROVED)),
     get: {
       [`/v1${PATH}`]: () => respond(200, APPLICATION),
       [`/v1/determinations/${DECISION_ID}`]: () => respond(200, APPROVED),
+      [`/v1${PATH}/determinations`]: () => respond(200, decisions),
     },
   });
-const loaded = () => screen.findByRole('button', { name: /^Deci(de now|dir ahora)$/ });
+/** Waits for the past-decisions fetch to settle too, so its state update lands inside `act`. */
+async function loaded() {
+  const button = await screen.findByRole('button', { name: /^Deci(de now|dir ahora)$/ });
+  const stillLoading = () =>
+    screen.queryByText(/^(Loading the decisions…|Cargando las decisiones…)$/);
+  if (stillLoading()) await waitForElementToBeRemoved(stillLoading);
+  return button;
+}
 
 describe('deciding an application', () => {
   it('shows what will be decided, decides it and goes to the result', async () => {
@@ -145,6 +160,61 @@ describe('deciding an application', () => {
   });
 });
 
+describe('past decisions on an application', () => {
+  it('lists decisions already made, newest first, linked to each', async () => {
+    const older = {
+      determination_id: DECISION_ID,
+      created_at: '2026-11-04T10:00:00Z',
+      outcome: 'fail' as const,
+      demo: true,
+    };
+    const newer = {
+      determination_id: '00000000-0000-4000-8000-000000000120',
+      created_at: '2026-11-05T09:30:00Z',
+      outcome: 'pass' as const,
+      demo: true,
+    };
+    stub(undefined, [newer, older]);
+    const { container } = renderApp(PATH);
+    await loaded();
+    const heading = await screen.findByRole('heading', {
+      level: 2,
+      name: 'Decisions on this application',
+    });
+    const list = heading.parentElement as HTMLElement;
+    const links = within(list).getAllByRole('link');
+    expect(links.map((l) => l.textContent)).toEqual([
+      expect.stringContaining('Eligible'),
+      expect.stringContaining('Not eligible'),
+    ]);
+    expect(links[0]).toHaveAttribute('href', `/determinations/${newer.determination_id}`);
+    expect(links[1]).toHaveAttribute('href', `/determinations/${older.determination_id}`);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('shows nothing when the application has no decisions yet', async () => {
+    stub();
+    renderApp(PATH);
+    await loaded();
+    expect(
+      screen.queryByRole('heading', { name: 'Decisions on this application' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('says when the decisions could not be loaded', async () => {
+    stubApi({
+      permissions: WORKER,
+      get: {
+        [`/v1${PATH}`]: () => respond(200, APPLICATION),
+        [`/v1${PATH}/determinations`]: () => respond(500, {}),
+      },
+    });
+    renderApp(PATH);
+    await loaded();
+    expect(await screen.findByText('The decisions could not be loaded.')).toBeInTheDocument();
+  });
+});
+
 describe('who may decide', () => {
   it('asks a signed-out visitor to sign in and brings them back', async () => {
     const { asked } = stub();
@@ -181,6 +251,7 @@ describe('who may decide', () => {
 });
 
 describe('opening an application by its number', () => {
+  const EMPTY_LIST = { applications: [], page: 1, page_size: 25, total: 0 };
   const type = async (number: string) => {
     const input = await screen.findByLabelText('Application number');
     await userEvent.clear(input);
@@ -189,7 +260,14 @@ describe('opening an application by its number', () => {
   };
 
   it('is linked in the navigation, and asks for the whole number', async () => {
-    stub();
+    stubApi({
+      permissions: WORKER,
+      get: {
+        [`/v1${PATH}`]: () => respond(200, APPLICATION),
+        [`/v1${PATH}/determinations`]: () => respond(200, []),
+        '/v1/snap/applications?page=1&page_size=25': () => respond(200, EMPTY_LIST),
+      },
+    });
     const { container } = renderApp('/');
     await userEvent.click(screen.getByRole('link', { name: 'Decide a SNAP application' }));
     await type(APPLICATION_ID.slice(0, 8));
@@ -202,11 +280,22 @@ describe('opening an application by its number', () => {
     expect(await loaded()).toBeInTheDocument();
   });
 
-  it('is only for those who may decide', async () => {
-    stubApi({ permissions: ASSISTER });
+  it('is only for those who may read applications', async () => {
+    stubApi({ permissions: ['profile:read'] });
     renderApp('/snap/applications');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Your account cannot decide');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your account cannot read applications.',
+    );
     expect(screen.queryByLabelText('Application number')).not.toBeInTheDocument();
+  });
+
+  it('is offered to assisters too, who cannot decide but may find an application', async () => {
+    stubApi({
+      permissions: ASSISTER,
+      get: { '/v1/snap/applications?page=1&page_size=25': () => respond(200, EMPTY_LIST) },
+    });
+    renderApp('/snap/applications');
+    expect(await screen.findByLabelText('Application number')).toBeInTheDocument();
   });
 
   it.each([

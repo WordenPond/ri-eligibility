@@ -1,12 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
+import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
+import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
+import { longDate } from '../lib/format';
+import { listSnapApplications, type SnapApplicationPage } from '../lib/snapApplications';
 
 const NUMBER = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const PAGE_SIZE = 25;
 
 /** Opens an application that someone else entered, by the number the form gave them. */
 function NumberForm() {
@@ -24,7 +29,7 @@ function NumberForm() {
   }
 
   return (
-    <form onSubmit={open} noValidate>
+    <form onSubmit={open} noValidate className="mb-8">
       <label htmlFor="number" className="mb-1 block font-semibold">
         {t('decide.number')}
       </label>
@@ -54,16 +59,207 @@ function NumberForm() {
   );
 }
 
+type Decided = 'any' | 'yes' | 'no';
+
+function Filters({
+  filedFrom,
+  filedTo,
+  decided,
+  onChange,
+}: {
+  filedFrom: string;
+  filedTo: string;
+  decided: Decided;
+  onChange: (next: { filedFrom: string; filedTo: string; decided: Decided }) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <fieldset className="mb-4 flex flex-wrap items-end gap-4">
+      <legend className="mb-2 font-semibold">{t('decide.list.filter.title')}</legend>
+      <div>
+        <label htmlFor="filed-from" className="mb-1 block text-sm">
+          {t('decide.list.filter.from')}
+        </label>
+        <input
+          id="filed-from"
+          type="date"
+          className="rounded border border-slate-500 px-2 py-1"
+          value={filedFrom}
+          onChange={(e) => onChange({ filedFrom: e.target.value, filedTo, decided })}
+        />
+      </div>
+      <div>
+        <label htmlFor="filed-to" className="mb-1 block text-sm">
+          {t('decide.list.filter.to')}
+        </label>
+        <input
+          id="filed-to"
+          type="date"
+          className="rounded border border-slate-500 px-2 py-1"
+          value={filedTo}
+          onChange={(e) => onChange({ filedFrom, filedTo: e.target.value, decided })}
+        />
+      </div>
+      <div>
+        <label htmlFor="decided" className="mb-1 block text-sm">
+          {t('decide.list.filter.decided')}
+        </label>
+        <select
+          id="decided"
+          className="rounded border border-slate-500 px-2 py-1"
+          value={decided}
+          onChange={(e) => onChange({ filedFrom, filedTo, decided: e.target.value as Decided })}
+        >
+          <option value="any">{t('decide.list.filter.decidedAny')}</option>
+          <option value="yes">{t('decide.list.filter.decidedYes')}</option>
+          <option value="no">{t('decide.list.filter.decidedNo')}</option>
+        </select>
+      </div>
+    </fieldset>
+  );
+}
+
+function Table({ found }: { found: SnapApplicationPage }) {
+  const { t, i18n } = useTranslation();
+  if (found.applications.length === 0) return <p>{t('decide.list.none')}</p>;
+  return (
+    <table className="mb-4 w-full border-collapse text-left">
+      <thead>
+        <tr className="border-b border-slate-400">
+          <th scope="col" className="py-2 pr-4">
+            {t('decide.list.applicant')}
+          </th>
+          <th scope="col" className="py-2 pr-4">
+            {t('decide.applied')}
+          </th>
+          <th scope="col" className="py-2 pr-4">
+            {t('decide.list.status')}
+          </th>
+          <th scope="col" className="py-2">
+            <span className="sr-only">{t('decide.open.submit')}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {found.applications.map((a) => (
+          <tr key={a.application_id} className="border-b border-slate-200">
+            <td className="py-2 pr-4">
+              {a.applicant_given_name} {a.applicant_family_name}
+            </td>
+            <td className="py-2 pr-4">{longDate(a.application_date, i18n.language)}</td>
+            <td className="py-2 pr-4">
+              {t(a.decided ? 'decide.list.decided' : 'decide.list.notDecided')}
+            </td>
+            <td className="py-2">
+              <Link to={`/snap/applications/${a.application_id}`} className="underline">
+                {t('decide.open.submit')}
+              </Link>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function Pager({
+  page,
+  pageSize,
+  total,
+  onChange,
+}: {
+  page: number;
+  pageSize: number;
+  total: number;
+  onChange: (page: number) => void;
+}) {
+  const { t } = useTranslation();
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  if (pages <= 1) return null;
+  return (
+    <nav aria-label={t('decide.list.pageNav')} className="flex items-center gap-4">
+      {page > 1 && (
+        <Button onClick={() => onChange(page - 1)} id="previous-page">
+          {t('decide.list.previous')}
+        </Button>
+      )}
+      <p aria-live="polite">{t('decide.list.pageOf', { page, pages })}</p>
+      {page < pages && (
+        <Button onClick={() => onChange(page + 1)} id="next-page">
+          {t('decide.list.next')}
+        </Button>
+      )}
+    </nav>
+  );
+}
+
+function List() {
+  const { t } = useTranslation();
+  const [page, setPage] = useState(1);
+  const [filedFrom, setFiledFrom] = useState('');
+  const [filedTo, setFiledTo] = useState('');
+  const [decided, setDecided] = useState<Decided>('any');
+
+  const filter = {
+    page,
+    pageSize: PAGE_SIZE,
+    filedFrom: filedFrom || undefined,
+    filedTo: filedTo || undefined,
+    decided: decided === 'any' ? undefined : decided === 'yes',
+  };
+  const query = usePrivateQuery(
+    ['applications', String(page), filedFrom, filedTo, decided],
+    (token) => listSnapApplications(filter, token),
+  );
+
+  function changeFilter(next: { filedFrom: string; filedTo: string; decided: Decided }) {
+    setFiledFrom(next.filedFrom);
+    setFiledTo(next.filedTo);
+    setDecided(next.decided);
+    setPage(1);
+  }
+
+  return (
+    <>
+      <Filters filedFrom={filedFrom} filedTo={filedTo} decided={decided} onChange={changeFilter} />
+      <Loaded
+        query={query}
+        loading={t('decide.list.loading')}
+        problem={() => t('decide.list.error')}
+      >
+        {(found) => (
+          <>
+            <Table found={found} />
+            <Pager
+              page={found.page}
+              pageSize={found.page_size}
+              total={found.total}
+              onChange={setPage}
+            />
+          </>
+        )}
+      </Loaded>
+    </>
+  );
+}
+
 export function OpenApplicationPage() {
   const { t } = useTranslation();
   return (
     <Page title={t('decide.open.title')}>
       <Guard
-        signedOut={t('decide.signedOut')}
-        permission="determination:create"
-        noPermission={t('decide.noPermission')}
+        signedOut={t('decide.open.signedOut')}
+        permission="person:read"
+        noPermission={t('decide.open.noPermission')}
       >
-        {() => <NumberForm />}
+        {() => (
+          <>
+            <NumberForm />
+            <h2 className="mb-4 text-xl font-bold">{t('decide.list.title')}</h2>
+            <p className="mb-4">{t('decide.list.hint')}</p>
+            <List />
+          </>
+        )}
       </Guard>
     </Page>
   );
