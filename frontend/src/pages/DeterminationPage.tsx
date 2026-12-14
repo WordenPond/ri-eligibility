@@ -13,7 +13,8 @@ import { getSnapApplication } from '../lib/snapApplications';
 async function read(id: string, token: string) {
   const determination = await getDetermination(id, token);
   const application = await getSnapApplication(determination.application_id, token);
-  const deliveries = await getNoticeDeliveries(id, token);
+  // The record of notices given is supplementary, so its failure must not hide the decision.
+  const deliveries = await getNoticeDeliveries(id, token).catch(() => []);
   return { determination, application, deliveries };
 }
 

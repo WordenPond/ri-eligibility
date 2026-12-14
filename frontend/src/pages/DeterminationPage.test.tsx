@@ -114,6 +114,20 @@ describe('the result', () => {
     expect(under('Next')).toHaveTextContent('By mail — December 13, 2026 (English)');
   });
 
+  it('still shows the decision when the record of notices given cannot be loaded', async () => {
+    stubApi({
+      permissions: WORKER,
+      get: {
+        [`/v1${PATH}`]: () => respond(200, APPROVED),
+        [`/v1/snap/applications/${APPLICATION_ID}`]: () => respond(200, APPLICATION),
+        [`/v1${PATH}/notice/given`]: () => respond(500, {}),
+      },
+    });
+    renderApp(PATH);
+    await screen.findByRole('heading', { level: 2, name: 'How it was decided' });
+    expect(under('Next')).toHaveTextContent('Given to the household: Not yet recorded as given.');
+  });
+
   it('shows a denial with its reasons, and nobody as taking part', async () => {
     const { container } = await show(DENIED);
     expect(under('Not eligible')).toHaveTextContent('The household cannot get SNAP now.');
