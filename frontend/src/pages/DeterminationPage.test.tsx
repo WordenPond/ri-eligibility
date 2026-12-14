@@ -171,7 +171,7 @@ describe('the result', () => {
       'Ana PruebaA bill (Child support paid; $150; Every month)',
     );
     const benefits = under('Benefits, not final');
-    expect(benefits).toHaveTextContent('count everything that was reported, as if it was verified');
+    expect(benefits).toHaveTextContent('count what was reported, as if it was verified');
     expect(benefits).toHaveTextContent('Each month$713');
     expect(benefits).toHaveTextContent('Each month, without what is not verified$668');
     expect(under('People on the application')).toHaveTextContent('Ana Prueba: counted as a member');
@@ -233,7 +233,9 @@ describe('the result', () => {
   });
 
   // Which amounts there are depends on what is open, and on whether unverified facts were left out.
-  const ALL = 'These amounts and dates count everything that was reported, as if it was verified.';
+  const ALL =
+    'These amounts and dates count what was reported, as if it was verified. ' +
+    'They turn nobody down over an answer when another source has different information.';
   const LESS =
     'These amounts and dates leave out the bills, disabilities and people that are not verified. ' +
     'They count the rest, such as income, as if it was verified.';

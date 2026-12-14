@@ -32,6 +32,8 @@ describe('values in words', () => {
     ['ineligible_members', { [LUIS]: ['SNAP-DISQ-IPV'] }, `Luis Prueba: ${DISQUALIFIED}`],
     ['member_roles', { [ANA]: 'member' }, 'Ana Prueba: Takes part'],
     ['owner', ANA, 'Ana Prueba'],
+    ['arrangement', 'roomer', 'A roomer, who pays for a room only'],
+    ['relationship', 'child_in_care', 'Child in the care of another adult'],
     ['something', 'a_later_choice', 'a later choice'],
     ['something', {}, 'None'],
   ])('%s: %j', (name, value, shown) => {

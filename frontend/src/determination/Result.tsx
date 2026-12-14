@@ -123,7 +123,8 @@ export function Result({
   const monthly = v.monthly_allotment;
   const without = v.monthly_allotment_without_unverified;
   const ifVerified = v.monthly_allotment_if_verified;
-  // With both, `monthly` leaves out what isn't verified. With one, it counts all that was reported.
+  // With both, `monthly` leaves out what isn't verified. With one, it counts what was reported, but
+  // turns nobody down over an answer when another source has different information.
   const provisional = monthly && ifVerified ? 'leftOutText' : 'provisionalText';
   // One that isn't verified counts against nobody, so it is in none of the amounts.
   const disqualification = determination.facts_to_verify.some(
