@@ -685,6 +685,23 @@ def test_hours_that_cannot_be_proved_yet_do_not_block_a_decision(worker: Worker)
     assert (last["outcome"], last["values"]["ineligible_members"]) == ("pass", {})
 
 
+@pytest.mark.parametrize(("ref", "answer"), [("ana", "unpaid_hours"), ("ben", "program_hours")])
+def test_only_what_was_asked_of_someone_may_wait_for_proof(
+    worker: Worker, ref: str, answer: str
+) -> None:
+    """The decision asks for Ana's hours in a program. That is no reason to put in doubt what is
+    proved about Ben, or to add another answer about Ana."""
+    with_ben()(worker)
+    worker.say("student-status", "ana", {"enrollment": "not_enrolled"})
+    worker.say(WORK, "ben", UNABLE, PROOF)
+    worker.say(WORK, "ana", SETTLED | {"unfit": False, "weekly_hours": "10"}, PROOF)
+    assert _only(worker.determine(), worker)[0] == {"work_program_hours"}
+    before = worker.record(WORK, ref)
+    error = worker.refused(WORK, ref, {answer: "12"}, status=409, version=before["version"])
+    assert error == ("proof_on_record", ["body", "answers", answer])
+    assert worker.record(WORK, ref) == before
+
+
 def test_a_report_that_is_taken_back_leaves_the_proof(worker: Worker) -> None:
     """By herself, Ana would get nothing without her hours, so the application keeps waiting
     (snap-determination.md). A report that is taken back is no "no": it is asked for again."""

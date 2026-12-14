@@ -507,6 +507,18 @@ def test_the_same_proof_again_is_nothing_new_on_a_contradicted_record(filed: Wor
     assert filed.say(WORK, "ana", {"weekly_hours": "9"}, PROOF) == [half]
 
 
+def test_a_check_that_is_still_open_stays_open_until_everything_is_proved(filed: Worker) -> None:
+    """Only a status is sent to USCIS here, but another record can be waiting for a check too."""
+    (said,) = filed.say(WORK, "ana", {"unfit": True, "weekly_hours": "9"})
+    waiting = replace(REPORTED, verification_status=VerificationStatus.PENDING)
+    filed.facts.facts.correct(uuid.UUID(said["record_id"]), waiting)
+    filed.session.commit()
+    (half,) = filed.say(WORK, "ana", {"weekly_hours": "9"}, PROOF)
+    assert (half["verification"], half["proved"]) == ("pending", ["weekly_hours"])
+    (both,) = filed.say(WORK, "ana", {"unfit": True}, PROOF)
+    assert both["verification"] == "verified"
+
+
 def test_a_worker_can_record_an_answer_and_wait_for_its_proof(filed: Worker) -> None:
     (proved,) = filed.say(WORK, "ana", {"unfit": True}, PROOF)
     error = filed.refused(WORK, "ana", {"weekly_hours": "9"}, status=409)
