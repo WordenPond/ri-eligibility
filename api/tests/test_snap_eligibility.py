@@ -334,6 +334,16 @@ def test_what_else_is_open_is_asked_together_with_the_choice() -> None:
     assert _to_verify(trace) == [("income", "ana")]
 
 
+def test_nothing_is_said_about_the_choice_before_the_household_is_known() -> None:
+    """Whether it makes a difference only shows once it is known how Ana lives there herself."""
+    facts = _hosting(FOSTER, wages=1800)
+    facts["people"][0]["living"] = None
+    trace = _decide(facts)
+    assert (trace.outcome, _needed(trace)) == (U, [("arrangement", "ana")])
+    assert NO_CHOICE not in [step.label for step in trace.walk()]
+    assert _value(trace, "household_choices") is None
+
+
 def test_each_person_is_a_choice_of_its_own() -> None:
     """Two are needed for 2,400: 2,345 is the limit for two people, and 2,960 for three."""
     trace = _decide(_hosting(FOSTER, BOARDS, wages=2400))

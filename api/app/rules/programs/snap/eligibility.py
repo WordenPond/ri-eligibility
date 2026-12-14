@@ -1706,6 +1706,9 @@ def _with_choices(ctx: RuleContext, facts: SnapEligibilityFacts) -> _Weighed:
         return any(with_them is None or not _same(way, with_them) for way, with_them in pairs)
 
     asked = [p for p in people if matters(p)]
+    nothing_known = found.decision.concluded.get("household") is None
+    if not asked and found.outcome is Outcome.UNKNOWN and nothing_known:
+        return found  # other answers come first, and only then is it known what this one changes
     label = "Whether the household wants to include a foster child or a boarder"
     unsaid = [ctx.input(f"joins_household[{p}]", None, SOURCE) for p in asked or people]
     question = ctx.establish(label, *unsaid)

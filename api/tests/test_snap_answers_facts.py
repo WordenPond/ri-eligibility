@@ -128,6 +128,7 @@ def living_as(arrangement: str) -> Setup:
             purchase_and_prepare_together=both,
         )
         worker.answer_everything()
+        worker.say("living-situation", "ana", {"arrangement": "none"}, PROOF)
         worker.say("living-situation", "ben", {"arrangement": arrangement}, PROOF)
 
     return setup

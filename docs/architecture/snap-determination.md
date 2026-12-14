@@ -255,7 +255,7 @@ the fact held `false` for that too, so a `false` from version 1 is read as null.
 
 **If nobody has asked, the household is decided with and without them.**
 - **The result is the same:** it is decided, and there is nothing to ask. The trace says so in a step
-  of its own.
+  of its own. While other answers have to come first, it says nothing yet about the choice.
 - **It differs:** the result is `unknown`, and `facts_needed` has `joins_household` for each person it
   depends on. So nobody is denied, or gets less, without having been asked. `household_choices` says what
   each choice would bring.
