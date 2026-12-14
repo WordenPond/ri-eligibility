@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
 import { useAuth } from '../auth/useAuth';
@@ -10,8 +10,8 @@ import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
 import { personLabel } from '../intake/labels';
 import { ApiError } from '../lib/api';
-import { decideSnapApplication } from '../lib/determinations';
-import { longDate } from '../lib/format';
+import { decideSnapApplication, listDeterminations } from '../lib/determinations';
+import { longDate, moment } from '../lib/format';
 import { getSnapApplication, type SnapApplication } from '../lib/snapApplications';
 
 /** Why nothing was decided, as a key under `decide.problem`. */
@@ -23,6 +23,40 @@ function problemOf(error: unknown): string {
   if (status === 403) return 'forbidden';
   // Any other 4xx was refused. No answer, or a 5xx from a server or proxy, proves nothing.
   return status >= 400 && status < 500 ? 'refused' : 'unknown';
+}
+
+/** The decisions already recorded on this application, newest first. */
+function PastDecisions({ applicationId }: { applicationId: string }) {
+  const { t, i18n } = useTranslation();
+  const query = usePrivateQuery(['determinations', applicationId], (token) =>
+    listDeterminations(applicationId, token),
+  );
+  return (
+    <Loaded
+      query={query}
+      loading={t('decide.list.decisions.loading')}
+      problem={() => t('decide.list.decisions.error')}
+    >
+      {(decisions) =>
+        decisions.length === 0 ? null : (
+          <div className="mb-6">
+            <h2 className="mb-2 text-xl font-bold">{t('decide.list.decisions.title')}</h2>
+            <ul className="list-disc pl-6">
+              {decisions.map((d) => (
+                <li key={d.determination_id}>
+                  <Link to={`/determinations/${d.determination_id}`} className="underline">
+                    {t(`result.outcome.${d.outcome}.title`)}
+                  </Link>
+                  {', '}
+                  {moment(d.created_at, i18n.language)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      }
+    </Loaded>
+  );
 }
 
 function Decide({ application }: { application: SnapApplication }) {
@@ -80,6 +114,7 @@ function Decide({ application }: { application: SnapApplication }) {
           </ul>
         </dd>
       </dl>
+      <PastDecisions applicationId={application.application_id} />
       <p className="mb-4">{t('decide.what')}</p>
       <div className="mb-6 flex items-start gap-3">
         <input

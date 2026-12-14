@@ -366,9 +366,40 @@
     "submitting": "Deciding…",
     "open": {
       "title": "Open a SNAP application",
+      "signedOut": "Sign in to find a SNAP application. This page is for eligibility staff and assisters.",
+      "noPermission": "Your account cannot read applications.",
       "hint": "The number shown after the application was submitted.",
       "wrong": "Enter the whole number: 32 letters and digits in five groups, with hyphens between them.",
       "submit": "Open"
+    },
+    "list": {
+      "title": "Applications",
+      "hint": "Find an application you cannot open by its number.",
+      "filter": {
+        "title": "Filter",
+        "from": "Filed from",
+        "to": "Filed to",
+        "decided": "Decided",
+        "decidedAny": "Either",
+        "decidedYes": "Yes",
+        "decidedNo": "Not yet"
+      },
+      "applicant": "Applicant",
+      "status": "Decided",
+      "decided": "Yes",
+      "notDecided": "Not yet",
+      "none": "No applications match.",
+      "loading": "Loading applications…",
+      "error": "The applications could not be loaded.",
+      "pageNav": "Pages of applications",
+      "previous": "Previous page",
+      "next": "Next page",
+      "pageOf": "Page {{page}} of {{pages}}",
+      "decisions": {
+        "title": "Decisions on this application",
+        "loading": "Loading the decisions…",
+        "error": "The decisions could not be loaded."
+      }
     },
     "problem": {
       "parameters_not_reviewed": "Nothing was decided. Someone has to review the SNAP figures this decision needs, such as income limits, before they can be used.",

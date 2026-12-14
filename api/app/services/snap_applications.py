@@ -9,11 +9,11 @@ exactly what was reported, even after later corrections.
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import AuditAction, current_context
@@ -21,9 +21,10 @@ from app.core.logging import get_logger
 from app.db.base import Base
 from app.db.temporal import EvidenceBase, EvidenceSource
 from app.models.application import Application, ApplicationPerson, ApplicationStatus
+from app.models.determinations import Determination
 from app.models.financial import Expense, Income, ResourceOwnership, ResourceValuation
 from app.models.household import INVERSE, ParentalControl, Relationship, RelationshipType
-from app.models.person import NameUse, SexAtBirth
+from app.models.person import NameUse, PersonName, SexAtBirth
 from app.models.status import DisabilitySource, DisabilityType
 from app.rules import Program
 from app.schemas.snap_application import (
@@ -33,7 +34,11 @@ from app.schemas.snap_application import (
     RelationshipItem,
     ResourceItem,
     SnapApplicationIn,
+    SnapApplicationListIn,
     SnapApplicationOut,
+    SnapApplicationPage,
+    SnapApplicationSummary,
+    SnapDeterminationSummary,
 )
 from app.services.audit import audit_rows
 from app.services.evidence import EvidenceRepository, Provenance
@@ -59,6 +64,18 @@ class ApplicationNotFoundError(LookupError):
 @dataclass(frozen=True)
 class RecordedApplication:
     out: SnapApplicationOut
+    rows: list[Base]  # every row the response discloses, for the audit log
+
+
+@dataclass(frozen=True)
+class ApplicationPage:
+    out: SnapApplicationPage
+    rows: list[Base]  # every row the response discloses, for the audit log
+
+
+@dataclass(frozen=True)
+class DeterminationSummaries:
+    out: list[SnapDeterminationSummary]
     rows: list[Base]  # every row the response discloses, for the audit log
 
 
@@ -166,6 +183,82 @@ class SnapApplicationService:
             .order_by(ApplicationPerson.position)
         )
         return application, list(listed)
+
+    def list_applications(self, how: SnapApplicationListIn) -> ApplicationPage:
+        """A page of applications, newest first, for a worker who lost the number. Filters by
+        ``application_date`` and by whether a determination has been recorded for it."""
+        decided = (
+            select(Determination.application_id)
+            .where(Determination.application_id.is_not(None))
+            .distinct()
+        )
+        base = select(Application).where(Application.program == Program.SNAP)
+        if how.filed_from is not None:
+            base = base.where(Application.application_date >= how.filed_from)
+        if how.filed_to is not None:
+            base = base.where(Application.application_date <= how.filed_to)
+        if how.decided is True:
+            base = base.where(Application.id.in_(decided))
+        elif how.decided is False:
+            base = base.where(Application.id.not_in(decided))
+        total = self.session.scalar(select(func.count()).select_from(base.subquery())) or 0
+        page = self.session.scalars(
+            base.order_by(Application.application_date.desc(), Application.id)
+            .offset((how.page - 1) * how.page_size)
+            .limit(how.page_size)
+        ).all()
+        applicants = {a.applicant_person_id for a in page}
+        decided_ids = set(
+            self.session.scalars(
+                select(Determination.application_id).where(
+                    Determination.application_id.in_([a.id for a in page])
+                )
+            )
+        )
+        names = {
+            n.person_id: n
+            for n in self.people.names.as_of(
+                datetime.now(UTC).date(),
+                where=(PersonName.person_id.in_(applicants),),
+                name_use=NameUse.LEGAL,
+            )
+        }
+        summaries = [
+            SnapApplicationSummary(
+                application_id=a.id,
+                application_date=a.application_date,
+                submitted_at=a.created_at,
+                status=a.status,
+                applicant_given_name=names[a.applicant_person_id].given_name,
+                applicant_family_name=names[a.applicant_person_id].family_name,
+                decided=a.id in decided_ids,
+            )
+            for a in page
+            if a.applicant_person_id in names
+        ]
+        out = SnapApplicationPage(
+            applications=summaries, page=how.page, page_size=how.page_size, total=total
+        )
+        return ApplicationPage(out, [*page, *names.values()])
+
+    def list_determinations(self, application_id: uuid.UUID) -> DeterminationSummaries:
+        """The decisions on one application, newest first, with date and outcome. Raises
+        ``ApplicationNotFoundError`` when there is no such application."""
+        application, _ = self.get(application_id)
+        rows = list(
+            self.session.scalars(
+                select(Determination)
+                .where(Determination.application_id == application.id)
+                .order_by(Determination.created_at.desc())
+            )
+        )
+        out = [
+            SnapDeterminationSummary(
+                determination_id=r.id, created_at=r.created_at, outcome=r.outcome, demo=r.demo
+            )
+            for r in rows
+        ]
+        return DeterminationSummaries(out, list(rows))
 
     def as_recorded(self, application_id: uuid.UUID) -> RecordedApplication:
         application, listed = self.get(application_id)
