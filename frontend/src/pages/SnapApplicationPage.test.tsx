@@ -134,7 +134,9 @@ describe('entering a household', () => {
     await userEvent.selectOptions(g.getByLabelText('Type of income'), 'Wages or salary');
     await userEvent.selectOptions(g.getByLabelText('How often is it received?'), 'By the hour');
     const rate = g.getByLabelText(/^Pay for one hour, before taxes/);
-    expect(rate).toHaveAccessibleDescription('For example, 18.50.');
+    expect(rate).toHaveAccessibleDescription(
+      /^For example, 18\.50\..*such as overtime, add them as another/,
+    );
     await userEvent.type(rate, '18.50');
     await click('Next');
     expect(screen.getByRole('alert')).toHaveTextContent(

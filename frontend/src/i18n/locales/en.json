@@ -209,7 +209,7 @@
     },
     "income": {
       "amountHint": "For example, 1250.50. If the person is paid by the hour, enter the pay for one hour and choose “By the hour” below.",
-      "rateHint": "For example, 18.50.",
+      "rateHint": "For example, 18.50. If some hours pay a different rate, such as overtime, add them as another income with that rate and those hours.",
       "hoursHint": "For example, 25 or 12.5. If the hours change from week to week, add up the last four weeks and divide by four. If that is not what the person expects to work from now on, enter what they expect."
     },
     "expenses": {

@@ -599,6 +599,20 @@ def test_hourly_pay_comes_to_the_same_as_that_pay_by_the_week(family: Family, pa
     assert [Decimal(shown["values"][name]) for name in figures] == [2405, 626, 835]
 
 
+def test_overtime_at_another_rate_is_an_income_of_its_own(family: Family) -> None:
+    """$18.50 x 30 and $27.75 x 4 hours are $555 and $111 a week, so 2,405 and 481 a month. The
+    work rules go by the hours of both, 34."""
+    pay = family.body()["income"][0] | {"frequency": "hourly"}
+    usual = pay | {"amount": "18.50", "hours_per_week": "30"}
+    overtime = pay | {"amount": "27.75", "hours_per_week": "4"}
+    family.file(income=[usual, overtime]).complete()
+    shown = family.determine()
+    assert (shown["outcome"], Decimal(shown["values"]["gross_income"])) == ("pass", Decimal(2886))
+    trace = json.dumps(shown["trace"])
+    used = re.findall(r'"name": "weekly_work_hours", "value": "([0-9.]+)"', trace)
+    assert {Decimal(hours) for hours in used} == {Decimal(34), Decimal(0)}  # Ben has no job
+
+
 # -- who can take part ---------------------------------------------------------------------
 
 

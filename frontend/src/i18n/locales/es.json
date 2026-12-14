@@ -209,7 +209,7 @@
     },
     "income": {
       "amountHint": "Por ejemplo, 1250.50. Si a la persona le pagan por hora, ingrese la paga de una hora y elija “Por hora” abajo.",
-      "rateHint": "Por ejemplo, 18.50.",
+      "rateHint": "Por ejemplo, 18.50. Si algunas horas se pagan a otra tarifa, como las horas extras, agréguelas como otro ingreso con esa tarifa y esas horas.",
       "hoursHint": "Por ejemplo, 25 o 12.5. Si las horas cambian de una semana a otra, sume las de las últimas cuatro semanas y divida entre cuatro. Si la persona espera trabajar otras horas de ahora en adelante, ingrese las que espera."
     },
     "expenses": {

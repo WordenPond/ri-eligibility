@@ -64,6 +64,9 @@ The request names people by a `ref` the client chooses; the server assigns the p
   the pay (RICR §1.6.8(C)(5), `snap.income_conversion`). The hours also say how much someone works.
 - **Hours that change from week to week** are the average of the last four weeks (RICR
   §1.6.8(C)(3)(b)), unless the person expects something else from now on (7 CFR 273.10(c)(1)(ii)).
+- **Hours at another rate,** such as overtime, are an income of their own with that rate and those
+  hours. The weekly hours of all jobs are added up. RICR §1.6.8(C)(3)(b)(1) names overtime as a
+  reason why hourly pay changes.
 - **An expense by the hour is refused.** The evidence tables reject it too.
 - **Limits:** 50 people and 200 entries per list. These bound the work of one request.
 
