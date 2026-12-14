@@ -586,6 +586,36 @@ def test_a_grant_outside_the_household_is_settled_for_the_person_it_may_cover(
     assert last["outcome"] == ("pass" if covered else "fail")
 
 
+def test_what_is_contradicted_about_the_applicant_is_settled_on_their_own_record(
+    worker: Worker,
+) -> None:
+    """Proof that Ben eats with Ana doesn't settle what another source says about her. The
+    decision waits and names her record, and nobody is turned down meanwhile."""
+    friends(worker)
+    worker.act(worker.record("eats-together", "ana"), "contradict")
+    worker.act(worker.record("eats-together", "ben"), "verify")
+    (asked,) = _open(worker, worker.determine(), "eats_together")
+    ana = worker.record("eats-together", "ana")
+    assert (asked["person"], asked["fact_id"]) == (ana["person_id"], ana["record_id"])
+    assert (ana["verification"], asked["record_actions"][0]) == ("discrepant", "verify")
+    worker.act(ana, "verify")
+    last = worker.determine()
+    assert (last["outcome"], _open(worker, last, "eats_together")) == ("pass", [])
+
+
+@pytest.mark.parametrize("proof", [False, True])
+def test_whose_proof_it_is_does_not_change_the_decision(worker: Worker, proof: bool) -> None:
+    """That Ana eats alone was proved, and then Ben eats with her after all."""
+    friends(worker)
+    version = worker.record("eats-together", "ana")["version"]
+    worker.say("eats-together", "ana", {"together": False}, PROOF, version=version)
+    version = worker.record("eats-together", "ben")["version"]
+    how = PROOF if proof else SAID
+    worker.say("eats-together", "ben", {"together": True}, how, version=version)
+    last = worker.determine()
+    assert (last["outcome"], last["values"]["snap_household_size"]) == ("pass", 2)
+
+
 def test_a_grant_that_another_source_knows_of_is_settled_on_its_record(worker: Worker) -> None:
     family(income=over)(worker)
     worker.say("household", None, {"tanf_funded_service": False})

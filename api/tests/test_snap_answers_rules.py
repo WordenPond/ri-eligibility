@@ -44,7 +44,7 @@ from tests.test_snap_determinations import SAID as REPORTED
 __all__ = ["registered", "reviewed"]  # the fixtures
 
 pytestmark = pytest.mark.db
-WORK = "work-status"
+WORK, EATS = "work-status", "eats-together"
 MATCH = "disqualifications"
 ANSWERS = ["body", "answers"]
 
@@ -1081,6 +1081,66 @@ def test_what_is_said_about_the_applicant_and_the_others(filed: Worker) -> None:
     (alone,) = filed.say("eats-together", "ana", {"together": False}, version=ana["version"])
     assert alone["answers"] == {"together": False}
     assert filed.refused("eats-together", "ana", {"together": True}) == where
+
+
+def _eats(filed: Worker, ref: str) -> tuple[bool, str, str]:
+    record = filed.record(EATS, ref)
+    return record["answers"]["together"], record["verification"], record["source"]
+
+
+def _eat(filed: Worker, ref: str, together: bool, how: Body = SAID) -> Body:
+    version = filed.record(EATS, ref)["version"]
+    (record,) = filed.say(EATS, ref, {"together": together}, how, version=version)
+    return record
+
+
+def test_proof_that_the_applicant_eats_alone_does_not_prove_the_opposite(filed: Worker) -> None:
+    _eat(filed, "ana", False, PROOF)
+    _eat(filed, "ben", True)
+    assert _eats(filed, "ana") == (True, "unverified", "self_attested")
+    _eat(filed, "kim", True, PROOF)  # one proved yes is enough
+    assert _eats(filed, "ana") == (True, "verified", "document")
+    _eat(filed, "kim", False)
+    _eat(filed, "ben", False)
+    assert _eats(filed, "ana") == (False, "verified", "document")  # as was proved at first
+
+
+def test_proof_that_someone_eats_with_the_applicant_does_not_prove_the_opposite(
+    filed: Worker,
+) -> None:
+    filed.act(filed.record(EATS, "ben"), "verify")
+    _eat(filed, "ana", False)
+    assert _eats(filed, "ben") == (False, "unverified", "self_attested")
+    _eat(filed, "ana", False, PROOF)
+    assert _eats(filed, "ben") == (False, "verified", "document")
+
+
+def test_that_nobody_eats_with_the_applicant_takes_proof_about_everyone(filed: Worker) -> None:
+    filed.act(filed.record(EATS, "ana"), "verify")
+    _eat(filed, "ben", False, PROOF)
+    _eat(filed, "kim", False, PROOF)
+    assert _eats(filed, "ana") == (True, "verified", "document")  # leo still does
+    _eat(filed, "leo", False)
+    assert _eats(filed, "ana") == (False, "unverified", "self_attested")
+    _eat(filed, "leo", False, PROOF)
+    assert _eats(filed, "ana") == (False, "verified", "document")
+
+
+def test_an_answer_that_someone_else_changed_is_proved_or_contradicted_itself(
+    filed: Worker,
+) -> None:
+    _eat(filed, "ana", False, PROOF)
+    seen = filed.record(EATS, "ana")
+    ben = _eat(filed, "ben", True)
+    stale = filed.record(EATS, "ana") | {"version": seen["version"]}
+    assert filed.act(stale, "contradict", 409)["detail"][0]["type"] == "record_changed"
+    filed.act(ben, "contradict")
+    assert _eats(filed, "ana") == (True, "unverified", "self_attested")
+    filed.act(filed.record(EATS, "ana"), "contradict")
+    assert _eats(filed, "ana") == (True, "discrepant", "self_attested")
+    filed.act(filed.record(EATS, "ana"), "verify")
+    assert _eats(filed, "ana") == (True, "verified", "document")
+    assert _eats(filed, "ben") == (True, "discrepant", "self_attested")
 
 
 def test_nobody_has_said_who_eats_together(filed: Worker) -> None:

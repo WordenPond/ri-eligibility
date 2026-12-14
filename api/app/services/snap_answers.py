@@ -1023,7 +1023,7 @@ class SnapAnswerService:
         return self._touched(self._mark(record, VerificationStatus.PENDING, reason))
 
     def _mark(self, record: Record, status: VerificationStatus, reason: str) -> EvidenceBase:
-        row, reason = record.row, also_given(reason, record.given) or reason
+        row, reason = record.said, also_given(reason, record.given) or reason
         said = Provenance(row.source, status, row.reported_by_person_id, row.reported_on, reason)
         return cast(EvidenceBase, self._repository(record).correct(record.id, said))
 

@@ -11,7 +11,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -163,6 +163,8 @@ class Record:
     person_id: uuid.UUID | None  # None: about the household, or something several can own
     answers: dict[str, Any]
     with_it: tuple[Base, ...] = ()  # other rows the answers come from
+    # The record of someone else that made the answer what it is, if this one proves another.
+    through: EvidenceBase | None = None
 
     @property
     def id(self) -> uuid.UUID:
@@ -170,15 +172,29 @@ class Record:
 
     @property
     def version(self) -> uuid.UUID:
-        """What someone has to have seen to change it. A resource changes with its owners."""
+        """What someone has to have seen to change it. A resource changes with its owners, and
+        who eats together with what is recorded about the others."""
+        if self.kind is K.EATS_TOGETHER:
+            return uuid.uuid5(_VERSIONS, f"{self.row.id} {self.answers['together']}")
         if self.kind is not K.RESOURCES:
             return self.row.id
         rows = sorted(str(r.id) for r in (self.row, *self.with_it))  # type: ignore[attr-defined]
         return uuid.uuid5(_VERSIONS, " ".join(rows))
 
     @property
+    def said(self) -> EvidenceBase:
+        """The row that says where the answers come from and whether they are proved."""
+        return self.through or self.row
+
+    @property
     def accepted(self) -> bool:
-        return self.row.verification_status in ACCEPTED
+        return self.said.verification_status in ACCEPTED
+
+    @property
+    def verification(self) -> VerificationStatus:
+        if self.through and not self.accepted:  # what is in doubt is the other record
+            return VerificationStatus.UNVERIFIED
+        return self.said.verification_status
 
     @property
     def discrepant(self) -> bool:
@@ -206,7 +222,7 @@ class Record:
     def proved(self) -> dict[str, Proof]:
         """The answers that are, whether or not that is enough to verify the record."""
         if self.accepted:
-            proof = Proof(self.row.source, self.row.reported_on)
+            proof = Proof(self.said.source, self.said.reported_on)
             known = {name for name, value in self.answers.items() if value is not None}
             return dict.fromkeys(known - self.without_proof, proof)
         return _proofs(self.row)
@@ -226,9 +242,9 @@ class Record:
             kind=self.kind,
             person_id=self.person_id,
             answers=self.answers,
-            source=row.source,
-            reported_on=row.reported_on,
-            verification=row.verification_status,
+            source=self.said.source,
+            reported_on=self.said.reported_on,
+            verification=self.verification,
             without_proof=sorted(self.without_proof),
             proved=[] if self.accepted else sorted(self.proved),
             contradicted_by=by,
@@ -236,7 +252,7 @@ class Record:
             valid_from=start,
             valid_to=row.valid_period.upper,
             counts=on in row.valid_period,
-            actions=actions(self.kind, row.verification_status, self.answers),
+            actions=actions(self.kind, self.verification, self.answers),
         )
 
 
@@ -324,14 +340,39 @@ class SnapRecords:
             same = mine is not None and row.living_group_id == mine.living_group_id
             yield Record(K.LIVES_TOGETHER, row, p, {"together": same})
         meals = facts.by_person(graph.meal_members)
-        table = meals.get(self.applicant)
-        with_applicant = [
-            p for p, row in meals.items() if table and row.meal_group_id == table.meal_group_id
-        ]
         for p, row in meals.items():
-            # Of the applicant: whether anyone eats with them.
-            together = p in with_applicant and len(with_applicant) > 1
-            yield Record(K.EATS_TOGETHER, row, p, {"together": together})
+            together, through = bool(self._at_table(meals, p)), None
+            if row.verification_status in ACCEPTED:
+                # Proof is of what was so when it was recorded. Since then the answer can have
+                # changed through someone else's record, and that one says if it is proved.
+                known = EvidenceReader(facts.on, row.recorded_period.lower, facts.refs)
+                earlier = known.by_person(graph.meal_members)
+                before = self._at_table(earlier, p)
+                if bool(before) is not together:
+                    through = self._through({**earlier, **meals}, self._at_table(meals, p), before)
+            yield Record(K.EATS_TOGETHER, row, p, {"together": together}, through=through)
+
+    def _at_table(self, meals: Mapping[uuid.UUID, Any], person: uuid.UUID) -> set[uuid.UUID]:
+        """Who makes the answer about ``person`` a yes: the applicant, or of the applicant
+        anyone who eats with them."""
+        mine, own = meals.get(self.applicant), meals.get(person)
+        if not mine or not own or own.meal_group_id != mine.meal_group_id:
+            return set()
+        if person != self.applicant:
+            return {self.applicant}
+        return {p for p, r in meals.items() if r.meal_group_id == mine.meal_group_id} - {person}
+
+    @staticmethod
+    def _through(
+        meals: Mapping[uuid.UUID, Any], now: set[uuid.UUID], before: set[uuid.UUID]
+    ) -> EvidenceBase:
+        """The record that changed an answer. One proved yes is enough for a yes about the
+        applicant, but a no takes a proved one of everyone who ate with them."""
+        rows = sorted(
+            (meals[p] for p in now or before),
+            key=lambda r: (r.verification_status in ACCEPTED, r.id),
+        )
+        return cast(EvidenceBase, rows[-1] if now else rows[0])
 
     def _facts(self, facts: EvidenceReader) -> Iterator[Record]:
         latest: dict[tuple[uuid.UUID, RecordKind], Record] = {}

@@ -250,6 +250,11 @@ someone else has changed the record since, or no version was sent, the request i
   `place: "exempt_facility"` without saying which kind, and no address. `place` outweighs the home.
 - **`work-status`.** `other_exemption` is any other exemption from the work rules. Never say which.
 - **`lives-together`, `eats-together`.** A "no" records them as living or eating on their own.
+- **`eats-together`.** An answer about one person can change the one about another: whoever joins the
+  applicant makes the applicant's answer a yes, and a "no" of the applicant makes everyone's a no.
+  Proof of the answer before doesn't prove the new one. So the changed record shows the `source`,
+  `reported_on` and `verification` of the record that changed it, or `unverified` if that one is
+  contradicted. Its `version` is a new one. Read `GET …/records` again after such an answer.
 - **`income`, `expenses`.** Something that turned out not to exist is recorded with the amount
   `"0"`, which keeps the proof.
 - **`income`.** `hours_per_week` goes with `hourly`, and only with it. An income that comes less often
