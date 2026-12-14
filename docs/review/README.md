@@ -48,7 +48,7 @@ Take the steps in this order. An answer in step 1 can change what comes after it
 | [1](#1-open-questions) | Questions that the sources leave open | About 55 |
 | [2](#2-figures-and-golden-cases) | Figures (limits, deductions, deadlines) and golden cases (made-up households and what the rules must decide) | About 50 and 260, in 7 batches |
 | [3](#3-the-rules-in-words) | The rules in words | 18 |
-| [4](#4-the-notices) | The approval and denial notices, in English and Spanish | 5 samples |
+| [4](#4-the-notices) | The notices of approval, denial and change, in English and Spanish | 9 samples |
 | [5](#5-the-screens) | The words on the screens, in English and Spanish | About 1,200 |
 | [6](#6-what-is-missing) | What the system doesn't do yet | 3 lists |
 
@@ -60,7 +60,8 @@ Decide each one, or ask the State. Say which source settles it.
   with C19: it decides whether some households are denied or get benefits.
 - The interpretations behind
   [decisions](../architecture/snap-determination.md#interpretations-to-confirm) and
-  [notices](../architecture/snap-notice.md#interpretations-to-confirm). The one that could matter
+  [notices](../architecture/snap-notice.md#interpretations-to-confirm), and
+  [when a change takes effect](../architecture/snap-changes.md#interpretations-to-confirm). The one that could matter
   most: RICR §1.5.6(A)(1)(c) says that leaving out a member may not raise the allotment. The rules
   don't apply that.
 - The [open policy issues](https://github.com/WordenPond/ri-eligibility/issues?q=is%3Aissue+is%3Aopen+label%3Aneeds-policy-research+label%3Aprogram%3Asnap).
@@ -98,7 +99,7 @@ reason code fit the cases it is used for?
 
 Read the [sample notices](../../api/tests/fixtures/notices/) as a household would. Then check:
 
-- **Complete:** does it have what the law asks for (7 CFR 273.10(g)(1), 273.15(f))?
+- **Complete:** does it have what the law asks for (7 CFR 273.10(g)(1), 273.13(a)(2), 273.15(f))?
 - **Clear:** would the household know what was decided, why, and what to do next?
 - **Spanish:** does it say the same as the English, in plain words that agencies here use?
 

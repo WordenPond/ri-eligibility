@@ -212,21 +212,12 @@ def test_there_is_none_until_the_application_is_decided(family: Family) -> None:
     assert _why_none(family, waiting) == "not_decided"
 
 
-def test_a_change_to_what_was_approved_needs_another_kind_of_notice(family: Family) -> None:
-    """The household only knows the first approval, so that is what later ones are compared to."""
-    first = family.file().complete().determine()
-    assert _notice(family, family.determine())["kind"] == "approval"  # the same once more
-
-    for amount, outcome in (("2600.00", "pass"), ("9000.00", "fail")):
-        _earns(family, amount)
-        for _ in range(2):
-            changed = family.determine()
-            assert changed["outcome"] == outcome
-            assert _why_none(family, changed) == "changes_benefits"
-
-    _earns(family, "3100.00")
+def test_the_same_decision_again_needs_no_other_notice(family: Family) -> None:
+    family.file().complete().determine()
     assert _notice(family, family.determine())["kind"] == "approval"
-    assert _notice(family, first)["kind"] == "approval"
+    _earns(family, "2600.00")
+    assert _notice(family, family.determine())["kind"] == "change"
+    assert _why_none(family, family.determine()) == "same_as_before"
 
 
 def test_only_the_decision_on_an_application_for_snap_has_one(
@@ -312,7 +303,7 @@ def test_the_notice_of_a_decision_made_in_demo_mode_starts_by_saying_so(
         notice = _notice(family, approved, language)
         assert (notice["demo"], len(notice["disclaimers"])) == (True, 2 + notice["draft"])
         assert notice["disclaimers"][0].startswith(text)
-    assert _why_none(family, denied) == "changes_benefits"  # as for real decisions
+    assert _notice(family, denied)["kind"] == "termination"  # as for real decisions
 
 
 def test_a_system_that_decides_for_real_gives_no_notice_of_a_demo(
@@ -368,9 +359,8 @@ def test_a_decision_made_in_demo_mode_was_never_an_approval(
     again = family.determine()
     _load(owner_session, reviewed_figures())
     _earns(family, "1500.00")
-    assert _why_none(family, family.determine()) == "changes_benefits"
-    _earns(family, "3100.00")
-    assert _why_none(family, again) == "changes_benefits"  # compared with the first demo
+    assert _notice(family, family.determine())["kind"] == "change"
+    assert _notice(family, again)["kind"] == "change"  # compared with the first demo
 
 
 # -- who may read it -----------------------------------------------------------------------------

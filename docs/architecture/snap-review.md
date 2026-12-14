@@ -402,6 +402,7 @@ Reviewed by: ____________  Date: __________
 
 | Parameter `snap.` | Effective | Result | Seen in | Notes | OK |
 |---|---|---|---|---|---|
+| `adverse_action.days` | 2026-10-25 | matches | 273.13(a)(1); RICR 1.14(B) | 10 days. How they are counted: [snap-changes.md](snap-changes.md#the-dates) | [ ] |
 | `certification.periods` | 2026-10-25 | conflict | RICR 1.8(A), 1.13.1, 1.13.2, 1.24.2, 1.24.6 | Figures match. RICR sections disagree on who joins ESAP (C9) | [ ] |
 | `expedited.days` | 2020-07-14 | matches | 273.2(i)(3)(i); RICR 1.3.9(B)(2) | 7 days. Link corrected (subpart A) | [ ] |
 | `expedited.limits` | 2020-07-14 | matches | 273.2(i)(1); RICR 1.3.9(A) | $150 and $100. Link corrected (subpart A) | [ ] |

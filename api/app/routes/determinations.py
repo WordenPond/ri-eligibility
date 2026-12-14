@@ -27,7 +27,14 @@ router = APIRouter(prefix="/v1/determinations", tags=["determinations"])
 DISCLOSED_FIELDS = ("application_id", "dates", "outcome", "reason_codes", "trace", "created_at")
 DISCLOSED_NAME_FIELDS = ("given_name", "middle_name", "family_name", "suffix")  # in a notice
 # A record that a notice was given (no applicant values, only how and when).
-DISCLOSED_DELIVERY_FIELDS = ("language", "wording_version", "kind", "method", "given_on")
+DISCLOSED_DELIVERY_FIELDS = (
+    "language",
+    "wording_version",
+    "kind",
+    "method",
+    "given_on",
+    "effective_on",
+)
 
 
 def _find(session: Session, determination_id: uuid.UUID) -> Determination:
@@ -63,8 +70,9 @@ async def read_notice(
     _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_READ))],
     session: Annotated[Session, Depends(get_db)],
 ) -> NoticeOut:
-    """The approval or denial notice of a SNAP decision, in English or Spanish. 409 when there is
-    none to give. The reason has the form of a validation error."""
+    """The notice of a SNAP decision, in English or Spanish: an approval, a denial, or a change of
+    what was approved before. 409 when there is none to give. The reason has the form of a
+    validation error."""
 
     def run() -> NoticeOut:
         row = _find(session, determination_id)
@@ -90,7 +98,9 @@ async def record_notice_given(
 ) -> DeliveryOut:
     """Record that the household was given this SNAP notice, in which language, when and how.
     409 when there is no such notice to give (same reasons as reading it); 422 when the date is
-    in the future or before the decision."""
+    in the future or before the decision. A notice that benefits are reduced or ended makes that
+    take effect, on the day it names. So it is refused when a later decision was made (409), or
+    when the household would have less than the notice period (422)."""
 
     def run() -> DeliveryOut:
         row = _find(session, determination_id)

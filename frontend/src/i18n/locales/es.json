@@ -1034,11 +1034,16 @@
     "error": "No se pudo cargar el aviso.",
     "problem": {
       "not_decided": "Todavía no hay aviso, porque la solicitud no está decidida.",
-      "changes_benefits": "Una decisión anterior aprobó otros beneficios, así que el hogar necesita un aviso del cambio. Este sistema todavía no puede redactarlo.",
+      "same_as_before": "Esta decisión no cambia nada más. Una anterior ya hizo el mismo cambio, y su aviso es el que hay que entregar.",
+      "period_over": "No hay aviso porque el período de certificación termina antes de que esto pueda cambiar algo. El hogar tiene que presentar otra solicitud.",
       "name_missing": "No hay aviso, porque una persona de la solicitud no tenía un nombre registrado. Registre el nombre y decida de nuevo.",
       "parameters_not_reviewed": "No hay aviso, porque nadie había revisado una de las cifras que necesita. Cuando se revise, decida de nuevo.",
       "parameters_missing": "No hay aviso, porque una de las cifras que necesita no estaba registrada. Cuando lo esté, decida de nuevo.",
       "other": "No hay aviso de esta decisión."
+    },
+    "waits": {
+      "reduction": "Los beneficios siguen igual hasta que registre aquí que se entregó este aviso al hogar. Entonces bajan el {{date}}.",
+      "termination": "Los beneficios continúan hasta que registre aquí que se entregó este aviso al hogar. Entonces terminan, y no habrá beneficios a partir del {{date}}."
     },
     "given": {
       "title": "Entregado al hogar",
@@ -1056,6 +1061,9 @@
         "signedOut": "Su sesión terminó. Inicie sesión e inténtelo de nuevo.",
         "forbidden": "No tiene permiso para registrar esto.",
         "noNotice": "No hay aviso para registrar como entregado.",
+        "decided_again": "Se volvió a decidir sobre la solicitud después de esto. Entregue al hogar el aviso de la última decisión.",
+        "already_being_decided": "Alguien está decidiendo sobre esta solicitud en este momento. Inténtelo de nuevo en un momento.",
+        "tooLate": "Es demasiado tarde para entregar este aviso: el hogar no tendría suficientes días antes de que cambien sus beneficios. Decida de nuevo sobre la solicitud para obtener un aviso con una fecha posterior.",
         "error": "No se pudo registrar. Inténtelo de nuevo."
       }
     }

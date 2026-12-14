@@ -125,18 +125,6 @@ def test_a_notice_that_cannot_be_given_cannot_be_recorded(family: Family) -> Non
     assert _given(family, undecided) == []  # nothing was recorded
 
 
-def test_a_change_to_what_was_approved_cannot_be_recorded_as_given(family: Family) -> None:
-    """The household can only be given the first approval's notice until a change notice exists."""
-    first = family.file().complete().determine()
-    assert _record(family, first).status_code == 201
-    _earns(family, "2600.00")
-    changed = family.determine()
-    refused = _record(family, changed)
-    assert refused.status_code == 409
-    assert refused.json()["detail"][0]["type"] == "changes_benefits"
-    assert _given(family, changed) == []
-
-
 def test_the_date_must_be_on_or_after_the_decision_and_not_in_the_future(family: Family) -> None:
     shown = family.file().complete().determine()
     decided = _decided_on(shown)
@@ -195,7 +183,14 @@ def test_recording_is_audited_naming_the_household_without_what_it_says(family: 
         assert set(event.subject_person_ids) == everyone
         assert event.data_classes == ["pii", "phi"]
     disclosure = next(e for e in events if e.action == AuditAction.READ)
-    assert set(disclosure.fields) == {"language", "wording_version", "kind", "method", "given_on"}
+    assert set(disclosure.fields) == {
+        "language",
+        "wording_version",
+        "kind",
+        "method",
+        "given_on",
+        "effective_on",
+    }
 
 
 def test_listing_the_givings_of_a_missing_determination_is_a_404(family: Family) -> None:

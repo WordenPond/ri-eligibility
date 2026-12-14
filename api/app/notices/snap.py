@@ -1,4 +1,4 @@
-"""Write a SNAP approval or denial notice from a stored determination (#114):
+"""Write the notice of a SNAP decision from a stored determination (#114, #131):
 docs/architecture/snap-notice.md.
 
 What the notice says about the decision is read from the determination: what it concluded, the
@@ -24,6 +24,7 @@ from app.rules.programs.snap.certification import add_months
 from app.schemas.notice import (
     ContactOut,
     LineOut,
+    NoticeKind,
     NoticeOut,
     PassageOut,
     SectionOut,
@@ -33,7 +34,7 @@ from app.services.determinations import conclusions
 
 RHODE_ISLAND = ZoneInfo("America/New_York")
 # What each decision is told with. There is none for an application that is not decided yet.
-KINDS: dict[Outcome, Literal["approval", "denial"]] = {
+KINDS: dict[Outcome, NoticeKind] = {
     Outcome.PASS: "approval",
     Outcome.FAIL: "denial",
 }
@@ -105,11 +106,39 @@ class Contacts:
     legal_aid_phone: str
 
 
+@dataclass(frozen=True)
+class Change:
+    """What a later decision changes for a household that was approved before (#131)."""
+
+    kind: Literal["reduction", "termination", "change"]
+    before: Determination  # the decision that stood until then
+    effective: date  # the first day of the first month with other benefits
+    end: date  # the last day of the certification period, now and before
+    end_before: date
+
+
+def worked_out(row: Determination) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Each amount that was worked out and each policy figure that was used, from the first step
+    that has it. The decision rests on the first assessment. One of what was reported but not
+    proved can stand beside it."""
+    amounts: dict[str, Any] = {}
+    figures: dict[str, Any] = {}
+    (eligibility,) = row.trace["children"]
+    for step in _steps(eligibility["children"][0]):
+        for used in step["inputs"]:
+            if used["value"] is not None:
+                amounts.setdefault(used["name"], used["value"])
+        for figure in step["parameters"]:
+            figures.setdefault(figure["parameter_id"], figure["value"])
+    return amounts, figures
+
+
 class SnapNotice:
     """One decided application while its notice is being written.
 
     ``names``: what to call each person on the application, by person id. ``params``: the policy
-    figures as they were held when it was decided."""
+    figures as they were held when it was decided. ``change``: what it changes, when the
+    application was approved before."""
 
     def __init__(
         self,
@@ -118,29 +147,20 @@ class SnapNotice:
         params: ParameterSet,
         wording: Wording,
         language: Language,
+        change: Change | None = None,
     ) -> None:
         self.names, self.params, self.wording, self.language = names, params, wording, language
         self.id, self.application_id = row.id, row.application_id
-        self.kind = KINDS[row.outcome]
-        self.approved = self.kind == "approval"
+        self.change = change
+        self.kind: NoticeKind = change.kind if change else KINDS[row.outcome]
+        self.approved = row.outcome is Outcome.PASS
         self.decided_in_demo = row.demo
         self.reason_codes = row.reason_codes
         self.facts = row.input_snapshot
         self.applied = applied_on(row)
         self.decided = decided_on(row)
-        # What was concluded, and how: each amount that was worked out and each policy figure
-        # that was used, from the first step that has it. The decision rests on the first
-        # assessment. One of what was reported but not proved can stand beside it.
         self.found = conclusions(row)
-        self.amounts: dict[str, Any] = {}
-        self.figures: dict[str, Any] = {}
-        (eligibility,) = row.trace["children"]
-        for step in _steps(eligibility["children"][0]):
-            for used in step["inputs"]:
-                if used["value"] is not None:
-                    self.amounts.setdefault(used["name"], used["value"])
-            for figure in step["parameters"]:
-                self.figures.setdefault(figure["parameter_id"], figure["value"])
+        self.amounts, self.figures = worked_out(row)
         self.roles: dict[str, str] = self.found.get("member_roles", {})
         self.listed = [p["id"] for p in self.facts["people"]]
 
@@ -154,6 +174,7 @@ class SnapNotice:
             determination_id=self.id,
             application_id=self.application_id,
             kind=self.kind,
+            effective_on=self.change.effective if self.change else None,
             language=self.language,
             wording_version=self.wording.version,
             draft=self.wording.draft,
@@ -178,10 +199,14 @@ class SnapNotice:
         )
 
     def _sections(self) -> list[SectionOut]:
+        change = self.change
         if self.approved:
             return [
-                self.approval(),
-                self.benefits(),
+                *(
+                    [self.changed(change), self.new_benefits(change), self.why(change)]
+                    if change
+                    else [self.approval(), self.benefits()]
+                ),
                 self.people(),
                 self.proof(),
                 self.calculation(),
@@ -191,8 +216,14 @@ class SnapNotice:
                 self.help(),
             ]
         return [
-            self.section("decision", self.passage("decision.denial", applied=self.applied)),
-            self.reasons(),
+            *(
+                [self.changed(change), self.new_benefits(change)]
+                if change
+                else [
+                    self.section("decision", self.passage("decision.denial", applied=self.applied))
+                ]
+            ),
+            self.reasons("change.reasons" if change else "reasons"),
             self.people(),
             self.next_steps(),
             self.hearing(),
@@ -217,8 +248,9 @@ class SnapNotice:
     def reason(self, code: str, **details: str | date) -> PassageOut:
         return self._passage(self.wording.reasons[code], details, reason_code=code)
 
-    def section(self, key: str, *passages: PassageOut) -> SectionOut:
-        return SectionOut(id=key, heading=self.say(f"heading.{key}"), passages=[*passages])
+    def section(self, key: str, *passages: PassageOut, heading: str | None = None) -> SectionOut:
+        said = self.say(f"heading.{heading or key}")
+        return SectionOut(id=key, heading=said, passages=[*passages])
 
     def line(self, key: str, value: str, **details: str | date) -> LineOut:
         return LineOut(label=self.say(key, **details), value=value)
@@ -276,6 +308,8 @@ class SnapNotice:
 
     @property
     def end(self) -> date:
+        if self.change:  # the period may have been longer already, and never gets shorter
+            return self.change.end
         return date.fromisoformat(self.found["certification_end"])
 
     def approval(self) -> SectionOut:
@@ -462,9 +496,86 @@ class SnapNotice:
             self.passage("apply_again.by", end=self.end, date=self.end.replace(day=by)),
         )
 
+    # -- a change of what was approved ------------------------------------------------------
+
+    def changed(self, change: Change) -> SectionOut:
+        return self.section(
+            "decision", self.passage(f"decision.{change.kind}", date=change.effective)
+        )
+
+    def new_benefits(self, change: Change) -> SectionOut:
+        """What the household got and what it gets, and from when."""
+        before = self._monthly(change.before)
+        lines = [self.line("change.before", money(before))]
+        passages = []
+        if self.approved:
+            first, last = change.effective, self.end.replace(day=1)
+            one = first == last
+            key = "benefits.one_month" if one else "benefits.each_month"
+            months = (
+                {"month": self.month(first)}
+                if one
+                else {"first": self.month(first), "last": self.month(last)}
+            )
+            now = Decimal(self.found["monthly_allotment"])
+            lines.append(self.line(key, money(now), **months))
+            passages.append(self.passage("change.amounts", lines=lines))
+            if now > before:
+                passages.append(self.passage("change.earlier_months"))
+            passages.append(self.passage("benefits.can_change"))
+        else:
+            passages.append(self.passage("change.amounts", lines=lines))
+            passages.append(self.passage("change.no_more", date=change.effective))
+        return self.section("benefits", *passages)
+
+    def _monthly(self, row: Determination) -> Decimal:
+        """What a decision gives a month. Nothing after a denial."""
+        approved = row.outcome is Outcome.PASS
+        return Decimal(conclusions(row)["monthly_allotment"]) if approved else Decimal(0)
+
+    def why(self, change: Change) -> SectionOut:
+        """Each part of the calculation that is not what it was, and a certification period that
+        is longer now. Who can no longer take part, and why, stands with the people."""
+        passages = []
+        if change.before.outcome is Outcome.PASS:
+            found, (amounts, _) = conclusions(change.before), worked_out(change.before)
+            size = "snap_household_size"
+            lines = []
+            if found[size] != self.found[size]:
+                lines.append(self._was(size, str(found[size]), str(self.found[size])))
+            for name in ("gross_income", *DEDUCTIONS, "maximum_allotment"):
+                before, now = money(amounts[name]), money(self.amounts[name])
+                if before != now:
+                    details = {"people": self.household_of} if name == "maximum_allotment" else {}
+                    lines.append(self._was(name, before, now, **details))
+            if lines:
+                passages.append(self.passage("change.why", lines=lines))
+        if change.end != change.end_before:
+            passages.append(self.passage("change.period", end=change.end, before=change.end_before))
+        return self.section("reasons", *passages, heading="change.reasons")
+
+    def _was(self, name: str, before: str, now: str, **details: str) -> LineOut:
+        value = self.say("change.was", before=before, now=now)
+        return self.line(f"calculation.{name}", value, **details)
+
+    def continuing(self, change: Change) -> list[PassageOut]:
+        """That benefits stay as they are if the household asks for a hearing before they are
+        reduced or ended (273.13(a)(2), 273.15(k)(1))."""
+        if change.kind == "change":
+            return []
+        return [
+            self.passage(
+                "hearing.continue",
+                date=change.effective - timedelta(days=1),
+                amount=money(self._monthly(change.before)),
+            ),
+            self.passage("hearing.repay"),
+            self.passage("hearing.late"),
+        ]
+
     # -- denial ---------------------------------------------------------------------------
 
-    def reasons(self) -> SectionOut:
+    def reasons(self, heading: str) -> SectionOut:
         passages = [
             self.reason(code, **self._household_figures(code)) for code in self.reason_codes
         ]
@@ -479,7 +590,7 @@ class SnapNotice:
                 passages.append(
                     self.passage("reasons.service_limit", limit=money(limit), income=money(income))
                 )
-        return self.section("reasons", *passages)
+        return self.section("reasons", *passages, heading=heading)
 
     def _household_figures(self, code: str) -> dict[str, str]:
         match code:
@@ -555,6 +666,8 @@ class SnapNotice:
                 days=count(within),
             )
         ]
+        if self.change:
+            passages += self.continuing(self.change)
         if self.approved:
             passages.append(self.passage("hearing.benefit_level"))
         return self.section(
@@ -572,4 +685,4 @@ class SnapNotice:
         return self.section("help", self.passage("help.call"))
 
 
-__all__ = ["KINDS", "Contacts", "SnapNotice", "applied_on", "decided_on"]
+__all__ = ["KINDS", "Change", "Contacts", "SnapNotice", "applied_on", "decided_on"]

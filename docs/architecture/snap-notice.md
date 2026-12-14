@@ -5,8 +5,8 @@ Issue #114. Code: `api/app/notices/` (loads the wording and writes the notice),
 The words: `api/notices/snap/v1.yaml`. Tests: `api/tests/test_notices.py`,
 `test_snap_notice_api.py` and the sample notices in `api/tests/fixtures/notices/`.
 
-A worker can read the approval or denial notice of a
-[determination](snap-determination.md) in English or Spanish. It is written from the determination
+A worker can read the notice of a [determination](snap-determination.md) in English or Spanish: an
+approval, a denial, or what a later decision [changes](snap-changes.md) (#131). It is written from the determination
 each time someone asks, and it always comes out the same. Nothing is stored or sent.
 
 **It is not an official notice.** Each one says so at the top: an independent project made it with
@@ -27,7 +27,8 @@ It answers **409 when there is no notice to give**, as
 | `type` | Meaning |
 |---|---|
 | `not_decided` | The outcome is `unknown` or `pending_verification` |
-| `changes_benefits` | The application was approved before, with other members, amounts or dates. The household needs a notice of the change (7 CFR 273.12(c), 273.13), and there is none yet |
+| `same_as_before` | An earlier decision already made the same change. Its notice is the one to give |
+| `period_over` | The certification period ends before the decision could change anything |
 | `not_a_snap_decision` | Another rule made the determination, or it isn't about an application |
 | `name_missing` | Someone on the application had no legal name on record |
 | `parameters_not_reviewed` | The system isn't in [DEMO MODE](demo-mode.md), and nobody had approved a figure that the decision used, or one that only the notice uses (see [Where its facts come from](#where-its-facts-come-from)) |
@@ -36,8 +37,8 @@ It answers **409 when there is no notice to give**, as
 For the last three, complete the record and decide the application again. The determination that was
 already made keeps having no notice.
 
-`changes_benefits` compares with the **first** approval. No later one with other benefits has a
-notice, so the first is the only one the household can know.
+[snap-changes.md](snap-changes.md) says what a later decision is compared with, and from when it
+counts.
 
 ### The response
 
@@ -45,7 +46,7 @@ notice, so the first is the only one the household can know.
 {
   "determination_id": "…", "application_id": "…",
   "kind": "approval", "language": "en", "wording_version": 1, "draft": true, "demo": false,
-  "dated": "2026-12-14", "addressee": "…", "title": "Your SNAP application is approved",
+  "dated": "2026-12-14", "effective_on": null, "addressee": "…", "title": "Your SNAP application is approved",
   "disclaimers": ["An independent open-source project made this notice with made-up data. …", "…"],
   "sections": [{
     "id": "benefits", "heading": "How much you get",
@@ -61,7 +62,8 @@ notice, so the first is the only one the household can know.
 }
 ```
 
-`draft` means that nobody has reviewed the words, and `demo` that a draft figure was used for the
+`kind` is `approval`, `denial`, `reduction`, `termination` or `change`. For the last three,
+`effective_on` is the day from which benefits change. `draft` means that nobody has reviewed the words, and `demo` that a draft figure was used for the
 decision or the notice. A passage is one statement, with a list (`items`) or a table (`lines`) under
 it if it has one, and the law it rests on. Section ids are the same in both languages.
 
@@ -80,6 +82,16 @@ it if it has one, and the law it rests on. Section ids are the same in both lang
 | `next` | | Yes | That they can apply again. Over a limit, also which assistance would lift it (273.10(g)(1)(ii)) |
 | `hearing` | Yes | Yes | The right to a fair hearing, the last day to ask, how, who can help, and the case file (273.15) |
 | `help` | Yes | Yes | Whom to call, with `contacts` |
+
+**When benefits change,** the notice has the sections of an approval, or of a denial if they end, with
+these differences (273.13(a)(2), RICR §1.14(B)):
+
+| Section | What is different |
+|---|---|
+| `decision` | That benefits are reduced, end or change, and from when |
+| `benefits` | The monthly amount before and after |
+| `reasons` | Always there. Which parts of the calculation differ, each with its earlier value, and a longer certification period. When benefits end, the reason codes |
+| `hearing` | When benefits are reduced or end: until when to ask so that they stay the same, that they may have to be paid back, and that a good reason for asking late counts |
 
 **A reason about a person** stands in `people`, whatever the outcome, because it is also why the
 household is smaller. Every one of the 17 SNAP reason codes has a text, and a test fails if a rule
@@ -115,7 +127,7 @@ different details, or a source has no known link.
 **Nobody has reviewed the wording.** It is `provenance: llm-draft`, and each notice says so. It needs
 a SNAP policy reviewer and a fluent reader of Spanish ([instructions](../review/README.md)):
 
-1. Read the samples in `api/tests/fixtures/notices/`: whole notices to five made-up households, in
+1. Read the samples in `api/tests/fixtures/notices/`: whole notices to nine made-up households, in
    each language. They have every text in the file but three denial reasons.
 2. Correct the YAML file. Then run `python -m tests.notice_samples` in the API container, and read
    what changed in the samples. A test fails until they match.
@@ -146,7 +158,8 @@ answered from a record. `notice_delivery` keeps one, added to and never changed:
 | `determination_id` | The decision whose notice was given |
 | `language`, `wording_version`, `kind` | What was given, so it stays reproducible even after the words change |
 | `method` | How: `in_person` (by hand) or `by_mail`. Sending (#44) will add more ways |
-| `given_on` | The day the household was given it (today in Rhode Island by default) |
+| `given_on` | The day the household was given it, or it was mailed (today in Rhode Island by default) |
+| `effective_on` | From when benefits change, if the notice is about that |
 | `created_by`, `created_at` | Who recorded it (an actor id, never a name), and when |
 
 `person_id` and `other_person_ids` are copied from the determination so the audit log names the
@@ -157,6 +170,10 @@ whole household. The table is insert-only (`rie_immutable_guard`) and deny-by-de
   `{language, method, given_on?}`, the answers are **409** for the same reasons as reading it and
   **422** when `given_on` is in the future or before the decision. The create is audited, naming
   everyone on the application.
+- **Recording the notice of a reduction or an end makes it take effect,** on its `effective_on`. So it
+  is also refused when it comes too late (422), when the application was decided again (409
+  `decided_again`) or is being decided at that moment (409 `already_being_decided`). See
+  [snap-changes.md](snap-changes.md).
 - `GET /v1/determinations/{id}/notice/given` takes `determination:read` and lists the givings,
   earliest first. The [result page](snap-result-view.md) shows them; the notice page offers
   **Record as given** and lists them.
@@ -168,8 +185,7 @@ next determination's notice, never this record of what already went out.
 ## Not covered yet
 
 - **Other notices:** that an application is still pending or needs proof (273.2(h)(2),
-  273.10(g)(1)(iii)), a match in the disqualification records (273.2(f)(11)(ii)), changes and
-  adverse action (273.12(c), 273.13; #131), expedited service before verification, the end of a
+  273.10(g)(1)(iii)), a match in the disqualification records (273.2(f)(11)(ii)), expedited service before verification, the end of a
   certification period (273.14(b)), and the consolidated work notice (273.7(c)(1)).
 - **Sending them** (#44): mailing to the household's address in its language. The texts mention an
   Interim Report form and a reminder to apply again. Nothing here sends those; a giving is recorded

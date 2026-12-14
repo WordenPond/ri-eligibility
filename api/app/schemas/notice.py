@@ -9,6 +9,9 @@ from pydantic import BaseModel
 from app.models.notices import DeliveryMethod, NoticeDelivery
 from app.notices import Language
 
+# An approval or a denial of the application, or what a later decision on it changes.
+NoticeKind = Literal["approval", "denial", "reduction", "termination", "change"]
+
 
 class SourceOut(BaseModel):
     """The law or regulation a statement rests on."""
@@ -52,7 +55,8 @@ class NoticeOut(BaseModel):
 
     determination_id: uuid.UUID
     application_id: uuid.UUID
-    kind: Literal["approval", "denial"]
+    kind: NoticeKind
+    effective_on: date | None = None  # from when benefits change, if the notice is about that
     language: Language
     wording_version: int
     draft: bool  # nobody has reviewed the wording
@@ -81,9 +85,10 @@ class DeliveryOut(BaseModel):
     determination_id: uuid.UUID
     language: Language
     wording_version: int  # which words went out, so what was given stays reproducible
-    kind: Literal["approval", "denial"]
+    kind: NoticeKind
     method: DeliveryMethod
     given_on: date
+    effective_on: date | None = None  # from when the notice says that benefits change
     recorded_at: datetime
     recorded_by: str  # the actor who recorded it, never a name
 
@@ -97,6 +102,7 @@ class DeliveryOut(BaseModel):
             kind=row.kind,
             method=row.method,
             given_on=row.given_on,
+            effective_on=row.effective_on,
             recorded_at=row.created_at,
             recorded_by=row.created_by,
         )

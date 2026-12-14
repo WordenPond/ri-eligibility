@@ -124,7 +124,8 @@ describe('the notice', () => {
 
   it.each([
     ['not_decided', 'because the application is not decided'],
-    ['changes_benefits', 'An earlier decision approved other benefits'],
+    ['same_as_before', 'already made the same change'],
+    ['period_over', 'The household has to apply again.'],
     ['name_missing', 'had no name on record'],
     ['parameters_not_reviewed', 'nobody had reviewed one of the figures'],
     ['parameters_missing', 'was not on record'],
@@ -201,20 +202,73 @@ describe('recording that the notice was given', () => {
   });
 
   it.each([
-    [401, 'Your session has ended'],
-    [403, 'do not have permission'],
-    [409, 'no notice to record'],
-    [500, 'could not be recorded'],
-  ])('explains a %i when recording fails', async (status, message) => {
+    [401, '', 'Your session has ended'],
+    [403, '', 'do not have permission'],
+    [409, 'not_decided', 'no notice to record'],
+    [409, 'decided_again', 'the notice of the latest decision'],
+    [409, 'already_being_decided', 'deciding this application right now'],
+    [422, 'invalid_date', 'too late to give this notice'],
+    [500, '', 'could not be recorded'],
+  ])('explains a %i %s when recording fails', async (status, type, message) => {
     stubApi({
       permissions: WORKER,
-      post: () => respond(status, { detail: [] }),
+      post: () => respond(status, { detail: type ? [{ type, loc: [], msg: 'English' }] : [] }),
       get: { ...noticePaths(), [GIVEN]: () => respond(200, []) },
     });
     renderApp(PATH);
     await screen.findByRole('article');
     await userEvent.click(screen.getByRole('button', { name: 'Record as given' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  });
+
+  it('explains that nothing answered', async () => {
+    stubApi({
+      permissions: WORKER,
+      post: () => Promise.reject(new TypeError('x')),
+      get: { ...noticePaths(), [GIVEN]: () => respond(200, []) },
+    });
+    renderApp(PATH);
+    await screen.findByRole('article');
+    await userEvent.click(screen.getByRole('button', { name: 'Record as given' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be recorded');
+  });
+
+  it.each([
+    ['reduction', 'Then they go down on January 1, 2027.'],
+    ['termination', 'there are none from January 1, 2027 on.'],
+  ])('says that a %s waits until the household was told', async (kind, message) => {
+    const given: unknown[] = [];
+    const changed = { ...notice('en'), kind, effective_on: '2027-01-01' };
+    stubApi({
+      permissions: WORKER,
+      post: () => {
+        given.push(delivery('in_person'));
+        return respond(201, delivery('in_person'));
+      },
+      get: {
+        [`/v1${PATH}?language=en`]: () => respond(200, changed),
+        [GIVEN]: () => respond(200, [...given]),
+      },
+    });
+    const { container } = renderApp(PATH);
+    expect(await screen.findByText(new RegExp(message))).toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Record as given' }));
+    await waitFor(() => expect(screen.queryByText(new RegExp(message))).toBeNull());
+  });
+
+  it('does not say so of a change that takes nothing away', async () => {
+    const changed = { ...notice('en'), kind: 'change', effective_on: '2027-01-01' };
+    stubApi({
+      permissions: WORKER,
+      get: {
+        [`/v1${PATH}?language=en`]: () => respond(200, changed),
+        [GIVEN]: () => respond(200, []),
+      },
+    });
+    renderApp(PATH);
+    await screen.findByText('Not yet recorded as given.');
+    expect(screen.queryByText(/until you record here/)).toBeNull();
   });
 
   it('does not offer recording to someone who may only read', async () => {

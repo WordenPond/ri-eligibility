@@ -10,7 +10,7 @@ client chose for them.
 
 import uuid
 from collections.abc import Iterable
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import func, select
@@ -51,9 +51,10 @@ from app.rules.programs.snap.reported import (
     ReportedResource,
     RiWorksCoverage,
 )
-from app.services.determinations import DeterminationService, conclusions
+from app.services.determinations import DeterminationService
 from app.services.facts import PersonFactService, current_attributes
 from app.services.snap_applications import EvidenceReader, SnapApplicationService
+from app.services.snap_changes import SnapChanges
 
 log = get_logger(__name__)
 
@@ -140,23 +141,24 @@ class SnapDeterminationService:
         self.applications = SnapApplicationService(session)
         self.answers = PersonFactService(session)
         self.determinations = DeterminationService(session)
+        self.changes = SnapChanges(session)
 
     def determine(
         self, application_id: uuid.UUID, *, leave_out_unverified: bool = False
     ) -> Determination:
         """Decide the application, record the determination, and make each member who can take
-        part eligible for the certification period if it passed. A decision made in DEMO MODE
-        makes nobody eligible. Callers own the transaction.
+        part eligible for the certification period if it passed. When the application was approved
+        before, ``SnapChanges`` says what changes and from when: nothing is reduced or ended
+        before the household was given the notice of it. A decision made in DEMO MODE makes nobody
+        eligible. Callers own the transaction.
         ``leave_out_unverified``: go on without what still has to be verified, now that the
         household was told that it can be or had its 30 days.
 
         Raises ``ApplicationNotFoundError``, or ``CannotDecideError`` when the rules or their
         figures cannot be used yet, a person's record was merged into another, or someone else is
         deciding the same application."""
-        # Two at once would both try to replace the same people's eligibility. Waiting would not
-        # do: recorded time is when a transaction began, which may be before the other's.
-        lock = func.hashtextextended(str(application_id), 0)
-        if not self.session.scalar(select(func.pg_try_advisory_xact_lock(lock))):
+        # Two at once would both try to replace the same people's eligibility.
+        if not self.changes.lock(application_id):
             raise CannotDecideError(
                 "already_being_decided", "The application is being decided right now. Try again."
             )
@@ -184,15 +186,8 @@ class SnapDeterminationService:
                 "parameters_not_reviewed",
                 "A person has to review the policy figures before anything can be decided",
             ) from exc
-        if row.outcome is Outcome.PASS and not row.demo:
-            found = conclusions(row)
-            for person, role in found["member_roles"].items():
-                if role == "member":
-                    last = found["members_until"].get(person, found["certification_end"])
-                    until = date.fromisoformat(min(last, found["certification_end"]))
-                    self.determinations.grant(
-                        row, on, until + timedelta(days=1), person_id=uuid.UUID(person)
-                    )
+        if row.outcome in (Outcome.PASS, Outcome.FAIL):
+            self.changes.decided(row)
         log.info(
             "snap_determined",
             application_id=str(application.id),
