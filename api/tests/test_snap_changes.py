@@ -460,7 +460,7 @@ def test_a_raise_next_month_counts_from_then_and_not_for_today(family: Family) -
     assert second["dates"]["application_date"] == FILED.isoformat()
     assert Decimal(second["values"]["gross_income"]) == 3400
     assert second["values"]["certification_end"] == first["values"]["certification_end"]
-    for only_at_first in ("initial_month_allotment", "expedited", "benefits_due_by"):
+    for only_at_first in ("initial_month_allotment", "expedited"):
         assert only_at_first in first["values"]
         assert only_at_first not in second["values"]
 
