@@ -160,6 +160,15 @@ export function Result({
   const disqualification = determination.facts_to_verify.some(
     (f) => f.fact === 'disqualifications',
   );
+  const postponed = v.postponed_proof_due_by;
+  // All that keeps a household from getting benefits before the rest is verified.
+  const identity =
+    !approved &&
+    [...determination.facts_needed, ...determination.facts_to_verify].some(
+      (f) => f.fact === 'identity',
+    );
+  const missing = outcome === 'unknown' ? 'text' : postponed ? 'later' : 'expeditedOnly';
+  const toVerify = postponed ? 'postponed' : approved ? 'leftOut' : 'title';
   const date = (iso: string) => longDate(iso, language);
   const dollars = (amount?: string | null) => (amount ? money(amount) : undefined);
   const roles = v.member_roles;
@@ -198,11 +207,20 @@ export function Result({
         </Section>
       )}
 
+      {(postponed || identity) && (
+        <Section title={t('result.sooner.title')}>
+          <p>{t(`result.sooner.${postponed ? 'text' : 'identity'}`)}</p>
+          {postponed && v.certification_end && (
+            <p className="mt-2">
+              {t('result.sooner.due', { due: date(postponed), end: date(v.certification_end) })}
+            </p>
+          )}
+        </Section>
+      )}
+
       {determination.facts_needed.length > 0 && (
         <Section title={t('result.needed.title')}>
-          <p className="mb-2">
-            {t(`result.needed.${outcome === 'unknown' ? 'text' : 'expeditedOnly'}`)}
-          </p>
+          <p className="mb-2">{t(`result.needed.${missing}`)}</p>
           <OpenFacts
             facts={determination.facts_needed}
             determination={determination}
@@ -218,9 +236,20 @@ export function Result({
       )}
 
       {determination.facts_to_verify.length > 0 && (
-        <Section title={t(`result.verify.${approved ? 'leftOut' : 'title'}`)}>
+        <Section title={t(`result.verify.${toVerify}`)}>
           <OpenFacts
             facts={determination.facts_to_verify}
+            determination={determination}
+            words={words}
+          />
+        </Section>
+      )}
+
+      {determination.facts_without_effect.length > 0 && (
+        <Section title={t('result.withoutEffect.title')}>
+          <p className="mb-2">{t('result.withoutEffect.text')}</p>
+          <OpenFacts
+            facts={determination.facts_without_effect}
             determination={determination}
             words={words}
           />
@@ -235,7 +264,11 @@ export function Result({
           {disqualification && <p className="mb-2">{t('result.benefits.disqualification')}</p>}
           <Table
             rows={[
-              [t('result.benefits.monthly'), dollars(monthly ?? ifVerified)],
+              [
+                // Nobody gets it "each month" when only part of one month is paid.
+                t(`result.benefits.${v.certification_months === 1 ? 'wholeMonth' : 'monthly'}`),
+                dollars(monthly ?? ifVerified),
+              ],
               [t('result.benefits.without'), dollars(without)],
               [t('result.benefits.ifVerified'), !!monthly && dollars(ifVerified)],
               [
@@ -303,6 +336,7 @@ export function Result({
             [t('explain.names.gross_income'), dollars(v.gross_income)],
             [t('explain.names.net_income'), dollars(v.net_income)],
             [t('result.about.applied'), date(dates.application_date)],
+            [t('result.about.month'), monthOf(dates.benefit_month, language)],
             [t('result.about.decided'), moment(determination.created_at, language)],
             [t('result.about.number'), determination.determination_id],
           ]}

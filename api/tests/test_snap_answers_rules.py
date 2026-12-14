@@ -89,7 +89,7 @@ def test_only_those_who_decide_may_record(filed: Worker, mint: Mint, role: str) 
     before = filed.records()
     someone = bearer(mint(sub="someone-0001", roles=(role,)))
     requests = _every_request(filed)
-    assert len(requests) == 25
+    assert len(requests) == 27
     for method, path in requests:
         response = filed.api.request(method, path, json={}, headers=someone)
         assert (response.status_code, response.json()) == (403, {"detail": "Forbidden"}), path
@@ -248,6 +248,7 @@ BY_ITSELF: list[tuple[str, Body]] = [
     ("disability-benefits", {"benefit": "ssi"}),
     (MATCH, {MATCH: []}),
     ("student-status", {"enrollment": "not_enrolled"}),
+    ("identity", {"confirmed": True}),
     ("ri-works-coverage", {"covered": False}),
     ("energy-assistance", {"received": False}),
     ("heating-or-cooling", {"billed": False}),
@@ -1284,13 +1285,6 @@ def test_a_stepparent_is_a_parent(filed: Worker) -> None:
 @pytest.mark.parametrize(
     ("kind", "which", "answers", "error", "field"),
     [
-        (
-            "income",
-            {},
-            {"type": "rental", "business_expenses": "1"},
-            "not_recordable_yet",
-            "business_expenses",
-        ),
         ("income", {}, {"business_expenses": "1"}, "answers_conflict", "business_expenses"),
         ("income", {}, {"frequency": "hourly"}, "answer_needed", "hours_per_week"),
         ("income", {}, {"hours_per_week": "20"}, "answers_conflict", "hours_per_week"),

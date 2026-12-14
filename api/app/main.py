@@ -7,7 +7,15 @@ from app.core.auth import TokenVerifier, jwks_resolver
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestContextMiddleware
-from app.routes import audit, determinations, health, me, snap_answers, snap_applications
+from app.routes import (
+    audit,
+    determinations,
+    health,
+    me,
+    snap_answers,
+    snap_applications,
+    snap_history,
+)
 from app.routes.errors import add_error_handlers
 
 DEMO_MODE = (
@@ -54,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(determinations.router)
     app.include_router(snap_applications.router)
     app.include_router(snap_answers.router)
+    app.include_router(snap_history.router)
     add_error_handlers(app)
     get_logger(__name__).info(
         "app_started", environment=settings.environment.value, demo_mode=settings.demo_mode

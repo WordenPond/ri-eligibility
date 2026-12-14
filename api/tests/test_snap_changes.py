@@ -8,6 +8,7 @@ The decisions are made today, so every date here is worked out from today.
 import itertools
 import uuid
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -22,12 +23,23 @@ from app.rules.programs.snap.certification import add_months
 from app.services import snap_changes
 from app.services.determinations import DeterminationError, DeterminationService
 from app.services.parameters import load_parameters
-from app.services.snap_changes import month_after
+from app.services.snap_changes import SnapChanges, month_after
 from tests.db_helpers import DemoMode
 from tests.figures import as_draft, draft_figures, reviewed_figures
 from tests.test_determinations import _determine, _limit, _registry
 from tests.test_notice_delivery_api import _given, _record
-from tests.test_snap_determinations import FILED, Body, Family, family, registered, reviewed
+from tests.test_snap_determinations import (
+    FILED,
+    PROVED,
+    URL,
+    Body,
+    Family,
+    _prove_income,
+    _urgent,
+    family,
+    registered,
+    reviewed,
+)
 from tests.test_snap_notice_api import _earns, _load, _notice, _section, _values, _why_none
 
 __all__ = ["family", "registered", "reviewed"]  # the fixtures
@@ -346,6 +358,102 @@ def test_a_notice_stays_what_it_was_after_later_decisions_and_notices(family: Fa
     assert _values(benefits) == [_values(_section(at_first, "benefits")[0])[1]]
 
 
+# -- after an approval before everything is verified (#154) ---------------------------------------
+
+
+@pytest.mark.parametrize("earns", [None, "2600.00"])
+def test_what_follows_an_early_approval_starts_the_day_after_it(
+    family: Family, earns: str | None
+) -> None:
+    """Approved for November. However late it is decided on the proof, and also if that gives
+    less, December is not left out, and nothing waits for the notice."""
+    early = _urgent(family).determine()
+    assert _periods(family, early=early) == _everyone(family, FILED, date(2026, 12, 1), "early")
+    _earns(family, earns) if earns else _prove_income(family)
+    proved = family.determine()
+    assert proved["outcome"] == "pass"
+    assert _periods(family, early=early, proved=proved) == (
+        _everyone(family, FILED, date(2026, 12, 1), "early")
+        | _everyone(family, date(2026, 12, 1), END, "proved")
+    )
+    notice = _notice(family, proved)
+    assert (notice["kind"], notice["effective_on"], notice["waits"]) == (
+        "reduction" if earns else "change",
+        "2026-12-01",
+        False,
+    )
+    assert "will stay at" not in " ".join(p["text"] for p in _section(notice, "hearing"))
+    assert _record(family, proved).status_code == 201
+    # It is what the next decision is measured against, though nobody had to be told first.
+    _earns(family, "9000.00")
+    ended = _notice(family, family.determine())
+    assert (ended["kind"], ended["waits"]) == ("termination", True)
+    assert ended["effective_on"] == AFTER_NOTICE.isoformat()
+
+
+def test_a_denial_after_an_early_approval_takes_nothing_back(family: Family) -> None:
+    early = _urgent(family).determine()
+    _earns(family, "9000.00")
+    denied = family.determine()
+    assert denied["outcome"] == "fail"
+    granted = _everyone(family, FILED, date(2026, 12, 1), "early")
+    assert _periods(family, early=early, denied=denied) == granted
+    notice = _notice(family, denied)
+    assert (notice["kind"], notice["effective_on"], notice["waits"]) == (
+        "termination",
+        "2026-12-01",
+        False,
+    )
+    assert _record(family, denied).status_code == 201  # at any time: nobody has to be warned
+    assert _periods(family, early=early, denied=denied) == granted
+    assert _why_none(family, family.determine()) == "same_as_before"
+
+
+@pytest.mark.parametrize(
+    ("earns", "start"), [(None, date(2026, 12, 1)), ("2600.00", date(2027, 1, 1))]
+)
+def test_a_smaller_amount_never_cuts_an_early_approval_short(
+    family: Family, monkeypatch: pytest.MonkeyPatch, earns: str | None, start: date
+) -> None:
+    """Approved for November and December, as they applied after the 15th. As if it had been
+    decided on the proof in November."""
+    day = date(2026, 11, 20)
+    early = _urgent(family, day).determine()
+    assert early["values"]["certification_end"] == "2026-12-31"
+    monkeypatch.setattr(snap_changes, "month_after", lambda _: date(2026, 12, 1))
+    if earns:
+        (wages,) = family.money.income.as_of(day)
+        family.money.income.correct(wages.fact_id, PROVED, amount=Decimal(earns))
+        family.session.commit()
+    else:
+        _prove_income(family, day)
+    proved = family.determine()
+    assert _periods(family, early=early, proved=proved) == (
+        _everyone(family, day, start, "early") | _everyone(family, start, END, "proved")
+    )
+
+
+def test_a_month_after_an_early_approval_needs_the_proof_first(family: Family) -> None:
+    """The household doesn't have to apply again: the month of application is decided again."""
+    _urgent(family).determine()
+    assert _refused(family, add_months(NEXT_MONTH, 1)) == "proof_first"
+    _prove_income(family)
+    assert family.determine()["outcome"] == "pass"
+    assert family.determine(month=add_months(NEXT_MONTH, 1).isoformat())["outcome"] == "pass"
+
+
+def test_a_later_month_is_never_approved_before_everything_is_verified(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Expedited service is for the month of application. As if December was decided in November."""
+    day = date(2026, 11, 20)
+    early = _urgent(family, day).determine()
+    monkeypatch.setattr(snap_changes, "decided_on", lambda _: day)
+    later = family.determine(month="2026-12-01")
+    assert later["outcome"] == "pending_verification"
+    assert _periods(family, early=early) == _everyone(family, day, date(2027, 1, 1), "early")
+
+
 # -- the certification period --------------------------------------------------------------------
 
 
@@ -413,6 +521,117 @@ def test_eligibility_from_another_application_is_left_alone(
     ):
         with pytest.raises(DeterminationError, match=problem):
             toy.end(row, NEXT_MONTH, person_id=person)
+
+
+# -- a later month of the certification period (#149) ----------------------------------------------
+
+
+def _earns_from(family: Family, start: date, amount: str) -> None:
+    """Ana's pay changes on that day, as a worker has seen proof of."""
+    (wages,) = family.money.income.as_of(FILED)
+    family.money.income.change(wages.lineage_id, start, PROVED, amount=Decimal(amount))
+    family.session.commit()
+
+
+def _refused(family: Family, month: date | None = None) -> str:
+    """Why nothing can be decided for that month. Then nothing is recorded either."""
+    count = select(func.count()).select_from(Determination)
+    before = family.session.scalar(count)
+    family.session.commit()
+    response = family.api.post(
+        f"{URL}/{family.application}/determine",
+        json={"month": month.isoformat()} if month else None,
+        headers=family.worker,
+    )
+    assert response.status_code == 409, response.text
+    assert family.session.scalar(count) == before
+    family.session.commit()
+    return str(response.json()["detail"][0]["type"])
+
+
+def test_a_raise_next_month_counts_from_then_and_not_for_today(family: Family) -> None:
+    first = family.file().complete().determine()
+    later = add_months(AFTER_NOTICE, 1)
+    _earns_from(family, later, "3400.00")
+    second = family.determine(month=later.isoformat())
+    assert second["dates"]["benefit_month"] == later.isoformat()
+    assert second["dates"]["application_date"] == FILED.isoformat()
+    assert Decimal(second["values"]["gross_income"]) == 3400
+    assert second["values"]["certification_end"] == first["values"]["certification_end"]
+    for only_at_first in ("initial_month_allotment", "expedited"):
+        assert only_at_first in first["values"]
+        assert only_at_first not in second["values"]
+
+    notice = _notice(family, second)
+    assert (notice["kind"], notice["effective_on"]) == ("reduction", later.isoformat())
+    assert _record(family, second).status_code == 201
+    assert _periods(family, first=first, second=second) == (
+        _everyone(family, FILED, later, "first") | _everyone(family, later, END, "second")
+    )
+
+
+def test_a_pay_cut_in_a_later_month_raises_benefits_from_that_month(family: Family) -> None:
+    first = family.file().complete().determine()
+    later = add_months(NEXT_MONTH, 1)
+    _earns_from(family, later, "2000.00")
+    second = family.determine(month=later.isoformat())
+    assert _notice(family, second)["kind"] == "change"
+    assert _periods(family, first=first, second=second) == (
+        _everyone(family, FILED, later, "first") | _everyone(family, later, END, "second")
+    )
+
+
+def test_a_later_month_still_waits_for_the_notice_period(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Less next month, but the household can only be told in time for the month after."""
+    family.file().complete().determine()
+    _earns_from(family, NEXT_MONTH, "3400.00")
+    monkeypatch.setattr(SnapChanges, "notice_days", lambda *_: 40)
+    second = family.determine(month=NEXT_MONTH.isoformat())
+    expected = month_after(TODAY + timedelta(days=40))
+    assert expected > NEXT_MONTH
+    assert _notice(family, second)["effective_on"] == expected.isoformat()
+
+
+def test_a_later_month_in_which_nothing_changes(family: Family) -> None:
+    first = family.file().complete().determine()
+    second = family.determine(month=NEXT_MONTH.isoformat())
+    assert second["outcome"] == "pass"
+    assert _why_none(family, second) == "same_as_before"
+    assert _periods(family, first=first) == _everyone(family, FILED, END, "first")
+
+
+def test_which_months_can_be_decided(family: Family) -> None:
+    family.file().complete()
+    assert _refused(family, NEXT_MONTH) == "not_approved_yet"
+    family.determine()
+    this_month = TODAY.replace(day=1)
+    if this_month > FILED:
+        assert _refused(family, this_month) == "month_has_begun"
+    assert _refused(family, END) == "period_over"
+    assert family.determine(month=add_months(END, -1).isoformat())["outcome"] == "pass"
+
+
+def test_an_earlier_month_cannot_undo_a_later_one(family: Family) -> None:
+    """What changes by the later month would be lost."""
+    family.file().complete().determine()
+    later = add_months(NEXT_MONTH, 2)
+    _earns_from(family, later, "2000.00")
+    family.determine(month=later.isoformat())
+    assert _refused(family, NEXT_MONTH) == "later_month_decided"
+    assert _refused(family) == "later_month_decided"
+    _earns_from(family, later, "1900.00")
+    assert family.determine(month=later.isoformat())["outcome"] == "pass"
+
+
+def test_a_month_is_given_by_its_first_day(family: Family) -> None:
+    family.file()
+    for wrong in ("2027-02-02", "9999-12-01", "2027-02"):
+        response = family.api.post(
+            f"{URL}/{family.application}/determine", json={"month": wrong}, headers=family.worker
+        )
+        assert response.status_code == 422, wrong
 
 
 # -- DEMO MODE and figures -----------------------------------------------------------------------

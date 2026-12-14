@@ -75,10 +75,10 @@ it if it has one, and the law it rests on. Section ids are the same in both lang
 | `benefits` | Yes | | The amount for the first month and for the others. What the first payment covers, or why there is none |
 | `reasons` | | Yes | Each reason code of the household, with the income or resources and the limit |
 | `people` | Yes | If it says anything | Who was counted, who can't take part and why, how their income counts, and who isn't in the SNAP household |
-| `proof` | If something was left out | | What was left out until it is verified, and what the household would get with it. An unverified [disqualification](snap-determination.md#a-disqualification-that-is-not-verified) isn't mentioned |
+| `proof` | If something was left out | If something was left out | What was left out until it is verified, and what the household would get with it. An unverified [disqualification](snap-determination.md#a-disqualification-that-is-not-verified) isn't mentioned. Or what was [not counted because it makes no difference](snap-determination.md#what-makes-no-difference) (#144). [Before everything is verified](snap-determination.md#expedited-service-before-everything-is-verified): what is still owed and by when, that we help to get it, and that a change after that comes without advance notice (273.2(i)(4)(iii)) |
 | `calculation` | Yes | | From gross income to the monthly amount, line by line |
 | `reporting` | Yes | | What to report and by when. The Interim Report, for simplified reporters |
-| `apply_again` | Yes | | The last day to apply again without a break |
+| `apply_again` | Yes | | The last day to apply again without a break. After a short expedited period: that nothing more is paid until everything is verified |
 | `next` | | Yes | That they can apply again. Over a limit, also which assistance would lift it (273.10(g)(1)(ii)) |
 | `hearing` | Yes | Yes | The right to a fair hearing, the last day to ask, how, who can help, and the case file (273.15) |
 | `help` | Yes | Yes | Whom to call, with `contacts` |
@@ -127,7 +127,7 @@ different details, or a source has no known link.
 **Nobody has reviewed the wording.** It is `provenance: llm-draft`, and each notice says so. It needs
 a SNAP policy reviewer and a fluent reader of Spanish ([instructions](../review/README.md)):
 
-1. Read the samples in `api/tests/fixtures/notices/`: whole notices to nine made-up households, in
+1. Read the samples in `api/tests/fixtures/notices/`: whole notices to fourteen made-up households, in
    each language. They have every text in the file but three denial reasons.
 2. Correct the YAML file. Then run `python -m tests.notice_samples` in the API container, and read
    what changed in the samples. A test fails until they match.
@@ -185,13 +185,11 @@ next determination's notice, never this record of what already went out.
 ## Not covered yet
 
 - **Other notices:** that an application is still pending or needs proof (273.2(h)(2),
-  273.10(g)(1)(iii)), a match in the disqualification records (273.2(f)(11)(ii)), expedited service before verification, the end of a
+  273.10(g)(1)(iii)), a match in the disqualification records (273.2(f)(11)(ii)), the end of a
   certification period (273.14(b)), and the consolidated work notice (273.7(c)(1)).
 - **Sending them** (#44): mailing to the household's address in its language. The texts mention an
   Interim Report form and a reminder to apply again. Nothing here sends those; a giving is recorded
   by hand (#130).
-- **A bill that makes no difference:** when a household is decided at once without it, the notice
-  doesn't say so (#144).
 - **The USDA nondiscrimination statement** (RICR §1.1.3), and languages other than English and
   Spanish.
 - **The name of a person to contact,** which 273.10(g)(1) asks for if possible.

@@ -37,8 +37,8 @@ Each entry of `facts_needed` and `facts_to_verify` in a determination has three 
 - **`record_actions`**: what can be done with the record `fact_id` as it is. Empty without one.
   `answer_with` can be empty too, when only these settle it: a contradicted stay is either verified or
   ruled out.
-- **`not_recordable_yet`**: true for the two things nothing can record yet (#148). Both lists are
-  then empty.
+- **`not_recordable_yet`**: true for what a resource is used for, which nothing can record yet
+  (#148). Both lists are then empty.
 
 `GET …/records` has the same names, with the values to fill a form with.
 
@@ -97,6 +97,7 @@ Each kind of answer has its own typed request. There is no request that sets any
 
 | Request (`POST`) | `answers` |
 |---|---|
+| `/people/{person_id}/identity` | `confirmed` (only `true`). `source` says how it was shown. Any document that reasonably shows it will do, or else a collateral contact (7 CFR 273.2(f)(1)(vii)) |
 | `/people/{person_id}/birth-date` | `birth_date` |
 | `/people/{person_id}/home` | `living_arrangement`: `private_residence` or `homeless`; `address`: `{line1, line2, city, state, zip5}`, needed for a home unless one is on record |
 | `/people/{person_id}/living-situation` | `arrangement`: `none`, `boarder`, `foster`, `roomer`, `live_in_attendant`, `commercial_boarding_house`; `pays_reasonable_board`; `joins_household`; `place`: `home`, `institution`, `exempt_facility` |
@@ -294,6 +295,48 @@ on the corrected record.
 - An immigration status that USCIS is checking. Use `uscis-check` (7 CFR 273.2(f)(10)(iii)). While it
   is `pending`, `contradict` is refused. Record the result with `verify` or `immigration-status`.
 
+## The history of a record
+
+`GET /v1/snap/applications/{id}/history` (#156) gives every version of every record that was ever on
+file for the day of application or later, also of those that were ruled out or taken back since and are
+no longer in `GET /records`. `?record_id=` gives only that one, so that no more is shown than needed. It
+changes nothing. Code: `api/app/services/snap_history.py`.
+
+A household can contest a decision, and may examine its case file and the proof that was used
+(7 CFR 273.15(p)(1)). So a hearing has to be able to see what a decision rested on.
+
+| Field | What it says |
+|---|---|
+| `record_id`, `kind`, `person_id` | As in `GET /records` |
+| `series_id` | The same for records that follow each other, because something changed on a date (`changed_on`) |
+| `on_record` | Whether it is on record now. `false` if it was ruled out or taken back |
+| `versions` | Oldest first |
+
+Each version has its `answers`, `source`, `reported_on`, `verification`, `without_proof`,
+`contradicted_by`, `contradicted_on`, `valid_from` and `valid_to`, like a record, and:
+
+| Field | What it says |
+|---|---|
+| `recorded_at`, `superseded_at` | From when until when this was on record. A decision rested on the version with `recorded_at <= created_at < superseded_at`, or no `superseded_at` |
+| `recorded_by` | Who recorded it, from the audit log: an id, never a name. `null` if there is no audit event |
+| `proved` | The answers that are proved on a record that isn't verified as a whole, each with its source and date |
+| `ruled_out` | `true` for the last version of a record that turned out not to be so. Its `source` and `reported_on` are those of what shows that. It repeats the answers it rules out, and was never believed itself |
+
+- **Who may read it:** those with `determination:read`, so eligibility workers and supervisors.
+  Assisters may not: they would see a match in the disqualification records. A role for hearing
+  officials comes with #47.
+- **Every read is audited** as a disclosure of each version shown.
+- **The same is left out as in `GET /records`:** where someone stays, what kind of facility it is, a
+  pregnancy's details, and Social Security numbers.
+- **`resources`, `lives-together` and `eats-together`** depend on other people's records too. A
+  version shows them as they were when it was recorded. What someone else's record changed
+  afterwards is in the history of that one.
+
+**Before it is given to a household,** someone has to take out what may not be released: who gave
+information about the household without its knowledge, and anything about pending criminal prosecutions
+(273.15(p)(1)). A match for a fleeing felon can be about one, and a `collateral_contact` can be such a
+person. The response doesn't mark either.
+
 ## Errors
 
 422 and 409 have the shape of a validation error, `{"detail": [{"type", "loc", "msg"}]}`, and never
@@ -324,7 +367,7 @@ repeat what was sent. Nothing is saved. `msg` is in English and neutral; transla
 | 422 | `change_not_after_application` | `changed_on` is not after the application date. Leave it out |
 | 422 | `first_of_month` | A month that isn't given by its first day |
 | 422 | `ssn_invalid` | Not a number SSA could have issued |
-| 422 | `not_recordable_yet` | The costs of rental income, or what a resource is used for (#148) |
+| 422 | `not_recordable_yet` | What a resource is used for (#148) |
 | 409 | `record_changed` | Someone changed the record, or no `version` was sent. Read it again |
 | 409 | `proof_on_record` | Other answers on the record are proved, and no decision has asked for this one since the record last changed. Decide first, or send it with its proof or with `wait_for_proof` |
 | 409 | `being_changed` | Someone is recording or deciding right now. Try again |
@@ -365,6 +408,7 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 
 | Fact | `answer` | `verify` | `contradict` |
 |---|---|---|---|
+| `identity` | `identity`, for the applicant | Yes | Yes |
 | `birth_date` | `birth-date` | Yes | Yes |
 | `homeless` | `home`, for the applicant | Yes | Yes |
 | `living_arrangement` | `home` or `living-situation`. A contradicted home: `home`. A contradicted stay: none, so `answer_with` is empty and `verify` or `rule-out` settles it | Yes | Yes |
@@ -388,7 +432,7 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 | `unfit`, `pregnant`, `indian`, `waived_area`, `workfare`, `unpaid_work_hours`, `work_program_hours`, `complying_with_tanf_work`, `cares_for_incapacitated`, `unemployment_compensation`, `treatment_program`, `countable_months_used`, `worked_80_hours_in_30_days`, `lost_regaining_work` | `work-status` | Yes | Yes |
 | `weekly_earnings`, `income`, `hours_per_week` | `income` | Yes | Yes |
 | `monthly_amount` | `income` or `expenses`, as its record | Yes | Yes |
-| `business_expenses` | `income`, for self-employment. **Rental income: not yet** (#148) | Yes | Yes |
+| `business_expenses` | `income`, for self-employment or rental | Yes | Yes |
 | `expense`, `medical_expense_is_for`, `utility_kind` | `expenses` | Yes | Yes |
 | `heating_or_cooling_billed` | `heating-or-cooling` | Yes | Yes |
 | `energy_assistance_received` | `energy-assistance` | Yes | Yes |
@@ -415,14 +459,13 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
   second match that is added to the disqualifications. The history has the others.
 - **Changing a later change.** `GET /records` gives only what counts for this application. So what
   changed afterwards can be changed again only with the `version` that the response gave.
-- **History is kept but not shown.** What shows that something was ruled out, and who said what before a
-  correction, is in the database. No endpoint gives it yet (#156).
-- **What a property, trust, annuity, burial fund or extra vehicle is used for, and the costs of rental
-  income** (#148). Open facts about them have `not_recordable_yet: true`, and sending them gives a 422
-  with the type `not_recordable_yet`.
+- **No page shows the history of a record yet.** Only the API gives it (#47, #48).
+- **What a property, trust, annuity, burial fund or extra vehicle is used for** (#148). Open facts
+  about it have `not_recordable_yet: true`, and sending it gives a 422 with the type
+  `not_recordable_yet`.
 - **An immigration status of `american_indian_born_abroad`** stays open after it is recorded, until
   #105 is answered.
 - **Adding or ending** an income, bill, resource or person after filing. Only what is on record can be
   corrected.
-- **Deciding for a later date.** A change after the application date is stored for a later
-  determination (#149).
+- **A change that hasn't happened yet.** `changed_on` can't be in the future. A change after the
+  application date counts when [a later month](snap-changes.md#deciding-a-later-month) is decided.

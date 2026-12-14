@@ -78,12 +78,15 @@ export interface SnapValues {
   issued_with_next_month?: boolean;
   monthly_allotment_without_unverified?: string;
   monthly_allotment_if_verified?: string;
+  certification_months?: number;
   certification_start?: string;
   certification_end?: string;
   interim_report_month?: string | null;
   report_income_over?: string | null;
   expedited?: boolean;
   benefits_due_by?: string;
+  /** Only if it was approved before everything is verified: by when the rest has to be. */
+  postponed_proof_due_by?: string;
   /** What each choice would bring, if the household can include a foster child or a boarder. */
   household_choices?: HouseholdChoice[];
 }
@@ -106,6 +109,8 @@ export interface Determination {
   values: SnapValues;
   facts_needed: OpenFact[];
   facts_to_verify: OpenFact[];
+  /** Not verified and not counted, but with proof the decision would be the same. */
+  facts_without_effect: OpenFact[];
   trace: TraceStep;
   /** Whether it was made in DEMO MODE, with a figure that nobody had reviewed. */
   demo: boolean;
@@ -113,15 +118,17 @@ export interface Determination {
   draft_parameters: string[];
 }
 
-/** Decides the application from the evidence on record, and records the result. */
+/** Decides the application from the evidence on record, and records the result. `month` is the
+ * first day of a later month of the certification period; null is the month of application. */
 export const decideSnapApplication = (
   applicationId: string,
   leaveOutUnverified: boolean,
+  month: string | null,
   token: string,
 ): Promise<Determination> =>
   apiPost(
     `/v1/snap/applications/${encodeURIComponent(applicationId)}/determine`,
-    { leave_out_unverified: leaveOutUnverified },
+    { leave_out_unverified: leaveOutUnverified, ...(month && { month }) },
     token,
   );
 
@@ -153,6 +160,8 @@ export interface Notice {
   kind: NoticeKind;
   /** From when benefits change (YYYY-MM-DD), if the notice is about that. */
   effective_on: string | null;
+  /** Whether nothing changes until the household was given this notice. */
+  waits: boolean;
   language: string;
   dated: string;
   addressee: string;

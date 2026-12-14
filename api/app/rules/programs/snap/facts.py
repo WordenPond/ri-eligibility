@@ -23,6 +23,7 @@ FACTS: dict[str, str] = {
     "tanf_funded_service": "Whether the household has been authorized a TANF-funded service",
     "receives_tanf": "Whether the household's RI Works grant covers them",
     # Who can take part
+    "identity": "Proof of who they are",
     "disqualifications": "A check of the disqualification records",
     "ssn": "A Social Security number, or an application for one",
     "immigration_status": "Citizenship or immigration status",

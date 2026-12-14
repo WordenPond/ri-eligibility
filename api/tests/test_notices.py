@@ -267,7 +267,8 @@ def test_every_text_is_used_in_a_sample() -> None:
     for row, change in (*unchanged, *(make() for make in CHANGES.values())):
         names = dict.fromkeys((p["id"] for p in row.input_snapshot["people"]), "A")
         SnapNotice(row, names, PARAMS, recording, EN, change).out(CONTACTS)
-    assert set(wording.texts) - texts.keys_read == set()
+    late = {"proof.postponed_soon", "apply_again.after_proof_late"}  # tested further down
+    assert set(wording.texts) - texts.keys_read == late
     alone = {"SNAP-HH-RESIDENCE", "SNAP-HH-BOARDER", "SNAP-NO-BENEFIT"}  # one reason, no figures
     assert set(wording.reasons) - reasons.keys_read == alone
 
@@ -437,10 +438,11 @@ def _amounts(text: str) -> Decimal:
 
 
 @settings(max_examples=600, suppress_health_check=[HealthCheck.too_slow])
-@given(st.one_of(applications(), _with_gaps()), applied_on, st.integers(0, 120))
+@given(st.one_of(applications(), _with_gaps()), applied_on, st.integers(0, 120), st.booleans())
 def test_every_decision_has_a_complete_notice_that_is_the_same_in_both_languages(
-    facts: Raw, applied: date, days: int
+    facts: Raw, applied: date, days: int, known: bool
 ) -> None:
+    facts |= {"identity": VERIFIED} if known else {}
     row = decided(facts, applied, _noon(applied + timedelta(days=days)))
     if row.outcome in KINDS:
         _check(row)
@@ -487,14 +489,19 @@ def _check(row: Determination) -> None:
     for person, codes in why.items():
         if "SNAP-NOT-VERIFIED" in codes:
             assert [x for x in left_out if x.startswith(f"{person.title()} Synthetic: ")]
+    # What was left out is there, except what the State has to verify.
+    listed = [*found["facts_to_verify"], *found.get("facts_without_effect", [])]
+    postponed = "postponed_proof_due_by" in found
+    if postponed:  # a number that nobody gave yet is owed as well
+        listed += found["facts_needed"]
+        assert "facts_without_effect" not in found
+    assert bool(left_out) is any(f["fact"] != "disqualifications" for f in listed)
     if row.outcome is Outcome.FAIL:
         reasons = [p.reason_code for p in _section(en, "reasons").passages if p.reason_code]
         assert reasons == row.reason_codes != []
         return
 
-    # What was left out is there, except what the State has to verify, and the figures add up.
-    theirs = [f for f in found["facts_to_verify"] if f["fact"] != "disqualifications"]
-    assert bool(left_out) is bool(theirs)
+    # The figures add up.
     size, gross, *deductions, net, maximum, share, monthly = [
         _amounts(value) for _, value in _lines(en, "calculation")
     ]
@@ -505,7 +512,11 @@ def _check(row: Determination) -> None:
     assert monthly == Decimal(found["monthly_allotment"])
     first, *rest = [_amounts(value) for _, value in _lines(en, "benefits")]
     assert first == Decimal(found["initial_month_allotment"])
-    assert rest in ([monthly], [] if first == monthly else [monthly])
+    only_one = first == monthly or found["certification_months"] == 1
+    assert rest in ([monthly], [] if only_one else [monthly])
+    ends = " ".join(_texts(en))
+    assert ("did not wait for proof" in ends) is postponed
+    assert ("Interim Report" in ends and postponed) is False
 
 
 # -- dates and amounts ----------------------------------------------------------------------------
@@ -750,6 +761,23 @@ def test_a_disqualification_that_is_not_verified_is_not_mentioned(language: Lang
         listed = [item for p in _passages(out) for item in p.items if " Synthetic: " in item]
         assert len(listed) == len(expenses)
         assert not re.search("(?i)disqualif|descalific|felon|delito", " ".join(_texts(out)))
+
+
+def test_proof_is_not_asked_for_by_a_day_that_has_passed() -> None:
+    """Expedited benefits that are late are no reason to give the household less time."""
+    facts = _case(
+        ANA,
+        **NO_HELP,
+        income=[_income("ana", "wages", 100, verification="unverified")],
+        identity=VERIFIED,
+    )
+    applied = date(2026, 11, 20)
+    for day, dated in ((date(2026, 12, 20), True), (date(2026, 12, 21), False)):
+        row = decided(facts, applied, _noon(day))
+        assert conclusions(row)["postponed_proof_due_by"] == "2026-12-20"
+        out = notice(row, EN)
+        for id in ("proof", "apply_again"):
+            assert ("December 20, 2026" in _says(out, id)) is dated
 
 
 # -- what comes after -----------------------------------------------------------------------------

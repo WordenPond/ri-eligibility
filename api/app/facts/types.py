@@ -306,6 +306,20 @@ class RiWorksCoverageV1(BaseModel):
 
 
 @REGISTRY.fact_type(
+    "identity",
+    1,
+    "That someone is who they say they are. SNAP verifies it for the person who applies (7 CFR "
+    "273.2(f)(1)(vii); 218-RICR-20-00-1 section 1.6.7(A)), and before expedited service nothing "
+    "else (273.2(i)(4)(i)(A)). Any document that reasonably shows it will do, so which one it "
+    "was is not asked.",
+)
+class IdentityV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    confirmed: Literal[True] = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
     "snap_household",
     1,
     "Answers about a SNAP household as a whole, recorded about the applicant: a TANF-funded "

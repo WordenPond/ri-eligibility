@@ -1,8 +1,9 @@
 """Decide a SNAP application from the evidence on record (#113):
 docs/architecture/snap-determination.md.
 
-The evidence read is what was true on the application date, as known now. It goes to
-``snap.eligibility`` as it was recorded. What nobody has answered is ``None``, and so is a column
+The evidence read is what was true on the application date, or on the first day of a later month
+that is decided (#149), as known now. It goes to ``snap.eligibility`` as it was recorded. What
+nobody has answered is ``None``, and so is a column
 that only holds a placeholder because the application does not ask: the rule then reports the
 fact as needed. People are called by their person id, never by a name or by the ``ref`` the
 client chose for them.
@@ -16,6 +17,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.db.temporal import EvidenceBase
 from app.models.application import Application
@@ -25,8 +27,9 @@ from app.models.financial import Employment, Expense, Income, ResourceOwnership,
 from app.models.household import LivingArrangement, ResidenceType
 from app.models.person import IdentifierType
 from app.models.status import DisabilityFact, FacilityType, ImmigrationStatusFact
+from app.notices.snap import postponed
 from app.params import UnreviewedParameterError
-from app.rules import REGISTRY, EvaluationDates, Outcome, Recorded, RuleError
+from app.rules import REGISTRY, EvaluationDates, Outcome, Program, Recorded, RuleError
 from app.rules.programs.snap.eligibility import (
     Circumstances,
     ReportedConditions,
@@ -54,7 +57,7 @@ from app.rules.programs.snap.reported import (
 from app.services.determinations import DeterminationService
 from app.services.facts import PersonFactService, current_attributes
 from app.services.snap_applications import EvidenceReader, SnapApplicationService
-from app.services.snap_changes import SnapChanges
+from app.services.snap_changes import NoChangeError, SnapChanges
 
 log = get_logger(__name__)
 
@@ -70,7 +73,7 @@ ANSWERS: dict[str, type[Recorded]] = {
     "snap_work_status": ReportedWork,
     "student_status": ReportedEnrollment,
 }
-OTHER_FACTS = ("pregnancy", "snap_disqualification", "ssn_status")
+OTHER_FACTS = ("identity", "pregnancy", "snap_disqualification", "ssn_status")
 # A stay in a facility says more than the home address about where someone is living. The kinds
 # left out may or may not be institutions, so the rule asks. It never says which kind it was.
 STAYS = {
@@ -144,7 +147,11 @@ class SnapDeterminationService:
         self.changes = SnapChanges(session)
 
     def determine(
-        self, application_id: uuid.UUID, *, leave_out_unverified: bool = False
+        self,
+        application_id: uuid.UUID,
+        *,
+        leave_out_unverified: bool = False,
+        month: date | None = None,
     ) -> Determination:
         """Decide the application, record the determination, and make each member who can take
         part eligible for the certification period if it passed. When the application was approved
@@ -152,11 +159,13 @@ class SnapDeterminationService:
         before the household was given the notice of it. A decision made in DEMO MODE makes nobody
         eligible. Callers own the transaction.
         ``leave_out_unverified``: go on without what still has to be verified, now that the
-        household was told that it can be or had its 30 days.
+        household was told that it can be or had its 30 days. ``month``: the first day of a later
+        month of the certification period to decide for, when something changes by then (7 CFR
+        273.12(c); 218-RICR-20-00-1 section 1.13.1(D)). Without it, the month of application.
 
         Raises ``ApplicationNotFoundError``, or ``CannotDecideError`` when the rules or their
-        figures cannot be used yet, a person's record was merged into another, or someone else is
-        deciding the same application."""
+        figures cannot be used yet, a person's record was merged into another, someone else is
+        deciding the same application, or that month can't be decided."""
         # Two at once would both try to replace the same people's eligibility.
         if not self.changes.lock(application_id):
             raise CannotDecideError(
@@ -165,18 +174,19 @@ class SnapDeterminationService:
         application, listed = self.applications.get(application_id)
         people = [p.person_id for p in listed]
 
-        on = application.application_date
-        month = on.replace(day=1)
+        applied = application.application_date
+        month = month or applied.replace(day=1)
+        on = max(applied, month)
         self._check_decidable(people, month)
         known_at = self.session.scalars(select(func.now())).one()
         try:
             row = self.determinations.determine(
                 snap_eligibility,
                 self.facts(
-                    application, people, known_at, leave_out_unverified=leave_out_unverified
+                    application, people, known_at, on, leave_out_unverified=leave_out_unverified
                 ),
                 person_id=application.applicant_person_id,
-                dates=EvaluationDates(application_date=on, benefit_month=month),
+                dates=EvaluationDates(application_date=applied, benefit_month=month),
                 evidence_as_of=known_at,
                 application_id=application.id,
                 other_person_ids=people,
@@ -186,6 +196,10 @@ class SnapDeterminationService:
                 "parameters_not_reviewed",
                 "A person has to review the policy figures before anything can be decided",
             ) from exc
+        try:
+            self.changes.check_month(row)
+        except NoChangeError as exc:
+            raise CannotDecideError(exc.code, str(exc)) from exc
         if row.outcome in (Outcome.PASS, Outcome.FAIL):
             self.changes.decided(row)
         log.info(
@@ -216,11 +230,14 @@ class SnapDeterminationService:
         application: Application,
         people: list[uuid.UUID],
         known_at: datetime,
+        on: date | None = None,
         *,
         leave_out_unverified: bool = False,
     ) -> SnapEligibilityFacts:
-        """What was true of ``people`` on the application date, as known at ``known_at``."""
-        facts = EvidenceReader(application.application_date, known_at, {p: str(p) for p in people})
+        """What was true of ``people`` on ``on`` (the application date by default), as known at
+        ``known_at``."""
+        on = on or application.application_date
+        facts = EvidenceReader(on, known_at, {p: str(p) for p in people})
         graph, applicant = self.applications.graph, application.applicant_person_id
         answers = _Answers(
             facts.of_people(
@@ -256,7 +273,41 @@ class SnapDeterminationService:
             heating_or_cooling=answers.latest(applicant, "heating_or_cooling"),
             energy_assistance=answers.latest(applicant, "energy_assistance"),
             leave_out_unverified=leave_out_unverified,
+            identity=answers.record(applicant, "identity"),
+            owes_postponed_proof=self._owes_postponed_proof(application, known_at),
         )
+
+    def _owes_postponed_proof(self, application: Application, known_at: datetime) -> bool:
+        """Whether the applicant's last expedited certification postponed proof that is not
+        complete yet (273.2(i)(4)(iv); RICR 1.3.9(G)(1)). It is once that application was decided
+        again without postponing anything, and a normal certification since settles it too.
+
+        A new application makes new records of its people, so the earlier one is found once the
+        applicant's records were merged. Decisions made in DEMO MODE make nobody eligible, so they
+        count only in that mode."""
+        applied_before = self.applications.people.records_of(application.applicant_person_id)
+        earlier = (
+            select(Determination)
+            .join(Application, Application.id == Determination.application_id)
+            .where(
+                Determination.program == Program.SNAP,
+                Determination.person_id.in_(applied_before),
+                Determination.application_id != application.id,
+                Application.application_date <= application.application_date,
+                Determination.outcome.in_([Outcome.PASS, Outcome.FAIL]),
+                Determination.created_at <= known_at,
+            )
+            .order_by(Determination.created_at.desc(), Determination.id)
+        )
+        denied = set()
+        for row in self.session.scalars(earlier):
+            if row.demo and not get_settings().demo_mode:
+                continue
+            if row.outcome is Outcome.FAIL:
+                denied.add(row.application_id)
+                continue
+            return postponed(row) and row.application_id not in denied
+        return False
 
     def _people(self, facts: EvidenceReader, answers: _Answers) -> list[ReportedPerson]:
         records, status = self.applications.people, self.applications.status

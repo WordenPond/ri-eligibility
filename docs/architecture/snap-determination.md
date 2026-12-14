@@ -13,7 +13,8 @@ request records a new determination, and none is ever changed.
 
 **A pass is not yet a full certification decision.** No rule here checks, or asks about:
 - State residency (7 CFR 273.3, RICR §1.4.1);
-- the applicant's identity (273.2(f)(1)(vii), RICR §1.6.7(A));
+- the applicant's identity (273.2(f)(1)(vii), RICR §1.6.7(A)), except
+  [before everything is verified](#expedited-service-before-everything-is-verified);
 - the interview (273.2(e), RICR §1.3.4);
 - members on strike (273.1(e), RICR §1.4.4);
 - the income and resources of a permanent resident's sponsor (273.4(c), RICR §1.5.8);
@@ -33,8 +34,10 @@ Nor are all the special cases of income, expenses and resources covered. See
 
 Only eligibility workers and supervisors hold these permissions. An unknown id is a 404.
 
-`determine` takes an optional body, `{"leave_out_unverified": true}`. See
-[Deciding without what is not verified](#deciding-without-what-is-not-verified).
+`determine` takes an optional body, `{"leave_out_unverified": true, "month": "2027-02-01"}`. See
+[Deciding without what is not verified](#deciding-without-what-is-not-verified) and
+[a later month](snap-changes.md#deciding-a-later-month). Without `month`, it decides the month of
+application.
 
 `determine` answers **409 when nothing can be decided**, and then nothing is recorded. The error
 has the shape of a validation error: `{"detail": [{"type", "loc", "msg"}]}`.
@@ -45,6 +48,7 @@ has the shape of a validation error: `{"detail": [{"type", "loc", "msg"}]}`.
 | `rules_not_in_force` | There are no SNAP rules here for the month of application. They start with November 2026 |
 | `person_merged` | The record of someone on the application was merged into another |
 | `already_being_decided` | Another request is deciding it right now. Try again |
+| `not_approved_yet`, `month_has_begun`, `later_month_decided`, `period_over`, `proof_first` | That month can't be decided: [why](snap-changes.md#deciding-a-later-month) |
 
 ### The response
 
@@ -59,6 +63,7 @@ has the shape of a validation error: `{"detail": [{"type", "loc", "msg"}]}`.
   "values": {"monthly_allotment": "668", "certification_end": "2027-10-31", "…": "…"},
   "facts_needed": [],
   "facts_to_verify": [],
+  "facts_without_effect": [],
   "trace": {"…": "the explanation tree, see rules.md"}
 }
 ```
@@ -84,6 +89,7 @@ outcome, it is no real decision and makes nobody eligible: [demo-mode.md](demo-m
 | `snap_household_size`, `gross_income`, `net_income` | Not `unknown`, once worked out | The eligible members only; monthly amounts |
 | `monthly_allotment`, `initial_month_allotment`, `issued_with_next_month` | Eligible, also provisionally | The benefit, and the prorated first month |
 | `certification_type`, `certification_months`, `certification_start`, `certification_end` | The same | The period; `certification_end` is its last day |
+| `postponed_proof_due_by` | Approved [before everything is verified](#expedited-service-before-everything-is-verified) | By when the rest has to be verified. `facts_to_verify` and `facts_needed` say what that is |
 | `reporting`, `interim_report_month`, `report_income_over` | The same | What the household has to report |
 | `members_until` | The same | The last day for members who can take part for a limited time only. Someone with good cause for having no Social Security number yet gets the month of application and one more (273.6(d)). Their eligibility ends then, so decide the household again before that day |
 | `monthly_allotment_without_unverified` | `unknown` or `pending_verification` | What the household would get without the facts that aren't verified. The same as `monthly_allotment` when only a disqualification is open. Not given when it would get nothing, or when something else is still open |
@@ -156,6 +162,15 @@ change: verify the fact and decide again.
 Nothing here counts the days. `leave_out_unverified` is for a worker to send, and no application is
 denied because proof never came (273.2(h)).
 
+### What makes no difference
+
+A household is decided at once without an unverified bill when the decision would be the same with
+it: it is over a limit even with its bills allowed, or a bill is too small to change the benefit
+(273.2(f)(3)(ii)). `facts_without_effect` then lists what was not counted (#144). The
+[notice](snap-notice.md) names it and asks for proof, because it could count later, and the result
+page shows it. It is empty when nothing was left out this way. A disqualification is never in it: the
+whole household reads the notice.
+
 ### A disqualification that is not verified
 
 A match in the disqualification records is only a lead. The State has to verify it before anyone
@@ -219,10 +234,9 @@ out to be wages, unemployment compensation or SSI, which can let them in.
 
 **Different information doesn't take away expedited service.** Whether the household is entitled to it
 goes by what was reported, even if what the other source says would take that away
-(273.2(i)(4)(i)(B)). If nobody could take part as reported, there is nothing to screen. **The decision
-itself still waits,** now for the facts above as well, because benefits before verification aren't
-implemented. So a household can get them after its seven days. That has to be fixed before real use
-(#154, [limits](#limits)).
+(273.2(i)(4)(i)(B)). If nobody could take part as reported, there is nothing to screen. Once the
+applicant's identity is verified, the decision doesn't wait for the contradicted facts either
+([below](#expedited-service-before-everything-is-verified)).
 
 **A record is in doubt as a whole.** The contradiction isn't tied to one of its answers, so every
 answer on the record that matters is listed. A `snap_work_status` row can bring several.
@@ -316,6 +330,7 @@ provenance.
 | `enrolled_half_time`, `in_school_half_time`, `in_school_or_training_half_time`, `work_study`, `on_the_job_training`, `training_program_placement`, `adequate_child_care` | `student_status` (version 2) |
 | `weekly_work_hours`, `hours_per_week` | Hours on the income or its job, or `snap_work_status.weekly_hours`. To verify them, verify the row they are on |
 | `unfit`, `pregnant`, `indian`, `waived_area`, `workfare`, `unpaid_work_hours`, `work_program_hours`, `complying_with_tanf_work`, `cares_for_incapacitated`, `unemployment_compensation`, `treatment_program`, `countable_months_used`, `worked_80_hours_in_30_days`, `lost_regaining_work` | `snap_work_status`. `pregnancy` counts too. Lost work comes with `extension_months`, an empty list for none |
+| `identity` | `identity`, about the applicant. Asked only of a household entitled to expedited service |
 | `receives_tanf` | `ri_works_coverage`, for each person. The grant itself is an income of the person it is paid to, which doesn't say whom it covers |
 | `tanf_funded_service`, `migrant_or_seasonal_farmworker`, `destitute_migrant`, `average_expenses` | `snap_household`, about the applicant |
 | `energy_assistance_received` | `energy_assistance`, about the applicant |
@@ -351,6 +366,42 @@ When someone is staying in such a place, the determination asks about it without
 `pii` and `phi`. Both endpoints record a disclosure. `determine` does so before its commit, so
 nothing is saved if that fails. The log has only the application and determination ids.
 
+## Expedited service before everything is verified
+
+A household entitled to expedited service has to get its benefits within seven days. Only one thing
+has to be verified before that: **who the applicant is** (273.2(i)(4)(i)(A), RICR §1.3.9(D)(1)).
+Nothing else may delay them "solely because" it isn't verified.
+
+**When it applies.** All of these have to be so:
+- the decision would otherwise be `pending_verification`, or `unknown` only for a missing Social
+  Security number (273.2(i)(4)(i)(B), RICR §1.3.9(D)(2));
+- the household is entitled to expedited service by what it reported;
+- by what it reported, something would be paid for those months. Under $10 isn't paid for the first
+  month (273.10(e)(2)(ii)(B)), so someone who applied by the 15th may have nothing to get sooner;
+- the applicant's identity is on record and verified (the fact `identity`);
+- it doesn't still owe proof from an earlier expedited certification.
+
+**What it brings.** A `pass` on what was reported, also where another source has different
+information. It is certified for the month of application only, or also for the next one if it
+applied after the 15th (RICR §1.3.9(F)(4)). `postponed_proof_due_by` is 30 days after the application
+(RICR §1.3.9(D)(5)(a)). `facts_to_verify` and `facts_needed` still list everything open, and
+`leave_out_unverified` makes no difference, because nothing has to be left out.
+
+**What stops it:**
+- **Any other missing answer.** Nobody has answered it, so there is nothing to go by.
+- **An identity that isn't verified.** `identity` is then listed as needed or to verify, so that a
+  worker sees what would bring the benefits sooner. It isn't asked of other households.
+- **Proof still owed** (273.2(i)(4)(iv), RICR §1.3.9(G)(1)). The service looks at the earlier
+  decisions on other applications of the same applicant, also under a record that was merged into
+  theirs. The last approval that postponed proof counts until that application was decided again on
+  proof, or the household was certified normally since. Decisions made in DEMO MODE count only there.
+
+**A possible disqualification bars nobody meanwhile,** as [always](#a-disqualification-that-is-not-verified).
+
+**Afterwards** a worker records the proof and decides again. The household then gets the usual
+certification period, or a denial. Without the proof, its eligibility simply ends with the short
+period.
+
 ## Interpretations to confirm
 
 The sources leave these open, or the rules go a step beyond their words. A policy reviewer should
@@ -361,6 +412,11 @@ confirm each one ([instructions](../review/README.md)).
 | Do resources need proof before certification? | Yes, every resource that counts | RICR §1.5.5(C)(1) names documents as the primary source. 273.2(f)(2) asks for proof only of what is questionable |
 | Does a contradiction hold up the decision when it can't change it? | No. The household is decided, and nothing is asked. A few still wait ([which](#a-fact-that-another-source-contradicts)) | 273.2(f)(4)(iv) gives the household the chance to settle a discrepancy "prior to a determination of eligibility or benefits". Read strictly, that is for every discrepancy, and everyone waits |
 | Does a contradiction take away expedited service? | No, it goes by what the household reported. Once the fact is settled, it goes by that | 273.2(i)(4)(i)(B) says that benefits "shall not be delayed" beyond the deadline "solely because" eligibility factors weren't verified. No source speaks of contradicted ones. Read strictly, the household could be screened only once it is settled |
+| Do expedited benefits wait for what another source contradicts? | No, like anything else that isn't verified | 273.2(i)(4)(i)(B) covers "all other factors required by 273.2(f)", and settling a discrepancy is 273.2(f)(4)(iv). No source says so outright |
+| How long is a household certified when proof is postponed? | One month, or two if it applied after the 15th | RICR §1.3.9(F)(4). 273.2(i)(4)(iii) also allows a normal period in which benefits stop until the proof is in, and RICR §1.3.9(F)(2) and (4)(a) speak of one |
+| Who still owes postponed proof? | The household of the person who applied then, if they apply again | 273.2(i)(4)(iv) speaks of "the household". If someone else in it applies, the rules don't notice |
+| Until when may someone take part without a Social Security number? | Only during the short period. The next decision needs the number, an application for one, or good cause | 273.2(i)(4)(i)(B) and RICR §1.3.9(D)(2) ask for it before the second full month, and (D)(2)(a) allows 30 days from the first day of the first full month. Someone who applied by the 15th could then get the next month without it, once the rest is verified. But 273.2(i)(4)(iii)(A) wants everything that was postponed first (#185) |
+| Does a household have to apply again after the short period? | Not if everything is verified within 30 days of the application | 273.2(i)(4)(iii)(A), (B): it must "reapply and satisfy all verification requirements which were postponed or be certified under normal processing standards" |
 | What counts until a contradiction is settled, once the 30 days are over? | The person, bill or disability is left out, as if nothing had been verified. What can't be left out keeps waiting | RICR §1.4.2(D)(6)(b) says so for a noncitizen's status. For the rest no source names a deadline |
 | Can a contradicted bill or resource turn out to be something else altogether? | Not for the rules: a contradiction is taken to be about the amount, the owner or whether it exists. So nobody is asked about a contradicted home or first car, which never counts. An income can turn out to be of another kind if that could let someone take part | 273.2(f)(4)(iv) speaks of any statement that is contradicted. Read strictly, a home about which another source says something else is settled first as well |
 | Is something settled first that is recorded as someone else's, who isn't in the SNAP household? | No. An income or savings of a housemate who eats separately isn't looked at, even if another source has different information about it | 273.2(f)(4)(iv) is about what the household said. Read strictly, the other source could mean that it belongs to the household, and that is settled first as well |
@@ -398,15 +454,16 @@ confirm each one ([instructions](../review/README.md)).
 
 - **After a pass:** a later determination that gives less or nothing changes eligibility only once its
   notice is recorded as given (273.13): [snap-changes.md](snap-changes.md).
-- **Expedited service** is only screened. Benefits before verification (273.2(i)(4)) aren't
-  implemented, so an expedited household still waits for `facts_to_verify`, contradicted or not (#154).
+- **Expedited service before everything is verified** leaves out four things: the longer time that
+  migrants have for proof from outside the State (RICR §1.3.9(F)(3)), the applicant's work
+  registration (RICR §1.3.9(E)), the identity of an authorized representative (273.2(f)(1)(vii)), and
+  whether the household applies again before its certification period ends. Then none of this applies
+  (273.2(i)(4)(iv)), but every application is decided as a new one (#186).
 - **Resources that depend on their use** (other property, trusts, annuities, an extra vehicle) can't
   be described yet. They keep the result `unknown` when they could put the household over the
   limit, unless it has been authorized a TANF-funded service.
 - **Good cause for having no Social Security number** can't be extended by showing it again, as RICR
   §1.4.12(C)(5) allows.
-- **Rental income** always asks for `business_expenses`, because the database keeps those for
-  self-employment only.
 - **Farm losses** are not offset against other income, and General Public Assistance is not an
   income kind of its own.
 - **Replay** notices a changed rule, but not a changed helper function the rules call. The trace

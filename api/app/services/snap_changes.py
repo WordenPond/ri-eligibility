@@ -10,6 +10,13 @@ change takes effect the month after the decision (273.12(c)(1); RICR section 1.1
 was given may not be cut (7 CFR 273.10(f)(4); RICR sections 1.8(A)(1)(a), 1.24.8(B)(2)). So the end
 of it stands, even if a later decision would have given a shorter one.
 
+**A decision can be about a later month** of the certification period (#149), on the facts valid on
+the first day of it. Then it changes nothing before that month.
+
+**An approval before everything is verified is never cut.** It ends by itself after a month or two
+(7 CFR 273.2(i)(4)(iii); RICR section 1.3.9(F)(4)). The next decision counts from the day after, so
+it takes nothing away and leaves no month out.
+
 All of this follows from the decisions on record and the notices given by the time of each one, so
 the notice of a decision never changes.
 """
@@ -18,7 +25,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
@@ -26,7 +33,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models.determinations import Determination
 from app.models.notices import NoticeDelivery
-from app.notices.snap import Change, applied_on, decided_on
+from app.notices.snap import Change, applied_on, decided_on, postponed
 from app.params import ParameterSet
 from app.rules import Outcome
 from app.rules.programs.snap.certification import add_months
@@ -34,7 +41,6 @@ from app.services.determinations import DeterminationService, conclusions
 from app.services.parameters import parameter_set
 
 # What an approval tells a household it gets, for whom, and what it has to report.
-AMOUNTS = ("monthly_allotment", "initial_month_allotment")
 TERMS = ("member_roles", "members_until", "certification_start", "reporting")
 
 
@@ -56,13 +62,23 @@ class NoChangeError(Exception):
         super().__init__(message)
 
 
-def granted(row: Determination) -> list[Any]:
-    """What a decision gives the household, but for how long. Nothing, if it was denied."""
+def month_of(row: Determination) -> date:
+    """The month that a decision is about: the month of application, or a later one."""
+    return date.fromisoformat(row.dates["benefit_month"])
+
+
+def about_later(row: Determination) -> bool:
+    return month_of(row) > applied_on(row)
+
+
+def granted(row: Determination, *, first_month: bool = True) -> list[Any]:
+    """What a decision gives the household, but for how long. Nothing, if it was denied.
+    ``first_month``: with the amount for the month of application."""
     if row.outcome is not Outcome.PASS:
         return []
     found = conclusions(row)
-    amounts = [Decimal(found.get(name, 0)) for name in AMOUNTS]
-    return [*amounts, *(found.get(name) for name in TERMS)]
+    amounts = ["monthly_allotment", *(["initial_month_allotment"] if first_month else [])]
+    return [*(Decimal(found.get(name, 0)) for name in amounts), *(found.get(n) for n in TERMS)]
 
 
 def last_day(row: Determination) -> date:
@@ -87,7 +103,26 @@ def _with(standing: Standing, row: Determination, start: date) -> Standing:
 
 
 def _same(new: Standing, old: Standing) -> bool:
-    return (granted(new.row), new.end) == (granted(old.row), old.end)
+    """A decision about a later month says nothing about the month of application."""
+    first = not (about_later(new.row) or about_later(old.row))
+    return (granted(new.row, first_month=first), new.end) == (
+        granted(old.row, first_month=first),
+        old.end,
+    )
+
+
+def _waits(row: Determination, last: Standing) -> bool:
+    """Whether the household has to be told before ``row`` takes the place of ``last``. Not after
+    an approval before everything is verified: that is left to end by itself."""
+    return is_worse(row, last.row) and not postponed(last.row)
+
+
+def _too_late(new: Standing, last: Standing) -> bool:
+    """Whether a change would only start after the certification period. After an approval before
+    everything is verified, a denial still says that nothing follows."""
+    if postponed(last.row) and new.row.outcome is not Outcome.PASS:
+        return False
+    return new.start > new.end
 
 
 def month_after(day: date) -> date:
@@ -114,6 +149,44 @@ class SnapChanges:
         )
         return int(params.get("snap.adverse_action.days", decided_on(row)).number("notice"))
 
+    def check_month(self, row: Determination) -> None:
+        """Make sure that a decision may be about its month. Raises ``NoChangeError`` if not.
+
+        A later month is for a household that was approved, within its certification period, and
+        has not begun: a decision changes nothing before the next month anyway. Once a later
+        month was decided, an earlier one can't be, because what changed in between would be
+        lost."""
+        standing, month = self._standing(row), month_of(row)
+        if standing and month < month_of(standing[-1].row):
+            raise NoChangeError(
+                "later_month_decided",
+                f"{month_of(standing[-1].row):%B %Y} was already decided. Decide that month or a "
+                "later one.",
+            )
+        if not about_later(row):
+            return
+        if not standing:
+            raise NoChangeError(
+                "not_approved_yet",
+                "Only the month of application can be decided until the application is approved.",
+            )
+        if month <= decided_on(row):
+            raise NoChangeError(
+                "month_has_begun", "Decide for next month or a later one. This one has begun."
+            )
+        if month > standing[-1].end and postponed(standing[-1].row):
+            raise NoChangeError(
+                "proof_first",
+                "This approval came before everything was verified. With the proof, decide "
+                "the month of application again first.",
+            )
+        if month > standing[-1].end:
+            raise NoChangeError(
+                "period_over",
+                "The certification period ends before that month. The household has to apply "
+                "again.",
+            )
+
     def change(self, row: Determination, params: ParameterSet | None = None) -> Change | None:
         """What ``row`` changes for a household that was approved before. None when it is the
         first approval, the same one again, or a denial of what was never approved.
@@ -124,30 +197,33 @@ class SnapChanges:
         if not standing:
             return None
         last = standing[-1]
-        worse = is_worse(row, last.row)
+        worse, waits = is_worse(row, last.row), _waits(row, last)
         if _same(_with(last, row, last.start), last):
-            if last.first:
+            if last.first and not about_later(row):
                 return None
             raise NoChangeError(
                 "same_as_before",
                 "An earlier decision already made this change. The notice of that one tells the "
                 "household.",
             )
-        if worse:
+        if waits:
             # The month after the one in which the notice period runs out.
-            start = month_after(decided_on(row) + timedelta(days=self.notice_days(row, params)))
+            told = decided_on(row) + timedelta(days=self.notice_days(row, params))
+            start = max(month_after(told), month_of(row))
         else:
             start = self._better_from(standing, row)
         new = _with(last, row, start)
-        if start > new.end:
+        if _too_late(new, last):
             raise NoChangeError(
                 "period_over",
                 "The certification period ends before this could change anything. The household "
                 "has to apply again.",
             )
         if row.outcome is not Outcome.PASS:
-            return Change("termination", last.row, start, new.end, last.end)
-        return Change("reduction" if worse else "change", last.row, start, new.end, last.end)
+            kind: Literal["reduction", "termination", "change"] = "termination"
+        else:
+            kind = "reduction" if worse else "change"
+        return Change(kind, last.row, start, new.end, last.end, waits)
 
     def decided(self, row: Determination) -> None:
         """Let a decision that was just made take effect, unless it takes something away. Then
@@ -160,13 +236,13 @@ class SnapChanges:
             return
         last = standing[-1]
         if _same(_with(last, row, last.start), last):
-            if last.first:
+            if last.first and not about_later(row):
                 self.take_effect(row, last.start, last.end)
             return
-        if is_worse(row, last.row):
+        if _waits(row, last):
             return
         new = _with(last, row, self._better_from(standing, row))
-        if new.start <= new.end:
+        if not _too_late(new, last):
             self.take_effect(row, new.start, new.end)
 
     def take_effect(self, row: Determination, start: date, end: date) -> None:
@@ -221,13 +297,13 @@ class SnapChanges:
             last = standing[-1]
             if _same(_with(last, past, last.start), last):
                 continue
-            if is_worse(past, last.row):
+            if _waits(past, last):
                 if past.id not in told:
                     continue  # the household was not told, so it changed nothing
                 new = _with(last, past, told[past.id])
             else:
                 new = _with(last, past, self._better_from(standing, past))
-                if new.start > new.end:
+                if _too_late(new, last):
                     continue
             standing = [s for s in standing if s.start < new.start] + [new]
         return standing
@@ -247,10 +323,16 @@ class SnapChanges:
         return {determination: day for determination, day in given if day is not None}
 
     def _better_from(self, standing: list[Standing], row: Determination) -> date:
-        """The first month after the decision from which ``row`` takes nothing away. While a
+        """The first month after the decision from which ``row`` takes nothing away, and never
+        before the month that it is about. While a
         reduction that the household was told about has not started, it still gets more than
-        that, and a decision in between must not end it early."""
-        soonest = month_after(decided_on(row))
+        that, and a decision in between must not end it early. After an approval before everything
+        is verified, that is the day after it ends at the latest, also when it was decided later."""
+        soonest = max(month_after(decided_on(row)), month_of(row))
+        last = standing[-1]
+        if postponed(last.row):
+            after = last.end + timedelta(days=1)  # never before that month (``check_month``)
+            return after if is_worse(row, last.row) else min(soonest, after)
         starts = [soonest, *(s.start for s in standing if s.start > soonest)]
         return next(
             start

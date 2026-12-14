@@ -9,13 +9,13 @@ import uuid
 from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from app.models.determinations import Determination
 from app.notices import Language, in_force, versions
 from app.notices.snap import Change, Contacts, SnapNotice, decided_on
 from app.params import ParameterSet
-from app.rules import EvaluationDates, Evaluator
+from app.rules import EvaluationDates, Evaluator, Outcome
 from app.rules.programs.snap.eligibility import SnapEligibilityFacts, snap_eligibility
 from app.schemas.notice import NoticeOut
 from tests.figures import draft_figures, reviewed_figures
@@ -119,6 +119,35 @@ def _couple_approved() -> Determination:
     return decided(facts, date(2026, 12, 28), datetime(2027, 1, 5, 15, tzinfo=UTC))
 
 
+def _before_proof(applied: date, *people: Raw, **kw: Any) -> Determination:
+    """Nearly no money, and only the identity is verified so far."""
+    facts = _case(
+        *people,
+        income=[_income("ana", "wages", 100, verification="unverified")],
+        resources=[_owned("cash", 40, verification="unverified", fact_id=str(uuid.UUID(int=9)))],
+        identity=VERIFIED,
+        **kw,
+    )
+    return decided(facts, applied, datetime(2026, 11, applied.day + 2, 15, tzinfo=UTC))
+
+
+def _one_month_before_proof() -> Determination:
+    """Someone alone who applied early in the month, and has not given a number yet."""
+    return _before_proof(date(2026, 11, 9), _person("ana", ssn=None))
+
+
+def _two_months_before_proof() -> Determination:
+    """A parent and child who applied late in the month. The State has a match in the
+    disqualification records to check, which the notice doesn't name."""
+    match = {"disqualifications": ["fleeing_felon"], "disqualification_record": {}}
+    return _before_proof(
+        date(2026, 11, 20),
+        _person("ana", **match),
+        _person("kim", birth_date="2015-01-01"),
+        relationships=[_relation("parent", "ana", "kim")],
+    )
+
+
 def _family_denied() -> Determination:
     """Over the income limits, also the higher one for a household that was authorized a service
     paid for with TANF money, and over the resource limit. One member is an ineligible student
@@ -137,6 +166,21 @@ def _family_denied() -> Determination:
         expenses=[_rent(900)],
         resources=[_owned("savings", 8200.5)],
         circumstances={"farmworker": False, "tanf_funded_service": True},
+        energy_assistance={"received": False} | VERIFIED,
+    )
+    return decided(facts, date(2026, 12, 1), datetime(2026, 12, 9, 15, tzinfo=UTC))
+
+
+def _denied_whatever_is_proved() -> Determination:
+    """Over the net income limit with or without the medical bill that nobody has proved."""
+    facts = _case(
+        _person("ruth", birth_date="1956-01-15"),
+        income=[_income("ruth", "social_security", 2000)],
+        expenses=[
+            _rent(900, paid_by="ruth"),
+            bill("medical", 100, 1, paid_by="ruth", for_person="ruth", verification="unverified"),
+        ],
+        circumstances={"farmworker": False, "tanf_funded_service": False},
         energy_assistance={"received": False} | VERIFIED,
     )
     return decided(facts, date(2026, 12, 1), datetime(2026, 12, 9, 15, tzinfo=UTC))
@@ -199,14 +243,14 @@ def _reduced() -> tuple[Determination, Change]:
     before = decided(_household_of_three(wages=1500), APPLIED, APPROVED_AT)
     barred = {"disqualifications": ["intentional_program_violation"]}
     row = decided(_household_of_three(wages=2100, ben=barred), APPLIED, AGAIN_AT)
-    return row, Change("reduction", before, date(2027, 1, 1), YEAR_END, YEAR_END)
+    return row, Change("reduction", before, date(2027, 1, 1), YEAR_END, YEAR_END, waits=True)
 
 
 def _ended() -> tuple[Determination, Change]:
     """They earn more than the limits."""
     before = decided(_household_of_three(wages=1500), APPLIED, APPROVED_AT)
     row = decided(_household_of_three(wages=6200), APPLIED, AGAIN_AT)
-    return row, Change("termination", before, date(2027, 1, 1), YEAR_END, YEAR_END)
+    return row, Change("termination", before, date(2027, 1, 1), YEAR_END, YEAR_END, waits=True)
 
 
 def _raised() -> tuple[Determination, Change]:
@@ -229,7 +273,27 @@ def _longer() -> tuple[Determination, Change]:
 
     before = decided(alone(_income("ruth", "wages", 1100)), APPLIED, APPROVED_AT)
     row = decided(alone(_income("ruth", "social_security", 900)), APPLIED, AGAIN_AT)
-    return row, Change("reduction", before, date(2027, 1, 1), date(2029, 10, 31), YEAR_END)
+    return row, Change(
+        "reduction", before, date(2027, 1, 1), date(2029, 10, 31), YEAR_END, waits=True
+    )
+
+
+def _early_then(wages: int) -> tuple[Determination, Change]:
+    """They got benefits before everything was verified. Now it is, and they earn this much."""
+    before = _before_proof(date(2026, 11, 9), _person("ana"))
+    row = decided(
+        _case(
+            _person("ana"),
+            income=[_income("ana", "wages", wages)],
+            energy_assistance={"received": False} | VERIFIED,
+        ),
+        date(2026, 11, 9),
+        datetime(2026, 12, 3, 15, tzinfo=UTC),
+    )
+    approved = row.outcome is Outcome.PASS
+    end = date(2027, 10, 31) if approved else date(2026, 11, 30)
+    kind: Literal["reduction", "termination"] = "reduction" if approved else "termination"
+    return row, Change(kind, before, date(2026, 12, 1), end, date(2026, 11, 30))
 
 
 # What a later decision changes for a household that was approved before.
@@ -237,13 +301,18 @@ CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "change-more": _raised,
     "reduction-family": _reduced,
     "reduction-longer-period": _longer,
+    "reduction-after-early-approval": lambda: _early_then(1500),
+    "termination-after-early-approval": lambda: _early_then(6200),
     "termination-family": _ended,
 }
 SAMPLES = {
+    "approval-before-proof-one-month": _one_month_before_proof,
+    "approval-before-proof-two-months": _two_months_before_proof,
     "approval-demo-mode": _minimum_in_demo_mode,
     "approval-family": _family_approved,
     "approval-older-couple": _couple_approved,
     "denial-family": _family_denied,
+    "denial-bill-not-counted": _denied_whatever_is_proved,
     "denial-nobody-eligible": _nobody_can_take_part,
 }
 

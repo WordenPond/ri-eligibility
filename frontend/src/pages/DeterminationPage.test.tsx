@@ -12,7 +12,9 @@ import {
   DECISION_ID,
   DEMO,
   DENIED,
+  IDENTITY_OPEN,
   LEFT_OUT,
+  SOONER,
   MATCHED,
   PENDING,
   UNKNOWN,
@@ -218,6 +220,46 @@ describe('the result', () => {
     expect(screen.getByText('Yes, with benefits available by November 11, 2026')).toBeVisible();
     // Missing answers of an approval are only about expedited service.
     expect(under('What is missing')).toHaveTextContent('The decision does not depend on these');
+  });
+
+  it('names what it did not count because it makes no difference', async () => {
+    const { container } = await show({
+      ...PENDING,
+      outcome: 'fail',
+      values: {},
+      facts_to_verify: [],
+      facts_without_effect: PENDING.facts_to_verify,
+    });
+    const section = under('Not counted, because it makes no difference');
+    expect(section).toHaveTextContent('With proof it would be the same.');
+    expect(section).toHaveTextContent('A bill (Child support paid; $150; Every month)');
+    expect(within(section).queryByRole('link')).toBeNull(); // the decision doesn't ask for it
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('says that benefits came before the proof, for how long, and what can come later', async () => {
+    const { container } = await show(SOONER);
+    const sooner = under('Benefits before everything is verified');
+    expect(sooner).toHaveTextContent('goes by what was reported, for a short time');
+    expect(sooner).toHaveTextContent('has to be verified by December 4, 2026');
+    expect(sooner).toHaveTextContent('nothing is paid for the time after November 30, 2026');
+    expect(under('What is missing')).toHaveTextContent('can still give these after it gets its');
+    const later = under('What can still be verified later');
+    expect(later).toHaveTextContent('Child support paid');
+    expect(screen.queryByRole('heading', { name: /^Left out/ })).not.toBeInTheDocument();
+    expect(under('Benefits')).not.toHaveTextContent('Month of the Interim Report');
+    expect(under('Benefits')).toHaveTextContent('For a whole month$668');
+    expect(under('Benefits')).not.toHaveTextContent('Each month');
+    expect(container).toHaveTextContent('Counted before it is verified');
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('says that proof of who the applicant is would bring benefits sooner', async () => {
+    await show(IDENTITY_OPEN);
+    const sooner = under('Benefits before everything is verified');
+    expect(sooner).toHaveTextContent('Once the identity of the applicant is verified, decide');
+    expect(sooner).not.toHaveTextContent('has to be verified by');
+    expect(under('What is missing')).toHaveTextContent('Proof of who they are');
   });
 
   const NOT_COUNTED =

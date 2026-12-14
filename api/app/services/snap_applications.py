@@ -397,15 +397,8 @@ class SnapApplicationService:
             self.graph.relationships,
             and_(Relationship.from_person_id.in_(ids), Relationship.to_person_id.in_(ids)),
         ):
-            # Stored once per pair, ordered by UUID, so the direction may need turning round.
-            a, b = facts.refs[row.from_person_id], facts.refs[row.to_person_id]
-            if row.rel_type is RelationshipType.SPOUSE:
-                first, second = sorted((a, b), key=facts.order.__getitem__)
-                out.append((RelationshipItem(kind="spouse", a=first, b=second), row))
-            elif row.rel_type in PARENT_TYPES:
-                out.append((RelationshipItem(kind="parent", a=a, b=b), row))
-            elif INVERSE[row.rel_type] in PARENT_TYPES:
-                out.append((RelationshipItem(kind="parent", a=b, b=a), row))
+            if said := as_said(row, facts.refs):
+                out.append((said, row))
         for c in facts.of_people(self.graph.parental_controls, ParentalControl.child_person_id):
             if c.controlling_person_id in facts.refs:
                 a, b = facts.refs[c.controlling_person_id], facts.refs[c.child_person_id]
@@ -434,6 +427,20 @@ class SnapApplicationService:
             )
             for o in owned
         ]
+
+
+def as_said(row: Relationship, refs: dict[uuid.UUID, str]) -> RelationshipItem | None:
+    """A stored relationship the way the application says it, or None if it makes no difference to
+    SNAP. It is stored once per pair, ordered by UUID, so the direction may need turning round."""
+    a, b = refs[row.from_person_id], refs[row.to_person_id]
+    if row.rel_type is RelationshipType.SPOUSE:
+        first, second = sorted((a, b), key=list(refs.values()).index)
+        return RelationshipItem(kind="spouse", a=first, b=second)
+    if row.rel_type in PARENT_TYPES:
+        return RelationshipItem(kind="parent", a=a, b=b)
+    if INVERSE[row.rel_type] in PARENT_TYPES:
+        return RelationshipItem(kind="parent", a=b, b=a)
+    return None
 
 
 class EvidenceReader:

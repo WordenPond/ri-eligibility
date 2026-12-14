@@ -6,7 +6,7 @@
 import type { OpenFact, Outcome, TraceInput, TraceStep, Value } from '../lib/determinations';
 
 /** How a step came out. An `established` step tests nothing: it works out a value. */
-export type Status = Outcome | 'established' | 'beside' | 'left_out';
+export type Status = Outcome | 'established' | 'beside' | 'left_out' | 'counted';
 
 /** A name in the trace, such as `age[<person id>]` or `income[0]`, without its brackets. */
 export interface Named {
@@ -37,6 +37,7 @@ export interface Step {
 const ASIDE: Record<string, Status> = {
   'does not affect the decision': 'beside',
   'left out until it is verified': 'left_out',
+  'counted before it is verified': 'counted',
 };
 
 // `person` is in the step's label and `household_facts` repeats the other values. The page shows
@@ -49,6 +50,7 @@ const HIDDEN = [
   'snap_household_members',
   'facts_needed',
   'facts_to_verify',
+  'facts_without_effect',
 ];
 
 export function parseName(text: string): Named {

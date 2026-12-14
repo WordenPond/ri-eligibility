@@ -156,6 +156,13 @@ class AuditLog:
                 )
             )
 
+    def writers(self, row_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
+        """Who wrote each of these rows (actor ids, never names). A row that only closes a record
+        is written when that is retracted. Rows without an event are left out."""
+        with Session(self.engine) as s:
+            found = func.rie_audit_writers(list(row_ids)).table_valued("row_id", "actor_id")
+            return {row: actor for row, actor in s.execute(select(found))}
+
     def verify(self) -> list[ChainProblem]:
         """Recheck the hash chain. Empty means intact."""
         with self.engine.connect() as conn:

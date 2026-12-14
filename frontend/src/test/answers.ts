@@ -44,6 +44,7 @@ export const waitingFor = (needed: OpenFact[], verify: OpenFact[] = []): Determi
   ...UNKNOWN,
   facts_needed: needed,
   facts_to_verify: verify,
+  facts_without_effect: [],
 });
 
 export const refuse =

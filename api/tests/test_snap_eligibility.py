@@ -28,6 +28,7 @@ from app.rules import (
     EvaluationDates,
     Evaluator,
     Outcome,
+    RelevantDate,
     RuleContext,
     facts_left_out,
 )
@@ -52,8 +53,9 @@ CONTRADICTED = {"verification": "discrepant"}  # by another source
 Raw = dict[str, Any]
 
 
-def _decide(facts: Raw, applied: date = date(2026, 11, 2)) -> Criterion:
-    dates = EvaluationDates(application_date=applied, benefit_month=applied.replace(day=1))
+def _decide(facts: Raw, applied: date = date(2026, 11, 2), month: date | None = None) -> Criterion:
+    month = month or applied.replace(day=1)
+    dates = EvaluationDates(application_date=applied, benefit_month=month)
     subject = SnapEligibilityFacts.model_validate(facts)
     return Evaluator(PARAMS, dates).evaluate(snap_eligibility, subject)
 
@@ -164,6 +166,46 @@ def test_turning_60_in_the_month_of_application_already_counts(
     born: date, applied: date, age: int
 ) -> None:
     assert snap_age(born, applied, 60) == age
+
+
+# -- a later month of the certification period (#149) ------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("month", "age"),
+    [
+        (date(2026, 11, 1), 17),
+        (date(2027, 2, 1), 17),  # the birthday is on February 2
+        (date(2027, 3, 1), 18),
+    ],
+)
+def test_ages_are_those_of_the_month_that_is_decided(month: date, age: int) -> None:
+    trace = _decide(_case(_person("ana"), _person("leo", birth_date="2009-02-02")), month=month)
+    ages = [i.value for n in trace.walk() for i in n.inputs if i.name == "age[leo]"]
+    assert set(ages) == {age}
+
+
+def test_a_later_month_has_no_first_month_and_no_expedited_service() -> None:
+    """The same household gets the same, for the same certification period."""
+    facts = _couple(**WORKS)
+    first, later = _decide(facts), _decide(facts, month=date(2027, 2, 1))
+    assert first.outcome is P
+    only_at_first = ("initial_month_allotment", "issued_with_next_month", "expedited")
+    for name in only_at_first:
+        assert _value(first, name) is not None
+        assert _value(later, name) is None
+    for name in ("monthly_allotment", "certification_start", "certification_end"):
+        assert _value(later, name) == _value(first, name) is not None
+    assert later.outcome is first.outcome
+
+
+def test_good_cause_for_having_no_number_runs_out() -> None:
+    """The month of application and one more (273.6(d)). After that they have to be asked."""
+    facts = _case(_person("ana"), _person("ben", ssn="good_cause", ssn_record=VERIFIED))
+    december, january = (_decide(facts, month=date(y, m, 1)) for y, m in ((2026, 12), (2027, 1)))
+    assert ("ssn", "ben") not in _needed(december)
+    assert ("ssn", "ben") in _needed(january)
+    assert january.outcome is U
 
 
 def test_every_status_and_living_arrangement_is_placed_or_asked_about() -> None:
@@ -1401,6 +1443,7 @@ RESULTS = {
     *("certification_start", "certification_end", "interim_report_month", "report_income_over"),
     *("monthly_allotment_if_verified", "monthly_allotment_without_unverified"),
     *("expedited", "benefits_due_by", "facts_needed", "facts_to_verify", "household_choices"),
+    "facts_without_effect",
 }
 
 
@@ -1599,8 +1642,9 @@ def test_a_disability_that_changes_nothing_is_neither_proved_nor_asked_about() -
     waits, goes_on = _both_ways(facts | {"expenses": [_rent(1800)]}, november)
     for trace in (waits, goes_on):
         assert _to_verify(trace) == [("disability_finding", "ana")]
-    assert (waits.outcome, _needed(waits)) == (W, [])
-    assert (goes_on.outcome, _needed(goes_on)) == (U, [("disability_benefit", "ana")])
+    identity = ("identity", "ana")  # with that, they would not have to wait for the rest
+    assert (waits.outcome, _needed(waits)) == (W, [identity])
+    assert (goes_on.outcome, _needed(goes_on)) == (U, [identity, ("disability_benefit", "ana")])
 
 
 def test_nobody_is_asked_which_benefits_they_receive_when_it_is_ssi() -> None:
@@ -1651,10 +1695,26 @@ def test_nobody_waits_for_proof_of_bills_that_could_not_help(bills: list[Raw]) -
         assert (trace.outcome, trace.reason_codes()) == (F, ["SNAP-NET-OVER"])
         assert (_needed(trace), _to_verify(trace)) == ([], [])
         assert _value(trace, "net_income") == 1774
+        left_out = _value(trace, "facts_without_effect")  # so that the notice can say so (#144)
+        assert [f["fact_id"] for f in left_out] == [bill["fact_id"] for bill in bills]
     # At 1,750 the bills decide it, so they are worth waiting for.
     for trace in _both_ways(_over_the_limit(1750, _rent(900), *bills), NOVEMBER):
         assert (trace.outcome, _value(trace, "monthly_allotment")) == (W, 25)
         assert len(_to_verify(trace)) == len(bills)
+        assert _value(trace, "facts_without_effect") is None
+
+
+def test_an_approval_names_a_bill_that_is_too_small_to_matter() -> None:
+    """With an income of $1,500 and no shelter costs she gets the minimum with or without it."""
+    for trace in _both_ways(_over_the_limit(1500, MEDICAL), NOVEMBER):
+        assert (trace.outcome, _to_verify(trace)) == (P, [])
+        (bill,) = _value(trace, "facts_without_effect")
+        assert (bill["fact"], bill["fact_id"]) == ("expense", MEDICAL["fact_id"])
+
+
+def test_nothing_is_named_when_everything_is_verified() -> None:
+    trace = _decide(_over_the_limit(1500, MEDICAL | VERIFIED))
+    assert (trace.outcome, _value(trace, "facts_without_effect")) == (P, None)
 
 
 @pytest.mark.parametrize("runs_heat", [False, True])
@@ -2742,9 +2802,15 @@ def test_what_comes_first_is_shown_as_it_was_reported(together: bool) -> None:
     }
 
 
-def _ways(fact: str, facts: Raw, applied: date) -> list[SnapEligibilityFacts]:
-    """Every way one open fact about Ben is tried. All that is asked of the context is the date."""
-    context = cast(RuleContext, SimpleNamespace(date=lambda _: applied))
+def _ways(
+    fact: str, facts: Raw, applied: date, month: date | None = None
+) -> list[SnapEligibilityFacts]:
+    """Every way one open fact about Ben is tried. All that is asked of the context is the dates."""
+    dates = {
+        RelevantDate.APPLICATION_DATE: applied,
+        RelevantDate.BENEFIT_MONTH: month or applied.replace(day=1),
+    }
+    context = cast(RuleContext, SimpleNamespace(date=dates.__getitem__))
     subject = SnapEligibilityFacts.model_validate(facts)
     return list(_ways_to_turn_out(context, subject, f"{fact}[ben]"))
 
@@ -2758,6 +2824,15 @@ def test_every_age_is_tried_with_a_birthday_on_each_day_that_matters() -> None:
     days = [date(2026, 12, 1), applied, date(2026, 12, 31)]
     born = {day.replace(year=2026 - age) for age in (*range(67), 100) for day in days}
     assert set(others) == {day for day in born if day <= applied}
+
+
+def test_for_a_later_month_every_age_in_that_month_is_tried() -> None:
+    month = date(2027, 2, 1)
+    facts = _couple(birth_record=CONTRADICTED)
+    ways = _ways("birth_date", facts, date(2026, 12, 10), month)
+    days = [month, date(2027, 2, 28)]
+    born = {day.replace(year=2027 - age) for age in (*range(67), 100) for day in days}
+    assert {way.people[1].birth_date for way in ways[1:]} == {day for day in born if day <= month}
 
 
 def test_every_arrangement_and_place_is_tried() -> None:
@@ -3159,7 +3234,7 @@ def test_an_open_decision_always_says_what_it_waits_for(facts: Raw, applied: dat
         assert needed
     elif trace.outcome is W:
         assert to_verify
-        assert {f["fact"] for f in needed} <= {"destitute_migrant"}
+        assert {f["fact"] for f in needed} <= {"destitute_migrant", "identity"}
     else:
         if trace.outcome is F or not facts["leave_out_unverified"]:
             assert to_verify == []
@@ -3631,6 +3706,11 @@ def _verify_everything(facts: Raw) -> None:
         record["verification"] = "verified"
 
 
+def _questions(trace: Criterion) -> list[Raw]:
+    """What has to be answered. Proof of identity is not: it only lets the rest come later."""
+    return [f for f in _value(trace, "facts_needed") if f["fact"] != "identity"]
+
+
 def _settle(
     facts: Raw, applied: date, say: Callable[[], bool], *, all_verified: bool = False
 ) -> Criterion:
@@ -3642,7 +3722,7 @@ def _settle(
         trace = _decide(facts, applied)
         if trace.outcome in (P, F):
             return trace
-        for open_fact in _value(trace, "facts_needed"):
+        for open_fact in _questions(trace):
             _answer(facts, open_fact["fact"], open_fact["person"], open_fact["fact_id"], say())
         if trace.outcome is W:
             _verify_everything(facts)
@@ -3657,7 +3737,7 @@ def test_only_what_makes_a_difference_holds_up_a_decision(ben: Raw, bills: list[
         facts = _all_but(ben, bills, left_out=True)
         without = _decide(facts, DECEMBER)
         while without.outcome is U:  # nothing else helps him either
-            for open_fact in _value(without, "facts_needed"):
+            for open_fact in _questions(without):
                 _answer(facts, open_fact["fact"], open_fact["person"], open_fact["fact_id"], False)
             without = _decide(facts, DECEMBER)
         contradicted = any(r.get("verification") == "discrepant" for r in _records(facts))
@@ -3706,7 +3786,7 @@ def _benefit(trace: Criterion) -> list[Any]:
     """Who gets what, and until when."""
     why = {"household", "member_roles", "snap_household_size", "ineligible_members"}
     why |= {"gross_income", "net_income", "expedited", "benefits_due_by"}
-    why |= {"facts_needed", "facts_to_verify"}
+    why |= {"facts_needed", "facts_to_verify", "facts_without_effect"}
     roles = _value(trace, "member_roles") or {}
     members = sorted(p for p, role in roles.items() if role == "member")
     return [members, *(_value(trace, name) for name in sorted(RESULTS - why))]
@@ -3965,3 +4045,152 @@ def test_more_unearned_income_never_helps(
         assert after is F
     if before is P and after is P:
         assert more_income <= less_income
+
+
+# -- expedited service before everything is verified (#154) --------------------------------
+
+SHOWN = {"source": "document", "verification": "verified", "fact_id": str(uuid.UUID(int=154))}
+NOT_SHOWN = {"verification": "unverified", "fact_id": str(uuid.UUID(int=154))}
+
+
+def _urgent(**more: Any) -> Raw:
+    """Ana has nearly nothing. That is what she says, and nothing of it is verified."""
+    cash = _owned("cash", 40, verification="unverified")
+    pay = _income("ana", "wages", 100, verification="unverified")
+    return _case(_person("ana"), resources=[cash], income=[pay]) | {"identity": SHOWN} | more
+
+
+def test_only_the_identity_has_to_be_verified_before_expedited_service() -> None:
+    """7 CFR 273.2(i)(4)(i)(A), (B); RICR 1.3.9(D)(1), (3)."""
+    trace = _decide(_urgent())
+    assert trace.outcome is P
+    assert _to_verify(trace) == [("income", "ana"), ("resource", None)]  # still owed
+    assert _value(trace, "monthly_allotment") is not None
+    assert _value(trace, "benefits_due_by") == date(2026, 11, 9)
+    assert _value(trace, "postponed_proof_due_by") == date(2026, 12, 2)
+    for identity in (None, NOT_SHOWN, SHOWN | {"verification": "discrepant"}):
+        waits = _decide(_urgent(identity=identity))
+        assert waits.outcome is W
+        listed = _needed(waits) if identity is None else _to_verify(waits)
+        assert ("identity", "ana") in listed
+        assert _value(waits, "postponed_proof_due_by") is None
+
+
+@pytest.mark.parametrize(
+    ("day", "months", "end"), [(15, 1, date(2026, 11, 30)), (16, 2, date(2026, 12, 31))]
+)
+def test_it_is_certified_only_for_what_may_be_paid_before_the_proof(
+    day: int, months: int, end: date
+) -> None:
+    """7 CFR 273.2(i)(4)(iii)(A), (B); RICR 1.3.9(F)(4)."""
+    trace = _decide(_urgent(), date(2026, 11, day))
+    assert (trace.outcome, _value(trace, "certification_months")) == (P, months)
+    assert _value(trace, "certification_end") == end
+    assert _value(trace, "issued_with_next_month") is (months == 2)
+    assert _value(trace, "interim_report_month") is None
+
+
+@pytest.mark.parametrize(("day", "outcome", "months"), [(1, P, 1), (15, W, 12), (16, P, 2)])
+def test_nobody_is_approved_early_for_a_month_that_pays_nothing(
+    day: int, outcome: Outcome, months: int
+) -> None:
+    """Under $10 is not paid for the first month (7 CFR 273.10(e)(2)(ii)(B)). After the 15th the
+    next month comes with it, so there is still something to pay before the proof."""
+    facts = _urgent(
+        income=[_income("ana", "wages", 2450, verification="unverified")],
+        expenses=[_rent(2550, "ana", verification="unverified")],
+        circumstances={"farmworker": False, "tanf_funded_service": True},
+    )
+    trace = _decide(facts, date(2026, 11, day))
+    assert _value(trace, "expedited") is True
+    assert (_value(trace, "initial_month_allotment") == 0) is (day > 1)
+    assert (trace.outcome, _value(trace, "certification_months")) == (outcome, months)
+    if outcome is W:  # so proof of the identity alone would not help either
+        assert _needed(_decide(facts | {"identity": None}, date(2026, 11, day))) == []
+
+
+def test_once_everything_is_verified_the_period_is_the_usual_one() -> None:
+    facts = _urgent()
+    for kind in ("income", "resources"):
+        facts[kind][0] |= VERIFIED
+    trace = _decide(facts)
+    assert (trace.outcome, _value(trace, "certification_months")) == (P, 12)
+    assert _value(trace, "postponed_proof_due_by") is None
+
+
+def test_a_social_security_number_can_come_later() -> None:
+    """7 CFR 273.2(i)(4)(i)(B); RICR 1.3.9(D)(2). Not giving one is something else."""
+    facts = _urgent(people=[_person("ana", ssn=None)])
+    trace = _decide(facts)
+    assert (trace.outcome, _needed(trace)) == (P, [("ssn", "ana")])
+    assert _decide(facts | {"identity": None}).outcome is U
+    refused = _decide(_urgent(people=[_person("ana", ssn="refused")]))
+    assert refused.outcome is F
+
+
+def test_what_another_source_contradicts_can_be_settled_later() -> None:
+    """Settling it is part of 273.2(f), which does not delay expedited service."""
+    facts = _urgent()
+    facts["income"][0] |= CONTRADICTED
+    trace = _decide(facts)
+    assert (trace.outcome, ("income", "ana") in _to_verify(trace)) == (P, True)
+
+
+def test_a_question_nobody_answered_still_comes_first() -> None:
+    facts = _urgent(people=[_person("ana", disqualifications=None)])
+    trace = _decide(facts)
+    assert (trace.outcome, _needed(trace)) == (U, [("disqualifications", "ana")])
+
+
+def test_it_is_not_postponed_again_while_proof_is_owed() -> None:
+    """7 CFR 273.2(i)(4)(iv); RICR 1.3.9(G)(1)."""
+    trace = _decide(_urgent(owes_postponed_proof=True))
+    assert (trace.outcome, _value(trace, "expedited")) == (W, True)
+    assert _value(trace, "postponed_proof_due_by") is None
+
+
+def test_nobody_else_gets_benefits_before_the_proof() -> None:
+    facts = _urgent()
+    facts["income"][0] = _income("ana", "wages", 1000, verification="unverified")
+    trace = _decide(facts)
+    assert (trace.outcome, _value(trace, "expedited")) == (W, False)
+    assert "identity" not in {fact for fact, _ in [*_needed(trace), *_to_verify(trace)]}
+
+
+@settings(max_examples=400)
+@given(applications(), applied_on, st.data())
+def test_benefits_before_the_proof_are_those_the_household_gets_with_it(
+    facts: Raw, applied: date, data: st.DataObject
+) -> None:
+    """Whatever was reported. And nobody has them for longer than the law allows."""
+    facts |= {"identity": SHOWN, "leave_out_unverified": False}
+    for _ in range(12):
+        trace = _decide(facts, applied)
+        if trace.outcome is not U:
+            break
+        for f in _questions(trace):
+            _answer(facts, f["fact"], f["person"], f["fact_id"], data.draw(st.booleans()))
+    sooner = _value(trace, "postponed_proof_due_by") is not None
+    if not sooner:
+        return
+    assert (trace.outcome, _value(trace, "expedited")) == (P, True)
+    assert _value(trace, "certification_months") == (2 if applied.day > 15 else 1)
+    assert _needed(trace) or _to_verify(trace)
+    disqualified = any(p["disqualifications"] for p in facts["people"])
+    _verify_everything(facts)
+    for person in facts["people"]:
+        person["ssn"] = person["ssn"] or "provided"
+    proved = _decide(facts, applied)
+    if not disqualified:  # a match bars nobody until it is verified
+        assert proved.outcome in (P, U)  # a question can come up about what is now proved
+        if proved.outcome is P:
+            names = ("monthly_allotment", "initial_month_allotment", "member_roles")
+            assert [_value(proved, n) for n in names] == [_value(trace, n) for n in names]
+
+
+def test_the_explanation_does_not_call_anything_verified_that_is_not() -> None:
+    trace = _decide(_urgent())
+    assert not [s for s in trace.walk() if s.label == "Without what is not verified"]
+    pay = [i for step in trace.walk() for i in step.inputs if i.name == "income"]
+    assert pay
+    assert {i.verification for i in pay} == {"unverified"}

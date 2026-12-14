@@ -129,7 +129,7 @@ it.each<[string, string[]]>([
   ['result.roles', ['counted', 'apart']],
   ['explain.choices', ['member', 'excluded_full', 'excluded_prorate', 'nonmember']],
   ['explain.status', ['pass', 'fail', 'unknown', 'pending_verification'] satisfies Status[]],
-  ['explain.status', ['established', 'beside', 'left_out'] satisfies Status[]],
+  ['explain.status', ['established', 'beside', 'left_out', 'counted'] satisfies Status[]],
   ['explain.verification', ['unverified', 'pending', 'verified']],
   ['explain.verification', ['reasonably_compatible', 'discrepant', 'not_required']],
 ])('%s has words for %j', (group, names) => {

@@ -12,7 +12,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.db.temporal import VerificationStatus
-from app.models.financial import IncomeType
 from app.models.status import CITIZEN_STATUSES, DisabilitySource
 from app.rules import ACCEPTED
 from app.rules.programs.snap.reported import DisabilityBenefit
@@ -40,6 +39,7 @@ REQUESTS: dict[str, tuple[RecordKind, ...]] = {
         (K.HOUSEHOLD,),
     ),
     "receives_tanf": (K.RI_WORKS_COVERAGE,),
+    "identity": (K.IDENTITY,),
     "disqualifications": (K.DISQUALIFICATIONS,),
     "ssn": (K.SSN,),
     **dict.fromkeys(("immigration_status", "work_quarters"), (K.IMMIGRATION_STATUS,)),
@@ -167,6 +167,7 @@ def records_in(snapshot: Mapping[str, Any]) -> dict[str, tuple[RecordKind, Mappi
             yield K.RESOURCES, thing
             for owner in thing["owners"]:
                 yield K.RESOURCE_OWNERSHIP, owner | {"resource": thing["fact_id"]}
+        yield K.IDENTITY, snapshot.get("identity")
         yield K.HOUSEHOLD, snapshot["circumstances"]
         yield K.HEATING_OR_COOLING, snapshot.get("heating_or_cooling")
         yield K.ENERGY_ASSISTANCE, snapshot.get("energy_assistance")
@@ -184,8 +185,7 @@ def settle(
     """Which requests record the answer to an open fact, and what can be done with its record."""
     kind, about = records.get(fact_id or "", (None, {}))
     of_request = about.get("resource", fact_id)  # an ownership is corrected with its resource
-    rental = fact == "business_expenses" and about.get("type") == IncomeType.RENTAL
-    requests = () if rental else REQUESTS.get(fact, ())
+    requests = REQUESTS.get(fact, ())
     if not requests:
         return Settled(not_recordable_yet=True)
     if fact == "monthly_amount":

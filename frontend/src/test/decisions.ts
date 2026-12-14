@@ -91,7 +91,14 @@ const decision = (
   rule_version: 1,
   dates: { application_date: '2026-11-04', benefit_month: '2026-11-01' },
   created_at: '2026-12-13T15:18:00Z',
-  ...{ outcome, reason_codes: [], values: {}, facts_needed: [], facts_to_verify: [] },
+  ...{
+    outcome,
+    reason_codes: [],
+    values: {},
+    facts_needed: [],
+    facts_to_verify: [],
+    facts_without_effect: [],
+  },
   ...{ demo: false, draft_parameters: [] },
   trace: rule('SNAP eligibility and benefits', outcome, { children: steps }),
   ...more,
@@ -285,6 +292,38 @@ export const LEFT_OUT = decision(
   },
 );
 
+/** Expedited: approved for a month on what was reported, and the rest comes later. */
+export const SOONER = decision(
+  'pass',
+  [
+    step('Identity of the applicant', 'pass', { inputs: [input(`identity[${ANA}]`, true)] }),
+    step('Everything else, which can be verified later', 'pass', {
+      detail: 'counted before it is verified',
+      children: [step('As reported', 'pending_verification', { children: [bill] })],
+    }),
+  ],
+  {
+    values: {
+      ...APPROVED_VALUES,
+      certification_months: 1,
+      certification_end: '2026-11-30',
+      interim_report_month: undefined,
+      expedited: true,
+      benefits_due_by: '2026-11-11',
+      postponed_proof_due_by: '2026-12-04',
+    },
+    facts_needed: [open('ssn', ANA, 'ssn')],
+    facts_to_verify: unproved,
+  },
+);
+
+/** The same household while nobody has proved who Ana is. */
+export const IDENTITY_OPEN = decision('pending_verification', [bill], {
+  values: { ...APPROVED_VALUES, expedited: true, benefits_due_by: '2026-11-11' },
+  facts_needed: [open('identity', ANA, 'identity')],
+  facts_to_verify: unproved,
+});
+
 const onRecord = step('Disqualifications on record', 'pending_verification', {
   inputs: [
     input(`disqualifications[${LUIS}]`, ['intentional_program_violation'], {
@@ -304,6 +343,7 @@ export const MATCHED = decision('pending_verification', [ages, onRecord], {
 export const notice = (language: string, demo = false): Notice => ({
   kind: 'approval',
   effective_on: null,
+  waits: false,
   language,
   demo,
   dated: '2026-12-13',

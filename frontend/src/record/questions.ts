@@ -59,6 +59,7 @@ export const mayBeIncluded = ({ arrangement }: { arrangement?: Value }) =>
 const isHourly = ({ frequency }: Answers) => frequency === 'hourly';
 
 export const QUESTIONS: Record<RequestName, Question[]> = {
+  identity: [{ kind: 'onlyYes', name: 'confirmed', facts: ['identity'] }],
   'birth-date': [{ kind: 'date', name: 'birth_date', facts: ['birth_date'] }],
   home: [
     choice('living_arrangement', ['private_residence', 'homeless'], 'record.homes', [

@@ -144,6 +144,7 @@ class SsnAnswer(StrEnum):
     APPLIED = "applied"  # may take part until the number arrives (RICR 1.4.12(C)(5))
     GOOD_CAUSE = "good_cause"  # for not having applied: takes part for a limited time
     REFUSED = "refused"
+    POSTPONED = "postponed"  # asked for after expedited service (273.2(i)(4)(i)(B))
     DEEMED = "deemed"  # given to the program that pays everyone SSI or RI Works (1.5.1(E)(1)(c))
 
 
@@ -206,7 +207,7 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
 
     Someone without a number can take part once there is proof that they applied for one. With
     good cause for not having applied yet, which has to be shown too, they can take part in the
-    month of application and one more.
+    month of application and one more. For a later month they have to be asked again.
     """
     person = facts.immigration.person
     ctx.input("person", person, SOURCE)
@@ -231,9 +232,15 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
         on_record = ctx.all_of("Not disqualified", *barred.values())
         doubtful = [ctx.until_verified("Not disqualified until it is verified", on_record)]
         barred = {}
+    until = None
+    if facts.ssn is SsnAnswer.GOOD_CAUSE:
+        more = int(ctx.parameter("snap.ssn_good_cause_months").number())
+        applied = ctx.date(RelevantDate.APPLICATION_DATE)
+        until = add_months(applied, 1 + more) - timedelta(days=1)
+    over = until is not None and until < ctx.date(RelevantDate.BENEFIT_MONTH)
     number = ctx.answer(
         "ssn",
-        facts.ssn.value if facts.ssn else None,
+        facts.ssn.value if facts.ssn and not over else None,
         SOURCE,
         facts.evidence,
         helps=facts.ssn in (SsnAnswer.APPLIED, SsnAnswer.GOOD_CAUSE),  # 273.6(b)(2)(ii), (d)
@@ -257,11 +264,8 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
     before = [step for kind, step in steps if kind is not first]
     in_doubt = _to_settle(before) if first is Ineligibility.STUDENT else []
     ctx.derive("ineligibility", lambda *_: first.value if first else None, *in_doubt)
-    if facts.ssn is SsnAnswer.GOOD_CAUSE:
-        more = int(ctx.parameter("snap.ssn_good_cause_months").number())
-        applied = ctx.date(RelevantDate.APPLICATION_DATE)
-        last = add_months(applied, 1 + more) - timedelta(days=1)
-        ctx.derive("takes_part_until", lambda _: last, number)
+    if until and not over:
+        ctx.derive("takes_part_until", lambda _: until, number)
     return ctx.all_of("Can take part in SNAP", *doubtful, *(step for _, step in steps))
 
 
@@ -434,6 +438,11 @@ class SnapEligibilityFacts(BaseModel):
     # Decide without what still has to be verified: the household was told that it can be, or
     # had its 30 days (273.2(f)(3)(ii); RICR 1.4.2(D)(6)(b)).
     leave_out_unverified: bool = False
+    # The record that the applicant is who they say they are, if there is one.
+    identity: Recorded | None = None
+    # Whether the household got expedited service before and still owes the proof that was
+    # postponed then (273.2(i)(4)(iv); RICR 1.3.9(G)(1)).
+    owes_postponed_proof: bool = False
 
     @model_validator(mode="after")
     def _known_people(self) -> Self:
@@ -523,6 +532,7 @@ WORK_ANSWERS = (
     "worked_80_hours_in_30_days",
     "lost_regaining_work",
 )
+WITHOUT = "Without what is not verified"  # the label of that step
 # Whose income counts, but who need not receive assistance for the household to be eligible because
 # everyone does (273.2(j)(2)(ix); RICR 1.5.1(J)(1)). So is anyone one of these rules bars as well.
 LEFT_ASIDE = frozenset({Ineligibility.NONCITIZEN, Ineligibility.WORK_REQUIREMENT})
@@ -534,8 +544,8 @@ Categorical = Literal["none", "all_assistance", "tanf_service"]
 
 
 def snap_age(born: date, applied: date, elderly_from: int) -> int:
-    """Age on the application date. Someone who turns 60 before the end of that month already
-    counts as 60 (RICR 1.4.11(A)(1))."""
+    """Age on the application date, or on the first day of a later month that is decided. Someone
+    who turns 60 before the end of that month already counts as 60 (RICR 1.4.11(A)(1))."""
 
     def age_on(day: date) -> int:
         return day.year - born.year - ((day.month, day.day) < (born.month, born.day))
@@ -568,12 +578,14 @@ class _Case:
         self.verified_only, self.ask_first = given.verified_only, given.ask_first
         self.people = {p.id: p for p in facts.people}
         self.applied = ctx.date(RelevantDate.APPLICATION_DATE)
+        on = max(self.applied, ctx.date(RelevantDate.BENEFIT_MONTH))
+        self.later_month = on > self.applied
         elderly_from = ctx.parameter("snap.household.ages").number("elderly_from")
         self.elderly_from = int(elderly_from)
         self.age_on_record = {
             p.id: ctx.derive(
                 f"age[{p.id}]",
-                lambda born: snap_age(born, self.applied, self.elderly_from),
+                lambda born: snap_age(born, on, self.elderly_from),
                 read(ctx, f"birth_date[{p.id}]", p.birth_date, p.birth_record or Recorded()),
             )
             for p in facts.people
@@ -635,7 +647,8 @@ class _Case:
 
     def known_ages(self, people: Iterable[Ref]) -> Criterion:
         ages = [self.age_on_record[p] for p in people]
-        return self.ctx.establish("Ages on the application date", *ages)
+        day = "first day of the month" if self.later_month else "application date"
+        return self.ctx.establish(f"Ages on the {day}", *ages)
 
     def incomes(self) -> dict[int, Criterion]:
         """The monthly amount of each income of someone in the household."""
@@ -1311,7 +1324,9 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
         )
 
     def allotment(categorical: Categorical, owned: Decimal | None) -> Criterion:
-        terms = SnapBenefitFacts(financial=budget(categorical, owned), initial_month=True)
+        terms = SnapBenefitFacts(
+            financial=budget(categorical, owned), initial_month=not case.later_month
+        )
         return ctx.apply(snap_allotment, terms)
 
     def benefits(owned: Decimal | None) -> Criterion:
@@ -1360,7 +1375,8 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
         if kind is None or kind.value != "esap":  # it would change the period
             asked = read(ctx, "migrant_or_seasonal_farmworker", farmworker, facts.circumstances)
             steps.append(ctx.establish("Migrant or seasonal farm work", asked))
-    if not verified_only:  # expedited service goes by what was reported
+    # Expedited service goes by what was reported, and is for new applications only.
+    if not verified_only and not case.later_month:
         screening = ctx.apply(snap_expedited_service, terms)
         beside.append(ctx.alongside("Expedited service", screening))
     if not limited:
@@ -1451,6 +1467,8 @@ class _Decision:
     to_verify: list[OpenFact]
     reported: Criterion  # the assessment of everything on record
     beside: list[Criterion] = field(default_factory=list)  # what else the explanation shows
+    # Not verified and not counted, because it makes no difference.
+    without_effect: list[OpenFact] = field(default_factory=list)
 
 
 def _decide(ctx: RuleContext, facts: SnapEligibilityFacts) -> _Decision:
@@ -1482,7 +1500,7 @@ def _decide(ctx: RuleContext, facts: SnapEligibilityFacts) -> _Decision:
         same = without.outcome is Outcome.PASS and _same_benefit(found.concluded, less)
     if same:
         label = "What was reported, which makes no difference"
-        return _Decision(without, less, [], reported, [ctx.alongside(label, reported)])
+        return _Decision(without, less, [], reported, [ctx.alongside(label, reported)], left_out)
 
     # It makes a difference, so an answer that could do without the proof comes first.
     without = assess(verified_only=True, ask_first=True)
@@ -1496,7 +1514,7 @@ def _decide(ctx: RuleContext, facts: SnapEligibilityFacts) -> _Decision:
         return _Decision(without, concluded, to_verify, reported, [ctx.alongside(label, reported)])
     if without.outcome is Outcome.PASS:
         found.concluded["monthly_allotment_without_unverified"] = less["monthly_allotment"]
-    found.beside.append(ctx.alongside("Without what is not verified", without))
+    found.beside.append(ctx.alongside(WITHOUT, without))
     return found
 
 
@@ -1540,7 +1558,8 @@ def _ways_to_turn_out(
     reported, then in every other way it could turn out."""
     fact, _, id = doubt.rstrip("]").partition("[")
     settled = {"verification": VerificationStatus.VERIFIED}
-    applied = ctx.date(RelevantDate.APPLICATION_DATE)
+    # Ages are those on the application date, or on the first day of a later month.
+    on = max(ctx.date(RelevantDate.APPLICATION_DATE), ctx.date(RelevantDate.BENEFIT_MONTH))
     who = next(p for p in facts.people if p.id == id)
 
     def about(**said: object) -> SnapEligibilityFacts:
@@ -1556,11 +1575,11 @@ def _ways_to_turn_out(
     if fact == "birth_date":
         yield about(birth_record=None)
         # The rules read ages on the first and last day of the month as well.
-        month = applied.replace(day=1)
-        days = {month, applied, add_months(month, 1) - timedelta(days=1)}
+        month = on.replace(day=1)
+        days = {month, on, add_months(month, 1) - timedelta(days=1)}
         for age, day in product(AGES, sorted(days)):
             born = add_months(day, -12 * age) + timedelta(days=day.day - 1)
-            if born <= applied:
+            if born <= on:
                 yield about(birth_record=None, birth_date=born)
     elif fact == "living_arrangement":
         yield about(place_record=None)
@@ -1769,6 +1788,83 @@ def _same(a: _Weighed, b: _Weighed) -> bool:
     return a.outcome is Outcome.FAIL or one.get("household") == other.get("household")
 
 
+def _before_proof(
+    ctx: RuleContext, facts: SnapEligibilityFacts, found: _Weighed, screening: Criterion | None
+) -> _Weighed | None:
+    """Decide a household that is entitled to expedited service on what it reported. Benefits are
+    not delayed only because something other than the applicant's identity is not verified
+    (273.2(i)(4)(i); RICR 1.3.9(D)). None if that does not help it.
+
+    What another source contradicts can wait as well: settling it is part of the verification in
+    273.2(f). It is certified only for the months that may be paid before the proof."""
+    open_still = found.outcome in (Outcome.UNKNOWN, Outcome.PENDING_VERIFICATION)
+    if not open_still or not _entitled(screening):
+        return None
+    sooner = _with_choices(ctx, _on_its_word(facts))
+    concluded = sooner.decision.concluded
+    if sooner.outcome not in (Outcome.PASS, Outcome.PENDING_VERIFICATION):
+        return None  # an answer is missing, and not only proof
+    if not Decimal(concluded.get("monthly_allotment") or 0):
+        return None
+    late = bool(concluded["issued_with_next_month"])
+    if not (late or Decimal(concluded["initial_month_allotment"])):
+        return None  # the one month is worth too little to be paid, so nothing would come sooner
+
+    postponed = ctx.before_verified(
+        "Everything else, which can be verified later", ctx.all_of("As reported", *sooner.steps)
+    )
+    label = "Expedited service before everything is verified"
+    if facts.owes_postponed_proof:
+        owed = ctx.input("owes_postponed_proof", facts.owes_postponed_proof, SOURCE)
+        found.decision.beside.append(ctx.alongside(label, ctx.establish("Proof owed", owed)))
+        return None
+    shown = facts.identity or Recorded()
+    identity = ctx.establish(
+        "Identity of the applicant",
+        read(
+            ctx,
+            f"identity[{facts.applicant}]",
+            True if facts.identity else None,
+            shown,
+            proof=True,
+        ),
+    )
+    if identity.outcome is not Outcome.PASS:
+        # Once it is verified, the household does not have to wait for the rest.
+        found.decision.beside.append(ctx.alongside(label, identity))
+        found.needed = facts_needed(identity) + found.needed
+        found.waiting = facts_to_verify(identity) + found.waiting
+        return None
+
+    months = ctx.parameter("snap.expedited.postponed_months")
+    count = int(months.number("applied_late" if late else "applied_early"))
+    applied = ctx.date(RelevantDate.APPLICATION_DATE)
+    days = int(ctx.parameter("snap.expedited.postponed_proof_days").number())
+    sooner.decision.concluded = {
+        **{k: v for k, v in concluded.items() if k != "interim_report_month"},
+        "certification_months": count,
+        "certification_end": add_months(applied, count) - timedelta(days=1),
+        "postponed_proof_due_by": applied + timedelta(days=days),
+    }
+    sooner.decision.concluded.pop("monthly_allotment_without_unverified", None)
+    sooner.steps, sooner.outcome = [identity, postponed], Outcome.PASS
+    # What has to be verified, or given, is what it was: this only lets it come later.
+    sooner.needed, sooner.waiting = found.needed, found.waiting
+    sooner.decision.without_effect = []  # whether proof matters is for the next decision to say
+    return sooner
+
+
+def _on_its_word(facts: SnapEligibilityFacts) -> SnapEligibilityFacts:
+    """The application as it was reported, with any Social Security number still to come. Nothing
+    has to be left out, because the proof only comes later."""
+    said = _as_said(facts)
+    people = [
+        p.model_copy(update={"ssn": SsnAnswer.POSTPONED}) if p.ssn is None else p
+        for p in said.people
+    ]
+    return said.model_copy(update={"people": people, "leave_out_unverified": False})
+
+
 @rule(
     id="snap.eligibility",
     version=1,
@@ -1812,17 +1908,31 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
 
     Whether the household is entitled to expedited service is worked out from what it reported,
     even if another source has different information, and never holds up the decision.
+
+    A household that is entitled to it does not wait for proof, except of the identity of the
+    person who applies. It is approved on what it reported, for the month of application, and for
+    the next one too if it applied after the 15th. What was postponed stays on the list. Nothing
+    more is paid until that is verified, and it cannot be postponed again in a later application
+    before it is complete.
+
+    A household that was approved can be decided again for a later month of its certification
+    period, on the facts and ages of the first day of that month. Expedited service and the amount
+    for the first month are only worked out for the month of application.
     """
     found = _with_choices(ctx, facts)
-    steps, beside, waiting = found.steps, found.decision.beside, found.waiting
-    concluded, reported = found.decision.concluded, found.decision.reported
-    screening = _screening(reported)
+    screening = _screening(found.decision.reported)
+    beside = found.decision.beside
     if not _entitled(screening) and (said := _as_said(facts)) != facts:
         # Nor may different information from another source slow it down (273.2(i)(4)(i)(B)).
         as_said = _screening(ctx.apply(snap_assessment, SnapAssessmentFacts(on_record=said)))
         if as_said is not None and _entitled(as_said):
             screening = as_said
             beside.append(ctx.alongside("Expedited service, by what was reported", as_said))
+    if sooner := _before_proof(ctx, facts, found, screening):
+        # What it would get without the rest says nothing here: nothing is left out.
+        others = [*sooner.decision.beside, *beside]
+        found, beside = sooner, [step for step in others if step.label != WITHOUT]
+    steps, waiting, concluded = found.steps, found.waiting, found.decision.concluded
     result = ctx.all_of("SNAP eligibility", *steps, *beside)
 
     for name, value in concluded.items():
@@ -1836,6 +1946,10 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
                 ctx.derive(name, lambda value=screened.value: value)
     ctx.derive("facts_needed", lambda: [f.to_dict() for f in needed])
     ctx.derive("facts_to_verify", lambda: [f.to_dict() for f in waiting])
+    without_effect = [f for f in found.decision.without_effect if f not in waiting]
+    # Whom the household still has to choose to include could change that.
+    if without_effect and "household_choices" not in concluded:
+        ctx.derive("facts_without_effect", lambda: [f.to_dict() for f in without_effect])
     return result
 
 

@@ -29,6 +29,7 @@ from app.schemas.snap_answers import (
     HeatingOrCoolingAnswer,
     Home,
     HouseholdAnswers,
+    Identity,
     ImmigrationHistory,
     ImmigrationStatusAnswer,
     IncomeAnswer,
@@ -85,7 +86,8 @@ DISCLOSED_FIELDS = {
 }
 
 
-def _disclose(session: Session, rows: list[Base]) -> None:
+def disclose(session: Session, rows: list[Base]) -> None:
+    """Record that the response shows these rows."""
     by_table: dict[str, dict[uuid.UUID, Base]] = {}
     for row in rows:
         by_table.setdefault(row.__tablename__, {})[row.id] = row  # type: ignore[attr-defined]
@@ -110,7 +112,7 @@ async def _record(
         def write(service: SnapAnswerService) -> RecordsOut:
             touched = work(service)
             out = RecordsOut(records=[r.out(service.application) for r in touched.records])
-            _disclose(session, touched.rows)  # before the commit: unrecorded, nothing is saved
+            disclose(session, touched.rows)  # before the commit: unrecorded, nothing is saved
             session.commit()
             return out
 
@@ -133,7 +135,7 @@ async def read_records(application_id: uuid.UUID, session: Db) -> OnRecordOut:
         except (AnswerError, NotFoundError) as exc:
             raise _refused(exc) from None
         found = service.records.on()
-        _disclose(session, [row for record in found for row in record.rows])
+        disclose(session, [row for record in found for row in record.rows])
         return OnRecordOut(
             records=[record.out(service.application) for record in found],
             latest_determination_id=service.records.latest_determination(),
@@ -143,6 +145,13 @@ async def read_records(application_id: uuid.UUID, session: Db) -> OnRecordOut:
 
 
 # -- about a person ----------------------------------------------------------------------------
+
+
+@router.post("/people/{person_id}/identity")
+async def record_identity(
+    application_id: uuid.UUID, person_id: uuid.UUID, body: AnswerIn[Identity], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.fact(K.IDENTITY, person_id, body))
 
 
 @router.post("/people/{person_id}/birth-date")
