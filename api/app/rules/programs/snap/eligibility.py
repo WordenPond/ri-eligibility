@@ -1549,7 +1549,8 @@ def _ways_to_turn_out(
     reported, then in every other way it could turn out."""
     fact, _, id = doubt.rstrip("]").partition("[")
     settled = {"verification": VerificationStatus.VERIFIED}
-    applied = ctx.date(RelevantDate.APPLICATION_DATE)
+    # Ages are those on the application date, or on the first day of a later month.
+    on = max(ctx.date(RelevantDate.APPLICATION_DATE), ctx.date(RelevantDate.BENEFIT_MONTH))
     who = next(p for p in facts.people if p.id == id)
 
     def about(**said: object) -> SnapEligibilityFacts:
@@ -1565,11 +1566,11 @@ def _ways_to_turn_out(
     if fact == "birth_date":
         yield about(birth_record=None)
         # The rules read ages on the first and last day of the month as well.
-        month = applied.replace(day=1)
-        days = {month, applied, add_months(month, 1) - timedelta(days=1)}
+        month = on.replace(day=1)
+        days = {month, on, add_months(month, 1) - timedelta(days=1)}
         for age, day in product(AGES, sorted(days)):
             born = add_months(day, -12 * age) + timedelta(days=day.day - 1)
-            if born <= applied:
+            if born <= on:
                 yield about(birth_record=None, birth_date=born)
     elif fact == "living_arrangement":
         yield about(place_record=None)
