@@ -405,8 +405,6 @@ confirm each one ([instructions](../review/README.md)).
   limit, unless it has been authorized a TANF-funded service.
 - **Good cause for having no Social Security number** can't be extended by showing it again, as RICR
   §1.4.12(C)(5) allows.
-- **Rental income** always asks for `business_expenses`, because the database keeps those for
-  self-employment only.
 - **Farm losses** are not offset against other income, and General Public Assistance is not an
   income kind of its own.
 - **Replay** notices a changed rule, but not a changed helper function the rules call. The trace

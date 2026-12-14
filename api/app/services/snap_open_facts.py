@@ -12,7 +12,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.db.temporal import VerificationStatus
-from app.models.financial import IncomeType
 from app.models.status import CITIZEN_STATUSES, DisabilitySource
 from app.rules import ACCEPTED
 from app.rules.programs.snap.reported import DisabilityBenefit
@@ -184,8 +183,7 @@ def settle(
     """Which requests record the answer to an open fact, and what can be done with its record."""
     kind, about = records.get(fact_id or "", (None, {}))
     of_request = about.get("resource", fact_id)  # an ownership is corrected with its resource
-    rental = fact == "business_expenses" and about.get("type") == IncomeType.RENTAL
-    requests = () if rental else REQUESTS.get(fact, ())
+    requests = REQUESTS.get(fact, ())
     if not requests:
         return Settled(not_recordable_yet=True)
     if fact == "monthly_amount":

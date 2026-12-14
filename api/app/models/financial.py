@@ -217,9 +217,9 @@ class IncomeColumns(AttributesMixin):
             ),
             CheckConstraint("hours_per_week BETWEEN 0 AND 168", name="hours_range"),
             CheckConstraint(
-                "business_expenses IS NULL OR (income_type = 'self_employment' "
+                "business_expenses IS NULL OR (income_type IN ('self_employment', 'rental') "
                 "AND business_expenses >= 0)",
-                name="business_expenses_only_self_employment",
+                name="business_expenses_income_types",
             ),
             CheckConstraint(
                 "employment_lineage_id IS NULL OR income_type IN "
