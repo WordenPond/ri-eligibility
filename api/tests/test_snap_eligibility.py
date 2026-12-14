@@ -28,6 +28,7 @@ from app.rules import (
     EvaluationDates,
     Evaluator,
     Outcome,
+    RelevantDate,
     RuleContext,
     facts_left_out,
 )
@@ -2800,9 +2801,15 @@ def test_what_comes_first_is_shown_as_it_was_reported(together: bool) -> None:
     }
 
 
-def _ways(fact: str, facts: Raw, applied: date) -> list[SnapEligibilityFacts]:
-    """Every way one open fact about Ben is tried. All that is asked of the context is the date."""
-    context = cast(RuleContext, SimpleNamespace(date=lambda _: applied))
+def _ways(
+    fact: str, facts: Raw, applied: date, month: date | None = None
+) -> list[SnapEligibilityFacts]:
+    """Every way one open fact about Ben is tried. All that is asked of the context is the dates."""
+    dates = {
+        RelevantDate.APPLICATION_DATE: applied,
+        RelevantDate.BENEFIT_MONTH: month or applied.replace(day=1),
+    }
+    context = cast(RuleContext, SimpleNamespace(date=dates.__getitem__))
     subject = SnapEligibilityFacts.model_validate(facts)
     return list(_ways_to_turn_out(context, subject, f"{fact}[ben]"))
 
@@ -2816,6 +2823,15 @@ def test_every_age_is_tried_with_a_birthday_on_each_day_that_matters() -> None:
     days = [date(2026, 12, 1), applied, date(2026, 12, 31)]
     born = {day.replace(year=2026 - age) for age in (*range(67), 100) for day in days}
     assert set(others) == {day for day in born if day <= applied}
+
+
+def test_for_a_later_month_every_age_in_that_month_is_tried() -> None:
+    month = date(2027, 2, 1)
+    facts = _couple(birth_record=CONTRADICTED)
+    ways = _ways("birth_date", facts, date(2026, 12, 10), month)
+    days = [month, date(2027, 2, 28)]
+    born = {day.replace(year=2027 - age) for age in (*range(67), 100) for day in days}
+    assert {way.people[1].birth_date for way in ways[1:]} == {day for day in born if day <= month}
 
 
 def test_every_arrangement_and_place_is_tried() -> None:
