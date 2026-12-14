@@ -347,6 +347,522 @@
       "other": "Otro recurso"
     }
   },
+  "record": {
+    "title": "Respuestas y comprobantes",
+    "link": "Registrar respuestas y comprobantes",
+    "signedOut": "Inicie sesión para registrar respuestas y comprobantes. Esta página es para el personal de elegibilidad.",
+    "noPermission": "Su cuenta no puede registrar respuestas ni comprobantes. Solo pueden hacerlo los trabajadores de elegibilidad y los supervisores. Si está ayudando a un hogar, envíe sus respuestas y documentos al trabajador.",
+    "unofficial": "Este es un proyecto de prueba independiente, no un servicio del Estado. Use solamente personas ficticias.",
+    "loading": "Cargando las respuestas registradas…",
+    "error": "No se pudieron cargar las respuestas registradas.",
+    "notReloaded": "No se pudo volver a cargar lo que está registrado, así que esta página puede mostrar algo anterior.",
+    "reload": "Cargar de nuevo",
+    "newer": "Hay una decisión más reciente sobre esta solicitud.",
+    "seeNewer": "Ver lo que todavía necesita",
+    "thenDecide": "Registrar algo no decide nada por sí solo. Cuando esté listo:",
+    "notYetPossible": "Este sistema todavía no puede registrar esto, así que anote lo que le diga el hogar.",
+    "openIsNotNo": "Responda lo que pueda. Una pregunta que queda abierta no es un “no” y este sistema nunca la cuenta como tal.",
+    "helpWithProof": "Ayude al hogar a conseguir los comprobantes que necesita. El Estado tiene que ayudar al hogar que colabora y aceptar cualquier documento razonable (7 CFR 273.2(f)(5)(i)).",
+    "askThem": "Otra fuente tiene información diferente. Dele al hogar la oportunidad de explicar antes de resolverlo (7 CFR 273.2(f)(4)(iv)).",
+    "settle": "Otra fuente tiene información diferente sobre esto. Primero dele al hogar la oportunidad de explicar. Después registre lo que resultó ser correcto, con su comprobante. Las respuestas se pueden comprobar una por una: queda resuelto cuando todas lo estén.",
+    "matchIsLead": "Esto es solo una pista. No le impide a nadie recibir SNAP hasta que se verifique, y el hogar tiene la oportunidad de impugnarlo (7 CFR 273.2(f)(11)(ii)).",
+    "matchOnVerified": "Este registro ya está verificado, así que lo que agregue también contará como verificado. Agréguelo solo si se comprobó y el hogar tuvo la oportunidad de impugnarlo.",
+    "uscisChecking": "USCIS está revisando este estatus. Mientras tanto, a nadie se le retrasa ni se le niega nada por eso (7 CFR 273.2(f)(10)(iii)).",
+    "proofHint": "Responda que sí si hay comprobantes de lo que ingresa aquí. Si todavía no hay, no importa: registre lo que dice el hogar.",
+    "proofHintAll": "Responda que sí solo si hay comprobantes de su valor, de lo que se debe por él y de quién es.",
+    "notYet": "Todavía no",
+    "losesProof": "Este registro está verificado ahora. Si lo cambia sin un comprobante nuevo, habrá que comprobarlo otra vez y la decisión puede quedar en espera. Si puede, espere a tener el comprobante.",
+    "keepsProof": "Lo que el hogar ya comprobó sigue comprobado. Si una de estas respuestas también necesita comprobante, esta página se lo dirá y no se pierde nada.",
+    "onTheirWord": "Se acepta la palabra del hogar, sin comprobante: {{names}}.",
+    "proofOfAll": "Sí, y de todo lo demás que aquí todavía no está comprobado",
+    "changedHint": "Deje esto en blanco, a menos que algo haya cambiado después de que el hogar presentó la solicitud el {{date}}. Lo que cambió después se guarda para una decisión posterior.",
+    "ssnAgain": "El número no se guarda en esta página, así que ingréselo de nuevo antes de registrar.",
+    "someOnly": "Registrar solo las respuestas que saben",
+    "rest": "Otras preguntas de este registro ({{n}})",
+    "restHint": "La decisión no espera estas respuestas. Respóndalas solo si sabe más.",
+    "save": "Registrar",
+    "sending": "Registrando…",
+    "cancel": "Volver sin registrar",
+    "undo": "Quitar esta respuesta",
+    "leaveOpen": "Sin respuesta todavía",
+    "nobodyKnows": "Nadie lo sabe todavía",
+    "onRecord": "Registrado: {{value}}.",
+    "onFile": "Hay un número registrado",
+    "notNamedHere": "Otra respuesta, que no se nombra aquí",
+    "noDate": "No, no hubo ninguno",
+    "sinceDate": "Sí, desde una fecha",
+    "sinceWhen": "¿Desde cuándo?",
+    "foundBy": "Determinada por",
+    "ofWhat": "Recurso",
+    "titleFor": "{{title}}: {{name}}",
+    "staySince": "Una estadía desde el {{from}}",
+    "stayUntil": "Una estadía del {{from}} al {{to}}",
+    "standing": "Comprobación: {{standing}}. De: {{source}}, {{date}}.",
+    "standingOnly": "Comprobación: {{standing}}. De: {{source}}.",
+    "contradictedBy": "Otra fuente tiene información diferente: {{source}}.",
+    "contradictedOn": "Otra fuente tiene información diferente: {{source}}, {{date}}.",
+    "done": {
+      "saved": "Registrado. Cuando tenga todo lo que se pueda conseguir, decida de nuevo.",
+      "later": "Registrado, para una decisión posterior. Una decisión sobre esta solicitud se basa en el día en que el hogar la presentó, así que no cuenta este cambio."
+    },
+    "progress": {
+      "answered": "Ya hay una respuesta registrada. La próxima decisión mostrará si hace falta algo más.",
+      "verified": "Esto ya está verificado. La próxima decisión se basará en esto.",
+      "gone": "Esto ya no está registrado. La próxima decisión no lo tomará en cuenta.",
+      "proved": "Esto ya está comprobado, así que no vuelva a pedir ese comprobante. Otra respuesta del mismo registro todavía necesita uno."
+    },
+    "open": {
+      "title": "Lo que queda abierto",
+      "of": "Para la decisión del {{date}}: {{outcome}}.",
+      "see": "Ver la decisión",
+      "text": "La decisión espera esto. Una pregunta abierta no es un “no” y este sistema nunca la cuenta como tal.",
+      "none": "Esta decisión no espera nada.",
+      "undecided": "Todavía no se ha tomado ninguna decisión. Cuando se tome una, esta página mostrará lo que todavía necesita."
+    },
+    "list": {
+      "title": "Lo que está registrado",
+      "text": "En qué se basaría una decisión: las respuestas para el día en que el hogar presentó la solicitud, {{date}}."
+    },
+    "add": {
+      "title": "Registrar otra cosa",
+      "text": "Para algo que el hogar le cuente y que no aparece arriba. Los ingresos, gastos y recursos aquí solo se pueden corregir, no agregar.",
+      "what": "¿De qué se trata?",
+      "who": "¿De quién se trata?",
+      "open": "Abrir las preguntas"
+    },
+    "actions": {
+      "record": "Registrar una respuesta",
+      "instead": "O registrarlo en “{{title}}”",
+      "answer": "Agregar o corregir respuestas",
+      "answerAndProve": "Agregar o corregir respuestas, o agregar comprobantes",
+      "verify": "Hay comprobante",
+      "contradict": "Otra fuente dice algo diferente",
+      "rule-out": "Resultó que no es así",
+      "uscis-check": "USCIS lo está revisando",
+      "take-back": "Retirar la respuesta: {{question}}"
+    },
+    "proof": {
+      "verify": {
+        "title": "Hay comprobante de este registro",
+        "text": "Esto indica que hay comprobantes de todo lo que aparece aquí. Si solo está comprobada una parte, vuelva y ayude al hogar a conseguir el resto.",
+        "match": "Cuando esto se verifique, la próxima decisión puede dejar a esta persona fuera de SNAP. Antes, compruébelo con el hogar o con el estado que lo informó, y dele al hogar la oportunidad de impugnarlo (7 CFR 273.2(f)(11)).",
+        "submit": "Registrar el comprobante"
+      },
+      "contradict": {
+        "title": "Otra fuente tiene información diferente",
+        "text": "Dele al hogar la oportunidad de explicar antes de que se decida algo por esto (7 CFR 273.2(f)(4)(iv)). Lo que dijo el hogar sigue registrado. Esto por sí solo no le niega nada a nadie: si es importante, la decisión espera hasta que se resuelva. No ingrese lo que dice la otra fuente.",
+        "submit": "Registrar que hay que resolverlo"
+      },
+      "rule-out": {
+        "title": "Resultó que esto no es así",
+        "text": "Esto quita el registro de esta persona, así que la próxima decisión no lo cuenta. Eso puede cambiar los beneficios. Hágalo solo con un comprobante y pregúntele primero al hogar: puede tener documentos que muestren lo contrario. Se guarda cuál fue el comprobante y cuándo se vio.",
+        "submit": "Quitarlo del registro"
+      },
+      "uscis-check": {
+        "title": "USCIS está revisando este estatus",
+        "text": "Use esto después de enviar el formulario G-845 a USCIS. Mientras USCIS lo revisa, a nadie se le retrasa ni se le niega nada por este estatus (7 CFR 273.2(f)(10)(iii)).",
+        "submit": "Registrar la revisión"
+      }
+    },
+    "about": {
+      "proof": "¿Hay comprobante?",
+      "source": "¿Cuál es el comprobante?",
+      "checkedWith": "¿Dónde se revisó esto?",
+      "seen": "¿Cuándo lo vio?",
+      "reported_on": "¿Cuándo lo dijo el hogar?",
+      "changed_on": "¿Desde cuándo, si cambió después?",
+      "verify": {
+        "source": "¿Cuál es el comprobante?",
+        "date": "¿Cuándo lo vio?"
+      },
+      "contradict": {
+        "source": "¿Qué fuente tiene información diferente?",
+        "date": "¿Cuándo se enteró?"
+      },
+      "rule-out": {
+        "source": "¿Qué muestra que no es así?",
+        "date": "¿Cuándo lo vio?"
+      },
+      "uscis-check": {
+        "source": "Fuente",
+        "date": "¿Cuándo se envió el formulario?"
+      }
+    },
+    "sources": {
+      "self_attested": "el hogar",
+      "document": "un documento",
+      "caseworker": "un trabajador, que lo comprobó",
+      "collateral_contact": "alguien que conoce al hogar",
+      "fdsh_ssa": "el Seguro Social, por el centro federal de datos",
+      "fdsh_vlp": "los registros de inmigración, por el centro federal de datos",
+      "work_number": "The Work Number (empleadores)",
+      "swica": "los registros estatales de salarios",
+      "ssa_sves": "los registros de beneficios del Seguro Social (SVES)",
+      "other": "otra fuente"
+    },
+    "access": {
+      "yes": "puede usarlo",
+      "no": "no puede disponer de él",
+      "unknown": "nadie ha preguntado si puede disponer de él"
+    },
+    "ssnStatus": {
+      "applied": "Solicitó uno",
+      "good_cause": "Tiene un buen motivo para no haberlo solicitado",
+      "refused": "Prefirió no darlo ni solicitarlo"
+    },
+    "homes": {
+      "private_residence": "En una vivienda",
+      "homeless": "Sin vivienda propia"
+    },
+    "places": {
+      "home": "En una vivienda",
+      "institution": "En una institución que da la mayoría de las comidas",
+      "exempt_facility": "En un lugar cuyos residentes pueden recibir SNAP"
+    },
+    "enrollments": {
+      "not_enrolled": "No estudia ni se capacita",
+      "less_than_half_time": "Menos de medio tiempo",
+      "half_time": "Al menos medio tiempo",
+      "full_time": "Tiempo completo"
+    },
+    "levels": {
+      "secondary": "Escuela primaria o secundaria",
+      "post_secondary": "Después de la secundaria: universidad o capacitación"
+    },
+    "relationshipKinds": {
+      "spouse": "Están casados entre sí",
+      "parent": "La primera persona es madre o padre de la segunda",
+      "parental_control": "La primera persona cuida a la segunda, menor de edad, en lugar de sus padres",
+      "none": "Ninguna de estas opciones"
+    },
+    "address": {
+      "line1": "Calle y número",
+      "line2": "Apartamento o unidad, si tiene",
+      "city": "Ciudad o pueblo",
+      "state": "Estado (dos letras)",
+      "zip5": "Código postal"
+    },
+    "several": {
+      "matches": {
+        "some": "Se encontró algo",
+        "none": "Se revisó y no se encontró nada",
+        "which": "¿Qué se encontró? Incluya lo que ya está registrado y sigue siendo correcto."
+      },
+      "other": {
+        "some": "Sí",
+        "none": "No, ninguno",
+        "which": "¿Cuáles? Incluya lo que ya está registrado y sigue siendo correcto."
+      }
+    },
+    "months": {
+      "some": "Sí, algunos meses",
+      "none": "No, ninguno",
+      "which": "¿Qué meses?",
+      "add": "Agregar un mes"
+    },
+    "owners": {
+      "owns": "Es todo o en parte de {{name}}",
+      "share": "¿Qué parte es de {{name}}, en porcentaje?",
+      "shareHint": "Por ejemplo, 50 si es la mitad o 100 si es todo. Déjelo en blanco para mantener lo registrado.",
+      "access": "¿Puede {{name}} venderlo o usar su valor?",
+      "accessHint": "Si no puede, quizás no cuente, así que pregunte."
+    },
+    "kinds": {
+      "birth-date": "Fecha de nacimiento",
+      "home": "Vivienda",
+      "living-situation": "Cómo vive con los demás",
+      "lives-together": "Vivir en la casa del solicitante",
+      "eats-together": "Compartir la comida con el solicitante",
+      "ssn": "Número de Seguro Social",
+      "immigration-status": "Ciudadanía o estatus migratorio",
+      "immigration-history": "Historial migratorio",
+      "disability-benefits": "Beneficios por discapacidad",
+      "disqualifications": "Revisión de los registros de descalificación de SNAP",
+      "student-status": "Estudios o capacitación",
+      "work-status": "Trabajo y lo que puede eximir de las reglas de trabajo",
+      "ri-works-coverage": "Pago de RI Works",
+      "household": "El hogar en conjunto",
+      "energy-assistance": "Ayuda para los gastos de energía",
+      "heating-or-cooling": "Calefacción o aire acondicionado",
+      "relationships": "Parentesco entre dos personas",
+      "income": "Ingreso",
+      "expenses": "Gasto",
+      "resources": "Recurso",
+      "stay": "Una estadía",
+      "disability-finding": "Determinación de discapacidad",
+      "pregnancy": "Embarazo",
+      "job": "Horas de un empleo",
+      "resource-ownership": "Parte de un recurso"
+    },
+    "intro": {
+      "ssn": "Quien no tiene número puede haberlo solicitado o tener un buen motivo. Pregunte y ofrezca ayuda para solicitarlo.",
+      "living-situation": "Nunca ingrese en qué tipo de lugar se queda una persona, como un refugio o un programa.",
+      "home": "Si la persona se queda en un centro, vuelva y use “Cómo vive con los demás”, sin la dirección.",
+      "immigration-status": "Registre solo lo que la persona decida decirle.",
+      "immigration-history": "Estas respuestas pueden ayudar a un residente permanente a recibir SNAP. Las cinco se registran juntas. Si algunas no se saben, todavía puede registrar las demás en el estatus migratorio.",
+      "work-status": "La mayoría de estas respuestas puede eximir a alguien de las reglas de trabajo o del límite de tiempo, así que dedíqueles tiempo.",
+      "disqualifications": "Ingrese lo que muestran los registros sobre esta persona. Lo nuevo se registra como una pista, no como un hecho.",
+      "income": "Llene solo lo que sea diferente de lo registrado. Si resultó que no existe, ingrese 0 como cantidad.",
+      "expenses": "Llene solo lo que sea diferente de lo registrado. Si resultó que no existe, ingrese 0 como cantidad.",
+      "resources": "Llene solo lo que sea diferente de lo registrado. Para contar como comprobado, necesita su valor, lo que se debe por él y de quién es."
+    },
+    "ask": {
+      "birth-date": {
+        "birth_date": "¿Cuándo nació esta persona?"
+      },
+      "home": {
+        "living_arrangement": "¿Dónde vive esta persona?",
+        "address": "Dirección de la vivienda"
+      },
+      "living-situation": {
+        "arrangement": "¿Cómo vive esta persona con los demás de la casa?",
+        "pays_reasonable_board": "¿Paga una cantidad razonable por sus comidas?",
+        "joins_household": "¿Quiere el hogar incluir a esta persona en su SNAP?",
+        "place": "¿En qué clase de lugar vive?"
+      },
+      "lives-together": {
+        "together": "¿Vive esta persona en la casa del solicitante?"
+      },
+      "eats-together": {
+        "together": "¿Compra y prepara esta persona la comida con el solicitante?"
+      },
+      "ssn": {
+        "number": "¿Tiene esta persona un número de Seguro Social para dar?",
+        "ssn": "Número de Seguro Social",
+        "status": "¿Por qué no hay número?"
+      },
+      "immigration-status": {
+        "status": "Ciudadanía o estatus migratorio",
+        "granted_on": "¿Cuándo se concedió este estatus?",
+        "prior_status": "¿Qué estatus tenía antes, si tenía alguno?",
+        "qualifying_quarters": "¿Cuántos trimestres de trabajo se le pueden acreditar?",
+        "military_connection": "¿Sirvió esta persona, su cónyuge o uno de sus padres en las fuerzas armadas de EE. UU.?"
+      },
+      "immigration-history": {
+        "earlier_statuses": "¿Tuvo otro estatus antes de obtener la residencia permanente?",
+        "qualified_since": "¿Tuvo un estatus migratorio calificado antes de la residencia permanente?",
+        "groups": "¿Pertenece a uno de estos grupos?",
+        "military_connection": "¿Sirvió esta persona, su cónyuge o uno de sus padres en las fuerzas armadas de EE. UU.?",
+        "lawfully_residing_on_august_22_1996": "¿Vivía legalmente en EE. UU. el 22 de agosto de 1996?"
+      },
+      "disability-benefits": {
+        "benefit": "¿Qué beneficio por discapacidad recibe esta persona?"
+      },
+      "disqualifications": {
+        "disqualifications": "¿Qué mostró la revisión de los registros?"
+      },
+      "student-status": {
+        "enrollment": "¿Cuánto tiempo estudia o se capacita esta persona?",
+        "level": "¿En qué nivel?",
+        "work_study": "¿Está en un programa de estudio y trabajo?",
+        "on_the_job_training": "¿Se capacita en el trabajo?",
+        "training_program_placement": "¿Un programa de empleo y capacitación le asignó los estudios?",
+        "adequate_child_care": "¿Tiene un servicio adecuado de cuidado de menores?"
+      },
+      "work-status": {
+        "weekly_hours": "Horas de trabajo pagado por semana",
+        "unpaid_hours": "Horas por semana de trabajo sin paga, o a cambio de bienes o servicios",
+        "program_hours": "Horas por semana en un programa de trabajo",
+        "unfit": "¿Su salud física o mental le impide trabajar?",
+        "pregnant": "¿Hay un embarazo?",
+        "cares_for_incapacitated": "¿Cuida a una persona que no puede valerse por sí misma?",
+        "complying_with_ri_works": "¿Cumple las reglas de trabajo de RI Works?",
+        "unemployment_claim": "¿Recibe beneficios por desempleo o los solicitó?",
+        "other_exemption": "¿Hay otro motivo que le exima de las reglas de trabajo?",
+        "workfare": "¿Participa en workfare?",
+        "indian": "¿Es una persona indígena, indígena urbana o indígena de California?",
+        "waived_area": "¿Vive en una zona donde no rige el límite de tiempo?",
+        "countable_months": "¿Ha usado algún mes del límite de tiempo de tres meses?",
+        "worked_80_hours_in_30_days": "¿Ha trabajado 80 horas en 30 días desde que perdió SNAP?",
+        "lost_regaining_work": "¿Perdió el trabajo con el que volvió a recibir SNAP?",
+        "extension_months": "¿Ya usó meses adicionales después de perder ese trabajo?"
+      },
+      "ri-works-coverage": {
+        "covered": "¿Incluye a esta persona el pago de RI Works del hogar?"
+      },
+      "household": {
+        "tanf_funded_service": "¿Se le autorizó al hogar un servicio pagado con fondos de TANF?",
+        "farmworker": "¿Alguien hace trabajo agrícola migrante o de temporada?",
+        "destitute": "Si es así, ¿está el hogar sin dinero en este momento?",
+        "average_expenses": "¿Quiere el hogar repartir los gastos entre los meses que cubren?"
+      },
+      "energy-assistance": {
+        "received": "¿Ha recibido el hogar ayuda para los gastos de energía?"
+      },
+      "heating-or-cooling": {
+        "billed": "¿Paga el hogar calefacción o aire acondicionado aparte del alquiler?"
+      },
+      "relationships": {
+        "a": "Primera persona",
+        "b": "Segunda persona",
+        "kind": "¿Qué parentesco tienen?"
+      },
+      "income": {
+        "type": "Tipo de ingreso",
+        "amount": "Cantidad cada vez, antes de impuestos",
+        "frequency": "¿Con qué frecuencia se recibe?",
+        "hours_per_week": "Horas pagadas por semana",
+        "business_expenses": "Costos del negocio, cada vez"
+      },
+      "expenses": {
+        "type": "Tipo de gasto",
+        "amount": "Cantidad cada vez",
+        "frequency": "¿Con qué frecuencia se paga?",
+        "for_person_id": "¿Para quién es el gasto?"
+      },
+      "resources": {
+        "type": "Tipo de recurso",
+        "value": "Valor actual",
+        "owed": "¿Cuánto se debe todavía por él?",
+        "owners": "¿De quién es?"
+      }
+    },
+    "cautions": {
+      "living-situation": {
+        "pays_reasonable_board": "Por ley, un menor en cuidado de crianza cuenta como alguien que paga por sus comidas, sin importar lo que se pague (7 CFR 273.1(b)(4)). Pero por ahora este sistema puede entender un “no” como que el menor es parte del hogar, con sus ingresos, aunque el hogar no lo haya pedido. Por eso, no ponga “no” solo porque nadie paga. Si no está seguro, deje la pregunta abierta."
+      }
+    },
+    "hints": {
+      "home": {
+        "living_arrangement": "“Sin vivienda propia” incluye un refugio y quedarse hasta 90 días en la casa de otra persona (7 CFR 271.2).",
+        "address": "Déjela en blanco si la dirección registrada es correcta."
+      },
+      "ssn": {
+        "ssn": "Nueve dígitos. Se guarda cifrado y no se vuelve a mostrar, así que revíselo antes de registrar.",
+        "status": "Si nadie ha preguntado, mejor quite su respuesta de arriba."
+      },
+      "immigration-status": {
+        "military_connection": "Este registro solo puede guardar un “sí”. Un “no” va en “Historial migratorio”.",
+        "qualifying_quarters": "Los propios y los de un cónyuge o de los padres que le cuentan."
+      },
+      "living-situation": {
+        "place": "Si los residentes del lugar pueden recibir SNAP, elija esa opción sin decir qué tipo de lugar es.",
+        "joins_household": "Lo decide el hogar, así que pregúntele (7 CFR 273.1(b)(3) y (4)). Si dice que sí, esta persona, y su cónyuge o hijos que vivan con ella, se cuentan y pueden recibir SNAP con el hogar. También cuentan sus ingresos y los pagos por su cuidado de crianza temporal, que de otro modo no cuentan (7 CFR 273.9(b)(2)(i) y (c)(15)). Esto puede aumentar o reducir el beneficio."
+      },
+      "student-status": {
+        "training_program_placement": "Un “sí” a esta pregunta o a las dos anteriores puede ayudar a un estudiante a recibir SNAP."
+      },
+      "work-status": {
+        "weekly_hours": "Una semana normal de este mes.",
+        "other_exemption": "Nunca ingrese cuál es el motivo.",
+        "unemployment_claim": "Si solo los solicitó, también tiene que estar cumpliendo las reglas de trabajo de esos beneficios."
+      },
+      "energy-assistance": {
+        "received": "Más de $20 de LIHEAP o de un programa similar, en su dirección actual, en el mes de la solicitud o en los 12 meses anteriores."
+      },
+      "ri-works-coverage": {
+        "covered": "Lo sigue incluyendo mientras el pago esté suspendido o sea demasiado pequeño para pagarse."
+      },
+      "income": {
+        "amount": "Si llega menos de una vez al mes, ingrese cuánto representa cada mes y elija “Cada mes”.",
+        "frequency": "Elija “Por hora” si la cantidad es la paga de una hora."
+      },
+      "expenses": {
+        "amount": "Si llega menos de una vez al mes, puede ingresar cuánto representa cada mes y elegir “Cada mes”.",
+        "for_person_id": "Para un gasto médico o el cuidado de un menor u otro dependiente."
+      },
+      "resources": {
+        "owed": "Ingrese 0 si no se debe nada."
+      }
+    },
+    "errors": {
+      "required": "Elija o ingrese una respuesta.",
+      "neededTogether": "Esto tiene que registrarse junto con lo demás. Si nadie lo sabe todavía, vuelva: todo queda abierto y eso no es un “no”.",
+      "date": "Ingrese una fecha completa.",
+      "futureDate": "Ingrese una fecha que no sea futura.",
+      "year": "Revise el año.",
+      "amount": "Ingrese una cantidad en dólares, por ejemplo 1250.50. Use un punto para los centavos.",
+      "hours": "Ingrese horas por semana, de 0 a 168, por ejemplo 20 o 12.5.",
+      "count": "Ingrese un número entero de 0 a 200.",
+      "share": "Ingrese un porcentaje mayor que 0 y hasta 100, por ejemplo 50.",
+      "state": "Ingrese dos letras, por ejemplo RI.",
+      "zip": "Ingrese cinco dígitos.",
+      "ssn": "Ingrese los nueve dígitos.",
+      "chooseSome": "Elija al menos una opción.",
+      "cannotClear": "Esta respuesta se puede corregir, pero no quitar del registro. Quite su elección o ingrese la respuesta correcta.",
+      "samePerson": "Elija dos personas diferentes.",
+      "nothing": "No hay nada nuevo que registrar. No hay problema: lo que está abierto sigue abierto y no es un “no”.",
+      "notAChange": "Ingrese una fecha posterior a la solicitud o deje esto en blanco.",
+      "gone": "Esto ya no está registrado. Vuelva para ver lo que sí está."
+    },
+    "refused": {
+      "nothing_answered": "No hay nada nuevo que registrar. Lo que está abierto sigue abierto.",
+      "answer_needed": "Esta respuesta tiene que registrarse con las demás.",
+      "answers_conflict": "Estas respuestas no concuerdan entre sí. Revíselas con el hogar.",
+      "proof_needed": "Esto necesita un comprobante además de lo que dice el hogar.",
+      "verify_separately": "Primero registre esto. Cuando se haya comprobado, registre el comprobante.",
+      "date_in_future": "Ingrese una fecha que no sea futura.",
+      "date_format": "Ingrese una fecha completa.",
+      "birth_after_application": "La fecha de nacimiento es posterior a la solicitud. Revísela.",
+      "birth_too_early": "Revise el año.",
+      "change_not_after_application": "Esto no es posterior a la solicitud, así que deje la fecha en blanco.",
+      "first_of_month": "Elija el mes de nuevo.",
+      "too_many_hours": "Una semana tiene 168 horas.",
+      "share_range": "Ingrese un porcentaje mayor que 0 y hasta 100.",
+      "ssn_invalid": "Este no es un número que otorgue el Seguro Social. Revíselo con la persona.",
+      "not_recordable_yet": "Este sistema todavía no puede registrar esto.",
+      "record_changed": "Mientras tanto, otra persona cambió este registro. La página muestra ahora lo que está registrado. Lo que escribió sigue aquí: compare las dos cosas y registre de nuevo.",
+      "proof_on_record": "Los comprobantes que el hogar ya entregó están a salvo y nada cambió en el registro. Esta respuesta también necesita un comprobante. Abajo están las maneras de seguir.",
+      "being_changed": "Otra persona está trabajando en esta solicitud en este momento. Inténtelo de nuevo en un momento.",
+      "not_for_this_record": "Esto ya no se puede hacer con este registro. Vuelva para ver qué se puede hacer.",
+      "ssn_in_use": "Este número está registrado para otra persona. Revise los dígitos. También podría ser la misma persona registrada dos veces, así que consulte a un supervisor.",
+      "person_merged": "El registro de una persona de esta solicitud se unió a otro.",
+      "other": "El sistema no aceptó esto."
+    },
+    "failure": {
+      "signedOut": "Su sesión venció y no se registró nada. Si inicia sesión de nuevo, se borra lo que ingresó aquí.",
+      "forbidden": "Su cuenta no tiene permiso para registrar esto. No se registró nada.",
+      "notFound": "Esto ya no es parte de esta solicitud. No se registró nada.",
+      "refused": "Todavía no se registró nada. Lo que ingresó sigue aquí.",
+      "unconfirmed": "No pudimos confirmar que esto se registró. Compárelo con lo que está registrado antes de registrar de nuevo. Lo que ingresó sigue aquí."
+    },
+    "benefits": {
+      "none": "Ninguno de estos",
+      "ssi": "Seguridad de Ingreso Suplementario (SSI)",
+      "social_security_disability": "Beneficios del Seguro Social por discapacidad",
+      "state_supplement": "Suplemento estatal de SSI",
+      "disability_medicaid": "Medicaid por discapacidad",
+      "disability_gpa": "Asistencia Pública General (GPA) por discapacidad",
+      "government_disability_retirement": "Jubilación por discapacidad de una agencia del gobierno",
+      "va_total_disability": "Beneficios para veteranos por una discapacidad total",
+      "va_aid_and_attendance": "Beneficios para veteranos que necesitan asistencia o no pueden salir de casa",
+      "va_survivor_with_disability": "Beneficios de veteranos para un sobreviviente con una discapacidad",
+      "railroad_disability": "Beneficios de jubilación ferroviaria por discapacidad"
+    },
+    "frequencies": {
+      "hourly": "Por hora",
+      "daily": "Cada día",
+      "weekly": "Cada semana",
+      "biweekly": "Cada dos semanas",
+      "semimonthly": "Dos veces al mes",
+      "monthly": "Cada mes",
+      "quarterly": "Cada tres meses",
+      "semiannually": "Cada seis meses",
+      "annually": "Cada año",
+      "one_time": "Una sola vez"
+    },
+    "proved": "Ya está comprobado, así que no le vuelva a pedir este comprobante al hogar: {{names}}.",
+    "stillToProve": "Todavía necesita un comprobante para que esto quede resuelto: {{names}}.",
+    "notProved": "Todavía sin comprobar: {{names}}. Algunas respuestas cuentan sin comprobante. La próxima decisión indica cuáles lo necesitan.",
+    "takesBack": "Esto retira la respuesta. Cuando ninguna respuesta de este registro espere un comprobante, los que el hogar ya entregó vuelven a contar. Lo que dijo el hogar se guarda en el historial y se puede registrar de nuevo cuando haya un comprobante.",
+    "accessNeedsProof": "Si alguien no puede disponer de su parte, eso también necesita un comprobante. Hasta entonces la parte no está verificada y es posible que una decisión lo espere. Puede registrarlo ahora de todos modos y ayudar al hogar a conseguir el comprobante.",
+    "choice": {
+      "title": "¿Qué quiere hacer?",
+      "decide": "Mantener lo comprobado y decidir ahora",
+      "decideText": "Suele ser lo mejor. La decisión se basa en lo que está comprobado. Si eso no alcanza, pide esta respuesta y entonces puede registrarla. Anote lo que dijo el hogar, porque esta página no lo guarda.",
+      "prove": "Hay un comprobante: agregarlo",
+      "proveText": "La decisión se basa en las dos cosas.",
+      "wait": "Registrarla ahora y esperar su comprobante",
+      "waitText": "La próxima decisión espera este comprobante, aunque lo que ya está comprobado hubiera alcanzado. Ayude al hogar a conseguirlo. Si no llega, puede retirar esta respuesta y lo comprobado antes vuelve a contar."
+    },
+    "canTakeBack": "“{{question}}” todavía espera un comprobante. Si no llega, puede retirar esa respuesta. Cuando ninguna respuesta de este registro espere un comprobante, lo comprobado vuelve a contar.",
+    "askToInclude": "Todavía no se le ha preguntado al hogar si quiere incluir a esta persona en su SNAP. Pregúntele antes de decidir: la respuesta puede cambiar el resultado.",
+    "include": {
+      "title": "Es posible que el hogar todavía pueda elegir",
+      "notAsked": "Nadie le ha preguntado todavía si quiere incluir a {{name}} en su SNAP. La respuesta puede cambiar este resultado, así que pregúntele, regístrela y decida de nuevo (7 CFR 273.1(b)(3) y (4)).",
+      "notChecked": "No pudimos comprobar si se le preguntó al hogar si quiere incluir a {{name}} en su SNAP. La respuesta puede cambiar este resultado, así que revísela entre sus respuestas (7 CFR 273.1(b)(3) y (4))."
+    }
+  },
   "decide": {
     "title": "Decidir una solicitud de SNAP",
     "signedOut": "Inicie sesión para decidir una solicitud de SNAP. Esta página es para el personal de elegibilidad.",
@@ -411,7 +927,8 @@
       "forbidden": "Su cuenta no tiene permiso para decidir esta solicitud. No se decidió nada.",
       "refused": "No se decidió nada. El sistema no aceptó este pedido.",
       "unknown": "No pudimos confirmar que la decisión se registró. Puede decidir de nuevo: cada decisión se registra por separado."
-    }
+    },
+    "leaveOutRecords": "Esto deja fuera registros completos, también las respuestas que ya están comprobadas en ellos. Si a una respuesta le falta su comprobante y las demás están comprobadas, primero retire esa respuesta."
   },
   "result": {
     "title": "Decisión de SNAP",
@@ -442,8 +959,8 @@
     "wholeHousehold": "El hogar",
     "needed": {
       "title": "Lo que falta",
-      "expeditedOnly": "La decisión no depende de estas respuestas. Solo indican si al hogar le corresponde el servicio acelerado. Este sitio todavía no puede registrar las respuestas.",
-      "text": "Nadie ha respondido estas preguntas. Cuando se respondan, pueden surgir otras. Este sitio todavía no puede registrar las respuestas."
+      "expeditedOnly": "La decisión no depende de estas respuestas. Solo indican si al hogar le corresponde el servicio acelerado.",
+      "text": "Nadie ha respondido estas preguntas. Cuando se respondan, pueden surgir otras."
     },
     "verify": {
       "title": "Lo que hay que verificar",

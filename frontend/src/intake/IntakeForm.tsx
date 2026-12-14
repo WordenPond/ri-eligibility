@@ -2,6 +2,7 @@ import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '../components/Button';
+import { FieldErrors } from '../components/fieldErrors';
 import { STEPS, type Step } from './draft';
 import { validateAll, validateStep, type FieldError } from './errors';
 import { ReviewStep } from './ReviewStep';
@@ -13,7 +14,7 @@ import {
   RelationshipsStep,
   ResourcesStep,
 } from './steps';
-import { useFocusRequest } from './useFocusRequest';
+import { useFocusRequest } from '../components/useFocusRequest';
 import { useIntake } from './useIntake';
 
 const HEADING = 'step-heading';
@@ -118,13 +119,17 @@ export function IntakeForm() {
       </h2>
       <ErrorSummary onFix={fix} />
       <p className="mb-4">{t(`intake.intro.${step}`)}</p>
-      {step === 'people' && <PeopleStep focus={focus} />}
-      {step === 'relationships' && <RelationshipsStep focus={focus} />}
-      {step === 'living' && <LivingStep />}
-      {step === 'income' && <IncomeStep focus={focus} />}
-      {step === 'expenses' && <ExpensesStep focus={focus} />}
-      {step === 'resources' && <ResourcesStep focus={focus} />}
-      {step === 'review' && <ReviewStep onChange={move} />}
+      <FieldErrors.Provider
+        value={errors.map((e) => ({ ...e, text: t(`intake.errors.${e.code}`) }))}
+      >
+        {step === 'people' && <PeopleStep focus={focus} />}
+        {step === 'relationships' && <RelationshipsStep focus={focus} />}
+        {step === 'living' && <LivingStep />}
+        {step === 'income' && <IncomeStep focus={focus} />}
+        {step === 'expenses' && <ExpensesStep focus={focus} />}
+        {step === 'resources' && <ResourcesStep focus={focus} />}
+        {step === 'review' && <ReviewStep onChange={move} />}
+      </FieldErrors.Provider>
       <div className="flex gap-4">
         {index > 0 && (
           <Button busy={submitting} onClick={() => move(STEPS[index - 1] as Step)}>
