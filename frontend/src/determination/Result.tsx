@@ -6,8 +6,10 @@ import type { Determination, NoticeDelivery, OpenFact, Outcome } from '../lib/de
 import { longDate, moment, money, monthOf } from '../lib/format';
 import type { SnapApplication } from '../lib/snapApplications';
 import { Deliveries } from './Deliveries';
+import { AskToInclude } from './AskToInclude';
 import { detailOf, onRecord, parseName, stepWithReason } from './explain';
 import { Explanation } from './Explanation';
+import { OpenFactName } from './OpenFactName';
 import { slug, useWords, type Words } from './useWords';
 
 const LOOK: Record<Outcome, string> = {
@@ -77,8 +79,9 @@ function OpenFacts({
                 const known = onRecord(determination.trace, f);
                 return (
                   <li key={`${f.fact} ${f.fact_id}`}>
-                    {words.fact(f.fact)}
+                    <OpenFactName fact={f} determination={determination} words={words} />
                     {known && ` (${words.value(known.value, parseName(known.name).name)})`}
+                    {f.not_recordable_yet && ` ${t('record.notYetPossible')}`}
                   </li>
                 );
               })}
@@ -167,6 +170,8 @@ export function Result({
           </ul>
         </Section>
       )}
+
+      <AskToInclude determination={determination} words={words} />
 
       {determination.facts_needed.length > 0 && (
         <Section title={t('result.needed.title')}>

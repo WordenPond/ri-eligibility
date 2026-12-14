@@ -347,6 +347,536 @@
       "other": "Other resource"
     }
   },
+  "record": {
+    "title": "Answers and proof",
+    "link": "Record answers and proof",
+    "signedOut": "Sign in to record answers and proof. This page is for eligibility staff.",
+    "noPermission": "Your account cannot record answers or proof. Only eligibility workers and supervisors can. If you are helping a household, send its answers and papers to the worker.",
+    "unofficial": "This is an independent test project, not a State service. Use made-up people only.",
+    "loading": "Loading the answers on record…",
+    "error": "The answers on record could not be loaded.",
+    "notReloaded": "What is on record could not be loaded again, so this page may show something older.",
+    "reload": "Load again",
+    "newer": "There is a newer decision on this application.",
+    "seeNewer": "See what it still needs",
+    "thenDecide": "Recording something decides nothing by itself. When you are ready:",
+    "notYetPossible": "This system cannot record this yet, so keep a note of what the household tells you.",
+    "openIsNotNo": "Answer what you can. A question that stays open is not a “no”, and this system never counts it as one.",
+    "helpWithProof": "Help the household get the proof it needs. The State has to help a household that is working with it, and to accept any reasonable document (7 CFR 273.2(f)(5)(i)).",
+    "askThem": "Another source has different information. Give the household a chance to explain before this is settled (7 CFR 273.2(f)(4)(iv)).",
+    "settle": "Another source has different information about this. Give the household a chance to explain first. Then record what turned out to be right, with its proof. The answers can be proved one after the other: it is settled once all of them are.",
+    "matchIsLead": "This is only a lead. It stops nobody from getting SNAP until it is verified, and the household gets the chance to contest it (7 CFR 273.2(f)(11)(ii)).",
+    "matchOnVerified": "This record is verified already, so what you add counts as verified too. Add it only if it was checked and the household had the chance to contest it.",
+    "uscisChecking": "USCIS is checking this status. Meanwhile nobody is delayed or turned down over it (7 CFR 273.2(f)(10)(iii)).",
+    "proofHint": "Say yes if there is proof of what you enter here. If there is none yet, that is fine: record what the household says.",
+    "proofHintAll": "Say yes only if there is proof of its value, what is owed on it and who owns it.",
+    "notYet": "Not yet",
+    "losesProof": "This record is verified now. If you change it without new proof, it has to be proved again, and a decision may wait for that. If you can, wait until you have the proof.",
+    "keepsProof": "What the household has proved already stays proved. If an answer here needs proof as well, this page will tell you, and nothing is lost.",
+    "onTheirWord": "Taken on the household's word, no proof needed: {{names}}.",
+    "proofOfAll": "Yes, and of everything else here that is not proved yet",
+    "changedHint": "Leave this empty unless something changed after the household applied on {{date}}. What changed later is kept for a later decision.",
+    "ssnAgain": "The number is not kept on this page, so enter it again before you record.",
+    "someOnly": "Record only the answers they know",
+    "eatsWithApplicant": "Nobody is on record as buying and preparing food with the applicant. If someone does, record it for that person:",
+    "recordFor": "Record it for {{name}}",
+    "rest": "Other questions on this record ({{n}})",
+    "restHint": "The decision is not waiting for these. Answer them only if you know more.",
+    "save": "Record",
+    "sending": "Recording…",
+    "cancel": "Back without recording",
+    "undo": "Take back this answer",
+    "leaveOpen": "No answer yet",
+    "nobodyKnows": "Nobody knows yet",
+    "onRecord": "On record: {{value}}.",
+    "onFile": "A number is on file",
+    "notNamedHere": "Another answer, not named here",
+    "noDate": "No, there was none",
+    "sinceDate": "Yes, since a date",
+    "sinceWhen": "Since when?",
+    "foundBy": "Found by",
+    "ofWhat": "Resource",
+    "titleFor": "{{title}}: {{name}}",
+    "staySince": "A stay since {{from}}",
+    "stayUntil": "A stay from {{from}} to {{to}}",
+    "standing": "Proof: {{standing}}. From: {{source}}, {{date}}.",
+    "standingOnly": "Proof: {{standing}}. From: {{source}}.",
+    "contradictedBy": "Another source has different information: {{source}}.",
+    "contradictedOn": "Another source has different information: {{source}}, {{date}}.",
+    "done": {
+      "saved": "Recorded. When you have everything you can get, decide again.",
+      "later": "Recorded, for a later decision. A decision on this application goes by the day the household applied, so it does not count this change."
+    },
+    "progress": {
+      "answered": "There is an answer on record now. The next decision will show whether more is needed.",
+      "verified": "This is verified now. The next decision will go by it.",
+      "gone": "This is no longer on record. The next decision will leave it out.",
+      "proved": "This is proved already, so do not ask for that proof again. Another answer on the same record still needs proof."
+    },
+    "open": {
+      "title": "Still open",
+      "of": "For the decision of {{date}}: {{outcome}}.",
+      "see": "See the decision",
+      "text": "The decision waits for these. An open question is not a “no”, and this system never counts it as one.",
+      "none": "This decision waits for nothing.",
+      "undecided": "No decision has been made yet. Once one is, this page shows what it still needs."
+    },
+    "list": {
+      "title": "On record",
+      "text": "What a decision would go by: the answers for the day the household applied, {{date}}."
+    },
+    "add": {
+      "title": "Record something else",
+      "text": "For something the household tells you that is not listed above. Income, bills and resources can only be corrected here, not added.",
+      "what": "What is it about?",
+      "who": "Who is it about?",
+      "open": "Open the questions"
+    },
+    "actions": {
+      "record": "Record an answer",
+      "instead": "Or record it under “{{title}}”",
+      "answer": "Add or correct answers",
+      "answerAndProve": "Add or correct answers, or add proof",
+      "verify": "There is proof",
+      "contradict": "Another source says otherwise",
+      "rule-out": "It is not so after all",
+      "uscis-check": "USCIS is checking it",
+      "take-back": "Take back the answer: {{question}}"
+    },
+    "proof": {
+      "verify": {
+        "title": "There is proof of this record",
+        "text": "This says that there is proof of everything shown here. If only part of it is proved, go back and help the household get the rest.",
+        "match": "Once this is verified, the next decision can leave this person out of SNAP. Before that, check it with the household or with the State that reported it, and give the household the chance to contest it (7 CFR 273.2(f)(11)).",
+        "submit": "Record the proof"
+      },
+      "contradict": {
+        "title": "Another source has different information",
+        "text": "Give the household a chance to explain before anything is decided on it (7 CFR 273.2(f)(4)(iv)). What the household said stays on record. This turns nobody down by itself: if it matters, a decision waits until it is settled. Do not enter what the other source says.",
+        "submit": "Record that it has to be settled"
+      },
+      "rule-out": {
+        "title": "This is not so after all",
+        "text": "This takes the record away for this person, so the next decision does not count it. That can change the benefits. Do it only with proof, and ask the household first: it may have papers that show otherwise. What the proof was, and when it was seen, is kept.",
+        "submit": "Take it off the record"
+      },
+      "uscis-check": {
+        "title": "USCIS is checking this status",
+        "text": "Use this after sending Form G-845 to USCIS. While USCIS checks, nobody is delayed or turned down over this status (7 CFR 273.2(f)(10)(iii)).",
+        "submit": "Record the check"
+      }
+    },
+    "about": {
+      "proof": "Is there proof?",
+      "source": "What is the proof?",
+      "checkedWith": "Where was this checked?",
+      "seen": "When did you see it?",
+      "reported_on": "When did the household say this?",
+      "changed_on": "Since when, if it changed later?",
+      "verify": {
+        "source": "What is the proof?",
+        "date": "When did you see it?"
+      },
+      "contradict": {
+        "source": "Which source has different information?",
+        "date": "When did you find out?"
+      },
+      "rule-out": {
+        "source": "What shows that it is not so?",
+        "date": "When did you see it?"
+      },
+      "uscis-check": {
+        "source": "Source",
+        "date": "When was the form sent?"
+      }
+    },
+    "sources": {
+      "self_attested": "the household",
+      "document": "a document",
+      "caseworker": "a worker, who checked it",
+      "collateral_contact": "someone who knows the household",
+      "fdsh_ssa": "Social Security, through the federal hub",
+      "fdsh_vlp": "immigration records, through the federal hub",
+      "work_number": "The Work Number (employers)",
+      "swica": "State wage records",
+      "ssa_sves": "Social Security benefit records (SVES)",
+      "other": "another source"
+    },
+    "access": {
+      "yes": "can use it",
+      "no": "cannot get at it",
+      "unknown": "nobody has asked if they can get at it"
+    },
+    "ssnStatus": {
+      "applied": "Applied for one",
+      "good_cause": "Has a good reason for not having applied",
+      "refused": "Chose not to give one or apply"
+    },
+    "homes": {
+      "private_residence": "In a home",
+      "homeless": "Without a home of their own"
+    },
+    "places": {
+      "home": "In a home",
+      "institution": "In an institution that provides most meals",
+      "exempt_facility": "In a place whose residents can still get SNAP"
+    },
+    "enrollments": {
+      "not_enrolled": "Not in school or training",
+      "less_than_half_time": "Less than half time",
+      "half_time": "At least half time",
+      "full_time": "Full time"
+    },
+    "levels": {
+      "secondary": "Elementary or high school",
+      "post_secondary": "After high school: college, university or training"
+    },
+    "relationshipKinds": {
+      "spouse": "Married to each other",
+      "parent": "The first is a parent of the second",
+      "parental_control": "The first cares for the second, a child, in place of a parent",
+      "none": "None of these"
+    },
+    "address": {
+      "line1": "Street address",
+      "line2": "Apartment or unit, if any",
+      "city": "City or town",
+      "state": "State (two letters)",
+      "zip5": "ZIP code"
+    },
+    "several": {
+      "matches": {
+        "some": "Something was found",
+        "none": "Checked, and nothing found",
+        "which": "What was found? Include what is on record and still right."
+      },
+      "other": {
+        "some": "Yes",
+        "none": "No, none",
+        "which": "Which? Include what is on record and still right."
+      }
+    },
+    "months": {
+      "some": "Yes, some months",
+      "none": "No, none",
+      "which": "Which months?",
+      "add": "Add a month"
+    },
+    "owners": {
+      "owns": "{{name}} owns all or part of it",
+      "share": "How much of it belongs to {{name}}, in percent?",
+      "shareHint": "For example 50 for half, or 100 for all of it. Leave it empty to keep what is on record.",
+      "access": "Can {{name}} sell it or use its value?",
+      "accessHint": "If not, it may not count, so ask."
+    },
+    "kinds": {
+      "birth-date": "Date of birth",
+      "home": "Home",
+      "living-situation": "How they live with the others",
+      "lives-together": "Living in the applicant's home",
+      "eats-together": "Sharing food with the applicant",
+      "ssn": "Social Security number",
+      "immigration-status": "Citizenship or immigration status",
+      "immigration-history": "Immigration history",
+      "disability-benefits": "Disability benefits",
+      "disqualifications": "Check of the SNAP disqualification records",
+      "student-status": "School or training",
+      "work-status": "Work and what can excuse from the work rules",
+      "ri-works-coverage": "RI Works grant",
+      "household": "The household as a whole",
+      "energy-assistance": "Help with energy costs",
+      "heating-or-cooling": "Heating or air conditioning",
+      "relationships": "How two people are related",
+      "income": "Income",
+      "expenses": "Bill",
+      "resources": "Resource",
+      "stay": "A stay",
+      "disability-finding": "Finding of disability",
+      "pregnancy": "Pregnancy",
+      "job": "Hours of a job",
+      "resource-ownership": "Share of a resource"
+    },
+    "intro": {
+      "ssn": "Someone without a number may have applied for one or have a good reason. Ask, and offer help with applying.",
+      "living-situation": "Never enter what kind of place someone stays in, such as a shelter or a program.",
+      "home": "For someone staying in a facility, go back and use “How they live with the others”, without the address.",
+      "immigration-status": "Record only what the person chooses to tell you.",
+      "immigration-history": "These answers can help a permanent resident get SNAP. All five are recorded together. If some are not known, you can still record the others under the immigration status.",
+      "work-status": "Most of these can excuse someone from the work rules or the time limit, so take time for them.",
+      "disqualifications": "Enter what the records show about this person. Anything new is recorded as a lead, not as a fact.",
+      "income": "Fill in only what is different from what is on record. If it turned out not to exist, enter 0 as the amount.",
+      "expenses": "Fill in only what is different from what is on record. If it turned out not to exist, enter 0 as the amount.",
+      "resources": "Fill in only what is different from what is on record. To count as proved, it needs its value, what is owed on it and who owns it."
+    },
+    "ask": {
+      "birth-date": {
+        "birth_date": "When was this person born?"
+      },
+      "home": {
+        "living_arrangement": "Where does this person live?",
+        "address": "Address of the home"
+      },
+      "living-situation": {
+        "arrangement": "How does this person live with the others in the home?",
+        "pays_reasonable_board": "Do they pay a reasonable amount for their meals?",
+        "joins_household": "Does the household want to include this person in its SNAP?",
+        "place": "In what kind of place do they live?"
+      },
+      "lives-together": {
+        "together": "Does this person live in the applicant's home?"
+      },
+      "eats-together": {
+        "together": "Does this person buy and prepare food with the applicant?"
+      },
+      "ssn": {
+        "number": "Does this person have a Social Security number to give?",
+        "ssn": "Social Security number",
+        "status": "Why is there no number?"
+      },
+      "immigration-status": {
+        "status": "Citizenship or immigration status",
+        "granted_on": "When was this status granted?",
+        "prior_status": "What status did they have before, if any?",
+        "qualifying_quarters": "How many quarters of work can they be credited with?",
+        "military_connection": "Did they, a spouse or a parent serve in the U.S. military?"
+      },
+      "immigration-history": {
+        "earlier_statuses": "Did they have another status before becoming a permanent resident?",
+        "qualified_since": "Did they have a qualified immigration status before permanent residence?",
+        "groups": "Do they belong to one of these groups?",
+        "military_connection": "Did they, a spouse or a parent serve in the U.S. military?",
+        "lawfully_residing_on_august_22_1996": "Were they living in the U.S. lawfully on August 22, 1996?"
+      },
+      "disability-benefits": {
+        "benefit": "Which disability benefit does this person receive?"
+      },
+      "disqualifications": {
+        "disqualifications": "What did the check of the records show?"
+      },
+      "student-status": {
+        "enrollment": "How much time does this person study or train?",
+        "level": "At what level?",
+        "work_study": "Are they in a work-study program?",
+        "on_the_job_training": "Are they in on-the-job training?",
+        "training_program_placement": "Did an employment and training program place them in school?",
+        "adequate_child_care": "Do they have adequate child care?"
+      },
+      "work-status": {
+        "weekly_hours": "Hours of paid work a week",
+        "unpaid_hours": "Hours of unpaid work a week, or of work for goods or services",
+        "program_hours": "Hours a week in a work program",
+        "unfit": "Does their physical or mental health keep them from working?",
+        "pregnant": "Are they pregnant?",
+        "cares_for_incapacitated": "Do they care for someone who cannot look after themselves?",
+        "complying_with_ri_works": "Are they meeting the RI Works work rules?",
+        "unemployment_claim": "Do they receive unemployment benefits, or have they applied for them?",
+        "other_exemption": "Is there another reason that excuses them from the work rules?",
+        "workfare": "Do they take part in workfare?",
+        "indian": "Are they an Indian, Urban Indian or California Indian?",
+        "waived_area": "Do they live in an area where the time limit is waived?",
+        "countable_months": "Have they used any months of the three-month time limit?",
+        "worked_80_hours_in_30_days": "Have they worked 80 hours in 30 days since losing SNAP?",
+        "lost_regaining_work": "Did they lose the work that let them get SNAP again?",
+        "extension_months": "Have they already used extra months after losing that work?"
+      },
+      "ri-works-coverage": {
+        "covered": "Does the household's RI Works grant cover this person?"
+      },
+      "household": {
+        "tanf_funded_service": "Has the household been authorized a TANF-funded service?",
+        "farmworker": "Does anyone do migrant or seasonal farm work?",
+        "destitute": "If so, is the household without money right now?",
+        "average_expenses": "Does the household want bills averaged over the months they cover?"
+      },
+      "energy-assistance": {
+        "received": "Has the household received help with energy costs?"
+      },
+      "heating-or-cooling": {
+        "billed": "Does the household pay for heat or air conditioning, apart from its rent?"
+      },
+      "relationships": {
+        "a": "First person",
+        "b": "Second person",
+        "kind": "How are they related?"
+      },
+      "income": {
+        "type": "Type of income",
+        "amount": "Amount each time, before taxes",
+        "frequency": "How often is it received?",
+        "hours_per_week": "Paid hours a week",
+        "business_expenses": "Costs of the business, each time"
+      },
+      "expenses": {
+        "type": "Type of expense",
+        "amount": "Amount each time",
+        "frequency": "How often is it paid?",
+        "for_person_id": "Who is the bill for?"
+      },
+      "resources": {
+        "type": "Type of resource",
+        "value": "Value today",
+        "owed": "What is still owed on it?",
+        "owners": "Who owns it?"
+      }
+    },
+    "ofApplicant": {
+      "lives-together": {
+        "title": "Living in their own home",
+        "ask": "Does the applicant live in this home?",
+        "hint": "The applicant always counts as living in their own home, so this only confirms it. If someone else does not live there, record that for them. If the address is wrong, or the applicant has no home of their own, correct “Home” instead."
+      },
+      "eats-together": {
+        "title": "Sharing food with others on the application",
+        "ask": "Does anyone else on the application buy and prepare food with the applicant?",
+        "hint": "A “no” means that the applicant buys and prepares food apart from everyone else. If only one person does not share food with them, record that for that person."
+      }
+    },
+    "cautions": {
+      "living-situation": {
+        "pays_reasonable_board": "By law a foster child counts as a boarder, whatever is paid (7 CFR 273.1(b)(4)). But for now this system can take a “no” to mean that the child is part of the household, with their income, even if the household did not ask for that. So do not enter “no” just because nobody pays. If you are not sure, leave it open."
+      }
+    },
+    "hints": {
+      "home": {
+        "living_arrangement": "“Without a home of their own” includes a shelter, and staying in someone else's home for up to 90 days (7 CFR 271.2).",
+        "address": "Leave it empty if the address on record is right."
+      },
+      "ssn": {
+        "ssn": "Nine digits. It is stored encrypted and never shown again, so check it before you record.",
+        "status": "If nobody has asked, take back your answer above instead."
+      },
+      "immigration-status": {
+        "military_connection": "This record can only hold a yes. A no goes under “Immigration history”.",
+        "qualifying_quarters": "Their own, and those of a spouse or parent that count for them."
+      },
+      "living-situation": {
+        "place": "If residents of the place can still get SNAP, choose that without saying what kind of place it is.",
+        "joins_household": "It is the household's choice, so ask it (7 CFR 273.1(b)(3) and (4)). With a yes, this person, and a spouse or children living with them, are counted and can get SNAP with the household. Their income counts too, and so do foster care payments for them, which do not count otherwise (7 CFR 273.9(b)(2)(i) and (c)(15)). This can raise or lower the benefit."
+      },
+      "student-status": {
+        "training_program_placement": "A yes to this or the two questions before it can help a student get SNAP."
+      },
+      "work-status": {
+        "weekly_hours": "A usual week this month.",
+        "other_exemption": "Never enter which reason it is.",
+        "unemployment_claim": "If they only applied, they also have to be meeting the work rules for those benefits."
+      },
+      "energy-assistance": {
+        "received": "More than $20 from LIHEAP or a similar program, at their current address, in the month they applied or the 12 months before."
+      },
+      "ri-works-coverage": {
+        "covered": "It still does while the grant is suspended or too small to be paid."
+      },
+      "income": {
+        "amount": "If it comes less often than once a month, enter what it comes to each month and choose “Every month”.",
+        "frequency": "Choose “By the hour” if the amount is the pay for one hour."
+      },
+      "expenses": {
+        "amount": "If it comes less often than once a month, you can enter what it comes to each month and choose “Every month”.",
+        "for_person_id": "For a medical bill or the care of a child or other dependent."
+      },
+      "resources": {
+        "owed": "Enter 0 if nothing is owed."
+      }
+    },
+    "errors": {
+      "required": "Choose or enter an answer.",
+      "neededTogether": "This has to be recorded together with the rest. If nobody knows it yet, go back: everything stays open, and that is not a “no”.",
+      "date": "Enter a complete date.",
+      "futureDate": "Enter a date that is not in the future.",
+      "year": "Check the year.",
+      "amount": "Enter an amount in dollars, such as 1250.50. Use a period for cents.",
+      "hours": "Enter hours in a week, from 0 to 168, such as 20 or 12.5.",
+      "count": "Enter a whole number from 0 to 200.",
+      "share": "Enter a percentage above 0 and up to 100, such as 50.",
+      "state": "Enter two letters, such as RI.",
+      "zip": "Enter five digits.",
+      "ssn": "Enter all nine digits.",
+      "chooseSome": "Choose at least one.",
+      "cannotClear": "This answer can be corrected, but not taken off the record. Take back your choice, or enter the right answer.",
+      "samePerson": "Choose two different people.",
+      "nothing": "There is nothing new to record. That is fine: what is open stays open, and it is not a “no”.",
+      "notAChange": "Enter a date after the household applied, or leave this empty.",
+      "gone": "This is no longer on record. Go back to see what is."
+    },
+    "refused": {
+      "nothing_answered": "There is nothing new to record. What is open stays open.",
+      "answer_needed": "This answer has to come with the others.",
+      "answers_conflict": "These answers do not fit together. Check them with the household.",
+      "proof_needed": "This needs proof other than the household's word.",
+      "verify_separately": "Record this first. Once it has been checked, record the proof.",
+      "date_in_future": "Enter a date that is not in the future.",
+      "date_format": "Enter a complete date.",
+      "birth_after_application": "The date of birth is after the application. Check it.",
+      "birth_too_early": "Check the year.",
+      "change_not_after_application": "This is not after the household applied, so leave the date empty.",
+      "first_of_month": "Choose the month again.",
+      "too_many_hours": "A week has 168 hours.",
+      "share_range": "Enter a percentage above 0 and up to 100.",
+      "ssn_invalid": "This is not a number that Social Security gives out. Check it with the person.",
+      "not_recordable_yet": "This system cannot record this yet.",
+      "record_changed": "Someone else changed this record in the meantime. The page now shows what is on record. What you typed is still here: compare the two, then record again.",
+      "proof_on_record": "The proof the household already gave is safe, and nothing on record has changed. This answer needs proof too. Below are the ways to go on.",
+      "being_changed": "Someone else is working on this application right now. Try again in a moment.",
+      "not_for_this_record": "This can no longer be done with this record. Go back to see what can.",
+      "ssn_in_use": "This number is on record for someone else. Check the digits. It could also be the same person, recorded twice, so ask a supervisor.",
+      "person_merged": "The record of someone on this application was merged into another one.",
+      "other": "The system did not accept this."
+    },
+    "failure": {
+      "signedOut": "Your sign-in expired, so nothing was recorded. Signing in again erases what you entered here.",
+      "forbidden": "Your account is not allowed to record this. Nothing was recorded.",
+      "notFound": "This is not part of this application anymore. Nothing was recorded.",
+      "refused": "Nothing was recorded yet. What you entered is still here.",
+      "unconfirmed": "We could not confirm that this was recorded. Compare it with what is on record before you record again. What you entered is still here."
+    },
+    "benefits": {
+      "none": "None of these",
+      "ssi": "Supplemental Security Income (SSI)",
+      "social_security_disability": "Social Security disability benefits",
+      "state_supplement": "State supplement to SSI",
+      "disability_medicaid": "Medicaid for a disability",
+      "disability_gpa": "General Public Assistance (GPA) for a disability",
+      "government_disability_retirement": "Disability retirement from a government agency",
+      "va_total_disability": "Veterans benefits for a total disability",
+      "va_aid_and_attendance": "Veterans benefits for someone who needs aid or cannot leave home",
+      "va_survivor_with_disability": "Veterans benefits for a survivor with a disability",
+      "railroad_disability": "Railroad retirement benefits for a disability"
+    },
+    "frequencies": {
+      "hourly": "By the hour",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "biweekly": "Every two weeks",
+      "semimonthly": "Twice a month",
+      "monthly": "Every month",
+      "quarterly": "Every three months",
+      "semiannually": "Every six months",
+      "annually": "Every year",
+      "one_time": "One time only"
+    },
+    "proved": "Proved already, so do not ask the household for this proof again: {{names}}.",
+    "stillToProve": "Still needs proof before this is settled: {{names}}.",
+    "notProved": "Not proved yet: {{names}}. Some answers count without proof. The next decision lists the ones that need it.",
+    "takesBack": "This takes the answer back. Once no answer on this record waits for proof, the proof the household already gave counts again. What the household said is kept in the history, and it can be recorded again once there is proof.",
+    "accessNeedsProof": "If someone cannot get at their share, that needs proof too. Until then the share is not verified, and a decision may wait for it. You can still record it now, and help the household get the proof.",
+    "choice": {
+      "title": "What would you like to do?",
+      "decide": "Keep the proof and decide now",
+      "decideText": "This is usually best. The decision goes by what is proved. If that is not enough, it asks for this answer, and you can record it then. Keep a note of what the household said, because this page does not.",
+      "prove": "There is proof of it: add that",
+      "proveText": "The decision goes by both.",
+      "wait": "Record it now and wait for its proof",
+      "waitText": "The next decision waits for this proof, even if what is proved already would have been enough. Help the household get it. If it does not come, you can take this answer back, and the earlier proof counts again."
+    },
+    "canTakeBack": "“{{question}}” still waits for proof. If the proof does not come, you can take that answer back. Once no answer on this record waits for proof, what is proved counts again.",
+    "askToInclude": "The household has not been asked yet if it wants to include this person in its SNAP. Please ask before deciding: the answer can change the result.",
+    "include": {
+      "title": "The household may still have a choice",
+      "notAsked": "Nobody has asked yet if it wants to include {{name}} in its SNAP. The answer can change this result, so please ask, record it and decide again (7 CFR 273.1(b)(3) and (4)).",
+      "notChecked": "We could not check if the household was asked whether it wants to include {{name}} in its SNAP. The answer can change this result, so please check it under its answers (7 CFR 273.1(b)(3) and (4))."
+    }
+  },
   "decide": {
     "title": "Decide a SNAP application",
     "signedOut": "Sign in to decide a SNAP application. This page is for eligibility staff.",
@@ -411,7 +941,8 @@
       "forbidden": "Your account is not allowed to decide this application. Nothing was decided.",
       "refused": "Nothing was decided. The system did not accept this request.",
       "unknown": "We could not confirm that the decision was recorded. You can decide again: every decision is recorded separately."
-    }
+    },
+    "leaveOutRecords": "This leaves out whole records, also the answers on them that are proved. If one answer still waits for its proof and the others are proved, take that answer back first."
   },
   "result": {
     "title": "SNAP decision",
@@ -442,8 +973,8 @@
     "wholeHousehold": "The household",
     "needed": {
       "title": "What is missing",
-      "expeditedOnly": "The decision does not depend on these answers. They only show whether the household gets expedited service. This site cannot record the answers yet.",
-      "text": "Nobody has answered these questions. New ones can come up once they are answered. This site cannot record the answers yet."
+      "expeditedOnly": "The decision does not depend on these answers. They only show whether the household gets expedited service.",
+      "text": "Nobody has answered these questions. New ones can come up once they are answered."
     },
     "verify": {
       "title": "What has to be verified",
