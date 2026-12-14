@@ -59,6 +59,7 @@ _NOTE = re.compile(r"(contradicted|ruled out) by ([a-z_]+) on (\d{4}-\d{2}-\d{2}
 
 _WITHOUT = "answers without proof: "
 _PROVED = "proved already: "
+_GIVEN = "answered: "
 _PROOF = re.compile(r"(\w+) by ([a-z_]+)(?: on (\d{4}-\d{2}-\d{2}))?")
 
 
@@ -95,14 +96,25 @@ def already_proved(reason: str | None, proved: Mapping[str, Proof]) -> str | Non
     return "; ".join(part for part in (reason, note) if part) or None
 
 
+def also_given(reason: str | None, given: Iterable[str]) -> str | None:
+    """``reason``, and the answers that are the same as what is stored when nobody was asked."""
+    names = ", ".join(sorted(given))
+    return "; ".join(part for part in (reason, names and f"{_GIVEN}{names}") if part) or None
+
+
+def _note(row: EvidenceBase) -> tuple[str, set[str]]:
+    note, _, names = (row.change_reason or "").partition(_GIVEN)
+    return note.removesuffix("; "), set(names.split(", ")) if names else set()
+
+
 def _reason(row: EvidenceBase) -> tuple[str, str]:
     """Why a record is as it is, and then what is proved on it already."""
-    reason, _, proved = (row.change_reason or "").partition(_PROVED)
+    reason, _, proved = _note(row)[0].partition(_PROVED)
     return reason.removesuffix("; "), proved
 
 
 def _without(row: EvidenceBase) -> set[str]:
-    noted = row.change_reason or ""
+    noted, _ = _note(row)
     listed = row.verification_status in ACCEPTED and noted.startswith(_WITHOUT)
     return set(noted.removeprefix(_WITHOUT).split(", ")) if listed else set()
 
@@ -119,8 +131,8 @@ def answered(
     row: EvidenceBase, name: str, value: Any, placeholder: Any, *, told: bool = False
 ) -> Any:
     """``value``, or None if it may only hold a place because nobody was asked. It is an answer
-    if the record shows that (``told``) or has it by name among what is proved or is not."""
-    given = told or value != placeholder or name in _without(row) or name in _proofs(row)
+    if the record shows that (``told``) or has it by name as given or proved."""
+    given = told or value != placeholder or name in _note(row)[1] or name in _proofs(row)
     return value if given else None
 
 
@@ -180,6 +192,11 @@ class Record:
     def reason(self) -> str:
         """Why it is contradicted or being checked."""
         return _reason(self.row)[0]
+
+    @property
+    def given(self) -> set[str]:
+        """Answers that are stored like a question nobody asked."""
+        return {name for name, value in NOT_ASKED.items() if self.answers.get(name) == value}
 
     @property
     def without_proof(self) -> set[str]:

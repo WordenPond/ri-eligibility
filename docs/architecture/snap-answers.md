@@ -394,17 +394,20 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 
 - **A decision reads proof for a record, not for each answer** (#155). A record notes which of its
   answers are proved, but decisions wait for the whole record, or leave out all of it.
-- **Some answers can't be told from a question nobody asked.** These are stored the same way in both
-  cases, so they are shown as `null`, and never as an answer that nobody gave:
+- **Some columns can't be empty,** so they hold a value although nobody was asked. Such a value is shown
+  as `null`, and never as an answer that nobody gave:
 
-  | Answer | Shown as given if |
+  | Value | Shown as an answer if |
   |---|---|
-  | `living-situation`: `joins_household: false` | it is in `proved` or `without_proof` |
+  | `living-situation`: `joins_household: false` | it was sent. The record then names it, whether or not it is verified |
   | `work-status`: `extension_months: []` | the same, or `lost_regaining_work` is `true`. Then the months have to be answered too |
-  | `resources`: `owed: "0"`, and an owner's `can_access: true` | the same, or the record is verified. Then both were confirmed |
+  | `resources`: `owed: "0"`, and an owner's `can_access: true` | the record is verified, or they are in `proved`. **Sent without proof they can't be told apart,** so they stay `null` until they are confirmed |
   | `immigration-status`: `military_connection: false` | never. It can't be sent there, only in `immigration-history` |
 
   `joins_household`, `extension_months` and `owed` can't be sent as `null`. Leave them out instead.
+- **A decision doesn't ask whether the household wants to include a foster child or boarder** (#160). It
+  takes a question nobody asked for a "no", and can deny the household without it. So always ask it
+  when `arrangement` is `foster` or `boarder`, and send `joins_household`.
 - **A record has one source.** A verified record names the proof that was recorded last, also for a
   second match that is added to the disqualifications. The history has the others.
 - **Changing a later change.** `GET /records` gives only what counts for this application. So what

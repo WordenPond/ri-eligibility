@@ -9,7 +9,7 @@ decides the same application.
 
 import time
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
@@ -86,10 +86,12 @@ from app.services.snap_applications import (
 )
 from app.services.snap_records import (
     FACT_TYPES,
+    NOT_ASKED,
     Proof,
     Record,
     SnapRecords,
     already_proved,
+    also_given,
     contradicted,
     ownership,
     ruled_out,
@@ -394,9 +396,10 @@ class SnapAnswerService:
         if attributes.get("qualified_since") == "none":
             attributes["qualified_since"] = None
         self._complete(kind, attributes)
-        return self._touched(
-            self._fact_row(kind, about, record, day, provenance, attributes), day=day
-        )
+        said = now | sent
+        given = [name for name, value in NOT_ASKED.items() if said.get(name) == value]
+        row = self._fact_row(kind, about, record, day, provenance, attributes, given)
+        return self._touched(row, day=day)
 
     def _fact_row(
         self,
@@ -406,8 +409,11 @@ class SnapAnswerService:
         day: date,
         provenance: Provenance,
         attributes: dict[str, Any],
+        given: Iterable[str] = (),
     ) -> PersonFact:
         fact_type, clean = REGISTRY.validate(FACT_TYPES[kind], attributes)
+        reason = also_given(provenance.change_reason, given)
+        provenance = replace(provenance, change_reason=reason)
         return self._store(
             self.facts,
             record.row if record else None,
@@ -996,7 +1002,10 @@ class SnapAnswerService:
         """There is proof of everything on the record."""
         record = self._acting(record_id, body.version, RecordAction.VERIFY)
         proof = Provenance(
-            EvidenceSource(body.source), VerificationStatus.VERIFIED, reported_on=body.verified_on
+            EvidenceSource(body.source),
+            VerificationStatus.VERIFIED,
+            reported_on=body.verified_on,
+            change_reason=also_given(None, record.given),
         )
         return self._touched(self._repository(record).correct(record.id, proof))
 
@@ -1014,7 +1023,7 @@ class SnapAnswerService:
         return self._touched(self._mark(record, VerificationStatus.PENDING, reason))
 
     def _mark(self, record: Record, status: VerificationStatus, reason: str) -> EvidenceBase:
-        row = record.row
+        row, reason = record.row, also_given(reason, record.given) or reason
         said = Provenance(row.source, status, row.reported_by_person_id, row.reported_on, reason)
         return cast(EvidenceBase, self._repository(record).correct(record.id, said))
 

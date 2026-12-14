@@ -331,15 +331,7 @@ def test_a_real_none_is_shown_where_the_record_can_tell(filed: Worker) -> None:
     assert record["answers"]["extension_months"] == []
     version = {"version": record["version"]}
     (record,) = filed.say(WORK, "ana", {"lost_regaining_work": None, "unfit": True}, **version)
-    assert record["answers"]["extension_months"] is None
-
-    living = "living-situation"
-    filed.say(living, "ben", {"arrangement": "foster"})
-    (record,) = filed.say(living, "ben", {"arrangement": "foster"}, PROOF)
-    assert (record["verification"], record["without_proof"]) == ("verified", [])
-    (record,) = filed.say(living, "ben", {"joins_household": False})
-    assert record["answers"]["joins_household"] is False
-    assert record["without_proof"] == ["joins_household"]
+    assert record["answers"]["extension_months"] == []  # it was given, and not taken back
 
     savings = filed.record("resources")
     owner = {"person_id": str(filed.ids["ana"]), "share": "1", "can_access": True}
@@ -350,6 +342,39 @@ def test_a_real_none_is_shown_where_the_record_can_tell(filed: Worker) -> None:
     worth = filed.record("resources")  # what was proved about the rest is still known
     assert (worth["verification"], worth["proved"]) == ("unverified", ["owed", "type"])
     assert (worth["answers"]["owed"], worth["answers"]["owners"]) == ("0.00", [owner])
+
+
+@pytest.mark.parametrize("proof", [False, True])
+def test_a_no_to_taking_someone_in_is_told_from_no_answer(filed: Worker, proof: bool) -> None:
+    """It is stored like a question nobody asked. It stays a "no" whatever happens next."""
+    living, how = "living-situation", PROOF if proof else SAID
+    (unasked,) = filed.say(living, "ben", {"arrangement": "foster"}, how)
+    assert unasked["answers"]["joins_household"] is None
+    (record,) = filed.say(living, "ben", {"joins_household": False}, how)
+    assert record["version"] != unasked["version"]
+    assert record["verification"] == ("verified" if proof else "unverified")
+    assert filed.say(living, "ben", {"joins_household": False}) == [record]  # nothing new
+    board = {"pays_reasonable_board": True}
+
+    def still(after: Body, status: str) -> Body:
+        assert after["answers"]["joins_household"] is False
+        assert after["verification"] == status
+        assert filed.records(living) == [after]
+        return after
+
+    (record,) = filed.say(living, "ben", board)
+    still(record, "verified" if proof else "unverified")
+    assert record["without_proof"] == (["pays_reasonable_board"] if proof else [])
+    (record,) = filed.act(record, "contradict")["records"]
+    assert still(record, "discrepant")["contradicted_by"] == "swica"
+    (record,) = filed.say(living, "ben", board, PROOF)
+    assert still(record, "discrepant")["contradicted_by"] == "swica"
+    assert record["proved"] == ["pays_reasonable_board"]
+    (record,) = filed.act(record, "verify")["records"]
+    still(record, "verified")
+    yes = {"joins_household": True}
+    (record,) = filed.say(living, "ben", yes, version=record["version"])
+    assert record["answers"]["joins_household"] is True
 
 
 # -- answers that are added, changed and taken back --------------------------------------------
