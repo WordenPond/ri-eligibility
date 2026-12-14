@@ -13,7 +13,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import Any
+from types import NoneType
+from typing import Any, get_args
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.dialects.postgresql import distinct_on
@@ -26,8 +27,17 @@ from app.db.base import Base
 from app.db.temporal import EvidenceBase, EvidenceSource
 from app.models.application import Application, ApplicationPerson, ApplicationStatus
 from app.models.determinations import Determination
+from app.models.facts import PersonFact
 from app.models.financial import Expense, Income, ResourceOwnership, ResourceValuation
-from app.models.household import INVERSE, ParentalControl, Relationship, RelationshipType
+from app.models.household import (
+    INVERSE,
+    Address,
+    LivingArrangement,
+    ParentalControl,
+    Relationship,
+    RelationshipType,
+    ResidenceType,
+)
 from app.models.person import NameUse, PersonName, SexAtBirth
 from app.models.status import DisabilitySource, DisabilityType
 from app.rules import Outcome, Program
@@ -44,10 +54,19 @@ from app.schemas.snap_application import (
     SnapApplicationSummary,
     SnapDeterminationSummary,
 )
+from app.schemas.snap_application_v2 import (
+    HomeIn,
+    HouseholdIn,
+    PersonV2In,
+    PersonV2Out,
+    SnapApplicationV2In,
+    SnapApplicationV2Out,
+)
 from app.services.audit import audit_rows
 from app.services.evidence import EvidenceRepository, Provenance
+from app.services.facts import PersonFactService, current_attributes
 from app.services.financial import FinancialEvidence
-from app.services.household import HouseholdGraph
+from app.services.household import AddressIn, HouseholdGraph
 from app.services.person import DemographicsIn, NameIn, PersonService
 from app.services.status import StatusEvidence
 
@@ -59,6 +78,16 @@ SOLE_OWNER = Decimal(1)
 PARENT_TYPES = frozenset(
     {RelationshipType.PARENT, RelationshipType.STEP_PARENT, RelationshipType.ADOPTIVE_PARENT}
 )
+Submitted = SnapApplicationIn | SnapApplicationV2In
+# The registered facts that version 2 adds about a person, by the field that holds each.
+PERSON_FACTS = {
+    "ssn_status": "ssn_status",
+    "receives_ri_works": "ri_works_coverage",
+    "student": "student_status",
+    "work": "snap_work_status",
+}
+# Those about the household, recorded about the applicant.
+HOUSEHOLD_FACTS = ("snap_household", "heating_or_cooling", "energy_assistance")
 
 
 class ApplicationNotFoundError(LookupError):
@@ -69,7 +98,7 @@ class SubmissionConflictError(Exception):
     """The same submission key was reused for different content, so nothing was recorded (#127)."""
 
 
-def _content_hash(body: SnapApplicationIn) -> str:
+def _content_hash(body: Submitted) -> str:
     """A hash of everything reported, so a repeat of the same key can be told from the key reused
     for other content. The key itself is not part of it. Nor is an optional field left empty, so a
     field added to the contract later doesn't change the hash of what was sent before."""
@@ -78,8 +107,8 @@ def _content_hash(body: SnapApplicationIn) -> str:
 
 
 @dataclass(frozen=True)
-class RecordedApplication:
-    out: SnapApplicationOut
+class RecordedApplication[T: SnapApplicationOut]:
+    out: T
     rows: list[Base]  # every row the response discloses, for the audit log
 
 
@@ -102,10 +131,11 @@ class SnapApplicationService:
         self.graph = HouseholdGraph(session)
         self.finances = FinancialEvidence(session)
         self.status = StatusEvidence(session)
+        self.answers = PersonFactService(session)
 
     # -- writing ------------------------------------------------------------------------
 
-    def submit(self, body: SnapApplicationIn) -> tuple[Application, list[ApplicationPerson], bool]:
+    def submit(self, body: Submitted) -> tuple[Application, list[ApplicationPerson], bool]:
         """Record the application, or, when the same ``submission_key`` was already recorded,
         return that one unchanged (#127). The third value is ``True`` when nothing new was written
         (a retry). Raises :class:`SubmissionConflictError` when the key was reused for different
@@ -140,7 +170,7 @@ class SnapApplicationService:
         return existing, listed, True
 
     def _record(
-        self, body: SnapApplicationIn, key: uuid.UUID | None, digest: str
+        self, body: Submitted, key: uuid.UUID | None, digest: str
     ) -> tuple[Application, list[ApplicationPerson], bool]:
         on = body.application_date
         reported = Provenance(source=EvidenceSource.SELF_ATTESTED, reported_on=on)
@@ -162,6 +192,8 @@ class SnapApplicationService:
                 )
         self._record_household(body, ids, reported)
         self._record_finances(body, ids, reported)
+        if isinstance(body, SnapApplicationV2In):
+            self._record_answers(body, ids, reported)
 
         application = Application(
             program=Program.SNAP,
@@ -187,7 +219,7 @@ class SnapApplicationService:
         return application, listed, False
 
     def _record_household(
-        self, body: SnapApplicationIn, ids: dict[str, uuid.UUID], reported: Provenance
+        self, body: Submitted, ids: dict[str, uuid.UUID], reported: Provenance
     ) -> None:
         on = body.application_date
         for rel in body.relationships:
@@ -204,7 +236,7 @@ class SnapApplicationService:
             self.graph.form_meal_group([ids[r] for r in group], reported, on)
 
     def _record_finances(
-        self, body: SnapApplicationIn, ids: dict[str, uuid.UUID], reported: Provenance
+        self, body: Submitted, ids: dict[str, uuid.UUID], reported: Provenance
     ) -> None:
         on = body.application_date
         for i in body.income:
@@ -224,6 +256,50 @@ class SnapApplicationService:
         for r in body.resources:
             self.finances.create_resource(
                 r.type, Decimal(r.value), {ids[r.owner]: SOLE_OWNER}, reported, on
+            )
+
+    def _record_answers(
+        self, body: SnapApplicationV2In, ids: dict[str, uuid.UUID], reported: Provenance
+    ) -> None:
+        """What version 2 asks. An answer that was left out is not recorded at all."""
+        on = body.application_date
+
+        def record(person: uuid.UUID, code: str, attributes: dict[str, Any]) -> None:
+            if attributes:
+                self.answers.record(person, code, attributes, reported, on)
+
+        for person in body.people:
+            who = ids[person.ref]
+            for part in ("student", "work"):
+                given = getattr(person, part)
+                said = given.model_dump(mode="json", exclude_none=True) if given else {}
+                record(who, PERSON_FACTS[part], said)
+            if person.ssn_status is not None:
+                record(who, "ssn_status", {"status": person.ssn_status})
+            if person.receives_ri_works is not None:
+                record(who, "ri_works_coverage", {"covered": person.receives_ri_works})
+        if (household := body.household) is None:
+            return
+        applicant = ids[body.applicant]
+        about_all = household.model_dump(
+            include={"tanf_funded_service", "farmworker"}, exclude_none=True
+        )
+        record(applicant, "snap_household", about_all)
+        if household.heating_or_cooling_billed is not None:
+            billed = {"billed": household.heating_or_cooling_billed}
+            record(applicant, "heating_or_cooling", billed)
+        if household.energy_assistance_received is not None:
+            received = {"received": household.energy_assistance_received}
+            record(applicant, "energy_assistance", received)
+        if household.home is not None:
+            where = household.home.address
+            self.graph.set_residence(
+                applicant,
+                self.graph.address(AddressIn(**where.model_dump())).id if where else None,
+                ResidenceType.HOME,
+                LivingArrangement(household.home.living_arrangement),
+                reported,
+                on,
             )
 
     # -- reading ------------------------------------------------------------------------
@@ -325,7 +401,71 @@ class SnapApplicationService:
         ]
         return DeterminationSummaries(out, list(rows))
 
-    def as_recorded(self, application_id: uuid.UUID) -> RecordedApplication:
+    def as_recorded(self, application_id: uuid.UUID) -> RecordedApplication[SnapApplicationOut]:
+        return self._as_recorded(application_id)[0]
+
+    def as_recorded_v2(
+        self, application_id: uuid.UUID
+    ) -> RecordedApplication[SnapApplicationV2Out]:
+        """Version 1 and the answers version 2 added. Filed as version 1, it has none."""
+        recorded, facts = self._as_recorded(application_id)
+        before, known = recorded.out, len(facts.rows)
+        found: dict[uuid.UUID, dict[str, dict[str, Any]]] = {}
+        codes = [*PERSON_FACTS.values(), *HOUSEHOLD_FACTS]
+        for row in facts.of_people(
+            self.answers.facts, PersonFact.person_id, PersonFact.fact_type_code.in_(codes)
+        ):
+            found.setdefault(row.person_id, {})[row.fact_type_code] = current_attributes(row)
+
+        def answers(person_id: uuid.UUID) -> dict[str, Any]:
+            said = found.get(person_id, {})
+            out: dict[str, Any] = {
+                "ssn_status": said.get("ssn_status", {}).get("status"),
+                "receives_ri_works": said.get("ri_works_coverage", {}).get("covered"),
+            }
+            for part in ("student", "work"):
+                if given := said.get(PERSON_FACTS[part]):
+                    fields = PersonV2In.model_fields[part].annotation
+                    model = next(t for t in get_args(fields) if t is not NoneType)
+                    out[part] = {k: v for k, v in given.items() if k in model.model_fields}
+            return out
+
+        people = [
+            PersonV2Out.model_validate(p.model_dump() | answers(p.person_id)) for p in before.people
+        ]
+        applicant = next(p.person_id for p in before.people if p.ref == before.applicant)
+        household, places = self._household_out(facts, applicant, found.get(applicant, {}))
+        values = {name: getattr(before, name) for name in type(before).model_fields}
+        out = SnapApplicationV2Out(**values | {"people": people, "household": household})
+        return RecordedApplication(out, [*recorded.rows, *facts.rows[known:], *places])
+
+    def _household_out(
+        self, facts: "EvidenceReader", applicant: uuid.UUID, said: dict[str, dict[str, Any]]
+    ) -> tuple[HouseholdIn | None, list[Address]]:
+        homes = facts.by_person(self.graph.residences, residence_type=ResidenceType.HOME)
+        home, places = None, []
+        if row := homes.get(applicant):
+            places = [self.session.get_one(Address, row.address_id)] if row.address_id else []
+            lines = ("line1", "line2", "city", "state", "zip5")
+            home = HomeIn.model_validate(
+                {
+                    "living_arrangement": row.living_arrangement.value,
+                    "address": {f: getattr(places[0], f) for f in lines} if places else None,
+                }
+            )
+        about_all = said.get("snap_household", {})
+        household = HouseholdIn(
+            home=home,
+            heating_or_cooling_billed=said.get("heating_or_cooling", {}).get("billed"),
+            energy_assistance_received=said.get("energy_assistance", {}).get("received"),
+            tanf_funded_service=about_all.get("tanf_funded_service"),
+            farmworker=about_all.get("farmworker"),
+        )
+        return (household if household.model_dump(exclude_none=True) else None), places
+
+    def _as_recorded(
+        self, application_id: uuid.UUID
+    ) -> tuple[RecordedApplication[SnapApplicationOut], "EvidenceReader"]:
         application, listed = self.get(application_id)
         refs = {p.person_id: p.ref for p in listed}
         facts = EvidenceReader(application.application_date, application.created_at, refs)
@@ -363,7 +503,7 @@ class SnapApplicationService:
             ],
             resources=self._resources_out(facts),
         )
-        return RecordedApplication(out, [application, *listed, *facts.rows])
+        return RecordedApplication(out, [application, *listed, *facts.rows]), facts
 
     def _people_out(self, facts: "EvidenceReader") -> list[PersonOut]:
         people = self.people

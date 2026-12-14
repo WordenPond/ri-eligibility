@@ -1,9 +1,9 @@
 # SNAP intake form
 
-Issue #115. The browser side of the SNAP application API (#112): staff and assisters with
+Issues #115 and #125. The browser side of the SNAP application API (#112): staff and assisters with
 `person:write` enter a household at `/snap/apply`, review it and submit it.
 
-Code: `frontend/src/intake/` (draft, checks, steps), `frontend/src/lib/snapApplications.ts`
+Code: `frontend/src/intake/` (draft, checks, steps, and `questions.ts` for steps 7 and 8), `frontend/src/lib/snapApplications.ts`
 (typed client) and `frontend/src/pages/SnapApplicationPage.tsx` (who may see the form).
 
 ## Steps
@@ -18,8 +18,38 @@ Code: `frontend/src/intake/` (draft, checks, steps), `frontend/src/lib/snapAppli
    hour" asks for the paid hours a week, and the amount becomes the pay for one hour. The form says
    how to enter hours that change from week to week: the average of the last four weeks, or what
    the person expects from now on ([the sources](snap-application.md)).
-7. **Review and submit**. Afterwards the form shows the number of the application and, to those who
+7. **Home and help received**: where the applicant lives, heat, energy assistance, RI Works, a
+   TANF-funded service and farm work.
+8. **About each person**: a Social Security number, school and work.
+9. **Review and submit**. Afterwards the form shows the number of the application and, to those who
    can decide it, a link to the [decision](snap-result-view.md).
+
+## Who is asked what
+
+Steps 7 and 8 ask for [the answers that version 2 added](snap-application.md#version-2-more-questions).
+A question is asked only when its answer can make a difference:
+
+| Question | Asked |
+|---|---|
+| Social Security number | Everyone (7 CFR 273.6) |
+| Whether an RI Works grant covers them | When someone receives one, or the household says so |
+| School | Anyone the time limit or the student rule can apply to, and a child with earnings (RICR §1.5.3(A)(14)) |
+| Work-study, training, child care | A student in higher education at least half time, at the ages of the student rule (273.5). Child care only with a child whose care can matter |
+| Hours of paid work | When pay that isn't by the hour doesn't show them |
+| Pregnancy, health, unpaid work and the other reasons | Anyone the time limit can apply to (273.24): not with a child under 14 in the household |
+| Heat or air conditioning | With an electric bill and no heating bill (273.9(d)(6)(iii)) |
+| Energy assistance | When someone is elderly or disabled (RICR §1.5.7(C)(2)(c)(1)) |
+
+- **The ages come from the policy figures** in force on the application date (`GET
+  /v2/snap/intake-ages`), never from the form. If they can't be used, because nobody has reviewed them
+  or the request failed, everyone is asked everything.
+- **"I don't know" is always an answer**, except for the level of school, without which the rest
+  can't be recorded. It is sent as no answer, so the question stays open and never counts as a
+  "no". Hours can be left empty for the same reason.
+- **An answer is only sent while its question is asked.** It stays in the draft if an earlier answer
+  hides the question.
+- **This only chooses what to ask.** The rules decide from the evidence, and a worker is asked for
+  whatever is still missing.
 
 ## Entered data stays in memory
 
@@ -42,11 +72,14 @@ Code: `frontend/src/intake/` (draft, checks, steps), `frontend/src/lib/snapAppli
   application already recorded, so a retry cannot record it twice (#127). The same key reused for
   different answers is a 409, and the form says the application was already recorded.
 
-## What contract v1 cannot record
+## What the contract cannot record
 
 The form doesn't invent fields for these; where it matters, it tells the user.
 
 - **A citizenship status the person doesn't want to give.** Every person needs one.
+- **A Social Security number.** A worker records it after filing.
+- **What kind of place someone stays in**, or that they are a boarder, roomer or foster child. A worker
+  asks after filing, without naming the kind of place.
 - **Shared ownership** of a resource, and what is owed on it.
 - **Who an expense is for** (dependent care, medical costs), and self-employment costs.
 

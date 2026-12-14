@@ -27,6 +27,7 @@ from app.schemas.snap_application import (
     SnapApplicationPage,
     SnapDeterminationSummary,
 )
+from app.schemas.snap_application_v2 import SnapApplicationV2In
 from app.services.audit import default_audit_log
 from app.services.snap_applications import (
     ApplicationNotFoundError,
@@ -61,6 +62,33 @@ LIST_DISCLOSED_FIELDS = {
 }
 
 
+def file_application(
+    body: SnapApplicationIn | SnapApplicationV2In, response: Response, session: Session
+) -> SnapApplicationCreated:
+    """Record an application of any version of the contract."""
+    try:
+        application, listed, replayed = SnapApplicationService(session).submit(body)
+    except SubmissionConflictError:
+        problem = {
+            "type": "submission_changed",
+            "loc": ["body", "submission_key"],
+            "msg": "This submission was already recorded with different answers",
+        }
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+    if replayed:
+        response.status_code = status.HTTP_200_OK
+    # The ids are about to leave the server. Recorded before the commit: if it cannot be
+    # recorded, nothing is saved.
+    default_audit_log().record_disclosure(
+        session, listed, fields=["application_id", "person_id", "ref"]
+    )
+    session.commit()
+    return SnapApplicationCreated(
+        application_id=application.id,
+        people=[PersonRefOut(ref=p.ref, person_id=p.person_id) for p in listed],
+    )
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def submit_application(
     body: SnapApplicationIn,
@@ -72,30 +100,7 @@ async def submit_application(
     returns the one already recorded (200, not 201); the same key with other content is a 409 and
     records nothing (#127)."""
 
-    def run() -> SnapApplicationCreated:
-        try:
-            application, listed, replayed = SnapApplicationService(session).submit(body)
-        except SubmissionConflictError:
-            problem = {
-                "type": "submission_changed",
-                "loc": ["body", "submission_key"],
-                "msg": "This submission was already recorded with different answers",
-            }
-            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
-        if replayed:
-            response.status_code = status.HTTP_200_OK
-        # The ids are about to leave the server. Recorded before the commit: if it cannot be
-        # recorded, nothing is saved.
-        default_audit_log().record_disclosure(
-            session, listed, fields=["application_id", "person_id", "ref"]
-        )
-        session.commit()
-        return SnapApplicationCreated(
-            application_id=application.id,
-            people=[PersonRefOut(ref=p.ref, person_id=p.person_id) for p in listed],
-        )
-
-    return await run_in_threadpool(run)
+    return await run_in_threadpool(file_application, body, response, session)
 
 
 @router.get("")

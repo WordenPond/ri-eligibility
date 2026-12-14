@@ -8,7 +8,6 @@ import type {
   PersonRef,
   RelationshipKind,
   ResourceType,
-  SnapApplicationRequest,
 } from '../lib/snapApplications';
 
 export const STEPS = [
@@ -18,6 +17,8 @@ export const STEPS = [
   'income',
   'expenses',
   'resources',
+  'household',
+  'about',
   'review',
 ] as const;
 export type Step = (typeof STEPS)[number];
@@ -64,6 +65,9 @@ export interface Grouping {
 export const GROUPINGS = ['living_together', 'purchase_and_prepare_together'] as const;
 export type GroupingName = (typeof GROUPINGS)[number];
 
+/** Answers to the questions of `questions.ts`, by name. One that is no longer asked is not sent. */
+export type Answers = Record<string, string>;
+
 type RowLists = { [S in RowSection]: Rows[S][] };
 export type Draft = {
   nextPerson: number;
@@ -73,6 +77,8 @@ export type Draft = {
   /** A random key made once for this draft and resent on every attempt, so a retry after a
    * dropped connection cannot record the application twice (#127). */
   submission_key: string;
+  household: Answers;
+  about: Record<PersonRef, Answers>;
 } & Record<GroupingName, Grouping> &
   RowLists;
 
@@ -106,6 +112,8 @@ export function emptyDraft(submissionKey: string = crypto.randomUUID()): Draft {
     application_date: today(),
     applicant: 'p1',
     submission_key: submissionKey,
+    household: {},
+    about: {},
     people: [{ id: 'p1', ...BLANK.people }],
     relationships: [],
     living_together: unanswered(),
@@ -162,6 +170,7 @@ export function removeRow(draft: Draft, section: RowSection, id: string): Draft 
     ...draft,
     applicant: draft.applicant === id ? '' : draft.applicant,
     people: draft.people.filter((p) => p.id !== id),
+    about: Object.fromEntries(Object.entries(draft.about).filter(([ref]) => ref !== id)),
     relationships: draft.relationships.filter((r) => r.a !== id && r.b !== id),
     living_together: unanswered(),
     purchase_and_prepare_together: unanswered(),
@@ -195,42 +204,4 @@ export function parseMoney(text: string): string | null {
 /** Hours in a week as the API takes them. */
 export function parseHours(text: string): string | null {
   return /^\d{1,3}(\.\d{1,2})?$/.test(text) && Number(text) <= 168 ? text : null;
-}
-
-/** The request body for a draft that has passed validation. */
-export function toRequest(draft: Draft): SnapApplicationRequest {
-  const body = {
-    submission_key: draft.submission_key,
-    application_date: draft.application_date,
-    applicant: draft.applicant,
-    people: draft.people.map(({ id, ...p }) => ({
-      ref: id,
-      ...p,
-      given_name: p.given_name.trim(),
-      family_name: p.family_name.trim(),
-      disabled: p.disabled === 'yes',
-    })),
-    relationships: draft.relationships.map(({ kind, a, b }) => ({ kind, a, b })),
-    living_together: groupsOf(draft, 'living_together'),
-    purchase_and_prepare_together: groupsOf(draft, 'purchase_and_prepare_together'),
-    income: draft.income.map(({ person, type, amount, frequency, hours_per_week }) => ({
-      person,
-      type,
-      amount: parseMoney(amount),
-      frequency,
-      ...(frequency === 'hourly' && { hours_per_week: parseHours(hours_per_week.trim()) }),
-    })),
-    expenses: draft.expenses.map(({ type, amount, frequency, paid_by }) => ({
-      type,
-      amount: parseMoney(amount),
-      frequency,
-      paid_by,
-    })),
-    resources: draft.resources.map(({ owner, type, value }) => ({
-      owner,
-      type,
-      value: parseMoney(value),
-    })),
-  };
-  return body as SnapApplicationRequest; // validation has ruled out the empty choices
 }
