@@ -4,16 +4,16 @@ Rent counts after the cost of doing business (7 CFR 273.9(b)(1)(ii), 273.11(a); 
 so ``business_expenses`` is now allowed on ``rental`` income as well. Widening the check keeps every
 existing row valid; the downgrade restores the narrower check.
 
-Revision ID: 0018
-Revises: 0017
+Revision ID: 0019
+Revises: 0018
 """
 
 from collections.abc import Sequence
 
 from alembic import op
 
-revision: str = "0018"
-down_revision: str | None = "0017"
+revision: str = "0019"
+down_revision: str | None = "0018"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
