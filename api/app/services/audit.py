@@ -146,13 +146,18 @@ class AuditLog:
         return self.record_rows(session, AuditAction.READ, rows, fields=fields)
 
     def access_history(self, person_id: uuid.UUID) -> list[AuditEvent]:
-        """Events about one person, newest first (accounting of disclosures)."""
+        """Events about one person, newest first (accounting of disclosures).
+
+        Reads through ``rie_access_history`` so the query can use the GIN index on
+        ``subject_person_ids``: under row-level security the API's role cannot use it directly,
+        because the array operator isn't leakproof (#178)."""
         with Session(self.engine) as s:
             return list(
                 s.scalars(
-                    select(AuditEvent)
-                    .where(AuditEvent.subject_person_ids.contains([person_id]))
-                    .order_by(AuditEvent.seq.desc())
+                    select(AuditEvent).from_statement(
+                        text("SELECT * FROM rie_access_history(:subject) ORDER BY seq DESC")
+                    ),
+                    {"subject": person_id},
                 )
             )
 
