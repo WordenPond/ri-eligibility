@@ -27,6 +27,7 @@ from app.models.financial import Employment, Expense, Income, ResourceOwnership,
 from app.models.household import LivingArrangement, ResidenceType
 from app.models.person import IdentifierType
 from app.models.status import DisabilityFact, FacilityType, ImmigrationStatusFact
+from app.notices.snap import postponed
 from app.params import UnreviewedParameterError
 from app.rules import REGISTRY, EvaluationDates, Outcome, Program, Recorded, RuleError
 from app.rules.programs.snap.eligibility import (
@@ -305,8 +306,7 @@ class SnapDeterminationService:
             if row.outcome is Outcome.FAIL:
                 denied.add(row.application_id)
                 continue
-            postponed = "postponed_proof_due_by" in conclusions(row)
-            return postponed and row.application_id not in denied
+            return postponed(row) and row.application_id not in denied
         return False
 
     def _people(self, facts: EvidenceReader, answers: _Answers) -> list[ReportedPerson]:

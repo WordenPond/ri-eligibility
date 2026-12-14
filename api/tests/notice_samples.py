@@ -9,13 +9,13 @@ import uuid
 from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from app.models.determinations import Determination
 from app.notices import Language, in_force, versions
 from app.notices.snap import Change, Contacts, SnapNotice, decided_on
 from app.params import ParameterSet
-from app.rules import EvaluationDates, Evaluator
+from app.rules import EvaluationDates, Evaluator, Outcome
 from app.rules.programs.snap.eligibility import SnapEligibilityFacts, snap_eligibility
 from app.schemas.notice import NoticeOut
 from tests.figures import draft_figures, reviewed_figures
@@ -243,14 +243,14 @@ def _reduced() -> tuple[Determination, Change]:
     before = decided(_household_of_three(wages=1500), APPLIED, APPROVED_AT)
     barred = {"disqualifications": ["intentional_program_violation"]}
     row = decided(_household_of_three(wages=2100, ben=barred), APPLIED, AGAIN_AT)
-    return row, Change("reduction", before, date(2027, 1, 1), YEAR_END, YEAR_END)
+    return row, Change("reduction", before, date(2027, 1, 1), YEAR_END, YEAR_END, waits=True)
 
 
 def _ended() -> tuple[Determination, Change]:
     """They earn more than the limits."""
     before = decided(_household_of_three(wages=1500), APPLIED, APPROVED_AT)
     row = decided(_household_of_three(wages=6200), APPLIED, AGAIN_AT)
-    return row, Change("termination", before, date(2027, 1, 1), YEAR_END, YEAR_END)
+    return row, Change("termination", before, date(2027, 1, 1), YEAR_END, YEAR_END, waits=True)
 
 
 def _raised() -> tuple[Determination, Change]:
@@ -273,7 +273,27 @@ def _longer() -> tuple[Determination, Change]:
 
     before = decided(alone(_income("ruth", "wages", 1100)), APPLIED, APPROVED_AT)
     row = decided(alone(_income("ruth", "social_security", 900)), APPLIED, AGAIN_AT)
-    return row, Change("reduction", before, date(2027, 1, 1), date(2029, 10, 31), YEAR_END)
+    return row, Change(
+        "reduction", before, date(2027, 1, 1), date(2029, 10, 31), YEAR_END, waits=True
+    )
+
+
+def _early_then(wages: int) -> tuple[Determination, Change]:
+    """They got benefits before everything was verified. Now it is, and they earn this much."""
+    before = _before_proof(date(2026, 11, 9), _person("ana"))
+    row = decided(
+        _case(
+            _person("ana"),
+            income=[_income("ana", "wages", wages)],
+            energy_assistance={"received": False} | VERIFIED,
+        ),
+        date(2026, 11, 9),
+        datetime(2026, 12, 3, 15, tzinfo=UTC),
+    )
+    approved = row.outcome is Outcome.PASS
+    end = date(2027, 10, 31) if approved else date(2026, 11, 30)
+    kind: Literal["reduction", "termination"] = "reduction" if approved else "termination"
+    return row, Change(kind, before, date(2026, 12, 1), end, date(2026, 11, 30))
 
 
 # What a later decision changes for a household that was approved before.
@@ -281,6 +301,8 @@ CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "change-more": _raised,
     "reduction-family": _reduced,
     "reduction-longer-period": _longer,
+    "reduction-after-early-approval": lambda: _early_then(1500),
+    "termination-after-early-approval": lambda: _early_then(6200),
     "termination-family": _ended,
 }
 SAMPLES = {

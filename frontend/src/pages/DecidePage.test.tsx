@@ -281,6 +281,7 @@ describe('deciding for a later month', () => {
     ['month_has_begun', 'That month has already begun'],
     ['later_month_decided', 'A later month was already decided'],
     ['period_over', 'The certification period ends before that month'],
+    ['proof_first', 'Decide for the month of application again once the proof is in'],
   ])('explains why a month cannot be decided: %s', async (type, message) => {
     stub(() => respond(409, { detail: [{ type, loc: [], msg: 'English' }] }), past('pass'));
     renderApp(PATH);

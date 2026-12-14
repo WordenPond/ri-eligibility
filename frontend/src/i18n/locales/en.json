@@ -943,6 +943,7 @@
       "month_has_begun": "Nothing was decided. That month has already begun. Pick next month or a later one.",
       "later_month_decided": "Nothing was decided. A later month was already decided, and deciding an earlier one would undo that. Pick that month or a later one.",
       "period_over": "Nothing was decided. The certification period ends before that month, so the household has to apply again.",
+      "proof_first": "Nothing was decided. That approval came before everything was verified, and it ends before that month. Decide for the month of application again once the proof is in.",
       "signedOut": "Your sign-in expired, so nothing was decided. Sign in again and try once more.",
       "forbidden": "Your account is not allowed to decide this application. Nothing was decided.",
       "refused": "Nothing was decided. The system did not accept this request.",

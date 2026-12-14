@@ -160,6 +160,8 @@ export interface Notice {
   kind: NoticeKind;
   /** From when benefits change (YYYY-MM-DD), if the notice is about that. */
   effective_on: string | null;
+  /** Whether nothing changes until the household was given this notice. */
+  waits: boolean;
   language: string;
   dated: string;
   addressee: string;

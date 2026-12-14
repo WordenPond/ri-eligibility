@@ -943,6 +943,7 @@
       "month_has_begun": "No se decidió nada. Ese mes ya empezó. Elija el próximo mes o uno posterior.",
       "later_month_decided": "No se decidió nada. Ya se decidió sobre un mes posterior, y decidir sobre uno anterior lo desharía. Elija ese mes o uno posterior.",
       "period_over": "No se decidió nada. El período de certificación termina antes de ese mes, así que el hogar tiene que presentar otra solicitud.",
+      "proof_first": "No se decidió nada. Esa aprobación se dio antes de verificar todo y termina antes de ese mes. Vuelva a decidir para el mes de la solicitud cuando tenga los comprobantes.",
       "signedOut": "Su sesión venció y no se decidió nada. Inicie sesión de nuevo y vuelva a intentarlo.",
       "forbidden": "Su cuenta no tiene permiso para decidir esta solicitud. No se decidió nada.",
       "refused": "No se decidió nada. El sistema no aceptó este pedido.",

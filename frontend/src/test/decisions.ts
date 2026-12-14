@@ -343,6 +343,7 @@ export const MATCHED = decision('pending_verification', [ages, onRecord], {
 export const notice = (language: string, demo = false): Notice => ({
   kind: 'approval',
   effective_on: null,
+  waits: false,
   language,
   demo,
   dated: '2026-12-13',

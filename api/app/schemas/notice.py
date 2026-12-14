@@ -57,6 +57,7 @@ class NoticeOut(BaseModel):
     application_id: uuid.UUID
     kind: NoticeKind
     effective_on: date | None = None  # from when benefits change, if the notice is about that
+    waits: bool = False  # nothing changes until the household was given this notice
     language: Language
     wording_version: int
     draft: bool  # nobody has reviewed the wording

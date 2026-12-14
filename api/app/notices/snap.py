@@ -115,6 +115,7 @@ class Change:
     effective: date  # the first day of the first month with other benefits
     end: date  # the last day of the certification period, now and before
     end_before: date
+    waits: bool = False  # it takes something away, so only once the household was told
 
 
 def postponed(row: Determination) -> bool:
@@ -182,6 +183,7 @@ class SnapNotice:
             application_id=self.application_id,
             kind=self.kind,
             effective_on=self.change.effective if self.change else None,
+            waits=self.change is not None and self.change.waits,
             language=self.language,
             wording_version=self.wording.version,
             draft=self.wording.draft,
@@ -624,7 +626,7 @@ class SnapNotice:
     def continuing(self, change: Change, last: date) -> list[PassageOut]:
         """That benefits stay as they are if the household asks for a hearing before they are
         reduced or ended (273.13(a)(2), 273.15(k)(1)), and by ``last``, the last day to ask."""
-        if change.kind == "change":
+        if not change.waits:
             return []
         return [
             self.passage(
@@ -748,4 +750,4 @@ class SnapNotice:
         return self.section("help", self.passage("help.call"))
 
 
-__all__ = ["KINDS", "Change", "Contacts", "SnapNotice", "applied_on", "decided_on"]
+__all__ = ["KINDS", "Change", "Contacts", "SnapNotice", "applied_on", "decided_on", "postponed"]
