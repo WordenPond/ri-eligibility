@@ -129,6 +129,28 @@ def lodger(worker: Worker) -> None:
     worker.say("living-situation", "ben", {"arrangement": "boarder"}, PROOF)
 
 
+def two(*, married: bool, meals: list[list[str]]) -> Setup:
+    """Ana and Ben without the children, through whom they would be one household anyway."""
+
+    def setup(worker: Worker) -> None:
+        body = worker.body()
+        worker.file(
+            people=[p for p in body["people"] if p["ref"] in ("ana", "ben")],
+            relationships=[r for r in body["relationships"] if married and r["kind"] == "spouse"],
+            living_together=[["ana", "ben"]],
+            purchase_and_prepare_together=meals,
+            income=[_income("wages", "1200.00")],
+        )
+        worker.answer_everything()
+        for ref in ("ana", "ben"):
+            worker.say("student-status", ref, {"enrollment": "not_enrolled"})
+        worker.verify()
+        for ref in ("ana", "ben"):
+            worker.say("living-situation", ref, {"arrangement": "none"}, PROOF)
+
+    return setup
+
+
 def no_address(worker: Worker) -> None:
     """Ana lives in a home, and nobody has said whether it is her own."""
     worker.file(expenses=[_bill("rent", "50.00")])
@@ -203,6 +225,8 @@ over = [_income("wages", "4000.00")]
 grant = [*over, _income("tanf", "300.00")]
 elderly = person("ben", birth_date="1951-03-04")
 ssi = family(income=[_income("wages", "1500.00"), _income("ssi", "500.00", person="ben")])
+friends = two(married=False, meals=[["ana", "ben"]])
+couple = two(married=True, meals=[["ana"], ["ben"]])  # one household only because of that
 VERIFY, NOT_YET, GRANT = "verify", "not yet", "ri-works-coverage"
 WORK, SCHOOL, STATUS, PAST = (
     *("work-status", "student-status"),
@@ -242,10 +266,15 @@ CASES: list[tuple[str, Setup, str, Body]] = [
     ("pays_reasonable_board", lodger, "living-situation", {"pays_reasonable_board": True}),
     ("lives_together", doubted("lives-together"), "lives-together", {"together": False}),
     ("lives_together", doubted("lives-together"), VERIFY, {}),
-    ("eats_together", doubted("eats-together"), "eats-together", {"together": True}),
-    ("eats_together", doubted("eats-together"), VERIFY, {}),
-    ("relationship", doubted("relationships", kind="spouse"), "relationships", {"kind": "none"}),
-    ("relationship", doubted("relationships", kind="spouse"), VERIFY, {}),
+    ("eats_together", doubted("eats-together", friends), "eats-together", {"together": True}),
+    ("eats_together", doubted("eats-together", friends), VERIFY, {}),
+    (
+        "relationship",
+        doubted("relationships", couple, kind="spouse"),
+        "relationships",
+        {"kind": "none"},
+    ),
+    ("relationship", doubted("relationships", couple, kind="spouse"), VERIFY, {}),
     ("migrant_or_seasonal_farmworker", form_only, "household", {"farmworker": False}),
     (
         "destitute_migrant",

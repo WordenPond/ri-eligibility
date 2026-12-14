@@ -3,6 +3,7 @@
 import json
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -478,6 +479,32 @@ def test_proof_counts_again_once_an_unproved_answer_is_taken_back(
     assert (back["verification"], back["source"]) == ("verified", "document")
     assert back["reported_on"] == LATER  # when the proof was seen
     assert back["without_proof"] == ["indian", *([] if instead is None else ["unfit"])]
+
+
+def test_the_latest_proof_of_what_is_left_is_named(filed: Worker) -> None:
+    """And who reported it, as before."""
+    three = {"unfit": True, "weekly_hours": "9", "unpaid_hours": "3"}
+    (said,) = filed.say(WORK, "ana", three)
+    (row,) = filed.facts.facts.as_of(FILED, fact_id=uuid.UUID(said["record_id"]))
+    ben = filed.ids["ben"]
+    filed.facts.facts.correct(row.fact_id, replace(REPORTED, reported_by_person_id=ben))
+    filed.session.commit()
+    filed.say(WORK, "ana", {"weekly_hours": "9"}, PROOF | {"reported_on": "2026-11-21"})
+    other = PROOF | {"source": "collateral_contact", "reported_on": "2026-11-22"}
+    (half,) = filed.say(WORK, "ana", {"unpaid_hours": "3"}, other)
+    (back,) = filed.say(WORK, "ana", {"unfit": None}, version=half["version"])
+    assert (back["verification"], back["source"]) == ("verified", "collateral_contact")
+    assert back["reported_on"] == "2026-11-22"
+    (row,) = filed.facts.facts.as_of(FILED, fact_id=uuid.UUID(said["record_id"]))
+    assert row.reported_by_person_id == ben
+    filed.session.commit()
+
+
+def test_the_same_proof_again_is_nothing_new_on_a_contradicted_record(filed: Worker) -> None:
+    (record,) = filed.say(WORK, "ana", {"unfit": True, "weekly_hours": "9"})
+    filed.act(record, "contradict")
+    (half,) = filed.say(WORK, "ana", {"weekly_hours": "9"}, PROOF)
+    assert filed.say(WORK, "ana", {"weekly_hours": "9"}, PROOF) == [half]
 
 
 def test_a_worker_can_record_an_answer_and_wait_for_its_proof(filed: Worker) -> None:
