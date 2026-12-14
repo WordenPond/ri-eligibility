@@ -445,6 +445,27 @@ def test_proof_is_neither_lost_nor_made_up(
     assert (record["verification"], record["without_proof"]) == after
 
 
+@pytest.mark.parametrize(
+    "answer", sorted(WorkStatus.model_fields.keys() - {"unfit", "extension_months"})
+)
+def test_which_work_answers_need_proof_beside_one_that_is_proved(
+    filed: Worker, answer: str
+) -> None:
+    """The rest is taken on the household's word, so it doesn't put in doubt what is proved."""
+    hours = {"weekly_hours", "unpaid_hours", "program_hours"}
+    value: Any = "9" if answer in hours else True
+    sent = {answer: ["2026-10-01"] if answer.endswith("_months") else value}
+    if answer == "lost_regaining_work":  # these go together
+        sent["extension_months"] = ["2026-10-01"]
+    filed.say(WORK, "ana", {"unfit": True}, PROOF)
+    if answer in hours | {"workfare", "worked_80_hours_in_30_days"}:
+        error = filed.refused(WORK, "ana", sent, status=409)
+        assert error == ("proof_on_record", _place(answer))
+    else:
+        (record,) = filed.say(WORK, "ana", sent)
+        assert (record["verification"], record["without_proof"]) == ("verified", sorted(sent))
+
+
 def test_an_answer_without_proof_can_be_proved_later(filed: Worker) -> None:
     filed.say(WORK, "ana", {"unfit": True}, PROOF)
     filed.say(WORK, "ana", {"pregnant": True, "indian": True})
