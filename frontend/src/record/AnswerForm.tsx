@@ -19,6 +19,7 @@ import {
   stillToAsk,
   NO_CHANGES,
   questionsOf,
+  refusedOfApplicant,
   UNKNOWN,
   type Draft,
 } from './draft';
@@ -79,7 +80,8 @@ export function AnswerForm({
   const record = recordFor(to, draft, records);
   const answers = record?.answers ?? {};
   const set = (id: string, value: string) => setDraft((d) => ({ ...d, [id]: value }));
-  const context: FieldContext = { request, draft, set, answers, people, words };
+  const person = to.person_id;
+  const context: FieldContext = { request, person, draft, set, answers, people, words };
 
   const questions = questionsOf(request, draft, answers);
   const asked = questions.filter((q) => asksAbout(q, facts));
@@ -117,15 +119,18 @@ export function AnswerForm({
     const [name = ''] = id.split('.');
     if (id === 'ssn' || id === 'status' || id === 'number')
       if (request === 'ssn') return words.label('ssn', id);
-    if (QUESTIONS[request].some((q) => q.name === name)) return words.label(request, name);
+    if (QUESTIONS[request].some((q) => q.name === name)) return words.label(request, name, person);
     return t(`record.about.${id}`);
   }
   const field = (q: Question) => (
     <QuestionField key={q.name} question={q} context={context} number={number} />
   );
 
-  const person = to.person_id;
-  const title = words.title(request);
+  const title = words.title(request, person);
+  const eatsAlone =
+    person === words.applicant &&
+    request === 'eats-together' &&
+    refusedOfApplicant(request, answers) === 'yes';
   return (
     <FormFrame
       title={person ? t('record.titleFor', { title, name: words.person(person) }) : title}
@@ -165,6 +170,23 @@ export function AnswerForm({
           >
             {t('record.someOnly')}
           </Button>
+        </div>
+      )}
+      {eatsAlone && people.length > 1 && (
+        <div className="mb-4">
+          <p className="mb-2">{t('record.eatsWithApplicant')}</p>
+          <div className="flex flex-wrap gap-2">
+            {people
+              .filter((id) => id !== person)
+              .map((id) => (
+                <Button
+                  key={id}
+                  onClick={() => onInstead({ request, person_id: id, record_id: null })}
+                >
+                  {t('record.recordFor', { name: words.person(id) })}
+                </Button>
+              ))}
+          </div>
         </div>
       )}
       {takeBack && <p className="mb-4 bg-slate-100 p-3">{t('record.takesBack')}</p>}

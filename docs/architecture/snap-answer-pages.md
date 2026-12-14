@@ -57,6 +57,10 @@ requests about a record. The fields are the ones of the [intake form](snap-intak
 - **Board for a foster child.** A decision asks if it is paid, although a foster child counts as a boarder
   whatever is paid (273.1(b)(4)), and takes a "no" for a member of the household. The form has to ask it
   too, and warns beside the question until the rule is fixed (#160).
+- **Living or eating with the applicant, said of the applicant,** has words of its own. The applicant always
+  lives in their own home, so the form only offers to confirm it. Whether anyone eats with the applicant
+  is asked as that. If nobody is on record, the form leads to the same question for the others, because the
+  API takes a "yes" only there.
 - Kinds of places and programs are never named. A stay is told from another by its dates only, and a
   living arrangement that the form doesn't offer is shown as "Another answer, not named here".
 

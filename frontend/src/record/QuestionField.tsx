@@ -6,7 +6,7 @@ import { CheckField, RadioField, SelectField, TextField, type Option } from '../
 import { today } from '../intake/draft';
 import { monthOf } from '../lib/format';
 import type { Answers, RequestName } from '../lib/snapAnswers';
-import { after, isOwner, itemsOf, UNKNOWN, type Draft } from './draft';
+import { after, isOwner, itemsOf, refusedOfApplicant, UNKNOWN, type Draft } from './draft';
 import { ADDRESS_LINES, ownersOf, type Question } from './questions';
 import type { RecordWords } from './useRecordWords';
 
@@ -14,6 +14,8 @@ type Several = Extract<Question, { kind: 'several' }>;
 
 export interface FieldContext {
   request: RequestName;
+  /** Whom the request is about, or null for the household. */
+  person: string | null;
   draft: Draft;
   set: (id: string, value: string) => void;
   answers: Answers;
@@ -23,7 +25,7 @@ export interface FieldContext {
 
 /** The hint of a question, with what is on record. */
 function hintOf(question: Question, context: FieldContext): string | undefined {
-  const { request, draft, answers, words } = context;
+  const { request, person, draft, answers, words } = context;
   const given = answers[question.name];
   const known =
     given !== null && given !== undefined
@@ -33,7 +35,8 @@ function hintOf(question: Question, context: FieldContext): string | undefined {
     ? words.t(`record.cautions.${request}.${question.name}`)
     : undefined;
   return (
-    [words.hint(request, question.name), caution, known].filter(Boolean).join(' ') || undefined
+    [words.hint(request, question.name, person), caution, known].filter(Boolean).join(' ') ||
+    undefined
   );
 }
 
@@ -344,13 +347,13 @@ export function QuestionField({
   context: FieldContext;
   number: RefObject<HTMLInputElement | null>;
 }) {
-  const { request, draft, set, people, words } = context;
+  const { request, person, draft, set, answers, people, words } = context;
   const { name, kind } = question;
   const { t } = words;
   const unknown = unknownIn(question, context);
   const field = {
     id: name,
-    label: words.label(request, name),
+    label: words.label(request, name, person),
     hint: hintOf(question, context),
     value: draft[name] ?? '',
     onChange: (value: string) => set(name, value),
@@ -359,8 +362,11 @@ export function QuestionField({
   switch (kind) {
     case 'yesNo':
     case 'onlyYes': {
-      const answers = kind === 'yesNo' ? (['yes', 'no'] as const) : (['yes'] as const);
-      const options = answers.map((value) => ({ value, label: t(`intake.${value}`) }));
+      const refused = person === words.applicant ? refusedOfApplicant(request, answers) : null;
+      const offered = kind === 'yesNo' ? (['yes', 'no'] as const) : (['yes'] as const);
+      // One that was chosen before the records were read again stays visible.
+      const left = offered.filter((value) => value !== refused || draft[name] === value);
+      const options = left.map((value) => ({ value, label: t(`intake.${value}`) }));
       return <RadioField {...field} options={[...options, ...unknown]} />;
     }
     case 'choice':

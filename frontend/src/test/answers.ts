@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 
 import type { Determination, OpenFact } from '../lib/determinations';
 import type { RecordKind, SnapRecord } from '../lib/snapAnswers';
+import type { SnapApplication } from '../lib/snapApplications';
 import { ANA, APPLICATION, DECISION_ID, UNKNOWN, uuid } from './decisions';
 import { APPLICATION_ID, respond, stubApi, WORKER } from './intake';
 
@@ -58,12 +59,14 @@ export function stubAnswers({
   records = [[]],
   answers = [() => respond(200, { records: [] })],
   determination = UNKNOWN,
+  application = APPLICATION,
   latest = DECISION_ID,
   permissions = RECORDER,
 }: {
   records?: (SnapRecord[] | null)[];
   answers?: (() => Promise<unknown>)[];
   determination?: Determination;
+  application?: SnapApplication;
   latest?: string | null;
   permissions?: string[];
 } = {}) {
@@ -83,7 +86,7 @@ export function stubAnswers({
       post: () => next(replies)(),
       get: {
         [RECORDS]: read,
-        [`/v1/snap/applications/${APPLICATION_ID}`]: () => respond(200, APPLICATION),
+        [`/v1/snap/applications/${APPLICATION_ID}`]: () => respond(200, application),
         [`/v1/determinations/${DECISION_ID}`]: () => respond(200, determination),
       },
     }),

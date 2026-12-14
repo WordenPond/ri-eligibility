@@ -61,6 +61,13 @@ const choose = (question: string | RegExp, answer: string) =>
   userEvent.click(radios(question).getByRole('radio', { name: answer }));
 const select = (field: string | RegExp, option: string) =>
   userEvent.selectOptions(screen.getByLabelText(field), option);
+/** Opens a form for something that no decision asks for. */
+const openQuestions = async (request: string, who?: string) => {
+  await loaded();
+  await select('What is it about?', i18n.t(`record.kinds.${request}`));
+  if (who) await select('Who is it about?', who);
+  await click('Open the questions');
+};
 const fact = (
   name: string,
   request: RequestName,
@@ -292,6 +299,155 @@ describe('who is in the household, if another source has different information',
   );
 });
 
+describe('living and eating with the applicant, said of the applicant', () => {
+  const asked = {
+    'lives-together': 'Does the applicant live in this home?',
+    'eats-together': 'Does anyone else on the application buy and prepare food with the applicant?',
+  };
+  const choices = (name: string) =>
+    radios(name)
+      .getAllByRole('radio')
+      .map((radio) => (radio as HTMLInputElement).labels?.[0]?.textContent);
+  const openFor = async (title: string) => {
+    await loaded();
+    await click(`Add or correct answers: ${title}`);
+  };
+
+  it('only confirms that the applicant lives in their own home', async () => {
+    const now = record('lives-together', { together: true }, { verification: 'discrepant' });
+    const { posts, container } = show(APPLICATION_PATH, { latest: null, records: [[now]] });
+    await loaded();
+    expect(main()).toHaveTextContent(
+      'Still needs proof before this is settled: Does the applicant live in this home?.',
+    );
+    await openFor('Living in their own home');
+    expect(choices(asked['lives-together'])).toEqual(['Yes']);
+    expect(form()).toHaveTextContent('correct “Home” instead');
+    expect(await axeViolations(container)).toEqual([]);
+    await choose(asked['lives-together'], 'Yes');
+    await choose('Is there proof?', 'Yes');
+    await select('What is the proof?', 'a document');
+    await click('Record');
+    await screen.findByText(/^Recorded\./);
+    expect(posts()[0]?.body).toMatchObject({ answers: { together: true }, verified: true });
+  });
+
+  it('asks whether anyone eats with the applicant, if somebody is on record', async () => {
+    const now = record('eats-together', { together: true });
+    const { posts } = show(APPLICATION_PATH, { latest: null, records: [[now]] });
+    await loaded();
+    expect(main()).toHaveTextContent(`${asked['eats-together']}Yes`);
+    await openFor('Sharing food with others on the application');
+    expect(choices(asked['eats-together'])).toEqual(['Yes', 'No']);
+    expect(form()).not.toHaveTextContent('Nobody is on record');
+    await choose(asked['eats-together'], 'No');
+    await choose('Is there proof?', 'Not yet');
+    await click('Record');
+    await screen.findByText(/^Recorded\./);
+    expect(posts()[0]).toMatchObject({
+      url: `${API}/people/${ANA}/eats-together`,
+      body: { answers: { together: false } },
+    });
+  });
+
+  it.each([
+    ['nobody is on record', [], ['No', 'Nobody knows yet']],
+    ['the record says no', [record('eats-together', { together: false })], ['No']],
+  ])('leads to the other person for a yes, if %s', async (_, records, left) => {
+    const { posts, container } = show(APPLICATION_PATH, { latest: null, records: [records] });
+    await openQuestions('eats-together', 'Ana Prueba');
+    expect(choices(asked['eats-together'])).toEqual(left);
+    expect(form()).toHaveTextContent('If someone does, record it for that person:');
+    expect(screen.queryByRole('button', { name: 'Record it for Ana Prueba' })).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+    await click('Record it for Luis Prueba');
+    expect(within(form()).getByRole('heading')).toHaveTextContent(
+      'Sharing food with the applicant: Luis Prueba',
+    );
+    expect(form()).not.toHaveTextContent('Nobody is on record');
+    await choose('Does this person buy and prepare food with the applicant?', 'Yes');
+    await choose('Is there proof?', 'Not yet');
+    await click('Record');
+    await screen.findByText(/^Recorded\./);
+    expect(posts()[0]).toMatchObject({
+      url: `${API}/people/${LUIS}/eats-together`,
+      body: { answers: { together: true } },
+    });
+  });
+
+  it('goes by the records as they are after an answer that changed the other one too', async () => {
+    const ana = record('eats-together', { together: true });
+    const luis = record('eats-together', { together: true }, { person_id: LUIS });
+    const changed = { answers: { together: false } };
+    const anaNow = { ...ana, ...changed, version: uuid(7001) };
+    const luisNow = { ...luis, ...changed, version: uuid(7002) };
+    const { posts, read } = show(APPLICATION_PATH, {
+      latest: null,
+      records: [
+        [ana, luis],
+        [anaNow, luisNow],
+      ],
+      answers: [() => respond(200, { records: [luisNow] })], // only the one that was answered
+    });
+    await openFor('Sharing food with the applicant');
+    await choose('Does this person buy and prepare food with the applicant?', 'No');
+    await choose('Is there proof?', 'Not yet');
+    await click('Record');
+    await screen.findByText(/^Recorded\./);
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+
+    await waitFor(() => expect(main()).toHaveTextContent(`${asked['eats-together']}No`));
+    await openFor('Sharing food with others on the application');
+    expect(form()).toHaveTextContent('On record: No.');
+    await choose(asked['eats-together'], 'No');
+    await choose('Is there proof?', 'Yes');
+    await select('What is the proof?', 'a document');
+    await click('Record');
+    await screen.findByText(/^Recorded\./);
+    expect(posts().map(({ url, body }) => [url, body.version])).toEqual([
+      [`${API}/people/${LUIS}/eats-together`, luis.version],
+      [`${API}/people/${ANA}/eats-together`, anaNow.version],
+    ]);
+  });
+
+  it('leads nowhere if the applicant is the only person', async () => {
+    const application = { ...APPLICATION, people: APPLICATION.people.slice(0, 1) };
+    show(APPLICATION_PATH, { latest: null, application });
+    await openQuestions('eats-together');
+    expect(choices(asked['eats-together'])).toEqual(['No', 'Nobody knows yet']);
+    expect(form()).not.toHaveTextContent('record it for that person:');
+  });
+
+  it('keeps both answers and the usual words for everyone else', async () => {
+    show(APPLICATION_PATH, { latest: null });
+    await openQuestions('lives-together', 'Luis Prueba');
+    const usual = "Does this person live in the applicant's home?";
+    expect(choices(usual)).toEqual(['Yes', 'No', 'Nobody knows yet']);
+  });
+
+  it('names them so when an answer is refused, and in Spanish', async () => {
+    await i18n.changeLanguage('es');
+    const now = record('lives-together', { together: true });
+    const where = ['body', 'answers', 'together'];
+    show(APPLICATION_PATH, {
+      latest: null,
+      records: [[now]],
+      answers: [refuse(422, 'answers_conflict', where)],
+    });
+    await screen.findByRole('heading', { level: 2, name: i18n.t('record.list.title') });
+    expect(main()).toHaveTextContent('¿Vive el solicitante en esta casa?Sí');
+    await click('Agregar o corregir respuestas: Vivir en su propia casa');
+    await choose('¿Vive el solicitante en esta casa?', 'Sí');
+    await choose('¿Hay comprobante?', 'Sí');
+    await select('¿Cuál es el comprobante?', 'un documento');
+    await click('Registrar');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '¿Vive el solicitante en esta casa?: Estas respuestas',
+    );
+    expect(choices('¿Vive el solicitante en esta casa?')).toEqual(['Sí']);
+  });
+});
+
 describe('every form', () => {
   const answered: Partial<Record<RequestName, SnapRecord['answers']>> = {
     income: {
@@ -363,16 +519,9 @@ describe('every form', () => {
 });
 
 describe('recording', () => {
-  const open = async (request: string, who?: string) => {
-    await loaded();
-    await select('What is it about?', i18n.t(`record.kinds.${request}`));
-    if (who) await select('Who is it about?', who);
-    await click('Open the questions');
-  };
-
   it('never sends "nobody knows", and lets an answer be taken back', async () => {
     const { posts } = show(APPLICATION_PATH, { latest: null });
-    await open('household');
+    await openQuestions('household');
     await choose(/farm work/, 'Nobody knows yet');
     await choose(/TANF-funded/, 'Yes');
     await choose(/averaged/, 'No');
@@ -437,7 +586,7 @@ describe('recording', () => {
 
   it('collects typed values, months, lists and dates', async () => {
     const { posts } = show(APPLICATION_PATH, { latest: null });
-    await open('work-status', 'Luis Prueba');
+    await openQuestions('work-status', 'Luis Prueba');
     const hours = screen.getByLabelText('Hours of paid work a week');
     await userEvent.type(hours, '12');
     await userEvent.click(screen.getByLabelText(/^Nobody knows yet: Hours of paid work a week/));
@@ -458,7 +607,7 @@ describe('recording', () => {
     expect(answers.weekly_hours).toBe('15');
     expect(answers.countable_months).toEqual([expect.stringMatching(/^\d{4}-\d\d-01$/)]);
 
-    await open('immigration-history', 'Luis Prueba');
+    await openQuestions('immigration-history', 'Luis Prueba');
     await choose(/another status before/, 'Yes');
     await userEvent.click(screen.getByLabelText('Refugee'));
     await userEvent.click(screen.getByLabelText('Paroled into the U.S.'));
@@ -487,7 +636,7 @@ describe('recording', () => {
 
   it('leads from five answers that are needed together to the ones somebody knows', async () => {
     show(APPLICATION_PATH, { latest: null });
-    await open('immigration-history', 'Ana Prueba');
+    await openQuestions('immigration-history', 'Ana Prueba');
     await click('Record only the answers they know');
     expect(form()).toHaveAccessibleName('Citizenship or immigration status: Ana Prueba');
     expect(form()).toHaveTextContent('This record can only hold a yes.');
@@ -495,7 +644,7 @@ describe('recording', () => {
 
   it('asks for the address of a home, and for none without one', async () => {
     const { posts } = show(APPLICATION_PATH, { latest: null });
-    await open('home', 'Ana Prueba');
+    await openQuestions('home', 'Ana Prueba');
     expect(screen.queryByLabelText('Street address')).not.toBeInTheDocument();
     await select('Where does this person live?', 'In a home');
     expect(form()).not.toHaveTextContent('address on record');
@@ -522,7 +671,7 @@ describe('recording', () => {
     'asks if the household wants to include someone: %s',
     async (arrangement) => {
       const { posts, container } = show(APPLICATION_PATH, { latest: null });
-      await open('living-situation', 'Luis Prueba');
+      await openQuestions('living-situation', 'Luis Prueba');
       const question = /^Does the household want to include this person/;
       const reminder = /^The household has not been asked yet if it wants to include this person/;
       const how = 'How does this person live with the others in the home?';

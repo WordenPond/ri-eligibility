@@ -14,7 +14,7 @@ export type RecordWords = ReturnType<typeof useRecordWords>;
 /** A name and a value to show. */
 export type Line = [label: string, value: string];
 
-export function useRecordWords(words: Words) {
+export function useRecordWords(words: Words, applicant?: string) {
   const { t, i18n } = useTranslation();
   const { language, person } = words;
   const number = (value: Value) => Number(value).toLocaleString(language);
@@ -24,9 +24,19 @@ export function useRecordWords(words: Words) {
     t(`record.access.${can === null ? 'unknown' : can ? 'yes' : 'no'}`);
 
   const date = (iso: string) => longDate(iso, language);
-  const title = (kind: string) => t(`record.kinds.${kind}`);
-  const label = (request: RequestName, name: string) => t(`record.ask.${request}.${name}`);
-  function hint(request: RequestName, name: string): string | undefined {
+  // Living or eating with the applicant means something else if it is said of the applicant.
+  const isApplicants = (kind: string, about?: string | null) =>
+    !!applicant && about === applicant && i18n.exists(`record.ofApplicant.${kind}`);
+  const title = (kind: string, about?: string | null) =>
+    t(isApplicants(kind, about) ? `record.ofApplicant.${kind}.title` : `record.kinds.${kind}`);
+  const label = (request: RequestName, name: string, about?: string | null) =>
+    t(
+      isApplicants(request, about)
+        ? `record.ofApplicant.${request}.ask`
+        : `record.ask.${request}.${name}`,
+    );
+  function hint(request: RequestName, name: string, about?: string | null): string | undefined {
+    if (isApplicants(request, about)) return t(`record.ofApplicant.${request}.hint`);
     const key = `record.hints.${request}.${name}`;
     return i18n.exists(key) ? t(key) : undefined;
   }
@@ -77,7 +87,7 @@ export function useRecordWords(words: Words) {
   }
 
   /** What a record says. Answers that nobody has given are left out. */
-  function lines({ kind, answers }: SnapRecord, records: SnapRecord[]): Line[] {
+  function lines({ kind, answers, person_id }: SnapRecord, records: SnapRecord[]): Line[] {
     switch (kind) {
       case 'ssn':
         return [
@@ -111,24 +121,26 @@ export function useRecordWords(words: Words) {
           const given = answers[q.name];
           return given === null || given === undefined
             ? []
-            : [[label(kind, q.name), value(q, given)]];
+            : [[label(kind, q.name, person_id), value(q, given)]];
         });
     }
   }
 
   /** The names of answers on a record. An ownership has no request of its own. */
-  const namesOf = (kind: SnapRecord['kind'], answers: string[]) =>
+  const namesOf = ({ kind, person_id }: SnapRecord, answers: string[]) =>
     answers
       .map((name) =>
-        isRequest(kind) ? label(kind, name) : t([`explain.names.${name}`, `record.kinds.${kind}`]),
+        isRequest(kind)
+          ? label(kind, name, person_id)
+          : t([`explain.names.${name}`, `record.kinds.${kind}`]),
       )
       .join('; ');
 
   /** Which answers of a record are proved and which aren't, where that differs among them. */
   function proofOfEach(record: SnapRecord): string[] {
-    const { kind, verification, without_proof, proved } = record;
+    const { verification, without_proof, proved } = record;
     const say = (key: string, names: string[]) =>
-      names.length ? [t(`record.${key}`, { names: namesOf(kind, names) })] : [];
+      names.length ? [t(`record.${key}`, { names: namesOf(record, names) })] : [];
     if (isSettled(record)) return say('onTheirWord', without_proof);
     const isContradicted = verification === 'discrepant';
     const open = proved.length || isContradicted ? toProve(record) : [];
@@ -156,18 +168,21 @@ export function useRecordWords(words: Words) {
 
   /** What a record is called, so that two of a kind can be told apart. */
   function headline(record: SnapRecord): string {
-    const { kind, answers } = record;
+    const { kind, answers, person_id } = record;
     if (kind === 'stay')
       return record.valid_to
         ? t('record.stayUntil', { from: date(record.valid_from), to: date(record.valid_to) })
         : t('record.staySince', { from: date(record.valid_from) });
     const type = kind in QUESTIONS && QUESTIONS[kind as RequestName].find((q) => q.name === 'type');
-    return type && answers.type ? `${title(kind)}: ${value(type, answers.type)}` : title(kind);
+    return type && answers.type
+      ? `${title(kind)}: ${value(type, answers.type)}`
+      : title(kind, person_id);
   }
 
   return {
     t,
     i18n,
+    applicant,
     headline,
     language,
     person,

@@ -46,7 +46,8 @@ function Answers({
   const people = application.people.map((p) => ({ ...p, id: p.person_id }));
   const ids = people.map((p) => p.id);
   const words = useWords(people);
-  const recordWords = useRecordWords(words);
+  const applicant = application.people.find((p) => p.ref === application.applicant)?.person_id;
+  const recordWords = useRecordWords(words, applicant);
   const { t } = words;
   const focus = useFocusRequest();
   const [task, setTask] = useState(() => determination && taskOf(item, determination));

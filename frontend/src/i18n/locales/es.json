@@ -378,6 +378,8 @@
     "changedHint": "Deje esto en blanco, a menos que algo haya cambiado después de que el hogar presentó la solicitud el {{date}}. Lo que cambió después se guarda para una decisión posterior.",
     "ssnAgain": "El número no se guarda en esta página, así que ingréselo de nuevo antes de registrar.",
     "someOnly": "Registrar solo las respuestas que saben",
+    "eatsWithApplicant": "En los registros nadie compra ni prepara la comida con el solicitante. Si alguien lo hace, regístrelo para esa persona:",
+    "recordFor": "Registrarlo para {{name}}",
     "rest": "Otras preguntas de este registro ({{n}})",
     "restHint": "La decisión no espera estas respuestas. Respóndalas solo si sabe más.",
     "save": "Registrar",
@@ -715,6 +717,18 @@
         "value": "Valor actual",
         "owed": "¿Cuánto se debe todavía por él?",
         "owners": "¿De quién es?"
+      }
+    },
+    "ofApplicant": {
+      "lives-together": {
+        "title": "Vivir en su propia casa",
+        "ask": "¿Vive el solicitante en esta casa?",
+        "hint": "Siempre se cuenta que el solicitante vive en su propia casa, así que esto solo lo confirma. Si otra persona no vive ahí, regístrelo para esa persona. Si la dirección está mal o el solicitante no tiene vivienda propia, corrija “Vivienda”."
+      },
+      "eats-together": {
+        "title": "Compartir la comida con otros de la solicitud",
+        "ask": "¿Alguien más de la solicitud compra y prepara la comida con el solicitante?",
+        "hint": "Un “no” significa que el solicitante compra y prepara su comida aparte de todos los demás. Si solo una persona no comparte la comida con el solicitante, regístrelo para esa persona."
       }
     },
     "cautions": {

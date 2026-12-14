@@ -207,6 +207,18 @@ export function stillToAsk(request: AnswerWith['request'], draft: Draft, record:
   );
 }
 
+/**
+ * The answer that the API always refuses for the applicant, who lives in their own home. That somebody
+ * eats with them is recorded for that person.
+ */
+export function refusedOfApplicant(
+  request: AnswerWith['request'],
+  record: Answers,
+): 'yes' | 'no' | null {
+  if (request === 'lives-together') return 'no';
+  return request === 'eats-together' && record.together !== true ? 'yes' : null;
+}
+
 /** The questions that apply, given the answers so far. */
 export function questionsOf(
   request: AnswerWith['request'],
