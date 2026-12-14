@@ -1269,7 +1269,9 @@
       "unpaid_work_hours": "Suficientes horas de trabajo sin paga",
       "weekly_work_hours": "Suficientes horas de trabajo pagado",
       "work_program_hours": "Suficientes horas en un programa de trabajo",
-      "workfare": "Participa en workfare"
+      "workfare": "Participa en workfare",
+      "expedited_service_by_what_was_reported": "Servicio acelerado, según lo informado",
+      "out_over_their_status_as_a_student_or_over_a_work_requirement": "Excluido por su condición de estudiante o por un requisito de trabajo"
     },
     "names": {
       "answer": "Respuesta",
@@ -1471,7 +1473,8 @@
       "in_no_household_as_a_resident_of_an_institution": "en ningún hogar, porque vive en una institución",
       "lives_with_relatives_so_not_a_boarder_roomer_or_attendant": "vive con familiares, así que no se considera que paga por comidas, alquila un cuarto o trabaja como asistente",
       "separate_household_not_granted_others_income_over_165_of_poverty": "no puede formar su propio hogar, porque el ingreso de los demás pasa del 165% del nivel de pobreza",
-      "separate_household_as_an_elderly_person_unable_to_prepare_meals": "forma su propio hogar, por ser una persona mayor que no puede preparar sus comidas"
+      "separate_household_as_an_elderly_person_unable_to_prepare_meals": "forma su propio hogar, por ser una persona mayor que no puede preparar sus comidas",
+      "boarder": "Huésped con comida"
     },
     "arrangements": {
       "none": "Miembro del hogar",

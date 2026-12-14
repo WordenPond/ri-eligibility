@@ -85,7 +85,12 @@ under `explain` in the locale files:
 | `figures`, `reasons` | Policy figures and reason codes |
 
 **A new step, fact, figure or reason code in the SNAP rules needs its words in both files.** Without
-them the page falls back on the API's English, and no test fails yet (#135).
+them the page falls back on the API's English. A test enforces this (#135): the API harvests every
+token the rules can show from the `snap.eligibility` golden cases into
+`frontend/src/determination/snapRuleTokens.json` (regenerate with `make snap-words`; a backend test
+keeps it current with the rules), and `snapWords.test.ts` fails when any token has no words in
+English or Spanish. The few value names the page relabels or hides at render time are listed as
+exceptions there.
 
 ## People's data
 

@@ -1,4 +1,4 @@
-.PHONY: help up down logs migrate test lint typecheck check fe-check synthetic golden manual \
+.PHONY: help up down logs migrate test lint typecheck check fe-check synthetic golden snap-words manual \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
 	report report-test words browser-check browser-check-dev demo demo-dev
 
@@ -50,6 +50,12 @@ test:      ## Backend tests + migration round trip + >=95% coverage gate
 
 golden:    ## Run the golden policy cases (api/golden/) and print each result
 	$(API) python -m app.golden run
+
+snap-words: ## Regenerate the SNAP page-token list the bilingual words test checks (#135)
+	$(COMPOSE) run --rm --no-deps -T api python -m app.rules.programs.snap.vocabulary \
+		> frontend/src/determination/snapRuleTokens.json
+	$(COMPOSE) run --rm --no-deps -T api python -m app.rules.programs.snap.vocabulary --sha \
+		> api/app/rules/programs/snap/page_tokens.sha256
 
 lint:      ## Backend lint + format check
 	$(API) ruff check . && $(API) ruff format --check .
