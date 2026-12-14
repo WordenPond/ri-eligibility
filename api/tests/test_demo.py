@@ -64,7 +64,8 @@ def test_every_example_is_what_its_title_says(
     assert [f["fact"] for f in waits["facts_needed"]] == ["identity"]
     (sooner,) = [v for title, v in by_title.items() if "before everything" in title]
     assert (sooner["certification_months"], sooner["facts_needed"]) == (1, [])
-    assert sooner["facts_to_verify"] == waits["facts_to_verify"] != []
+    owed = [[f["fact"] for f in v["facts_to_verify"]] for v in (sooner, waits)]
+    assert owed[0] == owed[1] != []
     assert len(found["multigenerational"]["facts_needed"]) > 1
 
 

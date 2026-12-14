@@ -544,7 +544,8 @@ def test_only_what_lacks_nothing_but_proof_can_count_before_it_is_verified(
     counted = ctx.before_verified("Counted for now", pay)
     assert (counted.outcome, counted.children) == (P, (pay,))
     assert facts_left_out(counted) == []  # it is the opposite of leaving it out
-    for claim in (ctx.establish("pay", ctx.input("pay", None, SELF)), ctx.is_true("never", False)):
+    for value in (None, False):
+        claim = ctx.is_true(ctx.input(f"claim[{value}]", value, SELF))
         with pytest.raises(RuleError, match="Counted for now is not only unverified"):
             ctx.before_verified("Counted for now", claim)
 

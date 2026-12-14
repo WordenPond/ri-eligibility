@@ -1047,6 +1047,7 @@ def test_relationships_that_matter_to_snap(
     control = graph.set_parental_control(leo, ben, DOUBTED, FILED)
     graph.set_parental_control(kim, outsider, SAID, FILED)
     family.session.commit()
+    monkeypatch.undo()
     found = family.read().relationships
     assert [(r.kind, r.a, r.b) for r in found] == [
         ("spouse", "ana", "ben"),
