@@ -45,6 +45,9 @@ log = get_logger(__name__)
 
 # Sources whose data is federal tax information (IRS Publication 1075).
 FTI_SOURCES = frozenset({EvidenceSource.FDSH_IRS})
+# Income kinds whose gross is counted after the cost of doing business: self-employment, and rent
+# after the cost of earning it (7 CFR 273.9(b)(1)(ii), 273.11(a); RICR §1.5.4(A)(2)).
+COSTS_OF_DOING_BUSINESS = frozenset({IncomeType.SELF_EMPLOYMENT, IncomeType.RENTAL})
 
 
 class FinancialError(ValueError):
@@ -161,8 +164,8 @@ class FinancialEvidence:
             raise FinancialError("hours per week are required exactly for hourly income")
         if hours_per_week is not None and not 0 <= hours_per_week <= 168:
             raise FinancialError("hours per week must be between 0 and 168")
-        if business_expenses is not None and income_type is not IncomeType.SELF_EMPLOYMENT:
-            raise FinancialError("business expenses apply only to self-employment income")
+        if business_expenses is not None and income_type not in COSTS_OF_DOING_BUSINESS:
+            raise FinancialError("business expenses apply only to self-employment or rental income")
         if employment is not None:
             if income_type not in EARNED_INCOME_TYPES:
                 raise FinancialError("only earned income can be linked to employment")

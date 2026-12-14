@@ -108,8 +108,7 @@ The rules for this are the API's: [What is proved stays proved](snap-answers.md#
 
 ## Not covered yet
 
-- What a resource is used for, and the costs of rental income (#148). The page says that they can't be
-  recorded yet.
+- What a resource is used for (#148). The page says that it can't be recorded yet.
 - Adding or ending an income, bill, resource or person. Only what is on record can be corrected.
 - Correcting a change that was recorded for a later date, because the records don't list it.
 - **A review of the wording.** An AI drafted it in both languages, and nobody has checked it (#137).

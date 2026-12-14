@@ -37,8 +37,8 @@ Each entry of `facts_needed` and `facts_to_verify` in a determination has three 
 - **`record_actions`**: what can be done with the record `fact_id` as it is. Empty without one.
   `answer_with` can be empty too, when only these settle it: a contradicted stay is either verified or
   ruled out.
-- **`not_recordable_yet`**: true for the two things nothing can record yet (#148). Both lists are
-  then empty.
+- **`not_recordable_yet`**: true for what a resource is used for, which nothing can record yet
+  (#148). Both lists are then empty.
 
 `GET …/records` has the same names, with the values to fill a form with.
 
@@ -324,7 +324,7 @@ repeat what was sent. Nothing is saved. `msg` is in English and neutral; transla
 | 422 | `change_not_after_application` | `changed_on` is not after the application date. Leave it out |
 | 422 | `first_of_month` | A month that isn't given by its first day |
 | 422 | `ssn_invalid` | Not a number SSA could have issued |
-| 422 | `not_recordable_yet` | The costs of rental income, or what a resource is used for (#148) |
+| 422 | `not_recordable_yet` | What a resource is used for (#148) |
 | 409 | `record_changed` | Someone changed the record, or no `version` was sent. Read it again |
 | 409 | `proof_on_record` | Other answers on the record are proved, and no decision has asked for this one since the record last changed. Decide first, or send it with its proof or with `wait_for_proof` |
 | 409 | `being_changed` | Someone is recording or deciding right now. Try again |
@@ -388,7 +388,7 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 | `unfit`, `pregnant`, `indian`, `waived_area`, `workfare`, `unpaid_work_hours`, `work_program_hours`, `complying_with_tanf_work`, `cares_for_incapacitated`, `unemployment_compensation`, `treatment_program`, `countable_months_used`, `worked_80_hours_in_30_days`, `lost_regaining_work` | `work-status` | Yes | Yes |
 | `weekly_earnings`, `income`, `hours_per_week` | `income` | Yes | Yes |
 | `monthly_amount` | `income` or `expenses`, as its record | Yes | Yes |
-| `business_expenses` | `income`, for self-employment. **Rental income: not yet** (#148) | Yes | Yes |
+| `business_expenses` | `income`, for self-employment or rental | Yes | Yes |
 | `expense`, `medical_expense_is_for`, `utility_kind` | `expenses` | Yes | Yes |
 | `heating_or_cooling_billed` | `heating-or-cooling` | Yes | Yes |
 | `energy_assistance_received` | `energy-assistance` | Yes | Yes |
@@ -417,9 +417,9 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
   changed afterwards can be changed again only with the `version` that the response gave.
 - **History is kept but not shown.** What shows that something was ruled out, and who said what before a
   correction, is in the database. No endpoint gives it yet (#156).
-- **What a property, trust, annuity, burial fund or extra vehicle is used for, and the costs of rental
-  income** (#148). Open facts about them have `not_recordable_yet: true`, and sending them gives a 422
-  with the type `not_recordable_yet`.
+- **What a property, trust, annuity, burial fund or extra vehicle is used for** (#148). Open facts
+  about it have `not_recordable_yet: true`, and sending it gives a 422 with the type
+  `not_recordable_yet`.
 - **An immigration status of `american_indian_born_abroad`** stays open after it is recorded, until
   #105 is answered.
 - **Adding or ending** an income, bill, resource or person after filing. Only what is on record can be
