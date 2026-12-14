@@ -76,6 +76,7 @@ from app.schemas.snap_application import MAX_AGE
 from app.services.audit import default_audit_log
 from app.services.determinations import conclusions
 from app.services.evidence import EvidenceRepository, Provenance, SameTransactionError
+from app.services.facts import current_attributes
 from app.services.household import AddressIn, GraphError
 from app.services.identifiers import IdentifierValidationError
 from app.services.person import DuplicateIdentifierError
@@ -385,14 +386,14 @@ class SnapAnswerService:
             where = _answer("status")
             raise AnswerError("answers_conflict", where, "A Social Security number is on record")
         sent = body.answers.model_dump(mode="json", exclude_unset=True)
-        stored = dict(cast(PersonFact, record.row).attributes) if record else {}
+        before = current_attributes(cast(PersonFact, record.row)) if record else {}
         now = {k: v for k, v in (record.answers if record else {}).items() if k != "on_file"}
         self._fits(kind, sent, now)
         provenance = self._provenance(record, body, now, sent)
         if provenance is None:
             assert record is not None  # noqa: S101 (there is something that does not change)
             return self._touched(record.row, day=day)
-        attributes = stored | sent
+        attributes = before | sent
         if attributes.get("qualified_since") == "none":
             attributes["qualified_since"] = None
         self._complete(kind, attributes)

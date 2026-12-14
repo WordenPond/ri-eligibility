@@ -54,6 +54,8 @@ APART = frozenset(
         Arrangement.LIVE_IN_ATTENDANT,
     }
 )
+# Who can take part only with the household providing the board, if it asks for that ((b)(3), (4)).
+BOARDERS = frozenset({Arrangement.BOARDER, Arrangement.FOSTER})
 
 
 class Institution(StrEnum):
@@ -107,10 +109,11 @@ class SnapPerson(BaseModel):
     id: Ref
     age: int | None = Field(default=None, ge=0, le=130)
     arrangement: Arrangement | None = Arrangement.NONE  # None: nobody has asked
-    # Boarders and foster individuals: whether they pay a reasonable amount for board
-    # (273.1(b)(3)(ii)(A), (B)), and whether the household asks to include them.
+    # Boarders: whether they pay a reasonable amount for board (273.1(b)(3)(ii)(A), (B)).
     pays_reasonable_board: bool | None = None
-    included_at_household_request: bool = False
+    # Boarders and foster individuals: whether the household asks to include them. None: nobody
+    # has asked it, so there is no such request yet.
+    included_at_household_request: bool | None = None
     institution: Institution | None = Institution.NONE  # None: nobody has asked
     ineligibility: Ineligibility | None = None
     # 273.1(b)(2): 60 or older and unable to purchase and prepare meals because of a permanent
@@ -245,6 +248,19 @@ def derive_snap_household(
         on_terms = [brought_by(q) for q in group if people[q].arrangement in APART]
         return not group <= set().union(*on_terms)
 
+    def host(p: str) -> str | None:
+        """Someone of the household that could ask to include ``p``, a boarder or foster
+        individual: the applicant if they share their meals or nobody does, or else who does.
+        Nobody who boards or is in foster care there as well can ask for that."""
+        family = joiner.group(p)
+        boarding = {q for q in home if people[q].arrangement in BOARDERS and not among_relatives(q)}
+        own_home = {q for q in home - family if not joiner.group(q) & boarding}
+        tables = [g for g in facts.purchase_and_prepare_together if family.intersection(g)]
+        sharing = {q for g in tables for q in g} & own_home
+        if facts.applicant in (sharing or own_home):
+            return facts.applicant
+        return min(sharing, default=None)
+
     def eats_apart(p: str) -> bool:
         person = people[p]
         terms = person.arrangement
@@ -255,10 +271,14 @@ def derive_snap_household(
             return True  # (b)(5), (b)(6): may be separate households
         if person.institution not in (None, Institution.NONE):
             return True  # (b)(7)(vi)(A)-(E): separate from the others they live with
-        if terms in (Arrangement.BOARDER, Arrangement.FOSTER):
-            if person.included_at_household_request or person.pays_reasonable_board is False:
+        if terms in BOARDERS:
+            if person.included_at_household_request and (by := host(p)):
+                included[p] = by
+                return False
+            # Someone in foster care is a boarder whatever is paid (b)(4).
+            if terms is Arrangement.BOARDER and person.pays_reasonable_board is False:
                 return False  # a member of the household providing the board
-            if person.pays_reasonable_board is None:
+            if terms is Arrangement.BOARDER and person.pays_reasonable_board is None:
                 needed.append(("pays_reasonable_board", p))
             boarders.add(p)
             return True
@@ -282,6 +302,7 @@ def derive_snap_household(
         return False
 
     boarders: set[str] = set()
+    included: dict[str, str] = {}  # at whose request
     required = {p: joiner.group(p) for p in home}
     # Those apart take their spouse and children with them ((b)(2), (b)(3)(ii), (b)(4)): the
     # people already joined to them by the required combinations.
@@ -291,6 +312,9 @@ def derive_snap_household(
         members = [p for p in group if p in home and p not in apart]
         for a, b in pairwise(members):
             joiner.join(a, b)
+    for p, by in included.items():
+        if p not in apart:  # whatever was said about whose meals they share
+            joiner.join(p, by)
     household = joiner.group(facts.applicant)
     for p in household - {facts.applicant}:  # the rule asks where the applicant lives
         if people[p].institution is None:
@@ -327,7 +351,9 @@ def snap_household(ctx: RuleContext, facts: SnapHouseholdFacts) -> Criterion:
     cook food together, plus anyone who must be included whatever they do (a spouse, a parent
     of someone under 22, an adult with parental control of a child under 18). Boarders,
     roomers, live-in attendants, residents of shelters and similar places, and an elderly
-    person unable to prepare meals may be separate. Nobody can be a boarder, roomer or
+    person unable to prepare meals may be separate. A boarder or someone in foster care is in
+    the household only if it asks to include them. Whether that is paid for makes a difference
+    for a boarder, and none for someone in foster care. Nobody can be a boarder, roomer or
     attendant of a relative they must be in one household with. Someone who lives in an
     institution that provides most of their meals is in nobody's household. People who cannot
     take part stay in the household for counting income but not in its size.

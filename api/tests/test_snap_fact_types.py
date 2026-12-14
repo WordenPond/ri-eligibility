@@ -105,11 +105,22 @@ def test_unanswered_questions_stay_unanswered() -> None:
     ):
         _, stored = REGISTRY.validate(code, given)
         rest = {k: v for k, v in stored.items() if k not in given}
-        # Besides None: no extra months were claimed, and nobody asked to include a boarder.
-        assert all(v in (None, False, []) for v in rest.values())
-        assert {k for k, v in rest.items() if v is not None} <= {
-            *("extension_months", "joins_household"),
-        }
+        # Besides None: no extra months were claimed.
+        assert all(v in (None, []) for v in rest.values())
+        assert {k for k, v in rest.items() if v is not None} <= {"extension_months"}
+
+
+@pytest.mark.parametrize(("before", "now"), [(True, True), (False, None)])
+def test_a_no_to_including_someone_could_be_no_answer_in_version_1(
+    before: bool, now: bool | None
+) -> None:
+    """It held ``false`` as well when nobody had asked (#160)."""
+    old = {"arrangement": "foster", "joins_household": before}
+    _, stored = REGISTRY.validate("snap_living_situation", old, 1)
+    assert REGISTRY.current("snap_living_situation", 1, stored) == stored | {"joins_household": now}
+    _, latest = REGISTRY.validate("snap_living_situation", old)
+    assert REGISTRY.current("snap_living_situation", 2, latest) == latest
+    assert latest["joins_household"] is before
 
 
 @pytest.mark.parametrize(

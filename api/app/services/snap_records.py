@@ -28,7 +28,7 @@ from app.models.person import IdentifierType
 from app.models.status import DisabilityFact
 from app.rules import ACCEPTED, Program
 from app.schemas.snap_answers import PROOFS, RecordKind, RecordOut
-from app.services.facts import PersonFactService
+from app.services.facts import PersonFactService, current_attributes
 from app.services.snap_applications import EvidenceReader, SnapApplicationService
 from app.services.snap_open_facts import ABOUT_HOUSEHOLD, actions
 
@@ -50,7 +50,7 @@ FACT_TYPES: dict[RecordKind, str] = {
 }
 KINDS = {code: kind for kind, code in FACT_TYPES.items()}
 # What a registered fact holds when nobody was asked, other than null.
-NOT_ASKED: dict[str, Any] = {"joins_household": False, "extension_months": []}
+NOT_ASKED: dict[str, Any] = {"extension_months": []}
 NOT_SHOWN = frozenset({"school_name"})  # kept, but no answer the rules ask for
 _VERSIONS = uuid.UUID("5d0f3a52-9a53-4a0e-9f0e-0f7a3b1c7a11")  # namespace for a resource's version
 
@@ -147,7 +147,7 @@ def _contradiction(row: EvidenceBase) -> tuple[EvidenceSource | None, date | Non
 
 def fact_answers(row: PersonFact) -> dict[str, Any]:
     """The answers in a registered fact, in the terms of its latest version."""
-    _, answers = REGISTRY.validate(row.fact_type_code, row.attributes)
+    _, answers = REGISTRY.validate(row.fact_type_code, current_attributes(row))
     # Which months were extended has to be answered together with a yes to this.
     told = answers.get("lost_regaining_work") is True
     for name in NOT_ASKED.keys() & answers.keys():

@@ -24,7 +24,9 @@ REQUESTS: dict[str, tuple[RecordKind, ...]] = {
     "birth_date": (K.BIRTH_DATE,),
     "homeless": (K.HOME,),
     "living_arrangement": (K.HOME, K.LIVING_SITUATION),
-    **dict.fromkeys(("arrangement", "pays_reasonable_board"), (K.LIVING_SITUATION,)),
+    **dict.fromkeys(
+        ("arrangement", "pays_reasonable_board", "joins_household"), (K.LIVING_SITUATION,)
+    ),
     "lives_together": (K.LIVES_TOGETHER,),
     "eats_together": (K.EATS_TOGETHER,),
     "relationship": (K.RELATIONSHIPS,),

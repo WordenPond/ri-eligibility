@@ -29,8 +29,13 @@ people in the applicant's home:
      (`snap.household.elderly_disabled_separate_income_limit`, from FNS's FY2026 and FY2027
      Income Eligibility Standards, Table 3).
 4. **Boarders and foster individuals (b)(3), (b)(4).**
-   - They're outside the household unless it asks to include them, or they pay less than a
-     reasonable amount for board.
+   - They're outside the household unless it asks to include them. Whoever provides the meals can
+     ask: the applicant, unless only somebody else in the home shares meals with them.
+   - A boarder who pays less than a reasonable amount for board is a member. **Someone in foster
+     care is a boarder whatever is paid,** also in the home of relatives, so nobody asks who pays.
+   - If nobody has asked the household what it wants, they're outside it here.
+     [`snap.eligibility`](snap-determination.md#including-a-foster-child-or-a-boarder) then works
+     out whether it has to be asked.
    - They can't take part on their own (`SNAP-HH-BOARDER`).
    - Whether board is "reasonable" (compared with the maximum allotment) is an input until the
      allotment rules exist (#34).

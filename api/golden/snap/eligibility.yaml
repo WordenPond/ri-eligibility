@@ -57,6 +57,15 @@ x-shared:
     expenses: []
     resources: []
     circumstances: *no_farmwork
+  # Ana, and someone who lives with her on terms of their own. No TANF-funded service.
+  with_someone: &with_someone
+    applicant: ana
+    relationships: []
+    living_together: [[ana, ben]]
+    purchase_and_prepare_together: [[ana, ben]]
+    expenses: []
+    resources: []
+    circumstances: {farmworker: false, tanf_funded_service: false}
   # Nothing lifts the time limit, and the three months are used up.
   out_of_months: &out_of_months {unfit: false, indian: false, waived_area: false, complying_with_ri_works: false, unemployment_claim: false, cares_for_incapacitated: false, other_exemption: false, unpaid_hours: 0, program_hours: 0, workfare: false, countable_months: [2026-09-01, 2026-10-01, 2026-11-01], worked_80_hours_in_30_days: false, lost_regaining_work: false, weekly_hours: 0, verification: verified}
 cases:
@@ -1070,7 +1079,7 @@ cases:
     dates: *november
     input:
       <<: *couple
-      people: [{<<: *ana, living: {arrangement: none}}, {<<: *ben, living: {arrangement: boarder, pays_reasonable_board: true, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000008}}]
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *ben, living: {arrangement: boarder, pays_reasonable_board: true, joins_household: false, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000008}}]
       relationships: []
       income: *wages_1000
     expect:
@@ -1333,4 +1342,112 @@ cases:
         expedited: true
         benefits_due_by: 2026-11-09
     source: {kind: regulation, reference: "7 CFR 273.2(i)(1)(iii), (3)(i), (4)(i)(B), 273.11(d)(1); 218-RICR-20-00-1 section 1.3.9(A), (B)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: With a foster child, nobody is denied before the household was asked whether to include the child
+    dates: *november
+    input:
+      <<: *with_someone
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *ben, birth_date: 2018-03-03, enrollment: null, living: {arrangement: foster}}]
+      income: [{person: ana, type: wages, amount: 1800, frequency: monthly, verification: verified}]
+    expect:
+      outcome: unknown
+      values:
+        facts_needed: [{fact: joins_household, person: ben, fact_id: null}]
+        household_choices:
+          - {included: [], outcome: fail, monthly_allotment: null}      # 1,800 is over $1,729 for one
+          - {included: [ben], outcome: pass, monthly_allotment: "195"}  # 1,800 - 360 - 217 = 1,223; 562 - 367
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+    provenance: llm-draft
+
+  - name: Included at its request, a foster child makes the household large enough for its income
+    dates: *november
+    input:
+      <<: *with_someone
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *ben, birth_date: 2018-03-03, enrollment: null, living: {arrangement: foster, joins_household: true}}]
+      income: [{person: ana, type: wages, amount: 1800, frequency: monthly, verification: verified}]
+    expect:
+      outcome: pass
+      values: {household: [ana, ben], monthly_allotment: 195}   # 1,800 - 360 - 217 = 1,223; 562 - 367
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+    provenance: llm-draft
+
+  - name: A household that does not want to include a foster child is decided without the child
+    dates: *november
+    input:
+      <<: *with_someone
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *ben, birth_date: 2018-03-03, enrollment: null, living: {arrangement: foster, joins_household: false}}]
+      income: [{person: ana, type: wages, amount: 1800, frequency: monthly, verification: verified}]
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-GROSS-OVER]           # 1,800 is over $1,729 for one
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+    provenance: llm-draft
+
+  - name: With a boarder, nobody is denied before the household was asked whether to include them
+    dates: *november
+    input:
+      <<: *with_someone
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *ben, living: {arrangement: boarder, pays_reasonable_board: true}}]
+      income: [{person: ana, type: wages, amount: 1800, frequency: monthly, verification: verified}]
+    expect:
+      outcome: unknown
+      values:
+        facts_needed: [{fact: joins_household, person: ben, fact_id: null}]
+        household_choices:
+          - {included: [], outcome: fail, monthly_allotment: null}      # 1,800 is over $1,729 for one
+          - {included: [ben], outcome: pass, monthly_allotment: "195"}  # 1,800 - 360 - 217 = 1,223; 562 - 367
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(3)(ii), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+    provenance: llm-draft
+
+  - name: Included at its request, a boarder makes the household large enough for its income
+    dates: *november
+    input:
+      <<: *with_someone
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *ben, living: {arrangement: boarder, pays_reasonable_board: true, joins_household: true}}]
+      income: [{person: ana, type: wages, amount: 1800, frequency: monthly, verification: verified}]
+    expect:
+      outcome: pass
+      values: {household: [ana, ben], monthly_allotment: 195}   # 1,800 - 360 - 217 = 1,223; 562 - 367
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(3)(ii), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+    provenance: llm-draft
+
+  - name: A household that does not want to include a boarder is decided without them
+    dates: *november
+    input:
+      <<: *with_someone
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *ben, living: {arrangement: boarder, pays_reasonable_board: true, joins_household: false}}]
+      income: [{person: ana, type: wages, amount: 1800, frequency: monthly, verification: verified}]
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-GROSS-OVER]           # 1,800 is over $1,729 for one
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(3)(ii), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+    provenance: llm-draft
+
+  - name: A household is told when including a boarder would bring it less
+    dates: *november
+    input:
+      <<: *with_someone
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *ben, living: {arrangement: boarder, pays_reasonable_board: true}}]
+      income: [{person: ana, type: wages, amount: 1000, frequency: monthly, verification: verified}, {person: ben, type: wages, amount: 3000, frequency: monthly, hours_per_week: 40, verification: verified}]
+    expect:
+      outcome: unknown
+      values:
+        facts_needed: [{fact: joins_household, person: ben, fact_id: null}]
+        household_choices:
+          - {included: [], outcome: pass, monthly_allotment: "131"}  # 1,000 - 200 - 217 = 583; 306 - 175
+          - {included: [ben], outcome: fail, monthly_allotment: null}  # 4,000 is over $3,337, the highest limit for two
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(3)(ii), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+    provenance: llm-draft
+
+  - name: A household that is over the limits with and without a foster child is denied at once
+    dates: *november
+    input:
+      <<: *with_someone
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *ben, birth_date: 2018-03-03, enrollment: null, living: {arrangement: foster}}]
+      income: [{person: ana, type: wages, amount: 9000, frequency: monthly, verification: verified}]
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-GROSS-OVER, SNAP-NET-OVER]
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
     provenance: llm-draft

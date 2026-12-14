@@ -232,6 +232,20 @@ export const UNKNOWN = decision(
   },
 );
 
+/** Nobody asked the household whether it wants to include Luis, who is in foster care. */
+export const CHOICE = decision('unknown', [ages], {
+  values: {
+    household_choices: [
+      { included: [], outcome: 'fail', monthly_allotment: null },
+      { included: [LUIS], outcome: 'pass', monthly_allotment: '195' },
+      { included: [ANA], outcome: 'unknown', monthly_allotment: null },
+      { included: [ANA, LUIS], outcome: 'pending_verification', monthly_allotment: '387' },
+      { included: [LUIS, ANA], outcome: 'pending_verification', monthly_allotment: null },
+    ],
+  },
+  facts_needed: [open('joins_household', LUIS, 'living-situation')],
+});
+
 const bill = step('Monthly expense', 'pending_verification', {
   inputs: [
     input(
