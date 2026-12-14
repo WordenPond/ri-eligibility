@@ -78,6 +78,12 @@ jobs:
         run: alembic upgrade head && alembic downgrade base && alembic upgrade head
       - name: API database role
         run: python -m app.db.roles
+      # A SNAP rule change that left the committed page tokens (#135) stale otherwise only fails
+      # deep inside the long test run. This same check runs there too; here it fails in seconds,
+      # so a PR that forgot `make snap-words` learns before pytest (and the head collision above
+      # already fails fast).
+      - name: SNAP page tokens up to date
+        run: pytest tests/test_snap_vocabulary.py -q --no-cov -p no:cacheprovider
       - name: Tests
         # Coverage gate (branch, >=95%) is configured in api/pyproject.toml [tool.coverage].
         run: pytest --cov=app --cov-report=term-missing
