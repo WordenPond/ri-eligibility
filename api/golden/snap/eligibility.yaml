@@ -4,6 +4,7 @@
 rule: snap.eligibility
 x-shared:
   november: &november {benefit_month: 2026-11-01, application_date: 2026-11-02}
+  december: &december {benefit_month: 2026-12-01, application_date: 2026-12-01}
   ricr: &ricr {kind: regulation, reference: "218-RICR-20-00-1 sections 1.5, 1.15", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
   citizen: &citizen {status: us_citizen}
   not_enrolled: &not_enrolled {enrollment: not_enrolled}
@@ -35,6 +36,17 @@ x-shared:
   matched: &matched {<<: *ben, disqualifications: [intentional_program_violation], disqualification_record: {verification: unverified, fact_id: 00000000-0000-4000-8000-000000000005}}
   match_to_verify: &match_to_verify [{fact: disqualifications, person: ben, fact_id: 00000000-0000-4000-8000-000000000005}]
   checked_first: &checked_first {kind: regulation, reference: "7 CFR 273.2(f)(11)(ii), 273.16(i)(4)(i)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+  settled_first: &settled_first {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+  # Ana alone, at wages that only the limits of a TANF-funded service allow.
+  between_limits: &between_limits
+    applicant: ana
+    people: [*ana]
+    relationships: []
+    living_together: [[ana]]
+    purchase_and_prepare_together: [[ana]]
+    income: [{person: ana, type: wages, amount: 1800, frequency: monthly, verification: verified}]
+    expenses: [{type: rent, amount: 800, frequency: monthly, paid_by: ana}, {type: heating_cooling, amount: 90, frequency: monthly, paid_by: ana, verification: verified}]
+    resources: []
   wages_1000: &wages_1000 [{person: ana, type: wages, amount: 1000, frequency: monthly, verification: verified}]
   alone: &alone
     applicant: ana
@@ -45,6 +57,8 @@ x-shared:
     expenses: []
     resources: []
     circumstances: *no_farmwork
+  # Nothing lifts the time limit, and the three months are used up.
+  out_of_months: &out_of_months {unfit: false, indian: false, waived_area: false, complying_with_ri_works: false, unemployment_claim: false, cares_for_incapacitated: false, other_exemption: false, unpaid_hours: 0, program_hours: 0, workfare: false, countable_months: [2026-09-01, 2026-10-01, 2026-11-01], worked_80_hours_in_30_days: false, lost_regaining_work: false, weekly_hours: 0, verification: verified}
 cases:
   - name: "Worked example A: a working single parent of two who rents and pays for heat"
     dates: {benefit_month: 2026-11-01, application_date: 2026-11-18}
@@ -766,7 +780,7 @@ cases:
     expect:
       outcome: unknown                       # with a month left he needs no hours
       values:
-        facts_needed: [{fact: countable_months_used, person: ben, fact_id: null}]
+        facts_needed: [{fact: countable_months_used, person: ben, fact_id: 00000000-0000-4000-8000-000000000004}]
         facts_to_verify: [{fact: work_program_hours, person: ben, fact_id: 00000000-0000-4000-8000-000000000004}]
         monthly_allotment_if_verified: 387
     source: *hours_verified
@@ -981,4 +995,342 @@ cases:
       outcome: pass
       values: {ineligible_members: {ben: [SNAP-STUDENT-INELIGIBLE]}, monthly_allotment: 131, facts_to_verify: []}
     source: *student_or_not
+    provenance: llm-draft
+
+  # Facts that another source contradicts (#145). The household gets the chance to settle them
+  # before anything is decided. Ana's net income is 1,000 - 200 - 217 = 583, and 30% of it is 175.
+  - name: Nobody is turned down over a status that another source contradicts
+    dates: *november
+    input:
+      <<: *alone
+      people: [{<<: *ana, status: {status: refugee, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000006}}]
+      income: *wages_1000
+    expect:
+      outcome: pending_verification            # a refugee cannot get SNAP, but a permanent resident can
+      values:
+        ineligible_members: {}
+        monthly_allotment: 131                 # 306 - 175, if she can take part
+        facts_to_verify: [{fact: immigration_status, person: ana, fact_id: 00000000-0000-4000-8000-000000000006}]
+    source: *settled_first
+    provenance: llm-draft
+
+  - name: When its time is up, the couple is decided without the husband whose status is in question
+    dates: *november
+    input:
+      <<: *couple
+      people: [*ana, {<<: *ben, status: {status: refugee, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000006}}]
+      income: *wages_1000
+      leave_out_unverified: true
+    expect:
+      outcome: pass
+      values:
+        snap_household_size: 1
+        ineligible_members: {ben: [SNAP-NOT-VERIFIED]}
+        monthly_allotment: 131                 # 306 - 175
+        monthly_allotment_if_verified: 387     # 562 - 175
+        facts_to_verify: [{fact: immigration_status, person: ben, fact_id: 00000000-0000-4000-8000-000000000006}]
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.4.2(D)(6)(b); 7 CFR 273.11(c)(2), (3)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Nobody is turned down as a student while another source says they are not in college
+    dates: *november
+    input:
+      <<: *alone
+      people:
+        - <<: *ana
+          work: {unfit: false}
+          enrollment: {level: post_secondary, enrollment: full_time, work_study: false, on_the_job_training: false, training_program_placement: false, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000007}
+      income: [{person: ana, type: wages, amount: 1000, frequency: monthly, hours_per_week: 15, verification: verified}]
+    expect:
+      outcome: pending_verification
+      values: {ineligible_members: {}, monthly_allotment: 131}
+    source: *settled_first
+    provenance: llm-draft
+
+  - name: How the wages of a student count waits until his status is settled
+    dates: *november
+    input:
+      <<: *student_matched
+      people:
+        - *ana
+        - <<: *ben
+          status: {status: us_citizen, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000006}
+          work: {unfit: false}
+          enrollment: {level: post_secondary, enrollment: full_time, work_study: false, on_the_job_training: false, training_program_placement: false}
+    expect:
+      outcome: pending_verification
+      values:
+        ineligible_members: {ben: [SNAP-STUDENT-INELIGIBLE]}
+        monthly_allotment: 131                 # without a status: 1,300 - 260 - 217 = 823, so $59
+        facts_to_verify: [{fact: immigration_status, person: ben, fact_id: 00000000-0000-4000-8000-000000000006}]
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv), 273.11(c)(2), (3), (d)(1)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11"}
+    provenance: llm-draft
+
+  - name: A housemate who pays for his meals is not left out while another source says that he does not
+    dates: *november
+    input:
+      <<: *couple
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *ben, living: {arrangement: boarder, pays_reasonable_board: true, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000008}}]
+      relationships: []
+      income: *wages_1000
+    expect:
+      outcome: pending_verification            # who buys and prepares food with her is in the household
+      values:
+        household: [ana]
+        monthly_allotment: 131                 # as reported
+        facts_to_verify: [{fact: arrangement, person: ben, fact_id: 00000000-0000-4000-8000-000000000008}]
+    source: {kind: regulation, reference: "7 CFR 273.1(a)(3), (b)(3), 273.2(f)(4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+    provenance: llm-draft
+
+  - name: A mother is not denied over her son's savings while another source says the RI Works grant covers him too
+    dates: *november
+    input:
+      applicant: ana
+      people:
+        - {<<: *ana, ri_works: {covered: true}}
+        - {<<: *kim, ri_works: {covered: false, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000009}}
+      relationships: [{kind: parent, a: ana, b: kim}]
+      living_together: [[ana, kim]]
+      purchase_and_prepare_together: [[ana, kim]]
+      income: [{person: ana, type: tanf, amount: 554, frequency: monthly, verification: verified}]
+      expenses: []
+      resources: [{type: savings, value: 9000, owners: [{person: kim}], verification: verified}]
+      circumstances: {farmworker: false, tanf_funded_service: false}
+    expect:
+      outcome: pending_verification            # if it covers them both, there is no limit on savings
+      values:
+        monthly_allotment: 460                 # then: 554 - 217 = 337; 562 - 102
+        facts_to_verify: [{fact: receives_tanf, person: kim, fact_id: 00000000-0000-4000-8000-000000000009}]
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv), (j)(2)(i), (v); 218-RICR-20-00-1 sections 1.5.1(A)(1), 1.6.3(A)(1)(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Between the limits, nobody is denied while another source says that a TANF-funded service was authorized
+    dates: *november
+    input:
+      <<: *between_limits
+      circumstances: {farmworker: false, tanf_funded_service: false, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000010}
+    expect:
+      outcome: pending_verification
+      values:
+        monthly_allotment: 169                 # if it was: net 454, 306 - 137
+        facts_to_verify:                       # two answers on one record
+          - {fact: tanf_funded_service, person: null, fact_id: 00000000-0000-4000-8000-000000000010}
+          - {fact: migrant_or_seasonal_farmworker, person: null, fact_id: 00000000-0000-4000-8000-000000000010}
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv); 218-RICR-20-00-1 sections 1.5.1(A)(7), 1.6.3(A)(1)(b)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Over every limit she is denied at once, because the service could not help
+    dates: *november
+    input:
+      <<: *between_limits
+      income: [{person: ana, type: wages, amount: 3000, frequency: monthly, verification: verified}]
+      circumstances: {farmworker: false, tanf_funded_service: false, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000010}
+    expect:
+      outcome: fail                            # over 185% ($2,461); net 3,000 - 600 - 217 - 769 = 1,414
+      reason_codes: [SNAP-GROSS-OVER, SNAP-NET-OVER]
+      values: {facts_to_verify: []}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 sections 1.5.1(A)(7), 1.15(E), Tables I, II and IV", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Nobody is denied over savings while another source says that they belong to someone else
+    dates: *november
+    input:
+      <<: *alone
+      income: []
+      resources: [{type: savings, value: 9000, owners: [{person: ana, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000011}], verification: verified}]
+      circumstances: {farmworker: false, tanf_funded_service: false}
+    expect:
+      outcome: pending_verification            # over the limit of $3,000 only if they are hers
+      values: {facts_to_verify: [{fact: resource_ownership, person: null, fact_id: 00000000-0000-4000-8000-000000000011}]}
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv), 273.8(d); 218-RICR-20-00-1 sections 1.5.5(J)(5), 1.6.3(A)(1)(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Whether two people are married is settled first when another source contradicts it
+    dates: *november
+    input:
+      <<: *couple
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *ben, living: {arrangement: none}}]
+      relationships: [{kind: spouse, a: ana, b: ben, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000012}]
+      purchase_and_prepare_together: [[ana], [ben]]
+      income: *wages_1000
+    expect:
+      outcome: pending_verification            # only a married couple is one household without sharing meals
+      values:
+        household: [ana, ben]
+        monthly_allotment: 387                 # as reported: 562 - 175
+        facts_to_verify: [{fact: relationship, person: ben, fact_id: 00000000-0000-4000-8000-000000000012}]
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(1)(i), 273.2(f)(4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+    provenance: llm-draft
+
+  - name: So is a birth date, which decides whose medical bills are deducted
+    dates: *november
+    input:
+      applicant: ruth
+      people: [{<<: *ruth, birth_record: {verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000013}}]
+      relationships: []
+      living_together: [[ruth]]
+      purchase_and_prepare_together: [[ruth]]
+      income: [{person: ruth, type: social_security, amount: 1000, frequency: monthly, verification: verified}]
+      expenses: [{type: medical, amount: 235, frequency: monthly, paid_by: ruth, for_person: ruth, verification: verified}]
+      resources: []
+      circumstances: *no_farmwork
+      energy_assistance: {received: false}
+    expect:
+      outcome: pending_verification
+      values:
+        net_income: 583                        # as reported, at 70: 1,000 - 217 - (235 - 35)
+        monthly_allotment: 131                 # 306 - 175
+        facts_to_verify: [{fact: birth_date, person: ruth, fact_id: 00000000-0000-4000-8000-000000000013}]
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv), 273.9(d)(3); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: So is whether a housemate shares the meals
+    dates: *november
+    input:
+      <<: *couple
+      people: [*ana, {<<: *ben, living: {arrangement: none}, eats_with_record: {verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000014}}]
+      relationships: []
+      purchase_and_prepare_together: [[ana], [ben]]
+      income: *wages_1000
+    expect:
+      outcome: pending_verification
+      values:
+        household: [ana]
+        monthly_allotment: 131                 # as reported
+        facts_to_verify: [{fact: eats_together, person: ben, fact_id: 00000000-0000-4000-8000-000000000014}]
+    source: &who_is_in {kind: regulation, reference: "7 CFR 273.1(a), 273.2(f)(1)(x), (4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+    provenance: llm-draft
+
+  - name: So is whether a husband lives there
+    dates: *november
+    input:
+      <<: *couple
+      people: [*ana, {<<: *ben, lives_with_record: {verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000015}}]
+      living_together: [[ana], [ben]]
+      purchase_and_prepare_together: [[ana]]
+      income: *wages_1000
+    expect:
+      outcome: pending_verification
+      values:
+        household: [ana]
+        monthly_allotment: 131                 # as reported
+        facts_to_verify: [{fact: lives_together, person: ben, fact_id: 00000000-0000-4000-8000-000000000015}]
+    source: *who_is_in
+    provenance: llm-draft
+
+  - name: At 62 the disability for which she receives SSI still lifts the time limit
+    dates: *december
+    input:
+      <<: *alone
+      people: [{<<: *ana, birth_date: 1964-05-01, work: *out_of_months}]
+      income: [{person: ana, type: ssi, amount: 600, frequency: monthly, verification: verified}]
+      energy_assistance: {received: false}
+    expect:
+      outcome: pass
+      values:
+        net_income: 383                        # 600 - 217
+        monthly_allotment: 191                 # 306 - 115
+    source: {kind: regulation, reference: "7 U.S.C. 2015(o)(3) as amended by P.L. 119-21 section 10102; 7 CFR 273.24(c)(2)(i)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-G/section-273.24"}
+    provenance: llm-draft
+
+  - name: Out of months, she is not denied while another source has different information about the income that could let her in
+    dates: *december
+    input:
+      <<: *alone
+      people: [{<<: *ana, pregnant: false, work: *out_of_months, benefits: [{benefit: none, verification: verified}]}]
+      income: [{person: ana, type: other, amount: 300, frequency: monthly, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000016}]
+      energy_assistance: {received: false}
+    expect:
+      outcome: pending_verification
+      values:
+        # Unemployment compensation, for example, would except her.
+        facts_to_verify: [{fact: income, person: ana, fact_id: 00000000-0000-4000-8000-000000000016}]
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv), 273.7(b)(1)(v), 273.24(c)(5); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-G/section-273.24"}
+    provenance: llm-draft
+
+  - name: A boarder is asked where they live before anyone turns them down
+    dates: *november
+    input:
+      <<: *alone
+      people: [{<<: *ana, living_arrangement: null, living: {arrangement: boarder, pays_reasonable_board: true}}]
+      income: *wages_1000
+    expect:
+      outcome: unknown
+      values:
+        facts_needed: [{fact: living_arrangement, person: ana, fact_id: null}]
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(3), (b)(7)(vi); 218-RICR-20-00-1 section 1.2.8", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+    provenance: llm-draft
+
+  - name: Nobody is denied while a status still to be verified could make her SSI enough
+    dates: *november
+    input:
+      <<: *couple
+      people:
+        - *ana
+        - <<: *ben
+          status: {status: lawful_permanent_resident, granted_on: 2024-01-15, qualifying_quarters: 0, verification: verified}
+          ssn: refused
+          ssn_record: {verification: verified}
+          conditions: {earlier_statuses: [asylee], verification: unverified, fact_id: 00000000-0000-4000-8000-000000000017}
+      income: [{person: ana, type: ssi, amount: 900, frequency: monthly, verification: verified}]
+      resources: [{type: savings, value: 9000, owners: [{person: ben, verification: verified}], verification: verified}]
+      circumstances: {farmworker: false, tanf_funded_service: false}
+      energy_assistance: {received: false}
+    expect:
+      outcome: pending_verification
+      values:
+        # Without an earlier status he need not receive assistance, and there is no resource limit.
+        facts_to_verify: [{fact: earlier_statuses, person: ben, fact_id: 00000000-0000-4000-8000-000000000017}]
+    source: *without_him
+    provenance: llm-draft
+
+  - name: Over the limits whoever shares the meals, nobody waits to settle that
+    dates: *november
+    input:
+      <<: *couple
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *ben, living: {arrangement: none}, eats_with_record: {verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000018}}]
+      relationships: []
+      purchase_and_prepare_together: [[ana], [ben]]
+      income: [{person: ana, type: wages, amount: 9000, frequency: monthly, verification: verified}]
+    expect:
+      outcome: fail                            # the highest limit for two is $3,337
+      reason_codes: [SNAP-GROSS-OVER, SNAP-NET-OVER]
+      values: {facts_to_verify: []}
+    source: &no_difference {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv), (g)(1); 218-RICR-20-00-1 section 1.15(E), Tables I, II and IV", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Nor does anyone wait to settle an age that changes nothing
+    dates: *november
+    input:
+      <<: *alone
+      people: [{<<: *ana, birth_record: {verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000019}, work: {weekly_hours: 35, verification: verified}}]
+      income: *wages_1000
+      energy_assistance: {received: false}
+    expect:
+      outcome: pass
+      values:
+        monthly_allotment: 131                 # 306 - 175 at every age, without medical or shelter costs
+        facts_to_verify: []
+    source: *no_difference
+    provenance: llm-draft
+
+  - name: Different information about his studies does not take away expedited service
+    dates: *november
+    input:
+      <<: *couple
+      people:
+        - *ana
+        - <<: *ben
+          enrollment: {level: post_secondary, enrollment: full_time, work_study: false, on_the_job_training: false, training_program_placement: false, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000020}
+          work: {unfit: false, verification: verified}
+      income: [{person: ben, type: wages, amount: 1200, frequency: monthly, hours_per_week: 10, verification: verified}]
+      expenses: [{type: rent, amount: 900, frequency: monthly, paid_by: ana}]
+    expect:
+      outcome: pending_verification
+      values:
+        # As reported, his wages don't count, so she has less than her rent. If he is no student
+        # they have 1,200, which is more than 900.
+        expedited: true
+        benefits_due_by: 2026-11-09
+    source: {kind: regulation, reference: "7 CFR 273.2(i)(1)(iii), (3)(i), (4)(i)(B), 273.11(d)(1); 218-RICR-20-00-1 section 1.3.9(A), (B)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft

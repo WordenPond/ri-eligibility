@@ -48,7 +48,7 @@ amounts = st.decimals(min_value=0, max_value=20_000, places=2)
 def _income(**item: Any) -> Criterion:
     about = {
         k: item.pop(k)
-        for k in ("age", "under_parental_control", "in_school_half_time")
+        for k in ("age", "under_parental_control", "in_school_half_time", "school_record")
         if k in item
     }
     given_item = {"person": "ana", "type": "wages", "amount": 100, "frequency": "monthly"}
@@ -217,6 +217,47 @@ def test_what_decides_whether_a_childs_earnings_count_is_asked(
     assert (trace.outcome, _needed(trace)) == (U, needed)
     assert _value(trace, "monthly_income") is None
     assert _to_verify(trace) == [("income", "ana")]  # in case they count
+
+
+@pytest.mark.parametrize(("in_school", "counted"), [(True, 0), (False, 100)])
+def test_whether_a_working_child_is_in_school_is_settled_first_when_it_is_contradicted(
+    in_school: bool, counted: int
+) -> None:
+    """7 CFR 273.2(f)(4)(iv)."""
+
+    def earnings(verification: str, **about: Any) -> Criterion:
+        record = {"verification": verification, "fact_id": FACT}
+        child = {"under_parental_control": True, "in_school_half_time": in_school}
+        given = {"age": 17, "verification": "verified", "school_record": record}
+        return _income(**child | given | about)
+
+    doubtful = earnings("discrepant")
+    assert (doubtful.outcome, _value(doubtful, "monthly_income")) == (W, counted)
+    assert _to_verify(doubtful) == [("in_school_half_time", "ana")]
+    assert facts_to_verify(doubtful)[0].fact_id == FACT
+    for settled in ("verified", "unverified"):  # otherwise the family's word is enough
+        trace = earnings(settled)
+        assert (trace.outcome, _value(trace, "monthly_income")) == (P, counted)
+    for about in ({"age": 18}, {"under_parental_control": False}, {"type": "social_security"}):
+        assert earnings("discrepant", **about).outcome is P
+
+
+@pytest.mark.parametrize(("verification", "outcome"), [("verified", P), ("unverified", W)])
+def test_the_hours_behind_hourly_pay_are_verified_by_their_own_record(
+    verification: str, outcome: Outcome
+) -> None:
+    """They can be with the job while the pay is with the income."""
+    job = {"verification": verification, "fact_id": FACT}
+    pay = {"frequency": "hourly", "hours_per_week": 10, "verification": "verified"}
+    trace = _income(**pay, hours_record=job)
+    assert (trace.outcome, _value(trace, "monthly_income")) == (outcome, 4333)
+    assert [f.to_dict() for f in facts_to_verify(trace)] == (
+        [] if outcome is P else [{"fact": "hours_per_week", "person": "ana", "fact_id": str(FACT)}]
+    )
+    # Without a record of their own they are with the pay. For no pay they do not matter.
+    assert _income(**pay).outcome is P
+    assert _income(**pay | {"amount": "0.50"}, hours_record=job).outcome is outcome
+    assert _income(**pay | {"amount": 0}, hours_record=job).outcome is P
 
 
 @given(st.sampled_from(IncomeType), amounts, amounts, st.sampled_from(Frequency), amounts)
@@ -822,6 +863,27 @@ def test_what_someone_owns_counts_until_it_is_known_whether_ri_works_covers_them
     assert _value(covered, "countable_resources") == 0
 
 
+@pytest.mark.parametrize("covered", [True, False])
+def test_whom_the_ri_works_grant_covers_is_settled_where_it_decides_the_limit(
+    covered: bool,
+) -> None:
+    def owned(value: int) -> Criterion:
+        return _resources(
+            {"value": value, "owners": [{"person": "ruth"}]},
+            roles={"ana": "member", "ruth": "member"},
+            ages={"ana": 36, "ruth": 12},
+            may_receive_assistance=["ruth"],
+            coverage={"ruth": {"covered": covered, "verification": "discrepant", "fact_id": FACT}},
+        )
+
+    over = owned(4000)
+    assert (over.outcome, over.reason_codes()) == (W, [])
+    assert [f.to_dict() for f in facts_to_verify(over)] == [
+        {"fact": "receives_tanf", "person": "ruth", "fact_id": str(FACT)}
+    ]
+    assert owned(3000).outcome is P  # within the limit either way
+
+
 def test_one_burial_lot_for_each_member_is_left_out() -> None:
     lots = [{"type": "burial_space", "value": 2000}] * 3
     trace = _resources(*lots, roles={"ana": "member", "ben": "excluded_full"})
@@ -860,6 +922,65 @@ def test_a_claim_to_own_less_has_to_be_shown_when_it_decides_the_limit(
 def test_a_claim_that_cannot_decide_the_limit_is_not_questioned() -> None:
     trace = _resources({"value": 2900, "owners": [{"person": "ana", "share": "0.5"}]})
     assert (trace.outcome, _value(trace, "countable_resources")) == (P, 2900)
+
+
+@pytest.mark.parametrize("share", ["1", "0.25"])
+def test_whose_something_is_gets_settled_where_it_decides_the_limit(share: str) -> None:
+    """Another source says otherwise: it may be all theirs, or not theirs at all."""
+
+    def owned(value: int, verification: str) -> Criterion:
+        owner = {"person": "ana", "share": share, "verification": verification}
+        return _resources({"value": value, "owners": [owner]})
+
+    assert (owned(6000, "discrepant").outcome, _to_verify(owned(6000, "discrepant"))) == (
+        W,
+        [("resource_ownership", None)],
+    )
+    assert owned(6000, "verified").outcome is P
+    assert owned(2900, "discrepant").outcome is P  # within the limit, whosever it is
+
+
+def test_the_owner_in_doubt_is_the_one_to_settle() -> None:
+    claims = {"ana": "verified", "ben": "unverified", "ruth": "discrepant"}
+    owners = [
+        {"person": p, "share": "0.1", "verification": v, "fact_id": uuid.UUID(int=n)}
+        for n, (p, v) in enumerate(claims.items())
+    ]
+    trace = _resources({"value": 9000, "owners": owners}, roles=dict.fromkeys(claims, "member"))
+    assert (trace.outcome, [f.fact_id for f in facts_to_verify(trace)]) == (W, [uuid.UUID(int=2)])
+
+
+def test_the_share_to_show_is_the_one_that_is_not_verified() -> None:
+    shares = [
+        {"person": "ana", "share": "0.25", "verification": "verified"},
+        {"person": "ben", "share": "0.25", "verification": "unverified", "fact_id": FACT},
+    ]
+    both = {"ana": "member", "ben": "member"}
+    trace = _resources({"value": 5000, "owners": shares}, roles=both)
+    assert [f.fact_id for f in facts_to_verify(trace)] == [FACT]
+
+
+def test_something_reported_as_worth_nothing_is_settled_if_another_source_says_otherwise() -> None:
+    account = {"type": "savings", "value": 0, "verification": "discrepant"}
+
+    def owned(**by: Any) -> Criterion:
+        return _resources(account | {"owners": [{"person": "ana"} | by]})
+
+    # It matters if it is hers, or if nobody has shown that she can't get at it.
+    for theirs in ({"verification": "verified"}, {"can_access": False}):
+        trace = owned(**theirs)
+        assert (trace.outcome, _to_verify(trace)) == (W, [("resource", None)])
+    assert owned(can_access=False, verification="verified").outcome is P
+    # Nor does it matter if nobody says otherwise, or if SNAP never counts it.
+    for other in ({"verification": "unverified"}, {"type": "home"}):
+        assert _resources(account | other).outcome is P
+
+
+def test_a_car_worth_nothing_does_not_use_up_the_exclusion() -> None:
+    wreck = {"type": "vehicle", "value": 0}
+    doubted = wreck | {"verification": "discrepant"}
+    assert _resources(wreck, doubted).outcome is P
+    assert _resources(doubted, doubted).outcome is W  # one adult can keep only one
 
 
 def test_shares_of_people_in_the_household_add_up_and_those_outside_do_not_count() -> None:
@@ -985,6 +1106,30 @@ def test_an_answer_that_contradicts_another_source_has_to_be_verified() -> None:
     trace = _disability(findings=[{"determined_by": "self_reported"}], benefits=[answer])
     assert (trace.outcome, _to_verify(trace)) == (W, [("reported_disabled", "ana")])
     assert facts_to_verify(trace)[0].fact_id == FACT
+
+
+def test_the_trace_names_the_record_of_an_answer_that_is_not_verified() -> None:
+    trace = _disability(benefits=[{"benefit": "none", "fact_id": FACT}])
+    used = [i.fact_id for n in trace.walk() for i in n.inputs if i.name == "reported_disabled"]
+    assert (trace.outcome, used) == (P, [FACT])
+
+
+def test_of_two_answers_the_one_in_doubt_is_settled() -> None:
+    answers = [
+        {"benefit": "none"},
+        {"benefit": "none", "verification": "discrepant", "fact_id": FACT},
+    ]
+    trace = _disability(benefits=answers)
+    assert (trace.outcome, [f.fact_id for f in facts_to_verify(trace)]) == (W, [FACT])
+
+
+def test_a_finding_in_doubt_is_settled_unless_it_is_verified_that_they_have_no_benefit() -> None:
+    finding = {"determined_by": "self_reported", "verification": "discrepant", "fact_id": FACT}
+    for verification, outcome in (("unverified", W), ("verified", P)):
+        none = {"benefit": "none", "verification": verification}
+        trace = _disability(findings=[finding], benefits=[none])
+        assert (trace.outcome, _value(trace, "disabled")) == (outcome, False)
+        assert [f.fact_id for f in facts_to_verify(trace)] == ([FACT] if outcome is W else [])
 
 
 def test_someone_asked_who_has_no_benefit_is_not_disabled() -> None:

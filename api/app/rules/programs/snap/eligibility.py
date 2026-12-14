@@ -13,11 +13,12 @@ Not decided here: State residency, the applicant's identity and the interview. S
 docs/architecture/snap-determination.md.
 """
 
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from enum import StrEnum
+from itertools import product
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -67,6 +68,8 @@ from app.rules.programs.snap.household import (
     snap_household,
 )
 from app.rules.programs.snap.person import (
+    LPR_CONDITION,
+    STUDENT,
     SnapGroup,
     SnapImmigrationFacts,
     SnapStatus,
@@ -87,20 +90,23 @@ from app.rules.programs.snap.reported import (
     ReportedExpense,
     ReportedIncome,
     ReportedResource,
+    RiWorksCoverage,
     SnapDisabilityFacts,
     SnapExpensesFacts,
     SnapIncomeFacts,
     SnapResourceFacts,
+    grant_covers,
     read,
     snap_countable_resources,
     snap_disability,
     snap_expenses,
     snap_monthly_income,
 )
-from app.rules.programs.snap.work import SnapWorkFacts, snap_abawd_time_limit
+from app.rules.programs.snap.work import TIME_LIMIT, SnapWorkFacts, snap_abawd_time_limit
 
 NO_SSN = "SNAP-SSN-REFUSED"
 NOT_VERIFIED = "SNAP-NOT-VERIFIED"
+OTHER_INFORMATION = "Another source has different information"
 
 
 class Disqualification(StrEnum):
@@ -168,7 +174,7 @@ class SnapMemberFacts(BaseModel):
     version=1,
     program=Program.SNAP,
     citation=Citation(
-        source="7 CFR 273.1(b)(7), 273.2(f)(11), (o), 273.6, 273.11(c), (d), (n), "
+        source="7 CFR 273.1(b)(7), 273.2(f)(4)(iv), (11), (o), 273.6, 273.11(c), (d), (n), "
         "273.16(i)(4)(i); 218-RICR-20-00-1 sections 1.2.4(B), 1.2.5, 1.4.12",
         url=RICR_URL,
     ),
@@ -193,7 +199,9 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
     because the regulations leave a student's income out only if nothing else bars them.
 
     A disqualification counts only once it is verified, whether it comes from a match in the
-    records, a warrant or what someone said. Until then it bars nobody.
+    records, a warrant or what someone said. Until then it bars nobody. What else another source
+    contradicts is settled first, even if the person is a student who cannot take part anyway:
+    their income counts if something before that bars them.
 
     Someone without a number can take part once there is proof that they applied for one. With
     good cause for not having applied yet, which has to be shown too, they can take part in the
@@ -244,14 +252,41 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
         (Ineligibility.STUDENT, ctx.apply(snap_student, facts.student)),
     ]
 
-    first = next((kind.value for kind, step in steps if step.outcome is Outcome.FAIL), None)
-    ctx.derive("ineligibility", lambda: first)
+    first = next((kind for kind, step in steps if step.outcome is Outcome.FAIL), None)
+    before = [step for kind, step in steps if kind is not first]
+    in_doubt = _to_settle(before) if first is Ineligibility.STUDENT else []
+    ctx.derive("ineligibility", lambda *_: first.value if first else None, *in_doubt)
     if facts.ssn is SsnAnswer.GOOD_CAUSE:
         more = int(ctx.parameter("snap.ssn_good_cause_months").number())
         applied = ctx.date(RelevantDate.APPLICATION_DATE)
         last = add_months(applied, 1 + more) - timedelta(days=1)
         ctx.derive("takes_part_until", lambda _: last, number)
     return ctx.all_of("Can take part in SNAP", *doubtful, *(step for _, step in steps))
+
+
+def _to_settle(steps: Iterable[Criterion], *, claims: bool = False) -> list[InputUse]:
+    """What another source contradicts in the steps that could still turn out either way. With
+    ``claims``, whatever else has to be verified there as well."""
+
+    def is_open(used: InputUse) -> bool:
+        contradicted = used.verification is VerificationStatus.DISCREPANT
+        return contradicted or (claims and not used.derived_from and used.unverified)
+
+    def rests_on(used: InputUse) -> Iterator[InputUse]:
+        yield used
+        for source in used.derived_from:
+            yield from rests_on(source)
+
+    found = {
+        used.name: used
+        for step in steps
+        if step.outcome in (Outcome.PENDING_VERIFICATION, Outcome.UNKNOWN)
+        for node in step.walk()
+        for reading in node.inputs
+        for used in rests_on(reading)
+        if is_open(used) and not used.missing
+    }
+    return list(found.values())
 
 
 # -- what is on record ------------------------------------------------------------------------
@@ -329,11 +364,8 @@ class ReportedWork(Recorded):
     extension_months: list[date] = Field(default_factory=list)
 
 
-class RiWorksCoverage(Recorded):
-    """Whether the family's RI Works grant covers someone, whoever it is paid to. It still does
-    while it is suspended, being recouped or too small to be paid (RICR 1.5.1(A)(4), (5))."""
-
-    covered: bool
+class ReportedRelationship(SnapRelationship, Recorded):
+    """Who is whose spouse or parent, or has parental control of whom."""
 
 
 class ReportedPerson(BaseModel):
@@ -358,6 +390,13 @@ class ReportedPerson(BaseModel):
     ri_works: RiWorksCoverage | None = None
     findings: list[ReportedDisability] = Field(default_factory=list)
     benefits: list[ReportedBenefit] = Field(default_factory=list)
+    # The records behind the birth date, the place they stay in or else their home address, and
+    # whom they live and eat with. Everything else rests on these.
+    birth_record: Recorded | None = None
+    place_record: Recorded | None = None
+    lives_with_record: Recorded | None = None
+    eats_with_record: Recorded | None = None
+    pregnancy_record: Recorded | None = None
 
     @property
     def disqualified(self) -> list[Disqualification]:
@@ -382,7 +421,7 @@ class SnapEligibilityFacts(BaseModel):
 
     applicant: Ref
     people: list[ReportedPerson] = Field(min_length=1)
-    relationships: list[SnapRelationship]
+    relationships: list[ReportedRelationship]
     living_together: list[list[Ref]]
     purchase_and_prepare_together: list[list[Ref]]
     income: list[ReportedIncome]
@@ -450,25 +489,46 @@ FACILITIES = {
     "institution": Institution.INSTITUTION,
     "exempt_facility": Institution.EXEMPT_FACILITY,
 }
+# What the second person of a relationship is to the first.
+RELATED_AS = {"spouse": "spouse", "parent": "child", "parental_control": "child_in_care"}
 JOBS = frozenset({IncomeType.WAGES, IncomeType.SELF_EMPLOYMENT})
 # Kinds that can be one of the benefits that make someone disabled (RICR 1.4.11(A)(2), (5)-(9)).
 MAY_BE_FOR_DISABILITY = frozenset(
     {IncomeType.SOCIAL_SECURITY, IncomeType.VETERANS_BENEFITS, IncomeType.PENSION}
 )
 EARNINGS = JOBS | {IncomeType.TIPS}
-# The answers on the work record that the time limit wants verified (273.2(f)(1)(xiv)(A),
-# 273.24(c)(2)), by the name the rule reads them under.
+# The answers on the records of school and work, by the names the rules about members use.
+SCHOOL_ANSWERS = (
+    "enrolled_half_time",
+    "full_time",
+    "work_study",
+    "on_the_job_training",
+    "training_program_placement",
+    "adequate_child_care",
+    "in_school_or_training_half_time",
+)
 WORK_ANSWERS = (
     "unfit",
-    "weekly_work_hours",
+    "complying_with_tanf_work",
+    "cares_for_incapacitated",
+    "unemployment_compensation",
+    "treatment_program",
+    "indian",
+    "waived_area",
     "unpaid_work_hours",
     "work_program_hours",
     "workfare",
+    "countable_months_used",
     "worked_80_hours_in_30_days",
+    "lost_regaining_work",
 )
-# Who, though in the household, need not receive assistance for it to be eligible because everyone
-# does (273.2(j)(2)(ix); RICR 1.5.1(J)(1)). Students are not in it at all.
-NOT_A_MEMBER = frozenset({Ineligibility.NONCITIZEN, Ineligibility.WORK_REQUIREMENT})
+# Whose income counts, but who need not receive assistance for the household to be eligible because
+# everyone does (273.2(j)(2)(ix); RICR 1.5.1(J)(1)). So is anyone one of these rules bars as well.
+LEFT_ASIDE = frozenset({Ineligibility.NONCITIZEN, Ineligibility.WORK_REQUIREMENT})
+LEFT_ASIDE_BY = (snap_immigration_status.id, snap_student.id)
+# Reasons for which someone is out, but might not be with another income: earnings and unemployment
+# compensation except them from the time limit, for example, and SSI shows a disability.
+TURN_ON_INCOME = frozenset({LPR_CONDITION, TIME_LIMIT, STUDENT})
 Categorical = Literal["none", "all_assistance", "tanf_service"]
 
 
@@ -513,7 +573,7 @@ class _Case:
             p.id: ctx.derive(
                 f"age[{p.id}]",
                 lambda born: snap_age(born, self.applied, self.elderly_from),
-                ctx.input(f"birth_date[{p.id}]", p.birth_date, SOURCE),
+                read(ctx, f"birth_date[{p.id}]", p.birth_date, p.birth_record or Recorded()),
             )
             for p in facts.people
         }
@@ -523,13 +583,54 @@ class _Case:
         }
         self.members: list[Ref] = []  # who buys and prepares food together, as listed
         self.disabled: dict[Ref, bool | None] = {}  # as reported
+        self.disability: dict[Ref, Criterion] = {}  # how that was worked out
         self.not_shown: dict[Ref, Recorded] = {}  # disabilities left out until verified
+        self.in_doubt: dict[Ref, Recorded] = {}  # what another source contradicts about one
         self.monthly: dict[int, Decimal | None] = {}  # income by its place in the list
         self.ineligible: dict[Ref, str] = {}  # who cannot take part, and why
+        self.out: dict[Ref, Criterion] = {}  # what was checked about them, as reported
         self.reasons: dict[Ref, list[str]] = {}
         self.until: dict[Ref, date] = {}  # who can take part for a limited time only
 
     # -- steps ----------------------------------------------------------------------------
+
+    def doubts(self) -> list[InputUse]:
+        """What another source contradicts about who lives in the home, how they live there and
+        how old they are. All the rest depends on that."""
+        facts = self.facts
+        groups = (group for group in facts.living_together if facts.applicant in group)
+        home = next(groups, [facts.applicant])
+        meals = facts.purchase_and_prepare_together
+        eat_together = {p for group in meals if len(group) > 1 for p in group}
+        said: list[tuple[str, Ref, object, Recorded | None]] = []
+        for p in facts.people:
+            said.append(("lives_together", p.id, p.id in home, p.lives_with_record))
+            if p.id in home:
+                arrangement = p.living.arrangement if p.living else None
+                said += [
+                    ("birth_date", p.id, p.birth_date, p.birth_record),
+                    ("living_arrangement", p.id, self._place(p), p.place_record),
+                    ("arrangement", p.id, arrangement, p.living),
+                    ("eats_together", p.id, p.id in eat_together, p.eats_with_record),
+                ]
+        said += [
+            ("relationship", r.b, RELATED_AS[r.kind], r)
+            for r in facts.relationships
+            if r.a in home and r.b in home
+        ]
+        # Not ``read``: a child can have two relationships, and so two values of the same name.
+        return [
+            InputUse(
+                f"{fact}[{p}]",
+                value,
+                str(record.source),
+                record.verification,
+                verify=True,
+                fact_id=record.fact_id,
+            )
+            for fact, p, value, record in said  # without a value it is asked anyway
+            if value is not None and record is not None and record.contradicted
+        ]
 
     def known_ages(self, people: Iterable[Ref]) -> Criterion:
         ages = [self.age_on_record[p] for p in people]
@@ -546,24 +647,17 @@ class _Case:
                 self.monthly[n] = found.value
         return steps
 
-    def disabilities(self) -> dict[Ref, Criterion]:
+    def disabilities(self) -> None:
         """Whether each member is disabled, where something on record says they could be and it
         could matter."""
         adult = self.ctx.parameter("snap.disability_income_from_age").number()
-        steps = {}
         for p in self.members:
             person = self.people[p]
             ssi = next(iter(self._received(p, {IncomeType.SSI})), None)
-            # From 60 on only a permanent resident's status can turn on it.
-            settled = self.ages[p] >= self.elderly_from
-            resident = person.status is not None and (
-                person.status.status is ImmigrationStatus.LAWFUL_PERMANENT_RESIDENT
-            )
-            paid = self._received(p, MAY_BE_FOR_DISABILITY)
-            paid = paid if adult <= self.ages[p] < self.elderly_from else []
+            paid = self._received(p, MAY_BE_FOR_DISABILITY) if self.ages[p] >= adult else []
             self.disabled[p] = False
             on_record = ssi or paid or person.findings or person.benefits
-            if (settled and not resident) or not on_record:
+            if not on_record or self._elderly_is_enough(p):
                 continue
             step = self.ctx.apply(
                 snap_disability,
@@ -578,20 +672,33 @@ class _Case:
             answer = step.find("disabled")
             assert answer is not None  # noqa: S101 (always established)
             self.disabled[p] = answer.value
+            (shown_by,) = answer.derived_from
+            record = Recorded(
+                fact_id=shown_by.fact_id,
+                source=EvidenceSource(shown_by.source),
+                verification=shown_by.verification or VerificationStatus.UNVERIFIED,
+            )
+            if record.contradicted:
+                self.in_doubt[p] = record
             if self.verified_only and step.outcome is Outcome.PENDING_VERIFICATION:
-                step = self._until_shown(p, step, answer)
-            steps[p] = step
-        return steps
+                step = self._until_shown(p, step, record)
+            self.disability[p] = step
 
-    def _until_shown(self, person: Ref, claimed: Criterion, answer: InputUse) -> Criterion:
+    def _elderly_is_enough(self, person: Ref) -> bool:
+        """Whether it makes no difference that someone is disabled, because they are elderly. It
+        can let them take part all the same: the time limit goes on until they are 65, and a
+        permanent resident can qualify through it."""
+        if self.ages[person] < self.elderly_from:
+            return False
+        status, about = self.people[person].status, self._member(person)
+        steps = [self.ctx.apply(snap_abawd_time_limit, about.work)]
+        if status and status.status is ImmigrationStatus.LAWFUL_PERMANENT_RESIDENT:
+            steps.append(self.ctx.apply(snap_immigration_status, about.immigration))
+        return all(step.outcome is Outcome.PASS for step in steps)
+
+    def _until_shown(self, person: Ref, claimed: Criterion, claim: Recorded) -> Criterion:
         """Go on without a disability that still has to be verified. Another benefit could show
         it, so with ``ask_first`` they are asked which ones they receive, if nobody has."""
-        (shown_by,) = answer.derived_from
-        claim = Recorded(
-            fact_id=shown_by.fact_id,
-            source=EvidenceSource(shown_by.source),
-            verification=shown_by.verification or VerificationStatus.UNVERIFIED,
-        )
         step = self.ctx.until_verified("Not disabled until it is verified", claimed)
         # SSI is an income too, and that has to be verified before anything is decided.
         asked = self.people[person].benefits or self.receives(person, IncomeType.SSI)
@@ -611,7 +718,7 @@ class _Case:
         steps = []
         for p in self.members:
             about = self._member(p)
-            check = self.ctx.apply(snap_member, about)
+            reported = check = self.ctx.apply(snap_member, about)
             why, last = check.find("ineligibility"), check.find("takes_part_until")
             if last is not None:
                 self.until[p] = last.value
@@ -620,6 +727,7 @@ class _Case:
             if check.outcome is Outcome.FAIL:
                 assert why is not None  # noqa: S101 (always derived)
                 self.ineligible[p], self.reasons[p] = why.value, check.reason_codes()
+                self.out[p] = reported
                 settled = self.ctx.derive(f"does_not_take_part[{p}]", lambda why: why, why)
                 check = self.ctx.any_of(
                     "Does not take part, which does not stop the others",
@@ -629,15 +737,29 @@ class _Case:
             steps.append(check)
         return steps
 
+    def incomes_that_could_let_in(self) -> list[int]:
+        """The incomes another source contradicts of those who might not be out with another one:
+        of another kind, say. By their place in the list."""
+        return [
+            n
+            for n, item in enumerate(self.facts.income)
+            if item.contradicted and TURN_ON_INCOME.issuperset(self.reasons.get(item.person, [""]))
+        ]
+
     def _without_claims(
         self, person: Ref, about: SnapMemberFacts, reported: Criterion
     ) -> tuple[Criterion, InputUse | None]:
         """Whether someone can take part without what still has to be verified about them, and
         why not. They cannot until it is verified, unless an answer nobody has given yet could
-        let them take part without it. Then that is asked first."""
+        let them take part without it. Then that is asked first.
+
+        Whether they are a student who cannot take part is not left open: none of a student's
+        income counts, so it has to be settled."""
         claims = self.ctx.until_verified("What they reported", reported)
         shown = self.ctx.apply_verified_only(snap_member, about)
         why = shown.find("ineligibility")
+        if why is not None and why.value == Ineligibility.STUDENT.value:
+            return reported, why
         if shown.outcome is not Outcome.FAIL or why is None:
             return self.ctx.all_of("Without what is not verified", claims, shown), why
         verified = self.ctx.derive(f"verified[{person}]", lambda _: False, why)
@@ -661,13 +783,17 @@ class _Case:
             purchase_and_prepare_together=self.facts.purchase_and_prepare_together,
         )
 
+    def _place(self, p: ReportedPerson) -> Institution | None:
+        """What kind of place they live in, as far as living in an institution goes."""
+        if p.living is not None and p.living.place is not None:
+            return FACILITIES[p.living.place]
+        where = p.stay or p.living_arrangement
+        if where is None and p.id != self.facts.applicant:
+            return Institution.NONE  # nothing says they live anywhere but with the applicant
+        return PLACES.get(where) if where else None
+
     def _person(self, p: ReportedPerson, decided: bool) -> SnapPerson:
-        living, where = p.living, p.stay or p.living_arrangement
-        place = PLACES.get(where) if where else None
-        if living is not None and living.place is not None:
-            place = FACILITIES[living.place]
-        elif where is None and p.id != self.facts.applicant:
-            place = Institution.NONE  # nothing says they live anywhere but with the applicant
+        living, place = p.living, self._place(p)
         why = self.ineligible.get(p.id)
         return SnapPerson(
             id=p.id,
@@ -712,6 +838,7 @@ class _Case:
             age=self.ages[item.person],
             under_parental_control=bool(self._guardians(item.person)),
             in_school_half_time=None if school is None else school.in_school("secondary"),
+            school_record=school,
         )
 
     def _received(self, person: Ref, types: Collection[IncomeType]) -> list[ReportedIncome]:
@@ -731,17 +858,79 @@ class _Case:
             if i.person == person and i.type is not IncomeType.TANF
         )
 
+    def _income_in_doubt(self, person: Ref, types: Collection[IncomeType]) -> Recorded | None:
+        """One of their incomes of these kinds that another source contradicts."""
+        return next((i for i in self._received(person, types) if i.contradicted), None)
+
     def in_grant(self, person: Ref) -> bool | None:
         """Whether an RI Works grant covers them, or None when nobody has said. The grant is on
-        record for the person it is paid to, which does not say whom it is for."""
-        answer = self.people[person].ri_works
-        if answer is not None:
+        record for the person it is paid to, and does not say whom it is for. That person need
+        not share their meals or, as far as anyone knows, their home. One that is not paid out,
+        because it is suspended or too small, is on record for those it covers. If another source
+        contradicts that someone has none, the others may be covered too."""
+        answers = {p: about.ri_works for p, about in self.people.items()}
+        if (answer := answers[person]) is not None:
             return answer.covered
-        return None if any(self.receives(m, IncomeType.TANF) for m in self.members) else False
+        granted = any(
+            self.receives(p, IncomeType.TANF) or (a is not None and (a.covered or a.contradicted))
+            for p, a in answers.items()
+        )
+        return None if granted else False
 
     def assisted(self, person: Ref) -> bool | None:
-        """Whether they receive SSI or RI Works, or None when nobody has said."""
-        return self.receives(person, IncomeType.SSI) or self.in_grant(person)
+        """Whether they receive SSI or RI Works, or None when nobody has said or another source
+        contradicts what was said about the grant."""
+        if self.receives(person, IncomeType.SSI):
+            return True
+        answer = self.people[person].ri_works
+        return None if answer and answer.contradicted else self.in_grant(person)
+
+    def _left_aside(self, person: Ref) -> tuple[bool, list[InputUse]]:
+        """Whether someone is out for a reason, even a second one, for which they need not receive
+        assistance (``LEFT_ASIDE``). If not, what could still show it: answers that nobody has
+        given or that still have to be verified, and a disqualification."""
+        if person not in self.out:
+            return False, []
+        check = self.out[person]
+        by_rule = [step for step in check.walk() if step.rule and step.rule.id in LEFT_ASIDE_BY]
+        if self.ineligible[person] in LEFT_ASIDE or any(s.outcome is Outcome.FAIL for s in by_rule):
+            return True, []
+        unsaid = dict.fromkeys(fact.fact for step in by_rule for fact in facts_needed(step))
+        open_facts = [InputUse(f"{fact}[{person}]", None, SOURCE) for fact in unsaid]
+        open_facts += _to_settle(by_rule, claims=True)
+        found = check.find("disqualifications")
+        assert found is not None  # noqa: S101 (always read)
+        contradicted = found.verification is VerificationStatus.DISCREPANT
+        if found.missing or (
+            found.unverified and (contradicted or Ineligibility.WORK_REQUIREMENT in found.value)
+        ):
+            open_facts.append(found)
+        return False, open_facts
+
+    def no_obstacle(self, person: Ref) -> bool | None:
+        """Whether the household can be eligible because everyone in it receives assistance, as
+        far as they go. None while that is open."""
+        receives = self.assisted(person)
+        left_aside, open_facts = self._left_aside(person)
+        if receives or left_aside:
+            return True
+        return None if receives is None or open_facts else False
+
+    def open_obstacle(self, person: Ref) -> Criterion:
+        """What would show it, while it is open."""
+        ctx, ways = self.ctx, []
+        if self.assisted(person) is None:
+            covered = grant_covers(ctx, person, self.people[person].ri_works)
+            ways.append(ctx.is_true(covered, label=f"{person}: the RI Works grant covers them"))
+        _, open_facts = self._left_aside(person)
+        if open_facts:
+            left_aside = ctx.derive(f"left_aside[{person}]", lambda *_: False, *open_facts)
+            label = f"{person}: out over their status, as a student or over a work requirement"
+            way = ctx.is_true(left_aside, label=label)
+            if any(used.name.startswith("disabled") for used in open_facts):
+                way = ctx.all_of(label, self.disability[person], way)  # what is open about that
+            ways.append(way)
+        return ways[0] if len(ways) == 1 else ctx.any_of(f"{person}: either is enough", *ways)
 
     def is_disabled(self, person: Ref) -> bool:
         """For the budget: as reported, unless it is left out until it is verified."""
@@ -755,8 +944,8 @@ class _Case:
             return work.weekly_hours, work
         jobs = self._received(person, JOBS)
         records = [job.hours_record or job for job in jobs]
-        # One that still has to be verified, if there is any.
-        shown_by = min(records, key=lambda record: record.accepted, default=None)
+        # One that has to be settled or else verified, if there is any.
+        shown_by = min(records, key=lambda r: (not r.contradicted, r.accepted), default=None)
         return _total([job.hours_per_week for job in jobs]), shown_by
 
     def _weekly_earnings(self, person: Ref) -> Decimal | None:
@@ -779,11 +968,19 @@ class _Case:
         month = self.ctx.date(RelevantDate.BENEFIT_MONTH)
         hours, hours_shown_by = self._weekly_hours(person)
         earnings = self._weekly_earnings(person)
-        # A disability is verified in a step of its own, unless it is left out until then.
-        evidence = dict.fromkeys(WORK_ANSWERS, p.work) | {
+        unemployment = next(iter(self._received(person, {IncomeType.UNEMPLOYMENT})), None)
+        # Whatever another source contradicts is settled first (273.2(f)(4)(iv)).
+        records: dict[str, Recorded | None] = {
+            **dict.fromkeys(SCHOOL_ANSWERS, school),
+            **dict.fromkeys(WORK_ANSWERS, p.work),
             "weekly_work_hours": hours_shown_by,
-            "disabled": self.not_shown.get(person),
+            "weekly_earnings": self._income_in_doubt(person, EARNINGS),
+            "unemployment_compensation": unemployment or p.work,
+            "pregnant": p.pregnancy_record,
+            "receives_tanf": p.ri_works,
+            "disabled": self._disability_record(person),
         }
+        evidence = {name: record for name, record in records.items() if record}
         children = [c for c in self.members if person in self._guardians(c)]
         ages = [self.ages[c] for c in children]
         young = self.ctx.parameter("snap.student.limits").number("dependent_without_care_under")
@@ -811,6 +1008,7 @@ class _Case:
                 single_parent=any(
                     self.ages[c] < young and self._single_parent(person, c) for c in children
                 ),
+                evidence=evidence,
             ),
             work=SnapWorkFacts(
                 person=person,
@@ -841,7 +1039,7 @@ class _Case:
                 extension_months=work.extension_months,
                 # Benefits for the month of application start on the day of application.
                 full_month=self.applied <= month,
-                evidence={name: record for name, record in evidence.items() if record},
+                evidence=evidence,
             ),
             evidence={
                 name: record
@@ -852,6 +1050,11 @@ class _Case:
                 if record
             },
         )
+
+    def _disability_record(self, person: Ref) -> Recorded | None:
+        """The record behind whether they are disabled, if the rules about members have to know
+        it. Otherwise a disability is verified in a step of its own."""
+        return self.not_shown.get(person) or self.in_doubt.get(person)
 
     def _immigration(self, p: ReportedPerson) -> SnapImmigrationFacts:
         """Their status, and what a permanent resident answered about the conditions. What is on
@@ -869,7 +1072,7 @@ class _Case:
         held = [STATUSES[s] for s in earlier if s in STATUSES]
         military, since = recorded.military_connection, recorded.granted_on
         evidence: dict[str, Recorded] = {}
-        if claim := self.not_shown.get(p.id):
+        if claim := self._disability_record(p.id):
             evidence["disabled"] = claim
         if asked:
             if not any(self._exempts(s) for s in before):
@@ -961,31 +1164,45 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
     not count, and a person who could take part only once something is verified is left out,
     with their income counted like that of others who cannot. Income and resources are not
     left out: they have to be verified first.
+
+    What another source contradicts about the people in the home is settled before anything is
+    decided: whether they live there, how they are related, how old they are, and whether they
+    buy and prepare food with the others. Until then the rest goes by what was reported.
     """
     title = "SNAP household, income and benefit"
     facts, verified_only = given.on_record, given.verified_only
     case = _Case(ctx, given)
 
+    # What another source contradicts about the people in the home is settled before anything is
+    # decided: the rest, worked out from what they reported, could turn out otherwise.
+    doubts = case.doubts()
+    first = [ctx.establish(OTHER_INFORMATION, *doubts)] if doubts else []
+
     # Who buys and prepares food together, whether or not each of them can take part.
     household = ctx.apply(snap_household, case.household())
     if household.outcome is Outcome.FAIL:
-        return _concluded(ctx, ctx.all_of(title, household), case)
+        return _concluded(ctx, ctx.resting_on(title, first, *first, household), case)
     together = household.find("snap_household_members")
     case.members = [p for p in case.people if together and p in together.value]
     ages = case.known_ages(case.members or case.people)
     if together is None or ages.outcome is Outcome.UNKNOWN:
         # What holds for each person depends on who is in the household and how old they are (a
         # young child can except an adult from the time limit), so these are settled first.
-        return _concluded(ctx, ctx.all_of(title, household, ages), case)
+        return _concluded(ctx, ctx.all_of(title, *first, household, ages), case)
     members = case.members
 
     # What each of them receives, whether they are disabled, and who can take part.
-    incomes, disabilities = case.incomes(), case.disabilities()
-    basis = [household, ages, *case.taking_part()]
+    incomes = case.incomes()
+    case.disabilities()
+    basis = [*first, household, ages, *case.taking_part()]
+    open_incomes = case.incomes_that_could_let_in()
+    in_doubt = [incomes[n] for n in open_incomes]
     budgeted = case.household(decided=True)
     standing = ctx.apply(snap_household, budgeted)
     if standing.outcome is Outcome.FAIL:  # nobody can take part
-        return _concluded(ctx, ctx.all_of(title, *basis, standing), case, standing)
+        unsettled = [*first, *in_doubt]
+        result = ctx.resting_on(title, unsettled, *basis, *in_doubt, standing)
+        return _concluded(ctx, result, case, standing)
     found_roles = standing.find("member_roles")
     assert found_roles is not None  # noqa: S101 (set once the household stands)
     roles: dict[Ref, str] = found_roles.value
@@ -994,15 +1211,19 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
     special = [p for p in counted if case.ages[p] >= case.elderly_from or case.is_disabled(p)]
     # A disability counts for those who take part, or whose deductions go on without them.
     whole = [p for p in counted if roles[p] in ("member", "excluded_full")]
-    basis += [step for p, step in disabilities.items() if p in whole]
+    basis += [step for p, step in case.disability.items() if p in whole]
     beside = [
         ctx.alongside(f"{p}: disability, which changes nothing while they do not take part", step)
-        for p, step in disabilities.items()
+        for p, step in case.disability.items()
         if p not in whole
     ]
 
     # What counts of the income, bills and resources of everyone in the household.
-    basis += [step for n, step in incomes.items() if facts.income[n].person in counted]
+    basis += [
+        step
+        for n, step in incomes.items()
+        if facts.income[n].person in counted or n in open_incomes
+    ]
     items = [
         SnapIncomeItem(
             person=item.person,
@@ -1053,6 +1274,7 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
             ages={p: case.ages[p] for p in counted},
             receives_assistance=[p for p in counted if case.assisted(p)],
             may_receive_assistance=[p for p in counted if case.assisted(p) is None],
+            coverage={p: answer for p in counted if (answer := case.people[p].ri_works)},
             elderly_or_disabled=any(p in special for p in takes_part),
         ),
     )
@@ -1064,16 +1286,17 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
     # Categorical eligibility (273.2(j)(2); RICR 1.5.1(A), (G)). A disqualified member rules it
     # out for everyone, but over a work requirement only the head of household does ((vii)).
     service = facts.circumstances.tanf_funded_service
+    service_open = service is None or facts.circumstances.contradicted
     barred = any(
         kind is not Disqualification.WORK_REQUIREMENT or p == facts.applicant
         for p in members
         for kind in case.people[p].disqualified
     )
-    known: Categorical = "tanf_service" if service else "none"
-    assisted = {p: case.assisted(p) for p in counted if case.ineligible.get(p) not in NOT_A_MEMBER}
+    known: Categorical = "tanf_service" if service and not service_open else "none"
+    obstacles = {p: free for p in counted if not (free := case.no_obstacle(p))}
     if barred:
         known = "none"
-    elif all(assisted.values()):
+    elif not obstacles:
         known = "all_assistance"
 
     def budget(categorical: Categorical, owned: Decimal | None) -> SnapFinancialFacts:
@@ -1095,19 +1318,12 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
         if barred or known == "all_assistance" or normal.outcome is Outcome.PASS:
             return normal
         ways = [normal]
-        if False not in assisted.values():  # nobody has said whom the RI Works grant covers
-            asked = [
-                ctx.is_true(
-                    ctx.input(f"receives_tanf[{p}]", None, SOURCE),
-                    label=f"{p}: the RI Works grant covers them",
-                )
-                for p, receives in assisted.items()
-                if receives is None
-            ]
+        if False not in obstacles.values():
+            asked = [case.open_obstacle(p) for p in obstacles]
             through_grant = allotment("all_assistance", owned)
             ways.append(ctx.all_of("Everyone receives SSI or RI Works", *asked, through_grant))
-        if service is None:
-            authorized = read(ctx, "tanf_funded_service", None, facts.circumstances)
+        if service_open:
+            authorized = read(ctx, "tanf_funded_service", service, facts.circumstances)
             through_service = allotment("tanf_service", owned)
             ways.append(
                 ctx.all_of(
@@ -1311,13 +1527,123 @@ def _makes_no_difference(
     return denied or _same_benefit(found.concluded, verified.concluded)
 
 
+# Every age that makes a difference to a rule. Over 65 only that of someone who was 65 in 1996
+# does (8 U.S.C. 1612(a)(2)(I)).
+AGES = (*range(67), 100)
+
+
+def _ways_to_turn_out(
+    ctx: RuleContext, facts: SnapEligibilityFacts, doubt: str
+) -> Iterator[SnapEligibilityFacts]:
+    """The application once one of the facts of ``_Case.doubts`` is settled: first as it was
+    reported, then in every other way it could turn out."""
+    fact, _, id = doubt.rstrip("]").partition("[")
+    settled = {"verification": VerificationStatus.VERIFIED}
+    applied = ctx.date(RelevantDate.APPLICATION_DATE)
+    who = next(p for p in facts.people if p.id == id)
+
+    def about(**said: object) -> SnapEligibilityFacts:
+        people = [p.model_copy(update=said) if p is who else p for p in facts.people]
+        return facts.model_copy(update={"people": people})
+
+    def elsewhere(groups: list[list[Ref]]) -> list[list[Ref]]:
+        return [[p for p in group if p != id] for group in groups]
+
+    def joins(groups: list[list[Ref]], group: int) -> list[list[Ref]]:
+        return [[*g, id] if n == group else g for n, g in enumerate(elsewhere(groups))]
+
+    if fact == "birth_date":
+        yield about(birth_record=None)
+        # The rules read ages on the first and last day of the month as well.
+        month = applied.replace(day=1)
+        days = {month, applied, add_months(month, 1) - timedelta(days=1)}
+        for age, day in product(AGES, sorted(days)):
+            born = add_months(day, -12 * age) + timedelta(days=day.day - 1)
+            if born <= applied:
+                yield about(birth_record=None, birth_date=born)
+    elif fact == "living_arrangement":
+        yield about(place_record=None)
+        for where in PLACES:
+            yield about(place_record=None, stay=None, living_arrangement=where)
+        living = who.living or ReportedLiving(arrangement=Arrangement.NONE)
+        if living.place is None:
+            there = living.model_copy(update={"place": "exempt_facility"})
+            yield about(place_record=None, living=there)
+    elif fact == "arrangement":
+        living = who.living or ReportedLiving(arrangement=Arrangement.NONE)
+        yield about(living=living.model_copy(update=settled))
+        for arrangement, board, joined, place in product(
+            Arrangement, (True, False), (True, False), (None, *FACILITIES)
+        ):
+            said = {"arrangement": arrangement, "pays_reasonable_board": board}
+            said |= {"joins_household": joined, "place": place}
+            yield about(living=living.model_copy(update=settled | said))
+    elif fact == "lives_together":
+        given = about(lives_with_record=None)
+        yield given
+        homes, meals = facts.living_together, facts.purchase_and_prepare_together
+        theirs = next((n for n, g in enumerate(homes) if facts.applicant in g), None)
+        if theirs is None or id in homes[theirs]:
+            yield given.model_copy(update={"living_together": elsewhere(homes)})
+        else:
+            moved = {"living_together": joins(homes, theirs)}
+            for group in range(-1, len(meals)):
+                eats = {"purchase_and_prepare_together": joins(meals, group)}
+                yield given.model_copy(update=moved | eats)
+    elif fact == "eats_together":
+        given = about(eats_with_record=None)
+        yield given
+        meals = facts.purchase_and_prepare_together
+        for group in range(-1, len(meals)):
+            yield given.model_copy(update={"purchase_and_prepare_together": joins(meals, group)})
+    else:
+        home = next(group for group in facts.living_together if facts.applicant in group)
+        at_home = (r for r in facts.relationships if r.b == id and r.a in home)
+        related = next(r for r in at_home if r.contradicted)
+        others = [r for r in facts.relationships if r is not related]
+        a, b = related.a, related.b
+        kinds = product(RELATED_AS, ((a, b), (b, a)))
+        ties = [ReportedRelationship(kind=kind, a=x, b=y) for kind, (x, y) in kinds]
+        for tie in ([related.model_copy(update=settled)], [], *([t] for t in ties)):
+            yield facts.model_copy(update={"relationships": [*others, *tie]})
+
+
+def _whatever_turns_out(
+    ctx: RuleContext, facts: SnapEligibilityFacts, found: _Decision
+) -> _Decision | None:
+    """The decision about a household, if it only waits because another source has different
+    information about who lives in the home, how old they are or how they are related, and it is
+    the same however that turns out. Otherwise, or with more than one such fact, None."""
+    steps = (c for c in found.reported.walk() if c.label == OTHER_INFORMATION)
+    doubts = next((step.inputs for step in steps), ())
+    if len(doubts) != 1:
+        return None
+    decision: _Decision | None = None
+    for way in _ways_to_turn_out(ctx, facts, doubts[0].name):
+        other = _decide(ctx, way)
+        if other.result.outcome not in (Outcome.PASS, Outcome.FAIL):
+            return None
+        if decision is None:
+            decision = other
+        elif other.result.outcome is not decision.result.outcome or (
+            other.result.outcome is Outcome.PASS
+            and not _same_benefit(decision.concluded, other.concluded)
+        ):
+            return None
+    assert decision is not None  # noqa: S101 (there is always the way it was reported)
+    label = "Different information, which makes no difference"
+    decision.beside.append(ctx.alongside(label, ctx.establish(OTHER_INFORMATION, *doubts)))
+    return decision
+
+
 @rule(
     id="snap.eligibility",
     version=1,
     program=Program.SNAP,
     citation=Citation(
-        source="7 CFR 273.2(f)(1)(ii), (2)(ii), (3)(ii), (11), (h), (i), (o)(4), 273.11(n)(5); "
-        "218-RICR-20-00-1 sections 1.3.8, 1.3.9, 1.4.2(D)(6), 1.5.7(C), 1.6.7",
+        source="7 CFR 273.2(f)(1)(ii), (2)(ii), (3)(ii), (4)(iv), (11), (h), (i), (o)(4), "
+        "273.11(n)(5); 218-RICR-20-00-1 sections 1.3.8, 1.3.9, 1.4.2(D)(6), 1.5.7(C), "
+        "1.6.3(A)(1)(b), 1.6.7",
         url=RICR_URL,
     ),
     effective=IN_FORCE,
@@ -1343,10 +1669,15 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
     it was not there, and only the decision waits for it, if it makes a difference. When it cannot
     be verified in time, the household is decided without it.
 
+    If another source has different information about one fact of the home, such as someone's age
+    or whether they share the meals, the household is decided with every way that could turn out.
+    It only waits if they differ.
+
     Whether the household is entitled to expedited service is worked out from what it reported,
-    and never holds up the decision.
+    even if another source has different information, and never holds up the decision.
     """
     found = _decide(ctx, facts)
+    found = _whatever_turns_out(ctx, facts, found) or found
     steps, beside, waiting = [found.result], found.beside, found.to_verify
     if open_ones := _disqualifications_to_verify(found.reported):
         on_record = ctx.establish("Disqualifications on record", *open_ones)
@@ -1359,22 +1690,25 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
         elif facts.leave_out_unverified:  # its time is up (273.2(o)(4), 273.11(n)(5))
             label = "Decided without a disqualification that is not verified"
             steps.append(ctx.until_verified(label, on_record))
-            waiting = waiting + to_verify
+            waiting = waiting + [f for f in to_verify if f not in waiting]
         else:
             steps.append(on_record)
-            waiting = waiting + to_verify
+            waiting = waiting + [f for f in to_verify if f not in waiting]
             if found.result.outcome is Outcome.PASS:
                 amount = found.concluded["monthly_allotment"]
                 found.concluded["monthly_allotment_without_unverified"] = amount
+    screening = _screening(found.reported)
+    if not _entitled(screening) and (said := _as_said(facts)) != facts:
+        # Nor may different information from another source slow it down (273.2(i)(4)(i)(B)).
+        as_said = _screening(ctx.apply(snap_assessment, SnapAssessmentFacts(on_record=said)))
+        if as_said is not None and _entitled(as_said):
+            screening = as_said
+            beside.append(ctx.alongside("Expedited service, by what was reported", as_said))
     result = ctx.all_of("SNAP eligibility", *steps, *beside)
 
     for name, value in found.concluded.items():
         ctx.derive(name, lambda value=value: value)
     needed = facts_needed(found.result)
-    screening = next(
-        (c for c in found.reported.walk() if c.rule and c.rule.id == snap_expedited_service.id),
-        None,
-    )
     if screening is not None and result.outcome is not Outcome.FAIL:
         needed += [f for f in facts_needed(screening) if f not in needed]
         for name in ("expedited", "benefits_due_by"):
@@ -1384,6 +1718,31 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
     ctx.derive("facts_needed", lambda: [f.to_dict() for f in needed])
     ctx.derive("facts_to_verify", lambda: [f.to_dict() for f in waiting])
     return result
+
+
+def _screening(assessment: Criterion) -> Criterion | None:
+    """The step that screens for expedited service, if it got that far."""
+    steps = (c for c in assessment.walk() if c.rule and c.rule.id == snap_expedited_service.id)
+    return next(steps, None)
+
+
+def _entitled(screening: Criterion | None) -> bool:
+    """Whether the household is entitled to expedited service, as far as is known."""
+    found = screening.find("expedited") if screening else None
+    return bool(found and found.value)
+
+
+def _as_said(facts: SnapEligibilityFacts) -> SnapEligibilityFacts:
+    """The application as it was reported, whatever another source says."""
+
+    def plain(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {name: plain(part) for name, part in value.items()}
+        if isinstance(value, list):
+            return [plain(part) for part in value]
+        return VerificationStatus.UNVERIFIED if value is VerificationStatus.DISCREPANT else value
+
+    return SnapEligibilityFacts.model_validate(plain(facts.model_dump()))
 
 
 def _same_benefit(a: dict[str, Any], b: dict[str, Any]) -> bool:
