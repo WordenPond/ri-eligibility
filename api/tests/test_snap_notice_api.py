@@ -36,6 +36,7 @@ from tests.test_snap_determinations import (
     Body,
     Family,
     Mint,
+    _bill,
     family,
     registered,
     reviewed,
@@ -469,3 +470,18 @@ def test_whom_to_call_is_as_it_is_set_up_now(
         ("Another Legal Aid (fictional)", "401-555-0199"),
     ]
     assert after == {k: v for k, v in before.items() if k != "contacts"}
+
+
+def test_a_bill_that_makes_no_difference_is_named(family: Family) -> None:
+    """Shelter costs are over the cap without it, so nobody has to wait for proof (#144)."""
+    bills = [*family.body()["expenses"], _bill("property_tax", "50.00")]
+    family.file(expenses=bills)
+    family.complete("wages", "savings", "rent", "dependent_care", "heating_cooling")
+    shown = family.determine()
+    assert (shown["outcome"], shown["facts_to_verify"]) == ("pass", [])
+    assert Decimal(shown["values"]["monthly_allotment"]) == 668
+    assert family.needed(shown, "facts_without_effect") == {("expense", "ana")}
+    assert "facts_without_effect" not in shown["values"]
+    first, _ = _section(_notice(family, shown), "proof")
+    (named,) = first["items"]
+    assert named.endswith("($50)")
