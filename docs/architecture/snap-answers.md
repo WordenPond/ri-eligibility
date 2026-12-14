@@ -368,7 +368,7 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 | `birth_date` | `birth-date` | Yes | Yes |
 | `homeless` | `home`, for the applicant | Yes | Yes |
 | `living_arrangement` | `home` or `living-situation`. A contradicted home: `home`. A contradicted stay: none, so `answer_with` is empty and `verify` or `rule-out` settles it | Yes | Yes |
-| `arrangement`, `pays_reasonable_board` | `living-situation` | Yes | Yes |
+| `arrangement`, `pays_reasonable_board`, `joins_household` | `living-situation` | Yes | Yes |
 | `lives_together` | `lives-together` | Yes | Yes |
 | `eats_together` | `eats-together` | Yes | Yes |
 | `relationship` | `relationships` | Yes | Yes |
@@ -404,15 +404,13 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 
   | Value | Shown as an answer if |
   |---|---|
-  | `living-situation`: `joins_household: false` | it was sent. The record then names it, whether or not it is verified |
-  | `work-status`: `extension_months: []` | the same, or `lost_regaining_work` is `true`. Then the months have to be answered too |
+  | `work-status`: `extension_months: []` | it was sent. The record then names it, whether or not it is verified. Or `lost_regaining_work` is `true`. Then the months have to be answered too |
   | `resources`: `owed: "0"`, and an owner's `can_access: true` | the record is verified, or they are in `proved`. **Sent without proof they can't be told apart,** so they stay `null` until they are confirmed |
   | `immigration-status`: `military_connection: false` | never. It can't be sent there, only in `immigration-history` |
 
-  `joins_household`, `extension_months` and `owed` can't be sent as `null`. Leave them out instead.
-- **A decision doesn't ask whether the household wants to include a foster child or boarder** (#160). It
-  takes a question nobody asked for a "no", and can deny the household without it. So always ask it
-  when `arrangement` is `foster` or `boarder`, and send `joins_household`.
+  `extension_months` and `owed` can't be sent as `null`. Leave them out instead.
+- **`joins_household: false` on a record from before version 2** of the living situation is shown as
+  `null`, because it was also stored when nobody had asked (#160).
 - **A record has one source.** A verified record names the proof that was recorded last, also for a
   second match that is added to the disqualifications. The history has the others.
 - **Changing a later change.** `GET /records` gives only what counts for this application. So what

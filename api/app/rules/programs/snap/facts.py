@@ -17,6 +17,7 @@ FACTS: dict[str, str] = {
     "eats_together": "Whether they buy and prepare food with the others in the home",
     "relationship": "How they are related to the others in the home",
     "pays_reasonable_board": "Whether a boarder pays a reasonable amount for meals",
+    "joins_household": "Whether the household wants to include a foster child or a boarder",
     "migrant_or_seasonal_farmworker": "Whether anyone does migrant or seasonal farm work",
     "destitute_migrant": "Whether a farmworker household is destitute",
     "tanf_funded_service": "Whether the household has been authorized a TANF-funded service",

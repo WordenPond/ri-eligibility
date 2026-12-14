@@ -4,7 +4,6 @@
  * Here each value is shown once, at the step that used it.
  */
 import type { OpenFact, Outcome, TraceInput, TraceStep, Value } from '../lib/determinations';
-import { mayBeIncluded } from '../record/questions';
 
 /** How a step came out. An `established` step tests nothing: it works out a value. */
 export type Status = Outcome | 'established' | 'beside' | 'left_out';
@@ -46,6 +45,7 @@ const HIDDEN = [
   'person',
   'household',
   'household_facts',
+  'household_choices',
   'snap_household_members',
   'facts_needed',
   'facts_to_verify',
@@ -174,27 +174,6 @@ const walk = (step: TraceStep): TraceStep[] => [step, ...step.children.flatMap(w
 /** The first step, from the top, that gave this reason. */
 export const stepWithReason = (trace: TraceStep, reason: string): TraceStep | undefined =>
   walk(trace).find((s) => s.reason_code === reason);
-
-/**
- * The foster children and boarders that a decision left out because the household did not ask to
- * include them. It holds the same when nobody asked the household (#160).
- */
-export function notIncluded(trace: TraceStep): string[] {
-  const facts = walk(trace)
-    .flatMap((s) => s.inputs)
-    .find((i) => i.name === 'household_facts')?.value as
-    | {
-        people?: {
-          id: string;
-          arrangement: string | null;
-          included_at_household_request: boolean;
-        }[];
-      }
-    | undefined;
-  return (facts?.people ?? [])
-    .filter((p) => mayBeIncluded(p) && !p.included_at_household_request)
-    .map((p) => p.id);
-}
 
 /** What is on record about an open fact: what was reported, or the income or bill it is part of. */
 export function onRecord(

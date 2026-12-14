@@ -15,6 +15,7 @@ from pydantic import BaseModel, ValidationError
 from app.facts.classification import SCHEMA_KEY, DataClass, most_restrictive
 
 _CODE = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
+Upgrade = Callable[[dict[str, Any]], dict[str, Any]]
 
 
 class RegistryError(Exception):
@@ -61,6 +62,7 @@ class FactType:
 class FactTypeRegistry:
     def __init__(self) -> None:
         self._types: dict[str, dict[int, FactType]] = {}
+        self._upgrades: dict[tuple[str, int], Upgrade] = {}
 
     def register(
         self, code: str, version: int, model: type[BaseModel], description: str
@@ -96,6 +98,24 @@ class FactTypeRegistry:
             return model
 
         return decorate
+
+    def upgrade(self, code: str, version: int) -> Callable[[Upgrade], Upgrade]:
+        """Decorator for what turns attributes of the version before into this one, where the
+        same value has come to mean something else."""
+        self.get(code, version)
+
+        def decorate(convert: Upgrade) -> Upgrade:
+            self._upgrades[code, version] = convert
+            return convert
+
+        return decorate
+
+    def current(self, code: str, version: int, attributes: dict[str, Any]) -> dict[str, Any]:
+        """Stored attributes in the terms of the latest version. What is stored stays as it is."""
+        for later in range(version + 1, self.get(code).version + 1):
+            if convert := self._upgrades.get((code, later)):
+                attributes = convert(attributes)
+        return attributes
 
     def get(self, code: str, version: int | None = None) -> FactType:
         """A specific version, or the latest when ``version`` is None."""

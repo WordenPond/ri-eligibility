@@ -53,7 +53,7 @@ from app.rules.programs.snap.reported import (
     RiWorksCoverage,
 )
 from app.services.determinations import DeterminationService
-from app.services.facts import PersonFactService
+from app.services.facts import PersonFactService, current_attributes
 from app.services.snap_applications import EvidenceReader, SnapApplicationService
 from app.services.snap_changes import NoChangeError, SnapChanges
 
@@ -113,7 +113,7 @@ class _Answers:
     def value(self, person: uuid.UUID, code: str, field: str) -> Any:
         """``field`` of the latest fact of this kind, or None when there is none."""
         rows = self.rows.get((person, code))
-        return rows[-1].attributes.get(field) if rows else None
+        return current_attributes(rows[-1]).get(field) if rows else None
 
     def record(self, person: uuid.UUID, code: str) -> Recorded | None:
         """The same of the latest fact of this kind, or None when there is none."""
@@ -125,7 +125,7 @@ class _Answers:
         model = ANSWERS[code]
         return [
             model.model_validate(
-                {k: v for k, v in row.attributes.items() if k in model.model_fields}
+                {k: v for k, v in current_attributes(row).items() if k in model.model_fields}
                 | _recorded(row)
             )
             for row in self.rows.get((person, code), [])

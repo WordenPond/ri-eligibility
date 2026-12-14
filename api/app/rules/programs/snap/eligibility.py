@@ -18,7 +18,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from enum import StrEnum
-from itertools import product
+from itertools import chain, combinations, product
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -59,6 +59,7 @@ from app.rules.programs.snap.financial import (
     SnapIncomeItem,
 )
 from app.rules.programs.snap.household import (
+    BOARDERS,
     Arrangement,
     Ineligibility,
     Institution,
@@ -343,7 +344,7 @@ class ReportedLiving(Recorded):
 
     arrangement: Arrangement
     pays_reasonable_board: bool | None = None
-    joins_household: bool = False  # the household asks to include them
+    joins_household: bool | None = None  # whether the household asks to include them
     place: Literal["home", "institution", "exempt_facility"] | None = None
 
 
@@ -806,7 +807,7 @@ class _Case:
             age=self.ages.get(p.id),
             arrangement=living.arrangement if living else None,
             pays_reasonable_board=living.pays_reasonable_board if living else None,
-            included_at_household_request=living.joins_household if living else False,
+            included_at_household_request=living.joins_household if living else None,
             institution=Institution.NONE if place is None and decided else place,
             ineligibility=Ineligibility(why) if why else None,
         )
@@ -1645,14 +1646,146 @@ def _whatever_turns_out(
     return decision
 
 
+@dataclass
+class _Weighed:
+    """A decision with whatever else holds it up."""
+
+    decision: _Decision
+    steps: list[Criterion]
+    needed: list[OpenFact]
+    waiting: list[OpenFact]
+    outcome: Outcome
+
+
+def _weigh(ctx: RuleContext, facts: SnapEligibilityFacts) -> _Weighed:
+    """Decide about a household, whatever another source says if that makes no difference. The
+    decision waits for a disqualification that is not verified if it could change it."""
+    found = _decide(ctx, facts)
+    found = _whatever_turns_out(ctx, facts, found) or found
+    steps, beside, waiting = [found.result], found.beside, found.to_verify
+    if open_ones := _disqualifications_to_verify(found.reported):
+        on_record = ctx.establish("Disqualifications on record", *open_ones)
+        to_verify = facts_to_verify(on_record)
+        if _makes_no_difference(ctx, facts, found, open_ones):
+            beside.append(ctx.alongside("Disqualifications, which make no difference", on_record))
+        elif found.result.outcome is Outcome.FAIL:
+            label = "As it stands, or once a disqualification is verified"
+            steps, waiting = [ctx.any_of(label, found.result, on_record)], to_verify
+        elif facts.leave_out_unverified:  # its time is up (273.2(o)(4), 273.11(n)(5))
+            label = "Decided without a disqualification that is not verified"
+            steps.append(ctx.until_verified(label, on_record))
+            waiting = waiting + [f for f in to_verify if f not in waiting]
+        else:
+            steps.append(on_record)
+            waiting = waiting + [f for f in to_verify if f not in waiting]
+            if found.result.outcome is Outcome.PASS:
+                amount = found.concluded["monthly_allotment"]
+                found.concluded["monthly_allotment_without_unverified"] = amount
+    outcome = ctx.all_of("SNAP eligibility", *steps).outcome
+    return _Weighed(found, steps, facts_needed(found.result), waiting, outcome)
+
+
+# The most people for whom every combination is tried, and the same while another source has
+# different information, because every way that could turn out is tried for each of them. With
+# more, the household is asked about all of them.
+MOST_TRIED, MOST_TRIED_IN_DOUBT = 4, 1
+
+
+def _with_choices(ctx: RuleContext, facts: SnapEligibilityFacts) -> _Weighed:
+    """Decide about a household that can include a foster child or a boarder if it asks to
+    (273.1(b)(3)(ii), (4); RICR 1.2.6(A)(1)(a), (b)).
+
+    If nobody has asked what it wants, it is decided with and without them. When that makes no
+    difference, there is nothing to ask. Otherwise the household chooses before anything is
+    decided, and ``household_choices`` says what each choice would bring as far as is known."""
+    people = [p.id for p in facts.people if _not_asked(p)]
+    if not people:
+        return _weigh(ctx, facts)
+    found = _weigh(ctx, facts)
+    shown = [found.decision.reported, *found.decision.beside]
+    in_doubt = any(c.label == OTHER_INFORMATION for step in shown for c in step.walk())
+    every = len(people) <= (MOST_TRIED_IN_DOUBT if in_doubt else MOST_TRIED)
+    sizes = range(1, len(people) + 1) if every else [len(people)]
+    others = chain.from_iterable(combinations(people, size) for size in sizes)
+    ways = {frozenset[Ref](): found}
+    ways |= {frozenset(w): _weigh(ctx, _including(facts, w)) for w in others}
+
+    def matters(person: Ref) -> bool:
+        pairs = ((ways[w], ways.get(w | {person})) for w in ways if person not in w)
+        return any(with_them is None or not _same(way, with_them) for way, with_them in pairs)
+
+    asked = [p for p in people if matters(p)]
+    nothing_known = found.decision.concluded.get("household") is None
+    if not asked and found.outcome is Outcome.UNKNOWN and nothing_known:
+        return found  # other answers come first, and only then is it known what this one changes
+    label = "Whether the household wants to include a foster child or a boarder"
+    unsaid = [ctx.input(f"joins_household[{p}]", None, SOURCE) for p in asked or people]
+    question = ctx.establish(label, *unsaid)
+    if not asked:
+        found.decision.beside.append(ctx.alongside(f"{label}, which makes no difference", question))
+        return found
+    if found.outcome is Outcome.FAIL:
+        either = "As it stands, or if the household includes them"
+        found.steps = [ctx.any_of(either, *found.steps, question)]
+    else:
+        found.steps = [*found.steps, question]
+    found.needed = facts_needed(question) + found.needed
+    found.decision.concluded = {
+        "household_choices": [
+            {
+                "included": [p for p in people if p in way],
+                "outcome": weighed.outcome.value,
+                "monthly_allotment": None if amount is None else str(amount),
+            }
+            for way, weighed in ways.items()
+            if way.issubset(asked)
+            for amount in [weighed.decision.concluded.get("monthly_allotment")]
+        ]
+    }
+    return found
+
+
+def _not_asked(person: ReportedPerson) -> bool:
+    """Whether a household could include them if it asked to, and nobody has asked it. One who
+    pays less than a reasonable amount for board is a member anyway."""
+    living = person.living
+    if living is None or living.joins_household is not None or living.arrangement not in BOARDERS:
+        return False
+    return living.arrangement is Arrangement.FOSTER or living.pays_reasonable_board is True
+
+
+def _including(facts: SnapEligibilityFacts, chosen: Collection[Ref]) -> SnapEligibilityFacts:
+    """The application once the household has asked to include ``chosen``."""
+
+    def asked_for(p: ReportedPerson) -> ReportedPerson:
+        if p.living is None or p.id not in chosen:
+            return p
+        living = p.living.model_copy(update={"joins_household": True})
+        return p.model_copy(update={"living": living})
+
+    return facts.model_copy(update={"people": [asked_for(p) for p in facts.people]})
+
+
+def _same(a: _Weighed, b: _Weighed) -> bool:
+    """Whether a household has nothing to choose between two decisions. While both are open they
+    can still turn out otherwise if different people are in the household."""
+    if a.outcome is not b.outcome:
+        return False
+    one, other = a.decision.concluded, b.decision.concluded
+    if a.outcome is Outcome.PASS:
+        later = "monthly_allotment_if_verified"
+        return _same_benefit(one, other) and one.get(later) == other.get(later)
+    return a.outcome is Outcome.FAIL or one.get("household") == other.get("household")
+
+
 @rule(
     id="snap.eligibility",
     version=1,
     program=Program.SNAP,
     citation=Citation(
-        source="7 CFR 273.2(f)(1)(ii), (2)(ii), (3)(ii), (4)(iv), (11), (h), (i), (o)(4), "
-        "273.11(n)(5); 218-RICR-20-00-1 sections 1.3.8, 1.3.9, 1.4.2(D)(6), 1.5.7(C), "
-        "1.6.3(A)(1)(b), 1.6.7",
+        source="7 CFR 273.1(b)(3)(ii), (4), 273.2(f)(1)(ii), (2)(ii), (3)(ii), (4)(iv), (11), "
+        "(h), (i), (o)(4), 273.11(n)(5); 218-RICR-20-00-1 sections 1.2.6, 1.3.8, 1.3.9, "
+        "1.4.2(D)(6), 1.5.7(C), 1.6.3(A)(1)(b), 1.6.7",
         url=RICR_URL,
     ),
     effective=IN_FORCE,
@@ -1682,6 +1815,10 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
     or whether they share the meals, the household is decided with every way that could turn out.
     It only waits if they differ.
 
+    A household can include a foster child or a boarder if it asks to. Nobody is denied, or gets
+    less, without having been asked: if nobody has, the household is decided with and without them,
+    and the result says what each choice would bring. It is only asked if that differs.
+
     Whether the household is entitled to expedited service is worked out from what it reported,
     even if another source has different information, and never holds up the decision.
 
@@ -1689,28 +1826,10 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
     period, on the facts and ages of the first day of that month. Expedited service and the amount
     for the first month are only worked out for the month of application.
     """
-    found = _decide(ctx, facts)
-    found = _whatever_turns_out(ctx, facts, found) or found
-    steps, beside, waiting = [found.result], found.beside, found.to_verify
-    if open_ones := _disqualifications_to_verify(found.reported):
-        on_record = ctx.establish("Disqualifications on record", *open_ones)
-        to_verify = facts_to_verify(on_record)
-        if _makes_no_difference(ctx, facts, found, open_ones):
-            beside.append(ctx.alongside("Disqualifications, which make no difference", on_record))
-        elif found.result.outcome is Outcome.FAIL:
-            label = "As it stands, or once a disqualification is verified"
-            steps, waiting = [ctx.any_of(label, found.result, on_record)], to_verify
-        elif facts.leave_out_unverified:  # its time is up (273.2(o)(4), 273.11(n)(5))
-            label = "Decided without a disqualification that is not verified"
-            steps.append(ctx.until_verified(label, on_record))
-            waiting = waiting + [f for f in to_verify if f not in waiting]
-        else:
-            steps.append(on_record)
-            waiting = waiting + [f for f in to_verify if f not in waiting]
-            if found.result.outcome is Outcome.PASS:
-                amount = found.concluded["monthly_allotment"]
-                found.concluded["monthly_allotment_without_unverified"] = amount
-    screening = _screening(found.reported)
+    found = _with_choices(ctx, facts)
+    steps, beside, waiting = found.steps, found.decision.beside, found.waiting
+    concluded, reported = found.decision.concluded, found.decision.reported
+    screening = _screening(reported)
     if not _entitled(screening) and (said := _as_said(facts)) != facts:
         # Nor may different information from another source slow it down (273.2(i)(4)(i)(B)).
         as_said = _screening(ctx.apply(snap_assessment, SnapAssessmentFacts(on_record=said)))
@@ -1719,9 +1838,9 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
             beside.append(ctx.alongside("Expedited service, by what was reported", as_said))
     result = ctx.all_of("SNAP eligibility", *steps, *beside)
 
-    for name, value in found.concluded.items():
+    for name, value in concluded.items():
         ctx.derive(name, lambda value=value: value)
-    needed = facts_needed(found.result)
+    needed = found.needed
     if screening is not None and result.outcome is not Outcome.FAIL:
         needed += [f for f in facts_needed(screening) if f not in needed]
         for name in ("expedited", "benefits_due_by"):
