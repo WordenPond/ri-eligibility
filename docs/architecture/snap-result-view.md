@@ -31,10 +31,10 @@ and the page says what they count:
 
 | Outcome | Amounts given | What the page says |
 |---|---|---|
-| `pending_verification` | `monthly_allotment`, perhaps `…_without_unverified` | They count everything that was reported |
+| `pending_verification` | `monthly_allotment`, perhaps `…_without_unverified` | They count what was reported, and turn nobody down over an answer when another source has different information |
 | `pending_verification`, after leaving facts out | `monthly_allotment`, `…_if_verified` | They leave out the unverified bills, disabilities and people, and count the rest |
 | `pending_verification` | None | Even if everything is verified as reported, the household gets nothing |
-| `unknown`, after leaving facts out | `…_if_verified` | It counts everything that was reported |
+| `unknown`, after leaving facts out | `…_if_verified` | The same as in the first row |
 | `unknown` | `…_without_unverified` | What the household would get without what isn't verified |
 
 A disqualification that isn't verified counts in none of these amounts, and the page says so. If the

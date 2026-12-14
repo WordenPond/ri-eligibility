@@ -45,11 +45,11 @@ Take the steps in this order. An answer in step 1 can change what comes after it
 
 | Step | What | How much |
 |---|---|---|
-| [1](#1-open-questions) | Questions that the sources leave open | About 50 |
-| [2](#2-figures-and-golden-cases) | Figures (limits, deductions, deadlines) and golden cases (made-up households and what the rules must decide) | About 50 and 230, in 7 batches |
+| [1](#1-open-questions) | Questions that the sources leave open | About 55 |
+| [2](#2-figures-and-golden-cases) | Figures (limits, deductions, deadlines) and golden cases (made-up households and what the rules must decide) | About 50 and 260, in 7 batches |
 | [3](#3-the-rules-in-words) | The rules in words | 18 |
 | [4](#4-the-notices) | The approval and denial notices, in English and Spanish | 5 samples |
-| [5](#5-the-screens) | The words on the screens, in English and Spanish | About 840 |
+| [5](#5-the-screens) | The words on the screens, in English and Spanish | About 860 |
 | [6](#6-what-is-missing) | What the system doesn't do yet | 3 lists |
 
 ### 1. Open questions
