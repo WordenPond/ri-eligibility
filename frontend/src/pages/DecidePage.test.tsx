@@ -38,6 +38,7 @@ const stub = (post?: () => Promise<unknown>) =>
     get: {
       [`/v1${PATH}`]: () => respond(200, APPLICATION),
       [`/v1/determinations/${DECISION_ID}`]: () => respond(200, APPROVED),
+      [`/v1/determinations/${DECISION_ID}/notice/given`]: () => respond(200, []),
     },
   });
 const loaded = () => screen.findByRole('button', { name: /^Deci(de now|dir ahora)$/ });

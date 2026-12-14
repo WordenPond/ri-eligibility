@@ -6,14 +6,15 @@ import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
 import { Result } from '../determination/Result';
-import { getDetermination } from '../lib/determinations';
+import { getDetermination, getNoticeDeliveries } from '../lib/determinations';
 import { getSnapApplication } from '../lib/snapApplications';
 
 /** A determination calls people by their id, so their names come from the application. */
 async function read(id: string, token: string) {
   const determination = await getDetermination(id, token);
   const application = await getSnapApplication(determination.application_id, token);
-  return { determination, application };
+  const deliveries = await getNoticeDeliveries(id, token);
+  return { determination, application, deliveries };
 }
 
 function Decision({ id }: { id: string }) {

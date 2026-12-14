@@ -35,6 +35,7 @@ from app.models.household import (
     TaxDependentClaim,
     TaxFilingIntent,
 )
+from app.models.notices import DeliveryMethod, NoticeDelivery
 from app.models.parameters import ParameterLoad, ParameterValueRecord
 from app.models.person import (
     IdentifierType,
@@ -63,6 +64,7 @@ __all__ = [
     "ApplicationPerson",
     "ApplicationStatus",
     "AuditEvent",
+    "DeliveryMethod",
     "Determination",
     "DisabilityFact",
     "EligibilitySegment",
@@ -87,6 +89,7 @@ __all__ = [
     "MealGroupMember",
     "MedicareEntitlement",
     "NameUse",
+    "NoticeDelivery",
     "OtherCoverage",
     "ParameterLoad",
     "ParameterValueRecord",
