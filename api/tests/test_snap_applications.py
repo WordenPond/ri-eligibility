@@ -366,7 +366,12 @@ def _set(path: str, value: Any) -> Callable[[Body], None]:
     return change
 
 
-TOMORROW_UTC = (datetime.now(UTC).date() + timedelta(days=1)).isoformat()
+def _future_date(body: Body) -> None:
+    """Set the application date to tomorrow, computed when the request is made, not at import, so a
+    run that crosses UTC midnight cannot leave the date no longer in the future."""
+    body["application_date"] = (datetime.now(UTC).date() + timedelta(days=1)).isoformat()
+
+
 INVALID = [
     # refs that do not resolve, wherever they are used
     (_set("applicant", "p9"), "applicant", "unknown_ref"),
@@ -401,7 +406,7 @@ INVALID = [
         "already_in_group",
     ),
     (_set("living_together.+", []), "living_together.1", "empty_group"),
-    (_set("application_date", TOMORROW_UTC), "application_date", "date_in_future"),
+    (_future_date, "application_date", "date_in_future"),
     (_set("people.2.birth_date", "2026-11-05"), "people.2.birth_date", "birth_after_application"),
     (_set("people.0.birth_date", "1895-12-31"), "people.0.birth_date", "birth_too_early"),
     # values that cannot be stored as given
