@@ -71,7 +71,7 @@ outcome, it is no real decision and makes nobody eligible: [demo-mode.md](demo-m
 | `pass` | Eligible. Each member who can take part has an eligibility segment from the application date through `certification_end` |
 | `fail` | Denied, for `reason_codes` |
 | `unknown` | `facts_needed` lists what nobody has answered. `monthly_allotment` and the figures behind it are not given, because they could turn out wrong |
-| `pending_verification` | Everything is answered, but `facts_to_verify` has to be verified. `monthly_allotment` is what the household would get then, with anything contradicted settled in its favor. If it isn't given, what was reported is over a limit. Nobody is eligible yet |
+| `pending_verification` | Everything is answered, but `facts_to_verify` has to be verified. `monthly_allotment` is what the household would get then, with anything contradicted settled in its favor and without any disqualification that isn't verified. If it isn't given, what was reported is over a limit. Nobody is eligible yet |
 
 **`values`** holds what the rule concluded. Amounts are strings, and dates are `YYYY-MM-DD`.
 
@@ -86,8 +86,8 @@ outcome, it is no real decision and makes nobody eligible: [demo-mode.md](demo-m
 | `certification_type`, `certification_months`, `certification_start`, `certification_end` | The same | The period; `certification_end` is its last day |
 | `reporting`, `interim_report_month`, `report_income_over` | The same | What the household has to report |
 | `members_until` | The same | The last day for members who can take part for a limited time only. Someone with good cause for having no Social Security number yet gets the month of application and one more (273.6(d)). Their eligibility ends then, so decide the household again before that day |
-| `monthly_allotment_without_unverified` | `unknown` or `pending_verification` | What the household would get without the facts that aren't verified. Not given when it would get nothing, or when something else is still open |
-| `monthly_allotment_if_verified` | `leave_out_unverified` was sent and made a difference | What it would get once they are verified |
+| `monthly_allotment_without_unverified` | `unknown` or `pending_verification` | What the household would get without the facts that aren't verified. The same as `monthly_allotment` when only a disqualification is open. Not given when it would get nothing, or when something else is still open |
+| `monthly_allotment_if_verified` | `leave_out_unverified` was sent and made a difference | What it would get once they are verified. It never counts a disqualification |
 
 **Reason codes.** `reason_codes` says why the household was denied: `SNAP-GROSS-OVER`,
 `SNAP-NET-OVER`, `SNAP-RESOURCES-OVER`, `SNAP-NO-BENEFIT`, `SNAP-HH-RESIDENCE`,
@@ -156,6 +156,28 @@ change: verify the fact and decide again.
 Nothing here counts the days. `leave_out_unverified` is for a worker to send, and no application is
 denied because proof never came (273.2(h)).
 
+### A disqualification that is not verified
+
+A match in the disqualification records is only a lead. The State has to verify it before anyone
+loses anything over it, and the household gets the chance to contest it (273.2(f)(11)(ii), (iii)).
+A warrant and a felony conviction have to be verified as well (273.11(n), 273.2(o)(3)). Until then:
+
+- **It bars nobody,** and takes away nothing that assistance brings the household.
+- **The household waits for it only if verifying it could change the benefit.** To find out, it is
+  decided once more as if the disqualification was verified. With several of them, or one that
+  another source contradicts, it waits without that comparison. Over the limits either way, it is
+  denied at once.
+- **When the 30 days are over,** the worker sends `leave_out_unverified: true`, and the household is
+  decided without it (273.2(o)(4), 273.11(n)(5)). `facts_to_verify` still lists it. Once it is
+  verified, decide again.
+- **No amount counts it,** and the notice [doesn't mention it](snap-notice.md).
+- **"Nothing found" needs no proof,** unless another source contradicts it.
+
+**Verifying it can also help.** Say that Ana receives SSI, and that Ben's savings put the two of them
+over the resource limit. Once a sanction of Ben's over the work rules is verified, he no longer
+counts, and she is eligible through her SSI. So they aren't denied before that is settled, even if
+`leave_out_unverified` was sent.
+
 ## Facts still needed
 
 `facts_needed` and `facts_to_verify` are lists of `{fact, person, fact_id}`.
@@ -171,8 +193,8 @@ household and each member's birth date come first, and the rest after that. An a
 another question: someone in college is asked about work-study, for example. Nothing more is asked
 about someone who is already known not to be able to take part.
 
-**What has to be verified,** and only where it counts: income, resources and the facts in the table
-above. Anything else is verified only if another source contradicts it, and some facts not even then
+**What has to be verified,** and only where it counts: income, resources, the facts in the table
+above and a disqualification. Anything else is verified only if another source contradicts it, and some facts not even then
 yet (#145).
 
 ### Where each one is recorded
@@ -188,7 +210,7 @@ verified provenance.
 | `living_arrangement` | A stay in a facility or, without one, the home residence's `living_arrangement`. `snap_living_situation.place` outweighs both. Use it for a kind of place that may or may not be an institution |
 | `homeless` | The applicant's home residence, as its `living_arrangement`: `homeless` (also for up to 90 days in someone else's home, 7 CFR 271.2) or `shelter`. Asked when no home residence is on record and the shelter costs are lower than the estimate for homeless households |
 | `arrangement`, `pays_reasonable_board` | `snap_living_situation` |
-| `disqualifications` | `snap_disqualification`; an empty list means checked and not disqualified |
+| `disqualifications` | `snap_disqualification`; an empty list means checked and not disqualified. Record a match as `pending` with its kind. Once it is settled, `correct` it: verified, or an empty list |
 | `ssn` | The number, as an encrypted identifier; or `ssn_status`. `applied` and `good_cause` have to be verified |
 | `immigration_status`, `work_quarters` | `immigration_status` |
 | `qualified_since` | The grant date on `immigration_status`, or `immigration_history` |
@@ -242,6 +264,9 @@ confirm each one ([instructions](../review/README.md)).
 |---|---|---|
 | Do resources need proof before certification? | Yes, every resource that counts | RICR §1.5.5(C)(1) names documents as the primary source. 273.2(f)(2) asks for proof only of what is questionable |
 | Whose disqualification records are checked? | Every household member's, children included | 273.16(i)(4)(i). States may exempt minors |
+| Can a household be decided without a match for an intentional violation, or a work sanction, that nobody could verify in time? | Yes, as with a felony or a warrant | 273.2(o)(4) and 273.11(n)(5) say so for those two. 273.2(f)(11)(ii) allows no adverse action on an unverified match and names no deadline for verifying it |
+| Is a household denied on time if verifying a disqualification could make it eligible? | No, it waits, as for a bill that could help | 273.2(o)(4) and 273.11(n)(5) say that the State "shall process the application without consideration" of an unverified felony or warrant. Read strictly, that is a denial. For those two it only matters when the person can't take part for another reason as well: their income and bills would then count in full (273.11(c)(1)) |
+| Does a match hold up the decision if the person can't take part for another reason? | Yes, if it could change the benefit | Only a disqualified person's income and bills count in full (273.11(c)(1), (2), (d)(1)) |
 | When several reasons bar a person, which one decides how their income counts? | The first known, in the order disqualified, immigration status, SSN, time limit, student. The others aren't asked about | 273.11(c) and (d) say how each counts, not which comes first |
 | How is the income of several ineligible members shared? | Divided among everyone, and the shares of **all** of them are left out | 273.11(c)(2)(ii), RICR §1.5.6(A)(1)(a). Wisconsin and Santa Clara County publish [worked](https://www.emhandbooks.wisconsin.gov/fsh/policy_files/4/47/4.7.5.htm) [examples](https://stgenssa.sccgov.org/debs/program_handbooks/calfresh/assets/CalFresh/ExcludedNHMembers/Examples.htm) |
 | May excluding a member raise the allotment? | **Not applied.** RICR says no household's may be increased this way | RICR §1.5.6(A)(1)(c), for any excluded member. 273.11(c)(1)(ii)(D) has it only for those whose income counts in full |
@@ -294,7 +319,6 @@ see to them, often by recording the right monthly amount.
 | Household | People applying from an institution before their release (273.11(i), RICR §1.2.9, §1.4.10) |
 | Members | A newborn's number can wait up to six months (273.6(b)(4)) |
 | Members | The extension after losing qualifying work is given once in three years, even across two clocks (273.24(e), RICR §1.11.9(G)(2)(a)) |
-| Members | A disqualification found in a match has to be verified before anyone is turned down over it, and until then the application goes on without it (273.2(f)(11)(ii), 273.11(n)(5)). Record `snap_disqualification` only once it is (#142) |
 | Members | A fact that another source contradicts has to be settled first (273.2(f)(4)(iv)). Not so yet: an immigration status that doesn't qualify, school enrollment, living arrangement, whom the RI Works grant covers, a TANF-funded service, who owns something, and the months used under the time limit. Nothing can mark a record as contradicted yet (#145) |
 | Members | What else three disability benefits ask for: Medicare eligibility or SSI's criteria for a railroad annuity, and a disability considered permanent for a government disability retirement and for a veteran's survivor (271.2, RICR §1.4.11(A)(5), (7) to (9)). `disability_benefit` doesn't say |
 | Assistance | SSI that is suspended or being recouped still counts as receiving it (RICR §1.5.1(A)(4)). For RI Works, record `ri_works_coverage`: without a grant on record nobody is asked |

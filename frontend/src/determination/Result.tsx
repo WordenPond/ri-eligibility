@@ -125,6 +125,10 @@ export function Result({
   const ifVerified = v.monthly_allotment_if_verified;
   // With both, `monthly` leaves out what isn't verified. With one, it counts all that was reported.
   const provisional = monthly && ifVerified ? 'leftOutText' : 'provisionalText';
+  // One that isn't verified counts against nobody, so it is in none of the amounts.
+  const disqualification = determination.facts_to_verify.some(
+    (f) => f.fact === 'disqualifications',
+  );
   const date = (iso: string) => longDate(iso, language);
   const dollars = (amount?: string | null) => (amount ? money(amount) : undefined);
   const roles = v.member_roles;
@@ -191,6 +195,7 @@ export function Result({
           {!approved && (monthly ?? ifVerified) && (
             <p className="mb-2">{t(`result.benefits.${provisional}`)}</p>
           )}
+          {disqualification && <p className="mb-2">{t('result.benefits.disqualification')}</p>}
           <Table
             rows={[
               [t('result.benefits.monthly'), dollars(monthly ?? ifVerified)],
@@ -223,7 +228,7 @@ export function Result({
 
       {outcome === 'pending_verification' && !monthly && !ifVerified && (
         <Section title={t('result.benefits.provisional')}>
-          <p>{t('result.benefits.none')}</p>
+          <p>{t(`result.benefits.${disqualification ? 'noneYet' : 'none'}`)}</p>
         </Section>
       )}
 
