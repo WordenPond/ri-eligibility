@@ -220,6 +220,21 @@ describe('the result', () => {
     expect(under('What is missing')).toHaveTextContent('The decision does not depend on these');
   });
 
+  it('names what it did not count because it makes no difference', async () => {
+    const { container } = await show({
+      ...PENDING,
+      outcome: 'fail',
+      values: {},
+      facts_to_verify: [],
+      facts_without_effect: PENDING.facts_to_verify,
+    });
+    const section = under('Not counted, because it makes no difference');
+    expect(section).toHaveTextContent('With proof it would be the same.');
+    expect(section).toHaveTextContent('A bill (Child support paid; $150; Every month)');
+    expect(within(section).queryByRole('link')).toBeNull(); // the decision doesn't ask for it
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
   const NOT_COUNTED =
     'A disqualification that is not verified is not counted. Once it is verified, the decision can ' +
     'be different.';

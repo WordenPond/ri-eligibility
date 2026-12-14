@@ -227,6 +227,17 @@ export function Result({
         </Section>
       )}
 
+      {determination.facts_without_effect.length > 0 && (
+        <Section title={t('result.withoutEffect.title')}>
+          <p className="mb-2">{t('result.withoutEffect.text')}</p>
+          <OpenFacts
+            facts={determination.facts_without_effect}
+            determination={determination}
+            words={words}
+          />
+        </Section>
+      )}
+
       {(monthly ?? ifVerified ?? without) && (
         <Section title={t(`result.benefits.${approved ? 'title' : 'provisional'}`)} demo={demo}>
           {!approved && (monthly ?? ifVerified) && (

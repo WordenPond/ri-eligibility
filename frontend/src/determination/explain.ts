@@ -49,6 +49,7 @@ const HIDDEN = [
   'snap_household_members',
   'facts_needed',
   'facts_to_verify',
+  'facts_without_effect',
 ];
 
 export function parseName(text: string): Named {

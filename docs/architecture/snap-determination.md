@@ -62,6 +62,7 @@ has the shape of a validation error: `{"detail": [{"type", "loc", "msg"}]}`.
   "values": {"monthly_allotment": "668", "certification_end": "2027-10-31", "…": "…"},
   "facts_needed": [],
   "facts_to_verify": [],
+  "facts_without_effect": [],
   "trace": {"…": "the explanation tree, see rules.md"}
 }
 ```
@@ -158,6 +159,15 @@ change: verify the fact and decide again.
 
 Nothing here counts the days. `leave_out_unverified` is for a worker to send, and no application is
 denied because proof never came (273.2(h)).
+
+### What makes no difference
+
+A household is decided at once without an unverified bill when the decision would be the same with
+it: it is over a limit even with its bills allowed, or a bill is too small to change the benefit
+(273.2(f)(3)(ii)). `facts_without_effect` then lists what was not counted (#144). The
+[notice](snap-notice.md) names it and asks for proof, because it could count later, and the result
+page shows it. It is empty when nothing was left out this way. A disqualification is never in it: the
+whole household reads the notice.
 
 ### A disqualification that is not verified
 

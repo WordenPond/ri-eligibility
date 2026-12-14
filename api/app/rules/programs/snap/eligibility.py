@@ -1460,6 +1460,8 @@ class _Decision:
     to_verify: list[OpenFact]
     reported: Criterion  # the assessment of everything on record
     beside: list[Criterion] = field(default_factory=list)  # what else the explanation shows
+    # Not verified and not counted, because it makes no difference.
+    without_effect: list[OpenFact] = field(default_factory=list)
 
 
 def _decide(ctx: RuleContext, facts: SnapEligibilityFacts) -> _Decision:
@@ -1491,7 +1493,7 @@ def _decide(ctx: RuleContext, facts: SnapEligibilityFacts) -> _Decision:
         same = without.outcome is Outcome.PASS and _same_benefit(found.concluded, less)
     if same:
         label = "What was reported, which makes no difference"
-        return _Decision(without, less, [], reported, [ctx.alongside(label, reported)])
+        return _Decision(without, less, [], reported, [ctx.alongside(label, reported)], left_out)
 
     # It makes a difference, so an answer that could do without the proof comes first.
     without = assess(verified_only=True, ask_first=True)
@@ -1849,6 +1851,10 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
                 ctx.derive(name, lambda value=screened.value: value)
     ctx.derive("facts_needed", lambda: [f.to_dict() for f in needed])
     ctx.derive("facts_to_verify", lambda: [f.to_dict() for f in waiting])
+    without_effect = [f for f in found.decision.without_effect if f not in waiting]
+    # Whom the household still has to choose to include could change that.
+    if without_effect and "household_choices" not in concluded:
+        ctx.derive("facts_without_effect", lambda: [f.to_dict() for f in without_effect])
     return result
 
 

@@ -1442,6 +1442,7 @@ RESULTS = {
     *("certification_start", "certification_end", "interim_report_month", "report_income_over"),
     *("monthly_allotment_if_verified", "monthly_allotment_without_unverified"),
     *("expedited", "benefits_due_by", "facts_needed", "facts_to_verify", "household_choices"),
+    "facts_without_effect",
 }
 
 
@@ -1692,10 +1693,26 @@ def test_nobody_waits_for_proof_of_bills_that_could_not_help(bills: list[Raw]) -
         assert (trace.outcome, trace.reason_codes()) == (F, ["SNAP-NET-OVER"])
         assert (_needed(trace), _to_verify(trace)) == ([], [])
         assert _value(trace, "net_income") == 1774
+        left_out = _value(trace, "facts_without_effect")  # so that the notice can say so (#144)
+        assert [f["fact_id"] for f in left_out] == [bill["fact_id"] for bill in bills]
     # At 1,750 the bills decide it, so they are worth waiting for.
     for trace in _both_ways(_over_the_limit(1750, _rent(900), *bills), NOVEMBER):
         assert (trace.outcome, _value(trace, "monthly_allotment")) == (W, 25)
         assert len(_to_verify(trace)) == len(bills)
+        assert _value(trace, "facts_without_effect") is None
+
+
+def test_an_approval_names_a_bill_that_is_too_small_to_matter() -> None:
+    """With an income of $1,500 and no shelter costs she gets the minimum with or without it."""
+    for trace in _both_ways(_over_the_limit(1500, MEDICAL), NOVEMBER):
+        assert (trace.outcome, _to_verify(trace)) == (P, [])
+        (bill,) = _value(trace, "facts_without_effect")
+        assert (bill["fact"], bill["fact_id"]) == ("expense", MEDICAL["fact_id"])
+
+
+def test_nothing_is_named_when_everything_is_verified() -> None:
+    trace = _decide(_over_the_limit(1500, MEDICAL | VERIFIED))
+    assert (trace.outcome, _value(trace, "facts_without_effect")) == (P, None)
 
 
 @pytest.mark.parametrize("runs_heat", [False, True])
@@ -3747,7 +3764,7 @@ def _benefit(trace: Criterion) -> list[Any]:
     """Who gets what, and until when."""
     why = {"household", "member_roles", "snap_household_size", "ineligible_members"}
     why |= {"gross_income", "net_income", "expedited", "benefits_due_by"}
-    why |= {"facts_needed", "facts_to_verify"}
+    why |= {"facts_needed", "facts_to_verify", "facts_without_effect"}
     roles = _value(trace, "member_roles") or {}
     members = sorted(p for p, role in roles.items() if role == "member")
     return [members, *(_value(trace, name) for name in sorted(RESULTS - why))]

@@ -225,6 +225,7 @@ class SnapNotice:
             ),
             self.reasons("change.reasons" if change else "reasons"),
             self.people(),
+            self.proof(),
             self.next_steps(),
             self.hearing(),
             self.help(),
@@ -376,11 +377,25 @@ class SnapNotice:
         disqualification: the State has to verify that, and everyone in the household reads this."""
         listed = self.found["facts_to_verify"]
         waiting = [fact for fact in listed if fact["fact"] != "disqualifications"]
-        if not waiting:
-            return self.section("proof")
         things = self._things()
-        items = dict.fromkeys(self._to_prove(fact, things) for fact in waiting)
-        passages = [self.passage("proof.left_out", items=items), self.passage("proof.again")]
+
+        def named(facts: list[dict[str, Any]]) -> Iterable[str]:
+            return dict.fromkeys(self._to_prove(fact, things) for fact in facts)
+
+        if not waiting:
+            no_effect = self.found.get("facts_without_effect", [])
+            if not no_effect:
+                return self.section("proof")
+            return self.section(
+                "proof",
+                self.passage("proof.no_effect", items=named(no_effect)),
+                self.passage("proof.no_effect_now"),
+                heading="proof.no_effect",
+            )
+        passages = [
+            self.passage("proof.left_out", items=named(waiting)),
+            self.passage("proof.again"),
+        ]
         monthly = self.amount("monthly_allotment")
         proved = Decimal(self.found.get("monthly_allotment_if_verified", monthly))
         if proved != monthly:

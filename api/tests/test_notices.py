@@ -487,14 +487,15 @@ def _check(row: Determination) -> None:
     for person, codes in why.items():
         if "SNAP-NOT-VERIFIED" in codes:
             assert [x for x in left_out if x.startswith(f"{person.title()} Synthetic: ")]
+    # What was left out is there, except what the State has to verify.
+    listed = [*found["facts_to_verify"], *found.get("facts_without_effect", [])]
+    assert bool(left_out) is any(f["fact"] != "disqualifications" for f in listed)
     if row.outcome is Outcome.FAIL:
         reasons = [p.reason_code for p in _section(en, "reasons").passages if p.reason_code]
         assert reasons == row.reason_codes != []
         return
 
-    # What was left out is there, except what the State has to verify, and the figures add up.
-    theirs = [f for f in found["facts_to_verify"] if f["fact"] != "disqualifications"]
-    assert bool(left_out) is bool(theirs)
+    # The figures add up.
     size, gross, *deductions, net, maximum, share, monthly = [
         _amounts(value) for _, value in _lines(en, "calculation")
     ]
