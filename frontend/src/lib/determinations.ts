@@ -78,6 +78,7 @@ export interface SnapValues {
   issued_with_next_month?: boolean;
   monthly_allotment_without_unverified?: string;
   monthly_allotment_if_verified?: string;
+  certification_months?: number;
   certification_start?: string;
   certification_end?: string;
   interim_report_month?: string | null;

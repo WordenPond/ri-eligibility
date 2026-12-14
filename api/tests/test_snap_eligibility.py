@@ -4171,6 +4171,7 @@ def test_benefits_before_the_proof_are_those_the_household_gets_with_it(
 
 def test_the_explanation_does_not_call_anything_verified_that_is_not() -> None:
     trace = _decide(_urgent())
+    assert not [s for s in trace.walk() if s.label == "Without what is not verified"]
     pay = [i for step in trace.walk() for i in step.inputs if i.name == "income"]
     assert pay
     assert {i.verification for i in pay} == {"unverified"}

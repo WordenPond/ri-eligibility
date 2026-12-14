@@ -248,6 +248,8 @@ describe('the result', () => {
     expect(later).toHaveTextContent('Child support paid');
     expect(screen.queryByRole('heading', { name: /^Left out/ })).not.toBeInTheDocument();
     expect(under('Benefits')).not.toHaveTextContent('Month of the Interim Report');
+    expect(under('Benefits')).toHaveTextContent('For a whole month$668');
+    expect(under('Benefits')).not.toHaveTextContent('Each month');
     expect(container).toHaveTextContent('Counted before it is verified');
     expect(await axeViolations(container)).toEqual([]);
   });

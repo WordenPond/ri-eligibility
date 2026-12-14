@@ -1007,6 +1007,7 @@
       "title": "Beneficios",
       "provisional": "Beneficios, todavía no definitivos",
       "monthly": "Cada mes",
+      "wholeMonth": "Por un mes completo",
       "provisionalText": "Estas cantidades y fechas cuentan lo que se informó, como si ya estuviera verificado. No excluyen a nadie por una respuesta cuando otra fuente tiene información diferente.",
       "leftOutText": "Estas cantidades y fechas no cuentan los gastos, las discapacidades ni las personas sin verificar. Cuentan el resto, como los ingresos, como si ya estuviera verificado.",
       "disqualification": "Una descalificación sin verificar no se cuenta. Cuando se verifique, la decisión puede ser otra.",

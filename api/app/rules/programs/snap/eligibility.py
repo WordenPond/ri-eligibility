@@ -534,6 +534,7 @@ WORK_ANSWERS = (
 )
 # Whose income counts, but who need not receive assistance for the household to be eligible because
 # everyone does (273.2(j)(2)(ix); RICR 1.5.1(J)(1)). So is anyone one of these rules bars as well.
+WITHOUT = "Without what is not verified"
 LEFT_ASIDE = frozenset({Ineligibility.NONCITIZEN, Ineligibility.WORK_REQUIREMENT})
 LEFT_ASIDE_BY = (snap_immigration_status.id, snap_student.id)
 # Reasons for which someone is out, but might not be with another income: earnings and unemployment
@@ -1513,7 +1514,7 @@ def _decide(ctx: RuleContext, facts: SnapEligibilityFacts) -> _Decision:
         return _Decision(without, concluded, to_verify, reported, [ctx.alongside(label, reported)])
     if without.outcome is Outcome.PASS:
         found.concluded["monthly_allotment_without_unverified"] = less["monthly_allotment"]
-    found.beside.append(ctx.alongside("Without what is not verified", without))
+    found.beside.append(ctx.alongside(WITHOUT, without))
     return found
 
 
@@ -1926,7 +1927,9 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
             screening = as_said
             beside.append(ctx.alongside("Expedited service, by what was reported", as_said))
     if sooner := _before_proof(ctx, facts, found, screening):
-        found, beside = sooner, [*sooner.decision.beside, *beside]
+        # What it would get without the rest says nothing here: nothing is left out.
+        others = [*sooner.decision.beside, *beside]
+        found, beside = sooner, [step for step in others if step.label != WITHOUT]
     steps, waiting, concluded = found.steps, found.waiting, found.decision.concluded
     result = ctx.all_of("SNAP eligibility", *steps, *beside)
 

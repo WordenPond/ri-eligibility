@@ -305,6 +305,7 @@ export const SOONER = decision(
   {
     values: {
       ...APPROVED_VALUES,
+      certification_months: 1,
       certification_end: '2026-11-30',
       interim_report_month: undefined,
       expedited: true,

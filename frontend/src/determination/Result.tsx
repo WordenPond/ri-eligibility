@@ -264,7 +264,11 @@ export function Result({
           {disqualification && <p className="mb-2">{t('result.benefits.disqualification')}</p>}
           <Table
             rows={[
-              [t('result.benefits.monthly'), dollars(monthly ?? ifVerified)],
+              [
+                // Nobody gets it "each month" when only part of one month is paid.
+                t(`result.benefits.${v.certification_months === 1 ? 'wholeMonth' : 'monthly'}`),
+                dollars(monthly ?? ifVerified),
+              ],
               [t('result.benefits.without'), dollars(without)],
               [t('result.benefits.ifVerified'), !!monthly && dollars(ifVerified)],
               [
