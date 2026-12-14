@@ -17,6 +17,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.db.temporal import EvidenceBase
 from app.models.application import Application
@@ -26,8 +27,9 @@ from app.models.financial import Employment, Expense, Income, ResourceOwnership,
 from app.models.household import LivingArrangement, ResidenceType
 from app.models.person import IdentifierType
 from app.models.status import DisabilityFact, FacilityType, ImmigrationStatusFact
+from app.notices.snap import postponed
 from app.params import UnreviewedParameterError
-from app.rules import REGISTRY, EvaluationDates, Outcome, Recorded, RuleError
+from app.rules import REGISTRY, EvaluationDates, Outcome, Program, Recorded, RuleError
 from app.rules.programs.snap.eligibility import (
     Circumstances,
     ReportedConditions,
@@ -71,7 +73,7 @@ ANSWERS: dict[str, type[Recorded]] = {
     "snap_work_status": ReportedWork,
     "student_status": ReportedEnrollment,
 }
-OTHER_FACTS = ("pregnancy", "snap_disqualification", "ssn_status")
+OTHER_FACTS = ("identity", "pregnancy", "snap_disqualification", "ssn_status")
 # A stay in a facility says more than the home address about where someone is living. The kinds
 # left out may or may not be institutions, so the rule asks. It never says which kind it was.
 STAYS = {
@@ -271,7 +273,41 @@ class SnapDeterminationService:
             heating_or_cooling=answers.latest(applicant, "heating_or_cooling"),
             energy_assistance=answers.latest(applicant, "energy_assistance"),
             leave_out_unverified=leave_out_unverified,
+            identity=answers.record(applicant, "identity"),
+            owes_postponed_proof=self._owes_postponed_proof(application, known_at),
         )
+
+    def _owes_postponed_proof(self, application: Application, known_at: datetime) -> bool:
+        """Whether the applicant's last expedited certification postponed proof that is not
+        complete yet (273.2(i)(4)(iv); RICR 1.3.9(G)(1)). It is once that application was decided
+        again without postponing anything, and a normal certification since settles it too.
+
+        A new application makes new records of its people, so the earlier one is found once the
+        applicant's records were merged. Decisions made in DEMO MODE make nobody eligible, so they
+        count only in that mode."""
+        applied_before = self.applications.people.records_of(application.applicant_person_id)
+        earlier = (
+            select(Determination)
+            .join(Application, Application.id == Determination.application_id)
+            .where(
+                Determination.program == Program.SNAP,
+                Determination.person_id.in_(applied_before),
+                Determination.application_id != application.id,
+                Application.application_date <= application.application_date,
+                Determination.outcome.in_([Outcome.PASS, Outcome.FAIL]),
+                Determination.created_at <= known_at,
+            )
+            .order_by(Determination.created_at.desc(), Determination.id)
+        )
+        denied = set()
+        for row in self.session.scalars(earlier):
+            if row.demo and not get_settings().demo_mode:
+                continue
+            if row.outcome is Outcome.FAIL:
+                denied.add(row.application_id)
+                continue
+            return postponed(row) and row.application_id not in denied
+        return False
 
     def _people(self, facts: EvidenceReader, answers: _Answers) -> list[ReportedPerson]:
         records, status = self.applications.people, self.applications.status

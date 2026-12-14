@@ -238,7 +238,7 @@ describe('recording that the notice was given', () => {
     ['termination', 'there are none from January 1, 2027 on.'],
   ])('says that a %s waits until the household was told', async (kind, message) => {
     const given: unknown[] = [];
-    const changed = { ...notice('en'), kind, effective_on: '2027-01-01' };
+    const changed = { ...notice('en'), kind, effective_on: '2027-01-01', waits: true };
     stubApi({
       permissions: WORKER,
       post: () => {
@@ -257,8 +257,8 @@ describe('recording that the notice was given', () => {
     await waitFor(() => expect(screen.queryByText(new RegExp(message))).toBeNull());
   });
 
-  it('does not say so of a change that takes nothing away', async () => {
-    const changed = { ...notice('en'), kind: 'change', effective_on: '2027-01-01' };
+  it.each(['change', 'termination'])('does not say so of a %s that does not wait', async (kind) => {
+    const changed = { ...notice('en'), kind, effective_on: '2027-01-01' };
     stubApi({
       permissions: WORKER,
       get: {

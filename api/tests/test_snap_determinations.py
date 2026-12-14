@@ -1047,6 +1047,7 @@ def test_relationships_that_matter_to_snap(
     control = graph.set_parental_control(leo, ben, DOUBTED, FILED)
     graph.set_parental_control(kim, outsider, SAID, FILED)
     family.session.commit()
+    monkeypatch.undo()
     found = family.read().relationships
     assert [(r.kind, r.a, r.b) for r in found] == [
         ("spouse", "ana", "ben"),
@@ -1177,7 +1178,11 @@ def test_every_field_of_a_registered_fact_is_read() -> None:
         "student_status": {"school_name"},  # never needed, so never copied
         "snap_work_status": {"pregnant"},  # together with a pregnancy on record
     }
-    single = {"snap_disqualification": {"disqualifications"}, "ssn_status": {"status"}}
+    single = {
+        "identity": {"confirmed"},
+        "snap_disqualification": {"disqualifications"},
+        "ssn_status": {"status"},
+    }
     seen = set()
     for kind in FACT_TYPES.all():
         fields = set(kind.model.model_fields)
@@ -1189,6 +1194,121 @@ def test_every_field_of_a_registered_fact_is_read() -> None:
         seen.add(kind.code)
     assert set(OTHER_FACTS) == {"pregnancy", *single}
     assert {*ANSWERS, *OTHER_FACTS} <= seen
+
+
+# -- expedited service before everything is verified (#154) --------------------------------------
+
+
+def _urgent(family: Family, day: date = FILED, *, number: bool = True) -> Family:
+    """They have nearly nothing, and only Ana's identity is verified. ``number``: whether they
+    gave Social Security numbers, which another record of the same person can't have too."""
+    pay = {"person": "ana", "type": "wages", "amount": "100.00", "frequency": "monthly"}
+    family.file(application_date=day.isoformat(), income=[pay], expenses=[], resources=[])
+    if number:
+        family.numbers()
+    else:
+        family.answer("ssn_status", {"status": "applied"}, valid_from=day)
+    family.at_home()
+    family.answer("snap_disqualification", {"disqualifications": []}, valid_from=day)
+    family.answer("student_status", NOT_ENROLLED, "ana", "ben", valid_from=day)
+    family.answer("snap_household", {"farmworker": False}, "ana", valid_from=day)
+    family.answer("identity", {"confirmed": True}, "ana", valid_from=day)
+    return family
+
+
+def _prove_income(family: Family, day: date = FILED) -> None:
+    for row in family.money.income.as_of(day):
+        if row.person_id == family.ids["ana"]:
+            family.money.income.correct(row.fact_id, PROVED)
+    family.session.commit()
+
+
+def _again(family: Family, day: date = FILED) -> None:
+    """Ana applies again. Her new record is recognized as hers."""
+    before = family.ids["ana"]
+    _urgent(family, day, number=False)
+    family.people.merge(before, family.ids["ana"], "the same person")
+    family.session.commit()
+
+
+def test_expedited_benefits_are_for_the_short_period_until_the_proof_is_in(
+    family: Family, replays: Callable[[Body], None]
+) -> None:
+    shown = _urgent(family).determine()
+    assert (shown["outcome"], shown["values"]["certification_end"]) == ("pass", "2026-11-30")
+    assert family.needed(shown, "facts_to_verify") == {("income", "ana")}
+    assert {until for _, until, _ in family.eligible().values()} == {date(2026, 12, 1)}
+    replays(shown)
+
+    _prove_income(family)
+    proved = family.determine()
+    assert (proved["outcome"], proved["facts_to_verify"]) == ("pass", [])
+    assert "postponed_proof_due_by" not in proved["values"]
+    assert {until for _, until, _ in family.eligible().values()} == {date(2027, 11, 1)}
+    assert set(family.eligible()) == set(family.ids)
+
+
+def test_only_the_identity_of_the_applicant_counts(family: Family) -> None:
+    pay = {"person": "ana", "type": "wages", "amount": "100.00", "frequency": "monthly"}
+    family.file(income=[pay], resources=[]).complete("nothing")
+    family.answer("identity", {"confirmed": True}, "ben")
+    assert family.read().identity is None
+    family.answer("identity", {"confirmed": True}, "ana", source=SAID)
+    waits = family.determine()
+    assert waits["outcome"] == "pending_verification"
+    assert ("identity", "ana") in family.needed(waits, "facts_to_verify")
+    assert family.eligible() == {}
+
+
+@pytest.mark.parametrize("settled", [None, "proved", "denied"])
+def test_proof_cannot_be_postponed_again_while_it_is_owed(
+    family: Family, settled: str | None
+) -> None:
+    """7 CFR 273.2(i)(4)(iv). It is owed until that application was decided on proof."""
+    assert "postponed_proof_due_by" in _urgent(family).determine()["values"]
+    assert family.read().owes_postponed_proof is False  # its own does not count
+    if settled:
+        _prove_income(family)
+        if settled == "denied":
+            much = Decimal(9000)
+            family.money.record_income(
+                family.ids["ana"], IncomeType.WAGES, much, Frequency.MONTHLY, PROVED, FILED
+            )
+            family.session.commit()
+        assert family.determine()["outcome"] == ("pass" if settled == "proved" else "fail")
+    _again(family, date(2026, 12, 2))
+    assert family.read().owes_postponed_proof is (settled is None)
+    shown = family.determine()
+    assert shown["outcome"] == ("pass" if settled else "pending_verification")
+    if settled is None:  # certified on proof this time, after which it can be postponed again
+        _prove_income(family, date(2026, 12, 2))
+        assert family.determine()["outcome"] == "pass"
+        _again(family, date(2026, 12, 10))
+        assert family.read().owes_postponed_proof is False
+
+
+def test_someone_elses_earlier_application_does_not_count(family: Family) -> None:
+    _urgent(family).determine()
+    assert _urgent(family, date(2026, 12, 2), number=False).read().owes_postponed_proof is False
+
+
+def test_a_demo_decision_is_no_expedited_certification(
+    api: TestClient,
+    db_session: Session,
+    owner_session: Session,
+    mint: Mint,
+    registered: None,
+    demo_mode: DemoMode,
+) -> None:
+    load_parameters(owner_session, draft_figures())
+    owner_session.commit()
+    family = Family(api, db_session, mint)
+    demo = _urgent(family).determine()
+    assert (demo["demo"], "postponed_proof_due_by" in demo["values"]) == (True, True)
+    _again(family, date(2026, 12, 2))
+    assert family.read().owes_postponed_proof is True
+    demo_mode(False)
+    assert family.read().owes_postponed_proof is False
 
 
 # -- what a determination may hold, and who may see it --------------------------------------------

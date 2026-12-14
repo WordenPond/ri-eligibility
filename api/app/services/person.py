@@ -163,6 +163,15 @@ class PersonService:
             seen.add(person.id)
         return person
 
+    def records_of(self, person_id: uuid.UUID) -> set[uuid.UUID]:
+        """This person's record and every one that was merged into it, directly or not."""
+        found, new = {person_id}, {person_id}
+        while new:
+            merged = select(Person.id).where(Person.merged_into_person_id.in_(new))
+            new = set(self.session.scalars(merged)) - found
+            found |= new
+        return found
+
     # -- identifiers --------------------------------------------------------------------
 
     def add_identifier(

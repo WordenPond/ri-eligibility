@@ -55,6 +55,7 @@ PROOFS = frozenset(EvidenceSource(source) for source in get_args(Proof))
 class RecordKind(StrEnum):
     """A kind of record, by the name of the request that corrects it. The last five have none."""
 
+    IDENTITY = "identity"
     BIRTH_DATE = "birth-date"
     HOME = "home"
     LIVING_SITUATION = "living-situation"
@@ -292,6 +293,13 @@ class WorkStatus(_Model):
     worked_80_hours_in_30_days: StrictBool | None = None
     lost_regaining_work: StrictBool | None = None
     extension_months: list[Month] = _optional(max_length=MAX_ITEMS)
+
+
+class Identity(_Model):
+    """Nobody is recorded as not being who they say they are. If that is in doubt, the record is
+    contradicted."""
+
+    confirmed: Literal[True]
 
 
 class RiWorks(_Model):

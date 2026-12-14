@@ -10,6 +10,7 @@ See docs/architecture/demo-mode.md.
 import secrets
 import sys
 import uuid
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -45,6 +46,7 @@ class Example:
     archetype: str  # of the generated household
     answered: bool = True  # whether a worker recorded what the form does not ask
     verified: bool = True  # whether income, bills and resources are verified
+    identified: bool = False  # whether the identity of the applicant is
     tanf_service: bool = False  # whether they were authorized a TANF-funded service
 
 
@@ -60,6 +62,12 @@ EXAMPLES = (
     Example("Denied: income over the limits", "adult_siblings_sharing_food"),
     Example("Denied: a student who works 15 hours a week", "college_student"),
     Example("Not decided: proof is missing", "single_low_wage_adult", verified=False),
+    Example(
+        "Approved before everything is verified: the same, but the identity is",
+        "single_low_wage_adult",
+        verified=False,
+        identified=True,
+    ),
     Example("Not decided: answers are missing", "multigenerational", answered=False),
 )
 
@@ -170,6 +178,9 @@ def _answer(
         AddressIn(home.address.line1, home.address.city, home.address.state, home.address.zip)
     )
     arrangement = LivingArrangement.PRIVATE_RESIDENCE if at else LivingArrangement.HOMELESS
+    if example.identified:
+        who = ids[home.people[0].person_ref]
+        facts.record(who, "identity", {"confirmed": True}, proved, on)
     for code, attributes in _about_home(example):
         facts.record(ids[home.people[0].person_ref], code, attributes, proved, on)
     for person in home.people:
@@ -217,9 +228,16 @@ def decide(session: Session, example: Example, home: Household, on: date) -> Det
 
 
 def decide_examples(session: Session, on: date, seed: int) -> list[tuple[Example, Determination]]:
-    """One decision per example, for households generated from ``seed``."""
-    homes = {h.archetype: h for h in generate(seed, on).households}
-    return [(e, decide(session, e, homes[e.archetype], on)) for e in EXAMPLES]
+    """One decision per example, for households generated from ``seed``. Two examples never share
+    one, because its people would be on record twice."""
+    made, used = [], Counter[str]()
+    for example in EXAMPLES:
+        kind = example.archetype
+        homes = generate(seed + used[kind], on).households
+        used[kind] += 1
+        home = next(h for h in homes if h.archetype == kind)
+        made.append((example, decide(session, example, home, on)))
+    return made
 
 
 def main(argv: list[str]) -> int:

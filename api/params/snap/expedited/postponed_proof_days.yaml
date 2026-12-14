@@ -1,0 +1,12 @@
+description: >-
+  Within how many calendar days of applying a household has to complete the verification that was
+  postponed for expedited service. After that it gets no further benefits.
+unit: days
+values:
+  - effective: 2026-10-25
+    value: 30
+    citation:
+      source: "218-RICR-20-00-1 section 1.3.9(D)(5)(a) (version effective 10/25/2026); 7 CFR 273.2(i)(4)(iii)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#154"

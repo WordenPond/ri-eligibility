@@ -103,6 +103,7 @@ class EvaluationDates:
 
 DERIVED = "derived"
 LEFT_OUT = "left out until it is verified"
+COUNTED = "counted before it is verified"
 ACCEPTED = frozenset(
     {
         VerificationStatus.VERIFIED,
@@ -615,6 +616,13 @@ class RuleContext:
         bill is not deducted, say. The claim stays in the explanation but decides nothing.
         ``facts_left_out`` lists what would have to be verified."""
         return Criterion(label, Outcome.PASS, children=(claim,), detail=LEFT_OUT)
+
+    def before_verified(self, label: str, claim: Criterion) -> Criterion:
+        """The opposite: the law lets the rule go by ``claim`` for now, although something in it is
+        not verified yet. What that is has to be kept as open by the rule itself."""
+        if claim.outcome not in (Outcome.PASS, Outcome.PENDING_VERIFICATION):
+            raise RuleError(f"{self.rule.id}: {label} is not only unverified")
+        return Criterion(label, Outcome.PASS, children=(claim,), detail=COUNTED)
 
     def apply[**Q](self, rule_def: RuleDef[Q], *args: Q.args, **kwargs: Q.kwargs) -> Criterion:
         """Evaluate another rule (the version in force on *its* relevant date) as a child."""

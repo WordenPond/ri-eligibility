@@ -89,7 +89,7 @@ def test_only_those_who_decide_may_record(filed: Worker, mint: Mint, role: str) 
     before = filed.records()
     someone = bearer(mint(sub="someone-0001", roles=(role,)))
     requests = _every_request(filed)
-    assert len(requests) == 26
+    assert len(requests) == 27
     for method, path in requests:
         response = filed.api.request(method, path, json={}, headers=someone)
         assert (response.status_code, response.json()) == (403, {"detail": "Forbidden"}), path
@@ -248,6 +248,7 @@ BY_ITSELF: list[tuple[str, Body]] = [
     ("disability-benefits", {"benefit": "ssi"}),
     (MATCH, {MATCH: []}),
     ("student-status", {"enrollment": "not_enrolled"}),
+    ("identity", {"confirmed": True}),
     ("ri-works-coverage", {"covered": False}),
     ("energy-assistance", {"received": False}),
     ("heating-or-cooling", {"billed": False}),

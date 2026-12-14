@@ -97,6 +97,7 @@ Each kind of answer has its own typed request. There is no request that sets any
 
 | Request (`POST`) | `answers` |
 |---|---|
+| `/people/{person_id}/identity` | `confirmed` (only `true`). `source` says how it was shown. Any document that reasonably shows it will do, or else a collateral contact (7 CFR 273.2(f)(1)(vii)) |
 | `/people/{person_id}/birth-date` | `birth_date` |
 | `/people/{person_id}/home` | `living_arrangement`: `private_residence` or `homeless`; `address`: `{line1, line2, city, state, zip5}`, needed for a home unless one is on record |
 | `/people/{person_id}/living-situation` | `arrangement`: `none`, `boarder`, `foster`, `roomer`, `live_in_attendant`, `commercial_boarding_house`; `pays_reasonable_board`; `joins_household`; `place`: `home`, `institution`, `exempt_facility` |
@@ -407,6 +408,7 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 
 | Fact | `answer` | `verify` | `contradict` |
 |---|---|---|---|
+| `identity` | `identity`, for the applicant | Yes | Yes |
 | `birth_date` | `birth-date` | Yes | Yes |
 | `homeless` | `home`, for the applicant | Yes | Yes |
 | `living_arrangement` | `home` or `living-situation`. A contradicted home: `home`. A contradicted stay: none, so `answer_with` is empty and `verify` or `rule-out` settles it | Yes | Yes |

@@ -26,9 +26,6 @@ from app.services.snap_changes import NoChangeError, SnapChanges
 # Read at startup, so that a broken or missing file stops the deployment and not a notice.
 SNAP_WORDING = versions("snap")
 
-# These take effect only when the household was told in time (7 CFR 273.13(a)).
-ADVERSE = ("reduction", "termination")
-
 
 class NoNoticeError(Exception):
     """There is no notice of this determination to give."""
@@ -135,7 +132,7 @@ class NoticeService:
         if given < decided_on(row):
             raise DeliveryError("a notice cannot be given before the decision was made")
         # Giving it once more, or in the other language, changes nothing.
-        change = written.change if out.kind in ADVERSE and not self.deliveries(row.id) else None
+        change = written.change if out.waits and not self.deliveries(row.id) else None
         if change:
             if not self.changes.is_latest(row):
                 raise NoNoticeError(

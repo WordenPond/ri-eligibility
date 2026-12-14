@@ -178,14 +178,13 @@ function ReadNotice({ id, canRecord }: { id: string; canRecord: boolean }) {
         {(loaded) => (
           <>
             <NoticeText notice={loaded} />
-            {(loaded.kind === 'reduction' || loaded.kind === 'termination') &&
-              deliveries.data?.length === 0 && (
-                <p className="mt-4 border-l-8 border-amber-700 bg-amber-50 p-4">
-                  {t(`notice.waits.${loaded.kind}`, {
-                    date: longDate(loaded.effective_on as string, i18n.language),
-                  })}
-                </p>
-              )}
+            {loaded.waits && deliveries.data?.length === 0 && (
+              <p className="mt-4 border-l-8 border-amber-700 bg-amber-50 p-4">
+                {t(`notice.waits.${loaded.kind}`, {
+                  date: longDate(loaded.effective_on as string, i18n.language),
+                })}
+              </p>
+            )}
             {canRecord && (
               <RecordGiven
                 id={id}

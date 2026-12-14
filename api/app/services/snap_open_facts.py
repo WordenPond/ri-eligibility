@@ -39,6 +39,7 @@ REQUESTS: dict[str, tuple[RecordKind, ...]] = {
         (K.HOUSEHOLD,),
     ),
     "receives_tanf": (K.RI_WORKS_COVERAGE,),
+    "identity": (K.IDENTITY,),
     "disqualifications": (K.DISQUALIFICATIONS,),
     "ssn": (K.SSN,),
     **dict.fromkeys(("immigration_status", "work_quarters"), (K.IMMIGRATION_STATUS,)),
@@ -166,6 +167,7 @@ def records_in(snapshot: Mapping[str, Any]) -> dict[str, tuple[RecordKind, Mappi
             yield K.RESOURCES, thing
             for owner in thing["owners"]:
                 yield K.RESOURCE_OWNERSHIP, owner | {"resource": thing["fact_id"]}
+        yield K.IDENTITY, snapshot.get("identity")
         yield K.HOUSEHOLD, snapshot["circumstances"]
         yield K.HEATING_OR_COOLING, snapshot.get("heating_or_cooling")
         yield K.ENERGY_ASSISTANCE, snapshot.get("energy_assistance")

@@ -56,8 +56,9 @@ instructions leave the figures for last.
 
 An application that someone files by hand first ends with "answers are missing": the form doesn't ask
 everything yet (#125), so a worker [records the rest](snap-answer-pages.md) and decides again.
-`make demo` does that for you (on the development stack, `make demo-dev`). It files applications for eight generated households, records
-the other answers as a worker would, decides, and prints a link to each decision:
+`make demo` does that for you (on the development stack, `make demo-dev`). It files applications for
+nine generated households, records the other answers as a worker would, decides, and prints a link to
+each decision:
 
 | Result | Household |
 |---|---|
@@ -68,6 +69,7 @@ the other answers as a worker would, decides, and prints a link to each decision
 | Denied | Two siblings with income over the limits |
 | Denied | A student who works 15 hours a week |
 | Not decided | Someone whose proof is missing |
+| Approved for a month or two, before everything is verified | Someone in the same situation, whose identity is verified |
 | Not decided | A family with answers missing |
 
 Sign in as `worker1` to open them, or find the application at `/snap/applications` and open its

@@ -29,6 +29,7 @@ from app.schemas.snap_answers import (
     HeatingOrCoolingAnswer,
     Home,
     HouseholdAnswers,
+    Identity,
     ImmigrationHistory,
     ImmigrationStatusAnswer,
     IncomeAnswer,
@@ -144,6 +145,13 @@ async def read_records(application_id: uuid.UUID, session: Db) -> OnRecordOut:
 
 
 # -- about a person ----------------------------------------------------------------------------
+
+
+@router.post("/people/{person_id}/identity")
+async def record_identity(
+    application_id: uuid.UUID, person_id: uuid.UUID, body: AnswerIn[Identity], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.fact(K.IDENTITY, person_id, body))
 
 
 @router.post("/people/{person_id}/birth-date")

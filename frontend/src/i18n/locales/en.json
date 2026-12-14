@@ -594,7 +594,8 @@
       "disability-finding": "Finding of disability",
       "pregnancy": "Pregnancy",
       "job": "Hours of a job",
-      "resource-ownership": "Share of a resource"
+      "resource-ownership": "Share of a resource",
+      "identity": "Identity"
     },
     "intro": {
       "ssn": "Someone without a number may have applied for one or have a good reason. Ask, and offer help with applying.",
@@ -717,6 +718,9 @@
         "value": "Value today",
         "owed": "What is still owed on it?",
         "owners": "Who owns it?"
+      },
+      "identity": {
+        "confirmed": "Is this person who they say they are?"
       }
     },
     "ofApplicant": {
@@ -772,6 +776,9 @@
       },
       "resources": {
         "owed": "Enter 0 if nothing is owed."
+      },
+      "identity": {
+        "confirmed": "Any document that reasonably shows it will do, such as a license, a school or work ID, a pay stub or a birth certificate. If there is none, someone who knows them can confirm it."
       }
     },
     "errors": {
@@ -936,6 +943,7 @@
       "month_has_begun": "Nothing was decided. That month has already begun. Pick next month or a later one.",
       "later_month_decided": "Nothing was decided. A later month was already decided, and deciding an earlier one would undo that. Pick that month or a later one.",
       "period_over": "Nothing was decided. The certification period ends before that month, so the household has to apply again.",
+      "proof_first": "Nothing was decided. That approval came before everything was verified, and it ends before that month. Decide for the month of application again once the proof is in.",
       "signedOut": "Your sign-in expired, so nothing was decided. Sign in again and try once more.",
       "forbidden": "Your account is not allowed to decide this application. Nothing was decided.",
       "refused": "Nothing was decided. The system did not accept this request.",
@@ -972,8 +980,9 @@
     "wholeHousehold": "The household",
     "needed": {
       "title": "What is missing",
-      "expeditedOnly": "The decision does not depend on these answers. They only show whether the household gets expedited service.",
-      "text": "Nobody has answered these questions. New ones can come up once they are answered."
+      "expeditedOnly": "The decision does not depend on these answers. They only matter for expedited service, which brings benefits sooner.",
+      "text": "Nobody has answered these questions. New ones can come up once they are answered.",
+      "later": "The household can still give these after it gets its first benefits."
     },
     "choices": {
       "title": "What the household can choose",
@@ -988,7 +997,8 @@
     },
     "verify": {
       "title": "What has to be verified",
-      "leftOut": "Left out, because it is not verified"
+      "leftOut": "Left out, because it is not verified",
+      "postponed": "What can still be verified later"
     },
     "withoutEffect": {
       "title": "Not counted, because it makes no difference",
@@ -998,6 +1008,7 @@
       "title": "Benefits",
       "provisional": "Benefits, not final",
       "monthly": "Each month",
+      "wholeMonth": "For a whole month",
       "provisionalText": "These amounts and dates count what was reported, as if it was verified. They turn nobody down over an answer when another source has different information.",
       "leftOutText": "These amounts and dates leave out the bills, disabilities and people that are not verified. They count the rest, such as income, as if it was verified.",
       "disqualification": "A disqualification that is not verified is not counted. Once it is verified, the decision can be different.",
@@ -1032,12 +1043,18 @@
     },
     "notChecked": {
       "title": "What these rules do not check",
-      "text": "State residency, identity, the interview, members on strike, the income and resources of a permanent resident's sponsor, penalties from other programs, and resources given away before applying. Someone has to check these before benefits are approved."
+      "text": "State residency, identity (except for benefits before everything is verified), the interview, members on strike, the income and resources of a permanent resident's sponsor, penalties from other programs, and resources given away before applying. Someone has to check these before benefits are approved."
     },
     "next": {
       "title": "Next",
       "notice": "Read the notice to the household",
       "again": "Decide this application again"
+    },
+    "sooner": {
+      "title": "Benefits before everything is verified",
+      "text": "The household is entitled to expedited service, and the identity of the applicant is verified. So this decision goes by what was reported, for a short time (7 CFR 273.2(i)(4)).",
+      "due": "The rest has to be verified by {{due}}. Until it is, nothing is paid for the time after {{end}}. Once it is verified, decide again.",
+      "identity": "This household is entitled to expedited service. Once the identity of the applicant is verified, decide again: it can then get benefits before the rest is verified."
     }
   },
   "notice": {
@@ -1104,7 +1121,8 @@
       "pending_verification": "Waiting for proof",
       "established": "Worked out",
       "beside": "Does not affect the decision",
-      "left_out": "Left out until it is verified"
+      "left_out": "Left out until it is verified",
+      "counted": "Counted before it is verified"
     },
     "verification": {
       "unverified": "not verified",
@@ -1275,7 +1293,12 @@
       "work_program_hours": "Enough hours in a work program",
       "workfare": "Takes part in workfare",
       "expedited_service_by_what_was_reported": "Expedited service, by what was reported",
-      "out_over_their_status_as_a_student_or_over_a_work_requirement": "Left out over a student status or a work requirement"
+      "out_over_their_status_as_a_student_or_over_a_work_requirement": "Left out over a student status or a work requirement",
+      "everything_else_which_can_be_verified_later": "Everything else, which can be verified later",
+      "expedited_service_before_everything_is_verified": "Expedited service before everything is verified",
+      "identity_of_the_applicant": "Who the applicant is",
+      "proof_owed": "Proof still owed from an earlier application",
+      "as_reported": "What the household reported"
     },
     "names": {
       "answer": "Answer",
@@ -1395,7 +1418,9 @@
       "weekly_work_hours": "Hours of paid work a week",
       "work_program_hours": "Hours a week in a work program",
       "work_quarters": "Quarters of work",
-      "workfare": "Takes part in workfare"
+      "workfare": "Takes part in workfare",
+      "postponed_proof_due_by": "The rest has to be proved by",
+      "owes_postponed_proof": "Still owes proof from an earlier application"
     },
     "choices": {
       "none": "No",
@@ -1478,7 +1503,8 @@
       "lives_with_relatives_so_not_a_boarder_roomer_or_attendant": "lives with relatives, so not a boarder, roomer or attendant",
       "separate_household_not_granted_others_income_over_165_of_poverty": "cannot be a household of their own, because the others' income is over 165% of poverty",
       "separate_household_as_an_elderly_person_unable_to_prepare_meals": "a household of their own, as an older person who cannot prepare meals",
-      "boarder": "Boarder"
+      "boarder": "Boarder",
+      "postponed": "Can be given later"
     },
     "arrangements": {
       "none": "A member of the household",
@@ -1507,6 +1533,8 @@
       "snap_expedited_days": "Days within which expedited benefits are due",
       "snap_expedited_limits": "Limits for expedited service",
       "snap_expedited_liquid_resources": "Resources compared with the limits for expedited service",
+      "snap_expedited_postponed_months": "Months paid before everything is verified",
+      "snap_expedited_postponed_proof_days": "Days to prove the rest after expedited benefits",
       "snap_expense_averaging_months": "Months over which a bill can be averaged",
       "snap_expense_treatment": "How each kind of expense is treated",
       "snap_federal_minimum_wage": "Federal minimum wage",
@@ -1593,7 +1621,8 @@
       "energy_assistance_received": "Whether the household received energy assistance in the past 12 months",
       "resource": "Something the household owns",
       "resource_use": "What a property, trust or other resource is used for or allows",
-      "resource_ownership": "What share of a resource is theirs, and whether they can get at it"
+      "resource_ownership": "What share of a resource is theirs, and whether they can get at it",
+      "identity": "Proof of who they are"
     },
     "reasons": {
       "SNAP-GROSS-OVER": "Monthly income before deductions is over the limit",

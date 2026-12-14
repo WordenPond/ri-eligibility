@@ -111,6 +111,9 @@ Each is a fact name, the person it is about, and the evidence row when there is 
 - **`ctx.until_verified(label, claim)`:** the rule goes on without `claim`, which still has to be
   verified: a bill is not deducted, say. The claim stays in the trace but decides nothing, and
   `facts_left_out(trace)` lists what would have to be verified.
+- **`ctx.before_verified(label, claim)`:** the opposite. The law lets the rule go by `claim` for
+  now, although something in it isn't verified, such as income for expedited service. It passes, and
+  the rule itself has to list what is still open. Anything but a pass or a pending claim is an error.
 - **`ctx.apply_verified_only(rule, ...)`:** another rule, going by what is verified only. A step
   that rests on anything else fails. The rule fails when only proof could make it pass, and is
   unknown while an answer nobody has given could. Use it before leaving something out, so that an

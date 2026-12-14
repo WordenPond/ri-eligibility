@@ -42,6 +42,11 @@ household gets nothing as it stands, the page says that this could still change,
 ruling out a disqualification can help
 ([snap-determination.md](snap-determination.md#a-disqualification-that-is-not-verified)).
 
+**Benefits before everything is verified** ([snap-determination.md](snap-determination.md#expedited-service-before-everything-is-verified)).
+The page says that the decision goes by what was reported, how long it lasts, what is still open and
+by when. If only proof of who the applicant is keeps the household from getting them, the page says
+that too.
+
 **If the household can choose** whether to include a foster child or a boarder, the page lists what each
 choice would bring, so that the worker can tell it. No choice is recommended, and a "no benefit" is
 called that only for what is on record now

@@ -594,7 +594,8 @@
       "disability-finding": "Determinación de discapacidad",
       "pregnancy": "Embarazo",
       "job": "Horas de un empleo",
-      "resource-ownership": "Parte de un recurso"
+      "resource-ownership": "Parte de un recurso",
+      "identity": "Identidad"
     },
     "intro": {
       "ssn": "Quien no tiene número puede haberlo solicitado o tener un buen motivo. Pregunte y ofrezca ayuda para solicitarlo.",
@@ -717,6 +718,9 @@
         "value": "Valor actual",
         "owed": "¿Cuánto se debe todavía por él?",
         "owners": "¿De quién es?"
+      },
+      "identity": {
+        "confirmed": "¿Es esta persona quien dice ser?"
       }
     },
     "ofApplicant": {
@@ -772,6 +776,9 @@
       },
       "resources": {
         "owed": "Ingrese 0 si no se debe nada."
+      },
+      "identity": {
+        "confirmed": "Sirve cualquier documento que lo muestre de manera razonable, como una licencia, una identificación de la escuela o del trabajo, un talón de pago o un acta de nacimiento. Si no hay ninguno, puede confirmarlo alguien que conozca a la persona."
       }
     },
     "errors": {
@@ -936,6 +943,7 @@
       "month_has_begun": "No se decidió nada. Ese mes ya empezó. Elija el próximo mes o uno posterior.",
       "later_month_decided": "No se decidió nada. Ya se decidió sobre un mes posterior, y decidir sobre uno anterior lo desharía. Elija ese mes o uno posterior.",
       "period_over": "No se decidió nada. El período de certificación termina antes de ese mes, así que el hogar tiene que presentar otra solicitud.",
+      "proof_first": "No se decidió nada. Esa aprobación se dio antes de verificar todo y termina antes de ese mes. Vuelva a decidir para el mes de la solicitud cuando tenga los comprobantes.",
       "signedOut": "Su sesión venció y no se decidió nada. Inicie sesión de nuevo y vuelva a intentarlo.",
       "forbidden": "Su cuenta no tiene permiso para decidir esta solicitud. No se decidió nada.",
       "refused": "No se decidió nada. El sistema no aceptó este pedido.",
@@ -972,8 +980,9 @@
     "wholeHousehold": "El hogar",
     "needed": {
       "title": "Lo que falta",
-      "expeditedOnly": "La decisión no depende de estas respuestas. Solo indican si al hogar le corresponde el servicio acelerado.",
-      "text": "Nadie ha respondido estas preguntas. Cuando se respondan, pueden surgir otras."
+      "expeditedOnly": "La decisión no depende de estas respuestas. Solo importan para el servicio acelerado, con el que los beneficios llegan antes.",
+      "text": "Nadie ha respondido estas preguntas. Cuando se respondan, pueden surgir otras.",
+      "later": "El hogar todavía puede dar esto después de recibir sus primeros beneficios."
     },
     "choices": {
       "title": "Lo que el hogar puede elegir",
@@ -988,7 +997,8 @@
     },
     "verify": {
       "title": "Lo que hay que verificar",
-      "leftOut": "Lo que no se contó porque no está verificado"
+      "leftOut": "Lo que no se contó porque no está verificado",
+      "postponed": "Lo que todavía se puede verificar después"
     },
     "withoutEffect": {
       "title": "No se cuenta, porque no cambia el resultado",
@@ -998,6 +1008,7 @@
       "title": "Beneficios",
       "provisional": "Beneficios, todavía no definitivos",
       "monthly": "Cada mes",
+      "wholeMonth": "Por un mes completo",
       "provisionalText": "Estas cantidades y fechas cuentan lo que se informó, como si ya estuviera verificado. No excluyen a nadie por una respuesta cuando otra fuente tiene información diferente.",
       "leftOutText": "Estas cantidades y fechas no cuentan los gastos, las discapacidades ni las personas sin verificar. Cuentan el resto, como los ingresos, como si ya estuviera verificado.",
       "disqualification": "Una descalificación sin verificar no se cuenta. Cuando se verifique, la decisión puede ser otra.",
@@ -1032,12 +1043,18 @@
     },
     "notChecked": {
       "title": "Lo que estas reglas no revisan",
-      "text": "La residencia en el estado, la identidad, la entrevista, los miembros en huelga, los ingresos y recursos del patrocinador de un residente permanente, las sanciones de otros programas y los recursos regalados antes de presentar la solicitud. Alguien tiene que revisar todo esto antes de aprobar los beneficios."
+      "text": "La residencia en el estado, la identidad (salvo para los beneficios antes de verificar todo), la entrevista, los miembros en huelga, los ingresos y recursos del patrocinador de un residente permanente, las sanciones de otros programas y los recursos regalados antes de presentar la solicitud. Alguien tiene que revisar todo esto antes de aprobar los beneficios."
     },
     "next": {
       "title": "Qué sigue",
       "notice": "Leer el aviso para el hogar",
       "again": "Decidir esta solicitud de nuevo"
+    },
+    "sooner": {
+      "title": "Beneficios antes de verificar todo",
+      "text": "Al hogar le corresponde el servicio acelerado y la identidad de la persona solicitante está verificada. Por eso esta decisión se basa en lo que se informó, por poco tiempo (7 CFR 273.2(i)(4)).",
+      "due": "Lo demás se tiene que verificar a más tardar el {{due}}. Hasta entonces no se paga nada por el tiempo después del {{end}}. Cuando esté verificado, vuelva a decidir.",
+      "identity": "A este hogar le corresponde el servicio acelerado. Cuando se verifique la identidad de la persona solicitante, vuelva a decidir: entonces puede recibir beneficios antes de que se verifique lo demás."
     }
   },
   "notice": {
@@ -1104,7 +1121,8 @@
       "pending_verification": "Falta verificarlo",
       "established": "Calculado",
       "beside": "No afecta la decisión",
-      "left_out": "No cuenta hasta que se verifique"
+      "left_out": "No cuenta hasta que se verifique",
+      "counted": "Cuenta antes de que se verifique"
     },
     "verification": {
       "unverified": "sin verificar",
@@ -1275,7 +1293,12 @@
       "work_program_hours": "Suficientes horas en un programa de trabajo",
       "workfare": "Participa en workfare",
       "expedited_service_by_what_was_reported": "Servicio acelerado, según lo informado",
-      "out_over_their_status_as_a_student_or_over_a_work_requirement": "Excluido por su condición de estudiante o por un requisito de trabajo"
+      "out_over_their_status_as_a_student_or_over_a_work_requirement": "Excluido por su condición de estudiante o por un requisito de trabajo",
+      "everything_else_which_can_be_verified_later": "Todo lo demás, que se puede verificar después",
+      "expedited_service_before_everything_is_verified": "Servicio acelerado antes de verificar todo",
+      "identity_of_the_applicant": "Quién es la persona solicitante",
+      "proof_owed": "Comprobantes pendientes de una solicitud anterior",
+      "as_reported": "Lo que informó el hogar"
     },
     "names": {
       "answer": "Respuesta",
@@ -1395,7 +1418,9 @@
       "weekly_work_hours": "Horas de trabajo pagado por semana",
       "work_program_hours": "Horas por semana en un programa de trabajo",
       "work_quarters": "Trimestres de trabajo",
-      "workfare": "Participa en workfare"
+      "workfare": "Participa en workfare",
+      "postponed_proof_due_by": "Lo demás se tiene que comprobar a más tardar el",
+      "owes_postponed_proof": "Todavía debe comprobantes de una solicitud anterior"
     },
     "choices": {
       "none": "No",
@@ -1478,7 +1503,8 @@
       "lives_with_relatives_so_not_a_boarder_roomer_or_attendant": "vive con familiares, así que no se considera que paga por comidas, alquila un cuarto o trabaja como asistente",
       "separate_household_not_granted_others_income_over_165_of_poverty": "no puede formar su propio hogar, porque el ingreso de los demás pasa del 165% del nivel de pobreza",
       "separate_household_as_an_elderly_person_unable_to_prepare_meals": "forma su propio hogar, por ser una persona mayor que no puede preparar sus comidas",
-      "boarder": "Huésped con comida"
+      "boarder": "Huésped con comida",
+      "postponed": "Se puede dar después"
     },
     "arrangements": {
       "none": "Miembro del hogar",
@@ -1507,6 +1533,8 @@
       "snap_expedited_days": "Días para dar los beneficios acelerados",
       "snap_expedited_limits": "Límites del servicio acelerado",
       "snap_expedited_liquid_resources": "Recursos que se comparan con los límites del servicio acelerado",
+      "snap_expedited_postponed_months": "Meses que se pagan antes de verificar todo",
+      "snap_expedited_postponed_proof_days": "Días para comprobar lo demás después de los beneficios acelerados",
       "snap_expense_averaging_months": "Meses entre los que se puede repartir un gasto",
       "snap_expense_treatment": "Cómo se trata cada tipo de gasto",
       "snap_federal_minimum_wage": "Salario mínimo federal",
@@ -1593,7 +1621,8 @@
       "energy_assistance_received": "Si el hogar recibió ayuda para los gastos de energía en los últimos 12 meses",
       "resource": "Algo que pertenece al hogar",
       "resource_use": "Para qué se usa una propiedad, un fideicomiso u otro recurso, o qué permite",
-      "resource_ownership": "Qué parte de un recurso le pertenece y si puede disponer de ella"
+      "resource_ownership": "Qué parte de un recurso le pertenece y si puede disponer de ella",
+      "identity": "Una prueba de su identidad"
     },
     "reasons": {
       "SNAP-GROSS-OVER": "El ingreso mensual antes de las deducciones pasa del límite",

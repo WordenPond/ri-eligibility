@@ -183,6 +183,7 @@ describe('how a step came out', () => {
   it.each([
     ['does not affect the decision', 'beside'],
     ['left out until it is verified', 'left_out'],
+    ['counted before it is verified', 'counted'],
   ])('%s', (detail, status) => {
     expect(explain(step('Aside', 'pass', { detail }))).toMatchObject({ status, detail: null });
   });

@@ -15,6 +15,7 @@ time.**
 | Denies (`fail`) | `termination` | When its notice is recorded as given, on the date in the notice |
 | Gives less a month | `reduction` | The same |
 | Changes something else: more a month, other members, reporting or a longer period | `change` | By itself, on the first of the month after the decision |
+| Follows an [early approval](#after-an-approval-before-everything-is-verified) | `change`, `reduction` or `termination` | By itself, the day after the early approval ends |
 | Is the same as the approval | `approval`, as before | Nothing changes |
 | Is the same as a later change that already stands | None: 409 `same_as_before` | Nothing changes |
 | Could only start after the certification period | None: 409 `period_over` | Nothing changes. The household applies again |
@@ -57,11 +58,32 @@ those that a simplified reporter doesn't have to report (RICR §1.13.1(D)(1); 27
 | `month_has_begun` | A decision changes nothing before next month, so decide for that one or later |
 | `later_month_decided` | A later month was decided already. Deciding an earlier one, or the month of application, would lose what changed in between. Decide that month again, or a later one |
 | `period_over` | The certification period ends before that month |
+| `proof_first` | The [approval before everything is verified](#after-an-approval-before-everything-is-verified) ends before that month. Decide the month of application again with the proof, and then that month |
 
 Two rules go by the month as well. Ages are those on its first day. Good cause for having no Social
 Security number covers the month of application and one more (273.6(d)), so after that the person has
 to be asked again. Expedited service and the amount for the first month are only worked out for the
 month of application.
+
+## After an approval before everything is verified
+
+Such an [approval](snap-determination.md#expedited-service-before-everything-is-verified) is for one
+or two months and ends by itself. The next decision never cuts it short:
+
+- **It starts on the day after the early approval ends,** also when it is decided later. So a
+  household that brings its proof in time has no month without benefits. If it gives at least as much,
+  it can start sooner, on the first of the month after the decision.
+- **It takes effect by itself,** also when it gives less. Nothing that was granted is taken away, so no
+  notice period applies, and there are no benefits to keep during a hearing. The notice still says
+  what changes and how to ask for a hearing.
+- **A denial** gets the notice `termination`: there are no benefits after the early approval.
+
+Federal and State rules let a reduction start without advance notice when a *longer* period was
+assigned (273.2(i)(4)(iii)(B), 273.13(b)(8), RICR §1.3.9(F)(3)(a)). These approvals are short, so
+that isn't used. In the notice, `waits` says whether a change waits until the household was told.
+
+**The system doesn't check whether the proof came in time.** A worker who gets it after the 30 days
+has to decide whether the household applies again.
 
 ## The certification period never gets shorter
 
@@ -100,6 +122,7 @@ the other language, changes nothing more.
 | Is it an adverse action when a member can no longer take part, but the household gets no less a month? | No. It takes effect the next month, and the notice says who is left out | 273.13(a) speaks of reducing or ending a household's benefits |
 | May a change that gives more wait until the next month? | Yes, always the first of the month after the decision | 273.12(c)(1)(i) sets the latest date from the day of the **report**, which isn't on record here. A worker has to decide in time |
 | From which month does a change count that starts in the middle of one? | From the next month, the first in which it is true on the first day | 273.12(c) speaks of allotments, which are monthly. 273.10(c)(1) lets income be anticipated for part of a month |
+| When does a decision count that follows an approval before everything is verified? | From the day after that one ends, never sooner if it gives less | 273.2(i)(4)(iii)(A), (B) and RICR §1.3.9(F)(4) give the first months without conditions on their amount |
 
 ## Not covered yet
 
