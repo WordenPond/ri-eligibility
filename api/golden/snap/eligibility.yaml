@@ -844,7 +844,7 @@ cases:
     expect:
       outcome: unknown
       values:
-        facts_needed: [{fact: disability_benefit, person: ana, fact_id: 00000000-0000-4000-8000-000000000006}]
+        facts_needed: [{fact: identity, person: ana, fact_id: null}, {fact: disability_benefit, person: ana, fact_id: 00000000-0000-4000-8000-000000000006}]
         facts_to_verify: [{fact: disability_finding, person: ana, fact_id: 00000000-0000-4000-8000-000000000006}]
         monthly_allotment_if_verified: 283   # 1,200 - 217 = 983; 1,400 - 491.50 = 909; 306 - 23
     source: &disability_verified {kind: regulation, reference: "7 CFR 273.2(f)(1)(viii), 273.9(d)(6)(ii); 218-RICR-20-00-1 section 1.6.7(F)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
@@ -1450,4 +1450,80 @@ cases:
       outcome: fail
       reason_codes: [SNAP-GROSS-OVER, SNAP-NET-OVER]
     source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+    provenance: llm-draft
+  - name: Someone with nearly nothing gets benefits once the identity is shown, before the rest is proved
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-10}
+    input:
+      applicant: ana
+      people: [*ana]
+      relationships: []
+      living_together: [[ana]]
+      purchase_and_prepare_together: [[ana]]
+      income: [{person: ana, type: wages, amount: 100, frequency: monthly, verification: unverified}]
+      expenses: []
+      resources: [{type: cash, value: 40, owners: [{person: ana}], verification: unverified}]
+      circumstances: *no_farmwork
+      identity: {source: document, verification: verified}
+    expect:
+      outcome: pass
+      values: {monthly_allotment: "306", initial_month_allotment: "214", certification_months: 1, certification_end: 2026-11-30, postponed_proof_due_by: 2026-12-10}
+    source: {kind: regulation, reference: "7 CFR 273.2(i)(4)(i), (iii), 273.10(a)(1)(ii); 218-RICR-20-00-1 sections 1.3.9(D), (F)(4), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Applying after the 15th, the next month is paid before the proof as well
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-20}
+    input:
+      applicant: ana
+      people: [*ana]
+      relationships: []
+      living_together: [[ana]]
+      purchase_and_prepare_together: [[ana]]
+      income: [{person: ana, type: wages, amount: 100, frequency: monthly, verification: unverified}]
+      expenses: []
+      resources: [{type: cash, value: 40, owners: [{person: ana}], verification: unverified}]
+      circumstances: *no_farmwork
+      identity: {source: document, verification: verified}
+    expect:
+      outcome: pass
+      values: {monthly_allotment: "306", initial_month_allotment: "112", issued_with_next_month: true, certification_months: 2, certification_end: 2026-12-31, postponed_proof_due_by: 2026-12-20}
+    source: {kind: regulation, reference: "7 CFR 273.2(i)(4)(i), (iii), 273.10(a)(1)(ii); 218-RICR-20-00-1 sections 1.3.9(D), (F)(4), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Without proof of identity even expedited benefits wait
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-10}
+    input:
+      applicant: ana
+      people: [*ana]
+      relationships: []
+      living_together: [[ana]]
+      purchase_and_prepare_together: [[ana]]
+      income: [{person: ana, type: wages, amount: 100, frequency: monthly, verification: unverified}]
+      expenses: []
+      resources: [{type: cash, value: 40, owners: [{person: ana}], verification: unverified}]
+      circumstances: *no_farmwork
+      identity: null
+    expect:
+      outcome: pending_verification
+      values: {expedited: true}
+    source: {kind: regulation, reference: "7 CFR 273.2(i)(4)(i), (iii), 273.10(a)(1)(ii); 218-RICR-20-00-1 sections 1.3.9(D), (F)(4), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Proof that is still owed from last time cannot be postponed again
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-10}
+    input:
+      applicant: ana
+      people: [*ana]
+      relationships: []
+      living_together: [[ana]]
+      purchase_and_prepare_together: [[ana]]
+      income: [{person: ana, type: wages, amount: 100, frequency: monthly, verification: unverified}]
+      expenses: []
+      resources: [{type: cash, value: 40, owners: [{person: ana}], verification: unverified}]
+      circumstances: *no_farmwork
+      owes_postponed_proof: true
+      identity: {source: document, verification: verified}
+    expect:
+      outcome: pending_verification
+      values: {expedited: true}
+    source: {kind: regulation, reference: "7 CFR 273.2(i)(4)(i), (iii), 273.10(a)(1)(ii); 218-RICR-20-00-1 sections 1.3.9(D), (F)(4), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft

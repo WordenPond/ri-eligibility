@@ -810,6 +810,7 @@ facts:
       si es parte de su hogar, o si paga por comidas o por una habitación, trabaja allí cuidando a alguien
       o está en crianza temporal
   pays_reasonable_board: {en: how much they pay for meals, es: cuánto paga por las comidas}
+  identity: {en: proof of who they are, es: una prueba de su identidad}
   joins_household:
     en: whether you want to include them in your SNAP household
     es: si usted quiere incluir a esta persona en su hogar de SNAP
