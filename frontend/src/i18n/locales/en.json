@@ -361,7 +361,7 @@
     "person": "{{name}}, born {{date}}",
     "what": "The SNAP rules are applied to what is on record, and the result is recorded. A recorded decision never changes. When more is known, you can decide again.",
     "leaveOut": "Decide without what is not verified yet",
-    "leaveOutHint": "This leaves out bills, disabilities and people that still have to be verified. Use it only if the household was told about this choice and made it, or if its 30 days are over (7 CFR 273.2(f)(3)(ii)). Income and resources are never left out.",
+    "leaveOutHint": "This leaves out bills, disabilities and people that still have to be verified, and any disqualification that is not verified. Use it only if the household was told about this choice and made it, or if its 30 days are over (7 CFR 273.2(f)(3)(ii)). The State has to verify a disqualification, so wait for that until the 30 days are over (7 CFR 273.11(n)(5)). Income and resources are never left out.",
     "submit": "Decide now",
     "submitting": "Deciding…",
     "open": {
@@ -454,7 +454,9 @@
       "monthly": "Each month",
       "provisionalText": "These amounts and dates count everything that was reported, as if it was verified.",
       "leftOutText": "These amounts and dates leave out the bills, disabilities and people that are not verified. They count the rest, such as income, as if it was verified.",
+      "disqualification": "A disqualification that is not verified is not counted. Once it is verified, the decision can be different.",
       "none": "If everything is verified as it was reported, the household gets no benefits.",
+      "noneYet": "As it stands, the household gets no benefits. That could change once the disqualification is verified or ruled out, so find that out first.",
       "without": "Each month, without what is not verified",
       "ifVerified": "Each month, if what was left out is verified",
       "first": "For {{month}}",
@@ -504,6 +506,25 @@
       "parameters_not_reviewed": "There is no notice, because nobody had reviewed one of the figures it needs. Once it is reviewed, decide again.",
       "parameters_missing": "There is no notice, because one of the figures it needs was not on record. Once it is, decide again.",
       "other": "There is no notice of this decision."
+    },
+    "given": {
+      "title": "Given to the household",
+      "none": "Not yet recorded as given.",
+      "loading": "Loading…",
+      "loadError": "The record of notices given could not be loaded.",
+      "line": "{{method}} — {{date}} ({{language}})",
+      "methodLabel": "How it was given",
+      "method": {
+        "in_person": "By hand",
+        "by_mail": "By mail"
+      },
+      "record": "Record as given",
+      "problem": {
+        "signedOut": "Your session has ended. Sign in and try again.",
+        "forbidden": "You do not have permission to record this.",
+        "noNotice": "There is no notice to record as given.",
+        "error": "It could not be recorded. Please try again."
+      }
     }
   },
   "explain": {
@@ -620,6 +641,8 @@
       "not_for_an_elderly_or_disabled_member": "Not a cost of someone who is 60 or older or has a disability",
       "not_in_an_institution_or_boarding_house": "Does not live in an institution or boarding house",
       "not_convicted_of_one_of_the_listed_felonies_and_not_complying_with_the_sentence": "No conviction for one of the listed felonies with a sentence they do not comply with",
+      "not_disqualified": "No disqualification",
+      "not_disqualified_until_it_is_verified": "A disqualification does not count until it is verified",
       "not_disqualified_for_an_intentional_program_violation": "No disqualification for an intentional program violation",
       "not_disqualified_for_not_meeting_a_work_requirement": "No disqualification for not meeting a work requirement",
       "not_fleeing_prosecution_custody_or_confinement_or_violating_probation_or_parole": "No flight from prosecution, custody or confinement, and no violation of probation or parole",
@@ -674,6 +697,10 @@
       "what_was_reported_which_makes_no_difference": "What was reported, which makes no difference",
       "within_the_limits_or_eligible_through_assistance": "Within the limits, or eligible through assistance",
       "without_what_is_not_verified": "Without what is not verified",
+      "disqualifications_on_record": "Disqualifications on record",
+      "disqualifications_which_make_no_difference": "Disqualifications, which make no difference",
+      "as_it_stands_or_once_a_disqualification_is_verified": "As it stands, or once a disqualification is verified",
+      "decided_without_a_disqualification_that_is_not_verified": "Decided without a disqualification that is not verified",
       "working_30_hours_a_week_or_earning_the_minimum_wage_for_30": "Works 30 hours a week, or earns at least the minimum wage for 30",
       "works_20_paid_hours_a_week": "Works 20 paid hours a week",
       "works_or_is_in_a_work_program_20_hours_a_week": "Works or is in a work program 20 hours a week",
@@ -938,7 +965,7 @@
       "destitute_migrant": "Whether a farmworker household is destitute",
       "tanf_funded_service": "Whether the household has been authorized a TANF-funded service",
       "receives_tanf": "Whether the household's RI Works grant covers them",
-      "disqualifications": "A check of the disqualification records",
+      "disqualifications": "The result of checking the disqualification records",
       "ssn": "A Social Security number, or an application for one",
       "immigration_status": "Citizenship or immigration status",
       "qualified_since": "Since when they have had a qualified immigration status",

@@ -12,6 +12,7 @@ import {
   DEMO,
   DENIED,
   LEFT_OUT,
+  MATCHED,
   PENDING,
   UNKNOWN,
 } from '../test/decisions';
@@ -38,13 +39,14 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-const stub = (determination: Determination, demo = false) =>
+const stub = (determination: Determination, demo = false, given: unknown[] = []) =>
   stubApi({
     demo,
     permissions: WORKER,
     get: {
       [`/v1${PATH}`]: () => respond(200, determination),
       [`/v1/snap/applications/${APPLICATION_ID}`]: () => respond(200, APPLICATION),
+      [`/v1${PATH}/notice/given`]: () => respond(200, given),
     },
   });
 
@@ -89,6 +91,44 @@ describe('the result', () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it('says the notice has not been recorded as given yet', async () => {
+    await show(APPROVED);
+    expect(under('Next')).toHaveTextContent('Given to the household: Not yet recorded as given.');
+  });
+
+  it('lists each time the notice was given to the household', async () => {
+    stub(APPROVED, false, [
+      {
+        id: 'g1',
+        determination_id: DECISION_ID,
+        language: 'en',
+        wording_version: 1,
+        kind: 'approval',
+        method: 'by_mail',
+        given_on: '2026-12-13',
+        recorded_at: '2026-12-13T15:18:00Z',
+        recorded_by: 'worker-0001',
+      },
+    ]);
+    renderApp(PATH);
+    await screen.findByRole('heading', { level: 2, name: 'How it was decided' });
+    expect(under('Next')).toHaveTextContent('By mail — December 13, 2026 (English)');
+  });
+
+  it('still shows the decision when the record of notices given cannot be loaded', async () => {
+    stubApi({
+      permissions: WORKER,
+      get: {
+        [`/v1${PATH}`]: () => respond(200, APPROVED),
+        [`/v1/snap/applications/${APPLICATION_ID}`]: () => respond(200, APPLICATION),
+        [`/v1${PATH}/notice/given`]: () => respond(500, {}),
+      },
+    });
+    renderApp(PATH);
+    await screen.findByRole('heading', { level: 2, name: 'How it was decided' });
+    expect(under('Next')).toHaveTextContent('Given to the household: Not yet recorded as given.');
+  });
+
   it('shows a denial with its reasons, and nobody as taking part', async () => {
     const { container } = await show(DENIED);
     expect(under('Not eligible')).toHaveTextContent('The household cannot get SNAP now.');
@@ -111,7 +151,9 @@ describe('the result', () => {
     const missing = under('What is missing');
     expect(missing).toHaveTextContent('Nobody has answered these questions.');
     const [ana, household] = missing.querySelectorAll(':scope > ul > li');
-    expect(ana).toHaveTextContent(/^Ana PruebaA check of the .* recordsA Social Security number/);
+    expect(ana).toHaveTextContent(
+      /^Ana PruebaThe result of checking .* recordsA Social Security number/,
+    );
     expect(household).toHaveTextContent(/^The householdWhether anyone does migrant/);
     expect(screen.queryByRole('heading', { name: 'People on the application' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Read the notice to the household' })).toBeNull();
@@ -148,6 +190,38 @@ describe('the result', () => {
     expect(screen.getByText('Yes, with benefits available by November 11, 2026')).toBeVisible();
     // Missing answers of an approval are only about expedited service.
     expect(under('What is missing')).toHaveTextContent('The decision does not depend on these');
+  });
+
+  const NOT_COUNTED =
+    'A disqualification that is not verified is not counted. Once it is verified, the decision can ' +
+    'be different.';
+
+  it('counts nobody out over a disqualification that still has to be verified', async () => {
+    const { container } = await show(MATCHED);
+    expect(under('What has to be verified')).toHaveTextContent(
+      'Luis PruebaThe result of checking the disqualification records ' +
+        '(A disqualification for an intentional program violation)',
+    );
+    expect(under('Benefits, not final')).toHaveTextContent(`${NOT_COUNTED}Each month$668`);
+    expect(under('People on the application')).toHaveTextContent('Luis Prueba: counted as a');
+    expect(screen.getByText('Disqualifications on record').closest('li')).toHaveTextContent(
+      'Waiting for proof: Disqualifications on record. The result waits for this',
+    );
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('says so of an approval that was decided without it', async () => {
+    await show({ ...MATCHED, outcome: 'pass', values: APPROVED.values });
+    const left = under('Left out, because it is not verified');
+    expect(left).toHaveTextContent('A disqualification for an intentional program violation');
+    expect(under('Benefits')).toHaveTextContent(`Benefits${NOT_COUNTED}Each month$668`);
+  });
+
+  it('does not rule out benefits while a disqualification could bring them', async () => {
+    await show({ ...MATCHED, values: {} });
+    const benefits = under('Benefits, not final');
+    expect(benefits).toHaveTextContent('As it stands, the household gets no benefits. That could');
+    expect(benefits).not.toHaveTextContent('If everything is verified as it was reported');
   });
 
   it('says who is not in the household, and who takes part only through their income', async () => {
@@ -378,7 +452,11 @@ describe('privacy', () => {
       window.dispatchEvent(new Event('visibilitychange'));
       await new Promise((resolve) => setTimeout(resolve));
     });
-    expect(reads()).toEqual([`/api/v1${PATH}`, `/api/v1/snap/applications/${APPLICATION_ID}`]);
+    expect(reads()).toEqual([
+      `/api/v1${PATH}`,
+      `/api/v1/snap/applications/${APPLICATION_ID}`,
+      `/api/v1${PATH}/notice/given`,
+    ]);
     for (const [url, init] of fetchMock.mock.calls.filter(([url]) => url !== '/api/healthz'))
       expect(init?.headers, url).toMatchObject({ Authorization: 'Bearer synthetic-access-token' });
     act(() => manager.emitUnloaded());

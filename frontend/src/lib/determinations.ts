@@ -158,3 +158,33 @@ export const getNotice = (id: string, language: string, token: string): Promise<
     undefined,
     token,
   );
+
+/** How a household was given a notice. Sending (#44) will add more ways. */
+export type DeliveryMethod = 'in_person' | 'by_mail';
+
+/** A record that a household was given a notice (#130). Append-only; the same each time. */
+export interface NoticeDelivery {
+  id: string;
+  determination_id: string;
+  language: string;
+  /** Which words went out, so what was given stays reproducible. */
+  wording_version: number;
+  kind: 'approval' | 'denial';
+  method: DeliveryMethod;
+  /** The day the household was given it (YYYY-MM-DD). */
+  given_on: string;
+  recorded_at: string;
+  /** The id of whoever recorded it, never a name. */
+  recorded_by: string;
+}
+
+/** Records that the household was given this notice, in this language, today, and how. */
+export const recordNoticeGiven = (
+  id: string,
+  body: { language: string; method: DeliveryMethod; given_on?: string },
+  token: string,
+): Promise<NoticeDelivery> =>
+  apiPost(`/v1/determinations/${encodeURIComponent(id)}/notice/given`, body, token);
+
+export const getNoticeDeliveries = (id: string, token: string): Promise<NoticeDelivery[]> =>
+  apiGet(`/v1/determinations/${encodeURIComponent(id)}/notice/given`, undefined, token);

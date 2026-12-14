@@ -520,6 +520,43 @@ def test_an_application_for_a_number_counts_once_it_is_proved(
     assert family.determine()["outcome"] == "pass"
 
 
+def test_a_disqualification_counts_once_it_is_verified(
+    family: Family, replays: Callable[[Body], None]
+) -> None:
+    """A match for Ben, who has no income, so the amounts are those of the two tests above
+    (7 CFR 273.2(f)(11)(ii), 273.11(c)(1))."""
+    wages = family.body()["income"][0] | {"amount": "2800.00"}
+    family.file(income=[wages]).complete()
+    ben = family.ids["ben"]
+    match = {"disqualifications": ["intentional_program_violation"]}
+    asked = Provenance(EvidenceSource.CASEWORKER, VerificationStatus.PENDING, reported_on=FILED)
+    family.answer("snap_disqualification", match, "ben", source=asked)
+    on_record = family.facts.as_of(ben, "snap_disqualification", FILED)
+    (found,) = [f for f in on_record if f.fact.verification_status is VerificationStatus.PENDING]
+    family.session.commit()
+    waiting = family.determine()
+    assert (waiting["outcome"], waiting["facts_needed"]) == ("pending_verification", [])
+    assert _amounts(waiting) == {"": 740, "_without_unverified": 740}
+    assert waiting["facts_to_verify"] == [
+        {"fact": "disqualifications", "person": str(ben), "fact_id": str(found.fact.fact_id)}
+    ]
+    assert waiting["values"]["ineligible_members"] == {}
+
+    decided = family.determine(leave_out_unverified=True)
+    assert (decided["outcome"], _amounts(decided)) == ("pass", {"": 740})
+    assert decided["facts_to_verify"] == waiting["facts_to_verify"]
+    assert set(family.eligible()) == {"ana", "ben", "kim", "leo"}
+
+    family.facts.correct(found.fact.fact_id, match, PROVED)
+    family.session.commit()
+    verified = family.determine()
+    assert (verified["outcome"], verified["facts_to_verify"]) == ("pass", [])
+    assert _amounts(verified) == {"": 521}
+    assert verified["values"]["ineligible_members"] == {str(ben): ["SNAP-DISQ-IPV"]}
+    for shown in (waiting, decided, verified):
+        replays(shown)
+
+
 def test_income_is_never_left_out(family: Family) -> None:
     family.file().complete("heating_cooling", "savings")
     shown = family.determine(leave_out_unverified=True)
@@ -739,7 +776,7 @@ def test_what_is_on_record_about_a_person(family: Family) -> None:
     # Each carries its source, whether it was verified, and which record it is.
     for recorded in (
         *(person.conditions, person.enrollment, person.living, person.work),
-        person.ri_works,
+        *(person.ri_works, person.disqualification_record),
     ):
         assert recorded.verification is VerificationStatus.VERIFIED
         assert recorded.fact_id is not None

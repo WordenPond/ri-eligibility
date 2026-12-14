@@ -368,7 +368,9 @@ verified, it assesses it again without that, and compares the two
    they are known.
 2. **Each member** can take part unless one of these holds, checked in this order: disqualified,
    immigration status, no Social Security number given or applied for, the time limit, a student
-   with no exemption. The first one known decides how their income counts.
+   with no exemption. The first one known decides how their income counts. A disqualification bars
+   nobody until it is verified
+   ([more](snap-determination.md#a-disqualification-that-is-not-verified)).
 3. **What counts** of everyone's income, bills and resources.
 4. **The allotment, the certification period and the screening for expedited service.**
 

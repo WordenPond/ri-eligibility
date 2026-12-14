@@ -13,8 +13,8 @@ explanation) and `frontend/src/lib/determinations.ts` (typed client).
 |---|---|---|
 | `/snap/applications` | `person:read` | Opens an application by its number, or finds it in a paged, filterable list (date filed, decided or not): [snap-application.md](snap-application.md#listing-applications). Assisters can submit applications but not decide them, so they too need a way back to one they filed |
 | `/snap/applications/:applicationId` | `determination:create` | Shows who applied and when, the decisions already made on it (newest first, linked to each), and decides. The worker can leave out what isn't verified; the page says when that is allowed (7 CFR 273.2(f)(3)(ii)) |
-| `/determinations/:determinationId` | `determination:read` | The result and the explanation |
-| `/determinations/:determinationId/notice` | `determination:read` | The notice in either language, always with its disclaimers |
+| `/determinations/:determinationId` | `determination:read` | The result and the explanation. Under "Next", when the notice was given to the household, or that it was not |
+| `/determinations/:determinationId/notice` | `determination:read` | The notice in either language, always with its disclaimers. A worker with `notice:record` can **Record as given** (by hand or by mail, #130), and the givings are listed |
 
 **Until a person has reviewed the SNAP figures, only [DEMO MODE](demo-mode.md) decides anything.**
 Every page then has a banner that says so. Each decision made with a draft figure is marked, and so are
@@ -36,6 +36,11 @@ and the page says what they count:
 | `pending_verification` | None | Even if everything is verified as reported, the household gets nothing |
 | `unknown`, after leaving facts out | `…_if_verified` | It counts everything that was reported |
 | `unknown` | `…_without_unverified` | What the household would get without what isn't verified |
+
+A disqualification that isn't verified counts in none of these amounts, and the page says so. If the
+household gets nothing as it stands, the page says that this could still change, since verifying or
+ruling out a disqualification can help
+([snap-determination.md](snap-determination.md#a-disqualification-that-is-not-verified)).
 
 A pass is not a full certification decision. The page lists what the rules don't check, such as
 State residency and the interview ([snap-determination.md](snap-determination.md)).
@@ -89,6 +94,7 @@ them the page falls back on the API's English, and no test fails yet (#135).
 
 - **Recording a missing answer, or verifying a fact** (#124). No screen or endpoint does it yet.
   `make demo` makes [example decisions](demo-mode.md#example-decisions) that have every answer.
-- **Printing and sending the notice** (#44).
+- **Printing and sending the notice** (#44). A giving is recorded by hand on the notice page
+  ([snap-notice.md](snap-notice.md)); nothing is mailed.
 - **A review of the wording.** An AI drafted it in both languages. It needs a policy reviewer and a
   fluent Spanish reader ([instructions](../review/README.md)). `make words` puts the two side by side.

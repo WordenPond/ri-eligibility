@@ -381,8 +381,9 @@ def _check(row: Determination) -> None:
         assert reasons == row.reason_codes != []
         return
 
-    # What was left out is there, and the figures add up.
-    assert bool(left_out) is bool(found["facts_to_verify"])
+    # What was left out is there, except what the State has to verify, and the figures add up.
+    theirs = [f for f in found["facts_to_verify"] if f["fact"] != "disqualifications"]
+    assert bool(left_out) is bool(theirs)
     size, gross, *deductions, net, maximum, share, monthly = [
         _amounts(value) for _, value in _lines(en, "calculation")
     ]
@@ -620,6 +621,24 @@ def test_proof_that_would_not_change_the_amount_is_asked_for_without_promising_m
     listed, more = _proof(ANA, ben, **couple, income=income)
     assert listed == ["Ben Synthetic: citizenship or immigration status"]
     assert more == "When you send us proof, we will work out your benefits again."
+
+
+@pytest.mark.parametrize("language", Language)
+def test_a_disqualification_that_is_not_verified_is_not_mentioned(language: Language) -> None:
+    """The State has to verify it (7 CFR 273.2(f)(11)(iii)), and the whole household reads this."""
+    match = {"disqualifications": ["fleeing_felon"], "disqualification_record": {}}
+    ben = ANA | {"id": "ben"} | match
+    couple = {"relationships": [_relation("spouse", "ana", "ben")], "leave_out_unverified": True}
+    facts = _case(ANA, ben, income=[_income("ana", "unemployment", 900)], **NO_HELP | couple)
+    heating = bill("heating_cooling", 90, 1, verification="unverified")
+    for expenses in ([], [heating]):
+        row = decided(facts | {"expenses": expenses}, date(2026, 11, 2), _noon(date(2026, 11, 2)))
+        assert row.outcome is Outcome.PASS
+        assert conclusions(row)["facts_to_verify"][-1]["fact"] == "disqualifications"
+        out = notice(row, language)
+        listed = [item for p in _passages(out) for item in p.items if " Synthetic: " in item]
+        assert len(listed) == len(expenses)
+        assert not re.search("(?i)disqualif|descalific|felon|delito", " ".join(_texts(out)))
 
 
 # -- what comes after -----------------------------------------------------------------------------

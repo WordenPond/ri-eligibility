@@ -19,16 +19,41 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
+const GIVEN = `/v1${DECISION}/notice/given`;
+
 const stub = (answer?: () => Promise<unknown>) =>
   stubApi({
     permissions: WORKER,
-    get: Object.fromEntries(
-      ['en', 'es'].map((language) => [
-        `/v1${PATH}?language=${language}`,
-        answer ?? (() => respond(200, notice(language))),
-      ]),
-    ),
+    get: {
+      ...Object.fromEntries(
+        ['en', 'es'].map((language) => [
+          `/v1${PATH}?language=${language}`,
+          answer ?? (() => respond(200, notice(language))),
+        ]),
+      ),
+      [GIVEN]: () => respond(200, []),
+    },
   });
+
+const noticePaths = () =>
+  Object.fromEntries(
+    ['en', 'es'].map((language) => [
+      `/v1${PATH}?language=${language}`,
+      () => respond(200, notice(language)),
+    ]),
+  );
+
+const delivery = (method: string) => ({
+  id: 'g1',
+  determination_id: DECISION_ID,
+  language: 'en',
+  wording_version: 1,
+  kind: 'approval',
+  method,
+  given_on: '2026-12-13',
+  recorded_at: '2026-12-13T15:18:00Z',
+  recorded_by: 'worker-0001',
+});
 
 describe('the notice', () => {
   it('shows all of it, first of all that it is not official', async () => {
@@ -64,7 +89,11 @@ describe('the notice', () => {
     expect(article).toHaveAttribute('lang', 'en');
     expect(article).toHaveTextContent('December 13, 2026');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Aviso para el hogar');
-    expect(reads()).toEqual(['es', 'en'].map((language) => `/api/v1${PATH}?language=${language}`));
+    const noticeReads = reads().filter((url) => url.includes('?language='));
+    expect(noticeReads).toEqual(
+      ['es', 'en'].map((language) => `/api/v1${PATH}?language=${language}`),
+    );
+    expect(reads().filter((url) => url.endsWith('/notice/given'))).toHaveLength(1);
     expect(await axeViolations(container)).toEqual([]);
   });
 
@@ -72,12 +101,15 @@ describe('the notice', () => {
     stubApi({
       demo: true,
       permissions: WORKER,
-      get: Object.fromEntries(
-        ['en', 'es'].map((language) => [
-          `/v1${PATH}?language=${language}`,
-          () => respond(200, notice(language, true)),
-        ]),
-      ),
+      get: {
+        ...Object.fromEntries(
+          ['en', 'es'].map((language) => [
+            `/v1${PATH}?language=${language}`,
+            () => respond(200, notice(language, true)),
+          ]),
+        ),
+        [GIVEN]: () => respond(200, []),
+      },
     });
     const { container } = renderApp(PATH);
     const title = () => within(screen.getByRole('article')).getByRole('heading', { level: 2 });
@@ -129,5 +161,70 @@ describe('the notice', () => {
     act(() => manager.emitUnloaded());
     await waitFor(() => expect(screen.queryByRole('article')).not.toBeInTheDocument());
     expect(screen.getByRole('main')).not.toHaveTextContent('Prueba');
+  });
+});
+
+describe('recording that the notice was given', () => {
+  it('records it as given, then lists it', async () => {
+    const given: unknown[] = [];
+    stubApi({
+      permissions: WORKER,
+      post: () => {
+        given.push(delivery('in_person'));
+        return respond(201, delivery('in_person'));
+      },
+      get: { ...noticePaths(), [GIVEN]: () => respond(200, [...given]) },
+    });
+    renderApp(PATH);
+    await screen.findByRole('article');
+    expect(screen.getByText('Not yet recorded as given.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Record as given' }));
+    expect(await screen.findByText('By hand — December 13, 2026 (English)')).toBeInTheDocument();
+    expect(screen.queryByText('Not yet recorded as given.')).toBeNull();
+  });
+
+  it('sends the method and the language on screen', async () => {
+    const { posts } = stubApi({
+      permissions: WORKER,
+      post: () => respond(201, delivery('by_mail')),
+      get: { ...noticePaths(), [GIVEN]: () => respond(200, []) },
+    });
+    renderApp(PATH);
+    await screen.findByRole('article');
+    await userEvent.selectOptions(screen.getByLabelText('How it was given'), 'by_mail');
+    await userEvent.click(screen.getByRole('button', { name: 'Record as given' }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]).toMatchObject({
+      url: `/api${GIVEN}`,
+      body: { language: 'en', method: 'by_mail' },
+    });
+  });
+
+  it.each([
+    [401, 'Your session has ended'],
+    [403, 'do not have permission'],
+    [409, 'no notice to record'],
+    [500, 'could not be recorded'],
+  ])('explains a %i when recording fails', async (status, message) => {
+    stubApi({
+      permissions: WORKER,
+      post: () => respond(status, { detail: [] }),
+      get: { ...noticePaths(), [GIVEN]: () => respond(200, []) },
+    });
+    renderApp(PATH);
+    await screen.findByRole('article');
+    await userEvent.click(screen.getByRole('button', { name: 'Record as given' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  });
+
+  it('does not offer recording to someone who may only read', async () => {
+    stubApi({
+      permissions: ['determination:read'],
+      get: { ...noticePaths(), [GIVEN]: () => respond(200, []) },
+    });
+    renderApp(PATH);
+    await screen.findByRole('article');
+    expect(screen.queryByRole('button', { name: 'Record as given' })).toBeNull();
+    expect(screen.getByText('Not yet recorded as given.')).toBeInTheDocument();
   });
 });

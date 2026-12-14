@@ -46,6 +46,7 @@ const stub = (post?: () => Promise<unknown>, decisions: unknown[] = []) =>
       [`/v1${PATH}`]: () => respond(200, APPLICATION),
       [`/v1/determinations/${DECISION_ID}`]: () => respond(200, APPROVED),
       [`/v1${PATH}/determinations`]: () => respond(200, decisions),
+      [`/v1/determinations/${DECISION_ID}/notice/given`]: () => respond(200, []),
     },
   });
 /** Waits for the past-decisions fetch to settle too, so its state update lands inside `act`. */
@@ -91,6 +92,9 @@ describe('deciding an application', () => {
       name: 'Decide without what is not verified yet',
     });
     expect(choice).toHaveAccessibleDescription(/only if the household was told .* 273\.2\(f\)/);
+    expect(choice).toHaveAccessibleDescription(
+      /any disqualification .* until the 30 days are over/,
+    );
     await userEvent.click(choice);
     await click('Decide now');
     await waitFor(() => expect(posts()[0]?.body).toEqual({ leave_out_unverified: true }));
