@@ -375,7 +375,7 @@
     "keepsProof": "Lo que el hogar ya comprobó sigue comprobado. Si una de estas respuestas también necesita comprobante, esta página se lo dirá y no se pierde nada.",
     "onTheirWord": "Se acepta la palabra del hogar, sin comprobante: {{names}}.",
     "proofOfAll": "Sí, y de todo lo demás que aquí todavía no está comprobado",
-    "changedHint": "Deje esto en blanco, a menos que algo haya cambiado después de que el hogar presentó la solicitud el {{date}}. Lo que cambió después se guarda para una decisión posterior.",
+    "changedHint": "Deje esto en blanco, a menos que algo haya cambiado después de que el hogar presentó la solicitud el {{date}}. Lo que cambió después cuenta cuando se decide sobre un mes posterior.",
     "ssnAgain": "El número no se guarda en esta página, así que ingréselo de nuevo antes de registrar.",
     "someOnly": "Registrar solo las respuestas que saben",
     "eatsWithApplicant": "En los registros nadie compra ni prepara la comida con el solicitante. Si alguien lo hace, regístrelo para esa persona:",
@@ -405,7 +405,7 @@
     "contradictedOn": "Otra fuente tiene información diferente: {{source}}, {{date}}.",
     "done": {
       "saved": "Registrado. Cuando tenga todo lo que se pueda conseguir, decida de nuevo.",
-      "later": "Registrado, para una decisión posterior. Una decisión sobre esta solicitud se basa en el día en que el hogar la presentó, así que no cuenta este cambio."
+      "later": "Registrado, para una decisión posterior. Cuenta cuando la solicitud esté aprobada y usted decida sobre un mes posterior. Una decisión sobre el mes de la solicitud se basa en el día en que el hogar la presentó."
     },
     "progress": {
       "answered": "Ya hay una respuesta registrada. La próxima decisión mostrará si hace falta algo más.",
@@ -881,6 +881,11 @@
     "applicant": "{{name}}, fecha de nacimiento: {{date}} (solicitante)",
     "person": "{{name}}, fecha de nacimiento: {{date}}",
     "what": "Las reglas de SNAP se aplican a lo que está registrado, y el resultado queda registrado. Una decisión registrada nunca cambia. Cuando se sepa más, puede decidir de nuevo.",
+    "month": {
+      "label": "Decidir para",
+      "application": "El mes de la solicitud",
+      "hint": "Si algo cambia durante el período de certificación, como el sueldo o quién vive en el hogar, elija el primer mes en que sea así todo el mes. Antes, registre el cambio con su fecha."
+    },
     "leaveOut": "Decidir sin lo que todavía no está verificado",
     "leaveOutHint": "Esto deja fuera los gastos, las discapacidades y las personas que falta verificar, y cualquier descalificación sin verificar. Úselo solo si se le explicó esta opción al hogar y la eligió, o si ya pasaron sus 30 días (7 CFR 273.2(f)(3)(ii)). Al Estado le toca verificar una descalificación, así que espere a que lo haga hasta que pasen los 30 días (7 CFR 273.11(n)(5)). Los ingresos y los recursos nunca se dejan fuera.",
     "submit": "Decidir ahora",
@@ -927,6 +932,10 @@
       "rules_not_in_force": "No se decidió nada. Este sistema no tiene reglas de SNAP para el mes de la solicitud.",
       "person_merged": "No se decidió nada. El registro de una persona de esta solicitud se unió a otro.",
       "already_being_decided": "Otra persona está decidiendo esta solicitud en este momento. Inténtelo de nuevo en un momento.",
+      "not_approved_yet": "No se decidió nada. Solo se puede decidir sobre un mes posterior cuando la solicitud ya está aprobada.",
+      "month_has_begun": "No se decidió nada. Ese mes ya empezó. Elija el próximo mes o uno posterior.",
+      "later_month_decided": "No se decidió nada. Ya se decidió sobre un mes posterior, y decidir sobre uno anterior lo desharía. Elija ese mes o uno posterior.",
+      "period_over": "No se decidió nada. El período de certificación termina antes de ese mes, así que el hogar tiene que presentar otra solicitud.",
       "signedOut": "Su sesión venció y no se decidió nada. Inicie sesión de nuevo y vuelva a intentarlo.",
       "forbidden": "Su cuenta no tiene permiso para decidir esta solicitud. No se decidió nada.",
       "refused": "No se decidió nada. El sistema no aceptó este pedido.",
@@ -1013,6 +1022,7 @@
       "expedited": "Servicio acelerado",
       "dueBy": "Sí, con los beneficios disponibles a más tardar el {{date}}",
       "applied": "Fecha de la solicitud",
+      "month": "Mes sobre el que se decidió",
       "decided": "Fecha de la decisión",
       "number": "Número de la decisión"
     },
@@ -1112,6 +1122,7 @@
       "a_household_member_is_under_14": "Alguien del hogar tiene menos de 14 años",
       "a_kind_of_income_snap_excludes": "Un tipo de ingreso que SNAP no cuenta",
       "ages_on_the_application_date": "Edades en la fecha de la solicitud",
+      "ages_on_the_first_day_of_the_month": "Edades el primer día del mes",
       "all_adults_are_60_or_older_or_disabled": "Todos los adultos tienen 60 años o más o una discapacidad",
       "allotment": "Cantidad del beneficio",
       "benefit_and_certification": "Beneficio y período de certificación",

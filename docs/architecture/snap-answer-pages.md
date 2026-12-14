@@ -112,5 +112,4 @@ The rules for this are the API's: [What is proved stays proved](snap-answers.md#
   recorded yet.
 - Adding or ending an income, bill, resource or person. Only what is on record can be corrected.
 - Correcting a change that was recorded for a later date, because the records don't list it.
-- Deciding for a later date (#149). The page says when an answer is only for a later decision.
 - **A review of the wording.** An AI drafted it in both languages, and nobody has checked it (#137).

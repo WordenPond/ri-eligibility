@@ -1,6 +1,6 @@
 # When a later SNAP decision changes benefits
 
-Issues #131 and #157. Code: `api/app/services/snap_changes.py` (what changes and from when),
+Issues #131, #149 and #157. Code: `api/app/services/snap_changes.py` (what changes and from when),
 `api/app/services/notices.py` (`record_given`), `api/app/services/determinations.py` (`end`) and
 `api/app/notices/snap.py`. Tests: `api/tests/test_snap_changes.py`, `test_notices.py`.
 
@@ -36,6 +36,32 @@ and real decisions are not compared with each other.
 - **Any other change** starts on the first of the month after the decision (273.12(c)(1), RICR
   §1.13.1(D)(2)). If the household was told about a reduction that has not started yet, a change that
   gives less than it gets now waits until that reduction would have started.
+
+## Deciding a later month
+
+Something can change during the certification period, such as a new job. Record the change with the
+day from which it is true, then decide with `month`, the first day of a later month (#149). The
+rules then use the facts, the ages and the figures of that day. The date of application and the start
+of the certification period stay what they were.
+
+**Which changes count:** every one on record. Rhode Island acts on all changes it learns of, also
+those that a simplified reporter doesn't have to report (RICR §1.13.1(D)(1); 273.12(a)(5)(vi)(A)).
+
+**From when:** the dates above, but never before that month.
+
+`determine` answers 409, and records nothing, when the month can't be decided:
+
+| `type` | Meaning |
+|---|---|
+| `not_approved_yet` | Only the month of application can be decided until the application is approved |
+| `month_has_begun` | A decision changes nothing before next month, so decide for that one or later |
+| `later_month_decided` | A later month was decided already. Deciding an earlier one, or the month of application, would lose what changed in between. Decide that month again, or a later one |
+| `period_over` | The certification period ends before that month |
+
+Two rules go by the month as well. Ages are those on its first day. Good cause for having no Social
+Security number covers the month of application and one more (273.6(d)), so after that the person has
+to be asked again. Expedited service and the amount for the first month are only worked out for the
+month of application.
 
 ## The certification period never gets shorter
 
@@ -73,9 +99,17 @@ the other language, changes nothing more.
 | Does a disqualification for an intentional violation need this notice? | It is given | 273.13(b)(7), RICR §1.14(C)(1)(g) and §1.5.6(A)(2) don't ask for one |
 | Is it an adverse action when a member can no longer take part, but the household gets no less a month? | No. It takes effect the next month, and the notice says who is left out | 273.13(a) speaks of reducing or ending a household's benefits |
 | May a change that gives more wait until the next month? | Yes, always the first of the month after the decision | 273.12(c)(1)(i) sets the latest date from the day of the **report**, which isn't on record here. A worker has to decide in time |
+| From which month does a change count that starts in the middle of one? | From the next month, the first in which it is true on the first day | 273.12(c) speaks of allotments, which are monthly. 273.10(c)(1) lets income be anticipated for part of a month |
 
 ## Not covered yet
 
+- **Someone who joins the household** after the application, such as a newborn. The people on an
+  application can't be changed yet, so this can't be decided here.
+- **Recording every kind of change.** The [answer pages](snap-answer-pages.md) take the day of a
+  change for what is on record, but can't add or end an income, bill or resource, and take no day in
+  the future.
+- **Changes expected later in the period** are only decided when a worker decides that month. Nothing
+  reminds anyone.
 - **Benefits for past months** that were too low or too high (273.17 and 273.18, RICR §1.19). The
   notice of an increase says that it doesn't cover them.
 - **Continued benefits during a hearing** (273.15(k)). The notice says how to ask for them, but a

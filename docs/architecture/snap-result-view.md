@@ -12,7 +12,7 @@ explanation) and `frontend/src/lib/determinations.ts` (typed client).
 | Page | Permission | What it does |
 |---|---|---|
 | `/snap/applications` | `person:read` | Opens an application by its number, or finds it in a paged, filterable list (date filed, decided or not): [snap-application.md](snap-application.md#listing-applications). Assisters can submit applications but not decide them, so they too need a way back to one they filed |
-| `/snap/applications/:applicationId` | `determination:create` | Shows who applied and when, the decisions already made on it (newest first, linked to each), and decides. The worker can leave out what isn't verified; the page says when that is allowed (7 CFR 273.2(f)(3)(ii)) |
+| `/snap/applications/:applicationId` | `determination:create` | Shows who applied and when, the decisions already made on it (newest first, linked to each), and decides. The worker can leave out what isn't verified; the page says when that is allowed (7 CFR 273.2(f)(3)(ii)). After an approval, they can also pick a [later month](snap-changes.md#deciding-a-later-month) |
 | `/determinations/:determinationId` | `determination:read` | The result and the explanation. Under "Next", when the notice was given to the household, or that it was not |
 | `/determinations/:determinationId/notice` | `determination:read` | The notice in either language, always with its disclaimers. A worker with `notice:record` can **Record as given** (by hand or by mail, #130), and the givings are listed. Until then, the page says that a reduction or an end [waits for it](snap-changes.md) |
 

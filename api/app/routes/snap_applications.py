@@ -153,7 +153,9 @@ async def determine_application(
     def run() -> DeterminationOut:
         try:
             row = SnapDeterminationService(session).determine(
-                application_id, leave_out_unverified=how.leave_out_unverified
+                application_id,
+                leave_out_unverified=how.leave_out_unverified,
+                month=how.month,
             )
         except ApplicationNotFoundError:
             raise HTTPException(status_code=404, detail="application not found") from None

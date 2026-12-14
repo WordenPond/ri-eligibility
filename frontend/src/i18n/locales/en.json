@@ -375,7 +375,7 @@
     "keepsProof": "What the household has proved already stays proved. If an answer here needs proof as well, this page will tell you, and nothing is lost.",
     "onTheirWord": "Taken on the household's word, no proof needed: {{names}}.",
     "proofOfAll": "Yes, and of everything else here that is not proved yet",
-    "changedHint": "Leave this empty unless something changed after the household applied on {{date}}. What changed later is kept for a later decision.",
+    "changedHint": "Leave this empty unless something changed after the household applied on {{date}}. What changed later counts when a later month is decided.",
     "ssnAgain": "The number is not kept on this page, so enter it again before you record.",
     "someOnly": "Record only the answers they know",
     "eatsWithApplicant": "Nobody is on record as buying and preparing food with the applicant. If someone does, record it for that person:",
@@ -405,7 +405,7 @@
     "contradictedOn": "Another source has different information: {{source}}, {{date}}.",
     "done": {
       "saved": "Recorded. When you have everything you can get, decide again.",
-      "later": "Recorded, for a later decision. A decision on this application goes by the day the household applied, so it does not count this change."
+      "later": "Recorded, for a later decision. It counts once the application is approved and you decide for a later month. A decision for the month of application goes by the day the household applied."
     },
     "progress": {
       "answered": "There is an answer on record now. The next decision will show whether more is needed.",
@@ -881,6 +881,11 @@
     "applicant": "{{name}}, born {{date}} (applicant)",
     "person": "{{name}}, born {{date}}",
     "what": "The SNAP rules are applied to what is on record, and the result is recorded. A recorded decision never changes. When more is known, you can decide again.",
+    "month": {
+      "label": "Decide for",
+      "application": "The month of application",
+      "hint": "If something changes during the certification period, such as pay or who lives in the home, pick the first month in which it is true all month. Record the change with its date first."
+    },
     "leaveOut": "Decide without what is not verified yet",
     "leaveOutHint": "This leaves out bills, disabilities and people that still have to be verified, and any disqualification that is not verified. Use it only if the household was told about this choice and made it, or if its 30 days are over (7 CFR 273.2(f)(3)(ii)). The State has to verify a disqualification, so wait for that until the 30 days are over (7 CFR 273.11(n)(5)). Income and resources are never left out.",
     "submit": "Decide now",
@@ -927,6 +932,10 @@
       "rules_not_in_force": "Nothing was decided. This system has no SNAP rules for the month of the application.",
       "person_merged": "Nothing was decided. The record of someone on this application was merged into another one.",
       "already_being_decided": "Someone else is deciding this application right now. Try again in a moment.",
+      "not_approved_yet": "Nothing was decided. A later month can only be decided once the application is approved.",
+      "month_has_begun": "Nothing was decided. That month has already begun. Pick next month or a later one.",
+      "later_month_decided": "Nothing was decided. A later month was already decided, and deciding an earlier one would undo that. Pick that month or a later one.",
+      "period_over": "Nothing was decided. The certification period ends before that month, so the household has to apply again.",
       "signedOut": "Your sign-in expired, so nothing was decided. Sign in again and try once more.",
       "forbidden": "Your account is not allowed to decide this application. Nothing was decided.",
       "refused": "Nothing was decided. The system did not accept this request.",
@@ -1013,6 +1022,7 @@
       "expedited": "Expedited service",
       "dueBy": "Yes, with benefits available by {{date}}",
       "applied": "Date of application",
+      "month": "Decided for",
       "decided": "Decided on",
       "number": "Decision number"
     },
@@ -1112,6 +1122,7 @@
       "a_household_member_is_under_14": "Someone in the household is under 14",
       "a_kind_of_income_snap_excludes": "A kind of income that SNAP does not count",
       "ages_on_the_application_date": "Ages on the date of the application",
+      "ages_on_the_first_day_of_the_month": "Ages on the first day of the month",
       "all_adults_are_60_or_older_or_disabled": "All adults are 60 or older or have a disability",
       "allotment": "Benefit amount",
       "benefit_and_certification": "Benefit and certification period",

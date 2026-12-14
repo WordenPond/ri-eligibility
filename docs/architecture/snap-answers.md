@@ -424,5 +424,5 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
   #105 is answered.
 - **Adding or ending** an income, bill, resource or person after filing. Only what is on record can be
   corrected.
-- **Deciding for a later date.** A change after the application date is stored for a later
-  determination (#149).
+- **A change that hasn't happened yet.** `changed_on` can't be in the future. A change after the
+  application date counts when [a later month](snap-changes.md#deciding-a-later-month) is decided.

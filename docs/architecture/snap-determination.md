@@ -33,8 +33,10 @@ Nor are all the special cases of income, expenses and resources covered. See
 
 Only eligibility workers and supervisors hold these permissions. An unknown id is a 404.
 
-`determine` takes an optional body, `{"leave_out_unverified": true}`. See
-[Deciding without what is not verified](#deciding-without-what-is-not-verified).
+`determine` takes an optional body, `{"leave_out_unverified": true, "month": "2027-02-01"}`. See
+[Deciding without what is not verified](#deciding-without-what-is-not-verified) and
+[a later month](snap-changes.md#deciding-a-later-month). Without `month`, it decides the month of
+application.
 
 `determine` answers **409 when nothing can be decided**, and then nothing is recorded. The error
 has the shape of a validation error: `{"detail": [{"type", "loc", "msg"}]}`.
@@ -45,6 +47,7 @@ has the shape of a validation error: `{"detail": [{"type", "loc", "msg"}]}`.
 | `rules_not_in_force` | There are no SNAP rules here for the month of application. They start with November 2026 |
 | `person_merged` | The record of someone on the application was merged into another |
 | `already_being_decided` | Another request is deciding it right now. Try again |
+| `not_approved_yet`, `month_has_begun`, `later_month_decided`, `period_over` | That month can't be decided: [why](snap-changes.md#deciding-a-later-month) |
 
 ### The response
 
