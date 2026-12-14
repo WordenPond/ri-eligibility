@@ -115,6 +115,66 @@ def test_filters_by_whether_it_is_decided(
     assert shown["applications"][0]["decided"] is False
 
 
+_BIG_INCOME = {"person": "ana", "type": "wages", "amount": "9000.00", "frequency": "monthly"}
+
+
+@pytest.mark.parametrize(
+    ("prepare", "outcome", "decided"),
+    [
+        (lambda f: f.file().complete(), "pass", True),
+        (lambda f: f.file(income=[_BIG_INCOME]).complete(), "fail", True),
+        (lambda f: f.file(), "unknown", False),
+        (lambda f: f.file().complete("wages", "savings"), "pending_verification", False),
+    ],
+)
+def test_decided_reflects_the_latest_determination_outcome(
+    api: TestClient,
+    db_session: Session,
+    mint: Mint,
+    reviewed: None,
+    prepare: Callable[[Family], Any],
+    outcome: str,
+    decided: bool,
+) -> None:
+    """Decided means the latest determination is pass or fail. unknown and pending_verification
+    mean something is still missing, and the household is still waiting (#172). Each case runs on
+    a clean database, so one synthetic household does not reuse another's identifiers."""
+    family = Family(api, db_session, mint)
+    prepare(family)
+    assert family.determine()["outcome"] == outcome
+
+    (row,) = api.get(URL, headers=family.worker).json()["applications"]
+    assert row["decided"] is decided
+
+    here = "true" if decided else "false"
+    kept = api.get(URL, params={"decided": here}, headers=family.worker).json()["applications"]
+    assert [a["application_id"] for a in kept] == [family.application]
+    gone = "false" if decided else "true"
+    dropped = api.get(URL, params={"decided": gone}, headers=family.worker).json()
+    assert dropped["applications"] == []
+
+
+def test_a_later_undecided_determination_makes_it_not_decided_again(
+    api: TestClient, db_session: Session, mint: Mint, reviewed: None
+) -> None:
+    family = Family(api, db_session, mint)
+    assert family.file().complete().determine()["outcome"] == "pass"
+    # An answer the decision relied on is retracted, so the next decision is undecided again.
+    (answer,) = family.facts.facts.as_of(
+        FILED, person_id=family.ids["ana"], fact_type_code="snap_household"
+    )
+    family.facts.facts.retract(answer.fact_id)
+    family.session.commit()
+    assert family.determine()["outcome"] == "unknown"
+
+    row = next(
+        a
+        for a in api.get(URL, headers=family.worker).json()["applications"]
+        if a["application_id"] == family.application
+    )
+    assert row["decided"] is False
+
+
 @pytest.mark.parametrize("page_size", [0, 101])
 def test_page_size_is_bounded(family: Family, page_size: int) -> None:
     _submit_on(family, FILED)
