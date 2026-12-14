@@ -40,6 +40,7 @@ for made-up data set it: `make up` and `make deploy-local`. To see how they work
 |---|---|---|
 | A banner on every page, also before anyone signs in | The system | `demo_mode` in `GET /healthz` |
 | The result of a decision, and each draft figure in its explanation | The decision, the figure | `demo`, `draft_parameters` |
+| The list of earlier decisions on an application | Each such decision | `demo` |
 | The first line of the notice | The decision | `demo`, `disclaimers` |
 | Each draft figure in the [policy manual](policy-manual.md) | The figure | |
 | The API documentation and the start of its log | The system | |
