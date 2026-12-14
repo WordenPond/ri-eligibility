@@ -445,7 +445,8 @@ class SnapNotice:
             ]
         if len(waiting) < len(listed):
             passages.append(self.passage("proof.checking"))
-        return self.section("proof", *passages, self.passage("proof.without_warning"))
+        warning = self.passage("proof.without_warning", end=self.end)
+        return self.section("proof", *passages, warning)
 
     def _things(self) -> dict[str | None, str]:
         """Each bill and resource on record with its amount, by the ids of the facts about it."""

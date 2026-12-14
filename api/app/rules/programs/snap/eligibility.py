@@ -532,9 +532,9 @@ WORK_ANSWERS = (
     "worked_80_hours_in_30_days",
     "lost_regaining_work",
 )
+WITHOUT = "Without what is not verified"  # the label of that step
 # Whose income counts, but who need not receive assistance for the household to be eligible because
 # everyone does (273.2(j)(2)(ix); RICR 1.5.1(J)(1)). So is anyone one of these rules bars as well.
-WITHOUT = "Without what is not verified"
 LEFT_ASIDE = frozenset({Ineligibility.NONCITIZEN, Ineligibility.WORK_REQUIREMENT})
 LEFT_ASIDE_BY = (snap_immigration_status.id, snap_student.id)
 # Reasons for which someone is out, but might not be with another income: earnings and unemployment
@@ -1806,6 +1806,9 @@ def _before_proof(
         return None  # an answer is missing, and not only proof
     if not Decimal(concluded.get("monthly_allotment") or 0):
         return None
+    late = bool(concluded["issued_with_next_month"])
+    if not (late or Decimal(concluded["initial_month_allotment"])):
+        return None  # the one month is worth too little to be paid, so nothing would come sooner
 
     postponed = ctx.before_verified(
         "Everything else, which can be verified later", ctx.all_of("As reported", *sooner.steps)
@@ -1834,7 +1837,6 @@ def _before_proof(
         return None
 
     months = ctx.parameter("snap.expedited.postponed_months")
-    late = bool(concluded["issued_with_next_month"])
     count = int(months.number("applied_late" if late else "applied_early"))
     applied = ctx.date(RelevantDate.APPLICATION_DATE)
     days = int(ctx.parameter("snap.expedited.postponed_proof_days").number())

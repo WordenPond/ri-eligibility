@@ -358,11 +358,12 @@ texts:
     cite: ["7 CFR 273.2(i)(4)(i)(B)"]
   proof.without_warning:
     en: >-
-      If what we find out is different from what you told us, your benefits may go up, go down or
-      stop. We can make that change without telling you ahead of time.
+      If what we find out is different from what you told us, your benefits after {end} may be higher
+      or lower, or they may stop. We can make that change without telling you ahead of time.
     es: >-
-      Si lo que averiguamos es diferente de lo que usted nos dijo, sus beneficios pueden subir, bajar
-      o terminar. Podemos hacer ese cambio sin avisarle con anticipación.
+      Si lo que averiguamos es diferente de lo que usted nos dijo, sus beneficios después del {end}
+      pueden ser más altos o más bajos, o pueden terminar. Podemos hacer ese cambio sin avisarle con
+      anticipación.
     cite:
       - "7 CFR 273.2(i)(4)(iii)(B)"
       - "218-RICR-20-00-1 section 1.3.9(F)(3)(a)"

@@ -4090,6 +4090,25 @@ def test_it_is_certified_only_for_what_may_be_paid_before_the_proof(
     assert _value(trace, "interim_report_month") is None
 
 
+@pytest.mark.parametrize(("day", "outcome", "months"), [(1, P, 1), (15, W, 12), (16, P, 2)])
+def test_nobody_is_approved_early_for_a_month_that_pays_nothing(
+    day: int, outcome: Outcome, months: int
+) -> None:
+    """Under $10 is not paid for the first month (7 CFR 273.10(e)(2)(ii)(B)). After the 15th the
+    next month comes with it, so there is still something to pay before the proof."""
+    facts = _urgent(
+        income=[_income("ana", "wages", 2450, verification="unverified")],
+        expenses=[_rent(2550, "ana", verification="unverified")],
+        circumstances={"farmworker": False, "tanf_funded_service": True},
+    )
+    trace = _decide(facts, date(2026, 11, day))
+    assert _value(trace, "expedited") is True
+    assert (_value(trace, "initial_month_allotment") == 0) is (day > 1)
+    assert (trace.outcome, _value(trace, "certification_months")) == (outcome, months)
+    if outcome is W:  # so proof of the identity alone would not help either
+        assert _needed(_decide(facts | {"identity": None}, date(2026, 11, day))) == []
+
+
 def test_once_everything_is_verified_the_period_is_the_usual_one() -> None:
     facts = _urgent()
     for kind in ("income", "resources"):

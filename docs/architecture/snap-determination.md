@@ -376,7 +376,8 @@ Nothing else may delay them "solely because" it isn't verified.
 - the decision would otherwise be `pending_verification`, or `unknown` only for a missing Social
   Security number (273.2(i)(4)(i)(B), RICR §1.3.9(D)(2));
 - the household is entitled to expedited service by what it reported;
-- by what it reported, it would get benefits;
+- by what it reported, something would be paid for those months. Under $10 isn't paid for the first
+  month (273.10(e)(2)(ii)(B)), so someone who applied by the 15th may have nothing to get sooner;
 - the applicant's identity is on record and verified (the fact `identity`);
 - it doesn't still owe proof from an earlier expedited certification.
 
@@ -414,6 +415,7 @@ confirm each one ([instructions](../review/README.md)).
 | Do expedited benefits wait for what another source contradicts? | No, like anything else that isn't verified | 273.2(i)(4)(i)(B) covers "all other factors required by 273.2(f)", and settling a discrepancy is 273.2(f)(4)(iv). No source says so outright |
 | How long is a household certified when proof is postponed? | One month, or two if it applied after the 15th | RICR §1.3.9(F)(4). 273.2(i)(4)(iii) also allows a normal period in which benefits stop until the proof is in, and RICR §1.3.9(F)(2) and (4)(a) speak of one |
 | Who still owes postponed proof? | The household of the person who applied then, if they apply again | 273.2(i)(4)(iv) speaks of "the household". If someone else in it applies, the rules don't notice |
+| Until when may someone take part without a Social Security number? | Only during the short period. The next decision needs the number, an application for one, or good cause | 273.2(i)(4)(i)(B) and RICR §1.3.9(D)(2) ask for it before the second full month, and (D)(2)(a) allows 30 days from the first day of the first full month. Someone who applied by the 15th could then get the next month without it, once the rest is verified. But 273.2(i)(4)(iii)(A) wants everything that was postponed first (#185) |
 | Does a household have to apply again after the short period? | Not if everything is verified within 30 days of the application | 273.2(i)(4)(iii)(A), (B): it must "reapply and satisfy all verification requirements which were postponed or be certified under normal processing standards" |
 | What counts until a contradiction is settled, once the 30 days are over? | The person, bill or disability is left out, as if nothing had been verified. What can't be left out keeps waiting | RICR §1.4.2(D)(6)(b) says so for a noncitizen's status. For the rest no source names a deadline |
 | Can a contradicted bill or resource turn out to be something else altogether? | Not for the rules: a contradiction is taken to be about the amount, the owner or whether it exists. So nobody is asked about a contradicted home or first car, which never counts. An income can turn out to be of another kind if that could let someone take part | 273.2(f)(4)(iv) speaks of any statement that is contradicted. Read strictly, a home about which another source says something else is settled first as well |
@@ -452,9 +454,11 @@ confirm each one ([instructions](../review/README.md)).
 
 - **After a pass:** a later determination that gives less or nothing changes eligibility only once its
   notice is recorded as given (273.13): [snap-changes.md](snap-changes.md).
-- **Expedited service before everything is verified** leaves out three things: the longer time that
+- **Expedited service before everything is verified** leaves out four things: the longer time that
   migrants have for proof from outside the State (RICR §1.3.9(F)(3)), the applicant's work
-  registration (RICR §1.3.9(E)), and the identity of an authorized representative (273.2(f)(1)(vii)).
+  registration (RICR §1.3.9(E)), the identity of an authorized representative (273.2(f)(1)(vii)), and
+  whether the household applies again before its certification period ends. Then none of this applies
+  (273.2(i)(4)(iv)), but every application is decided as a new one (#186).
 - **Resources that depend on their use** (other property, trusts, annuities, an extra vehicle) can't
   be described yet. They keep the result `unknown` when they could put the household over the
   limit, unless it has been authorized a TANF-funded service.

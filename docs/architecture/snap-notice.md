@@ -127,7 +127,7 @@ different details, or a source has no known link.
 **Nobody has reviewed the wording.** It is `provenance: llm-draft`, and each notice says so. It needs
 a SNAP policy reviewer and a fluent reader of Spanish ([instructions](../review/README.md)):
 
-1. Read the samples in `api/tests/fixtures/notices/`: whole notices to ten made-up households, in
+1. Read the samples in `api/tests/fixtures/notices/`: whole notices to fourteen made-up households, in
    each language. They have every text in the file but three denial reasons.
 2. Correct the YAML file. Then run `python -m tests.notice_samples` in the API container, and read
    what changed in the samples. A test fails until they match.
