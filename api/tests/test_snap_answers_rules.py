@@ -15,14 +15,18 @@ from sqlalchemy.orm import Session
 from app.core.audit import AuditAction
 from app.core.auth import ROLE_PERMISSIONS, Permission
 from app.db.temporal import EvidenceSource, VerificationStatus
+from app.facts import REGISTRY
 from app.models.audit import AuditEvent
 from app.models.financial import Frequency, IncomeType
 from app.models.household import INVERSE, LivingArrangement, RelationshipType
 from app.models.person import IdentifierType, Person, SexAtBirth
 from app.models.status import DisabilitySource, DisabilityType, FacilityType
+from app.schemas.snap_answers import RecordKind, WorkStatus
 from app.services import snap_answers
 from app.services.evidence import Provenance, SameTransactionError
 from app.services.person import DemographicsIn, NameIn
+from app.services.snap_open_facts import NO_REQUEST
+from app.services.snap_records import FACT_TYPES, NOT_ASKED
 from tests.auth_helpers import bearer
 from tests.snap_answers_helpers import FILED, LATER, PROOF, SAID, Worker
 from tests.test_snap_determinations import (
@@ -40,6 +44,7 @@ __all__ = ["registered", "reviewed"]  # the fixtures
 
 pytestmark = pytest.mark.db
 WORK = "work-status"
+MATCH = "disqualifications"
 ANSWERS = ["body", "answers"]
 
 
@@ -208,6 +213,143 @@ def test_a_place_that_is_not_a_home_is_not_named(filed: Worker) -> None:
     filed.at_home("ben", arrangement=LivingArrangement.SHELTER)
     home = filed.record("home", "ben")
     assert home["answers"] == {"living_arrangement": None, "address": None}
+
+
+def _answers(value: Any) -> Any:
+    """Only what is answered, also within the owners."""
+    if isinstance(value, dict):
+        return {k: _answers(v) for k, v in value.items() if v is not None}
+    return [_answers(v) for v in value] if isinstance(value, list) else value
+
+
+HOME_IS_AT = {"line1": "12 EXAMPLE ST", "city": "PROVIDENCE", "state": "RI", "zip5": "02903"}
+BY_ITSELF: list[tuple[str, Body]] = [
+    ("birth-date", {"birth_date": "1988-02-03"}),
+    ("home", {"living_arrangement": "homeless"}),
+    ("home", {"living_arrangement": "private_residence", "address": HOME_IS_AT}),
+    ("living-situation", {"arrangement": "foster"}),
+    ("lives-together", {"together": False}),
+    ("eats-together", {"together": False}),
+    ("ssn", {"status": "applied"}),
+    ("immigration-status", {"status": "refugee"}),
+    (
+        "immigration-history",  # none of its answers can be left out
+        {
+            "earlier_statuses": [],
+            "qualified_since": "none",
+            "groups": [],
+            "military_connection": False,
+            "lawfully_residing_on_august_22_1996": False,
+        },
+    ),
+    ("disability-benefits", {"benefit": "ssi"}),
+    (MATCH, {MATCH: []}),
+    ("student-status", {"enrollment": "not_enrolled"}),
+    ("ri-works-coverage", {"covered": False}),
+    ("energy-assistance", {"received": False}),
+    ("heating-or-cooling", {"billed": False}),
+    *(
+        ("household", {name: False})
+        for name in ("tanf_funded_service", "farmworker", "destitute", "average_expenses")
+    ),
+    *(
+        (WORK, {name: value})
+        for name, value in (
+            *(
+                (name, False)
+                for name, field in WorkStatus.model_fields.items()
+                if "bool" in str(field)
+            ),
+            ("weekly_hours", "0"),
+            ("unpaid_hours", "0"),
+            ("program_hours", "0"),
+            ("countable_months", []),
+        )
+    ),
+    ("income", {"amount": "10.00"}),
+    ("expenses", {"amount": "10.00"}),
+    ("resources", {"value": "10.00"}),
+    ("relationships", {"kind": "parental_control"}),
+]
+
+
+@pytest.mark.parametrize("how", [SAID, PROOF], ids=["said", "proved"])
+@pytest.mark.parametrize(
+    ("kind", "answers"), BY_ITSELF, ids=[f"{k}-{'-'.join(a)}" for k, a in BY_ITSELF]
+)
+def test_what_nobody_was_asked_is_not_shown_as_an_answer(
+    filed: Worker, kind: str, answers: Body, how: Body
+) -> None:
+    """One answer at a time. Whatever else the record shows was on the form."""
+    before: Body = {}
+    if kind == "relationships":
+        filed.file(relationships=[])
+        answers = answers | {"a": str(filed.ids["ben"]), "b": str(filed.ids["leo"])}
+    about, more = "ben", {}
+    if kind in ("income", "expenses", "resources"):
+        which = {"type": "dependent_care"} if kind == "expenses" else {}
+        record = filed.record(kind, **which)
+        about, before, more = record["record_id"], record["answers"], {"version": record["version"]}
+        if kind == "resources" and how is PROOF:
+            owners = [o | {"can_access": True} for o in before["owners"]]
+            answers = answers | {"owed": "0.00", "owners": owners}  # all of it has to be proved
+    elif known := filed.records(kind, "ben"):
+        more = {"version": known[0]["version"]}
+    if kind == "resources":
+        assert (before["owed"], before["owners"][0]["can_access"]) == (None, None)
+    expected = _answers(before | answers) | ({"on_file": False} if kind == "ssn" else {})
+    shown = [r for r in filed.say(kind, about, answers, how, **more) if r["kind"] == kind]
+    read = [r for r in filed.records(kind) if r["record_id"] in {s["record_id"] for s in shown}]
+    assert len(shown) == 1 and read == shown
+    (record,) = shown
+    if kind == "relationships":
+        assert record["answers"] == expected
+    assert _answers(record["answers"]) == expected
+    assert set(record["proved"]) | set(record["without_proof"]) <= set(answers)
+
+
+def test_every_request_is_tried_by_itself() -> None:
+    assert {kind for kind, _ in BY_ITSELF} == set(RecordKind) - NO_REQUEST
+    # The extended months come with ``lost_regaining_work``, tested below.
+    tried = {name for kind, answers in BY_ITSELF if kind == WORK for name in answers}
+    assert tried == WorkStatus.model_fields.keys() - {"extension_months"}
+
+
+def test_every_placeholder_of_a_registered_fact_is_known() -> None:
+    """A field that is neither required nor empty by default would be shown as an answer."""
+    found: Body = {}
+    for code in FACT_TYPES.values():
+        for name, about in REGISTRY.get(code).model.model_fields.items():
+            default = about.get_default(call_default_factory=True)
+            if not about.is_required() and default is not None:
+                found[name] = default
+    assert found == NOT_ASKED | {"number_expected": 1}  # of a pregnancy, which is never shown
+
+
+def test_a_real_none_is_shown_where_the_record_can_tell(filed: Worker) -> None:
+    (record,) = filed.say(WORK, "ana", {"lost_regaining_work": True, "extension_months": []})
+    assert record["answers"]["extension_months"] == []
+    version = {"version": record["version"]}
+    (record,) = filed.say(WORK, "ana", {"lost_regaining_work": None, "unfit": True}, **version)
+    assert record["answers"]["extension_months"] is None
+
+    living = "living-situation"
+    filed.say(living, "ben", {"arrangement": "foster"})
+    (record,) = filed.say(living, "ben", {"arrangement": "foster"}, PROOF)
+    assert (record["verification"], record["without_proof"]) == ("verified", [])
+    (record,) = filed.say(living, "ben", {"joins_household": False})
+    assert record["answers"]["joins_household"] is False
+    assert record["without_proof"] == ["joins_household"]
+
+    savings = filed.record("resources")
+    owner = {"person_id": str(filed.ids["ana"]), "share": "1", "can_access": True}
+    everything = {"value": "812.40", "owed": "0", "owners": [owner]}
+    filed.say("resources", savings["record_id"], everything, PROOF)
+    version = {"version": filed.record("resources")["version"]}
+    filed.say("resources", savings["record_id"], {"value": "900.00"}, **version)
+    worth = filed.record("resources")  # what was proved about the rest is still known
+    assert (worth["verification"], worth["proved"]) == ("unverified", ["owed", "type"])
+    assert (worth["answers"]["owed"], worth["answers"]["owners"]) == ("0.00", [owner])
 
 
 # -- answers that are added, changed and taken back --------------------------------------------
@@ -631,8 +773,6 @@ def test_a_number_that_cannot_be(filed: Worker, answers: Body, error: tuple[str,
 
 
 # -- disqualifications -------------------------------------------------------------------------
-
-MATCH = "disqualifications"
 
 
 def test_a_match_is_a_lead_until_it_is_verified(filed: Worker) -> None:

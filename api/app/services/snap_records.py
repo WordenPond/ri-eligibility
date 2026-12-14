@@ -49,6 +49,8 @@ FACT_TYPES: dict[RecordKind, str] = {
     K.HEATING_OR_COOLING: "heating_or_cooling",
 }
 KINDS = {code: kind for kind, code in FACT_TYPES.items()}
+# What a registered fact holds when nobody was asked, other than null.
+NOT_ASKED: dict[str, Any] = {"joins_household": False, "extension_months": []}
 NOT_SHOWN = frozenset({"school_name"})  # kept, but no answer the rules ask for
 _VERSIONS = uuid.UUID("5d0f3a52-9a53-4a0e-9f0e-0f7a3b1c7a11")  # namespace for a resource's version
 
@@ -99,6 +101,29 @@ def _reason(row: EvidenceBase) -> tuple[str, str]:
     return reason.removesuffix("; "), proved
 
 
+def _without(row: EvidenceBase) -> set[str]:
+    noted = row.change_reason or ""
+    listed = row.verification_status in ACCEPTED and noted.startswith(_WITHOUT)
+    return set(noted.removeprefix(_WITHOUT).split(", ")) if listed else set()
+
+
+def _proofs(row: EvidenceBase) -> dict[str, Proof]:
+    """What the note on a record that is not verified says is proved."""
+    return {
+        name: Proof(EvidenceSource(source), date.fromisoformat(on) if on else None)
+        for name, source, on in _PROOF.findall(_reason(row)[1])
+    }
+
+
+def answered(
+    row: EvidenceBase, name: str, value: Any, placeholder: Any, *, told: bool = False
+) -> Any:
+    """``value``, or None if it may only hold a place because nobody was asked. It is an answer
+    if the record shows that (``told``) or has it by name among what is proved or is not."""
+    given = told or value != placeholder or name in _without(row) or name in _proofs(row)
+    return value if given else None
+
+
 def _contradiction(row: EvidenceBase) -> tuple[EvidenceSource | None, date | None]:
     if row.verification_status is not VerificationStatus.DISCREPANT:
         return None, None
@@ -111,6 +136,11 @@ def _contradiction(row: EvidenceBase) -> tuple[EvidenceSource | None, date | Non
 def fact_answers(row: PersonFact) -> dict[str, Any]:
     """The answers in a registered fact, in the terms of its latest version."""
     _, answers = REGISTRY.validate(row.fact_type_code, row.attributes)
+    # Which months were extended has to be answered together with a yes to this.
+    told = answers.get("lost_regaining_work") is True
+    for name in NOT_ASKED.keys() & answers.keys():
+        with_it = told and name == "extension_months"
+        answers[name] = answered(row, name, answers[name], NOT_ASKED[name], told=with_it)
     return {name: value for name, value in answers.items() if name not in NOT_SHOWN}
 
 
@@ -153,21 +183,16 @@ class Record:
 
     @property
     def without_proof(self) -> set[str]:
-        noted = self.row.change_reason or ""
-        listed = self.accepted and noted.startswith(_WITHOUT)
-        return set(noted.removeprefix(_WITHOUT).split(", ")) if listed else set()
+        return _without(self.row)
 
     @property
     def proved(self) -> dict[str, Proof]:
         """The answers that are, whether or not that is enough to verify the record."""
         if self.accepted:
             proof = Proof(self.row.source, self.row.reported_on)
-            answered = {name for name, value in self.answers.items() if value is not None}
-            return dict.fromkeys(answered - self.without_proof, proof)
-        return {
-            name: Proof(EvidenceSource(source), date.fromisoformat(on) if on else None)
-            for name, source, on in _PROOF.findall(_reason(self.row)[1])
-        }
+            known = {name for name, value in self.answers.items() if value is not None}
+            return dict.fromkeys(known - self.without_proof, proof)
+        return _proofs(self.row)
 
     @property
     def rows(self) -> list[Base]:
@@ -359,7 +384,7 @@ class SnapRecords:
             shares = owned[worth.resource_id]
             yield resource(worth, shares)
             for share in shares:
-                says = {"resource_id": str(worth.fact_id)} | _ownership(share)
+                says = {"resource_id": str(worth.fact_id)} | ownership(share)
                 yield Record(K.RESOURCE_OWNERSHIP, share, share.person_id, says)
 
 
@@ -371,19 +396,22 @@ def resource(worth: ResourceValuation, shares: Iterable[ResourceOwnership]) -> R
     """Something owned. The application does not ask what is owed on it or who can get at it, and
     what the columns hold until then is no answer."""
     shares = tuple(shares)
-    asked = worth.encumbrance > 0 or worth.verification_status in ACCEPTED
+    verified = worth.verification_status in ACCEPTED  # only together with what is owed
+    owed = answered(worth, "owed", worth.encumbrance, Decimal(0), told=verified)
     answers = {
         "type": worth.resource_type.value,
         "value": str(worth.fair_market_value),
-        "owed": str(worth.encumbrance) if asked else None,
-        "owners": [{"person_id": str(o.person_id)} | _ownership(o) for o in shares],
+        "owed": None if owed is None else str(owed),
+        "owners": [{"person_id": str(o.person_id)} | ownership(o) for o in shares],
     }
     return Record(K.RESOURCES, worth, None, answers, shares)
 
 
-def _ownership(row: ResourceOwnership) -> dict[str, Any]:
-    asked = not row.can_access or row.verification_status in ACCEPTED
-    return {"share": _text(row.ownership_share), "can_access": row.can_access if asked else None}
+def ownership(row: ResourceOwnership) -> dict[str, Any]:
+    """Someone's share. Whether they can get at it is always verified together with it."""
+    verified = row.verification_status in ACCEPTED
+    access = answered(row, "can_access", row.can_access, True, told=verified)
+    return {"share": _text(row.ownership_share), "can_access": access}
 
 
 def _text(value: Decimal | None) -> str | None:

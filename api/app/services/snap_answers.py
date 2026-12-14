@@ -91,6 +91,7 @@ from app.services.snap_records import (
     SnapRecords,
     already_proved,
     contradicted,
+    ownership,
     ruled_out,
     without,
 )
@@ -100,8 +101,6 @@ log = get_logger(__name__)
 K = RecordKind
 Where = tuple[str | int, ...]
 TRIES, WAIT_SECONDS = 20, 0.1
-# What a registered fact holds when nobody was asked, other than null.
-NOT_ASKED: dict[str, Any] = {"joins_household": False, "extension_months": []}
 
 # Answers that a decision takes on the household's word. The others have to be proved, or the
 # record they are on does.
@@ -387,11 +386,7 @@ class SnapAnswerService:
         stored = dict(cast(PersonFact, record.row).attributes) if record else {}
         now = {k: v for k, v in (record.answers if record else {}).items() if k != "on_file"}
         self._fits(kind, sent, now)
-        asked = {
-            name: None if value == NOT_ASKED.get(name, ...) else value
-            for name, value in now.items()
-        }
-        provenance = self._provenance(record, body, asked, sent)
+        provenance = self._provenance(record, body, now, sent)
         if provenance is None:
             assert record is not None  # noqa: S101 (there is something that does not change)
             return self._touched(record.row, day=day)
@@ -969,8 +964,7 @@ class SnapAnswerService:
                 touched.append(money.ownership.record(new, self.applied, **who, **columns))
                 continue
             row = shares[person]
-            asked = not row.can_access or row.verification_status in ACCEPTED
-            now = {"share": row.ownership_share, "can_access": row.can_access if asked else None}
+            now = ownership(row) | {"share": row.ownership_share}
             sent = {"share": columns["ownership_share"], "can_access": owner.can_access}
             # The worker saw the owners with the resource, so its version is what counts.
             changed = any(now[name] not in (None, sent[name]) for name in sent)

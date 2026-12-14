@@ -71,7 +71,8 @@ All of them start with `/v1/snap/applications/{application_id}` and need the per
   changes when one of them does.
 - **`kind`** is the name of the request that corrects it, or one of `stay`, `disability-finding`,
   `pregnancy`, `job` and `resource-ownership`, which have no request of their own.
-- **`answers`** has the fields of that request. `null` means that nobody has answered. The kinds
+- **`answers`** has the fields of that request. `null` means that nobody has answered, or that the
+  record can't tell ([Limits](#limits-and-out-of-scope)). The kinds
   without a request, and a Social Security number, have these:
 
   | `kind` | `answers` |
@@ -393,6 +394,17 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 
 - **A decision reads proof for a record, not for each answer** (#155). A record notes which of its
   answers are proved, but decisions wait for the whole record, or leave out all of it.
+- **Some answers can't be told from a question nobody asked.** These are stored the same way in both
+  cases, so they are shown as `null`, and never as an answer that nobody gave:
+
+  | Answer | Shown as given if |
+  |---|---|
+  | `living-situation`: `joins_household: false` | it is in `proved` or `without_proof` |
+  | `work-status`: `extension_months: []` | the same, or `lost_regaining_work` is `true`. Then the months have to be answered too |
+  | `resources`: `owed: "0"`, and an owner's `can_access: true` | the same, or the record is verified. Then both were confirmed |
+  | `immigration-status`: `military_connection: false` | never. It can't be sent there, only in `immigration-history` |
+
+  `joins_household`, `extension_months` and `owed` can't be sent as `null`. Leave them out instead.
 - **A record has one source.** A verified record names the proof that was recorded last, also for a
   second match that is added to the disqualifications. The history has the others.
 - **Changing a later change.** `GET /records` gives only what counts for this application. So what
