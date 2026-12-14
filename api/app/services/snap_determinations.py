@@ -292,6 +292,7 @@ class SnapDeterminationService:
                 ssn=ssn(p),
                 ssn_record=None if p in numbers else answers.record(p, "ssn_status"),
                 disqualifications=answers.value(p, "snap_disqualification", "disqualifications"),
+                disqualification_record=answers.record(p, "snap_disqualification"),
                 enrollment=answers.latest(p, "student_status"),
                 work=answers.latest(p, "snap_work_status"),
                 # A pregnancy on record for another program answers this too.

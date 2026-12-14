@@ -73,7 +73,7 @@ it if it has one, and the law it rests on. Section ids are the same in both lang
 | `benefits` | Yes | | The amount for the first month and for the others. What the first payment covers, or why there is none |
 | `reasons` | | Yes | Each reason code of the household, with the income or resources and the limit |
 | `people` | Yes | If it says anything | Who was counted, who can't take part and why, how their income counts, and who isn't in the SNAP household |
-| `proof` | If something was left out | | What was left out until it is verified, and what the household would get with it |
+| `proof` | If something was left out | | What was left out until it is verified, and what the household would get with it. An unverified [disqualification](snap-determination.md#a-disqualification-that-is-not-verified) isn't mentioned |
 | `calculation` | Yes | | From gross income to the monthly amount, line by line |
 | `reporting` | Yes | | What to report and by when. The Interim Report, for simplified reporters |
 | `apply_again` | Yes | | The last day to apply again without a break |
@@ -131,14 +131,15 @@ Once notices are in use, don't edit a version. Add `v2.yaml` with the date it ta
 | What does a simplified reporter report when income is already over 130% of the poverty line at approval? | The literal rule: a *change* that brings income over it | RICR §1.13.1(A)(2)(a). The State may set a second limit for these households ([FNS Handbook 310](https://snapqcs.fns.usda.gov/Welcome/Doc/FNS310Handbook.pdf) §726.3), but RICR names none (#133) |
 | Does an adult under the time limit have to report working less than 20 hours a week? | **Nothing.** The sources disagree (#133) | 273.12(a)(5)(iii)(G)(2) says yes. RICR §1.13.1(A)(2)(a)(3) says nothing else has to be reported |
 | From which limit do lottery winnings have to be reported? | $4,750, the resource limit with an elderly or disabled member, for everyone | 273.11(r), RICR §1.13.1(A)(2)(a)(2) |
+| Does an approval have to say that a disqualification is still being checked? | **Nothing.** The whole household reads the notice, and the State has to verify it, not they | 273.2(f)(11)(ii) wants the person to have the chance to contest a match. That takes a notice of its own, which doesn't exist yet |
 | From when do the 90 days to ask for a hearing count? | From the day of the decision, which is the date of the notice | 273.15(g), RICR §1.23(D)(1) |
 
 ## Not covered yet
 
 - **Other notices:** that an application is still pending or needs proof (273.2(h)(2),
-  273.10(g)(1)(iii)), changes and adverse action (273.12(c), 273.13; #131), expedited service before
-  verification, the end of a certification period (273.14(b)), and the consolidated work notice
-  (273.7(c)(1)).
+  273.10(g)(1)(iii)), a match in the disqualification records (273.2(f)(11)(ii)), changes and
+  adverse action (273.12(c), 273.13; #131), expedited service before verification, the end of a
+  certification period (273.14(b)), and the consolidated work notice (273.7(c)(1)).
 - **Sending and keeping them** (#44, #130): mailing, the household's address, its language, and
   whether it was ever given a notice. The texts mention an Interim Report form and a reminder to
   apply again. Nothing here sends those.

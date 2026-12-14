@@ -37,6 +37,11 @@ and the page says what they count:
 | `unknown`, after leaving facts out | `…_if_verified` | It counts everything that was reported |
 | `unknown` | `…_without_unverified` | What the household would get without what isn't verified |
 
+A disqualification that isn't verified counts in none of these amounts, and the page says so. If the
+household gets nothing as it stands, the page says that this could still change, since verifying or
+ruling out a disqualification can help
+([snap-determination.md](snap-determination.md#a-disqualification-that-is-not-verified)).
+
 A pass is not a full certification decision. The page lists what the rules don't check, such as
 State residency and the interview ([snap-determination.md](snap-determination.md)).
 
