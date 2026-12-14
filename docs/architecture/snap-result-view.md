@@ -42,6 +42,11 @@ household gets nothing as it stands, the page says that this could still change,
 ruling out a disqualification can help
 ([snap-determination.md](snap-determination.md#a-disqualification-that-is-not-verified)).
 
+**If the household can choose** whether to include a foster child or a boarder, the page lists what each
+choice would bring, so that the worker can tell it. No choice is recommended, and a "no benefit" is
+called that only for what is on record now
+([snap-determination.md](snap-determination.md#including-a-foster-child-or-a-boarder)).
+
 A pass is not a full certification decision. The page lists what the rules don't check, such as
 State residency and the interview ([snap-determination.md](snap-determination.md)).
 

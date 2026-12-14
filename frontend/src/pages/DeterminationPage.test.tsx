@@ -8,6 +8,7 @@ import {
   ANA,
   APPLICATION,
   APPROVED,
+  CHOICE,
   DECISION_ID,
   DEMO,
   DENIED,
@@ -161,6 +162,33 @@ describe('the result', () => {
       'href',
       `/snap/applications/${APPLICATION_ID}`,
     );
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('shows what it would bring to include someone, so that the household can choose', async () => {
+    const { container } = await show(CHOICE);
+    expect(under('What is missing')).toHaveTextContent(
+      'Luis PruebaWhether the household wants to include a foster child or a boarder',
+    );
+    const choices = under('What the household can choose');
+    expect(choices).toHaveTextContent('Nobody has asked it yet.');
+    const [labels, results] = ['dt', 'dd'].map((tag) =>
+      [...choices.querySelectorAll(tag)].map((e) => e.textContent),
+    );
+    expect(labels).toEqual([
+      'Including nobody else',
+      'Including Luis Prueba',
+      'Including Ana Prueba',
+      'Including Ana Prueba, Luis Prueba',
+      'Including Luis Prueba, Ana Prueba',
+    ]);
+    expect(results).toEqual([
+      'No benefit, with what is on record now',
+      '$195 a month',
+      'More has to be answered first',
+      '$387 a month, once everything is verified',
+      'Something has to be verified first',
+    ]);
     expect(await axeViolations(container)).toEqual([]);
   });
 

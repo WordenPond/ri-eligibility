@@ -767,7 +767,7 @@ def test_what_is_on_record_about_a_person(family: Family) -> None:
     )
     assert (person.enrollment.work_study, person.enrollment.on_the_job_training) == (True, None)
     assert (person.living.arrangement, person.living.pays_reasonable_board) == ("boarder", False)
-    assert (person.living.place, person.living.joins_household) == ("home", False)
+    assert (person.living.place, person.living.joins_household) == ("home", None)
     assert (person.work.unfit, person.work.weekly_hours) == (False, Decimal("12.5"))
     assert (person.work.unpaid_hours, person.work.program_hours) == (6, Decimal("1.5"))
     assert person.work.countable_months == [date(2026, 9, 1)]
@@ -871,6 +871,24 @@ def test_an_older_version_of_a_fact_still_counts(
     family.session.commit()
     school = family.person("leo").enrollment
     assert (school.level, school.enrollment, school.work_study) == ("secondary", "full_time", None)
+
+
+@pytest.mark.parametrize(("before", "now"), [(True, True), (False, None)])
+def test_a_no_in_the_first_version_of_a_living_situation_is_no_answer(
+    family: Family, monkeypatch: pytest.MonkeyPatch, before: bool, now: bool | None
+) -> None:
+    """It held ``false`` as well when nobody had asked the household (#160)."""
+    family.file()
+    get = FACT_TYPES.get
+    monkeypatch.setattr(FACT_TYPES, "get", lambda code, version=None: get(code, version or 1))
+    family.answer(
+        "snap_living_situation", {"arrangement": "foster", "joins_household": before}, "leo"
+    )
+    monkeypatch.undo()
+    (row,) = family.facts.facts.as_of(FILED, person_id=family.ids["leo"])
+    assert (row.fact_type_version, row.attributes["joins_household"]) == (1, before)
+    family.session.commit()
+    assert family.person("leo").living.joins_household is now
 
 
 @pytest.mark.parametrize("facility", list(FacilityType))

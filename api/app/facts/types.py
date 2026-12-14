@@ -10,7 +10,7 @@ version must not change when the rules do.
 
 from datetime import date
 from decimal import Decimal
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -175,6 +175,35 @@ class SnapLivingSituationV1(BaseModel):
     place: Literal["home", "institution", "exempt_facility"] | None = classified(
         DataClass.PII, default=None
     )
+
+
+@REGISTRY.fact_type(
+    "snap_living_situation",
+    2,
+    "How a person lives with the others in the home, and in what kind of place, for the SNAP "
+    "household (7 CFR 273.1(b); 218-RICR-20-00-1 section 1.2). 'institution': it provides most "
+    "of their meals. 'exempt_facility': one of the kinds whose residents may still take part "
+    "(273.1(b)(7)(vi)). Never record which kind: it can reveal treatment or a shelter. "
+    "'joins_household': whether the household asks to include a boarder or someone in foster "
+    "care (273.1(b)(3)(ii), (4)). Null: nobody has asked it.",
+)
+class SnapLivingSituationV2(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    arrangement: Literal[
+        "none", "boarder", "foster", "roomer", "live_in_attendant", "commercial_boarding_house"
+    ] = classified(DataClass.PII)
+    pays_reasonable_board: bool | None = classified(DataClass.PII, default=None)
+    joins_household: bool | None = classified(DataClass.PII, default=None)
+    place: Literal["home", "institution", "exempt_facility"] | None = classified(
+        DataClass.PII, default=None
+    )
+
+
+@REGISTRY.upgrade("snap_living_situation", 2)
+def _a_no_may_be_no_answer(attributes: dict[str, Any]) -> dict[str, Any]:
+    """Version 1 held ``false`` as well when nobody had asked the household."""
+    return attributes | {"joins_household": attributes.get("joins_household") or None}
 
 
 @REGISTRY.fact_type(

@@ -246,12 +246,159 @@ def test_sharing_meals_with_someone_unrelated_asks_how_they_live_together() -> N
     asked = _decide(_case(ana, ben))
     assert _needed(asked) == [("pays_reasonable_board", "ben")]
     for living, household in (
-        ({"pays_reasonable_board": True}, ["ana"]),
+        ({"pays_reasonable_board": True}, None),  # it depends on what the household wants
+        ({"pays_reasonable_board": True, "joins_household": False}, ["ana"]),
         ({"pays_reasonable_board": False}, ["ana", "ben"]),
         ({"pays_reasonable_board": True, "joins_household": True}, ["ana", "ben"]),
     ):
         ben["living"] = {"arrangement": "boarder"} | living
         assert _value(_decide(_case(ana, ben)), "household") == household
+
+
+FOSTER = {"arrangement": "foster"}
+BOARDS = {"arrangement": "boarder", "pays_reasonable_board": True}
+
+
+def _hosting(*arrangements: Raw, wages: int, **kw: Any) -> Raw:
+    """Ana with one person for each of the arrangements. No service could lift the limits."""
+    others = [_person(f"kid{n}", living=living) for n, living in enumerate(arrangements)]
+    kw = {"income": [_income("ana", "wages", wages)]} | kw
+    circumstances = {"farmworker": False, "tanf_funded_service": False}
+    return _case(_person("ana"), *others, circumstances=circumstances, **kw)
+
+
+def _choices(trace: Criterion) -> list[tuple[list[str], str, str | None]]:
+    rows = _value(trace, "household_choices")
+    return [(r["included"], r["outcome"], r["monthly_allotment"]) for r in rows]
+
+
+@pytest.mark.parametrize("living", [FOSTER, BOARDS, FOSTER | {"pays_reasonable_board": False}])
+@pytest.mark.parametrize("meals", [["ana", "kid0"], ["ana"]])
+def test_a_household_is_asked_whether_to_include_someone_before_it_is_denied(
+    living: Raw, meals: list[str]
+) -> None:
+    facts = _hosting(living, wages=1800, purchase_and_prepare_together=[meals])
+    asked = _decide(facts)
+    assert (asked.outcome, _needed(asked)) == (U, [("joins_household", "kid0")])
+    # For two: 1,800 - 360 - 217 = 1,223; 562 - 367. For one, 1,800 is over 1,729.
+    assert _choices(asked) == [([], "fail", None), (["kid0"], "pass", "195")]
+    assert _value(asked, "monthly_allotment") is _value(asked, "household") is None
+    assert asked.reason_codes() == []
+    facts["people"][1]["living"] = living | {"joins_household": False}
+    said_no = _decide(facts)
+    assert (said_no.outcome, said_no.reason_codes()) == (F, ["SNAP-GROSS-OVER"])
+    facts["people"][1]["living"] = living | {"joins_household": True}
+    said_yes = _decide(facts)
+    assert (said_yes.outcome, _value(said_yes, "monthly_allotment")) == (P, 195)
+    assert _value(said_yes, "household_choices") is _value(said_no, "household_choices") is None
+
+
+def test_nothing_is_asked_about_someone_before_the_household_wants_to_include_them() -> None:
+    facts = _hosting(FOSTER, wages=1800)
+    facts["people"][1] = {"id": "kid0", "birth_date": None, "status": None, "living": FOSTER}
+    asked = _decide(facts)
+    assert _needed(asked) == [("joins_household", "kid0")]
+    assert _choices(asked) == [([], "fail", None), (["kid0"], "unknown", None)]
+    facts["people"][1]["living"] = FOSTER | {"joins_household": True}
+    assert _needed(_decide(facts)) == [("birth_date", "kid0")]
+
+
+NO_CHOICE = "Whether the household wants to include a foster child or a boarder, which makes no "
+NO_CHOICE += "difference"
+
+
+def test_a_choice_that_changes_nothing_is_not_asked_for() -> None:
+    labels = []
+    for facts in (
+        _hosting(FOSTER, wages=9000),  # over every limit, for one and for two
+        _hosting(FOSTER, wages=1000, living_together=[["ana"], ["kid0"]]),
+    ):
+        trace = _decide(facts)
+        assert trace.outcome in (P, F)
+        assert _value(trace, "household_choices") is None
+        labels.append([c.label for c in trace.children[0].children])
+    assert all(NO_CHOICE in found for found in labels)
+    # Nobody can ask for it on an application about the boarder alone.
+    alone = _decide(_case(_person("ana", living=BOARDS)))
+    assert alone.reason_codes() == ["SNAP-HH-BOARDER"]
+
+
+def test_what_else_is_open_is_asked_together_with_the_choice() -> None:
+    facts = _hosting(FOSTER, wages=1000)
+    facts["income"][0]["verification"] = "unverified"
+    facts["circumstances"]["farmworker"] = None
+    trace = _decide(facts)
+    expected = [("joins_household", "kid0"), ("migrant_or_seasonal_farmworker", None)]
+    expected += [("destitute_migrant", None)]  # for expedited service
+    assert (trace.outcome, _needed(trace)) == (U, expected)
+    assert _to_verify(trace) == [("income", "ana")]
+
+
+def test_nothing_is_said_about_the_choice_before_the_household_is_known() -> None:
+    """Whether it makes a difference only shows once it is known how Ana lives there herself."""
+    facts = _hosting(FOSTER, wages=1800)
+    facts["people"][0]["living"] = None
+    trace = _decide(facts)
+    assert (trace.outcome, _needed(trace)) == (U, [("arrangement", "ana")])
+    assert NO_CHOICE not in [step.label for step in trace.walk()]
+    assert _value(trace, "household_choices") is None
+
+
+def test_each_person_is_a_choice_of_its_own() -> None:
+    """Two are needed for 2,400: 2,345 is the limit for two people, and 2,960 for three."""
+    trace = _decide(_hosting(FOSTER, BOARDS, wages=2400))
+    assert _needed(trace) == [("joins_household", "kid0"), ("joins_household", "kid1")]
+    assert [(who, outcome) for who, outcome, _ in _choices(trace)] == [
+        ([], "fail"),
+        (["kid0"], "fail"),
+        (["kid1"], "fail"),
+        (["kid0", "kid1"], "pass"),
+    ]
+    # Whoever lives elsewhere changes nothing, so only the other one is asked about.
+    homes = {"living_together": [["ana", "kid0"], ["kid1"]]}
+    trace = _decide(_hosting(FOSTER, FOSTER, wages=1800, **homes))
+    assert _needed(trace) == [("joins_household", "kid0")]
+    assert [who for who, *_ in _choices(trace)] == [[], ["kid0"]]
+
+
+def test_with_many_people_the_household_is_asked_without_trying_everything() -> None:
+    facts = _hosting(*[FOSTER] * 5, wages=90_000)
+    trace = _decide(facts)
+    assert (trace.outcome, len(_needed(trace))) == (U, 5)
+    assert [(len(who), outcome) for who, outcome, _ in _choices(trace)] == [
+        (0, "fail"),
+        (5, "fail"),
+    ]
+    four = _decide(_hosting(*[FOSTER] * 4, wages=90_000))
+    assert four.outcome is F
+    # Nor while another source has different information, with more than one person.
+    for people, outcome in ((1, F), (2, U)):
+        facts = _hosting(*[FOSTER] * people, wages=90_000)
+        facts["people"][1]["lives_with_record"] = CONTRADICTED
+        assert _decide(facts).outcome is outcome
+
+
+def test_a_choice_stays_open_while_another_source_contradicts_that_they_live_there() -> None:
+    """Nobody is turned down over a child who may live there and could be included."""
+    facts = _hosting(FOSTER, wages=1800, living_together=[["ana"], ["kid0"]])
+    assert _decide(facts).outcome is F
+    facts["people"][1]["lives_with_record"] = CONTRADICTED
+    trace = _decide(facts)
+    assert trace.outcome is U
+    assert _needed(trace) == [("joins_household", "kid0")]
+
+
+def test_a_boarder_can_be_included_by_those_they_live_with() -> None:
+    facts = _hosting(wages=0, income=[]) | {
+        "people": [_person("ana", living=FOSTER), _person("tom")]
+    }
+    facts |= {
+        "living_together": [["ana", "tom"]],
+        "purchase_and_prepare_together": [["ana", "tom"]],
+    }
+    trace = _decide(facts)
+    assert _needed(trace) == [("joins_household", "ana")]
+    assert _choices(trace) == [([], "fail", None), (["ana"], "pass", "562")]
 
 
 def test_people_who_do_not_share_meals_are_neither_counted_nor_asked_about() -> None:
@@ -1253,7 +1400,7 @@ RESULTS = {
     *("issued_with_next_month", "certification_type", "reporting", "certification_months"),
     *("certification_start", "certification_end", "interim_report_month", "report_income_over"),
     *("monthly_allotment_if_verified", "monthly_allotment_without_unverified"),
-    *("expedited", "benefits_due_by", "facts_needed", "facts_to_verify"),
+    *("expedited", "benefits_due_by", "facts_needed", "facts_to_verify", "household_choices"),
 }
 
 
@@ -2622,7 +2769,7 @@ def test_every_arrangement_and_place_is_tried() -> None:
     places = (None, "home", "institution", "exempt_facility")
     yes_or_no = (True, False)
     everything = set(product(Arrangement, yes_or_no, yes_or_no, places))
-    assert tried == everything | {(Arrangement.NONE, None, False, None)}  # or as reported
+    assert tried == everything | {(Arrangement.NONE, None, None, None)}  # or as reported
     at = [way.people[1] for way in _ways("living_arrangement", facts, DECEMBER)]
     assert {p.living_arrangement for p in at} == set(PLACES)
     assert {p.living.place for p in at if p.living} == {None, "exempt_facility"}
@@ -2858,11 +3005,12 @@ works = st.one_of(answers_on_work, st.builds(lambda a, b: OUT_OF_MONTHS | a | b,
 PAID = ["wages", "tips", "self_employment", "ssi", "tanf", "unemployment", "social_security"]
 livings = st.fixed_dictionaries(
     {
-        "arrangement": st.sampled_from(["none", "roomer", "boarder"]),
+        "arrangement": st.sampled_from(["none", "roomer", "boarder", "foster"]),
         "verification": mostly_verified,
     },
     optional={
         "pays_reasonable_board": st.booleans(),
+        "joins_household": st.booleans(),
         "place": st.sampled_from(sorted(FACILITIES)),
     },
 )
@@ -3100,6 +3248,7 @@ AGAINST_ONE: dict[str, Raw] = {
         "place_record": CONTRADICTED,
     },
     "not covered by the grant": {"ri_works": {"covered": False} | CONTRADICTED},
+    "not included, and nobody asked": {"living": {"arrangement": "foster"}},
 }
 AGAINST_ALL: dict[str, Callable[[], Raw]] = {
     "no service": lambda: {"circumstances": SERVICE["no"] | CONTRADICTED},
@@ -3150,7 +3299,12 @@ def _with_bills_to_verify(draw: st.DrawFn) -> tuple[Raw, Raw]:
         return settled, settled
     if against in AGAINST_ALL:
         return settled | AGAINST_ALL[against](), settled
-    someone = draw(st.sampled_from([p["id"] for p in people if p["id"] != "kim"]))
+    if against == "not included, and nobody asked":
+        if len(people) == 1:  # nobody could ask for it
+            return settled, settled
+        someone = "ben"
+    else:
+        someone = draw(st.sampled_from([p["id"] for p in people if p["id"] != "kim"]))
     doubted = [p | AGAINST_ONE[against] if p["id"] == someone else p for p in people]
     return settled | {"people": doubted}, settled
 
@@ -3356,6 +3510,8 @@ def _without(facts: Raw, draw: Callable[[st.SearchStrategy[Any]], Any]) -> Raw:
     places += [(person, n) for n in ("disqualifications", "enrollment", "work", "pregnant")]
     places += [(person["work"], name) for name in person["work"] or {} if name != "verification"]
     places += [(facts["circumstances"], name) for name in CIRCUMSTANCES]
+    if "joins_household" in (person["living"] or {}):
+        places += [(person["living"], "joins_household")]
     places += [(facts, "energy_assistance"), (facts, "heating_or_cooling")]
     if any(i["type"] == "tanf" and i["amount"] for i in facts["income"]):
         places += [(person, "ri_works")]  # with no grant on record nobody is asked whom it covers
@@ -3392,6 +3548,7 @@ def _answer(facts: Raw, fact: str, person: str | None, fact_id: str | None, say:
         "living_arrangement": lambda: who.update(living=living | {"place": "home"}),
         "arrangement": lambda: who.update(living={"arrangement": "none"}),
         "pays_reasonable_board": lambda: living.update(pays_reasonable_board=say),
+        "joins_household": lambda: living.update(joins_household=say),
         "disqualifications": lambda: who.update(_matched(verification="verified")),
         "ssn": lambda: who.update(ssn="provided", ssn_record=None),
         "immigration_status": lambda: who.update(status={"status": "us_citizen"}),
@@ -3448,7 +3605,7 @@ def _answer(facts: Raw, fact: str, person: str | None, fact_id: str | None, say:
     if fact == "weekly_earnings":  # it comes from the income, which is asked about too
         return
     answers[fact]()
-    if fact == "pays_reasonable_board":
+    if fact in ("pays_reasonable_board", "joins_household"):
         who["living"] = living
     if work:
         who["work"] = work
@@ -3542,7 +3699,7 @@ def test_a_disqualification_that_is_not_verified_counts_as_little_as_none(
 
 # These can differ while a decision waits.
 HOW_IT_WAITS = {"facts_needed", "facts_to_verify", "expedited", "benefits_due_by"}
-HOW_IT_WAITS |= {"monthly_allotment_without_unverified"}
+HOW_IT_WAITS |= {"monthly_allotment_without_unverified", "household_choices"}
 
 
 def _benefit(trace: Criterion) -> list[Any]:
@@ -3735,6 +3892,8 @@ def test_no_decision_changes_however_everything_that_is_open_turns_out(
             for kind, answers in UNSAID.items():
                 if person[kind] is None and decided.outcome is F:
                     person[kind] = copy.deepcopy(data.draw(answers))
+            if (living := person["living"]) and living.get("joins_household") is None:
+                living["joins_household"] = data.draw(st.booleans())
             if person["id"] in working and person["work"]:
                 person["work"].pop("weekly_hours", None)  # the jobs say how many
         _verify_everything(turned_out)

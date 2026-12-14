@@ -6,7 +6,7 @@ import { CheckField, RadioField, SelectField, TextField, type Option } from '../
 import { today } from '../intake/draft';
 import { monthOf } from '../lib/format';
 import type { Answers, RequestName } from '../lib/snapAnswers';
-import { after, isOwner, itemsOf, refusedOfApplicant, UNKNOWN, type Draft } from './draft';
+import { isOwner, itemsOf, refusedOfApplicant, UNKNOWN, type Draft } from './draft';
 import { ADDRESS_LINES, ownersOf, type Question } from './questions';
 import type { RecordWords } from './useRecordWords';
 
@@ -25,19 +25,13 @@ export interface FieldContext {
 
 /** The hint of a question, with what is on record. */
 function hintOf(question: Question, context: FieldContext): string | undefined {
-  const { request, person, draft, answers, words } = context;
+  const { request, person, answers, words } = context;
   const given = answers[question.name];
   const known =
     given !== null && given !== undefined
       ? words.t('record.onRecord', { value: words.value(question, given) })
       : undefined;
-  const caution = question.caution?.(after(request, draft, answers))
-    ? words.t(`record.cautions.${request}.${question.name}`)
-    : undefined;
-  return (
-    [words.hint(request, question.name, person), caution, known].filter(Boolean).join(' ') ||
-    undefined
-  );
+  return [words.hint(request, question.name, person), known].filter(Boolean).join(' ') || undefined;
 }
 
 /**

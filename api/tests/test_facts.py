@@ -206,6 +206,22 @@ def test_old_rows_parse_with_their_own_version() -> None:
     assert v1 == {"fuel": "oil", "supplier": None}
 
 
+def test_stored_attributes_are_read_in_the_terms_of_the_latest_version() -> None:
+    r = _registry(HeatingV1, HeatingV2)
+    old: dict[str, Any] = {"fuel": "oil", "supplier": ""}
+    assert r.current("heating", 1, old) == old  # nothing means something else now
+
+    @r.upgrade("heating", 2)
+    def empty_was_unknown(attributes: dict[str, Any]) -> dict[str, Any]:
+        return attributes | {"supplier": attributes["supplier"] or None}
+
+    assert r.current("heating", 1, old) == {"fuel": "oil", "supplier": None}
+    assert old["supplier"] == ""  # what is stored stays as it is
+    assert r.current("heating", 2, old) == old
+    with pytest.raises(UnknownFactTypeError):
+        r.upgrade("heating", 3)
+
+
 def test_builtin_fact_types_are_registered_and_cited() -> None:
     codes = {ft.code for ft in REGISTRY.all()}
     assert {"pregnancy", "student_status"} <= codes

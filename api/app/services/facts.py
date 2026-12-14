@@ -57,6 +57,11 @@ def sync_registry(session: Session, registry: FactTypeRegistry = REGISTRY) -> Sy
     return SyncResult(added, unchanged)
 
 
+def current_attributes(row: PersonFact) -> dict[str, Any]:
+    """What a fact says, in the terms of the latest version of its type."""
+    return REGISTRY.current(row.fact_type_code, row.fact_type_version, row.attributes)
+
+
 @dataclass(frozen=True)
 class TypedFact:
     fact: PersonFact
