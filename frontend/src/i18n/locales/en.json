@@ -1273,7 +1273,9 @@
       "unpaid_work_hours": "Enough hours of unpaid work",
       "weekly_work_hours": "Enough hours of paid work",
       "work_program_hours": "Enough hours in a work program",
-      "workfare": "Takes part in workfare"
+      "workfare": "Takes part in workfare",
+      "expedited_service_by_what_was_reported": "Expedited service, by what was reported",
+      "out_over_their_status_as_a_student_or_over_a_work_requirement": "Left out over a student status or a work requirement"
     },
     "names": {
       "answer": "Answer",
@@ -1475,7 +1477,8 @@
       "in_no_household_as_a_resident_of_an_institution": "in no household, because they live in an institution",
       "lives_with_relatives_so_not_a_boarder_roomer_or_attendant": "lives with relatives, so not a boarder, roomer or attendant",
       "separate_household_not_granted_others_income_over_165_of_poverty": "cannot be a household of their own, because the others' income is over 165% of poverty",
-      "separate_household_as_an_elderly_person_unable_to_prepare_meals": "a household of their own, as an older person who cannot prepare meals"
+      "separate_household_as_an_elderly_person_unable_to_prepare_meals": "a household of their own, as an older person who cannot prepare meals",
+      "boarder": "Boarder"
     },
     "arrangements": {
       "none": "A member of the household",
