@@ -20,7 +20,16 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.db.temporal import EvidenceSource
 from app.params import Citation
-from app.rules import Criterion, Outcome, Program, Recorded, RelevantDate, RuleContext, rule
+from app.rules import (
+    Criterion,
+    InputUse,
+    Outcome,
+    Program,
+    Recorded,
+    RelevantDate,
+    RuleContext,
+    rule,
+)
 from app.rules.programs.magi.household import Ref
 from app.rules.programs.snap.certification import add_months
 
@@ -67,7 +76,7 @@ class SnapWorkFacts(BaseModel):
     lost_regaining_work: bool | None = False  # lost the work that regained eligibility
     extension_months: list[date] = Field(default_factory=list)  # months already extended
     full_month: bool = True  # receives a full month's benefits (not a prorated first month)
-    # The records behind the answers the time limit wants verified, by name.
+    # The records behind the answers, by name. The time limit wants some of them verified.
     evidence: dict[str, Recorded] = Field(default_factory=dict)
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
@@ -77,7 +86,8 @@ class SnapWorkFacts(BaseModel):
     version=1,
     program=Program.SNAP,
     citation=Citation(
-        source="7 U.S.C. 2015(d)(2); 7 CFR 273.7(b)(1); 218-RICR-20-00-1 section 1.11.1",
+        source="7 U.S.C. 2015(d)(2); 7 CFR 273.2(f)(4)(iv), 273.7(b)(1); 218-RICR-20-00-1 "
+        "section 1.11.1",
         url="https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.7",
     ),
     effective=date(2026, 10, 25),
@@ -92,6 +102,9 @@ def snap_work_registration(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
     unemployment compensation; in drug or alcohol treatment; working 30 hours a week or
     earning the federal minimum wage for 30 hours; a student; or applying for SSI and SNAP
     together.
+
+    An answer that another source contradicts is settled first, unless another exemption is
+    enough without it.
     """
     limits = ctx.parameter("snap.work.registration")
     weekly = limits.number("weekly_hours")
@@ -99,24 +112,27 @@ def snap_work_registration(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
     ctx.input("person", facts.person, facts.source)
     age = ctx.input("age", facts.age, facts.source)
     head = ctx.input("head_of_household", facts.head_of_household, facts.source)
-    school = ctx.input(
-        "in_school_or_training_half_time", facts.in_school_or_training_half_time, facts.source
-    )
+
+    def answer(name: str, value: object) -> InputUse:
+        return ctx.answer(name, value, facts.source, facts.evidence, helps=False)
+
+    school = answer("in_school_or_training_half_time", facts.in_school_or_training_half_time)
     in_care = facts.responsible_for_child_ages
     children = ctx.input(
         "responsible_for_child_ages", None if in_care is None else sorted(in_care), facts.source
     )
-    hours = ctx.input("weekly_work_hours", facts.weekly_work_hours, facts.source)
-    earnings = ctx.input("weekly_earnings", facts.weekly_earnings, facts.source)
-    # Enough hours or enough earnings will do, so the other need not be known.
+    hours = answer("weekly_work_hours", facts.weekly_work_hours)
+    earnings = answer("weekly_earnings", facts.weekly_earnings)
+    # Enough hours or enough earnings will do, so the other need not be known or settled.
     enough = [
         used
         for used, least in ((hours, weekly), (earnings, floor))
         if not used.missing and used.value >= least
     ]
+    enough = [used for used in enough if not used.unverified] or enough
 
     def flag(name: str, value: bool | None, label: str) -> Criterion:
-        return ctx.is_true(ctx.input(name, value, facts.source), label=label)
+        return ctx.is_true(answer(name, value), label=label)
 
     def age_exempt(a: int, h: bool) -> bool:
         # 16 or 17 in school or training half time is exempt as a student (below).
@@ -189,7 +205,8 @@ def snap_work_registration(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
     version=1,
     program=Program.SNAP,
     citation=Citation(
-        source="7 U.S.C. 2015(o) (P.L. 119-21 section 10102); 218-RICR-20-00-1 section 1.11.9",
+        source="7 U.S.C. 2015(o) (P.L. 119-21 section 10102); 7 CFR 273.2(f)(1)(xiv)(A), "
+        "(4)(iv); 218-RICR-20-00-1 section 1.11.9",
         url="https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
     ),
     effective=date(2026, 10, 25),
@@ -205,6 +222,9 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
     to someone unfit to work, pregnant, living with a household member under 14, an Indian,
     living in a waived area, or exempt from work registration. Working 80 hours in 30 days
     regains eligibility; losing that work allows up to three more months in a row, once.
+
+    An answer that another source contradicts is settled first, unless something else is enough
+    without it. That goes for the months already used as well.
     """
     registration = ctx.apply(snap_work_registration, facts)
     limits = ctx.parameter("snap.abawd.limits")
@@ -217,9 +237,12 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
     members = ctx.input("household_member_ages", sorted(facts.household_member_ages), facts.source)
     statutory = next(c for c in registration.walk() if c.label == STATUTORY)
 
-    def flag(name: str, value: bool | None, label: str) -> Criterion:
-        used = ctx.answer(name, value, facts.source, facts.evidence, helps=value)
-        return ctx.is_true(used, label=label)
+    def answer(name: str, value: object, *, proof: bool = False) -> InputUse:
+        """``proof``: an answer that lifts the time limit only once it is verified."""
+        return ctx.answer(name, value, facts.source, facts.evidence, helps=proof and bool(value))
+
+    def flag(name: str, value: bool | None, label: str, *, proof: bool = False) -> Criterion:
+        return ctx.is_true(answer(name, value, proof=proof), label=label)
 
     def in_period(months: list[date] | None) -> Any:  # None when nobody has said
         if months is None:
@@ -238,8 +261,8 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
             ),
             label="Under 18 or 65 or older",
         ),
-        flag("unfit", facts.unfit, "Physically or mentally unfit"),
-        flag("disabled", facts.disabled, SHOWN_UNFIT),  # 273.24(c)(2)(i)
+        flag("unfit", facts.unfit, "Physically or mentally unfit", proof=True),
+        flag("disabled", facts.disabled, SHOWN_UNFIT, proof=True),  # 273.24(c)(2)(i)
         ctx.is_true(
             ctx.derive(
                 "household_member_under_14",
@@ -287,11 +310,11 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
         ),
         *(ctx.is_true(answer) for answer in unanswered),
     )
-    counted = ctx.input("countable_months_used", in_period(facts.countable_months), facts.source)
+    counted = answer("countable_months_used", in_period(facts.countable_months))
     first_extended = min((m for m in facts.extension_months if start <= m < month), default=month)
     extension_ends = add_months(first_extended, int(limits.number("extension_months")))
-    lost = ctx.input("lost_regaining_work", facts.lost_regaining_work, facts.source)
-    if counted.missing:
+    lost = answer("lost_regaining_work", facts.lost_regaining_work)
+    if counted.missing or counted.unverified:
         # No more months can have been used than the period has had.
         elapsed = (month.year - start.year) * 12 + month.month - start.month
         if elapsed < limits.number("countable_months"):
@@ -305,7 +328,10 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
         meets,
         within,
         flag(
-            "worked_80_hours_in_30_days", facts.worked_80_hours_in_30_days, "Regained eligibility"
+            "worked_80_hours_in_30_days",
+            facts.worked_80_hours_in_30_days,
+            "Regained eligibility",
+            proof=True,
         ),
         ctx.is_true(
             ctx.derive(

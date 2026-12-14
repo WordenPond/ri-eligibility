@@ -159,6 +159,17 @@ describe('how a step came out', () => {
     expect(shown.values).toMatchObject([{ name: 'recorded', value }]);
   });
 
+  it('names what another source contradicts, whatever the answer is', () => {
+    const record = { verification: 'discrepant', verify: true } as const;
+    const shown = explain(
+      step('Another source has different information', 'pending_verification', {
+        inputs: [input('lives_together', true, record)],
+      }),
+    );
+    expect(shown.status).toBe('pending_verification');
+    expect(shown.values).toMatchObject([{ name: 'lives_together', value: true, ...record }]);
+  });
+
   it('calls a step met only if it tested something', () => {
     const child = (outcome: 'pass' | 'unknown', detail: string | null) =>
       step('Inside', outcome, { detail, inputs: [input('size', 1), input('limit', 2)] });

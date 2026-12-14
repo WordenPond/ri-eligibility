@@ -168,10 +168,10 @@ RICR §1.4.2.
 - **Parameters:** `snap.noncitizen.status_treatment`, `lpr_without_conditions`,
   `lpr_thresholds`, `qualified_months`.
 - **Verification:** a noncitizen status has to be verified only when it could qualify the person,
-  and citizenship only when it is questionable (RICR §1.6.7(E)(1)). Once proof was submitted,
-  waiting for the answer does not hold up the decision (273.2(f)(1)(ii)(B)). What a permanent
-  resident answers about the conditions has to be verified too, unless the status record is enough
-  without it.
+  and citizenship only when it is questionable (RICR §1.6.7(E)(1)). Any status that another source
+  contradicts has to be settled first (273.2(f)(4)(iv)). Once proof was submitted, waiting for the
+  answer does not hold up the decision (273.2(f)(1)(ii)(B)). What a permanent resident answers about
+  the conditions has to be verified too, unless the status record is enough without it.
 
 ### `snap.student`
 
@@ -365,7 +365,8 @@ verified, it assesses it again without that, and compares the two
 ([how](snap-determination.md#deciding-without-what-is-not-verified)). An assessment goes like this:
 
 1. **The household and every member's birth date** come first. Nothing else is worked out before
-   they are known.
+   they are known. If another source contradicts one of these facts, it is settled first, unless it
+   makes no difference ([more](snap-determination.md#a-fact-that-another-source-contradicts)).
 2. **Each member** can take part unless one of these holds, checked in this order: disqualified,
    immigration status, no Social Security number given or applied for, the time limit, a student
    with no exemption. The first one known decides how their income counts. A disqualification bars
@@ -403,7 +404,8 @@ verified, it assesses it again without that, and compares the two
   school at least half time under a parent's control (§1.5.3(A)(14); 273.9(c)(7) doesn't ask for
   half time).
 - **Less often than monthly, or once:** the household is asked for a monthly amount.
-- **Verification:** income that counts has to be verified (§1.6.8(C)).
+- **Verification:** income that counts has to be verified (§1.6.8(C)). So do the hours behind an
+  hourly wage, which can be on the record of the job.
 
 ### `snap.monthly_expense` and `snap.expenses`
 
@@ -433,7 +435,7 @@ verified, it assesses it again without that, and compares the two
   ones the adults may keep.
 - **Jointly owned:** counts in full until a smaller share, or no access, is verified (273.8(d)).
 - **Property whose treatment depends on its use** is asked about only if the total could end up on
-  either side of the limit.
+  either side of the limit. The same goes for whose something is, if another source contradicts it.
 
 ### `snap.disability`
 
@@ -441,4 +443,6 @@ Only certain benefits and findings make a person disabled for SNAP: SSI, Social 
 disability, a total veterans' rating and others (7 CFR 271.2, RICR §1.4.11(A)). They have to be
 verified. Someone who says they are disabled is asked which they receive. So is someone from 18 to
 59 with Social Security, veterans' benefits or a pension, which can be paid for a disability
-(`snap.disability_income_from_age`).
+(`snap.disability_income_from_age`). From 60 on people count as elderly anyway, so it is asked only
+if it could let them take part: a disability lifts the time limit, which goes on until 65
+(273.24(c)(2)(i)), and it is one of the conditions for permanent residents.

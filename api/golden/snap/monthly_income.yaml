@@ -159,3 +159,15 @@ cases:
       values: {monthly_income: 400}
     source: *child
     provenance: llm-draft
+
+  - name: When another source says that a working 17-year-old is in school, that is settled first
+    dates: *dates
+    input:
+      item: {person: kim, type: wages, amount: 500, frequency: monthly, verification: verified}
+      age: 17
+      under_parental_control: true
+      in_school_half_time: false
+      school_record: {verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000001}
+    expect: {outcome: pending_verification, values: {monthly_income: 500}}
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv), 273.9(c)(7); 218-RICR-20-00-1 section 1.5.3(A)(14)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft

@@ -15,12 +15,11 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.db.temporal import EvidenceSource, VerificationStatus
+from app.db.temporal import EvidenceSource
 from app.models.financial import ExpenseType, Frequency, IncomeType, ResourceType
 from app.models.status import DisabilitySource
 from app.params import Citation
 from app.rules import (
-    ACCEPTED,
     Criterion,
     InputUse,
     Outcome,
@@ -57,7 +56,7 @@ def read(
         value,
         fact.source,
         verification=fact.verification,
-        verify=proof or fact.verification is VerificationStatus.DISCREPANT,
+        verify=proof or fact.contradicted,
         fact_id=fact.fact_id,
     )
 
@@ -122,6 +121,7 @@ class SnapIncomeFacts(BaseModel):
     age: int | None = Field(default=None, ge=0)
     under_parental_control: bool = False  # lives with a parent or an adult with parental control
     in_school_half_time: bool | None = None  # elementary or high school
+    school_record: Recorded | None = None  # behind that answer
 
 
 @rule(
@@ -129,8 +129,8 @@ class SnapIncomeFacts(BaseModel):
     version=1,
     program=Program.SNAP,
     citation=Citation(
-        source="7 CFR 273.9(b), (c)(7), 273.10(c)(2); 218-RICR-20-00-1 sections 1.5.3(A)(14), "
-        "1.5.4, 1.6.8(C), 1.15(C)(1)",
+        source="7 CFR 273.2(f)(4)(iv), 273.9(b), (c)(7), 273.10(c)(2); 218-RICR-20-00-1 sections "
+        "1.5.3(A)(14), 1.5.4, 1.6.8(C), 1.15(C)(1)",
         url=RICR_URL,
     ),
     effective=IN_FORCE,
@@ -146,8 +146,9 @@ def snap_monthly_income(ctx: RuleContext, facts: SnapIncomeFacts) -> Criterion:
 
     Income of an excluded kind counts as nothing, however often it comes: a lump sum, for
     example, is a resource. So do the earnings of a child under 18 who is in school at least
-    half time and under parental control. Income that comes less often than monthly, or only
-    once, needs a monthly amount from the household. Counted income has to be verified.
+    half time and under parental control; if another source contradicts whether the child is,
+    that is settled first. Income that comes less often than monthly, or only once, needs a
+    monthly amount from the household. Counted income has to be verified.
     """
     item = facts.item
     how = ctx.parameter("snap.income_treatment").text(INCOME_KINDS[item.type].value)
@@ -164,27 +165,33 @@ def snap_monthly_income(ctx: RuleContext, facts: SnapIncomeFacts) -> Criterion:
     if how == "excluded":
         return excluded("A kind of income SNAP excludes", reported(counted=False))
 
+    in_doubt: list[InputUse] = []
     if how == "earned" and facts.under_parental_control:
         limit = ctx.parameter("snap.child_earnings").number("excluded_under")
         age = ctx.input("age", facts.age, item.source)
-        school = ctx.input("in_school_half_time", facts.in_school_half_time, item.source)
+        record = facts.school_record or Recorded()
+        school = read(ctx, "in_school_half_time", facts.in_school_half_time, record)
         child = ctx.all_of(
             "Earnings of a child in school",
             ctx.compare(age, "<", limit, label="Under 18"),
             ctx.is_true(school, label="In elementary or high school at least half time"),
         )
-        if child.outcome is not Outcome.FAIL:  # when it is unknown, so is the monthly income
+        if child.would_fail:  # they count, but another source says that the child is in school
+            in_doubt = [school]
+        elif child.outcome is not Outcome.FAIL:  # when it is unknown, so is the monthly income
             unsettled = child.outcome is Outcome.UNKNOWN
             return excluded(child.label, reported(counted=unsettled), age, school)
 
-    sources = [reported(counted=True)]
+    sources = [reported(counted=True), *in_doubt]
     amount = item.amount
     if item.type in NET_OF_COSTS:
         costs = read(ctx, "business_expenses", item.business_expenses, item)
         sources.append(costs)
         amount = max(amount - (item.business_expenses or ZERO), ZERO)
     if item.frequency is Frequency.HOURLY:
-        hours = read(ctx, "hours_per_week", item.hours_per_week, item)
+        shown_by = item.hours_record or item  # verified like the pay, wherever they are recorded
+        proof = item.amount > 0
+        hours = read(ctx, "hours_per_week", item.hours_per_week, shown_by, proof=proof)
         sources.append(hours)
         amount = amount * (item.hours_per_week or ZERO)
 
@@ -491,6 +498,20 @@ class ReportedResource(Recorded):
     owners: list[Owner] = Field(min_length=1)
 
 
+class RiWorksCoverage(Recorded):
+    """Whether the family's RI Works grant covers someone, whoever it is paid to. It still does
+    while it is suspended, being recouped or too small to be paid (RICR 1.5.1(A)(4), (5))."""
+
+    covered: bool
+
+
+def grant_covers(ctx: RuleContext, person: Ref, answer: RiWorksCoverage | None) -> InputUse:
+    """Whether the RI Works grant covers ``person``, when nobody has said (``answer`` is None) or
+    another source contradicts what was said."""
+    name = f"receives_tanf[{person}]"
+    return read(ctx, name, answer.covered, answer) if answer else ctx.input(name, None, SOURCE)
+
+
 class SnapResourceFacts(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -498,8 +519,10 @@ class SnapResourceFacts(BaseModel):
     roles: dict[Ref, str]
     ages: dict[Ref, int | None] = Field(default_factory=dict)
     receives_assistance: list[Ref] = Field(default_factory=list)  # SSI or RI Works
-    # Nobody has said whether the household's RI Works grant covers them.
+    # Nobody has said whether the household's RI Works grant covers them, or another source
+    # contradicts what was said (``coverage``).
     may_receive_assistance: list[Ref] = Field(default_factory=list)
+    coverage: dict[Ref, RiWorksCoverage] = Field(default_factory=dict)
     elderly_or_disabled: bool = False
 
 
@@ -508,7 +531,8 @@ class SnapResourceFacts(BaseModel):
     version=1,
     program=Program.SNAP,
     citation=Citation(
-        source="7 CFR 273.8, 273.11(c); 218-RICR-20-00-1 sections 1.5.5, 1.5.6(A)(1)(a)(1)",
+        source="7 CFR 273.2(f)(4)(iv), 273.8, 273.11(c); 218-RICR-20-00-1 sections 1.5.5, "
+        "1.5.6(A)(1)(a)(1)",
         url=RICR_URL,
     ),
     effective=IN_FORCE,
@@ -528,7 +552,8 @@ def snap_countable_resources(ctx: RuleContext, facts: SnapResourceFacts) -> Crit
     Something owned jointly counts in full unless the household has shown that only a share is
     theirs, or that they cannot get at it. For other property, trusts, annuities and extra
     vehicles the answer depends on what they are used for. That is asked only if the total
-    could end up on either side of the limit.
+    could end up on either side of the limit. Who owns something is settled in the same case, if
+    another source contradicts it.
     """
     treatment = ctx.parameter("snap.resource_treatment")
     allowed = ctx.parameter("snap.excluded_resources")
@@ -569,8 +594,11 @@ def snap_countable_resources(ctx: RuleContext, facts: SnapResourceFacts) -> Crit
 
     # Unless shown to be less, the whole of a thing is theirs (RICR 1.5.5(J)(5)).
     holding = [owners(item, counting=True) for item in facts.items]
-    shown = [all(o.verification in ACCEPTED for o in held) for held in holding]
-    claims = [worth(i, share(h)) for i, h in zip(facts.items, holding, strict=True)]
+    shown = [all(o.accepted for o in held) for held in holding]
+    claims = [  # what another source contradicts may not be theirs at all
+        worth(item, share([o for o in held if not o.contradicted]))
+        for item, held in zip(facts.items, holding, strict=True)
+    ]
     wholes = [
         claims[n] if shown[n] else worth(item, Decimal(1)) for n, item in enumerate(facts.items)
     ]
@@ -584,10 +612,13 @@ def snap_countable_resources(ctx: RuleContext, facts: SnapResourceFacts) -> Crit
         if liquid_kinds.text(item.type.value) == "liquid":
             liquid += worth(item, share(owners(item, counting=False)))
         how = treatment.text(item.type.value)
-        if full > 0 and left_out.get(how, 0) > 0:
+        # Something reported as worth nothing can turn out to be worth more.
+        worth_more = item.contradicted and (share(held) > 0 or not shown[n])
+        has_value = full > 0 or worth_more
+        if has_value and left_out.get(how, 0) > 0:
             left_out[how] -= 1
             how = "excluded"
-        counts = how != "excluded" and full > 0
+        counts = how != "excluded" and has_value
         described = {
             "type": item.type.value,
             "value": item.value,
@@ -606,7 +637,7 @@ def snap_countable_resources(ctx: RuleContext, facts: SnapResourceFacts) -> Crit
         else:
             open_questions.append(read(ctx, f"resource_use[{n}]", None, item))
         if claimed != full:
-            doubtful = next(o for o in held if o.verification not in ACCEPTED)
+            doubtful = min(held, key=lambda o: (not o.contradicted, o.accepted))
             claim = {"share": doubtful.share, "can_access": doubtful.can_access}
             open_questions.append(
                 read(ctx, f"resource_ownership[{n}]", claim, doubtful, proof=True)
@@ -615,7 +646,7 @@ def snap_countable_resources(ctx: RuleContext, facts: SnapResourceFacts) -> Crit
     if most <= limit or (least > limit and not unsure):
         open_questions = []  # the answers could not change which side of the limit it is
     else:
-        open_questions += [ctx.input(f"receives_tanf[{p}]", None, SOURCE) for p in sorted(unsure)]
+        open_questions += [grant_covers(ctx, p, facts.coverage.get(p)) for p in sorted(unsure)]
     total = most if most <= limit else least
     countable = ctx.derive("countable_resources", lambda *_: total, *sources, *open_questions)
     return ctx.establish(
@@ -701,13 +732,17 @@ def snap_disability(ctx: RuleContext, facts: SnapDisabilityFacts) -> Criterion:
             proofs.append((f"disability_benefit[{n}]", received.benefit.value, received))
 
     if proofs:  # a verified one, if there is any
-        name, value, fact = min(proofs, key=lambda p: p[2].verification not in ACCEPTED)
+        name, value, fact = min(proofs, key=lambda p: not p[2].accepted)
         proof = read(ctx, name, value, fact, proof=True)
         return _disabled(ctx, True, proof)
     unexplained = next(iter(facts.findings), facts.other_income)
     if unexplained is not None and not facts.benefits:
         return _disabled(ctx, True, read(ctx, "disability_benefit", None, unexplained))
-    answered = facts.benefits[0] if facts.benefits else Recorded()
+    # They said that they receive none. Once that is verified, nothing else has to be settled.
+    said: list[Recorded] = [*facts.benefits, *facts.findings]
+    doubtful = [record for record in said if record.contradicted]
+    shown = next((benefit for benefit in facts.benefits if benefit.accepted), None)
+    answered = shown or next(iter(doubtful or facts.benefits), Recorded())
     reported = read(ctx, "reported_disabled", bool(facts.findings), answered)
     return _disabled(ctx, False, reported)
 
