@@ -112,6 +112,24 @@ export const decideSnapApplication = (
 export const getDetermination = (id: string, token: string): Promise<Determination> =>
   apiGet(`/v1/determinations/${encodeURIComponent(id)}`, undefined, token);
 
+/** As little as a worker needs to pick the right decision: date and outcome, newest first. */
+export interface SnapDeterminationSummary {
+  determination_id: string;
+  created_at: string;
+  outcome: Outcome;
+  demo: boolean;
+}
+
+export const listDeterminations = (
+  applicationId: string,
+  token: string,
+): Promise<SnapDeterminationSummary[]> =>
+  apiGet(
+    `/v1/snap/applications/${encodeURIComponent(applicationId)}/determinations`,
+    undefined,
+    token,
+  );
+
 /** An approval or a denial, or what a later decision on the application changes. */
 export type NoticeKind = 'approval' | 'denial' | 'reduction' | 'termination' | 'change';
 

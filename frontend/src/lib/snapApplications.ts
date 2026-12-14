@@ -115,6 +115,8 @@ export type Frequency = (typeof FREQUENCIES)[number];
 export type PersonRef = string;
 
 export interface SnapApplicationRequest {
+  /** A random key, the same on every attempt at one draft, so a retry is safe (#127). */
+  submission_key: string;
   application_date: string;
   applicant: PersonRef;
   people: {
@@ -145,11 +147,52 @@ export const createSnapApplication = (
   token: string,
 ): Promise<SnapApplicationCreated> => apiPost('/v1/snap/applications', request, token);
 
-/** An application as recorded: what was submitted, with the ids the server assigned. */
-export interface SnapApplication extends Omit<SnapApplicationRequest, 'people'> {
+/** An application as recorded: what was submitted, with the ids the server assigned. The
+ * submission key is never read back. */
+export interface SnapApplication extends Omit<SnapApplicationRequest, 'people' | 'submission_key'> {
   application_id: string;
   people: (SnapApplicationRequest['people'][number] & { person_id: string })[];
 }
 
 export const getSnapApplication = (id: string, token: string): Promise<SnapApplication> =>
   apiGet(`/v1/snap/applications/${encodeURIComponent(id)}`, undefined, token);
+
+/** As little as a worker needs to pick the right application out of a list. */
+export interface SnapApplicationSummary {
+  application_id: string;
+  application_date: string;
+  submitted_at: string;
+  status: 'submitted';
+  applicant_given_name: string;
+  applicant_family_name: string;
+  decided: boolean;
+}
+
+export interface SnapApplicationPage {
+  applications: SnapApplicationSummary[];
+  page: number;
+  page_size: number;
+  total: number;
+}
+
+export interface SnapApplicationListFilter {
+  page?: number;
+  pageSize?: number;
+  filedFrom?: string;
+  filedTo?: string;
+  decided?: boolean;
+}
+
+export const listSnapApplications = (
+  filter: SnapApplicationListFilter,
+  token: string,
+): Promise<SnapApplicationPage> => {
+  const params = new URLSearchParams();
+  if (filter.page !== undefined) params.set('page', String(filter.page));
+  if (filter.pageSize !== undefined) params.set('page_size', String(filter.pageSize));
+  if (filter.filedFrom) params.set('filed_from', filter.filedFrom);
+  if (filter.filedTo) params.set('filed_to', filter.filedTo);
+  if (filter.decided !== undefined) params.set('decided', String(filter.decided));
+  const query = params.toString();
+  return apiGet(`/v1/snap/applications${query ? `?${query}` : ''}`, undefined, token);
+};

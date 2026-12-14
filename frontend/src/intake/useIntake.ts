@@ -4,7 +4,7 @@ import { emptyDraft, type Draft, type Step } from './draft';
 import type { FieldError } from './errors';
 
 /** Why a submission failed, as a key under `intake.failure`. */
-export type Failure = 'signedOut' | 'forbidden' | 'rejected' | 'unknown';
+export type Failure = 'signedOut' | 'forbidden' | 'rejected' | 'conflict' | 'unknown';
 
 export interface IntakeState {
   draft: Draft;

@@ -26,6 +26,7 @@ from pydantic_core import InitErrorDetails, PydanticCustomError
 from app.models.application import ApplicationStatus
 from app.models.financial import ExpenseType, Frequency, IncomeType, ResourceType
 from app.models.status import ImmigrationStatus
+from app.rules import Outcome
 
 MAX_AGE = 130  # as in the SNAP rule inputs: an older birth date is a typing mistake
 MAX_PEOPLE = 50
@@ -116,6 +117,9 @@ _Problem = tuple[str, tuple[int | str, ...], str]
 
 class SnapApplicationIn(_ReportedFacts):
     people: list[PersonIn] = Field(min_length=1, max_length=MAX_PEOPLE)
+    # A random key the form makes once per draft and resends on every attempt, so a retry after a
+    # dropped connection is safe (#127). It is not part of the reported facts and never echoed back.
+    submission_key: uuid.UUID | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -230,3 +234,72 @@ class SnapApplicationOut(_ReportedFacts):
     status: ApplicationStatus
     submitted_at: datetime
     people: list[PersonOut]
+
+
+MAX_PAGE_SIZE = 100
+
+
+class SnapApplicationListIn(_Model):
+    """How to list applications: a page, and optional filters.
+
+    ``decided``: only those with a determination (``true``) or without one (``false``); omitted
+    shows both. ``filed_from``/``filed_to`` bound ``application_date``, inclusive.
+    """
+
+    page: Annotated[int, Field(ge=1)] = 1
+    page_size: Annotated[int, Field(ge=1, le=MAX_PAGE_SIZE)] = 25
+    filed_from: IsoDate | None = None
+    filed_to: IsoDate | None = None
+    # Not StrictBool: this is a query parameter, which arrives as the string "true"/"false".
+    decided: bool | None = None
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        out_of_order = (
+            self.filed_from is not None
+            and self.filed_to is not None
+            and self.filed_from > self.filed_to
+        )
+        if out_of_order:
+            raise ValidationError.from_exception_data(
+                "SnapApplicationListIn",
+                [
+                    InitErrorDetails(
+                        type=PydanticCustomError(
+                            "date_range", "The start date is after the end date"
+                        ),
+                        loc=("filed_to",),
+                        input=None,
+                    )
+                ],
+                hide_input=True,
+            )
+        return self
+
+
+class SnapApplicationSummary(_Model):
+    """As little as a worker needs to pick the right application out of a list."""
+
+    application_id: uuid.UUID
+    application_date: IsoDate
+    submitted_at: datetime
+    status: ApplicationStatus
+    applicant_given_name: Name
+    applicant_family_name: Name
+    decided: bool
+
+
+class SnapApplicationPage(_Model):
+    applications: list[SnapApplicationSummary]
+    page: int
+    page_size: int
+    total: int
+
+
+class SnapDeterminationSummary(_Model):
+    """As little as a worker needs to pick the right decision: date and outcome, newest first."""
+
+    determination_id: uuid.UUID
+    created_at: datetime
+    outcome: Outcome
+    demo: bool

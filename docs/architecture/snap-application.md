@@ -1,8 +1,9 @@
 # SNAP application API
 
-Issue #112. Code: `api/app/routes/snap_applications.py`, `api/app/schemas/snap_application.py`
-(the contract), `api/app/services/snap_applications.py`, `api/app/models/application.py`,
-migration `0013`. Tests: `api/tests/test_snap_applications.py`.
+Issue #112. Listing applications and decisions is issue #129. Code:
+`api/app/routes/snap_applications.py`, `api/app/schemas/snap_application.py` (the contract),
+`api/app/services/snap_applications.py`, `api/app/models/application.py`, migration `0013`.
+Tests: `api/tests/test_snap_applications.py`, `api/tests/test_snap_applications_list.py`.
 
 Staff and assisters file an application for a household. Applicant self-service waits until
 records can be scoped to a person's own household.
@@ -11,9 +12,11 @@ records can be scoped to a person's own household.
 
 | Endpoint | Permission | Returns |
 |---|---|---|
-| `POST /v1/snap/applications` | `person:write` | `201 {application_id, people: [{ref, person_id}]}` |
+| `POST /v1/snap/applications` | `person:write` | `201 {application_id, people: [{ref, person_id}]}`; a retry with the same `submission_key` returns the one already recorded (`200`), different content is `409` |
+| `GET /v1/snap/applications` | `person:read` | A page of applications: [below](#listing-applications) |
 | `GET /v1/snap/applications/{application_id}` | `person:read` | The application as recorded; 404 if unknown |
 | `POST /v1/snap/applications/{application_id}/determine` | `determination:create` | The decision: [snap-determination.md](snap-determination.md) |
+| `GET /v1/snap/applications/{application_id}/determinations` | `determination:read` | The decisions on it, newest first: [below](#listing-decisions-on-an-application) |
 
 The request names people by a `ref` the client chooses; the server assigns the person ids.
 
@@ -38,6 +41,12 @@ The request names people by a `ref` the client chooses; the server assigns the p
 
 - **Every field is required.** An empty list is an answer ("no income"); a missing one is refused,
   so a skipped question is never taken for a "no".
+- **A retried submission is safe (#127).** `submission_key` is an optional random id the client
+  makes once per draft and resends on every attempt. The same key with the same content returns
+  the application already recorded (`200`, not `201`); the same key with different content is a
+  `409` and records nothing. A unique index enforces it, so two attempts at once can't both be
+  recorded. The key says nothing about a person, and neither it nor the body is logged. A request
+  with no key is always recorded as a new application.
 - **Relationships:** `parent` means a is the natural, adoptive or step parent of b.
   `parental_control` means a, who is not b's parent, has parental control of b. `spouse` has no
   direction. This is the direction of `SnapRelationship` (7 CFR 273.1(b)(1)).
@@ -117,9 +126,61 @@ cannot be empty and hold a placeholder. Rules must not read these as answers:
 means they answered "no". A `parent` may be a natural, adoptive or step parent; the form does not
 say which, and it is stored as `parent`.
 
+## Listing applications
+
+`GET /v1/snap/applications` finds an application a worker or assister lost the number to, without
+showing more than is needed to pick the right one: the applicant's current legal name, the
+application date, whether it is decided, and nothing else about the household.
+
+Query parameters, all optional:
+
+| Parameter | Meaning |
+|---|---|
+| `page` (default 1), `page_size` (default 25, max 100) | Which page, and how many rows. `422` if `page_size` is out of range |
+| `filed_from`, `filed_to` | Bound `application_date`, inclusive. `422 date_range` if `filed_from` is after `filed_to` |
+| `decided` | `true` for applications with a determination recorded, `false` for those without one, omitted for both |
+
+```json
+{
+  "applications": [
+    {
+      "application_id": "…", "application_date": "2026-11-04", "submitted_at": "…",
+      "status": "submitted", "applicant_given_name": "…", "applicant_family_name": "…",
+      "decided": false
+    }
+  ],
+  "page": 1, "page_size": 25, "total": 1
+}
+```
+
+Newest `application_date` first, ties broken by id. The applicant's name is their current legal
+name (`person_name`, `name_use: legal`, as of today), not the name as it was reported on the
+application: `as_recorded` in [snap-determination.md](#what-is-read) explains why a determination
+reads facts as of the application date, but a worker picking an application out of a list wants to
+recognize the household as it is known today.
+
+## Listing decisions on an application
+
+`GET /v1/snap/applications/{application_id}/determinations` lists the determinations recorded for
+one application, newest first, with only what is needed to tell them apart. 404 if the application
+is unknown.
+
+```json
+[
+  {"determination_id": "…", "created_at": "…", "outcome": "pass", "demo": true}
+]
+```
+
+An empty list means the application has not been decided yet, not an error. Each decision in full,
+including its trace and values, is still read through `GET /v1/determinations/{determination_id}`
+([snap-determination.md](snap-determination.md)).
+
 ## Audit and logs
 
-- Both routes record a disclosure for every row they reveal, with the column names and the people
-  concerned. `POST` records it before the commit, so nothing is saved if it cannot be recorded.
+- Every route that reveals personal data records a disclosure for every row, with the column names
+  and the people concerned. `POST` records it before the commit, so nothing is saved if it cannot
+  be recorded. The applications list discloses only `person_name.given_name`/`family_name` and the
+  `application` columns already listed above; the decisions list discloses only
+  `determination.outcome` and `created_at`.
 - Logs carry the application and person ids only. Database errors are logged as a type, SQLSTATE
   and constraint name, and reach the client as a bare 500 (`api/app/routes/errors.py`).

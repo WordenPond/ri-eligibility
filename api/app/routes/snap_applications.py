@@ -9,7 +9,7 @@ import uuid
 from itertools import groupby
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
@@ -22,10 +22,17 @@ from app.schemas.snap_application import (
     PersonRefOut,
     SnapApplicationCreated,
     SnapApplicationIn,
+    SnapApplicationListIn,
     SnapApplicationOut,
+    SnapApplicationPage,
+    SnapDeterminationSummary,
 )
 from app.services.audit import default_audit_log
-from app.services.snap_applications import ApplicationNotFoundError, SnapApplicationService
+from app.services.snap_applications import (
+    ApplicationNotFoundError,
+    SnapApplicationService,
+    SubmissionConflictError,
+)
 from app.services.snap_determinations import CannotDecideError, SnapDeterminationService
 
 router = APIRouter(prefix="/v1/snap/applications", tags=["snap"])
@@ -47,18 +54,38 @@ DISCLOSED_FIELDS = {
     "resource_ownership": ("person_id",),
     "resource_valuation": ("resource_type", "fair_market_value"),
 }
+# What a list row shows: the applicant's name is the only personal data in it.
+LIST_DISCLOSED_FIELDS = {
+    "application": ("application_date", "applicant_person_id", "status", "created_at"),
+    "person_name": ("given_name", "family_name"),
+}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def submit_application(
     body: SnapApplicationIn,
+    response: Response,
     _: Annotated[Principal, Depends(authorize(Permission.PERSON_WRITE))],
     session: Annotated[Session, Depends(get_db)],
 ) -> SnapApplicationCreated:
+    """Record the application. A retry with the same ``submission_key`` and the same content
+    returns the one already recorded (200, not 201); the same key with other content is a 409 and
+    records nothing (#127)."""
+
     def run() -> SnapApplicationCreated:
-        application, listed = SnapApplicationService(session).submit(body)
-        # The new ids are about to leave the server. Recorded before the commit: if it cannot
-        # be recorded, nothing is saved.
+        try:
+            application, listed, replayed = SnapApplicationService(session).submit(body)
+        except SubmissionConflictError:
+            problem = {
+                "type": "submission_changed",
+                "loc": ["body", "submission_key"],
+                "msg": "This submission was already recorded with different answers",
+            }
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        if replayed:
+            response.status_code = status.HTTP_200_OK
+        # The ids are about to leave the server. Recorded before the commit: if it cannot be
+        # recorded, nothing is saved.
         default_audit_log().record_disclosure(
             session, listed, fields=["application_id", "person_id", "ref"]
         )
@@ -67,6 +94,27 @@ async def submit_application(
             application_id=application.id,
             people=[PersonRefOut(ref=p.ref, person_id=p.person_id) for p in listed],
         )
+
+    return await run_in_threadpool(run)
+
+
+@router.get("")
+async def list_applications(
+    how: Annotated[SnapApplicationListIn, Query()],
+    _: Annotated[Principal, Depends(authorize(Permission.PERSON_READ))],
+    session: Annotated[Session, Depends(get_db)],
+) -> SnapApplicationPage:
+    """A page of applications, newest first, for a worker who lost the number. Filters by date
+    filed and by whether a decision has been recorded. Each row shows only the applicant's name,
+    the dates and whether it is decided."""
+
+    def run() -> SnapApplicationPage:
+        found = SnapApplicationService(session).list_applications(how)
+        for table, rows in groupby(found.rows, key=lambda row: row.__tablename__):
+            default_audit_log().record_disclosure(
+                session, list(rows), fields=LIST_DISCLOSED_FIELDS[table]
+            )
+        return found.out
 
     return await run_in_threadpool(run)
 
@@ -115,5 +163,27 @@ async def determine_application(
         shown = disclose(session, row)  # before the commit: unrecorded, nothing is saved
         session.commit()
         return shown
+
+    return await run_in_threadpool(run)
+
+
+@router.get("/{application_id}/determinations")
+async def list_determinations(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_READ))],
+    session: Annotated[Session, Depends(get_db)],
+) -> list[SnapDeterminationSummary]:
+    """The decisions on this application, newest first, with date and outcome. 404 if unknown."""
+
+    def run() -> list[SnapDeterminationSummary]:
+        try:
+            found = SnapApplicationService(session).list_determinations(application_id)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        if found.rows:
+            default_audit_log().record_disclosure(
+                session, found.rows, fields=["outcome", "created_at"]
+            )
+        return found.out
 
     return await run_in_threadpool(run)

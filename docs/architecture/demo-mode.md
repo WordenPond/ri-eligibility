@@ -69,7 +69,8 @@ the other answers as a worker would, decides, and prints a link to each decision
 | Not decided | Someone whose proof is missing |
 | Not decided | A family with answers missing |
 
-Sign in as `worker1` to open them. Keep the links, because there is no list of decisions yet (#129).
+Sign in as `worker1` to open them, or find the application at `/snap/applications` and open its
+decisions from there ([snap-application.md](snap-application.md#listing-decisions-on-an-application)).
 Every run makes new ones.
 
 ## When the review is done
