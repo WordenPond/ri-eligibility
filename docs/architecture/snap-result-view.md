@@ -45,6 +45,9 @@ ruling out a disqualification can help
 A pass is not a full certification decision. The page lists what the rules don't check, such as
 State residency and the interview ([snap-determination.md](snap-determination.md)).
 
+For those who may record answers, each open fact is a link to
+[the place where it is recorded](snap-answer-pages.md). One that nothing can record yet (#148) says so.
+
 ## The explanation
 
 The trace of a determination is complete, so it repeats itself. `explain.ts` turns it into what the
@@ -92,9 +95,6 @@ them the page falls back on the API's English, and no test fails yet (#135).
 
 ## Not covered yet
 
-- **Recording a missing answer, or verifying a fact** (#124). The endpoints are there
-  ([snap-answers.md](snap-answers.md)), and no screen uses them yet.
-  `make demo` makes [example decisions](demo-mode.md#example-decisions) that have every answer.
 - **Printing and sending the notice** (#44). A giving is recorded by hand on the notice page
   ([snap-notice.md](snap-notice.md)); nothing is mailed.
 - **A review of the wording.** An AI drafted it in both languages. It needs a policy reviewer and a
