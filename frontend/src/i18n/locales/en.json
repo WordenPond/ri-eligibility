@@ -136,7 +136,9 @@
         "person": "Who receives it?",
         "type": "Type of income",
         "amount": "Amount each time, before taxes",
-        "frequency": "How often is it received?"
+        "hourly_rate": "Pay for one hour, before taxes",
+        "frequency": "How often is it received?",
+        "hours_per_week": "Paid hours a week"
       },
       "expenses": {
         "type": "Type of expense",
@@ -206,7 +208,9 @@
       }
     },
     "income": {
-      "amountHint": "For example, 1250.50. If the person is paid by the hour, enter the total for a usual pay period."
+      "amountHint": "For example, 1250.50. If the person is paid by the hour, enter the pay for one hour and choose “By the hour” below.",
+      "rateHint": "For example, 18.50. If some hours pay a different rate, such as overtime, add them as another income with that rate and those hours.",
+      "hoursHint": "For example, 25 or 12.5. If the hours change from week to week, add up the last four weeks and divide by four. If that is not what the person expects to work from now on, enter what they expect."
     },
     "expenses": {
       "amountHint": "For example, 1250.50."
@@ -225,6 +229,7 @@
         "no": "no disability"
       },
       "income": "{{person}}: {{type}}, {{amount}} ({{frequency}})",
+      "hourlyIncome": "{{person}}: {{type}}, {{amount}} for each hour; paid hours a week: {{hours}}",
       "expense": "{{type}}, {{amount}} ({{frequency}}), paid by {{person}}",
       "resource": "{{type}}, {{value}}, owned by {{person}}",
       "beforeSubmit": "Submitting records these answers as what the person reported. It does not decide whether anyone is eligible."
@@ -236,6 +241,7 @@
       "futureDate": "Enter a date that is not in the future.",
       "year": "Check the year.",
       "amount": "Enter an amount in dollars, such as 1250.50. Use a period for cents.",
+      "hours": "Enter hours in a week, from 0 to 168, such as 20 or 12.5.",
       "samePerson": "Choose two different people.",
       "duplicatePair": "These two people already have a relationship above.",
       "sameGroup": "Everyone is in the same group. Answer Yes, or change a group below.",
@@ -278,6 +284,7 @@
       "undocumented": "No immigration status"
     },
     "frequencies": {
+      "hourly": "By the hour",
       "daily": "Every day",
       "weekly": "Every week",
       "biweekly": "Every two weeks",

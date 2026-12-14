@@ -83,6 +83,21 @@ describe('validation', () => {
     };
     expect(summary(validateAll(draft))).toEqual([['resources-r1-value', 'amount']]);
   });
+
+  it('asks for the weekly hours of hourly pay, and of no other', () => {
+    const check = (frequency: 'hourly' | 'weekly', hours_per_week: string, amount = '18') =>
+      validateAll({
+        ...twoPeople(),
+        income: [{ id: 'r1', person: 'p1', type: 'wages', amount, frequency, hours_per_week }],
+      });
+    for (const wrong of ['', '169', '-1', '20,5', 'many']) {
+      expect(summary(check('hourly', wrong))).toEqual([['income-r1-hours_per_week', 'hours']]);
+      expect(check('weekly', wrong)).toEqual([]);
+    }
+    for (const right of ['0', '22.5', ' 168 ']) expect(check('hourly', right)).toEqual([]);
+    expect(check('hourly', '20', '')[0]?.label).toBe('intake.fields.income.hourly_rate');
+    expect(check('weekly', '', '')[0]?.label).toBe('intake.fields.income.amount');
+  });
 });
 
 describe('fromIssue', () => {

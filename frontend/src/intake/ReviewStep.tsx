@@ -82,11 +82,12 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
         list(
           draft.income.map((r) => ({
             key: r.id,
-            text: t('intake.review.income', {
+            text: t(`intake.review.${r.frequency === 'hourly' ? 'hourlyIncome' : 'income'}`, {
               person: name(r.person),
               type: t(`intake.incomeTypes.${r.type}`),
               amount: amount(r.amount),
               frequency: t(`intake.frequencies.${r.frequency}`),
+              hours: r.hours_per_week.trim(),
             }),
           })),
           t('intake.none.income'),

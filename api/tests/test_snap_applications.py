@@ -1,5 +1,6 @@
 """Filing a SNAP application and reading it back (#112), through the API as the API's own role."""
 
+import hashlib
 import json
 import uuid
 from collections.abc import Callable
@@ -26,13 +27,13 @@ from app.models.household import RelationshipType
 from app.models.person import NameUse, Person, PersonName, SexAtBirth
 from app.models.status import DisabilitySource, ImmigrationStatus
 from app.rules.programs.snap.household import SnapRelationship
-from app.schemas.snap_application import RelationshipItem
+from app.schemas.snap_application import RelationshipItem, SnapApplicationIn
 from app.services import person as person_module
 from app.services.evidence import Provenance
 from app.services.financial import FinancialEvidence
 from app.services.household import HouseholdGraph
 from app.services.person import PersonService
-from app.services.snap_applications import SnapApplicationService
+from app.services.snap_applications import SnapApplicationService, _content_hash
 from app.services.status import StatusEvidence
 from tests.auth_helpers import bearer
 
@@ -254,6 +255,45 @@ def test_later_corrections_do_not_change_the_application_as_recorded(
     assert _without_ids(shown) == body
 
 
+@pytest.mark.parametrize(
+    ("sent", "stored", "shown"),
+    [("22.50", "22.50", "22.5"), ("0", "0", "0"), ("168", "168", "168")],
+)
+def test_hourly_pay_is_recorded_as_the_rate_and_the_weekly_hours(
+    api: TestClient,
+    db_session: Session,
+    body: Body,
+    worker: dict[str, str],
+    sent: str,
+    stored: str,
+    shown: str,
+) -> None:
+    wages = {"person": "p2", "type": "wages", "amount": "18.25", "frequency": "hourly"}
+    body["income"][1] = wages | {"hours_per_week": sent}
+    application_id, ids = _submit(api, body, worker)
+    (row,) = FinancialEvidence(db_session).incomes_of(ids["p2"], FILED)
+    assert (row.amount, row.frequency) == (Decimal("18.25"), Frequency.HOURLY)
+    assert row.hours_per_week == Decimal(stored)
+    income = api.get(f"{URL}/{application_id}", headers=worker).json()["income"]
+    assert income[1] == wages | {"hours_per_week": shown}
+    assert "hours_per_week" not in income[0]
+
+
+def test_a_field_added_later_does_not_turn_a_retry_into_a_conflict(body: Body) -> None:
+    """The hash of an application without hourly pay is what it was before the hours were added
+    to the contract, so a retry across that deployment is still the same application (#127)."""
+    before = json.dumps(
+        {
+            k: v
+            for k, v in SnapApplicationIn(**body).model_dump(mode="json").items()
+            if k not in {"submission_key", "income"}
+        }
+        | {"income": body["income"]},
+        sort_keys=True,
+    )
+    assert _content_hash(SnapApplicationIn(**body)) == hashlib.sha256(before.encode()).hexdigest()
+
+
 def test_empty_lists_are_answers_and_amounts_are_normalized(
     api: TestClient, db_session: Session, body: Body, worker: dict[str, str]
 ) -> None:
@@ -410,7 +450,12 @@ INVALID = [
     (_set("people.2.birth_date", "2026-11-05"), "people.2.birth_date", "birth_after_application"),
     (_set("people.0.birth_date", "1895-12-31"), "people.0.birth_date", "birth_too_early"),
     # values that cannot be stored as given
-    (_set("income.0.frequency", "hourly"), "income.0.frequency", "hourly_not_supported"),
+    (_set("income.0.frequency", "hourly"), "income.0.hours_per_week", "hours_required"),
+    (_set("income.0.hours_per_week", "20"), "income.0.hours_per_week", "hours_not_hourly"),
+    (_set("income.0.hours_per_week", "168.01"), "income.0.hours_per_week", "too_many_hours"),
+    (_set("income.0.hours_per_week", "-1"), "income.0.hours_per_week", "string_pattern_mismatch"),
+    (_set("income.0.hours_per_week", 20), "income.0.hours_per_week", "string_type"),
+    (_set("expenses.0.hours_per_week", "20"), "expenses.0.hours_per_week", "extra_forbidden"),
     (_set("expenses.0.frequency", "hourly"), "expenses.0.frequency", "hourly_not_supported"),
     (_set("people.0.birth_date", 0), "people.0.birth_date", "date_format"),
     (_set("people.0.birth_date", "19580208"), "people.0.birth_date", "date_format"),

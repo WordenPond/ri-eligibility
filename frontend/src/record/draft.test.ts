@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { RequestName, SnapRecord } from '../lib/snapAnswers';
-import { today } from '../intake/draft';
+import { parseHours, today } from '../intake/draft';
 import { ANA, LUIS } from '../test/decisions';
 import { record } from '../test/answers';
-import { build, matchesOf, toProve, parseHours, parseShare, UNKNOWN, type Draft } from './draft';
+import { build, matchesOf, toProve, parseShare, UNKNOWN, type Draft } from './draft';
 
 const make = (
   request: RequestName,

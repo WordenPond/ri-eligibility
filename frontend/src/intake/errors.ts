@@ -5,6 +5,7 @@ import {
   fieldNames,
   GROUPINGS,
   groupsOf,
+  parseHours,
   parseMoney,
   STEPS,
   today,
@@ -20,6 +21,7 @@ export type ErrorCode =
   | 'futureDate'
   | 'year'
   | 'amount'
+  | 'hours'
   | 'samePerson'
   | 'duplicatePair'
   | 'sameGroup'
@@ -41,11 +43,16 @@ export interface FieldError {
 const ROW_SECTIONS: RowSection[] = ['people', 'relationships', 'income', 'expenses', 'resources'];
 const OLDEST_YEARS = 130; // the oldest age the SNAP rules accept
 
-/** Label key of a row's field. The two people in a relationship are named by their part in it. */
+/** Label key of a row's field. The two people in a relationship are named by their part in it, and
+ * the amount of hourly pay is what one hour pays. */
 export function labelKey(draft: Draft, section: RowSection, rowId: string, name: string): string {
   if (section === 'relationships' && name !== 'kind') {
     const kind = draft.relationships.find((r) => r.id === rowId)?.kind || 'spouse';
     return `intake.roles.${kind}.${name}`;
+  }
+  if (section === 'income' && name === 'amount') {
+    const hourly = draft.income.find((r) => r.id === rowId)?.frequency === 'hourly';
+    if (hourly) return 'intake.fields.income.hourly_rate';
   }
   return `intake.fields.${section}.${name}`;
 }
@@ -67,6 +74,9 @@ function rowErrorCode(
   const value = (row[name] as string).trim();
   if (name === 'birth_date') return dateError(value);
   if (name === 'amount' || name === 'value') return parseMoney(value) === null ? 'amount' : null;
+  if (name === 'hours_per_week') {
+    return row.frequency === 'hourly' && parseHours(value) === null ? 'hours' : null;
+  }
   if (section === 'relationships' && name !== 'kind' && !row.kind) return null; // not shown yet
   if (!value) return 'required';
   if (section === 'relationships' && name === 'b') {

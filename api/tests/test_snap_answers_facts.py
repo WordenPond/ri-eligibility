@@ -195,7 +195,7 @@ def finding(worker: Worker) -> None:
 
 
 def hourly(worker: Worker) -> None:
-    """The form takes no hourly pay yet (#128), but another program can have recorded some."""
+    """Pay by the hour, with the weekly hours not verified yet."""
     family(income=[])(worker)
     ana = worker.ids["ana"]
     rate, how = Decimal("18.00"), Frequency.HOURLY

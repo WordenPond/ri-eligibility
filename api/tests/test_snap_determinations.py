@@ -580,6 +580,39 @@ def test_how_to_decide_is_one_yes_or_no(family: Family) -> None:
     assert family.session.scalar(select(func.count()).select_from(Determination)) == 0
 
 
+@pytest.mark.parametrize(
+    "pay",
+    [
+        {"amount": "18.50", "frequency": "hourly", "hours_per_week": "30"},
+        {"amount": "555.00", "frequency": "weekly"},
+    ],
+    ids=["hourly", "weekly"],
+)
+def test_hourly_pay_comes_to_the_same_as_that_pay_by_the_week(family: Family, pay: Body) -> None:
+    """$18.50 x 30 hours is $555 a week; x 4.3333 is 2,405 a month (218-RICR-20-00-1 section
+    1.6.8(C)(5)). 2,405 - 481 - 229 - 300 = 1,395; shelter at the cap, 769; 626 net;
+    1,023 - 188 = 835."""
+    family.file(income=[family.body()["income"][0] | pay]).complete()
+    shown = family.determine()
+    assert shown["outcome"] == "pass"
+    figures = ("gross_income", "net_income", "monthly_allotment")
+    assert [Decimal(shown["values"][name]) for name in figures] == [2405, 626, 835]
+
+
+def test_overtime_at_another_rate_is_an_income_of_its_own(family: Family) -> None:
+    """$18.50 x 30 and $27.75 x 4 hours are $555 and $111 a week, so 2,405 and 481 a month. The
+    work rules go by the hours of both, 34."""
+    pay = family.body()["income"][0] | {"frequency": "hourly"}
+    usual = pay | {"amount": "18.50", "hours_per_week": "30"}
+    overtime = pay | {"amount": "27.75", "hours_per_week": "4"}
+    family.file(income=[usual, overtime]).complete()
+    shown = family.determine()
+    assert (shown["outcome"], Decimal(shown["values"]["gross_income"])) == ("pass", Decimal(2886))
+    trace = json.dumps(shown["trace"])
+    used = re.findall(r'"name": "weekly_work_hours", "value": "([0-9.]+)"', trace)
+    assert {Decimal(hours) for hours in used} == {Decimal(34), Decimal(0)}  # Ben has no job
+
+
 # -- who can take part ---------------------------------------------------------------------
 
 
