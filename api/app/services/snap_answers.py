@@ -813,12 +813,9 @@ class SnapAnswerService:
         if "type" in sent and sent["type"] != now["type"] and row.employment_lineage_id:
             message = "It is the pay of a job on record, so its type stays"
             raise AnswerError("answers_conflict", _answer("type"), message)
-        if kind is not IncomeType.SELF_EMPLOYMENT:
+        if kind not in {IncomeType.SELF_EMPLOYMENT, IncomeType.RENTAL}:
             if sent.get("business_expenses") is not None:
-                if kind is IncomeType.RENTAL:
-                    message = "The costs of rental income cannot be recorded yet (#148)"
-                    raise AnswerError("not_recordable_yet", _answer("business_expenses"), message)
-                message = "Only self-employment has business costs"
+                message = "Only self-employment and rental income have business costs"
                 raise AnswerError("answers_conflict", _answer("business_expenses"), message)
             if now["business_expenses"] is not None:
                 sent["business_expenses"] = None

@@ -119,6 +119,22 @@ def test_self_employment_income_with_business_expenses(fin: FinancialEvidence) -
     assert row.employment_lineage_id == business.lineage_id
 
 
+def test_rental_income_with_business_expenses(fin: FinancialEvidence) -> None:
+    """Rent counts after the cost of doing business, like self-employment (#148)."""
+    (p,) = _people(fin.session, 1)
+    row = fin.record_income(
+        p,
+        IncomeType.RENTAL,
+        D("900.00"),
+        Frequency.MONTHLY,
+        SELF,
+        START,
+        business_expenses=D("250.00"),
+    )
+    fin.session.commit()
+    assert row.business_expenses == D("250.00")
+
+
 def test_unearned_income_needs_no_job(fin: FinancialEvidence) -> None:
     (p,) = _people(fin.session, 1)
     fin.record_income(
@@ -224,7 +240,7 @@ def test_database_enforces_income_and_employment_rules(fin: FinancialEvidence) -
         ({"amount": D("-1")}, "amount_non_negative"),
         ({"frequency": Frequency.HOURLY}, "hours_iff_hourly"),
         ({"frequency": Frequency.HOURLY, "hours_per_week": D("200")}, "hours_range"),
-        ({"business_expenses": D("1")}, "business_expenses_only_self_employment"),
+        ({"business_expenses": D("1")}, "business_expenses_income_types"),
         (
             {"income_type": IncomeType.SSI, "employment_lineage_id": uuid.uuid4()},
             "employment_only_earned",

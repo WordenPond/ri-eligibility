@@ -429,7 +429,12 @@ CASES: list[tuple[str, Setup, str, Body]] = [
         "income",
         {"business_expenses": "200.00"},
     ),
-    ("business_expenses", family(income=[_income("rental", "900.00")]), NOT_YET, {}),
+    (
+        "business_expenses",
+        family(income=[_income("rental", "900.00")]),
+        "income",
+        {"business_expenses": "200.00"},
+    ),
     (
         "monthly_amount",
         family(income=[_income("alimony_received", "900.00", "quarterly")]),
@@ -544,7 +549,7 @@ def test_every_fact_and_every_request_is_covered() -> None:
     covered = {(fact, way) for fact, _, way, _ in CASES if way not in (VERIFY, "rule-out")}
     named = {(fact, str(request)) for fact, all_of in REQUESTS.items() for request in all_of}
     not_yet = {(fact, NOT_YET) for fact, all_of in REQUESTS.items() if not all_of}
-    assert covered == named | not_yet | {("business_expenses", NOT_YET)}  # of a rental
+    assert covered == named | not_yet
     assert {request for all_of in REQUESTS.values() for request in all_of} == (
         set(RecordKind) - NO_REQUEST
     )

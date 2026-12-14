@@ -5,8 +5,8 @@ else. It runs with its owner's rights: under row-level security the API's own ro
 index on an array, because the operator isn't leakproof, and would read the whole log. Like the
 policy on the table, it gives nothing without an audit context.
 
-Revision ID: 0019
-Revises: 0018
+Revision ID: 0020
+Revises: 0019
 """
 
 from collections.abc import Sequence
@@ -14,8 +14,8 @@ from collections.abc import Sequence
 from alembic import op
 from app.db.privileges import APP_ROLE
 
-revision: str = "0019"
-down_revision: str | None = "0018"
+revision: str = "0020"
+down_revision: str | None = "0019"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

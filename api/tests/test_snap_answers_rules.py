@@ -1284,13 +1284,6 @@ def test_a_stepparent_is_a_parent(filed: Worker) -> None:
 @pytest.mark.parametrize(
     ("kind", "which", "answers", "error", "field"),
     [
-        (
-            "income",
-            {},
-            {"type": "rental", "business_expenses": "1"},
-            "not_recordable_yet",
-            "business_expenses",
-        ),
         ("income", {}, {"business_expenses": "1"}, "answers_conflict", "business_expenses"),
         ("income", {}, {"frequency": "hourly"}, "answer_needed", "hours_per_week"),
         ("income", {}, {"hours_per_week": "20"}, "answers_conflict", "hours_per_week"),
