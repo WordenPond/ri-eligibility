@@ -106,6 +106,8 @@ export interface Determination {
   values: SnapValues;
   facts_needed: OpenFact[];
   facts_to_verify: OpenFact[];
+  /** Not verified and not counted, but with proof the decision would be the same. */
+  facts_without_effect: OpenFact[];
   trace: TraceStep;
   /** Whether it was made in DEMO MODE, with a figure that nobody had reviewed. */
   demo: boolean;

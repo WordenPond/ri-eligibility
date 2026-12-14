@@ -990,6 +990,10 @@
       "title": "What has to be verified",
       "leftOut": "Left out, because it is not verified"
     },
+    "withoutEffect": {
+      "title": "Not counted, because it makes no difference",
+      "text": "These are not verified, so the decision leaves them out. With proof it would be the same. The notice tells the household."
+    },
     "benefits": {
       "title": "Benefits",
       "provisional": "Benefits, not final",

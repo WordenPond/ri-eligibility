@@ -990,6 +990,10 @@
       "title": "Lo que hay que verificar",
       "leftOut": "Lo que no se contó porque no está verificado"
     },
+    "withoutEffect": {
+      "title": "No se cuenta, porque no cambia el resultado",
+      "text": "Esto no está verificado, así que la decisión no lo toma en cuenta. Con comprobantes sería la misma. El aviso se lo dice al hogar."
+    },
     "benefits": {
       "title": "Beneficios",
       "provisional": "Beneficios, todavía no definitivos",

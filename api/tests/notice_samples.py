@@ -142,6 +142,21 @@ def _family_denied() -> Determination:
     return decided(facts, date(2026, 12, 1), datetime(2026, 12, 9, 15, tzinfo=UTC))
 
 
+def _denied_whatever_is_proved() -> Determination:
+    """Over the net income limit with or without the medical bill that nobody has proved."""
+    facts = _case(
+        _person("ruth", birth_date="1956-01-15"),
+        income=[_income("ruth", "social_security", 2000)],
+        expenses=[
+            _rent(900, paid_by="ruth"),
+            bill("medical", 100, 1, paid_by="ruth", for_person="ruth", verification="unverified"),
+        ],
+        circumstances={"farmworker": False, "tanf_funded_service": False},
+        energy_assistance={"received": False} | VERIFIED,
+    )
+    return decided(facts, date(2026, 12, 1), datetime(2026, 12, 9, 15, tzinfo=UTC))
+
+
 def _nobody_can_take_part() -> Determination:
     """Nobody in the household can take part, for one reason or several."""
     barred = ["intentional_program_violation", "fleeing_felon", "felony_not_in_compliance"]
@@ -244,6 +259,7 @@ SAMPLES = {
     "approval-family": _family_approved,
     "approval-older-couple": _couple_approved,
     "denial-family": _family_denied,
+    "denial-bill-not-counted": _denied_whatever_is_proved,
     "denial-nobody-eligible": _nobody_can_take_part,
 }
 

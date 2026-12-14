@@ -70,6 +70,8 @@ class DeterminationOut(BaseModel):
     values: dict[str, Any]  # what the rule concluded, by name; amounts are decimal strings
     facts_needed: list[OpenFactOut]
     facts_to_verify: list[OpenFactOut]
+    # Not verified and not counted, but with proof the decision would be the same (#144).
+    facts_without_effect: list[OpenFactOut]
     trace: dict[str, Any]
 
     @classmethod
@@ -89,6 +91,7 @@ class DeterminationOut(BaseModel):
             reason_codes=row.reason_codes,
             facts_needed=_where_to_settle(row, values.pop("facts_needed", [])),
             facts_to_verify=_where_to_settle(row, values.pop("facts_to_verify", [])),
+            facts_without_effect=_where_to_settle(row, values.pop("facts_without_effect", [])),
             values=values,
             trace=row.trace,
         )

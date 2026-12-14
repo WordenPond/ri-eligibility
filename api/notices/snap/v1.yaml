@@ -289,6 +289,25 @@ texts:
     cite:
       - "7 CFR 273.2(f)(3)(ii), 273.12(c)"
       - "218-RICR-20-00-1 section 1.4.2(D)(6)(b)(3)(AA)"
+  heading.proof.no_effect:
+    en: What we did not count
+    es: Lo que no tomamos en cuenta
+  proof.no_effect:
+    en: >-
+      We do not have proof of these things yet, so we did not count them. With proof, our decision
+      would be the same:
+    es: >-
+      Todavía no tenemos comprobantes de lo siguiente, así que no lo tomamos en cuenta. Con los
+      comprobantes, nuestra decisión sería la misma:
+    cite:
+      - "7 CFR 273.2(f)(1)(ii), (f)(3)(ii)"
+      - "218-RICR-20-00-1 section 1.5.7(C)(4)(a)"
+  proof.no_effect_now:
+    en: Send us proof when you can. It could count if something changes or if you apply again.
+    es: >-
+      Envíenos los comprobantes cuando pueda. Podrían contar si algo cambia o si vuelve a presentar
+      una solicitud.
+    cite: ["7 CFR 273.2(f)(3)(ii)"]
   proof.amount:
     en: >-
       With proof of everything on this list, your household would get {amount} a month instead of

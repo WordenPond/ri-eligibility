@@ -59,6 +59,7 @@ HIDDEN = frozenset(
         "snap_household_members",
         "facts_needed",
         "facts_to_verify",
+        "facts_without_effect",
     }
 )
 # Steps that ask one yes/no question show the answer as "answer", not under the input's own name
