@@ -20,8 +20,8 @@ export function personLabel({ people }: { people: Named[] }, ref: string, t: TFu
 
 /** "Ana Prueba is the parent of Luis Prueba": the direction in words. */
 export const relationshipSentence = (
-  draft: Draft,
-  { kind, a, b }: Rows['relationships'],
+  draft: { people: Named[] },
+  { kind, a, b }: Pick<Rows['relationships'], 'kind' | 'a' | 'b'>,
   t: TFunction,
 ): string =>
   t(`intake.sentence.${kind}`, { a: personLabel(draft, a, t), b: personLabel(draft, b, t) });

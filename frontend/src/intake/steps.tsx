@@ -25,7 +25,7 @@ import {
   type RowSection,
 } from './draft';
 import { labelKey } from './errors';
-import { SelectField, TextField, YesNoField } from './fields';
+import { SelectField, TextField, YesNoField } from '../components/fields';
 import { groupSentence, personLabel, relationshipSentence } from './labels';
 import { useIntake } from './useIntake';
 
