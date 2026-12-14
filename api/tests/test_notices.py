@@ -491,7 +491,8 @@ def _check(row: Determination) -> None:
             assert [x for x in left_out if x.startswith(f"{person.title()} Synthetic: ")]
     # What was left out is there, except what the State has to verify.
     listed = [*found["facts_to_verify"], *found.get("facts_without_effect", [])]
-    if "postponed_proof_due_by" in found:  # a number that nobody gave yet is owed as well
+    postponed = "postponed_proof_due_by" in found
+    if postponed:  # a number that nobody gave yet is owed as well
         listed += found["facts_needed"]
         assert "facts_without_effect" not in found
     assert bool(left_out) is any(f["fact"] != "disqualifications" for f in listed)
