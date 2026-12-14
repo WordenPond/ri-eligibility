@@ -1,5 +1,6 @@
 /** Typed client for determinations and their notices: docs/architecture/snap-result-view.md. */
 import { apiGet, apiPost } from './api';
+import type { AnswerWith, RecordAction } from './snapAnswers';
 
 export type Outcome = 'pass' | 'fail' | 'unknown' | 'pending_verification';
 
@@ -53,6 +54,12 @@ export interface OpenFact {
   person: string | null;
   /** The evidence to verify or complete; null when nothing is on record. */
   fact_id: string | null;
+  /** The requests that can record or correct the answer, the usual one first. */
+  answer_with: AnswerWith[];
+  /** What can be done with the record `fact_id` as it is. */
+  record_actions: RecordAction[];
+  /** True for what nothing can record yet (#148). */
+  not_recordable_yet: boolean;
 }
 
 export type Role = 'member' | 'excluded_full' | 'excluded_prorate' | 'nonmember';

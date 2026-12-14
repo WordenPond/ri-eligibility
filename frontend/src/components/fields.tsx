@@ -1,19 +1,14 @@
 /** Accessible form fields: visible label, hint and error, all tied to the input. */
+import type { ReactNode, Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { YesNo } from './draft';
-import { useIntake } from './useIntake';
+import type { YesNo } from '../intake/draft';
+import { useFieldError } from './fieldErrors';
 
 const INPUT = 'block w-full max-w-md rounded border px-3 py-2';
 const border = (invalid: boolean) => (invalid ? 'border-2 border-red-800' : 'border-slate-500');
 
-function useFieldError(id: string) {
-  const { errors } = useIntake();
-  return errors.find((e) => e.id === id);
-}
-
 function FieldMessages({ id, hint }: { id: string; hint?: string }) {
-  const { t } = useTranslation();
   const error = useFieldError(id);
   return (
     <>
@@ -24,7 +19,7 @@ function FieldMessages({ id, hint }: { id: string; hint?: string }) {
       )}
       {error && (
         <p id={`${id}-error`} className="mb-1 font-semibold text-red-800">
-          {t(`intake.errors.${error.code}`)} {error.detail && <span lang="en">{error.detail}</span>}
+          {error.text} {error.detail && <span lang="en">{error.detail}</span>}
         </p>
       )}
     </>
@@ -43,6 +38,8 @@ interface FieldProps {
   hint?: string;
   value: string;
   onChange: (value: string) => void;
+  /** Whether an answer is needed. One that can be left open says so in its hint. */
+  required?: boolean;
 }
 
 // Autocomplete and spellcheck are off because a browser may store what is typed, or send it to a
@@ -54,8 +51,17 @@ export function TextField({
   value,
   onChange,
   type = 'text',
+  required = true,
   ...rest
-}: FieldProps & { type?: 'text' | 'date'; maxLength?: number; inputMode?: 'decimal' }) {
+}: Omit<FieldProps, 'value' | 'onChange'> & {
+  /** Left out for a field that React doesn't hold: whoever has the `ref` reads it. */
+  value?: string;
+  onChange?: (value: string) => void;
+  ref?: Ref<HTMLInputElement>;
+  type?: 'text' | 'date';
+  maxLength?: number;
+  inputMode?: 'decimal' | 'numeric';
+}) {
   const { invalid, describedBy } = useDescription(id, hint);
   return (
     <div className="mb-4">
@@ -68,8 +74,8 @@ export function TextField({
         type={type}
         className={`${INPUT} ${border(invalid)}`}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        required
+        onChange={onChange && ((e) => onChange(e.target.value))}
+        required={required}
         autoComplete="off"
         spellCheck={false}
         aria-invalid={invalid}
@@ -92,6 +98,7 @@ export function SelectField({
   value,
   onChange,
   options,
+  required = true,
 }: FieldProps & { options: Option[] }) {
   const { t } = useTranslation();
   const { invalid, describedBy } = useDescription(id, hint);
@@ -106,13 +113,13 @@ export function SelectField({
         className={`${INPUT} bg-white ${border(invalid)}`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        required
+        required={required}
         autoComplete="off"
         aria-invalid={invalid}
         aria-describedby={describedBy}
       >
-        <option value="" disabled>
-          {t('intake.choose')}
+        <option value="" disabled={required}>
+          {t(required ? 'intake.choose' : 'record.leaveOpen')}
         </option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -124,14 +131,16 @@ export function SelectField({
   );
 }
 
-/** A yes/no question. The first answer carries the field's id, so errors can move focus to it. */
-export function YesNoField({
+/** One of a few answers, all in view. The first carries the field's id, so errors can focus it. */
+export function RadioField({
   id,
   label,
   hint,
   value,
   onChange,
-}: Omit<FieldProps, 'onChange'> & { onChange: (value: YesNo) => void }) {
+  options,
+  required = true,
+}: FieldProps & { options: Option[] }) {
   const { t } = useTranslation();
   const { invalid, describedBy } = useDescription(id, hint);
   return (
@@ -139,7 +148,7 @@ export function YesNoField({
       className="mb-4"
       role="radiogroup"
       aria-labelledby={`${id}-label`}
-      aria-required="true"
+      aria-required={required}
       aria-invalid={invalid}
       aria-describedby={describedBy}
     >
@@ -147,23 +156,77 @@ export function YesNoField({
         {label}
       </p>
       <FieldMessages id={id} hint={hint} />
-      <div className="flex gap-6">
-        {(['yes', 'no'] as const).map((answer) => {
-          const answerId = answer === 'yes' ? id : `${id}-no`;
+      <div className="flex flex-wrap gap-x-6">
+        {options.map((answer, i) => {
+          const answerId = i === 0 ? id : `${id}-${answer.value}`;
           return (
-            <div key={answer} className="flex items-center gap-2 py-1">
+            <div key={answer.value} className="flex items-center gap-2 py-1">
               <input
                 id={answerId}
                 type="radio"
                 name={id}
                 className="size-5"
-                checked={value === answer}
-                onChange={() => onChange(answer)}
+                checked={value === answer.value}
+                onChange={() => onChange(answer.value)}
               />
-              <label htmlFor={answerId}>{t(`intake.${answer}`)}</label>
+              <label htmlFor={answerId}>{answer.label}</label>
             </div>
           );
         })}
+        {!required && value && (
+          <button
+            type="button"
+            className="py-1 text-sm underline"
+            onClick={() => {
+              onChange('');
+              document.getElementById(id)?.focus();
+            }}
+          >
+            {t('record.undo')}
+            <span className="sr-only">: {label}</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** A yes/no question. */
+export function YesNoField({
+  onChange,
+  ...field
+}: Omit<FieldProps, 'onChange'> & { onChange: (value: YesNo) => void }) {
+  const { t } = useTranslation();
+  const options = (['yes', 'no'] as const).map((value) => ({ value, label: t(`intake.${value}`) }));
+  return <RadioField {...field} options={options} onChange={(value) => onChange(value as YesNo)} />;
+}
+
+export function CheckField({
+  id,
+  label,
+  checked,
+  onChange,
+}: {
+  id: string;
+  label: ReactNode;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const { invalid, describedBy } = useDescription(id);
+  return (
+    <div className="mb-2">
+      <FieldMessages id={id} />
+      <div className="flex items-center gap-2">
+        <input
+          id={id}
+          type="checkbox"
+          className="size-5 shrink-0"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+        />
+        <label htmlFor={id}>{label}</label>
       </div>
     </div>
   );

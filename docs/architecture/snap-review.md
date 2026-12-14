@@ -12,11 +12,11 @@ approves it.
 | The 36 values and 92 cases there were at #117 | December 12, 2026 |
 | The 15 values added since (#113, #114) | December 13, 2026 |
 | The 118 cases added since (#113) | December 13, 2026 (#141) |
-| The 7 cases added with corrections D5 to D8 (#141), and the 15 with D9 (#142) | Only when they were written |
+| The 7 cases added with corrections D5 to D8 (#141), the 15 with D9 (#142), the 23 with D10 and the 3 with D11 (#145) | Only when they were written |
 
 **Results**
 - **matches:** the figure, date and expectation were seen in the source.
-- **fixed:** something differed from the source and was corrected (D1 to D9, a citation, or facts of
+- **fixed:** something differed from the source and was corrected (D1 to D11, a citation, or facts of
   the case that contradicted each other).
 - **conflict:** it matches the cited source, but another source, or another section, disagrees.
 - **partly not retrievable:** part of it could not be seen in any source.
@@ -42,6 +42,8 @@ the rules or what the cases expect. Every difference was then settled in the tex
 | D7 | A household over a limit with or without an unverified bill waited for the proof | 273.2(f)(3)(ii): it waits if it "would be ineligible unless the expense is allowed"; RICR 1.5.7(C)(4) | It waited up to 30 days for a denial that was certain |
 | D8 | A fact that another source contradicts was passed over when it made no difference as reported | 273.2(f)(4)(iv): the household gets "a reasonable opportunity to resolve the discrepancy prior to a determination"; RICR 1.6.3(A)(1)(b) | It was decided without that chance, and could get less than it was entitled to |
 | D9 | A match in the disqualification records, a warrant, a conviction or a work sanction counted before anyone had verified it | 273.2(f)(11)(ii): no "adverse action to terminate, deny, suspend, or reduce benefits" over a match "unless the match information has been independently verified"; 273.2(o)(3), (4); 273.11(n) | Someone could be left out, or their household denied, over a record that turns out to be wrong |
+| D10 | Some facts were taken as reported although another source contradicted them: an immigration status that doesn't qualify, school, where and with whom someone lives, family ties, birth dates, whom the RI Works grant covers, a TANF-funded service, who owns something, and the months used under the time limit | 273.2(f)(4)(iv) and RICR 1.6.3(A)(1)(b), as for D8 | Someone could be left out, or their household denied or approved, over something that turns out to be wrong |
+| D11 | Some households were denied although an answer or a proof could have made them eligible: someone from 60 to 64 whose disability benefit lifts the time limit, a boarder about whom nobody knew where they live, a couple whose eligibility through assistance turned on a status still to be verified, and people whom nobody had asked whether an RI Works grant covers them, although someone on the application has one or another source knows of one | 7 CFR 273.24(c)(2)(i); 273.1(b)(3), (b)(7)(vi); 273.2(f)(1)(ii), (j)(2)(ix). A random search over made-up households found them (#145) | They were turned down at once |
 
 Citation fixes: eCFR links for 273.2, 273.5 and 273.7 named the wrong subpart; five paragraph
 references in `income_treatment.yaml`; and the sources of the age 65 and child under 14 cases.
@@ -93,9 +95,8 @@ member. The fourth is open: whether simplified reporters under the time limit ha
 less than 20 hours (273.12(a)(5)(iii)(G)(2); #133).
 
 The second one (#141) found five more. Since #142 a disqualification has to be verified before it
-counts (D9). The other four are open:
-- some facts, such as an immigration status that doesn't qualify, are taken as reported even if another
-  source contradicts them (#145);
+counts (D9), and since #145 a fact that another source contradicts has to be settled first (D10). The
+other three are open:
 - three disability benefits count only if more is shown than the benefit itself;
 - the shelter estimate doesn't apply to a homeless household with free shelter all month;
 - with one RI Works grant for the whole household, the certification ends with the RI Works
@@ -214,6 +215,7 @@ Reviewed by: ____________  Date: __________
 | The same land is asked about where the lower limit applies | matches | [7 CFR 273.8(c), (e); 218-RICR-20-00-1 section 1.5.5(D), (G), (J)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
 | A second car that would bring $1,500 or less does not count | matches | [218-RICR-20-00-1 section 1.5.5(H)(6), (M)(1), (M)(5); 7 CFR 273.8(e)(3)(i)(G), (f)(1)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
 | A second car counts for its value over $4,650 when that is more than what it would bring | matches | [218-RICR-20-00-1 section 1.5.5(H)(6), (M)(1), (M)(5); 7 CFR 273.8(e)(3)(i)(G), (f)(1)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 7,000 - 4,650, not the 2,000 it is worth after the loan | [ ] |
+| Below the limit nobody has to settle whose savings they are | new | [7 CFR 273.8(b); 218-RICR-20-00-1 section 1.5.5(B)(1)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 2,500 is within $3,000, whosever they are. See D10 | [ ] |
 
 Reviewed by: ____________  Date: __________
 
@@ -269,6 +271,7 @@ Reviewed by: ____________  Date: __________
 | The earnings of a 17-year-old who is not in school count | conflict | [7 CFR 273.9(c)(7); 218-RICR-20-00-1 section 1.5.3(A)(14)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.9) | 273.9(c)(7) doesn't ask for half time, so it leaves out the earnings of someone who attends less. See C15 | [ ] |
 | A working 17-year-old who may be in school is asked about it | conflict | [7 CFR 273.9(c)(7); 218-RICR-20-00-1 section 1.5.3(A)(14)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.9) | By 273.9(c)(7) the question is whether the person attends school at all. See C15 | [ ] |
 | A child's benefits count even though the child is in school | matches | [7 CFR 273.9(c)(7); 218-RICR-20-00-1 section 1.5.3(A)(14)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.9) |  | [ ] |
+| When another source says that a working 17-year-old is in school, that is settled first | new | [7 CFR 273.2(f)(4)(iv), 273.9(c)(7); 218-RICR-20-00-1 section 1.5.3(A)(14)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | In school at least half time, the 500 would not count. See D10 | [ ] |
 
 Reviewed by: ____________  Date: __________
 
@@ -312,6 +315,8 @@ Reviewed by: ____________  Date: __________
 | A full-time single parent of a child of 8 is exempt whatever the child care | matches | [7 CFR 273.5(b)(10); 218-RICR-20-00-1 section 1.4.13(A)(6)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
 | Whether child care is adequate is asked when it matters | matches | [7 CFR 273.5(a), (b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.5) |  | [ ] |
 | Receiving disability benefits shows that a student is unfit for work | matches | [7 CFR 273.5(b)(2), 273.2(f)(1)(xi)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | 273.2(f)(1)(xi) lets the State ask for proof. The rules don't | [ ] |
+| Work study that another source contradicts is settled before it exempts a student | new | [7 CFR 273.2(f)(4)(iv), 273.5(b)(6)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | See D10 | [ ] |
+| With 20 paid hours a week nobody has to settle the work study | new | [7 CFR 273.5(a), (b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.5) | The hours are enough (273.5(b)(5)). See D10 | [ ] |
 
 | Golden case in [`member.yaml`](../../api/golden/snap/member.yaml) | Result | Source | Working or notes | OK |
 |---|---|---|---|---|
@@ -385,6 +390,8 @@ Reviewed by: ____________  Date: __________
 | Twelve hours of work and eight in a work program meet the requirement together | matches | [7 CFR 273.24(a)(1)(iii)](https://www.ecfr.gov/current/title-7/section-273.24) |  | [ ] |
 | Work without pay counts toward the 20 hours like paid work | matches | [7 CFR 273.24(a)(2); RICR 1.11.9(D)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
 | Receiving disability benefits shows that someone is unfit for work | matches | [7 CFR 273.24(c)(2)(i)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-G/section-273.24) |  | [ ] |
+| When another source counts other months, how many were used is settled first | new | [7 CFR 273.2(f)(4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | With fewer than three months used, he could take part. See D10 | [ ] |
+| Two months into the clock it makes no difference how many were used | new | [7 U.S.C. 2015(o)(2), (3) as amended by P.L. 119-21 section 10102; RICR 1.11.9](https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm) | Nobody can have used three months in September and October. See D10 | [ ] |
 
 Reviewed by: ____________  Date: __________
 
@@ -481,5 +488,25 @@ all the other batches, so do this one last.
 | Once the sanction is verified, his wife is eligible through her SSI | new | [7 CFR 273.2(j)(2)(i), (ix)(E); 218-RICR-20-00-1 section 1.5.1(J)(1)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | 900 - 217 = 683; 306 - 205 | [ ] |
 | A match for a student whose wages would then count holds the decision | new | [7 CFR 273.11(c)(1), (d)(1), 273.2(f)(11)(ii)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11) | Without his wages 306 - 175. With them 1,600 - 320 - 217 = 1,063; 306 - 319, so the minimum. See D9 and the interpretations | [ ] |
 | If he has no income, it makes no difference, and nobody waits for it | new | [7 CFR 273.11(c)(1), (d)(1), 273.2(f)(11)(ii)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11) | 306 - 175 either way. See D9 | [ ] |
+| Nobody is turned down over a status that another source contradicts | new | [7 CFR 273.2(f)(4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | A refugee can't get SNAP, but a permanent resident can. 1,000 - 200 - 217 = 583; 306 - 175. See D10 | [ ] |
+| When its time is up, the couple is decided without the husband whose status is in question | new | [218-RICR-20-00-1 section 1.4.2(D)(6)(b); 7 CFR 273.11(c)(2), (3)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 306 - 175 for her alone; 562 - 175 if his status turns out to qualify. See D10 | [ ] |
+| Nobody is turned down as a student while another source says they are not in college | new | [7 CFR 273.2(f)(4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | 583 as above; 306 - 175. See D10 | [ ] |
+| How the wages of a student count waits until his status is settled | new | [7 CFR 273.2(f)(4)(iv), 273.11(c)(2), (3), (d)(1)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11) | A student's wages don't count: 306 - 175. Without a status half of his 600 does: 1,300 - 260 - 217 = 823; 306 - 247. See D10 | [ ] |
+| A housemate who pays for his meals is not left out while another source says that he does not | new | [7 CFR 273.1(a)(3), (b)(3), 273.2(f)(4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1) | Who buys and prepares food with her is in the household. As reported, 306 - 175. See D10 | [ ] |
+| A mother is not denied over her son's savings while another source says the RI Works grant covers him too | new | [7 CFR 273.2(f)(4)(iv), (j)(2)(i), (v); 218-RICR-20-00-1 sections 1.5.1(A)(1), 1.6.3(A)(1)(b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | If the grant covers them both, there is no limit on savings. 554 - 217 = 337; 562 - 102. See D10 | [ ] |
+| Between the limits, nobody is denied while another source says that a TANF-funded service was authorized | new | [7 CFR 273.2(f)(4)(iv); 218-RICR-20-00-1 sections 1.5.1(A)(7), 1.6.3(A)(1)(b)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | If it was: 1,800 - 360 - 217 - 769 = 454; 306 - 137. See D10 | [ ] |
+| Over every limit she is denied at once, because the service could not help | new | [218-RICR-20-00-1 sections 1.5.1(A)(7), 1.15(E), Tables I, II and IV](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Over 185% ($2,461). 3,000 - 600 - 217 - 769 = 1,414, over $1,330. See D10 | [ ] |
+| Nobody is denied over savings while another source says that they belong to someone else | new | [7 CFR 273.2(f)(4)(iv), 273.8(d); 218-RICR-20-00-1 sections 1.5.5(J)(5), 1.6.3(A)(1)(b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | 9,000 is over $3,000 only if they are hers. See D10 | [ ] |
+| Whether two people are married is settled first when another source contradicts it | new | [7 CFR 273.1(b)(1)(i), 273.2(f)(4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1) | Only a married couple is one household without sharing meals. As reported, 562 - 175. See D10 | [ ] |
+| So is a birth date, which decides whose medical bills are deducted | new | [7 CFR 273.2(f)(4)(iv), 273.9(d)(3); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | At 70: 1,000 - 217 - (235 - 35) = 583; 306 - 175. See D10 | [ ] |
+| So is whether a housemate shares the meals | new | [7 CFR 273.1(a), 273.2(f)(1)(x), (4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1) | As reported, 306 - 175. See D10 | [ ] |
+| So is whether a husband lives there | new | [7 CFR 273.1(a), 273.2(f)(1)(x), (4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1) | As reported, 306 - 175. See D10 | [ ] |
+| At 62 the disability for which she receives SSI still lifts the time limit | new | [7 U.S.C. 2015(o)(3) as amended by P.L. 119-21 section 10102; 7 CFR 273.24(c)(2)(i)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-G/section-273.24) | 600 - 217 = 383; 114.9 up to 115; 306 - 115. See D11 | [ ] |
+| Out of months, she is not denied while another source has different information about the income that could let her in | new | [7 CFR 273.2(f)(4)(iv), 273.7(b)(1)(v), 273.24(c)(5); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-G/section-273.24) | Unemployment compensation, for example, would except her. See D10 | [ ] |
+| A boarder is asked where they live before anyone turns them down | new | [7 CFR 273.1(b)(3), (b)(7)(vi); 218-RICR-20-00-1 section 1.2.8](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1) | In a shelter they would not be a boarder. See D11 | [ ] |
+| Nobody is denied while a status still to be verified could make her SSI enough | new | [7 CFR 273.2(j)(2)(i), (ix)(E); 218-RICR-20-00-1 section 1.5.1(J)(1)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | His 9,000 is over the limit for two. Nobody looks at it if his status does not qualify and she receives SSI. See D11 | [ ] |
+| Over the limits whoever shares the meals, nobody waits to settle that | new | [7 CFR 273.2(f)(4)(iv), (g)(1); 218-RICR-20-00-1 section 1.15(E), Tables I, II and IV](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | The highest limit is $3,337 for two and $2,461 for one. See D10 | [ ] |
+| Nor does anyone wait to settle an age that changes nothing | new | [7 CFR 273.2(f)(4)(iv), (g)(1); 218-RICR-20-00-1 section 1.15(E), Tables I, II and IV](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | 1,000 - 200 - 217 = 583; 306 - 175. No medical or shelter costs, which count by age. See D10 | [ ] |
+| Different information about his studies does not take away expedited service | new | [7 CFR 273.2(i)(1)(iii), (3)(i), (4)(i)(B), 273.11(d)(1); 218-RICR-20-00-1 section 1.3.9(A), (B)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | As reported nothing counts, less than the rent of 900. With his 1,200 it would be more. Day 7 is November 9. See D10 | [ ] |
 
 Reviewed by: ____________  Date: __________

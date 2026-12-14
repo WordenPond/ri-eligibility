@@ -25,6 +25,7 @@ from app.rules import (
     OpenFact,
     Outcome,
     Program,
+    Recorded,
     RelevantDate,
     RuleContext,
     RuleError,
@@ -548,6 +549,26 @@ def test_an_open_fact_says_whether_another_source_contradicts_it(
     # It is the same fact either way, and stored the same.
     assert fact == OpenFact("rent", None, None)
     assert fact.to_dict() == {"fact": "rent", "person": None, "fact_id": None}
+
+
+@pytest.mark.parametrize("status", VerificationStatus)
+def test_a_record_is_contradicted_only_when_another_source_says_otherwise(
+    status: VerificationStatus,
+) -> None:
+    record = Recorded(verification=status)
+    assert record.contradicted is (status is VerificationStatus.DISCREPANT)
+    assert not (record.contradicted and record.accepted)
+
+
+def test_what_a_value_about_someone_is_worked_out_from_is_about_them_too(reg: RuleRegistry) -> None:
+    ctx = _context(reg)
+    born = ctx.input("birth_date", None, SELF)
+    lives_with = ctx.input("home[ben]", None, SELF)
+    age = ctx.derive("age[kim]", lambda b, h: 2026 - b.year, born, lives_with)
+    assert facts_needed(ctx.is_true(age)) == [
+        OpenFact("birth_date", "kim", None),
+        OpenFact("home", "ben", None),  # unless it says itself whom it is about
+    ]
 
 
 def test_a_value_worked_out_in_two_steps_asks_for_the_fact_behind_it(reg: RuleRegistry) -> None:

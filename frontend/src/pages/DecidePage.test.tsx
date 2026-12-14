@@ -95,6 +95,9 @@ describe('deciding an application', () => {
     expect(choice).toHaveAccessibleDescription(
       /any disqualification .* until the 30 days are over/,
     );
+    expect(screen.getByText(/^This leaves out whole records/)).toHaveTextContent(
+      'take that answer back first',
+    );
     await userEvent.click(choice);
     await click('Decide now');
     await waitFor(() => expect(posts()[0]?.body).toEqual({ leave_out_unverified: true }));

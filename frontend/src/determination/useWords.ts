@@ -13,8 +13,10 @@ export const slug = (text: string): string =>
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_|_$/g, '');
 
-// Where the words of a field's choices are, when the intake form has them already.
+// Where the words of a field's choices are, when the intake form has them already or they have
+// their own.
 const CHOICES: Record<string, string> = {
+  arrangement: 'explain.arrangements',
   'income.type': 'intake.incomeTypes',
   'income.kind': 'intake.incomeTypes',
   'expense.type': 'intake.expenseTypes',

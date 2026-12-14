@@ -34,14 +34,13 @@ from app.rules.programs.snap.eligibility import (
     ReportedEnrollment,
     ReportedLiving,
     ReportedPerson,
+    ReportedRelationship,
     ReportedStatus,
     ReportedWork,
-    RiWorksCoverage,
     SnapEligibilityFacts,
     SsnAnswer,
     snap_eligibility,
 )
-from app.rules.programs.snap.household import SnapRelationship
 from app.rules.programs.snap.reported import (
     EnergyAssistance,
     HeatingOrCooling,
@@ -51,6 +50,7 @@ from app.rules.programs.snap.reported import (
     ReportedExpense,
     ReportedIncome,
     ReportedResource,
+    RiWorksCoverage,
 )
 from app.services.determinations import DeterminationService
 from app.services.facts import PersonFactService
@@ -97,6 +97,11 @@ def _recorded(row: EvidenceBase) -> dict[str, Any]:
     }
 
 
+def _record(row: EvidenceBase | None) -> Recorded | None:
+    """Where a fact came from, and whether it is verified."""
+    return Recorded(**_recorded(row)) if row else None
+
+
 class _Answers:
     """Registered facts about the people on an application."""
 
@@ -111,9 +116,9 @@ class _Answers:
         return rows[-1].attributes.get(field) if rows else None
 
     def record(self, person: uuid.UUID, code: str) -> Recorded | None:
-        """Where the latest fact of this kind came from, and whether it is verified."""
+        """The same of the latest fact of this kind, or None when there is none."""
         rows = self.rows.get((person, code))
-        return Recorded(**_recorded(rows[-1])) if rows else None
+        return _record(rows[-1]) if rows else None
 
     def all(self, person: uuid.UUID, code: str) -> list[Any]:
         """Every fact of this kind, oldest first, as the input the rule takes."""
@@ -243,8 +248,8 @@ class SnapDeterminationService:
             applicant=str(applicant),
             people=self._people(facts, answers),
             relationships=[
-                SnapRelationship(kind=r.kind, a=r.a, b=r.b)
-                for r in self.applications.relationships(facts)
+                ReportedRelationship(kind=r.kind, a=r.a, b=r.b, **_recorded(row))
+                for r, row in self.applications.related(facts)
             ],
             living_together=facts.groups(graph.living_members, "living_group_id"),
             purchase_and_prepare_together=facts.groups(graph.meal_members, "meal_group_id"),
@@ -270,12 +275,13 @@ class SnapDeterminationService:
 
     def _people(self, facts: EvidenceReader, answers: _Answers) -> list[ReportedPerson]:
         records, status = self.applications.people, self.applications.status
+        graph = self.applications.graph
         born = facts.by_person(records.demographics)
         statuses = facts.by_person(status.immigration)
-        homes = facts.by_person(
-            self.applications.graph.residences, residence_type=ResidenceType.HOME
-        )
+        homes = facts.by_person(graph.residences, residence_type=ResidenceType.HOME)
         stays = facts.by_person(status.stays)
+        lives_with = facts.by_person(graph.living_members)
+        eats_with = facts.by_person(graph.meal_members)
         # Only that there is a number: it stays encrypted, and the rule does not need it.
         numbers = facts.by_person(records.identifiers, id_type=IdentifierType.SSN)
         findings: dict[uuid.UUID, list[DisabilityFact]] = {}
@@ -318,6 +324,12 @@ class SnapDeterminationService:
                     for f in findings.get(p, [])
                 ],
                 benefits=answers.all(p, "disability_benefit"),
+                birth_record=_record(born.get(p)),
+                place_record=_record(stays.get(p) or homes.get(p)),
+                lives_with_record=_record(lives_with.get(p)),
+                eats_with_record=_record(eats_with.get(p)),
+                pregnancy_record=answers.record(p, "pregnancy")
+                or answers.record(p, "snap_work_status"),
             )
             for p, ref in facts.refs.items()
         ]

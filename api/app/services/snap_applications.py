@@ -371,10 +371,14 @@ class SnapApplicationService:
         ]
 
     def relationships(self, facts: "EvidenceReader") -> list[RelationshipItem]:
+        return [item for item, _ in self.related(facts)]
+
+    def related(self, facts: "EvidenceReader") -> list[tuple[RelationshipItem, EvidenceBase]]:
         """Who is whose spouse or parent (natural, adoptive or step), and who has parental
-        control of a child. Other relationships make no difference to SNAP."""
+        control of a child, each with the evidence for it. Other relationships make no difference
+        to SNAP."""
         ids = list(facts.refs)
-        out: list[RelationshipItem] = []
+        out: list[tuple[RelationshipItem, EvidenceBase]] = []
         for row in facts.read(
             self.graph.relationships,
             and_(Relationship.from_person_id.in_(ids), Relationship.to_person_id.in_(ids)),
@@ -383,21 +387,21 @@ class SnapApplicationService:
             a, b = facts.refs[row.from_person_id], facts.refs[row.to_person_id]
             if row.rel_type is RelationshipType.SPOUSE:
                 first, second = sorted((a, b), key=facts.order.__getitem__)
-                out.append(RelationshipItem(kind="spouse", a=first, b=second))
+                out.append((RelationshipItem(kind="spouse", a=first, b=second), row))
             elif row.rel_type in PARENT_TYPES:
-                out.append(RelationshipItem(kind="parent", a=a, b=b))
+                out.append((RelationshipItem(kind="parent", a=a, b=b), row))
             elif INVERSE[row.rel_type] in PARENT_TYPES:
-                out.append(RelationshipItem(kind="parent", a=b, b=a))
-        out += [
-            RelationshipItem(
-                kind="parental_control",
-                a=facts.refs[c.controlling_person_id],
-                b=facts.refs[c.child_person_id],
-            )
-            for c in facts.of_people(self.graph.parental_controls, ParentalControl.child_person_id)
-            if c.controlling_person_id in facts.refs
-        ]
-        return sorted(out, key=lambda r: (facts.order[r.a], facts.order[r.b], r.kind))
+                out.append((RelationshipItem(kind="parent", a=b, b=a), row))
+        for c in facts.of_people(self.graph.parental_controls, ParentalControl.child_person_id):
+            if c.controlling_person_id in facts.refs:
+                a, b = facts.refs[c.controlling_person_id], facts.refs[c.child_person_id]
+                out.append((RelationshipItem(kind="parental_control", a=a, b=b), c))
+
+        def place(related: tuple[RelationshipItem, EvidenceBase]) -> tuple[int, int, str]:
+            item = related[0]
+            return facts.order[item.a], facts.order[item.b], item.kind
+
+        return sorted(out, key=place)
 
     def _resources_out(self, facts: "EvidenceReader") -> list[ResourceItem]:
         owned = facts.of_people(self.finances.ownership, ResourceOwnership.person_id)

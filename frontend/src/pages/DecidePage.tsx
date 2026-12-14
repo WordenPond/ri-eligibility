@@ -8,6 +8,7 @@ import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
+import { AnswersLink } from '../record/AnswersLink';
 import { personLabel } from '../intake/labels';
 import { ApiError } from '../lib/api';
 import { decideSnapApplication, listDeterminations } from '../lib/determinations';
@@ -134,6 +135,7 @@ function Decide({ application }: { application: SnapApplication }) {
         </dd>
       </dl>
       <PastDecisions applicationId={application.application_id} />
+      <AnswersLink applicationId={application.application_id} />
       <p className="mb-4">{t('decide.what')}</p>
       {approved && (
         <div className="mb-6">
@@ -175,6 +177,7 @@ function Decide({ application }: { application: SnapApplication }) {
           <p id="leave-out-hint" className="text-sm text-slate-700">
             {t('decide.leaveOutHint')}
           </p>
+          <p className="mt-1 text-sm text-slate-700">{t('decide.leaveOutRecords')}</p>
         </div>
       </div>
       {problem && (

@@ -2,21 +2,23 @@
 import type {
   Determination,
   Notice,
+  OpenFact,
   Outcome,
   TraceFigure,
   TraceInput,
   TraceStep,
   Value,
 } from '../lib/determinations';
+import type { AnswerWith, RecordAction } from '../lib/snapAnswers';
 import type { SnapApplication } from '../lib/snapApplications';
 import { APPLICATION_ID } from './intake';
 
-const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+export const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 export const ANA = uuid(1);
 export const LUIS = uuid(2);
 export const DECISION_ID = uuid(116);
-const CHILD_SUPPORT = uuid(3); // the evidence of a bill
-const MATCH = uuid(4); // and of a disqualification
+export const CHILD_SUPPORT = uuid(3); // the evidence of a bill
+export const MATCH = uuid(4); // and of a disqualification
 
 export const input = (name: string, value: Value, more: Partial<TraceInput> = {}): TraceInput => ({
   ...{ name, value, source: 'derived', verification: null, verify: false, fact_id: null },
@@ -182,6 +184,20 @@ export const DENIED = decision(
   },
 );
 
+/** An open fact, with where it is recorded. */
+const open = (
+  fact: string,
+  person: string | null,
+  request: AnswerWith['request'] | null,
+  fact_id: string | null = null,
+  record_actions: RecordAction[] = [],
+): OpenFact => ({
+  ...{ fact, person, fact_id, record_actions, not_recordable_yet: !request },
+  answer_with: request
+    ? [{ request, person_id: request === 'home' ? (person ?? ANA) : person, record_id: fact_id }]
+    : [],
+});
+
 /** Answers are missing: some about Ana, and one about the household. */
 export const UNKNOWN = decision(
   'unknown',
@@ -209,9 +225,9 @@ export const UNKNOWN = decision(
   ],
   {
     facts_needed: [
-      { fact: 'disqualifications', person: ANA, fact_id: null },
-      { fact: 'ssn', person: ANA, fact_id: null },
-      { fact: 'migrant_or_seasonal_farmworker', person: null, fact_id: null },
+      open('disqualifications', ANA, 'disqualifications'),
+      open('ssn', ANA, 'ssn'),
+      open('migrant_or_seasonal_farmworker', null, 'household'),
     ],
   },
 );
@@ -225,7 +241,7 @@ const bill = step('Monthly expense', 'pending_verification', {
     ),
   ],
 });
-const unproved = [{ fact: 'expense', person: ANA, fact_id: CHILD_SUPPORT }];
+const unproved = [open('expense', ANA, 'expenses', CHILD_SUPPORT, ['verify', 'contradict'])];
 
 /** Everything is answered, but a bill has to be verified. */
 export const PENDING = decision('pending_verification', [bill], {
@@ -250,7 +266,7 @@ export const LEFT_OUT = decision(
       benefits_due_by: '2026-11-11',
       members_until: { [LUIS]: '2026-12-31' },
     },
-    facts_needed: [{ fact: 'homeless', person: null, fact_id: null }],
+    facts_needed: [open('homeless', null, 'home')],
     facts_to_verify: unproved,
   },
 );
@@ -266,7 +282,9 @@ const onRecord = step('Disqualifications on record', 'pending_verification', {
 /** Somebody has to verify a disqualification of Luis. It is in none of the amounts. */
 export const MATCHED = decision('pending_verification', [ages, onRecord], {
   values: { ...APPROVED_VALUES, monthly_allotment_without_unverified: '668' },
-  facts_to_verify: [{ fact: 'disqualifications', person: LUIS, fact_id: MATCH }],
+  facts_to_verify: [
+    open('disqualifications', LUIS, 'disqualifications', MATCH, ['verify', 'contradict']),
+  ],
 });
 
 export const notice = (language: string, demo = false): Notice => ({

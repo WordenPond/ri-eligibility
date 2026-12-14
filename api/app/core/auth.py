@@ -46,6 +46,8 @@ class Permission(StrEnum):
     DETERMINATION_REPLAY = "determination:replay"
     # Record that a household was given a notice (#130).
     NOTICE_RECORD = "notice:record"
+    # Record answers and proof after an application is filed, and what another source contradicts.
+    EVIDENCE_RECORD = "evidence:record"
     POLICY_MANAGE = "policy:manage"  # rules and parameters, never people's data
 
 
@@ -60,6 +62,7 @@ _WORKER = frozenset(
         Permission.DETERMINATION_READ,
         Permission.DETERMINATION_REPLAY,
         Permission.NOTICE_RECORD,
+        Permission.EVIDENCE_RECORD,
     }
 )
 
@@ -68,7 +71,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.AUTHORIZED_REPRESENTATIVE: frozenset(
         {Permission.PROFILE_READ, Permission.OWN_RECORD_READ}
     ),
-    # Assisters help people apply; they never see decrypted identifiers or determinations.
+    # Assisters help people apply; they never see decrypted identifiers or determinations, and
+    # never vouch for the proof of those they help.
     Role.ASSISTER: frozenset(
         {Permission.PROFILE_READ, Permission.PERSON_READ, Permission.PERSON_WRITE}
     ),

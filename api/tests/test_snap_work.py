@@ -318,3 +318,99 @@ def test_either_enough_hours_or_enough_earnings_exempts_from_registration() -> N
     ) is (False)
     open_question = _registration(weekly_work_hours=10, weekly_earnings=None)
     assert [f.fact for f in facts_needed(open_question)] == ["weekly_earnings"]
+
+
+# -- what another source contradicts (#145) --------------------------------------------------
+
+
+def _doubt(name: str, verification: str = "discrepant") -> dict[str, Any]:
+    return {"evidence": {name: {"source": "self_attested", "verification": verification}}}
+
+
+@pytest.mark.parametrize(
+    ("name", "yes", "no"),
+    [
+        ("unfit", True, False),
+        ("disabled", True, False),
+        ("complying_with_tanf_work", True, False),
+        ("cares_for_incapacitated", True, False),
+        ("unemployment_compensation", True, False),
+        ("treatment_program", True, False),
+        ("in_school_or_training_half_time", True, False),
+        ("weekly_work_hours", 30, 29),
+        ("weekly_earnings", "217.50", "217.49"),
+    ],
+)
+def test_an_answer_exempts_from_registering_either_way_only_once_it_is_settled(
+    name: str, yes: object, no: object
+) -> None:
+    """7 CFR 273.2(f)(4)(iv)."""
+    for answer, registers in ((yes, False), (no, True)):
+        doubtful = _registration(**{name: answer}, **_doubt(name))
+        assert doubtful.outcome is Outcome.PENDING_VERIFICATION
+        assert [f.fact for f in facts_to_verify(doubtful)] == [name]
+        settled = _registration(**{name: answer}, **_doubt(name, "verified"))
+        assert _value(settled, "work_registrant") is registers
+        # With something else that is enough, nobody has to settle it.
+        exempt = _registration(age=60, **{name: answer}, **_doubt(name))
+        assert (exempt.outcome, facts_to_verify(exempt)) == (Outcome.PASS, [])
+
+
+@pytest.mark.parametrize(
+    ("doubted", "other"),
+    [("weekly_work_hours", "weekly_earnings"), ("weekly_earnings", "weekly_work_hours")],
+)
+def test_enough_hours_or_earnings_that_nobody_doubts_settle_the_other(
+    doubted: str, other: str
+) -> None:
+    work = {"weekly_work_hours": 30, "weekly_earnings": "217.50"}
+    trace = _registration(**work, **_doubt(doubted))
+    assert (trace.outcome, facts_to_verify(trace)) == (Outcome.PASS, [])
+    # Enough only as reported: that is settled first, and the other is not asked about yet.
+    trace = _registration(**work | {other: None}, **_doubt(doubted))
+    assert (trace.outcome, facts_needed(trace)) == (Outcome.PENDING_VERIFICATION, [])
+    assert [f.fact for f in facts_to_verify(trace)] == [doubted]
+
+
+@pytest.mark.parametrize("used", [USED, USED[:2], []])
+def test_how_many_months_were_used_is_settled_once_it_can_matter(used: list[str]) -> None:
+    doubt = _doubt("countable_months_used")
+    december = _limit(countable_months=used, **doubt)
+    assert (december.outcome, december.reason_codes()) == (Outcome.PENDING_VERIFICATION, [])
+    assert [f.fact for f in facts_to_verify(december)] == ["countable_months_used"]
+    # By November the period has had two months, so nobody can have used three.
+    november = _limit(NOV, countable_months=used, **doubt)
+    assert (november.outcome, facts_to_verify(november)) == (Outcome.PASS, [])
+    assert _value(november, "countable_months_at_most") == 2
+    # Nor does it matter for someone who meets the requirement.
+    works = _limit(countable_months=used, weekly_work_hours=20, **doubt)
+    assert (works.outcome, facts_to_verify(works)) == (Outcome.PASS, [])
+
+
+@pytest.mark.parametrize("name", ["pregnant", "indian", "waived_area", "workfare", "unfit"])
+@pytest.mark.parametrize("answer", [True, False])
+def test_nothing_lifts_the_time_limit_or_lets_it_run_out_while_it_is_in_doubt(
+    name: str, answer: bool
+) -> None:
+    facts = {"countable_months": USED, name: answer}
+    doubtful = _limit(**facts, **_doubt(name))
+    assert (doubtful.outcome, doubtful.reason_codes()) == (Outcome.PENDING_VERIFICATION, [])
+    assert [f.fact for f in facts_to_verify(doubtful)] == [name]
+    settled = _limit(**facts, **_doubt(name, "verified"))
+    assert settled.outcome is (Outcome.PASS if answer else Outcome.FAIL)
+
+
+@pytest.mark.parametrize(
+    ("name", "facts", "settled"),
+    [
+        ("countable_months_used", {}, Outcome.FAIL),
+        ("lost_regaining_work", {"lost_regaining_work": True}, Outcome.PASS),
+    ],
+)
+def test_the_months_used_and_the_work_lost_need_proof_only_if_contradicted(
+    name: str, facts: dict[str, Any], settled: Outcome
+) -> None:
+    facts = {"countable_months": USED, **facts}
+    assert _limit(**facts, **_doubt(name)).outcome is Outcome.PENDING_VERIFICATION
+    for enough in ("verified", "unverified"):
+        assert _limit(**facts, **_doubt(name, enough)).outcome is settled
