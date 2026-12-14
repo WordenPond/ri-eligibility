@@ -46,13 +46,16 @@ _PERIOD = re.compile(r"^\d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d$")
 _NAMED = re.compile(r"^([^[]+)\[(.+)\]$")  # "age[<id>]" -> "age"
 _ABOUT = re.compile(r"^.+?: (.+)$")  # "<who>: label" -> "label"
 
-# Value names the page never shows as such (explain.ts HIDDEN).
+# Value names the page never shows as such (keep in sync with explain.ts HIDDEN). The
+# household_choices conclusion is shown by Result.tsx with its own result.choices.* words, not
+# under explain, so its nested included/outcome values are not tokens here.
 HIDDEN = frozenset(
     {
         "person",
         "household",
         "household_facts",
         "household_notes",
+        "household_choices",
         "snap_household_members",
         "facts_needed",
         "facts_to_verify",
