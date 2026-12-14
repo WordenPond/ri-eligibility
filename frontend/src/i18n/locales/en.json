@@ -731,11 +731,6 @@
         "hint": "A “no” means that the applicant buys and prepares food apart from everyone else. If only one person does not share food with them, record that for that person."
       }
     },
-    "cautions": {
-      "living-situation": {
-        "pays_reasonable_board": "By law a foster child counts as a boarder, whatever is paid (7 CFR 273.1(b)(4)). But for now this system can take a “no” to mean that the child is part of the household, with their income, even if the household did not ask for that. So do not enter “no” just because nobody pays. If you are not sure, leave it open."
-      }
-    },
     "hints": {
       "home": {
         "living_arrangement": "“Without a home of their own” includes a shelter, and staying in someone else's home for up to 90 days (7 CFR 271.2).",
@@ -870,12 +865,7 @@
       "waitText": "The next decision waits for this proof, even if what is proved already would have been enough. Help the household get it. If it does not come, you can take this answer back, and the earlier proof counts again."
     },
     "canTakeBack": "“{{question}}” still waits for proof. If the proof does not come, you can take that answer back. Once no answer on this record waits for proof, what is proved counts again.",
-    "askToInclude": "The household has not been asked yet if it wants to include this person in its SNAP. Please ask before deciding: the answer can change the result.",
-    "include": {
-      "title": "The household may still have a choice",
-      "notAsked": "Nobody has asked yet if it wants to include {{name}} in its SNAP. The answer can change this result, so please ask, record it and decide again (7 CFR 273.1(b)(3) and (4)).",
-      "notChecked": "We could not check if the household was asked whether it wants to include {{name}} in its SNAP. The answer can change this result, so please check it under its answers (7 CFR 273.1(b)(3) and (4))."
-    }
+    "askToInclude": "The household has not been asked yet if it wants to include this person in its SNAP. Please ask before deciding: the answer can change the result."
   },
   "decide": {
     "title": "Decide a SNAP application",
@@ -975,6 +965,17 @@
       "title": "What is missing",
       "expeditedOnly": "The decision does not depend on these answers. They only show whether the household gets expedited service.",
       "text": "Nobody has answered these questions. New ones can come up once they are answered."
+    },
+    "choices": {
+      "title": "What the household can choose",
+      "text": "A household can include a foster child or a boarder in its SNAP if it asks to (7 CFR 273.1(b)(3) and (4)). Nobody has asked it yet. Tell the household what each choice would bring, as far as we know now, and record what it wants.",
+      "nobody": "Including nobody else",
+      "included": "Including {{names}}",
+      "pass": "{{amount}} a month",
+      "fail": "No benefit, with what is on record now",
+      "unknown": "More has to be answered first",
+      "pending_verification": "Something has to be verified first",
+      "ifVerified": "{{amount}} a month, once everything is verified"
     },
     "verify": {
       "title": "What has to be verified",
@@ -1235,6 +1236,9 @@
       "disqualifications_on_record": "Disqualifications on record",
       "disqualifications_which_make_no_difference": "Disqualifications, which make no difference",
       "as_it_stands_or_once_a_disqualification_is_verified": "As it stands, or once a disqualification is verified",
+      "as_it_stands_or_if_the_household_includes_them": "As it stands, or if the household includes them",
+      "whether_the_household_wants_to_include_a_foster_child_or_a_boarder": "Whether the household wants to include a foster child or a boarder",
+      "whether_the_household_wants_to_include_a_foster_child_or_a_boarder_which_makes_no_difference": "Whether the household wants to include a foster child or a boarder, which makes no difference",
       "decided_without_a_disqualification_that_is_not_verified": "Decided without a disqualification that is not verified",
       "working_30_hours_a_week_or_earning_the_minimum_wage_for_30": "Works 30 hours a week, or earns at least the minimum wage for 30",
       "works_20_paid_hours_a_week": "Works 20 paid hours a week",
@@ -1513,6 +1517,7 @@
       "eats_together": "Whether they buy and prepare food with the others in the home",
       "relationship": "How they are related to the others in the home",
       "pays_reasonable_board": "Whether a boarder pays a reasonable amount for meals",
+      "joins_household": "Whether the household wants to include a foster child or a boarder",
       "migrant_or_seasonal_farmworker": "Whether anyone does migrant or seasonal farm work",
       "destitute_migrant": "Whether a farmworker household is destitute",
       "tanf_funded_service": "Whether the household has been authorized a TANF-funded service",

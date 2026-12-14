@@ -19,8 +19,6 @@ import {
   CHILD_SUPPORT,
   DECISION_ID,
   DEMO,
-  DENIED,
-  input,
   LUIS,
   PENDING,
   UNKNOWN,
@@ -681,10 +679,9 @@ describe('recording', () => {
       const board = { name: 'Do they pay a reasonable amount for their meals?' };
       expect(screen.queryByRole('radiogroup', board)).not.toBeInTheDocument();
       await select(how, arrangement);
-      const caution = /do not enter “no” just because nobody pays/;
-      const paid = screen.getByRole('radiogroup', board);
-      if (arrangement === 'In foster care') expect(paid).toHaveAccessibleDescription(caution);
-      else expect(paid).not.toHaveAccessibleDescription(caution);
+      // Whoever is in foster care is a boarder, whatever is paid.
+      const asksBoard = screen.queryByRole('radiogroup', board) !== null;
+      expect(asksBoard).toBe(arrangement !== 'In foster care');
       const group = screen.getByRole('radiogroup', { name: question });
       expect(group).toHaveAccessibleDescription(/It is the household's choice.*raise or lower/);
       for (const radio of within(group).getAllByRole('radio')) expect(radio).not.toBeChecked();
@@ -728,65 +725,25 @@ describe('recording', () => {
     expect(main()).not.toHaveTextContent('Please ask before deciding');
   });
 
-  describe('the result page, if a foster child or boarder was left out', () => {
-    const person = { id: LUIS, arrangement: 'foster', included_at_household_request: false };
-    const decided = (more: object = {}) => ({
-      ...DENIED,
-      trace: {
-        ...DENIED.trace,
-        inputs: [input('household_facts', { people: [{ ...person, ...more }] })],
-      },
+  it('takes back what the household wants, and forgets it with the arrangement', async () => {
+    const foster = { arrangement: 'foster', joins_household: false, pays_reasonable_board: null };
+    const { posts } = show(APPLICATION_PATH, {
+      latest: null,
+      records: [[record('living-situation', foster)]],
     });
-    const living = (joins_household: boolean | null, more: object = {}) =>
-      record(
-        'living-situation',
-        { arrangement: 'foster', joins_household },
-        { person_id: LUIS, ...more },
-      );
-    const result = async (options: Parameters<typeof stubAnswers>[0]) => {
-      const { read } = stubAnswers(options);
-      const { container } = renderApp(`/determinations/${DECISION_ID}`);
-      await screen.findByRole('heading', { name: 'How it was decided' });
-      return { read, container };
-    };
-    const title = { name: 'The household may still have a choice' };
-
-    it('says that nobody asked the household, and leads to the question', async () => {
-      const { container } = await result({ determination: decided(), records: [[living(null)]] });
-      const part = (await screen.findByRole('heading', title)).closest('section') as HTMLElement;
-      expect(part).toHaveTextContent('Nobody has asked yet if it wants to include Luis Prueba');
-      expect(within(part).getByRole('link')).toHaveAttribute('href', APPLICATION_PATH);
-      expect(await axeViolations(container)).toEqual([]);
-    });
-
-    it('says so when that could not be checked', async () => {
-      await result({ determination: decided(), records: [null] });
-      const part = (await screen.findByRole('heading', title)).closest('section');
-      expect(part).toHaveTextContent('We could not check if the household was asked');
-    });
-
-    it.each([
-      ['a no', living(false)],
-      ['a yes since', living(true)],
-      ['a record that does not count', living(null, { counts: false })],
-      ['a record about somebody else', living(null, { person_id: ANA })],
-    ])('says nothing with %s', async (_, found) => {
-      const { read } = await result({ determination: decided(), records: [[found]] });
-      await waitFor(() => expect(read).toHaveBeenCalled());
-      await waitFor(() => expect(read.mock.settledResults[0]?.type).toBe('fulfilled'));
-      expect(screen.queryByRole('heading', title)).not.toBeInTheDocument();
-    });
-
-    it.each([
-      ['they were included', decided({ included_at_household_request: true }), RECORDER],
-      ['they live there otherwise', decided({ arrangement: 'roomer' }), RECORDER],
-      ['the decision holds nobody', DENIED, RECORDER],
-      ['the user cannot record answers', decided(), WORKER],
-    ])('does not read the records if %s', async (_, determination, permissions) => {
-      const { read } = await result({ determination, permissions, records: [[living(null)]] });
-      expect(read).not.toHaveBeenCalled();
-      expect(screen.queryByRole('heading', title)).not.toBeInTheDocument();
-    });
+    await loaded();
+    await click(/^Add or correct answers: How they live/);
+    await choose(/want to include this person/, 'Nobody knows yet');
+    await click('Record');
+    await screen.findByText(/^Recorded\./);
+    expect(posts()[0]?.body.answers).toEqual({ joins_household: null });
+    await click(/^Add or correct answers: How they live/);
+    const how = 'How does this person live with the others in the home?';
+    await select(how, 'A roomer, who pays for a room only');
+    await choose('Is there proof?', 'Not yet');
+    await click('Record');
+    await waitFor(() => expect(posts()).toHaveLength(2));
+    expect(posts()[1]?.body.answers).toEqual({ arrangement: 'roomer', joins_household: null });
   });
 
   it('says when a change is only for a later decision', async () => {

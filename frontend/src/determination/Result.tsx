@@ -2,11 +2,16 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { DemoTag } from '../components/Demo';
-import type { Determination, NoticeDelivery, OpenFact, Outcome } from '../lib/determinations';
+import type {
+  Determination,
+  HouseholdChoice,
+  NoticeDelivery,
+  OpenFact,
+  Outcome,
+} from '../lib/determinations';
 import { longDate, moment, money, monthOf } from '../lib/format';
 import type { SnapApplication } from '../lib/snapApplications';
 import { Deliveries } from './Deliveries';
-import { AskToInclude } from './AskToInclude';
 import { detailOf, onRecord, parseName, stepWithReason } from './explain';
 import { Explanation } from './Explanation';
 import { OpenFactName } from './OpenFactName';
@@ -92,6 +97,28 @@ function OpenFacts({
   );
 }
 
+/** What it would bring to include a foster child or a boarder, so that the household can choose. */
+function Choices({ choices, words }: { choices: HouseholdChoice[]; words: Words }) {
+  const { t, person } = words;
+  const brings = ({ outcome, monthly_allotment: monthly }: HouseholdChoice) => {
+    const known = outcome === 'pending_verification' && monthly ? 'ifVerified' : outcome;
+    return t(`result.choices.${known}`, { amount: monthly && money(monthly) });
+  };
+  return (
+    <>
+      <p className="mb-2">{t('result.choices.text')}</p>
+      <Table
+        rows={choices.map((choice) => [
+          choice.included.length
+            ? t('result.choices.included', { names: choice.included.map(person).join(', ') })
+            : t('result.choices.nobody'),
+          brings(choice),
+        ])}
+      />
+    </>
+  );
+}
+
 /** What a decision made in DEMO MODE is, and the figures that make it one. */
 function Drafts({ figures, words: { t } }: { figures: string[]; words: Words }) {
   return (
@@ -171,8 +198,6 @@ export function Result({
         </Section>
       )}
 
-      <AskToInclude determination={determination} words={words} />
-
       {determination.facts_needed.length > 0 && (
         <Section title={t('result.needed.title')}>
           <p className="mb-2">
@@ -183,6 +208,12 @@ export function Result({
             determination={determination}
             words={words}
           />
+        </Section>
+      )}
+
+      {v.household_choices && (
+        <Section title={t('result.choices.title')} demo={demo}>
+          <Choices choices={v.household_choices} words={words} />
         </Section>
       )}
 

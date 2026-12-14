@@ -115,18 +115,23 @@ def person(ref: str, **changes: Any) -> Setup:
     return setup
 
 
-def lodger(worker: Worker) -> None:
-    """Ben rents a room from Ana and eats with her."""
-    people = [p for p in worker.body()["people"] if p["ref"] in ("ana", "ben")]
-    both = [["ana", "ben"]]
-    worker.file(
-        people=people,
-        relationships=[],
-        living_together=both,
-        purchase_and_prepare_together=both,
-    )
-    worker.answer_everything()
-    worker.say("living-situation", "ben", {"arrangement": "boarder"}, PROOF)
+def living_as(arrangement: str) -> Setup:
+    """Ben lives with Ana in this way, and eats with her."""
+
+    def setup(worker: Worker) -> None:
+        people = [p for p in worker.body()["people"] if p["ref"] in ("ana", "ben")]
+        both = [["ana", "ben"]]
+        worker.file(
+            people=people,
+            relationships=[],
+            living_together=both,
+            purchase_and_prepare_together=both,
+        )
+        worker.answer_everything()
+        worker.say("living-situation", "ana", {"arrangement": "none"}, PROOF)
+        worker.say("living-situation", "ben", {"arrangement": arrangement}, PROOF)
+
+    return setup
 
 
 def two(*, married: bool, meals: list[list[str]]) -> Setup:
@@ -263,7 +268,13 @@ CASES: list[tuple[str, Setup, str, Body]] = [
         "living-situation",
         {"arrangement": "foster"},
     ),
-    ("pays_reasonable_board", lodger, "living-situation", {"pays_reasonable_board": True}),
+    (
+        "pays_reasonable_board",
+        living_as("boarder"),
+        "living-situation",
+        {"pays_reasonable_board": True},
+    ),
+    ("joins_household", living_as("foster"), "living-situation", {"joins_household": False}),
     ("lives_together", doubted("lives-together"), "lives-together", {"together": False}),
     ("lives_together", doubted("lives-together"), VERIFY, {}),
     ("eats_together", doubted("eats-together", friends), "eats-together", {"together": True}),
