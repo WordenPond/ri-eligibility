@@ -13,8 +13,8 @@ explanation) and `frontend/src/lib/determinations.ts` (typed client).
 |---|---|---|
 | `/snap/applications` | `determination:create` | Opens an application by its number. Assisters can submit applications but not decide them, so a worker needs a place to enter the number |
 | `/snap/applications/:applicationId` | `determination:create` | Shows who applied and when, and decides. The worker can leave out what isn't verified; the page says when that is allowed (7 CFR 273.2(f)(3)(ii)) |
-| `/determinations/:determinationId` | `determination:read` | The result and the explanation |
-| `/determinations/:determinationId/notice` | `determination:read` | The notice in either language, always with its disclaimers |
+| `/determinations/:determinationId` | `determination:read` | The result and the explanation. Under "Next", when the notice was given to the household, or that it was not |
+| `/determinations/:determinationId/notice` | `determination:read` | The notice in either language, always with its disclaimers. A worker with `notice:record` can **Record as given** (by hand or by mail, #130), and the givings are listed |
 
 **Until a person has reviewed the SNAP figures, only [DEMO MODE](demo-mode.md) decides anything.**
 Every page then has a banner that says so. Each decision made with a draft figure is marked, and so are
@@ -95,6 +95,7 @@ them the page falls back on the API's English, and no test fails yet (#135).
 - **Recording a missing answer, or verifying a fact** (#124). No screen or endpoint does it yet.
   `make demo` makes [example decisions](demo-mode.md#example-decisions) that have every answer.
 - **Lists** of applications, or of an application's decisions (#129). There is no endpoint.
-- **Printing and sending the notice** (#44).
+- **Printing and sending the notice** (#44). A giving is recorded by hand on the notice page
+  ([snap-notice.md](snap-notice.md)); nothing is mailed.
 - **A review of the wording.** An AI drafted it in both languages. It needs a policy reviewer and a
   fluent Spanish reader ([instructions](../review/README.md)). `make words` puts the two side by side.

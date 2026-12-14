@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { DemoTag } from '../components/Demo';
-import type { Determination, OpenFact, Outcome } from '../lib/determinations';
+import type { Determination, NoticeDelivery, OpenFact, Outcome } from '../lib/determinations';
 import { longDate, moment, money, monthOf } from '../lib/format';
 import type { SnapApplication } from '../lib/snapApplications';
+import { Deliveries } from './Deliveries';
 import { detailOf, onRecord, parseName, stepWithReason } from './explain';
 import { Explanation } from './Explanation';
 import { slug, useWords, type Words } from './useWords';
@@ -108,9 +109,11 @@ function Drafts({ figures, words: { t } }: { figures: string[]; words: Words }) 
 export function Result({
   determination,
   application,
+  deliveries,
 }: {
   determination: Determination;
   application: SnapApplication;
+  deliveries: NoticeDelivery[];
 }) {
   const people = application.people.map((p) => ({ ...p, id: p.person_id }));
   const words = useWords(people);
@@ -285,6 +288,14 @@ export function Result({
               >
                 {t('result.next.notice')}
               </Link>
+              <div className="mt-1">
+                <span className="font-semibold">{t('notice.given.title')}: </span>
+                {deliveries.length > 0 ? (
+                  <Deliveries deliveries={deliveries} />
+                ) : (
+                  <span>{t('notice.given.none')}</span>
+                )}
+              </div>
             </li>
           )}
           <li>

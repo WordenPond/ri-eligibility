@@ -81,6 +81,8 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     # Determinations are insert-only; segments close recorded_period when superseded.
     "determination": APP_APPEND,
     "eligibility_segment": EVIDENCE,
+    # A record that a household was given a notice: insert-only.
+    "notice_delivery": APP_APPEND,
     # Federal tax information: same rights as evidence, but RLS also requires FTI access.
     "fti.fti_income": EVIDENCE,
 }

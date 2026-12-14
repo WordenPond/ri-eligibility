@@ -44,6 +44,8 @@ class Permission(StrEnum):
     DETERMINATION_READ = "determination:read"
     # Re-run a stored determination and compare (appeals, quality control); returns no data.
     DETERMINATION_REPLAY = "determination:replay"
+    # Record that a household was given a notice (#130).
+    NOTICE_RECORD = "notice:record"
     POLICY_MANAGE = "policy:manage"  # rules and parameters, never people's data
 
 
@@ -57,6 +59,7 @@ _WORKER = frozenset(
         Permission.DETERMINATION_CREATE,
         Permission.DETERMINATION_READ,
         Permission.DETERMINATION_REPLAY,
+        Permission.NOTICE_RECORD,
     }
 )
 

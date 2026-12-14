@@ -475,6 +475,25 @@
       "parameters_not_reviewed": "There is no notice, because nobody had reviewed one of the figures it needs. Once it is reviewed, decide again.",
       "parameters_missing": "There is no notice, because one of the figures it needs was not on record. Once it is, decide again.",
       "other": "There is no notice of this decision."
+    },
+    "given": {
+      "title": "Given to the household",
+      "none": "Not yet recorded as given.",
+      "loading": "Loading…",
+      "loadError": "The record of notices given could not be loaded.",
+      "line": "{{method}} — {{date}} ({{language}})",
+      "methodLabel": "How it was given",
+      "method": {
+        "in_person": "By hand",
+        "by_mail": "By mail"
+      },
+      "record": "Record as given",
+      "problem": {
+        "signedOut": "Your session has ended. Sign in and try again.",
+        "forbidden": "You do not have permission to record this.",
+        "noNotice": "There is no notice to record as given.",
+        "error": "It could not be recorded. Please try again."
+      }
     }
   },
   "explain": {

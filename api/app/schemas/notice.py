@@ -1,11 +1,12 @@
 """A notice as the API shows it (#114): docs/architecture/snap-notice.md."""
 
 import uuid
-from datetime import date
-from typing import Literal
+from datetime import date, datetime
+from typing import Literal, Self
 
 from pydantic import BaseModel
 
+from app.models.notices import DeliveryMethod, NoticeDelivery
 from app.notices import Language
 
 
@@ -62,3 +63,40 @@ class NoticeOut(BaseModel):
     disclaimers: list[str]  # always shown with the notice
     sections: list[SectionOut]
     contacts: list[ContactOut]
+
+
+class RecordDeliveryIn(BaseModel):
+    """Record that a household was given a notice (#130). ``given_on`` defaults to today in
+    Rhode Island."""
+
+    language: Language
+    method: DeliveryMethod
+    given_on: date | None = None
+
+
+class DeliveryOut(BaseModel):
+    """One record of a notice being given. Append-only, and the same each time it is read."""
+
+    id: uuid.UUID
+    determination_id: uuid.UUID
+    language: Language
+    wording_version: int  # which words went out, so what was given stays reproducible
+    kind: Literal["approval", "denial"]
+    method: DeliveryMethod
+    given_on: date
+    recorded_at: datetime
+    recorded_by: str  # the actor who recorded it, never a name
+
+    @classmethod
+    def of(cls, row: NoticeDelivery) -> Self:
+        return cls(
+            id=row.id,
+            determination_id=row.determination_id,
+            language=Language(row.language),
+            wording_version=row.wording_version,
+            kind=row.kind,
+            method=row.method,
+            given_on=row.given_on,
+            recorded_at=row.created_at,
+            recorded_by=row.created_by,
+        )

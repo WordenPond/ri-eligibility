@@ -39,13 +39,14 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-const stub = (determination: Determination, demo = false) =>
+const stub = (determination: Determination, demo = false, given: unknown[] = []) =>
   stubApi({
     demo,
     permissions: WORKER,
     get: {
       [`/v1${PATH}`]: () => respond(200, determination),
       [`/v1/snap/applications/${APPLICATION_ID}`]: () => respond(200, APPLICATION),
+      [`/v1${PATH}/notice/given`]: () => respond(200, given),
     },
   });
 
@@ -88,6 +89,44 @@ describe('the result', () => {
       expect(screen.queryByRole('heading', { name: absent })).not.toBeInTheDocument();
     expect(screen.queryByText(/thick line/)).not.toBeInTheDocument();
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('says the notice has not been recorded as given yet', async () => {
+    await show(APPROVED);
+    expect(under('Next')).toHaveTextContent('Given to the household: Not yet recorded as given.');
+  });
+
+  it('lists each time the notice was given to the household', async () => {
+    stub(APPROVED, false, [
+      {
+        id: 'g1',
+        determination_id: DECISION_ID,
+        language: 'en',
+        wording_version: 1,
+        kind: 'approval',
+        method: 'by_mail',
+        given_on: '2026-12-13',
+        recorded_at: '2026-12-13T15:18:00Z',
+        recorded_by: 'worker-0001',
+      },
+    ]);
+    renderApp(PATH);
+    await screen.findByRole('heading', { level: 2, name: 'How it was decided' });
+    expect(under('Next')).toHaveTextContent('By mail — December 13, 2026 (English)');
+  });
+
+  it('still shows the decision when the record of notices given cannot be loaded', async () => {
+    stubApi({
+      permissions: WORKER,
+      get: {
+        [`/v1${PATH}`]: () => respond(200, APPROVED),
+        [`/v1/snap/applications/${APPLICATION_ID}`]: () => respond(200, APPLICATION),
+        [`/v1${PATH}/notice/given`]: () => respond(500, {}),
+      },
+    });
+    renderApp(PATH);
+    await screen.findByRole('heading', { level: 2, name: 'How it was decided' });
+    expect(under('Next')).toHaveTextContent('Given to the household: Not yet recorded as given.');
   });
 
   it('shows a denial with its reasons, and nobody as taking part', async () => {
@@ -413,7 +452,11 @@ describe('privacy', () => {
       window.dispatchEvent(new Event('visibilitychange'));
       await new Promise((resolve) => setTimeout(resolve));
     });
-    expect(reads()).toEqual([`/api/v1${PATH}`, `/api/v1/snap/applications/${APPLICATION_ID}`]);
+    expect(reads()).toEqual([
+      `/api/v1${PATH}`,
+      `/api/v1/snap/applications/${APPLICATION_ID}`,
+      `/api/v1${PATH}/notice/given`,
+    ]);
     for (const [url, init] of fetchMock.mock.calls.filter(([url]) => url !== '/api/healthz'))
       expect(init?.headers, url).toMatchObject({ Authorization: 'Bearer synthetic-access-token' });
     act(() => manager.emitUnloaded());
