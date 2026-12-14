@@ -6,6 +6,7 @@ import { Guard } from '../auth/Guard';
 import { useAuth } from '../auth/useAuth';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
+import { DemoTag } from '../components/Demo';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
 import { AnswersLink } from '../record/AnswersLink';
@@ -59,6 +60,7 @@ function PastDecisions({ applicationId }: { applicationId: string }) {
             <ul className="list-disc pl-6">
               {decisions.map((d) => (
                 <li key={d.determination_id}>
+                  {d.demo && <DemoTag />}
                   <Link to={`/determinations/${d.determination_id}`} className="underline">
                     {t(`result.outcome.${d.outcome}.title`)}
                   </Link>
