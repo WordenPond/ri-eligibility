@@ -89,7 +89,7 @@ def test_only_those_who_decide_may_record(filed: Worker, mint: Mint, role: str) 
     before = filed.records()
     someone = bearer(mint(sub="someone-0001", roles=(role,)))
     requests = _every_request(filed)
-    assert len(requests) == 25
+    assert len(requests) == 26
     for method, path in requests:
         response = filed.api.request(method, path, json={}, headers=someone)
         assert (response.status_code, response.json()) == (403, {"detail": "Forbidden"}), path

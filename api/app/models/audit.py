@@ -35,6 +35,7 @@ class AuditEvent(Base):
             name="break_the_glass_reason",
         ),
         Index("ix_audit_event_subject", "subject_person_ids", postgresql_using="gin"),
+        Index("ix_audit_event_resource", "resource_ids", postgresql_using="gin"),
         Index("ix_audit_event_actor", "actor_id", "occurred_at"),
         {"postgresql_partition_by": "RANGE (occurred_at)"},
     )
