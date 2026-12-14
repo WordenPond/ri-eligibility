@@ -68,7 +68,7 @@ make undeploy-local                    # stop (keeps data); make reset-local als
 
 - Images are tagged with the git commit (`rie-api:<sha>`, `rie-web:<sha>`), so testers can report exactly which build they used.
 - Random local secrets are generated on the first run into `.env.deploy`, which is git-ignored.
-- Before pushing, run `make check`, `make audit` and `make secrets-scan`. CI runs the same gates on every pull request.
+- Before pushing, run `make check`, `make audit` and `make secrets-scan`. The secret scan also works in a git worktree, and fails if it couldn't read any commit. CI runs the same gates on every pull request.
 
 ## Contributing
 

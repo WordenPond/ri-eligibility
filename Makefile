@@ -67,7 +67,7 @@ audit:     ## Known-vulnerability audit of locked Python and npm dependencies
 	$(NODE) npm audit --audit-level=high
 
 secrets-scan: ## Scan the full git history for secrets (gitleaks)
-	docker run --rm -v $(CURDIR):/repo:ro ghcr.io/gitleaks/gitleaks:latest git /repo --redact --no-banner
+	scripts/secrets-scan.sh
 
 # --- Local production-like deployment for human testing --------------------------------
 
