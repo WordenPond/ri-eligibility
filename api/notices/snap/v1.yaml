@@ -1,4 +1,4 @@
-# The wording of SNAP approval and denial notices: docs/architecture/snap-notice.md.
+# The wording of SNAP notices: docs/architecture/snap-notice.md.
 #
 # Each text is the same statement in every language. {curly} details are filled in from the
 # determination; the languages have to use the same ones. Figures are never written out here:
@@ -53,6 +53,15 @@ texts:
   title.denial:
     en: Your SNAP application is denied
     es: Su solicitud de SNAP fue denegada
+  title.reduction:
+    en: Your SNAP benefits will be reduced
+    es: Sus beneficios de SNAP se reducirán
+  title.termination:
+    en: Your SNAP benefits will end
+    es: Sus beneficios de SNAP terminarán
+  title.change:
+    en: Your SNAP benefits are changing
+    es: Sus beneficios de SNAP van a cambiar
 
   # -- the decision --------------------------------------------------------------------------
   heading.decision:
@@ -82,6 +91,28 @@ texts:
       Denegamos su solicitud de beneficios para alimentos de SNAP, el Programa de Asistencia
       Nutricional Suplementaria. Usted la presentó el {applied}.
     cite: ["7 CFR 273.10(g)(1)(ii)", "218-RICR-20-00-1 section 1.3.6(B)"]
+  decision.reduction:
+    en: >-
+      We looked at your SNAP case again and made a new decision. Your household's benefits will be
+      reduced from {date}.
+    es: >-
+      Revisamos de nuevo su caso de SNAP y tomamos una nueva decisión. Los beneficios de su hogar se
+      reducirán a partir del {date}.
+    cite: ["7 CFR 273.12(c)(2)(i), 273.13(a)(2)", "218-RICR-20-00-1 sections 1.13.1(D)(3), 1.14(B)"]
+  decision.termination:
+    en: >-
+      We looked at your SNAP case again and made a new decision. Your household's benefits will end.
+      You will not get SNAP from {date} on.
+    es: >-
+      Revisamos de nuevo su caso de SNAP y tomamos una nueva decisión. Los beneficios de su hogar
+      terminarán. No recibirá SNAP a partir del {date}.
+    cite: ["7 CFR 273.12(c)(2)(i), 273.13(a)(2)", "218-RICR-20-00-1 sections 1.13.1(D)(3), 1.14(B)"]
+  decision.change:
+    en: >-
+      We looked at your SNAP case again and made a new decision. It counts from {date}.
+    es: >-
+      Revisamos de nuevo su caso de SNAP y tomamos una nueva decisión. Se aplica a partir del {date}.
+    cite: ["7 CFR 273.12(c)(1)", "218-RICR-20-00-1 section 1.13.1(D)(2)"]
 
   # -- how much, and when --------------------------------------------------------------------
   heading.benefits:
@@ -135,6 +166,47 @@ texts:
       La cantidad mensual puede cambiar durante ese tiempo, por ejemplo, cuando se actualizan las
       cifras de SNAP cada octubre.
     cite: ["7 CFR 273.10(e)(4)(ii), (g)(1)(i)(A), 273.12(e)(1)"]
+
+  # -- what a later decision changes -----------------------------------------------------------
+  change.amounts:
+    en: "Your household's SNAP benefits:"
+    es: "Los beneficios de SNAP de su hogar:"
+    cite:
+      - "7 CFR 273.12(c), 273.13(a)(2)"
+      - "218-RICR-20-00-1 sections 1.13.1(D), 1.14(B)(2)(a)"
+  change.before:
+    en: Each month before this change
+    es: Cada mes antes de este cambio
+  change.no_more:
+    en: There are no payments from {date} on.
+    es: No habrá pagos a partir del {date}.
+    cite: ["7 CFR 273.13(a)(2)", "218-RICR-20-00-1 section 1.14(B)(2)(a)"]
+  change.earlier_months:
+    en: >-
+      This notice does not say whether you should have got more in earlier months. If you think so,
+      call the SNAP office.
+    es: >-
+      Este aviso no dice si debió recibir más en los meses anteriores. Si cree que sí, llame a la
+      oficina de SNAP.
+    cite: ["7 CFR 273.17(a)", "218-RICR-20-00-1 section 1.19(A)"]
+  heading.change.reasons:
+    en: Why this is changing
+    es: Por qué cambia
+  change.why:
+    en: "These parts of how we worked out your benefits are different now:"
+    es: "Estas partes del cálculo de sus beneficios son distintas ahora:"
+    cite: ["7 CFR 273.13(a)(2)", "218-RICR-20-00-1 section 1.14(B)(2)(b)"]
+  change.was:
+    en: "{now} (it was {before})"
+    es: "{now} (antes: {before})"
+  change.period:
+    en: >-
+      Your certification period now ends on {end}. Before, it ended on {before}. How long it is depends
+      on the ages, disabilities and work of the people who get SNAP in your household.
+    es: >-
+      Su período de certificación ahora termina el {end}. Antes terminaba el {before}. Cuánto dura
+      depende de la edad, las discapacidades y el trabajo de las personas de su hogar que reciben SNAP.
+    cite: ["7 CFR 273.10(f)", "218-RICR-20-00-1 sections 1.8, 1.24"]
 
   # -- why not -------------------------------------------------------------------------------
   heading.reasons:
@@ -434,6 +506,38 @@ texts:
       - "7 CFR 273.15(a), (g)"
       - "218-RICR-20-00-1 section 1.23(A), (D)(1)"
       - "210-RICR-10-05-2 section 2.2.1(A)"
+  hearing.continue:
+    en: >-
+      If you ask for a hearing by {date}, your benefits will stay at {amount} a month until there is a
+      decision. They can stop or change before then if your certification period ends or something else
+      changes. If you do not want them to stay the same, tell us. If {date} is on a weekend or a holiday,
+      you can still ask on the next day that we are open.
+    es: >-
+      Si pide una audiencia a más tardar el {date}, sus beneficios seguirán siendo de {amount} al mes
+      hasta que haya una decisión. Pueden terminar o cambiar antes si termina su período de
+      certificación o si cambia otra cosa. Si no quiere que sigan igual, avísenos. Si el {date} cae en
+      fin de semana o día feriado, todavía puede pedirla el siguiente día en que estemos abiertos.
+    cite:
+      - "7 CFR 273.13(a)(1), (a)(2), 273.15(k)"
+      - "218-RICR-20-00-1 sections 1.14(B)(2)(e), (B)(3)(a), 1.23(H)"
+  hearing.repay:
+    en: >-
+      If the decision is not in your favor, you will have to pay back the benefits that you got in the
+      meantime and should not have got.
+    es: >-
+      Si la decisión no es a su favor, tendrá que devolver los beneficios que haya recibido mientras
+      tanto y que no le correspondían.
+    cite:
+      - "7 CFR 273.13(a)(2), 273.15(k)(1)"
+      - "218-RICR-20-00-1 sections 1.14(B)(2)(f), 1.23(H)(5)"
+  hearing.late:
+    en: >-
+      If you had a good reason for not asking by then, tell us. Your benefits can go back to what they
+      were until there is a decision.
+    es: >-
+      Si tuvo una buena razón para no pedirla antes de esa fecha, díganosla. Sus beneficios pueden
+      volver a ser los de antes hasta que haya una decisión.
+    cite: ["7 CFR 273.15(k)(1)", "218-RICR-20-00-1 section 1.23(H)(1)(b)"]
   hearing.benefit_level:
     en: >-
       If you think the amount of your benefits is wrong, you can also ask for a hearing at any time

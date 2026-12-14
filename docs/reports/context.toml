@@ -55,10 +55,11 @@ built = [
   "Certification periods, reporting and expedited screening (7 CFR 273.2(i), 273.10(f), 273.12; #36)",
   "Applications by staff and assisters, in English and Spanish (#112, #115), determinations from the stored evidence (#113), and pages that show the result and how it came about (#116)",
   "Approval and denial notices in English and Spanish, written from the stored determination (7 CFR 273.10(g), 273.15; #114). Nothing is sent",
+  "Notices of a reduction, an end or another change. Benefits are reduced or ended only after the notice was recorded as given in time (7 CFR 273.12(c), 273.13; #131, #157)",
   "DEMO MODE for demonstrations with made-up households (#136). Every figure, rule and text is an unreviewed draft, so no real case is decided until people have reviewed them",
   "210 golden cases compared with the text of the law, which led to nine corrections of rules and figures (#117, #141, #142). The check was automated and is not a review",
 ]
-next = ["Human review of all SNAP content (#137)", "Recording missing answers and verifying evidence (#124, #125)", "Other notices, mailing, and a record of what was sent (#44, #130, #131)", "Settling facts that another source contradicts before a decision (#145)", "Residency, identity, interview, strike and sponsor rules (no issue yet)"]
+next = ["Human review of all SNAP content (#137)", "Recording missing answers and verifying evidence (#124, #125)", "Other notices, and mailing them (#44)", "Settling facts that another source contradicts before a decision (#145)", "Residency, identity, interview, strike and sponsor rules (no issue yet)"]
 
 [[programs]]
 name = "Aged, blind and disabled Medicaid / long-term care"
@@ -236,7 +237,7 @@ items = ["SNAP: record missing answers and verify evidence (#124), and ask the r
 
 [[next]]
 horizon = "Next 60 days"
-items = ["SNAP: lists of applications and decisions (#129), notices of change and adverse action (#131)"]
+items = ["SNAP: lists of applications and decisions (#129), continued benefits during a hearing (#47)"]
 
 [[next]]
 horizon = "Next 90 days"

@@ -71,6 +71,7 @@ properties (for example, no people's data for policy admins and auditors).
 | `POST /v1/snap/applications/{id}/determine` | determination:create (see [snap-determination.md](snap-determination.md)) |
 | `GET /v1/determinations/{id}` | determination:read (audited for everyone it has facts about) |
 | `GET /v1/determinations/{id}/notice` | determination:read (see [snap-notice.md](snap-notice.md)) |
+| `POST /v1/determinations/{id}/notice/given` | notice:record (can reduce or end benefits: [snap-changes.md](snap-changes.md)) |
 | `POST /v1/determinations/{id}/replay` | determination:replay (the outcomes shown are audited) |
 
 ## Local identity provider

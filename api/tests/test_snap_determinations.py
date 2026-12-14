@@ -619,11 +619,6 @@ def test_a_correction_changes_the_next_determination_and_not_the_last(
     replays(first)
     replays(second)
 
-    # The new period replaces the old one, which stays on record as it was believed then.
-    assert {d for _, _, d in family.eligible().values()} == {uuid.UUID(second["determination_id"])}
-    granted = family.session.scalar(select(func.count()).select_from(EligibilitySegment))
-    assert granted == 8
-
 
 def test_facts_are_those_true_on_the_application_date(family: Family) -> None:
     family.file()

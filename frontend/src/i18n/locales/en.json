@@ -470,11 +470,16 @@
     "error": "The notice could not be loaded.",
     "problem": {
       "not_decided": "There is no notice yet, because the application is not decided.",
-      "changes_benefits": "An earlier decision approved other benefits, so the household needs a notice of the change. This system cannot write one yet.",
+      "same_as_before": "This decision changes nothing more. An earlier one already made the same change, and its notice is the one to give.",
+      "period_over": "There is no notice, because the certification period ends before this could change anything. The household has to apply again.",
       "name_missing": "There is no notice, because someone on the application had no name on record. Record the name and decide again.",
       "parameters_not_reviewed": "There is no notice, because nobody had reviewed one of the figures it needs. Once it is reviewed, decide again.",
       "parameters_missing": "There is no notice, because one of the figures it needs was not on record. Once it is, decide again.",
       "other": "There is no notice of this decision."
+    },
+    "waits": {
+      "reduction": "The benefits stay as they are until you record here that the household was given this notice. Then they go down on {{date}}.",
+      "termination": "The benefits go on until you record here that the household was given this notice. Then they end, and there are none from {{date}} on."
     },
     "given": {
       "title": "Given to the household",
@@ -492,6 +497,9 @@
         "signedOut": "Your session has ended. Sign in and try again.",
         "forbidden": "You do not have permission to record this.",
         "noNotice": "There is no notice to record as given.",
+        "decided_again": "The application was decided again after this. Give the household the notice of the latest decision.",
+        "already_being_decided": "Someone is deciding this application right now. Try again in a moment.",
+        "tooLate": "It is too late to give this notice: the household would not have enough days before its benefits change. Decide the application again for a notice with a later date.",
         "error": "It could not be recorded. Please try again."
       }
     }

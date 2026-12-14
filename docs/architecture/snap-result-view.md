@@ -14,7 +14,7 @@ explanation) and `frontend/src/lib/determinations.ts` (typed client).
 | `/snap/applications` | `determination:create` | Opens an application by its number. Assisters can submit applications but not decide them, so a worker needs a place to enter the number |
 | `/snap/applications/:applicationId` | `determination:create` | Shows who applied and when, and decides. The worker can leave out what isn't verified; the page says when that is allowed (7 CFR 273.2(f)(3)(ii)) |
 | `/determinations/:determinationId` | `determination:read` | The result and the explanation. Under "Next", when the notice was given to the household, or that it was not |
-| `/determinations/:determinationId/notice` | `determination:read` | The notice in either language, always with its disclaimers. A worker with `notice:record` can **Record as given** (by hand or by mail, #130), and the givings are listed |
+| `/determinations/:determinationId/notice` | `determination:read` | The notice in either language, always with its disclaimers. A worker with `notice:record` can **Record as given** (by hand or by mail, #130), and the givings are listed. Until then, the page says that a reduction or an end [waits for it](snap-changes.md) |
 
 **Until a person has reviewed the SNAP figures, only [DEMO MODE](demo-mode.md) decides anything.**
 Every page then has a banner that says so. Each decision made with a draft figure is marked, and so are

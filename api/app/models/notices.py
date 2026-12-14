@@ -49,9 +49,11 @@ class NoticeDelivery(UUIDPrimaryKeyMixin, Base):
     )
     language: Mapped[str] = mapped_column(String(5))
     wording_version: Mapped[int] = mapped_column(Integer)
-    kind: Mapped[str] = mapped_column(String(20))  # approval or denial
+    kind: Mapped[str] = mapped_column(String(20))  # as in NoticeOut: approval, denial, ...
     method: Mapped[DeliveryMethod] = mapped_column(str_enum(DeliveryMethod, 20))
     given_on: Mapped[date] = mapped_column()  # the day the household was given it
+    # From when the notice says that benefits change. None for an approval or a denial.
+    effective_on: Mapped[date | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     created_by: Mapped[str] = mapped_column(String(200))  # actor id, never a name
 

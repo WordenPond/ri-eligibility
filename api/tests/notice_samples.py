@@ -6,14 +6,14 @@ read exactly like them. After changing a notice on purpose, run
 """
 
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
 from app.models.determinations import Determination
 from app.notices import Language, in_force, versions
-from app.notices.snap import Contacts, SnapNotice, decided_on
+from app.notices.snap import Change, Contacts, SnapNotice, decided_on
 from app.params import ParameterSet
 from app.rules import EvaluationDates, Evaluator
 from app.rules.programs.snap.eligibility import SnapEligibilityFacts, snap_eligibility
@@ -68,10 +68,10 @@ def decided(
     )
 
 
-def notice(row: Determination, language: Language) -> NoticeOut:
+def notice(row: Determination, language: Language, change: Change | None = None) -> NoticeOut:
     names = {p["id"]: f"{p['id'].title()} Synthetic" for p in row.input_snapshot["people"]}
     wording = in_force(WORDING, decided_on(row))
-    return SnapNotice(row, names, PARAMS, wording, language).out(CONTACTS)
+    return SnapNotice(row, names, PARAMS, wording, language, change).out(CONTACTS)
 
 
 def _family_approved() -> Determination:
@@ -170,6 +170,75 @@ def _minimum_in_demo_mode() -> Determination:
     return decided(facts, date(2026, 12, 1), datetime(2026, 12, 9, 15, tzinfo=UTC), drafts)
 
 
+def _household_of_three(*, wages: int, ben: Raw | None = None, **more: Any) -> Raw:
+    """Two parents, one of whom works, and their child."""
+    return _case(
+        _person("ana"),
+        _person("ben", **(ben or {})),
+        _person("kim", birth_date="2015-01-01"),
+        relationships=[
+            _relation("spouse", "ana", "ben"),
+            _relation("parent", "ana", "kim"),
+            _relation("parent", "ben", "kim"),
+        ],
+        income=[_income("ana", "wages", wages)],
+        expenses=[_rent(900)],
+        energy_assistance={"received": False} | VERIFIED,
+        **more,
+    )
+
+
+APPLIED = date(2026, 11, 2)
+APPROVED_AT = datetime(2026, 11, 9, 15, tzinfo=UTC)
+AGAIN_AT = datetime(2026, 12, 14, 15, tzinfo=UTC)
+YEAR_END = date(2027, 10, 31)
+
+
+def _reduced() -> tuple[Determination, Change]:
+    """They earn more than was on record, and one parent turns out to be barred."""
+    before = decided(_household_of_three(wages=1500), APPLIED, APPROVED_AT)
+    barred = {"disqualifications": ["intentional_program_violation"]}
+    row = decided(_household_of_three(wages=2100, ben=barred), APPLIED, AGAIN_AT)
+    return row, Change("reduction", before, date(2027, 1, 1), YEAR_END, YEAR_END)
+
+
+def _ended() -> tuple[Determination, Change]:
+    """They earn more than the limits."""
+    before = decided(_household_of_three(wages=1500), APPLIED, APPROVED_AT)
+    row = decided(_household_of_three(wages=6200), APPLIED, AGAIN_AT)
+    return row, Change("termination", before, date(2027, 1, 1), YEAR_END, YEAR_END)
+
+
+def _raised() -> tuple[Determination, Change]:
+    """They earn less than was on record."""
+    before = decided(_household_of_three(wages=2100), APPLIED, APPROVED_AT)
+    row = decided(_household_of_three(wages=1500), APPLIED, AGAIN_AT)
+    return row, Change("change", before, date(2027, 1, 1), YEAR_END, YEAR_END)
+
+
+def _longer() -> tuple[Determination, Change]:
+    """Someone of 70 doesn't have the job that was on record. So the certification period is 36
+    months, not 12."""
+
+    def alone(*income: Raw) -> Raw:
+        return _case(
+            _person("ruth", birth_date="1956-01-15"),
+            income=[*income],
+            energy_assistance={"received": False} | VERIFIED,
+        )
+
+    before = decided(alone(_income("ruth", "wages", 1100)), APPLIED, APPROVED_AT)
+    row = decided(alone(_income("ruth", "social_security", 900)), APPLIED, AGAIN_AT)
+    return row, Change("reduction", before, date(2027, 1, 1), date(2029, 10, 31), YEAR_END)
+
+
+# What a later decision changes for a household that was approved before.
+CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
+    "change-more": _raised,
+    "reduction-family": _reduced,
+    "reduction-longer-period": _longer,
+    "termination-family": _ended,
+}
 SAMPLES = {
     "approval-demo-mode": _minimum_in_demo_mode,
     "approval-family": _family_approved,
@@ -199,12 +268,19 @@ def as_text(out: NoticeOut) -> str:
     return "\n".join(lines()) + "\n"
 
 
+def written(sample: str, language: Language) -> str:
+    if sample in SAMPLES:
+        return as_text(notice(SAMPLES[sample](), language))
+    row, change = CHANGES[sample]()
+    return as_text(notice(row, language, change))
+
+
 def path(sample: str, language: Language) -> Path:
     return FOLDER / f"{sample}.{language.value}.txt"
 
 
 if __name__ == "__main__":  # pragma: no cover
     FOLDER.mkdir(exist_ok=True)
-    for sample, make in SAMPLES.items():
+    for sample in (*SAMPLES, *CHANGES):
         for language in Language:
-            path(sample, language).write_text(as_text(notice(make(), language)), encoding="utf-8")
+            path(sample, language).write_text(written(sample, language), encoding="utf-8")

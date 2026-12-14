@@ -2,9 +2,7 @@
 
 import uuid
 from dataclasses import dataclass
-from datetime import date
-from decimal import Decimal
-from typing import Any
+from datetime import date, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -15,28 +13,25 @@ from app.models.determinations import Determination
 from app.models.notices import DeliveryMethod, NoticeDelivery
 from app.models.person import NameUse, PersonName
 from app.notices import Language, in_force, versions
-from app.notices.snap import KINDS, RHODE_ISLAND, Contacts, SnapNotice, decided_on
+from app.notices.snap import KINDS, RHODE_ISLAND, Change, Contacts, SnapNotice, decided_on
 from app.params import ParameterError, UnreviewedParameterError
-from app.rules import Outcome
 from app.rules.programs.snap.eligibility import snap_eligibility
 from app.schemas.notice import NoticeOut
 from app.services.audit import audit_rows
-from app.services.determinations import conclusions
 from app.services.parameters import parameter_set
 from app.services.person import PersonService
 from app.services.snap_applications import EvidenceReader
+from app.services.snap_changes import NoChangeError, SnapChanges
 
 # Read at startup, so that a broken or missing file stops the deployment and not a notice.
 SNAP_WORDING = versions("snap")
-# What an approval tells a household it gets, and for whom and how long. When a later decision on
-# the same application changes any of it, the household needs a notice of that change (7 CFR
-# 273.12(c), 273.13).
-AMOUNTS = ("monthly_allotment", "initial_month_allotment")
-TERMS = ("member_roles", "members_until", "certification_start", "certification_end")
+
+# These take effect only when the household was told in time (7 CFR 273.13(a)).
+ADVERSE = ("reduction", "termination")
 
 
 class NoNoticeError(Exception):
-    """There is no approval or denial notice of this determination."""
+    """There is no notice of this determination to give."""
 
     def __init__(self, code: str, message: str) -> None:
         self.code = code
@@ -51,12 +46,14 @@ class DeliveryError(Exception):
 class Notice:
     out: NoticeOut
     names: list[PersonName]  # the records that the names in it come from
+    change: Change | None  # what it changes, when the application was approved before
 
 
 class NoticeService:
     def __init__(self, session: Session) -> None:
         self.session = session
         self.people = PersonService(session)
+        self.changes = SnapChanges(session)
 
     def notice(self, row: Determination, language: Language) -> Notice:
         """The notice of a determination, the same each time it is asked for, and whom to call
@@ -73,21 +70,19 @@ class NoticeService:
                 "parameters_not_reviewed",
                 "This was decided in DEMO MODE, with policy figures that nobody had reviewed",
             )
-        if self._changes_benefits(row):
-            raise NoNoticeError(
-                "changes_benefits",
-                "An earlier decision approved other benefits, so the household needs a notice of "
-                "the change. There is none yet.",
-            )
         names = self._names(row)
-        written = SnapNotice(
-            row,
-            {str(n.person_id): _full(n) for n in names},
-            parameter_set(self.session, as_of=row.params_as_of, allow_drafts=settings.demo_mode),
-            in_force(SNAP_WORDING, decided_on(row)),
-            language,
+        params = parameter_set(
+            self.session, as_of=row.params_as_of, allow_drafts=settings.demo_mode
         )
         try:
+            written = SnapNotice(
+                row,
+                {str(n.person_id): _full(n) for n in names},
+                params,
+                in_force(SNAP_WORDING, decided_on(row)),
+                language,
+                self.changes.change(row, params),
+            )
             out = written.out(
                 Contacts(
                     office_phone=settings.notice_office_phone,
@@ -95,6 +90,8 @@ class NoticeService:
                     legal_aid_phone=settings.notice_legal_aid_phone,
                 )
             )
+        except NoChangeError as exc:
+            raise NoNoticeError(exc.code, str(exc)) from exc
         except UnreviewedParameterError as exc:
             raise NoNoticeError(
                 "parameters_not_reviewed",
@@ -105,7 +102,7 @@ class NoticeService:
                 "parameters_missing",
                 "A policy figure in the notice was not on record when this was decided",
             ) from exc
-        return Notice(out, names)
+        return Notice(out, names, written.change)
 
     def record_given(
         self,
@@ -118,8 +115,17 @@ class NoticeService:
         (today in Rhode Island by default), and how. Rendering it first makes sure there is a
         notice to give (otherwise ``NoNoticeError``) and pins the wording version that went out,
         so what was given stays reproducible even after the words change. The whole household is
-        named in the audit log. Append-only: a giving is never changed or undone."""
-        out = self.notice(row, language).out
+        named in the audit log. Append-only: a giving is never changed or undone.
+
+        A decision that reduces or ends benefits takes effect with this, on the day the notice
+        names. So the household has to get it early enough, and it has to be about the latest
+        decision on the application."""
+        if row.application_id is not None and not self.changes.lock(row.application_id):
+            raise NoNoticeError(
+                "already_being_decided", "The application is being decided right now. Try again."
+            )
+        written = self.notice(row, language)
+        out = written.out
         now = self.session.scalar(select(func.now()))
         assert now is not None  # noqa: S101 (the database clock is never null)
         today = now.astimezone(RHODE_ISLAND).date()
@@ -128,6 +134,23 @@ class NoticeService:
             raise DeliveryError("a notice cannot be recorded as given in the future")
         if given < decided_on(row):
             raise DeliveryError("a notice cannot be given before the decision was made")
+        # Giving it once more, or in the other language, changes nothing.
+        change = written.change if out.kind in ADVERSE and not self.deliveries(row.id) else None
+        if change:
+            if not self.changes.is_latest(row):
+                raise NoNoticeError(
+                    "decided_again",
+                    "The application was decided again after this. Give the notice of the latest "
+                    "decision.",
+                )
+            # The household can ask that benefits go on until the day before they change.
+            notice_days = timedelta(days=self.changes.notice_days(row))
+            if given + notice_days >= change.effective:
+                raise DeliveryError(
+                    "it is too late to give this notice: the household needs "
+                    f"{notice_days.days} days before its benefits change. Decide again for a "
+                    "notice with a later date"
+                )
         record = NoticeDelivery(
             determination_id=row.id,
             person_id=row.person_id,
@@ -137,11 +160,14 @@ class NoticeService:
             kind=out.kind,
             method=method,
             given_on=given,
+            effective_on=out.effective_on,
             created_by=current_context().actor_id,
         )
         self.session.add(record)
         self.session.flush()
         audit_rows(self.session, AuditAction.CREATE, [record])
+        if change:
+            self.changes.take_effect(row, change.effective, change.end)
         return record
 
     def deliveries(self, determination_id: uuid.UUID) -> list[NoticeDelivery]:
@@ -154,24 +180,6 @@ class NoticeService:
             )
         )
 
-    def _changes_benefits(self, row: Determination) -> bool:
-        """Whether the application was approved before, for anything else than now. What was
-        decided in DEMO MODE was never real, so it doesn't count for a real decision, nor the
-        other way around."""
-        approved = self.session.scalars(
-            select(Determination)
-            .where(
-                Determination.application_id == row.application_id,
-                Determination.rule_id == row.rule_id,
-                Determination.outcome == Outcome.PASS,
-                (func.cardinality(Determination.draft_parameters) > 0).is_(row.demo),
-                Determination.params_as_of < row.params_as_of,
-            )
-            .order_by(Determination.params_as_of)
-            .limit(1)
-        ).first()
-        return approved is not None and _granted(approved) != _granted(row)
-
     def _names(self, row: Determination) -> list[PersonName]:
         """Everyone's legal name on the day of the decision, as known when its evidence was
         read."""
@@ -181,12 +189,6 @@ class NoticeService:
         if names.keys() != people.keys():
             raise NoNoticeError("name_missing", "Someone on the application has no name on record")
         return list(names.values())
-
-
-def _granted(row: Determination) -> list[Any]:
-    found = conclusions(row)
-    amounts = [Decimal(found.get(name, 0)) for name in AMOUNTS]
-    return [*amounts, *(found.get(name) for name in TERMS)]
 
 
 def _full(name: PersonName) -> str:

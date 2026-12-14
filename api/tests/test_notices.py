@@ -18,7 +18,7 @@ from app.golden import GoldenCase, load_cases
 from app.models.determinations import Determination
 from app.models.financial import ExpenseType, ResourceType
 from app.notices import Language, Text, Wording, WordingError, in_force, versions
-from app.notices.snap import KINDS, SnapNotice
+from app.notices.snap import KINDS, Change, SnapNotice
 from app.params import Provenance
 from app.rules import REGISTRY, Outcome, Program, load_rules
 from app.rules.programs.snap.eligibility import snap_eligibility
@@ -26,15 +26,17 @@ from app.rules.programs.snap.facts import FACTS
 from app.schemas.notice import NoticeOut, PassageOut, SectionOut
 from app.services.determinations import conclusions
 from tests.notice_samples import (
+    CHANGES,
     CONTACTS,
     PARAMS,
     SAMPLES,
     WORDING,
-    as_text,
+    YEAR_END,
     bill,
     decided,
     notice,
     path,
+    written,
 )
 from tests.test_snap_eligibility import (
     VERIFIED,
@@ -240,10 +242,10 @@ def _as_draft(wording: Wording) -> Wording:
 
 
 @pytest.mark.parametrize("language", Language)
-@pytest.mark.parametrize("sample", SAMPLES)
+@pytest.mark.parametrize("sample", [*SAMPLES, *CHANGES])
 def test_the_samples_read_exactly_as_reviewed(sample: str, language: Language) -> None:
     """After a change made on purpose: ``python -m tests.notice_samples``."""
-    assert as_text(notice(SAMPLES[sample](), language)) == path(sample, language).read_text()
+    assert written(sample, language) == path(sample, language).read_text()
 
 
 def test_every_text_is_used_in_a_sample() -> None:
@@ -261,10 +263,10 @@ def test_every_text_is_used_in_a_sample() -> None:
     texts, reasons = Used(wording.texts), Used(wording.reasons)
     texts.keys_read, reasons.keys_read = set(), set()
     recording = _as_draft(wording).model_copy(update={"texts": texts, "reasons": reasons})
-    for make in SAMPLES.values():
-        row = make()
+    unchanged = [(make(), None) for make in SAMPLES.values()]
+    for row, change in (*unchanged, *(make() for make in CHANGES.values())):
         names = dict.fromkeys((p["id"] for p in row.input_snapshot["people"]), "A")
-        SnapNotice(row, names, PARAMS, recording, EN).out(CONTACTS)
+        SnapNotice(row, names, PARAMS, recording, EN, change).out(CONTACTS)
     assert set(wording.texts) - texts.keys_read == set()
     alone = {"SNAP-HH-RESIDENCE", "SNAP-HH-BOARDER", "SNAP-NO-BENEFIT"}  # one reason, no figures
     assert set(wording.reasons) - reasons.keys_read == alone
@@ -292,6 +294,115 @@ def test_a_wording_is_called_a_draft_until_somebody_has_reviewed_it() -> None:
     for wording, says_so in ((draft, True), (reviewed, False)):
         out = SnapNotice(row, names, PARAMS, wording, EN).out(CONTACTS)
         assert (out.draft, len(out.disclaimers)) == (says_so, 1 + says_so)
+
+
+# -- a change of what was approved ---------------------------------------------------------------
+
+
+def _changed(sample: str, language: Language = EN) -> NoticeOut:
+    row, change = CHANGES[sample]()
+    return notice(row, language, change)
+
+
+@pytest.mark.parametrize(
+    "sample", ["reduction-family", "reduction-longer-period", "termination-family"]
+)
+def test_a_reduction_or_an_end_says_everything_the_law_asks_for(sample: str) -> None:
+    """7 CFR 273.13(a)(2): what, why, the hearing, whom to call, continued benefits, paying back
+    and free legal help."""
+    row, change = CHANGES[sample]()
+    out = notice(row, EN, change)
+    assert (out.kind, out.effective_on) == (change.kind, date(2027, 1, 1))
+    assert "January 1, 2027" in _says(out, "decision")
+    before = _lines(out, "benefits")[0]
+    assert before[0] == "Each month before this change"
+    reasons = _section(out, "reasons")
+    assert reasons.heading == "Why this is changing"
+    assert reasons.passages
+    hearing = _says(out, "hearing")
+    assert "You have the right to a fair hearing" in hearing
+    asked = f"If you ask for a hearing by December 31, 2026, your benefits will stay at {before[1]}"
+    assert asked in hearing
+    assert "you will have to pay back the benefits" in hearing
+    assert "free legal help" in hearing
+    assert [c.phone for c in out.contacts] == ["401-555-0100", "401-555-0101"]
+
+
+def test_a_reduction_says_what_is_different_and_who_is_left_out() -> None:
+    row, change = CHANGES["reduction-family"]()
+    out = notice(row, EN, change)
+    was, now = (conclusions(r)["monthly_allotment"] for r in (change.before, row))
+    assert Decimal(now) < Decimal(was)
+    assert [(label, _amounts(value)) for label, value in _lines(out, "benefits")] == [
+        ("Each month before this change", Decimal(was)),
+        ("Each month from January 2027 to October 2027", Decimal(now)),
+    ]
+    why = dict(_lines(out, "reasons"))
+    assert "2 (it was 3)" in why.values()
+    assert "$2,100 (it was $1,500)" in why.values()
+    (barred,) = [p for p in _section(out, "people").passages if p.reason_code]
+    assert (barred.reason_code, barred.text.split()[0]) == ("SNAP-DISQ-IPV", "Ben")
+
+
+def test_the_end_of_benefits_gives_the_reasons_and_no_new_amount() -> None:
+    out = _changed("termination-family")
+    assert out.title == "Your SNAP benefits will end"
+    assert len(_lines(out, "benefits")) == 1
+    assert "There are no payments from January 1, 2027 on." in _says(out, "benefits")
+    codes = [p.reason_code for p in _section(out, "reasons").passages]
+    assert codes == ["SNAP-GROSS-OVER", "SNAP-NET-OVER"]
+    assert not {"calculation", "reporting", "apply_again"} & {s.id for s in out.sections}
+
+
+def test_more_benefits_come_without_the_warnings_of_a_reduction() -> None:
+    out = _changed("change-more")
+    assert (out.kind, out.title) == ("change", "Your SNAP benefits are changing")
+    said = " ".join(_texts(out))
+    assert "pay back" not in said and "will stay at" not in said
+    assert "does not say whether you should have got more in earlier months" in said
+
+
+def test_a_period_that_gets_longer_says_both_ends() -> None:
+    out = _changed("reduction-longer-period")
+    said = _says(out, "reasons")
+    assert "now ends on October 31, 2029. Before, it ended on October 31, 2027." in said
+    assert "stop after October 31, 2029 unless you apply again" in _says(out, "apply_again")
+
+
+def test_a_period_is_never_told_to_be_shorter() -> None:
+    """The decision alone would give 12 months, and the household was given 36."""
+    again, change = CHANGES["reduction-longer-period"]()
+    end = change.end
+    out = notice(change.before, EN, Change("change", again, date(2027, 1, 1), end, end))
+    assert "certification period" not in _says(out, "reasons")
+    assert _lines(out, "benefits")[1][0] == "Each month from January 2027 to October 2029"
+    assert "stop after October 31, 2029 unless you apply again" in _says(out, "apply_again")
+
+
+def test_benefits_that_start_again_after_an_end() -> None:
+    """Nothing is compared with a decision that gave nothing."""
+    ended, _ = CHANGES["termination-family"]()
+    again = CHANGES["termination-family"]()[1].before
+    out = notice(again, EN, Change("change", ended, date(2027, 1, 1), YEAR_END, YEAR_END))
+    assert _lines(out, "benefits")[0] == ("Each month before this change", "$0")
+    assert "reasons" not in {s.id for s in out.sections}
+
+
+def test_a_change_in_the_last_month_names_only_that_month() -> None:
+    row, change = CHANGES["change-more"]()
+    out = notice(row, EN, Change("change", change.before, date(2027, 10, 1), YEAR_END, YEAR_END))
+    assert [label for label, _ in _lines(out, "benefits")][1:] == ["October 2027"]
+
+
+@pytest.mark.parametrize("sample", CHANGES)
+def test_a_change_is_the_same_in_both_languages(sample: str) -> None:
+    en, es = _changed(sample), _changed(sample, ES)
+    for said, dicho in zip(_texts(en), _texts(es), strict=True):
+        assert not re.search(r"None|[{}]|  ", said + dicho)
+    assert [(s.id, len(s.passages)) for s in en.sections] == [
+        (s.id, len(s.passages)) for s in es.sections
+    ]
+    assert all(p.sources for p in _passages(en))
 
 
 # -- every decision ----------------------------------------------------------------------------

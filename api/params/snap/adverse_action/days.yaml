@@ -1,0 +1,12 @@
+description: >-
+  How many days before SNAP benefits are reduced or ended within a certification period the
+  household has to be given the notice of it.
+unit: days
+values:
+  - effective: 2026-10-25
+    value: {notice: 10}
+    citation:
+      source: "7 CFR 273.13(a)(1); 218-RICR-20-00-1 section 1.14(B)(3) (version effective 10/25/2026)"
+      url: https://www.ecfr.gov/current/title-7/section-273.13
+    provenance: llm-draft
+    change_ref: "#131"

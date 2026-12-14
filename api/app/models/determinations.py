@@ -83,6 +83,10 @@ class EligibilitySegment(UUIDPrimaryKeyMixin, Base):
     determination_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("determination.id"), index=True
     )
+    # The later decision that cut the period short, when one did.
+    ended_by_determination_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("determination.id")
+    )
     recorded_period: Mapped[Range[datetime]] = mapped_column(
         TSTZRANGE, server_default=text("tstzrange(now(), NULL, '[)')")
     )

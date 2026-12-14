@@ -112,7 +112,13 @@ export const decideSnapApplication = (
 export const getDetermination = (id: string, token: string): Promise<Determination> =>
   apiGet(`/v1/determinations/${encodeURIComponent(id)}`, undefined, token);
 
+/** An approval or a denial, or what a later decision on the application changes. */
+export type NoticeKind = 'approval' | 'denial' | 'reduction' | 'termination' | 'change';
+
 export interface Notice {
+  kind: NoticeKind;
+  /** From when benefits change (YYYY-MM-DD), if the notice is about that. */
+  effective_on: string | null;
   language: string;
   dated: string;
   addressee: string;
@@ -151,7 +157,7 @@ export interface NoticeDelivery {
   language: string;
   /** Which words went out, so what was given stays reproducible. */
   wording_version: number;
-  kind: 'approval' | 'denial';
+  kind: NoticeKind;
   method: DeliveryMethod;
   /** The day the household was given it (YYYY-MM-DD). */
   given_on: string;

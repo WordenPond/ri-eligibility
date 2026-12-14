@@ -1,0 +1,84 @@
+# When a later SNAP decision changes benefits
+
+Issues #131 and #157. Code: `api/app/services/snap_changes.py` (what changes and from when),
+`api/app/services/notices.py` (`record_given`), `api/app/services/determinations.py` (`end`) and
+`api/app/notices/snap.py`. Tests: `api/tests/test_snap_changes.py`, `test_notices.py`.
+
+An application can be decided again after it was approved, for example because income changed. The
+new decision may give more, less or nothing. **Nothing gets worse until the household was told in
+time.**
+
+## What happens
+
+| The new decision | Notice | Takes effect |
+|---|---|---|
+| Denies (`fail`) | `termination` | When its notice is recorded as given, on the date in the notice |
+| Gives less a month | `reduction` | The same |
+| Changes something else: more a month, other members, reporting or a longer period | `change` | By itself, on the first of the month after the decision |
+| Is the same as the approval | `approval`, as before | Nothing changes |
+| Is the same as a later change that already stands | None: 409 `same_as_before` | Nothing changes |
+| Could only start after the certification period | None: 409 `period_over` | Nothing changes. The household applies again |
+
+A decision made in [DEMO MODE](demo-mode.md) gets its notice, and never changes eligibility. Demos
+and real decisions are not compared with each other.
+
+## The dates
+
+`snap.adverse_action.days` is the notice period: 10 days, from 7 CFR 273.13(a)(1) and
+218-RICR-20-00-1 §1.14(B).
+
+- **A reduction or an end** starts on the first of the month after the one in which the notice period
+  runs out, counted from the day of the decision (273.12(c)(2)(i), RICR §1.13.1(D)(3)). Decided on
+  December 14, it starts on January 1. Decided on December 22, it starts on February 1.
+- **The notice has to be given early enough:** the notice period must be over before that day. For
+  January 1, December 21 is the last day. After that, recording it is refused with a 422. Deciding
+  again makes a notice with a later date.
+- **Any other change** starts on the first of the month after the decision (273.12(c)(1), RICR
+  §1.13.1(D)(2)). If the household was told about a reduction that has not started yet, a change that
+  gives less than it gets now waits until that reduction would have started.
+
+## The certification period never gets shorter
+
+While a household stays eligible, its certification period may not be cut (273.10(f)(4)). RICR
+§1.8(A)(1)(a) and §1.24.8(B)(2) say the same of a household that leaves ESAP: it keeps its 36 months.
+So the notice and the eligibility use the later of the two ends. A longer period is allowed
+(273.10(f)(5)), and the notice gives the new end.
+
+## What counts as the benefits before
+
+The baseline is worked out from the decisions on the application and the notices recorded by then, in
+order. Nothing about it is stored. A reduction whose notice was not given before the next decision
+never took effect, so the next decision is compared with what stood before it.
+
+A notice given later doesn't count, so the notice of a decision always comes out the same.
+
+## Eligibility
+
+`DeterminationService.end` cuts short what earlier decisions on **the same application** granted.
+Eligibility from another application is left alone. The part that stays is recorded again, with the
+decision that ended it in `ended_by_determination_id`; what was on record before can still be read
+([determinations.md](determinations.md#eligibility-segments)).
+
+Deciding and recording a notice take the same lock on the application. The second one gets a 409
+`already_being_decided` and can try again. Only the notice of the latest decision can reduce or end
+benefits; for an older one the answer is 409 `decided_again`. Recording the same notice again, or in
+the other language, changes nothing more.
+
+## Interpretations to confirm
+
+| Question | What the system does | Sources |
+|---|---|---|
+| What is the last day to ask for a hearing and keep the benefits? | The day before they change, which is never less than the notice period | 273.15(k)(1) and RICR §1.23(H) speak of the period of the notice |
+| May a notice be shorter when the household reported the change itself in writing? | Not used. Everyone gets the full notice period | 273.13(a)(3) allows it |
+| Does a disqualification for an intentional violation need this notice? | It is given | 273.13(b)(7), RICR §1.14(C)(1)(g) and §1.5.6(A)(2) don't ask for one |
+| Is it an adverse action when a member can no longer take part, but the household gets no less a month? | No. It takes effect the next month, and the notice says who is left out | 273.13(a) speaks of reducing or ending a household's benefits |
+| May a change that gives more wait until the next month? | Yes, always the first of the month after the decision | 273.12(c)(1)(i) sets the latest date from the day of the **report**, which isn't on record here. A worker has to decide in time |
+
+## Not covered yet
+
+- **Benefits for past months** that were too low or too high (273.17 and 273.18, RICR §1.19). The
+  notice of an increase says that it doesn't cover them.
+- **Continued benefits during a hearing** (273.15(k)). The notice says how to ask for them, but a
+  hearing request can't be recorded yet (#47).
+- **Changes for everyone at once,** such as the new figures each October (273.12(e)).
+- **Sending the notice** (#44). A worker gives it and records that.
