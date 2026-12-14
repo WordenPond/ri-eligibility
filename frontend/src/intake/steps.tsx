@@ -262,7 +262,7 @@ export function IncomeStep({ focus }: StepProps) {
           <SelectField {...field(r, 'type')} options={choices('incomeTypes', INCOME_TYPES)} />
           <TextField
             {...field(r, 'amount')}
-            hint={t('intake.income.amountHint')}
+            hint={t(`intake.income.${r.frequency === 'hourly' ? 'rateHint' : 'amountHint'}`)}
             inputMode="decimal"
           />
           <SelectField
