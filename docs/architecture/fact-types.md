@@ -28,6 +28,7 @@ Registration fails at import time unless all of the following hold:
 - `fact_type` rows can't be updated or deleted (trigger). Syncing a version whose schema changed in code fails with `RegistryDriftError`. To change a schema, register the next version.
 - `person_fact` rows reference `(fact_type_code, fact_type_version)` by foreign key, so an unregistered type can't be stored.
 - Rows are always parsed with the version they were written under. Corrections validate against the latest version and upgrade the row.
+- **If the same value means something else in a new version,** register what turns the old attributes into the new ones with `@REGISTRY.upgrade(code, version)`. Read rows with `current_attributes(row)`, which applies it. The stored row stays as it is.
 
 ## Validation errors
 
@@ -44,7 +45,7 @@ says which open fact each one answers.
 | `immigration_history` | A permanent resident's earlier statuses and the conditions for SNAP | Each person |
 | `ssn_status` | Why there is no Social Security number on record. Never a number | Each person |
 | `disability_benefit` | A benefit or finding that makes someone disabled for SNAP | Each person |
-| `snap_living_situation` | Boarder, roomer, foster child and so on, and the kind of place | Each person |
+| `snap_living_situation` (version 2) | Boarder, roomer, foster child and so on, whether the household wants to include them, and the kind of place | Each person |
 | `snap_disqualification` | The result of checking the disqualification records | Each person |
 | `snap_work_status` | Answers for work registration and the time limit | Each person |
 | `ri_works_coverage` | Whether the family's RI Works grant covers the person | Each person |

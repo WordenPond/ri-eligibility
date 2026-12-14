@@ -31,8 +31,6 @@ export type Question = QuestionKind & {
   needed?: 'always' | 'withProof';
   /** Whether it applies, going by the answers as they would be after recording. */
   when?: (answers: Answers) => boolean;
-  /** Whether an answer could do harm by mistake, so that the form warns beside the question. */
-  caution?: (answers: Answers) => boolean;
 };
 
 /** The statuses someone can have had before becoming a permanent resident. */
@@ -84,15 +82,9 @@ export const QUESTIONS: Record<RequestName, Question[]> = {
     ),
     {
       ...yesNo('pays_reasonable_board', 'pays_reasonable_board'),
-      when: mayBeIncluded, // a decision asks it about foster children too
-      caution: (a) => a.arrangement === 'foster', // and takes a "no" for a member: see #160
+      when: (a) => a.arrangement === 'boarder', // a foster child is one whatever is paid
     },
-    {
-      kind: 'yesNo',
-      name: 'joins_household',
-      facts: [],
-      when: mayBeIncluded,
-    },
+    { ...yesNo('joins_household', 'joins_household'), when: mayBeIncluded },
     choice(
       'place',
       ['home', 'institution', 'exempt_facility'],

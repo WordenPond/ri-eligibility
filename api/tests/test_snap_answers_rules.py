@@ -374,36 +374,37 @@ def test_a_validation_error_has_no_values_in_it() -> None:
 
 
 @pytest.mark.parametrize("proof", [False, True])
-def test_a_no_to_taking_someone_in_is_told_from_no_answer(filed: Worker, proof: bool) -> None:
-    """It is stored like a question nobody asked. It stays a "no" whatever happens next."""
+def test_a_no_to_including_someone_is_told_from_no_answer(filed: Worker, proof: bool) -> None:
     living, how = "living-situation", PROOF if proof else SAID
     (unasked,) = filed.say(living, "ben", {"arrangement": "foster"}, how)
     assert unasked["answers"]["joins_household"] is None
     (record,) = filed.say(living, "ben", {"joins_household": False}, how)
     assert record["version"] != unasked["version"]
+    assert record["answers"]["joins_household"] is False
     assert record["verification"] == ("verified" if proof else "unverified")
     assert filed.say(living, "ben", {"joins_household": False}) == [record]  # nothing new
-    board = {"pays_reasonable_board": True}
-
-    def still(after: Body, status: str) -> Body:
-        assert after["answers"]["joins_household"] is False
-        assert after["verification"] == status
-        assert filed.records(living) == [after]
-        return after
-
-    (record,) = filed.say(living, "ben", board)
-    still(record, "verified" if proof else "unverified")
-    assert record["without_proof"] == (["pays_reasonable_board"] if proof else [])
     (record,) = filed.act(record, "contradict")["records"]
-    assert still(record, "discrepant")["contradicted_by"] == "swica"
-    (record,) = filed.say(living, "ben", board, PROOF)
-    assert still(record, "discrepant")["contradicted_by"] == "swica"
-    assert record["proved"] == ["pays_reasonable_board"]
+    assert record["answers"]["joins_household"] is False
     (record,) = filed.act(record, "verify")["records"]
-    still(record, "verified")
-    yes = {"joins_household": True}
-    (record,) = filed.say(living, "ben", yes, version=record["version"])
-    assert record["answers"]["joins_household"] is True
+    assert (record["answers"]["joins_household"], record["verification"]) == (False, "verified")
+    for answer in (True, None):  # a household can change its mind, or the answer was a mistake
+        sent = {"joins_household": answer}
+        (record,) = filed.say(living, "ben", sent, version=record["version"])
+        assert record["answers"]["joins_household"] is answer
+        assert filed.records(living) == [record]
+
+
+def test_another_answer_does_not_turn_an_old_placeholder_into_a_no(
+    filed: Worker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Version 1 held ``false`` when nobody had asked. The next version of the record must not."""
+    get = REGISTRY.get
+    monkeypatch.setattr(REGISTRY, "get", lambda code, version=None: get(code, version or 1))
+    filed.answer("snap_living_situation", {"arrangement": "foster"}, "ben")
+    monkeypatch.undo()
+    assert filed.record("living-situation", "ben")["answers"]["joins_household"] is None
+    (record,) = filed.say("living-situation", "ben", {"place": "home"}, PROOF)
+    assert record["answers"]["joins_household"] is None
 
 
 # -- answers that are added, changed and taken back --------------------------------------------

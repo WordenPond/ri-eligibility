@@ -51,12 +51,10 @@ requests about a record. The fields are the ones of the [intake form](snap-intak
   source is cited for it.
 - **Including a foster child or a boarder** is the household's choice (273.1(b)(3), (4)). The form always
   asks, says neutrally what a yes does, and reminds the worker until there is an answer. So does the list.
-  A decision takes a question that nobody asked for a "no" (#160). So if it left out such a person, the
-  result page reads the records and says when the household was not asked. That read is audited, and
-  happens only then and only for those who can record the answer. If it fails, the page says that too.
-- **Board for a foster child.** A decision asks if it is paid, although a foster child counts as a boarder
-  whatever is paid (273.1(b)(4)), and takes a "no" for a member of the household. The form has to ask it
-  too, and warns beside the question until the rule is fixed (#160).
+  A decision asks it only if it makes a difference, and then the result page shows what each choice would
+  bring ([snap-determination.md](snap-determination.md#including-a-foster-child-or-a-boarder)).
+- **Board is asked of a boarder only.** A foster child counts as a boarder whatever is paid
+  (273.1(b)(4)).
 - **Living or eating with the applicant, said of the applicant,** has words of its own. The applicant always
   lives in their own home, so the form only offers to confirm it. Whether anyone eats with the applicant
   is asked as that. If nobody is on record, the form leads to the same question for the others, because the

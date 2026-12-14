@@ -87,6 +87,7 @@ outcome, it is no real decision and makes nobody eligible: [demo-mode.md](demo-m
 | `reporting`, `interim_report_month`, `report_income_over` | The same | What the household has to report |
 | `members_until` | The same | The last day for members who can take part for a limited time only. Someone with good cause for having no Social Security number yet gets the month of application and one more (273.6(d)). Their eligibility ends then, so decide the household again before that day |
 | `monthly_allotment_without_unverified` | `unknown` or `pending_verification` | What the household would get without the facts that aren't verified. The same as `monthly_allotment` when only a disqualification is open. Not given when it would get nothing, or when something else is still open |
+| `household_choices` | The household has to choose whether to include a foster child or a boarder | For each choice: who is `included`, the `outcome` and the `monthly_allotment` as far as known. See [below](#including-a-foster-child-or-a-boarder) |
 | `monthly_allotment_if_verified` | `leave_out_unverified` was sent and made a difference | What it would get once they are verified. It never counts a disqualification |
 
 **Reason codes.** `reason_codes` says why the household was denied: `SNAP-GROSS-OVER`,
@@ -242,6 +243,34 @@ income would count. Those keep waiting, like income and resources.
   nobody is delayed or denied over it (273.2(f)(10)(iii)). Record that status as `pending`, not as
   `discrepant`.
 
+## Including a foster child or a boarder
+
+A household can include a foster child, or a boarder who pays a reasonable amount, in its SNAP **if it
+asks to** (273.1(b)(3)(ii), (4), RICR §1.2.6(A)(1)(a), (b)). Including someone makes the household
+larger, so its limits and benefit are higher. But their income and resources count as well. So it can
+help or hurt, and the household has to know that it can choose (#160).
+
+`snap_living_situation.joins_household` holds its answer. Null means that nobody has asked. Version 1 of
+the fact held `false` for that too, so a `false` from version 1 is read as null.
+
+**If nobody has asked, the household is decided with and without them.**
+- **The result is the same:** it is decided, and there is nothing to ask. The trace says so in a step
+  of its own.
+- **It differs:** the result is `unknown`, and `facts_needed` has `joins_household` for each person it
+  depends on. So nobody is denied, or gets less, without having been asked. `household_choices` says what
+  each choice would bring.
+
+**Nothing is asked about the person before the household wants to include them.** Until then their own
+missing answers show only as an `unknown` outcome of that choice.
+
+**With several people, every combination is tried,** up to four people. With more, or with two or more
+while another source has different information about the home, it would take too long. Then the
+household is asked about all of them, and `household_choices` only has nobody and everybody.
+
+**A boarder or foster child who applies** can't take part on their own. They're denied
+(`SNAP-HH-BOARDER`) only if those they live with don't want to include them, or aren't on the
+application. The notice says that those people can ask for it.
+
 ## Facts still needed
 
 `facts_needed` and `facts_to_verify` are lists of `{fact, person, fact_id}`.
@@ -274,7 +303,7 @@ provenance.
 | `birth_date` | The person's demographics |
 | `living_arrangement` | A stay in a facility or, without one, the home residence's `living_arrangement`. `snap_living_situation.place` outweighs both. Use it for a kind of place that may or may not be an institution |
 | `homeless` | The applicant's home residence, as its `living_arrangement`: `homeless` (also for up to 90 days in someone else's home, 7 CFR 271.2) or `shelter`. Asked when no home residence is on record and the shelter costs are lower than the estimate for homeless households |
-| `arrangement`, `pays_reasonable_board` | `snap_living_situation` |
+| `arrangement`, `pays_reasonable_board`, `joins_household` | `snap_living_situation` (version 2). `pays_reasonable_board` is asked of boarders only |
 | `lives_together`, `eats_together` | Membership in the applicant's living group or meal group, only ever to verify |
 | `relationship` | The relationship row of the person and the applicant, or someone else in the home, only ever to verify |
 | `disqualifications` | `snap_disqualification`; an empty list means checked and not disqualified. Record a match as `pending` with its kind. Once it is settled, `correct` it: verified, or an empty list |
@@ -347,6 +376,8 @@ confirm each one ([instructions](../review/README.md)).
 | Does the net income test apply to a household with a TANF-funded service? | To three people or more. One or two don't have to meet it (D2 and C10 in the [checklist](snap-review.md)) | RICR §1.15(A)(6) and (E)(1) compare net income with the limit. §1.5.1(A)(7)(b) pays whatever the benefit calculation gives. 273.9(a), 273.2(j)(2)(xi)(B) and [FNS Handbook 310](https://snapqcs.fns.usda.gov/Welcome/Doc/FNS310Handbook.pdf) §1061.3 say that no categorically eligible household has to meet it |
 | Who is the head of household? | The applicant | RICR §1.2.7 and 273.1(d) let a family choose a parent, or else name the main earner. Here it matters only for the row above |
 | Does Rhode Island have areas where the time limit is waived? | Asked for each person it matters to | No source found |
+| Does an approval wait for the household to say whether it includes a foster child or boarder? | Yes, if that changes the benefit or who gets it | 273.1(b)(3)(ii), (4) and RICR §1.2.6 only say that they take part at its request. Nothing says that it has to be told, or when |
+| Whose request includes a boarder when nobody said whose meals they share? | The applicant's household's | 273.1(b)(3)(ii), (4) speak of the household that provides the board or foster care |
 | Where does another household member live when nobody has said? | With the applicant. Someone recorded in an institution is in nobody's household, and their income doesn't count | 273.1(b)(7)(vi), 273.11(d)(1), RICR §1.2.8(A) |
 | What can be left out until it is verified? | The facts in [the table above](#deciding-without-what-is-not-verified), all at once | 273.2(f)(3)(ii) and RICR §1.5.7(C)(4)(a) speak of one expense, RICR §1.4.2(D)(6)(b) of a noncitizen. The rules treat a disability and the time limit alike |
 | When is pay rounded that doesn't come monthly? | After it is turned into a monthly amount | RICR §1.15(C)(2) says so for weekly earnings. For the rest, (C)(1) says only that each entry is rounded |

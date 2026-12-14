@@ -216,7 +216,7 @@ class LivingSituation(_Model):
 
     arrangement: Arrangement = _optional()
     pays_reasonable_board: StrictBool | None = None
-    joins_household: StrictBool = _optional()
+    joins_household: StrictBool | None = None
     place: Literal["home", "institution", "exempt_facility"] | None = None
 
 

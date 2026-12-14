@@ -274,6 +274,90 @@ def test_a_foster_child_is_not_combined_by_parental_control() -> None:
     assert _members(trace) == ["host"]
 
 
+KID = {"id": "kid", "age": 10, "arrangement": "foster"}
+
+
+@pytest.mark.parametrize("paid", [None, True, False])
+def test_only_the_request_of_the_household_counts_for_a_foster_child(paid: bool | None) -> None:
+    """Whoever is in foster care is a boarder (7 CFR 273.1(b)(4)), so nobody asks who pays."""
+
+    def members(asks: bool | None) -> tuple[Any, Any]:
+        kid = KID | {"pays_reasonable_board": paid, "included_at_household_request": asks}
+        trace = _run(
+            applicant="host",
+            people=[{"id": "host", "age": 50}, kid],
+            living_together=[["host", "kid"]],
+            purchase_and_prepare_together=[["host", "kid"]],
+        )
+        return _members(trace), _needed(trace)
+
+    assert [members(asks) for asks in (None, False)] == [(["host"], [])] * 2
+    assert members(True) == (["host", "kid"], [])
+
+
+BOARDS = {"arrangement": "boarder", "pays_reasonable_board": True}
+ASKED = {"included_at_household_request": True}
+
+
+@pytest.mark.parametrize("arrangement", [KID, BOARDS])
+@pytest.mark.parametrize(
+    ("applicant", "meals", "household"),
+    [
+        ("host", [["host"]], ["host", "kid", "wife"]),  # whoever was said to share the meals
+        ("host", [], ["host", "kid", "wife"]),
+        ("host", [["tom", "kid"]], ["host", "wife"]),  # included by the one who feeds them
+        ("tom", [["tom", "kid"]], ["kid", "tom"]),
+        ("host", [["tom", "kid", "host"]], ["host", "kid", "tom", "wife"]),
+        ("kid", [["host", "kid"]], ["host", "kid", "wife"]),
+        ("kid", [["wife", "kid"]], ["host", "kid", "wife"]),
+    ],
+)
+def test_a_request_to_include_someone_comes_from_whoever_provides_the_meals(
+    arrangement: dict[str, Any], applicant: str, meals: list[list[str]], household: list[str]
+) -> None:
+    trace = _run(
+        applicant=applicant,
+        people=[
+            *({"id": id, "age": 40} for id in ("host", "wife", "tom")),
+            arrangement | ASKED | {"id": "kid", "age": 30},
+        ],
+        relationships=[{"kind": "spouse", "a": "host", "b": "wife"}],
+        living_together=[["host", "wife", "tom", "kid"]],
+        purchase_and_prepare_together=meals,
+    )
+    assert (trace.outcome, _members(trace)) == (Outcome.PASS, household)
+
+
+@pytest.mark.parametrize(
+    ("others", "meals"),
+    [
+        ([], []),
+        ([BOARDS | ASKED | {"id": "tom", "age": 40}], [["kid", "tom"]]),  # boards there as well
+        ([{"id": "host", "age": 40}], []),  # nobody said that they eat together
+    ],
+)
+def test_nobody_boards_with_themselves(others: list[dict[str, Any]], meals: Any) -> None:
+    """A boarder cannot take part without the household that provides the board ((b)(3)(ii))."""
+    trace = _run(
+        applicant="kid",
+        people=[KID | ASKED, *others],
+        living_together=[["kid", *(p["id"] for p in others)]],
+        purchase_and_prepare_together=meals,
+    )
+    assert trace.reason_codes() == ["SNAP-HH-BOARDER"]
+
+
+def test_a_roomer_can_include_a_foster_child_of_their_own() -> None:
+    people = [{"id": "host", "age": 50}, {"id": "rod", "age": 30, "arrangement": "roomer"}]
+    trace = _run(
+        applicant="rod",
+        people=[*people, KID | ASKED],
+        living_together=[["host", "rod", "kid"]],
+        purchase_and_prepare_together=[["rod", "kid"]],
+    )
+    assert _members(trace) == ["kid", "rod"]
+
+
 def test_the_elderly_option_needs_age_60_and_takes_the_spouse_along() -> None:
     def run(age: int, others_income: int) -> Any:
         return _members(

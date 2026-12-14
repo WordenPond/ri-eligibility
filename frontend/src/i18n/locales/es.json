@@ -731,11 +731,6 @@
         "hint": "Un “no” significa que el solicitante compra y prepara su comida aparte de todos los demás. Si solo una persona no comparte la comida con el solicitante, regístrelo para esa persona."
       }
     },
-    "cautions": {
-      "living-situation": {
-        "pays_reasonable_board": "Por ley, un menor en cuidado de crianza cuenta como alguien que paga por sus comidas, sin importar lo que se pague (7 CFR 273.1(b)(4)). Pero por ahora este sistema puede entender un “no” como que el menor es parte del hogar, con sus ingresos, aunque el hogar no lo haya pedido. Por eso, no ponga “no” solo porque nadie paga. Si no está seguro, deje la pregunta abierta."
-      }
-    },
     "hints": {
       "home": {
         "living_arrangement": "“Sin vivienda propia” incluye un refugio y quedarse hasta 90 días en la casa de otra persona (7 CFR 271.2).",
@@ -870,12 +865,7 @@
       "waitText": "La próxima decisión espera este comprobante, aunque lo que ya está comprobado hubiera alcanzado. Ayude al hogar a conseguirlo. Si no llega, puede retirar esta respuesta y lo comprobado antes vuelve a contar."
     },
     "canTakeBack": "“{{question}}” todavía espera un comprobante. Si no llega, puede retirar esa respuesta. Cuando ninguna respuesta de este registro espere un comprobante, lo comprobado vuelve a contar.",
-    "askToInclude": "Todavía no se le ha preguntado al hogar si quiere incluir a esta persona en su SNAP. Pregúntele antes de decidir: la respuesta puede cambiar el resultado.",
-    "include": {
-      "title": "Es posible que el hogar todavía pueda elegir",
-      "notAsked": "Nadie le ha preguntado todavía si quiere incluir a {{name}} en su SNAP. La respuesta puede cambiar este resultado, así que pregúntele, regístrela y decida de nuevo (7 CFR 273.1(b)(3) y (4)).",
-      "notChecked": "No pudimos comprobar si se le preguntó al hogar si quiere incluir a {{name}} en su SNAP. La respuesta puede cambiar este resultado, así que revísela entre sus respuestas (7 CFR 273.1(b)(3) y (4))."
-    }
+    "askToInclude": "Todavía no se le ha preguntado al hogar si quiere incluir a esta persona en su SNAP. Pregúntele antes de decidir: la respuesta puede cambiar el resultado."
   },
   "decide": {
     "title": "Decidir una solicitud de SNAP",
@@ -975,6 +965,17 @@
       "title": "Lo que falta",
       "expeditedOnly": "La decisión no depende de estas respuestas. Solo indican si al hogar le corresponde el servicio acelerado.",
       "text": "Nadie ha respondido estas preguntas. Cuando se respondan, pueden surgir otras."
+    },
+    "choices": {
+      "title": "Lo que el hogar puede elegir",
+      "text": "Un hogar puede incluir en su SNAP a un menor en cuidado de crianza o a alguien que paga por sus comidas, si lo pide (7 CFR 273.1(b)(3) y (4)). Nadie se lo ha preguntado todavía. Explique al hogar qué traería cada opción, según lo que sabemos ahora, y registre lo que quiere.",
+      "nobody": "Sin incluir a nadie más",
+      "included": "Si incluye a {{names}}",
+      "pass": "{{amount}} al mes",
+      "fail": "Sin beneficio, con lo que está registrado ahora",
+      "unknown": "Primero hay que responder más preguntas",
+      "pending_verification": "Primero hay que verificar algo",
+      "ifVerified": "{{amount}} al mes, cuando todo esté verificado"
     },
     "verify": {
       "title": "Lo que hay que verificar",
@@ -1235,6 +1236,9 @@
       "disqualifications_on_record": "Descalificaciones registradas",
       "disqualifications_which_make_no_difference": "Descalificaciones, que no cambian el resultado",
       "as_it_stands_or_once_a_disqualification_is_verified": "Tal como está, o cuando se verifique una descalificación",
+      "as_it_stands_or_if_the_household_includes_them": "Tal como está, o si el hogar los incluye",
+      "whether_the_household_wants_to_include_a_foster_child_or_a_boarder": "Si el hogar quiere incluir a un menor en cuidado de crianza o a alguien que paga por sus comidas",
+      "whether_the_household_wants_to_include_a_foster_child_or_a_boarder_which_makes_no_difference": "Si el hogar quiere incluir a un menor en cuidado de crianza o a alguien que paga por sus comidas, lo que no cambia el resultado",
       "decided_without_a_disqualification_that_is_not_verified": "Decidido sin contar una descalificación que no está verificada",
       "working_30_hours_a_week_or_earning_the_minimum_wage_for_30": "Trabaja 30 horas por semana o gana al menos el salario mínimo por 30",
       "works_20_paid_hours_a_week": "Trabaja 20 horas pagadas por semana",
@@ -1510,6 +1514,7 @@
       "eats_together": "Si compra y prepara la comida con los demás de la casa",
       "relationship": "Qué parentesco tiene con los demás de la casa",
       "pays_reasonable_board": "Si quien paga por sus comidas paga una cantidad razonable",
+      "joins_household": "Si el hogar quiere incluir a un menor en cuidado de crianza o a alguien que paga por sus comidas",
       "migrant_or_seasonal_farmworker": "Si alguien hace trabajo agrícola migrante o de temporada",
       "destitute_migrant": "Si un hogar de trabajadores agrícolas no tiene medios económicos",
       "tanf_funded_service": "Si al hogar se le autorizó un servicio pagado con fondos de TANF",

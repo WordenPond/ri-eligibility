@@ -197,8 +197,8 @@ export function after(request: AnswerWith['request'], draft: Draft, record: Answ
 }
 
 /**
- * Whether the household still has to be asked if it wants to include someone. Null means that nobody
- * has asked. A decision takes that for a "no" (#160), so the pages have to say it.
+ * Whether the household still has to be asked if it wants to include someone. A decision asks that
+ * only if it makes a difference. Asking right away can save the household another round.
  */
 export function stillToAsk(request: AnswerWith['request'], draft: Draft, record: Answers): boolean {
   const { joins_household, ...answers } = after(request, draft, record);
@@ -304,7 +304,7 @@ export const isDirty = (draft: Draft): boolean =>
   Object.entries(draft).some(([id, value]) => id !== 'reported_on' && !!value);
 
 // Without a meaning once another answer changes, but the API can't clear them.
-const KEPT = ['address', 'joins_household', 'extension_months'];
+const KEPT = ['address', 'extension_months'];
 
 const isSame = (a: Value, b: Value | undefined): boolean =>
   JSON.stringify(a) === JSON.stringify(b ?? null);

@@ -84,6 +84,15 @@ export interface SnapValues {
   report_income_over?: string | null;
   expedited?: boolean;
   benefits_due_by?: string;
+  /** What each choice would bring, if the household can include a foster child or a boarder. */
+  household_choices?: HouseholdChoice[];
+}
+
+export interface HouseholdChoice {
+  /** Person ids. Empty: nobody else. */
+  included: string[];
+  outcome: Outcome;
+  monthly_allotment: string | null;
 }
 
 export interface Determination {
