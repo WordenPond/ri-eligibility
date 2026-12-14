@@ -1,0 +1,341 @@
+"""Record answers and proof after a SNAP application is filed (#124):
+docs/architecture/snap-answers.md.
+
+For the staff who decide it. Assisters can't vouch for proof, and can't see a match in the
+disqualification records. A request for each kind of answer, and none that sets a field by name.
+"""
+
+import uuid
+from collections.abc import Callable
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy.orm import Session
+
+from app.core.auth import Permission
+from app.db.base import Base
+from app.db.session import get_db
+from app.routes.security import authorize
+from app.schemas.snap_answers import (
+    AnswerIn,
+    BirthDate,
+    ChangeIn,
+    ContradictIn,
+    DisabilityBenefits,
+    Disqualifications,
+    EnergyAssistanceAnswer,
+    ExpenseAnswer,
+    HeatingOrCoolingAnswer,
+    Home,
+    HouseholdAnswers,
+    ImmigrationHistory,
+    ImmigrationStatusAnswer,
+    IncomeAnswer,
+    LivingSituation,
+    OnRecordOut,
+    RecordKind,
+    RecordsOut,
+    RelationshipAnswer,
+    ResourceAnswer,
+    RiWorks,
+    Ssn,
+    StudentStatus,
+    Together,
+    UscisCheckIn,
+    VerifyIn,
+    WorkStatus,
+)
+from app.services.audit import default_audit_log
+from app.services.snap_answers import AnswerError, NotFoundError, SnapAnswerService, Touched, alone
+
+router = APIRouter(
+    prefix="/v1/snap/applications/{application_id}",
+    tags=["snap"],
+    dependencies=[Depends(authorize(Permission.EVIDENCE_RECORD))],
+)
+Db = Annotated[Session, Depends(get_db)]
+K = RecordKind
+
+# What the records show from each table (column names only), for the audit log.
+DISCLOSED_FIELDS = {
+    "person_demographic": ("date_of_birth",),
+    "residence": ("living_arrangement", "address_id"),
+    "address": ("line1", "line2", "city", "state", "zip5"),
+    "living_group_member": ("person_id",),
+    "meal_group_member": ("person_id",),
+    "person_identifier": ("id_type",),  # that there is a number, and nothing of it
+    "immigration_status": (
+        "status",
+        "status_granted_on",
+        "prior_status",
+        "qualifying_quarters",
+        "military_connection",
+    ),
+    "institutional_stay": ("person_id",),
+    "disability": ("determined_by",),
+    "person_fact": ("fact_type_code", "attributes"),
+    "relationship": ("from_person_id", "to_person_id", "rel_type"),
+    "parental_control": ("controlling_person_id", "child_person_id"),
+    "employment": ("hours_per_week",),
+    "income": ("income_type", "amount", "frequency", "hours_per_week", "business_expenses"),
+    "expense": ("expense_type", "amount", "frequency", "for_person_id"),
+    "resource_valuation": ("resource_type", "fair_market_value", "encumbrance"),
+    "resource_ownership": ("person_id", "ownership_share", "can_access"),
+}
+
+
+def _disclose(session: Session, rows: list[Base]) -> None:
+    by_table: dict[str, dict[uuid.UUID, Base]] = {}
+    for row in rows:
+        by_table.setdefault(row.__tablename__, {})[row.id] = row  # type: ignore[attr-defined]
+    for table, shown in by_table.items():
+        default_audit_log().record_disclosure(
+            session, list(shown.values()), fields=DISCLOSED_FIELDS[table]
+        )
+
+
+def _refused(exc: Exception) -> HTTPException:
+    if not isinstance(exc, AnswerError):
+        return HTTPException(status.HTTP_404_NOT_FOUND, detail="not found")
+    code = status.HTTP_409_CONFLICT if exc.conflict else status.HTTP_422_UNPROCESSABLE_CONTENT
+    problem = {"type": exc.code, "loc": list(exc.where), "msg": str(exc)}
+    return HTTPException(code, detail=[problem])
+
+
+async def _record(
+    session: Session, application_id: uuid.UUID, work: Callable[[SnapAnswerService], Touched]
+) -> RecordsOut:
+    def run() -> RecordsOut:
+        def write(service: SnapAnswerService) -> RecordsOut:
+            touched = work(service)
+            out = RecordsOut(records=[r.out(service.application) for r in touched.records])
+            _disclose(session, touched.rows)  # before the commit: unrecorded, nothing is saved
+            session.commit()
+            return out
+
+        try:
+            return alone(session, application_id, write)
+        except (AnswerError, NotFoundError) as exc:
+            session.rollback()
+            raise _refused(exc) from None
+
+    return await run_in_threadpool(run)
+
+
+@router.get("/records")
+async def read_records(application_id: uuid.UUID, session: Db) -> OnRecordOut:
+    """What a decision on this application would read."""
+
+    def run() -> OnRecordOut:
+        try:
+            service = SnapAnswerService(session, application_id)
+        except (AnswerError, NotFoundError) as exc:
+            raise _refused(exc) from None
+        found = service.records.on()
+        _disclose(session, [row for record in found for row in record.rows])
+        return OnRecordOut(
+            records=[record.out(service.application) for record in found],
+            latest_determination_id=service.records.latest_determination(),
+        )
+
+    return await run_in_threadpool(run)
+
+
+# -- about a person ----------------------------------------------------------------------------
+
+
+@router.post("/people/{person_id}/birth-date")
+async def record_birth_date(
+    application_id: uuid.UUID, person_id: uuid.UUID, body: AnswerIn[BirthDate], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.birth_date(person_id, body))
+
+
+@router.post("/people/{person_id}/home")
+async def record_home(
+    application_id: uuid.UUID, person_id: uuid.UUID, body: ChangeIn[Home], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.home(person_id, body))
+
+
+@router.post("/people/{person_id}/living-situation")
+async def record_living_situation(
+    application_id: uuid.UUID, person_id: uuid.UUID, body: ChangeIn[LivingSituation], session: Db
+) -> RecordsOut:
+    return await _record(
+        session, application_id, lambda s: s.fact(K.LIVING_SITUATION, person_id, body)
+    )
+
+
+@router.post("/people/{person_id}/lives-together")
+async def record_lives_together(
+    application_id: uuid.UUID, person_id: uuid.UUID, body: AnswerIn[Together], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.lives_together(person_id, body))
+
+
+@router.post("/people/{person_id}/eats-together")
+async def record_eats_together(
+    application_id: uuid.UUID, person_id: uuid.UUID, body: AnswerIn[Together], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.eats_together(person_id, body))
+
+
+@router.post("/people/{person_id}/ssn")
+async def record_ssn(
+    application_id: uuid.UUID, person_id: uuid.UUID, body: AnswerIn[Ssn], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.ssn(person_id, body))
+
+
+@router.post("/people/{person_id}/immigration-status")
+async def record_immigration_status(
+    application_id: uuid.UUID,
+    person_id: uuid.UUID,
+    body: ChangeIn[ImmigrationStatusAnswer],
+    session: Db,
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.immigration_status(person_id, body))
+
+
+@router.post("/people/{person_id}/immigration-history")
+async def record_immigration_history(
+    application_id: uuid.UUID,
+    person_id: uuid.UUID,
+    body: ChangeIn[ImmigrationHistory],
+    session: Db,
+) -> RecordsOut:
+    return await _record(
+        session, application_id, lambda s: s.fact(K.IMMIGRATION_HISTORY, person_id, body)
+    )
+
+
+@router.post("/people/{person_id}/disability-benefits")
+async def record_disability_benefits(
+    application_id: uuid.UUID,
+    person_id: uuid.UUID,
+    body: AnswerIn[DisabilityBenefits],
+    session: Db,
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.disability_benefit(person_id, body))
+
+
+@router.post("/people/{person_id}/disqualifications")
+async def record_disqualifications(
+    application_id: uuid.UUID,
+    person_id: uuid.UUID,
+    body: AnswerIn[Disqualifications],
+    session: Db,
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.disqualifications(person_id, body))
+
+
+@router.post("/people/{person_id}/student-status")
+async def record_student_status(
+    application_id: uuid.UUID, person_id: uuid.UUID, body: ChangeIn[StudentStatus], session: Db
+) -> RecordsOut:
+    return await _record(
+        session, application_id, lambda s: s.fact(K.STUDENT_STATUS, person_id, body)
+    )
+
+
+@router.post("/people/{person_id}/work-status")
+async def record_work_status(
+    application_id: uuid.UUID, person_id: uuid.UUID, body: ChangeIn[WorkStatus], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.fact(K.WORK_STATUS, person_id, body))
+
+
+@router.post("/people/{person_id}/ri-works-coverage")
+async def record_ri_works_coverage(
+    application_id: uuid.UUID, person_id: uuid.UUID, body: ChangeIn[RiWorks], session: Db
+) -> RecordsOut:
+    return await _record(
+        session, application_id, lambda s: s.fact(K.RI_WORKS_COVERAGE, person_id, body)
+    )
+
+
+# -- about the household, and what it receives, pays and owns ----------------------------------
+
+
+@router.post("/household")
+async def record_household(
+    application_id: uuid.UUID, body: ChangeIn[HouseholdAnswers], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.fact(K.HOUSEHOLD, None, body))
+
+
+@router.post("/energy-assistance")
+async def record_energy_assistance(
+    application_id: uuid.UUID, body: ChangeIn[EnergyAssistanceAnswer], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.fact(K.ENERGY_ASSISTANCE, None, body))
+
+
+@router.post("/heating-or-cooling")
+async def record_heating_or_cooling(
+    application_id: uuid.UUID, body: ChangeIn[HeatingOrCoolingAnswer], session: Db
+) -> RecordsOut:
+    return await _record(
+        session, application_id, lambda s: s.fact(K.HEATING_OR_COOLING, None, body)
+    )
+
+
+@router.post("/relationships")
+async def record_relationship(
+    application_id: uuid.UUID, body: AnswerIn[RelationshipAnswer], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.relationship(body))
+
+
+@router.post("/income/{record_id}")
+async def record_income(
+    application_id: uuid.UUID, record_id: uuid.UUID, body: ChangeIn[IncomeAnswer], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.income(record_id, body))
+
+
+@router.post("/expenses/{record_id}")
+async def record_expense(
+    application_id: uuid.UUID, record_id: uuid.UUID, body: ChangeIn[ExpenseAnswer], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.expense(record_id, body))
+
+
+@router.post("/resources/{record_id}")
+async def record_resource(
+    application_id: uuid.UUID, record_id: uuid.UUID, body: AnswerIn[ResourceAnswer], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.resource(record_id, body))
+
+
+# -- proof, and what another source says -------------------------------------------------------
+
+
+@router.post("/records/{record_id}/verify")
+async def verify_record(
+    application_id: uuid.UUID, record_id: uuid.UUID, body: VerifyIn, session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.verify(record_id, body))
+
+
+@router.post("/records/{record_id}/contradict")
+async def contradict_record(
+    application_id: uuid.UUID, record_id: uuid.UUID, body: ContradictIn, session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.contradict(record_id, body))
+
+
+@router.post("/records/{record_id}/rule-out")
+async def rule_out_record(
+    application_id: uuid.UUID, record_id: uuid.UUID, body: VerifyIn, session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.rule_out(record_id, body))
+
+
+@router.post("/records/{record_id}/uscis-check")
+async def send_record_to_uscis(
+    application_id: uuid.UUID, record_id: uuid.UUID, body: UscisCheckIn, session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.uscis_check(record_id, body))
