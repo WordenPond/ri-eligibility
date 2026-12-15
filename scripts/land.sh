@@ -8,12 +8,20 @@
 set -euo pipefail
 
 pr="${1:?usage: scripts/land.sh <pr-number>}"
-pending='IN_PROGRESS|QUEUED|PENDING|EXPECTED'
+pending='IN_PROGRESS|QUEUED|PENDING|EXPECTED|WAITING|REQUESTED'
 
 echo "Waiting for CI on PR #$pr …"
-while gh pr view "$pr" --json statusCheckRollup \
-    --jq '.statusCheckRollup[] | (.status // .state)' | grep -qE "$pending"; do
-  sleep 20
+sleep 30  # let the checks register before the first poll
+while :; do
+  states="$(gh pr view "$pr" --json statusCheckRollup \
+    --jq '.statusCheckRollup[] | (.status // .state)')"
+  # Keep waiting while any check is pending, and also until checks have registered at all —
+  # an empty rollup early on must not read as "all green".
+  if [[ -z "$states" ]] || grep -qE "$pending" <<<"$states"; then
+    sleep 20
+    continue
+  fi
+  break
 done
 
 bad="$(gh pr view "$pr" --json statusCheckRollup --jq \
