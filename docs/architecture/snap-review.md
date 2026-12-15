@@ -12,7 +12,7 @@ approves it.
 | The 36 values and 92 cases there were at #117 | December 12, 2026 |
 | The 15 values added since (#113, #114) | December 13, 2026 |
 | The 118 cases added since (#113) | December 13, 2026 (#141) |
-| The 7 cases added with corrections D5 to D8 (#141), the 15 with D9 (#142), the 23 with D10 and the 3 with D11 (#145), the 10 with D12 (#160), the 5 for a status the household chose not to give (#126), the 1 with #192, the 2 with #186, the 5 for foster care and guardianship payments (#164), the 5 for readings that bring the household more (#152), the 2 for different information that makes no difference (#153) and the 2 more with #204 | Only when they were written |
+| The 7 cases added with corrections D5 to D8 (#141), the 15 with D9 (#142), the 23 with D10 and the 3 with D11 (#145), the 10 with D12 (#160), the 5 for a status the household chose not to give (#126), the 1 with #192, the 2 with #186, the 5 for foster care and guardianship payments (#164), the 5 for readings that bring the household more (#152), the 2 for different information that makes no difference (#153), the 2 more with #204 and the 2 for proof of each answer (#155) | Only when they were written |
 
 **Results**
 - **matches:** the figure, date and expectation were seen in the source.
@@ -547,5 +547,7 @@ all the other batches, so do this one last.
 | Rent another source contradicts is no reason to wait for someone who gets the most there is | new | [7 CFR 273.2(f)(4)(iv)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | No income: 306, the most for one, whatever the rent. Same reading (#153) | [ ] |
 | A status another source contradicts is no reason to wait when the household is over every limit | new | [7 CFR 273.2(f)(4)(iv)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | 9,000 is over the gross and net limits for one or two. Same reading as #153 (#204) | [ ] |
 | But a status that decides how many take part is settled first | new | [7 CFR 273.2(f)(4)(iv)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | No income: the most for two, or for one if Ben can't take part (#204) | [ ] |
+| When her status is proved and only her 44 quarters of work are not, only the quarters wait | new | [7 CFR 273.2(f)(1), (2), (3)(ii)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | Proof is read for each answer on a record, not for the record as a whole (#155) | [ ] |
+| Told so, it is the quarters that are left out, not her status | new | [7 CFR 273.2(f)(1), (2), (3)(ii)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | The same figures as for an unverified status; the decision names the quarters (#155) | [ ] |
 
 Reviewed by: ____________  Date: __________

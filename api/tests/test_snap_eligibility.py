@@ -20,6 +20,7 @@ from hypothesis import event, given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
+from app.db.temporal import EvidenceSource, VerificationStatus
 from app.golden import repository_parameters
 from app.models.household import LivingArrangement
 from app.models.status import ImmigrationStatus
@@ -28,12 +29,14 @@ from app.rules import (
     EvaluationDates,
     Evaluator,
     Outcome,
+    Recorded,
     RelevantDate,
     RuleContext,
     facts_left_out,
 )
 from app.rules.programs.snap.eligibility import (
     FACILITIES,
+    NOT_VERIFIED,
     PLACES,
     STATUSES,
     ReportedLiving,
@@ -4339,3 +4342,51 @@ def test_a_status_another_source_contradicts_is_no_reason_to_wait_if_nothing_cha
     assert _decide(facts).outcome is W
     facts["income"] = [_income("ben", "wages", 9000)]
     assert _decide(facts).outcome is F
+
+
+# -- proof of each answer on a record that holds several (#155) ---------------------------------
+
+PROVED_STATUS = {"verification": "unverified", "proved": [["status", "document"]]}
+EXEMPT = {"work": {"unfit": True} | VERIFIED}  # so that only the status is open
+
+
+def test_a_proved_status_is_not_put_in_doubt_by_quarters_that_wait_for_proof() -> None:
+    """Ben's status is proved, and the 44 quarters of work he reports are not: only those wait,
+    and without them it is the quarters that keep him out, not his status."""
+    resident = RESIDENT | {"qualifying_quarters": 44} | PROVED_STATUS
+    waits, decided = _both_ways(_couple(status=resident, conditions={}, **EXEMPT))
+    assert (waits.outcome, _to_verify(waits)) == (W, [("work_quarters", "ben")])
+    assert decided.outcome is P
+    assert _value(decided, "ineligible_members") == {"ben": [NOT_VERIFIED]}
+    assert [(f.fact, f.person) for f in facts_left_out(decided)] == [("work_quarters", "ben")]
+    # Before #155 the record was one fact: the status waited with the quarters.
+    whole = _couple(
+        status=RESIDENT | {"qualifying_quarters": 44} | UNVERIFIED, conditions={}, **EXEMPT
+    )
+    assert _to_verify(_decide(whole, DECEMBER)) == [("immigration_status", "ben")]
+
+
+def test_quarters_that_are_proved_count_beside_a_status_that_is_not() -> None:
+    proved = {"verification": "unverified", "proved": [["qualifying_quarters", "fdsh_ssa"]]}
+    trace = _decide(
+        _couple(status=RESIDENT | {"qualifying_quarters": 44} | proved, **EXEMPT), DECEMBER
+    )
+    assert (trace.outcome, _to_verify(trace)) == (W, [("immigration_status", "ben")])
+
+
+def test_proof_of_being_unfit_is_enough_beside_hours_that_wait_for_theirs() -> None:
+    work = {"unfit": True, "program_hours": 12} | UNVERIFIED | {"proved": [["unfit", "document"]]}
+    trace = _decide(_couple(**_out(**work)), DECEMBER)
+    assert (trace.outcome, _to_verify(trace)) == (P, [])
+    # Without the proof of being unfit, it is the record that waits.
+    assert _decide(_couple(**_out(**work | {"proved": []})), DECEMBER).outcome is W
+
+
+def test_an_answer_is_verified_only_if_each_answer_it_rests_on_is_proved() -> None:
+    record = Recorded(proved=(("level", EvidenceSource.DOCUMENT),))
+    assert record.of("level").accepted
+    assert record.of("level", "enrollment") is record
+    assert record.of() is record
+    contradicted = Recorded(verification=VerificationStatus.DISCREPANT, proved=record.proved)
+    assert contradicted.of("level").verification is VerificationStatus.VERIFIED
+    assert "proved" not in Recorded().model_dump()  # snapshots made before stay the same
