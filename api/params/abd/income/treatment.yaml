@@ -1,0 +1,45 @@
+description: >-
+  How the SSI method treats each kind of income (20 CFR 416 subpart K; 210-RICR-40-00-3 sections
+  3.3 and 3.4): earned; unearned, which the general exclusion can reduce; based on need, counted
+  without the general exclusion; counted only in the month received; excluded; in-kind support and
+  maintenance, which the rules can't value yet (#199); or depends on whether it is based on need,
+  which the item has to say.
+unit: text
+values:
+  - effective: 1974-01-01
+    value:
+      wages: earned                       # 416.1110(a)
+      tips: earned                        # 416.1110(a)
+      self_employment_net: earned         # 416.1110(b); 210-RICR-40-00-3 section 3.4.6
+      foreign_earned: earned              # 416.1110(a)
+      social_security: unearned           # 416.1121(a)
+      ssi: based_on_need                  # a federally funded benefit based on need, 416.1124(c)(12)
+      unemployment: unearned              # 416.1121(a)
+      workers_compensation: unearned      # 416.1121(a)
+      pension_taxable: unearned           # 416.1121(a)
+      retirement_distribution_taxable: unearned  # 416.1121(a)
+      veterans_benefits: depends_on_need  # a VA pension is based on need, compensation is not
+      child_support_received: unearned    # 416.1121(b); a child's one-third exclusion is #199
+      alimony_pre_2019: unearned          # 416.1121(b)
+      alimony_post_2018: unearned         # 416.1121(b)
+      interest: excluded                  # 416.1124(c)(22)
+      dividends: excluded                 # 416.1124(c)(22)
+      capital_gains: excluded             # the sale of a resource is not income, 416.1103(c)
+      rental_net: unearned                # 416.1121(d), after ordinary and necessary expenses
+      tanf: based_on_need                 # RI Works, 210-RICR-40-00-3 section 3.4.4(A)(15)
+      in_kind: in_kind                    # 416.1121(h), 416.1130-.1148: #199
+      gift: unearned                      # 416.1121(g)
+      lump_sum: month_received            # income in the month received, 416.1123(a)
+      scholarship_for_education: excluded # 416.1124(c)(3)
+      scholarship_for_living: unearned    # 416.1121
+      american_indian_alaska_native_protected: excluded  # 416.1124(b) and the appendix
+      cash_support_from_claimant: unearned               # support payments, 416.1121(b)
+      other_taxable: unearned
+      other_untaxed: depends_on_need
+    citation:
+      source: >-
+        20 CFR 416.1103, 416.1110, 416.1121, 416.1123, 416.1124; 210-RICR-40-00-3 sections 3.3.5,
+        3.4.4
+      url: https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K
+    provenance: llm-draft
+    change_ref: "#38"

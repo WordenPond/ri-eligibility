@@ -1,0 +1,21 @@
+description: >-
+  Monthly income exclusions of the SSI method, applied in this order: income received
+  infrequently or irregularly, up to the amount for a calendar quarter (all of it counts when the
+  quarter's total is more); the general exclusion, from unearned income first and then from earned
+  income, never from income based on need; then a flat amount of earned income
+  (abd.income.earned_share_excluded is the share of the rest). A couple who both apply get each exclusion once, on their combined income.
+unit: usd
+values:
+  - effective: 1974-01-01
+    value:
+      infrequent_earned_per_quarter: 30
+      infrequent_unearned_per_quarter: 60
+      general: 20
+      earned_flat: 65
+    citation:
+      source: >-
+        42 USC 1382a(b)(2), (b)(4); 20 CFR 416.1112(c)(2), (4), (5) and 416.1124(c)(6), (12);
+        210-RICR-40-00-3 sections 3.4.2(A)(1), (2) and 3.4.3(A)(1)
+      url: https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K
+    provenance: llm-draft
+    change_ref: "#38"

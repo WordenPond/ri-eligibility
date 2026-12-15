@@ -1,0 +1,179 @@
+# Countable income under the SSI method (20 CFR 416 subpart K; 210-RICR-40-00-3 sections 3.3, 3.4):
+# the $20 general exclusion (unearned first, never on income based on need), $65 and one half of
+# the rest of earned income, infrequent or irregular income up to $30 (earned) or $60 (unearned) a
+# quarter, and one set of exclusions for a couple who both apply. All people and amounts are
+# invented.
+rule: abd.countable_income
+x-shared:
+  dates: &dates {benefit_month: 2026-03-01, application_date: 2026-03-02}
+  exclusions: &exclusions {kind: regulation, reference: "20 CFR 416.1112(c)(4), (5), (7); 416.1124(c)(12); 210-RICR-40-00-3 sections 3.4.2(A)(2), 3.4.3(A)(1)", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
+  infrequent: &infrequent {kind: regulation, reference: "20 CFR 416.1124(c)(6); 210-RICR-40-00-3 section 3.4.2(A)(1)", url: "https://www.ecfr.gov/current/title-20/section-416.1124"}
+cases:
+  - name: Social Security alone loses only the $20 general exclusion
+    dates: *dates
+    input: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 1000}]}
+    expect: {outcome: pass, values: {countable_unearned: 980, countable_earned: 0, countable_income: 980}}
+    source: *exclusions
+    provenance: llm-draft
+
+  - name: Wages alone get the $20, then $65, then half of the rest
+    dates: *dates
+    input: {people: [ann], income: [{person: ann, kind: wages, monthly_amount: 1000}]}
+    expect: {outcome: pass, values: {countable_unearned: 0, countable_earned: 457.50, countable_income: 457.50}}
+    source: *exclusions
+    provenance: llm-draft
+
+  - name: With both, the $20 comes off unearned income and earned income keeps $65 and half
+    dates: *dates
+    input:
+      people: [ann]
+      income:
+        - {person: ann, kind: social_security, monthly_amount: 500}
+        - {person: ann, kind: wages, monthly_amount: 500}
+    expect: {outcome: pass, values: {countable_unearned: 480, countable_earned: 217.50, countable_income: 697.50}}
+    source: *exclusions
+    provenance: llm-draft
+
+  - name: A couple who both apply get one $20 and one $65 on their combined income
+    dates: *dates
+    input:
+      people: [ann, bob]
+      income:
+        - {person: ann, kind: social_security, monthly_amount: 600}
+        - {person: bob, kind: wages, monthly_amount: 800}
+    expect: {outcome: pass, values: {countable_unearned: 580, countable_earned: 367.50, countable_income: 947.50}}
+    source: {kind: regulation, reference: "210-RICR-40-00-3 sections 3.4.2(A)(2)(b), 3.4.3(A)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    provenance: llm-draft
+
+  - name: The $20 never comes off RI Works, which is based on need
+    dates: *dates
+    input:
+      people: [ann]
+      income:
+        - {person: ann, kind: tanf, monthly_amount: 300}
+        - {person: ann, kind: social_security, monthly_amount: 400}
+    expect: {outcome: pass, values: {countable_unearned: 680, countable_earned: 0, countable_income: 680}}
+    source: {kind: regulation, reference: "20 CFR 416.1124(c)(12); 210-RICR-40-00-3 section 3.4.4(A)(15)", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    provenance: llm-draft
+
+  - name: With only income based on need unearned, the $20 comes off earned income
+    dates: *dates
+    input:
+      people: [ann]
+      income:
+        - {person: ann, kind: tanf, monthly_amount: 300}
+        - {person: ann, kind: wages, monthly_amount: 200}
+    expect: {outcome: pass, values: {countable_unearned: 300, countable_earned: 57.50, countable_income: 357.50}}
+    source: *exclusions
+    provenance: llm-draft
+
+  - name: Earned income too small for its exclusions counts as nothing, and they don't reduce unearned income
+    dates: *dates
+    input:
+      people: [ann]
+      income:
+        - {person: ann, kind: wages, monthly_amount: 50}
+        - {person: ann, kind: social_security, monthly_amount: 500}
+    expect: {outcome: pass, values: {countable_unearned: 480, countable_earned: 0, countable_income: 480}}
+    source: {kind: regulation, reference: "20 CFR 416.1112(a); 210-RICR-40-00-3 section 3.4.3(A)", url: "https://www.ecfr.gov/current/title-20/section-416.1112"}
+    provenance: llm-draft
+
+  - name: Interest on savings is not counted as income
+    dates: *dates
+    input:
+      people: [ann]
+      income:
+        - {person: ann, kind: interest, monthly_amount: 15}
+        - {person: ann, kind: social_security, monthly_amount: 900}
+    expect: {outcome: pass, values: {countable_income: 880}}
+    source: {kind: regulation, reference: "20 CFR 416.1124(c)(22)", url: "https://www.ecfr.gov/current/title-20/section-416.1124"}
+    provenance: llm-draft
+
+  - name: A lump sum received in another month is not counted this month
+    dates: *dates
+    input:
+      people: [ann]
+      income:
+        - {person: ann, kind: lump_sum, monthly_amount: 2000, received_this_month: false}
+        - {person: ann, kind: social_security, monthly_amount: 900}
+    expect: {outcome: pass, values: {countable_income: 880}}
+    source: {kind: regulation, reference: "20 CFR 416.1123(a)", url: "https://www.ecfr.gov/current/title-20/section-416.1123"}
+    provenance: llm-draft
+
+  - name: An irregular gift of $50 in a quarter is left out
+    dates: *dates
+    input:
+      people: [ann]
+      infrequent_unearned_this_quarter: 50
+      income:
+        - {person: ann, kind: gift, monthly_amount: 50, infrequent_or_irregular: true}
+        - {person: ann, kind: social_security, monthly_amount: 900}
+    expect: {outcome: pass, values: {countable_income: 880}}
+    source: *infrequent
+    provenance: llm-draft
+
+  - name: Irregular income of exactly $60 in a quarter is left out
+    dates: *dates
+    input:
+      people: [ann]
+      infrequent_unearned_this_quarter: 60
+      income:
+        - {person: ann, kind: gift, monthly_amount: 60, infrequent_or_irregular: true}
+        - {person: ann, kind: social_security, monthly_amount: 900}
+    expect: {outcome: pass, values: {countable_income: 880}}
+    source: {kind: regulation, reference: "20 CFR 416.1124(c)(6) (the first $60); 42 CFR 435.601(b)", url: "https://www.ecfr.gov/current/title-20/section-416.1124"}
+    provenance: llm-draft
+
+  - name: Irregular income over $60 in the quarter all counts
+    dates: *dates
+    input:
+      people: [ann]
+      infrequent_unearned_this_quarter: 70
+      income:
+        - {person: ann, kind: gift, monthly_amount: 70, infrequent_or_irregular: true}
+        - {person: ann, kind: social_security, monthly_amount: 900}
+    expect: {outcome: pass, values: {countable_income: 950}}
+    source: *infrequent
+    provenance: llm-draft
+
+  - name: Irregular earnings of $30 in a quarter are left out before the other exclusions
+    dates: *dates
+    input:
+      people: [ann]
+      infrequent_earned_this_quarter: 30
+      income:
+        - {person: ann, kind: wages, monthly_amount: 30, infrequent_or_irregular: true}
+        - {person: ann, kind: wages, monthly_amount: 400}
+    expect: {outcome: pass, values: {countable_earned: 157.50}}
+    source: {kind: regulation, reference: "20 CFR 416.1112(c)(2), (4), (5), (7)", url: "https://www.ecfr.gov/current/title-20/section-416.1112"}
+    provenance: llm-draft
+
+  - name: Without the quarter's irregular income the count waits for it
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: gift, monthly_amount: 40, infrequent_or_irregular: true}]
+    expect: {outcome: unknown, values: {facts_needed: [the unearned income received infrequently or irregularly this quarter]}}
+    source: *infrequent
+    provenance: llm-draft
+
+  - name: A veterans benefit has to say whether it is based on need
+    dates: *dates
+    input: {people: [ann], income: [{person: ann, kind: veterans_benefits, monthly_amount: 800}]}
+    expect: {outcome: unknown, values: {facts_needed: ["whether ann's veterans_benefits is based on need"]}}
+    source: {kind: regulation, reference: "20 CFR 416.1124(c)(12)", url: "https://www.ecfr.gov/current/title-20/section-416.1124"}
+    provenance: llm-draft
+
+  - name: A VA pension based on need counts without the $20
+    dates: *dates
+    input: {people: [ann], income: [{person: ann, kind: veterans_benefits, monthly_amount: 800, based_on_need: true}]}
+    expect: {outcome: pass, values: {countable_income: 800}}
+    source: {kind: regulation, reference: "20 CFR 416.1124(c)(12)", url: "https://www.ecfr.gov/current/title-20/section-416.1124"}
+    provenance: llm-draft
+
+  - name: In-kind support and maintenance can't be valued yet
+    dates: *dates
+    input: {people: [ann], income: [{person: ann, kind: in_kind, monthly_amount: 300}]}
+    expect: {outcome: unknown, values: {facts_needed: ["the value of ann's in-kind support and maintenance (#199)"]}}
+    source: {kind: regulation, reference: "20 CFR 416.1130-416.1148; 210-RICR-40-00-3 section 3.4.7", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
+    provenance: llm-draft
