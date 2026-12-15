@@ -1,0 +1,501 @@
+# Medicare Savings Programs for a month (Social Security Act 1905(p), (s); 210-RICR-40-05-1 section
+# 1.7.2; SPA RI-26-0003). The 2026 guideline is $15,960 a year for one person ($1,330 a month)
+# and $21,640 for two. Income is counted by the SSI method: $20 off unearned income, then $65 and
+# half of earnings. All people and amounts are invented.
+rule: msp.coverage_month
+cases:
+- name: Income at 125% of the guideline after the $20 is QMB, from the month after the application
+  dates:
+    benefit_month: 2026-08-01
+    application_date: 2026-07-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 1682.5
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+  expect:
+    outcome: pass
+    values:
+      msp_group: qmb
+      countable_income: 1662.5
+  source:
+    kind: regulation
+    reference: SPA RI-26-0003 (QMB disregard 100%-125%, 'at or below'); 210-RICR-40-05-1 section 1.7.2(A)(1)(b);
+      2026 guideline $15,960
+    url: https://www.medicaid.gov/medicaid/spa/downloads/RI-26-0003.pdf
+  provenance: llm-draft
+- name: A cent over 125% is QI, not QMB
+  dates:
+    benefit_month: 2026-08-01
+    application_date: 2026-07-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 1682.51
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+  expect:
+    outcome: pass
+    values:
+      msp_group: qi
+  source:
+    kind: regulation
+    reference: 'SPA RI-26-0003 (QI: at or above 120%, below 168% with the disregard)'
+    url: https://www.medicaid.gov/medicaid/spa/downloads/RI-26-0003.pdf
+  provenance: llm-draft
+- name: Income just below 168% is QI
+  dates:
+    benefit_month: 2026-08-01
+    application_date: 2026-07-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 2254.39
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+  expect:
+    outcome: pass
+    values:
+      msp_group: qi
+  source:
+    kind: regulation
+    reference: SPA RI-26-0003 (QI disregard 135%-168%, 'below')
+    url: https://www.medicaid.gov/medicaid/spa/downloads/RI-26-0003.pdf
+  provenance: llm-draft
+- name: Income at 168% is over every limit
+  dates:
+    benefit_month: 2026-08-01
+    application_date: 2026-07-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 2254.4
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+  expect:
+    outcome: fail
+    reason_codes:
+    - MSP-INCOME-OVER
+  source:
+    kind: regulation
+    reference: SPA RI-26-0003; 210-RICR-40-05-1 section 1.7.2(A)(3)
+    url: https://www.medicaid.gov/medicaid/spa/downloads/RI-26-0003.pdf
+  provenance: llm-draft
+- name: QMB never covers the month of application, but SLMB does for income from 100% to 120%
+  dates:
+    benefit_month: 2026-07-01
+    application_date: 2026-07-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 1416.5
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+  expect:
+    outcome: pass
+    values:
+      msp_group: slmb
+  source:
+    kind: regulation
+    reference: 210-RICR-40-05-1 section 1.7.2(A)(1)(b), (e), (A)(2); 42 CFR 435.915(a)
+    url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
+  provenance: llm-draft
+- name: 'Below 100%, nothing covers the month of application: QMB starts the month after'
+  dates:
+    benefit_month: 2026-07-01
+    application_date: 2026-07-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 1217
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+  expect:
+    outcome: fail
+    reason_codes:
+    - MSP-NOT-THIS-MONTH
+  source:
+    kind: regulation
+    reference: 210-RICR-40-05-1 section 1.7.2(A)(1)(b), (e), (A)(2); Social Security Act 1902(e)(8)
+    url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
+  provenance: llm-draft
+- name: QI reaches back three months before the application
+  dates:
+    benefit_month: 2026-04-01
+    application_date: 2026-07-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 1800
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+  expect:
+    outcome: pass
+    values:
+      msp_group: qi
+  source:
+    kind: regulation
+    reference: 210-RICR-40-05-1 section 1.7.2(A)(3)(d); 42 CFR 435.915(a)
+    url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
+  provenance: llm-draft
+- name: Not four
+  dates:
+    benefit_month: 2026-04-01
+    application_date: 2026-08-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 1800
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+  expect:
+    outcome: fail
+    reason_codes:
+    - MSP-NOT-THIS-MONTH
+  source:
+    kind: regulation
+    reference: 42 CFR 435.915(a)
+    url: https://www.ecfr.gov/current/title-42/section-435.915
+  provenance: llm-draft
+- name: QI never reaches into the year before the application
+  dates:
+    benefit_month: 2026-12-01
+    application_date: 2027-01-15
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 1800
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+  expect:
+    outcome: fail
+    reason_codes:
+    - MSP-NOT-THIS-MONTH
+  source:
+    kind: regulation
+    reference: 210-RICR-40-05-1 section 1.7.2(A)(3)(b), (d)
+    url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
+  provenance: llm-draft
+- name: From 2027, SLMB reaches back two months, not three
+  dates:
+    benefit_month: 2026-12-01
+    application_date: 2027-03-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 1416.5
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+  expect:
+    outcome: fail
+    reason_codes:
+    - MSP-NOT-THIS-MONTH
+  source:
+    kind: regulation
+    reference: P.L. 119-21 section 71112 (Social Security Act 1902(a)(34)(B))
+    url: https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm
+  provenance: llm-draft
+- name: A couple who both apply are compared with the guideline for two
+  dates:
+    benefit_month: 2026-08-01
+    application_date: 2026-07-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        - bob
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 1200
+        - person: bob
+          kind: social_security
+          monthly_amount: 1000
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+  expect:
+    outcome: pass
+    values:
+      msp_group: qmb
+      countable_income: 2180
+  source:
+    kind: regulation
+    reference: '210-RICR-40-05-1 section 1.7.1(A)(1); 2026 guideline for two $21,640 (125%: $2,254.17
+      a month)'
+    url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
+  provenance: llm-draft
+- name: Without Part A there is no QMB, SLMB or QI
+  dates:
+    benefit_month: 2026-08-01
+    application_date: 2026-07-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 900
+      part_a: false
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+      may_buy_part_a_after_work: false
+  expect:
+    outcome: fail
+    reason_codes:
+    - MSP-NO-MEDICARE
+  source:
+    kind: regulation
+    reference: Social Security Act 1905(p)(1)(A); 210-RICR-40-05-1 section 1.7.2(A)(1)
+    url: https://www.ssa.gov/OP_Home/ssact/title19/1905.htm
+  provenance: llm-draft
+- name: Part B for immunosuppressive drugs alone is enough for QMB
+  dates:
+    benefit_month: 2026-08-01
+    application_date: 2026-07-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 900
+      part_a: false
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+      part_b_immunosuppressive: true
+      may_buy_part_a_after_work: false
+  expect:
+    outcome: pass
+    values:
+      msp_group: qmb
+  source:
+    kind: regulation
+    reference: 210-RICR-40-05-1 section 1.7.2(A)(1)
+    url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
+  provenance: llm-draft
+- name: A worker who lost premium-free Part A, with income under 200% and resources under $4,000, is QDWI
+  dates:
+    benefit_month: 2026-08-01
+    application_date: 2026-07-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: wages
+          monthly_amount: 4873
+      part_a: false
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+      resources:
+      - owners:
+        - ann
+        kind: savings
+        value: 3000
+      may_buy_part_a_after_work: true
+  expect:
+    outcome: pass
+    values:
+      msp_group: qdwi
+      countable_income: 2394
+  source:
+    kind: regulation
+    reference: 210-RICR-40-05-1 section 1.7.2(A)(4); Social Security Act 1905(s)
+    url: https://www.ssa.gov/OP_Home/ssact/title19/1905.htm
+  provenance: llm-draft
+- name: Resources over the Extra Help standard rule out QMB, SLMB and QI
+  dates:
+    benefit_month: 2026-08-01
+    application_date: 2026-07-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 900
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+      resources:
+      - owners:
+        - ann
+        kind: savings
+        value: 9950.01
+  expect:
+    outcome: fail
+    reason_codes:
+    - ABD-RES-OVER
+  source:
+    kind: regulation
+    reference: 'SPA RI-26-0003 section D; CMS CIB 12/9/2025 (2026: $9,950)'
+    url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib12092025.pdf
+  provenance: llm-draft
+- name: Resources at the standard pass
+  dates:
+    benefit_month: 2026-08-01
+    application_date: 2026-07-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 900
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+      resources:
+      - owners:
+        - ann
+        kind: savings
+        value: 9950
+  expect:
+    outcome: pass
+    values:
+      msp_group: qmb
+  source:
+    kind: regulation
+    reference: SPA RI-26-0003 section D ('at or below')
+    url: https://www.medicaid.gov/medicaid/spa/downloads/RI-26-0003.pdf
+  provenance: llm-draft
+- name: Someone eligible for full Medicaid can't be QI
+  dates:
+    benefit_month: 2026-08-01
+    application_date: 2026-07-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 1800
+      part_a: true
+      otherwise_eligible_for_medicaid: true
+      spouse_not_applying_at_home: false
+  expect:
+    outcome: fail
+    reason_codes:
+    - MSP-INCOME-OVER
+    - MSP-OTHER-MEDICAID
+  source:
+    kind: regulation
+    reference: SPA RI-26-0003, Qualifying Individuals A.2; Social Security Act 1902(a)(10)(E)(iv)
+    url: https://www.medicaid.gov/medicaid/spa/downloads/RI-26-0003.pdf
+  provenance: llm-draft
+- name: A spouse at home who isn't applying leaves QI undecided until deeming is counted
+  dates:
+    benefit_month: 2026-08-01
+    application_date: 2026-07-10
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people:
+        - ann
+        income:
+        - person: ann
+          kind: social_security
+          monthly_amount: 1800
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: true
+  expect:
+    outcome: unknown
+  source:
+    kind: regulation
+    reference: 210-RICR-40-05-1 section 1.7.2(A)(3)(c)
+    url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
+  provenance: llm-draft

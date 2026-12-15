@@ -1,0 +1,26 @@
+description: >-
+  How many months before the month of application a Medicare Savings Program can cover, keyed to
+  the application date. QMB has none: it begins the month after the application is filed and
+  every requirement is met. QI's coverage also stays within the calendar year of the application.
+  For applications from January 1, 2027, P.L. 119-21 section 71112 limits retroactive coverage to
+  two months for these groups.
+unit: months
+values:
+  - effective: 2026-02-01
+    value: {qmb: 0, slmb: 3, qi: 3, qdwi: 3}
+    citation:
+      source: >-
+        Social Security Act 1902(a)(34), 1902(e)(8), 1905(a); 42 CFR 435.915(a); 210-RICR-40-05-1
+        section 1.7.2(A)(1)(b), (e), (A)(3)(b), (d); 210-RICR-40-05-3
+      url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
+    provenance: llm-draft
+    change_ref: "#40"
+  - effective: 2027-01-01
+    value: {qmb: 0, slmb: 2, qi: 2, qdwi: 2}
+    citation:
+      source: >-
+        P.L. 119-21 section 71112 (Social Security Act 1902(a)(34)(B), for applications on or after
+        the first day of the first quarter beginning after 12/31/2026)
+      url: https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm
+    provenance: llm-draft
+    change_ref: "#40"
