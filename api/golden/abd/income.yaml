@@ -100,6 +100,17 @@ cases:
     source: {kind: regulation, reference: "20 CFR 416.1123(a)", url: "https://www.ecfr.gov/current/title-20/section-416.1123"}
     provenance: llm-draft
 
+  - name: A lump sum counts as unearned income in the month it is received
+    dates: *dates
+    input:
+      people: [ann]
+      income:
+        - {person: ann, kind: lump_sum, monthly_amount: 2000}
+        - {person: ann, kind: social_security, monthly_amount: 900}
+    expect: {outcome: pass, values: {countable_unearned: 2880, countable_income: 2880}}
+    source: {kind: regulation, reference: "20 CFR 416.1121(e), (f), 416.1123(a)", url: "https://www.ecfr.gov/current/title-20/section-416.1123"}
+    provenance: llm-draft
+
   - name: An irregular gift of $50 in a quarter is left out
     dates: *dates
     input:
