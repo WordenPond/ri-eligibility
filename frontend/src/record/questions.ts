@@ -60,6 +60,8 @@ const isHourly = ({ frequency }: Answers) => frequency === 'hourly';
 
 export const QUESTIONS: Record<RequestName, Question[]> = {
   identity: [{ kind: 'onlyYes', name: 'confirmed', facts: ['identity'] }],
+  // The household may choose not to give it (7 CFR 273.4(b)(2)). A status given later ends it.
+  'status-declined': [{ kind: 'onlyYes', name: 'declined', facts: ['immigration_status'] }],
   'birth-date': [{ kind: 'date', name: 'birth_date', facts: ['birth_date'] }],
   home: [
     choice('living_arrangement', ['private_residence', 'homeless'], 'record.homes', [

@@ -63,6 +63,7 @@ class RecordKind(StrEnum):
     SSN = "ssn"
     IMMIGRATION_STATUS = "immigration-status"
     IMMIGRATION_HISTORY = "immigration-history"
+    STATUS_DECLINED = "status-declined"  # the household chose not to give the status (#126)
     DISABILITY_BENEFITS = "disability-benefits"
     DISQUALIFICATIONS = "disqualifications"
     STUDENT_STATUS = "student-status"
@@ -291,6 +292,13 @@ class Identity(_Model):
 
 class RiWorks(_Model):
     covered: StrictBool
+
+
+class StatusDeclined(_Model):
+    """The household chose not to give the person's citizenship or immigration status, which it
+    does not have to (7 CFR 273.4(b)(2)). A status given after all ends it."""
+
+    declined: Literal[True]
 
 
 # -- answers about the household and what it receives, pays and owns ---------------------------

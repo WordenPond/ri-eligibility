@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.params import Citation
 from app.rules import (
+    ACCEPTED,
     Criterion,
     InputUse,
     Outcome,
@@ -78,7 +79,8 @@ class SnapImmigrationFacts(BaseModel):
 
     person: Ref
     status: SnapStatus | None
-    # The household chose not to say what it is (7 CFR 273.4(b)(2)): only when there is none.
+    # The household chose not to give or document it (7 CFR 273.4(b)(2)). Only a verified
+    # status outweighs that.
     declined: bool = False
     birth_date: date | None = None
     # For a permanent resident: statuses held before adjusting, and groups belonged to.
@@ -130,12 +132,13 @@ def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Cr
     permanent resident eligible, such as a military connection, has to be verified too. Any
     status that another source contradicts is settled before it decides anything.
 
-    A household does not have to give a member's status. That member then cannot take part,
-    nobody asks again or verifies anything about it, and the others can still get SNAP. Their
-    income counts as that of any noncitizen who cannot take part. A status on record decides
-    instead: the household has given one after all.
+    A household does not have to give or document a member's status. That member then cannot
+    take part, nobody asks again or verifies anything about it, and the others can still get
+    SNAP. Their income counts as that of any noncitizen who cannot take part. Only a status that
+    is verified already decides instead. A status the household gives after all ends the choice.
     """
-    if facts.declined and facts.status is None:  # 273.4(b)(2); RICR 1.4.2(D)(5)
+    shown = facts.status is not None and facts.verification in ACCEPTED
+    if facts.declined and not shown:  # 273.4(b)(2); RICR 1.4.2(D)(5)
         ctx.input("person", facts.person, facts.source)
         given = ctx.answer("status_declined", True, facts.source, facts.evidence, helps=False)
         return ctx.all_of(

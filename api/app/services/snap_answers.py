@@ -385,6 +385,11 @@ class SnapAnswerService:
         if kind is K.SSN and record is not None and record.answers["on_file"]:
             where = _answer("status")
             raise AnswerError("answers_conflict", where, "A Social Security number is on record")
+        status = self._of(K.IMMIGRATION_STATUS, about, day) if kind is K.STATUS_DECLINED else None
+        if status is not None and status.accepted:
+            where = _answer("declined")
+            message = "A verified status is on record, so there is nothing left to decline"
+            raise AnswerError("answers_conflict", where, message)
         sent = body.answers.model_dump(mode="json", exclude_unset=True)
         before = current_attributes(cast(PersonFact, record.row)) if record else {}
         now = {k: v for k, v in (record.answers if record else {}).items() if k != "on_file"}
@@ -710,6 +715,8 @@ class SnapAnswerService:
                 columns |= {"sponsor_person_id": None, "save_case_number": None}
             repository, identity = self.evidence.status.immigration, {"person_id": person}
             row = self._store(repository, row, day, provenance, columns, identity)
+            if declined := self._of(K.STATUS_DECLINED, person, day):  # given after all
+                self.facts.end(declined.row.lineage_id, day, provenance)
         assert row is not None  # noqa: S101
         return self._touched(row, day=day)
 

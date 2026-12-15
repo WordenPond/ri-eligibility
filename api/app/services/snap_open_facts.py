@@ -42,7 +42,9 @@ REQUESTS: dict[str, tuple[RecordKind, ...]] = {
     "identity": (K.IDENTITY,),
     "disqualifications": (K.DISQUALIFICATIONS,),
     "ssn": (K.SSN,),
-    **dict.fromkeys(("immigration_status", "work_quarters"), (K.IMMIGRATION_STATUS,)),
+    # The household may choose not to give a status (7 CFR 273.4(b)(2)).
+    "immigration_status": (K.IMMIGRATION_STATUS, K.STATUS_DECLINED),
+    "work_quarters": (K.IMMIGRATION_STATUS,),
     "qualified_since": (K.IMMIGRATION_STATUS, K.IMMIGRATION_HISTORY),
     **dict.fromkeys(
         ("earlier_statuses", "military_connection"), (K.IMMIGRATION_HISTORY, K.IMMIGRATION_STATUS)
@@ -108,6 +110,8 @@ def actions(
     kind: RecordKind, verification: VerificationStatus, about: Mapping[str, Any]
 ) -> list[RecordAction]:
     """What can be done with a record as it is. ``about``: what it says, by name."""
+    if kind is K.STATUS_DECLINED:  # nothing to prove or correct; it may be a mistake
+        return [RecordAction.RULE_OUT]
     found = [] if kind in NO_REQUEST else [RecordAction.ANSWER]
     if about.get("determined_by") == DisabilitySource.SELF_REPORTED:
         return found  # what the person says shows no disability either way
@@ -150,6 +154,7 @@ def records_in(snapshot: Mapping[str, Any]) -> dict[str, tuple[RecordKind, Mappi
             if said := p.get("ssn_record"):
                 yield K.SSN, said | {"status": p["ssn"]}
             yield K.IMMIGRATION_STATUS, p.get("status")
+            yield K.STATUS_DECLINED, p.get("status_declined")
             yield K.IMMIGRATION_HISTORY, p.get("conditions")
             yield K.DISQUALIFICATIONS, p.get("disqualification_record")
             yield K.STUDENT_STATUS, p.get("enrollment")

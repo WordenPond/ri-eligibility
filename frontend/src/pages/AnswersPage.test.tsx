@@ -1113,6 +1113,21 @@ describe('what can go against the household', () => {
     await waitFor(() => expect(posts()[0]?.url).toBe(`${API}/records/${stay.record_id}/rule-out`));
   });
 
+  it('shows a status the household chose not to give, which can only be taken off', async () => {
+    const declined = record('status-declined', { declined: true }, { actions: ['rule-out'] });
+    const { posts } = show(APPLICATION_PATH, { latest: null, records: [[declined]] });
+    await loaded();
+    expect(main()).toHaveTextContent('Status not given');
+    for (const name of [/^There is proof/, /^Another source says otherwise/, /^Add or correct/])
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    await click(/^It is not so after all/);
+    await select('What shows that it is not so?', 'someone who knows the household');
+    await click('Take it off the record');
+    await waitFor(() =>
+      expect(posts()[0]?.url).toBe(`${API}/records/${declined.record_id}/rule-out`),
+    );
+  });
+
   it('records that USCIS is checking a status, which delays nobody', async () => {
     const status = { status: 'refugee', granted_on: null };
     const now = record('immigration-status', status, { actions: ['uscis-check'] });

@@ -610,6 +610,7 @@
       "ssn": "Número de Seguro Social",
       "immigration-status": "Ciudadanía o estatus migratorio",
       "immigration-history": "Historial migratorio",
+      "status-declined": "Estatus no dado",
       "disability-benefits": "Beneficios por discapacidad",
       "disqualifications": "Revisión de los registros de descalificación de SNAP",
       "student-status": "Estudios o capacitación",
@@ -635,6 +636,7 @@
       "home": "Si la persona se queda en un centro, vuelva y use “Cómo vive con los demás”, sin la dirección.",
       "immigration-status": "Registre solo lo que la persona decida decirle.",
       "immigration-history": "Estas respuestas pueden ayudar a un residente permanente a recibir SNAP. Las cinco se registran juntas. Si algunas no se saben, todavía puede registrar las demás en el estatus migratorio.",
+      "status-declined": "Registre esto solo cuando el hogar lo diga. Nunca le pida que explique por qué.",
       "work-status": "La mayoría de estas respuestas puede eximir a alguien de las reglas de trabajo o del límite de tiempo, así que dedíqueles tiempo.",
       "disqualifications": "Ingrese lo que muestran los registros sobre esta persona. Lo nuevo se registra como una pista, no como un hecho.",
       "income": "Llene solo lo que sea diferente de lo registrado. Si resultó que no existe, ingrese 0 como cantidad.",
@@ -679,6 +681,9 @@
         "groups": "¿Pertenece a uno de estos grupos?",
         "military_connection": "¿Sirvió esta persona, su cónyuge o uno de sus padres en las fuerzas armadas de EE. UU.?",
         "lawfully_residing_on_august_22_1996": "¿Vivía legalmente en EE. UU. el 22 de agosto de 1996?"
+      },
+      "status-declined": {
+        "declined": "¿Decidió el hogar no dar la ciudadanía o el estatus migratorio de esta persona?"
       },
       "disability-benefits": {
         "benefit": "¿Qué beneficio por discapacidad recibe esta persona?"
@@ -811,6 +816,9 @@
       },
       "identity": {
         "confirmed": "Sirve cualquier documento que lo muestre de manera razonable, como una licencia, una identificación de la escuela o del trabajo, un talón de pago o un acta de nacimiento. Si no hay ninguno, puede confirmarlo alguien que conozca a la persona."
+      },
+      "status-declined": {
+        "declined": "Nadie tiene que darlo ni mostrar pruebas. Esta persona entonces no puede recibir SNAP, nadie vuelve a preguntar y todos los demás pueden recibirlo igual. Si más tarde dan un estatus, regístrelo en «Ciudadanía o estatus migratorio»: eso pone fin a esto."
       }
     },
     "errors": {
