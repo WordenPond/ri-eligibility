@@ -14,7 +14,7 @@ Thanks for helping build an open, auditable eligibility system.
 1. Open or pick a GitHub issue.
 2. Create a branch: `<initials>_<short-description>_<issue#>`.
 3. Make your change with tests. Enable the repo's git hooks once: `git config core.hooksPath .githooks`.
-4. Open a pull request using the template. CI must pass.
+4. Open a pull request using the template. CI must pass. Under **Testing**, paste the result lines your checks printed, say what didn't run, and for a fix show the new test failing without it: a reviewer can only trust what they can see.
 5. **At least one approving review** is required to merge into `main`. Direct pushes to `main` are blocked.
 6. Squash-merge, then delete the branch.
 
