@@ -12,7 +12,6 @@
     "excluded_full",
     "excluded_prorate",
     "fleeing_felon",
-    "full_time",
     "good_cause",
     "ineligible",
     "institution",
@@ -35,7 +34,6 @@
     "student",
     "tanf_service",
     "undocumented",
-    "us_citizen",
     "veterans_affairs",
     "work_requirement"
   ],

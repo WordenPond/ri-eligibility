@@ -1558,9 +1558,7 @@
       "separate_household_as_an_elderly_person_unable_to_prepare_meals": "forma su propio hogar, por ser una persona mayor que no puede preparar sus comidas",
       "boarder": "Huésped con comida",
       "postponed": "Se puede dar después",
-      "us_citizen": "Ciudadanía de EE. UU.",
-      "lawful_permanent_resident": "Residencia permanente legal (tarjeta verde)",
-      "full_time": "Tiempo completo"
+      "lawful_permanent_resident": "Residencia permanente legal (tarjeta verde)"
     },
     "arrangements": {
       "none": "Miembro del hogar",

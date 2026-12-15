@@ -1558,9 +1558,7 @@
       "separate_household_as_an_elderly_person_unable_to_prepare_meals": "a household of their own, as an older person who cannot prepare meals",
       "boarder": "Boarder",
       "postponed": "Can be given later",
-      "us_citizen": "U.S. citizen",
-      "lawful_permanent_resident": "Lawful permanent resident (green card)",
-      "full_time": "Full time"
+      "lawful_permanent_resident": "Lawful permanent resident (green card)"
     },
     "arrangements": {
       "none": "A member of the household",
