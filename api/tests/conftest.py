@@ -136,9 +136,7 @@ def pytest_configure(config: pytest.Config) -> None:
             conn.execute(text("SELECT pg_advisory_lock(:k)"), {"k": _CLONE_LOCK})
             try:
                 conn.execute(text(f"DROP DATABASE IF EXISTS {_quoted(name)} WITH (FORCE)"))
-                conn.execute(
-                    text(f"CREATE DATABASE {_quoted(name)} TEMPLATE {_quoted(template)}")
-                )
+                conn.execute(text(f"CREATE DATABASE {_quoted(name)} TEMPLATE {_quoted(template)}"))
             finally:
                 conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _CLONE_LOCK})
     finally:
