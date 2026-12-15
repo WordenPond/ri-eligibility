@@ -85,6 +85,7 @@ from app.rules.programs.snap.reported import (
     INCOME_KINDS,
     RICR_URL,
     SOURCE,
+    DisabilityBenefit,
     EnergyAssistance,
     HeatingOrCooling,
     ReportedBenefit,
@@ -1668,6 +1669,12 @@ MOST_WAYS, MOST_WAYS_BESIDE_PEOPLE = 64, 3
 type _Change = Callable[[SnapEligibilityFacts], SnapEligibilityFacts]
 
 
+def _in_doubt(name: str, value: object, record: Recorded) -> InputUse:
+    """A fact another source contradicts, as the explanation shows it. Not recorded as an input
+    of the rule, because only some of them make no difference."""
+    return InputUse(name, value, str(record.source), record.verification, True, record.fact_id)
+
+
 def _amounts_in_doubt(
     ctx: RuleContext, facts: SnapEligibilityFacts
 ) -> list[tuple[InputUse, list[_Change]]]:
@@ -1699,11 +1706,11 @@ def _amounts_in_doubt(
                 for t, whom in kinds
                 for amount in (ZERO, BEYOND_ANY_LIMIT)
             ]
-            found.append((read(ctx, f"income[{n}]", income.amount, income), ways))
+            found.append((_in_doubt(f"income[{n}]", income.amount, income), ways))
     for n, bill in enumerate(facts.expenses):
         if bill.contradicted:
             ways = [change("expenses", n, amount=a) for a in (bill.amount, ZERO, BEYOND_ANY_LIMIT)]
-            found.append((read(ctx, f"expense[{n}]", bill.amount, bill), ways))
+            found.append((_in_doubt(f"expense[{n}]", bill.amount, bill), ways))
     for n, owned in enumerate(facts.resources):
         if owned.contradicted or any(o.contradicted for o in owned.owners):
             owners = [o.model_copy(update=settled) for o in owned.owners]
@@ -1711,7 +1718,7 @@ def _amounts_in_doubt(
                 change("resources", n, owners=owners, value=v)
                 for v in (owned.value, ZERO, BEYOND_ANY_LIMIT)
             ]
-            found.append((read(ctx, f"resource[{n}]", owned.value, owned), ways))
+            found.append((_in_doubt(f"resource[{n}]", owned.value, owned), ways))
     for name, (holder, answer) in {
         "energy_assistance_received": ("energy_assistance", "received"),
         "heating_or_cooling_billed": ("heating_or_cooling", "billed"),
@@ -1726,7 +1733,171 @@ def _amounts_in_doubt(
                 new = r.model_copy(update=settled | {a: value})
                 return lambda f: f.model_copy(update={h: new})
 
-            found.append((read(ctx, name, said, record), [answered(said), answered(not said)]))
+            found.append((_in_doubt(name, said, record), [answered(said), answered(not said)]))
+    return found + _people_in_doubt(ctx, facts)
+
+
+# A permanent resident's conditions only decide whether they can take part, so a citizen and
+# someone who can't take part stand for every way they could turn out.
+CAN_TAKE_PART = ReportedStatus(status=ImmigrationStatus.US_CITIZEN)
+CANNOT_TAKE_PART = ReportedStatus(status=ImmigrationStatus.UNDOCUMENTED)
+# Every load at each level, with no student exemption or with one, and not enrolled.
+ENROLLMENTS: list[dict[str, Any]] = [
+    {"enrollment": "not_enrolled"},
+    *(
+        {"level": level, "enrollment": load} | exempt
+        for level in ("secondary", "post_secondary")
+        for load in ("less_than_half_time", "half_time", "full_time")
+        for exempt in ({}, {"work_study": True})
+    ),
+]
+NO_EXEMPTION = {
+    name: False
+    for name in (
+        "unfit",
+        "complying_with_ri_works",
+        "cares_for_incapacitated",
+        "unemployment_claim",
+        "other_exemption",
+        "workfare",
+        "indian",
+        "waived_area",
+        "worked_80_hours_in_30_days",
+        "lost_regaining_work",
+    )
+}
+CIRCUMSTANCES = ("tanf_funded_service", "farmworker", "destitute", "average_expenses")
+
+
+def _people_in_doubt(
+    ctx: RuleContext, facts: SnapEligibilityFacts
+) -> list[tuple[InputUse, list[_Change]]]:
+    """What another source contradicts about someone's status, number, disqualification, school,
+    work, pregnancy, RI Works or disability, and the answers about the household, each with the
+    ways it could turn out: first as reported, then each that can lead somewhere else (#204). A
+    status or the answers about school or work stand for what they decide, such as whether
+    someone can take part or is exempt as a student.
+
+    Not the hours of a job: they are added to other hours and their pay is set against a floor,
+    so where they make a difference depends on the rest. The household waits for those."""
+    settled = {"verification": VerificationStatus.VERIFIED}
+    found: list[tuple[InputUse, list[_Change]]] = []
+    month = ctx.date(RelevantDate.BENEFIT_MONTH)
+    used_up = [add_months(month, -n) for n in (1, 2, 3)]  # the three months of the time limit
+
+    def about(id: Ref, **said: object) -> _Change:
+        def apply(f: SnapEligibilityFacts) -> SnapEligibilityFacts:
+            people = [p.model_copy(update=said) if p.id == id else p for p in f.people]
+            return f.model_copy(update={"people": people})
+
+        return apply
+
+    def doubt(name: str, value: object, record: Recorded, ways: list[_Change]) -> None:
+        found.append((_in_doubt(name, value, record), ways))
+
+    for p in facts.people:
+        id = p.id
+        if (p.status and p.status.contradicted) or (p.conditions and p.conditions.contradicted):
+            reported = {
+                "status": p.status and p.status.model_copy(update=settled),
+                "conditions": p.conditions and p.conditions.model_copy(update=settled),
+            }
+            ways = [about(id, **reported)] + [
+                about(id, status=s.model_copy(update=settled), conditions=None)
+                for s in (CAN_TAKE_PART, CANNOT_TAKE_PART)
+            ]
+            behind: Recorded | None = (
+                p.status if p.status and p.status.contradicted else p.conditions
+            )
+            assert behind is not None  # noqa: S101
+            doubt(f"immigration_status[{id}]", p.status and p.status.status, behind, ways)
+        if p.ssn_record and p.ssn_record.contradicted:
+            record = p.ssn_record.model_copy(update=settled)
+            ways = [about(id, ssn_record=record)]
+            ways += [about(id, ssn=answer, ssn_record=record) for answer in SsnAnswer]
+            doubt(f"ssn[{id}]", p.ssn, p.ssn_record, ways)
+        if p.disqualification_record and p.disqualification_record.contradicted:
+            record = p.disqualification_record.model_copy(update=settled)
+            kinds: list[list[Disqualification]] = [[], *([kind] for kind in Disqualification)]
+            # Shown without it: a match that is not verified is never named (273.2(f)(11)).
+            ways = [about(id, disqualifications=k, disqualification_record=record) for k in kinds]
+            doubt(f"disqualifications[{id}]", p.disqualifications, p.disqualification_record, ways)
+        if p.enrollment and p.enrollment.contradicted:
+            ways = [about(id, enrollment=p.enrollment.model_copy(update=settled))]
+            ways += [
+                about(id, enrollment=ReportedEnrollment.model_validate(e | settled))
+                for e in ENROLLMENTS
+            ]
+            doubt(f"enrolled_half_time[{id}]", p.enrollment.enrollment, p.enrollment, ways)
+        if p.work and p.work.contradicted:
+            given: dict[str, Any] = NO_EXEMPTION | settled
+            given |= {"weekly_hours": ZERO, "unpaid_hours": ZERO, "program_hours": ZERO}
+            ways = [about(id, work=p.work.model_copy(update=settled))] + [
+                about(id, work=ReportedWork.model_validate(given | said))
+                for said in (
+                    {"unfit": True, "countable_months": []},  # exempt from everything
+                    {"cares_for_incapacitated": True, "countable_months": []},  # not as a student
+                    {"countable_months": used_up},  # out over the time limit
+                )
+            ]
+            doubt(f"weekly_work_hours[{id}]", p.work.weekly_hours, p.work, ways)
+        if p.pregnancy_record and p.pregnancy_record.contradicted:
+            record = p.pregnancy_record.model_copy(update=settled)
+            ways = [about(id, pregnancy_record=record)]
+            ways += [about(id, pregnant=said, pregnancy_record=record) for said in (True, False)]
+            doubt(f"pregnant[{id}]", p.pregnant, p.pregnancy_record, ways)
+        if p.ri_works and p.ri_works.contradicted:
+            ways = [
+                about(id, ri_works=p.ri_works.model_copy(update=settled | {"covered": said}))
+                for said in (p.ri_works.covered, not p.ri_works.covered)
+            ]
+            doubt(f"receives_tanf[{id}]", p.ri_works.covered, p.ri_works, ways)
+        for n, benefit in enumerate(p.benefits):
+            if benefit.contradicted:
+
+                def with_benefit(
+                    kind: DisabilityBenefit, p: ReportedPerson = p, n: int = n
+                ) -> _Change:
+                    benefits = list(p.benefits)
+                    benefits[n] = benefits[n].model_copy(update=settled | {"benefit": kind})
+                    return about(p.id, benefits=benefits)
+
+                ways = [with_benefit(benefit.benefit)] + [
+                    with_benefit(k) for k in DisabilityBenefit
+                ]
+                doubt(f"disability_benefit[{id}:{n}]", benefit.benefit, benefit, ways)
+        for n, finding in enumerate(p.findings):
+            if finding.contradicted:
+
+                def found_by(
+                    source: DisabilitySource | None, p: ReportedPerson = p, n: int = n
+                ) -> _Change:
+                    findings = list(p.findings)
+                    if source is None:
+                        del findings[n]
+                    else:
+                        # A higher VA rating can only make someone disabled, not less so.
+                        update = settled | {"determined_by": source, "va_rating_percent": 100}
+                        findings[n] = findings[n].model_copy(update=update)
+                    return about(p.id, findings=findings)
+
+                findings_settled = list(p.findings)
+                findings_settled[n] = finding.model_copy(update=settled)
+                ways = [about(id, findings=findings_settled), found_by(None)]
+                ways += [found_by(source) for source in DisabilitySource]
+                doubt(f"disability_finding[{id}:{n}]", finding.determined_by, finding, ways)
+    household = facts.circumstances
+    if household.contradicted:
+        told: list[dict[str, Any]] = [
+            dict(zip(CIRCUMSTANCES, said, strict=True)) for said in product((True, False), repeat=4)
+        ]
+
+        def answered_all(said: dict[str, Any]) -> _Change:
+            new = household.model_copy(update=settled | said)
+            return lambda f: f.model_copy(update={"circumstances": new})
+
+        ways = [answered_all(said) for said in [{}, *told]]
+        doubt("tanf_funded_service", household.tanf_funded_service, household, ways)
     return found
 
 
@@ -1735,21 +1906,38 @@ def _whatever_turns_out(
 ) -> _Decision | None:
     """The decision about a household, if it only waits because another source has different
     information, and it is the same however that turns out. The information can be about who
-    lives in the home, how old they are or how they are related (one such fact), or about
-    incomes, bills, resources and energy assistance (a few at once). Otherwise None."""
+    lives in the home, how old they are or how they are related, about incomes, bills, resources
+    and energy assistance (#153), or about anything else on a person or the household (#204), a
+    few at once. Otherwise None."""
     steps = (c for c in found.reported.walk() if c.label == OTHER_INFORMATION)
     doubts = list(next((step.inputs for step in steps), ()))
     amounts = _amounts_in_doubt(ctx, facts)
-    combinations = prod(len(ways) for _, ways in amounts)
-    most = MOST_WAYS_BESIDE_PEOPLE if doubts else MOST_WAYS
-    if len(doubts) > 1 or combinations > most or not (doubts or amounts):
+    others = prod(len(ways) for _, ways in amounts)
+    barred = any(
+        p.disqualification_record and p.disqualification_record.contradicted for p in facts.people
+    )
+    if not (doubts or amounts):
         return None
-    if not doubts and found.result.outcome in (Outcome.PASS, Outcome.FAIL):
+    if not doubts and not barred and found.result.outcome in (Outcome.PASS, Outcome.FAIL):
         return None  # nothing waits for them
-    people = _ways_to_turn_out(ctx, facts, doubts[0].name) if doubts else iter([facts])
+    if len(doubts) == 1:
+        if others > MOST_WAYS_BESIDE_PEOPLE:
+            return None
+    else:  # with several, every way is counted
+        ways_each = [sum(1 for _ in _ways_to_turn_out(ctx, facts, d.name)) for d in doubts]
+        if prod(ways_each) * others > MOST_WAYS:
+            return None
+
+    def people(f: SnapEligibilityFacts, rest: list[InputUse]) -> Iterator[SnapEligibilityFacts]:
+        if not rest:
+            yield f
+            return
+        for way in _ways_to_turn_out(ctx, f, rest[0].name):
+            yield from people(way, rest[1:])
+
     changes = list(product(*(ways for _, ways in amounts)))
     decision: _Decision | None = None
-    for base, change in product(people, changes):
+    for base, change in product(people(facts, doubts), changes):
         way = base
         for apply in change:
             way = apply(way)
@@ -2012,11 +2200,11 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
     it was not there, and only the decision waits for it, if it makes a difference. When it cannot
     be verified in time, the household is decided without it.
 
-    If another source has different information about one fact of the home, such as someone's age
-    or whether they share the meals, the household is decided with every way that could turn out.
-    The same goes for a few incomes, bills and resources at once, and for the answers about energy
-    costs: each amount is tried as reported, as nothing and as more than any limit, and an income
-    as every kind of income. It only waits if they differ.
+    If another source has different information, such as about someone's age, whether they share
+    the meals, an income, a status or school, the household is decided with every way that could
+    turn out, for a few such facts at once. An amount is tried as reported, as nothing and as more
+    than any limit, and an income as every kind of income. It only waits if they differ, or over
+    the hours of a job.
 
     A household can include a foster child or a boarder if it asks to. Nobody is denied, or gets
     less, without having been asked: if nobody has, the household is decided with and without them,

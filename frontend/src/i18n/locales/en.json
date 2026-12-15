@@ -1557,7 +1557,8 @@
       "separate_household_not_granted_others_income_over_165_of_poverty": "cannot be a household of their own, because the others' income is over 165% of poverty",
       "separate_household_as_an_elderly_person_unable_to_prepare_meals": "a household of their own, as an older person who cannot prepare meals",
       "boarder": "Boarder",
-      "postponed": "Can be given later"
+      "postponed": "Can be given later",
+      "lawful_permanent_resident": "Lawful permanent resident (green card)"
     },
     "arrangements": {
       "none": "A member of the household",
