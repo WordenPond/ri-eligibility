@@ -1,9 +1,10 @@
 # SNAP application API
 
-Issue #112. Listing applications and decisions is issue #129. Code:
+Issues #112 and #125 (version 2). Listing applications and decisions is issue #129. Code:
 `api/app/routes/snap_applications.py`, `api/app/schemas/snap_application.py` (the contract),
 `api/app/services/snap_applications.py`, `api/app/models/application.py`, migration `0013`.
-Tests: `api/tests/test_snap_applications.py`, `api/tests/test_snap_applications_list.py`.
+Version 2: `snap_applications_v2.py` (routes) and `snap_application_v2.py` (the contract).
+Tests: `api/tests/test_snap_applications.py`, `api/tests/test_snap_applications_v2.py`, `api/tests/test_snap_applications_list.py`.
 
 Staff and assisters file an application for a household. Applicant self-service waits until
 records can be scoped to a person's own household.
@@ -75,6 +76,63 @@ The request names people by a `ref` the client chooses; the server assigns the p
 entries for one person come in a stable order that may differ from the request. Amounts always
 have two decimals.
 
+## Version 2: more questions
+
+Version 1 doesn't ask everything that the rules need, so a worker had to ask the household again.
+Version 2 (#125) is version 1 with more answers. Version 1 stays as it is: it refuses the new
+fields, and never shows them.
+
+| Endpoint | Permission | Returns |
+|---|---|---|
+| `POST /v2/snap/applications` | `person:write` | As version 1 |
+| `GET /v2/snap/applications/{application_id}` | `person:read` | The application as recorded, with the new answers. Filed as version 1, it has none |
+| `GET /v2/snap/intake-ages?on=2026-11-04` | `person:write` | [Whom to ask what](snap-intake-form.md#who-is-asked-what) |
+
+Everything else about an application stays under `/v1`.
+
+```json
+{
+  "people": [
+    {"ref": "p1", "…": "…",
+     "ssn_status": "applied",
+     "receives_ri_works": false,
+     "student": {"enrollment": "half_time", "level": "post_secondary", "work_study": true},
+     "work": {"weekly_hours": "22.5", "unfit": false, "pregnant": false}}
+  ],
+  "household": {
+    "home": {"living_arrangement": "private_residence",
+             "address": {"line1": "100 Synthetic St", "city": "Providence", "state": "RI", "zip5": "02903"}},
+    "heating_or_cooling_billed": true,
+    "energy_assistance_received": false,
+    "tanf_funded_service": false,
+    "farmworker": false
+  }
+}
+```
+
+- **Every new answer can be left out**, and `null` means the same: nobody knows, or nobody was
+  asked. Nothing is recorded then, and the decision asks for the fact if it needs it. It is never
+  a "no".
+- **The names** are those of the requests that record the same answers later
+  ([snap-answers.md](snap-answers.md)). `work` leaves out what the household can't know: whether the
+  area is waived, and the months already counted against the time limit. A worker adds them from
+  the records.
+- **`ssn_status`** says why there is no number: `applied`, `good_cause` or `refused`. That someone
+  has a number can't be recorded without it, so this stays open until a worker records the number.
+- **`home`** is where the applicant lives. `homeless` covers shelters (7 CFR 271.2) and has no
+  address. Never say what kind of facility someone stays in.
+
+| Answer | Recorded as | About |
+|---|---|---|
+| `ssn_status` | `ssn_status` | The person |
+| `receives_ri_works` | `ri_works_coverage` | The person |
+| `student`, `work` | `student_status`, `snap_work_status` | The person |
+| `home` | `residence` | The applicant |
+| `heating_or_cooling_billed`, `energy_assistance_received` | `heating_or_cooling`, `energy_assistance` | The applicant |
+| `tanf_funded_service`, `farmworker` | `snap_household` | The applicant |
+
+They are recorded in the same transaction as the rest, `self_attested` and `unverified`.
+
 ### Errors
 
 422 responses have FastAPI's shape, `{"detail": [{"type", "loc", "msg"}]}`, where `loc` is the
@@ -94,6 +152,9 @@ is valid by itself. Their types:
 | `hours_required`, `hours_not_hourly` | Hourly pay without its weekly hours; hours with any other pay |
 | `too_many_hours` | More than 168 hours in a week |
 | `hourly_not_supported` | An expense by the hour |
+| `answer_needed` | Version 2: someone enrolled without a `level`, or a home without its address |
+| `answers_conflict` | Version 2: a `level` for someone not enrolled, or an address for someone homeless |
+| `address_not_usable` | Version 2: an address without a street or city in it |
 
 ## How it is stored
 

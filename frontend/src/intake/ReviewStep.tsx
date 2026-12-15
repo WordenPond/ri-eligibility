@@ -2,13 +2,14 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { longDate, money } from '../lib/format';
-import { GROUPINGS, groupsOf, parseMoney, type Step } from './draft';
+import { GROUPINGS, groupsOf, parseMoney, type Answers, type Step } from './draft';
 import { groupSentence, personLabel, relationshipSentence } from './labels';
+import { householdQuestions, personQuestions, UNKNOWN, type Question } from './questions';
 import { useIntake } from './useIntake';
 
 export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
   const { t, i18n } = useTranslation();
-  const { draft } = useIntake();
+  const { draft, ages } = useIntake();
   const name = (ref: string) => personLabel(draft, ref, t);
   const amount = (text: string) => money(parseMoney(text) as string);
   const date = (iso: string) => longDate(iso, i18n.language);
@@ -36,6 +37,27 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
     ) : (
       <p>{none}</p>
     );
+
+  const answer = ({ name, kind, words }: Question, answers: Answers) => {
+    const given = (answers[name] ?? '').trim();
+    if (!given || given === UNKNOWN) return t('intake.review.open');
+    if (kind === 'yesNo') return t(`intake.${given}`);
+    if (kind === 'choice') return t(`${words}.${given}`);
+    return kind === 'state' ? given.toUpperCase() : given;
+  };
+  // An address without an apartment is complete: that isn't something nobody knows.
+  const shown = (questions: Question[], answers: Answers) =>
+    questions.filter((q) => q.name !== 'line2' || answers[q.name]?.trim());
+  const answered = (questions: Question[], answers: Answers = {}) => (
+    <dl>
+      {shown(questions, answers).map((q) => (
+        <div key={q.name} className="mb-1">
+          <dt className="inline">{t(q.label)}</dt>{' '}
+          <dd className="inline font-semibold">{answer(q, answers)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 
   return (
     <>
@@ -121,6 +143,16 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
           })),
           t('intake.none.resources'),
         ),
+      )}
+      {section('household', answered(householdQuestions(draft, ages), draft.household))}
+      {section(
+        'about',
+        draft.people.map(({ id }) => (
+          <div key={id} className="mb-3">
+            <h4 className="font-semibold underline">{name(id)}</h4>
+            {answered(personQuestions(draft, id, ages), draft.about[id])}
+          </div>
+        )),
       )}
       <p className="mb-4">{t('intake.review.beforeSubmit')}</p>
     </>

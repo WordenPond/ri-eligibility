@@ -132,8 +132,10 @@ class _ReportedFacts(_Model):
 _Problem = tuple[str, tuple[int | str, ...], str]
 
 
-class SnapApplicationIn(_ReportedFacts):
-    people: list[PersonIn] = Field(min_length=1, max_length=MAX_PEOPLE)
+class _Application[P: PersonIn](_ReportedFacts):
+    """What every version of the contract has."""
+
+    people: list[P] = Field(min_length=1, max_length=MAX_PEOPLE)
     # A random key the form makes once per draft and resends on every attempt, so a retry after a
     # dropped connection is safe (#127). It is not part of the reported facts and never echoed back.
     submission_key: uuid.UUID | None = None
@@ -231,6 +233,10 @@ class SnapApplicationIn(_ReportedFacts):
             ("living_together", self.living_together),
             ("purchase_and_prepare_together", self.purchase_and_prepare_together),
         )
+
+
+class SnapApplicationIn(_Application[PersonIn]):
+    """Version 1. Version 2 adds questions (``snap_application_v2``); this one stays as it is."""
 
 
 class PersonRefOut(_Model):

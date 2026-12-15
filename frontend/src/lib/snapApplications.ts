@@ -115,6 +115,32 @@ export type IncomeFrequency = (typeof INCOME_FREQUENCIES)[number];
 /** A person in the request, named by the client (`p1`, `p2`); the server assigns the real id. */
 export type PersonRef = string;
 
+/** Whether someone studies, for the student rule and the work rules. */
+export interface StudentAnswers {
+  enrollment: 'not_enrolled' | 'less_than_half_time' | 'half_time' | 'full_time';
+  level?: 'secondary' | 'post_secondary';
+  work_study?: boolean;
+  on_the_job_training?: boolean;
+  training_program_placement?: boolean;
+  adequate_child_care?: boolean;
+}
+
+/** Hours are decimal strings, a week. */
+export interface WorkAnswers {
+  weekly_hours?: string;
+  unpaid_hours?: string;
+  program_hours?: string;
+  workfare?: boolean;
+  unfit?: boolean;
+  pregnant?: boolean;
+  cares_for_incapacitated?: boolean;
+  complying_with_ri_works?: boolean;
+  unemployment_claim?: boolean;
+  other_exemption?: boolean;
+  indian?: boolean;
+}
+
+/** Version 2 of the contract. Where an answer can be left out, that says nobody knows. */
 export interface SnapApplicationRequest {
   /** A random key, the same on every attempt at one draft, so a retry is safe (#127). */
   submission_key: string;
@@ -127,7 +153,21 @@ export interface SnapApplicationRequest {
     birth_date: string;
     citizenship_status: CitizenshipStatus;
     disabled: boolean;
+    ssn_status?: 'applied' | 'good_cause' | 'refused';
+    receives_ri_works?: boolean;
+    student?: StudentAnswers;
+    work?: WorkAnswers;
   }[];
+  household?: {
+    home?: {
+      living_arrangement: 'private_residence' | 'homeless';
+      address?: { line1: string; line2?: string; city: string; state: string; zip5: string };
+    };
+    heating_or_cooling_billed?: boolean;
+    energy_assistance_received?: boolean;
+    tanf_funded_service?: boolean;
+    farmworker?: boolean;
+  };
   /** `parent`: a is the parent of b. `parental_control`: a has parental control of b. */
   relationships: { kind: RelationshipKind; a: PersonRef; b: PersonRef }[];
   living_together: PersonRef[][];
@@ -154,7 +194,28 @@ export interface SnapApplicationCreated {
 export const createSnapApplication = (
   request: SnapApplicationRequest,
   token: string,
-): Promise<SnapApplicationCreated> => apiPost('/v1/snap/applications', request, token);
+): Promise<SnapApplicationCreated> => apiPost('/v2/snap/applications', request, token);
+
+interface AgeRange {
+  start: number;
+  under: number;
+}
+
+/** The ages at which an answer can make a difference, from the policy figures in force. */
+export interface SnapIntakeAges {
+  student: AgeRange;
+  time_limit: AgeRange;
+  no_time_limit_with_child_under: number;
+  child_care: AgeRange;
+  student_earnings_under: number;
+  elderly_from: number;
+}
+
+export const getIntakeAges = (
+  on: string,
+  token: string,
+): Promise<{ ages: SnapIntakeAges | null }> =>
+  apiGet(`/v2/snap/intake-ages?on=${encodeURIComponent(on)}`, undefined, token);
 
 /** An application as recorded: what was submitted, with the ids the server assigned. The
  * submission key is never read back. */
