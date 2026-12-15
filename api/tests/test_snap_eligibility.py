@@ -4194,3 +4194,81 @@ def test_the_explanation_does_not_call_anything_verified_that_is_not() -> None:
     pay = [i for step in trace.walk() for i in step.inputs if i.name == "income"]
     assert pay
     assert {i.verification for i in pay} == {"unverified"}
+
+
+# -- different information that makes no difference (#153) ----------------------------------
+
+
+def _shown_without_effect(trace: Criterion) -> bool:
+    label = "Different information, which makes no difference"
+    return any(node.label == label for node in trace.walk())
+
+
+def test_a_bill_another_source_contradicts_is_no_reason_to_wait_with_the_most_benefits() -> None:
+    """Without income Ana gets the most there is, whatever her rent turns out to be."""
+    facts = _bills(_person("ana"), expenses=[_rent(700, fact_id=RECORD) | CONTRADICTED], income=[])
+    trace = _decide(facts)
+    assert (trace.outcome, _to_verify(trace)) == (P, [])
+    assert _value(trace, "monthly_allotment") == _value(
+        _decide(facts | {"expenses": []}), "monthly_allotment"
+    )
+    assert _shown_without_effect(trace)
+
+
+def test_a_medical_bill_of_someone_under_60_is_no_reason_to_wait() -> None:
+    """Nobody is elderly or disabled, so no medical cost is deducted however much it is. Two
+    contradicted records at once."""
+    bills = [MEDICAL | CONTRADICTED, PREMIUM | CONTRADICTED, _rent(900, **VERIFIED)]
+    facts = _bills(_person("ana"), expenses=bills, income=[_income("ana", "wages", 1000)])
+    trace = _decide(facts)
+    assert (trace.outcome, _to_verify(trace)) == (P, [])
+    assert _shown_without_effect(trace)
+    # Savings, though, could turn out over the limit.
+    facts["resources"] = [_owned("savings", 200) | CONTRADICTED]
+    assert _decide(facts).outcome is W
+
+
+def test_a_bill_that_could_change_the_benefit_is_settled_first() -> None:
+    """273.2(f)(4)(iv). Rent of 900 brings Ana more than no rent at all."""
+    bills = [_rent(900, fact_id=RECORD) | CONTRADICTED]
+    facts = _bills(_person("ana"), expenses=bills, income=[_income("ana", "wages", 1000)])
+    trace = _decide(facts)
+    assert (trace.outcome, _to_verify(trace)) == (W, [("expense", "ana")])
+    assert not _shown_without_effect(trace)
+
+
+def test_an_income_another_source_contradicts_is_tried_as_every_kind() -> None:
+    """Under the limits as reported, but SSI or more income would change it: it waits."""
+    paid = [_income("ana", "wages", 400, fact_id=RECORD) | CONTRADICTED]
+    trace = _decide(_bills(_person("ana"), expenses=[], income=paid))
+    assert trace.outcome is W
+
+
+@settings(max_examples=600)
+@given(applications(), applied_on, st.data())
+def test_incomes_bills_and_resources_that_make_no_difference_turn_out_as_decided(
+    facts: Raw, applied: date, data: st.DataObject
+) -> None:
+    """Several contradicted at once. Once the household goes on without them, however they turn
+    out, it gets the same."""
+    facts["leave_out_unverified"] = False
+    facts["purchase_and_prepare_together"] = [list(facts["purchase_and_prepare_together"][0])]
+    _settle(facts, applied, lambda: data.draw(st.booleans()), all_verified=True)
+    doubts = _doubts(facts)
+    money = sorted(n for n in doubts if n.startswith(("income", "bill", "resource", "energy")))
+    if not money:
+        return
+    chosen = data.draw(st.lists(st.sampled_from(money), min_size=1, max_size=3, unique=True))
+    for name in chosen:
+        doubts[name][0]["verification"] = "discrepant"
+    doubtful = _decide(facts, applied)
+    event(f"{len(chosen)} in doubt: {doubtful.outcome}")
+    if doubtful.outcome in (U, W):
+        return
+    for name in chosen:
+        record, turns_out = doubts[name]
+        turns_out(data.draw)
+        record["verification"] = "verified"
+    settled = _settle(facts, applied, lambda: data.draw(st.booleans()), all_verified=True)
+    assert settled.outcome is doubtful.outcome
+    assert settled.outcome is F or _benefit(settled) == _benefit(doubtful)

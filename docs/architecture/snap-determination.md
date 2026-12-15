@@ -224,9 +224,18 @@ Of someone who is recorded as living elsewhere, only `lives_together` is asked.
   could turn out: every age, for example. If all of them give the same result, that is the decision.
   The trace has the fact as "Different information, which makes no difference".
 
-It still waits with two such facts, or over something else that is contradicted and makes no
-difference: an income, a bill, a resource, a disability, energy assistance, a disqualification, an
-immigration status, or an answer about school or work (#153).
+- **Incomes, bills, resources and the answers about energy costs** (energy assistance, and whether
+  heat or air conditioning is billed) are tried the same way (#153), several at once. Each amount is
+  tried as reported, as nothing and as more than any limit (`BEYOND_ANY_LIMIT`, $10,000,000). What a
+  household gets only goes one way as an amount grows, so if those agree, no amount in between
+  differs. An income is tried as every kind of income too, because it could turn out to be SSI, say.
+  Up to 64 combinations are tried (`MOST_WAYS`), or 3 beside one fact of the kinds that come first;
+  one income alone takes 41. A medical bill of someone under 60, for example, or the rent of someone
+  who already gets the most, no longer holds anything up. Each is listed in the same step.
+
+It still waits with two facts of the kinds that come first, with more combinations than that, or
+over something else that is contradicted: a disability, a disqualification, an immigration status,
+an answer about school or work, the hours of a job, or an answer about the household (#204).
 
 **An income can decide who takes part.** Of someone who is out over the time limit, as a student or
 as a permanent resident without a condition, a contradicted income is settled first. It could turn
