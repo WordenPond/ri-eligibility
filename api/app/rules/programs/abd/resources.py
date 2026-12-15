@@ -36,6 +36,8 @@ class ResourceStandard(StrEnum):
 
     EAD = "ead"  # elders and adults with disabilities, 210-RICR-40-05-1
     MEDICALLY_NEEDY = "medically_needy"  # community medically needy, 210-RICR-40-05-2
+    MSP = "msp"  # QMB, SLMB and QI, 210-RICR-40-05-1 section 1.7.2(A)(1)-(3)
+    QDWI = "qdwi"  # qualified disabled and working individuals, section 1.7.2(A)(4)
 
 
 class SsiResourceKind(StrEnum):
@@ -181,7 +183,11 @@ def countable_resources(ctx: RuleContext, facts: SsiResourceFacts) -> Criterion:
     amounts = ctx.parameter("abd.resources.exclusions")
     months = ctx.parameter("abd.resources.time_limited_months")
     rate = ctx.parameter("abd.resources.income_producing_return").number()
-    limits = ctx.parameter("abd.resources.limits")
+    limits = ctx.parameter(
+        "abd.resources.limits"
+        if facts.standard in (ResourceStandard.EAD, ResourceStandard.MEDICALLY_NEEDY)
+        else "msp.resource_limits"
+    )
     who = ctx.input("people", list(facts.people), "derived")
     standard = ctx.input("standard", facts.standard.value, "derived")
     items: list[InputUse] = [who, standard]

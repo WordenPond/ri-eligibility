@@ -1,0 +1,24 @@
+description: >-
+  Income standards of the Medicare Savings Programs, as shares of the poverty guideline for one
+  person or a couple, compared with income counted by the SSI method. QMB: at or below
+  qmb. SLMB: above slmb_above and below slmb_below. QI: at or above qi_from and below qi_below.
+  QDWI: at or below qdwi. The disregards of msp.income_disregard_fpl come off before QMB and QI
+  are compared.
+unit: ratio
+values:
+  - effective: 2026-02-01
+    value:
+      qmb: 1.00
+      slmb_above: 1.00
+      slmb_below: 1.20
+      qi_from: 1.20
+      qi_below: 1.35
+      qdwi: 2.00
+    citation:
+      source: >-
+        Social Security Act 1905(p)(2)(A), 1902(a)(10)(E)(iii), (iv), 1905(s)(2); 210-RICR-40-05-1
+        section 1.7.2(A)(1)-(4); SPA RI-26-0003 (QMB "at or below", QI "income at or above 120%
+        and below 135%")
+      url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
+    provenance: llm-draft
+    change_ref: "#40"

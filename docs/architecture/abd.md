@@ -50,7 +50,8 @@ item and what happened to it), or `facts_needed` with the outcome unknown.
 ## Resources (#38)
 
 `abd.countable_resources` decides the resource test for community Medicaid, for EAD or the
-medically needy, for one applicant or a couple who both apply. It passes when countable resources
+medically needy (and, with their own limits in `msp.resource_limits`, the Medicare Savings
+Programs), for one applicant or a couple who both apply. It passes when countable resources
 are at or below the limit (`abd.resources.limits`), and fails with `ABD-RES-OVER` otherwise.
 
 **When the sources differ, the applicant is favored.** Rhode Island may be less restrictive than
@@ -119,5 +120,6 @@ unknown.
 
 ## Still to come
 
-The coverage groups that use these figures (EAD, medically needy, MSP, LTSS), with their income
+The coverage groups that use these figures (EAD, medically needy, LTSS; the Medicare Savings
+Programs are in [msp.md](msp.md)), with their income
 limits, the income method's remaining parts (#199) and the resource method's (#201).
