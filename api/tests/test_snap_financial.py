@@ -454,13 +454,10 @@ def test_net_limit_is_inclusive(unemployment: int, outcome: Outcome) -> None:
     assert trace.outcome is outcome
 
 
-@pytest.mark.parametrize(
-    ("size", "outcome"), [(1, Outcome.PASS), (2, Outcome.PASS), (3, Outcome.FAIL)]
-)
-def test_one_and_two_person_service_households_skip_the_net_test(
-    size: int, outcome: Outcome
-) -> None:
-    """RICR 1.15(A)(6)(a). Gross is within 185% and net is over 100% for every size."""
+@pytest.mark.parametrize("size", [1, 2, 3])
+def test_service_households_of_any_size_skip_the_net_test(size: int) -> None:
+    """7 CFR 273.9(a), 273.2(j)(2)(xi). RICR 1.15(A)(6)(a) keeps the net test for three or more,
+    which brings less (C10, #152). Gross is within 185% and net is over 100% for every size."""
     people = [{"id": f"p{n}", "age": 40} for n in range(size)]
     home = [[p["id"] for p in people]]
     trace = _tests(
@@ -483,8 +480,7 @@ def test_one_and_two_person_service_households_skip_the_net_test(
             }
         )
     )
-    assert trace.outcome is outcome
-    assert trace.reason_codes() == ([] if size < 3 else ["SNAP-NET-OVER"])
+    assert (trace.outcome, trace.reason_codes()) == (Outcome.PASS, [])
 
 
 def test_each_income_entry_is_rounded_before_adding() -> None:

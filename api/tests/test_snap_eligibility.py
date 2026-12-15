@@ -1292,18 +1292,19 @@ def test_expedited_service_rests_on_what_was_reported_not_on_proof() -> None:
     assert (denied.outcome, _value(denied, "expedited")) == (F, None)
 
 
-def test_a_homeless_household_gets_the_shelter_estimate_if_it_pays_anything() -> None:
+def test_a_homeless_household_gets_the_homeless_shelter_deduction_if_it_pays_anything() -> None:
     wages = [_income("ana", "wages", 1000)]
     nets = {}
     for place in ("homeless", "shelter", "private_residence"):
         ana = _person("ana", living_arrangement=place)
         nets[place] = _value(_decide(_case(ana, income=wages, expenses=[_rent(10)])), "net_income")
-    # 1,000 - 200 - 217 = 583; 205.66 is under half of it, so raise the stakes with less income.
-    assert nets == {"homeless": 583, "shelter": 583, "private_residence": 583}
+    # 1,000 - 200 - 217 = 583. The homeless shelter deduction comes off that: 583 - 206 = 377.
+    # Half of 583 would swallow 205.66 as a shelter cost (C1, #152).
+    assert nets == {"homeless": 377, "shelter": 377, "private_residence": 583}
     less = [_income("ana", "wages", 400)]
     ana = _person("ana", living_arrangement="homeless")
     trace = _decide(_case(ana, income=less, expenses=[_rent(10)]))
-    assert _value(trace, "net_income") == 0  # 400 - 80 - 217 = 103; 205.66 - 51.50 covers it
+    assert _value(trace, "net_income") == 0  # 400 - 80 - 217 = 103; 206 covers it
     housed = _decide(_case(_person("ana"), income=less, expenses=[_rent(10)]))
     assert _value(housed, "net_income") == 103
 
@@ -1756,7 +1757,8 @@ def test_nobody_is_denied_if_proof_of_a_bill_and_an_answer_could_help_together()
     """Without the child support Ana pays, net income is 3,400 - 680 - 217 = 2,503. That is over
     the limit of 2,277 with or without a TANF-funded service, so there is nothing to ask. With it,
     net income is 2,103 and only gross income is over a limit (3,000, and 2,960), which a service
-    lifts. They would get 808 - 631 = 177."""
+    lifts. They would get 808 - 631 = 177. With a service there is no net test (C10, #152), so
+    a household that chose to leave out what is not verified gets 808 - 751 = 57 meanwhile."""
     children = [_person(id, birth_date="2018-03-03") for id in ("ben", "kim")]
     facts = _bills(
         _person("ana"),
@@ -1769,8 +1771,10 @@ def test_nobody_is_denied_if_proof_of_a_bill_and_an_answer_could_help_together()
     for trace in _both_ways(facts):
         assert (trace.outcome, _needed(trace)) == (U, [("tanf_funded_service", None)])
     facts["circumstances"] = SERVICE["yes"]
-    for trace in _both_ways(facts):
-        assert (trace.outcome, _value(trace, "monthly_allotment")) == (W, 177)
+    waits, without = _both_ways(facts)
+    assert (waits.outcome, _value(waits, "monthly_allotment")) == (W, 177)
+    assert (without.outcome, _value(without, "monthly_allotment")) == (P, 57)
+    assert _to_verify(without) == [("expense", "ana")]  # it can still bring the 177
 
 
 def test_nobody_is_denied_while_their_savings_are_contradicted_as_well() -> None:
