@@ -319,6 +319,7 @@ CASES: list[tuple[str, Setup, str, Body]] = [
     ("ssn", applied_for_number, VERIFY, {}),
     ("immigration_status", doubted(STATUS), STATUS, {"status": "us_national"}),
     ("immigration_status", doubted(STATUS), VERIFY, {}),
+    ("immigration_status", doubted(STATUS), "status-declined", {"declined": True}),
     ("work_quarters", resident, STATUS, {"qualifying_quarters": 40}),
     ("qualified_since", resident, STATUS, {"granted_on": "2015-03-01"}),
     ("qualified_since", resident, PAST, HISTORY),

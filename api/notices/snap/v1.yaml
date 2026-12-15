@@ -816,13 +816,13 @@ reasons:
     cite: ["7 CFR 273.1(b)(7)(i), 273.4(a)", "218-RICR-20-00-1 section 1.4.2"]
   SNAP-STATUS-NOT-GIVEN:
     en: >-
-      {name} cannot get SNAP because you chose not to tell us their citizenship or immigration status.
-      You do not have to tell us, and we will not ask again. It does not stop the others in your
+      {name} cannot get SNAP because you chose not to give us, or show proof of, their citizenship or
+      immigration status. You do not have to, and we will not ask again. It does not stop the others in your
       household from getting SNAP. If you want {name} to get SNAP, you can tell us their status at
       any time.
     es: >-
-      {name} no puede recibir SNAP porque usted decidió no decirnos su ciudadanía o estatus migratorio.
-      No tiene que decírnoslo, y no se lo volveremos a preguntar. Esto no impide que los demás
+      {name} no puede recibir SNAP porque usted decidió no darnos su ciudadanía o estatus migratorio,
+      ni mostrarnos pruebas. No tiene que hacerlo, y no se lo volveremos a preguntar. Esto no impide que los demás
       miembros de su hogar reciban SNAP. Si quiere que {name} reciba SNAP, puede decirnos su estatus
       en cualquier momento.
     cite: ["7 CFR 273.2(f)(1)(ii)(A), 273.4(b)(2)", "218-RICR-20-00-1 section 1.4.2(B), (D)(5)"]

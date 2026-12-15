@@ -111,6 +111,7 @@ Each kind of answer has its own typed request. There is no request that sets any
 | `/people/{person_id}/student-status` | `enrollment`, `level`, `work_study`, `on_the_job_training`, `training_program_placement`, `adequate_child_care` |
 | `/people/{person_id}/work-status` | `unfit`, `pregnant`, `complying_with_ri_works`, `cares_for_incapacitated`, `unemployment_claim`, `other_exemption`, `weekly_hours`, `unpaid_hours`, `program_hours`, `workfare`, `indian`, `waived_area`, `countable_months`, `worked_80_hours_in_30_days`, `lost_regaining_work`, `extension_months` |
 | `/people/{person_id}/ri-works-coverage` | `covered` |
+| `/people/{person_id}/status-declined` | `declined: true`: the household chose not to give or document the person's citizenship or immigration status (7 CFR 273.4(b)(2)). Refused (`answers_conflict`) beside a verified status. Recording a status ends it |
 | `/household` | `tanf_funded_service`, `farmworker`, `destitute`, `average_expenses` |
 | `/energy-assistance` | `received` |
 | `/heating-or-cooling` | `billed` |
@@ -272,7 +273,7 @@ requests above.
 |---|---|---|
 | `/records/{record_id}/verify` | `version`, `source`, `verified_on` | There is proof of everything on the record |
 | `/records/{record_id}/contradict` | `version`, `contradicted_by`, `found_on` | Another source says otherwise (`discrepant`). The answers stay as they are. Decisions wait until it is settled, if it matters |
-| `/records/{record_id}/rule-out` | `version`, `source`, `verified_on` | It turned out not to be so at all. Only for `stay`, `disability-finding`, `disability-benefits`, `pregnancy` and `job` |
+| `/records/{record_id}/rule-out` | `version`, `source`, `verified_on` | It turned out not to be so at all. Only for `stay`, `disability-finding`, `disability-benefits`, `pregnancy`, `job` and `status-declined`, which is the only action a decline has |
 | `/records/{record_id}/uscis-check` | `version`, `sent_on` | USCIS is checking a noncitizen's status (Form G-845). It is `pending`, and nobody is delayed or denied over it |
 
 **Sources** that can prove or contradict something: `caseworker`, `document`, `collateral_contact`,
@@ -420,7 +421,8 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 | `receives_tanf` | `ri-works-coverage` | Yes | Yes |
 | `disqualifications` | `disqualifications` | Yes | Yes |
 | `ssn` | `ssn` | `status` only | `status` only |
-| `immigration_status`, `work_quarters` | `immigration-status` | Yes | Yes, unless USCIS is checking it |
+| `immigration_status` | `immigration-status`, or `status-declined` if the household won't give or document it | Yes | Yes, unless USCIS is checking it |
+| `work_quarters` | `immigration-status` | Yes | Yes, unless USCIS is checking it |
 | `qualified_since` | `immigration-status` or `immigration-history` | Yes | Yes |
 | `earlier_statuses`, `military_connection` | `immigration-history` or `immigration-status` | Yes | Yes |
 | `exempt_groups`, `lawfully_residing_on_august_22_1996` | `immigration-history` | Yes | Yes |

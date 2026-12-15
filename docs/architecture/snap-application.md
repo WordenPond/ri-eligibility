@@ -122,7 +122,8 @@ Everything else about an application stays under `/v1`.
 - **`citizenship_status`** can also be `declined`: the household chose not to give it, which it
   does not have to (7 CFR 273.4(b)(2); RICR 1.4.2(D)(5)). It is recorded as
   `immigration_status_declined`, never as a status. That person can't get SNAP, nobody asks for
-  the status again, and the others can still get it (#126). Version 1 refuses `declined`, and
+  the status again, and the others can still get it (#126). A worker can record one later with `status-declined`
+  (#192). Version 1 refuses `declined`, and
   leaves the field out when it reads such a person.
 - **`home`** is where the applicant lives. `homeless` covers shelters (7 CFR 271.2) and has no
   address. Never say what kind of facility someone stays in.

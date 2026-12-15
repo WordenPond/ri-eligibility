@@ -89,7 +89,7 @@ def test_only_those_who_decide_may_record(filed: Worker, mint: Mint, role: str) 
     before = filed.records()
     someone = bearer(mint(sub="someone-0001", roles=(role,)))
     requests = _every_request(filed)
-    assert len(requests) == 27
+    assert len(requests) == 28
     for method, path in requests:
         response = filed.api.request(method, path, json={}, headers=someone)
         assert (response.status_code, response.json()) == (403, {"detail": "Forbidden"}), path
@@ -235,6 +235,7 @@ BY_ITSELF: list[tuple[str, Body]] = [
     ("eats-together", {"together": False}),
     ("ssn", {"status": "applied"}),
     ("immigration-status", {"status": "refugee"}),
+    ("status-declined", {"declined": True}),
     (
         "immigration-history",  # none of its answers can be left out
         {
@@ -1079,6 +1080,39 @@ def test_a_status_nobody_has_recorded(filed: Worker) -> None:
     assert error == ("answer_needed", _place("status"))
     (record,) = filed.say("immigration-status", "ben", {"status": "refugee"})
     assert record["answers"]["military_connection"] is None  # unknown, and not a "no"
+
+
+def test_a_household_may_choose_not_to_document_a_status_in_doubt(filed: Worker) -> None:
+    """7 CFR 273.4(b)(2): another source contradicts Ben's status, and the household won't show
+    proof. The status stays on record, and the decline outweighs it. It can only be ruled out."""
+    filed.act(filed.record("immigration-status", "ben"), "contradict")
+    (record,) = filed.say("status-declined", "ben", {"declined": True})
+    assert (record["kind"], record["answers"]) == ("status-declined", {"declined": True})
+    assert record["actions"] == ["rule-out"]
+    assert filed.record("immigration-status", "ben")["verification"] == "discrepant"
+    filed.act(record, "rule-out")
+    assert filed.records("status-declined", "ben") == []
+
+
+def test_nothing_is_left_to_decline_beside_a_verified_status(filed: Worker) -> None:
+    filed.act(filed.record("immigration-status", "ben"), "verify")
+    error = filed.refused("status-declined", "ben", {"declined": True})
+    assert error == ("answers_conflict", _place("declined"))
+
+
+def test_a_status_given_after_all_ends_the_choice_not_to_give_it(filed: Worker) -> None:
+    ben = filed.record("immigration-status", "ben")
+    filed.status.immigration.retract(uuid.UUID(ben["record_id"]))
+    filed.session.commit()
+    (declined,) = filed.say("status-declined", "ben", {"declined": True})
+    filed.say("immigration-status", "ben", {"status": "us_citizen"})
+    assert filed.records("status-declined", "ben") == []
+    history = filed.api.get(
+        f"/v1/snap/applications/{filed.application}/history", headers=filed.worker
+    )
+    assert history.status_code == 200
+    found = [r for r in history.json()["records"] if r["record_id"] == declined["record_id"]]
+    assert [r["kind"] for r in found] == ["status-declined"]
 
 
 def test_leaving_school_clears_its_level(filed: Worker) -> None:
