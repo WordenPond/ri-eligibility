@@ -12,7 +12,7 @@ approves it.
 | The 36 values and 92 cases there were at #117 | December 12, 2026 |
 | The 15 values added since (#113, #114) | December 13, 2026 |
 | The 118 cases added since (#113) | December 13, 2026 (#141) |
-| The 7 cases added with corrections D5 to D8 (#141), the 15 with D9 (#142), the 23 with D10 and the 3 with D11 (#145), the 10 with D12 (#160), the 5 for a status the household chose not to give (#126), the 2 with #186 | Only when they were written |
+| The 7 cases added with corrections D5 to D8 (#141), the 15 with D9 (#142), the 23 with D10 and the 3 with D11 (#145), the 10 with D12 (#160), the 5 for a status the household chose not to give (#126), the 1 with #192 and the 2 with #186 | Only when they were written |
 
 **Results**
 - **matches:** the figure, date and expectation were seen in the source.
@@ -306,7 +306,8 @@ Reviewed by: ____________  Date: __________
 | A permanent resident's unknown history leaves the decision open | matches | [8 U.S.C. 1612(a)(2)](https://www.govinfo.gov/content/pkg/USCODE-2024-title8/html/USCODE-2024-title8-chap14-subchapI-sec1612.htm) |  | [ ] |
 | Unknown status leaves the decision open | matches | [7 U.S.C. 2015(f) as rewritten by P.L. 119-21 section 10108](https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm) |  | [ ] |
 | A household may choose not to give a member's status, and then nobody asks for it | new | [7 CFR 273.4(b)(2); 218-RICR-20-00-1 section 1.4.2(D)(5)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 273.4(b)(2) and RICR 1.4.2(D)(5)(a), (b) read in the 2025 CFR and the RICR text on December 15, 2026 | [ ] |
-| A status on record decides, even if the household first chose not to give it | new | [7 CFR 273.4(b)(2); 218-RICR-20-00-1 section 1.4.2(D)(5)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | the law says nothing of both at once: a status the household has given is no longer declined | [ ] |
+| A verified status decides, even if the household chose not to give it | new | [7 CFR 273.4(b)(2); 218-RICR-20-00-1 section 1.4.2(D)(5)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 273.4(b)(2) is about not giving or documenting a status: once it is verified, there is nothing left to decline (#192) | [ ] |
+| A household that will not document a status that is not verified yet has chosen not to give it | new | [7 CFR 273.4(b)(2); 218-RICR-20-00-1 section 1.4.2(D)(5)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | "inability or unwillingness to provide documentation of alien status" (#192) | [ ] |
 
 | Golden case in [`student.yaml`](../../api/golden/snap/student.yaml) | Result | Source | Working or notes | OK |
 |---|---|---|---|---|

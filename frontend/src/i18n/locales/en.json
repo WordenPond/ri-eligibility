@@ -610,6 +610,7 @@
       "ssn": "Social Security number",
       "immigration-status": "Citizenship or immigration status",
       "immigration-history": "Immigration history",
+      "status-declined": "Status not given",
       "disability-benefits": "Disability benefits",
       "disqualifications": "Check of the SNAP disqualification records",
       "student-status": "School or training",
@@ -635,6 +636,7 @@
       "home": "For someone staying in a facility, go back and use “How they live with the others”, without the address.",
       "immigration-status": "Record only what the person chooses to tell you.",
       "immigration-history": "These answers can help a permanent resident get SNAP. All five are recorded together. If some are not known, you can still record the others under the immigration status.",
+      "status-declined": "Record this only when the household says so. Never ask them to explain why.",
       "work-status": "Most of these can excuse someone from the work rules or the time limit, so take time for them.",
       "disqualifications": "Enter what the records show about this person. Anything new is recorded as a lead, not as a fact.",
       "income": "Fill in only what is different from what is on record. If it turned out not to exist, enter 0 as the amount.",
@@ -679,6 +681,9 @@
         "groups": "Do they belong to one of these groups?",
         "military_connection": "Did they, a spouse or a parent serve in the U.S. military?",
         "lawfully_residing_on_august_22_1996": "Were they living in the U.S. lawfully on August 22, 1996?"
+      },
+      "status-declined": {
+        "declined": "Has the household chosen not to give this person's citizenship or immigration status?"
       },
       "disability-benefits": {
         "benefit": "Which disability benefit does this person receive?"
@@ -811,6 +816,9 @@
       },
       "identity": {
         "confirmed": "Any document that reasonably shows it will do, such as a license, a school or work ID, a pay stub or a birth certificate. If there is none, someone who knows them can confirm it."
+      },
+      "status-declined": {
+        "declined": "Nobody has to give it, or show proof of it. This person then cannot get SNAP, nobody asks again, and everyone else can still get it. If they give a status later, record it under “Citizenship or immigration status”: that ends this."
       }
     },
     "errors": {

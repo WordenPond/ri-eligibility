@@ -39,6 +39,7 @@ FACT_TYPES: dict[RecordKind, str] = {
     K.LIVING_SITUATION: "snap_living_situation",
     K.SSN: "ssn_status",
     K.IMMIGRATION_HISTORY: "immigration_history",
+    K.STATUS_DECLINED: "immigration_status_declined",
     K.DISABILITY_BENEFITS: "disability_benefit",
     K.DISQUALIFICATIONS: "snap_disqualification",
     K.STUDENT_STATUS: "student_status",

@@ -13,6 +13,7 @@ export const PERSON_REQUESTS = [
   'ssn',
   'immigration-status',
   'immigration-history',
+  'status-declined',
   'disability-benefits',
   'disqualifications',
   'student-status',

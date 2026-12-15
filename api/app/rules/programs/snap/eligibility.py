@@ -1079,8 +1079,8 @@ class _Case:
         """Their status, and what a permanent resident answered about the conditions. What is on
         the status record is verified with it. The rest has to be verified too, unless the
         status record is enough without it."""
-        recorded = p.status
-        if recorded is None and (declined := p.status_declined):
+        recorded, declined = p.status, p.status_declined
+        if recorded is None and declined:
             return SnapImmigrationFacts(
                 person=p.id,
                 status=None,
@@ -1124,10 +1124,12 @@ class _Case:
             lawfully_residing_on_august_22_1996=asked.lawfully_residing_on_august_22_1996
             if asked
             else None,
+            # A status that is not verified yet: they may choose not to document it.
+            declined=declined is not None,
             source=recorded.source,
             verification=recorded.verification,
             fact_id=recorded.fact_id,
-            evidence=evidence,
+            evidence=evidence | ({"status_declined": declined} if declined else {}),
         )
 
     def _exempts(self, status: ImmigrationStatus) -> bool:

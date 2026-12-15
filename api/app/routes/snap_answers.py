@@ -41,6 +41,7 @@ from app.schemas.snap_answers import (
     ResourceAnswer,
     RiWorks,
     Ssn,
+    StatusDeclined,
     StudentStatus,
     Together,
     UscisCheckIn,
@@ -262,6 +263,17 @@ async def record_ri_works_coverage(
 ) -> RecordsOut:
     return await _record(
         session, application_id, lambda s: s.fact(K.RI_WORKS_COVERAGE, person_id, body)
+    )
+
+
+@router.post("/people/{person_id}/status-declined")
+async def record_status_declined(
+    application_id: uuid.UUID, person_id: uuid.UUID, body: AnswerIn[StatusDeclined], session: Db
+) -> RecordsOut:
+    """That the household chose not to give this person's status. Refused while a status is on
+    record: giving one ends the decline instead."""
+    return await _record(
+        session, application_id, lambda s: s.fact(K.STATUS_DECLINED, person_id, body)
     )
 
 

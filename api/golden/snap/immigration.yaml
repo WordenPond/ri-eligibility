@@ -103,9 +103,16 @@ cases:
     source: {kind: regulation, reference: "7 CFR 273.4(b)(2); 218-RICR-20-00-1 section 1.4.2(D)(5)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
-  - name: A status on record decides, even if the household first chose not to give it
+  - name: A verified status decides, even if the household chose not to give it
     dates: *dates
-    input: {person: ana, status: citizen, declined: true}
+    input: {person: ana, status: cuban_haitian_entrant, verification: verified, declined: true}
     expect: {outcome: pass}
+    source: {kind: regulation, reference: "7 CFR 273.4(b)(2); 218-RICR-20-00-1 section 1.4.2(D)(5)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A household that will not document a status that is not verified yet has chosen not to give it
+    dates: *dates
+    input: {person: ana, status: refugee, verification: discrepant, declined: true}
+    expect: {outcome: fail, reason_codes: [SNAP-STATUS-NOT-GIVEN]}
     source: {kind: regulation, reference: "7 CFR 273.4(b)(2); 218-RICR-20-00-1 section 1.4.2(D)(5)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
