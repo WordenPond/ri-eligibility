@@ -1669,6 +1669,12 @@ MOST_WAYS, MOST_WAYS_BESIDE_PEOPLE = 64, 3
 type _Change = Callable[[SnapEligibilityFacts], SnapEligibilityFacts]
 
 
+def _in_doubt(name: str, value: object, record: Recorded) -> InputUse:
+    """A fact another source contradicts, as the explanation shows it. Not recorded as an input
+    of the rule, because only some of them make no difference."""
+    return InputUse(name, value, str(record.source), record.verification, True, record.fact_id)
+
+
 def _amounts_in_doubt(
     ctx: RuleContext, facts: SnapEligibilityFacts
 ) -> list[tuple[InputUse, list[_Change]]]:
@@ -1700,11 +1706,11 @@ def _amounts_in_doubt(
                 for t, whom in kinds
                 for amount in (ZERO, BEYOND_ANY_LIMIT)
             ]
-            found.append((read(ctx, f"income[{n}]", income.amount, income), ways))
+            found.append((_in_doubt(f"income[{n}]", income.amount, income), ways))
     for n, bill in enumerate(facts.expenses):
         if bill.contradicted:
             ways = [change("expenses", n, amount=a) for a in (bill.amount, ZERO, BEYOND_ANY_LIMIT)]
-            found.append((read(ctx, f"expense[{n}]", bill.amount, bill), ways))
+            found.append((_in_doubt(f"expense[{n}]", bill.amount, bill), ways))
     for n, owned in enumerate(facts.resources):
         if owned.contradicted or any(o.contradicted for o in owned.owners):
             owners = [o.model_copy(update=settled) for o in owned.owners]
@@ -1712,7 +1718,7 @@ def _amounts_in_doubt(
                 change("resources", n, owners=owners, value=v)
                 for v in (owned.value, ZERO, BEYOND_ANY_LIMIT)
             ]
-            found.append((read(ctx, f"resource[{n}]", owned.value, owned), ways))
+            found.append((_in_doubt(f"resource[{n}]", owned.value, owned), ways))
     for name, (holder, answer) in {
         "energy_assistance_received": ("energy_assistance", "received"),
         "heating_or_cooling_billed": ("heating_or_cooling", "billed"),
@@ -1727,7 +1733,7 @@ def _amounts_in_doubt(
                 new = r.model_copy(update=settled | {a: value})
                 return lambda f: f.model_copy(update={h: new})
 
-            found.append((read(ctx, name, said, record), [answered(said), answered(not said)]))
+            found.append((_in_doubt(name, said, record), [answered(said), answered(not said)]))
     return found + _people_in_doubt(ctx, facts)
 
 
@@ -1787,7 +1793,7 @@ def _people_in_doubt(
         return apply
 
     def doubt(name: str, value: object, record: Recorded, ways: list[_Change]) -> None:
-        found.append((read(ctx, name, value, record), ways))
+        found.append((_in_doubt(name, value, record), ways))
 
     for p in facts.people:
         id = p.id
@@ -1813,8 +1819,8 @@ def _people_in_doubt(
         if p.disqualification_record and p.disqualification_record.contradicted:
             record = p.disqualification_record.model_copy(update=settled)
             kinds: list[list[Disqualification]] = [[], *([kind] for kind in Disqualification)]
-            ways = [about(id, disqualification_record=record)]
-            ways += [about(id, disqualifications=k, disqualification_record=record) for k in kinds]
+            # Shown without it: a match that is not verified is never named (273.2(f)(11)).
+            ways = [about(id, disqualifications=k, disqualification_record=record) for k in kinds]
             doubt(f"disqualifications[{id}]", p.disqualifications, p.disqualification_record, ways)
         if p.enrollment and p.enrollment.contradicted:
             ways = [about(id, enrollment=p.enrollment.model_copy(update=settled))]
