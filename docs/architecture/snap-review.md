@@ -12,7 +12,7 @@ approves it.
 | The 36 values and 92 cases there were at #117 | December 12, 2026 |
 | The 15 values added since (#113, #114) | December 13, 2026 |
 | The 118 cases added since (#113) | December 13, 2026 (#141) |
-| The 7 cases added with corrections D5 to D8 (#141), the 15 with D9 (#142), the 23 with D10 and the 3 with D11 (#145), the 10 with D12 (#160), the 5 for a status the household chose not to give (#126) | Only when they were written |
+| The 7 cases added with corrections D5 to D8 (#141), the 15 with D9 (#142), the 23 with D10 and the 3 with D11 (#145), the 10 with D12 (#160), the 5 for a status the household chose not to give (#126), the 2 with #186 | Only when they were written |
 
 **Results**
 - **matches:** the figure, date and expectation were seen in the source.
@@ -530,5 +530,7 @@ all the other batches, so do this one last.
 | Applying after the 15th, the next month is paid before the proof as well | new | [7 CFR 273.2(i)(4)(i), (iii), 273.10(a)(1)(ii); 218-RICR-20-00-1 sections 1.3.9(D), (F)(4), 1.15](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | 306 x 11 / 30 = 112.2, and 306 for December | [ ] |
 | Without proof of identity even expedited benefits wait | new | [7 CFR 273.2(i)(4)(i)(A); 218-RICR-20-00-1 sections 1.3.9(D)(1), 1.6.7(A)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | (A): the applicant's identity is verified in all cases | [ ] |
 | Proof that is still owed from last time cannot be postponed again | new | [7 CFR 273.2(i)(4)(iv); 218-RICR-20-00-1 section 1.3.9(G)(1)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | (iv); RICR 1.3.9(G)(1) | [ ] |
+| A household that applies again before its certification period ends is recertified on proof, without expedited service | new | [7 CFR 273.2(i)(4)(iv); 218-RICR-20-00-1 section 1.3.9(B)(1)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | (iv): "shall not apply at recertification if a household reapplies before the end of its current certification period" | [ ] |
+| On the day after its certification period ends, a household can get expedited service again | new | [7 CFR 273.2(i)(4)(iv); 218-RICR-20-00-1 section 1.3.9(B)(1)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | the figures of the case "Someone with nearly nothing gets benefits once the identity is shown" | [ ] |
 
 Reviewed by: ____________  Date: __________

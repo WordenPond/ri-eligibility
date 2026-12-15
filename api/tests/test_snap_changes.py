@@ -34,6 +34,7 @@ from tests.test_snap_determinations import (
     URL,
     Body,
     Family,
+    _again,
     _prove_income,
     _urgent,
     family,
@@ -683,3 +684,52 @@ def test_only_a_decision_on_an_application_can_end_eligibility(family: Family) -
     row = service.get(_id(waiting))
     with pytest.raises(DeterminationError, match="only a decision can end eligibility"):
         service.end(row, NEXT_MONTH, person_id=family.ids["ana"])
+
+
+# -- applying again before the certification period ends (#186) ---------------------------------
+
+ELIGIBILITY = "snap.eligibility"
+
+
+def _certified(family: Family, application: str, day: date) -> date | None:
+    now = datetime.now(ZoneInfo("UTC"))
+    return SnapChanges(family.session).certified(
+        uuid.UUID(application), ELIGIBILITY, False, day, now
+    )
+
+
+def test_a_household_still_certified_is_recertified_without_expedited_service(
+    family: Family,
+) -> None:
+    """7 CFR 273.2(i)(4)(iv): no expedited service at recertification, also not under the
+    applicant's merged record. The day after the period it can have it again."""
+    _urgent(family)
+    _prove_income(family)
+    assert family.determine()["values"]["certification_end"] == "2027-10-31"
+    first = family.application
+    assert _certified(family, first, END - timedelta(days=1)) == END - timedelta(days=1)
+    assert _certified(family, first, END) is None
+    _again(family, date(2026, 12, 2))
+    assert family.read().certified_until == END - timedelta(days=1)
+    shown = family.determine()
+    assert shown["outcome"] == "pending_verification"
+    assert "expedited" not in shown["values"]
+    assert "postponed_proof_due_by" not in shown["values"]
+
+
+def test_someone_elses_certification_period_does_not_count(family: Family) -> None:
+    _urgent(family)
+    _prove_income(family)
+    family.determine()
+    assert _urgent(family, date(2026, 12, 2), number=False).read().certified_until is None
+
+
+def test_a_termination_ends_the_period_once_it_takes_effect(family: Family) -> None:
+    family.file().complete().determine()
+    _earns(family, "9000.00")
+    ended = family.determine()
+    before = AFTER_NOTICE - timedelta(days=1)
+    assert _certified(family, family.application, AFTER_NOTICE) == END - timedelta(days=1)
+    assert _record(family, ended).status_code == 201
+    assert _certified(family, family.application, before) == END - timedelta(days=1)
+    assert _certified(family, family.application, AFTER_NOTICE) is None

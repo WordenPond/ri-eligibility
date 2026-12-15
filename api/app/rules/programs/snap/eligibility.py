@@ -445,6 +445,9 @@ class SnapEligibilityFacts(BaseModel):
     # Whether the household got expedited service before and still owes the proof that was
     # postponed then (273.2(i)(4)(iv); RICR 1.3.9(G)(1)).
     owes_postponed_proof: bool = False
+    # The last day of a certification period the household is in when it applies: then this is
+    # a recertification, with no expedited service (273.2(i)(4)(iv); RICR 1.3.9(B)(1)).
+    certified_until: date | None = None
 
     @model_validator(mode="after")
     def _known_people(self) -> Self:
@@ -1385,8 +1388,16 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
         if kind is None or kind.value != "esap":  # it would change the period
             asked = read(ctx, "migrant_or_seasonal_farmworker", farmworker, facts.circumstances)
             steps.append(ctx.establish("Migrant or seasonal farm work", asked))
-    # Expedited service goes by what was reported, and is for new applications only.
-    if not verified_only and not case.later_month:
+    # Expedited service goes by what was reported, and is for new applications only: not for a
+    # household that applies again before its certification period ends (273.2(i)(4)(iv)).
+    applied = ctx.date(RelevantDate.APPLICATION_DATE)
+    until = facts.certified_until
+    if not verified_only and not case.later_month and until is not None and until >= applied:
+        certified = ctx.input("certified_until", until, SOURCE)
+        ended = ctx.derive("certification_period_over", lambda end: end < applied, certified)
+        over = ctx.is_true(ended, label="Applied after the certification period ended")
+        beside.append(ctx.alongside("Expedited service", over))
+    elif not verified_only and not case.later_month:
         screening = ctx.apply(snap_expedited_service, terms)
         beside.append(ctx.alongside("Expedited service", screening))
     if not limited:
@@ -1917,7 +1928,9 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
     and the result says what each choice would bring. It is only asked if that differs.
 
     Whether the household is entitled to expedited service is worked out from what it reported,
-    even if another source has different information, and never holds up the decision.
+    even if another source has different information, and never holds up the decision. A household
+    that applies again before its certification period ends is not screened at all: that is a
+    recertification.
 
     A household that is entitled to it does not wait for proof, except of the identity of the
     person who applies. It is approved on what it reported, for the month of application, and for

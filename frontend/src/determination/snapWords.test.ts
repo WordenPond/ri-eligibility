@@ -20,6 +20,7 @@ import tokens from './snapRuleTokens.json';
 const RELABELLED_OR_UNSHOWN = new Set<string>([
   'adults_elderly_or_disabled',
   'all_receive_assistance',
+  'certification_period_over',
   'dependent_under_6',
   'eligible_residence',
   'exempting_status_or_group',

@@ -1313,7 +1313,8 @@ def test_proof_cannot_be_postponed_again_while_it_is_owed(
     _again(family, date(2026, 12, 2))
     assert family.read().owes_postponed_proof is (settled is None)
     shown = family.determine()
-    assert shown["outcome"] == ("pass" if settled else "pending_verification")
+    # Approved on proof, the household is still certified: no expedited service (#186).
+    assert shown["outcome"] == ("pass" if settled == "denied" else "pending_verification")
     if settled is None:  # certified on proof this time, after which it can be postponed again
         _prove_income(family, date(2026, 12, 2))
         assert family.determine()["outcome"] == "pass"
