@@ -1,0 +1,25 @@
+description: >-
+  The SSI federal benefit rate, monthly, for an individual and for an eligible couple. The SSI
+  method uses it to value in-kind support and maintenance: one third of it, and one third plus the
+  general exclusion (the presumed maximum value), and in deeming.
+unit: usd_per_month
+values:
+  - effective: 2025-01-01
+    value: {individual: 967, couple: 1450}
+    citation:
+      source: >-
+        SSA, Cost-of-Living Increase and Other Determinations for 2026, 90 FR (Nov. 3, 2025), FR
+        Doc. 2025-19763 (the 2025 amounts); 20 CFR 416.410, 416.412; 210-RICR-40-00-3 section
+        3.2.8(A)(1)
+      url: https://www.govinfo.gov/content/pkg/FR-2025-11-03/pdf/2025-19763.pdf
+    provenance: llm-draft
+    change_ref: "#199"
+  - effective: 2026-01-01
+    value: {individual: 994, couple: 1491}
+    citation:
+      source: >-
+        SSA, Cost-of-Living Increase and Other Determinations for 2026, 90 FR (Nov. 3, 2025), FR
+        Doc. 2025-19763; 20 CFR 416.410, 416.412; 210-RICR-40-00-3 section 3.2.8(A)(1)
+      url: https://www.govinfo.gov/content/pkg/FR-2025-11-03/pdf/2025-19763.pdf
+    provenance: llm-draft
+    change_ref: "#199"

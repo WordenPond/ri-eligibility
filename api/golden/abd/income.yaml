@@ -182,11 +182,140 @@ cases:
     source: {kind: regulation, reference: "20 CFR 416.1124(c)(12)", url: "https://www.ecfr.gov/current/title-20/section-416.1124"}
     provenance: llm-draft
 
-  - name: In-kind support and maintenance can't be valued yet
+  - name: In-kind support needs to know where the applicant lives
     dates: *dates
     input: {people: [ann], income: [{person: ann, kind: in_kind, monthly_amount: 300}]}
-    expect: {outcome: unknown, values: {facts_needed: ["the value of ann's in-kind support and maintenance (#199)"]}}
-    source: {kind: regulation, reference: "20 CFR 416.1130-416.1148; 210-RICR-40-00-3 section 3.4.7", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
+    expect: {outcome: unknown, values: {facts_needed: ["where the applicant lives and who provides their shelter"]}}
+    source: &ism {kind: regulation, reference: "20 CFR 416.1130-416.1148 (as amended by 89 FR 21199, 25507 and 28622, from 2024-09-30); 210-RICR-40-00-3 section 3.4.7; 42 CFR 435.601(b)", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
+    provenance: llm-draft
+
+  - name: Shelter and all meals in another's household count one third of the rate, with no exclusion
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: social_security, monthly_amount: 1000}]
+      shelter: {household: anothers, receives_shelter_from_household: true, all_meals_from_household: true}
+    expect: {outcome: pass, values: {countable_unearned: 1311.33, countable_income: 1311.33}}
+    source: &vtr {kind: regulation, reference: "20 CFR 416.1131 (one third of $994, rounded down); 210-RICR-40-00-3 section 3.4.7(A)(2)(b)(1)", url: "https://www.ecfr.gov/current/title-20/section-416.1131"}
+    provenance: llm-draft
+
+  - name: A couple who both apply count one third of the couple's rate
+    dates: *dates
+    input:
+      people: [ann, bob]
+      income: [{person: ann, kind: social_security, monthly_amount: 1000}, {person: bob, kind: social_security, monthly_amount: 1000}]
+      shelter: {household: anothers, receives_shelter_from_household: true, all_meals_from_household: true}
+    expect: {outcome: pass, values: {countable_unearned: 2477}}
+    source: {kind: regulation, reference: "20 CFR 416.1147(a) (one third of $1,491)", url: "https://www.ecfr.gov/current/title-20/section-416.1147"}
+    provenance: llm-draft
+
+  - name: Free shelter without all meals counts the presumed maximum value, less the $20
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: social_security, monthly_amount: 1000}]
+      shelter: {household: anothers, receives_shelter_from_household: true, all_meals_from_household: false}
+    expect: {outcome: pass, values: {countable_unearned: 1331.33}}
+    source: &pmv {kind: regulation, reference: "20 CFR 416.1140, 416.1141(a) (one third of $994 plus $20 = $351.33); 210-RICR-40-00-3 section 3.4.7(A)(2)(b)(2)", url: "https://www.ecfr.gov/current/title-20/section-416.1140"}
+    provenance: llm-draft
+
+  - name: Shelter shown to be worth less than the presumed value counts what it is worth
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: social_security, monthly_amount: 1000}]
+      shelter: {household: anothers, receives_shelter_from_household: true, all_meals_from_household: false, market_rent: 200}
+    expect: {outcome: pass, values: {countable_unearned: 1180}}
+    source: *pmv
+    provenance: llm-draft
+
+  - name: Rent at or above the presumed value is a business arrangement and counts nothing
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: social_security, monthly_amount: 1000}]
+      shelter: {household: anothers, receives_shelter_from_household: true, all_meals_from_household: false, required_rent: 351.33}
+    expect: {outcome: pass, values: {countable_unearned: 980}}
+    source: &business {kind: regulation, reference: "20 CFR 416.1130(b)(1), as amended by 89 FR 25507 (Apr. 11, 2024), from 2024-09-30", url: "https://www.govinfo.gov/content/pkg/FR-2024-04-11/html/2024-07675.htm"}
+    provenance: llm-draft
+
+  - name: Rent below the presumed value counts only the shortfall
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: social_security, monthly_amount: 1000}]
+      shelter: {household: anothers, receives_shelter_from_household: true, all_meals_from_household: false, required_rent: 300}
+    expect: {outcome: pass, values: {countable_unearned: 1031.33}}
+    source: *business
+    provenance: llm-draft
+
+  - name: Food alone is no longer income
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: social_security, monthly_amount: 1000}]
+      shelter: {household: anothers, receives_shelter_from_household: false, all_meals_from_household: true}
+    expect: {outcome: pass, values: {countable_unearned: 980}}
+    source: {kind: regulation, reference: "20 CFR 416.1130(b), as amended by 89 FR 21199 (Mar. 27, 2024), from 2024-09-30; less restrictive than 210-RICR-40-00-3 section 3.4.7, so it applies (42 CFR 435.601(b))", url: "https://www.federalregister.gov/documents/2024/03/27/2024-06464/omitting-food-from-in-kind-support-and-maintenance-calculations"}
+    provenance: llm-draft
+
+  - name: Someone else in the household on SNAP means shelter from the household counts nothing
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: social_security, monthly_amount: 1000}]
+      shelter: {household: public_assistance, receives_shelter_from_household: true, all_meals_from_household: true}
+    expect: {outcome: pass, values: {countable_unearned: 980}}
+    source: {kind: regulation, reference: "20 CFR 416.1142, as amended by 89 FR 28622 (Apr. 19, 2024), from 2024-09-30; less restrictive than 210-RICR-40-00-3 section 3.4.7(A)(2)(a)", url: "https://www.ecfr.gov/current/title-20/section-416.1142"}
+    provenance: llm-draft
+
+  - name: Rent a relative pays for someone in their own home counts, up to the presumed value
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: social_security, monthly_amount: 1000}]
+      shelter: {household: own, paid_by_others: 150}
+    expect: {outcome: pass, values: {countable_unearned: 1130}}
+    source: &own {kind: regulation, reference: "20 CFR 416.1140(a)(2)(ii), 416.1141(b); 210-RICR-40-00-3 section 3.4.7(A)(2)(c)", url: "https://www.ecfr.gov/current/title-20/section-416.1141"}
+    provenance: llm-draft
+
+  - name: In-kind support reported as an item is counted once, from where the applicant lives
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: social_security, monthly_amount: 1000}, {person: ann, kind: in_kind, monthly_amount: 150}]
+      shelter: {household: own, paid_by_others: 150}
+    expect: {outcome: pass, values: {countable_unearned: 1130}}
+    source: *own
+    provenance: llm-draft
+
+  - name: Shelter paid by others never counts more than the presumed value
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: social_security, monthly_amount: 1000}]
+      shelter: {household: own, paid_by_others: 500}
+    expect: {outcome: pass, values: {countable_unearned: 1331.33}}
+    source: *own
+    provenance: llm-draft
+
+  - name: Whether the household provides all meals has to be known
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: social_security, monthly_amount: 1000}]
+      shelter: {household: anothers, receives_shelter_from_household: true}
+    expect: {outcome: unknown, values: {facts_needed: ["whether others in the household provide all the applicant's meals"]}}
+    source: *vtr
+    provenance: llm-draft
+
+  - name: In 2025 the one third is of $967
+    dates: {benefit_month: 2025-12-01, application_date: 2025-12-02}
+    input:
+      people: [ann]
+      shelter: {household: anothers, receives_shelter_from_household: true, all_meals_from_household: true}
+    expect: {outcome: pass, values: {countable_unearned: 322.33, countable_income: 322.33}}
+    source: {kind: regulation, reference: "20 CFR 416.1131; SSA COLA notice for 2026 (90 FR, Nov. 3, 2025: $967 for 2025)", url: "https://www.govinfo.gov/content/pkg/FR-2025-11-03/pdf/2025-19763.pdf"}
     provenance: llm-draft
 
   - name: A disabled student under 22 keeps up to $2,410 of earnings a month

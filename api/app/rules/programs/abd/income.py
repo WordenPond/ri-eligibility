@@ -5,13 +5,15 @@ Medicaid for elders and adults with disabilities uses the financial method of SS
 and 210-RICR-40-00-3 sections 3.3 and 3.4 do: earned and unearned income, with the exclusions in
 their order, including those that depend on the person: a student's earnings, work expenses of
 a disabled or blind person, a plan to achieve self-support, and a third of a child's child
-support. In-kind support and maintenance and deeming from an ineligible spouse or parent are
-#199. Comparing the result with a group's income limit is for the coverage rules.
+support; and in-kind support and maintenance in the form of shelter. Deeming from an ineligible
+spouse or parent is #199. Comparing the result with a group's income limit is for the coverage
+rules.
 """
 
 from collections import defaultdict
 from datetime import date
-from decimal import ROUND_HALF_UP, ROUND_UP, Decimal
+from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -75,6 +77,41 @@ class SsiPersonFacts(BaseModel):
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
 
+class Household(StrEnum):
+    """Where the applicant lives, for in-kind support and maintenance (20 CFR 416.1132)."""
+
+    # Owns the home or has a life estate, is liable for rent, pays at least a pro rata share of
+    # household operating expenses, lives in noninstitutional care, or lives only with a spouse
+    # or parent whose income is deemed to them (416.1132(c), 416.1148(b)(1)).
+    OWN = "own"
+    ANOTHERS = "anothers"  # someone else's household, none of the above
+    # Someone else in the household receives TANF, SSI, SNAP or another public income-maintenance
+    # payment (416.1142(a), as amended from 2024-09-30): no ISM from inside the household.
+    PUBLIC_ASSISTANCE = "public_assistance"
+
+
+class ShelterFacts(BaseModel):
+    """Shelter the applicant, or a couple who both apply, receive in the month (#199).
+
+    Shelter is room, rent, mortgage, property taxes, heat, gas, electricity, water, sewer and
+    garbage (416.1130(b)(1)); food isn't counted since 2024-09-30. ``required_rent`` is what the
+    applicant must pay others in the household for their room; ``market_rent`` is its current
+    market rental value, if shown to be lower than the presumed maximum value;
+    ``paid_by_others`` is what someone else pays toward the applicant's shelter costs each month
+    (someone outside the household, or, in the applicant's own household, anyone)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    household: Household
+    receives_shelter_from_household: bool = False  # another's household: room given or rented
+    all_meals_from_household: bool | None = None
+    required_rent: Decimal = Field(default=Decimal(0), ge=0)
+    market_rent: Decimal | None = Field(default=None, ge=0)
+    paid_by_others: Decimal = Field(default=Decimal(0), ge=0)
+    source: EvidenceSource = EvidenceSource.SELF_ATTESTED
+    verification: VerificationStatus | None = None
+
+
 class SsiIncomeFacts(BaseModel):
     """The applicant, or both spouses of a couple who both apply, and their income in the month.
 
@@ -89,6 +126,7 @@ class SsiIncomeFacts(BaseModel):
     infrequent_earned_this_quarter: Decimal | None = Field(default=None, ge=0)
     infrequent_unearned_this_quarter: Decimal | None = Field(default=None, ge=0)
     person_facts: list[SsiPersonFacts] = Field(default_factory=list)
+    shelter: ShelterFacts | None = None
 
     @model_validator(mode="after")
     def _known_people(self) -> "SsiIncomeFacts":
@@ -128,6 +166,13 @@ def countable_income(ctx: RuleContext, facts: SsiIncomeFacts) -> Criterion:
     what a disabled person pays for work expenses caused by the impairment, what a blind person
     spends to earn, income set aside under a plan to achieve self-support, and a third of child
     support paid for a child by an absent parent.
+
+    Shelter given to the person counts as in-kind support and maintenance; food no longer does.
+    Someone living in another person's household who gets shelter and all meals there counts one
+    third of the federal benefit rate, with no exclusions. Otherwise shelter given or paid for by
+    others counts at what it is worth, up to a presumed maximum of one third of the rate plus the
+    general exclusion. Rent at or above that maximum is a business arrangement and counts
+    nothing. A household where someone else receives public assistance gives nothing that counts.
     """
     treatment = ctx.parameter("abd.income.treatment")
     amounts = ctx.parameter("abd.income.exclusions")
@@ -159,7 +204,11 @@ def countable_income(ctx: RuleContext, facts: SsiIncomeFacts) -> Criterion:
             notes.append(f"{label}: not counted")
             continue
         if how == "in_kind":
-            needed.add(f"the value of {item.person}'s in-kind support and maintenance (#199)")
+            # In-kind support and maintenance (416.1121(h)) is valued once, from the shelter facts
+            # below, never from the item's own amount.
+            if facts.shelter is None:
+                needed.add("where the applicant lives and who provides their shelter")
+            notes.append(f"{label}: valued as in-kind support and maintenance, not as itself")
             continue
         if how == "depends_on_need":
             if item.based_on_need is None:
@@ -262,6 +311,47 @@ def countable_income(ctx: RuleContext, facts: SsiIncomeFacts) -> Criterion:
                 pass_earned += f.pass_earned
                 pass_unearned += f.pass_unearned
 
+    # In-kind support and maintenance (416.1130-416.1148, as amended from 2024-09-30): shelter
+    # only. Rhode Island's text (210-RICR-40-00-3 section 3.4.7) still counts food and needs
+    # everyone in a household to receive assistance; the federal rules are less restrictive and
+    # apply (42 CFR 435.601(b)).
+    one_third = ZERO  # the one-third reduction: counted with no exclusion
+    ism = ZERO  # under the presumed value rule: unearned income like any other
+    if facts.shelter is not None:
+        shelter = facts.shelter
+        items.append(
+            ctx.input(
+                "shelter",
+                shelter.model_dump(mode="json", exclude={"source", "verification"}),
+                shelter.source,
+                verification=shelter.verification,
+                verify=shelter.verification is not None,
+            )
+        )
+        fbr = ctx.parameter("abd.income.federal_benefit_rate")
+        rate = fbr.number("couple" if len(facts.people) == 2 else "individual")
+        # One third of the rate, rounded down to the cent, which favors the applicant.
+        third = (rate / 3).quantize(CENT, rounding=ROUND_DOWN)
+        pmv = third + amounts.number("general")
+        inside = shelter.household is Household.ANOTHERS and shelter.receives_shelter_from_household
+        if inside and shelter.all_meals_from_household is None:
+            needed.add("whether others in the household provide all the applicant's meals")
+        elif inside and shelter.all_meals_from_household:
+            # 416.1131: all or nothing, and no other ISM counts.
+            one_third = third
+            notes.append(f"living in another's household with all meals: one third, {third}")
+        else:
+            value = ZERO
+            if inside and shelter.required_rent < pmv:
+                # 416.1130(b)(1): rent at or above the PMV is a business arrangement.
+                worth = pmv if shelter.market_rent is None else min(pmv, shelter.market_rent)
+                value = max(worth - shelter.required_rent, ZERO)
+            value += shelter.paid_by_others
+            ism = min(value, pmv)  # 416.1140: never more than the presumed maximum value
+            if ism:
+                notes.append(f"in-kind support and maintenance: {ism} (at most {pmv})")
+        counted["unearned"] += ism
+
     if needed:
         missing = ctx.derive("facts_needed", lambda *_: sorted(needed), *items)
         unknown = ctx.derive("countable_income", lambda *_: None, *items)
@@ -271,7 +361,7 @@ def countable_income(ctx: RuleContext, facts: SsiIncomeFacts) -> Criterion:
     general = amounts.number("general")
     from_unearned = min(general, counted["unearned"])
     unearned = counted["unearned"] - from_unearned + counted["based_on_need"]
-    countable_unearned = max(unearned - pass_unearned, ZERO)
+    countable_unearned = max(unearned - pass_unearned, ZERO) + one_third
     flat = amounts.number("earned_flat")
     earned = counted["earned"]
     for off in (seie, general - from_unearned, flat, irwe):

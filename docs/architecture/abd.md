@@ -23,7 +23,7 @@ It establishes figures and decides nothing: a coverage group's rule compares the
 | Counted only in the month received | lump sums | 416.1123(a) |
 | Not counted | interest, dividends, capital gains, scholarships for school, protected tribal income | 416.1103(c), 416.1124(c)(3), (22) |
 | The item has to say whether it is based on need | VA benefits, other untaxed income | 416.1124(c)(12) |
-| Can't be valued yet | in-kind support and maintenance | #199 |
+| Valued from `shelter` (below) | in-kind support and maintenance | 416.1130–416.1148 |
 
 **Exclusions, in order** (`abd.income.exclusions`, `abd.income.earned_share_excluded`):
 
@@ -63,10 +63,30 @@ rounded up to the cent.
 | Student exclusion | any student under 22, or a blind or disabled person regularly attending school at any age (RICR §§3.2.8(A)(6), 3.4.3(A)(6)) | under 22 only (416.1112(c)(3)) |
 | The plan after 65 | blind or disabled with SSI the month before 65 (416.1112(c)(9)) | blind only (RICR §3.4.2(A)(3)) |
 
-**What waits** (#199):
+**In-kind support and maintenance** (`shelter`, #199; research in
+[06-ssi-in-kind-and-deeming.md](../research/06-ssi-in-kind-and-deeming.md)). It is shelter only,
+valued with `abd.income.federal_benefit_rate` ($994, couple $1,491 in 2026):
 
-- in-kind support and maintenance (the rule asks for its value instead of guessing)
-- deeming from an ineligible spouse or parent
+| Living arrangement | Counted |
+|---|---|
+| Another's household, shelter and **all meals** from it | one third of the rate ($331.33), no exclusion, nothing else (416.1131) |
+| Another's household, shelter without all meals | the presumed maximum value, one third plus $20 ($351.33), or less if shown: market rent, less rent required. Rent at or above it is a business arrangement and counts nothing (416.1130(b)(1), 416.1140) |
+| Own household | what others pay toward shelter, up to the presumed maximum value (416.1141(b)) |
+| Someone else in the household on public assistance, SNAP included | only what someone outside pays, up to the presumed maximum value (416.1142) |
+
+A couple who both apply use the couple's rate (416.1147). One third of the rate is rounded down to
+the cent.
+
+| Question | Used | Instead of |
+|---|---|---|
+| Food | not income, from 2024-09-30 (89 FR 21199) | food or shelter (RICR §3.4.7) |
+| Rent below market but at least the presumed value | a business arrangement (89 FR 25507) | in-kind support up to market rent |
+| Public assistance household | one other member on assistance, SNAP included (89 FR 28622) | everyone on assistance (RICR §3.4.7(A)(2)(a)) |
+
+Rhode Island's §3.4.7 predates these federal changes, which are less restrictive, so they apply
+(42 CFR 435.601(b)). They also favor the applicant.
+
+**What waits** (#199): deeming from an ineligible spouse or parent.
 
 **Values.** `countable_unearned`, `countable_earned`, `countable_income`, `income_explained` (each
 item and what happened to it), or `facts_needed` with the outcome unknown.
