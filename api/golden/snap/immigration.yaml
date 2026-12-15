@@ -95,3 +95,17 @@ cases:
     expect: {outcome: unknown}
     source: *statute
     provenance: llm-draft
+
+  - name: A household may choose not to give a member's status, and then nobody asks for it
+    dates: *dates
+    input: {person: ana, status: null, declined: true}
+    expect: {outcome: fail, reason_codes: [SNAP-STATUS-NOT-GIVEN]}
+    source: {kind: regulation, reference: "7 CFR 273.4(b)(2); 218-RICR-20-00-1 section 1.4.2(D)(5)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A status on record decides, even if the household first chose not to give it
+    dates: *dates
+    input: {person: ana, status: citizen, declined: true}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "7 CFR 273.4(b)(2); 218-RICR-20-00-1 section 1.4.2(D)(5)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft

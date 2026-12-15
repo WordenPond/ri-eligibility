@@ -73,7 +73,13 @@ ANSWERS: dict[str, type[Recorded]] = {
     "snap_work_status": ReportedWork,
     "student_status": ReportedEnrollment,
 }
-OTHER_FACTS = ("identity", "pregnancy", "snap_disqualification", "ssn_status")
+OTHER_FACTS = (
+    "identity",
+    "immigration_status_declined",
+    "pregnancy",
+    "snap_disqualification",
+    "ssn_status",
+)
 # A stay in a facility says more than the home address about where someone is living. The kinds
 # left out may or may not be institutions, so the rule asks. It never says which kind it was.
 STAYS = {
@@ -335,6 +341,7 @@ class SnapDeterminationService:
                 id=ref,
                 birth_date=born[p].date_of_birth if p in born else None,
                 status=_status(statuses[p]) if p in statuses else None,
+                status_declined=answers.record(p, "immigration_status_declined"),
                 conditions=answers.latest(p, "immigration_history"),
                 living_arrangement=homes[p].living_arrangement if p in homes else None,
                 stay=STAYS.get(stays[p].facility_type, LivingArrangement.OTHER)

@@ -10,6 +10,7 @@ from typing import Literal, Self
 from pydantic import StrictBool, ValidationError, model_validator
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
+from app.models.status import ImmigrationStatus
 from app.schemas.snap_answers import AddressAnswer
 from app.schemas.snap_application import (
     Hours,
@@ -109,8 +110,13 @@ class HouseholdIn(_Model):
     farmworker: StrictBool | None = None
 
 
+# "declined": the household chose not to give it, which it does not have to (7 CFR 273.4(b)(2)).
+# The person then can't get SNAP, and the others still can.
+Citizenship = ImmigrationStatus | Literal["declined"]
+
+
 class PersonV2In(PersonIn, _PersonAnswers):
-    pass
+    citizenship_status: Citizenship  # type: ignore[assignment]  # one more answer than version 1
 
 
 class SnapApplicationV2In(_Application[PersonV2In]):
@@ -118,7 +124,7 @@ class SnapApplicationV2In(_Application[PersonV2In]):
 
 
 class PersonV2Out(PersonOut, _PersonAnswers):
-    pass
+    citizenship_status: Citizenship  # type: ignore[assignment]
 
 
 class SnapApplicationV2Out(SnapApplicationOut):

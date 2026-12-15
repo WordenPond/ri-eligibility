@@ -157,6 +157,52 @@ cases:
     source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.6(A)(1)(a); 7 CFR 273.11(c)(2), (3)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
+
+  - name: A household that chooses not to give the father's status still gets SNAP for the mother and child
+    dates: *november
+    input:
+      applicant: ana
+      people: [*ana, {id: omar, birth_date: 1987-07-07, status: null, status_declined: {}}, *kim]
+      relationships: [{kind: spouse, a: ana, b: omar}, {kind: parent, a: ana, b: kim}, {kind: parent, a: omar, b: kim}]
+      living_together: [[ana, omar, kim]]
+      purchase_and_prepare_together: [[ana, omar, kim]]
+      income: [{person: omar, type: wages, amount: 1800, frequency: monthly, verification: verified}]
+      expenses: [{type: rent, amount: 900.75, frequency: monthly, paid_by: omar}]
+      resources: []
+      circumstances: *no_farmwork
+    expect:
+      outcome: pass
+      values:
+        snap_household_size: 2
+        member_roles: {ana: member, kim: member, omar: excluded_prorate}
+        ineligible_members: {omar: [SNAP-STATUS-NOT-GIVEN]}
+        gross_income: 1200                   # two of three shares of 1,800, as for any ineligible noncitizen
+        net_income: 514                      # 1,200 - 240 - 217 = 743; rent 600.50 - 371.50 = 229
+        monthly_allotment: 407               # 562 - 155
+        facts_needed: []                     # nobody asks again about his status, or what it settles
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(1)(ii)(A), 273.4(b)(2), 273.11(c)(3)(iii); 218-RICR-20-00-1 sections 1.4.2(B), (D)(5), 1.5.6(A)(1)(a)(2)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Someone alone who chooses not to give their status cannot get SNAP, and is not asked again
+    dates: *november
+    input:
+      applicant: ana
+      people: [{<<: *ana, status: null, status_declined: {}}]
+      relationships: []
+      living_together: [[ana]]
+      purchase_and_prepare_together: [[ana]]
+      income: []
+      expenses: []
+      resources: []
+      circumstances: *no_farmwork
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-HH-NO-ELIGIBLE-MEMBER]
+      values:
+        ineligible_members: {ana: [SNAP-STATUS-NOT-GIVEN]}
+        facts_needed: []
+    source: {kind: regulation, reference: "7 CFR 273.4(b)(2); 218-RICR-20-00-1 section 1.4.2(D)(5)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
   - name: An ineligible student's wages do not count for the rest of the household
     dates: *november
     input:

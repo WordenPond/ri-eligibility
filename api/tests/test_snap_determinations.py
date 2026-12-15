@@ -1213,6 +1213,7 @@ def test_every_field_of_a_registered_fact_is_read() -> None:
     }
     single = {
         "identity": {"confirmed"},
+        "immigration_status_declined": {"declined"},
         "snap_disqualification": {"disqualifications"},
         "ssn_status": {"status"},
     }

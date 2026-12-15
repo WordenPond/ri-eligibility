@@ -213,6 +213,8 @@
     "ssn",
     "standard_deduction",
     "status_can_qualify",
+    "status_declined",
+    "status_given",
     "status_treatment",
     "subject_to_time_limit",
     "takes_part_until",
@@ -251,6 +253,7 @@
     "SNAP-RESOURCES-OVER",
     "SNAP-SSN-REFUSED",
     "SNAP-STATUS-INELIGIBLE",
+    "SNAP-STATUS-NOT-GIVEN",
     "SNAP-STUDENT-INELIGIBLE"
   ],
   "steps": [
@@ -381,6 +384,7 @@
     "status_can_qualify_for_snap",
     "student_or_trainee_at_least_half_time",
     "tanf_funded_service",
+    "the_household_gave_their_status",
     "the_ri_works_grant_covers_them",
     "through_a_tanf_funded_service",
     "time_limit",

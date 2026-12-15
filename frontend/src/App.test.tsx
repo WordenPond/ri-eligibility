@@ -5,10 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from './App';
 import i18n from './i18n';
 import {
-  CITIZENSHIP_STATUSES,
   EXPENSE_TYPES,
   INCOME_FREQUENCIES,
   INCOME_TYPES,
+  INTAKE_CITIZENSHIP,
   RELATIONSHIP_KINDS,
   RESOURCE_TYPES,
 } from './lib/snapApplications';
@@ -163,7 +163,7 @@ describe('locales', () => {
   });
 
   it.each([
-    ['citizenship', CITIZENSHIP_STATUSES],
+    ['citizenship', INTAKE_CITIZENSHIP],
     ['relationshipKinds', RELATIONSHIP_KINDS],
     ['incomeTypes', INCOME_TYPES],
     ['expenseTypes', EXPENSE_TYPES],

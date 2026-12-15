@@ -86,6 +86,8 @@ PERSON_FACTS = {
     "student": "student_status",
     "work": "snap_work_status",
 }
+# That the household chose not to give someone's citizenship or immigration status.
+DECLINED = "immigration_status_declined"
 # Those about the household, recorded about the applicant.
 HOUSEHOLD_FACTS = ("snap_household", "heating_or_cooling", "energy_assistance")
 
@@ -189,7 +191,12 @@ class SnapApplicationService:
                 ),
             )
             ids[person.ref] = row.id
-            self.status.record_immigration_status(row.id, person.citizenship_status, reported, on)
+            if person.citizenship_status == "declined":  # never as a status that may be false
+                self.answers.record(row.id, DECLINED, {"declined": True}, reported, on)
+            else:
+                self.status.record_immigration_status(
+                    row.id, person.citizenship_status, reported, on
+                )
             if person.disabled:
                 self.status.record_disability(
                     row.id, DisabilityType.DISABLED, DisabilitySource.SELF_REPORTED, reported, on
@@ -419,7 +426,7 @@ class SnapApplicationService:
         recorded, facts = self._as_recorded(application_id)
         before, known = recorded.out, len(facts.rows)
         found: dict[uuid.UUID, dict[str, dict[str, Any]]] = {}
-        codes = [*PERSON_FACTS.values(), *HOUSEHOLD_FACTS]
+        codes = [*PERSON_FACTS.values(), *HOUSEHOLD_FACTS, DECLINED]
         for row in facts.of_people(
             self.answers.facts, PersonFact.person_id, PersonFact.fact_type_code.in_(codes)
         ):
@@ -438,8 +445,15 @@ class SnapApplicationService:
                     out[part] = {k: v for k, v in given.items() if k in model.model_fields}
             return out
 
+        def declined(p: PersonOut) -> dict[str, Any]:
+            # As filed, someone has a status or the household chose not to give it.
+            return (
+                {"citizenship_status": "declined"} if DECLINED in found.get(p.person_id, {}) else {}
+            )
+
         people = [
-            PersonV2Out.model_validate(p.model_dump() | answers(p.person_id)) for p in before.people
+            PersonV2Out.model_validate(p.model_dump() | answers(p.person_id) | declined(p))
+            for p in before.people
         ]
         applicant = next(p.person_id for p in before.people if p.ref == before.applicant)
         household, places = self._household_out(facts, applicant, found.get(applicant, {}))
@@ -526,7 +540,7 @@ class SnapApplicationService:
                 given_name=names[person_id].given_name,
                 family_name=names[person_id].family_name,
                 birth_date=demographics[person_id].date_of_birth,
-                citizenship_status=statuses[person_id].status,
+                citizenship_status=statuses[person_id].status if person_id in statuses else None,
                 disabled=person_id in disabled,
             )
             for person_id, ref in facts.refs.items()

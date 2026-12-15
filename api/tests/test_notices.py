@@ -111,7 +111,7 @@ def _denied(*people: Raw, applied: date = date(2026, 12, 1), **kw: Any) -> Notic
 def test_every_reason_fact_bill_and_resource_is_worded_in_both_languages(wording: Wording) -> None:
     load_rules()
     codes = {c for r in REGISTRY.all() if r.program is Program.SNAP for c in r.reasons}
-    assert len(codes) == 17
+    assert len(codes) == 18
     assert set(wording.reasons) == codes
     assert set(wording.facts) == set(FACTS)
     assert set(wording.bills) == set(ExpenseType)

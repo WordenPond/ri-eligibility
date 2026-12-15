@@ -39,6 +39,7 @@ const RELABELLED_OR_UNSHOWN = new Set<string>([
   'number_or_good_reason',
   'outside_abawd_ages',
   'status_can_qualify',
+  'status_given',
   'verified',
   'works_20_hours',
 ]);

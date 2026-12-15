@@ -3,11 +3,11 @@ import { useTranslation } from 'react-i18next';
 
 import { Button } from '../components/Button';
 import {
-  CITIZENSHIP_STATUSES,
   EXPENSE_TYPES,
   FREQUENCIES,
   INCOME_FREQUENCIES,
   INCOME_TYPES,
+  INTAKE_CITIZENSHIP,
   RELATIONSHIP_KINDS,
   RESOURCE_TYPES,
 } from '../lib/snapApplications';
@@ -124,7 +124,7 @@ export function PeopleStep({ focus }: StepProps) {
             <SelectField
               {...field(p, 'citizenship_status')}
               hint={t('intake.people.citizenshipHint')}
-              options={choices('citizenship', CITIZENSHIP_STATUSES)}
+              options={choices('citizenship', INTAKE_CITIZENSHIP)}
             />
             <YesNoField {...field(p, 'disabled')} hint={t('intake.people.disabledHint')} />
           </>

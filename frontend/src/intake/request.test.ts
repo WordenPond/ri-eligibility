@@ -29,6 +29,16 @@ it('toRequest trims names and sends yes/no as a boolean', () => {
   });
 });
 
+it('toRequest sends that the household chose not to give a status, never a status', () => {
+  const draft = twoPeople();
+  const [ana, luis] = draft.people as [Draft['people'][0], Draft['people'][0]];
+  draft.people = [{ ...ana, citizenship_status: 'declined' }, luis];
+  expect(toRequest(draft, AGES).people.map((p) => p.citizenship_status)).toEqual([
+    'declined',
+    'us_citizen',
+  ]);
+});
+
 describe('the answers of version 2', () => {
   const sent = (draft: Partial<Draft>) => toRequest({ ...twoPeople(), ...draft }, AGES);
 

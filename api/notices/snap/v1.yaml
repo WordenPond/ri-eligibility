@@ -814,6 +814,18 @@ reasons:
       {name} no puede recibir SNAP por su estatus migratorio. SNAP es para ciudadanos y nacionales de los
       Estados Unidos y para personas con ciertos estatus migratorios. Avísenos si su estatus cambia.
     cite: ["7 CFR 273.1(b)(7)(i), 273.4(a)", "218-RICR-20-00-1 section 1.4.2"]
+  SNAP-STATUS-NOT-GIVEN:
+    en: >-
+      {name} cannot get SNAP because you chose not to tell us their citizenship or immigration status.
+      You do not have to tell us, and we will not ask again. It does not stop the others in your
+      household from getting SNAP. If you want {name} to get SNAP, you can tell us their status at
+      any time.
+    es: >-
+      {name} no puede recibir SNAP porque usted decidió no decirnos su ciudadanía o estatus migratorio.
+      No tiene que decírnoslo, y no se lo volveremos a preguntar. Esto no impide que los demás
+      miembros de su hogar reciban SNAP. Si quiere que {name} reciba SNAP, puede decirnos su estatus
+      en cualquier momento.
+    cite: ["7 CFR 273.2(f)(1)(ii)(A), 273.4(b)(2)", "218-RICR-20-00-1 section 1.4.2(B), (D)(5)"]
   SNAP-LPR-NO-CONDITION:
     en: >-
       {name} cannot get SNAP yet. Permanent residents have to meet one more condition, and we did not

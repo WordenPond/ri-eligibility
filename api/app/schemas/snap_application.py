@@ -251,6 +251,8 @@ class SnapApplicationCreated(_Model):
 
 class PersonOut(PersonIn):
     person_id: uuid.UUID
+    # None: the household chose not to give it, which only version 2 can say (#126).
+    citizenship_status: ImmigrationStatus | None  # type: ignore[assignment]
 
 
 class SnapApplicationOut(_ReportedFacts):

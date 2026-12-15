@@ -26,6 +26,9 @@ export const CITIZENSHIP_STATUSES = [
   'other_lawfully_present',
   'undocumented',
 ] as const;
+/** What the intake form can answer: a status, or that the household chose not to give one, which
+ * it does not have to (7 CFR 273.4(b)(2)). The others can still get SNAP then (#126). */
+export const INTAKE_CITIZENSHIP = [...CITIZENSHIP_STATUSES, 'declined'] as const;
 
 export const RELATIONSHIP_KINDS = ['spouse', 'parent', 'parental_control'] as const;
 
@@ -105,6 +108,7 @@ export const FREQUENCIES = [
 export const INCOME_FREQUENCIES = ['hourly', ...FREQUENCIES] as const;
 
 export type CitizenshipStatus = (typeof CITIZENSHIP_STATUSES)[number];
+export type IntakeCitizenship = (typeof INTAKE_CITIZENSHIP)[number];
 export type RelationshipKind = (typeof RELATIONSHIP_KINDS)[number];
 export type IncomeType = (typeof INCOME_TYPES)[number];
 export type ExpenseType = (typeof EXPENSE_TYPES)[number];
@@ -151,7 +155,7 @@ export interface SnapApplicationRequest {
     given_name: string;
     family_name: string;
     birth_date: string;
-    citizenship_status: CitizenshipStatus;
+    citizenship_status: IntakeCitizenship;
     disabled: boolean;
     ssn_status?: 'applied' | 'good_cause' | 'refused';
     receives_ri_works?: boolean;
