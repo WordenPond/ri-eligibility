@@ -1339,7 +1339,8 @@
       "expedited_service_before_everything_is_verified": "Servicio acelerado antes de verificar todo",
       "identity_of_the_applicant": "Quién es la persona solicitante",
       "proof_owed": "Comprobantes pendientes de una solicitud anterior",
-      "as_reported": "Lo que informó el hogar"
+      "as_reported": "Lo que informó el hogar",
+      "applied_after_the_certification_period_ended": "Presentó la solicitud después de que terminó el período de certificación"
     },
     "names": {
       "answer": "Respuesta",
@@ -1354,6 +1355,7 @@
       "categorical": "Elegibilidad categórica",
       "categorical_limit": "Límite de ingreso bruto para la elegibilidad categórica",
       "certification_end": "Último día del período",
+      "certified_until": "Certificado hasta",
       "certification_months": "Meses del período",
       "certification_start": "Primer día del período",
       "certification_type": "Tipo de certificación",

@@ -23,7 +23,7 @@ the notice of a decision never changes.
 
 import uuid
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -268,26 +268,52 @@ class SnapChanges:
         return self.session.scalars(later.limit(1)).first() is None
 
     def _decisions(self, row: Determination) -> Select[Determination]:
-        """The decisions on the same application, oldest first. What was decided in DEMO MODE was
-        never real, so it doesn't count for a real decision, nor the other way around."""
+        """The decisions on the same application, oldest first."""
+        return self._on(row.application_id, row.rule_id, row.demo)
+
+    @staticmethod
+    def _on(application_id: uuid.UUID | None, rule_id: str, demo: bool) -> Select[Determination]:
+        """The decisions on an application, oldest first. What was decided in DEMO MODE was never
+        real, so it doesn't count for a real decision, nor the other way around."""
         return (
             select(Determination)
             .where(
-                Determination.application_id == row.application_id,
-                Determination.rule_id == row.rule_id,
+                Determination.application_id == application_id,
+                Determination.rule_id == rule_id,
                 Determination.outcome.in_((Outcome.PASS, Outcome.FAIL)),
-                (func.cardinality(Determination.draft_parameters) > 0).is_(row.demo),
+                (func.cardinality(Determination.draft_parameters) > 0).is_(demo),
             )
             .order_by(Determination.params_as_of)
         )
 
+    def certified(
+        self, application_id: uuid.UUID, rule_id: str, demo: bool, day: date, known_at: datetime
+    ) -> date | None:
+        """The last day of the certification period that the decisions on an application give the
+        household on ``day``, as they stood at ``known_at``. None if they give none then: it was
+        never approved, the period is over, or a termination took effect. ``demo``: the decisions
+        made in DEMO MODE, or the others."""
+        decisions = self._on(application_id, rule_id, demo).where(
+            Determination.created_at <= known_at
+        )
+        then = [s for s in self._stood(decisions, application_id, known_at) if s.start <= day]
+        last = then[-1] if then else None
+        approved = last is not None and last.row.outcome is Outcome.PASS
+        return last.end if last and approved and day <= last.end else None
+
     def _standing(self, row: Determination) -> list[Standing]:
         """The decisions that stood when ``row`` was made, by the day each takes effect. Empty if
         the application had not been approved."""
-        earlier = self.session.scalars(
-            self._decisions(row).where(Determination.params_as_of < row.params_as_of)
-        ).all()
-        told = self._told(row)
+        earlier = self._decisions(row).where(Determination.params_as_of < row.params_as_of)
+        return self._stood(earlier, row.application_id, row.created_at)
+
+    def _stood(
+        self, decisions: Select[Determination], application_id: uuid.UUID | None, at: datetime
+    ) -> list[Standing]:
+        """What these decisions on one application, oldest first, made of it by the day each takes
+        effect, with the notices given before ``at``."""
+        earlier = self.session.scalars(decisions).all()
+        told = self._told(application_id, at)
         standing: list[Standing] = []
         for past in earlier:
             if not standing:
@@ -308,16 +334,16 @@ class SnapChanges:
             standing = [s for s in standing if s.start < new.start] + [new]
         return standing
 
-    def _told(self, row: Determination) -> dict[uuid.UUID, date]:
-        """From when each change that the household had been told about by the time of ``row``
-        takes effect."""
+    def _told(self, application_id: uuid.UUID | None, at: datetime) -> dict[uuid.UUID, date]:
+        """From when each change that the household had been told about before ``at`` takes
+        effect."""
         given = self.session.execute(
             select(NoticeDelivery.determination_id, NoticeDelivery.effective_on)
             .join(Determination, Determination.id == NoticeDelivery.determination_id)
             .where(
-                Determination.application_id == row.application_id,
+                Determination.application_id == application_id,
                 NoticeDelivery.effective_on.is_not(None),
-                NoticeDelivery.created_at < row.created_at,
+                NoticeDelivery.created_at < at,
             )
         )
         return {determination: day for determination, day in given if day is not None}

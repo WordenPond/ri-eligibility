@@ -395,6 +395,12 @@ applied after the 15th (RICR §1.3.9(F)(4)). `postponed_proof_due_by` is 30 days
   decisions on other applications of the same applicant, also under a record that was merged into
   theirs. The last approval that postponed proof counts until that application was decided again on
   proof, or the household was certified normally since. Decisions made in DEMO MODE count only there.
+- **A household that is still certified** (273.2(i)(4)(iv): "shall not apply at recertification if a
+  household reapplies before the end of its current certification period"; RICR §1.3.9(B)(1)). The
+  service finds, in the same way, the certification period that the decisions on an earlier
+  application give on the new application date, as they stand: after a termination that took effect,
+  none. It is the input `certified_until`. Then nobody screens the household for expedited service,
+  and the explanation says why.
 
 **A possible disqualification bars nobody meanwhile,** as [always](#a-disqualification-that-is-not-verified).
 
@@ -456,9 +462,9 @@ confirm each one ([instructions](../review/README.md)).
   notice is recorded as given (273.13): [snap-changes.md](snap-changes.md).
 - **Expedited service before everything is verified** leaves out four things: the longer time that
   migrants have for proof from outside the State (RICR §1.3.9(F)(3)), the applicant's work
-  registration (RICR §1.3.9(E)), the identity of an authorized representative (273.2(f)(1)(vii)), and
-  whether the household applies again before its certification period ends. Then none of this applies
-  (273.2(i)(4)(iv)), but every application is decided as a new one (#186).
+  registration (RICR §1.3.9(E)) and the identity of an authorized representative (273.2(f)(1)(vii)).
+- **A recertification** gets no expedited service (#186), but is otherwise decided as a new
+  application: the first month of the new period and the rest of 273.14 are not covered.
 - **Resources that depend on their use** (other property, trusts, annuities, an extra vehicle) can't
   be described yet. They keep the result `unknown` when they could put the household over the
   limit, unless it has been authorized a TANF-funded service.

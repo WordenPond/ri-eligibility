@@ -1573,3 +1573,43 @@ cases:
       values: {expedited: true}
     source: {kind: regulation, reference: "7 CFR 273.2(i)(4)(iv); 218-RICR-20-00-1 section 1.3.9(G)(1)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
+
+  - name: A household that applies again before its certification period ends is recertified on proof, without expedited service
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-10}
+    input:
+      applicant: ana
+      people: [*ana]
+      relationships: []
+      living_together: [[ana]]
+      purchase_and_prepare_together: [[ana]]
+      income: [{person: ana, type: wages, amount: 100, frequency: monthly, verification: unverified}]
+      expenses: []
+      resources: [{type: cash, value: 40, owners: [{person: ana}], verification: unverified}]
+      circumstances: *no_farmwork
+      identity: {source: document, verification: verified}
+      certified_until: 2026-11-30
+    expect:
+      outcome: pending_verification
+      values: {certified_until: 2026-11-30, certification_period_over: false}
+    source: {kind: regulation, reference: "7 CFR 273.2(i)(4)(iv); 218-RICR-20-00-1 section 1.3.9(B)(1)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: On the day after its certification period ends, a household can get expedited service again
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-10}
+    input:
+      applicant: ana
+      people: [*ana]
+      relationships: []
+      living_together: [[ana]]
+      purchase_and_prepare_together: [[ana]]
+      income: [{person: ana, type: wages, amount: 100, frequency: monthly, verification: unverified}]
+      expenses: []
+      resources: [{type: cash, value: 40, owners: [{person: ana}], verification: unverified}]
+      circumstances: *no_farmwork
+      identity: {source: document, verification: verified}
+      certified_until: 2026-11-09
+    expect:
+      outcome: pass
+      values: {expedited: true, certification_months: 1, certification_end: 2026-11-30, postponed_proof_due_by: 2026-12-10}
+    source: {kind: regulation, reference: "7 CFR 273.2(i)(4)(iv); 218-RICR-20-00-1 section 1.3.9(B)(1)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft

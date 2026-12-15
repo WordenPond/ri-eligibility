@@ -1339,7 +1339,8 @@
       "expedited_service_before_everything_is_verified": "Expedited service before everything is verified",
       "identity_of_the_applicant": "Who the applicant is",
       "proof_owed": "Proof still owed from an earlier application",
-      "as_reported": "What the household reported"
+      "as_reported": "What the household reported",
+      "applied_after_the_certification_period_ended": "Applied after the certification period ended"
     },
     "names": {
       "answer": "Answer",
@@ -1354,6 +1355,7 @@
       "categorical": "Categorical eligibility",
       "categorical_limit": "Gross income limit for categorical eligibility",
       "certification_end": "Last day of the period",
+      "certified_until": "Certified until",
       "certification_months": "Months in the period",
       "certification_start": "First day of the period",
       "certification_type": "Kind of certification",

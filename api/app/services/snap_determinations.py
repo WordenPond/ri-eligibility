@@ -281,7 +281,41 @@ class SnapDeterminationService:
             leave_out_unverified=leave_out_unverified,
             identity=answers.record(applicant, "identity"),
             owes_postponed_proof=self._owes_postponed_proof(application, known_at),
+            certified_until=self._certified_until(application, known_at),
         )
+
+    def _certified_until(self, application: Application, known_at: datetime) -> date | None:
+        """The last day of a certification period that the applicant's household is in on the
+        day it applies again, if it is in one: a recertification gets no expedited service
+        (273.2(i)(4)(iv); RICR 1.3.9(B)(1)). Found like ``_owes_postponed_proof``: under records
+        merged into the applicant's, and with what DEMO MODE decided only in that mode."""
+        applied_before = self.applications.people.records_of(application.applicant_person_id)
+        earlier = self.session.scalars(
+            select(Determination.application_id)
+            .join(Application, Application.id == Determination.application_id)
+            .where(
+                Determination.program == Program.SNAP,
+                Determination.rule_id == snap_eligibility.id,
+                Determination.person_id.in_(applied_before),
+                Determination.application_id != application.id,
+                Application.application_date <= application.application_date,
+                Determination.created_at <= known_at,
+            )
+            .distinct()
+        ).all()
+        kinds = (False, True) if get_settings().demo_mode else (False,)
+        ends = [
+            end
+            for other in earlier
+            if other is not None
+            for demo in kinds
+            if (
+                end := self.changes.certified(
+                    other, snap_eligibility.id, demo, application.application_date, known_at
+                )
+            )
+        ]
+        return max(ends, default=None)
 
     def _owes_postponed_proof(self, application: Application, known_at: datetime) -> bool:
         """Whether the applicant's last expedited certification postponed proof that is not
