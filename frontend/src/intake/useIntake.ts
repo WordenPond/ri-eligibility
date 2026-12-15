@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 
+import type { SnapIntakeAges } from '../lib/snapApplications';
 import { emptyDraft, type Draft, type Step } from './draft';
 import type { FieldError } from './errors';
 
@@ -32,6 +33,8 @@ export const initialState = (): IntakeState => ({
 });
 
 export interface Intake extends IntakeState {
+  /** Whom to ask what. Null until it is known, or if it can't be: then everyone is asked. */
+  ages: SnapIntakeAges | null;
   setDraft: (draft: Draft) => void;
   goTo: (step: Step, errors?: FieldError[]) => void;
   submit: () => Promise<void>;

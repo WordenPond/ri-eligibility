@@ -1,5 +1,6 @@
 /** What is wrong with the draft, from the form's own checks or from the API's 422 response. */
 import type { ApiIssue } from '../lib/api';
+import type { SnapIntakeAges } from '../lib/snapApplications';
 import {
   fieldId,
   fieldNames,
@@ -9,11 +10,13 @@ import {
   parseMoney,
   STEPS,
   today,
+  type Answers,
   type Draft,
   type GroupingName,
   type RowSection,
   type Step,
 } from './draft';
+import { householdQuestions, personQuestions, type Question } from './questions';
 
 export type ErrorCode =
   | 'required'
@@ -22,6 +25,8 @@ export type ErrorCode =
   | 'year'
   | 'amount'
   | 'hours'
+  | 'state'
+  | 'zip'
   | 'samePerson'
   | 'duplicatePair'
   | 'sameGroup'
@@ -129,8 +134,47 @@ function groupingErrors(draft: Draft, name: GroupingName): FieldError[] {
   return groupsOf(draft, name).length === 1 ? [error('sameGroup', name)] : [];
 }
 
-export function validateStep(draft: Draft, step: Step): FieldError[] {
+/** The DOM id of a question's field. Like row ids, it holds no entered data. */
+export const questionId = (name: string, person?: string): string =>
+  person ? `about-${person}-${name}` : `household-${name}`;
+
+function answerError({ kind, optional }: Question, text: string): ErrorCode | null {
+  if (!text) return optional ? null : 'required';
+  if (kind === 'hours') return parseHours(text) === null ? 'hours' : null;
+  if (kind === 'state') return /^[A-Za-z]{2}$/.test(text) ? null : 'state';
+  if (kind === 'zip5') return /^\d{5}$/.test(text) ? null : 'zip';
+  return null;
+}
+
+function questionError(draft: Draft, { name, label }: Question, person?: string) {
+  const at = { id: questionId(name, person), label };
+  if (!person) return { ...at, step: 'household' as const };
+  const number = draft.people.findIndex((p) => p.id === person) + 1;
+  return { ...at, step: 'about' as const, row: { section: 'people' as const, number } };
+}
+
+function answerErrors(
+  draft: Draft,
+  questions: Question[],
+  answers: Answers = {},
+  person?: string,
+): FieldError[] {
+  return questions.flatMap((question) => {
+    const code = answerError(question, (answers[question.name] ?? '').trim());
+    return code ? [{ code, ...questionError(draft, question, person) }] : [];
+  });
+}
+
+export function validateStep(draft: Draft, step: Step, ages: SnapIntakeAges | null): FieldError[] {
   if (step === 'review') return [];
+  if (step === 'household') {
+    return answerErrors(draft, householdQuestions(draft, ages), draft.household);
+  }
+  if (step === 'about') {
+    return draft.people.flatMap(({ id }) =>
+      answerErrors(draft, personQuestions(draft, id, ages), draft.about[id], id),
+    );
+  }
   if (step === 'living') return GROUPINGS.flatMap((g) => groupingErrors(draft, g));
   if (step !== 'people') return rowErrors(draft, step);
   const top = (id: 'application_date' | 'applicant', code: ErrorCode | null): FieldError[] =>
@@ -142,13 +186,29 @@ export function validateStep(draft: Draft, step: Step): FieldError[] {
   ];
 }
 
-export const validateAll = (draft: Draft): FieldError[] =>
-  STEPS.flatMap((s) => validateStep(draft, s));
+export const validateAll = (draft: Draft, ages: SnapIntakeAges | null): FieldError[] =>
+  STEPS.flatMap((s) => validateStep(draft, s, ages));
 
 /** Ties a FastAPI validation error to the field it is about, through its `loc`. */
-export function fromIssue(draft: Draft, { loc, msg }: ApiIssue): FieldError {
+export function fromIssue(
+  draft: Draft,
+  { loc, msg }: ApiIssue,
+  ages: SnapIntakeAges | null,
+): FieldError {
   const [, section, index, name] = loc; // loc[0] is "body"
   const server = { code: 'server', detail: msg } as const;
+  // The first question at that place, such as the street when the address can't be used.
+  const among = (questions: Question[], path: (string | number)[]) =>
+    path.length > 0 && questions.find((q) => path.every((step, i) => q.path[i] === step));
+  if (section === 'household') {
+    const question = among(householdQuestions(draft, ages), loc.slice(2));
+    if (question) return { ...server, ...questionError(draft, question) };
+  }
+  const person = section === 'people' && typeof index === 'number' && draft.people[index]?.id;
+  if (person) {
+    const question = among(personQuestions(draft, person, ages), loc.slice(3));
+    if (question) return { ...server, ...questionError(draft, question, person) };
+  }
   if (section === 'application_date' || section === 'applicant') {
     return { ...server, step: 'people', id: section, label: `intake.fields.${section}` };
   }

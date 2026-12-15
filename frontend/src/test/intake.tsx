@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 
 import { AppRoutes } from '../App';
 import { emptyDraft, type Draft } from '../intake/draft';
+import type { SnapIntakeAges } from '../lib/snapApplications';
 import { fakeManager, fakeUser, type FakeManager } from './fakeAuth';
 import { renderWithProviders } from './render';
 
@@ -16,6 +17,16 @@ const CREATED = {
 
 const reply = (status: number, body: unknown) =>
   Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
+
+/** Whom the form asks what, as the API says it. */
+export const AGES: SnapIntakeAges = {
+  student: { start: 18, under: 50 },
+  time_limit: { start: 18, under: 65 },
+  no_time_limit_with_child_under: 14,
+  child_care: { start: 6, under: 12 },
+  student_earnings_under: 18,
+  elderly_from: 60,
+};
 
 export const WORKER = [
   'person:read',
@@ -36,12 +47,14 @@ export function stubApi({
   meStatus = 200,
   post = () => reply(201, CREATED),
   get = {},
+  ages = () => reply(200, { ages: AGES }),
 }: {
   demo?: boolean;
   permissions?: string[];
   meStatus?: number;
   post?: () => Promise<unknown>;
   get?: Record<string, () => Promise<unknown>>;
+  ages?: () => Promise<unknown>;
 } = {}) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     if (init?.method === 'POST') return post();
@@ -50,6 +63,7 @@ export function stubApi({
       return reply(meStatus, { ...me, permissions });
     }
     if (url === '/api/healthz') return reply(200, { status: 'ok', demo_mode: demo });
+    if (url.startsWith('/api/v2/snap/intake-ages?on=')) return ages();
     return (get[url.replace('/api', '')] ?? (() => reply(404, {})))();
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -63,10 +77,13 @@ export function stubApi({
         headers: init?.headers as Record<string, string>,
         body: JSON.parse(init?.body as string) as Record<string, unknown>,
       }));
-  /** The paths read, without `/v1/me` and `/healthz`, which every page reads. */
+  /** The paths read, without `/v1/me`, `/healthz` and the ages, which hold nothing about a
+   * household. */
   const reads = () =>
     fetchMock.mock.calls
-      .filter(([url, init]) => init?.method !== 'POST' && !/\/(me|healthz)$/.test(url))
+      .filter(
+        ([url, init]) => init?.method !== 'POST' && !/\/(me|healthz|intake-ages\?on=.*)$/.test(url),
+      )
       .map(([url]) => url);
   return { fetchMock, asked, posts, reads };
 }
@@ -96,12 +113,26 @@ export async function fillPerson(
   await userEvent.click(g.getByRole('radio', { name: person.disabled ? 'Yes' : 'No' }));
 }
 
-/** One complete person, and no income, expenses or resources: the shortest application. */
+/** "I don't know" to every question in view. */
+export async function nobodyKnows() {
+  for (const radio of screen.queryAllByRole('radio', { name: "I don't know" })) {
+    await userEvent.click(radio);
+  }
+  for (const select of within(screen.getByRole('main')).getAllByRole('combobox')) {
+    await userEvent.selectOptions(select, "I don't know");
+  }
+}
+
+/** One complete person about whom nothing more is known: the shortest application. */
 export async function fillToReview() {
-  await screen.findByRole('heading', { level: 2, name: 'Step 1 of 7: People' });
+  await screen.findByRole('heading', { level: 2, name: 'Step 1 of 9: People' });
   await fillPerson(1, { given: 'Ana', born: '1990-01-02' });
   for (let i = 0; i < 6; i += 1) await click('Next');
-  await screen.findByRole('heading', { level: 2, name: 'Step 7 of 7: Review and submit' });
+  await nobodyKnows();
+  await click('Next');
+  await nobodyKnows();
+  await click('Next');
+  await screen.findByRole('heading', { level: 2, name: 'Step 9 of 9: Review and submit' });
 }
 
 /** A valid synthetic two-person draft, for tests of the draft's own functions. */
@@ -120,5 +151,15 @@ export function twoPeople(): Draft {
     ],
     living_together: { everyone: 'yes', groups: {} },
     purchase_and_prepare_together: { everyone: 'yes', groups: {} },
+    household: {
+      living_arrangement: 'unknown',
+      ri_works: 'unknown',
+      tanf_funded_service: 'unknown',
+      farmworker: 'unknown',
+    },
+    about: {
+      p1: { ssn_status: 'unknown', enrollment: 'unknown' },
+      p2: { ssn_status: 'unknown' },
+    },
   };
 }

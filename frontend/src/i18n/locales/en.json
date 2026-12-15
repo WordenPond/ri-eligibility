@@ -78,6 +78,8 @@
       "income": "Income",
       "expenses": "Expenses",
       "resources": "Resources",
+      "household": "Home and help received",
+      "about": "About each person",
       "review": "Review and submit"
     },
     "intro": {
@@ -87,11 +89,14 @@
       "income": "Add all money that anyone receives, one entry for each source. If no one has income, continue.",
       "expenses": "Add what people pay for housing, utilities, care, child support and medical costs. If there are no expenses, continue.",
       "resources": "Add what people own, such as cash, bank accounts and vehicles. If there is nothing to add, continue.",
+      "household": "Ask about the household as a whole. If nobody knows, choose “I don't know”. It never counts as a “no”: a worker can ask again later.",
+      "about": "Ask only what is shown for each person. If nobody knows, or someone prefers not to say, choose “I don't know”. It never counts as a “no”: a worker can ask again later.",
       "review": "Check the answers with the person before you submit."
     },
     "choose": "Choose one",
     "yes": "Yes",
     "no": "No",
+    "unknown": "I don't know",
     "next": "Next",
     "back": "Back",
     "toReview": "Return to review",
@@ -219,6 +224,22 @@
       "valueHint": "What it is worth now, before subtracting anything owed on it. For example, 1250.50.",
       "ownerHint": "If several people own it, enter it once and choose one of them. This form cannot record shared ownership yet."
     },
+    "ask": {
+      "home": "Where does the applicant live?",
+      "homeHint": "“Without a home of their own” includes a shelter, and staying in someone else's home for up to 90 days (7 CFR 271.2). For someone staying in a facility, choose “I don't know” and never enter what kind of place it is.",
+      "riWorks": "Does anyone here get RI Works, the cash help for families?",
+      "riWorksHint": "Say yes as well if the grant is suspended or too small to be paid.",
+      "ssn": "Does this person have a Social Security number?",
+      "ssnHint": "Do not write the number on this form. A worker records it later. Help with applying for one is free. Someone who can't apply for a good reason can still get SNAP for now.",
+      "hoursHint": "In a usual week this month. Enter 0 if there are none. Leave it empty if nobody knows.",
+      "paidHoursHint": "All their paid work together, in a usual week this month. Leave it empty if nobody knows."
+    },
+    "ssn": {
+      "has_number": "Yes",
+      "applied": "No, but has applied for one",
+      "good_cause": "No, and has a good reason for not having applied",
+      "refused": "Chose not to give one or apply"
+    },
     "review": {
       "change": "Change: {{section}}",
       "applicationDate": "Date of application: {{date}}",
@@ -232,6 +253,7 @@
       "hourlyIncome": "{{person}}: {{type}}, {{amount}} for each hour; paid hours a week: {{hours}}",
       "expense": "{{type}}, {{amount}} ({{frequency}}), paid by {{person}}",
       "resource": "{{type}}, {{value}}, owned by {{person}}",
+      "open": "Not known yet",
       "beforeSubmit": "Submitting records these answers as what the person reported. It does not decide whether anyone is eligible."
     },
     "errors": {
@@ -242,6 +264,8 @@
       "year": "Check the year.",
       "amount": "Enter an amount in dollars, such as 1250.50. Use a period for cents.",
       "hours": "Enter hours in a week, from 0 to 168, such as 20 or 12.5.",
+      "state": "Enter the two letters of the state, such as RI.",
+      "zip": "Enter the five digits of the ZIP code.",
       "samePerson": "Choose two different people.",
       "duplicatePair": "These two people already have a relationship above.",
       "sameGroup": "Everyone is in the same group. Answer Yes, or change a group below.",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { twoPeople } from '../test/intake';
-import { addRow, groupsOf, parseMoney, removeRow, today, toRequest, type Draft } from './draft';
+import { addRow, groupsOf, parseMoney, removeRow, today, type Draft } from './draft';
 
 describe('parseMoney', () => {
   it.each([
@@ -60,6 +60,7 @@ describe('people', () => {
     const left = removeRow(draft, 'people', 'p1');
     expect(left.people.map((p) => p.id)).toEqual(['p2']);
     expect(left.applicant).toBe('');
+    expect(Object.keys(left.about)).toEqual(['p2']);
     expect(left.relationships).toEqual([]);
     expect(left.income.map((r) => r.id)).toEqual(['r3']);
     expect(left.expenses).toEqual([]);
@@ -76,29 +77,5 @@ describe('groupsOf', () => {
     expect(groupsOf(draft, 'living_together')).toEqual([['p1', 'p2']]);
     draft.living_together = { everyone: 'no', groups: { p1: '2', p2: '1' } };
     expect(groupsOf(draft, 'living_together')).toEqual([['p2'], ['p1']]);
-  });
-});
-
-it('toRequest sends the weekly hours only with hourly pay', () => {
-  const pay = { id: 'r1', person: 'p1', type: 'wages', amount: '18.50' } as const;
-  const sent = (frequency: 'hourly' | 'weekly') =>
-    toRequest({ ...twoPeople(), income: [{ ...pay, frequency, hours_per_week: ' 22.5 ' }] }).income;
-  const { id, ...rest } = pay;
-  expect(id).toBe('r1');
-  expect(sent('hourly')).toEqual([{ ...rest, frequency: 'hourly', hours_per_week: '22.5' }]);
-  expect(sent('weekly')).toEqual([{ ...rest, frequency: 'weekly' }]);
-});
-
-it('toRequest trims names and sends yes/no as a boolean', () => {
-  const draft = twoPeople();
-  const [ana, luis] = draft.people as [Draft['people'][0], Draft['people'][0]];
-  draft.people = [{ ...ana, given_name: '  Ana ', disabled: 'yes' }, luis];
-  expect(toRequest(draft).people[0]).toEqual({
-    ref: 'p1',
-    given_name: 'Ana',
-    family_name: 'Prueba',
-    birth_date: '1990-01-02',
-    citizenship_status: 'us_citizen',
-    disabled: true,
   });
 });

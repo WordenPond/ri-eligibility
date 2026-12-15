@@ -1,10 +1,11 @@
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { useAuth } from '../auth/useAuth';
 import { ApiError } from '../lib/api';
-import { createSnapApplication } from '../lib/snapApplications';
-import { toRequest } from './draft';
-import { fromIssue } from './errors';
+import { createSnapApplication, getIntakeAges } from '../lib/snapApplications';
+import { fromIssue, validateStep } from './errors';
+import { toRequest } from './request';
 import { initialState, IntakeContext, type Failure, type IntakeState } from './useIntake';
 
 function failureOf(error: unknown): Failure {
@@ -29,6 +30,17 @@ export function IntakeProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<IntakeState>(initialState);
   const { draft, dirty, submitting } = state;
 
+  const on = draft.application_date;
+  const dateIsRight = !validateStep(draft, 'people', null).some((e) => e.id === 'application_date');
+  const found = useQuery({
+    queryKey: ['intake-ages', on],
+    queryFn: () => getIntakeAges(on, user?.access_token as string),
+    enabled: !!user && dirty && dateIsRight,
+    retry: false,
+    staleTime: Infinity,
+  });
+  const ages = found.data?.ages ?? null;
+
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -40,7 +52,7 @@ export function IntakeProvider({ children }: { children: ReactNode }) {
     if (submitting) return;
     setState((s) => ({ ...s, submitting: true, errors: [], failure: null }));
     try {
-      const created = await createSnapApplication(toRequest(draft), user?.access_token ?? '');
+      const created = await createSnapApplication(toRequest(draft, ages), user?.access_token ?? '');
       setState({ ...initialState(), applicationId: created.application_id });
     } catch (error) {
       const issues = error instanceof ApiError ? error.issues : [];
@@ -48,7 +60,7 @@ export function IntakeProvider({ children }: { children: ReactNode }) {
         ...s,
         submitting: false,
         failure: failureOf(error),
-        errors: issues.map((i) => fromIssue(draft, i)),
+        errors: issues.map((i) => fromIssue(draft, i, ages)),
       }));
     }
   }
@@ -57,6 +69,7 @@ export function IntakeProvider({ children }: { children: ReactNode }) {
     <IntakeContext.Provider
       value={{
         ...state,
+        ages,
         setDraft: (next) => setState((s) => ({ ...s, draft: next, dirty: true })),
         goTo: (step, errors = []) =>
           setState((s) => ({

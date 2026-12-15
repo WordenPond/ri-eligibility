@@ -13,6 +13,7 @@ import {
   fillPerson,
   fillToReview,
   group,
+  nobodyKnows,
   renderForm,
   respond,
   stubApi,
@@ -78,7 +79,7 @@ describe('entering a household', () => {
     const { container } = renderForm();
     const accessible = async () => expect(await axeViolations(container)).toEqual([]);
 
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 9: People');
     fireEvent.change(screen.getByLabelText('Date of application'), {
       target: { value: '2026-11-03' },
     });
@@ -91,7 +92,7 @@ describe('entering a household', () => {
     await accessible();
     await click('Next');
 
-    expect(await step('Step 2 of 7: Relationships')).toHaveFocus();
+    expect(await step('Step 2 of 9: Relationships')).toHaveFocus();
     expect(screen.getByText('No relationships entered.')).toBeInTheDocument();
     await click('Add a relationship');
     let g = group('Relationship 1');
@@ -103,7 +104,7 @@ describe('entering a household', () => {
     await accessible();
     await click('Next');
 
-    await step('Step 3 of 7: Living and eating together');
+    await step('Step 3 of 9: Living and eating together');
     const homes = screen.getByRole('radiogroup', { name: /live in the same home/ });
     await userEvent.click(within(homes).getByRole('radio', { name: 'Yes' }));
     expect(
@@ -119,7 +120,7 @@ describe('entering a household', () => {
     await accessible();
     await click('Next');
 
-    await step('Step 4 of 7: Income');
+    await step('Step 4 of 9: Income');
     await click('Add income');
     g = group('Income 1');
     await userEvent.selectOptions(g.getByLabelText('Who receives it?'), 'Ana Prueba');
@@ -148,7 +149,7 @@ describe('entering a household', () => {
     await accessible();
     await click('Next');
 
-    await step('Step 5 of 7: Expenses');
+    await step('Step 5 of 9: Expenses');
     await click('Add an expense');
     g = group('Expense 1');
     expect(g.queryByRole('option', { name: 'By the hour' })).not.toBeInTheDocument();
@@ -159,7 +160,7 @@ describe('entering a household', () => {
     await accessible();
     await click('Next');
 
-    await step('Step 6 of 7: Resources');
+    await step('Step 6 of 9: Resources');
     await click('Add a resource');
     g = group('Resource 1');
     await userEvent.selectOptions(g.getByLabelText('Type of resource'), 'Savings account');
@@ -168,7 +169,61 @@ describe('entering a household', () => {
     await accessible();
     await click('Next');
 
-    await step('Step 7 of 7: Review and submit');
+    await step('Step 7 of 9: Home and help received');
+    const choose = (label: string | RegExp, option: string) =>
+      userEvent.selectOptions(screen.getByLabelText(label), option);
+    const answer = async (question: RegExp, name: string, within_ = within(document.body)) =>
+      userEvent.click(
+        within(within_.getByRole('radiogroup', { name: question })).getByRole('radio', { name }),
+      );
+    await choose('Where does the applicant live?', 'In a home');
+    await userEvent.type(screen.getByLabelText('Street address'), '100 Synthetic St');
+    await userEvent.type(screen.getByLabelText('City or town'), 'Providence');
+    await userEvent.type(screen.getByLabelText('State (two letters)'), 'ri');
+    await userEvent.type(screen.getByLabelText('ZIP code'), '0290');
+    await answer(/help with energy costs/, 'Yes'); // Rosa is 60 or older
+    expect(screen.queryByText(/pay for heat or air conditioning/)).not.toBeInTheDocument();
+    await answer(/get RI Works/, 'No');
+    await answer(/TANF-funded service/, "I don't know");
+    await click('Next');
+    const alert = screen.getByRole('alert');
+    expect(within(alert).getAllByRole('link')).toHaveLength(2);
+    expect(alert).toHaveTextContent('ZIP code: Enter the five digits of the ZIP code.');
+    expect(alert).toHaveTextContent(/seasonal farm work\?: Answer this question\./);
+    await userEvent.type(screen.getByLabelText('ZIP code'), '3');
+    await answer(/seasonal farm work/, 'No');
+    await accessible();
+    await click('Next');
+
+    await step('Step 8 of 9: About each person');
+    const [ana, luis, rosa] = [group('Ana Prueba'), group('Luis Prueba'), group('Rosa Prueba')];
+    // A child and someone of 76 are asked about their number only.
+    for (const g of [luis, rosa]) {
+      expect(g.getAllByRole('combobox')).toHaveLength(1);
+      expect(g.queryByRole('radiogroup')).toBeNull();
+    }
+    await userEvent.selectOptions(ana.getByLabelText(/Social Security number/), 'Yes');
+    await userEvent.selectOptions(
+      luis.getByLabelText(/Social Security number/),
+      'No, but has applied for one',
+    );
+    await userEvent.selectOptions(rosa.getByLabelText(/Social Security number/), "I don't know");
+    await userEvent.selectOptions(ana.getByLabelText(/study or train/), 'Full time');
+    await userEvent.selectOptions(
+      ana.getByLabelText('At what level?'),
+      'After high school: college, university or training',
+    );
+    await answer(/work-study/, 'Yes', ana);
+    await answer(/on-the-job/, 'No', ana);
+    await answer(/place them in school/, "I don't know", ana);
+    await answer(/adequate child care/, 'No', ana); // Luis is 11
+    await userEvent.type(ana.getByLabelText('Hours of paid work a week'), '30');
+    await answer(/keep them from working/, 'No', ana);
+    expect(ana.queryByText(/pregnant/)).toBeNull(); // no time limit with a child under 14
+    await accessible();
+    await click('Next');
+
+    await step('Step 9 of 9: Review and submit');
     const main = screen.getByRole('main');
     for (const text of [
       'Date of application: November 3, 2026',
@@ -180,9 +235,15 @@ describe('entering a household', () => {
       'Rosa Prueba: Wages or salary, $18.50 for each hour; paid hours a week: 22.5',
       'Rent, $900 (Every month), paid by Rosa Prueba',
       'Savings account, $1,234,567, owned by Ana Prueba',
+      'Where does the applicant live? In a home',
+      'State (two letters) RI',
+      'Has the household been authorized a TANF-funded service? Not known yet',
+      'Are they in a work-study program? Yes',
+      'Hours of paid work a week 30',
     ]) {
       expect(main).toHaveTextContent(text);
     }
+    expect(main).not.toHaveTextContent('Apartment'); // left empty, as there is none
     await accessible();
     expect(posts()).toEqual([]);
     await click('Submit application');
@@ -193,10 +254,15 @@ describe('entering a household', () => {
     expect(main).not.toHaveTextContent('Prueba');
     await accessible();
 
-    const person = { family_name: 'Prueba', citizenship_status: 'us_citizen', disabled: false };
+    const person = {
+      family_name: 'Prueba',
+      citizenship_status: 'us_citizen',
+      disabled: false,
+      receives_ri_works: false,
+    };
     expect(posts()).toEqual([
       {
-        url: '/api/v1/snap/applications',
+        url: '/api/v2/snap/applications',
         headers: {
           Accept: 'application/json',
           Authorization: 'Bearer synthetic-access-token',
@@ -207,8 +273,28 @@ describe('entering a household', () => {
           application_date: '2026-11-03',
           applicant: 'p1',
           people: [
-            { ...person, ref: 'p1', given_name: 'Ana', birth_date: '1990-01-02' },
-            { ...person, ref: 'p2', given_name: 'Luis', birth_date: '2015-03-04', disabled: true },
+            {
+              ...person,
+              ref: 'p1',
+              given_name: 'Ana',
+              birth_date: '1990-01-02',
+              student: {
+                enrollment: 'full_time',
+                level: 'post_secondary',
+                work_study: true,
+                on_the_job_training: false,
+                adequate_child_care: false,
+              },
+              work: { weekly_hours: '30', unfit: false },
+            },
+            {
+              ...person,
+              ref: 'p2',
+              given_name: 'Luis',
+              birth_date: '2015-03-04',
+              disabled: true,
+              ssn_status: 'applied',
+            },
             {
               ...person,
               ref: 'p3',
@@ -232,19 +318,32 @@ describe('entering a household', () => {
           ],
           expenses: [{ type: 'rent', amount: '900', frequency: 'monthly', paid_by: 'p3' }],
           resources: [{ owner: 'p1', type: 'savings', value: '1234567' }],
+          household: {
+            home: {
+              living_arrangement: 'private_residence',
+              address: {
+                line1: '100 Synthetic St',
+                city: 'Providence',
+                state: 'RI',
+                zip5: '02903',
+              },
+            },
+            energy_assistance_received: true,
+            farmworker: false,
+          },
         },
       },
     ]);
 
     await click('Enter another application');
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 9: People');
     expect(screen.getByLabelText('First name')).toHaveValue('');
-  }, 30_000);
+  }, 120_000); // all nine steps in one go: over a minute on a busy machine
 
   it('can be completed with the keyboard alone', async () => {
     const { posts } = stubApi();
     renderForm();
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 9: People');
     screen.getByLabelText('First name').focus();
     await userEvent.keyboard('Ana{Tab}Prueba{Tab}');
     expect(screen.getByLabelText('Date of birth')).toHaveFocus();
@@ -261,8 +360,9 @@ describe('entering a household', () => {
     await userEvent.tab();
     expect(button('Next')).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    for (const n of [2, 3, 4, 5, 6]) {
-      expect(await screen.findByRole('heading', { level: 2 })).toHaveTextContent(`Step ${n} of 7`);
+    for (const n of [2, 3, 4, 5, 6, 7, 8]) {
+      expect(await screen.findByRole('heading', { level: 2 })).toHaveTextContent(`Step ${n} of 9`);
+      if (n > 6) await nobodyKnows();
       button('Next').focus();
       await userEvent.keyboard('{Enter}');
     }
@@ -281,7 +381,7 @@ describe('entering a household', () => {
     stubApi();
     await i18n.changeLanguage('es');
     const { container } = renderForm();
-    await step('Paso 1 de 7: Personas');
+    await step('Paso 1 de 9: Personas');
     expect(screen.getByLabelText('Fecha de nacimiento')).toBeInTheDocument();
     await click('Siguiente');
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -290,10 +390,23 @@ describe('entering a household', () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it('asks everyone everything when the ages are not known', async () => {
+    stubApi({ ages: () => respond(503, {}) });
+    renderForm();
+    await step('Step 1 of 9: People');
+    await fillPerson(1, { given: 'Rosa', born: '1950-05-06' });
+    for (let i = 0; i < 6; i += 1) await click('Next');
+    expect(screen.getByText(/help with energy costs/)).toBeInTheDocument();
+    await nobodyKnows();
+    await click('Next');
+    expect(screen.getByText(/Are they pregnant/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/study or train/)).toBeInTheDocument();
+  });
+
   it('keeps what was entered when the language changes', async () => {
     stubApi();
     renderForm();
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 9: People');
     await userEvent.type(screen.getByLabelText('First name'), 'Ana');
     await userEvent.selectOptions(screen.getByLabelText('Language'), 'es');
     expect(screen.getByLabelText('Nombre')).toHaveValue('Ana');
@@ -304,7 +417,7 @@ describe('relationships', () => {
   async function twoNamed(first: string, second: string) {
     stubApi();
     renderForm();
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 9: People');
     await fillPerson(1, { given: first, born: '1990-01-02' });
     await click('Add another person');
     await fillPerson(2, { given: second, born: '2015-03-04' });
@@ -358,7 +471,7 @@ describe('errors', () => {
   it('lists missing answers, moves focus there, and links each one to its field', async () => {
     stubApi();
     const { container } = renderForm();
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 9: People');
     await click('Next');
     const summary = screen.getByRole('alert');
     expect(summary).toHaveFocus();
@@ -384,12 +497,17 @@ describe('errors', () => {
     await click('Return to review');
     const summary = screen.getByRole('alert');
     await userEvent.click(within(summary).getByRole('link', { name: /^Living together/ }));
-    await step('Step 3 of 7: Living and eating together');
+    await step('Step 3 of 9: Living and eating together');
     const homes = screen.getByRole('radiogroup', { name: /live in the same home/ });
     expect(within(homes).getByRole('radio', { name: 'Yes' })).toHaveFocus();
     for (const yes of screen.getAllByRole('radio', { name: 'Yes' })) await userEvent.click(yes);
     await click('Return to review');
-    await step('Step 7 of 7: Review and submit');
+    const left = screen.getByRole('alert');
+    await userEvent.click(within(left).getByRole('link', { name: /^Person 2, .*Social Security/ }));
+    await step('Step 8 of 9: About each person');
+    await nobodyKnows();
+    await click('Next');
+    await step('Step 9 of 9: Review and submit');
     await click('Submit application');
     await step('Application recorded');
     expect(posts()[0]?.body.living_together).toEqual([['p1', 'p2']]);
@@ -459,7 +577,7 @@ describe('errors', () => {
     await click('Submit application');
     await click('Back');
     await click('Change: People');
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Step 7 of 7');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Step 9 of 9');
     expect(posts()).toHaveLength(1);
     await act(async () => finish(await respond(201, { application_id: APPLICATION_ID })));
     await step('Application recorded');
@@ -488,7 +606,7 @@ describe('privacy', () => {
   it('turns off autocomplete and spellcheck, which can store or send what is typed', async () => {
     stubApi();
     renderForm();
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 9: People');
     for (const name of ['First name', 'Last name', 'Date of birth']) {
       expect(screen.getByLabelText(name)).toHaveAttribute('autocomplete', 'off');
       expect(screen.getByLabelText(name)).toHaveAttribute('spellcheck', 'false');
@@ -509,7 +627,7 @@ describe('privacy', () => {
   it('keeps the draft while the user looks at another page', async () => {
     stubApi();
     renderForm();
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 9: People');
     await userEvent.type(screen.getByLabelText('First name'), 'Ana');
     await userEvent.click(screen.getByRole('link', { name: 'System status' }));
     await userEvent.click(screen.getByRole('link', { name: 'New SNAP application' }));
@@ -519,7 +637,7 @@ describe('privacy', () => {
   it('erases the draft when the session ends, even if the same user returns', async () => {
     stubApi();
     const { manager } = renderForm();
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 9: People');
     await userEvent.type(screen.getByLabelText('First name'), 'Ana');
     act(() => manager.emitUnloaded());
     expect(screen.getByText(/^Sign in to enter a SNAP application/)).toBeInTheDocument();
@@ -530,7 +648,7 @@ describe('privacy', () => {
   it('warns before leaving only while there is something to lose', async () => {
     stubApi();
     renderForm();
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 9: People');
     expect(unloadBlocked()).toBe(false);
     await userEvent.type(screen.getByLabelText('First name'), 'A');
     expect(unloadBlocked()).toBe(true);
@@ -545,7 +663,7 @@ describe('removing a person', () => {
     const confirm = vi.fn(() => false);
     vi.stubGlobal('confirm', confirm);
     renderForm();
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 9: People');
     expect(screen.queryByRole('button', { name: 'Remove Person 1' })).not.toBeInTheDocument();
     await fillPerson(1, { given: 'Ana', born: '1990-01-02' });
     await click('Add another person');
@@ -560,9 +678,9 @@ describe('removing a person', () => {
     await userEvent.click(screen.getByRole('link', { name: /^Who is the applicant/ }));
     await userEvent.selectOptions(screen.getByLabelText('Who is the applicant?'), 'Luis Prueba');
     await click('Next');
-    await step('Step 2 of 7: Relationships');
+    await step('Step 2 of 9: Relationships');
     await click('Back');
-    expect(await step('Step 1 of 7: People')).toHaveFocus();
+    expect(await step('Step 1 of 9: People')).toHaveFocus();
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });
 });

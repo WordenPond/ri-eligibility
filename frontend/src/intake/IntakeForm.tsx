@@ -5,6 +5,7 @@ import { Button } from '../components/Button';
 import { FieldErrors } from '../components/fieldErrors';
 import { STEPS, type Step } from './draft';
 import { validateAll, validateStep, type FieldError } from './errors';
+import { AboutStep, HouseholdStep } from './QuestionSteps';
 import { ReviewStep } from './ReviewStep';
 import {
   ExpensesStep,
@@ -69,7 +70,7 @@ function ErrorSummary({ onFix }: { onFix: (error: FieldError) => void }) {
 
 export function IntakeForm() {
   const { t } = useTranslation();
-  const { draft, step, reviewed, errors, submitting, goTo, submit } = useIntake();
+  const { draft, ages, step, reviewed, errors, submitting, goTo, submit } = useIntake();
   const focus = useFocusRequest();
   const index = STEPS.indexOf(step);
 
@@ -83,7 +84,8 @@ export function IntakeForm() {
   async function advance(to: Step | undefined) {
     // Reaching the review, and submitting, need every step to be complete: an answer changed
     // later (such as a person added) can undo an earlier one.
-    const found = !to || to === 'review' ? validateAll(draft) : validateStep(draft, step);
+    const found =
+      !to || to === 'review' ? validateAll(draft, ages) : validateStep(draft, step, ages);
     if (found.length) {
       goTo(step, found);
       focus(SUMMARY);
@@ -128,6 +130,8 @@ export function IntakeForm() {
         {step === 'income' && <IncomeStep focus={focus} />}
         {step === 'expenses' && <ExpensesStep focus={focus} />}
         {step === 'resources' && <ResourcesStep focus={focus} />}
+        {step === 'household' && <HouseholdStep />}
+        {step === 'about' && <AboutStep />}
         {step === 'review' && <ReviewStep onChange={move} />}
       </FieldErrors.Provider>
       <div className="flex gap-4">
@@ -139,7 +143,7 @@ export function IntakeForm() {
         <Button primary type="submit" busy={submitting}>
           {t(step === 'review' ? 'intake.submit' : 'intake.next')}
         </Button>
-        {reviewed && step !== 'review' && step !== 'resources' && (
+        {reviewed && step !== 'review' && step !== 'about' && (
           <Button onClick={() => void advance('review')}>{t('intake.toReview')}</Button>
         )}
       </div>

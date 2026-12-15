@@ -78,6 +78,8 @@
       "income": "Ingresos",
       "expenses": "Gastos",
       "resources": "Recursos",
+      "household": "Vivienda y ayuda recibida",
+      "about": "Sobre cada persona",
       "review": "Revisar y enviar"
     },
     "intro": {
@@ -87,11 +89,14 @@
       "income": "Agregue todo el dinero que recibe cada persona, una entrada por cada fuente. Si nadie tiene ingresos, continúe.",
       "expenses": "Agregue lo que las personas pagan por vivienda, servicios públicos, cuidado, manutención de menores y gastos médicos. Si no hay gastos, continúe.",
       "resources": "Agregue lo que las personas poseen, como dinero en efectivo, cuentas bancarias y vehículos. Si no hay nada que agregar, continúe.",
+      "household": "Pregunte sobre el hogar en conjunto. Si nadie lo sabe, elija “No lo sé”. Nunca cuenta como un “no”: un trabajador puede volver a preguntar.",
+      "about": "Pregunte solo lo que aparece para cada persona. Si nadie lo sabe, o alguien prefiere no decirlo, elija “No lo sé”. Nunca cuenta como un “no”: un trabajador puede volver a preguntar.",
       "review": "Revise las respuestas con la persona antes de enviar."
     },
     "choose": "Elija una opción",
     "yes": "Sí",
     "no": "No",
+    "unknown": "No lo sé",
     "next": "Siguiente",
     "back": "Atrás",
     "toReview": "Volver a la revisión",
@@ -219,6 +224,22 @@
       "valueHint": "Lo que vale ahora, sin restar lo que se deba. Por ejemplo, 1250.50.",
       "ownerHint": "Si pertenece a varias personas, ingréselo una sola vez y elija a una de ellas. Este formulario todavía no puede registrar que se comparte."
     },
+    "ask": {
+      "home": "¿Dónde vive el solicitante?",
+      "homeHint": "“Sin vivienda propia” incluye un refugio y quedarse hasta 90 días en la casa de otra persona (7 CFR 271.2). Si se queda en una institución, elija “No lo sé” y nunca ingrese qué tipo de lugar es.",
+      "riWorks": "¿Alguien aquí recibe RI Works, la ayuda en efectivo para familias?",
+      "riWorksHint": "Responda que sí también si el pago está suspendido o es demasiado pequeño para pagarse.",
+      "ssn": "¿Tiene esta persona un número de Seguro Social?",
+      "ssnHint": "No escriba el número en este formulario. Un trabajador lo registra después. La ayuda para solicitar uno es gratis. Quien no puede solicitarlo por un buen motivo puede recibir SNAP por ahora.",
+      "hoursHint": "En una semana normal de este mes. Ingrese 0 si no hay ninguna. Déjelo en blanco si nadie lo sabe.",
+      "paidHoursHint": "Todo su trabajo pagado en conjunto, en una semana normal de este mes. Déjelo en blanco si nadie lo sabe."
+    },
+    "ssn": {
+      "has_number": "Sí",
+      "applied": "No, pero solicitó uno",
+      "good_cause": "No, y tiene un buen motivo para no haberlo solicitado",
+      "refused": "Prefirió no darlo ni solicitarlo"
+    },
     "review": {
       "change": "Cambiar: {{section}}",
       "applicationDate": "Fecha de la solicitud: {{date}}",
@@ -232,6 +253,7 @@
       "hourlyIncome": "{{person}}: {{type}}, {{amount}} por cada hora; horas pagadas por semana: {{hours}}",
       "expense": "{{type}}, {{amount}} ({{frequency}}), lo paga {{person}}",
       "resource": "{{type}}, {{value}}, pertenece a {{person}}",
+      "open": "Todavía no se sabe",
       "beforeSubmit": "Al enviar, estas respuestas quedan registradas como lo que informó la persona. Esto no decide si alguien cumple los requisitos."
     },
     "errors": {
@@ -242,6 +264,8 @@
       "year": "Revise el año.",
       "amount": "Ingrese una cantidad en dólares, por ejemplo 1250.50. Use un punto para los centavos.",
       "hours": "Ingrese horas por semana, de 0 a 168, por ejemplo 20 o 12.5.",
+      "state": "Ingrese las dos letras del estado, como RI.",
+      "zip": "Ingrese los cinco dígitos del código postal.",
       "samePerson": "Elija dos personas diferentes.",
       "duplicatePair": "Estas dos personas ya tienen un parentesco ingresado arriba.",
       "sameGroup": "Todos están en el mismo grupo. Responda Sí o cambie un grupo abajo.",
