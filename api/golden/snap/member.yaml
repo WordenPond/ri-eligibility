@@ -60,13 +60,13 @@ cases:
     source: *ineligible
     provenance: llm-draft
 
-
   - name: A status the household chose not to give settles it too, and nothing else is asked
     dates: *dates
     input: {disqualifications: null, ssn: null, immigration: {person: max, status: null, declined: true}, student: {person: max, age: 40, enrolled_half_time: null}, work: {person: max, age: 40}}
     expect: {outcome: fail, reason_codes: [SNAP-STATUS-NOT-GIVEN], values: {ineligibility: noncitizen}}
     source: {kind: regulation, reference: "7 CFR 273.4(b)(2), 273.11(c)(3)(iii); 218-RICR-20-00-1 section 1.4.2(D)(5)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
+
   - name: With two reasons both are given and the disqualification decides how income counts
     dates: *dates
     input: {disqualifications: [intentional_program_violation], ssn: provided, immigration: {person: max, status: undocumented}, student: *not_student, work: *worker, evidence: *verified}
