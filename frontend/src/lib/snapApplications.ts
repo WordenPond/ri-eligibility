@@ -52,6 +52,7 @@ export const INCOME_TYPES = [
   'tanf',
   'in_kind',
   'lump_sum',
+  'foster_care',
   'other',
 ] as const;
 
@@ -185,6 +186,8 @@ export interface SnapApplicationRequest {
     frequency: IncomeFrequency;
     /** Exactly when the frequency is `hourly`. */
     hours_per_week?: string;
+    /** Exactly for `foster_care`: whom the payment is for. `person` is who gets it. */
+    for_person?: PersonRef;
   }[];
   expenses: { type: ExpenseType; amount: string; frequency: Frequency; paid_by: PersonRef }[];
   resources: { owner: PersonRef; type: ResourceType; value: string }[];

@@ -1430,6 +1430,105 @@ cases:
     source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
     provenance: llm-draft
 
+  - name: A foster care payment for a child the household does not include does not count
+    dates: *november
+    input:
+      applicant: ana
+      relationships: []
+      living_together: [[ana, kim]]
+      purchase_and_prepare_together: [[ana, kim]]
+      expenses: []
+      resources: []
+      circumstances: {farmworker: false, tanf_funded_service: false}
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *kim, living: {arrangement: foster, joins_household: false}}]
+      income: [{person: ana, type: wages, amount: 1000, frequency: monthly, verification: verified}, {person: ana, type: foster_care, amount: 900, frequency: monthly, for_person: kim, verification: verified}]
+    expect:
+      outcome: pass
+      values: {household: [ana], monthly_allotment: 131}   # the 900 left out: 1,000 - 200 - 217 = 583; 306 - 175. Counted, 1,900 is over $1,729
+
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.9(b)(2)(ii), (c)(15); 218-RICR-20-00-1 sections 1.2.6(A)(1)(b), 1.5.2(A)(2)(a)(14), 1.5.3(A)(24)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A foster care payment counts for a foster child the household includes
+    dates: *november
+    input:
+      applicant: ana
+      relationships: []
+      living_together: [[ana, kim]]
+      purchase_and_prepare_together: [[ana, kim]]
+      expenses: []
+      resources: []
+      circumstances: {farmworker: false, tanf_funded_service: false}
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *kim, living: {arrangement: foster, joins_household: true}}]
+      income: [{person: ana, type: wages, amount: 1000, frequency: monthly, verification: verified}, {person: ana, type: foster_care, amount: 900, frequency: monthly, for_person: kim, verification: verified}]
+    expect:
+      outcome: pass
+      values: {household: [ana, kim], monthly_allotment: 117}   # 1,000 + 900 - 200 - 217 = 1,483; 562 - 445
+
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.9(b)(2)(ii), (c)(15); 218-RICR-20-00-1 sections 1.2.6(A)(1)(b), 1.5.2(A)(2)(a)(14), 1.5.3(A)(24)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Without a foster child, the household is shown what it would get without the payment for the child
+    dates: *november
+    input:
+      applicant: ana
+      relationships: []
+      living_together: [[ana, kim]]
+      purchase_and_prepare_together: [[ana, kim]]
+      expenses: []
+      resources: []
+      circumstances: {farmworker: false, tanf_funded_service: false}
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *kim, living: {arrangement: foster}}]
+      income: [{person: ana, type: wages, amount: 1000, frequency: monthly, verification: verified}, {person: ana, type: foster_care, amount: 900, frequency: monthly, for_person: kim, verification: verified}]
+    expect:
+      outcome: unknown
+      values:
+        facts_needed: [{fact: joins_household, person: kim, fact_id: null}]
+        household_choices:
+          - {included: [], outcome: pass, monthly_allotment: "131"}  # without the payment for her
+          - {included: [kim], outcome: pass, monthly_allotment: "117"}
+
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.9(b)(2)(ii), (c)(15); 218-RICR-20-00-1 sections 1.2.6(A)(1)(b), 1.5.2(A)(2)(a)(14), 1.5.3(A)(24)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A foster care payment for an adult the household does not include does not count
+    dates: *november
+    input:
+      applicant: ana
+      relationships: []
+      living_together: [[ana, ruth]]
+      purchase_and_prepare_together: [[ana, ruth]]
+      expenses: []
+      resources: []
+      circumstances: {farmworker: false, tanf_funded_service: false}
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *ruth, living: {arrangement: foster, joins_household: false}}]
+      income: [{person: ana, type: wages, amount: 1000, frequency: monthly, verification: verified}, {person: ana, type: foster_care, amount: 900, frequency: monthly, for_person: ruth, verification: verified}]
+    expect:
+      outcome: pass
+      values: {household: [ana], monthly_allotment: 131}   # the 900 left out: 1,000 - 200 - 217 = 583; 306 - 175. Counted, 1,900 is over $1,729
+
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.9(b)(2)(ii), (c)(15); 218-RICR-20-00-1 sections 1.2.6(A)(1)(b), 1.5.2(A)(2)(a)(14), 1.5.3(A)(24)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A guardianship payment counts for a child who is a member of the household
+    dates: *november
+    input:
+      applicant: ana
+      relationships: [{kind: parental_control, a: ana, b: kim}]
+      living_together: [[ana, kim]]
+      purchase_and_prepare_together: [[ana, kim]]
+      expenses: []
+      resources: []
+      circumstances: {farmworker: false, tanf_funded_service: false}
+      people: [{<<: *ana, living: {arrangement: none}}, {<<: *kim, living: {arrangement: none}}]
+      income: [{person: ana, type: wages, amount: 1000, frequency: monthly, verification: verified}, {person: ana, type: foster_care, amount: 1500, frequency: monthly, for_person: kim, verification: verified}]
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-GROSS-OVER, SNAP-NET-OVER]   # 1,000 + 1,500 = 2,500, over $2,345 for two; net 2,083 is over $1,804
+
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.9(b)(2)(ii), (c)(15); 218-RICR-20-00-1 sections 1.2.6(A)(1)(b), 1.5.2(A)(2)(a)(14), 1.5.3(A)(24)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
   - name: With a boarder, nobody is denied before the household was asked whether to include them
     dates: *november
     input:

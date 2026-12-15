@@ -146,6 +146,20 @@ describe('entering a household', () => {
     const hours = g.getByLabelText(/^Paid hours a week/);
     expect(hours).toHaveAccessibleDescription(/add up the last four weeks and divide by four/);
     await userEvent.type(hours, '22.5');
+    await click('Add income');
+    g = group('Income 3');
+    await userEvent.selectOptions(g.getByLabelText('Who receives it?'), 'Ana Prueba');
+    expect(g.queryByLabelText('Whom is it for?')).not.toBeInTheDocument();
+    await userEvent.selectOptions(
+      g.getByLabelText('Type of income'),
+      'Foster care or guardianship payment',
+    );
+    const whom = g.getByLabelText('Whom is it for?');
+    expect(whom).toHaveAccessibleDescription(/counts only if that person is part of the household/);
+    expect(within(whom).queryByRole('option', { name: 'Ana Prueba' })).toBeNull();
+    await userEvent.selectOptions(whom, 'Rosa Prueba');
+    await userEvent.type(g.getByLabelText(/^Amount each time/), '400');
+    await userEvent.selectOptions(g.getByLabelText('How often is it received?'), 'Every month');
     await accessible();
     await click('Next');
 
@@ -233,6 +247,7 @@ describe('entering a household', () => {
       'Buy and prepare food together: Ana Prueba, Luis Prueba',
       'Ana Prueba: Wages or salary, $1,250.50 (Every two weeks)',
       'Rosa Prueba: Wages or salary, $18.50 for each hour; paid hours a week: 22.5',
+      'Ana Prueba: Foster care or guardianship payment for Rosa Prueba, $400 (Every month)',
       'Rent, $900 (Every month), paid by Rosa Prueba',
       'Savings account, $1,234,567, owned by Ana Prueba',
       'Where does the applicant live? In a home',
@@ -314,6 +329,13 @@ describe('entering a household', () => {
               amount: '18.50',
               frequency: 'hourly',
               hours_per_week: '22.5',
+            },
+            {
+              person: 'p1',
+              type: 'foster_care',
+              amount: '400',
+              frequency: 'monthly',
+              for_person: 'p3',
             },
           ],
           expenses: [{ type: 'rent', amount: '900', frequency: 'monthly', paid_by: 'p3' }],

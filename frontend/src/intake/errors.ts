@@ -82,6 +82,11 @@ function rowErrorCode(
   if (name === 'hours_per_week') {
     return row.frequency === 'hourly' && parseHours(value) === null ? 'hours' : null;
   }
+  if (name === 'for_person') {
+    if (row.type !== 'foster_care') return null; // not asked
+    if (!value) return 'required';
+    return value === row.person ? 'samePerson' : null;
+  }
   if (section === 'relationships' && name !== 'kind' && !row.kind) return null; // not shown yet
   if (!value) return 'required';
   if (section === 'relationships' && name === 'b') {
