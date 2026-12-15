@@ -43,7 +43,6 @@ from app.models.status import DisabilitySource, DisabilityType
 from app.rules import Outcome, Program
 from app.schemas.snap_application import (
     ExpenseItem,
-    IncomeItem,
     PersonOut,
     RelationshipItem,
     ResourceItem,
@@ -57,6 +56,7 @@ from app.schemas.snap_application import (
 from app.schemas.snap_application_v2 import (
     HomeIn,
     HouseholdIn,
+    IncomeV2Item,
     PersonV2In,
     PersonV2Out,
     SnapApplicationV2In,
@@ -251,6 +251,7 @@ class SnapApplicationService:
     ) -> None:
         on = body.application_date
         for i in body.income:
+            paid_for = getattr(i, "for_person", None)  # version 2 only
             self.finances.record_income(
                 ids[i.person],
                 i.type,
@@ -259,6 +260,7 @@ class SnapApplicationService:
                 reported,
                 on,
                 hours_per_week=None if i.hours_per_week is None else Decimal(i.hours_per_week),
+                for_person_id=None if paid_for is None else ids[paid_for],
             )
         for e in body.expenses:
             self.finances.record_expense(
@@ -504,12 +506,14 @@ class SnapApplicationService:
             living_together=facts.groups(self.graph.living_members, "living_group_id"),
             purchase_and_prepare_together=facts.groups(self.graph.meal_members, "meal_group_id"),
             income=[
-                IncomeItem(
+                # Version 1 shows it as an IncomeItem, without whom it is for.
+                IncomeV2Item(
                     person=facts.refs[r.person_id],
                     type=r.income_type,
                     amount=str(r.amount),
                     frequency=r.frequency,
                     hours_per_week=None if r.hours_per_week is None else str(r.hours_per_week),
+                    for_person=facts.refs.get(r.for_person_id) if r.for_person_id else None,
                 )
                 # Never fti_income: an application holds only what the household reported.
                 for r in facts.of_people(self.finances.income, Income.person_id)

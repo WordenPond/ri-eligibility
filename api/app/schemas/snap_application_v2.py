@@ -5,17 +5,22 @@ Every new answer can be left out. That says nobody has answered it, and it is ne
 names are those of the requests that record the same answers later (``snap_answers``).
 """
 
+from collections.abc import Iterator
 from typing import Literal, Self
 
-from pydantic import StrictBool, ValidationError, model_validator
+from pydantic import Field, StrictBool, ValidationError, model_validator
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
+from app.models.financial import IncomeType
 from app.models.status import ImmigrationStatus
 from app.schemas.snap_answers import AddressAnswer
 from app.schemas.snap_application import (
+    MAX_ITEMS,
     Hours,
+    IncomeItem,
     PersonIn,
     PersonOut,
+    Ref,
     SnapApplicationOut,
     _Application,
     _Model,
@@ -119,8 +124,33 @@ class PersonV2In(PersonIn, _PersonAnswers):
     citizenship_status: Citizenship  # type: ignore[assignment]  # one more answer than version 1
 
 
+class IncomeV2Item(IncomeItem):
+    # Whom a foster care or guardianship payment is for, and only that (7 CFR 273.9(b)(2)(ii),
+    # (c)(15); RICR 1.5.3(A)(24)). ``person`` is who gets it.
+    for_person: Ref | None = None
+
+
 class SnapApplicationV2In(_Application[PersonV2In]):
+    income: list[IncomeV2Item] = Field(max_length=MAX_ITEMS)  # type: ignore[assignment]
     household: HouseholdIn | None = None
+
+    def _paid_for_problems(self) -> Iterator[_Problem]:
+        known = {p.ref for p in self.people}
+        for i, item in enumerate(self.income):
+            where = ("income", i, "for_person")
+            foster = item.type is IncomeType.FOSTER_CARE
+            if foster and item.for_person is None:
+                yield "for_person_required", where, "Say whom the payment is for"
+            elif not foster and item.for_person is not None:
+                yield (
+                    "for_person_not_foster_care",
+                    where,
+                    "Only a foster care payment is for someone",
+                )
+            elif item.for_person is not None and item.for_person not in known:
+                yield "unknown_ref", where, "Not one of the people on the application"
+            elif item.for_person is not None and item.for_person == item.person:
+                yield "same_person", where, "Choose someone other than who gets the payment"
 
 
 class PersonV2Out(PersonOut, _PersonAnswers):
@@ -129,6 +159,7 @@ class PersonV2Out(PersonOut, _PersonAnswers):
 
 class SnapApplicationV2Out(SnapApplicationOut):
     people: list[PersonV2Out]  # type: ignore[assignment]  # each is a PersonOut
+    income: list[IncomeV2Item]  # type: ignore[assignment]  # each is an IncomeItem
     household: HouseholdIn | None = None
 
 

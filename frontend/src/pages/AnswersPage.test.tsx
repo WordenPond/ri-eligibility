@@ -535,6 +535,23 @@ describe('recording', () => {
     });
   });
 
+  it('asks whom a foster care or guardianship payment is for, and only for one', async () => {
+    const answers = { type: 'wages', amount: '900', frequency: 'monthly', for_person_id: null };
+    const { posts } = show(APPLICATION_PATH, {
+      latest: null,
+      records: [[record('income', answers)]],
+    });
+    await loaded();
+    await click(/^Add or correct answers: Income/);
+    expect(screen.queryByLabelText('Whom is the payment for?')).toBeNull();
+    await select('Type of income', 'Foster care or guardianship payment');
+    await select('Whom is the payment for?', 'Luis Prueba');
+    await choose('Is there proof?', 'Not yet');
+    await click('Record');
+    await screen.findByText(/^Recorded\./);
+    expect(posts()[0]?.body.answers).toMatchObject({ type: 'foster_care', for_person_id: LUIS });
+  });
+
   it('opens from the list of open facts, and asks for proof and a date', async () => {
     const { posts } = show(`${PATH}/needed-3`);
     await screen.findByRole('form');

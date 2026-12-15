@@ -19,7 +19,8 @@ Code: `frontend/src/intake/` (draft, checks, steps, and `questions.ts` for steps
 4. **Income**, 5. **Expenses**, 6. **Resources**: one entry per source, or none. Choosing "By the
    hour" asks for the paid hours a week, and the amount becomes the pay for one hour. The form says
    how to enter hours that change from week to week: the average of the last four weeks, or what
-   the person expects from now on ([the sources](snap-application.md)).
+   the person expects from now on ([the sources](snap-application.md)). A foster care or
+   guardianship payment asks whom it is for, someone other than who gets it.
 7. **Home and help received**: where the applicant lives, heat, energy assistance, RI Works, a
    TANF-funded service and farm work.
 8. **About each person**: a Social Security number, school and work.

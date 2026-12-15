@@ -149,6 +149,7 @@ class _Application[P: PersonIn](_ReportedFacts):
             *self._relationship_problems(),
             *self._group_problems(),
             *self._hourly_problems(),
+            *self._paid_for_problems(),
         ]
         if problems:
             # Nested line errors keep their own location in FastAPI's 422 response.
@@ -227,6 +228,14 @@ class _Application[P: PersonIn](_ReportedFacts):
             if expense.frequency is Frequency.HOURLY:
                 message = "Enter the amount for a day, week, month or other period"
                 yield "hourly_not_supported", ("expenses", i, "frequency"), message
+
+    def _paid_for_problems(self) -> Iterator[_Problem]:
+        """Version 1 can't say whom a foster care or guardianship payment is for, and the rules
+        need it, so it refuses one. Version 2 asks."""
+        for i, item in enumerate(self.income):
+            if item.type is IncomeType.FOSTER_CARE:
+                message = "Only version 2 can say whom a foster care payment is for"
+                yield "version_2_needed", ("income", i, "type"), message
 
     def _groups(self) -> tuple[tuple[str, list[list[str]]], ...]:
         return (

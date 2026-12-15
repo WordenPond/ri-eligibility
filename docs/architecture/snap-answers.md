@@ -116,7 +116,7 @@ Each kind of answer has its own typed request. There is no request that sets any
 | `/energy-assistance` | `received` |
 | `/heating-or-cooling` | `billed` |
 | `/relationships` | `a`, `b`, `kind`: `spouse`, `parent` (a is the parent of b), `parental_control` (a has it of b) or `none` |
-| `/income/{record_id}` | `type`, `amount`, `frequency`, `hours_per_week`, `business_expenses` |
+| `/income/{record_id}` | `type`, `amount`, `frequency`, `hours_per_week`, `business_expenses`, `for_person_id` |
 | `/expenses/{record_id}` | `type`, `amount`, `frequency`, `for_person_id` |
 | `/resources/{record_id}` | `type`, `value`, `owed`, `owners`: `[{person_id, share, can_access}]`, all of them. `record_id` is the resource's own, which is also what `answer_with` gives for `resource_ownership` |
 
@@ -261,6 +261,8 @@ someone else has changed the record since, or no version was sent, the request i
   `"0"`, which keeps the proof.
 - **`income`.** `hours_per_week` goes with `hourly`, and only with it. An income that comes less often
   than monthly needs its monthly amount: send `frequency: "monthly"` and that amount.
+  `for_person_id` goes with `foster_care`, and only with it: whom the foster care or guardianship
+  payment is for, someone other than who gets it. Another type clears it (#164).
 - **`resources`.** Verified only here, not with `verify`: the application asks neither what is owed
   nor whether the owner can get at it, so `verified: true` needs `value`, `owed` and `owners`.
 

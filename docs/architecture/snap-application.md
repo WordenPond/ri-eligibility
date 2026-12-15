@@ -69,6 +69,12 @@ The request names people by a `ref` the client chooses; the server assigns the p
   hours. The weekly hours of all jobs are added up. RICR §1.6.8(C)(3)(b)(1) names overtime as a
   reason why hourly pay changes.
 - **An expense by the hour is refused.** The evidence tables reject it too.
+- **A foster care or guardianship payment** is the income type `foster_care`. `person` is who gets
+  it, and in version 2 `for_person` names the child or adult it is for, someone else on the
+  application. It is required for that type and refused for any other. The payment counts only if
+  that person is a member of the household (7 CFR 273.9(b)(2)(ii), (c)(15); RICR
+  §1.5.3(A)(24)) (#164). Version 1 can't say whom it is for, so it refuses `foster_care`
+  (`version_2_needed`); reading one, it shows the payment without `for_person`.
 - **Limits:** 50 people and 200 entries per list. These bound the work of one request.
 
 `GET` returns the same fields plus `application_id`, `status` (`submitted`), `submitted_at`, and

@@ -148,7 +148,8 @@ class SnapHistory:
         yield from self._relationships()
         yield from map(employment, self._of_people(Employment))
         # Never ``FtiIncome``: nothing from the IRS is shown here.
-        yield from map(income, self._of_people(Income))
+        for i in self._of_people(Income):
+            yield income(i, self.refs)
         for row in self._of_people(Expense):
             yield expense(row, self.refs)
         yield from self._resources()

@@ -339,6 +339,8 @@ class IncomeAnswer(_Model):
     frequency: Frequency = _optional()
     hours_per_week: Hours | None = None
     business_expenses: Amount | None = None
+    # Whom a foster care or guardianship payment is for, and only that.
+    for_person_id: uuid.UUID | None = None
 
 
 class ExpenseAnswer(_Model):

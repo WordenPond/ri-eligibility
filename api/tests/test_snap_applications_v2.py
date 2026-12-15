@@ -16,6 +16,7 @@ from app.db.temporal import EvidenceSource, VerificationStatus
 from app.facts import REGISTRY as FACT_TYPES
 from app.models.audit import AuditEvent
 from app.models.facts import PersonFact
+from app.models.financial import Income
 from app.models.household import Residence
 from app.schemas.snap_application import SnapApplicationIn
 from app.schemas.snap_application_v2 import SnapApplicationV2In
@@ -387,3 +388,53 @@ def test_the_others_still_get_snap_and_nobody_asks_for_the_status_again(
     filed = api.get(f"{V2}/{number}", headers=worker).json()  # as it was filed
     assert filed["people"][1]["citizenship_status"] == "declined"
     assert "SNAP-STATUS-NOT-GIVEN" not in json.dumps(decide()["trace"])
+
+
+# -- foster care and guardianship payments (#164) ----------------------------------------------
+
+FOSTER = {"person": "p1", "type": "foster_care", "amount": "900.00", "frequency": "monthly"}
+
+
+def test_a_foster_care_payment_says_whom_it_is_for(
+    api: TestClient, body: Body, worker: dict[str, str], db_session: Session
+) -> None:
+    """7 CFR 273.9(b)(2)(ii), (c)(15); RICR 1.5.3(A)(24): it counts only for a member."""
+    body["income"] = [FOSTER | {"for_person": "p2"}]
+    number = _file(api, body, worker)
+    shown = api.get(f"{V2}/{number}", headers=worker).json()
+    assert _reported(shown) == body
+    child = shown["people"][1]["person_id"]
+    (row,) = db_session.scalars(select(Income))
+    assert (str(row.for_person_id), row.income_type) == (child, "foster_care")
+    in_v1 = api.get(f"{V1}/{number}", headers=worker).json()
+    assert in_v1["income"] == [FOSTER]  # version 1 has no word for whom it is for
+    refused = api.post(V1, json=body, headers=worker)
+    assert refused.status_code == 422
+    without = body | {"income": [FOSTER]}
+    (problem,) = api.post(V1, json=without, headers=worker).json()["detail"]
+    assert (problem["type"], problem["loc"]) == ("version_2_needed", ["body", "income", 0, "type"])
+
+
+@pytest.mark.parametrize(
+    ("item", "code"),
+    [
+        (FOSTER, "for_person_required"),
+        (FOSTER | {"type": "wages", "for_person": "p2"}, "for_person_not_foster_care"),
+        (FOSTER | {"for_person": "p9"}, "unknown_ref"),
+        (FOSTER | {"for_person": "p1"}, "same_person"),
+    ],
+)
+def test_whom_a_payment_is_for_is_checked_before_anything_is_saved(
+    api: TestClient,
+    body: Body,
+    worker: dict[str, str],
+    db_session: Session,
+    item: Body,
+    code: str,
+) -> None:
+    body["income"] = [item]
+    response = api.post(V2, json=body, headers=worker)
+    assert response.status_code == 422
+    (problem,) = response.json()["detail"]
+    assert (problem["type"], problem["loc"]) == (code, ["body", "income", 0, "for_person"])
+    assert db_session.scalar(text("SELECT count(*) FROM application")) == 0
