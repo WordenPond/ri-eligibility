@@ -47,7 +47,77 @@ asks for the value of in-kind support rather than guess it.
 **Values.** `countable_unearned`, `countable_earned`, `countable_income`, `income_explained` (each
 item and what happened to it), or `facts_needed` with the outcome unknown.
 
+## Resources (#38)
+
+`abd.countable_resources` decides the resource test for community Medicaid, for EAD or the
+medically needy, for one applicant or a couple who both apply. It passes when countable resources
+are at or below the limit (`abd.resources.limits`), and fails with `ABD-RES-OVER` otherwise.
+
+**When the sources differ, the applicant is favored.** Rhode Island may be less restrictive than
+SSI, never more (42 CFR 435.601(b)). Where the State's text and the federal text differ, or the
+State's text can be read two ways, the rule uses the reading that helps the applicant, and cites
+both:
+
+| Question | Used | Instead of |
+|---|---|---|
+| EAD limit (#53) | $4,000 / $6,000 (210-RICR-40-00-3 §3.2.8) | $2,000 / $3,000 (Senate Fiscal Office) |
+| From 1 January 2027 | $8,000 / $12,000 (FY2027 budget, Article 8) | waiting for the amended regulation and State plan |
+| Joint account with someone not applying | equal shares (§3.6.5(A)(2)(b)) | all of it (§3.7.2(A)(4)(b)(1); 416.1208(c)) |
+| Vehicles after the one excluded | equity over $4,500 for each | over $4,500 for all together; SSI counts all of it |
+| More than one vehicle or home that qualifies | the most valuable is excluded | |
+| Life insurance | no cash value counts up to $4,000 of face value; above it, only cash value over $4,000 (§3.6.5(A)(1)(h)) | $1,500, then all cash value (416.1230) |
+| Income-producing property | yields 6% of the excluded equity (416.1222) | 6% of the whole market value (§3.6.5(A)(1)(c)) |
+| A couple's burial funds | $3,000 pooled | $1,500 each |
+| Tax refunds | excluded 12 months (26 USC 6409; §3.7.4(A)(3)) | 9 months (416.1235) |
+| Education funds | all excluded (§3.6.5(A)(2)(h)) | all but the State tax deduction (§3.7.3(A)(2)) |
+
+**Kinds of resources** (`abd.resources.treatment`):
+
+- **Counted at equity value:** cash, bank accounts, stocks and bonds, a health savings account,
+  and anything else.
+- **Excluded whatever the value:**
+  - household goods and personal effects
+  - burial spaces
+  - term and burial insurance
+  - education funds
+  - ABLE accounts
+  - business real estate
+- **The home** is excluded, whatever its value, while the owner lives there or means to return
+  (§3.6.5(A)(1)(a)). Otherwise it counts.
+- **Retirement funds** count when a lump sum can be drawn. They're excluded when a payout needs
+  leaving a job, when none is available, or when payments are drawn over the owner's life
+  expectancy (those payments are income).
+- **Other real property** counts, unless it's used in a business, or it produces income: up to
+  $6,000 of the equity in all such property together is then excluded.
+- **Burial funds**, including revocable burial contracts, are excluded up to $1,500 per person
+  applying, or $4,000 for the medically needy. That's less the face value of excluded life
+  insurance on their lives. An irrevocable burial contract counts over $15,000.
+- **Time-limited funds** are left out through the given number of months after the month they
+  arrived (`abd.resources.time_limited_months`):
+  - Social Security or SSI back payments, 9
+  - money to replace an excluded resource, 9
+  - tax refunds, 12
+  - victims' compensation, 12
+  - relocation payments, 12
+  - money for a last illness and burial, 1
+- **Annuities and trusts** are reported as facts needed (#201).
+
+**Ownership and value.** Values are as of the first moment of the month, at equity value. A
+jointly owned resource counts for the applicants' share: the title's share if it gives one,
+otherwise equal shares, rounded down to the cent. When a co-owner whose consent is needed can't
+be found or refuses, the resource is unavailable.
+
+**What waits** (#201):
+
+- deeming a spouse's or parent's resources who isn't applying
+- the federally mandated exclusions of §3.8
+- trusts and annuities
+- the LTSS rules: the home equity limit, full value of joint accounts, spousal allocation
+
+**Values.** `countable_resources`, `resources_explained`, or `facts_needed` with the outcome
+unknown.
+
 ## Still to come
 
-The resource test, with Rhode Island's limits and exclusions (rest of #38; the limit itself is
-#53), then the coverage groups that use these figures.
+The coverage groups that use these figures (EAD, medically needy, MSP, LTSS), with their income
+limits, the income method's remaining parts (#199) and the resource method's (#201).

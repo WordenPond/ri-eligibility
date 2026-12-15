@@ -1,0 +1,37 @@
+description: >-
+  How the SSI method, as Rhode Island applies it in the community, treats each kind of resource
+  (20 CFR 416 subpart L; 210-RICR-40-00-3 sections 3.6 and 3.7): counted at its equity value;
+  excluded; or counted by the rule for its kind (a retirement fund, the home, other real property,
+  a vehicle, life insurance with cash value, burial funds, an irrevocable burial contract). Trusts
+  and annuities can't be counted yet (#201).
+unit: text
+values:
+  - effective: 2026-03-19
+    value:
+      cash: counted                          # RICR 3.6.5(A)(2)(b)
+      checking: counted                      # 416.1208; RICR 3.6.5(A)(2)(b)
+      savings: counted
+      certificate_of_deposit: counted
+      stocks_bonds: counted                  # RICR 3.6.5(A)(2)(c)
+      health_savings_account: counted        # RICR 3.6.5(A)(2)(i)
+      other: counted                         # 416.1201(a)
+      retirement_account: retirement         # RICR 3.6.5(A)(2)(g)
+      home: home                             # 416.1212; RICR 3.6.5(A)(1)(a)
+      other_real_property: real_property     # 416.1222; RICR 3.6.5(A)(1)(b), (c)
+      vehicle: vehicle                       # 416.1218; RICR 3.6.5(A)(1)(d)
+      life_insurance: life_insurance         # 416.1230; RICR 3.6.5(A)(1)(h)
+      term_or_burial_insurance: excluded     # 416.1230(a); RICR 3.6.5(A)(1)(h)(3)
+      burial_fund: burial_fund               # 416.1231(b); RICR 3.6.5(A)(1)(f)(1), (4)
+      burial_space: excluded                 # 416.1231(a); RICR 3.6.5(A)(1)(f)(2)
+      irrevocable_burial_contract: irrevocable_burial  # RICR 3.6.5(A)(1)(f)(3)
+      household_goods_personal_effects: excluded       # 416.1216; RICR 3.6.5(A)(1)(g)
+      education_fund: excluded               # RICR 3.6.5(A)(2)(h)
+      able_account: excluded                 # ABLE Act of 2014 s. 103 (26 USC 529A note); RICR 3.7.4(A)(10)
+      annuity: not_yet                       # RICR 3.6.5(A)(2)(a): #201
+      trust: not_yet                         # RICR 3.6.5(B)(4), 50-00-6: #201
+    citation:
+      source: >-
+        20 CFR 416.1201-416.1235; 210-RICR-40-00-3 sections 3.6.5, 3.7.3, 3.7.4
+      url: https://rules.sos.ri.gov/regulations/part/210-40-00-3
+    provenance: llm-draft
+    change_ref: "#38"

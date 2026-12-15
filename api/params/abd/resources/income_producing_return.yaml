@@ -1,0 +1,14 @@
+description: >-
+  Net annual income that property used to produce income must yield to be excluded, as a share of
+  the equity left out. The State's text measures it against the property's whole market value;
+  the federal rule against the equity left out, which is easier to meet and so is used (it favors
+  the applicant, and the State may not be more restrictive than SSI).
+unit: ratio
+values:
+  - effective: 2026-03-19
+    value: 0.06
+    citation:
+      source: 20 CFR 416.1222(a); 210-RICR-40-00-3 section 3.6.5(A)(1)(c); 42 CFR 435.601(b)
+      url: https://www.ecfr.gov/current/title-20/section-416.1222
+    provenance: llm-draft
+    change_ref: "#38"
