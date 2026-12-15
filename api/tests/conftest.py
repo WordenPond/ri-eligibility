@@ -45,7 +45,7 @@ from typing import Any
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
-from sqlalchemy import create_engine, text
+from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (register every model for db_session cleanup)
@@ -88,6 +88,85 @@ def demo_mode(monkeypatch: pytest.MonkeyPatch) -> Iterator[DemoMode]:
 def client() -> TestClient:
     get_settings.cache_clear()
     return TestClient(create_app())
+
+
+# A single advisory-lock key, shared by every worker, so only one clone runs at a time:
+# ``CREATE DATABASE ... TEMPLATE`` fails while anyone is connected to the template.
+_CLONE_LOCK = 4723
+
+
+def _worker_id(config: pytest.Config) -> str | None:
+    """The xdist worker id (``gw0``…) for this process, or ``None`` outside a parallel run.
+    Only set on ``config.workerinput`` once the worker has started — not at import time, which
+    is why the switch below happens in ``pytest_configure`` and not at module load."""
+    worker = getattr(config, "workerinput", {}).get("workerid")
+    return worker if isinstance(worker, str) else None
+
+
+def _admin_engine() -> Engine:
+    """Owner connection to the ``postgres`` maintenance database, for CREATE/DROP DATABASE."""
+    owner = make_url(os.environ["MIGRATION_DATABASE_URL"])
+    url = owner.set(drivername="postgresql+psycopg", database="postgres")
+    return create_engine(url, isolation_level="AUTOCOMMIT")
+
+
+def _quoted(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Under ``pytest -n`` (xdist) the workers run concurrently, but the suite truncates every
+    table between tests and the audit log takes a chain lock — so workers cannot share a database.
+    Clone the migrated test database the controller prepared (``rie_test``, or whatever
+    ``MIGRATION_DATABASE_URL`` names) into ``<it>_<worker>`` and point this worker there. A
+    non-parallel run keeps the configured database.
+
+    Nothing else may be connected to the template while it is cloned. Then the clone fails and
+    says so: other sessions on a shared server are never cut off."""
+    worker = _worker_id(config)
+    if not worker:
+        return
+    template = make_url(os.environ["MIGRATION_DATABASE_URL"]).database
+    if not template:
+        raise pytest.UsageError("MIGRATION_DATABASE_URL names no database to clone")
+    name = f"{template}_{worker}"
+    admin = _admin_engine()
+    try:
+        with admin.connect() as conn:
+            conn.execute(text("SELECT pg_advisory_lock(:k)"), {"k": _CLONE_LOCK})
+            try:
+                conn.execute(text(f"DROP DATABASE IF EXISTS {_quoted(name)} WITH (FORCE)"))
+                conn.execute(text(f"CREATE DATABASE {_quoted(name)} TEMPLATE {_quoted(template)}"))
+            finally:
+                conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _CLONE_LOCK})
+    finally:
+        admin.dispose()
+
+    for var in ("DATABASE_URL", "MIGRATION_DATABASE_URL"):
+        url = make_url(os.environ[var]).set(database=name)
+        os.environ[var] = url.render_as_string(hide_password=False)
+    # Nothing has read the settings or an engine yet, but clear the caches so the new URLs win.
+    from app.db.session import get_engine, get_owner_engine
+
+    get_settings.cache_clear()
+    get_engine.cache_clear()
+    get_owner_engine.cache_clear()
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    """Drop this worker's cloned database at the end of its session."""
+    worker = _worker_id(config)
+    if not worker:
+        return
+    name = make_url(os.environ["MIGRATION_DATABASE_URL"]).database or ""
+    if not name.endswith(f"_{worker}"):
+        return  # the clone never happened, so there is nothing of this worker's to drop
+    admin = _admin_engine()
+    try:
+        with admin.connect() as conn:
+            conn.execute(text(f"DROP DATABASE IF EXISTS {_quoted(name)} WITH (FORCE)"))
+    finally:
+        admin.dispose()
 
 
 @pytest.fixture

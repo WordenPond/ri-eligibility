@@ -46,7 +46,7 @@ demo-dev:  ## Example SNAP decisions in DEMO MODE on the dev stack, with a link 
 # --- Quality gates (same as CI) --------------------------------------------------------
 
 test:      ## Backend tests + migration round trip + >=95% coverage gate
-	$(API) sh -c "export $(TEST_ENV) && alembic upgrade head && alembic downgrade base && alembic upgrade head && python -m app.db.roles && pytest --cov=app"
+	$(API) sh -c "export $(TEST_ENV) && alembic upgrade head && alembic downgrade base && alembic upgrade head && python -m app.db.roles && pytest -n auto --dist worksteal --cov=app"
 
 golden:    ## Run the golden policy cases (api/golden/) and print each result
 	$(API) python -m app.golden run
