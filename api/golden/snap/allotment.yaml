@@ -18,6 +18,19 @@ x-shared:
   ricr: &ricr {kind: regulation, reference: "218-RICR-20-00-1 section 1.15.1(C), (D) (version effective 10/25/2026)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
   research: &research {kind: worked_example, reference: "Worked by hand from 218-RICR-20-00-1 sections 1.5.7, 1.15(D), 1.15.1(C), (D) (version effective 10/25/2026)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
 cases:
+  - name: A family of three eligible through a service gets benefits with net income over the limit
+    dates: *dates
+    input:
+      financial: {household: *family, income: [{person: pat, kind: wages, monthly_amount: 3300}], categorical: tanf_service}
+    expect:
+      outcome: pass
+      values:
+        net_income: 2423                  # 3,300 - 660 - 217; over $2,277, the net limit for three
+        expected_contribution: 727        # 30% of 2,423 = 726.90, rounded up
+        monthly_allotment: 81             # 808 - 727
+    source: {kind: regulation, reference: "7 CFR 273.9(a), 273.2(j)(2)(xi) (C10); 218-RICR-20-00-1 section 1.15.1(D)", url: "https://www.govinfo.gov/content/pkg/CFR-2025-title7-vol4/xml/CFR-2025-title7-vol4-sec273-9.xml"}
+    provenance: llm-draft
+
   - name: "Example A: working parent of two, rent and heating, shelter deduction capped"
     dates: *dates
     input: {financial: *example_a}

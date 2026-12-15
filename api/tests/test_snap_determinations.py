@@ -356,6 +356,7 @@ def test_an_application_by_itself_says_what_is_needed(
     assert (first["outcome"], first["reason_codes"]) == ("unknown", [])
     assert family.needed(first) == {
         ("living_arrangement", "ana"),  # the others live with ana
+        ("homeless", None),  # with rent, the homeless shelter deduction could matter (#152)
         *(("disqualifications", p) for p in everyone),
         *(("ssn", p) for p in everyone),
         *(("enrolled_half_time", p) for p in ("ana", "ben")),

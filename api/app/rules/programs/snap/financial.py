@@ -135,8 +135,9 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
     support the household pays. From that gross income it subtracts the earned income
     deduction (20%), the standard deduction, medical costs of elderly or disabled members over
     $35, dependent care, and shelter costs above half the remaining income (capped unless a
-    member is elderly or disabled). The household keeps the deductions an elderly or disabled
-    member brings while that member is disqualified.
+    member is elderly or disabled). A homeless household that pays anything for shelter gets
+    the homeless shelter deduction instead, if that is more. The household keeps the deductions
+    an elderly or disabled member brings while that member is disqualified.
     """
     household = ctx.apply(snap_household, facts.household)
     members_used = household.find("snap_household_members")
@@ -224,14 +225,25 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
     )
 
     shelter = shelter_costs(expenses, amounts, keeps_deductions=keeps_deductions)
-    if expenses.homeless:
-        estimate = amounts.number("homeless_shelter_estimate")
-        shelter = max(shelter, estimate) if expenses.homeless_shelter_costs else ZERO
+    if expenses.homeless and not expenses.homeless_shelter_costs:
+        shelter = ZERO  # in free shelter, nothing is deducted
     excess = max(shelter - adjusted * shares.number("shelter_income"), ZERO)
     if not keeps_deductions:
         excess = min(excess, amounts.number("excess_shelter_cap"))
     shelter_deduction = dollars(excess)
-    net = max(adjusted - shelter_deduction, ZERO)
+    # A homeless household that pays for shelter gets the homeless amount as a deduction of its
+    # own, unless the excess shelter deduction of its actual costs is larger (7 U.S.C.
+    # 2014(e)(6)(D); 7 CFR 273.9(d)(6)(i), 273.10(e)(1)(i)(G)). RICR 1.5.7(A)(6)(e)(1)(AA)
+    # calls the amount an estimate of shelter costs instead, which brings less (C1, #152).
+    homeless_deduction = ZERO
+    if expenses.homeless and expenses.homeless_shelter_costs:
+        estimate = dollars(amounts.number("homeless_shelter_estimate"))
+        if estimate > shelter_deduction:
+            homeless_deduction, shelter_deduction = estimate, ZERO
+        # As shelter costs the estimate still counts where it brings more: expedited service
+        # compares them with income and cash (RICR 1.3.9(A)(1), 1.5.7(A)(6)(e)(1)(AA)).
+        shelter = max(shelter, amounts.number("homeless_shelter_estimate"))
+    net = max(adjusted - shelter_deduction - homeless_deduction, ZERO)
 
     sources = (members_used, expenses_used, *items)
     values: dict[str, Any] = {
@@ -243,6 +255,7 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
         "dependent_care_deduction": dollars(expenses.dependent_care),
         "shelter_costs": dollars(shelter),
         "excess_shelter_deduction": shelter_deduction,
+        "homeless_shelter_deduction": homeless_deduction,
         "net_income": net,
         "elderly_or_disabled_household": elderly_or_disabled,
     }
@@ -275,10 +288,10 @@ def snap_income_and_resource_tests(ctx: RuleContext, facts: SnapFinancialFacts) 
     is within 185% of the poverty line (200% with an elderly or disabled member); it then has
     no gross income or resource test. Other households must have gross income within 130% of
     the poverty line, unless a member is elderly or disabled, and resources within the limit.
-    Every household that is not wholly categorically eligible must have net income within
-    100% of the poverty line, except that a household of one or two that is categorically
-    eligible through a TANF-funded service gets at least the minimum benefit whatever its net
-    income.
+    Every household that is not categorically eligible must have net income within 100% of the
+    poverty line. A household that is, through a TANF-funded service, has no net income test:
+    what it gets is worked out as usual, and one of three or more that would get nothing is
+    denied then.
     """
     income = ctx.apply(snap_net_income, facts)
     gross_used = income.find("gross_income")
@@ -318,13 +331,10 @@ def snap_income_and_resource_tests(ctx: RuleContext, facts: SnapFinancialFacts) 
             label="Gross income within the categorical eligibility limit",
         )
         if within.outcome is not Outcome.FAIL:
-            # RICR 1.15(A)(6)(a), 1.5.1(A)(7)(b)(2): one or two people need not meet the net test.
-            small = ctx.parameter("snap.allotment.counts").number("minimum_benefit_up_to_size")
-            if size <= small:
-                net_test = ctx.compare(
-                    size_used, "<=", small, label="One or two people: no net income test"
-                )
-            return ctx.all_of("SNAP income and resource tests", income, within, net_test)
+            # No categorically eligible household has to meet the net income test (273.9(a),
+            # 273.2(j)(2)(xi)). RICR 1.15(E)(1) applies it to those of three or more, which
+            # brings less (C10, #152). Whether they get anything is the benefit's question.
+            return ctx.all_of("SNAP income and resource tests", income, within)
     normal: list[Criterion] = []
     if not ed:
         normal.append(

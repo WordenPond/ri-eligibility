@@ -46,6 +46,20 @@ cases:
     source: *cfr
     provenance: llm-draft
 
+  - name: A homeless household whose costs are below the homeless shelter amount compares it with income and cash
+    dates: *dates
+    input:
+      financial:
+        household: *one
+        income: [{person: pat, kind: unemployment, monthly_amount: 154}]
+        expenses: {homeless: true, homeless_shelter_costs: true, rent_or_mortgage: 74}
+      liquid_resources: 0
+    expect:
+      outcome: pass
+      values: {expedited: true, shelter_costs: 206}   # 154 < 205.66, rounded to 206; against the 74 alone it would not be
+    source: {kind: regulation, reference: "218-RICR-20-00-1 sections 1.3.9(A)(1), 1.5.7(A)(6)(e)(1)(AA): a \"standard shelter expense estimate\" (C1, #152)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
   - name: A destitute farmworker household with $100 is expedited
     dates: *dates
     input:

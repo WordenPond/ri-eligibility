@@ -120,8 +120,25 @@ cases:
       values: {net_income: 2383}        # over $1,330
       criteria:
         Gross income within the categorical eligibility limit: pass
-        "One or two people: no net income test": pass
     source: {kind: regulation, reference: "218-RICR-20-00-1 sections 1.15(A)(6)(a), 1.5.1(A)(7)(b)(2), 1.15(E) Table V ($2,660 for one)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Three people eligible through a service need not meet the net test either
+    dates: *dates
+    input:
+      household:
+        applicant: pat
+        people: [{id: pat, age: 40}, {id: kim, age: 8}, {id: lee, age: 6}]
+        relationships: [{kind: parent, a: pat, b: kim}, {kind: parent, a: pat, b: lee}]
+        living_together: [[pat, kim, lee]]
+      income: [{person: pat, kind: wages, monthly_amount: 3300}]
+      categorical: tanf_service
+    expect:
+      outcome: pass
+      values: {net_income: 2423}        # 3,300 - 660 - 217, over $2,277 for three; within $4,212 (185%)
+      criteria:
+        Gross income within the categorical eligibility limit: pass
+    source: {kind: regulation, reference: "7 CFR 273.9(a), 273.2(j)(2)(xi): categorically eligible households \"do not have to meet either the gross or net income eligibility standards\" (C10). RICR 1.15(E)(1) applies the net test", url: "https://www.govinfo.gov/content/pkg/CFR-2025-title7-vol4/xml/CFR-2025-title7-vol4-sec273-9.xml"}
     provenance: llm-draft
 
   - name: A household where everyone gets SSI or RI Works meets the tests outright
@@ -180,7 +197,7 @@ cases:
     source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.15(C)(1); 7 CFR 273.10(e)(1)(ii)(A)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
-  - name: A homeless household with shelter costs uses the homeless shelter estimate
+  - name: A homeless household with shelter costs subtracts the homeless shelter deduction from its income
     dates: *dates
     input:
       household: *one
@@ -189,6 +206,19 @@ cases:
       countable_resources: 0
     expect:
       outcome: pass
-      values: {shelter_costs: 206, excess_shelter_deduction: 14, net_income: 369}  # 205.66 - 191.50
-    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.7(A)(6)(e)(1)(AA): $205.66", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+      values: {homeless_shelter_deduction: 206, excess_shelter_deduction: 0, net_income: 177}  # 600 - 217 - 206. As an estimate of costs (RICR): 369
+    source: {kind: regulation, reference: "7 U.S.C. 2014(e)(6)(D); 7 CFR 273.9(d)(6)(i), 273.10(e)(1)(i)(G); 218-RICR-20-00-1 section 1.5.7(A)(6)(e)(1)(AA): $205.66 (C1)", url: "https://www.law.cornell.edu/uscode/text/7/2014"}
+    provenance: llm-draft
+
+  - name: A homeless household whose actual shelter costs bring more takes the excess shelter deduction instead
+    dates: *dates
+    input:
+      household: *one
+      income: [{person: pat, kind: unemployment, monthly_amount: 600}]
+      expenses: {homeless: true, homeless_shelter_costs: true, rent_or_mortgage: 500}
+      countable_resources: 0
+    expect:
+      outcome: pass
+      values: {homeless_shelter_deduction: 0, excess_shelter_deduction: 309, net_income: 74}  # 500 - 191.50 = 308.50; 383 - 309
+    source: {kind: regulation, reference: "7 CFR 273.9(d)(6)(i): actual costs \"if actual costs are higher and verified\" (C1)", url: "https://www.govinfo.gov/content/pkg/CFR-2025-title7-vol4/xml/CFR-2025-title7-vol4-sec273-9.xml"}
     provenance: llm-draft
