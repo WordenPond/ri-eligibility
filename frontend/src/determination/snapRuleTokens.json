@@ -349,6 +349,7 @@
     "not_disqualified_until_it_is_verified",
     "not_enrolled_at_least_half_time_in_higher_education",
     "not_fleeing_prosecution_custody_or_confinement_or_violating_probation_or_parole",
+    "not_for_an_elderly_or_disabled_member",
     "not_in_an_institution_or_boarding_house",
     "one_or_two_people_no_net_income_test",
     "out_over_their_status_as_a_student_or_over_a_work_requirement",
