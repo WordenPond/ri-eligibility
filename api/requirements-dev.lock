@@ -38,6 +38,8 @@ cryptography==51.0.1
     #   -c requirements.lock
     #   pyjwt
     #   ri-eligibility-api (pyproject.toml)
+execnet==2.1.2
+    # via pytest-xdist
 fastapi==0.167.0
     # via
     #   -c requirements.lock
@@ -92,6 +94,7 @@ pluggy==1.7.0
     # via
     #   pytest
     #   pytest-cov
+    #   pytest-xdist
 psycopg==3.3.10
     # via
     #   -c requirements.lock
@@ -127,8 +130,11 @@ pyjwt==2.15.1
 pytest==9.2.0
     # via
     #   pytest-cov
+    #   pytest-xdist
     #   ri-eligibility-api (pyproject.toml)
 pytest-cov==7.1.0
+    # via ri-eligibility-api (pyproject.toml)
+pytest-xdist==3.9.0
     # via ri-eligibility-api (pyproject.toml)
 python-dotenv==1.2.4
     # via

@@ -45,7 +45,7 @@ from typing import Any
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
-from sqlalchemy import create_engine, text
+from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (register every model for db_session cleanup)
@@ -88,6 +88,76 @@ def demo_mode(monkeypatch: pytest.MonkeyPatch) -> Iterator[DemoMode]:
 def client() -> TestClient:
     get_settings.cache_clear()
     return TestClient(create_app())
+
+
+# A single advisory-lock key, shared by every worker, so only one clone runs at a time:
+# ``CREATE DATABASE ... TEMPLATE`` fails while anyone is connected to the template.
+_CLONE_LOCK = 4723
+
+
+def _worker_id(config: pytest.Config) -> str | None:
+    """The xdist worker id (``gw0``…) for this process, or ``None`` outside a parallel run.
+    Only set on ``config.workerinput`` once the worker has started — not at import time, which
+    is why the switch below happens in ``pytest_configure`` and not at module load."""
+    worker = getattr(config, "workerinput", {}).get("workerid")
+    return worker if isinstance(worker, str) else None
+
+
+def _admin_engine() -> Engine:
+    """Owner connection to the ``postgres`` maintenance database, for CREATE/DROP DATABASE."""
+    url = _psycopg(get_settings().owner_database_url).rsplit("/", 1)[0] + "/postgres"
+    return create_engine(url, isolation_level="AUTOCOMMIT")
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Under ``pytest -n`` (xdist) the workers run concurrently, but the suite truncates every
+    table between tests and the audit log takes a chain lock — so workers cannot share a database.
+    Point this worker at its own ``rie_test_<worker>`` and clone the migrated ``rie_test`` (which
+    the controller prepared) into it. A non-parallel run keeps the shared ``rie_test``."""
+    worker = _worker_id(config)
+    if not worker:
+        return
+    for var in ("DATABASE_URL", "MIGRATION_DATABASE_URL"):
+        os.environ[var] = f"{os.environ[var].rsplit('/', 1)[0]}/rie_test_{worker}"
+    # Nothing has read the settings or an engine yet, but clear the caches so the new URLs win.
+    from app.db.session import get_engine, get_owner_engine
+
+    get_settings.cache_clear()
+    get_engine.cache_clear()
+    get_owner_engine.cache_clear()
+
+    name = f"rie_test_{worker}"
+    admin = _admin_engine()
+    try:
+        with admin.connect() as conn:
+            conn.execute(text("SELECT pg_advisory_lock(:k)"), {"k": _CLONE_LOCK})
+            try:
+                # Stray idle connections to the template (e.g. a dev pool) would block the clone.
+                conn.execute(
+                    text(
+                        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                        "WHERE datname = 'rie_test' AND pid <> pg_backend_pid()"
+                    )
+                )
+                conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+                conn.execute(text(f'CREATE DATABASE "{name}" TEMPLATE rie_test'))
+            finally:
+                conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _CLONE_LOCK})
+    finally:
+        admin.dispose()
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    """Drop this worker's cloned database at the end of its session."""
+    worker = _worker_id(config)
+    if not worker:
+        return
+    admin = _admin_engine()
+    try:
+        with admin.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "rie_test_{worker}" WITH (FORCE)'))
+    finally:
+        admin.dispose()
 
 
 @pytest.fixture
