@@ -1900,8 +1900,9 @@ def _whatever_turns_out(
 ) -> _Decision | None:
     """The decision about a household, if it only waits because another source has different
     information, and it is the same however that turns out. The information can be about who
-    lives in the home, how old they are or how they are related (one such fact), or about
-    incomes, bills, resources and energy assistance (a few at once). Otherwise None."""
+    lives in the home, how old they are or how they are related, about incomes, bills, resources
+    and energy assistance (#153), or about anything else on a person or the household (#204), a
+    few at once. Otherwise None."""
     steps = (c for c in found.reported.walk() if c.label == OTHER_INFORMATION)
     doubts = list(next((step.inputs for step in steps), ()))
     amounts = _amounts_in_doubt(ctx, facts)
@@ -2193,11 +2194,11 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
     it was not there, and only the decision waits for it, if it makes a difference. When it cannot
     be verified in time, the household is decided without it.
 
-    If another source has different information about one fact of the home, such as someone's age
-    or whether they share the meals, the household is decided with every way that could turn out.
-    The same goes for a few incomes, bills and resources at once, and for the answers about energy
-    costs: each amount is tried as reported, as nothing and as more than any limit, and an income
-    as every kind of income. It only waits if they differ.
+    If another source has different information, such as about someone's age, whether they share
+    the meals, an income, a status or school, the household is decided with every way that could
+    turn out, for a few such facts at once. An amount is tried as reported, as nothing and as more
+    than any limit, and an income as every kind of income. It only waits if they differ, or over
+    the hours of a job.
 
     A household can include a foster child or a boarder if it asks to. Nobody is denied, or gets
     less, without having been asked: if nobody has, the household is decided with and without them,

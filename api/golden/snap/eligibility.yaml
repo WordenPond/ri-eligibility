@@ -629,6 +629,44 @@ cases:
     source: *amount_no_difference
     provenance: llm-draft
 
+  - name: A status another source contradicts is no reason to wait when the household is over every limit
+    dates: *november
+    input:
+      applicant: ana
+      people: [*ana, {<<: *ben, status: {status: lawful_permanent_resident, granted_on: 2010-01-15, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000006}}]
+      relationships: [{kind: spouse, a: ana, b: ben}]
+      living_together: [[ana, ben]]
+      purchase_and_prepare_together: [[ana, ben]]
+      income: [{person: ana, type: wages, amount: 9000, frequency: monthly, verification: verified}]
+      expenses: []
+      resources: []
+      circumstances: {farmworker: false, tanf_funded_service: false}
+    expect:
+      outcome: fail                          # with Ben or without him, 9,000 is over the limit
+      reason_codes: [SNAP-GROSS-OVER, SNAP-NET-OVER]
+      values: {facts_to_verify: []}
+    source: &status_no_difference {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv); #204", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: But a status that decides how many take part is settled first
+    dates: *november
+    input:
+      applicant: ana
+      people: [*ana, {<<: *ben, status: {status: lawful_permanent_resident, granted_on: 2010-01-15, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000006}}]
+      relationships: [{kind: spouse, a: ana, b: ben}]
+      living_together: [[ana, ben]]
+      purchase_and_prepare_together: [[ana, ben]]
+      income: []
+      expenses: []
+      resources: []
+      circumstances: {farmworker: false, tanf_funded_service: false}
+    expect:
+      outcome: pending_verification          # the most for two, or for one
+      values:
+        facts_to_verify: [{fact: immigration_status, person: ben, fact_id: 00000000-0000-4000-8000-000000000006}]
+    source: *status_no_difference
+    provenance: llm-draft
+
   - name: A mother whose permanent residence is not verified holds the decision
     dates: *november
     input: &unverified_mother
