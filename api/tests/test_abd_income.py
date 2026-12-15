@@ -131,3 +131,57 @@ def test_refused_person_facts() -> None:
         )
     with pytest.raises(ValidationError, match="not applying: cy"):
         SsiIncomeFacts.model_validate({"people": ["ann"], "person_facts": [{"person": "cy"}]})
+
+
+def _deemed(deemor: str, earned: int, unearned: int, children: int = 0) -> Decimal:
+    """Countable income of ann (a child of 10 when deemed from a parent) with bob's income."""
+    facts: dict[str, Any] = {
+        "people": ["ann"],
+        "income": [
+            {"person": "ann", "kind": UNEARNED, "monthly_amount": 300},
+            {"person": "bob", "kind": EARNED, "monthly_amount": earned},
+            {"person": "bob", "kind": UNEARNED, "monthly_amount": unearned},
+        ],
+        "ineligible_children": [{"person": f"c{n}", "own_income": 0} for n in range(children)],
+    }
+    if deemor == "spouse":
+        facts["ineligible_spouse"] = "bob"
+    else:
+        facts["ineligible_parents"] = ["bob"]
+        facts["person_facts"] = [{"person": "ann", "age": 10, "child": True}]
+    trace = Evaluator(PARAMS, DATES).evaluate(
+        countable_income, SsiIncomeFacts.model_validate(facts)
+    )
+    assert trace.outcome is Outcome.PASS
+    found = trace.find("countable_income")
+    assert found is not None
+    return Decimal(found.value)
+
+
+@given(
+    deemor=st.sampled_from(["spouse", "parent"]),
+    earned=amounts,
+    unearned=amounts,
+    more=st.sampled_from(["earned", "unearned"]),
+    children=st.integers(min_value=0, max_value=2),
+)
+def test_more_income_of_a_spouse_or_parent_never_counts_as_less(
+    deemor: str, earned: int, unearned: int, more: str, children: int
+) -> None:
+    before = _deemed(deemor, earned, unearned, children)
+    after = _deemed(deemor, earned + (more == "earned"), unearned + (more == "unearned"), children)
+    assert before <= after
+    # A child at home never adds to what is deemed.
+    assert _deemed(deemor, earned, unearned, children + 1) <= before
+
+
+def test_refused_deeming() -> None:
+    def refused(match: str, **facts: Any) -> None:
+        with pytest.raises(ValidationError, match=match):
+            SsiIncomeFacts.model_validate({"people": ["ann"], **facts})
+
+    refused("deemed to one applicant", people=["ann", "cy"], ineligible_spouse="bob")
+    refused("not both", ineligible_spouse="bob", ineligible_parents=["dee"])
+    refused("one place", ineligible_spouse="ann")
+    refused("one place", ineligible_spouse="bob", ineligible_children=[{"person": "bob"}])
+    refused("not applying: dee", income=[{"person": "dee", "kind": "wages", "monthly_amount": 1}])

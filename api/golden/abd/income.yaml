@@ -419,3 +419,239 @@ cases:
     expect: {outcome: unknown, values: {facts_needed: ["ann's age"]}}
     source: {kind: regulation, reference: "20 CFR 416.1112(c)(6)", url: "https://www.ecfr.gov/current/title-20/section-416.1112"}
     provenance: llm-draft
+
+  # Deeming (210-RICR-40-05-1 section 1.11.5; 20 CFR 416.1160-416.1165). 2026: the deeming
+  # standard is $1,491 - $994 = $497.
+  - name: A spouse's income at most the deeming standard after exclusions deems nothing
+    dates: *dates
+    input:
+      people: [ann]
+      ineligible_spouse: bob
+      income: [{person: ann, kind: social_security, monthly_amount: 800}, {person: bob, kind: social_security, monthly_amount: 400}]
+    expect: {outcome: pass, values: {countable_income: 780, family_size: 1, deemed_income: 0}}
+    source: &spouse {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.5(C); 20 CFR 416.1163", url: "https://www.ecfr.gov/current/title-20/section-416.1163"}
+    provenance: llm-draft
+
+  - name: The spouse's exclusions come off before the comparison, as Rhode Island's text says
+    dates: *dates
+    input:
+      people: [ann]
+      ineligible_spouse: bob
+      income: [{person: ann, kind: social_security, monthly_amount: 800}, {person: bob, kind: social_security, monthly_amount: 510}]
+    expect: {outcome: pass, values: {countable_income: 780, family_size: 1, deemed_income: 0}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.5(C)(1)(c)-(d) ($510 - $20 = $490, at most $497); 20 CFR 416.1163(d) compares before the exclusions and would deem", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: Over the deeming standard the two count as a couple, against the limit for two
+    dates: *dates
+    input:
+      people: [ann]
+      ineligible_spouse: bob
+      income: [{person: ann, kind: social_security, monthly_amount: 800}, {person: bob, kind: social_security, monthly_amount: 1200}]
+    expect: {outcome: pass, values: {countable_unearned: 1980, countable_income: 1980, family_size: 2, deemed_income: 1200}}
+    source: *spouse
+    provenance: llm-draft
+
+  - name: A spouse's earnings are compared after the $20, $65 and half, then combined
+    dates: *dates
+    input:
+      people: [ann]
+      ineligible_spouse: bob
+      income: [{person: ann, kind: social_security, monthly_amount: 800}, {person: bob, kind: wages, monthly_amount: 1200}]
+    expect: {outcome: pass, values: {countable_unearned: 780, countable_earned: 567.50, family_size: 2, deemed_income: 1200}}
+    source: *spouse
+    provenance: llm-draft
+
+  - name: A spouse's earnings under the standard after exclusions deem nothing
+    dates: *dates
+    input:
+      people: [ann]
+      ineligible_spouse: bob
+      income: [{person: ann, kind: social_security, monthly_amount: 800}, {person: bob, kind: wages, monthly_amount: 1000}]
+    expect: {outcome: pass, values: {countable_income: 780, family_size: 1}}
+    source: *spouse
+    provenance: llm-draft
+
+  - name: An allowance for a child at home comes off the spouse's income
+    dates: *dates
+    input:
+      people: [ann]
+      ineligible_spouse: bob
+      ineligible_children: [{person: cal, own_income: 0}]
+      income: [{person: ann, kind: social_security, monthly_amount: 800}, {person: bob, kind: social_security, monthly_amount: 1200}]
+    expect: {outcome: pass, values: {countable_income: 1483, family_size: 2, deemed_income: 703}}
+    source: &allowance {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.5(C)(1)(a); 20 CFR 416.1163(b)", url: "https://www.ecfr.gov/current/title-20/section-416.1163"}
+    provenance: llm-draft
+
+  - name: The child's own income reduces the allowance
+    dates: *dates
+    input:
+      people: [ann]
+      ineligible_spouse: bob
+      ineligible_children: [{person: cal, own_income: 200}]
+      income: [{person: ann, kind: social_security, monthly_amount: 800}, {person: bob, kind: social_security, monthly_amount: 1200}]
+    expect: {outcome: pass, values: {countable_income: 1683, deemed_income: 903}}
+    source: *allowance
+    provenance: llm-draft
+
+  - name: From a spouse, a child on SSI still has an allowance
+    dates: *dates
+    input:
+      people: [ann]
+      ineligible_spouse: bob
+      ineligible_children: [{person: cal, own_income: 0, ssi_or_ri_works: true}]
+      income: [{person: ann, kind: social_security, monthly_amount: 800}, {person: bob, kind: social_security, monthly_amount: 1200}]
+    expect: {outcome: pass, values: {countable_income: 1483, deemed_income: 703}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.5(C)(1)(a) (every dependent child); 20 CFR 416.1163(b) makes an exception for public income maintenance; the State's text favors the applicant", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: Court-ordered support the spouse pays comes off first
+    dates: *dates
+    input:
+      people: [ann]
+      ineligible_spouse: bob
+      deemor_support_paid: 400
+      income: [{person: ann, kind: social_security, monthly_amount: 800}, {person: bob, kind: social_security, monthly_amount: 900}]
+    expect: {outcome: pass, values: {countable_income: 780, family_size: 1}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.5(C)(1)(b); 20 CFR 416.1161(a)(10)", url: "https://www.ecfr.gov/current/title-20/section-416.1161"}
+    provenance: llm-draft
+
+  - name: A spouse's SSI and infrequent income are never deemed
+    dates: *dates
+    input:
+      people: [ann]
+      ineligible_spouse: bob
+      income:
+        - {person: ann, kind: social_security, monthly_amount: 800}
+        - {person: bob, kind: ssi, monthly_amount: 994}
+        - {person: bob, kind: gift, monthly_amount: 600, infrequent_or_irregular: true}
+    expect: {outcome: pass, values: {countable_income: 780, family_size: 1}}
+    source: {kind: regulation, reference: "20 CFR 416.1161(a)(2), (14)", url: "https://www.ecfr.gov/current/title-20/section-416.1161"}
+    provenance: llm-draft
+
+  - name: A spouse's VA pension based on need is never deemed; a lump sum of another month neither
+    dates: *dates
+    input:
+      people: [ann]
+      ineligible_spouse: bob
+      income:
+        - {person: ann, kind: social_security, monthly_amount: 800}
+        - {person: bob, kind: veterans_benefits, monthly_amount: 1200, based_on_need: true}
+        - {person: bob, kind: lump_sum, monthly_amount: 5000, received_this_month: false}
+    expect: {outcome: pass, values: {countable_income: 780, family_size: 1}}
+    source: {kind: regulation, reference: "20 CFR 416.1161(a)(2), 416.1123(a)", url: "https://www.ecfr.gov/current/title-20/section-416.1161"}
+    provenance: llm-draft
+
+  - name: A spouse's VA compensation not based on need may be deemed
+    dates: *dates
+    input:
+      people: [ann]
+      ineligible_spouse: bob
+      income:
+        - {person: ann, kind: social_security, monthly_amount: 800}
+        - {person: bob, kind: veterans_benefits, monthly_amount: 1200, based_on_need: false}
+    expect: {outcome: pass, values: {countable_income: 1980, family_size: 2}}
+    source: *spouse
+    provenance: llm-draft
+
+  - name: Whether a spouse's VA benefit is based on need has to be known
+    dates: *dates
+    input:
+      people: [ann]
+      ineligible_spouse: bob
+      income:
+        - {person: ann, kind: social_security, monthly_amount: 800}
+        - {person: bob, kind: veterans_benefits, monthly_amount: 1200}
+    expect: {outcome: unknown, values: {facts_needed: ["whether bob's veterans_benefits is based on need"]}}
+    source: *spouse
+    provenance: llm-draft
+
+  - name: The income of a child at home has to be known
+    dates: *dates
+    input:
+      people: [ann]
+      ineligible_spouse: bob
+      ineligible_children: [{person: cal}]
+      income: [{person: ann, kind: social_security, monthly_amount: 800}, {person: bob, kind: social_security, monthly_amount: 1200}]
+    expect: {outcome: unknown, values: {facts_needed: ["cal's own income"]}}
+    source: *allowance
+    provenance: llm-draft
+
+  - name: A parent's income less the exclusions and the parent's own allowance is the child's
+    dates: *dates
+    input:
+      people: [kim]
+      ineligible_parents: [dee]
+      person_facts: [{person: kim, age: 10, child: true}]
+      income: [{person: dee, kind: wages, monthly_amount: 3000}]
+    expect: {outcome: pass, values: {deemed_income: 463.50, countable_unearned: 443.50, countable_income: 443.50}}
+    source: &parent {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.5(D) ((3000 - 20 - 65) / 2 = 1457.50, less $994); 20 CFR 416.1165", url: "https://www.ecfr.gov/current/title-20/section-416.1165"}
+    provenance: llm-draft
+
+  - name: Two parents keep the couple's rate
+    dates: *dates
+    input:
+      people: [kim]
+      ineligible_parents: [dee, eli]
+      person_facts: [{person: kim, age: 10, child: true}]
+      income: [{person: dee, kind: wages, monthly_amount: 3000}]
+    expect: {outcome: pass, values: {deemed_income: 0, countable_income: 0}}
+    source: *parent
+    provenance: llm-draft
+
+  - name: Brothers and sisters at home have an allowance before the parent's exclusions
+    dates: *dates
+    input:
+      people: [kim]
+      ineligible_parents: [dee]
+      ineligible_children: [{person: cal, own_income: 0}]
+      person_facts: [{person: kim, age: 10, child: true}]
+      income: [{person: dee, kind: social_security, monthly_amount: 2000}]
+    expect: {outcome: pass, values: {deemed_income: 489, countable_income: 469}}
+    source: *parent
+    provenance: llm-draft
+
+  - name: From a parent, a child on SSI or RI Works has no allowance
+    dates: *dates
+    input:
+      people: [kim]
+      ineligible_parents: [dee]
+      ineligible_children: [{person: cal, ssi_or_ri_works: true}]
+      person_facts: [{person: kim, age: 10, child: true}]
+      income: [{person: dee, kind: social_security, monthly_amount: 2000}]
+    expect: {outcome: pass, values: {deemed_income: 986, countable_income: 966}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.5(D)(2)(b)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: Children who apply share what is deemed
+    dates: *dates
+    input:
+      people: [kim]
+      ineligible_parents: [dee]
+      children_sharing_deemed_income: 2
+      person_facts: [{person: kim, age: 10, child: true}]
+      income: [{person: dee, kind: wages, monthly_amount: 3000}]
+    expect: {outcome: pass, values: {deemed_income: 231.75, countable_income: 211.75}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.5(D)(2)(f); 20 CFR 416.1165(e)(2)", url: "https://www.ecfr.gov/current/title-20/section-416.1165"}
+    provenance: llm-draft
+
+  - name: Nothing is deemed from a parent to someone 18 or older
+    dates: *dates
+    input:
+      people: [kim]
+      ineligible_parents: [dee]
+      person_facts: [{person: kim, age: 18}]
+      income: [{person: dee, kind: wages, monthly_amount: 3000}]
+    expect: {outcome: pass, values: {deemed_income: 0, countable_income: 0}}
+    source: *parent
+    provenance: llm-draft
+
+  - name: Deeming from a parent needs the child's age
+    dates: *dates
+    input:
+      people: [kim]
+      ineligible_parents: [dee]
+      income: [{person: dee, kind: wages, monthly_amount: 3000}]
+    expect: {outcome: unknown, values: {facts_needed: ["kim's age"]}}
+    source: *parent
+    provenance: llm-draft

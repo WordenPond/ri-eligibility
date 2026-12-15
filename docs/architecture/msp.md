@@ -40,9 +40,18 @@ Part D Extra Help.
 | When QMB begins | the month after the application is filed and the requirements are met (RICR §1.7.2(A)(1)(b)) | the month after the determination (1902(e)(8)) |
 | SLMB and QDWI before QMB could begin | in the month of application and up to three months back (42 CFR 435.915(a); RICR silent) | no retroactive coverage |
 | A spouse at home who isn't applying, for QMB and SLMB | the applicant's own income ("deeming rules do not apply", RICR §1.7.2(A)(1)(d)) | deeming |
+| QDWI with a spouse at home who isn't applying | deeming, as for QI (RICR §1.11.5; §1.7.2 is silent for QDWI) | — |
+| A deemed spouse's January Social Security increase | disregarded too, in `title_ii_cola` | the applicant's only (1905(p)(2)(D)(i)) |
 | When the guideline "is published" | the month it takes effect (in 2026 both were January) | the date in the Federal Register |
 
 QI's limit is "below" 168%, as the SPA says; the text isn't ambiguous there.
+
+**Deeming for QI and QDWI.** "Deeming applies" to QI (RICR §1.7.2(A)(3)(c)). With a spouse at
+home who isn't applying (`spouse_not_applying_at_home`, the spouse named in
+`income.ineligible_spouse`), QI and QDWI use the income `abd.countable_income` gives with
+deeming, and the guideline for its `family_size`: two when the spouse's income is deemed, one
+when it isn't. QMB and SLMB count the applicant's own income against the guideline for one.
+Until it is known whether such a spouse is home, QI and QDWI stay undecided.
 
 **Dates in force.** The resource rule starts on 2026-03-19, the date of the regulation text
 that was read, and so does `msp.coverage_group`. `msp.coverage_month` starts on 2026-06-19, so
@@ -52,6 +61,5 @@ every month it can reach back to is covered.
 
 - SSI recipients' QMB
 - Part D Extra Help leads and screening
-- deeming a spouse's income for QI and QDWI (they stay undecided)
 - QI's federal allotment
 - the 2027 resource standard and poverty guideline

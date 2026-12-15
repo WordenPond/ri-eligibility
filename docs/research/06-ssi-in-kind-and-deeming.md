@@ -124,8 +124,8 @@ compares. Applying the $20, $65 and half before the comparison means less deemin
 the applicant. Rhode Island's text supports it, so it is the reading to use, citing both.
 
 **For the Medicare Savings Programs** (210-RICR-40-05-1 §1.7.2): QMB and SLMB say "Deeming rules
-do not apply", but QI says "Deeming applies". QDWI is silent; deeming would follow the general
-rule. #206 tracks it.
+do not apply", but QI says "Deeming applies". QDWI is silent; deeming follows the general rule
+of §1.11.5.
 
 ### Parent to child (§1.11.5(D); 416.1165)
 
@@ -174,7 +174,7 @@ The household graph has relationships and who lives together. Income and expense
 financial evidence. The living-arrangement facts above are new and would be a registered fact
 type.
 
-## 4. Proposed slices for #199
+## 4. Slices for #199 (both done)
 
 1. **ISM** in `abd.countable_income`: the VTR and PMV rules on shelter only, the business
    arrangement, the public assistance household, and the rebuttal. It needs an

@@ -75,9 +75,10 @@ def test_unknown_facts_leave_the_month_unknown() -> None:
     unknown = _facts(900)
     unknown["income"]["income"].append({"person": "ann", "kind": "in_kind", "monthly_amount": 100})
     assert _month(unknown).outcome is Outcome.UNKNOWN
-    # QMB is known while QI waits for deeming: QMB still covers the month.
+    # QMB is known while QI waits to know whether a spouse who isn't applying is home.
     assert _group(900) == "qmb"
-    assert _month(_facts(900, spouse_not_applying_at_home=True)).outcome is Outcome.PASS
+    assert _month(_facts(900, spouse_not_applying_at_home=None)).outcome is Outcome.PASS
+    assert _month(_facts(1800, spouse_not_applying_at_home=None)).outcome is Outcome.UNKNOWN
 
 
 def test_the_groups_rule_reports_eligible_and_undecided_groups() -> None:
@@ -91,6 +92,16 @@ def test_the_groups_rule_reports_eligible_and_undecided_groups() -> None:
 def test_refused_inputs() -> None:
     with pytest.raises(ValidationError, match="among the people whose income"):
         MspFacts.model_validate(_facts(900, applicant="bob"))
+    with pytest.raises(ValidationError, match="named in income exactly when"):
+        MspFacts.model_validate(_facts(900, spouse_not_applying_at_home=True))
+    spouse = _facts(900)
+    spouse["income"]["ineligible_spouse"] = "bob"
+    with pytest.raises(ValidationError, match="named in income exactly when"):
+        MspFacts.model_validate(spouse)
+    spouse["income"]["ineligible_spouse"] = None
+    spouse["income"]["ineligible_parents"] = ["bob"]
+    with pytest.raises(ValidationError, match="from a spouse here"):
+        MspFacts.model_validate(spouse)
     with pytest.raises(ValidationError, match="title_ii_cola"):
         MspFacts.model_validate(_facts(900, title_ii_cola=-1))
 
