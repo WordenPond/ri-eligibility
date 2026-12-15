@@ -521,30 +521,32 @@ MAY_BE_FOR_DISABILITY = frozenset(
 )
 EARNINGS = JOBS | {IncomeType.TIPS}
 # The answers on the records of school and work, by the names the rules about members use.
-SCHOOL_ANSWERS = (
-    "enrolled_half_time",
-    "full_time",
-    "work_study",
-    "on_the_job_training",
-    "training_program_placement",
-    "adequate_child_care",
-    "in_school_or_training_half_time",
-)
-WORK_ANSWERS = (
-    "unfit",
-    "complying_with_tanf_work",
-    "cares_for_incapacitated",
-    "unemployment_compensation",
-    "treatment_program",
-    "indian",
-    "waived_area",
-    "unpaid_work_hours",
-    "work_program_hours",
-    "workfare",
-    "countable_months_used",
-    "worked_80_hours_in_30_days",
-    "lost_regaining_work",
-)
+# The answers on the records of school and work, by the names the rules about members use, each
+# with the answers on the record it comes from. Each can be proved by itself (#155).
+SCHOOL_ANSWERS = {
+    "enrolled_half_time": ("level", "enrollment"),
+    "full_time": ("enrollment",),
+    "work_study": ("work_study",),
+    "on_the_job_training": ("on_the_job_training",),
+    "training_program_placement": ("training_program_placement",),
+    "adequate_child_care": ("adequate_child_care",),
+    "in_school_or_training_half_time": ("enrollment",),
+}
+WORK_ANSWERS = {
+    "unfit": ("unfit",),
+    "complying_with_tanf_work": ("complying_with_ri_works",),
+    "cares_for_incapacitated": ("cares_for_incapacitated",),
+    "unemployment_compensation": ("unemployment_claim",),
+    "treatment_program": ("other_exemption",),
+    "indian": ("indian",),
+    "waived_area": ("waived_area",),
+    "unpaid_work_hours": ("unpaid_hours",),
+    "work_program_hours": ("program_hours",),
+    "workfare": ("workfare",),
+    "countable_months_used": ("countable_months",),
+    "worked_80_hours_in_30_days": ("worked_80_hours_in_30_days",),
+    "lost_regaining_work": ("lost_regaining_work", "extension_months"),
+}
 WITHOUT = "Without what is not verified"  # the label of that step
 # Whose income counts, but who need not receive assistance for the household to be eligible because
 # everyone does (273.2(j)(2)(ix); RICR 1.5.1(J)(1)). So is anyone one of these rules bars as well.
@@ -969,7 +971,7 @@ class _Case:
         else what the jobs add up to."""
         work = self.people[person].work
         if work is not None and work.weekly_hours is not None:
-            return work.weekly_hours, work
+            return work.weekly_hours, work.of("weekly_hours")
         jobs = self._received(person, JOBS)
         records = [job.hours_record or job for job in jobs]
         # One that has to be settled or else verified, if there is any.
@@ -999,11 +1001,12 @@ class _Case:
         unemployment = next(iter(self._received(person, {IncomeType.UNEMPLOYMENT})), None)
         # Whatever another source contradicts is settled first (273.2(f)(4)(iv)).
         records: dict[str, Recorded | None] = {
-            **dict.fromkeys(SCHOOL_ANSWERS, school),
-            **dict.fromkeys(WORK_ANSWERS, p.work),
+            **{name: school and school.of(*on) for name, on in SCHOOL_ANSWERS.items()},
+            **{name: p.work and p.work.of(*on) for name, on in WORK_ANSWERS.items()},
             "weekly_work_hours": hours_shown_by,
             "weekly_earnings": self._income_in_doubt(person, EARNINGS),
-            "unemployment_compensation": unemployment or p.work,
+            "unemployment_compensation": unemployment
+            or (p.work and p.work.of(*WORK_ANSWERS["unemployment_compensation"])),
             "pregnant": p.pregnancy_record,
             "receives_tanf": p.ri_works,
             "disabled": self._disability_record(person),
@@ -1086,8 +1089,8 @@ class _Case:
 
     def _immigration(self, p: ReportedPerson) -> SnapImmigrationFacts:
         """Their status, and what a permanent resident answered about the conditions. What is on
-        the status record is verified with it. The rest has to be verified too, unless the
-        status record is enough without it."""
+        the status record is verified with it, unless one of them is proved by itself (#155).
+        The rest has to be verified too, unless the status record is enough without it."""
         recorded, declined = p.status, p.status_declined
         if recorded is None and declined:
             return SnapImmigrationFacts(
@@ -1107,7 +1110,19 @@ class _Case:
             groups.append(SnapGroup.AMERICAN_INDIAN_BORN_ABROAD)
         held = [STATUSES[s] for s in earlier if s in STATUSES]
         military, since = recorded.military_connection, recorded.granted_on
-        evidence: dict[str, Recorded] = {}
+        # The status is verified by its own proof. The other answers on its record go with it,
+        # unless one of them is proved and the other not (#155).
+        shown_by = recorded.of("status")
+        evidence: dict[str, Recorded] = {
+            name: own
+            for name, answer in (
+                ("earlier_statuses", "prior_status"),
+                ("military_connection", "military_connection"),
+                ("qualified_since", "granted_on"),
+                ("work_quarters", "qualifying_quarters"),
+            )
+            if (own := recorded.of(answer)) != shown_by
+        }
         if claim := self._disability_record(p.id):
             evidence["disabled"] = claim
         if asked:
@@ -1135,8 +1150,8 @@ class _Case:
             else None,
             # A status that is not verified yet: they may choose not to document it.
             declined=declined is not None,
-            source=recorded.source,
-            verification=recorded.verification,
+            source=shown_by.source,
+            verification=shown_by.verification,
             fact_id=recorded.fact_id,
             evidence=evidence | ({"status_declined": declined} if declined else {}),
         )

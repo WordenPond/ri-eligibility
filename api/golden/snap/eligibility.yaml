@@ -709,6 +709,39 @@ cases:
     source: *until_verified
     provenance: llm-draft
 
+  - name: When her status is proved and only her 44 quarters of work are not, only the quarters wait
+    dates: *november
+    input: &proved_status_mother
+      <<: *unverified_mother
+      people:
+        - {<<: *ana, id: mara, status: {status: lawful_permanent_resident, granted_on: 2024-01-15, qualifying_quarters: 44, verification: unverified, proved: [[status, document]], fact_id: 00000000-0000-4000-8000-000000000003}, conditions: {}}
+        - *kim
+        - {id: leo, birth_date: 2021-06-01, status: *citizen, ssn: provided, disqualifications: []}
+    expect:
+      outcome: pending_verification
+      values:
+        monthly_allotment: 743
+        monthly_allotment_without_unverified: 551
+        facts_to_verify: [{fact: work_quarters, person: mara, fact_id: 00000000-0000-4000-8000-000000000003}]
+    source: &proof_per_answer {kind: regulation, reference: "7 CFR 273.2(f)(1), (2), (3)(ii); #155", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Told so, it is the quarters that are left out, not her status
+    dates: *november
+    input:
+      <<: *proved_status_mother
+      leave_out_unverified: true
+    expect:
+      outcome: pass
+      values:
+        member_roles: {mara: excluded_prorate, kim: member, leo: member}
+        ineligible_members: {mara: [SNAP-NOT-VERIFIED]}
+        monthly_allotment: 551
+        monthly_allotment_if_verified: 743
+        facts_to_verify: [{fact: work_quarters, person: mara, fact_id: 00000000-0000-4000-8000-000000000003}]
+    source: *proof_per_answer
+    provenance: llm-draft
+
   - name: A family that pays for electricity is asked whether it runs heat or air conditioning
     dates: *november
     input: &electricity

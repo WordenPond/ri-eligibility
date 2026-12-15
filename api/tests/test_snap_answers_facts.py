@@ -789,7 +789,8 @@ def test_proof_of_something_else_is_enough_once_the_report_is_taken_back(worker:
     (record,) = worker.say(WORK, "ana", {"program_hours": "12"})
     (record,) = worker.say(WORK, "ana", {"unfit": True}, PROOF, version=record["version"])
     assert (record["verification"], "unfit" in record["proved"]) == ("unverified", True)
-    assert worker.determine()["outcome"] == "pending_verification"
+    # Proof of being unfit is enough by itself, beside hours that still wait for theirs (#155).
+    assert worker.determine()["outcome"] == "pass"
     (record,) = worker.say(WORK, "ana", {"program_hours": None}, version=record["version"])
     assert (record["verification"], record["source"]) == ("verified", "document")
     assert worker.determine()["outcome"] == "pass"
@@ -799,8 +800,9 @@ def test_proof_of_something_else_is_enough_once_the_report_is_taken_back(worker:
 
 
 def test_proof_that_is_enough_is_not_put_in_doubt(worker: Worker) -> None:
-    """Being unfit for work is proved and settles it, so hours without proof would only delay
-    the decision. They are refused, unless the worker chooses to wait for them."""
+    """Being unfit for work is proved and settles it. Hours without proof are refused, unless
+    the worker chooses to record them anyway. Even then the decision does not wait for them,
+    because what is proved is enough by itself (#155)."""
     alone()(worker)
     worker.say("student-status", "ana", {"enrollment": "not_enrolled"})
     (record,) = worker.say(WORK, "ana", UNABLE, PROOF)
@@ -810,7 +812,7 @@ def test_proof_that_is_enough_is_not_put_in_doubt(worker: Worker) -> None:
     assert worker.determine()["outcome"] == "pass"
     (record,) = worker.say(WORK, "ana", {"weekly_hours": "5"}, wait_for_proof=True)
     assert (record["verification"], record["proved"]) == ("unverified", ["unfit"])
-    assert worker.determine()["outcome"] == "pending_verification"
+    assert worker.determine()["outcome"] == "pass"
 
 
 @pytest.mark.parametrize(
@@ -858,7 +860,11 @@ def test_quarters_of_work_that_cannot_be_proved_yet(worker: Worker) -> None:
     assert _only(worker.determine(), worker) == ({"work_quarters"}, set())
     (record,) = worker.say(STATUS, "ana", {"qualifying_quarters": 44})
     assert (record["verification"], record["proved"]) == ("unverified", ["status"])
-    _without_ana(worker, "immigration_status")
+    # What waits is the quarters. The status is proved, and nothing says otherwise (#155).
+    _without_ana(worker, "work_quarters")
+    for leave_out in (False, True):
+        shown = worker.determine(leave_out_unverified=leave_out)
+        assert "immigration_status" not in _only(shown, worker)[1]
     (record,) = worker.say(STATUS, "ana", {"qualifying_quarters": 44}, PROOF)
     assert record["verification"] == "verified"
     last = worker.determine()

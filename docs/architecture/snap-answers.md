@@ -141,7 +141,7 @@ dates are `YYYY-MM-DD`. Months are given by their first day.
 | `source` | Who or what says so. Default `self_attested`, the household |
 | `reported_on` | When they said it or, if verified, when the proof was seen. Never in the future |
 | `verified` | There is proof of everything in `answers`. Default false. The household's own word is no proof |
-| `wait_for_proof` | Record an answer without proof beside proved ones, although decisions then wait for it. Default false. See below |
+| `wait_for_proof` | Record an answer without proof beside proved ones. The record is then not verified as a whole, and decisions wait for the answer only where it makes a difference. Default false. See below |
 | `version` | The `version` the form was filled from. Needed to change an answer that is on record |
 | `changed_on` | Only if something changed in the household after it applied: since when. Not for `birth-date`, `ssn`, `lives-together`, `eats-together`, `disability-benefits`, `disqualifications`, `relationships` and `resources` |
 
@@ -200,9 +200,10 @@ worked, and take others on the household's word, such as a pregnancy. So:
 
 `api/tests/snap_proof_cases.yaml` has the same rows, and the tests go through all of them.
 
-**A report that can't be proved yet, beside something that is proved.** A decision goes by the status
-of the whole record. So recording the report makes the decision wait for its proof, and for the
-proved answers with it. The two have to be weighed:
+**A report that can't be proved yet, beside something that is proved.** A decision reads the proof of
+each answer (#155): what is in `proved` counts as verified, and only the report waits for its proof.
+The record as a whole is not verified until the report is proved, though, so the two are still
+weighed:
 
 - **If the last decision asked for this answer** (it is in `facts_needed`) and the record has not
   changed since, the proof on it was not enough. Without the report there would never be a decision. So
@@ -217,12 +218,12 @@ proved answers with it. The two have to be weighed:
 |---|---|
 | Keep the proof and decide. This is the default | Goes by what is proved. If that is not enough, it asks for the answer, and the report can then be recorded |
 | Send the report with its proof (`verified: true`) | Goes by both |
-| Send it again with `wait_for_proof: true` | Waits until the report is proved too. With `leave_out_unverified` it goes by neither (#155) |
+| Send it again with `wait_for_proof: true` | Goes by what is proved, and waits for the report only where it makes a difference. With `leave_out_unverified` it leaves out the report alone |
 
 - **If proof comes for something else while a report waits,** that may be enough by itself. Take the
-  report back (`null`, with the `version`): the record is verified again, and the decision goes by the
-  proof. Do this before a decision with `leave_out_unverified`, which leaves out the whole record. The
-  report stays in the history, and can be sent again.
+  report back (`null`, with the `version`): the record is verified again. A decision goes by that
+  proof either way, and with `leave_out_unverified` it leaves out only the report. The report stays in
+  the history, and can be sent again.
 - **`wait_for_proof` changes nothing else.** It is never needed for a record that isn't verified.
 - **`student-status`, `household` and `living-situation` never need it,** because decisions take all
   of their answers on the household's word.
@@ -445,8 +446,12 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 
 ## Limits and out of scope
 
-- **A decision reads proof for a record, not for each answer** (#155). A record notes which of its
-  answers are proved, but decisions wait for the whole record, or leave out all of it.
+- **A decision reads the proof of each answer** (#155) on a record that holds several: what is in
+  `proved` counts as verified, and the rest waits for its proof or is left out alone. On the
+  immigration status record, the date, earlier status, military connection and quarters of work go
+  with the status, unless one of them is proved and the other not. On a record that another source
+  contradicts, the answers proved since count, and the rest is settled
+  ([snap-determination.md](snap-determination.md)).
 - **Some columns can't be empty,** so they hold a value although nobody was asked. Such a value is shown
   as `null`, and never as an answer that nobody gave:
 

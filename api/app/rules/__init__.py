@@ -39,7 +39,7 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Concatenate, get_type_hints
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.params import Citation, ParameterSet, ParameterValue, Value, encode_value
@@ -121,10 +121,27 @@ class Recorded(BaseModel):
     fact_id: uuid.UUID | None = None
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
     verification: VerificationStatus = VerificationStatus.UNVERIFIED
+    # The answers on a record that holds several that are proved, by name and with what proves
+    # them, while the record as a whole is not verified (7 CFR 273.2(f)(1)-(3) verify items).
+    # Left out of a snapshot while empty, so one made before is the same.
+    proved: tuple[tuple[str, EvidenceSource], ...] = Field(default=(), exclude_if=lambda p: not p)
 
     @property
     def accepted(self) -> bool:
         return self.verification in ACCEPTED
+
+    def of(self, *answers: str) -> "Recorded":
+        """The record of these answers: verified if each of them is proved, although the
+        record as a whole is not. Otherwise the record as it is."""
+        proved = dict(self.proved)
+        if self.accepted or not answers or not all(a in proved for a in answers):
+            return self
+        sources = {proved[a] for a in answers}
+        return Recorded(
+            fact_id=self.fact_id,
+            source=sources.pop() if len(sources) == 1 else self.source,
+            verification=VerificationStatus.VERIFIED,
+        )
 
     @property
     def contradicted(self) -> bool:
