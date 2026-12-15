@@ -1,4 +1,4 @@
-.PHONY: help up down logs migrate test lint typecheck check fe-check synthetic golden snap-words manual \
+.PHONY: help up down logs migrate test lint typecheck check fe-check preflight land synthetic golden snap-words manual \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
 	report report-test words browser-check browser-check-dev demo demo-dev
 
@@ -67,6 +67,12 @@ fe-check:  ## Frontend lint, format, tsc, tests with >=95% coverage gate, build
 	$(NODE) sh -c "npm ci --no-audit --no-fund && npm run lint && npm run format:check && npm run typecheck && npm run test:coverage && npm run build"
 
 check: lint typecheck test report-test fe-check  ## Everything CI runs
+
+preflight: ## Fast pre-push checks (single migration head, token digest, lint, mypy) + main-behind warning
+	scripts/preflight.sh
+
+land:      ## Wait for a PR's checks and squash-merge when green: make land PR=123
+	scripts/land.sh $(PR)
 
 audit:     ## Known-vulnerability audit of locked Python and npm dependencies
 	docker run --rm -v $(CURDIR)/api:/src:ro -w /src python:3.13-slim sh -c "pip install -q --root-user-action=ignore pip-audit && pip-audit --strict --disable-pip --no-deps -r requirements.lock && pip-audit --strict --disable-pip --no-deps -r requirements-dev.lock"
