@@ -1,10 +1,10 @@
 /** The application being entered. It lives in React state only and is never written anywhere. */
 import type {
-  CitizenshipStatus,
   ExpenseType,
   Frequency,
   IncomeFrequency,
   IncomeType,
+  IntakeCitizenship,
   PersonRef,
   RelationshipKind,
   ResourceType,
@@ -33,7 +33,7 @@ export interface Rows {
     given_name: string;
     family_name: string;
     birth_date: string;
-    citizenship_status: CitizenshipStatus | '';
+    citizenship_status: IntakeCitizenship | '';
     disabled: YesNo;
   };
   relationships: { id: string; kind: RelationshipKind | ''; a: PersonRef; b: PersonRef };

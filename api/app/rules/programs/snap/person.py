@@ -30,6 +30,7 @@ from app.rules.programs.magi.household import Ref
 from app.rules.programs.snap.work import SHOWN_UNFIT
 
 STATUS_INELIGIBLE = "SNAP-STATUS-INELIGIBLE"
+STATUS_NOT_GIVEN = "SNAP-STATUS-NOT-GIVEN"
 LPR_CONDITION = "SNAP-LPR-NO-CONDITION"
 STUDENT = "SNAP-STUDENT-INELIGIBLE"
 
@@ -77,6 +78,8 @@ class SnapImmigrationFacts(BaseModel):
 
     person: Ref
     status: SnapStatus | None
+    # The household chose not to say what it is (7 CFR 273.4(b)(2)): only when there is none.
+    declined: bool = False
     birth_date: date | None = None
     # For a permanent resident: statuses held before adjusting, and groups belonged to.
     earlier_statuses: list[SnapStatus] | None = Field(default_factory=list)
@@ -99,7 +102,8 @@ class SnapImmigrationFacts(BaseModel):
     program=Program.SNAP,
     citation=Citation(
         source="7 U.S.C. 2015(f) (P.L. 119-21 section 10108); 8 U.S.C. 1612(a)(2); 7 CFR "
-        "273.2(f)(4)(iv); 218-RICR-20-00-1 section 1.4.2",
+        "273.2(f)(1)(ii)(A), (f)(4)(iv), 273.4(b)(2), 273.11(c)(3)(iii); 218-RICR-20-00-1 "
+        "sections 1.4.2, 1.5.6(A)(1)(a)",
         url="https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
     ),
     effective=date(2026, 10, 25),
@@ -107,6 +111,7 @@ class SnapImmigrationFacts(BaseModel):
     reasons={
         STATUS_INELIGIBLE: "Citizenship or immigration status does not qualify for SNAP",
         LPR_CONDITION: "Permanent resident who meets none of the conditions for SNAP",
+        STATUS_NOT_GIVEN: "The household chose not to give their citizenship or immigration status",
     },
 )
 def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Criterion:
@@ -124,7 +129,23 @@ def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Cr
     proof has been submitted, waiting for the answer may not hold up benefits. What makes a
     permanent resident eligible, such as a military connection, has to be verified too. Any
     status that another source contradicts is settled before it decides anything.
+
+    A household does not have to give a member's status. That member then cannot take part,
+    nobody asks again or verifies anything about it, and the others can still get SNAP. Their
+    income counts as that of any noncitizen who cannot take part. A status on record decides
+    instead: the household has given one after all.
     """
+    if facts.declined and facts.status is None:  # 273.4(b)(2); RICR 1.4.2(D)(5)
+        ctx.input("person", facts.person, facts.source)
+        given = ctx.answer("status_declined", True, facts.source, facts.evidence, helps=False)
+        return ctx.all_of(
+            "SNAP citizenship and immigration status",
+            ctx.is_true(
+                ctx.derive("status_given", lambda d: not d, given),
+                label="The household gave their status",
+                reason_fail=STATUS_NOT_GIVEN,
+            ),
+        )
     treatment = ctx.parameter("snap.noncitizen.status_treatment")
     ctx.input("person", facts.person, facts.source)
     contradicted = facts.verification is VerificationStatus.DISCREPANT

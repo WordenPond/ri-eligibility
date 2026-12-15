@@ -188,7 +188,7 @@
       "swap": "Swap these two people"
     },
     "people": {
-      "citizenshipHint": "Choose what the person tells you. If they do not want to say, do not guess: this form cannot record that yet, so stop here.",
+      "citizenshipHint": "Choose what the person tells you, and never guess. Nobody has to say: if they would rather not, choose “Does not want to say”. That person cannot get SNAP then, but everyone else can still apply.",
       "disabledHint": "Record what the person tells you.",
       "confirmRemove": "Remove {{name}}, and every relationship, income, expense and resource entered for them? You will also answer again who lives and eats together."
     },
@@ -305,7 +305,8 @@
       "deferred_action": "Deferred action",
       "nonimmigrant": "Temporary visa (nonimmigrant)",
       "other_lawfully_present": "Other lawful presence",
-      "undocumented": "No immigration status"
+      "undocumented": "No immigration status",
+      "declined": "Does not want to say"
     },
     "frequencies": {
       "hourly": "By the hour",
@@ -1290,6 +1291,7 @@
       "screening": "Result of the screening",
       "someone_can_take_part": "Someone can take part",
       "status_can_qualify_for_snap": "Their status can qualify for SNAP",
+      "the_household_gave_their_status": "The household gave their status",
       "student_or_trainee_at_least_half_time": "In school or training at least half time",
       "through_a_tanf_funded_service": "Through a TANF-funded service",
       "time_limit": "Time limit this month",
@@ -1439,6 +1441,7 @@
       "ssn": "Social Security number",
       "standard_deduction": "Standard deduction",
       "status_treatment": "What this status means for SNAP",
+      "status_declined": "The household chose not to give their status",
       "subject_to_time_limit": "The time limit applies to them",
       "takes_part_until": "Can take part until",
       "telephone": "Pays for a telephone",
@@ -1669,6 +1672,7 @@
       "SNAP-DISQ-FELONY": "Convicted of one of the listed felonies and not complying with the sentence",
       "SNAP-SSN-REFUSED": "Did not give a Social Security number or apply for one",
       "SNAP-STATUS-INELIGIBLE": "Their immigration status does not qualify for SNAP",
+      "SNAP-STATUS-NOT-GIVEN": "The household chose not to give their citizenship or immigration status",
       "SNAP-LPR-NO-CONDITION": "A permanent resident who meets none of the conditions for SNAP",
       "SNAP-ABAWD-TIME-LIMIT": "Used the months that the time limit allows without working enough",
       "SNAP-STUDENT-INELIGIBLE": "A student in higher education who meets none of the exemptions",

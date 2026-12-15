@@ -119,6 +119,25 @@ def _couple_approved() -> Determination:
     return decided(facts, date(2026, 12, 28), datetime(2027, 1, 5, 15, tzinfo=UTC))
 
 
+def _status_not_given() -> Determination:
+    """A mother and child. The household chose not to give the father's status, which it does
+    not have to: he can't take part, and a share of his wages counts (#126)."""
+    facts = _case(
+        _person("ana"),
+        _person("omar", status=None, status_declined={}, ssn=None, disqualifications=None),
+        _person("kim", birth_date="2018-03-03"),
+        relationships=[
+            _relation("spouse", "ana", "omar"),
+            _relation("parent", "ana", "kim"),
+            _relation("parent", "omar", "kim"),
+        ],
+        income=[_income("omar", "wages", 1800)],
+        expenses=[_rent(900)],
+        energy_assistance={"received": False} | VERIFIED,
+    )
+    return decided(facts, date(2026, 12, 1), datetime(2026, 12, 9, 15, tzinfo=UTC))
+
+
 def _before_proof(applied: date, *people: Raw, **kw: Any) -> Determination:
     """Nearly no money, and only the identity is verified so far."""
     facts = _case(
@@ -311,6 +330,7 @@ SAMPLES = {
     "approval-demo-mode": _minimum_in_demo_mode,
     "approval-family": _family_approved,
     "approval-older-couple": _couple_approved,
+    "approval-status-not-given": _status_not_given,
     "denial-family": _family_denied,
     "denial-bill-not-counted": _denied_whatever_is_proved,
     "denial-nobody-eligible": _nobody_can_take_part,

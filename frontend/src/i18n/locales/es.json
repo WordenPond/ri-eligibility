@@ -188,7 +188,7 @@
       "swap": "Intercambiar a estas dos personas"
     },
     "people": {
-      "citizenshipHint": "Elija lo que la persona le diga. Si no quiere decirlo, no adivine: este formulario todavía no puede registrar esa respuesta, así que deténgase aquí.",
+      "citizenshipHint": "Elija lo que la persona le diga, y nunca adivine. Nadie tiene que decirlo: si prefiere no hacerlo, elija «No quiere decirlo». Esa persona no podrá recibir SNAP, pero los demás pueden solicitarlo igual.",
       "disabledHint": "Anote lo que la persona le diga.",
       "confirmRemove": "¿Quitar a {{name}} y todos los parentescos, ingresos, gastos y recursos ingresados para esa persona? También tendrá que volver a indicar quiénes viven y comen juntos."
     },
@@ -305,7 +305,8 @@
       "deferred_action": "Acción diferida",
       "nonimmigrant": "Visa temporal (no inmigrante)",
       "other_lawfully_present": "Otra presencia legal",
-      "undocumented": "Sin estatus migratorio"
+      "undocumented": "Sin estatus migratorio",
+      "declined": "No quiere decirlo"
     },
     "frequencies": {
       "hourly": "Por hora",
@@ -1290,6 +1291,7 @@
       "screening": "Resultado de la revisión",
       "someone_can_take_part": "Alguien puede participar",
       "status_can_qualify_for_snap": "Su estatus puede calificar para SNAP",
+      "the_household_gave_their_status": "El hogar dio su estatus",
       "student_or_trainee_at_least_half_time": "Estudia o se capacita al menos a medio tiempo",
       "through_a_tanf_funded_service": "Por un servicio pagado con fondos de TANF",
       "time_limit": "Límite de tiempo este mes",
@@ -1439,6 +1441,7 @@
       "ssn": "Número de Seguro Social",
       "standard_deduction": "Deducción estándar",
       "status_treatment": "Lo que significa este estatus para SNAP",
+      "status_declined": "El hogar decidió no dar su estatus",
       "subject_to_time_limit": "Se le aplica el límite de tiempo",
       "takes_part_until": "Puede participar hasta",
       "telephone": "Paga teléfono",
@@ -1669,6 +1672,7 @@
       "SNAP-DISQ-FELONY": "Recibió una condena por uno de los delitos graves de la lista y no cumple sus condiciones",
       "SNAP-SSN-REFUSED": "No dio un número de Seguro Social ni lo solicitó",
       "SNAP-STATUS-INELIGIBLE": "Su estatus migratorio no califica para SNAP",
+      "SNAP-STATUS-NOT-GIVEN": "El hogar decidió no dar su ciudadanía o estatus migratorio",
       "SNAP-LPR-NO-CONDITION": "Tiene residencia permanente, pero no cumple ninguna de las condiciones para SNAP",
       "SNAP-ABAWD-TIME-LIMIT": "Usó los meses que permite el límite de tiempo sin trabajar lo suficiente",
       "SNAP-STUDENT-INELIGIBLE": "Cursa estudios superiores y no cumple ninguna de las exenciones",

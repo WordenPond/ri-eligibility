@@ -119,11 +119,17 @@ Everything else about an application stays under `/v1`.
   the records.
 - **`ssn_status`** says why there is no number: `applied`, `good_cause` or `refused`. That someone
   has a number can't be recorded without it, so this stays open until a worker records the number.
+- **`citizenship_status`** can also be `declined`: the household chose not to give it, which it
+  does not have to (7 CFR 273.4(b)(2); RICR 1.4.2(D)(5)). It is recorded as
+  `immigration_status_declined`, never as a status. That person can't get SNAP, nobody asks for
+  the status again, and the others can still get it (#126). Version 1 refuses `declined`, and
+  leaves the field out when it reads such a person.
 - **`home`** is where the applicant lives. `homeless` covers shelters (7 CFR 271.2) and has no
   address. Never say what kind of facility someone stays in.
 
 | Answer | Recorded as | About |
 |---|---|---|
+| `citizenship_status: declined` | `immigration_status_declined` | The person |
 | `ssn_status` | `ssn_status` | The person |
 | `receives_ri_works` | `ri_works_coverage` | The person |
 | `student`, `work` | `student_status`, `snap_work_status` | The person |
@@ -161,7 +167,7 @@ is valid by itself. Their types:
 | Submitted | Recorded through | As |
 |---|---|---|
 | Name, birth date | `PersonService.create_person` | Legal name and demographics |
-| `citizenship_status` | `StatusEvidence` | `immigration_status` |
+| `citizenship_status` | `StatusEvidence` | `immigration_status`; `declined` (version 2) is a registered fact instead |
 | `disabled: true` | `StatusEvidence` | `disability`, determined by `self_reported` |
 | `spouse`, `parent` | `HouseholdGraph.relate(a, b, …)` | `relationship`, stored once per pair |
 | `parental_control` | `HouseholdGraph.set_parental_control` (child b, controller a) | `parental_control` |

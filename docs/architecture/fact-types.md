@@ -44,6 +44,7 @@ says which open fact each one answers.
 | `student_status` (version 2) | Enrollment, level, work-study, training, child care | Each person |
 | `immigration_history` | A permanent resident's earlier statuses and the conditions for SNAP | Each person |
 | `ssn_status` | Why there is no Social Security number on record. Never a number | Each person |
+| `immigration_status_declined` | That the household chose not to give the person's citizenship or immigration status (#126). Never a status | Each person |
 | `disability_benefit` | A benefit or finding that makes someone disabled for SNAP | Each person |
 | `snap_living_situation` (version 2) | Boarder, roomer, foster child and so on, whether the household wants to include them, and the kind of place | Each person |
 | `snap_disqualification` | The result of checking the disqualification records | Each person |

@@ -8,7 +8,9 @@ Code: `frontend/src/intake/` (draft, checks, steps, and `questions.ts` for steps
 
 ## Steps
 
-1. **People**: application date, each person, and who the applicant is.
+1. **People**: application date, each person, and who the applicant is. A status the household
+   doesn't want to give is the choice “Does not want to say”, sent as `declined` (#126). The hint
+   says plainly that nobody has to, and that everyone else can still apply.
 2. **Relationships**: spouses, parent and child, parental control. The form asks "Who is the
    parent?" and "Who is the child?", then repeats the answer as a sentence. It warns when the
    parent is not older than the child (a step-parent may not be, so it is only a warning).
@@ -76,7 +78,6 @@ A question is asked only when its answer can make a difference:
 
 The form doesn't invent fields for these; where it matters, it tells the user.
 
-- **A citizenship status the person doesn't want to give.** Every person needs one.
 - **A Social Security number.** A worker records it after filing.
 - **What kind of place someone stays in**, or that they are a boarder, roomer or foster child. A worker
   asks after filing, without naming the kind of place.

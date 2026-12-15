@@ -403,6 +403,26 @@ describe('entering a household', () => {
     expect(screen.getByLabelText(/study or train/)).toBeInTheDocument();
   });
 
+  it('lets the household choose not to give a status, and says the others can still apply', async () => {
+    const { posts } = stubApi();
+    renderForm();
+    await step('Step 1 of 9: People');
+    expect(screen.getByText(/everyone else can still apply/)).toBeInTheDocument();
+    await fillPerson(1, { given: 'Ana', born: '1990-01-02', status: 'declined' });
+    for (let i = 0; i < 6; i += 1) await click('Next');
+    await nobodyKnows();
+    await click('Next');
+    await nobodyKnows();
+    await click('Next');
+    await step('Step 9 of 9: Review and submit');
+    expect(screen.getByRole('main')).toHaveTextContent(
+      'Ana Prueba: born January 2, 1990; Does not want to say',
+    );
+    await click('Submit application');
+    await step('Application recorded');
+    expect(posts()[0]?.body.people).toMatchObject([{ citizenship_status: 'declined' }]);
+  });
+
   it('keeps what was entered when the language changes', async () => {
     stubApi();
     renderForm();

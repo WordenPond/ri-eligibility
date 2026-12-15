@@ -322,7 +322,7 @@ provenance.
 | `relationship` | The relationship row of the person and the applicant, or someone else in the home, only ever to verify |
 | `disqualifications` | `snap_disqualification`; an empty list means checked and not disqualified. Record a match as `pending` with its kind. Once it is settled, `correct` it: verified, or an empty list |
 | `ssn` | The number, as an encrypted identifier; or `ssn_status`. `applied` and `good_cause` have to be verified |
-| `immigration_status`, `work_quarters` | `immigration_status` |
+| `immigration_status`, `work_quarters` | `immigration_status`. Without one, `immigration_status_declined` says the household chose not to give it: the person can't take part, their income counts as for any ineligible noncitizen, and nothing is asked (`SNAP-STATUS-NOT-GIVEN`) |
 | `qualified_since` | The grant date on `immigration_status`, or `immigration_history` |
 | `earlier_statuses`, `exempt_groups`, `military_connection`, `lawfully_residing_on_august_22_1996` | `immigration_history` |
 | `disability_benefit`, `reported_disabled` | `disability_benefit`; `none` means asked and receives none. Asked of someone who reported a disability or a doctor's statement, or whose finding is about to be left out. Someone from 18 to 59 with Social Security, veterans' benefits or a pension is asked too, since it can be paid for a disability. From 60 on, only if it could let them take part |

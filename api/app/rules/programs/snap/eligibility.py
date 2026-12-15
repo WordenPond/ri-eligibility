@@ -381,6 +381,8 @@ class ReportedPerson(BaseModel):
     id: Ref
     birth_date: date | None
     status: ReportedStatus | None
+    # That the household chose not to give their status, which counts only without one.
+    status_declined: Recorded | None = None
     conditions: ReportedConditions | None = None  # for a permanent resident
     living_arrangement: LivingArrangement | None = None  # of their home address
     stay: LivingArrangement | None = None  # what the facility they are staying in is like
@@ -1075,6 +1077,14 @@ class _Case:
         the status record is verified with it. The rest has to be verified too, unless the
         status record is enough without it."""
         recorded = p.status
+        if recorded is None and (declined := p.status_declined):
+            return SnapImmigrationFacts(
+                person=p.id,
+                status=None,
+                declined=True,
+                source=declined.source,
+                evidence={"status_declined": declined},
+            )
         if recorded is None:
             return SnapImmigrationFacts(person=p.id, status=None)
         asked = p.conditions

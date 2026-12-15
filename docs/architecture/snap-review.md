@@ -12,7 +12,7 @@ approves it.
 | The 36 values and 92 cases there were at #117 | December 12, 2026 |
 | The 15 values added since (#113, #114) | December 13, 2026 |
 | The 118 cases added since (#113) | December 13, 2026 (#141) |
-| The 7 cases added with corrections D5 to D8 (#141), the 15 with D9 (#142), the 23 with D10 and the 3 with D11 (#145), the 10 with D12 (#160) | Only when they were written |
+| The 7 cases added with corrections D5 to D8 (#141), the 15 with D9 (#142), the 23 with D10 and the 3 with D11 (#145), the 10 with D12 (#160), the 5 for a status the household chose not to give (#126) | Only when they were written |
 
 **Results**
 - **matches:** the figure, date and expectation were seen in the source.
@@ -305,6 +305,8 @@ Reviewed by: ____________  Date: __________
 | Someone 65 or older and lawfully here on August 22, 1996 can take part | matches | [8 U.S.C. 1612(a)(2)](https://www.govinfo.gov/content/pkg/USCODE-2024-title8/html/USCODE-2024-title8-chap14-subchapI-sec1612.htm) |  | [ ] |
 | A permanent resident's unknown history leaves the decision open | matches | [8 U.S.C. 1612(a)(2)](https://www.govinfo.gov/content/pkg/USCODE-2024-title8/html/USCODE-2024-title8-chap14-subchapI-sec1612.htm) |  | [ ] |
 | Unknown status leaves the decision open | matches | [7 U.S.C. 2015(f) as rewritten by P.L. 119-21 section 10108](https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm) |  | [ ] |
+| A household may choose not to give a member's status, and then nobody asks for it | new | [7 CFR 273.4(b)(2); 218-RICR-20-00-1 section 1.4.2(D)(5)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | 273.4(b)(2) and RICR 1.4.2(D)(5)(a), (b) read in the 2025 CFR and the RICR text on December 15, 2026 | [ ] |
+| A status on record decides, even if the household first chose not to give it | new | [7 CFR 273.4(b)(2); 218-RICR-20-00-1 section 1.4.2(D)(5)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | the law says nothing of both at once: a status the household has given is no longer declined | [ ] |
 
 | Golden case in [`student.yaml`](../../api/golden/snap/student.yaml) | Result | Source | Working or notes | OK |
 |---|---|---|---|---|
@@ -330,6 +332,7 @@ Reviewed by: ____________  Date: __________
 | An application for a number has to be proved first | new | [7 CFR 273.6(b)(2)(ii); 218-RICR-20-00-1 section 1.4.12(A), (C)(5)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.6) | "proof of application from SSA will be required prior to certification". See D6 | [ ] |
 | Nobody is certified before the disqualification records are checked | matches | [7 CFR 273.16(i)(4)(i)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-F/section-273.16) |  | [ ] |
 | A status that does not qualify settles it, so nothing else is asked | matches | [218-RICR-20-00-1 section 1.2.5(A)(2); 7 CFR 273.11(c)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | a violation that nobody asked about would count all of the income | [ ] |
+| A status the household chose not to give settles it too, and nothing else is asked | new | [7 CFR 273.4(b)(2), 273.11(c)(3)(iii); 218-RICR-20-00-1 section 1.4.2(D)(5)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | an ineligible noncitizen (RICR 1.4.2(D)(5)(a)), so income counts as in 1.5.6(A)(1)(a) | [ ] |
 | With two reasons both are given and the disqualification decides how income counts | matches | 7 CFR 273.11(c)(1) counts all of a disqualified person's income, whatever else is true of them | no section says which reason decides. Counting all of it is allowed for both (273.11(c)(1), (3)(i)). The case now says that the match is verified (D9) | [ ] |
 | A student who also refuses to give a number is barred over the number first | **fixed** | 7 CFR 273.11(d)(1) leaves out the income only of nonhousehold members not mentioned in 273.11(c) | The case had a student whom the time limit bars, but RICR exempts students from it (C16). Now the student refuses to give a number | [ ] |
 | A student with no exemption and no other bar is not a household member | matches | [7 CFR 273.1(b)(7)(i), 273.5(a)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.5) |  | [ ] |
@@ -443,6 +446,8 @@ all the other batches, so do this one last.
 | Worked example A: a working single parent of two who rents and pays for heat | matches | docs/research/03-snap.md section 3.6, example A (RICR 1.5.7, 1.15; FNS FY2027 tables) | 2,000 - 400 - 217 - 300 = 1,083; less $769; 808 - 95; 713 x 13/30 = 308.97; applied after the 15th | [ ] |
 | Worked example B: an elderly woman alone whose energy assistance brings the utility allowance | matches | docs/research/03-snap.md section 3.6, example B (RICR 1.5.7, 1.15, 1.24; FNS FY2027 tables) | nobody has to be asked about farm work; 1,400 - 217 - 183 = 1,000; shelter 1,774 - 500, uncapped; 306 x 29/30 = 295.8 | [ ] |
 | A citizen mother and child keep benefits when the father's status does not qualify | matches | [218-RICR-20-00-1 section 1.5.6(A)(1)(a); 7 CFR 273.11(c)(2), (3)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | two of three shares of 1,800; 1,200 - 240 - 217 = 743; rent 600.50 - 371.50 = 229; 562 - 155. Another way to round gives net 513 and 408 a month (C2) | [ ] |
+| A household that chooses not to give the father's status still gets SNAP for the mother and child | new | [7 CFR 273.2(f)(1)(ii)(A), 273.4(b)(2), 273.11(c)(3)(iii); 218-RICR-20-00-1 sections 1.4.2(B), (D)(5), 1.5.6(A)(1)(a)(2)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | the figures of the case above: 273.11(c)(3)(iii) lets the State count all or all but a pro rata share, and RICR 1.5.6(A)(1)(a)(2) counts the pro rata share | [ ] |
+| Someone alone who chooses not to give their status cannot get SNAP, and is not asked again | new | [7 CFR 273.4(b)(2); 218-RICR-20-00-1 section 1.4.2(D)(5)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) |  | [ ] |
 | An ineligible student's wages do not count for the rest of the household | matches | [7 CFR 273.1(b)(7)(i), 273.11(d)(1)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11) | and nobody has to verify what Ben earns; 1,000 - 200 - 217; 306 - 175 | [ ] |
 | Income over every limit is denied | matches | [218-RICR-20-00-1 section 1.15(E), Tables I, II and IV](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | over 130% ($1,729) and over 185% ($2,461) | [ ] |
 | Between the limits, a TANF-funded service would decide it, so that is asked | matches | [218-RICR-20-00-1 sections 1.5.1(A)(7), 1.15(E)(1)(b)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | every household within 185% probably has the service, and then nobody has to be asked. See C19 | [ ] |

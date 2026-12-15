@@ -334,3 +334,56 @@ def test_other_roles_are_refused(api: TestClient, mint: Callable[..., str], body
     assert api.get(f"{V2}/{uuid.uuid4()}", headers=applicant).status_code == 403
     ages = api.get("/v2/snap/intake-ages", params={"on": FILED}, headers=applicant)
     assert ages.status_code == 403
+
+
+# -- a status the household chose not to give (#126) ----------------------------------------------
+
+
+def test_a_household_may_choose_not_to_give_a_status_which_is_never_recorded_as_one(
+    api: TestClient, body: Body, worker: dict[str, str], db_session: Session
+) -> None:
+    body["people"][1]["citizenship_status"] = "declined"
+    number = _file(api, body, worker)
+    (fact,) = db_session.scalars(select(PersonFact))
+    assert (fact.fact_type_code, fact.source) == ("immigration_status_declined", "self_attested")
+    statuses = db_session.scalar(text("SELECT count(*) FROM immigration_status"))
+    assert statuses == 1  # the mother's only
+    shown = api.get(f"{V2}/{number}", headers=worker).json()
+    assert [p["citizenship_status"] for p in shown["people"]] == ["us_citizen", "declined"]
+    assert _reported(shown) == body
+    in_v1 = api.get(f"{V1}/{number}", headers=worker).json()
+    assert in_v1["people"][0]["citizenship_status"] == "us_citizen"
+    assert "citizenship_status" not in in_v1["people"][1]  # version 1 has no word for it
+    refused = api.post(V1, json=body, headers=worker)
+    assert refused.status_code == 422
+    assert refused.json()["detail"][0]["loc"] == ["body", "people", 1, "citizenship_status"]
+
+
+def test_the_others_still_get_snap_and_nobody_asks_for_the_status_again(
+    api: TestClient,
+    body: Body,
+    mint: Callable[..., str],
+    drafts: None,
+    demo_mode: DemoMode,
+) -> None:
+    worker = bearer(mint(sub="worker-0126", roles=["eligibility_worker"]))
+    body["people"][1]["citizenship_status"] = "declined"
+    number = _file(api, body, worker)
+    child = api.get(f"{V2}/{number}", headers=worker).json()["people"][1]["person_id"]
+
+    def decide() -> Body:
+        decided = api.post(f"{V1}/{number}/determine", headers=worker)
+        assert decided.status_code == 201, decided.text
+        return dict(decided.json())
+
+    first = decide()
+    assert "SNAP-STATUS-NOT-GIVEN" in json.dumps(first["trace"])
+    assert not [f for f in first["facts_needed"] if f["fact"] == "immigration_status"]
+
+    # A status given after all decides instead.
+    said = {"answers": {"status": "us_citizen"}, "reported_on": FILED}
+    url = f"{V1}/{number}/people/{child}/immigration-status"
+    assert api.post(url, json=said, headers=worker).status_code == 200
+    filed = api.get(f"{V2}/{number}", headers=worker).json()  # as it was filed
+    assert filed["people"][1]["citizenship_status"] == "declined"
+    assert "SNAP-STATUS-NOT-GIVEN" not in json.dumps(decide()["trace"])

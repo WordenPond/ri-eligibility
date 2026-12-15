@@ -119,6 +119,20 @@ class ImmigrationHistoryV1(BaseModel):
 
 
 @REGISTRY.fact_type(
+    "immigration_status_declined",
+    1,
+    "The household chose not to give this person's citizenship or immigration status. They "
+    "cannot take part in SNAP, nobody asks again, and the others can still get it (7 CFR "
+    "273.4(b)(2), 273.2(f)(1)(ii)(A); 218-RICR-20-00-1 section 1.4.2(B), (D)(5)). A status "
+    "itself is never a fact of this kind.",
+)
+class ImmigrationStatusDeclinedV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    declined: Literal[True] = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
     "ssn_status",
     1,
     "Why a person has no Social Security number on record: they applied for one, have good "
