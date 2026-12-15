@@ -55,10 +55,14 @@ def subjects_of(row: Base) -> list[uuid.UUID]:
 
 
 def classes_of(session: Session, row: Base) -> list[str]:
-    """Data classes in a row: the table's own, FTI if IRS-sourced, and typed attributes'."""
+    """Data classes in a row: the table's own, FTI if IRS-sourced or decided with IRS data, and
+    typed attributes'."""
     classes = set(getattr(type(row), "audit_data_classes", {"pii"}))
-    if getattr(row, "source", None) == EvidenceSource.FDSH_IRS:
-        classes.add("fti")
+    if (
+        getattr(row, "source", None) == EvidenceSource.FDSH_IRS
+        or getattr(row, "fti", False) is True
+    ):
+        classes.add("fti")  # IRS-sourced evidence, or a determination that used it (#88)
     code = getattr(row, "attributes_type", None) or getattr(row, "fact_type_code", None)
     if code is not None:
         version = getattr(row, "attributes_version", None) or row.fact_type_version  # type: ignore[attr-defined]

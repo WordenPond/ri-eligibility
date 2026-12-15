@@ -412,7 +412,8 @@ class SnapDeterminationService:
         ]
 
     def _income(self, facts: EvidenceReader) -> list[ReportedIncome]:
-        """Never ``fti_income``: a determination may not hold federal tax information (#88)."""
+        """Never ``fti_income``: a SNAP decision uses no federal tax information, so it stays
+        readable without FTI access and gets a notice (#88)."""
         finances = self.applications.finances
         jobs = {
             job.lineage_id: job
