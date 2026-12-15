@@ -1,0 +1,88 @@
+# Which Medicare Savings Programs a person qualifies for in a month, before the timing of the
+# application is considered (Social Security Act 1905(p)(2)(D)(i); 210-RICR-40-05-1 section
+# 1.7.2(B)). All people and amounts are invented.
+rule: msp.coverage_group
+cases:
+- name: In January, before the new guideline, the Social Security increase is not counted
+  dates:
+    benefit_month: 2027-01-01
+    application_date: 2026-12-10
+  input:
+    applicant: ann
+    income:
+      people:
+      - ann
+      income:
+      - person: ann
+        kind: social_security
+        monthly_amount: 1700
+    part_a: true
+    otherwise_eligible_for_medicaid: false
+    spouse_not_applying_at_home: false
+    title_ii_cola: 40
+  expect:
+    outcome: pass
+    values:
+      eligible_groups:
+      - qmb
+      - qi
+      countable_income: 1640
+  source:
+    kind: regulation
+    reference: Social Security Act 1905(p)(2)(D)(i); 210-RICR-40-05-1 section 1.7.2(B)
+    url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
+  provenance: llm-draft
+- name: Then the increase has to be known
+  dates:
+    benefit_month: 2027-01-01
+    application_date: 2026-12-10
+  input:
+    applicant: ann
+    income:
+      people:
+      - ann
+      income:
+      - person: ann
+        kind: social_security
+        monthly_amount: 1700
+    part_a: true
+    otherwise_eligible_for_medicaid: false
+    spouse_not_applying_at_home: false
+  expect:
+    outcome: unknown
+    values:
+      facts_needed:
+      - the increase in Social Security from January's cost-of-living adjustment
+  source:
+    kind: regulation
+    reference: 210-RICR-40-05-1 section 1.7.2(B)
+    url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
+  provenance: llm-draft
+- name: Later in the year it counts
+  dates:
+    benefit_month: 2026-12-01
+    application_date: 2026-11-10
+  input:
+    applicant: ann
+    income:
+      people:
+      - ann
+      income:
+      - person: ann
+        kind: social_security
+        monthly_amount: 1700
+    part_a: true
+    otherwise_eligible_for_medicaid: false
+    spouse_not_applying_at_home: false
+    title_ii_cola: 40
+  expect:
+    outcome: pass
+    values:
+      eligible_groups:
+      - qi
+      countable_income: 1680
+  source:
+    kind: regulation
+    reference: 210-RICR-40-05-1 section 1.7.2(B)
+    url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
+  provenance: llm-draft

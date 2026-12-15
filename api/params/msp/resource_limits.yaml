@@ -1,0 +1,21 @@
+description: >-
+  Resource standards of the Medicare Savings Programs, for one person or a couple. QMB, SLMB and QI
+  use the resource standard of the full Part D low-income subsidy, three times the SSI standard
+  adjusted each year by the consumer price index (Social Security Act 1905(p)(1)(C), 1860D-14(a)(3)(D)),
+  without the subsidy's own life insurance exclusion. QDWI uses twice the SSI standard (1905(s)(3)).
+unit: usd
+values:
+  - effective: 2026-01-01
+    value:
+      msp_individual: 9950
+      msp_couple: 14910
+      qdwi_individual: 4000
+      qdwi_couple: 6000
+    citation:
+      source: >-
+        CMS Informational Bulletin of 12/9/2025 (2026 MSP resource limits); SPA RI-26-0003 section
+        D (approved 4/13/2026); 210-RICR-40-05-1 section 1.7.2(A)(1), (4); Social Security Act
+        1905(p)(1)(C), 1905(s)(3)
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib12092025.pdf
+    provenance: llm-draft
+    change_ref: "#40"
