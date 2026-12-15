@@ -687,16 +687,17 @@ def test_utilities_are_shelter_costs_of_a_homeless_household_too(kind: str, pays
     [
         ([], False),
         ([("rent", 205)], True),
-        ([("rent", "205.66")], False),
-        ([("rent", 150), ("water_sewer", 60)], False),
-        ([("rent", 180), ("telephone", 9)], False),  # the telephone allowance is $28
+        # Above the homeless amount too: what is deducted of it can be less (C1, #152).
+        ([("rent", "205.66")], True),
+        ([("rent", 150), ("water_sewer", 60)], True),
+        ([("rent", 180), ("telephone", 9)], True),
         ([("water_sewer", 60)], True),
         ([("telephone", 9)], True),
-        ([("heating_cooling", 5)], False),  # the standard utility allowance is far more
-        ([("dependent_care", 100)], False),
+        ([("heating_cooling", 5)], True),
+        ([("dependent_care", 100)], False),  # no shelter cost
     ],
 )
-def test_whether_they_are_homeless_is_asked_when_the_estimate_would_be_more(
+def test_whether_they_are_homeless_is_asked_when_they_pay_for_shelter(
     bills: list[tuple[str, object]], asked: bool
 ) -> None:
     items = [{"type": k, "amount": amount, "verification": "verified"} for k, amount in bills]
@@ -706,13 +707,16 @@ def test_whether_they_are_homeless_is_asked_when_the_estimate_would_be_more(
     assert _value(trace, "deductible_expenses")["homeless"] is False
 
 
-def test_energy_assistance_settles_that_the_estimate_would_not_be_more() -> None:
+def test_any_shelter_cost_raises_the_question_whether_the_household_is_homeless() -> None:
+    """Even with the utility allowance, the excess shelter deduction can be smaller than the
+    homeless shelter deduction (C1, #152)."""
+
     def needed(**about: Any) -> list[tuple[str, str | None]]:
         return _needed(_expenses({"amount": 50}, homeless=None, **about))
 
     received = {"energy_assistance": {"received": True, "verification": "verified"}}
-    assert needed(elderly_or_disabled=["ana"], **received) == []
-    assert needed(**received) == [("homeless", None)]  # it brings nobody else the allowance
+    assert needed(elderly_or_disabled=["ana"], **received) == [("homeless", None)]
+    assert needed(**received) == [("homeless", None)]
 
 
 # -- resources ---------------------------------------------------------------------------

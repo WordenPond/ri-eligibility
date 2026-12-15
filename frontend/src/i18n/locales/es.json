@@ -798,7 +798,7 @@
         "unemployment_claim": "Si solo los solicitó, también tiene que estar cumpliendo las reglas de trabajo de esos beneficios."
       },
       "energy-assistance": {
-        "received": "Más de $20 de LIHEAP o de un programa similar, en su dirección actual, en el mes de la solicitud o en los 12 meses anteriores."
+        "received": "Más de $20 de LIHEAP o de un programa similar, en esta dirección o en una anterior, en el mes de la solicitud o en los 12 meses anteriores."
       },
       "ri-works-coverage": {
         "covered": "Lo sigue incluyendo mientras el pago esté suspendido o sea demasiado pequeño para pagarse."

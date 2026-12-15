@@ -293,6 +293,24 @@ class EnergyAssistanceV1(BaseModel):
 
 
 @REGISTRY.fact_type(
+    "energy_assistance",
+    2,
+    "Whether the household received more than $20 under the Low-Income Home Energy Assistance "
+    "Act or a similar program, at any address, in the month of application or the 12 months "
+    "before (7 U.S.C. 2014(e)(6)(C)(iv); 7 CFR 273.9(d)(6)(iii)(D)(3): \"regardless of changes "
+    "in residence or address\"). RICR 1.5.7(C)(1)(a) asks for the current address, which brings "
+    "less (C18, #152). Recorded about the applicant.",
+)
+class EnergyAssistanceV2(BaseModel):
+    """The same answer as version 1, about any address. A "no" of version 1 was about the
+    current address only; it stays a "no", as nothing was in use then."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    received: bool = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
     "heating_or_cooling",
     1,
     "Whether the household is billed on a regular basis for heat or air conditioning, apart from "

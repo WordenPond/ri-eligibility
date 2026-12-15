@@ -798,7 +798,7 @@
         "unemployment_claim": "If they only applied, they also have to be meeting the work rules for those benefits."
       },
       "energy-assistance": {
-        "received": "More than $20 from LIHEAP or a similar program, at their current address, in the month they applied or the 12 months before."
+        "received": "More than $20 from LIHEAP or a similar program, at this or an earlier address, in the month they applied or the 12 months before."
       },
       "ri-works-coverage": {
         "covered": "It still does while the grant is suspended or too small to be paid."
