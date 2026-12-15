@@ -406,6 +406,9 @@ texts:
   calculation.excess_shelter_deduction:
     en: Deduction for high housing and utility costs
     es: Deducción por costos altos de vivienda y servicios públicos
+  calculation.homeless_shelter_deduction:
+    en: Deduction for a household without a home that pays for shelter
+    es: Deducción para un hogar sin vivienda que paga por un lugar donde quedarse
   calculation.net_income:
     en: Monthly income after deductions
     es: Ingreso mensual después de las deducciones

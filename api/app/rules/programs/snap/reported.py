@@ -381,8 +381,8 @@ def snap_expenses(ctx: RuleContext, facts: SnapExpensesFacts) -> Criterion:
     it and has no heating bill is asked. A household with an elderly or disabled member that
     received energy assistance gets the allowance without a bill, so one with such a member and
     no heating bill is asked about that too. A homeless household that pays for any of its
-    shelter or utilities can use the standard estimate. So if it isn't known whether a
-    household is homeless, that is asked when its costs are lower than the estimate.
+    shelter or utilities can take the homeless shelter deduction instead. So if it isn't known
+    whether a household is homeless, that is asked when it has any such costs.
 
     When the household is decided on what has been verified, a bill that still has to be
     verified is left out, and so is an allowance that rests on one.
@@ -469,8 +469,8 @@ def snap_expenses(ctx: RuleContext, facts: SnapExpensesFacts) -> Criterion:
     shelter = shelter_costs(
         SnapExpenses.model_validate(values), amounts, keeps_deductions=bool(whole & special)
     )
-    estimate = amounts.number("homeless_shelter_estimate")
-    if facts.homeless is None and ZERO < shelter < estimate:
+    # Even with costs above the homeless amount, the deduction of them can be smaller (C1).
+    if facts.homeless is None and shelter > ZERO:
         steps.append(ctx.establish("Homeless", read(ctx, "homeless", None, Recorded())))
     homeless = bool(facts.homeless)
     values |= {"homeless": homeless, "homeless_shelter_costs": homeless and shelter > ZERO}

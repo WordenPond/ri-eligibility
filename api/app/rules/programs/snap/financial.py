@@ -135,8 +135,9 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
     support the household pays. From that gross income it subtracts the earned income
     deduction (20%), the standard deduction, medical costs of elderly or disabled members over
     $35, dependent care, and shelter costs above half the remaining income (capped unless a
-    member is elderly or disabled). The household keeps the deductions an elderly or disabled
-    member brings while that member is disqualified.
+    member is elderly or disabled). A homeless household that pays anything for shelter gets
+    the homeless shelter deduction instead, if that is more. The household keeps the deductions
+    an elderly or disabled member brings while that member is disqualified.
     """
     household = ctx.apply(snap_household, facts.household)
     members_used = household.find("snap_household_members")
@@ -224,14 +225,22 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
     )
 
     shelter = shelter_costs(expenses, amounts, keeps_deductions=keeps_deductions)
-    if expenses.homeless:
-        estimate = amounts.number("homeless_shelter_estimate")
-        shelter = max(shelter, estimate) if expenses.homeless_shelter_costs else ZERO
+    if expenses.homeless and not expenses.homeless_shelter_costs:
+        shelter = ZERO  # in free shelter, nothing is deducted
     excess = max(shelter - adjusted * shares.number("shelter_income"), ZERO)
     if not keeps_deductions:
         excess = min(excess, amounts.number("excess_shelter_cap"))
     shelter_deduction = dollars(excess)
-    net = max(adjusted - shelter_deduction, ZERO)
+    # A homeless household that pays for shelter gets the homeless amount as a deduction of its
+    # own, unless the excess shelter deduction of its actual costs is larger (7 U.S.C.
+    # 2014(e)(6)(D); 7 CFR 273.9(d)(6)(i), 273.10(e)(1)(i)(G)). RICR 1.5.7(A)(6)(e)(1)(AA)
+    # calls the amount an estimate of shelter costs instead, which brings less (C1, #152).
+    homeless_deduction = ZERO
+    if expenses.homeless and expenses.homeless_shelter_costs:
+        estimate = dollars(amounts.number("homeless_shelter_estimate"))
+        if estimate > shelter_deduction:
+            homeless_deduction, shelter_deduction = estimate, ZERO
+    net = max(adjusted - shelter_deduction - homeless_deduction, ZERO)
 
     sources = (members_used, expenses_used, *items)
     values: dict[str, Any] = {
@@ -243,6 +252,7 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
         "dependent_care_deduction": dollars(expenses.dependent_care),
         "shelter_costs": dollars(shelter),
         "excess_shelter_deduction": shelter_deduction,
+        "homeless_shelter_deduction": homeless_deduction,
         "net_income": net,
         "elderly_or_disabled_household": elderly_or_disabled,
     }
