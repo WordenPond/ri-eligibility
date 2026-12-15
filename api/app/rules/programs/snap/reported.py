@@ -544,7 +544,8 @@ def snap_countable_resources(ctx: RuleContext, facts: SnapResourceFacts) -> Crit
     Adds up what the household owns that counts: cash, bank accounts, certificates, stocks and
     bonds. The home, retirement accounts, life insurance, one vehicle for each adult (at most
     two) and a burial lot for each member do not count, nor does anything that belongs to a
-    member who receives SSI or RI Works. Everything an ineligible member owns counts.
+    member who receives SSI or RI Works, not even toward the $100 of cash that decides
+    expedited service. Everything an ineligible member owns counts.
 
     Another vehicle does not count if selling it would bring $1,500 or less. Otherwise it counts
     for what is left after what is owed on it, or for its value over $4,650 if that is more.
@@ -610,7 +611,10 @@ def snap_countable_resources(ctx: RuleContext, facts: SnapResourceFacts) -> Crit
     for n in sorted(range(len(facts.items)), key=lambda n: (-wholes[n], n)):
         item, held, claimed, full = facts.items[n], holding[n], claims[n], wholes[n]
         if liquid_kinds.text(item.type.value) == "liquid":
-            liquid += worth(item, share(owners(item, counting=False)))
+            # What a member on SSI or RI Works owns is "exempt for SNAP purposes" (RICR
+            # 1.5.5(D)(1)(a)(1)), and expedited service goes by 1.5.5 (RICR 1.3.9(A)(1),
+            # (D)(4)). 273.2(i)(1)(i) names no exception, which brings less (C12, #152).
+            liquid += worth(item, share(owners(item, counting=True)))
         how = treatment.text(item.type.value)
         # Something reported as worth nothing can turn out to be worth more.
         worth_more = item.contradicted and (share(held) > 0 or not shown[n])
