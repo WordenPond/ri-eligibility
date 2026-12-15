@@ -99,7 +99,8 @@ the case-management model. It will become further policies on these same setting
 IRS data (IRC 6103(l)(7) and (l)(21), for example income from the Federal Data Services Hub) is
 kept apart, as IRS Pub 1075 requires for integrated eligibility systems.
 
-- **Where it is stored:** only in the `fti` schema. Today that is `fti.fti_income`. Every public
+- **Where it is stored:** only in the `fti` schema: `fti.fti_income`, and the snapshot and trace
+  of a determination that used it, `fti.fti_determination` ([determinations.md](determinations.md#federal-tax-information), #88). Every public
   evidence table carries `CHECK (source <> 'fdsh_irs')`, and `fti_income` requires the IRS source,
   so FTI cannot be commingled even by the owner.
 - **Who may see it:** `authorize` grants FTI access only when the user's roles include

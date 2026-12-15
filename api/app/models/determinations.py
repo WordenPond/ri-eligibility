@@ -11,19 +11,43 @@ An eligibility segment is a period a person is eligible for a program, granted b
 determination. Segments are bitemporal: a later determination covering part of a period closes
 the old segment in recorded time and records what remains of it beside the new one, so the
 current segments of a person and program never overlap (an exclusion constraint).
+
+A determination whose inputs include federal tax information (FTI) keeps its input snapshot and
+trace, with their hashes, in ``fti.fti_determination`` (#88, IRS Pub 1075): the public row has
+only the rest. Reading them needs FTI access, which row-level security enforces too.
 """
 
 import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, func, text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, func, text
 from sqlalchemy.dialects.postgresql import ARRAY, DATERANGE, JSONB, TSTZRANGE, UUID, Range
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UUIDPrimaryKeyMixin
+from app.db.temporal import FTI_SCHEMA
 from app.db.types import str_enum
 from app.rules import Outcome, Program
+
+
+def _held_property(name: str, public: str) -> Any:
+    """One of the four values a determination holds in its own row, or, when it used federal tax
+    information, in its FTI part. Setting it fills the FTI part when ``fti`` is set (#88)."""
+
+    def get(row: "Determination") -> Any:
+        held = row._held()
+        return getattr(held, public if held is row else name)
+
+    def put(row: "Determination", value: Any) -> None:
+        if row.fti:
+            if row.fti_part is None:
+                row.fti_part = FtiDetermination()
+            setattr(row.fti_part, name, value)
+        else:
+            setattr(row, public, value)
+
+    return property(get, put)
 
 
 class Determination(UUIDPrimaryKeyMixin, Base):
@@ -56,19 +80,70 @@ class Determination(UUIDPrimaryKeyMixin, Base):
     release_ref: Mapped[str | None] = mapped_column(String(64))
     ruleset_fingerprint: Mapped[str] = mapped_column(String(64))
     input_type: Mapped[str] = mapped_column(String(200))
-    input_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
-    input_hash: Mapped[str] = mapped_column(String(64))
+    # Its inputs include federal tax information, so what follows is in ``fti_part`` (#88).
+    fti: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    # Use ``input_snapshot``, ``input_hash``, ``trace`` and ``trace_hash``: these four are empty
+    # when ``fti`` is set.
+    public_input: Mapped[dict[str, Any] | None] = mapped_column("input_snapshot", JSONB)
+    public_input_hash: Mapped[str | None] = mapped_column("input_hash", String(64))
     outcome: Mapped[Outcome] = mapped_column(str_enum(Outcome, 30))
     reason_codes: Mapped[list[str]] = mapped_column(ARRAY(String(40)))
-    trace: Mapped[dict[str, Any]] = mapped_column(JSONB)
-    trace_hash: Mapped[str] = mapped_column(String(64))
+    public_trace: Mapped[dict[str, Any] | None] = mapped_column("trace", JSONB)
+    public_trace_hash: Mapped[str | None] = mapped_column("trace_hash", String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     created_by: Mapped[str] = mapped_column(String(200))  # actor id, never a name
+    # Row-level security hides it from a context without FTI access: it then loads as None.
+    fti_part: Mapped["FtiDetermination | None"] = relationship(lazy="select")
+
+    __table_args__ = (
+        CheckConstraint(
+            "CASE WHEN fti THEN num_nonnulls(input_snapshot, input_hash, trace, trace_hash) = 0 "
+            "ELSE num_nulls(input_snapshot, input_hash, trace, trace_hash) = 0 END",
+            name="fti_apart",
+        ),
+    )
+
+    def _held(self) -> "Determination | FtiDetermination":
+        """Where the snapshot and trace are: this row, or its FTI part if it may be read."""
+        if not self.fti:
+            return self
+        if self.fti_part is None:
+            raise FtiNotVisibleError(
+                "this determination used federal tax information, and the request may not read it"
+            )
+        return self.fti_part
+
+    input_snapshot = _held_property("input_snapshot", "public_input")
+    input_hash = _held_property("input_hash", "public_input_hash")
+    trace = _held_property("trace", "public_trace")
+    trace_hash = _held_property("trace_hash", "public_trace_hash")
 
     @property
     def demo(self) -> bool:
         """Made in DEMO MODE, with a figure that nobody had reviewed. Never a real decision."""
         return bool(self.draft_parameters)
+
+
+class FtiNotVisibleError(PermissionError):
+    """The determination used federal tax information, and the current context may not read it."""
+
+
+class FtiDetermination(Base):
+    """The input snapshot and trace of a determination that used federal tax information, kept
+    apart in the ``fti`` schema (#88, IRS Pub 1075). Insert-only like the determination, and
+    visible only to a context with FTI access. Audited with its determination, whose events then
+    carry the ``fti`` data class."""
+
+    __tablename__ = "fti_determination"
+    __table_args__ = ({"schema": FTI_SCHEMA},)
+
+    determination_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("determination.id"), primary_key=True
+    )
+    input_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    input_hash: Mapped[str] = mapped_column(String(64))
+    trace: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    trace_hash: Mapped[str] = mapped_column(String(64))
 
 
 class EligibilitySegment(UUIDPrimaryKeyMixin, Base):

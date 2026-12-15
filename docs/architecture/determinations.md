@@ -46,8 +46,32 @@ records the disclosure. [snap-determination.md](snap-determination.md) describes
 The decision on a SNAP application also has a
 [notice](snap-notice.md), `GET /v1/determinations/{id}/notice`.
 
-Determinations whose inputs include federal tax information are refused for now. The table is
-public, and FTI may not be copied into it; #88 moves those into the `fti` schema.
+## Federal tax information
+
+Issue #88. A determination whose trace uses an IRS-sourced input (`fdsh_irs`) holds federal tax
+information (FTI), which may not be copied into a public table (IRS Pub 1075, integrated
+eligibility systems). Its snapshot and trace are kept apart:
+
+- **The public row** has `fti = true` and everything else: who, when, the rule, the dates, the
+  outcome and reason codes. Its `input_snapshot`, `input_hash`, `trace` and `trace_hash` are empty
+  (a check constraint, `ck_determination_fti_apart`).
+- **`fti.fti_determination`** holds those four, keyed by the determination. It is insert-only and
+  under the `rie_fti` policy, like `fti.fti_income`
+  ([database-roles.md](database-roles.md#federal-tax-information-fti)).
+- **In code** `row.input_snapshot`, `row.trace` and their hashes read the right place. Without FTI
+  access, row-level security hides the FTI part, and reading them raises `FtiNotVisibleError`.
+- **Recording one** needs a context with FTI access. Its audit events carry the `fti` data class,
+  and so do the events of every disclosure.
+- **Reading and replaying** it answer 403 without FTI access: a role without `fti:read`, such as
+  an auditor, or a purpose that FTI may not be used for. Nothing is recorded as shown then.
+- **No notice** is written from it (409, `uses_federal_tax_information`): a printed notice may not
+  repeat FTI. A program that decides with IRS data needs a notice that states only what may be
+  printed.
+- **The outcome and reason codes stay public**, so lists, segments and the application's status
+  work without FTI access. They say whether someone is eligible and why, not the tax data. This is
+  a design choice; confirm it against Pub 1075 and the State's safeguard agreement.
+
+SNAP never reads IRS data, so no SNAP determination is one of these (#88).
 
 ## Replay
 

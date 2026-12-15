@@ -85,12 +85,14 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     "notice_delivery": APP_APPEND,
     # Federal tax information: same rights as evidence, but RLS also requires FTI access.
     "fti.fti_income": EVIDENCE,
+    # The snapshot and trace of a determination that used FTI (#88): insert-only, like it.
+    "fti.fti_determination": APP_APPEND,
 }
 
 # Row-level security (migration 0010): every table above has exactly one policy for APP_ROLE.
 CONTEXT_POLICY = "rie_context"  # rows only while a signed-in or system context is set
 FTI_POLICY = "rie_fti"  # and, for the fti schema, only when that context may read FTI
-FTI_TABLES = frozenset({"fti.fti_income"})
+FTI_TABLES = frozenset({"fti.fti_income", "fti.fti_determination"})
 
 # Tables the API never touches.
 OWNER_ONLY_TABLES = frozenset({"alembic_version"})
