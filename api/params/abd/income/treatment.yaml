@@ -27,7 +27,7 @@ values:
       capital_gains: excluded             # the sale of a resource is not income, 416.1103(c)
       rental_net: unearned                # 416.1121(d), after ordinary and necessary expenses
       tanf: based_on_need                 # RI Works, 210-RICR-40-00-3 section 3.4.4(A)(15)
-      in_kind: in_kind                    # 416.1121(h), 416.1130-.1148: #199
+      in_kind: in_kind                    # 416.1121(h), 416.1130-.1148: valued from the shelter facts
       gift: unearned                      # 416.1121(g)
       lump_sum: month_received            # income in the month received, 416.1123(a)
       scholarship_for_education: excluded # 416.1124(c)(3)
