@@ -58,6 +58,7 @@ from app.services.determinations import DeterminationService
 from app.services.facts import PersonFactService, current_attributes
 from app.services.snap_applications import EvidenceReader, SnapApplicationService
 from app.services.snap_changes import NoChangeError, SnapChanges
+from app.services.snap_records import proofs
 
 log = get_logger(__name__)
 
@@ -102,12 +103,19 @@ def _recorded(row: EvidenceBase) -> dict[str, Any]:
         "fact_id": row.fact_id,
         "source": row.source,
         "verification": row.verification_status,
+        # What is proved already on a record that is not verified as a whole (#155).
+        "proved": tuple((name, proof.source) for name, proof in sorted(proofs(row).items())),
     }
 
 
 def _record(row: EvidenceBase | None) -> Recorded | None:
     """Where a fact came from, and whether it is verified."""
     return Recorded(**_recorded(row)) if row else None
+
+
+def _answer(record: Recorded | None, name: str) -> Recorded | None:
+    """The record of one answer on it, which may be proved by itself."""
+    return record.of(name) if record else None
 
 
 class _Answers:
@@ -406,7 +414,7 @@ class SnapDeterminationService:
                 lives_with_record=_record(lives_with.get(p)),
                 eats_with_record=_record(eats_with.get(p)),
                 pregnancy_record=answers.record(p, "pregnancy")
-                or answers.record(p, "snap_work_status"),
+                or _answer(answers.record(p, "snap_work_status"), "pregnant"),
             )
             for p, ref in facts.refs.items()
         ]

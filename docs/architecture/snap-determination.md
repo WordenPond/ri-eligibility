@@ -258,7 +258,14 @@ applicant's identity is verified, the decision doesn't wait for the contradicted
 ([below](#expedited-service-before-everything-is-verified)).
 
 **A record is in doubt as a whole.** The contradiction isn't tied to one of its answers, so every
-answer on the record that matters is listed. A `snap_work_status` row can bring several.
+answer on the record that matters is listed, except those proved since (`proved`, #155). A
+`snap_work_status` row can bring several.
+
+**Proof of each answer** (#155). On a record that holds several answers and isn't verified as a whole,
+an answer in `proved` counts as verified, with its own source. Only the others wait for proof, or are
+left out with `leave_out_unverified`. So a permanent resident whose status is proved, and whose
+quarters of work are not, waits for the quarters alone. A decision without them says that the
+quarters aren't verified, not the status.
 
 **How a worker settles it:** `correct` the record to what turned out to be right, as verified. That
 can be what the household said, what the other source said, or something else.

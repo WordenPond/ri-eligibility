@@ -205,7 +205,9 @@ def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Cr
         and months_between(facts.qualified_since, month) >= needed.number()
     )
     since = answer("qualified_since", facts.qualified_since, long_enough)
-    quarters = ctx.input("work_quarters", facts.work_quarters, facts.source)
+    enough = counts.number("work_quarters")
+    has_enough = facts.work_quarters is not None and facts.work_quarters >= enough
+    quarters = answer("work_quarters", facts.work_quarters, has_enough)
     disabled = answer("disabled", facts.disabled, facts.disabled)
     military = answer("military_connection", facts.military_connection, facts.military_connection)
     in_1996 = answer(
@@ -229,7 +231,7 @@ def snap_immigration_status(ctx: RuleContext, facts: SnapImmigrationFacts) -> Cr
             needed,
             label="Five years in a qualified status",
         ),
-        ctx.compare(quarters, ">=", counts.number("work_quarters"), label="40 quarters of work"),
+        ctx.compare(quarters, ">=", enough, label="40 quarters of work"),
         ctx.is_true(disabled, label="Receives disability benefits"),
         ctx.is_true(military, label="Military connection"),
         ctx.compare(
