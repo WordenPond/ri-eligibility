@@ -53,6 +53,9 @@ texts:
   title.denial:
     en: Your SNAP application is denied
     es: Su solicitud de SNAP fue denegada
+  title.pending:
+    en: Your SNAP application is not decided yet
+    es: Su solicitud de SNAP todavía no está decidida
   title.reduction:
     en: Your SNAP benefits will be reduced
     es: Sus beneficios de SNAP se reducirán
@@ -697,6 +700,91 @@ texts:
     es: Ayuda legal gratuita
 
 # One for every reason code the SNAP rules can give. Those about a person name them.
+  # -- an application that is not decided yet (#159) ------------------------------------------
+  heading.pending:
+    en: Your application
+    es: Su solicitud
+  heading.missing:
+    en: What we need from you
+    es: Lo que necesitamos de usted
+  pending.not_decided:
+    en: >-
+      We have not decided your application for food benefits from SNAP, the Supplemental Nutrition
+      Assistance Program, yet. You applied on {applied}.
+    es: >-
+      Todavía no hemos decidido su solicitud de beneficios de alimentos de SNAP, el Programa de
+      Asistencia Nutricional Suplementaria. Usted presentó su solicitud el {applied}.
+    cite:
+      - "7 CFR 273.2(h)(2)(i)(A), (h)(3)(i)"
+      - "218-RICR-20-00-1 section 1.3.8(A)(1)"
+  pending.answers:
+    en: "Please answer these questions:"
+    es: "Por favor, responda estas preguntas:"
+    cite:
+      - "7 CFR 273.2(h)(1)(i)"
+      - "218-RICR-20-00-1 section 1.3.8(A)(1)(b), (B)(1)(a)"
+  pending.proof:
+    en: "Please give us proof of these things:"
+    es: "Por favor, entréguenos pruebas de lo siguiente:"
+    cite:
+      - "7 CFR 273.2(c)(5), (f)(5)(i)"
+      - "218-RICR-20-00-1 section 1.3.8(B)(1)(c)(1)"
+  pending.examples:
+    en: >-
+      Proof can be, for example, pay stubs, a letter from an employer, a bill, a lease, a bank
+      statement, or a letter from another agency. Give us copies. We do not keep your originals.
+    es: >-
+      Como prueba sirven, por ejemplo, talones de pago, una carta del empleador, una factura, un
+      contrato de alquiler, un estado de cuenta bancaria o una carta de otra agencia. Entréguenos
+      copias. No nos quedamos con sus originales.
+    cite: ["7 CFR 273.2(c)(5)"]
+  pending.due:
+    en: Please give them to us by {due}. That is {days} days from the date of this notice.
+    es: Por favor, entréguenoslos a más tardar el {due}. Son {days} días desde la fecha de este aviso.
+    cite:
+      - "7 CFR 273.2(h)(1)(i)(C)"
+      - "218-RICR-20-00-1 section 1.3.8(B)(1)(c)(2)"
+  pending.denial:
+    en: >-
+      If we do not have them by {deny_on}, we can deny your application. If you give them to us by
+      then, we go on with this application, and you do not have to apply again.
+    es: >-
+      Si no los tenemos a más tardar el {deny_on}, podemos denegar su solicitud. Si nos los
+      entrega a más tardar en esa fecha, seguimos con esta solicitud y usted no tiene que volver
+      a presentarla.
+    cite:
+      - "7 CFR 273.2(h)(2)(i)(A)"
+      - "218-RICR-20-00-1 section 1.3.8(A)(1)(b), (C)(1)(c)"
+  pending.on_us:
+    en: >-
+      You do not have to do anything now. We are still working on your application, and we will
+      write to you when it is decided.
+    es: >-
+      Usted no tiene que hacer nada por ahora. Seguimos trabajando en su solicitud y le
+      escribiremos cuando esté decidida.
+    cite:
+      - "7 CFR 273.2(h)(3)(i)"
+      - "218-RICR-20-00-1 section 1.3.8(A)(1)(a), (C)(2)"
+  pending.from_the_start:
+    en: >-
+      If we take longer than {days} days because of a delay on our side, and you can get SNAP, you
+      still get benefits from the day you applied.
+    es: >-
+      Si tardamos más de {days} días por una demora de nuestra parte y usted puede recibir SNAP,
+      igualmente recibirá beneficios desde el día en que presentó la solicitud.
+    cite:
+      - "7 CFR 273.2(h)(3)(ii)"
+      - "218-RICR-20-00-1 section 1.3.8(C)(2)(a)(1), (b)(1)"
+  pending.hearing:
+    en: >-
+      If you think we are taking too long, or you disagree with what we ask for, you can ask for a
+      fair hearing. Call us or write to us.
+    es: >-
+      Si cree que estamos tardando demasiado, o no está de acuerdo con lo que le pedimos, puede
+      solicitar una audiencia imparcial. Llámenos o escríbanos.
+    cite:
+      - "7 CFR 273.15(a), (c)"
+      - "218-RICR-20-00-1 section 1.23"
 reasons:
   SNAP-GROSS-OVER:
     en: >-

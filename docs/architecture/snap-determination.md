@@ -160,7 +160,9 @@ out everything that isn't verified at once, so ask for the proof first. Proof th
 change: verify the fact and decide again.
 
 Nothing here counts the days. `leave_out_unverified` is for a worker to send, and no application is
-denied because proof never came (273.2(h)).
+denied because proof never came (273.2(h)). An application that is not decided yet has a
+[notice of what is missing and by when](snap-notice.md#an-application-that-is-not-decided-yet)
+(#159).
 
 ### What makes no difference
 

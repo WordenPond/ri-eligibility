@@ -5,6 +5,7 @@ to record until there is a notice to give. What a notice says is tested in test_
 
 import uuid
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -18,8 +19,18 @@ from app.core.audit import AuditAction
 from app.core.audit import Outcome as AuditOutcome
 from app.models.audit import AuditEvent
 from app.models.notices import DeliveryMethod, NoticeDelivery
+from app.services import notices
 from tests.auth_helpers import bearer
-from tests.test_snap_determinations import Body, Family, Mint, family, registered, reviewed
+from tests.test_snap_determinations import (
+    DOUBTED,
+    FILED,
+    Body,
+    Family,
+    Mint,
+    family,
+    registered,
+    reviewed,
+)
 from tests.test_snap_notice_api import _earns
 
 __all__ = ["family", "registered", "reviewed"]  # the fixtures
@@ -115,8 +126,13 @@ def test_the_wording_version_that_went_out_is_kept(family: Family) -> None:
 
 
 def test_a_notice_that_cannot_be_given_cannot_be_recorded(family: Family) -> None:
-    undecided = family.file().determine()
-    assert undecided["outcome"] == "unknown"
+    """A later decision that waits, after the application was approved."""
+    family.file().complete().determine()
+    (wages,) = family.money.income.as_of(FILED)
+    family.money.income.correct(wages.fact_id, DOUBTED, amount=Decimal("2600.00"))
+    family.session.commit()
+    undecided = family.determine()
+    assert undecided["outcome"] in ("unknown", "pending_verification")
     refused = _record(family, undecided)
     assert refused.status_code == 409, refused.text
     (problem,) = refused.json()["detail"]
@@ -206,3 +222,33 @@ def test_the_method_must_be_one_we_know(family: Family) -> None:
     assert refused.json()["detail"][0]["loc"] == ["body", "method"]
     assert {m.value for m in DeliveryMethod} == {"in_person", "by_mail"}
     assert family.session.scalars(select(NoticeDelivery)).all() == []
+
+
+# -- the notice of an application that is not decided yet (#159) ---------------------------------
+
+
+def test_what_is_missing_is_recorded_as_asked_for_on_the_day_of_the_notice(family: Family) -> None:
+    undecided = family.file().determine()
+    made = _record(family, undecided)
+    assert made.status_code == 201, made.text
+    assert made.json()["kind"] == "pending"
+
+
+def test_it_is_given_on_the_day_it_is_dated_or_decided_again(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its days to answer count from that day, so a later day would give the household fewer."""
+    undecided = family.file().determine()
+    yesterday = _decided_on(undecided) - timedelta(days=1)
+    monkeypatch.setattr(notices, "decided_on", lambda row: yesterday)
+    refused = _record(family, undecided)
+    assert refused.status_code == 422, refused.text
+    assert "dated today" in refused.json()["detail"][0]["msg"]
+
+
+def test_only_the_latest_one_is_given(family: Family) -> None:
+    first = family.file().determine()
+    family.determine()
+    refused = _record(family, first)
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["detail"][0]["type"] == "decided_again"

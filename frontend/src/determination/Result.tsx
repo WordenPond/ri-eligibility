@@ -351,24 +351,22 @@ export function Result({
 
       <Section title={t('result.next.title')}>
         <ul className="list-disc pl-6">
-          {(outcome === 'pass' || outcome === 'fail') && (
-            <li>
-              <Link
-                to={`/determinations/${determination.determination_id}/notice`}
-                className="underline"
-              >
-                {t('result.next.notice')}
-              </Link>
-              <div className="mt-1">
-                <span className="font-semibold">{t('notice.given.title')}: </span>
-                {deliveries.length > 0 ? (
-                  <Deliveries deliveries={deliveries} />
-                ) : (
-                  <span>{t('notice.given.none')}</span>
-                )}
-              </div>
-            </li>
-          )}
+          <li>
+            <Link
+              to={`/determinations/${determination.determination_id}/notice`}
+              className="underline"
+            >
+              {t('result.next.notice')}
+            </Link>
+            <div className="mt-1">
+              <span className="font-semibold">{t('notice.given.title')}: </span>
+              {deliveries.length > 0 ? (
+                <Deliveries deliveries={deliveries} />
+              ) : (
+                <span>{t('notice.given.none')}</span>
+              )}
+            </div>
+          </li>
           <li>
             <Link to={`/snap/applications/${determination.application_id}`} className="underline">
               {t('result.next.again')}

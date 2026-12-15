@@ -327,6 +327,31 @@ def _early_then(wages: int) -> tuple[Determination, Change]:
 
 
 # What a later decision changes for a household that was approved before.
+def _pending_answers_and_proof() -> Determination:
+    """Filed on November 2 and not decided on December 1: nobody has said whether Ana has a
+    Social Security number, and her wages wait for proof (#159)."""
+    facts = _case(
+        _person("ana", ssn=None),
+        _person("ben"),
+        relationships=[_relation("spouse", "ana", "ben")],
+        income=[_income("ana", "wages", 900) | {"verification": "unverified"}],
+        energy_assistance={"received": False} | VERIFIED,
+    )
+    return decided(facts, APPLIED, datetime(2026, 12, 1, 15, tzinfo=UTC))
+
+
+def _pending_on_us() -> Determination:
+    """Only the State is still checking something: a match in the disqualification records that
+    another source contradicts. The household has nothing to do (#159)."""
+    doubted = {"disqualification_record": {"verification": "discrepant"}}
+    facts = _case(
+        _person("ana", disqualifications=["intentional_program_violation"], **doubted),
+        income=[_income("ana", "wages", 900)],
+        energy_assistance={"received": False} | VERIFIED,
+    )
+    return decided(facts, APPLIED, datetime(2026, 12, 1, 15, tzinfo=UTC))
+
+
 CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "change-more": _raised,
     "reduction-family": _reduced,
@@ -346,6 +371,8 @@ SAMPLES = {
     "denial-family": _family_denied,
     "denial-bill-not-counted": _denied_whatever_is_proved,
     "denial-nobody-eligible": _nobody_can_take_part,
+    "pending-answers-and-proof": _pending_answers_and_proof,
+    "pending-on-us": _pending_on_us,
 }
 
 

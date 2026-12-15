@@ -162,7 +162,7 @@ class SnapNotice:
         self.names, self.params, self.wording, self.language = names, params, wording, language
         self.id, self.application_id = row.id, row.application_id
         self.change = change
-        self.kind: NoticeKind = change.kind if change else KINDS[row.outcome]
+        self.kind: NoticeKind = change.kind if change else KINDS.get(row.outcome, "pending")
         self.approved = row.outcome is Outcome.PASS
         self.decided_in_demo = row.demo
         self.reason_codes = row.reason_codes
@@ -212,6 +212,8 @@ class SnapNotice:
 
     def _sections(self) -> list[SectionOut]:
         change = self.change
+        if self.kind == "pending":
+            return self.pending()
         if self.approved:
             return [
                 *(
@@ -753,6 +755,64 @@ class SnapNotice:
 
     def help(self) -> SectionOut:
         return self.section("help", self.passage("help.call"))
+
+    # -- an application that is not decided yet (#159) -----------------------------------
+
+    @property
+    def due(self) -> date:
+        """By when the household is asked to give what is missing."""
+        return self.decided + timedelta(days=int(self.respond_within))
+
+    @property
+    def respond_within(self) -> Decimal:
+        return self.after("snap.application.days", "respond_within")
+
+    @property
+    def deny_on(self) -> date:
+        """From when the application can be denied if it is still missing something the
+        household has to give: 60 days after it applied, and never before the day it is due."""
+        after = int(self.after("snap.application.days", "deny_after"))
+        return max(self.applied + timedelta(days=after), self.due)
+
+    def pending(self) -> list[SectionOut]:
+        """What the household has to give, by when, and that we help. Nothing it would have to
+        prove about a disqualification: the State verifies that."""
+        found = self.found
+        things = self._things()
+
+        def named(facts: list[dict[str, Any]]) -> list[str]:
+            kept = (f for f in facts if f["fact"] != "disqualifications")
+            return list(dict.fromkeys(self._to_prove(fact, things) for fact in kept))
+
+        answers, proof = named(found["facts_needed"]), named(found["facts_to_verify"])
+        decision = self.section(
+            "decision", self.passage("pending.not_decided", applied=self.applied), heading="pending"
+        )
+        if answers or proof:
+            asked = [
+                *([self.passage("pending.answers", items=answers)] if answers else []),
+                *(
+                    [self.passage("pending.proof", items=proof), self.passage("pending.examples")]
+                    if proof
+                    else []
+                ),
+            ]
+            missing = self.section(
+                "missing",
+                *asked,
+                self.passage("pending.due", due=self.due, days=count(self.respond_within)),
+                self.passage("proof.assistance"),
+                self.passage("pending.denial", deny_on=self.deny_on),
+            )
+        else:
+            within = self.after("snap.application.days", "decide_within")
+            missing = self.section(
+                "missing",
+                self.passage("pending.on_us"),
+                self.passage("pending.from_the_start", days=count(within)),
+            )
+        hearing = self.section("hearing", self.passage("pending.hearing"))
+        return [decision, missing, hearing, self.help()]
 
 
 __all__ = ["KINDS", "Change", "Contacts", "SnapNotice", "applied_on", "decided_on", "postponed"]

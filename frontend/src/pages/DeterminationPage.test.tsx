@@ -149,7 +149,7 @@ describe('the result', () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it('lists the answers that are missing, by person, and offers no notice', async () => {
+  it('lists the answers that are missing, by person, and offers the notice of what is missing', async () => {
     const { container } = await show(UNKNOWN);
     const missing = under('What is missing');
     expect(missing).toHaveTextContent('Nobody has answered these questions.');
@@ -159,7 +159,8 @@ describe('the result', () => {
     );
     expect(household).toHaveTextContent(/^The householdWhether anyone does migrant/);
     expect(screen.queryByRole('heading', { name: 'People on the application' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Read the notice to the household' })).toBeNull();
+    // An application that is not decided yet has a notice of what is missing (#159).
+    expect(screen.getByRole('link', { name: 'Read the notice to the household' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Decide this application again' })).toHaveAttribute(
       'href',
       `/snap/applications/${APPLICATION_ID}`,
@@ -205,7 +206,8 @@ describe('the result', () => {
     expect(benefits).toHaveTextContent('Each month$713');
     expect(benefits).toHaveTextContent('Each month, without what is not verified$668');
     expect(under('People on the application')).toHaveTextContent('Ana Prueba: counted as a member');
-    expect(screen.queryByRole('link', { name: 'Read the notice to the household' })).toBeNull();
+    // An application that is not decided yet has a notice of what is missing (#159).
+    expect(screen.getByRole('link', { name: 'Read the notice to the household' })).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
   });
 

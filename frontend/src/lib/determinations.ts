@@ -154,7 +154,7 @@ export const listDeterminations = (
   );
 
 /** An approval or a denial, or what a later decision on the application changes. */
-export type NoticeKind = 'approval' | 'denial' | 'reduction' | 'termination' | 'change';
+export type NoticeKind = 'approval' | 'denial' | 'reduction' | 'termination' | 'change' | 'pending';
 
 export interface Notice {
   kind: NoticeKind;
