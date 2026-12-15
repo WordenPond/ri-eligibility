@@ -1,0 +1,22 @@
+description: >-
+  How many months after the month of receipt certain funds are left out of resources while they
+  are kept apart and unspent. Where the State's and the federal periods differ, the longer is used
+  because it favors the applicant: federal tax refunds are excluded for 12 months by 26 USC 6409
+  and the State's text (20 CFR 416.1235 says 9 for the earned income credit).
+unit: months
+values:
+  - effective: 2026-03-19
+    value:
+      retroactive_ssi_or_social_security: 9   # 416.1233(a); RICR 3.7.4(A)(1)
+      replacing_excluded_resource: 9          # 416.1232(a); RICR 3.7.4(A)(2), without the extension
+      tax_refund: 12                          # 26 USC 6409; RICR 3.7.4(A)(3)
+      victims_compensation: 12                # RICR 3.7.4(A)(5)
+      relocation: 12                          # RICR 3.7.4(A)(6)
+      last_illness_and_burial: 1              # RICR 3.7.4(A)(7)
+    citation:
+      source: >-
+        210-RICR-40-00-3 section 3.7.4(A)(1)-(3), (5)-(7); 20 CFR 416.1232, 416.1233, 416.1235;
+        26 USC 6409
+      url: https://rules.sos.ri.gov/regulations/part/210-40-00-3
+    provenance: llm-draft
+    change_ref: "#38"
