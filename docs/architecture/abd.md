@@ -86,7 +86,36 @@ the cent.
 Rhode Island's §3.4.7 predates these federal changes, which are less restrictive, so they apply
 (42 CFR 435.601(b)). They also favor the applicant.
 
-**What waits** (#199): deeming from an ineligible spouse or parent.
+**Deeming** (210-RICR-40-05-1 §1.11.5; 20 CFR 416.1160–416.1165; research in
+[06-ssi-in-kind-and-deeming.md](../research/06-ssi-in-kind-and-deeming.md)). The spouse or
+parents at home who aren't applying are named in `ineligible_spouse` or `ineligible_parents`,
+with their income in `income`. The other children at home who aren't applying are in
+`ineligible_children`, with their own income. The **deeming standard** is the couple's federal
+benefit rate less the individual's ($497 in 2026).
+
+- **Never deemed** (416.1161(a)): income based on need (SSI, RI Works, VA based on need),
+  in-kind support and maintenance, income received infrequently or irregularly, a lump sum of
+  another month, and what is not income for the applicant either. Court-ordered support the
+  spouse or parents pay (`deemor_support_paid`) comes off, from unearned income first.
+- **Allowances**: the deeming standard for each other child, less the child's own income, from
+  unearned income first.
+- **From a spouse**: if what is left, after the $20, $65 and half, is at most the deeming
+  standard, nothing is deemed. Otherwise the spouse's income (after the allowances, before the
+  exclusions) is added to the applicant's, the exclusions apply once, and `family_size` is 2.
+- **From parents to a child under 18**: after the allowances, the $20, $65 and half, the
+  parents keep the individual's rate ($994) or, for two parents, the couple's ($1,491). What is
+  left is the child's unearned income, shared equally among `children_sharing_deemed_income`,
+  and the child's own exclusions apply.
+
+| Question | Used | Instead of |
+|---|---|---|
+| When the spouse's income is compared with the standard | after the $20, $65 and half (RICR §1.11.5(C)(1)(c)–(d)) | before them (416.1163(d)) |
+| A child on public assistance, in deeming from a spouse | still has an allowance (RICR §1.11.5(C)(1)(a): every dependent child) | none (416.1163(b)) |
+| A parent on public assistance | keeps the parents' allowance (RICR §1.11.5(D)(2)(e) makes no exception) | none (416.1165(d)) |
+| Infrequent or irregular income of a spouse or parent | never deemed, all of it (416.1161(a)(14)) | deemed above $30 or $60 a quarter |
+| A share of a parent's income | rounded down to the cent | — |
+
+Sponsor deeming for non-citizens (210-RICR-10-00-3) isn't covered.
 
 **Values.** `countable_unearned`, `countable_earned`, `countable_income`, `income_explained` (each
 item and what happened to it), or `facts_needed` with the outcome unknown.
@@ -166,4 +195,4 @@ unknown.
 
 The coverage groups that use these figures (EAD, medically needy, LTSS; the Medicare Savings
 Programs are in [msp.md](msp.md)), with their income
-limits, the income method's remaining parts (#199) and the resource method's (#201).
+limits, and the resource method's remaining parts (#201).

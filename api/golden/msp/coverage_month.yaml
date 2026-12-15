@@ -475,27 +475,83 @@ cases:
     reference: SPA RI-26-0003, Qualifying Individuals A.2; Social Security Act 1902(a)(10)(E)(iv)
     url: https://www.medicaid.gov/medicaid/spa/downloads/RI-26-0003.pdf
   provenance: llm-draft
-- name: A spouse at home who isn't applying leaves QI undecided until deeming is counted
-  dates:
-    benefit_month: 2026-08-01
-    application_date: 2026-07-10
+- name: "QI with a spouse whose income after exclusions is at most $497: nothing deemed"
+  dates: {benefit_month: 2026-08-01, application_date: 2026-07-10}
   input:
     coverage:
       applicant: ann
       income:
-        people:
-        - ann
+        people: [ann]
+        ineligible_spouse: bob
         income:
-        - person: ann
-          kind: social_security
-          monthly_amount: 1800
+        - {person: ann, kind: social_security, monthly_amount: 1800}
+        - {person: bob, kind: social_security, monthly_amount: 300}
       part_a: true
       otherwise_eligible_for_medicaid: false
       spouse_not_applying_at_home: true
-  expect:
-    outcome: unknown
+  expect: {outcome: pass, values: {msp_group: qi}}
   source:
     kind: regulation
-    reference: 210-RICR-40-05-1 section 1.7.2(A)(3)(c)
+    reference: "210-RICR-40-05-1 sections 1.7.2(A)(3)(c), 1.11.5(C)(1)(c)-(d) ($300 - $20 = $280; own $1,780, 120%-168% of $1,330)"
+    url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
+  provenance: llm-draft
+- name: QI with a spouse's income deemed counts as a couple, against the guideline for two
+  dates: {benefit_month: 2026-08-01, application_date: 2026-07-10}
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people: [ann]
+        ineligible_spouse: bob
+        income:
+        - {person: ann, kind: social_security, monthly_amount: 1800}
+        - {person: bob, kind: social_security, monthly_amount: 1000}
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: true
+  expect: {outcome: pass, values: {msp_group: qi}}
+  source:
+    kind: regulation
+    reference: "210-RICR-40-05-1 sections 1.7.2(A)(3)(c), 1.11.5(C)(1)(d) ($2,780, 120%-168% of $1,803.33)"
+    url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
+  provenance: llm-draft
+- name: A spouse's income deemed can put QI over the limit for two
+  dates: {benefit_month: 2026-08-01, application_date: 2026-07-10}
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people: [ann]
+        ineligible_spouse: bob
+        income:
+        - {person: ann, kind: social_security, monthly_amount: 1800}
+        - {person: bob, kind: social_security, monthly_amount: 1500}
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: true
+  expect: {outcome: fail, reason_codes: [MSP-INCOME-OVER]}
+  source:
+    kind: regulation
+    reference: "210-RICR-40-05-1 sections 1.7.2(A)(3)(c), 1.11.5(C)(1)(d) ($3,280, not below 168% of $1,803.33 = $3,029.60)"
+    url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
+  provenance: llm-draft
+- name: QMB counts only the applicant's own income, whatever the spouse has
+  dates: {benefit_month: 2026-08-01, application_date: 2026-07-10}
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people: [ann]
+        ineligible_spouse: bob
+        income:
+        - {person: ann, kind: social_security, monthly_amount: 900}
+        - {person: bob, kind: social_security, monthly_amount: 3000}
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: true
+  expect: {outcome: pass, values: {msp_group: qmb, countable_income: 880}}
+  source:
+    kind: regulation
+    reference: "210-RICR-40-05-1 section 1.7.2(A)(1)(d) ('Deeming rules do not apply')"
     url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
   provenance: llm-draft

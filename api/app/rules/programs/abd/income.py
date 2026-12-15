@@ -5,9 +5,10 @@ Medicaid for elders and adults with disabilities uses the financial method of SS
 and 210-RICR-40-00-3 sections 3.3 and 3.4 do: earned and unearned income, with the exclusions in
 their order, including those that depend on the person: a student's earnings, work expenses of
 a disabled or blind person, a plan to achieve self-support, and a third of a child's child
-support; and in-kind support and maintenance in the form of shelter. Deeming from an ineligible
-spouse or parent is #199. Comparing the result with a group's income limit is for the coverage
-rules.
+support; in-kind support and maintenance in the form of shelter; and deeming from a spouse or
+parent at home who isn't applying (210-RICR-40-05-1 section 1.11.5; 20 CFR 416.1160-416.1165).
+Comparing the result with a group's income limit is for the coverage rules, with the family size
+this rule gives.
 """
 
 from collections import defaultdict
@@ -112,12 +113,36 @@ class ShelterFacts(BaseModel):
     verification: VerificationStatus | None = None
 
 
+class IneligibleChild(BaseModel):
+    """A child at home who isn't applying, whose needs are allowed for in deeming (416.1163(b)).
+
+    ``own_income`` is the child's monthly income as 416.1161(c) counts it. A child who receives
+    SSI or RI Works gets no allowance in deeming from a parent (210-RICR-40-05-1 section
+    1.11.5(D)(2)(b))."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    person: Ref
+    own_income: Decimal | None = Field(default=None, ge=0)
+    ssi_or_ri_works: bool = False
+    source: EvidenceSource = EvidenceSource.SELF_ATTESTED
+
+
 class SsiIncomeFacts(BaseModel):
     """The applicant, or both spouses of a couple who both apply, and their income in the month.
 
     ``infrequent_*_this_quarter``: all earned or unearned income received infrequently or
     irregularly in the calendar quarter so far, this month included. Needed only when an item is
-    marked so: the exclusion is all or nothing (210-RICR-40-00-3 section 3.4.2(A)(1)(b))."""
+    marked so: the exclusion is all or nothing (210-RICR-40-00-3 section 3.4.2(A)(1)(b)).
+
+    Deeming (210-RICR-40-05-1 section 1.11.5): ``ineligible_spouse`` is the applicant's spouse,
+    living with them, who isn't applying; ``ineligible_parents`` are the biological or adoptive
+    parents an applicant child lives with (a father not married to the mother only once paternity
+    is established), left out for a child in State foster care or an adoption subsidy. Their
+    income is in ``income`` too. ``ineligible_children`` are the other children at home who
+    aren't applying; ``deemor_support_paid`` is court-ordered support the spouse or parents pay
+    for children living elsewhere; ``children_sharing_deemed_income`` is how many eligible
+    children, the applicant included, share what is deemed from the parents."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -127,6 +152,16 @@ class SsiIncomeFacts(BaseModel):
     infrequent_unearned_this_quarter: Decimal | None = Field(default=None, ge=0)
     person_facts: list[SsiPersonFacts] = Field(default_factory=list)
     shelter: ShelterFacts | None = None
+    ineligible_spouse: Ref | None = None
+    ineligible_parents: list[Ref] = Field(default_factory=list, max_length=2)
+    ineligible_children: list[IneligibleChild] = Field(default_factory=list)
+    deemor_support_paid: Decimal = Field(default=Decimal(0), ge=0)
+    children_sharing_deemed_income: int = Field(default=1, ge=1)
+
+    @property
+    def deemors(self) -> list[Ref]:
+        """The spouse or parents whose income may be deemed to the applicant."""
+        return [self.ineligible_spouse] if self.ineligible_spouse else list(self.ineligible_parents)
 
     @model_validator(mode="after")
     def _known_people(self) -> "SsiIncomeFacts":
@@ -135,10 +170,35 @@ class SsiIncomeFacts(BaseModel):
         about = [f.person for f in self.person_facts]
         if len(set(about)) != len(about):
             raise ValueError("one set of person facts per person")
-        unknown = sorted(({i.person for i in self.income} | set(about)) - set(self.people))
+        others = sorted(set(about) - set(self.people))
+        if others:
+            raise ValueError(f"person facts of someone who is not applying: {', '.join(others)}")
+        if self.deemors and len(self.people) != 1:
+            raise ValueError("income is deemed to one applicant")
+        if self.ineligible_spouse and self.ineligible_parents:
+            raise ValueError("income is deemed from a spouse or from parents, not both")
+        children = [c.person for c in self.ineligible_children]
+        everyone = [*self.people, *self.deemors, *children]
+        if len(set(everyone)) != len(everyone):
+            raise ValueError("each person has one place among applicants, deemors and children")
+        unknown = sorted({i.person for i in self.income} - set(self.people) - set(self.deemors))
         if unknown:
             raise ValueError(f"income of someone who is not applying: {', '.join(unknown)}")
         return self
+
+
+def without_deeming(facts: SsiIncomeFacts) -> SsiIncomeFacts:
+    """The same facts with nobody's income deemed: for groups whose rules deem none."""
+    return facts.model_copy(
+        update={
+            "income": [i for i in facts.income if i.person in facts.people],
+            "ineligible_spouse": None,
+            "ineligible_parents": [],
+            "ineligible_children": [],
+            "deemor_support_paid": Decimal(0),
+            "children_sharing_deemed_income": 1,
+        }
+    )
 
 
 @rule(
@@ -167,6 +227,15 @@ def countable_income(ctx: RuleContext, facts: SsiIncomeFacts) -> Criterion:
     spends to earn, income set aside under a plan to achieve self-support, and a third of child
     support paid for a child by an absent parent.
 
+    Part of the income of a spouse or parent at home who isn't applying is deemed to be the
+    applicant's. From the spouse's income, less what is never deemed and an allowance for each
+    other child at home, nothing is deemed if what is left after the usual exclusions is at most
+    the difference between the couple's and the individual's federal benefit rate; otherwise the
+    two count as a couple, and their income is compared with the limit for two. From a parent, the
+    allowances for the other children, the usual exclusions and an allowance for the parents
+    themselves (the individual's or the couple's rate) come off, and what is left is the child's
+    unearned income, shared equally among the children who apply.
+
     Shelter given to the person counts as in-kind support and maintenance; food no longer does.
     Someone living in another person's household who gets shelter and all meals there counts one
     third of the federal benefit rate, with no exclusions. Otherwise shelter given or paid for by
@@ -183,6 +252,10 @@ def countable_income(ctx: RuleContext, facts: SsiIncomeFacts) -> Criterion:
     needed: set[str] = set()
     # Earned, unearned (the general exclusion applies) and unearned based on need (it doesn't).
     counted = {"earned": ZERO, "unearned": ZERO, "based_on_need": ZERO}
+    deemor = {
+        "earned": ZERO,
+        "unearned": ZERO,
+    }  # the spouse's or parents' income that may be deemed
     infrequent = dict.fromkeys(counted, ZERO)
     about = {f.person: f for f in facts.person_facts}
     for n, f in enumerate(facts.person_facts):
@@ -200,6 +273,9 @@ def countable_income(ctx: RuleContext, facts: SsiIncomeFacts) -> Criterion:
         items.append(used)
         label = f"{item.person} {item.kind.value} {item.monthly_amount}"
         how = treatment.text(item.kind.value)
+        if item.person in facts.deemors:
+            _deemor_item(item, how, label, deemor, notes, needed)
+            continue
         if how == "excluded" or (how == "month_received" and not item.received_this_month):
             notes.append(f"{label}: not counted")
             continue
@@ -311,6 +387,11 @@ def countable_income(ctx: RuleContext, facts: SsiIncomeFacts) -> Criterion:
                 pass_earned += f.pass_earned
                 pass_unearned += f.pass_unearned
 
+    family_size = len(facts.people)
+    deemed = ZERO
+    if facts.deemors:
+        deemed, family_size = _deem(ctx, facts, deemor, about, counted, items, notes, needed)
+
     # In-kind support and maintenance (416.1130-416.1148, as amended from 2024-09-30): shelter
     # only. Rhode Island's text (210-RICR-40-00-3 section 3.4.7) still counts food and needs
     # everyone in a household to receive assistance; the federal rules are less restrictive and
@@ -355,7 +436,8 @@ def countable_income(ctx: RuleContext, facts: SsiIncomeFacts) -> Criterion:
     if needed:
         missing = ctx.derive("facts_needed", lambda *_: sorted(needed), *items)
         unknown = ctx.derive("countable_income", lambda *_: None, *items)
-        return ctx.establish("Countable income (SSI method)", unknown, missing)
+        size = ctx.derive("family_size", lambda *_: None, *items)
+        return ctx.establish("Countable income (SSI method)", unknown, size, missing)
 
     # 416.1112(c): in this order, never below zero.
     general = amounts.number("general")
@@ -382,7 +464,142 @@ def countable_income(ctx: RuleContext, facts: SsiIncomeFacts) -> Criterion:
         "countable_unearned": countable_unearned,
         "countable_earned": countable_earned,
         "countable_income": countable_unearned + countable_earned,
+        "family_size": family_size,
+        "deemed_income": deemed,
         "income_explained": notes,
     }
     derived = [ctx.derive(name, lambda *_, v=v: v, *items) for name, v in values.items()]
     return ctx.establish("Countable income (SSI method)", *derived)
+
+
+def _deemor_item(
+    item: SsiIncomeItem,
+    how: str,
+    label: str,
+    deemor: dict[str, Decimal],
+    notes: list[str],
+    needed: set[str],
+) -> None:
+    """Sort one item of a spouse's or parent's income: what may be deemed (416.1161(a))."""
+    if how == "depends_on_need":
+        if item.based_on_need is None:
+            needed.add(f"whether {item.person}'s {item.kind.value} is based on need")
+            return
+        how = "based_on_need" if item.based_on_need else "unearned"
+    if how == "month_received":
+        how = "unearned" if item.received_this_month else "excluded"
+    # 416.1161(a)(2): public income maintenance; (a)(11): in-kind support and maintenance;
+    # (a)(14): income received infrequently or irregularly, all of it, which favors the applicant
+    # (the text cites the $30 and $60 exclusions without their limit).
+    if how in ("excluded", "based_on_need", "in_kind") or item.infrequent_or_irregular:
+        notes.append(f"{label}: never deemed")
+        return
+    deemor[how] += item.monthly_amount
+    notes.append(f"{label}: may be deemed, {how}")
+
+
+def _take(amount: Decimal, pots: dict[str, Decimal]) -> Decimal:
+    """Take ``amount`` from unearned income, then earned; return what couldn't be taken."""
+    for pot in ("unearned", "earned"):
+        off = min(amount, pots[pot])
+        pots[pot] -= off
+        amount -= off
+    return amount
+
+
+def _deem(
+    ctx: RuleContext,
+    facts: SsiIncomeFacts,
+    deemor: dict[str, Decimal],
+    about: dict[str, SsiPersonFacts],
+    counted: dict[str, Decimal],
+    items: list[InputUse],
+    notes: list[str],
+    needed: set[str],
+) -> tuple[Decimal, int]:
+    """Deem the spouse's or parents' income (210-RICR-40-05-1 section 1.11.5): the amount deemed
+    and the family size whose limit applies. Adds what is deemed to ``counted``."""
+    amounts = ctx.parameter("abd.income.exclusions")
+    share = ctx.parameter("abd.income.earned_share_excluded").number()
+    fbr = ctx.parameter("abd.income.federal_benefit_rate")
+    standard = fbr.number("couple") - fbr.number("individual")  # the deeming standard
+    spouse = facts.ineligible_spouse is not None
+    items.append(
+        ctx.input(
+            "deemors",
+            {"spouse": facts.ineligible_spouse, "parents": list(facts.ineligible_parents)},
+            "derived",
+        )
+    )
+    if facts.deemor_support_paid:
+        items.append(
+            ctx.input(
+                "deemor_support_paid", facts.deemor_support_paid, EvidenceSource.SELF_ATTESTED
+            )
+        )
+    if facts.children_sharing_deemed_income != 1:
+        items.append(
+            ctx.input(
+                "children_sharing_deemed_income", facts.children_sharing_deemed_income, "derived"
+            )
+        )
+    applicant = facts.people[0]
+    if not spouse:
+        # 416.1165; RICR 1.11.5(D): to a child under 18.
+        age = about[applicant].age if applicant in about else None
+        if age is None:
+            needed.add(f"{applicant}'s age")
+            return ZERO, 1
+        if age >= 18:
+            notes.append(f"{applicant} is 18 or older: no parent's income deemed")
+            return ZERO, 1
+    # 416.1161(a)(10); RICR 1.11.5(C)(1)(b): court-ordered support paid out, from unearned income
+    # first, which leaves less to deem.
+    pots = dict(deemor)
+    _take(facts.deemor_support_paid, pots)
+    # 416.1163(b), 416.1165(b): an allowance for each other child at home, less the child's own
+    # income. From a spouse, every child: RICR 1.11.5(C)(1)(a) makes no exception for a child on
+    # public income maintenance, which favors the applicant. From a parent, none for a child on
+    # SSI or RI Works (RICR 1.11.5(D)(2)(b)).
+    allowance = ZERO
+    for n, child in enumerate(facts.ineligible_children):
+        items.append(
+            ctx.input(f"ineligible_children[{n}]", child.model_dump(mode="json"), child.source)
+        )
+        if not spouse and child.ssi_or_ri_works:
+            continue
+        if child.own_income is None:
+            needed.add(f"{child.person}'s own income")
+            continue
+        allowance += max(standard - child.own_income, ZERO)
+    if needed:
+        return ZERO, 1
+    _take(allowance, pots)
+    general = amounts.number("general")
+    from_unearned = min(general, pots["unearned"])
+    after = pots["unearned"] - from_unearned
+    earned = max(pots["earned"] - (general - from_unearned) - amounts.number("earned_flat"), ZERO)
+    after += (earned * (1 - share)).quantize(CENT, rounding=ROUND_HALF_UP)
+    if spouse:
+        # RICR 1.11.5(C)(1)(c)-(d) takes the exclusions before comparing with the deeming
+        # standard; 416.1163(d) compares before them. The State's reading deems less, which
+        # favors the applicant.
+        if after <= standard:
+            notes.append(
+                f"spouse's income after exclusions {after}, at most {standard}: none deemed"
+            )
+            return ZERO, 1
+        counted["unearned"] += pots["unearned"]
+        counted["earned"] += pots["earned"]
+        notes.append(
+            f"spouse's income after exclusions {after}, over {standard}: counted as a couple"
+        )
+        return pots["unearned"] + pots["earned"], 2
+    # 416.1165(d)(3), (e); RICR 1.11.5(D)(2)(e)-(f): less the parents' own allowance, shared
+    # equally, each share rounded down to the cent, which favors the applicant.
+    parents = fbr.number("couple" if len(facts.ineligible_parents) == 2 else "individual")
+    left = max(after - parents, ZERO)
+    each = (left / facts.children_sharing_deemed_income).quantize(CENT, rounding=ROUND_DOWN)
+    counted["unearned"] += each
+    notes.append(f"parents' income after exclusions {after}, less {parents}: {each} deemed")
+    return each, 1
