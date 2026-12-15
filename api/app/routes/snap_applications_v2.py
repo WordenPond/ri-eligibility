@@ -21,8 +21,11 @@ from app.schemas.snap_application_v2 import (
     SnapIntakeAgesOut,
 )
 from app.services.audit import default_audit_log
-from app.services.household import GraphError
-from app.services.snap_applications import ApplicationNotFoundError, SnapApplicationService
+from app.services.snap_applications import (
+    AddressNotUsableError,
+    ApplicationNotFoundError,
+    SnapApplicationService,
+)
 from app.services.snap_intake import intake_ages
 
 router = APIRouter(prefix="/v2/snap", tags=["snap"])
@@ -48,7 +51,7 @@ async def submit_application(
     def run() -> SnapApplicationCreated:
         try:
             return file_application(body, response, session)
-        except GraphError:  # such as a street with no letter or number in it
+        except AddressNotUsableError:
             problem = {
                 "type": "address_not_usable",
                 "loc": ["body", "household", "home", "address"],

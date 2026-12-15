@@ -66,7 +66,7 @@ from app.services.audit import audit_rows
 from app.services.evidence import EvidenceRepository, Provenance
 from app.services.facts import PersonFactService, current_attributes
 from app.services.financial import FinancialEvidence
-from app.services.household import AddressIn, HouseholdGraph
+from app.services.household import AddressIn, GraphError, HouseholdGraph
 from app.services.person import DemographicsIn, NameIn, PersonService
 from app.services.status import StatusEvidence
 
@@ -92,6 +92,10 @@ HOUSEHOLD_FACTS = ("snap_household", "heating_or_cooling", "energy_assistance")
 
 class ApplicationNotFoundError(LookupError):
     pass
+
+
+class AddressNotUsableError(ValueError):
+    """The home address can't be recorded, such as a street with no letter or number in it."""
 
 
 class SubmissionConflictError(Exception):
@@ -293,9 +297,13 @@ class SnapApplicationService:
             record(applicant, "energy_assistance", received)
         if household.home is not None:
             where = household.home.address
+            try:
+                place = self.graph.address(AddressIn(**where.model_dump())) if where else None
+            except GraphError:
+                raise AddressNotUsableError from None
             self.graph.set_residence(
                 applicant,
-                self.graph.address(AddressIn(**where.model_dump())).id if where else None,
+                place.id if place else None,
                 ResidenceType.HOME,
                 LivingArrangement(household.home.living_arrangement),
                 reported,
