@@ -11,7 +11,7 @@ import json
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from types import NoneType
 from typing import Any, get_args
@@ -40,6 +40,7 @@ from app.models.household import (
 )
 from app.models.person import NameUse, PersonName, SexAtBirth
 from app.models.status import DisabilitySource, DisabilityType
+from app.params import ParameterError
 from app.rules import Outcome, Program
 from app.schemas.snap_application import (
     ExpenseItem,
@@ -68,6 +69,7 @@ from app.services.facts import PersonFactService, current_attributes
 from app.services.financial import FinancialEvidence
 from app.services.household import AddressIn, GraphError, HouseholdGraph
 from app.services.person import DemographicsIn, NameIn, PersonService
+from app.services.snap_clock import SnapClock
 from app.services.status import StatusEvidence
 
 log = get_logger(__name__)
@@ -381,8 +383,21 @@ class SnapApplicationService:
                 name_use=NameUse.LEGAL,
             )
         }
+
+        def deadlines(filed: date) -> dict[str, date]:
+            """Day 30 and day 60, or nothing if the days can't be used (#159)."""
+            try:
+                decide_within, _, deny_after = SnapClock(self.session).days(filed)
+            except ParameterError:
+                return {}
+            return {
+                "decide_by": filed + timedelta(days=decide_within),
+                "deny_after": filed + timedelta(days=deny_after),
+            }
+
         summaries = [
             SnapApplicationSummary(
+                **deadlines(a.application_date),
                 application_id=a.id,
                 application_date=a.application_date,
                 submitted_at=a.created_at,
