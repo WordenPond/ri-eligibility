@@ -285,10 +285,10 @@ def snap_income_and_resource_tests(ctx: RuleContext, facts: SnapFinancialFacts) 
     is within 185% of the poverty line (200% with an elderly or disabled member); it then has
     no gross income or resource test. Other households must have gross income within 130% of
     the poverty line, unless a member is elderly or disabled, and resources within the limit.
-    Every household that is not wholly categorically eligible must have net income within
-    100% of the poverty line, except that a household of one or two that is categorically
-    eligible through a TANF-funded service gets at least the minimum benefit whatever its net
-    income.
+    Every household that is not categorically eligible must have net income within 100% of the
+    poverty line. A household that is, through a TANF-funded service, has no net income test:
+    what it gets is worked out as usual, and one of three or more that would get nothing is
+    denied then.
     """
     income = ctx.apply(snap_net_income, facts)
     gross_used = income.find("gross_income")
@@ -328,13 +328,10 @@ def snap_income_and_resource_tests(ctx: RuleContext, facts: SnapFinancialFacts) 
             label="Gross income within the categorical eligibility limit",
         )
         if within.outcome is not Outcome.FAIL:
-            # RICR 1.15(A)(6)(a), 1.5.1(A)(7)(b)(2): one or two people need not meet the net test.
-            small = ctx.parameter("snap.allotment.counts").number("minimum_benefit_up_to_size")
-            if size <= small:
-                net_test = ctx.compare(
-                    size_used, "<=", small, label="One or two people: no net income test"
-                )
-            return ctx.all_of("SNAP income and resource tests", income, within, net_test)
+            # No categorically eligible household has to meet the net income test (273.9(a),
+            # 273.2(j)(2)(xi)). RICR 1.15(E)(1) applies it to those of three or more, which
+            # brings less (C10, #152). Whether they get anything is the benefit's question.
+            return ctx.all_of("SNAP income and resource tests", income, within)
     normal: list[Criterion] = []
     if not ed:
         normal.append(
