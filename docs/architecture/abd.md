@@ -39,10 +39,34 @@ A couple who both apply get each exclusion once, on their combined income (RICR 
 §3.4.3(A)(1)). Unused earned income exclusions never reduce unearned income, and nothing goes
 below zero.
 
-**What waits for more facts** (#199): in-kind support and maintenance, deeming from an
-ineligible spouse or parent, work expenses, a plan to achieve self-support, the student earned
-income exclusion, and the one-third of child support that a child keeps. Until then the rule
-asks for the value of in-kind support rather than guess it.
+**Exclusions that depend on the person** (`person_facts`, #199), in the federal order
+(416.1112(c)):
+
+1. **The student earned income exclusion** comes after infrequent income: up to
+   `abd.income.student_exclusion` a month ($2,410 in 2026), and up to $9,730 for the year
+   counting earlier months.
+2. Then the $20 that is left and the $65.
+3. **Impairment-related work expenses** of a disabled person who isn't blind come off before the
+   half.
+4. **A blind person's work expenses** come off after the half.
+5. **Earned income set aside under a plan to achieve self-support** comes off last. Unearned
+   income set aside under the plan comes off after the $20.
+
+Work expenses and the plan need the person to be under 65, or to have had SSI as a blind or
+disabled person the month before turning 65.
+
+**A child** keeps a third of child support from an absent parent (416.1124(c)(11)), the third
+rounded up to the cent.
+
+| Question | Used | Instead of |
+|---|---|---|
+| Student exclusion | any student under 22, or a blind or disabled person regularly attending school at any age (RICR §§3.2.8(A)(6), 3.4.3(A)(6)) | under 22 only (416.1112(c)(3)) |
+| The plan after 65 | blind or disabled with SSI the month before 65 (416.1112(c)(9)) | blind only (RICR §3.4.2(A)(3)) |
+
+**What waits** (#199):
+
+- in-kind support and maintenance (the rule asks for its value instead of guessing)
+- deeming from an ineligible spouse or parent
 
 **Values.** `countable_unearned`, `countable_earned`, `countable_income`, `income_explained` (each
 item and what happened to it), or `facts_needed` with the outcome unknown.
