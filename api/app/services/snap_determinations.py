@@ -432,6 +432,7 @@ class SnapDeterminationService:
                 hours_per_week=job.hours_per_week if with_job and job else row.hours_per_week,
                 hours_record=Recorded(**_recorded(job)) if with_job and job else None,
                 business_expenses=row.business_expenses,
+                for_person=str(row.for_person_id) if row.for_person_id else None,
                 **_recorded(row),
             )
 

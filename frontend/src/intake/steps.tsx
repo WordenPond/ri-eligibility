@@ -260,6 +260,13 @@ export function IncomeStep({ focus }: StepProps) {
         <>
           <SelectField {...field(r, 'person')} options={people} />
           <SelectField {...field(r, 'type')} options={choices('incomeTypes', INCOME_TYPES)} />
+          {r.type === 'foster_care' && (
+            <SelectField
+              {...field(r, 'for_person')}
+              hint={t('intake.income.forPersonHint')}
+              options={people.filter((p) => p.value !== r.person)}
+            />
+          )}
           <TextField
             {...field(r, 'amount')}
             hint={t(`intake.income.${r.frequency === 'hourly' ? 'rateHint' : 'amountHint'}`)}

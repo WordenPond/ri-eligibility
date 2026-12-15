@@ -7,12 +7,27 @@ import { toRequest } from './request';
 it('toRequest sends the weekly hours only with hourly pay', () => {
   const pay = { id: 'r1', person: 'p1', type: 'wages', amount: '18.50' } as const;
   const sent = (frequency: 'hourly' | 'weekly') =>
-    toRequest({ ...twoPeople(), income: [{ ...pay, frequency, hours_per_week: ' 22.5 ' }] }, AGES)
-      .income;
+    toRequest(
+      { ...twoPeople(), income: [{ ...pay, frequency, hours_per_week: ' 22.5 ', for_person: '' }] },
+      AGES,
+    ).income;
   const { id, ...rest } = pay;
   expect(id).toBe('r1');
   expect(sent('hourly')).toEqual([{ ...rest, frequency: 'hourly', hours_per_week: '22.5' }]);
   expect(sent('weekly')).toEqual([{ ...rest, frequency: 'weekly' }]);
+});
+
+it('toRequest says whom a foster care payment is for, and of no other income', () => {
+  const pay = { id: 'r1', person: 'p1', amount: '900', frequency: 'monthly' } as const;
+  const sent = (type: 'foster_care' | 'wages') =>
+    toRequest(
+      { ...twoPeople(), income: [{ ...pay, type, hours_per_week: '', for_person: 'p2' }] },
+      AGES,
+    ).income;
+  const { id, ...rest } = pay;
+  expect(id).toBe('r1');
+  expect(sent('foster_care')).toEqual([{ ...rest, type: 'foster_care', for_person: 'p2' }]);
+  expect(sent('wages')).toEqual([{ ...rest, type: 'wages' }]);
 });
 
 it('toRequest trims names and sends yes/no as a boolean', () => {

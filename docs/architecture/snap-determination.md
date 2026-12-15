@@ -281,6 +281,11 @@ missing answers show only as an `unknown` outcome of that choice.
 while another source has different information about the home, it would take too long. Then the
 household is asked about all of them, and `household_choices` only has nobody and everybody.
 
+**A foster care or guardianship payment** (income type `foster_care`) counts as unearned income only
+while the person it is for is a member of the household, and is left out otherwise (273.9(b)(2)(ii),
+(c)(15), RICR §1.5.2(A)(2)(a)(14), §1.5.3(A)(24)) (#164). So each choice above counts it, or not,
+with that person. Its record says whom it is for, besides who gets it.
+
 **A boarder or foster child who applies** can't take part on their own. They're denied
 (`SNAP-HH-BOARDER`) only if those they live with don't want to include them, or aren't on the
 application. The notice says that those people can ask for it.
@@ -455,6 +460,8 @@ confirm each one ([instructions](../review/README.md)).
 | Must the hours behind other work exemptions be verified? | No, only those that lift the time limit. Pay has to be verified in any case | 273.2(f)(1)(xiv)(A) |
 | Do hours of unpaid work, or work for goods or services, count toward the 20 a week? | Yes, once verified, for the time limit only. Students and work registration go by paid work | 273.24(a)(2)(ii), (iii), RICR §1.11.9(D). The State sets the standard for verifying unpaid work; none was found |
 | Which costs bring a homeless household the shelter estimate? | Any shelter cost, so utilities or a telephone are enough | RICR §1.5.7(A)(6)(e)(1)(AA)(i), (DD) |
+| Do guardianship payments count like foster care payments? | Yes: only for a member of the household | RICR §1.5.2(A)(2)(a)(14) and §1.5.3(A)(24) name both. 7 CFR 273.9 speaks only of foster care payments, (c)(15) of "governmental" ones |
+| Does a payment for someone in the household who can't be a member count? | No, like the income of someone who isn't one (an ineligible student, say) | 273.9(b)(2)(ii) counts payments for those "considered members of the household". Read otherwise, it would count for anybody the household includes |
 | Who is responsible for the care of a child? | Their parents in the household or, without one, an adult with parental control, as far as the relationships on record say | 273.5(b)(8) to (10), 273.7(b)(1)(iv) |
 
 ## Limits

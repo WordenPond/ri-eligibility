@@ -50,12 +50,13 @@ export function toRequest(draft: Draft, ages: SnapIntakeAges | null): SnapApplic
     relationships: draft.relationships.map(({ kind, a, b }) => ({ kind, a, b })),
     living_together: groupsOf(draft, 'living_together'),
     purchase_and_prepare_together: groupsOf(draft, 'purchase_and_prepare_together'),
-    income: draft.income.map(({ person, type, amount, frequency, hours_per_week }) => ({
+    income: draft.income.map(({ person, type, amount, frequency, hours_per_week, for_person }) => ({
       person,
       type,
       amount: parseMoney(amount),
       frequency,
       ...(frequency === 'hourly' && { hours_per_week: parseHours(hours_per_week.trim()) }),
+      ...(type === 'foster_care' && { for_person }),
     })),
     expenses: draft.expenses.map(({ type, amount, frequency, paid_by }) => ({
       type,
