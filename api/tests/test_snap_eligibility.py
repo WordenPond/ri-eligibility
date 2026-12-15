@@ -2192,6 +2192,14 @@ def test_each_relationship_of_a_child_is_settled_by_itself() -> None:
             _relation("spouse", "ana", "ben") | VERIFIED,
         ],
     )
+    # Kim lives and eats with them, so she is in the household however they are related: both
+    # are tried together, and nothing waits (#204).
+    trace = _decide(facts)
+    assert _value(trace, "facts_to_verify") == []
+    step = next(n for n in trace.walk() if n.label == "Another source has different information")
+    assert len(step.inputs) == 2
+    # Once Kim buys food on her own, whether she is their child decides it: they are listed apart.
+    facts["purchase_and_prepare_together"] = [["ana", "ben"], ["kim"]]
     assert _value(_decide(facts), "facts_to_verify") == [
         {"fact": "relationship", "person": "kim", "fact_id": RECORDS[n]["fact_id"]} for n in (0, 1)
     ]
@@ -2496,8 +2504,12 @@ def test_a_student_waits_for_a_status_in_doubt_while_more_is_to_be_asked_about_i
     """Without a status his income would count, and none of a student's does."""
     facts = _couple(enrollment=STUDENT, work={"unfit": False} | VERIFIED)
     facts["people"][1]["status"] = RESIDENT | CONTRADICTED  # nobody has asked about the conditions
+    facts["income"].append(_income("ben", "wages", 300, hours_per_week=10))
     trace = _decide(facts, DECEMBER)
     assert (trace.outcome, _to_verify(trace)) == (W, [("immigration_status", "ben")])
+    # Without an income of his own, it makes no difference (#204).
+    facts["income"].pop()
+    assert (_decide(facts, DECEMBER).outcome, _to_verify(_decide(facts, DECEMBER))) == (P, [])
 
 
 def test_unemployment_compensation_is_shown_by_the_income_whatever_else_is_in_doubt() -> None:
@@ -4253,20 +4265,21 @@ def test_an_income_another_source_contradicts_is_tried_as_every_kind() -> None:
 
 
 @settings(max_examples=600)
-@given(applications(), applied_on, st.data())
-def test_incomes_bills_and_resources_that_make_no_difference_turn_out_as_decided(
-    facts: Raw, applied: date, data: st.DataObject
+@given(applications(), applied_on, st.booleans(), st.data())
+def test_what_another_source_contradicts_turns_out_as_decided(
+    facts: Raw, applied: date, every_kind: bool, data: st.DataObject
 ) -> None:
-    """Several contradicted at once. Once the household goes on without them, however they turn
-    out, it gets the same."""
+    """Incomes, bills and resources (#153), or every kind of record (#204), several at once. Once
+    the household goes on without them, however they turn out, it gets the same."""
     facts["leave_out_unverified"] = False
     facts["purchase_and_prepare_together"] = [list(facts["purchase_and_prepare_together"][0])]
     _settle(facts, applied, lambda: data.draw(st.booleans()), all_verified=True)
     doubts = _doubts(facts)
     money = sorted(n for n in doubts if n.startswith(("income", "bill", "resource", "energy")))
-    if not money:
+    kinds = money if every_kind is False else sorted(doubts)
+    if not kinds:
         return
-    chosen = data.draw(st.lists(st.sampled_from(money), min_size=1, max_size=3, unique=True))
+    chosen = data.draw(st.lists(st.sampled_from(kinds), min_size=1, max_size=3, unique=True))
     for name in chosen:
         doubts[name][0]["verification"] = "discrepant"
     doubtful = _decide(facts, applied)
@@ -4280,3 +4293,49 @@ def test_incomes_bills_and_resources_that_make_no_difference_turn_out_as_decided
     settled = _settle(facts, applied, lambda: data.draw(st.booleans()), all_verified=True)
     assert settled.outcome is doubtful.outcome
     assert settled.outcome is F or _benefit(settled) == _benefit(doubtful)
+
+
+# -- every other kind of record (#204) ------------------------------------------------------
+
+
+def _ana_and_ben(**ben: Any) -> Raw:
+    """Ana and Ben, who earns 300 a month: less than 80 hours at the federal minimum wage, so
+    his work answers matter. Every answer is on record."""
+    return _bills(
+        _person("ana", work=OUT_OF_MONTHS | {"unfit": True} | VERIFIED, pregnant=False),
+        _person("ben", pregnant=False, **ben),
+        relationships=[_relation("spouse", "ana", "ben")],
+        expenses=[_rent(700, **VERIFIED)],
+        income=[_income("ben", "wages", 300)],
+    )
+
+
+def test_work_answers_another_source_contradicts_could_put_someone_out_over_the_time_limit() -> (
+    None
+):
+    """Ben says he is unfit to work. If he is not, he has used his three months."""
+    exempt = OUT_OF_MONTHS | {"unfit": True, "countable_months": []}
+    assert _decide(_ana_and_ben(work=exempt | VERIFIED), DECEMBER).outcome is P
+    out = _decide(_ana_and_ben(work=OUT_OF_MONTHS | {"weekly_hours": 0} | VERIFIED), DECEMBER)
+    assert _value(out, "member_roles")["ben"] == "excluded_prorate"
+    trace = _decide(_ana_and_ben(work=exempt | CONTRADICTED | {"fact_id": RECORD}), DECEMBER)
+    assert trace.outcome is W
+
+
+def test_a_student_exemption_another_source_contradicts_could_keep_someone_out() -> None:
+    """Ben studies half time with work study. Without it, he could not take part."""
+    exempt = {"level": "post_secondary", "enrollment": "half_time", "work_study": True}
+    work = OUT_OF_MONTHS | {"unfit": False, "countable_months": [], "weekly_hours": 0}
+    assert _decide(_ana_and_ben(enrollment=exempt | VERIFIED, work=work)).outcome is P
+    doubtful = exempt | CONTRADICTED | {"fact_id": RECORD}
+    assert _decide(_ana_and_ben(enrollment=doubtful, work=work)).outcome is W
+
+
+def test_a_status_another_source_contradicts_is_no_reason_to_wait_if_nothing_changes() -> None:
+    """Ana has no income and Ben's income is all there is: whether she can take part changes
+    the benefit, so that waits. Over every limit, it doesn't."""
+    status = {"status": "lawful_permanent_resident", "granted_on": "2010-01-15"}
+    facts = _ana_and_ben(status=status | CONTRADICTED | {"fact_id": RECORD})
+    assert _decide(facts).outcome is W
+    facts["income"] = [_income("ben", "wages", 9000)]
+    assert _decide(facts).outcome is F

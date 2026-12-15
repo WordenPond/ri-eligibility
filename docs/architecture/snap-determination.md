@@ -229,13 +229,23 @@ Of someone who is recorded as living elsewhere, only `lives_together` is asked.
   tried as reported, as nothing and as more than any limit (`BEYOND_ANY_LIMIT`, $10,000,000). What a
   household gets only goes one way as an amount grows, so if those agree, no amount in between
   differs. An income is tried as every kind of income too, because it could turn out to be SSI, say.
-  Up to 64 combinations are tried (`MOST_WAYS`), or 3 beside one fact of the kinds that come first;
-  one income alone takes 41. A medical bill of someone under 60, for example, or the rent of someone
+  Up to 64 combinations are tried (`MOST_WAYS`), or 3 beside a single fact of the kinds that come
+  first; one income alone takes 41. A medical bill of someone under 60, for example, or the rent of someone
   who already gets the most, no longer holds anything up. Each is listed in the same step.
 
-It still waits with two facts of the kinds that come first, with more combinations than that, or
-over something else that is contradicted: a disability, a disqualification, an immigration status,
-an answer about school or work, the hours of a job, or an answer about the household (#204).
+- **Everything else about a person and the household** is tried too (#204): an immigration status
+  or a permanent resident's conditions (as someone who can take part and as someone who can't), a
+  Social Security number (every answer), a disqualification (none, and each kind), school (not
+  enrolled, and each load at each level with and without a student exemption), the answers about
+  work (exempt from everything, exempt only from the time limit, and out over it), pregnancy, RI
+  Works (either way), a disability benefit (every kind), a disability finding (none, and every source
+  at its highest rating), and the answers about the household (every combination). A status or the
+  answers about school and work stand for what they can decide, because what decides the rest is
+  closed. Two or more facts of the kinds that come first are tried together too.
+
+It still waits with more combinations than the limits above, and over the hours of a job: those are
+added to other hours, and their pay is set against a floor, so where they make a difference depends
+on the rest.
 
 **An income can decide who takes part.** Of someone who is out over the time limit, as a student or
 as a permanent resident without a condition, a contradicted income is settled first. It could turn
