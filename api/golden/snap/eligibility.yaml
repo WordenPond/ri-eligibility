@@ -591,6 +591,44 @@ cases:
     source: {kind: regulation, reference: "7 CFR 273.2(f)(3)(ii), (4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
 
+  - name: A medical bill another source contradicts is no reason to wait for someone under 60
+    dates: *november
+    input:
+      applicant: ana
+      people: [*ana]
+      relationships: []
+      living_together: [[ana]]
+      purchase_and_prepare_together: [[ana]]
+      income: [{person: ana, type: wages, amount: 1000, frequency: monthly, verification: verified}]
+      expenses:
+        - {type: rent, amount: 900, frequency: monthly, paid_by: ana, verification: verified}
+        - {type: medical, amount: 100, frequency: monthly, paid_by: ana, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000002}
+      resources: []
+      circumstances: {farmworker: false, tanf_funded_service: false}
+    expect:
+      outcome: pass                          # however much it turns out to be, nothing is deducted for it
+      values: {facts_to_verify: []}
+    source: &amount_no_difference {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv), 273.9(d)(3) (medical costs of elderly or disabled members only); #153", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Rent another source contradicts is no reason to wait for someone who gets the most there is
+    dates: *november
+    input:
+      applicant: ana
+      people: [*ana]
+      relationships: []
+      living_together: [[ana]]
+      purchase_and_prepare_together: [[ana]]
+      income: []
+      expenses: [{type: rent, amount: 700, frequency: monthly, paid_by: ana, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000002}]
+      resources: []
+      circumstances: {farmworker: false, tanf_funded_service: false}
+    expect:
+      outcome: pass                          # no income, so the most for one, whatever the rent
+      values: {monthly_allotment: 306, facts_to_verify: []}
+    source: *amount_no_difference
+    provenance: llm-draft
+
   - name: A mother whose permanent residence is not verified holds the decision
     dates: *november
     input: &unverified_mother

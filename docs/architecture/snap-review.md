@@ -12,7 +12,7 @@ approves it.
 | The 36 values and 92 cases there were at #117 | December 12, 2026 |
 | The 15 values added since (#113, #114) | December 13, 2026 |
 | The 118 cases added since (#113) | December 13, 2026 (#141) |
-| The 7 cases added with corrections D5 to D8 (#141), the 15 with D9 (#142), the 23 with D10 and the 3 with D11 (#145), the 10 with D12 (#160), the 5 for a status the household chose not to give (#126), the 1 with #192, the 2 with #186, the 5 for foster care and guardianship payments (#164) and the 5 for readings that bring the household more (#152) | Only when they were written |
+| The 7 cases added with corrections D5 to D8 (#141), the 15 with D9 (#142), the 23 with D10 and the 3 with D11 (#145), the 10 with D12 (#160), the 5 for a status the household chose not to give (#126), the 1 with #192, the 2 with #186, the 5 for foster care and guardianship payments (#164), the 5 for readings that bring the household more (#152) and the 2 for different information that makes no difference (#153) | Only when they were written |
 
 **Results**
 - **matches:** the figure, date and expectation were seen in the source.
@@ -543,5 +543,7 @@ all the other batches, so do this one last.
 | A household that applies again before its certification period ends is recertified on proof, without expedited service | new | [7 CFR 273.2(i)(4)(iv); 218-RICR-20-00-1 section 1.3.9(B)(1)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | (iv): "shall not apply at recertification if a household reapplies before the end of its current certification period" | [ ] |
 | On the day after its certification period ends, a household can get expedited service again | new | [7 CFR 273.2(i)(4)(iv); 218-RICR-20-00-1 section 1.3.9(B)(1)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | the figures of the case "Someone with nearly nothing gets benefits once the identity is shown" | [ ] |
 | The earnings of a child in high school less than half time are left out | new | [7 CFR 273.9(c)(7)](https://www.govinfo.gov/content/pkg/CFR-2025-title7-vol4/xml/CFR-2025-title7-vol4-sec273-9.xml) | 2,600 alone is within $2,960 for three; with Kim's 500 it is not. See C15 (#152) | [ ] |
+| A medical bill another source contradicts is no reason to wait for someone under 60 | new | [7 CFR 273.2(f)(4)(iv), 273.9(d)(3)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | Nothing is deducted for it at $0, as reported or at $10,000,000. Reads 273.2(f)(4)(iv) as allowing a decision when settling it changes nothing (#153) | [ ] |
+| Rent another source contradicts is no reason to wait for someone who gets the most there is | new | [7 CFR 273.2(f)(4)(iv)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | No income: 306, the most for one, whatever the rent. Same reading (#153) | [ ] |
 
 Reviewed by: ____________  Date: __________

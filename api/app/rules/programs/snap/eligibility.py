@@ -13,12 +13,13 @@ Not decided here: State residency, the applicant's identity and the interview. S
 docs/architecture/snap-determination.md.
 """
 
-from collections.abc import Collection, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from itertools import chain, combinations, product
+from math import prod
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -1658,18 +1659,100 @@ def _ways_to_turn_out(
             yield facts.model_copy(update={"relationships": [*others, *tie]})
 
 
+# An amount no household reaches: above it, more income, costs or resources change nothing.
+BEYOND_ANY_LIMIT = Decimal(10_000_000)
+# The most combinations of incomes, bills, resources and answers in doubt that are tried, alone
+# and beside a fact about the people in the home. With more, the household waits for them.
+MOST_WAYS, MOST_WAYS_BESIDE_PEOPLE = 64, 3
+
+type _Change = Callable[[SnapEligibilityFacts], SnapEligibilityFacts]
+
+
+def _amounts_in_doubt(
+    ctx: RuleContext, facts: SnapEligibilityFacts
+) -> list[tuple[InputUse, list[_Change]]]:
+    """The incomes, bills, resources and answers about energy costs that another source
+    contradicts, each with the ways it could turn out: first as reported, then with nothing and
+    with more than any limit. What a household gets only goes one way as an amount grows, so if
+    those agree, no amount in between can differ (#153). An income can also turn out to be of
+    another kind, so every kind is tried."""
+    settled = {"verification": VerificationStatus.VERIFIED}
+    found: list[tuple[InputUse, list[_Change]]] = []
+
+    def change(kind: str, n: int, **said: object) -> _Change:
+        def apply(f: SnapEligibilityFacts) -> SnapEligibilityFacts:
+            items = list(getattr(f, kind))
+            items[n] = items[n].model_copy(update=settled | said)
+            return f.model_copy(update={kind: items})
+
+        return apply
+
+    for n, income in enumerate(facts.income):
+        if income.contradicted:
+            kinds: list[tuple[IncomeType, Ref | None]] = [
+                (t, None) for t in IncomeType if t is not IncomeType.FOSTER_CARE
+            ]
+            if income.for_person is not None:
+                kinds.append((IncomeType.FOSTER_CARE, income.for_person))
+            ways = [change("income", n)] + [
+                change("income", n, type=t, for_person=whom, amount=amount)
+                for t, whom in kinds
+                for amount in (ZERO, BEYOND_ANY_LIMIT)
+            ]
+            found.append((read(ctx, f"income[{n}]", income.amount, income), ways))
+    for n, bill in enumerate(facts.expenses):
+        if bill.contradicted:
+            ways = [change("expenses", n, amount=a) for a in (bill.amount, ZERO, BEYOND_ANY_LIMIT)]
+            found.append((read(ctx, f"expense[{n}]", bill.amount, bill), ways))
+    for n, owned in enumerate(facts.resources):
+        if owned.contradicted or any(o.contradicted for o in owned.owners):
+            owners = [o.model_copy(update=settled) for o in owned.owners]
+            ways = [
+                change("resources", n, owners=owners, value=v)
+                for v in (owned.value, ZERO, BEYOND_ANY_LIMIT)
+            ]
+            found.append((read(ctx, f"resource[{n}]", owned.value, owned), ways))
+    for name, (holder, answer) in {
+        "energy_assistance_received": ("energy_assistance", "received"),
+        "heating_or_cooling_billed": ("heating_or_cooling", "billed"),
+    }.items():
+        record = getattr(facts, holder)
+        if record is not None and record.contradicted:
+            said = getattr(record, answer)
+
+            def answered(
+                value: bool, h: str = holder, r: Recorded = record, a: str = answer
+            ) -> _Change:
+                new = r.model_copy(update=settled | {a: value})
+                return lambda f: f.model_copy(update={h: new})
+
+            found.append((read(ctx, name, said, record), [answered(said), answered(not said)]))
+    return found
+
+
 def _whatever_turns_out(
     ctx: RuleContext, facts: SnapEligibilityFacts, found: _Decision
 ) -> _Decision | None:
     """The decision about a household, if it only waits because another source has different
-    information about who lives in the home, how old they are or how they are related, and it is
-    the same however that turns out. Otherwise, or with more than one such fact, None."""
+    information, and it is the same however that turns out. The information can be about who
+    lives in the home, how old they are or how they are related (one such fact), or about
+    incomes, bills, resources and energy assistance (a few at once). Otherwise None."""
     steps = (c for c in found.reported.walk() if c.label == OTHER_INFORMATION)
-    doubts = next((step.inputs for step in steps), ())
-    if len(doubts) != 1:
+    doubts = list(next((step.inputs for step in steps), ()))
+    amounts = _amounts_in_doubt(ctx, facts)
+    combinations = prod(len(ways) for _, ways in amounts)
+    most = MOST_WAYS_BESIDE_PEOPLE if doubts else MOST_WAYS
+    if len(doubts) > 1 or combinations > most or not (doubts or amounts):
         return None
+    if not doubts and found.result.outcome in (Outcome.PASS, Outcome.FAIL):
+        return None  # nothing waits for them
+    people = _ways_to_turn_out(ctx, facts, doubts[0].name) if doubts else iter([facts])
+    changes = list(product(*(ways for _, ways in amounts)))
     decision: _Decision | None = None
-    for way in _ways_to_turn_out(ctx, facts, doubts[0].name):
+    for base, change in product(people, changes):
+        way = base
+        for apply in change:
+            way = apply(way)
         other = _decide(ctx, way)
         if other.result.outcome not in (Outcome.PASS, Outcome.FAIL):
             return None
@@ -1682,6 +1765,7 @@ def _whatever_turns_out(
             return None
     assert decision is not None  # noqa: S101 (there is always the way it was reported)
     label = "Different information, which makes no difference"
+    doubts += [used for used, _ in amounts]
     decision.beside.append(ctx.alongside(label, ctx.establish(OTHER_INFORMATION, *doubts)))
     return decision
 
@@ -1930,7 +2014,9 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
 
     If another source has different information about one fact of the home, such as someone's age
     or whether they share the meals, the household is decided with every way that could turn out.
-    It only waits if they differ.
+    The same goes for a few incomes, bills and resources at once, and for the answers about energy
+    costs: each amount is tried as reported, as nothing and as more than any limit, and an income
+    as every kind of income. It only waits if they differ.
 
     A household can include a foster child or a boarder if it asks to. Nobody is denied, or gets
     less, without having been asked: if nobody has, the household is decided with and without them,
