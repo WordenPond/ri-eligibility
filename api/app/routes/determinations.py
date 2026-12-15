@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import Permission, Principal
 from app.db.session import get_db
-from app.models.determinations import Determination
+from app.models.determinations import Determination, FtiNotVisibleError
 from app.notices import Language
 from app.routes.security import authorize
 from app.rules import Outcome
@@ -44,11 +44,25 @@ def _find(session: Session, determination_id: uuid.UUID) -> Determination:
         raise HTTPException(status_code=404, detail="determination not found") from None
 
 
+def _fti_refused() -> HTTPException:
+    """403: the determination used federal tax information, and this request may not read it:
+    the role lacks ``fti:read``, or the purpose isn't one FTI may be used for (#88)."""
+    return HTTPException(
+        status.HTTP_403_FORBIDDEN,
+        detail="this determination used federal tax information, which this request may not read",
+    )
+
+
 def disclose(session: Session, row: Determination) -> DeterminationOut:
     """The determination as a response, recorded as shown to the user. The trace has facts about
-    everyone on the application, and the audit event names all of them."""
+    everyone on the application, and the audit event names all of them. Built before the event
+    is recorded: what can't be shown is not recorded as shown."""
+    try:
+        shown = DeterminationOut.of(row)
+    except FtiNotVisibleError:
+        raise _fti_refused() from None
     default_audit_log().record_disclosure(session, [row], fields=DISCLOSED_FIELDS)
-    return DeterminationOut.of(row)
+    return shown
 
 
 @router.get("/{determination_id}")
@@ -159,7 +173,10 @@ async def replay(
 ) -> ReplayOut:
     def run() -> ReplayOut:
         row = _find(session, determination_id)
-        result = DeterminationService(session).replay(determination_id)
+        try:
+            result = DeterminationService(session).replay(determination_id)
+        except FtiNotVisibleError:  # replay reads the FTI part only with FTI access
+            raise _fti_refused() from None
         # The outcomes are about a person: record that they left the server.
         default_audit_log().record_disclosure(session, [row], fields=["outcome"])
         return ReplayOut(**vars(result))

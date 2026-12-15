@@ -55,6 +55,11 @@ class NoticeService:
     def notice(self, row: Determination, language: Language) -> Notice:
         """The notice of a determination, the same each time it is asked for, and whom to call
         now. Raises ``NoNoticeError`` when there is none to give."""
+        if row.fti:  # a printed notice must not repeat federal tax information (IRS Pub 1075)
+            raise NoNoticeError(
+                "uses_federal_tax_information",
+                "This decision used federal tax information, which a notice may not repeat",
+            )
         if row.rule_id != snap_eligibility.id or row.application_id is None:
             raise NoNoticeError(
                 "not_a_snap_decision", "Only the decision on a SNAP application has a notice"

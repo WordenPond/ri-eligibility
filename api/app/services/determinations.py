@@ -137,10 +137,12 @@ class DeterminationService:
             self.session, as_of=params_as_of, allow_drafts=get_settings().demo_mode
         )
         trace = Evaluator(params, dates, self.registry).evaluate(rule_def, subject)
-        if _uses_fti(trace):
-            # Determinations live in a public table; FTI may not be copied into it. See #88.
+        fti = _uses_fti(trace)
+        context = current_context()
+        if fti and not context.fti_access:
+            # Its snapshot and trace hold FTI, which only a context with access may write (#88).
             raise DeterminationError(
-                "a determination using federal tax information cannot be stored yet"
+                "recording a determination that uses federal tax information needs FTI access"
             )
         ref = trace.rule
         if ref is None:  # pragma: no cover (the evaluator always attaches the rule)
@@ -162,14 +164,14 @@ class DeterminationService:
             release_ref=get_settings().release_ref,
             ruleset_fingerprint=self.registry.fingerprint(),
             input_type=f"{model.__module__}.{model.__qualname__}",
-            input_snapshot=snapshot,
-            input_hash=_sha256(snapshot),
+            fti=fti,
             outcome=trace.outcome,
             reason_codes=trace.reason_codes(),
-            trace=stored_trace,
-            trace_hash=_sha256(stored_trace),
-            created_by=current_context().actor_id,
+            created_by=context.actor_id,
         )
+        # With FTI, these go to the fti schema, never the public table (IRS Pub 1075, #88).
+        row.input_snapshot, row.input_hash = snapshot, _sha256(snapshot)
+        row.trace, row.trace_hash = stored_trace, _sha256(stored_trace)
         self.session.add(row)
         self.session.flush()
         audit_rows(self.session, AuditAction.CREATE, [row])

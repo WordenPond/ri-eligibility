@@ -300,9 +300,7 @@ def test_determinations_are_immutable(
 
 def test_what_cannot_be_recorded(setup: tuple[DeterminationService, uuid.UUID]) -> None:
     service, person = setup
-    with pytest.raises(DeterminationError, match="federal tax information cannot be stored"):
-        _determine(service, person, income_source=EvidenceSource.FDSH_IRS)
-    service.session.rollback()
+    # One that uses federal tax information needs FTI access: tests/test_fti_determinations.py.
     rule_def = service.registry.select("toy.eligibility", JAN)
 
     class Other(BaseModel):

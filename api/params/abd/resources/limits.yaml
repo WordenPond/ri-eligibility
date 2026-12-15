@@ -1,0 +1,36 @@
+description: >-
+  Resource limits of Medicaid for elders and adults with disabilities (EAD) and of the community
+  medically needy, for one person applying or a couple who both apply. Countable resources at or
+  below the limit pass. The regulation says $4,000 / $6,000; the Senate Fiscal Office has said
+  $2,000 / $3,000 applies to EAD (#53). The regulation's figure is used because it favors the
+  applicant. The FY2027 budget raises both limits from 1 January 2027; the State has not yet
+  amended the regulation or its State plan.
+unit: usd
+values:
+  - effective: 2026-03-19
+    value:
+      ead_individual: 4000
+      ead_couple: 6000
+      medically_needy_individual: 4000
+      medically_needy_couple: 6000
+    citation:
+      source: >-
+        210-RICR-40-00-3 sections 3.2.8(A) and 3.7.5(A) (amended 2026-03-19; earlier versions not
+        checked); 42 CFR 435.601(b), (d); see #53
+      url: https://rules.sos.ri.gov/regulations/part/210-40-00-3
+    provenance: llm-draft
+    change_ref: "#38"
+  - effective: 2027-01-01
+    value:
+      ead_individual: 8000
+      ead_couple: 12000
+      medically_needy_individual: 8000
+      medically_needy_couple: 12000
+    citation:
+      source: >-
+        FY2027 Appropriations Act, Article 8 (Relating to Medical Assistance), as described in the
+        Senate Fiscal Office's analysis of the articles as enacted; State plan amendment and rule
+        change pending (docs/research/01-ri-medicaid-medicare.md section 7.7)
+      url: https://www.rilegislature.gov/sfiscal/Budget%20Analyses/FY2027%20Articles%20Budget%20as%20Enacted%20SFO.pdf
+    provenance: llm-draft
+    change_ref: "#38"

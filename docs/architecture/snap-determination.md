@@ -363,7 +363,8 @@ When someone is staying in such a place, the determination asks about it without
   confirm what is owed on it and whether the owner can get at it**.
 - **People are called by their person id,** in the input and the trace alike. No name, Social
   Security number or client `ref` is copied, only whether a number is on record.
-- **Federal tax information is never read** (#88).
+- **Federal tax information is never read.** A decision that used it could be read only with FTI
+  access and would get no notice ([determinations.md](determinations.md#federal-tax-information), #88).
 - **One decision at a time.** A second request for the same application is refused instead of
   waiting, because recorded time is when a transaction began.
 
