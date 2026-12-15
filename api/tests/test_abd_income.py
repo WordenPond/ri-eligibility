@@ -74,3 +74,60 @@ def test_refused_inputs() -> None:
     with pytest.raises(ValidationError, match="people"):
         SsiIncomeFacts.model_validate({"people": ["ann", "bob", "cy"]})
     assert _count() == 0
+
+
+def _with(person: dict[str, Any], *items: tuple[IncomeKind, int]) -> Any:
+    income = [{"person": "ann", "kind": k, "monthly_amount": a} for k, a in items]
+    facts = SsiIncomeFacts.model_validate(
+        {"people": ["ann"], "income": income, "person_facts": [{"person": "ann", **person}]}
+    )
+    return Evaluator(PARAMS, DATES).evaluate(countable_income, facts)
+
+
+@given(
+    earned=amounts,
+    unearned=amounts,
+    expense=st.integers(min_value=0, max_value=3000),
+    which=st.sampled_from(
+        ["impairment_related_work_expenses", "blind_work_expenses", "pass_earned", "pass_unearned"]
+    ),
+)
+def test_an_exclusion_never_counts_more(
+    earned: int, unearned: int, expense: int, which: str
+) -> None:
+    person = {"age": 50, "blind": True, "disabled": True}
+    items = ((EARNED, earned), (UNEARNED, unearned))
+    before = _with(person, *items).find("countable_income")
+    after = _with({**person, which: expense}, *items).find("countable_income")
+    assert before is not None and after is not None
+    assert 0 <= Decimal(after.value) <= Decimal(before.value)
+
+
+def test_who_an_exclusion_is_for() -> None:
+    def earned(**person: Any) -> Any:
+        found = _with(person, (EARNED, 1000)).find("countable_earned")
+        return None if found is None else Decimal(found.value)
+
+    # Not blind or disabled: no work expenses or plan.
+    assert earned(age=50, impairment_related_work_expenses=100, pass_earned=100) == Decimal(
+        "457.50"
+    )
+    # 65 or older, without SSI the month before.
+    assert earned(age=70, disabled=True, impairment_related_work_expenses=100) == Decimal("457.50")
+    # The student exclusion needs the age of someone neither blind nor disabled.
+    trace = _with({"regularly_attending_school": True}, (EARNED, 1000))
+    assert trace.outcome is Outcome.UNKNOWN
+    needed = trace.find("facts_needed")
+    assert needed is not None and needed.value == ["ann's age"]
+    # Child support of someone who isn't a child counts in full.
+    adult = _with({"age": 30}, (IncomeKind.CHILD_SUPPORT_RECEIVED, 300)).find("countable_income")
+    assert adult is not None and Decimal(adult.value) == 280
+
+
+def test_refused_person_facts() -> None:
+    with pytest.raises(ValidationError, match="one set of person facts per person"):
+        SsiIncomeFacts.model_validate(
+            {"people": ["ann"], "person_facts": [{"person": "ann"}, {"person": "ann"}]}
+        )
+    with pytest.raises(ValidationError, match="not applying: cy"):
+        SsiIncomeFacts.model_validate({"people": ["ann"], "person_facts": [{"person": "cy"}]})

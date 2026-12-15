@@ -1,0 +1,14 @@
+description: >-
+  The student earned income exclusion of the SSI method: earned income left out each month, up to
+  a total for the calendar year. Adjusted each January with the cost-of-living increase.
+unit: usd
+values:
+  - effective: 2026-01-01
+    value: {monthly: 2410, yearly: 9730}
+    citation:
+      source: >-
+        SSA, Cost-of-Living Increase and Other Determinations for 2026, 90 FR (Nov. 3, 2025), FR
+        Doc. 2025-19763; 20 CFR 416.1112(c)(3); 210-RICR-40-00-3 sections 3.2.8(A)(6), 3.4.3(A)(6)
+      url: https://www.govinfo.gov/content/pkg/FR-2025-11-03/pdf/2025-19763.pdf
+    provenance: llm-draft
+    change_ref: "#199"

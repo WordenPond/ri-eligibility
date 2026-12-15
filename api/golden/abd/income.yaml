@@ -188,3 +188,105 @@ cases:
     expect: {outcome: unknown, values: {facts_needed: ["the value of ann's in-kind support and maintenance (#199)"]}}
     source: {kind: regulation, reference: "20 CFR 416.1130-416.1148; 210-RICR-40-00-3 section 3.4.7", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
     provenance: llm-draft
+
+  - name: A disabled student under 22 keeps up to $2,410 of earnings a month
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: wages, monthly_amount: 3000}]
+      person_facts: [{person: ann, age: 19, disabled: true, regularly_attending_school: true}]
+    expect: {outcome: pass, values: {countable_earned: 252.50}}
+    source: &seie {kind: regulation, reference: "20 CFR 416.1112(c)(3); SSA COLA notice for 2026 (90 FR, Nov. 3, 2025: $2,410 a month, $9,730 a year)", url: "https://www.govinfo.gov/content/pkg/FR-2025-11-03/pdf/2025-19763.pdf"}
+    provenance: llm-draft
+
+  - name: The student exclusion stops at the yearly total
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: wages, monthly_amount: 3000}]
+      person_facts: [{person: ann, age: 19, disabled: true, regularly_attending_school: true, student_exclusion_used_this_year: 9000}]
+    expect: {outcome: pass, values: {countable_earned: 1092.50}}
+    source: *seie
+    provenance: llm-draft
+
+  - name: A disabled adult regularly attending school has the student exclusion too
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: wages, monthly_amount: 1000}]
+      person_facts: [{person: ann, age: 40, disabled: true, regularly_attending_school: true}]
+    expect: {outcome: pass, values: {countable_earned: 0}}
+    source: {kind: regulation, reference: "210-RICR-40-00-3 sections 3.2.8(A)(6), 3.4.3(A)(6) ('or a person who is blind or disabled and regularly attending school', read for any age because it favors the applicant; 20 CFR 416.1112(c)(3) says under 22)", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    provenance: llm-draft
+
+  - name: A student of 66 who is neither blind nor disabled doesn't
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: wages, monthly_amount: 1000}]
+      person_facts: [{person: ann, age: 66, regularly_attending_school: true}]
+    expect: {outcome: pass, values: {countable_earned: 457.50}}
+    source: *seie
+    provenance: llm-draft
+
+  - name: Impairment-related work expenses come off before the half
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: wages, monthly_amount: 1000}]
+      person_facts: [{person: ann, age: 50, disabled: true, impairment_related_work_expenses: 100}]
+    expect: {outcome: pass, values: {countable_earned: 407.50}}
+    source: {kind: regulation, reference: "20 CFR 416.1112(c)(6); 210-RICR-40-00-3 section 3.4.3(A)(5)", url: "https://www.ecfr.gov/current/title-20/section-416.1112"}
+    provenance: llm-draft
+
+  - name: A blind person's work expenses come off after the half, not as impairment-related expenses
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: wages, monthly_amount: 1000}]
+      person_facts: [{person: ann, age: 50, blind: true, disabled: true, impairment_related_work_expenses: 100, blind_work_expenses: 100}]
+    expect: {outcome: pass, values: {countable_earned: 357.50}}
+    source: {kind: regulation, reference: "20 CFR 416.1112(c)(6), (8); 210-RICR-40-00-3 section 3.4.3(A)(5), (7)", url: "https://www.ecfr.gov/current/title-20/section-416.1112"}
+    provenance: llm-draft
+
+  - name: Income set aside under a plan to achieve self-support is excluded last
+    dates: *dates
+    input:
+      people: [ann]
+      income:
+        - {person: ann, kind: wages, monthly_amount: 1000}
+        - {person: ann, kind: social_security, monthly_amount: 500}
+      person_facts: [{person: ann, age: 50, disabled: true, pass_earned: 200, pass_unearned: 100}]
+    expect: {outcome: pass, values: {countable_earned: 267.50, countable_unearned: 380, countable_income: 647.50}}
+    source: {kind: regulation, reference: "20 CFR 416.1112(c)(9), 416.1124(c)(13); 210-RICR-40-00-3 section 3.4.2(A)(3)", url: "https://www.ecfr.gov/current/title-20/section-416.1112"}
+    provenance: llm-draft
+
+  - name: After 65, a plan to achieve self-support still counts for someone disabled who had SSI the month before 65
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: wages, monthly_amount: 1000}]
+      person_facts: [{person: ann, age: 70, disabled: true, received_ssi_month_before_65: true, pass_earned: 100}]
+    expect: {outcome: pass, values: {countable_earned: 357.50}}
+    source: {kind: regulation, reference: "20 CFR 416.1112(c)(9) (blind or disabled; the State's 3.4.2(A)(3) names blindness only, and the federal text favors the applicant)", url: "https://www.ecfr.gov/current/title-20/section-416.1112"}
+    provenance: llm-draft
+
+  - name: A child keeps a third of child support from an absent parent
+    dates: *dates
+    input:
+      people: [kim]
+      income: [{person: kim, kind: child_support_received, monthly_amount: 300}]
+      person_facts: [{person: kim, age: 12, disabled: true, child: true}]
+    expect: {outcome: pass, values: {countable_unearned: 180}}
+    source: {kind: regulation, reference: "20 CFR 416.1124(c)(11); 210-RICR-40-00-3 section 3.4.4(A)(3)", url: "https://www.ecfr.gov/current/title-20/section-416.1124"}
+    provenance: llm-draft
+
+  - name: Work expenses claimed without an age wait for it
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: wages, monthly_amount: 1000}]
+      person_facts: [{person: ann, disabled: true, impairment_related_work_expenses: 100}]
+    expect: {outcome: unknown, values: {facts_needed: ["ann's age"]}}
+    source: {kind: regulation, reference: "20 CFR 416.1112(c)(6)", url: "https://www.ecfr.gov/current/title-20/section-416.1112"}
+    provenance: llm-draft
