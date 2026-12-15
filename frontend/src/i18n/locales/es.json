@@ -1262,7 +1262,6 @@
       "not_disqualified_for_an_intentional_program_violation": "Sin descalificación por una violación intencional del programa",
       "not_disqualified_for_not_meeting_a_work_requirement": "Sin descalificación por no cumplir un requisito de trabajo",
       "not_fleeing_prosecution_custody_or_confinement_or_violating_probation_or_parole": "Sin huir de un proceso penal, la custodia o la cárcel, ni incumplir la libertad condicional o bajo palabra",
-      "one_or_two_people_no_net_income_test": "Una o dos personas, así que no se aplica el límite de ingreso neto",
       "physically_or_mentally_unfit": "No puede trabajar por motivos de salud física o mental",
       "placed_by_an_employment_and_training_program": "Estudia por asignación de un programa de empleo y capacitación",
       "pregnant": "Embarazo",
@@ -1464,7 +1463,8 @@
       "work_quarters": "Trimestres de trabajo",
       "workfare": "Participa en workfare",
       "postponed_proof_due_by": "Lo demás se tiene que comprobar a más tardar el",
-      "owes_postponed_proof": "Todavía debe comprobantes de una solicitud anterior"
+      "owes_postponed_proof": "Todavía debe comprobantes de una solicitud anterior",
+      "homeless_shelter_deduction": "Deducción para un hogar sin vivienda que paga por un lugar donde quedarse"
     },
     "choices": {
       "none": "No",

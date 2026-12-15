@@ -240,6 +240,9 @@ def snap_net_income(ctx: RuleContext, facts: SnapFinancialFacts) -> Criterion:
         estimate = dollars(amounts.number("homeless_shelter_estimate"))
         if estimate > shelter_deduction:
             homeless_deduction, shelter_deduction = estimate, ZERO
+        # As shelter costs the estimate still counts where it brings more: expedited service
+        # compares them with income and cash (RICR 1.3.9(A)(1), 1.5.7(A)(6)(e)(1)(AA)).
+        shelter = max(shelter, amounts.number("homeless_shelter_estimate"))
     net = max(adjusted - shelter_deduction - homeless_deduction, ZERO)
 
     sources = (members_used, expenses_used, *items)

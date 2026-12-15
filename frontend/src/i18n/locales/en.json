@@ -1262,7 +1262,6 @@
       "not_disqualified_for_an_intentional_program_violation": "No disqualification for an intentional program violation",
       "not_disqualified_for_not_meeting_a_work_requirement": "No disqualification for not meeting a work requirement",
       "not_fleeing_prosecution_custody_or_confinement_or_violating_probation_or_parole": "No flight from prosecution, custody or confinement, and no violation of probation or parole",
-      "one_or_two_people_no_net_income_test": "One or two people, so the net income limit does not apply",
       "physically_or_mentally_unfit": "Physically or mentally unfit for work",
       "placed_by_an_employment_and_training_program": "Placed in school by an employment and training program",
       "pregnant": "Pregnant",
@@ -1464,7 +1463,8 @@
       "work_quarters": "Quarters of work",
       "workfare": "Takes part in workfare",
       "postponed_proof_due_by": "The rest has to be proved by",
-      "owes_postponed_proof": "Still owes proof from an earlier application"
+      "owes_postponed_proof": "Still owes proof from an earlier application",
+      "homeless_shelter_deduction": "Deduction for a household without a home that pays for shelter"
     },
     "choices": {
       "none": "No",
