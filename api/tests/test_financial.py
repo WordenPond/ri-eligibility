@@ -169,6 +169,8 @@ def test_pay_raise_is_a_change_that_keeps_history(fin: FinancialEvidence) -> Non
         ({"hours_per_week": D("20")}, "required exactly for hourly"),
         ({"frequency": Frequency.HOURLY, "hours_per_week": D("169")}, "between 0 and 168"),
         ({"business_expenses": D("10")}, "only to self-employment"),
+        ({"income_type": IncomeType.FOSTER_CARE}, "says whom it is for"),
+        ({"for_person_id": uuid.uuid4()}, "says whom it is for"),
         (
             {"income_type": IncomeType.SELF_EMPLOYMENT, "business_expenses": D("-1")},
             "business expenses cannot be negative",
@@ -193,6 +195,25 @@ def test_income_input_errors(fin: FinancialEvidence, kwargs: dict[str, Any], mes
             START,
             **args,
         )
+
+
+def test_a_foster_care_payment_is_for_someone_else(fin: FinancialEvidence) -> None:
+    a, b = _people(fin.session, 2)
+    foster = (IncomeType.FOSTER_CARE, D("900"), Frequency.MONTHLY, SELF, START)
+    with pytest.raises(FinancialError, match="someone other than who gets it"):
+        fin.record_income(a, *foster, for_person_id=a)
+    row = fin.record_income(a, *foster, for_person_id=b)
+    assert (row.person_id, row.for_person_id) == (a, b)
+
+
+def test_the_database_keeps_whom_a_payment_is_for_with_foster_care(
+    fin: FinancialEvidence,
+) -> None:
+    a, b = _people(fin.session, 2)
+    row = fin.record_income(a, IncomeType.WAGES, D("100"), Frequency.WEEKLY, SELF, START)
+    fin.session.commit()
+    with pytest.raises(IntegrityError, match="for_person_iff_foster_care"):
+        fin.income.correct(row.fact_id, SELF, for_person_id=b)
 
 
 def test_income_must_link_to_the_right_employment(fin: FinancialEvidence) -> None:

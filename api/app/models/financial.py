@@ -67,6 +67,8 @@ class IncomeType(StrEnum):
     TANF = "tanf"
     IN_KIND = "in_kind"
     LUMP_SUM = "lump_sum"
+    # Foster care or guardianship payments for someone the household cares for (``for_person_id``).
+    FOSTER_CARE = "foster_care"
     OTHER = "other"
 
 
@@ -205,6 +207,10 @@ class IncomeColumns(AttributesMixin):
     # The employment lineage this income comes from (earned income only).
     employment_lineage_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     payer_name: Mapped[str | None] = mapped_column(String(200))
+    # Whom a foster care or guardianship payment is for: who gets it is ``person_id``.
+    for_person_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("person.id")
+    )
 
     @classmethod
     def income_table_args(cls, table: str) -> tuple[SchemaItem, ...]:
@@ -225,6 +231,10 @@ class IncomeColumns(AttributesMixin):
                 "employment_lineage_id IS NULL OR income_type IN "
                 "('wages', 'tips', 'self_employment')",
                 name="employment_only_earned",
+            ),
+            CheckConstraint(
+                "(income_type = 'foster_care') = (for_person_id IS NOT NULL)",
+                name="for_person_iff_foster_care",
             ),
         )
 

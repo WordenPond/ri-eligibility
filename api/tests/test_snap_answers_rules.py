@@ -1358,6 +1358,27 @@ def test_what_goes_with_a_kind_of_income(filed: Worker) -> None:
     assert say(type="wages")["business_expenses"] is None
 
 
+def test_whom_a_foster_care_payment_is_for(filed: Worker) -> None:
+    """7 CFR 273.9(b)(2)(ii), (c)(15); RICR 1.5.3(A)(24). Who gets it stays who it is about."""
+    ben, wages = str(filed.ids["ben"]), filed.record("income")
+    error = filed.refused("income", wages["record_id"], {"type": "foster_care"})
+    assert error == ("answer_needed", _place("for_person_id"))
+    error = filed.refused("income", wages["record_id"], {"for_person_id": ben})
+    assert error == ("answers_conflict", _place("for_person_id"))
+    own = {"type": "foster_care", "for_person_id": str(filed.ids["ana"])}
+    assert filed.refused("income", wages["record_id"], own) == (
+        "answers_conflict",
+        _place("for_person_id"),
+    )
+    foster = {"type": "foster_care", "for_person_id": ben}
+    (paid,) = filed.say("income", wages["record_id"], foster, version=wages["version"])
+    assert (paid["answers"]["type"], paid["answers"]["for_person_id"]) == ("foster_care", ben)
+    (again,) = filed.say("income", wages["record_id"], {"amount": "950"}, version=paid["version"])
+    assert again["answers"]["for_person_id"] == ben
+    (back,) = filed.say("income", wages["record_id"], {"type": "wages"}, version=again["version"])
+    assert back["answers"]["for_person_id"] is None
+
+
 def test_the_pay_of_a_job_stays_pay(filed: Worker) -> None:
     ana = filed.ids["ana"]
     job = filed.money.record_employment(ana, "Synthetic Employer", REPORTED, FILED)

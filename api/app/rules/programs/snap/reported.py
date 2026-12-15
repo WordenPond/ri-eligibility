@@ -12,8 +12,9 @@ asks for it. It is never replaced with an assumption.
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
+from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.db.temporal import EvidenceSource
 from app.models.financial import ExpenseType, Frequency, IncomeType, ResourceType
@@ -93,6 +94,9 @@ INCOME_KINDS: dict[IncomeType, IncomeKind] = {
     IncomeType.TANF: IncomeKind.TANF,
     IncomeType.IN_KIND: IncomeKind.IN_KIND,
     IncomeType.LUMP_SUM: IncomeKind.LUMP_SUM,
+    # Unearned for someone who is a member (273.9(b)(2)(ii)); otherwise ``snap.monthly_income``
+    # leaves it out.
+    IncomeType.FOSTER_CARE: IncomeKind.OTHER_UNTAXED,
     IncomeType.OTHER: IncomeKind.OTHER_UNTAXED,
 }
 # Income from a business, counted after the costs of earning it (RICR 1.5.4(C), 1.6.8(D)(2)).
@@ -110,6 +114,13 @@ class ReportedIncome(Recorded):
     hours_per_week: Decimal | None = Field(default=None, ge=0)
     hours_record: Recorded | None = None  # where the hours are, if not with the pay
     business_expenses: Money | None = Field(default=None, ge=0)
+    for_person: Ref | None = None  # whom a foster care or guardianship payment is for
+
+    @model_validator(mode="after")
+    def _paid_for(self) -> Self:
+        if (self.type is IncomeType.FOSTER_CARE) != (self.for_person is not None):
+            raise ValueError("a foster care payment, and only that, says whom it is for")
+        return self
 
 
 class SnapIncomeFacts(BaseModel):
@@ -123,6 +134,8 @@ class SnapIncomeFacts(BaseModel):
     # Elementary or high school, or GED classes, however many hours (273.9(c)(7)).
     in_elementary_or_high_school: bool | None = None
     school_record: Recorded | None = None  # behind that answer
+    # A foster care or guardianship payment: whether whom it is for is a member of the household.
+    for_member: bool = False
 
 
 @rule(
@@ -130,8 +143,9 @@ class SnapIncomeFacts(BaseModel):
     version=1,
     program=Program.SNAP,
     citation=Citation(
-        source="7 CFR 273.2(f)(4)(iv), 273.9(b), (c)(7), 273.10(c)(2); 218-RICR-20-00-1 sections "
-        "1.5.3(A)(14), 1.5.4, 1.6.8(C), 1.15(C)(1)",
+        source="7 CFR 273.1(b)(4), 273.2(f)(4)(iv), 273.9(b), (c)(7), (15), 273.10(c)(2); "
+        "218-RICR-20-00-1 sections 1.2.6(A)(1)(b), 1.5.2(A)(2)(a)(14), 1.5.3(A)(14), (24), "
+        "1.5.4, 1.6.8(C), 1.15(C)(1)",
         url=RICR_URL,
     ),
     effective=IN_FORCE,
@@ -148,9 +162,11 @@ def snap_monthly_income(ctx: RuleContext, facts: SnapIncomeFacts) -> Criterion:
     Income of an excluded kind counts as nothing, however often it comes: a lump sum, for
     example, is a resource. So do the earnings of a child under 18 who goes to elementary or
     high school, or to GED classes, however many hours, and is under parental control; if
-    another source contradicts whether the child is,
-    that is settled first. Income that comes less often than monthly, or only once, needs a
-    monthly amount from the household. Counted income has to be verified.
+    another source contradicts whether the child is, that is settled first. A foster care or
+    guardianship payment counts only if the person it is for is a member of the household,
+    which a foster child or adult is only if the household asks for it. Income that comes less
+    often than monthly, or only once, needs a monthly amount from the household. Counted income
+    has to be verified.
     """
     item = facts.item
     how = ctx.parameter("snap.income_treatment").text(INCOME_KINDS[item.type].value)
@@ -166,6 +182,12 @@ def snap_monthly_income(ctx: RuleContext, facts: SnapIncomeFacts) -> Criterion:
 
     if how == "excluded":
         return excluded("A kind of income SNAP excludes", reported(counted=False))
+    if item.for_person is not None:
+        ctx.input("for_person", item.for_person, item.source)
+        member = ctx.input("for_member", facts.for_member, SOURCE)
+        if not facts.for_member:
+            label = "A foster care or guardianship payment for someone outside the household"
+            return excluded(label, reported(counted=False), member)
 
     in_doubt: list[InputUse] = []
     if how == "earned" and facts.under_parental_control:

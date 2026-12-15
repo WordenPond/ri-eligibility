@@ -826,6 +826,22 @@ class SnapAnswerService:
                 raise AnswerError("answers_conflict", _answer("business_expenses"), message)
             if now["business_expenses"] is not None:
                 sent["business_expenses"] = None
+        if body.answers.for_person_id is not None:
+            self._known(body.answers.for_person_id)
+        paid_for = sent.get("for_person_id", now["for_person_id"])
+        if kind is IncomeType.FOSTER_CARE:
+            if paid_for is None:
+                message = "Say whom the foster care or guardianship payment is for"
+                raise AnswerError("answer_needed", _answer("for_person_id"), message)
+            if paid_for == str(row.person_id):
+                message = "Choose someone other than who gets the payment"
+                raise AnswerError("answers_conflict", _answer("for_person_id"), message)
+        else:
+            if sent.get("for_person_id") is not None:
+                message = "Only a foster care or guardianship payment is for someone"
+                raise AnswerError("answers_conflict", _answer("for_person_id"), message)
+            if now["for_person_id"] is not None:
+                sent["for_person_id"] = None
         hourly = sent.get("frequency", now["frequency"]) == Frequency.HOURLY
         if hourly and sent.get("hours_per_week", now["hours_per_week"]) is None:
             message = "Say how many hours a week they are paid for"

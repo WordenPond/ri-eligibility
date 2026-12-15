@@ -151,10 +151,12 @@ class FinancialEvidence:
         business_expenses: Decimal | None = None,
         employment: Employment | None = None,
         payer_name: str | None = None,
+        for_person_id: uuid.UUID | None = None,
         attributes: tuple[str, Mapping[str, Any]] | None = None,
     ) -> Income | FtiIncome:
         """Record income; IRS-sourced income is FTI and is stored in ``fti.fti_income``, which
-        needs a context with FTI access (row-level security enforces it too)."""
+        needs a context with FTI access (row-level security enforces it too). ``for_person_id``:
+        whom a foster care or guardianship payment is for, which it always says."""
         fti = provenance.source in FTI_SOURCES
         if fti and not _fti_access():
             raise FinancialError("recording IRS income needs federal tax information access")
@@ -166,6 +168,10 @@ class FinancialEvidence:
             raise FinancialError("hours per week must be between 0 and 168")
         if business_expenses is not None and income_type not in COSTS_OF_DOING_BUSINESS:
             raise FinancialError("business expenses apply only to self-employment or rental income")
+        if (income_type is IncomeType.FOSTER_CARE) != (for_person_id is not None):
+            raise FinancialError("a foster care payment, and only that, says whom it is for")
+        if for_person_id == person_id:
+            raise FinancialError("a foster care payment is for someone other than who gets it")
         if employment is not None:
             if income_type not in EARNED_INCOME_TYPES:
                 raise FinancialError("only earned income can be linked to employment")
@@ -190,6 +196,7 @@ class FinancialEvidence:
             business_expenses=business_expenses,
             employment_lineage_id=employment.lineage_id if employment else None,
             payer_name=payer_name,
+            for_person_id=for_person_id,
             **self._attributes(attributes),
         )
         log.info("income_recorded", fact_id=str(row.fact_id))

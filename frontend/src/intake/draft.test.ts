@@ -44,14 +44,16 @@ describe('people', () => {
           amount: '1',
           frequency: 'weekly',
           hours_per_week: '',
+          for_person: '',
         },
         {
           id: 'r3',
           person: 'p2',
-          type: 'ssi',
+          type: 'foster_care',
           amount: '2',
           frequency: 'monthly',
           hours_per_week: '',
+          for_person: 'p1',
         },
       ],
       expenses: [{ id: 'r4', type: 'rent', amount: '3', frequency: 'monthly', paid_by: 'p1' }],
@@ -62,7 +64,7 @@ describe('people', () => {
     expect(left.applicant).toBe('');
     expect(Object.keys(left.about)).toEqual(['p2']);
     expect(left.relationships).toEqual([]);
-    expect(left.income.map((r) => r.id)).toEqual(['r3']);
+    expect(left.income.map((r) => [r.id, r.for_person])).toEqual([['r3', '']]); // asked again
     expect(left.expenses).toEqual([]);
     expect(left.resources).toEqual([]);
     expect(left.living_together.everyone).toBe('');

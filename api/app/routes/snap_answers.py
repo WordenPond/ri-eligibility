@@ -80,7 +80,10 @@ DISCLOSED_FIELDS = {
     "relationship": ("from_person_id", "to_person_id", "rel_type"),
     "parental_control": ("controlling_person_id", "child_person_id"),
     "employment": ("hours_per_week",),
-    "income": ("income_type", "amount", "frequency", "hours_per_week", "business_expenses"),
+    "income": (
+        *("income_type", "amount", "frequency", "hours_per_week", "business_expenses"),
+        "for_person_id",
+    ),
     "expense": ("expense_type", "amount", "frequency", "for_person_id"),
     "resource_valuation": ("resource_type", "fair_market_value", "encumbrance"),
     "resource_ownership": ("person_id", "ownership_share", "can_access"),

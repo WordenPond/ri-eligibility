@@ -1282,6 +1282,23 @@ def test_expedited_benefits_are_for_the_short_period_until_the_proof_is_in(
     assert set(family.eligible()) == set(family.ids)
 
 
+def test_the_rules_are_told_whom_a_foster_care_payment_is_for(family: Family) -> None:
+    family.file(income=[], resources=[])
+    ana, ben = family.ids["ana"], family.ids["ben"]
+    family.money.record_income(
+        ana,
+        IncomeType.FOSTER_CARE,
+        Decimal(900),
+        Frequency.MONTHLY,
+        PROVED,
+        FILED,
+        for_person_id=ben,
+    )
+    family.session.commit()
+    (paid,) = family.read().income
+    assert (paid.person, paid.for_person, paid.type) == ("ana", "ben", IncomeType.FOSTER_CARE)
+
+
 def test_only_the_identity_of_the_applicant_counts(family: Family) -> None:
     pay = {"person": "ana", "type": "wages", "amount": "100.00", "frequency": "monthly"}
     family.file(income=[pay], resources=[]).complete("nothing")

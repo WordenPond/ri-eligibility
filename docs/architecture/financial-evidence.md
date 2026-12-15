@@ -25,7 +25,7 @@ All are bitemporal evidence tables (see [bitemporal-evidence.md](bitemporal-evid
 | Table | One row is | Notes |
 |---|---|---|
 | `employment` | A job or self-employment | Earnings are separate `income` rows |
-| `income` | One stream of gross income at a frequency | `amount` is per period; per hour when `frequency = hourly`, with `hours_per_week` |
+| `income` | One stream of gross income at a frequency | `amount` is per period; per hour when `frequency = hourly`, with `hours_per_week`; `for_person_id` exactly for `foster_care`: whom a foster care or guardianship payment is for |
 | `expense` | An expense paid by a person | `for_person_id` for dependent care and medical; `address_id` for shelter and utilities |
 | `resource` | Anchor for an asset (not evidence) | Lets joint owners share one asset |
 | `resource_valuation` | What the asset is and is worth | One per resource at a time; account numbers encrypted |

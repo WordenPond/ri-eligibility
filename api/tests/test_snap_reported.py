@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from pydantic import ValidationError
 
 from app.golden import repository_parameters
 from app.models.financial import ExpenseType, Frequency, IncomeType, ResourceType
@@ -48,7 +49,10 @@ amounts = st.decimals(min_value=0, max_value=20_000, places=2)
 def _income(**item: Any) -> Criterion:
     about = {
         k: item.pop(k)
-        for k in ("age", "under_parental_control", "in_elementary_or_high_school", "school_record")
+        for k in (
+            *("age", "under_parental_control", "in_elementary_or_high_school", "school_record"),
+            "for_member",
+        )
         if k in item
     }
     given_item = {"person": "ana", "type": "wages", "amount": 100, "frequency": "monthly"}
@@ -114,6 +118,7 @@ def test_every_kind_of_income_and_frequency_has_a_treatment() -> None:
                 hours_per_week=10,
                 business_expenses=0,
                 verification="verified",
+                **({"for_person": "kim", "for_member": True} if kind is FOSTER else {}),
             )
             excluded = kind in (IncomeType.LUMP_SUM, IncomeType.IN_KIND, IncomeType.CAPITAL_GAINS)
             rare = frequency not in (
@@ -130,6 +135,34 @@ def test_every_kind_of_income_and_frequency_has_a_treatment() -> None:
             )
             if trace.outcome is U:
                 assert _needed(trace) == [("monthly_amount", "ana")]
+
+
+FOSTER = IncomeType.FOSTER_CARE
+
+
+@pytest.mark.parametrize("member", [True, False])
+def test_a_foster_care_payment_counts_only_for_a_member(member: bool) -> None:
+    """7 CFR 273.9(b)(2)(ii), (c)(15); RICR 1.5.2(A)(2)(a)(14), 1.5.3(A)(24). The same for a
+    guardianship payment."""
+    trace = _income(
+        type=FOSTER, amount=900, for_person="kim", for_member=member, verification="verified"
+    )
+    assert _value(trace, "monthly_income") == (900 if member else 0)
+    assert _value(trace, "for_person") == "kim"
+    assert _value(trace, "for_member") is member
+    # Left out, it needs no proof.
+    assert _to_verify(_income(type=FOSTER, for_person="kim", for_member=member)) == (
+        [("income", "ana")] if member else []
+    )
+
+
+@pytest.mark.parametrize(
+    "item",
+    [{"type": FOSTER}, {"for_person": "kim"}],
+)
+def test_only_a_foster_care_payment_says_whom_it_is_for(item: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError, match="says whom it is for"):
+        _income(**item)
 
 
 def test_an_open_income_says_which_record_it_is_about() -> None:

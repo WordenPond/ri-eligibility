@@ -92,7 +92,17 @@ describe('validation', () => {
       validateAll(
         {
           ...twoPeople(),
-          income: [{ id: 'r1', person: 'p1', type: 'wages', amount, frequency, hours_per_week }],
+          income: [
+            {
+              id: 'r1',
+              person: 'p1',
+              type: 'wages',
+              amount,
+              frequency,
+              hours_per_week,
+              for_person: '',
+            },
+          ],
         },
         AGES,
       );
@@ -103,6 +113,33 @@ describe('validation', () => {
     for (const right of ['0', '22.5', ' 168 ']) expect(check('hourly', right)).toEqual([]);
     expect(check('hourly', '20', '')[0]?.label).toBe('intake.fields.income.hourly_rate');
     expect(check('weekly', '', '')[0]?.label).toBe('intake.fields.income.amount');
+  });
+
+  it('asks whom a foster care payment is for, someone other than who gets it', () => {
+    const check = (type: 'foster_care' | 'wages', for_person: string) =>
+      summary(
+        validateAll(
+          {
+            ...twoPeople(),
+            income: [
+              {
+                id: 'r1',
+                person: 'p1',
+                type,
+                amount: '900',
+                frequency: 'monthly',
+                hours_per_week: '',
+                for_person,
+              },
+            ],
+          },
+          AGES,
+        ),
+      );
+    expect(check('foster_care', '')).toEqual([['income-r1-for_person', 'required']]);
+    expect(check('foster_care', 'p1')).toEqual([['income-r1-for_person', 'samePerson']]);
+    expect(check('foster_care', 'p2')).toEqual([]);
+    expect(check('wages', '')).toEqual([]);
   });
 });
 

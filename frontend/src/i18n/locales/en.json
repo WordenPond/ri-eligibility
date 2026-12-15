@@ -143,7 +143,8 @@
         "amount": "Amount each time, before taxes",
         "hourly_rate": "Pay for one hour, before taxes",
         "frequency": "How often is it received?",
-        "hours_per_week": "Paid hours a week"
+        "hours_per_week": "Paid hours a week",
+        "for_person": "Whom is it for?"
       },
       "expenses": {
         "type": "Type of expense",
@@ -215,7 +216,8 @@
     "income": {
       "amountHint": "For example, 1250.50. If the person is paid by the hour, enter the pay for one hour and choose “By the hour” below.",
       "rateHint": "For example, 18.50. If some hours pay a different rate, such as overtime, add them as another income with that rate and those hours.",
-      "hoursHint": "For example, 25 or 12.5. If the hours change from week to week, add up the last four weeks and divide by four. If that is not what the person expects to work from now on, enter what they expect."
+      "hoursHint": "For example, 25 or 12.5. If the hours change from week to week, add up the last four weeks and divide by four. If that is not what the person expects to work from now on, enter what they expect.",
+      "forPersonHint": "The child or adult the household cares for. The payment counts only if that person is part of the household for SNAP."
     },
     "expenses": {
       "amountHint": "For example, 1250.50."
@@ -254,7 +256,8 @@
       "expense": "{{type}}, {{amount}} ({{frequency}}), paid by {{person}}",
       "resource": "{{type}}, {{value}}, owned by {{person}}",
       "open": "Not known yet",
-      "beforeSubmit": "Submitting records these answers as what the person reported. It does not decide whether anyone is eligible."
+      "beforeSubmit": "Submitting records these answers as what the person reported. It does not decide whether anyone is eligible.",
+      "fosterCare": "Foster care or guardianship payment for {{person}}"
     },
     "errors": {
       "title": "There is a problem. Fix these answers to continue.",
@@ -340,6 +343,7 @@
       "tanf": "Cash assistance (TANF, RI Works)",
       "in_kind": "Goods or services instead of money",
       "lump_sum": "Lump sum",
+      "foster_care": "Foster care or guardianship payment",
       "other": "Other income"
     },
     "expenseTypes": {
@@ -742,7 +746,8 @@
         "amount": "Amount each time, before taxes",
         "frequency": "How often is it received?",
         "hours_per_week": "Paid hours a week",
-        "business_expenses": "Costs of the business, each time"
+        "business_expenses": "Costs of the business, each time",
+        "for_person_id": "Whom is the payment for?"
       },
       "expenses": {
         "type": "Type of expense",
@@ -805,7 +810,8 @@
       },
       "income": {
         "amount": "If it comes less often than once a month, enter what it comes to each month and choose “Every month”.",
-        "frequency": "Choose “By the hour” if the amount is the pay for one hour."
+        "frequency": "Choose “By the hour” if the amount is the pay for one hour.",
+        "for_person_id": "The child or adult in foster care or under guardianship whom the household cares for. The payment counts only if that person is part of the household."
       },
       "expenses": {
         "amount": "If it comes less often than once a month, you can enter what it comes to each month and choose “Every month”.",
@@ -1339,7 +1345,8 @@
       "proof_owed": "Proof still owed from an earlier application",
       "as_reported": "What the household reported",
       "applied_after_the_certification_period_ended": "Applied after the certification period ended",
-      "in_elementary_or_high_school_or_ged_classes": "In elementary or high school, or GED classes"
+      "in_elementary_or_high_school_or_ged_classes": "In elementary or high school, or GED classes",
+      "a_foster_care_or_guardianship_payment_for_someone_outside_the_household": "A foster care or guardianship payment for someone outside the household"
     },
     "names": {
       "answer": "Answer",
@@ -1464,7 +1471,9 @@
       "workfare": "Takes part in workfare",
       "postponed_proof_due_by": "The rest has to be proved by",
       "owes_postponed_proof": "Still owes proof from an earlier application",
-      "homeless_shelter_deduction": "Deduction for a household without a home that pays for shelter"
+      "homeless_shelter_deduction": "Deduction for a household without a home that pays for shelter",
+      "for_person": "Whom the payment is for",
+      "for_member": "That person is in the household"
     },
     "choices": {
       "none": "No",

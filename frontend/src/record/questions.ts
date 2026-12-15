@@ -263,6 +263,14 @@ export const QUESTIONS: Record<RequestName, Question[]> = {
       clears: true,
       when: (a) => a.type === 'self_employment',
     },
+    {
+      kind: 'person',
+      name: 'for_person_id',
+      needed: 'always',
+      clears: true,
+      when: (a) => a.type === 'foster_care',
+      facts: ['income'],
+    },
   ],
   expenses: [
     choice('type', EXPENSE_TYPES, 'intake.expenseTypes', ['expense', 'utility_kind']),

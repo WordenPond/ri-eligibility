@@ -297,8 +297,8 @@ class EnergyAssistanceV1(BaseModel):
     2,
     "Whether the household received more than $20 under the Low-Income Home Energy Assistance "
     "Act or a similar program, at any address, in the month of application or the 12 months "
-    "before (7 U.S.C. 2014(e)(6)(C)(iv); 7 CFR 273.9(d)(6)(iii)(D)(3): \"regardless of changes "
-    "in residence or address\"). RICR 1.5.7(C)(1)(a) asks for the current address, which brings "
+    'before (7 U.S.C. 2014(e)(6)(C)(iv); 7 CFR 273.9(d)(6)(iii)(D)(3): "regardless of changes '
+    'in residence or address"). RICR 1.5.7(C)(1)(a) asks for the current address, which brings '
     "less (C18, #152). Recorded about the applicant.",
 )
 class EnergyAssistanceV2(BaseModel):

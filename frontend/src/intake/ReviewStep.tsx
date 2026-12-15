@@ -106,7 +106,10 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
             key: r.id,
             text: t(`intake.review.${r.frequency === 'hourly' ? 'hourlyIncome' : 'income'}`, {
               person: name(r.person),
-              type: t(`intake.incomeTypes.${r.type}`),
+              type:
+                r.type === 'foster_care'
+                  ? t('intake.review.fosterCare', { person: name(r.for_person) })
+                  : t(`intake.incomeTypes.${r.type}`),
               amount: amount(r.amount),
               frequency: t(`intake.frequencies.${r.frequency}`),
               hours: r.hours_per_week.trim(),

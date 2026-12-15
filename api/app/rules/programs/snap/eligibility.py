@@ -860,6 +860,7 @@ class _Case:
         school = self.people[item.person].enrollment
         return SnapIncomeFacts(
             item=item,
+            for_member=item.for_person in self.members,
             age=self.ages[item.person],
             under_parental_control=bool(self._guardians(item.person)),
             in_elementary_or_high_school=None if school is None else school.attends("secondary"),

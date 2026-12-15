@@ -45,6 +45,8 @@ export interface Rows {
     frequency: IncomeFrequency | '';
     /** Asked only for hourly pay. What was typed stays here, unsent, if that changes. */
     hours_per_week: string;
+    /** Asked only for a foster care or guardianship payment: whom it is for. */
+    for_person: PersonRef;
   };
   expenses: {
     id: string;
@@ -85,7 +87,7 @@ export type Draft = {
 const BLANK: { [S in RowSection]: Omit<Rows[S], 'id'> } = {
   people: { given_name: '', family_name: '', birth_date: '', citizenship_status: '', disabled: '' },
   relationships: { kind: '', a: '', b: '' },
-  income: { person: '', type: '', amount: '', frequency: '', hours_per_week: '' },
+  income: { person: '', type: '', amount: '', frequency: '', hours_per_week: '', for_person: '' },
   expenses: { type: '', amount: '', frequency: '', paid_by: '' },
   resources: { type: '', value: '', owner: '' },
 };
@@ -174,7 +176,9 @@ export function removeRow(draft: Draft, section: RowSection, id: string): Draft 
     relationships: draft.relationships.filter((r) => r.a !== id && r.b !== id),
     living_together: unanswered(),
     purchase_and_prepare_together: unanswered(),
-    income: draft.income.filter((r) => r.person !== id),
+    income: draft.income
+      .filter((r) => r.person !== id)
+      .map((r) => (r.for_person === id ? { ...r, for_person: '' } : r)),
     expenses: draft.expenses.filter((r) => r.paid_by !== id),
     resources: draft.resources.filter((r) => r.owner !== id),
   };

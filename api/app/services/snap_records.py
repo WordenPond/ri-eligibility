@@ -386,7 +386,7 @@ class SnapRecords:
             yield employment(job)
         # Never ``fti_income``: nothing from the IRS is shown or corrected here.
         for i in facts.of_people(money.income, Income.person_id):
-            yield income(i)
+            yield income(i, facts.refs)
         for e in facts.of_people(money.expenses, Expense.person_id):
             yield expense(e, facts.refs)
         yield from self._resources(facts)
@@ -465,7 +465,7 @@ def employment(row: Employment) -> Record:
     return Record(K.JOB, row, row.person_id, {"hours_per_week": _text(row.hours_per_week)})
 
 
-def income(row: Income) -> Record:
+def income(row: Income, people: Container[uuid.UUID | None]) -> Record:
     costs = row.business_expenses
     answers = {
         "type": row.income_type.value,
@@ -473,6 +473,8 @@ def income(row: Income) -> Record:
         "frequency": row.frequency.value,
         "hours_per_week": _text(row.hours_per_week),
         "business_expenses": None if costs is None else str(costs),
+        # Someone who is not on the application is not shown.
+        "for_person_id": str(row.for_person_id) if row.for_person_id in people else None,
     }
     return Record(K.INCOME, row, row.person_id, answers)
 
