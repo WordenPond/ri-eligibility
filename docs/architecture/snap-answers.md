@@ -431,7 +431,7 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 | `disability_benefit`, `reported_disabled` | `disability-benefits` | Yes | Yes |
 | `disability_finding` | `disability-benefits`, for another benefit | Yes | Yes |
 | `receives_ssi` | `income` | Yes | Yes |
-| `enrolled_half_time`, `in_school_half_time`, `in_school_or_training_half_time`, `work_study`, `on_the_job_training`, `training_program_placement`, `adequate_child_care` | `student-status` | Yes | Yes |
+| `enrolled_half_time`, `in_elementary_or_high_school`, `in_school_or_training_half_time`, `work_study`, `on_the_job_training`, `training_program_placement`, `adequate_child_care` | `student-status` | Yes | Yes |
 | `weekly_work_hours` | `work-status` or `income` | Yes | Yes |
 | `unfit`, `pregnant`, `indian`, `waived_area`, `workfare`, `unpaid_work_hours`, `work_program_hours`, `complying_with_tanf_work`, `cares_for_incapacitated`, `unemployment_compensation`, `treatment_program`, `countable_months_used`, `worked_80_hours_in_30_days`, `lost_regaining_work` | `work-status` | Yes | Yes |
 | `weekly_earnings`, `income`, `hours_per_week` | `income` | Yes | Yes |

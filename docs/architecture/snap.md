@@ -112,11 +112,14 @@ own MAGI household. A test runs both rules on the same people.
 
 **Shelter costs** are rent or mortgage plus one of:
 - the $874 standard utility allowance, when heating or cooling is billed, or when an elderly or
-  disabled member received energy assistance;
+  disabled member received energy assistance, at this or an earlier address (273.9(d)(6)(iii)(D)(3);
+  RICR §1.5.7(C)(1)(a) says the current address, #152);
 - otherwise, actual utilities plus the $28 telephone allowance.
 
-A homeless household that pays for shelter or utilities uses the $205.66 estimate, or its actual
-costs if they are higher.
+A homeless household that pays for shelter or utilities has the $205.66 homeless shelter
+deduction subtracted from its income after the other deductions (7 U.S.C. 2014(e)(6)(D), 273.9(d)(6)(i)),
+unless the excess shelter deduction from its actual costs is larger. RICR §1.5.7(A)(6)(e)(1)(AA)
+calls the amount an estimate of shelter costs, which brings less (#152).
 
 **Rounding:** each income amount, and each step, is rounded to whole dollars, half up
 (273.10(e)(1)(ii)(A), RICR §1.15(C)(1)). Shelter and medical costs keep their cents until
@@ -127,7 +130,7 @@ totaled (§1.15(C)(2)); whether the shelter total is then rounded first is open 
 | Household | Gross test | Resource test | Net test (100%) |
 |---|---|---|---|
 | Everyone receives RI Works, SSI or GPA | none | none | none |
-| TANF-funded service, gross at or below 185% (200% with an elderly or disabled member) | none | none | only for three or more people (RICR §1.15(A)(6)(a)) |
+| TANF-funded service, gross at or below 185% (200% with an elderly or disabled member) | none | none | none (273.9(a), 273.2(j)(2)(xi); RICR §1.15(A)(6)(a) has it for three or more, #152) |
 | Otherwise, with an elderly or disabled member | none | $4,750 | yes |
 | Otherwise | 130% | $3,000 | yes |
 
@@ -334,11 +337,13 @@ These rules are in `app/rules/programs/snap/certification.py`, keyed to the appl
 
 The rule follows 7 CFR 273.2(i) and RICR §1.3.9. A household is entitled to expedited service
 if any of these applies:
-- monthly gross income under $150, and liquid resources of $100 or less;
+- monthly gross income under $150, and liquid resources of $100 or less. What a member on SSI
+  or RI Works owns is left out (RICR §1.5.5(D)(1)(a)(1), §1.3.9(A)(1), (D)(4); #152);
 - a destitute migrant or seasonal farmworker household, with $100 or less;
 - gross income plus liquid resources less than shelter costs. These are rent or mortgage plus
   the utility allowance when the household is entitled to it, or else actual utilities and the
-  telephone allowance.
+  telephone allowance. For a homeless household that pays for shelter they are at least the
+  $205.66 (RICR §1.5.7(A)(6)(e)(1)(AA) calls it an estimate of shelter costs, #152).
 
 **Outputs:** `expedited`, and `benefits_due_by` (application date + 7 days). The screening
 decides the processing track, not eligibility. An undecided screening leaves both values
@@ -407,8 +412,8 @@ verified, it assesses it again without that, and compares the two
 - **After costs:** income from a business or a rental counts after the costs of earning it.
   Self-employment income for a year is spread over 12 months (§1.5.4(D)(1)).
 - **Not counted:** excluded kinds, and the earnings of a child under 18 in elementary or high
-  school at least half time under a parent's control (§1.5.3(A)(14); 273.9(c)(7) doesn't ask for
-  half time).
+  school, or GED classes, however many hours, under a parent's control (273.9(c)(7); §1.5.3(A)(14)
+  asks for half time, which brings less, #152).
 - **Less often than monthly, or once:** the household is asked for a monthly amount.
 - **Verification:** income that counts has to be verified (§1.6.8(C)). So do the hours behind an
   hourly wage, which can be on the record of the job.

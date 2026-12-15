@@ -138,6 +138,17 @@ def _status_not_given() -> Determination:
     return decided(facts, date(2026, 12, 1), datetime(2026, 12, 9, 15, tzinfo=UTC))
 
 
+def _homeless() -> Determination:
+    """Someone without a home who pays a little for a place to sleep: the homeless shelter
+    deduction comes off the income (#152)."""
+    facts = _case(
+        _person("ana", living_arrangement="homeless"),
+        income=[_income("ana", "unemployment", 600)],
+        expenses=[_rent(60, **VERIFIED)],
+    )
+    return decided(facts, date(2026, 12, 1), datetime(2026, 12, 9, 15, tzinfo=UTC))
+
+
 def _before_proof(applied: date, *people: Raw, **kw: Any) -> Determination:
     """Nearly no money, and only the identity is verified so far."""
     facts = _case(
@@ -329,6 +340,7 @@ SAMPLES = {
     "approval-before-proof-two-months": _two_months_before_proof,
     "approval-demo-mode": _minimum_in_demo_mode,
     "approval-family": _family_approved,
+    "approval-homeless": _homeless,
     "approval-older-couple": _couple_approved,
     "approval-status-not-given": _status_not_given,
     "denial-family": _family_denied,

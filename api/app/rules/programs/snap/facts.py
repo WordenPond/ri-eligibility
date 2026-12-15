@@ -40,7 +40,7 @@ FACTS: dict[str, str] = {
     "reported_disabled": "Whether they receive any disability benefit",
     # School and work
     "enrolled_half_time": "Whether they are in higher education at least half time",
-    "in_school_half_time": "Whether they are in elementary or high school at least half time",
+    "in_elementary_or_high_school": "Whether they are in elementary or high school, or GED classes",
     "in_school_or_training_half_time": "Whether they are in school or training at least half time",
     "work_study": "Whether they are in a work-study program",
     "on_the_job_training": "Whether they are in on-the-job training",

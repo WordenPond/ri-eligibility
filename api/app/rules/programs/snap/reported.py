@@ -131,7 +131,8 @@ class SnapIncomeFacts(BaseModel):
     item: ReportedIncome
     age: int | None = Field(default=None, ge=0)
     under_parental_control: bool = False  # lives with a parent or an adult with parental control
-    in_school_half_time: bool | None = None  # elementary or high school
+    # Elementary or high school, or GED classes, however many hours (273.9(c)(7)).
+    in_elementary_or_high_school: bool | None = None
     school_record: Recorded | None = None  # behind that answer
     # A foster care or guardianship payment: whether whom it is for is a member of the household.
     for_member: bool = False
@@ -159,12 +160,13 @@ def snap_monthly_income(ctx: RuleContext, facts: SnapIncomeFacts) -> Criterion:
     never below zero. Self-employment income for a year is spread over 12 months.
 
     Income of an excluded kind counts as nothing, however often it comes: a lump sum, for
-    example, is a resource. So do the earnings of a child under 18 who is in school at least
-    half time and under parental control; if another source contradicts whether the child is,
-    that is settled first. A foster care or guardianship payment counts only if the person it
-    is for is a member of the household, which a foster child or adult is only if the household
-    asks for it. Income that comes less often than monthly, or only once, needs a monthly amount
-    from the household. Counted income has to be verified.
+    example, is a resource. So do the earnings of a child under 18 who goes to elementary or
+    high school, or to GED classes, however many hours, and is under parental control; if
+    another source contradicts whether the child is, that is settled first. A foster care or
+    guardianship payment counts only if the person it is for is a member of the household,
+    which a foster child or adult is only if the household asks for it. Income that comes less
+    often than monthly, or only once, needs a monthly amount from the household. Counted income
+    has to be verified.
     """
     item = facts.item
     how = ctx.parameter("snap.income_treatment").text(INCOME_KINDS[item.type].value)
@@ -192,11 +194,13 @@ def snap_monthly_income(ctx: RuleContext, facts: SnapIncomeFacts) -> Criterion:
         limit = ctx.parameter("snap.child_earnings").number("excluded_under")
         age = ctx.input("age", facts.age, item.source)
         record = facts.school_record or Recorded()
-        school = read(ctx, "in_school_half_time", facts.in_school_half_time, record)
+        school = read(
+            ctx, "in_elementary_or_high_school", facts.in_elementary_or_high_school, record
+        )
         child = ctx.all_of(
             "Earnings of a child in school",
             ctx.compare(age, "<", limit, label="Under 18"),
-            ctx.is_true(school, label="In elementary or high school at least half time"),
+            ctx.is_true(school, label="In elementary or high school, or GED classes"),
         )
         if child.would_fail:  # they count, but another source says that the child is in school
             in_doubt = [school]
@@ -403,8 +407,8 @@ def snap_expenses(ctx: RuleContext, facts: SnapExpensesFacts) -> Criterion:
     it and has no heating bill is asked. A household with an elderly or disabled member that
     received energy assistance gets the allowance without a bill, so one with such a member and
     no heating bill is asked about that too. A homeless household that pays for any of its
-    shelter or utilities can use the standard estimate. So if it isn't known whether a
-    household is homeless, that is asked when its costs are lower than the estimate.
+    shelter or utilities can take the homeless shelter deduction instead. So if it isn't known
+    whether a household is homeless, that is asked when it has any such costs.
 
     When the household is decided on what has been verified, a bill that still has to be
     verified is left out, and so is an allowance that rests on one.
@@ -491,8 +495,8 @@ def snap_expenses(ctx: RuleContext, facts: SnapExpensesFacts) -> Criterion:
     shelter = shelter_costs(
         SnapExpenses.model_validate(values), amounts, keeps_deductions=bool(whole & special)
     )
-    estimate = amounts.number("homeless_shelter_estimate")
-    if facts.homeless is None and ZERO < shelter < estimate:
+    # Even with costs above the homeless amount, the deduction of them can be smaller (C1).
+    if facts.homeless is None and shelter > ZERO:
         steps.append(ctx.establish("Homeless", read(ctx, "homeless", None, Recorded())))
     homeless = bool(facts.homeless)
     values |= {"homeless": homeless, "homeless_shelter_costs": homeless and shelter > ZERO}
@@ -566,7 +570,8 @@ def snap_countable_resources(ctx: RuleContext, facts: SnapResourceFacts) -> Crit
     Adds up what the household owns that counts: cash, bank accounts, certificates, stocks and
     bonds. The home, retirement accounts, life insurance, one vehicle for each adult (at most
     two) and a burial lot for each member do not count, nor does anything that belongs to a
-    member who receives SSI or RI Works. Everything an ineligible member owns counts.
+    member who receives SSI or RI Works, not even toward the $100 of cash that decides
+    expedited service. Everything an ineligible member owns counts.
 
     Another vehicle does not count if selling it would bring $1,500 or less. Otherwise it counts
     for what is left after what is owed on it, or for its value over $4,650 if that is more.
@@ -632,7 +637,10 @@ def snap_countable_resources(ctx: RuleContext, facts: SnapResourceFacts) -> Crit
     for n in sorted(range(len(facts.items)), key=lambda n: (-wholes[n], n)):
         item, held, claimed, full = facts.items[n], holding[n], claims[n], wholes[n]
         if liquid_kinds.text(item.type.value) == "liquid":
-            liquid += worth(item, share(owners(item, counting=False)))
+            # What a member on SSI or RI Works owns is "exempt for SNAP purposes" (RICR
+            # 1.5.5(D)(1)(a)(1)), and expedited service goes by 1.5.5 (RICR 1.3.9(A)(1),
+            # (D)(4)). 273.2(i)(1)(i) names no exception, which brings less (C12, #152).
+            liquid += worth(item, share(owners(item, counting=True)))
         how = treatment.text(item.type.value)
         # Something reported as worth nothing can turn out to be worth more.
         worth_more = item.contradicted and (share(held) > 0 or not shown[n])

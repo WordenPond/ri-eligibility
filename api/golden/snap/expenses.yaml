@@ -11,6 +11,7 @@ cases:
   - name: Rent, child care and a heating bill add up by kind
     dates: *dates
     input:
+      homeless: false                        # a home address is on record
       roles: {ana: member, kim: member}
       items:
         - {type: rent, amount: 1100, frequency: monthly, paid_by: ana}
@@ -38,6 +39,7 @@ cases:
   - name: Rent an ineligible parent pays from their own income counts less their share
     dates: *dates
     input:
+      homeless: false                        # a home address is on record
       roles: {ana: member, kim: member, omar: excluded_prorate}
       with_own_income: [omar]
       items: [{type: rent, amount: 1500, frequency: monthly, paid_by: omar}]
@@ -61,6 +63,7 @@ cases:
   - name: The same rent counts in full when the ineligible parent has no income
     dates: *dates
     input:
+      homeless: false                        # a home address is on record
       roles: {ana: member, kim: member, omar: excluded_prorate}
       items: [{type: rent, amount: 1500, frequency: monthly, paid_by: omar}]
     expect:
@@ -95,6 +98,7 @@ cases:
   - name: Verified energy assistance brings the allowance to a household with an elderly member
     dates: *dates
     input:
+      homeless: false                        # a home address is on record
       roles: {ruth: member}
       elderly_or_disabled: [ruth]
       energy_assistance: {received: true, verification: verified}
@@ -120,6 +124,7 @@ cases:
   - name: A household without an elderly or disabled member is not asked about energy assistance
     dates: *dates
     input:
+      homeless: false                        # a home address is on record
       roles: {ana: member}
       items: [{type: rent, amount: 700, frequency: monthly, paid_by: ana}]
     expect: {outcome: pass}
@@ -171,12 +176,12 @@ cases:
     source: *homeless
     provenance: llm-draft
 
-  - name: Rent below the homeless shelter estimate raises the question whether they are homeless
+  - name: Shelter costs raise the question whether the household is homeless
     dates: *dates
     input:
       roles: {ana: member}
       homeless: null                         # no home address is on record
-      items: [{type: rent, amount: 150, frequency: monthly, paid_by: ana}]
+      items: [{type: rent, amount: 950, frequency: monthly, paid_by: ana}]   # above the estimate too (C1)
     expect:
       outcome: unknown
       values: {homeless: null}

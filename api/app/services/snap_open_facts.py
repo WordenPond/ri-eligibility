@@ -58,7 +58,7 @@ REQUESTS: dict[str, tuple[RecordKind, ...]] = {
     **dict.fromkeys(
         (
             "enrolled_half_time",
-            "in_school_half_time",
+            "in_elementary_or_high_school",
             "in_school_or_training_half_time",
             "work_study",
             "on_the_job_training",

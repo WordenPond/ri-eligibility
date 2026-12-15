@@ -91,18 +91,18 @@ cases:
     source: *vehicles
     provenance: llm-draft
 
-  - name: Nothing a member who receives SSI or RI Works owns counts, but their cash is still liquid
+  - name: Nothing a member who receives SSI or RI Works owns counts, not even as cash for expedited service
     dates: *dates
     input:
-      roles: {ruth: member}
-      ages: {ruth: 58}
+      roles: {ruth: member, ana: member}
+      ages: {ruth: 58, ana: 30}
       receives_assistance: [ruth]
       elderly_or_disabled: true
-      items: [{type: savings, value: 1900, owners: [{person: ruth}]}]
+      items: [{type: savings, value: 1900, owners: [{person: ruth}]}, {type: cash, value: 60, owners: [{person: ana}], verification: verified}]
     expect:
       outcome: pass
-      values: {countable_resources: 0, liquid_resources: 1900}
-    source: {kind: regulation, reference: "7 CFR 273.8(e)(17); 218-RICR-20-00-1 section 1.5.5(G)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.8"}
+      values: {countable_resources: 60, liquid_resources: 60}   # Ana's cash only. Counting Ruth's: 1,960
+    source: {kind: regulation, reference: "7 CFR 273.8(e)(17); 218-RICR-20-00-1 sections 1.5.5(D)(1)(a)(1): \"exempt for SNAP purposes\", 1.3.9(A)(1), (D)(4) (C12)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
   - name: A shown half share of a joint account counts as half

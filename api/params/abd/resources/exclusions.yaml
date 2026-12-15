@@ -1,0 +1,25 @@
+description: >-
+  Amounts of the resource exclusions of the SSI method as Rhode Island applies them in the
+  community. Burial funds: an amount per person applying, less the face value of life insurance on
+  that person's life that is left out, more for the medically needy; a couple's amounts are pooled.
+  Irrevocable burial contracts: up to an amount each. Life insurance: no cash value counts while
+  the face value of all policies on a person is at most the amount, and above it only the cash
+  value over the amount. Vehicles other than the one excluded: the equity over the amount counts,
+  for each. Income-producing property: up to the amount of equity in all such property together.
+unit: usd
+values:
+  - effective: 2026-03-19
+    value:
+      burial_fund_per_person: 1500
+      burial_fund_per_person_medically_needy: 4000
+      irrevocable_burial_contract: 15000
+      life_insurance_face_value: 4000
+      other_vehicle: 4500
+      income_producing_property: 6000
+    citation:
+      source: >-
+        210-RICR-40-00-3 section 3.6.5(A)(1)(c), (d), (f), (h); 20 CFR 416.1222(a), 416.1230,
+        416.1231(b)
+      url: https://rules.sos.ri.gov/regulations/part/210-40-00-3
+    provenance: llm-draft
+    change_ref: "#38"

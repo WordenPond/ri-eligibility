@@ -50,7 +50,10 @@ DEDUCTIONS = (
     "medical_deduction",
     "dependent_care_deduction",
     "excess_shelter_deduction",
+    "homeless_shelter_deduction",
 )
+# Deductions that decisions made before them don't hold.
+LATER = frozenset({"homeless_shelter_deduction"})
 # The limits that a household does not have when everyone receives RI Works, SSI or GPA.
 LIMITS = frozenset({"SNAP-GROSS-OVER", "SNAP-NET-OVER", "SNAP-RESOURCES-OVER"})
 # The policy figures that a reason about a person gives: parameter and key, by detail.
@@ -282,8 +285,9 @@ class SnapNotice:
         return self.wording.month(self.language, month)
 
     def amount(self, name: str) -> Decimal:
-        """An amount that was worked out for the decision."""
-        return Decimal(self.amounts[name])
+        """An amount that was worked out for the decision. A deduction that a decision made
+        before it existed did not work out is none: the homeless shelter deduction (#152)."""
+        return Decimal(self.amounts[name] if name not in LATER else self.amounts.get(name, 0))
 
     def figure(self, parameter: str, key: str) -> Decimal:
         """A policy figure that was used for the decision."""
@@ -610,7 +614,7 @@ class SnapNotice:
             if found[size] != self.found[size]:
                 lines.append(self._was(size, str(found[size]), str(self.found[size])))
             for name in ("gross_income", *DEDUCTIONS, "maximum_allotment"):
-                before, now = money(amounts[name]), money(self.amounts[name])
+                before, now = money(amounts.get(name, 0)), money(self.amounts.get(name, 0))
                 if before != now:
                     details = {"people": self.household_of} if name == "maximum_allotment" else {}
                     lines.append(self._was(name, before, now, **details))

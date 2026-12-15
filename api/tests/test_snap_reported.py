@@ -50,7 +50,7 @@ def _income(**item: Any) -> Criterion:
     about = {
         k: item.pop(k)
         for k in (
-            *("age", "under_parental_control", "in_school_half_time", "school_record"),
+            *("age", "under_parental_control", "in_elementary_or_high_school", "school_record"),
             "for_member",
         )
         if k in item
@@ -214,12 +214,15 @@ def test_wages_have_no_business_expenses_to_ask_about() -> None:
 @pytest.mark.parametrize(
     ("about", "counted"),
     [
-        ({"age": 17, "in_school_half_time": True}, False),
-        ({"age": 18, "in_school_half_time": True}, True),
-        ({"age": 17, "in_school_half_time": False}, True),
-        ({"age": 0, "in_school_half_time": False}, True),  # an infant can have an income too
+        ({"age": 17, "in_elementary_or_high_school": True}, False),
+        ({"age": 18, "in_elementary_or_high_school": True}, True),
+        ({"age": 17, "in_elementary_or_high_school": False}, True),
+        (
+            {"age": 0, "in_elementary_or_high_school": False},
+            True,
+        ),  # an infant can have an income too
         ({"age": 18}, True),  # at 18 nobody has to say whether they are in school
-        ({"in_school_half_time": False}, True),  # nor how old someone out of school is
+        ({"in_elementary_or_high_school": False}, True),  # nor how old someone out of school is
     ],
 )
 def test_the_earnings_of_a_child_in_school(about: dict[str, Any], counted: bool) -> None:
@@ -238,9 +241,9 @@ def test_the_earnings_of_a_child_in_school(about: dict[str, Any], counted: bool)
 @pytest.mark.parametrize(
     ("about", "needed"),
     [
-        ({}, [("age", "ana"), ("in_school_half_time", "ana")]),
-        ({"age": 16}, [("in_school_half_time", "ana")]),
-        ({"in_school_half_time": True}, [("age", "ana")]),
+        ({}, [("age", "ana"), ("in_elementary_or_high_school", "ana")]),
+        ({"age": 16}, [("in_elementary_or_high_school", "ana")]),
+        ({"in_elementary_or_high_school": True}, [("age", "ana")]),
     ],
 )
 def test_what_decides_whether_a_childs_earnings_count_is_asked(
@@ -260,13 +263,13 @@ def test_whether_a_working_child_is_in_school_is_settled_first_when_it_is_contra
 
     def earnings(verification: str, **about: Any) -> Criterion:
         record = {"verification": verification, "fact_id": FACT}
-        child = {"under_parental_control": True, "in_school_half_time": in_school}
+        child = {"under_parental_control": True, "in_elementary_or_high_school": in_school}
         given = {"age": 17, "verification": "verified", "school_record": record}
         return _income(**child | given | about)
 
     doubtful = earnings("discrepant")
     assert (doubtful.outcome, _value(doubtful, "monthly_income")) == (W, counted)
-    assert _to_verify(doubtful) == [("in_school_half_time", "ana")]
+    assert _to_verify(doubtful) == [("in_elementary_or_high_school", "ana")]
     assert facts_to_verify(doubtful)[0].fact_id == FACT
     for settled in ("verified", "unverified"):  # otherwise the family's word is enough
         trace = earnings(settled)
@@ -717,16 +720,17 @@ def test_utilities_are_shelter_costs_of_a_homeless_household_too(kind: str, pays
     [
         ([], False),
         ([("rent", 205)], True),
-        ([("rent", "205.66")], False),
-        ([("rent", 150), ("water_sewer", 60)], False),
-        ([("rent", 180), ("telephone", 9)], False),  # the telephone allowance is $28
+        # Above the homeless amount too: what is deducted of it can be less (C1, #152).
+        ([("rent", "205.66")], True),
+        ([("rent", 150), ("water_sewer", 60)], True),
+        ([("rent", 180), ("telephone", 9)], True),
         ([("water_sewer", 60)], True),
         ([("telephone", 9)], True),
-        ([("heating_cooling", 5)], False),  # the standard utility allowance is far more
-        ([("dependent_care", 100)], False),
+        ([("heating_cooling", 5)], True),
+        ([("dependent_care", 100)], False),  # no shelter cost
     ],
 )
-def test_whether_they_are_homeless_is_asked_when_the_estimate_would_be_more(
+def test_whether_they_are_homeless_is_asked_when_they_pay_for_shelter(
     bills: list[tuple[str, object]], asked: bool
 ) -> None:
     items = [{"type": k, "amount": amount, "verification": "verified"} for k, amount in bills]
@@ -736,13 +740,16 @@ def test_whether_they_are_homeless_is_asked_when_the_estimate_would_be_more(
     assert _value(trace, "deductible_expenses")["homeless"] is False
 
 
-def test_energy_assistance_settles_that_the_estimate_would_not_be_more() -> None:
+def test_any_shelter_cost_raises_the_question_whether_the_household_is_homeless() -> None:
+    """Even with the utility allowance, the excess shelter deduction can be smaller than the
+    homeless shelter deduction (C1, #152)."""
+
     def needed(**about: Any) -> list[tuple[str, str | None]]:
         return _needed(_expenses({"amount": 50}, homeless=None, **about))
 
     received = {"energy_assistance": {"received": True, "verification": "verified"}}
-    assert needed(elderly_or_disabled=["ana"], **received) == []
-    assert needed(**received) == [("homeless", None)]  # it brings nobody else the allowance
+    assert needed(elderly_or_disabled=["ana"], **received) == [("homeless", None)]
+    assert needed(**received) == [("homeless", None)]
 
 
 # -- resources ---------------------------------------------------------------------------
