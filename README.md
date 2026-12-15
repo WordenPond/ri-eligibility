@@ -69,6 +69,8 @@ make undeploy-local                    # stop (keeps data); make reset-local als
 - Images are tagged with the git commit (`rie-api:<sha>`, `rie-web:<sha>`), so testers can report exactly which build they used.
 - Random local secrets are generated on the first run into `.env.deploy`, which is git-ignored.
 - Before pushing, run `make check`, `make audit` and `make secrets-scan`. The secret scan also works in a git worktree, and fails if it couldn't read any commit. CI runs the same gates on every pull request.
+- After merging `main` into a branch, `make preflight` catches in seconds the two things that otherwise only fail after a full CI run: a second migration head and a stale SNAP page-token digest (plus lint and types). `make land PR=123` waits for a PR's checks and merges it when they're all green.
+- The dev stack's API is published on `API_PORT` (default 8000); set `API_PORT=8001 make up` if 8000 is taken by another project.
 
 ## Contributing
 

@@ -33,7 +33,8 @@ What triggers an event:
   Internal reads used for validation are not disclosures and are not recorded.
 
 `AuditLog.access_history(person_id)` answers "who accessed my record" (accounting of
-disclosures).
+disclosures). It reads through `rie_access_history`, which can use the index on
+`subject_person_ids` ([database-roles.md](database-roles.md)).
 
 ## Fail closed
 

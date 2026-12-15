@@ -40,6 +40,9 @@ What `rie_app` may do:
 - **Who wrote a row:** `rie_audit_writers`, the same kind of function, gives the actor ids of the
   audit events that wrote these rows, and nothing without an audit context (#156). Under row-level
   security the API's role can't use an index on an array column and would read the whole log.
+- **Who accessed a record:** `rie_access_history`, the same kind of function again, gives the audit
+  events about one person, and nothing without an audit context (#178). It returns only what the
+  table's policy would, but through the index.
 
 The triggers stay as a second layer: they stop even the owner from rewriting evidence or the audit
 log by accident.

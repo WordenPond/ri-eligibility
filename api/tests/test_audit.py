@@ -310,6 +310,44 @@ def test_disclosures_group_by_table_and_history_is_per_person(db_session: Sessio
     assert all(b not in e.subject_person_ids or a in e.subject_person_ids for e in history)
 
 
+def _history_plan(session: Session, person_id: uuid.UUID) -> str:
+    """How `subject_person_ids @> ARRAY[person]` is planned, with seq scans discouraged."""
+    session.execute(text("SET LOCAL enable_seqscan = off"))
+    rows = session.execute(
+        text("EXPLAIN SELECT seq FROM audit_event WHERE subject_person_ids @> ARRAY[:p]::uuid[]"),
+        {"p": person_id},
+    )
+    return "\n".join(r[0] for r in rows)
+
+
+def test_access_history_can_use_its_index_through_the_function(
+    db_session: Session, owner_session: Session
+) -> None:
+    """Under row-level security the API's role can't use the GIN index on an array (the operator
+    isn't leakproof), so it would read the whole log. rie_access_history runs as its owner, which
+    can use the index; access_history reads through it (#178)."""
+    a = _person(db_session)
+    (name,) = PersonService(db_session).names.as_of(START, person_id=a)
+    with acting_as(WORKER):
+        (seq,) = default_audit_log().record_disclosure(db_session, [name], fields=["given"])
+
+    # As the API role the index is out of reach, so the plan falls back to a sequential scan; the
+    # owner, which the function runs as, uses the index instead.
+    api_plan = _history_plan(db_session, a)
+    owner_plan = _history_plan(owner_session, a)
+    assert "Seq Scan" in api_plan
+    assert "Seq Scan" not in owner_plan and "Index" in owner_plan
+
+    # Read through the function: what the direct query gave, newest first. Creating the person
+    # recorded events about them as well, before the disclosure.
+    direct = db_session.scalars(
+        select(AuditEvent.seq).where(AuditEvent.subject_person_ids.contains([a]))
+    ).all()
+    history = [e.seq for e in default_audit_log().access_history(a)]
+    assert history == sorted(direct, reverse=True)
+    assert history[0] == seq and len(history) > 1
+
+
 def test_request_id_and_client_ip_come_from_the_request(db_session: Session) -> None:
     app = create_app()
 
