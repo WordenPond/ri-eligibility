@@ -48,7 +48,7 @@ amounts = st.decimals(min_value=0, max_value=20_000, places=2)
 def _income(**item: Any) -> Criterion:
     about = {
         k: item.pop(k)
-        for k in ("age", "under_parental_control", "in_school_half_time", "school_record")
+        for k in ("age", "under_parental_control", "in_elementary_or_high_school", "school_record")
         if k in item
     }
     given_item = {"person": "ana", "type": "wages", "amount": 100, "frequency": "monthly"}
@@ -181,12 +181,15 @@ def test_wages_have_no_business_expenses_to_ask_about() -> None:
 @pytest.mark.parametrize(
     ("about", "counted"),
     [
-        ({"age": 17, "in_school_half_time": True}, False),
-        ({"age": 18, "in_school_half_time": True}, True),
-        ({"age": 17, "in_school_half_time": False}, True),
-        ({"age": 0, "in_school_half_time": False}, True),  # an infant can have an income too
+        ({"age": 17, "in_elementary_or_high_school": True}, False),
+        ({"age": 18, "in_elementary_or_high_school": True}, True),
+        ({"age": 17, "in_elementary_or_high_school": False}, True),
+        (
+            {"age": 0, "in_elementary_or_high_school": False},
+            True,
+        ),  # an infant can have an income too
         ({"age": 18}, True),  # at 18 nobody has to say whether they are in school
-        ({"in_school_half_time": False}, True),  # nor how old someone out of school is
+        ({"in_elementary_or_high_school": False}, True),  # nor how old someone out of school is
     ],
 )
 def test_the_earnings_of_a_child_in_school(about: dict[str, Any], counted: bool) -> None:
@@ -205,9 +208,9 @@ def test_the_earnings_of_a_child_in_school(about: dict[str, Any], counted: bool)
 @pytest.mark.parametrize(
     ("about", "needed"),
     [
-        ({}, [("age", "ana"), ("in_school_half_time", "ana")]),
-        ({"age": 16}, [("in_school_half_time", "ana")]),
-        ({"in_school_half_time": True}, [("age", "ana")]),
+        ({}, [("age", "ana"), ("in_elementary_or_high_school", "ana")]),
+        ({"age": 16}, [("in_elementary_or_high_school", "ana")]),
+        ({"in_elementary_or_high_school": True}, [("age", "ana")]),
     ],
 )
 def test_what_decides_whether_a_childs_earnings_count_is_asked(
@@ -227,13 +230,13 @@ def test_whether_a_working_child_is_in_school_is_settled_first_when_it_is_contra
 
     def earnings(verification: str, **about: Any) -> Criterion:
         record = {"verification": verification, "fact_id": FACT}
-        child = {"under_parental_control": True, "in_school_half_time": in_school}
+        child = {"under_parental_control": True, "in_elementary_or_high_school": in_school}
         given = {"age": 17, "verification": "verified", "school_record": record}
         return _income(**child | given | about)
 
     doubtful = earnings("discrepant")
     assert (doubtful.outcome, _value(doubtful, "monthly_income")) == (W, counted)
-    assert _to_verify(doubtful) == [("in_school_half_time", "ana")]
+    assert _to_verify(doubtful) == [("in_elementary_or_high_school", "ana")]
     assert facts_to_verify(doubtful)[0].fact_id == FACT
     for settled in ("verified", "unverified"):  # otherwise the family's word is enough
         trace = earnings(settled)

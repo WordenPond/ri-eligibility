@@ -120,7 +120,8 @@ class SnapIncomeFacts(BaseModel):
     item: ReportedIncome
     age: int | None = Field(default=None, ge=0)
     under_parental_control: bool = False  # lives with a parent or an adult with parental control
-    in_school_half_time: bool | None = None  # elementary or high school
+    # Elementary or high school, or GED classes, however many hours (273.9(c)(7)).
+    in_elementary_or_high_school: bool | None = None
     school_record: Recorded | None = None  # behind that answer
 
 
@@ -145,8 +146,9 @@ def snap_monthly_income(ctx: RuleContext, facts: SnapIncomeFacts) -> Criterion:
     never below zero. Self-employment income for a year is spread over 12 months.
 
     Income of an excluded kind counts as nothing, however often it comes: a lump sum, for
-    example, is a resource. So do the earnings of a child under 18 who is in school at least
-    half time and under parental control; if another source contradicts whether the child is,
+    example, is a resource. So do the earnings of a child under 18 who goes to elementary or
+    high school, or to GED classes, however many hours, and is under parental control; if
+    another source contradicts whether the child is,
     that is settled first. Income that comes less often than monthly, or only once, needs a
     monthly amount from the household. Counted income has to be verified.
     """
@@ -170,11 +172,13 @@ def snap_monthly_income(ctx: RuleContext, facts: SnapIncomeFacts) -> Criterion:
         limit = ctx.parameter("snap.child_earnings").number("excluded_under")
         age = ctx.input("age", facts.age, item.source)
         record = facts.school_record or Recorded()
-        school = read(ctx, "in_school_half_time", facts.in_school_half_time, record)
+        school = read(
+            ctx, "in_elementary_or_high_school", facts.in_elementary_or_high_school, record
+        )
         child = ctx.all_of(
             "Earnings of a child in school",
             ctx.compare(age, "<", limit, label="Under 18"),
-            ctx.is_true(school, label="In elementary or high school at least half time"),
+            ctx.is_true(school, label="In elementary or high school, or GED classes"),
         )
         if child.would_fail:  # they count, but another source says that the child is in school
             in_doubt = [school]

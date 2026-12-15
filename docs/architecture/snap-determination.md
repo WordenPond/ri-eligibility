@@ -327,7 +327,7 @@ provenance.
 | `earlier_statuses`, `exempt_groups`, `military_connection`, `lawfully_residing_on_august_22_1996` | `immigration_history` |
 | `disability_benefit`, `reported_disabled` | `disability_benefit`; `none` means asked and receives none. Asked of someone who reported a disability or a doctor's statement, or whose finding is about to be left out. Someone from 18 to 59 with Social Security, veterans' benefits or a pension is asked too, since it can be paid for a disability. From 60 on, only if it could let them take part |
 | `disability_finding`, `receives_ssi` | The `disability` or SSI `income` row, verified |
-| `enrolled_half_time`, `in_school_half_time`, `in_school_or_training_half_time`, `work_study`, `on_the_job_training`, `training_program_placement`, `adequate_child_care` | `student_status` (version 2) |
+| `enrolled_half_time`, `in_elementary_or_high_school`, `in_school_or_training_half_time`, `work_study`, `on_the_job_training`, `training_program_placement`, `adequate_child_care` | `student_status` (version 2) |
 | `weekly_work_hours`, `hours_per_week` | Hours on the income or its job, or `snap_work_status.weekly_hours`. To verify them, verify the row they are on |
 | `unfit`, `pregnant`, `indian`, `waived_area`, `workfare`, `unpaid_work_hours`, `work_program_hours`, `complying_with_tanf_work`, `cares_for_incapacitated`, `unemployment_compensation`, `treatment_program`, `countable_months_used`, `worked_80_hours_in_30_days`, `lost_regaining_work` | `snap_work_status`. `pregnancy` counts too. Lost work comes with `extension_months`, an empty list for none |
 | `identity` | `identity`, about the applicant. Asked only of a household entitled to expedited service |

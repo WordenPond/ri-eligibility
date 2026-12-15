@@ -334,6 +334,12 @@ class ReportedEnrollment(Recorded):
             raise ValueError("give the level of someone enrolled, and only then")
         return self
 
+    def attends(self, level: str) -> bool:
+        """Enrolled at ``level``, however many hours. A child's earnings are left out then: 7
+        CFR 273.9(c)(7) asks for no half time, and RICR 1.5.3(A)(14)(a) does, which brings
+        less (C15, #152). GED classes are recorded as ``secondary``."""
+        return self.enrollment != "not_enrolled" and self.level == level
+
     def in_school(self, level: str | None = None) -> bool:
         """Enrolled at least half time (at ``level``)."""
         half_time = self.enrollment in ("half_time", "full_time")
@@ -856,7 +862,7 @@ class _Case:
             item=item,
             age=self.ages[item.person],
             under_parental_control=bool(self._guardians(item.person)),
-            in_school_half_time=None if school is None else school.in_school("secondary"),
+            in_elementary_or_high_school=None if school is None else school.attends("secondary"),
             school_record=school,
         )
 

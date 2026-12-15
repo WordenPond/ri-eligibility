@@ -3667,7 +3667,11 @@ def _answer(facts: Raw, fact: str, person: str | None, fact_id: str | None, say:
     }
     answers |= {
         n: lambda: who.update(enrollment={"enrollment": "not_enrolled"})
-        for n in ("enrolled_half_time", "in_school_half_time", "in_school_or_training_half_time")
+        for n in (
+            "enrolled_half_time",
+            "in_elementary_or_high_school",
+            "in_school_or_training_half_time",
+        )
     }
     flags = ("unfit", "workfare", "cares_for_incapacitated", "indian", "waived_area")
     flags += ("worked_80_hours_in_30_days", "lost_regaining_work")

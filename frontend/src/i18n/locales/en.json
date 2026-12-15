@@ -560,7 +560,7 @@
       "full_time": "Full time"
     },
     "levels": {
-      "secondary": "Elementary or high school",
+      "secondary": "Elementary or high school, or GED classes",
       "post_secondary": "After high school: college, university or training"
     },
     "relationshipKinds": {
@@ -1229,7 +1229,6 @@
       "another_source_has_different_information": "Another source has different information, so this has to be settled first",
       "different_information_which_makes_no_difference": "Another source has different information, which makes no difference",
       "in_a_treatment_program_or_exempt_for_another_reason_not_recorded_here": "In a treatment program, or exempt for a reason that is not named here",
-      "in_elementary_or_high_school_at_least_half_time": "In elementary or high school at least half time",
       "in_on_the_job_training": "In on-the-job training",
       "in_work_study": "In work-study",
       "income": "Income",
@@ -1340,7 +1339,8 @@
       "identity_of_the_applicant": "Who the applicant is",
       "proof_owed": "Proof still owed from an earlier application",
       "as_reported": "What the household reported",
-      "applied_after_the_certification_period_ended": "Applied after the certification period ended"
+      "applied_after_the_certification_period_ended": "Applied after the certification period ended",
+      "in_elementary_or_high_school_or_ged_classes": "In elementary or high school, or GED classes"
     },
     "names": {
       "answer": "Answer",
@@ -1398,7 +1398,7 @@
       "household_member_ages": "Ages of the others in the household",
       "household_notes": "Notes",
       "immigration_status": "Citizenship or immigration status",
-      "in_school_half_time": "In elementary or high school at least half time",
+      "in_elementary_or_high_school": "In elementary or high school, or GED classes",
       "income": "Income",
       "income_and_cash": "Income and cash together",
       "ineligibility": "Cannot take part because of",
@@ -1631,7 +1631,7 @@
       "receives_ssi": "Receipt of SSI",
       "reported_disabled": "Whether they receive any disability benefit",
       "enrolled_half_time": "Whether they are in higher education at least half time",
-      "in_school_half_time": "Whether they are in elementary or high school at least half time",
+      "in_elementary_or_high_school": "Whether they are in elementary or high school, or GED classes",
       "in_school_or_training_half_time": "Whether they are in school or training at least half time",
       "work_study": "Whether they are in a work-study program",
       "on_the_job_training": "Whether they are in on-the-job training",

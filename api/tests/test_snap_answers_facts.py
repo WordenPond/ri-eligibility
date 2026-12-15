@@ -364,7 +364,7 @@ CASES: list[tuple[str, Setup, str, Body]] = [
     ("receives_ssi", doubted("income", ssi, type="ssi"), VERIFY, {}),
     ("enrolled_half_time", form_only, SCHOOL, {"enrollment": "not_enrolled"}),
     (
-        "in_school_half_time",
+        "in_elementary_or_high_school",
         family(income=[*over, _income("wages", "200.00", person="leo")]),
         SCHOOL,
         {"enrollment": "full_time", "level": "secondary"},

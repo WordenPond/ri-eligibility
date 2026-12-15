@@ -117,7 +117,7 @@ cases:
 
   - name: The earnings of a 17-year-old in high school who lives with a parent do not count
     dates: *dates
-    input: {item: {person: kim, type: wages, amount: 150, frequency: weekly}, age: 17, under_parental_control: true, in_school_half_time: true}
+    input: {item: {person: kim, type: wages, amount: 150, frequency: weekly}, age: 17, under_parental_control: true, in_elementary_or_high_school: true}
     expect:
       outcome: pass
       values: {monthly_income: 0}
@@ -126,7 +126,7 @@ cases:
 
   - name: At 18 the same earnings count
     dates: *dates
-    input: {item: {person: kim, type: wages, amount: 150, frequency: weekly, verification: verified}, age: 18, under_parental_control: true, in_school_half_time: true}
+    input: {item: {person: kim, type: wages, amount: 150, frequency: weekly, verification: verified}, age: 18, under_parental_control: true, in_elementary_or_high_school: true}
     expect:
       outcome: pass
       values: {monthly_income: 650}         # 150 x 4.3333 = 649.995
@@ -135,7 +135,7 @@ cases:
 
   - name: The earnings of a 17-year-old who is not in school count
     dates: *dates
-    input: {item: {person: kim, type: wages, amount: 150, frequency: weekly, verification: verified}, age: 17, under_parental_control: true, in_school_half_time: false}
+    input: {item: {person: kim, type: wages, amount: 150, frequency: weekly, verification: verified}, age: 17, under_parental_control: true, in_elementary_or_high_school: false}
     expect:
       outcome: pass
       values: {monthly_income: 650}
@@ -147,13 +147,13 @@ cases:
     input: {item: {person: kim, type: wages, amount: 150, frequency: weekly, verification: verified}, age: 17, under_parental_control: true}
     expect:
       outcome: unknown
-      values: {in_school_half_time: null, monthly_income: null}
+      values: {in_elementary_or_high_school: null, monthly_income: null}
     source: *child
     provenance: llm-draft
 
   - name: A child's benefits count even though the child is in school
     dates: *dates
-    input: {item: {person: kim, type: social_security, amount: 400, frequency: monthly, verification: verified}, age: 12, under_parental_control: true, in_school_half_time: true}
+    input: {item: {person: kim, type: social_security, amount: 400, frequency: monthly, verification: verified}, age: 12, under_parental_control: true, in_elementary_or_high_school: true}
     expect:
       outcome: pass
       values: {monthly_income: 400}
@@ -166,7 +166,7 @@ cases:
       item: {person: kim, type: wages, amount: 500, frequency: monthly, verification: verified}
       age: 17
       under_parental_control: true
-      in_school_half_time: false
+      in_elementary_or_high_school: false
       school_record: {verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000001}
     expect: {outcome: pending_verification, values: {monthly_income: 500}}
     source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv), 273.9(c)(7); 218-RICR-20-00-1 section 1.5.3(A)(14)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
