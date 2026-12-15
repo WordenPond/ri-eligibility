@@ -338,9 +338,14 @@ def test_access_history_can_use_its_index_through_the_function(
     assert "Seq Scan" in api_plan
     assert "Seq Scan" not in owner_plan and "Index" in owner_plan
 
-    # Read through the function: the same result, now index-backed.
-    history = default_audit_log().access_history(a)
-    assert [e.seq for e in history] == [seq]
+    # Read through the function: what the direct query gave, newest first. Creating the person
+    # recorded events about them as well, before the disclosure.
+    direct = db_session.scalars(
+        select(AuditEvent.seq).where(AuditEvent.subject_person_ids.contains([a]))
+    ).all()
+    history = [e.seq for e in default_audit_log().access_history(a)]
+    assert history == sorted(direct, reverse=True)
+    assert history[0] == seq and len(history) > 1
 
 
 def test_request_id_and_client_ip_come_from_the_request(db_session: Session) -> None:

@@ -175,6 +175,29 @@ def test_the_writers_function_is_definer_rights_and_gives_nothing_without_a_cont
     db_session.rollback()
 
 
+def test_the_access_history_function_is_definer_rights_and_gives_nothing_without_a_context(
+    db_session: Session,
+) -> None:
+    """It returns whole audit events past row-level security, so it has to check the context
+    itself, as the table's policy does (#178)."""
+    secdef, config, public = db_session.execute(
+        text(
+            "SELECT prosecdef, proconfig, "
+            "(SELECT count(*) FROM aclexplode(proacl) a WHERE a.grantee = 0) "
+            "FROM pg_proc WHERE proname = 'rie_access_history'"
+        )
+    ).one()
+    assert (secdef, config, public) == (True, ["search_path=public, pg_temp"], 0)
+    person = uuid.uuid4()
+    default_audit_log().record(AuditAction.READ, "income", [], subject_person_ids=[person])
+    default_audit_log().record(AuditAction.READ, "income", [], subject_person_ids=[uuid.uuid4()])
+    asked = text("SELECT actor_id, subject_person_ids FROM rie_access_history(:p)")
+    assert db_session.execute(asked, {"p": person}).all() == [("test-suite", [person])]
+    db_session.execute(text("SELECT set_config('rie.actor', '', true)"))
+    assert db_session.execute(asked, {"p": person}).all() == []
+    db_session.rollback()
+
+
 def test_grant_ddl_is_exact() -> None:
     assert grant_ddl("t", TableGrant(select=False)) == [
         f"REVOKE ALL ON TABLE t FROM PUBLIC, {APP_ROLE}"
