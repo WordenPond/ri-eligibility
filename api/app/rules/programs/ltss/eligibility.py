@@ -1,0 +1,368 @@
+"""Eligibility for Medicaid long-term services and supports by the SSI method (#231):
+210-RICR-50-00-1 sections 1.7 to 1.9.
+
+Two rules. ``ltss.otherwise_eligible`` decides one month on everything but transfers of assets:
+- **Need:** a level of care, found by the State's assessment, that fits the setting sought
+  (section 1.8(A)(3)(b)). The assessment establishes the need of section 1.7(A)(2)(a)(3).
+  - Nursing facility care, and home and community based services in its place, need the "high"
+    or "highest" level (section 1.9(A)(2)(b)(4)).
+  - An intermediate care facility needs the ICF/IID level.
+  - A long-term hospital needs the hospital level.
+- **SSI recipients:** their income and resources are not looked at again (section
+  1.9(A)(1)(b), (c)).
+- **Everyone else:** `ltss.income` and the LTSS resource test (`abd.countable_resources`,
+  `standard: ltss`, with the community spouse's allowance).
+- **MAGI first:** a new applicant under 65 without Medicare is first checked for the MAGI adult
+  group (section 1.9(A)(2)(c)(1)), which has no resource test. Nothing checks that group here
+  yet, so failing the SSI method leaves such a person undecided, never denied.
+
+``ltss.application`` takes the application as reported and decides a month given the
+application date: the month of application and later, or, if the applicant asked for it, up to
+``ltss.retroactive_months`` before it. Then transfers of assets: the penalty period
+(`ltss.transfer_penalty`) starts on the first day of the earliest month, from the first month
+asked for, that passes ``ltss.otherwise_eligible``. A month passes the transfer test when the
+penalty has ended by its last day.
+"""
+
+import calendar
+from datetime import date
+from decimal import Decimal
+from enum import StrEnum
+from typing import Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.db.temporal import EvidenceSource, VerificationStatus
+from app.params import Citation
+from app.rules import DERIVED, Criterion, Outcome, Program, RelevantDate, RuleContext, rule
+from app.rules.programs.abd.income import SsiIncomeFacts
+from app.rules.programs.abd.reported import income_problem, month_income, receives_ssi
+from app.rules.programs.abd.resources import (
+    ResourceStandard,
+    SsiResource,
+    SsiResourceFacts,
+    countable_resources,
+)
+from app.rules.programs.ltss.income import LtssIncomeFacts, ltss_income
+from app.rules.programs.ltss.transfers import (
+    CareSetting,
+    Transfer,
+    TransferFacts,
+    plus_months,
+    transfer_penalty,
+)
+from app.rules.programs.magi.household import Ref
+from app.rules.programs.magi.retroactive import months_before
+from app.rules.programs.snap.reported import ReportedIncome
+
+RICR = "https://rules.sos.ri.gov/regulations/part/210-50-00-1"
+NO_LEVEL = "LTSS-NO-LEVEL-OF-CARE"
+NOT_THIS_MONTH = "LTSS-NOT-THIS-MONTH"
+IN_PENALTY = "LTSS-IN-PENALTY"
+AGE = 65
+ZERO = Decimal(0)
+
+
+class LevelOfCare(StrEnum):
+    """The level of care the State's assessment found (210-RICR-50-00-1 sections 1.4, 1.8)."""
+
+    HIGHEST = "highest"  # nursing facility level
+    HIGH = "high"  # nursing facility level
+    PREVENTIVE = "preventive"  # preventive services only, not an institutional level
+    ICF_IID = "icf_iid"  # intermediate care facility, found by BHDDH
+    LONG_TERM_HOSPITAL = "long_term_hospital"
+
+
+FITS = {
+    CareSetting.NURSING_FACILITY: {LevelOfCare.HIGHEST, LevelOfCare.HIGH},
+    CareSetting.HOME_AND_COMMUNITY: {LevelOfCare.HIGHEST, LevelOfCare.HIGH},
+    CareSetting.ICF_IDD: {LevelOfCare.ICF_IID},
+    CareSetting.LONG_TERM_HOSPITAL: {LevelOfCare.LONG_TERM_HOSPITAL},
+}
+
+
+class LtssFacts(BaseModel):
+    """One applicant for long-term services and supports, in a month. ``level_of_care``: what
+    the State's assessment found, if it has, and ``level_verification`` whether the record of it
+    is verified. ``age`` on the last day of the month; ``medicare``: enrolled in Part A or B.
+    ``income`` is the applicant's own, and ``resources`` the couple's when there is a community
+    spouse. ``medical_expenses``: allowable medical expenses in the month, for a spend-down."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    applicant: Ref
+    setting: CareSetting
+    level_of_care: LevelOfCare | None = None
+    level_verification: VerificationStatus | None = None
+    age: int | None = Field(default=None, ge=0, le=130)
+    medicare: bool | None = None
+    receives_ssi: bool | None = None
+    income: SsiIncomeFacts
+    medical_expenses: Decimal = Field(default=ZERO, ge=0, max_digits=12, decimal_places=2)
+    resources: SsiResourceFacts
+    source: EvidenceSource = EvidenceSource.SELF_ATTESTED
+
+    @model_validator(mode="after")
+    def _one_applicant(self) -> Self:
+        if self.income.people != [self.applicant] or self.resources.people != [self.applicant]:
+            raise ValueError("the applicant is the one person whose income and resources count")
+        if self.resources.standard is not ResourceStandard.LTSS:
+            raise ValueError("long-term services and supports use the LTSS resource standard")
+        return self
+
+
+@rule(
+    id="ltss.otherwise_eligible",
+    version=1,
+    program=Program.NON_MAGI_MEDICAID,
+    citation=Citation(
+        source="Social Security Act 1902(a)(10)(A)(ii)(V), 1924; 42 CFR 435.236, 435.603(j); "
+        "210-RICR-50-00-1 sections 1.7(A)(2), 1.8(A)(3), 1.9(A)(1) to (3)",
+        url=RICR,
+    ),
+    effective=date(2026, 1, 1),  # as ltss.income
+    relevant_date=RelevantDate.BENEFIT_MONTH,
+    reasons={NO_LEVEL: "The level of care found is not the one this care needs"},
+)
+def otherwise_eligible(ctx: RuleContext, facts: LtssFacts) -> Criterion:
+    """Long-term services and supports, transfers of assets aside
+
+    The State's assessment has to find the level of care the setting needs: high or highest for
+    a nursing facility or for care at home in its place, the ICF/IID level for an intermediate
+    care facility, the hospital level for a long-term hospital. Someone receiving SSI qualifies
+    on that alone. Anyone else also has to meet the income and resource tests for long-term
+    care. A new applicant under 65 without Medicare is first considered for the MAGI adult
+    group, which this rule doesn't decide yet: until it does, failing these tests leaves them
+    undecided.
+    """
+    source = facts.source
+    verification = facts.level_verification
+    level = ctx.input(
+        "level_of_care",
+        facts.level_of_care,
+        source,
+        verification=verification,
+        verify=verification is not None,
+    )
+    fits = ctx.derive("level_fits_setting", lambda found: found in FITS[facts.setting], level)
+    need = ctx.is_true(fits, label="The level of care the setting needs", reason_fail=NO_LEVEL)
+    ssi = ctx.input("receives_ssi", facts.receives_ssi, source)
+    on_ssi = ctx.is_true(ssi, label="Receives SSI")
+    if on_ssi.outcome is Outcome.PASS:
+        return ctx.all_of("Long-term services and supports", need, on_ssi)
+    income = ctx.apply(
+        ltss_income,
+        LtssIncomeFacts(
+            setting=facts.setting,
+            income=facts.income,
+            medical_expenses=facts.medical_expenses,
+            source=source,
+        ),
+    )
+    resources = ctx.apply(countable_resources, facts.resources)
+    ssi_method = ctx.all_of("Income and resources by the SSI method", income, resources)
+    age = ctx.input("age", facts.age, source)
+    medicare = ctx.input("medicare", facts.medicare, source)
+    # 65 or older, or with Medicare, settles it whatever the other is.
+    if age.value is not None and age.value >= AGE:
+        magi_first = ctx.derive("magi_adult_group_first", lambda _: False, age)
+    elif medicare.value is True:
+        magi_first = ctx.derive("magi_adult_group_first", lambda _: False, medicare)
+    else:
+        magi_first = ctx.derive(
+            "magi_adult_group_first", lambda a, m: a < AGE and not m, age, medicare
+        )
+    if magi_first.value is False:
+        return ctx.all_of("Long-term services and supports", need, ssi_method)
+    # Nothing decides the MAGI adult group yet: open, so a failure here denies nobody.
+    magi = ctx.input("magi_adult_group", None, "not decided by these rules")
+    return ctx.all_of(
+        "Long-term services and supports",
+        need,
+        ctx.any_of(
+            "By the SSI method, or the MAGI adult group first",
+            ssi_method,
+            ctx.all_of(
+                "The MAGI adult group",
+                ctx.is_true(magi_first, label="Under 65 without Medicare"),
+                ctx.is_true(magi, label="Eligible for the MAGI adult group"),
+            ),
+        ),
+    )
+
+
+class LtssApplicationFacts(BaseModel):
+    """An application for long-term services and supports as reported, decided for a month.
+    ``community_spouse``: the applicant's spouse, who isn't applying, whose resources count
+    with the applicant's. ``retroactive_from``: the first month before the month of application
+    that the applicant asks to cover, if any. ``transfers``: assets the applicant or their spouse
+    gave away or sold. ``born``: the applicant's birth date, for their age in each month."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    applicant: Ref
+    community_spouse: Ref | None = None
+    setting: CareSetting
+    level_of_care: LevelOfCare | None = None
+    level_verification: VerificationStatus | None = None
+    born: date | None = None
+    medicare: bool | None = None
+    income: list[ReportedIncome] = Field(default_factory=list)
+    medical_expenses: Decimal = Field(default=ZERO, ge=0, max_digits=12, decimal_places=2)
+    resources: list[SsiResource] = Field(default_factory=list)
+    transfers: list[Transfer] = Field(default_factory=list)
+    retroactive_from: date | None = None
+    source: EvidenceSource = EvidenceSource.SELF_ATTESTED
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.community_spouse == self.applicant:
+            raise ValueError("the community spouse isn't the applicant")
+        if problem := income_problem(self.income, {self.applicant}):
+            raise ValueError(problem)
+        if self.retroactive_from is not None and self.retroactive_from.day != 1:
+            raise ValueError("retroactive_from is the first day of a month")
+        return self
+
+
+def _last_day(month: date) -> date:
+    return month.replace(day=calendar.monthrange(month.year, month.month)[1])
+
+
+def age_at_end(born: date | None, month: date) -> int | None:
+    """Age on the last day of the month."""
+    if born is None:
+        return None
+    last = _last_day(month)
+    return last.year - born.year - ((last.month, last.day) < (born.month, born.day))
+
+
+def _month_facts(facts: LtssApplicationFacts, income: SsiIncomeFacts, month: date) -> LtssFacts:
+    return LtssFacts(
+        applicant=facts.applicant,
+        setting=facts.setting,
+        level_of_care=facts.level_of_care,
+        level_verification=facts.level_verification,
+        age=age_at_end(facts.born, month),
+        medicare=facts.medicare,
+        receives_ssi=receives_ssi(facts.income, facts.applicant),
+        income=income,
+        medical_expenses=facts.medical_expenses,
+        resources=SsiResourceFacts(
+            people=[facts.applicant],
+            standard=ResourceStandard.LTSS,
+            resources=facts.resources,
+            community_spouse=facts.community_spouse,
+        ),
+        source=facts.source,
+    )
+
+
+CONCLUSIONS = ("countable_income", "penalty_end")
+
+
+@rule(
+    id="ltss.application",
+    version=1,
+    program=Program.NON_MAGI_MEDICAID,
+    citation=Citation(
+        source="Social Security Act 1902(a)(34), 1917(c); 20 CFR 416.1111(a), 416.1123(a); "
+        "42 CFR 435.915; 210-RICR-50-00-1 sections 1.9(A)(1)(d), (2)(d), (3)(d); "
+        "210-RICR-50-00-6 section 6.6.1",
+        url=RICR,
+    ),
+    # Every month it can reach back to falls under ltss.otherwise_eligible (from 2026-01-01).
+    effective=date(2026, 6, 19),
+    relevant_date=RelevantDate.APPLICATION_DATE,
+    reasons={
+        NOT_THIS_MONTH: "A month before the application that wasn't asked for or is out of reach",
+        IN_PENALTY: "The month is in the penalty period for transferred assets",
+    },
+)
+def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion:
+    """Application for long-term services and supports
+
+    Turns each income the application reports into a month's income by the SSI method, as for
+    other Medicaid for elders and adults with disabilities, then decides the month given when the
+    person applied. Coverage can start in the month of application, or up to three months before
+    it (two for applications from January 2027) when the person asks for those months. If the
+    person or their spouse gave assets away in the five years before applying, long-term care
+    isn't paid until the penalty period ends. It starts in the first month, from the earliest
+    asked for, in which the person qualifies otherwise.
+    """
+    month = ctx.date(RelevantDate.BENEFIT_MONTH)
+    used, items = month_income(ctx, facts.income)
+    income = SsiIncomeFacts(people=[facts.applicant], income=items)
+    steps: list[Criterion] = []
+    if used:
+        steps.append(ctx.establish("A month's income", *used))
+    applied = ctx.on.replace(day=1)
+    first = applied
+    back = months_before(month, ctx.on)
+    if back > 0 or facts.retroactive_from is not None:
+        reach = int(ctx.parameter("ltss.retroactive_months").number())
+        earliest = plus_months(applied, -reach)
+        asked = facts.retroactive_from
+        first = max(asked, earliest) if asked is not None and asked < applied else applied
+    if back > 0:
+        before = ctx.input("months_before_application", back, DERIVED)
+        steps.append(
+            ctx.compare(
+                before,
+                "<=",
+                months_before(first, ctx.on),
+                label="A month before the application that was asked for, within reach",
+                reason_fail=NOT_THIS_MONTH,
+            )
+        )
+        if steps[-1].outcome is Outcome.FAIL:
+            return ctx.all_of("Long-term services and supports for the month", *steps)
+    this = ctx.apply(otherwise_eligible, _month_facts(facts, income, month))
+    steps.append(this)
+    if facts.transfers:
+        start = None
+        day = first
+        while day <= month:
+            decided = (
+                this
+                if day == month
+                else ctx.apply_in_month(day, otherwise_eligible, _month_facts(facts, income, day))
+            )
+            if decided.outcome in (Outcome.PASS, Outcome.PENDING_VERIFICATION):
+                start = day
+                break
+            if decided.outcome is Outcome.UNKNOWN:
+                break
+            day = plus_months(day, 1)
+        penalty = ctx.apply(
+            transfer_penalty,
+            TransferFacts(
+                setting=facts.setting,
+                transfers=facts.transfers,
+                otherwise_eligible_from=start,
+                source=facts.source,
+            ),
+        )
+        end = penalty.find("penalty_end")
+        if end is None:
+            steps.append(penalty)
+        else:
+            steps.append(
+                ctx.any_of(
+                    "Transfers of assets",
+                    penalty,
+                    ctx.compare(
+                        end,
+                        "<=",
+                        _last_day(month),
+                        label="The penalty period ended by the end of the month",
+                    ),
+                    reason_fail=IN_PENALTY,
+                )
+            )
+    # What was concluded, at the top where a determination shows it.
+    for name in CONCLUSIONS:
+        found = next((f for step in steps if (f := step.find(name)) is not None), None)
+        if found is not None:
+            ctx.derive(name, lambda v=found.value: v)
+    return ctx.all_of("Long-term services and supports for the month", *steps)

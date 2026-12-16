@@ -99,6 +99,9 @@ class EvaluationDates:
         return day
 
 
+Day = date  # for annotations inside RuleContext, whose ``date`` method shadows the type
+
+
 # -- what a rule used ------------------------------------------------------------------
 
 DERIVED = "derived"
@@ -644,6 +647,22 @@ class RuleContext:
     def apply[**Q](self, rule_def: RuleDef[Q], *args: Q.args, **kwargs: Q.kwargs) -> Criterion:
         """Evaluate another rule (the version in force on *its* relevant date) as a child."""
         return self._evaluator.evaluate(rule_def, *args, **kwargs)
+
+    def apply_in_month[**Q](
+        self, month: Day, rule_def: RuleDef[Q], *args: Q.args, **kwargs: Q.kwargs
+    ) -> Criterion:
+        """Evaluate another rule as a child for another benefit month, the other dates kept: a
+        rule that looks back at earlier months, such as when a penalty starts. The figures come
+        from the same parameters, so a determination still reproduces."""
+        evaluator = self._evaluator
+        dates = replace(evaluator.dates, benefit_month=month)
+        other = Evaluator(
+            evaluator.params,
+            dates,
+            evaluator.registry,
+            while_unverified=evaluator.while_unverified,
+        )
+        return other.evaluate(rule_def, *args, **kwargs)
 
     def apply_verified_only[**Q](
         self, rule_def: RuleDef[Q], *args: Q.args, **kwargs: Q.kwargs

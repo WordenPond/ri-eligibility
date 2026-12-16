@@ -25,6 +25,8 @@ citizenship and immigration status are recorded but not tested yet.
 `determine` takes an optional `{"month": "2026-12-01"}`. Without it, the month of application.
 A month before it is one of the retroactive months, decided without deeming, or, further back,
 `EAD-NOT-THIS-MONTH`. Each endpoint decides only its own applications; another id is `404`.
+EAD and LTSS applications share a program, so each knows its own by its applicant's answers
+(`ead_answers` or `ltss_answers`).
 
 ## What the application holds
 

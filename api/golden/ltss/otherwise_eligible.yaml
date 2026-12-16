@@ -1,0 +1,182 @@
+# Long-term services and supports for a month, transfers of assets aside (210-RICR-50-00-1
+# sections 1.7 to 1.9). December 2026: 300% of the SSI rate is $2,982, the resource limit $4,000,
+# a nursing facility $12,106 a month. All people and amounts are invented.
+rule: ltss.otherwise_eligible
+x-shared:
+  dates: &dates {benefit_month: 2026-12-01}
+  ri: &ri {kind: regulation, reference: "210-RICR-50-00-1 sections 1.8(A)(3)(b), 1.9(A)(2)(b)(4), 1.9(A)(3)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+  income: &income {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 1500, verification: verified}]}
+  resources: &resources {people: [ann], standard: ltss, resources: [{owners: [ann], kind: savings, value: 3000, verification: verified}]}
+cases:
+  - name: An elder in a nursing facility, at the highest level, within the limits
+    dates: *dates
+    input: {applicant: ann, setting: nursing_facility, level_of_care: highest, age: 80, medicare: true, receives_ssi: false, income: *income, resources: *resources}
+    expect: {outcome: pass}
+    source: *ri
+    provenance: llm-draft
+
+  - name: The preventive level is not a nursing facility level
+    dates: *dates
+    input: {applicant: ann, setting: nursing_facility, level_of_care: preventive, age: 80, medicare: true, receives_ssi: false, income: *income, resources: *resources}
+    expect: {outcome: fail, reason_codes: [LTSS-NO-LEVEL-OF-CARE]}
+    source: *ri
+    provenance: llm-draft
+
+  - name: Care at home in place of a nursing facility needs the high level too
+    dates: *dates
+    input: {applicant: ann, setting: home_and_community, level_of_care: high, age: 80, medicare: true, receives_ssi: false, income: *income, resources: *resources}
+    expect: {outcome: pass}
+    source: *ri
+    provenance: llm-draft
+
+  - name: An intermediate care facility needs the ICF/IID level, not a nursing facility one
+    dates: *dates
+    input: {applicant: ann, setting: icf_idd, level_of_care: highest, age: 80, medicare: true, receives_ssi: false, income: *income, resources: *resources}
+    expect: {outcome: fail, reason_codes: [LTSS-NO-LEVEL-OF-CARE]}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.8(A)(3)(b)(2)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: A long-term hospital at its own level
+    dates: *dates
+    input: {applicant: ann, setting: long_term_hospital, level_of_care: long_term_hospital, age: 80, medicare: true, receives_ssi: false, income: *income, resources: *resources}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.8(A)(3)(b)(3)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: No assessment yet
+    dates: *dates
+    input: {applicant: ann, setting: nursing_facility, age: 80, medicare: true, receives_ssi: false, income: *income, resources: *resources}
+    expect: {outcome: unknown}
+    source: *ri
+    provenance: llm-draft
+
+  - name: An assessment on record that isn't verified yet waits for its proof
+    dates: *dates
+    input: {applicant: ann, setting: nursing_facility, level_of_care: high, level_verification: unverified, age: 80, medicare: true, receives_ssi: false, income: *income, resources: *resources}
+    expect: {outcome: pending_verification}
+    source: {kind: regulation, reference: "42 CFR 435.952; 210-RICR-50-00-1 section 1.8(A)(3)(b)", url: "https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435/subpart-I"}
+    provenance: llm-draft
+
+  - name: Someone on SSI needs only the level of care, whatever their resources
+    dates: *dates
+    input:
+      applicant: ann
+      setting: nursing_facility
+      level_of_care: highest
+      age: 80
+      medicare: true
+      receives_ssi: true
+      income: {people: [ann]}
+      resources: {people: [ann], standard: ltss, resources: [{owners: [ann], kind: savings, value: 9000, verification: verified}]}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(1)(a) to (c)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: Resources over $4,000
+    dates: *dates
+    input:
+      applicant: ann
+      setting: nursing_facility
+      level_of_care: highest
+      age: 80
+      medicare: true
+      receives_ssi: false
+      income: *income
+      resources: {people: [ann], standard: ltss, resources: [{owners: [ann], kind: savings, value: 9000, verification: verified}]}
+    expect: {outcome: fail, reason_codes: [ABD-RES-OVER]}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(3)(a); 210-RICR-50-00-6 section 6.5(A)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: At home, income over 300% of the SSI rate
+    dates: *dates
+    input:
+      applicant: ann
+      setting: home_and_community
+      level_of_care: highest
+      age: 80
+      medicare: true
+      receives_ssi: false
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 4000, verification: verified}]}
+      resources: *resources
+    expect: {outcome: fail, reason_codes: [LTSS-INCOME-OVER]}
+    source: {kind: worked_example, reference: "4,000 - 20 = 3,980, over 3 x 994 = 2,982; 210-RICR-50-00-1 section 1.9(A)(3)(a)(2)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: Under 65 without Medicare, failing the SSI method is left to the MAGI adult group
+    dates: *dates
+    input:
+      applicant: ann
+      setting: home_and_community
+      level_of_care: highest
+      age: 50
+      medicare: false
+      receives_ssi: false
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 4000, verification: verified}]}
+      resources: *resources
+    expect: {outcome: unknown}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(2)(c)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: But passing it decides the month
+    dates: *dates
+    input: {applicant: ann, setting: home_and_community, level_of_care: highest, age: 50, medicare: false, receives_ssi: false, income: *income, resources: *resources}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(2)(c)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: Under 65 with Medicare is decided by the SSI method alone
+    dates: *dates
+    input:
+      applicant: ann
+      setting: home_and_community
+      level_of_care: highest
+      age: 50
+      medicare: true
+      receives_ssi: false
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 4000, verification: verified}]}
+      resources: *resources
+    expect: {outcome: fail, reason_codes: [LTSS-INCOME-OVER]}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(2)(b)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: 65 or older, Medicare unknown, is decided by the SSI method
+    dates: *dates
+    input:
+      applicant: ann
+      setting: home_and_community
+      level_of_care: highest
+      age: 70
+      receives_ssi: false
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 4000, verification: verified}]}
+      resources: *resources
+    expect: {outcome: fail, reason_codes: [LTSS-INCOME-OVER]}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(3)(a)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: Under 65, Medicare unknown, failing the SSI method is still left open
+    dates: *dates
+    input:
+      applicant: ann
+      setting: home_and_community
+      level_of_care: highest
+      age: 50
+      receives_ssi: false
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 4000, verification: verified}]}
+      resources: *resources
+    expect: {outcome: unknown}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(2)(c)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: Age unknown, with Medicare, is decided by the SSI method
+    dates: *dates
+    input:
+      applicant: ann
+      setting: home_and_community
+      level_of_care: highest
+      medicare: true
+      receives_ssi: false
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 4000, verification: verified}]}
+      resources: *resources
+    expect: {outcome: fail, reason_codes: [LTSS-INCOME-OVER]}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(2)(b)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft

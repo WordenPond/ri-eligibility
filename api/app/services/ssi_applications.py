@@ -94,6 +94,9 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
     ANSWERS: ClassVar[str]
     RULE: ClassVar[RuleDef[Any]]
     TITLE: ClassVar[str]  # for messages
+    # Whether the spouse on it lives with the applicant (a living group), or is their spouse
+    # wherever they live: the community spouse of someone in a nursing facility.
+    SPOUSE_LIVES_WITH: ClassVar[bool] = True
 
     def __init__(self, session: Session) -> None:
         self.session = session
@@ -187,7 +190,8 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
         if body.spouse is not None:
             couple = [ids[body.applicant], ids[body.spouse]]
             self.graph.relate(couple[0], couple[1], RelationshipType.SPOUSE, said, on)
-            self.graph.form_living_group(couple, said, on)
+            if self.SPOUSE_LIVES_WITH:
+                self.graph.form_living_group(couple, said, on)
         for i in body.income:
             self.finances.record_income(
                 ids[i.person],
@@ -237,7 +241,8 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
                 Application.id == application_id, Application.program == self.PROGRAM
             )
         )
-        if application is None:
+        # Kinds of application may share a program: each knows its own by its answers.
+        if application is None or not self._own(application):
             raise ApplicationNotFoundError(str(application_id))
         listed = self.session.scalars(
             select(ApplicationPerson)
@@ -245,6 +250,19 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
             .order_by(ApplicationPerson.position)
         )
         return application, list(listed)
+
+    def _own(self, application: Application) -> bool:
+        return (
+            self.session.scalar(
+                select(PersonFact.id)
+                .where(
+                    PersonFact.person_id == application.applicant_person_id,
+                    PersonFact.fact_type_code == self.ANSWERS,
+                )
+                .limit(1)
+            )
+            is not None
+        )
 
     def determine(
         self, application_id: uuid.UUID, month: date | None = None
@@ -337,7 +355,8 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
         )
 
     def _spouse(self, facts: EvidenceReader, applicant: uuid.UUID) -> uuid.UUID | None:
-        """The applicant's spouse on the application, if they live together."""
+        """The applicant's spouse on the application: if they live together, unless
+        ``SPOUSE_LIVES_WITH`` is false."""
         ids = list(facts.refs)
         groups = facts.by_person(self.graph.living_members)
         mine = groups.get(applicant)
@@ -349,6 +368,8 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
             # Only the applicant and their spouse can be on these applications.
             other = row.to_person_id if row.from_person_id == applicant else row.from_person_id
             theirs = groups.get(other)
+            if not self.SPOUSE_LIVES_WITH:
+                return other
             if mine and theirs and mine.living_group_id == theirs.living_group_id:
                 return theirs.person_id  # type: ignore[no-any-return]
         return None
