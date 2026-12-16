@@ -92,8 +92,8 @@ cases:
     applicant: ann
     applying: [ann]
     people: [{person: ann, part_a: true}]
-    income: [{person: ann, type: pension, amount: 900, frequency: semiannually, verification: verified}]
-  expect: {outcome: pass, values: {income_1_monthly: 150}}
+    income: [{person: ann, type: pension, amount: 1000, frequency: semiannually, verification: verified}]
+  expect: {outcome: pass, values: {income_1_monthly: 166.66}}
   source: {kind: regulation, reference: "20 CFR 416.1123(a) (#233)", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
   provenance: llm-draft
 
@@ -184,4 +184,18 @@ cases:
     income: [{person: ann, type: social_security, amount: 900, frequency: monthly}]
   expect: {outcome: pending_verification}
   source: {kind: regulation, reference: "42 CFR 435.940-.956 (verification)", url: "https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435"}
+  provenance: llm-draft
+
+- name: SSI paid to the spouse at home doesn't make the applicant a QMB
+  dates: *aug
+  input:
+    applicant: ann
+    applying: [ann]
+    spouse_at_home: bo
+    people: [{person: ann, part_a: true}, {person: bo}]
+    income:
+    - {person: ann, type: social_security, amount: 3000, frequency: monthly, verification: verified}
+    - {person: bo, type: ssi, amount: 994, frequency: monthly, verification: verified}
+  expect: {outcome: fail, reason_codes: [MSP-INCOME-OVER]}
+  source: {kind: regulation, reference: "42 CFR 435.909(b): the SSI recipient's own entitlement", url: "https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435"}
   provenance: llm-draft

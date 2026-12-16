@@ -23,6 +23,7 @@ from app.facts import REGISTRY as FACT_TYPES
 from app.models.application import Application
 from app.models.determinations import Determination
 from app.models.household import LivingGroupMember
+from app.models.status import MedicarePart
 from app.rules import Program
 from app.rules.programs.msp.application import MspApplicationFacts
 from app.services.determinations import DeterminationService
@@ -32,6 +33,7 @@ from app.services.household import HouseholdGraph
 from app.services.msp_applications import MspApplicationService
 from app.services.parameters import load_parameters
 from app.services.person import PersonService
+from app.services.status import StatusEvidence
 from tests.auth_helpers import bearer
 from tests.figures import draft_figures, reviewed_figures
 
@@ -567,3 +569,44 @@ def test_a_failed_write_without_a_key_is_not_taken_for_a_retry(
     monkeypatch.setattr(MspApplicationService, "_record", fail)
     response = api.post(URL, json=body(), headers=worker)
     assert response.status_code == 500
+
+
+def test_the_applicant_is_decided_first_wherever_listed(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    said = couple()
+    said["people"].reverse()
+    created = file(api, worker, said)
+    ids = {p["ref"]: p["person_id"] for p in created["people"]}
+    first, _ = decide(api, worker, created["application_id"], month="2026-12-01")
+    row = db_session.get(Determination, uuid.UUID(first["determination_id"]))
+    assert row is not None and str(row.person_id) == ids["ann"]
+
+
+def test_a_spouse_living_apart_is_not_deemed(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    created = file(api, worker, couple(spouse_applying=False))
+    ids = {p["ref"]: uuid.UUID(p["person_id"]) for p in created["people"]}
+    graph = HouseholdGraph(db_session)
+    said = Provenance(EvidenceSource.SELF_ATTESTED, reported_on=FILED)
+    [moved] = graph.living_members.as_of(FILED, person_id=ids["bo"])
+    assert isinstance(moved, LivingGroupMember)
+    graph.leave_group(moved, date(2026, 11, 20), said)
+    graph.form_living_group([ids["bo"]], said, date(2026, 11, 20))
+    db_session.commit()
+    [decided] = decide(api, worker, created["application_id"], month="2026-12-01")
+    assert inputs(decided)["spouse_not_applying_at_home"] is False
+
+
+def test_the_medicare_parts_said_are_recorded_as_evidence(
+    api: TestClient, worker: dict[str, str], registered: None, db_session: Session
+) -> None:
+    created = file(api, worker, couple())
+    ids = {p["ref"]: uuid.UUID(p["person_id"]) for p in created["people"]}
+    said = body(people=[_person("ann", 0, part_a="bought", part_b=False)])
+    alone = uuid.UUID(file(api, worker, said)["people"][0]["person_id"])
+    status = StatusEvidence(db_session)
+    assert set(status.medicare_parts(ids["ann"], FILED)) == {MedicarePart.A, MedicarePart.B}
+    [part_a] = status.medicare_parts(alone, FILED).values()
+    assert part_a.part is MedicarePart.A and part_a.premium_free is False
