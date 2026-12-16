@@ -1069,7 +1069,8 @@
       "withNext": "{{amount}}, paid together with the next month",
       "period": "Certification period",
       "interim": "Month of the Interim Report",
-      "reportOver": "Has to report monthly income over"
+      "reportOver": "Has to report monthly income over",
+      "householdDelay": "Not paid: what the household was asked for in writing had not come by day 30, so benefits start with the next month"
     },
     "people": "People on the application",
     "roles": {
@@ -1479,7 +1480,8 @@
       "homeless_shelter_deduction": "Deduction for a household without a home that pays for shelter",
       "for_person": "Whom the payment is for",
       "for_member": "That person is in the household",
-      "asked_for_was_given": "Given in time"
+      "asked_for_was_given": "Given in time",
+      "starts_next_month": "Starts with the month after the application, because of the household's delay"
     },
     "choices": {
       "none": "No",

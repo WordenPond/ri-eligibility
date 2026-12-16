@@ -512,7 +512,10 @@ def _check(row: Determination) -> None:
     assert (monthly > max(maximum + share, Decimal(0))) is least
     assert monthly == Decimal(found["monthly_allotment"])
     first, *rest = [_amounts(value) for _, value in _lines(en, "benefits")]
-    assert first == Decimal(found["initial_month_allotment"])
+    # After the household's delay, the period starts with the next month, in full (#132).
+    late = bool(row.input_snapshot.get("late_on_day_30"))
+    assert first == (monthly if late else Decimal(found["initial_month_allotment"]))
+    assert ("There is no payment for" in _says(en, "benefits")) is (late or not first)
     only_one = first == monthly or found["certification_months"] == 1
     assert rest in ([monthly], [] if only_one else [monthly])
     ends = " ".join(_texts(en))

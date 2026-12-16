@@ -9,14 +9,20 @@ is denied (RI's choice under 273.10(e)(2)(iii)).
 In the initial month, the month of application, the allotment is prorated from the day of
 application over a standard 30-day month and rounded down. Under $10 nothing is issued for that
 month. After the 15th, Rhode Island issues the initial and first full month together.
+
+When the household caused the application to wait past day 30, nothing is paid for the month of
+application, and benefits start with the next month (7 CFR 273.2(h)(2)(ii); RICR 1.3.8(C)(1)(b),
+(d)). See docs/architecture/snap-clock.md (#132).
 """
 
 import math
+import uuid
 from datetime import date
 from decimal import ROUND_DOWN, Decimal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
+from app.db.temporal import EvidenceSource
 from app.params import Citation
 from app.rules import Criterion, Outcome, Program, RelevantDate, RuleContext, rule
 from app.rules.programs.snap.financial import (
@@ -28,12 +34,30 @@ from app.rules.programs.snap.financial import (
 NO_BENEFIT = "SNAP-NO-BENEFIT"
 
 
+class LateOnDay30(BaseModel):
+    """Something the household was asked for in writing, with an offer of help, that was due
+    before day 30 and that it had not given by then (#132). Named by the fact and the person id,
+    as the determination that asked for it listed it. ``given_on``: the day it came after all,
+    if it did."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    fact: str
+    person: str | None
+    fact_id: uuid.UUID | None = None
+    asked_on: date
+    due_on: date
+    given_on: date | None = None
+
+
 class SnapBenefitFacts(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     financial: SnapFinancialFacts
     # The household is applying (or reapplying after a break) and this is its first month.
     initial_month: bool = False
+    # Why the application could not be decided by day 30, if that was the household's doing.
+    late_on_day_30: list[LateOnDay30] = Field(default_factory=list)
 
 
 def prorated(allotment: Decimal, applied: date, month_days: int) -> Decimal:
@@ -49,7 +73,8 @@ def prorated(allotment: Decimal, applied: date, month_days: int) -> Decimal:
     version=1,
     program=Program.SNAP,
     citation=Citation(
-        source="7 CFR 273.10(a)(1)(ii), (e)(2); 218-RICR-20-00-1 sections 1.5.1(A)(7), 1.15.1",
+        source="7 CFR 273.2(h)(2)(ii), 273.10(a)(1)(ii), (e)(2); 218-RICR-20-00-1 sections "
+        "1.3.8(C)(1)(b), (d), 1.5.1(A)(7), 1.15.1",
         url="https://rules.sos.ri.gov/regulations/part/218-20-00-1",
     ),
     effective=date(2026, 10, 25),
@@ -65,6 +90,11 @@ def snap_allotment(ctx: RuleContext, facts: SnapBenefitFacts) -> Criterion:
     month of application the benefit is prorated from the day of application over a 30-day
     month and rounded down, with nothing issued under $10; when the application comes after
     the 15th, the first full month is issued with it.
+
+    If the household caused the application to wait past day 30, nothing is paid for the month
+    of application. That is so only if it was asked in writing for what was missing, offered
+    help, and given at least 15 days, and still had not given it by day 30. Benefits then start
+    with the next month, in full.
     """
     tests = ctx.apply(snap_income_and_resource_tests, facts.financial)
     if tests.outcome in (Outcome.FAIL, Outcome.UNKNOWN):
@@ -90,6 +120,7 @@ def snap_allotment(ctx: RuleContext, facts: SnapBenefitFacts) -> Criterion:
         "minimum_benefit": minimum,
         "monthly_allotment": monthly,
     }
+    late = None
     if facts.initial_month:
         applied = ctx.date(RelevantDate.APPLICATION_DATE)
         in_month = (applied.year, applied.month) == (month.year, month.month)
@@ -98,13 +129,17 @@ def snap_allotment(ctx: RuleContext, facts: SnapBenefitFacts) -> Criterion:
         issued = prorated(computed, applied, days) if in_month else computed
         if issued < ctx.parameter("snap.allotment.minimum_initial_issuance").number():
             issued = Decimal(0)
+        lost = bool(facts.late_on_day_30)
+        if lost:  # the household's delay: from the next month only (273.2(h)(2)(ii))
+            listed = [n.model_dump(mode="json") for n in facts.late_on_day_30]
+            late = ctx.input("late_on_day_30", listed, EvidenceSource.CASEWORKER)
+            issued = Decimal(0)
         values["initial_month_allotment"] = issued
-        values["issued_with_next_month"] = in_month and applied.day > counts.number(
-            "combine_after_day"
+        values["issued_with_next_month"] = (
+            not lost and in_month and applied.day > counts.number("combine_after_day")
         )
-    derived = [
-        ctx.derive(k, lambda *_, v=v: v, net_used, size_used, initial) for k, v in values.items()
-    ]
+    used = (net_used, size_used, initial, *([late] if late else []))
+    derived = [ctx.derive(k, lambda *_, v=v: v, *used) for k, v in values.items()]
     entitled = ctx.compare(
         ctx.derive("monthly_allotment_amount", lambda _: monthly, net_used),
         ">",

@@ -18,6 +18,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.db.temporal import EvidenceSource
 from app.params import Citation
 from app.rules import Criterion, Outcome, Program, RelevantDate, RuleContext, rule
 from app.rules.programs.snap.financial import SnapFinancialFacts, by_size, snap_net_income
@@ -59,6 +60,8 @@ class SnapCertificationFacts(BaseModel):
     liquid_resources: Decimal | None = Field(default=None, ge=0)
     # Destitute migrant or seasonal farmworker household; None when nobody has asked.
     destitute_migrant: bool | None = False
+    # Not entitled to the month of application, because the household caused the delay (#132).
+    starts_next_month: bool = False
 
 
 @rule(
@@ -66,7 +69,8 @@ class SnapCertificationFacts(BaseModel):
     version=1,
     program=Program.SNAP,
     citation=Citation(
-        source="7 CFR 273.10(f), 273.12(a)(5); 218-RICR-20-00-1 sections 1.8, 1.13, 1.24",
+        source="7 CFR 273.2(h)(2)(ii), 273.10(f), 273.12(a)(5); 218-RICR-20-00-1 sections "
+        "1.3.8(C)(1)(d), 1.8, 1.13, 1.24",
         url="https://rules.sos.ri.gov/regulations/part/218-20-00-1",
     ),
     effective=date(2026, 10, 25),
@@ -81,6 +85,10 @@ def snap_certification(ctx: RuleContext, facts: SnapCertificationFacts) -> Crite
     certified for 24 months and reports changes. Every other household is a simplified reporter
     certified for 12 months: it files an interim report in the sixth month and otherwise
     reports only income over the gross income limit for its size.
+
+    The period starts with the month of application, or with the next month when the household
+    is not entitled to the month of application because it caused the delay: it starts with the
+    first month the household is eligible to take part in.
     """
     income = ctx.apply(snap_net_income, facts.financial)
     earned_used = income.find("earned_income")
@@ -113,6 +121,10 @@ def snap_certification(ctx: RuleContext, facts: SnapCertificationFacts) -> Crite
     if esap.outcome is Outcome.UNKNOWN:
         return ctx.all_of("SNAP certification", income, esap)
     start = ctx.date(RelevantDate.APPLICATION_DATE).replace(day=1)
+    later = None
+    if facts.starts_next_month:  # the first month it may take part in (273.10(f))
+        later = ctx.input("starts_next_month", True, EvidenceSource.CASEWORKER)
+        start = add_months(start, 1)
     if esap.outcome is not Outcome.FAIL:
         kind, months, interim = "esap", periods.number("esap_months"), None
     elif facts.migrant_farmworker:
@@ -135,11 +147,8 @@ def snap_certification(ctx: RuleContext, facts: SnapCertificationFacts) -> Crite
         "interim_report_month": interim,
         "report_income_over": limit,
     }
-    derived = [
-        ctx.derive(k, lambda *_, v=v: v, earned_used, migrant)
-        for k, v in values.items()
-        if v is not None
-    ]
+    used = (earned_used, migrant, *([later] if later else []))
+    derived = [ctx.derive(k, lambda *_, v=v: v, *used) for k, v in values.items() if v is not None]
     # The ESAP test is shown either way; the period is what the rule establishes.
     return ctx.all_of(
         "SNAP certification",

@@ -352,6 +352,9 @@ class SnapNotice:
         first = Decimal(self.found["initial_month_allotment"])
         monthly = Decimal(self.found["monthly_allotment"])
         month, whole = self.month(self.start), self.applied == self.start
+        late = self.facts.get("late_on_day_30", [])
+        if late:  # the period starts with the next month, in full (#132)
+            first, whole = monthly, True
         lines = []
         if first != monthly:
             key = "benefits.one_month" if whole else "benefits.partial_month"
@@ -372,7 +375,9 @@ class SnapNotice:
                 )
             )
         passages = [self.passage("benefits.amounts", lines=lines)]
-        if not first:
+        if late:
+            passages.append(self._not_paid(late))
+        elif not first:
             minimum = money(self.figures["snap.allotment.minimum_initial_issuance"])
             passages.append(self.passage("benefits.too_small", month=month, minimum=minimum))
         elif not whole:
@@ -383,6 +388,22 @@ class SnapNotice:
             *self._first_payment(first, monthly),
             *([] if self.postponed else [self.passage("benefits.can_change")]),
         )
+
+    def _not_paid(self, late: list[dict[str, Any]]) -> PassageOut:
+        """Why the month of application is not paid: what the household was asked for and did
+        not give by day 30 (#132)."""
+        things = self._things()
+        items = dict.fromkeys(self._to_prove(fact, things) for fact in late)
+        asked = min(date.fromisoformat(n["asked_on"]) for n in late)
+        due = max(date.fromisoformat(n["due_on"]) for n in late)
+        within = int(self.after("snap.application.days", "decide_within"))
+        details: dict[str, str | date] = {
+            "month": self.month(self.applied.replace(day=1)),
+            "asked": asked,
+            "due": due,
+            "day_30": self.applied + timedelta(days=within),
+        }
+        return self._passage(self.wording.texts["benefits.not_paid"], details, items=list(items))
 
     def _first_payment(self, first: Decimal, monthly: Decimal) -> Iterator[PassageOut]:
         """That the first payment is for several months: those up to the decision, and the
