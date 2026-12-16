@@ -281,7 +281,36 @@ a disability whose income is over the Medicaid limit.
 - Reason code `MN-SPENDDOWN-NOT-MET`. Children, pregnant people and parents (§2.1(A)) wait for
   research on their standard and income method (#227).
 
-## Still to come
+## The EAD coverage group: `abd.ead` and `abd.ead_month` (#231)
 
-The EAD coverage group, with its income limit. The Medicare Savings Programs are in
-[msp.md](msp.md); long-term services and supports in [ltss.md](ltss.md).
+Medicaid for elders and adults with disabilities in the community (R.I. Gen. Laws section
+40-8.5-1; 210-RICR-40-05-1 section 1.6.2). Code: `api/app/rules/programs/abd/ead.py`. Cases:
+`api/golden/abd/ead.yaml`, `ead_month.yaml`.
+
+**`abd.ead`** decides a month (`benefit_month`):
+- **Who:** 65 or older by the last day of the month (§1.9.2(A)(1)), or blind or disabled as
+  SSA or the State's review team (MART) found (§1.6.2(A)(1)(a), 1.10.2(B)). Any other finding,
+  such as the person's own word or a physician's, waits for MART: the outcome is unknown, never a
+  denial. Reason `EAD-NOT-AGED-BLIND-DISABLED`.
+- **Not receiving SSI** (`EAD-RECEIVES-SSI`): SSI recipients get Medicaid through SSI (§1.6.4).
+- **Income:** `abd.countable_income`, at or below `abd.income.ead_limit_fpl` (100%) of the
+  poverty guideline for the family size (`EAD-INCOME-OVER`). A spouse at home is in the group
+  whether or not they apply (§1.11.2(A)(2)), and the income of one who isn't applying is deemed
+  (§1.11.5(C)). The family size is what `abd.countable_income` establishes.
+- **Resources:** `abd.countable_resources` with `standard: ead` ($4,000 / $6,000, then $8,000 /
+  $12,000 from 2027), with a spouse's who isn't applying (§1.11.7). Reason `ABD-RES-OVER`.
+
+**`abd.ead_month`** decides a month given the application date:
+- the month of application and later months: as `abd.ead`
+- up to `abd.retroactive_months` before it (3, or 2 for applications from 2027-01-01 under
+  P.L. 119-21 §71112, which the State's rule doesn't yet say), each month on its own, with
+  only the applicant's own income and resources: "No deeming is required" (40-05-3
+  §3.2(A)(1)(b)). Reason `EAD-NOT-THIS-MONTH` for months further back.
+
+**Dates in force.** The 40-05-1 text read is the amendment of 2026-10-21, which changed only the
+Medicare Premium Payment Program. So `abd.ead` starts with the resource rule, on 2026-03-19, and
+`abd.ead_month` on 2026-06-19, so every month it can reach back to is covered.
+
+**Not yet** (#231): deciding an application from the evidence, and enrollment, notices and the
+citizenship test. The Medicare Savings Programs are in [msp.md](msp.md); long-term services and
+supports in [ltss.md](ltss.md).
