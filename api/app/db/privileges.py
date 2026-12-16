@@ -84,6 +84,8 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     "eligibility_segment": EVIDENCE,
     # A record that a household was given a notice: insert-only.
     "notice_delivery": APP_APPEND,
+    # A record of whether a month's lost SNAP benefits are restored (#171): insert-only.
+    "restoration": APP_APPEND,
     # Federal tax information: same rights as evidence, but RLS also requires FTI access.
     "fti.fti_income": EVIDENCE,
     # The snapshot and trace of a determination that used FTI (#88): insert-only, like it.
