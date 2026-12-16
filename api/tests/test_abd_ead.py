@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from app.golden import repository_parameters
 from app.rules import Criterion, EvaluationDates, Evaluator, Outcome
 from app.rules.programs.abd.ead import EadFacts, ead, ead_month
+from app.rules.programs.abd.ead_application import EadApplicationFacts
 
 PARAMS = repository_parameters()
 DECEMBER = EvaluationDates(benefit_month=date(2026, 12, 1), application_date=date(2026, 12, 3))
@@ -75,3 +76,20 @@ def test_what_the_rule_refuses(change: dict[str, Any], message: str) -> None:
     facts = {"applicant": "ann", "income": {"people": ["ann"]}} | change
     with pytest.raises(ValidationError, match=message):
         EadFacts.model_validate(facts)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"applying": ["bo"]}, "the applicant must be applying"),
+        ({"spouse_at_home": "bo"}, "people are exactly"),
+        (
+            {"income": [{"person": "cy", "type": "wages", "amount": 1, "frequency": "monthly"}]},
+            "neither applying nor the spouse",
+        ),
+    ],
+)
+def test_what_the_application_rule_refuses(change: dict[str, Any], message: str) -> None:
+    facts = {"applicant": "ann", "applying": ["ann"], "people": [{"person": "ann"}]} | change
+    with pytest.raises(ValidationError, match=message):
+        EadApplicationFacts.model_validate(facts)

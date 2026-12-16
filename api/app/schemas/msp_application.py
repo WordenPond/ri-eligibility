@@ -6,6 +6,7 @@ answer that may be left out stays open when it is, and is never taken for a "no"
 """
 
 import uuid
+from abc import abstractmethod
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Literal, Self
@@ -14,7 +15,7 @@ from pydantic import Field, StrictBool, ValidationError, model_validator
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
 from app.models.financial import Frequency, IncomeType, ResourceType
-from app.rules.programs.msp.application import NOT_TAKEN
+from app.rules.programs.abd.reported import NOT_TAKEN
 from app.schemas.snap_application import (
     MAX_AGE,
     MAX_ITEMS,
@@ -39,8 +40,11 @@ class MedicareIn(_Model):
     may_buy_part_a_after_work: StrictBool | None = None
 
 
-class MspPersonIn(PersonIn):
+class ApplyingPersonIn(PersonIn):
     applying: StrictBool
+
+
+class MspPersonIn(ApplyingPersonIn):
     medicare: MedicareIn
 
 
@@ -61,20 +65,17 @@ class MspResourceItem(_Model):
     value: Amount
 
 
-class MspApplicationIn(_Model):
-    """``spouse``: the applicant's spouse, living with them, and listed in ``people`` (applying
-    or not). ``None`` says there is no such spouse. ``extra_help_filed_on``: when the applicant
-    applied for Part D Extra Help, if they did, and ``objected_to_msp_application`` whether they
-    objected to its being an application for these programs."""
+class SsiApplicationIn[P: ApplyingPersonIn](_Model):
+    """What applications decided by the SSI method have in common: the applicant, and their
+    spouse if they live together (``spouse``, listed in ``people``, applying or not; ``None``
+    says there is no such spouse), their income and their resources."""
 
     application_date: IsoDate
     applicant: Ref
-    people: list[MspPersonIn] = Field(min_length=1, max_length=2)
+    people: list[P] = Field(min_length=1, max_length=2)
     spouse: Ref | None
     income: list[MspIncomeItem] = Field(max_length=MAX_ITEMS)
     resources: list[MspResourceItem] = Field(max_length=MAX_ITEMS)
-    extra_help_filed_on: IsoDate | None = None
-    objected_to_msp_application: StrictBool | None = None
     submission_key: uuid.UUID | None = None
 
     @model_validator(mode="after")
@@ -83,7 +84,7 @@ class MspApplicationIn(_Model):
         problems = [*self._people(), *self._refs(), *self._income(), *self._answers()]
         if problems:
             raise ValidationError.from_exception_data(
-                "MspApplicationIn",
+                type(self).__name__,
                 [
                     InitErrorDetails(type=PydanticCustomError(code, message), loc=loc, input=None)
                     for code, loc, message in problems
@@ -92,7 +93,7 @@ class MspApplicationIn(_Model):
             )
         return self
 
-    def by_ref(self) -> dict[str, MspPersonIn]:
+    def by_ref(self) -> dict[str, P]:
         return {p.ref: p for p in self.people}
 
     def _people(self) -> Iterator[_Problem]:
@@ -109,18 +110,11 @@ class MspApplicationIn(_Model):
                 yield "birth_after_application", where, "Born after the application date"
             elif self.application_date.year - person.birth_date.year > MAX_AGE:
                 yield "birth_too_early", where, f"More than {MAX_AGE} years before the application"
-            medicare = person.medicare
-            if medicare.part_b_immunosuppressive_only and not medicare.part_b:
-                at: tuple[int | str, ...] = (
-                    "people",
-                    i,
-                    "medicare",
-                    "part_b_immunosuppressive_only",
-                )
-                yield "answers_conflict", at, "Only someone with Part B has it for drugs alone"
-            if medicare.may_buy_part_a_after_work is not None and medicare.part_a != "none":
-                at = ("people", i, "medicare", "may_buy_part_a_after_work")
-                yield "answers_conflict", at, "Only someone without Part A can buy it"
+            yield from self._person(i, person)
+
+    @abstractmethod
+    def _person(self, i: int, person: P) -> Iterator[_Problem]:
+        """What a kind of application refuses about one person."""
 
     def _refs(self) -> Iterator[_Problem]:
         people = self.by_ref()
@@ -161,6 +155,28 @@ class MspApplicationIn(_Model):
             if item.business_expenses is not None and item.type is not IncomeType.SELF_EMPLOYMENT:
                 message = "Only self-employment has business expenses"
                 yield "answers_conflict", ("income", i, "business_expenses"), message
+
+    def _answers(self) -> Iterator[_Problem]:
+        """What a kind of application refuses about its own answers."""
+        return iter(())
+
+
+class MspApplicationIn(SsiApplicationIn[MspPersonIn]):
+    """``extra_help_filed_on``: when the applicant applied for Part D Extra Help, if they did,
+    and ``objected_to_msp_application`` whether they objected to its being an application for
+    these programs."""
+
+    extra_help_filed_on: IsoDate | None = None
+    objected_to_msp_application: StrictBool | None = None
+
+    def _person(self, i: int, person: MspPersonIn) -> Iterator[_Problem]:
+        medicare = person.medicare
+        if medicare.part_b_immunosuppressive_only and not medicare.part_b:
+            at: tuple[int | str, ...] = ("people", i, "medicare", "part_b_immunosuppressive_only")
+            yield "answers_conflict", at, "Only someone with Part B has it for drugs alone"
+        if medicare.may_buy_part_a_after_work is not None and medicare.part_a != "none":
+            at = ("people", i, "medicare", "may_buy_part_a_after_work")
+            yield "answers_conflict", at, "Only someone without Part A can buy it"
 
     def _answers(self) -> Iterator[_Problem]:
         filed = self.extra_help_filed_on

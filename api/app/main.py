@@ -10,6 +10,7 @@ from app.core.middleware import RequestContextMiddleware
 from app.routes import (
     audit,
     determinations,
+    ead_applications,
     health,
     me,
     msp_applications,
@@ -62,6 +63,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(me.router)
     app.include_router(audit.router)
     app.include_router(determinations.router)
+    app.include_router(ead_applications.router)
     app.include_router(msp_applications.router)
     app.include_router(snap_applications.router)
     app.include_router(snap_applications_v2.router)
