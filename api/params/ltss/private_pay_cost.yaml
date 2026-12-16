@@ -1,0 +1,29 @@
+description: >-
+  Projected monthly private-pay cost of long-term care in a health institution, by level of care.
+  A medically needy LTSS applicant qualifies when countable income, less the medically needy
+  income limit, is at or below it (210-RICR-50-00-2 sections 2.5, 2.7). 50-00-2 still lists the
+  nursing facility at $10,190 (August 2023); 210-RICR-50-00-6 section 6.6.1(D)(2) gives the
+  State's later average private-pay nursing facility rate, $12,106 as of April 2026 (#54). 50-00-2
+  says the cost is adjusted annually, and the higher, later figure is used from the day the State
+  published it because it favors the applicant: more income is absorbed by the cost of care.
+unit: usd_per_month
+values:
+  - effective: 2023-12-28
+    value: {nursing_facility: 10190, icf_idd: 22350, long_term_hospital: 55500}
+    citation:
+      source: >-
+        210-RICR-50-00-2 section 2.7(A), Projected Monthly Private Pay Costs by Institutional Level
+        of Care, updated August 2023 (amendment effective 2023-12-28)
+      url: https://rules.sos.ri.gov/regulations/part/210-50-00-2
+    provenance: llm-draft
+    change_ref: "#41"
+  - effective: 2026-07-27
+    value: {nursing_facility: 12106, icf_idd: 22350, long_term_hospital: 55500}
+    citation:
+      source: >-
+        210-RICR-50-00-6 section 6.6.1(D)(2) (amendment effective 2026-07-27: "As of April 2026,
+        the average monthly private pay rate is $12,106"); 210-RICR-50-00-2 section 2.7(A) for the
+        other levels of care; see #54
+      url: https://rules.sos.ri.gov/regulations/part/210-50-00-6
+    provenance: llm-draft
+    change_ref: "#41"
