@@ -11,7 +11,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, cast
 
@@ -55,12 +55,16 @@ from app.schemas.snap_answers import (
     ContradictIn,
     DisabilityBenefits,
     Disqualifications,
+    EndIn,
     ExpenseAnswer,
     Home,
     HouseholdAnswers,
     ImmigrationStatusAnswer,
     IncomeAnswer,
     LivingSituation,
+    NewExpense,
+    NewIncome,
+    NewResource,
     RecordAction,
     RecordKind,
     RelationshipAnswer,
@@ -77,6 +81,7 @@ from app.services.audit import default_audit_log
 from app.services.determinations import conclusions
 from app.services.evidence import EvidenceRepository, Provenance, SameTransactionError
 from app.services.facts import current_attributes
+from app.services.financial import FinancialError
 from app.services.household import AddressIn, GraphError
 from app.services.identifiers import IdentifierValidationError
 from app.services.person import DuplicateIdentifierError
@@ -237,9 +242,15 @@ class SnapAnswerService:
         )
 
     def _by_id(self, record_id: uuid.UUID, kind: RecordKind | None = None) -> Record:
-        for record in self.records.on():
-            if record.id == record_id and kind in (None, record.kind):
-                return record
+        """The record as it is on the application date or, if it begins later, on its first
+        day."""
+        days = [self.applied]
+        if (start := self.records.starts(record_id)) is not None and start > self.applied:
+            days.append(start)
+        for day in days:
+            for record in self.records.on(day):
+                if record.id == record_id and kind in (None, record.kind):
+                    return record
         raise NotFoundError
 
     def _touched(self, *rows: EvidenceBase, day: date | None = None) -> Touched:
@@ -356,16 +367,19 @@ class SnapAnswerService:
         facts = {ASKED_AS.get(name, name) for name in names}
         return any(f["fact"] in facts and f["person"] == str(record.person_id) for f in needed)
 
-    def _day(self, body: AnswerIn[Any], person: uuid.UUID | None = None) -> date:
+    def _day(
+        self, body: AnswerIn[Any], person: uuid.UUID | None = None, begins: date | None = None
+    ) -> date:
         """The day an answer is for: from the first day the application is about ``person``,
-        or from the day it changed after that."""
-        first = self._first(person)
+        or the first day of a record that ``begins`` later, or from the day it changed after
+        that."""
+        first = max(self._first(person), begins or self.applied)
         changed_on = body.changed_on if isinstance(body, ChangeIn) else None
         if changed_on is None:
             return first
         if changed_on <= first:
             message = (
-                "It was so when they joined already, so leave this date out"
+                f"It was so from {first} already, so leave this date out"
                 if first != self.applied
                 else "It was so when the household applied already, so leave this date out"
             )
@@ -390,7 +404,7 @@ class SnapAnswerService:
                 .where(func.upper_inf(model.recorded_period), func.lower(model.valid_period) > day)
             )
             return repository.record(provenance, day, following, **identity, **columns)
-        if day == self._first(identity.get("person_id")):
+        if day in (self._first(identity.get("person_id")), row.valid_period.lower):
             return repository.correct(row.fact_id, provenance, **columns)
         return repository.change(row.lineage_id, day, provenance, **columns)
 
@@ -836,53 +850,62 @@ class SnapAnswerService:
         raise NotFoundError
 
     def income(self, record_id: uuid.UUID, body: ChangeIn[IncomeAnswer]) -> Touched:
-        day = self._day(body)
-        record = self._on(self._by_id(record_id, K.INCOME), day)
+        found = self._by_id(record_id, K.INCOME)
+        day = self._day(body, found.person_id, _start(found.row))
+        record = self._on(found, day)
         now, row = record.answers, cast(Any, record.row)
         sent = body.answers.model_dump(mode="json", exclude_unset=True)
         kind = IncomeType(sent.get("type", now["type"]))
         if "type" in sent and sent["type"] != now["type"] and row.employment_lineage_id:
             message = "It is the pay of a job on record, so its type stays"
             raise AnswerError("answers_conflict", _answer("type"), message)
+        self._income_rules(kind, sent, now, row.person_id)
+        return self._item(
+            self.evidence.finances.income, record, day, body, sent, {"type": "income_type"}
+        )
+
+    def _income_rules(
+        self, kind: IncomeType, sent: dict[str, Any], now: Mapping[str, Any], earner: uuid.UUID
+    ) -> None:
+        """What an income of this kind has to say, and may not. Clears in ``sent`` what no longer
+        applies."""
         if kind not in {IncomeType.SELF_EMPLOYMENT, IncomeType.RENTAL}:
             if sent.get("business_expenses") is not None:
                 message = "Only self-employment and rental income have business costs"
                 raise AnswerError("answers_conflict", _answer("business_expenses"), message)
-            if now["business_expenses"] is not None:
+            if now.get("business_expenses") is not None:
                 sent["business_expenses"] = None
-        if body.answers.for_person_id is not None:
-            self._known(body.answers.for_person_id)
-        paid_for = sent.get("for_person_id", now["for_person_id"])
+        if sent.get("for_person_id") is not None:
+            self._known(uuid.UUID(sent["for_person_id"]))
+        paid_for = sent.get("for_person_id", now.get("for_person_id"))
         if kind is IncomeType.FOSTER_CARE:
             if paid_for is None:
                 message = "Say whom the foster care or guardianship payment is for"
                 raise AnswerError("answer_needed", _answer("for_person_id"), message)
-            if paid_for == str(row.person_id):
+            if paid_for == str(earner):
                 message = "Choose someone other than who gets the payment"
                 raise AnswerError("answers_conflict", _answer("for_person_id"), message)
         else:
             if sent.get("for_person_id") is not None:
                 message = "Only a foster care or guardianship payment is for someone"
                 raise AnswerError("answers_conflict", _answer("for_person_id"), message)
-            if now["for_person_id"] is not None:
+            if now.get("for_person_id") is not None:
                 sent["for_person_id"] = None
-        hourly = sent.get("frequency", now["frequency"]) == Frequency.HOURLY
-        if hourly and sent.get("hours_per_week", now["hours_per_week"]) is None:
+        hourly = sent.get("frequency", now.get("frequency")) == Frequency.HOURLY
+        if hourly and sent.get("hours_per_week", now.get("hours_per_week")) is None:
             message = "Say how many hours a week they are paid for"
             raise AnswerError("answer_needed", _answer("hours_per_week"), message)
         if not hourly:
             if sent.get("hours_per_week") is not None:
                 message = "Hours go with an hourly rate. Otherwise they are part of the work status"
                 raise AnswerError("answers_conflict", _answer("hours_per_week"), message)
-            if now["hours_per_week"] is not None:
+            if now.get("hours_per_week") is not None:
                 sent["hours_per_week"] = None
-        return self._item(
-            self.evidence.finances.income, record, day, body, sent, {"type": "income_type"}
-        )
 
     def expense(self, record_id: uuid.UUID, body: ChangeIn[ExpenseAnswer]) -> Touched:
-        day = self._day(body)
-        record = self._on(self._by_id(record_id, K.EXPENSES), day)
+        found = self._by_id(record_id, K.EXPENSES)
+        day = self._day(body, found.person_id, _start(found.row))
+        record = self._on(found, day)
         if body.answers.for_person_id is not None:
             self._known(body.answers.for_person_id)
         now = record.answers
@@ -934,6 +957,129 @@ class SnapAnswerService:
             columns["for_person_id"] = uuid.UUID(columns["for_person_id"])
         row = self._store(repository, record.row, day, provenance, columns | also, {})
         return self._touched(row, day=day)
+
+    # -- added or ended after filing (#182) -----------------------------------------------
+
+    def new_income(self, body: ChangeIn[NewIncome]) -> Touched:
+        """An income not on record. ``changed_on`` is when it began, if after the application
+        or after the person joined. Without it, it was there from then and left off."""
+        said = body.answers
+        earner = self._known(said.person_id)
+        day = self._day(body, earner)
+        sent = said.model_dump(mode="json", exclude={"person_id"}, exclude_none=True)
+        self._income_rules(said.type, sent, {}, earner)
+        sent["amount"] = str(Decimal(sent["amount"]).quantize(Decimal("0.01")))
+        provenance = self._provenance(None, body, {}, sent)
+        assert provenance is not None  # noqa: S101 (everything in it is new)
+        row = self.evidence.finances.record_income(
+            earner,
+            said.type,
+            Decimal(sent["amount"]),
+            said.frequency,
+            provenance,
+            day,
+            for_person_id=said.for_person_id,
+            hours_per_week=None if said.hours_per_week is None else Decimal(said.hours_per_week),
+            business_expenses=(
+                None if said.business_expenses is None else Decimal(said.business_expenses)
+            ),
+        )
+        return self._touched(row, day=day)
+
+    def new_expense(self, body: ChangeIn[NewExpense]) -> Touched:
+        """A bill not on record, from ``changed_on`` or else from the start."""
+        said = body.answers
+        payer = self._known(said.paid_by)
+        day = self._day(body, payer)
+        if said.frequency is Frequency.HOURLY:
+            message = "Enter the amount for a day, week, month or other period"
+            raise AnswerError("hourly_not_supported", _answer("frequency"), message)
+        if said.for_person_id is not None:
+            self._known(said.for_person_id)
+            if said.type not in BENEFICIARY_EXPENSE_TYPES:
+                message = "Only a medical or care bill is for someone"
+                raise AnswerError("answers_conflict", _answer("for_person_id"), message)
+        sent = said.model_dump(mode="json", exclude={"paid_by"}, exclude_none=True)
+        sent["amount"] = str(Decimal(sent["amount"]).quantize(Decimal("0.01")))
+        provenance = self._provenance(None, body, {}, sent)
+        assert provenance is not None  # noqa: S101 (everything in it is new)
+        row = self.evidence.finances.record_expense(
+            payer,
+            said.type,
+            Decimal(sent["amount"]),
+            said.frequency,
+            provenance,
+            day,
+            for_person_id=said.for_person_id,
+        )
+        return self._touched(row, day=day)
+
+    def new_resource(self, body: ChangeIn[NewResource]) -> Touched:
+        """Something owned that is not on record, with all its owners: from ``changed_on``, or
+        else from the start."""
+        said = body.answers
+        owners = [self._known(o.person_id) for o in said.owners]
+        day = self._day(body, max(owners, key=self._first))  # from when they all are there
+        sent = said.model_dump(mode="json", exclude={"owners"}, exclude_none=True)
+        for name in ("value", "owed"):
+            if name in sent:
+                sent[name] = str(Decimal(sent[name]).quantize(Decimal("0.01")))
+        provenance = self._provenance(None, body, {}, sent)
+        assert provenance is not None  # noqa: S101 (everything in it is new)
+        try:
+            resource = self.evidence.finances.create_resource(
+                said.type,
+                Decimal(sent["value"]),
+                {o.person_id: Decimal(o.share) for o in said.owners},
+                provenance,
+                day,
+                encumbrance=Decimal(sent.get("owed", 0)),
+                access={o.person_id: o.can_access for o in said.owners},
+            )
+        except FinancialError as exc:
+            raise AnswerError("answers_conflict", _answer("owners"), str(exc)) from None
+        money = self.evidence.finances
+        rows = [
+            *money.valuations.as_of(day, resource_id=resource.id),
+            *money.ownership.as_of(day, resource_id=resource.id),
+        ]
+        return self._touched(*rows, day=day)
+
+    def end(self, record_id: uuid.UUID, kind: RecordKind, body: EndIn) -> Touched:
+        """An income, a bill or a resource stops being so from ``ended_on``. What was on record
+        until then keeps its source and proof: it was so, and the end says nothing about that."""
+        found = self._by_id(record_id, kind)
+        first = max(self.applied, _start(found.row))
+        if body.ended_on <= first:
+            message = "It ended before it began here. If it was never so, rule it out instead"
+            raise AnswerError("ended_before_it_began", ("body", "ended_on"), message)
+        record = self._on(found, body.ended_on - timedelta(days=1))
+        if record.version != body.version:
+            raise _record_changed()
+        rows = [record.row, *cast(tuple[EvidenceBase, ...], record.with_it)]
+        if any(r.valid_period.upper is not None for r in rows):
+            message = "It ends or changes on or after that day already. Correct that first"
+            raise AnswerError("answers_conflict", ("body", "ended_on"), message)
+        money = self.evidence.finances
+        repositories: dict[str, EvidenceRepository[Any]] = {
+            "income": money.income,
+            "expense": money.expenses,
+            "resource_valuation": money.valuations,
+            "resource_ownership": money.ownership,
+        }
+        ended = []
+        for row in rows:
+            repository = repositories[row.__tablename__]
+            kept = Provenance(
+                row.source,
+                row.verification_status,
+                row.reported_by_person_id,
+                row.reported_on,
+                row.change_reason,
+            )
+            ended.append(repository.end(row.lineage_id, body.ended_on, kept))
+        log.info("snap_record_ended", application_id=str(self.application.id))
+        return self._touched(*filter(None, ended), day=body.ended_on - timedelta(days=1))
 
     def resource(self, record_id: uuid.UUID, body: AnswerIn[ResourceAnswer]) -> Touched:
         """What something is, what it is worth, what is owed on it, and who owns it."""

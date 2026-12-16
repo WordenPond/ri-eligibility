@@ -285,6 +285,40 @@ class SnapRecords:
             self._read(EvidenceReader(day or self.application.application_date, known_at, refs))
         )
 
+    def starts(self, record_id: uuid.UUID) -> date | None:
+        """The first day of the record as it is now, wherever it is, or None. A record that
+        begins after the application date, such as an income added later or anything about
+        someone who joined (#182), isn't there on that day."""
+        e, graph, status = self.evidence, self.evidence.graph, self.evidence.status
+        repositories = (
+            e.finances.income,
+            e.finances.expenses,
+            e.finances.valuations,
+            e.finances.ownership,
+            e.finances.employment,
+            self.facts.facts,
+            e.people.demographics,
+            e.people.identifiers,
+            graph.residences,
+            graph.living_members,
+            graph.meal_members,
+            graph.relationships,
+            graph.parental_controls,
+            status.immigration,
+            status.stays,
+            status.disability,
+        )
+        for repository in repositories:
+            model: Any = repository.model
+            found = self.session.scalar(
+                select(func.lower(model.valid_period)).where(
+                    model.fact_id == record_id, func.upper_inf(model.recorded_period)
+                )
+            )
+            if found is not None:
+                return cast(date, found)
+        return None
+
     def latest_determination(self) -> uuid.UUID | None:
         return self.session.scalar(
             select(Determination.id)
