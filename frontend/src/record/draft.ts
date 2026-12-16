@@ -284,8 +284,6 @@ export const ABOUT_ONE_THING: AnswerWith['request'][] = ['home', 'income', 'expe
 export const NO_CHANGES: AnswerWith['request'][] = [
   'birth-date',
   'ssn',
-  'lives-together',
-  'eats-together',
   'disability-benefits',
   'disqualifications',
   'relationships',
@@ -314,7 +312,18 @@ export interface Form {
   applied: string;
   /** The Social Security number, which is in no draft. */
   ssn?: string;
+  /** Who gets a new income or pays a new bill. */
+  person?: string | null;
 }
+
+const ITEMS: AnswerWith['request'][] = ['income', 'expenses', 'resources'];
+
+/** What a new income, bill or resource can't do without (#182). */
+const NEW_ITEM_NEEDS: Partial<Record<AnswerWith['request'], string[]>> = {
+  income: ['type', 'amount', 'frequency'],
+  expenses: ['type', 'amount', 'frequency'],
+  resources: ['type', 'value', 'owners'],
+};
 
 /** The request for a draft, or what is wrong with it. */
 export function build(form: Form): { body: AnswerBody } | { problems: Problem[] } {
@@ -360,6 +369,21 @@ export function build(form: Form): { body: AnswerBody } | { problems: Problem[] 
     }
   }
 
+  // A new income, bill or resource: what it is, and whose it is.
+  const adds = !record && ITEMS.includes(request);
+  if (adds) {
+    const missing = (NEW_ITEM_NEEDS[request] ?? []).filter(
+      (name) => answers[name] === undefined || answers[name] === null,
+    );
+    const isWrong = new Set(problems.map((p) => p.id?.split('.')[0]));
+    for (const name of missing.filter((n) => !isWrong.has(n))) {
+      const question = QUESTIONS[request].find((q) => q.name === name);
+      problems.push({ id: question ? firstId(question, people) : name, code: 'required' });
+    }
+    if (request === 'income') answers.person_id = form.person ?? null;
+    if (request === 'expenses') answers.paid_by = form.person ?? null;
+  }
+
   const wrongIds = new Set(problems.map((p) => p.id?.split('.')[0]));
   for (const q of questions) {
     const needed = q.needed === 'always' || (q.needed === 'withProof' && verified);
@@ -375,7 +399,7 @@ export function build(form: Form): { body: AnswerBody } | { problems: Problem[] 
   if (asksSource && !draft.source) problems.push({ id: 'source', code: 'required' });
   const reported = dateError(draft.reported_on ?? '');
   if (reported) problems.push({ id: 'reported_on', code: reported });
-  const changed = NO_CHANGES.includes(request) ? '' : (draft.changed_on ?? '');
+  const changed = NO_CHANGES.includes(request) && !adds ? '' : (draft.changed_on ?? '');
   if (changed) {
     const code = dateError(changed) ?? (changed <= form.applied ? 'notAChange' : null);
     if (code) problems.push({ id: 'changed_on', code });

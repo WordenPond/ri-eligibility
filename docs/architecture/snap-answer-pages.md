@@ -19,6 +19,27 @@ Each page shows what the decision still waits for, what is on record with what c
 a way to record something nobody asked for. A missing answer opens its form at once. A fact to verify is
 shown in the list, where the ways to prove it are.
 
+## Changes after the application (#182)
+
+What happens after the application date counts from the month after, in a later decision
+([snap-changes.md](snap-changes.md)). The page records it like this:
+
+- **Someone joined:** a birth, or someone who moved in. `JoinForm` sends `POST /joined`: their name, birth
+  date, citizenship, disability, whether they buy and cook food with the applicant, the day they joined
+  and the day the household said so. The page lists who joined. After that they are among the people of
+  every form, and their questions are asked like everyone else's.
+- **Someone left:** under "Record something else", that they no longer live or eat with the applicant,
+  with the day it changed. These two forms take a change date now.
+- **A new income, bill or resource:** three more choices under "Record something else". The form is the
+  one for correcting it, and sends without a record id, so the API adds one. An income or a bill is
+  someone's, chosen with the person; a resource names its owners. "Since when" is the day it began: left
+  empty, it was there from the start and was left off.
+- **It stopped:** every income, bill and resource that has no end has a button for it. `EndForm` asks the
+  first day it was no longer so, which has to be after the application date, and sends
+  `POST …/{record_id}/end` with the version on record.
+- **A later day:** a date above the list reads the records on that day (`?on=`). That shows what changed,
+  and what someone who joined has said. Only a whole date after the application date changes the list.
+
 Open facts stay in the order the API gives them. It doesn't say which one would help the household
 most, so the page doesn't guess.
 
@@ -104,11 +125,9 @@ The rules for this are the API's: [What is proved stays proved](snap-answers.md#
   the idle lock. The browser warns before it closes or reloads the page.
 - Addresses contain only ids of applications and decisions, and the place of an open fact.
 - The records are read once, and again after each request, because it can touch several. Each time is a
-  disclosure in the audit log.
+  disclosure in the audit log. So is each read of who joined, which includes their names.
 
 ## Not covered yet
 
 - What a resource is used for (#148). The page says that it can't be recorded yet.
-- Adding or ending an income, bill, resource or person. Only what is on record can be corrected.
-- Correcting a change that was recorded for a later date, because the records don't list it.
 - **A review of the wording.** An AI drafted it in both languages, and nobody has checked it (#137).

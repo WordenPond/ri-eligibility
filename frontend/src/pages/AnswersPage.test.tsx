@@ -12,7 +12,15 @@ import {
   type RequestName,
   type SnapRecord,
 } from '../lib/snapAnswers';
-import { RECORDER, record, RECORDS, refuse, stubAnswers, waitingFor } from '../test/answers';
+import {
+  JOINED,
+  RECORDER,
+  record,
+  RECORDS,
+  refuse,
+  stubAnswers,
+  waitingFor,
+} from '../test/answers';
 import {
   ANA,
   APPLICATION,
@@ -1503,7 +1511,12 @@ describe('the page', () => {
     expect(screen.getByText(/^For the decision of December 13, 2026/)).toHaveTextContent(
       /DEMO MODE For the decision of .*: Eligible\. See the decision$/,
     );
-    expect(reads()).toEqual([API, `/api${RECORDS}`, `/api/v1/determinations/${DECISION_ID}`]);
+    expect(reads()).toEqual([
+      API,
+      `/api${RECORDS}`,
+      `/api${JOINED}`,
+      `/api/v1/determinations/${DECISION_ID}`,
+    ]);
   });
 
   it('says when nothing is decided yet, or when nothing is open', async () => {
@@ -1646,5 +1659,155 @@ describe('privacy', () => {
       expect(href).not.toMatch(/ssn|disqualification|farm/);
     }
     expect(APPLICATION.people[0]?.person_id).toBe(ANA);
+  });
+});
+
+describe('changes after the application (#182)', () => {
+  const NEWCOMER = uuid(77);
+  const type = (label: string | RegExp, text: string) =>
+    userEvent.type(screen.getByLabelText(label), text);
+
+  it('records someone who joined, and then names them', async () => {
+    const joined = {
+      person_id: NEWCOMER,
+      given_name: 'Rosa',
+      family_name: 'Prueba',
+      birth_date: '2026-12-01',
+      since: '2026-12-01',
+      reported_on: '2026-12-02',
+    };
+    const { posts, container } = show(APPLICATION_PATH, {
+      latest: null,
+      joined: [[], [joined]],
+      answers: [() => respond(201, { person_id: NEWCOMER })],
+    });
+    await loaded();
+    expect(screen.queryByText(/joined on/)).toBeNull();
+    await click('Someone joined the household');
+    expect(form()).toHaveAccessibleName('Someone joined the household');
+    expect(await axeViolations(container)).toEqual([]);
+
+    await type('When did they join?', '2026-11-04');
+    await click('Record that they joined');
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('First name: Choose or enter an answer.');
+    expect(alert).toHaveTextContent(/^.*When did they join\?: /);
+    expect(posts()).toEqual([]);
+
+    await type('First name', 'Rosa');
+    await type('Last name', 'Prueba');
+    await type('Date of birth', '2026-12-01');
+    await select('Citizenship or immigration status', i18n.t('intake.citizenship.us_citizen'));
+    await choose('Does this person have a disability?', 'No');
+    await choose('Do they buy and cook food with the applicant?', 'Yes');
+    await userEvent.clear(screen.getByLabelText('When did they join?'));
+    await type('When did they join?', '2026-12-01');
+    await click('Record that they joined');
+    expect(posts()).toMatchObject([
+      {
+        url: `${API}/joined`,
+        body: {
+          given_name: 'Rosa',
+          family_name: 'Prueba',
+          birth_date: '2026-12-01',
+          citizenship_status: 'us_citizen',
+          disabled: false,
+          eats_together: true,
+          since: '2026-12-01',
+        },
+      },
+    ]);
+    expect(await screen.findByText(/^Recorded, for a later decision\./)).toBeInTheDocument();
+    expect(await screen.findByText('Rosa Prueba joined on December 1, 2026')).toBeInTheDocument();
+  });
+
+  it('adds a new income for one person, from the day it began', async () => {
+    const { posts } = show(APPLICATION_PATH, { latest: null });
+    await loaded();
+    await select('What is it about?', 'A new income');
+    await select('Who is it about?', 'Luis Prueba');
+    await click('Open the questions');
+    expect(form()).toHaveAccessibleName('A new income: Luis Prueba');
+    await type('Amount each time, before taxes', '100');
+    await choose('Is there proof?', 'Not yet');
+    await click('Record');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Type of income: Choose or enter an answer.',
+    );
+    expect(posts()).toEqual([]);
+
+    await select('Type of income', 'Wages or salary');
+    await select('How often is it received?', i18n.t('record.frequencies.monthly'));
+    await type('Since when, if it changed later?', '2026-12-01');
+    await click('Record');
+    await screen.findByText(/^Recorded\./);
+    expect(posts()).toMatchObject([
+      {
+        url: `${API}/income`,
+        body: {
+          answers: { type: 'wages', amount: '100', frequency: 'monthly', person_id: LUIS },
+          changed_on: '2026-12-01',
+          version: null,
+        },
+      },
+    ]);
+  });
+
+  it('ends an income from a day after the application, and keeps what was so', async () => {
+    const pay = record('income', { type: 'wages', amount: '100', frequency: 'monthly' });
+    const { posts, container } = show(APPLICATION_PATH, {
+      latest: null,
+      records: [[pay]],
+      answers: [() => respond(200, { records: [{ ...pay, counts: false }] })],
+    });
+    await loaded();
+    await click(/^It stopped: Income/);
+    expect(form()).toHaveAccessibleName('It stopped');
+    expect(await axeViolations(container)).toEqual([]);
+    await type('First day it was no longer so', '2026-11-04');
+    await click('Record that it stopped');
+    expect(screen.getByRole('alert')).toHaveTextContent('First day it was no longer so');
+    expect(posts()).toEqual([]);
+
+    await userEvent.clear(screen.getByLabelText('First day it was no longer so'));
+    await type('First day it was no longer so', '2026-12-15');
+    await click('Record that it stopped');
+    await screen.findByText(/^Recorded, for a later decision\./);
+    expect(posts()).toMatchObject([
+      {
+        url: `${API}/income/${pay.record_id}/end`,
+        body: { version: pay.version, ended_on: '2026-12-15' },
+      },
+    ]);
+  });
+
+  it('offers no end for what is a household answer, or already ends', async () => {
+    const ended = record(
+      'expenses',
+      { type: 'rent', amount: '700', frequency: 'monthly' },
+      { valid_to: '2026-12-01' },
+    );
+    show(APPLICATION_PATH, {
+      latest: null,
+      records: [[ended, record('household', { tanf_funded_service: false }, { person_id: null })]],
+    });
+    await loaded();
+    expect(screen.queryByRole('button', { name: /^It stopped/ })).toBeNull();
+  });
+
+  it('shows what is on record on a later day', async () => {
+    const later = record('income', { type: 'wages', amount: '100', frequency: 'monthly' });
+    const { reads } = show(APPLICATION_PATH, {
+      latest: null,
+      later: { '2026-12-20': [later] },
+    });
+    await loaded();
+    expect(main()).toHaveTextContent('the answers for the day the household applied');
+    const day = screen.getByLabelText('Show what is on record on');
+    await userEvent.clear(day);
+    await userEvent.type(day, '2026-12-20');
+    expect(await screen.findByText(/the answers for December 20, 2026/)).toBeInTheDocument();
+    expect(reads()).toContain(`/api${RECORDS}?on=2026-12-20`);
+    expect(await screen.findByRole('button', { name: /^It stopped: Income/ })).toBeInTheDocument();
   });
 });
