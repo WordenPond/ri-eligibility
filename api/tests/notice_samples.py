@@ -8,16 +8,20 @@ read exactly like them. After changing a notice on purpose, run
 import uuid
 from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
 
 from app.models.determinations import Determination
+from app.models.restoration import RestorationRecord
 from app.notices import Language, in_force, versions
 from app.notices.snap import Change, Contacts, SnapNotice, decided_on
+from app.notices.snap_restoration import RestorationContacts, SnapRestorationNotice
 from app.params import ParameterSet
 from app.rules import EvaluationDates, Evaluator, Outcome
 from app.rules.programs.snap.eligibility import SnapEligibilityFacts, snap_eligibility
 from app.schemas.notice import NoticeOut
+from app.schemas.snap_restoration import RestorationNoticeOut
 from tests.figures import draft_figures, reviewed_figures
 from tests.test_snap_eligibility import (
     OUT_OF_MONTHS,
@@ -37,6 +41,7 @@ FOLDER = Path(__file__).resolve().parent / "fixtures/notices"
 PARAMS = ParameterSet(reviewed_figures())
 WORDING = versions("snap")
 CONTACTS = Contacts("401-555-0100", "Example Legal Aid (fictional)", "401-555-0101")
+RESTORATION_CONTACTS = RestorationContacts("401-555-0100")
 
 
 def bill(type: str, amount: object, number: int, **kw: Any) -> Raw:
@@ -72,6 +77,79 @@ def notice(row: Determination, language: Language, change: Change | None = None)
     names = {p["id"]: f"{p['id'].title()} Synthetic" for p in row.input_snapshot["people"]}
     wording = in_force(WORDING, decided_on(row))
     return SnapNotice(row, names, PARAMS, wording, language, change).out(CONTACTS)
+
+
+def restoration(
+    reason: str,
+    *,
+    actual: str,
+    correct: str,
+    restorable: bool,
+    lookback_months: int = 12,
+    demo: bool = False,
+) -> RestorationRecord:
+    """A restoration check of November 2026 (and never stored)."""
+    restored = str(Decimal(correct) - Decimal(actual)) if restorable else "0"
+    return RestorationRecord(
+        id=uuid.UUID(int=3),
+        application_id=uuid.UUID(int=2),
+        person_id=uuid.UUID(int=4),
+        benefit_month=date(2026, 11, 1),
+        original_determination_id=uuid.UUID(int=1),
+        correct_determination_id=uuid.UUID(int=5),
+        actual_amount=Decimal(actual),
+        correct_amount=Decimal(correct),
+        restorable=restorable,
+        restored_amount=Decimal(restored),
+        reason=reason,
+        counted_from=date(2027, 1, 5),
+        lookback_months=lookback_months,
+        demo=demo,
+        created_at=datetime(2027, 1, 5, 15, tzinfo=UTC),
+    )
+
+
+def restoration_notice(row: RestorationRecord, language: Language) -> RestorationNoticeOut:
+    wording = in_force(WORDING, row.created_at.date())
+    written = SnapRestorationNotice(
+        row, wording.month(language, row.benefit_month), "Ana Synthetic", wording, language
+    )
+    return RestorationNoticeOut(
+        restoration_id=row.id,
+        application_id=row.application_id,
+        language=language,
+        wording_version=wording.version,
+        draft=wording.draft,
+        demo=row.demo,
+        dated=row.created_at.date(),
+        addressee="Ana Synthetic",
+        title=written.title(),
+        disclaimers=written.disclaimers(),
+        sections=written.sections(),
+        contacts=written.contacts(RESTORATION_CONTACTS),
+    )
+
+
+def _restoration_restored() -> RestorationRecord:
+    return restoration("agency_error", actual="668", correct="712", restorable=True)
+
+
+def _restoration_not_restored() -> RestorationRecord:
+    return restoration("household_fault", actual="668", correct="712", restorable=False)
+
+
+def _restoration_late_action() -> RestorationRecord:
+    return restoration("late_on_reported_change", actual="668", correct="712", restorable=True)
+
+
+def _restoration_disqualification_reversed() -> RestorationRecord:
+    return restoration("reversed_disqualification", actual="300", correct="668", restorable=True)
+
+
+def _restoration_outside_lookback() -> RestorationRecord:
+    return restoration(
+        "outside_lookback", actual="668", correct="712", restorable=False, lookback_months=12
+    )
 
 
 def _family_approved() -> Determination:
@@ -436,9 +514,17 @@ SAMPLES = {
     "pending-answers-and-proof": _pending_answers_and_proof,
     "pending-on-us": _pending_on_us,
 }
+# Restoration checks (#171) are written from a RestorationRecord, never a Determination.
+RESTORATIONS: dict[str, Callable[[], RestorationRecord]] = {
+    "restoration-restored": _restoration_restored,
+    "restoration-not-restored": _restoration_not_restored,
+    "restoration-late-action": _restoration_late_action,
+    "restoration-disqualification-reversed": _restoration_disqualification_reversed,
+    "restoration-outside-lookback": _restoration_outside_lookback,
+}
 
 
-def as_text(out: NoticeOut) -> str:
+def as_text(out: NoticeOut | RestorationNoticeOut) -> str:
     """The notice as plain text. The statements' sources are left out."""
 
     def lines() -> Iterator[str]:
@@ -461,6 +547,8 @@ def as_text(out: NoticeOut) -> str:
 def written(sample: str, language: Language) -> str:
     if sample in SAMPLES:
         return as_text(notice(SAMPLES[sample](), language))
+    if sample in RESTORATIONS:
+        return as_text(restoration_notice(RESTORATIONS[sample](), language))
     row, change = CHANGES[sample]()
     return as_text(notice(row, language, change))
 
@@ -471,6 +559,6 @@ def path(sample: str, language: Language) -> Path:
 
 if __name__ == "__main__":  # pragma: no cover
     FOLDER.mkdir(exist_ok=True)
-    for sample in (*SAMPLES, *CHANGES):
+    for sample in (*SAMPLES, *CHANGES, *RESTORATIONS):
         for language in Language:
             path(sample, language).write_text(written(sample, language), encoding="utf-8")

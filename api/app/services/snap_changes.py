@@ -311,13 +311,21 @@ class SnapChanges:
         household on ``day``, as they stood at ``known_at``. None if they give none then: it was
         never approved, the period is over, or a termination took effect. ``demo``: the decisions
         made in DEMO MODE, or the others."""
+        last = self.standing_on(application_id, rule_id, demo, day, known_at)
+        approved = last is not None and last.row.outcome is Outcome.PASS
+        return last.end if last and approved and day <= last.end else None
+
+    def standing_on(
+        self, application_id: uuid.UUID, rule_id: str, demo: bool, day: date, known_at: datetime
+    ) -> Standing | None:
+        """What the decisions on an application made of it on ``day``, as they stood at
+        ``known_at``. None before the first approval that had taken effect by then (#171, for
+        restoring benefits lost in a past month: ``app.services.snap_restoration``)."""
         decisions = self._on(application_id, rule_id, demo).where(
             Determination.created_at <= known_at
         )
         then = [s for s in self._stood(decisions, application_id, known_at) if s.start <= day]
-        last = then[-1] if then else None
-        approved = last is not None and last.row.outcome is Outcome.PASS
-        return last.end if last and approved and day <= last.end else None
+        return then[-1] if then else None
 
     def _standing(self, row: Determination) -> list[Standing]:
         """The decisions that stood when ``row`` was made, by the day each takes effect. Empty if

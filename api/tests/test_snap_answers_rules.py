@@ -72,7 +72,11 @@ def _place(*where: str | int) -> list[Any]:
 def _every_request(worker: Worker) -> list[tuple[str, str]]:
     paths = worker.api.get("/openapi.json").json()["paths"]
     start = f"{URL}/{{application_id}}/"
-    ids = {"application_id": worker.application, "person_id": str(worker.ids["ben"])}
+    ids = {
+        "application_id": worker.application,
+        "person_id": str(worker.ids["ben"]),
+        "restoration_id": str(uuid.uuid4()),
+    }
     return [
         (method.upper(), path.format(record_id=uuid.uuid4(), **ids))
         for path, methods in paths.items()
@@ -95,8 +99,8 @@ def test_only_those_who_decide_may_record(filed: Worker, mint: Mint, role: str) 
     someone = bearer(mint(sub="someone-0001", roles=(role,)))
     requests = _every_request(filed)
     assert (
-        len(requests) == 36
-    )  # with who joined, and incomes, bills and resources added or ended (#182)
+        len(requests) == 38
+    )  # with who joined and incomes, bills and resources added or ended (#182), restoration (#171)
     for method, path in requests:
         response = filed.api.request(method, path, json={}, headers=someone)
         assert (response.status_code, response.json()) == (403, {"detail": "Forbidden"}), path

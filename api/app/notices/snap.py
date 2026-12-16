@@ -609,16 +609,17 @@ class SnapNotice:
             first, last = change.effective, self.end.replace(day=1)
             one = first == last
             key = "benefits.one_month" if one else "benefits.each_month"
-            months = (
+            covers = (
                 {"month": self.month(first)}
                 if one
                 else {"first": self.month(first), "last": self.month(last)}
             )
             now = Decimal(self.found["monthly_allotment"])
-            lines.append(self.line(key, money(now), **months))
+            lines.append(self.line(key, money(now), **covers))
             passages.append(self.passage("change.amounts", lines=lines))
             if now > before:
-                passages.append(self.passage("change.earlier_months"))
+                lookback = count(self.after("snap.restoration.lookback_months"))
+                passages.append(self.passage("change.earlier_months", months=lookback))
             passages.append(self.passage("benefits.can_change"))
         else:
             passages.append(self.passage("change.amounts", lines=lines))

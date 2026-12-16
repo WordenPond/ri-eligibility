@@ -65,6 +65,12 @@ texts:
   title.change:
     en: Your SNAP benefits are changing
     es: Sus beneficios de SNAP van a cambiar
+  title.restoration.restored:
+    en: We are restoring SNAP benefits you lost
+    es: Le vamos a restituir beneficios de SNAP que perdió
+  title.restoration.none:
+    en: We checked a past month of your SNAP benefits
+    es: Revisamos un mes anterior de sus beneficios de SNAP
 
   # -- the decision --------------------------------------------------------------------------
   heading.decision:
@@ -217,12 +223,16 @@ texts:
     cite: ["7 CFR 273.13(a)(2)", "218-RICR-20-00-1 section 1.14(B)(2)(a)"]
   change.earlier_months:
     en: >-
-      This notice does not say whether you should have got more in earlier months. If you think so,
-      call the SNAP office.
+      This notice does not say whether you should have got more in earlier months. If a mistake
+      by the SNAP office, or a reversed decision, cost you benefits in the last {months} months,
+      you can ask the office to check and restore what you lost. Call the SNAP office to ask.
     es: >-
-      Este aviso no dice si debió recibir más en los meses anteriores. Si cree que sí, llame a la
-      oficina de SNAP.
-    cite: ["7 CFR 273.17(a)", "218-RICR-20-00-1 section 1.19(A)"]
+      Este aviso no dice si debió recibir más en los meses anteriores. Si un error de la oficina de
+      SNAP, o una decisión revertida, le costó beneficios en los últimos {months} meses, puede
+      pedirle a la oficina que lo revise y le restituya lo que perdió. Llame a la oficina de SNAP
+      para pedirlo.
+    cite:
+      - "7 CFR 273.17(a), (f); 218-RICR-20-00-1 section 1.19(A), (H)"
   heading.change.reasons:
     en: Why this is changing
     es: Por qué cambia
@@ -241,6 +251,62 @@ texts:
       Su período de certificación ahora termina el {end}. Antes terminaba el {before}. Cuánto dura
       depende de la edad, las discapacidades y el trabajo de las personas de su hogar que reciben SNAP.
     cite: ["7 CFR 273.10(f)", "218-RICR-20-00-1 sections 1.8, 1.24"]
+
+  # -- a check for benefits lost in a past month (#171) ---------------------------------------
+  heading.restoration:
+    en: The month we checked
+    es: El mes que revisamos
+  restoration.agency_error:
+    en: >-
+      We checked {month}. A mistake by the SNAP office meant you got less than you should have.
+    es: >-
+      Revisamos {month}. Un error de la oficina de SNAP hizo que recibiera menos de lo que le
+      correspondía.
+    cite: ["7 CFR 273.17(a)(1)", "218-RICR-20-00-1 section 1.19(A)(1)"]
+  restoration.late_action:
+    en: >-
+      We checked {month}. You reported a change that would have raised your benefits, and the
+      SNAP office did not act on it in time.
+    es: >-
+      Revisamos {month}. Usted reportó un cambio que habría aumentado sus beneficios, y la oficina
+      de SNAP no actuó a tiempo.
+    cite: ["7 CFR 273.12(c)(1)(i)", "218-RICR-20-00-1 section 1.13.1(D)(1)(c), (D)(2)"]
+  restoration.disqualification_reversed:
+    en: >-
+      We checked {month}. A disqualification that kept someone in your household from getting
+      SNAP was reversed.
+    es: >-
+      Revisamos {month}. Se revirtió una descalificación que impedía que alguien de su hogar
+      recibiera SNAP.
+    cite: ["7 CFR 273.17(e)", "218-RICR-20-00-1 section 1.19(G)"]
+  restoration.amount:
+    en: >-
+      For {month}, you got {actual}. You should have got {correct}. We are restoring {restored}.
+    es: >-
+      Para {month}, recibió {actual}. Debió recibir {correct}. Le vamos a restituir {restored}.
+    cite: ["7 CFR 273.17(d)", "218-RICR-20-00-1 section 1.19(B), (C)"]
+  restoration.lump_sum:
+    en: >-
+      This is added to your SNAP account as a single payment, not spread over several months.
+    es: >-
+      Esto se agrega a su cuenta de SNAP en un solo pago, no repartido en varios meses.
+    cite: ["7 CFR 273.17(f)", "218-RICR-20-00-1 section 1.19(H)"]
+  restoration.outside_lookback:
+    en: >-
+      We checked {month}. That is more than {months} months before you asked us to check, so we
+      cannot restore it even if you were underpaid.
+    es: >-
+      Revisamos {month}. Eso es más de {months} meses antes de que nos pidiera que lo
+      revisáramos, así que no podemos restituirlo aunque haya recibido menos de lo debido.
+    cite: ["7 CFR 273.17(a)(1)", "218-RICR-20-00-1 section 1.19(A)(1)"]
+  restoration.not_restored:
+    en: >-
+      We checked {month}. You got what you were owed, or what was lost was because of something
+      you reported late or incorrectly yourself, so there is nothing to restore.
+    es: >-
+      Revisamos {month}. Recibió lo que le correspondía, o lo que perdió fue porque usted mismo
+      reportó algo tarde o de forma incorrecta, así que no hay nada que restituir.
+    cite: ["218-RICR-20-00-1 section 1.19(D)", "7 CFR 273.17(a)"]
 
   # -- why not -------------------------------------------------------------------------------
   heading.reasons:
