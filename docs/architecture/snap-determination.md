@@ -403,7 +403,8 @@ When someone is staying in such a place, the determination asks about it without
 - **One decision at a time.** A second request for the same application is refused instead of
   waiting, because recorded time is when a transaction began.
 
-**Audit.** The determination is recorded as about everyone on the application, with the classes
+**Audit.** The determination is recorded as about everyone on the application and everyone who had
+joined by the month decided ([snap-changes.md](snap-changes.md#someone-who-joins-or-leaves)), with the classes
 `pii` and `phi`. Both endpoints record a disclosure. `determine` does so before its commit, so
 nothing is saved if that fails. The log has only the application and determination ids.
 

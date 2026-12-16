@@ -51,7 +51,10 @@ All of them start with `/v1/snap/applications/{application_id}` and need the per
 
 `GET /records` returns `{"records": [Record, …], "latest_determination_id": "…"}`.
 
-- `records` is what a decision would read: true on the application date, as known now.
+- `records` is what a decision would read: true on the application date, as known now. With
+  `?on=YYYY-MM-DD`, true on that day instead, such as the first day of a later month. Someone who
+  joined later ([snap-changes.md](snap-changes.md#someone-who-joins-or-leaves)) is only there on or
+  after the day they joined.
 - `latest_determination_id` is the latest SNAP decision on this application, or null. It is only the
   id, with no outcome. Everyone with `evidence:record` also has `determination:read`.
 
@@ -120,6 +123,28 @@ Each kind of answer has its own typed request. There is no request that sets any
 | `/expenses/{record_id}` | `type`, `amount`, `frequency`, `for_person_id` |
 | `/resources/{record_id}` | `type`, `value`, `owed`, `owners`: `[{person_id, share, can_access}]`, all of them. `record_id` is the resource's own, which is also what `answer_with` gives for `resource_ownership` |
 
+**Added or ended after filing** (#182). An income, a bill or a resource that is not on record, or one
+that stopped:
+
+| Request (`POST`) | Body |
+|---|---|
+| `/income` | `answers` as for `/income/{record_id}`, all of `type`, `amount`, `frequency`, and `person_id`: who gets it |
+| `/expenses` | `answers` as for `/expenses/{record_id}`, all of `type`, `amount`, `frequency`, and `paid_by` |
+| `/resources` | `answers` as for `/resources/{record_id}`, with `type`, `value` and every owner |
+| `/income/{record_id}/end`, `/expenses/{record_id}/end`, `/resources/{record_id}/end` | `version`, `ended_on`: the first day it was no longer so, and `reported_on`. Not an answer: there is no `source` |
+
+With `changed_on`, what is added began on that day, and counts from the month after it
+([snap-changes.md](snap-changes.md#deciding-a-later-month)). Without it, it was there from the start
+and was left off the application: from the application date, or from the day the person joined.
+Every owner of a resource must be there by then.
+
+An end keeps what was on record until then as it was, with its source and proof. A resource ends
+with all its owners. It is refused with `ended_before_it_began` on or before its first day (rule it
+out instead), with `record_changed` for another `version`, and with `answers_conflict` when it
+ends or changes on or after that day already. A record that begins after the application date is
+found by its `record_id` all the same. Corrected without `changed_on`, it is corrected from its own
+first day.
+
 The values are those of the fact types ([fact-types.md](fact-types.md)) and of the application
 ([snap-application.md](snap-application.md)). Amounts, hours and shares are decimal strings, and
 dates are `YYYY-MM-DD`. Months are given by their first day.
@@ -143,7 +168,7 @@ dates are `YYYY-MM-DD`. Months are given by their first day.
 | `verified` | There is proof of everything in `answers`. Default false. The household's own word is no proof |
 | `wait_for_proof` | Record an answer without proof beside proved ones. The record is then not verified as a whole, and decisions wait for the answer only where it makes a difference. Default false. See below |
 | `version` | The `version` the form was filled from. Needed to change an answer that is on record |
-| `changed_on` | Only if something changed in the household after it applied: since when. Not for `birth-date`, `ssn`, `lives-together`, `eats-together`, `disability-benefits`, `disqualifications`, `relationships` and `resources` |
+| `changed_on` | Only if something changed in the household after it applied, or after the person joined: since when. Not for `birth-date`, `ssn`, `disability-benefits`, `disqualifications`, `relationships` and `resources/{record_id}`. For something added, when it began |
 
 It answers `200` with `{"records": [Record, …]}`: only the records that the request touched, as they
 are now, including those with `counts: false`. After `rule-out` the list is empty. Read
@@ -466,15 +491,11 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
   `null`, because it was also stored when nobody had asked (#160).
 - **A record has one source.** A verified record names the proof that was recorded last, also for a
   second match that is added to the disqualifications. The history has the others.
-- **Changing a later change.** `GET /records` gives only what counts for this application. So what
-  changed afterwards can be changed again only with the `version` that the response gave.
 - **No page shows the history of a record yet.** Only the API gives it (#47, #48).
 - **What a property, trust, annuity, burial fund or extra vehicle is used for** (#148). Open facts
   about it have `not_recordable_yet: true`, and sending it gives a 422 with the type
   `not_recordable_yet`.
 - **An immigration status of `american_indian_born_abroad`** stays open after it is recorded, until
   #105 is answered.
-- **Adding or ending** an income, bill, resource or person after filing. Only what is on record can be
-  corrected.
 - **A change that hasn't happened yet.** `changed_on` can't be in the future. A change after the
   application date counts when [a later month](snap-changes.md#deciding-a-later-month) is decided.

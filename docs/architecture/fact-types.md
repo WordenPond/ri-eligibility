@@ -60,10 +60,14 @@ says which open fact each one answers.
 - **Sensitive details are never asked for.** `exempt_facility` and `other_exemption` cover treatment
   programs and shelters without saying which.
 
-## Facts the Medicare Savings Programs need (#231)
+## Facts the Medicare Savings Programs, EAD and LTSS need (#231)
 
 | Code | Holds | About |
 |---|---|---|
+| `asset_transfer` | An asset given away or sold: its equity value, what was received, what was given back, and the exemption found, if any. Valid from the day of the transfer | Whoever made it, the applicant or the spouse |
+| `level_of_care` | The level of care the State's assessment found, who assessed it, and when | The LTSS applicant |
+| `ltss_answers` | Whether the person applies, the setting of care sought, the first month before the application asked for, and that they have no Medicare | Each person on an LTSS application |
+| `ead_answers` | Whether the person applies | Each person on an EAD application |
 | `msp_answers` | Whether the person applies, that they have no Part A, may buy it after work, have Part B for immunosuppressive drugs only, and when the applicant applied for Extra Help and whether they objected | Each person on an MSP application |
 
 ## When to use a typed table instead

@@ -1,0 +1,29 @@
+description: >-
+  How many months before the month of application Medicaid long-term services and supports can
+  cover, for an applicant decided by the SSI method who asks for it, keyed to the application date.
+  210-RICR-50-00-1 says "ninety (90) days" before the eligibility date; three calendar months
+  always reach at least that far back, and the Medicaid retroactive period of 210-RICR-40-05-3 is
+  three months, so three months is used, which favors the applicant. For applications from
+  January 1, 2027, P.L. 119-21 section 71112 limits retroactive coverage to two months for groups
+  other than the expansion adults; the State's regulations still say otherwise.
+unit: months
+values:
+  - effective: 2022-12-29
+    value: 3
+    citation:
+      source: >-
+        Social Security Act 1902(a)(34); 42 CFR 435.915(a); 210-RICR-50-00-1 sections
+        1.9(A)(1)(d), 1.9(A)(2)(d), 1.9(A)(3)(d) (effective 2022-12-29); 210-RICR-40-05-3 section
+        3.2(A)
+      url: https://rules.sos.ri.gov/regulations/part/210-50-00-1
+    provenance: llm-draft
+    change_ref: "#231"
+  - effective: 2027-01-01
+    value: 2
+    citation:
+      source: >-
+        P.L. 119-21 section 71112 (Social Security Act 1902(a)(34)(B), for applications on or after
+        the first day of the first quarter beginning after 12/31/2026)
+      url: https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm
+    provenance: llm-draft
+    change_ref: "#231"

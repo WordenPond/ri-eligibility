@@ -7,6 +7,7 @@ disqualification records. A request for each kind of answer, and none that sets 
 
 import uuid
 from collections.abc import Callable
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -24,6 +25,7 @@ from app.schemas.snap_answers import (
     ContradictIn,
     DisabilityBenefits,
     Disqualifications,
+    EndIn,
     EnergyAssistanceAnswer,
     ExpenseAnswer,
     HeatingOrCoolingAnswer,
@@ -33,7 +35,13 @@ from app.schemas.snap_answers import (
     ImmigrationHistory,
     ImmigrationStatusAnswer,
     IncomeAnswer,
+    JoinedIdOut,
+    JoinedIn,
+    JoinedListOut,
     LivingSituation,
+    NewExpense,
+    NewIncome,
+    NewResource,
     OnRecordOut,
     RecordKind,
     RecordsOut,
@@ -50,6 +58,8 @@ from app.schemas.snap_answers import (
 )
 from app.services.audit import default_audit_log
 from app.services.snap_answers import AnswerError, NotFoundError, SnapAnswerService, Touched, alone
+from app.services.snap_applications import ApplicationNotFoundError
+from app.services.snap_joined import JoinError, SnapJoinService
 
 router = APIRouter(
     prefix="/v1/snap/applications/{application_id}",
@@ -87,6 +97,8 @@ DISCLOSED_FIELDS = {
     "expense": ("expense_type", "amount", "frequency", "for_person_id"),
     "resource_valuation": ("resource_type", "fair_market_value", "encumbrance"),
     "resource_ownership": ("person_id", "ownership_share", "can_access"),
+    "person_name": ("given_name", "family_name"),
+    "snap_joined": ("person_id", "since", "reported_on"),
 }
 
 
@@ -130,20 +142,65 @@ async def _record(
 
 
 @router.get("/records")
-async def read_records(application_id: uuid.UUID, session: Db) -> OnRecordOut:
-    """What a decision on this application would read."""
+async def read_records(
+    application_id: uuid.UUID, session: Db, on: date | None = None
+) -> OnRecordOut:
+    """What a decision on this application would read: true on the application date, or on
+    ``on``, such as the first day of a later month (#182)."""
 
     def run() -> OnRecordOut:
         try:
             service = SnapAnswerService(session, application_id)
         except (AnswerError, NotFoundError) as exc:
             raise _refused(exc) from None
-        found = service.records.on()
+        found = service.records.on(on)
         disclose(session, [row for record in found for row in record.rows])
         return OnRecordOut(
             records=[record.out(service.application) for record in found],
             latest_determination_id=service.records.latest_determination(),
         )
+
+    return await run_in_threadpool(run)
+
+
+# -- someone who joined later ------------------------------------------------------------------
+
+
+@router.post("/joined", status_code=status.HTTP_201_CREATED)
+async def record_joined(application_id: uuid.UUID, body: JoinedIn, session: Db) -> JoinedIdOut:
+    """Someone joined the household after it applied (#182). They count from the month after."""
+
+    def run() -> JoinedIdOut:
+        def write(_: SnapAnswerService) -> JoinedIdOut:
+            row = SnapJoinService(session).join(application_id, body)
+            out = JoinedIdOut(person_id=row.person_id)
+            session.commit()
+            return out
+
+        try:
+            return alone(session, application_id, write)
+        except (AnswerError, NotFoundError, ApplicationNotFoundError) as exc:
+            session.rollback()
+            raise _refused(exc) from None
+        except JoinError as exc:
+            session.rollback()
+            problem = {"type": exc.code, "loc": ["body", exc.field], "msg": str(exc)}
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=[problem]) from None
+
+    return await run_in_threadpool(run)
+
+
+@router.get("/joined")
+async def read_joined(application_id: uuid.UUID, session: Db) -> JoinedListOut:
+    """Who joined the household after it applied, with their names, in the order they joined."""
+
+    def run() -> JoinedListOut:
+        try:
+            found, rows = SnapJoinService(session).list(application_id)
+        except ApplicationNotFoundError:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="not found") from None
+        disclose(session, rows)
+        return JoinedListOut(joined=found)
 
     return await run_in_threadpool(run)
 
@@ -183,14 +240,14 @@ async def record_living_situation(
 
 @router.post("/people/{person_id}/lives-together")
 async def record_lives_together(
-    application_id: uuid.UUID, person_id: uuid.UUID, body: AnswerIn[Together], session: Db
+    application_id: uuid.UUID, person_id: uuid.UUID, body: ChangeIn[Together], session: Db
 ) -> RecordsOut:
     return await _record(session, application_id, lambda s: s.lives_together(person_id, body))
 
 
 @router.post("/people/{person_id}/eats-together")
 async def record_eats_together(
-    application_id: uuid.UUID, person_id: uuid.UUID, body: AnswerIn[Together], session: Db
+    application_id: uuid.UUID, person_id: uuid.UUID, body: ChangeIn[Together], session: Db
 ) -> RecordsOut:
     return await _record(session, application_id, lambda s: s.eats_together(person_id, body))
 
@@ -332,6 +389,52 @@ async def record_resource(
     application_id: uuid.UUID, record_id: uuid.UUID, body: AnswerIn[ResourceAnswer], session: Db
 ) -> RecordsOut:
     return await _record(session, application_id, lambda s: s.resource(record_id, body))
+
+
+# -- added or ended after filing (#182) --------------------------------------------------------
+
+
+@router.post("/income")
+async def add_income(
+    application_id: uuid.UUID, body: ChangeIn[NewIncome], session: Db
+) -> RecordsOut:
+    """An income that is not on record: begun since, or left off the application."""
+    return await _record(session, application_id, lambda s: s.new_income(body))
+
+
+@router.post("/expenses")
+async def add_expense(
+    application_id: uuid.UUID, body: ChangeIn[NewExpense], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.new_expense(body))
+
+
+@router.post("/resources")
+async def add_resource(
+    application_id: uuid.UUID, body: ChangeIn[NewResource], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.new_resource(body))
+
+
+@router.post("/income/{record_id}/end")
+async def end_income(
+    application_id: uuid.UUID, record_id: uuid.UUID, body: EndIn, session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.end(record_id, K.INCOME, body))
+
+
+@router.post("/expenses/{record_id}/end")
+async def end_expense(
+    application_id: uuid.UUID, record_id: uuid.UUID, body: EndIn, session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.end(record_id, K.EXPENSES, body))
+
+
+@router.post("/resources/{record_id}/end")
+async def end_resource(
+    application_id: uuid.UUID, record_id: uuid.UUID, body: EndIn, session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.end(record_id, K.RESOURCES, body))
 
 
 # -- proof, and what another source says -------------------------------------------------------

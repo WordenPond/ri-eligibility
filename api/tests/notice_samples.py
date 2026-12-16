@@ -216,6 +216,21 @@ def _status_not_given() -> Determination:
     return decided(facts, date(2026, 12, 1), datetime(2026, 12, 9, 15, tzinfo=UTC))
 
 
+def _in_another_household() -> Determination:
+    """A mother and child, and her brother, who moved in and still gets SNAP in the household he
+    left: he can't take part with them this month, and nothing of his counts (#182)."""
+    facts = _case(
+        _person("ana"),
+        _person("kim", birth_date="2018-03-03"),
+        _person("leo", takes_part_elsewhere=True, ssn=None, disqualifications=None),
+        relationships=[_relation("parent", "ana", "kim")],
+        income=[_income("ana", "wages", 1400), _income("leo", "wages", 900)],
+        expenses=[_rent(900)],
+        energy_assistance={"received": False} | VERIFIED,
+    )
+    return decided(facts, date(2026, 12, 1), datetime(2026, 12, 9, 15, tzinfo=UTC))
+
+
 def _homeless() -> Determination:
     """Someone without a home who pays a little for a place to sleep: the homeless shelter
     deduction comes off the income (#152)."""
@@ -488,6 +503,7 @@ SAMPLES = {
     "approval-demo-mode": _minimum_in_demo_mode,
     "approval-family": _family_approved,
     "approval-homeless": _homeless,
+    "approval-in-another-household": _in_another_household,
     "approval-month-not-paid": _approved_after_a_late_answer,
     "approval-older-couple": _couple_approved,
     "approval-status-not-given": _status_not_given,

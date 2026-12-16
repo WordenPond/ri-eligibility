@@ -454,3 +454,92 @@ class MspAnswersV1(BaseModel):
     part_b_immunosuppressive_only: bool | None = classified(DataClass.PHI, default=None)
     extra_help_filed_on: date | None = classified(DataClass.PII, default=None)
     objected_to_msp_application: bool | None = classified(DataClass.PII, default=None)
+
+
+@REGISTRY.fact_type(
+    "ead_answers",
+    1,
+    "What an application for Medicaid for elders and adults with disabilities says beyond the "
+    "facts that have their own records (#231): whether the person applies. A spouse living with "
+    "the applicant is in the group whether or not they apply (210-RICR-40-05-1 section "
+    "1.11.2(A)(2)), and only those who apply are decided.",
+)
+class EadAnswersV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    applying: bool = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
+    "ltss_answers",
+    1,
+    "What an application for Medicaid long-term services and supports says beyond the facts that "
+    "have their own records (#231): the setting of the care sought (210-RICR-50-00-1 section "
+    "1.4), and the first month before the month of application the applicant asks to cover, if "
+    "any (sections 1.9(A)(1)(d), (2)(c)(1), (3)(d)); and that they have neither Part A nor Part "
+    "B, which no Medicare record can say (section 1.9(A)(2)(b)(1)). Kept for the applicant; the "
+    "spouse, who isn't applying, has ``applying`` false.",
+)
+class LtssAnswersV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    applying: bool = classified(DataClass.PII)
+    setting: (
+        Literal["nursing_facility", "icf_idd", "long_term_hospital", "home_and_community"] | None
+    ) = classified(DataClass.PHI, default=None)
+    retroactive_from: date | None = classified(DataClass.PII, default=None)
+    without_medicare: bool | None = classified(DataClass.PHI, default=None)
+
+
+@REGISTRY.fact_type(
+    "level_of_care",
+    1,
+    "The level of care the State's assessment of clinical and functional need found for long-term "
+    "services and supports, and who assessed it: EOHHS for nursing facility and hospital levels "
+    "and care at home in their place, BHDDH for the ICF/IID level (210-RICR-50-00-1 sections "
+    "1.4, 1.8(A)(3)(b)). A finding, not an eligibility flag: the rules decide what it allows.",
+)
+class LevelOfCareV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    level: Literal["highest", "high", "preventive", "icf_iid", "long_term_hospital"] = classified(
+        DataClass.PHI
+    )
+    assessed_by: Literal["eohhs", "bhddh"] = classified(DataClass.PHI)
+    assessed_on: date | None = classified(DataClass.PHI, default=None)
+
+
+@REGISTRY.fact_type(
+    "asset_transfer",
+    1,
+    "An asset the person gave away or sold, for the transfer-of-assets review of long-term "
+    "services and supports (Social Security Act 1917(c); 210-RICR-50-00-6 section 6.6): its equity "
+    "value (fair market value less what was owed, 6.3(A)(6), (7)), what was received for it, what "
+    "has been given back since (6.6.1(F)), and why it causes no penalty, if a reason was found "
+    "(1917(c)(2); 6.6(B)(1)). Valid from the day of the transfer.",
+)
+class AssetTransferV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    equity_value: Decimal = classified(DataClass.PII, ge=0, max_digits=12, decimal_places=2)
+    received: Decimal = classified(
+        DataClass.PII, default=Decimal(0), ge=0, max_digits=12, decimal_places=2
+    )
+    returned: Decimal = classified(
+        DataClass.PII, default=Decimal(0), ge=0, max_digits=12, decimal_places=2
+    )
+    exemption: (
+        Literal[
+            "home_to_spouse",
+            "home_to_child_under_21",
+            "home_to_blind_or_disabled_child",
+            "home_to_sibling_with_equity",
+            "home_to_caregiver_child",
+            "to_spouse",
+            "to_blind_or_disabled_child",
+            "trust_for_disabled_under_65",
+            "intended_fair_value",
+            "not_to_qualify",
+        ]
+        | None
+    ) = classified(DataClass.PII, default=None)

@@ -21,7 +21,7 @@ from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.db.temporal import EvidenceBase
 from app.models.application import Application
-from app.models.determinations import Determination
+from app.models.determinations import Determination, EligibilitySegment
 from app.models.facts import PersonFact
 from app.models.financial import Employment, Expense, Income, ResourceOwnership, ResourceValuation
 from app.models.household import LivingArrangement, ResidenceType
@@ -61,6 +61,7 @@ from app.services.snap_applications import EvidenceReader, SnapApplicationServic
 from app.services.snap_changes import NoChangeError, SnapChanges
 from app.services.snap_clock import SnapClock
 from app.services.snap_delay import late_on_day_30
+from app.services.snap_joined import people_on
 from app.services.snap_records import proofs
 
 log = get_logger(__name__)
@@ -192,11 +193,11 @@ class SnapDeterminationService:
                 "already_being_decided", "The application is being decided right now. Try again."
             )
         application, listed = self.applications.get(application_id)
-        people = [p.person_id for p in listed]
-
         applied = application.application_date
         month = month or applied.replace(day=1)
         on = max(applied, month)
+        # Who joined later counts from the month after they joined (#182): ``on`` is its first day.
+        people = people_on(self.session, application, listed, on)
         self._check_decidable(people, month)
         known_at = self.session.scalars(select(func.now())).one()
         facts = self.facts(
@@ -316,7 +317,7 @@ class SnapDeterminationService:
         )
         return SnapEligibilityFacts(
             applicant=str(applicant),
-            people=self._people(facts, answers),
+            people=self._people(facts, answers, self._elsewhere(application, people, on)),
             relationships=[
                 ReportedRelationship(kind=r.kind, a=r.a, b=r.b, **_recorded(row))
                 for r, row in self.applications.related(facts)
@@ -359,7 +360,7 @@ class SnapDeterminationService:
                 Determination.program == Program.SNAP,
                 Determination.rule_id == snap_eligibility.id,
                 Determination.person_id.in_(applied_before),
-                Determination.application_id != application.id,
+                Determination.application_id.is_distinct_from(application.id),
                 Application.application_date <= application.application_date,
                 Determination.created_at <= known_at,
             )
@@ -394,7 +395,7 @@ class SnapDeterminationService:
             .where(
                 Determination.program == Program.SNAP,
                 Determination.person_id.in_(applied_before),
-                Determination.application_id != application.id,
+                Determination.application_id.is_distinct_from(application.id),
                 Application.application_date <= application.application_date,
                 Determination.outcome.in_([Outcome.PASS, Outcome.FAIL]),
                 Determination.created_at <= known_at,
@@ -411,7 +412,27 @@ class SnapDeterminationService:
             return postponed(row) and row.application_id not in denied
         return False
 
-    def _people(self, facts: EvidenceReader, answers: _Answers) -> list[ReportedPerson]:
+    def _elsewhere(
+        self, application: Application, people: list[uuid.UUID], on: date
+    ) -> set[uuid.UUID]:
+        """Who is certified for SNAP on ``on`` through another application, as on record now.
+        Nobody takes part in two households in one month (7 CFR 273.3(a); #182)."""
+        found = self.session.scalars(
+            select(EligibilitySegment.person_id)
+            .join(Determination, Determination.id == EligibilitySegment.determination_id)
+            .where(
+                EligibilitySegment.person_id.in_(people),
+                EligibilitySegment.program == Program.SNAP,
+                func.upper_inf(EligibilitySegment.recorded_period),
+                EligibilitySegment.period.contains(on),
+                Determination.application_id.is_distinct_from(application.id),
+            )
+        )
+        return set(found)
+
+    def _people(
+        self, facts: EvidenceReader, answers: _Answers, elsewhere: set[uuid.UUID]
+    ) -> list[ReportedPerson]:
         records, status = self.applications.people, self.applications.status
         graph = self.applications.graph
         born = facts.by_person(records.demographics)
@@ -469,6 +490,7 @@ class SnapDeterminationService:
                 eats_with_record=_record(eats_with.get(p)),
                 pregnancy_record=answers.record(p, "pregnancy")
                 or _answer(answers.record(p, "snap_work_status"), "pregnant"),
+                takes_part_elsewhere=p in elsewhere,
             )
             for p, ref in facts.refs.items()
         ]

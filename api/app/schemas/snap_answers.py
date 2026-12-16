@@ -34,7 +34,7 @@ from app.rules.programs.snap.eligibility import Disqualification
 from app.rules.programs.snap.household import Arrangement
 from app.rules.programs.snap.person import SnapGroup
 from app.rules.programs.snap.reported import DisabilityBenefit
-from app.schemas.snap_application import MAX_ITEMS, MAX_PEOPLE, Amount, Hours, IsoDate
+from app.schemas.snap_application import MAX_ITEMS, MAX_PEOPLE, Amount, Hours, IsoDate, Name
 
 # Who or what can prove or contradict something. Never the IRS: what it says is federal tax
 # information, and so is that it says something else (IRS Pub 1075).
@@ -379,6 +379,40 @@ class ResourceAnswer(_Model):
         return self
 
 
+# -- an income, a bill or a resource added or ended after filing (#182) -------------------------
+
+
+class NewIncome(IncomeAnswer):
+    """An income not on record: one that began after the application, or one left off it."""
+
+    person_id: uuid.UUID  # who gets it
+    type: IncomeType
+    amount: Amount
+    frequency: Frequency
+
+
+class NewExpense(ExpenseAnswer):
+    paid_by: uuid.UUID
+    type: ExpenseType
+    amount: Amount
+    frequency: Frequency
+
+
+class NewResource(ResourceAnswer):
+    type: ResourceType
+    value: Amount
+    owners: list[OwnerAnswer] = Field(min_length=1, max_length=MAX_PEOPLE)
+
+
+class EndIn(_Model):
+    """An income, a bill or a resource that stopped. ``ended_on`` is the first day it was no
+    longer so. What was on record until then stays as it was, with its proof."""
+
+    version: uuid.UUID
+    ended_on: PastDate
+    reported_on: PastDate
+
+
 # -- proof, and what another source says -------------------------------------------------------
 
 
@@ -482,3 +516,59 @@ class OnRecordOut(RecordsOut):
     """Everything on record, and the latest decision that was made from it, if any."""
 
     latest_determination_id: uuid.UUID | None
+
+
+# -- someone who joined after the application ---------------------------------------------------
+
+
+class JoinedIn(_Model):
+    """Someone who joined the household after it applied: born, or moved in (#182). What every
+    member is asked is then recorded about them as for anyone else, from ``since`` on.
+
+    Someone already on record, such as from another household's application, is named by
+    ``person_id``, and what is on record about them stays. Anyone else is described by the five
+    answers the application asks of everyone."""
+
+    person_id: uuid.UUID | None = None
+    given_name: Name | None = None
+    family_name: Name | None = None
+    birth_date: IsoDate | None = None
+    citizenship_status: ImmigrationStatus | Literal["declined"] | None = None
+    disabled: StrictBool | None = None
+    # Whether they buy and prepare food with the applicant. They live with them.
+    eats_together: StrictBool
+    since: PastDate  # the day they joined, after the application date
+    reported_on: PastDate  # when the household told the agency
+
+    @model_validator(mode="after")
+    def _dates(self) -> Self:
+        about = ("given_name", "family_name", "birth_date", "citizenship_status", "disabled")
+        given = [name for name in about if getattr(self, name) is not None]
+        if self.person_id is not None and given:
+            _refuse("answers_conflict", (given[0],), "Someone on record is named by person_id")
+        if self.person_id is None:
+            for name in about:
+                if getattr(self, name) is None:
+                    _refuse("missing", (name,), "Field required")
+        if self.birth_date is not None and self.birth_date > self.since:
+            _refuse("born_after_joining", ("since",), "Nobody joins before they are born")
+        if self.reported_on < self.since:
+            _refuse("reported_before_joining", ("reported_on",), "Report it once it is so")
+        return self
+
+
+class JoinedOut(_Model):
+    person_id: uuid.UUID
+    given_name: str | None
+    family_name: str | None
+    birth_date: date | None
+    since: date
+    reported_on: date
+
+
+class JoinedListOut(_Model):
+    joined: list[JoinedOut]
+
+
+class JoinedIdOut(_Model):
+    person_id: uuid.UUID  # ask about them with the requests for any person

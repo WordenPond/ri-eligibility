@@ -65,6 +65,57 @@ Security number covers the month of application and one more (273.6(d)), so afte
 to be asked again. Expedited service and the amount for the first month are only worked out for the
 month of application.
 
+## Someone who joins or leaves
+
+Issue #182. Code: `api/app/services/snap_joined.py`, table `snap_joined`. Tests:
+`api/tests/test_snap_joined.py`.
+
+A birth, or someone who moves in or out, is a change in who is in the household (RICR §1.13.1;
+273.12(a)(1)(ii)). The application stays what was filed.
+
+**Someone joins:** `POST /v1/snap/applications/{id}/joined`, with permission `evidence:record`.
+
+| Field | Meaning |
+|---|---|
+| `since` | The day they joined. After the application date, and not in the future |
+| `reported_on` | When the household told the agency. Not before `since`. The time limit of 273.12(c)(1)(ii) runs from it |
+| `eats_together` | Whether they buy and prepare food with the applicant. They live with them |
+| `person_id` | Someone on record already, such as from another household's application. What is on record about them stays, and they leave the groups they lived and ate with before |
+| `given_name`, `family_name`, `birth_date`, `citizenship_status`, `disabled` | Anyone else, as on the application. All five, and only without `person_id` |
+
+It answers `201` with `{"person_id": "…"}`. Ask about them with the requests for any person
+([snap-answers.md](snap-answers.md)). Their answers are dated from `since`, and `changed_on` can be
+later than that. `GET /records?on=` shows them on that day. `GET /joined` lists everyone who joined,
+with names, birth dates and both dates, in the order they joined.
+
+`422` when it can't be so: `change_not_after_application`, `born_after_joining`,
+`reported_before_joining`, `person_not_found`, `person_merged`, or `already_on_application` for
+someone listed already. Someone who left and came back lives and eats together again from that day.
+
+**Someone leaves:** `lives-together` and `eats-together` with `together: false` and `changed_on`.
+Nobody is taken off a list: the household is derived from the evidence, so they are no longer in it
+from that day.
+
+**Which month counts them.** A decision for a month reads the people on the application and those
+who had joined by its first day. So a new person counts from the month after they joined, and a
+decision for an earlier month leaves them out completely: nothing is asked about a time before they
+were there. Someone who leaves is out from the month after as well. An increase therefore starts
+with the month after the decision, as in [the dates](#the-dates), and a decrease waits for the notice
+period.
+
+**Someone who still gets SNAP in another household** doesn't take part in this one in the same month
+(7 CFR 273.3(a)). The rule `snap.member` checks that first, from the eligibility on record of another
+application, and nothing else is asked about them. Nothing of theirs counts here either: they are not
+a member, like a student who can't take part (273.11(d)). They take part here from the first month
+the other household no longer gets SNAP for them, once that household's change is decided.
+
+**Not done here:** a supplement when an increase comes too late for that month's allotment
+(273.12(c)(1)(ii)) goes with restored benefits (#171).
+
+**An income, a bill or a resource** that begins or ends after filing is recorded with the requests
+in [snap-answers.md](snap-answers.md#recording-an-answer) under "Added or ended after filing", and
+counts by the same months.
+
 ## After an approval before everything is verified
 
 Such an [approval](snap-determination.md#expedited-service-before-everything-is-verified) is for one
