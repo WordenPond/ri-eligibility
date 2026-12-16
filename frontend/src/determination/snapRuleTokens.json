@@ -221,6 +221,7 @@
     "snap_household_size",
     "ssn",
     "standard_deduction",
+    "starts_next_month",
     "status_can_qualify",
     "status_declined",
     "status_given",

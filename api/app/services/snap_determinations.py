@@ -28,7 +28,7 @@ from app.models.household import LivingArrangement, ResidenceType
 from app.models.person import IdentifierType
 from app.models.status import DisabilityFact, FacilityType, ImmigrationStatusFact
 from app.notices.snap import postponed
-from app.params import UnreviewedParameterError
+from app.params import ParameterError, UnreviewedParameterError
 from app.rules import REGISTRY, EvaluationDates, Outcome, Program, Recorded, RuleError
 from app.rules.programs.snap.eligibility import (
     Circumstances,
@@ -60,6 +60,7 @@ from app.services.facts import PersonFactService, current_attributes
 from app.services.snap_applications import EvidenceReader, SnapApplicationService
 from app.services.snap_changes import NoChangeError, SnapChanges
 from app.services.snap_clock import SnapClock
+from app.services.snap_delay import late_on_day_30
 from app.services.snap_records import proofs
 
 log = get_logger(__name__)
@@ -201,8 +202,15 @@ class SnapDeterminationService:
         facts = self.facts(
             application, people, known_at, on, leave_out_unverified=leave_out_unverified
         )
-        if not_given:
-            facts = facts.model_copy(update={"not_given": list(not_given)})
+        update: dict[str, Any] = {"not_given": list(not_given)} if not_given else {}
+        try:
+            late = late_on_day_30(self.session, application, people)
+        except ParameterError:
+            late = []  # without the days, nobody can say that the household was late
+        if late:
+            update["late_on_day_30"] = late
+        if update:
+            facts = facts.model_copy(update=update)
         try:
             row = self.determinations.determine(
                 snap_eligibility,

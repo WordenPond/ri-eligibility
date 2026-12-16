@@ -352,6 +352,28 @@ def _pending_on_us() -> Determination:
     return decided(facts, APPLIED, datetime(2026, 12, 1, 15, tzinfo=UTC))
 
 
+def _approved_after_a_late_answer() -> Determination:
+    """Asked on November 9 to prove her wages by November 24, Ana brought the proof on December 10,
+    after day 30. She is approved from December, and nothing is paid for November (#132)."""
+    wages = str(uuid.UUID(int=132))
+    facts = _case(
+        _person("ana"),
+        income=[_income("ana", "wages", 900) | {"fact_id": wages}],
+        energy_assistance={"received": False} | VERIFIED,
+        late_on_day_30=[
+            {
+                "fact": "income",
+                "person": "ana",
+                "fact_id": wages,
+                "asked_on": "2026-11-09",
+                "due_on": "2026-11-24",
+                "given_on": "2026-12-10",
+            }
+        ],
+    )
+    return decided(facts, APPLIED, datetime(2026, 12, 14, 15, tzinfo=UTC))
+
+
 def _denied_proof_not_given() -> Determination:
     """Asked on December 1 to prove her wages by December 16, Ana did not, and day 60 has passed.
     A worker confirmed that, and the application is denied for it (#159)."""
@@ -388,6 +410,7 @@ SAMPLES = {
     "approval-demo-mode": _minimum_in_demo_mode,
     "approval-family": _family_approved,
     "approval-homeless": _homeless,
+    "approval-month-not-paid": _approved_after_a_late_answer,
     "approval-older-couple": _couple_approved,
     "approval-status-not-given": _status_not_given,
     "denial-family": _family_denied,
