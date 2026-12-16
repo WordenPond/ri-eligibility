@@ -115,6 +115,7 @@ from app.rules.programs.snap.work import (
 )
 
 NO_SSN = "SNAP-SSN-REFUSED"
+ELSEWHERE = "SNAP-IN-ANOTHER-HOUSEHOLD"
 NOT_VERIFIED = "SNAP-NOT-VERIFIED"
 PROOF_NOT_GIVEN = "SNAP-PROOF-NOT-GIVEN"
 OTHER_INFORMATION = "Another source has different information"
@@ -174,6 +175,8 @@ class SnapMemberFacts(BaseModel):
     work_sanction: WorkViolation
     # The records behind ``disqualifications`` and, when it isn't a number, ``ssn``, by name.
     evidence: dict[str, Recorded] = Field(default_factory=dict)
+    # Certified in another household for this month, as this system granted it (273.3(a); #182).
+    takes_part_elsewhere: bool = False
 
     @model_validator(mode="after")
     def _one_person(self) -> Self:
@@ -189,8 +192,8 @@ class SnapMemberFacts(BaseModel):
     version=1,
     program=Program.SNAP,
     citation=Citation(
-        source="7 CFR 273.1(b)(7), 273.2(f)(4)(iv), (11), (o), 273.6, 273.11(c), (d), (n), "
-        "273.16(i)(4)(i); 218-RICR-20-00-1 sections 1.2.4(B), 1.2.5, 1.4.12",
+        source="7 CFR 273.1(b)(7), 273.2(f)(4)(iv), (11), (o), 273.3(a), 273.6, 273.11(c), (d), "
+        "(n), 273.16(i)(4)(i); 218-RICR-20-00-1 sections 1.2.4(B), 1.2.5, 1.4.12",
         url=RICR_URL,
     ),
     effective=IN_FORCE,
@@ -198,6 +201,7 @@ class SnapMemberFacts(BaseModel):
     reasons={
         **{code: text for code, text in DISQUALIFIED.values()},
         NO_SSN: "Would not give a Social Security number or apply for one",
+        ELSEWHERE: "Takes part in SNAP in another household this month",
     },
 )
 def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
@@ -221,9 +225,24 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
     Someone without a number can take part once there is proof that they applied for one. With
     good cause for not having applied yet, which has to be shown too, they can take part in the
     month of application and one more. For a later month they have to be asked again.
+
+    Nobody takes part in two households in the same month. Someone who joined the household and
+    is still certified in another one for that month doesn't take part here, and nothing of
+    theirs counts here, until the month after.
     """
     person = facts.immigration.person
     ctx.input("person", person, SOURCE)
+    if facts.takes_part_elsewhere:  # 273.3(a): nothing else matters this month
+        elsewhere = ctx.input("takes_part_elsewhere", True, EvidenceSource.CASEWORKER)
+        here = ctx.derive("ineligibility", lambda _: Ineligibility.ELSEWHERE.value, elsewhere)
+        return ctx.all_of(
+            "Can take part in SNAP",
+            ctx.is_true(
+                ctx.derive("only_here", lambda _: False, here),
+                label="Not taking part in another household this month",
+                reason_fail=ELSEWHERE,
+            ),
+        )
     found = facts.disqualifications
     checked = ctx.answer(
         "disqualifications",
@@ -439,6 +458,8 @@ class ReportedPerson(BaseModel):
     lives_with_record: Recorded | None = None
     eats_with_record: Recorded | None = None
     pregnancy_record: Recorded | None = None
+    # Certified in another household for the month decided (273.3(a); #182).
+    takes_part_elsewhere: bool = False
 
     @property
     def disqualified(self) -> list[Disqualification]:
@@ -1065,6 +1086,7 @@ class _Case:
         young = self.ctx.parameter("snap.student.limits").number("dependent_without_care_under")
         all_assisted = all(self.assisted(m) for m in self.members)
         return SnapMemberFacts(
+            takes_part_elsewhere=p.takes_part_elsewhere,
             disqualifications=p.disqualifications,
             ssn=SsnAnswer.DEEMED if p.ssn is None and all_assisted else p.ssn,
             immigration=self._immigration(p),

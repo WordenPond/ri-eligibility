@@ -711,6 +711,8 @@ def test_columns_the_form_does_not_fill_are_not_answers(family: Family) -> None:
         answered = {"id", "birth_date", "status"}
         answered |= {"birth_record", "lives_with_record", "eats_with_record"}
         unanswered = person.model_dump(exclude=answered)
+        # Not an answer: what the agency's own records say (#182).
+        assert unanswered.pop("takes_part_elsewhere") is False
         assert unanswered.pop("findings") == unanswered.pop("benefits") == []
         assert set(unanswered.values()) == {None}
     assert facts.circumstances.model_dump(exclude={"source", "verification"}) == {

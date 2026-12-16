@@ -1358,7 +1358,8 @@
       "in_elementary_or_high_school_or_ged_classes": "Cursa la escuela primaria o secundaria, o clases para el GED",
       "a_foster_care_or_guardianship_payment_for_someone_outside_the_household": "Un pago por cuidado de crianza o tutela para alguien fuera del hogar",
       "snap_eligibility_and_what_the_household_did_not_give": "Elegibilidad para SNAP, y lo que el hogar no entregó",
-      "what_the_household_was_asked_for_in_writing_was_given_in_time": "Lo que se le pidió al hogar por escrito se entregó a tiempo"
+      "what_the_household_was_asked_for_in_writing_was_given_in_time": "Lo que se le pidió al hogar por escrito se entregó a tiempo",
+      "not_taking_part_in_another_household_this_month": "No participa en otro hogar este mes"
     },
     "names": {
       "answer": "Respuesta",
@@ -1491,7 +1492,9 @@
       "for_person": "Para quién es el pago",
       "for_member": "Esa persona forma parte del hogar",
       "asked_for_was_given": "Entregado a tiempo",
-      "starts_next_month": "Empieza el mes siguiente a la solicitud, por la demora del hogar"
+      "starts_next_month": "Empieza el mes siguiente a la solicitud, por la demora del hogar",
+      "takes_part_elsewhere": "Recibe SNAP en otro hogar este mes",
+      "only_here": "Participa solo aquí"
     },
     "choices": {
       "none": "No",
@@ -1576,7 +1579,8 @@
       "separate_household_as_an_elderly_person_unable_to_prepare_meals": "forma su propio hogar, por ser una persona mayor que no puede preparar sus comidas",
       "boarder": "Huésped con comida",
       "postponed": "Se puede dar después",
-      "lawful_permanent_resident": "Residencia permanente legal (tarjeta verde)"
+      "lawful_permanent_resident": "Residencia permanente legal (tarjeta verde)",
+      "elsewhere": "Recibe SNAP en otro hogar este mes"
     },
     "arrangements": {
       "none": "Miembro del hogar",
@@ -1709,6 +1713,7 @@
       "SNAP-DISQ-WORK": "Descalificación por no cumplir un requisito de trabajo",
       "SNAP-DISQ-FLEEING": "Huye de un cargo o una condena por un delito grave, o incumple su libertad condicional o bajo palabra",
       "SNAP-DISQ-FELONY": "Recibió una condena por uno de los delitos graves de la lista y no cumple sus condiciones",
+      "SNAP-IN-ANOTHER-HOUSEHOLD": "Todavía recibe SNAP en otro hogar este mes",
       "SNAP-SSN-REFUSED": "No dio un número de Seguro Social ni lo solicitó",
       "SNAP-STATUS-INELIGIBLE": "Su estatus migratorio no califica para SNAP",
       "SNAP-STATUS-NOT-GIVEN": "El hogar decidió no dar su ciudadanía o estatus migratorio",

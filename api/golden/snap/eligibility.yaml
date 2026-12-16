@@ -247,6 +247,36 @@ cases:
     source: {kind: regulation, reference: "7 CFR 273.1(b)(7)(i), 273.11(d)(1)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.11"}
     provenance: llm-draft
 
+  # Ben moved in from a household that still gets SNAP for him this month (#182).
+  - name: Someone who still gets SNAP in another household takes no part, and nothing of his counts
+    dates: *november
+    input:
+      applicant: ana
+      people:
+        - *ana
+        - {<<: *ben, ssn: null, disqualifications: null, takes_part_elsewhere: true}
+      relationships: [{kind: spouse, a: ana, b: ben}]
+      living_together: [[ana, ben]]
+      purchase_and_prepare_together: [[ana, ben]]
+      income:
+        - {person: ana, type: wages, amount: 1000, frequency: monthly, verification: verified}
+        - {person: ben, type: wages, amount: 300, frequency: monthly, hours_per_week: 5}
+      expenses: []
+      resources: []
+      circumstances: *no_farmwork
+    expect:
+      outcome: pass                          # nothing is asked about Ben, nor waits for his proof
+      values:
+        snap_household_size: 1
+        ineligible_members: {ben: [SNAP-IN-ANOTHER-HOUSEHOLD]}
+        gross_income: 1000
+        net_income: 583                      # 1,000 - 200 - 217
+        monthly_allotment: 131               # 306 - 175
+        facts_needed: []
+        facts_to_verify: []
+    source: {kind: regulation, reference: "7 CFR 273.3(a)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.3"}
+    provenance: llm-draft
+
   - name: Income over every limit is denied
     dates: *november
     input:

@@ -912,6 +912,14 @@ reasons:
       ciertos delitos graves y no cumple las condiciones de esa condena. Podrá recibirlo de nuevo cuando
       las cumpla. Avísenos si los registros son incorrectos.
     cite: ["7 CFR 273.11(s)", "218-RICR-20-00-1 section 1.9(A)(3)(j)"]
+  SNAP-IN-ANOTHER-HOUSEHOLD:
+    en: >-
+      {name} cannot get SNAP with you this month, because they still get it in another household. Nobody
+      can get SNAP in two households in the same month. They can get it with you once it ends there.
+    es: >-
+      {name} no puede recibir SNAP con ustedes este mes, porque todavía lo recibe en otro hogar. Nadie
+      puede recibir SNAP en dos hogares en el mismo mes. Podrá recibirlo con ustedes cuando termine allí.
+    cite: ["7 CFR 273.3(a)", "218-RICR-20-00-1 section 1.13.1"]
   SNAP-SSN-REFUSED:
     en: >-
       {name} cannot get SNAP because they did not give us a Social Security number or apply for one. They

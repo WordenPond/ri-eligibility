@@ -19,6 +19,13 @@ cases:
     source: *ineligible
     provenance: llm-draft
 
+  - name: Someone who still gets SNAP in another household this month cannot, and nothing else is asked
+    dates: *dates
+    input: {takes_part_elsewhere: true, disqualifications: null, ssn: null, immigration: {person: max, status: null}, student: {person: max, age: 40, enrolled_half_time: null}, work: {person: max, age: 40}, work_sanction: *no_sanction}
+    expect: {outcome: fail, reason_codes: [SNAP-IN-ANOTHER-HOUSEHOLD], values: {ineligibility: elsewhere}}
+    source: {kind: regulation, reference: "7 CFR 273.3(a)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.3"}
+    provenance: llm-draft
+
   - name: Someone disqualified for an intentional violation cannot
     dates: *dates
     input: {disqualifications: [intentional_program_violation], ssn: provided, immigration: *citizen, student: *not_student, work: *worker, evidence: *verified, work_sanction: *no_sanction}
