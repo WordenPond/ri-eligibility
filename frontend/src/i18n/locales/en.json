@@ -1346,7 +1346,9 @@
       "as_reported": "What the household reported",
       "applied_after_the_certification_period_ended": "Applied after the certification period ended",
       "in_elementary_or_high_school_or_ged_classes": "In elementary or high school, or GED classes",
-      "a_foster_care_or_guardianship_payment_for_someone_outside_the_household": "A foster care or guardianship payment for someone outside the household"
+      "a_foster_care_or_guardianship_payment_for_someone_outside_the_household": "A foster care or guardianship payment for someone outside the household",
+      "snap_eligibility_and_what_the_household_did_not_give": "Eligibility for SNAP, and what the household did not give",
+      "what_the_household_was_asked_for_in_writing_was_given_in_time": "What the household was asked for in writing was given in time"
     },
     "names": {
       "answer": "Answer",
@@ -1473,7 +1475,8 @@
       "owes_postponed_proof": "Still owes proof from an earlier application",
       "homeless_shelter_deduction": "Deduction for a household without a home that pays for shelter",
       "for_person": "Whom the payment is for",
-      "for_member": "That person is in the household"
+      "for_member": "That person is in the household",
+      "asked_for_was_given": "Given in time"
     },
     "choices": {
       "none": "No",
@@ -1696,7 +1699,8 @@
       "SNAP-LPR-NO-CONDITION": "A permanent resident who meets none of the conditions for SNAP",
       "SNAP-ABAWD-TIME-LIMIT": "Used the months that the time limit allows without working enough",
       "SNAP-STUDENT-INELIGIBLE": "A student in higher education who meets none of the exemptions",
-      "SNAP-NOT-VERIFIED": "Something they reported has to be verified first"
+      "SNAP-NOT-VERIFIED": "Something they reported has to be verified first",
+      "SNAP-PROOF-NOT-GIVEN": "What the household was asked for in writing was not given in time"
     }
   }
 }

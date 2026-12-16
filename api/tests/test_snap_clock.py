@@ -1,6 +1,7 @@
 """How long a SNAP application has waited, and for whom (#159): docs/architecture/snap-clock.md."""
 
 from datetime import date, datetime, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -171,3 +172,67 @@ def test_the_list_shows_day_30_and_day_60(family: Family) -> None:
     (row,) = response.json()["applications"]
     assert row["decide_by"] == (FILED + timedelta(days=30)).isoformat()
     assert row["deny_after"] == (FILED + timedelta(days=60)).isoformat()
+
+
+# -- a denial for what the household did not give ------------------------------------------------
+
+
+def _deny(family: Family, headers: dict[str, str] | None = None) -> Any:
+    url = f"{URL}/{family.application}/deny-for-missing-proof"
+    return family.api.post(url, headers=headers or family.worker)
+
+
+def _refused(family: Family) -> str:
+    response = _deny(family)
+    assert response.status_code == 409, response.text
+    return response.json()["detail"][0]["type"]  # type: ignore[no-any-return]
+
+
+def test_nobody_is_denied_for_a_delay_that_is_the_agencys(family: Family) -> None:
+    family.file().determine()
+    assert _refused(family) == "waits_on_agency"
+
+
+def test_nor_before_day_60_and_the_day_it_was_due_are_over(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _give(family, family.file().determine())
+    _days_later(monkeypatch, 16)
+    clock = _clock(family)
+    assert clock["waiting_on"] == "household"
+    assert _today() + timedelta(days=16) < date.fromisoformat(clock["may_deny_from"])
+    assert _refused(family) == "too_early"
+
+
+def test_once_a_worker_confirms_it_the_household_is_denied_for_what_it_did_not_give(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = _give(family, family.file().determine())
+    later = _days_later(monkeypatch, 90)
+    assert later >= date.fromisoformat(_clock(family)["may_deny_from"])
+    response = _deny(family)
+    assert response.status_code == 201, response.text
+    denied = response.json()
+    assert (denied["outcome"], denied["reason_codes"]) == ("fail", ["SNAP-PROOF-NOT-GIVEN"])
+    assert _clock(family)["decided"] is True
+    assert _refused(family) == "already_decided"
+
+    url = f"/v1/determinations/{denied['determination_id']}/notice"
+    notice = family.api.get(url, params={"language": "en"}, headers=family.worker).json()
+    assert notice["kind"] == "denial"
+    (why,) = next(s["passages"] for s in notice["sections"] if s["id"] == "reasons")
+    assert why["reason_code"] == "SNAP-PROOF-NOT-GIVEN" and why["items"]
+    given = date.fromisoformat(asked["given_on"])
+    assert f"{given:%B} {given.day}, {given.year}" in why["text"]
+    assert "proof" not in [s["id"] for s in notice["sections"]]
+    next_steps = " ".join(
+        p["text"] for s in notice["sections"] if s["id"] == "next" for p in s["passages"]
+    )
+    assert "bring what we asked for" in next_steps
+
+
+def test_only_those_who_decide_may_deny(family: Family, mint: Mint) -> None:
+    family.file().determine()
+    roles = ("applicant", "authorized_representative", "assister", "policy_admin", "auditor")
+    for role in roles:
+        assert _deny(family, bearer(mint(sub="other-0001", roles=(role,)))).status_code == 403

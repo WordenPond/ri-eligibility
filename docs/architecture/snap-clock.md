@@ -53,6 +53,38 @@ DEMO MODE.
 each, or `null` when the days can't be used. To see the undecided ones near day 30, filter with
 `decided=false` and `filed_to`.
 
+## Denying for what the household did not give
+
+`POST /v1/snap/applications/{id}/deny-for-missing-proof` takes `determination:create`. It is how a
+worker confirms that the household caused the delay. It is refused with a 409 and records nothing
+when:
+
+| `type` | When |
+| --- | --- |
+| `already_decided` | The application was decided already. |
+| `waits_on_agency` | The clock says `agency`: nothing asked for in writing is overdue. |
+| `too_early` | Today is before `may_deny_from`. |
+
+Otherwise the application is decided again without what is not verified (`leave_out_unverified`),
+and `snap.eligibility` is given `not_given`. That is what the clock lists in `still_missing`, each
+with the day of the latest overdue request and its due day. The rule then:
+
+- denies with `SNAP-PROOF-NOT-GIVEN` only if the household still waits for something on that list;
+- does not deny if the household would get something without it. It is approved on the rest, as
+  any household left without what is not verified (RICR §1.4.2(D)(6)(b)), and what is missing can
+  still be verified later;
+- does not deny for anything else it lacks. An application that waits only for what nobody asked
+  for in writing goes on waiting (§1.3.8(C)(2)).
+
+`not_given` is an input of the determination, recorded with the source `caseworker`, so `replay`
+gives the same result. The decision page doesn't show it; the notice lists it.
+
+The denial notice says when the household was asked, by when, and the day it was told the
+application could be denied, and lists what is missing by person (`SNAP-PROOF-NOT-GIVEN` in
+`notices/snap/v1.yaml`). It has no separate list of what is left out. Under "What you can do now"
+it adds that the household can bring what was asked for if it applies again (`next.bring_it`). See
+the sample `tests/fixtures/notices/denial-proof-not-given.en.txt`.
+
 ## Settled here, until a reviewer decides
 
 - **15 days or day 60.** RICR §1.3.8(C)(1)(a) and §1.3.7(A)(4) allow a denial 15 days after a request
@@ -60,11 +92,13 @@ each, or `null` when the days can't be used. To see the undecided ones near day 
   the household (#159).
 - **15 days, not 10.** The federal minimum is 10 days (273.2(f), (h)(1)(i)(C)). Rhode Island asks for
   15 (§1.3.8(B)(1)(c)(2)).
+- **A worker confirms the denial.** Nothing denies an application on its own when a day passes.
 - **Missed interviews and work registration** (§1.3.8(B)(1)(a), (b), (d)) are not recorded here, so
   they are never the household's delay.
 
 ## Not yet
 
-- **A denial for missing proof** that a worker confirms, once `may_deny_from` has come (#159).
+- **Reopening.** RICR §1.3.8(C)(1)(c) lets a household that gives what was missing within 30
+  days after day 30 reopen the same application. A new application is needed here for now (#159).
 - **The worker's view** of the clock and of the applications near day 30 and day 60 (#159).
 - **Which month is paid** after a delay the household caused (#132).

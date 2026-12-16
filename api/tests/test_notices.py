@@ -111,7 +111,7 @@ def _denied(*people: Raw, applied: date = date(2026, 12, 1), **kw: Any) -> Notic
 def test_every_reason_fact_bill_and_resource_is_worded_in_both_languages(wording: Wording) -> None:
     load_rules()
     codes = {c for r in REGISTRY.all() if r.program is Program.SNAP for c in r.reasons}
-    assert len(codes) == 18
+    assert len(codes) == 19
     assert set(wording.reasons) == codes
     assert set(wording.facts) == set(FACTS)
     assert set(wording.bills) == set(ExpenseType)
@@ -484,9 +484,9 @@ def _check(row: Determination) -> None:
     listed = [p["id"] for p in row.input_snapshot["people"]]
     assert given_for_people == [(who, c) for who in listed for c in why.get(who, [])]
     # Someone left out until something is verified is told what that is.
-    left_out = [
-        item for s in en.sections if s.id == "proof" for p in s.passages for item in p.items
-    ]
+    # When it was denied for what it did not give, the reason lists that instead (#159).
+    lists = "reasons" if "SNAP-PROOF-NOT-GIVEN" in row.reason_codes else "proof"
+    left_out = [item for s in en.sections if s.id == lists for p in s.passages for item in p.items]
     for person, codes in why.items():
         if "SNAP-NOT-VERIFIED" in codes:
             assert [x for x in left_out if x.startswith(f"{person.title()} Synthetic: ")]

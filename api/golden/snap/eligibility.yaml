@@ -742,6 +742,64 @@ cases:
     source: *proof_per_answer
     provenance: llm-draft
 
+  - name: Wages she was asked in writing to prove, and did not, are why her application is denied
+    dates: *november
+    input: &not_given
+      applicant: ana
+      people: [*ana]
+      relationships: []
+      living_together: [[ana]]
+      purchase_and_prepare_together: [[ana]]
+      income: [{person: ana, type: wages, amount: 900, frequency: monthly, verification: unverified, fact_id: 00000000-0000-4000-8000-000000000159}]
+      expenses: []
+      resources: []
+      circumstances: *no_farmwork
+      energy_assistance: {received: false}
+      leave_out_unverified: true
+      not_given: [{fact: income, person: ana, fact_id: 00000000-0000-4000-8000-000000000159, asked_on: 2026-11-20, due_on: 2026-12-05}]
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-PROOF-NOT-GIVEN]
+    source: &proof_not_given {kind: regulation, reference: "218-RICR-20-00-1 section 1.3.8(A)(1)(b), (B)(1)(c); 7 CFR 273.2(h)(2)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Once the wages are proved after all, she is decided on them, not denied
+    dates: *november
+    input:
+      <<: *not_given
+      income: [{person: ana, type: wages, amount: 900, frequency: monthly, verification: verified, fact_id: 00000000-0000-4000-8000-000000000159}]
+    expect:
+      outcome: pass
+      values:
+        facts_to_verify: []
+    source: *proof_not_given
+    provenance: llm-draft
+
+  - name: Proved wages leave her waiting for a number nobody asked her for, not denied
+    dates: *november
+    input:
+      <<: *not_given
+      people: [{<<: *ana, ssn: null}]
+      income: [{person: ana, type: wages, amount: 900, frequency: monthly, verification: verified, fact_id: 00000000-0000-4000-8000-000000000159}]
+    expect:
+      outcome: unknown
+      reason_codes: []
+    source: *proof_not_given
+    provenance: llm-draft
+
+  - name: A bill she was asked to prove and did not is left out, and she is approved without it
+    dates: *november
+    input:
+      <<: *ruth_with_a_bill
+      leave_out_unverified: true
+      not_given: [{fact: expense, person: ruth, fact_id: 00000000-0000-4000-8000-000000000002, asked_on: 2026-11-20, due_on: 2026-12-05}]
+    expect:
+      outcome: pass
+      values:
+        monthly_allotment: 43
+    source: *proof_not_given
+    provenance: llm-draft
+
   - name: A family that pays for electricity is asked whether it runs heat or air conditioning
     dates: *november
     input: &electricity

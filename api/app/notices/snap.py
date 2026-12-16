@@ -21,6 +21,7 @@ from app.notices import Language, Text, Wording
 from app.params import ParameterSet, Unit, format_value
 from app.rules import Outcome
 from app.rules.programs.snap.certification import add_months
+from app.rules.programs.snap.eligibility import PROOF_NOT_GIVEN
 from app.schemas.notice import (
     ContactOut,
     LineOut,
@@ -402,7 +403,10 @@ class SnapNotice:
 
     def proof(self) -> SectionOut:
         """What the household reported that was left out until it is verified. Not a possible
-        disqualification: the State has to verify that, and everyone in the household reads this."""
+        disqualification: the State has to verify that, and everyone in the household reads this.
+        Nothing when it was denied for what it did not give: the reason lists that."""
+        if PROOF_NOT_GIVEN in self.reason_codes:
+            return self.section("proof")
         if self.postponed:
             return self._postponed_proof()
         listed = self.found["facts_to_verify"]
@@ -649,7 +653,10 @@ class SnapNotice:
 
     def reasons(self, heading: str) -> SectionOut:
         passages = [
-            self.reason(code, **self._household_figures(code)) for code in self.reason_codes
+            self._not_given()
+            if code == PROOF_NOT_GIVEN
+            else self.reason(code, **self._household_figures(code))
+            for code in self.reason_codes
         ]
         # A TANF-funded service lifts limits only for a household within this one. The trace also
         # has it when nobody has said whether there is such a service, to see if it would help.
@@ -663,6 +670,23 @@ class SnapNotice:
                     self.passage("reasons.service_limit", limit=money(limit), income=money(income))
                 )
         return self.section("reasons", *passages, heading=heading)
+
+    def _not_given(self) -> PassageOut:
+        """What the household was asked for in writing and did not give, and when (#159)."""
+        listed = self.facts.get("not_given", [])
+        things = self._things()
+        items = dict.fromkeys(self._to_prove(fact, things) for fact in listed)
+        asked = max(date.fromisoformat(n["asked_on"]) for n in listed)
+        due = max(date.fromisoformat(n["due_on"]) for n in listed)
+        after = int(self.after("snap.application.days", "deny_after"))
+        deny_on = max(self.applied + timedelta(days=after), due)
+        details = {"asked": asked, "due": due, "deny_on": deny_on}
+        return self._passage(
+            self.wording.reasons[PROOF_NOT_GIVEN],
+            details,
+            items=list(items),
+            reason_code=PROOF_NOT_GIVEN,
+        )
 
     def _household_figures(self, code: str) -> dict[str, str]:
         match code:
@@ -689,6 +713,8 @@ class SnapNotice:
 
     def next_steps(self) -> SectionOut:
         passages = [self.passage("next.apply_again")]
+        if PROOF_NOT_GIVEN in self.reason_codes:
+            passages.append(self.passage("next.bring_it"))
         if LIMITS.intersection(self.reason_codes):
             passages.append(self.passage("next.assistance"))
         return self.section("next", *passages)

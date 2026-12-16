@@ -318,6 +318,13 @@ with that person. Its record says whom it is for, besides who gets it.
 (`SNAP-HH-BOARDER`) only if those they live with don't want to include them, or aren't on the
 application. The notice says that those people can ask for it.
 
+### Denied for what the household did not give
+
+An application that still waits is denied only when a worker confirms that the household caused
+the delay, through `POST /v1/snap/applications/{id}/deny-for-missing-proof`. It is then denied with
+`SNAP-PROOF-NOT-GIVEN` if it still waits for what the household was asked for in writing, and
+approved on the rest if that is enough. See [snap-clock.md](snap-clock.md#denying-for-what-the-household-did-not-give).
+
 ## Facts still needed
 
 `facts_needed` and `facts_to_verify` are lists of `{fact, person, fact_id}`.
