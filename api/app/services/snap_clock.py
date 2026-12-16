@@ -63,14 +63,14 @@ class Clock:
     rows: list[Any]  # what was read, for the audit log
 
 
-def _missing(row: Determination) -> list[dict[str, Any]]:
+def missing(row: Determination) -> list[dict[str, Any]]:
     """What the household has to give for this determination: answers and proof."""
     found = conclusions(row)
     listed = [*found.get("facts_needed", []), *found.get("facts_to_verify", [])]
     return [f for f in listed if f["fact"] not in THE_STATES]
 
 
-def _key(fact: dict[str, Any]) -> tuple[str, str | None]:
+def key(fact: dict[str, Any]) -> tuple[str, str | None]:
     return fact["fact"], fact["person"]
 
 
@@ -127,18 +127,18 @@ class SnapClock:
         for delivery, row in given:  # once is enough, in whichever language
             if row.id not in asked:
                 due = delivery.given_on + timedelta(days=respond_within)
-                asked[row.id] = Asked(row.id, delivery.given_on, due, _missing(row))
+                asked[row.id] = Asked(row.id, delivery.given_on, due, missing(row))
         deny_from = filed + timedelta(days=deny_after)
         waiting_on: WaitingOn | None = None
         still_missing: list[dict[str, Any]] = []
         may_deny_from = None
         if not decided:
-            owed = {_key(f): f for f in _missing(latest)} if latest else {}
+            owed = {key(f): f for f in missing(latest)} if latest else {}
             # Asked in writing, with help offered, and the days to answer are over.
             overdue = [a for a in asked.values() if a.due_on < today]
             still_missing = [
                 owed[k]
-                for k in dict.fromkeys(_key(f) for a in overdue for f in a.facts)
+                for k in dict.fromkeys(key(f) for a in overdue for f in a.facts)
                 if k in owed
             ]
             waiting_on = "household" if still_missing else "agency"
@@ -162,4 +162,4 @@ class SnapClock:
         )
 
 
-__all__ = ["Asked", "Clock", "SnapClock"]
+__all__ = ["DECIDED", "Asked", "Clock", "SnapClock", "key", "missing"]

@@ -1069,7 +1069,8 @@
       "withNext": "{{amount}}, que se paga junto con el mes siguiente",
       "period": "Período de certificación",
       "interim": "Mes del informe provisional (Interim Report)",
-      "reportOver": "Tiene que informar un ingreso mensual de más de"
+      "reportOver": "Tiene que informar un ingreso mensual de más de",
+      "householdDelay": "No se paga: lo que se le pidió por escrito al hogar no había llegado el día 30, así que los beneficios empiezan el mes siguiente"
     },
     "people": "Personas de la solicitud",
     "roles": {
@@ -1479,7 +1480,8 @@
       "homeless_shelter_deduction": "Deducción para un hogar sin vivienda que paga por un lugar donde quedarse",
       "for_person": "Para quién es el pago",
       "for_member": "Esa persona forma parte del hogar",
-      "asked_for_was_given": "Entregado a tiempo"
+      "asked_for_was_given": "Entregado a tiempo",
+      "starts_next_month": "Empieza el mes siguiente a la solicitud, por la demora del hogar"
     },
     "choices": {
       "none": "No",

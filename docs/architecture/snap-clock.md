@@ -106,6 +106,40 @@ the sample `tests/fixtures/notices/denial-proof-not-given.en.txt`.
 
 The words are under `clock` in `frontend/src/i18n/locales/{en,es}.json`.
 
+## The month of application after the household's delay
+
+If the household caused the application to wait past day 30, it is not entitled to the month of
+application, and benefits start with the next month (7 CFR 273.2(h)(2)(ii); RICR
+§1.3.8(C)(1)(b), (d)). Its certification period starts then too, because that is the first month it
+is eligible to take part in (273.10(f)) (#132).
+
+Every decision on the application works it out from the records (`app/services/snap_delay.py`).
+The household was late on day 30 only for what, all at once:
+
+- it was asked for in a notice of what is missing that was recorded as given, due before day 30
+  (`due_on < decide_by`), so it had its 15 days by then;
+- was still open in the last decision made by day 30, and that decision could not have gone on
+  without it. If the household would have got something without what was not verified, the agency
+  could have decided on day 30 (RICR §1.4.2(D)(6)(b)), and the delay is the agency's;
+- has not come, or came after day 30. Proof came on the day the worker says it was seen
+  (`verified_on`), not the day it was recorded. An answer came on the day it was given. What
+  another source contradicts or USCIS is checking is the agency's to settle, and what can't be
+  traced to a record counts as in time.
+
+A decision made by day 30, or after an approval or denial made by then, loses nothing. Without the
+days figures, nobody is late. What was late goes into the decision as `late_on_day_30` (fact, person
+id, the day asked, the day due, the day it came), recorded from `caseworker`, so `replay` gives the
+same result.
+
+- `snap.allotment`: `initial_month_allotment` is 0 and nothing is issued with the next month.
+- `snap.certification`: `certification_start` is the next month, so the period also ends a month
+  later.
+- The approval notice lists the months from the next month, and says why the month of application
+  is not paid: when the household was asked, by when, day 30, and what it was asked for, by person
+  (`benefits.not_paid`). See `tests/fixtures/notices/approval-month-not-paid.en.txt`. Like any
+  approval, it tells the household how to ask for a hearing.
+- The decision page says "Not paid" for the month of application, and why.
+
 ## Settled here, until a reviewer decides
 
 - **15 days or day 60.** RICR §1.3.8(C)(1)(a) and §1.3.7(A)(4) allow a denial 15 days after a request
@@ -114,6 +148,9 @@ The words are under `clock` in `frontend/src/i18n/locales/{en,es}.json`.
 - **15 days, not 10.** The federal minimum is 10 days (273.2(f), (h)(1)(i)(C)). Rhode Island asks for
   15 (§1.3.8(B)(1)(c)(2)).
 - **A worker confirms the denial.** Nothing denies an application on its own when a day passes.
+- **From the next month, in full,** after the household's delay, as 273.2(h)(2)(ii) says, not "from
+  the date the household provides the required documentation" (RICR §1.3.8(C)(1)(d)), which can
+  give less (#132).
 - **No reopening is needed.** RICR §1.3.8(C)(1)(c) lets a household that acts within 60 days of
   filing go on with the same application. A denial here comes only after day 60, so that time is
   over by then. Until then, whatever the household brings is used in the same application. After
@@ -123,4 +160,4 @@ The words are under `clock` in `frontend/src/i18n/locales/{en,es}.json`.
 
 ## Not yet
 
-- **Which month is paid** after a delay the household caused (#132).
+- **Restoring benefits lost** to the agency's delays past day 60 (273.2(h)(4)(ii), #171).

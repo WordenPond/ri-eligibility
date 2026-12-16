@@ -210,6 +210,9 @@ offer of help and enough time. So it is refused unless:
 Whom the application waits on, and from when it could be denied, is in
 [snap-clock.md](snap-clock.md). Nothing denies it yet (#159).
 
+An approval after a delay the household caused says why the month of application is not paid
+(`benefits.not_paid`). See [snap-clock.md](snap-clock.md#the-month-of-application-after-the-households-delay).
+
 A household denied for what it did not give gets a denial notice. Its reason lists what was asked
 for, when and by when. See [snap-clock.md](snap-clock.md#denying-for-what-the-household-did-not-give).
 
