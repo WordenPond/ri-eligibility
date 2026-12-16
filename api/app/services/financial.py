@@ -273,7 +273,9 @@ class FinancialEvidence:
         institution_name: str | None = None,
         account_number: str | None = None,
         attributes: tuple[str, Mapping[str, Any]] | None = None,
+        access: Mapping[uuid.UUID, bool] | None = None,
     ) -> Resource:
+        """``access``: whether each owner can get at it, if known. Otherwise everyone can."""
         for value, label in (
             (fair_market_value, "fair market value"),
             (encumbrance, "encumbrance"),
@@ -317,7 +319,7 @@ class FinancialEvidence:
                 resource_id=resource.id,
                 person_id=person_id,
                 ownership_share=share,
-                can_access=True,
+                can_access=(access or {}).get(person_id, True),
             )
         log.info("resource_created", resource_id=str(resource.id))
         return resource

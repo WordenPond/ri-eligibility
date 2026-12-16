@@ -110,8 +110,11 @@ a member, like a student who can't take part (273.11(d)). They take part here fr
 the other household no longer gets SNAP for them, once that household's change is decided.
 
 **Not done here:** a supplement when an increase comes too late for that month's allotment
-(273.12(c)(1)(ii)) goes with restored benefits (#171). A new income, bill or resource after filing is
-the next part of #182.
+(273.12(c)(1)(ii)) goes with restored benefits (#171).
+
+**An income, a bill or a resource** that begins or ends after filing is recorded with the requests
+in [snap-answers.md](snap-answers.md#recording-an-answer) under "Added or ended after filing", and
+counts by the same months.
 
 ## After an approval before everything is verified
 

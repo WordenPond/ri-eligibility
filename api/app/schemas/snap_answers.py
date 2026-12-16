@@ -379,6 +379,40 @@ class ResourceAnswer(_Model):
         return self
 
 
+# -- an income, a bill or a resource added or ended after filing (#182) -------------------------
+
+
+class NewIncome(IncomeAnswer):
+    """An income not on record: one that began after the application, or one left off it."""
+
+    person_id: uuid.UUID  # who gets it
+    type: IncomeType
+    amount: Amount
+    frequency: Frequency
+
+
+class NewExpense(ExpenseAnswer):
+    paid_by: uuid.UUID
+    type: ExpenseType
+    amount: Amount
+    frequency: Frequency
+
+
+class NewResource(ResourceAnswer):
+    type: ResourceType
+    value: Amount
+    owners: list[OwnerAnswer] = Field(min_length=1, max_length=MAX_PEOPLE)
+
+
+class EndIn(_Model):
+    """An income, a bill or a resource that stopped. ``ended_on`` is the first day it was no
+    longer so. What was on record until then stays as it was, with its proof."""
+
+    version: uuid.UUID
+    ended_on: PastDate
+    reported_on: PastDate
+
+
 # -- proof, and what another source says -------------------------------------------------------
 
 
