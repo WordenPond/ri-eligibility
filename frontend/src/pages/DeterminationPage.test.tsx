@@ -239,6 +239,21 @@ describe('the result', () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("says why the month of application is not paid after the household's delay", async () => {
+    const values = {
+      ...APPROVED.values,
+      initial_month_allotment: '0',
+      certification_start: '2026-12-01',
+      certification_end: '2027-11-30',
+    };
+    await show({ ...APPROVED, values });
+    const benefits = under('Benefits');
+    expect(benefits).toHaveTextContent(
+      'For November 2026Not paid: what the household was asked for in writing had not come by day 30',
+    );
+    expect(benefits).toHaveTextContent('Certification periodDecember 1, 2026 to November 30, 2027');
+  });
+
   it('says that benefits came before the proof, for how long, and what can come later', async () => {
     const { container } = await show(SOONER);
     const sooner = under('Benefits before everything is verified');

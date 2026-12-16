@@ -46,7 +46,7 @@ from app.rules import (
     rule,
 )
 from app.rules.programs.magi.household import Ref
-from app.rules.programs.snap.benefit import SnapBenefitFacts, snap_allotment
+from app.rules.programs.snap.benefit import LateOnDay30, SnapBenefitFacts, snap_allotment
 from app.rules.programs.snap.certification import (
     SnapCertificationFacts,
     add_months,
@@ -475,6 +475,9 @@ class SnapEligibilityFacts(BaseModel):
     # A worker confirmed that the household caused the delay: what it was asked for and did not
     # give (218-RICR-20-00-1 section 1.3.8(A)(1)(b), (B)(1)(c); 7 CFR 273.2(h)(1), (2)).
     not_given: list[NotGiven] = Field(default_factory=list)
+    # Why it could not be decided by day 30, when that was the household's doing: then the month
+    # of application is not paid (RICR 1.3.8(C)(1)(b), (d); 7 CFR 273.2(h)(2)(ii); #132).
+    late_on_day_30: list[LateOnDay30] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _known_people(self) -> Self:
@@ -1382,8 +1385,11 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
         )
 
     def allotment(categorical: Categorical, owned: Decimal | None) -> Criterion:
+        initial = not case.later_month
         terms = SnapBenefitFacts(
-            financial=budget(categorical, owned), initial_month=not case.later_month
+            financial=budget(categorical, owned),
+            initial_month=initial,
+            late_on_day_30=case.facts.late_on_day_30 if initial else [],
         )
         return ctx.apply(snap_allotment, terms)
 
@@ -1424,6 +1430,7 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
         migrant_farmworker=bool(farmworker),
         liquid_resources=liquid.value,
         destitute_migrant=False if farmworker is False else facts.circumstances.destitute,
+        starts_next_month=bool(facts.late_on_day_30),
     )
     steps = [benefit]
     if benefit.outcome is not Outcome.FAIL:

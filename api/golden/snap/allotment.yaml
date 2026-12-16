@@ -76,6 +76,29 @@ cases:
     source: *ricr
     provenance: llm-draft
 
+  - name: Applying on November 18 and late with proof on day 30, nothing for November and nothing issued with December
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-18}
+    input:
+      financial: *example_a
+      initial_month: true
+      late_on_day_30: [{fact: income, person: ana, asked_on: 2026-11-20, due_on: 2026-12-05, given_on: 2026-12-28}]
+    expect:
+      outcome: pass
+      values: {monthly_allotment: 713, initial_month_allotment: 0, issued_with_next_month: false}  # December on, in full
+    source: &household_delay {kind: regulation, reference: "7 CFR 273.2(h)(2)(ii); 218-RICR-20-00-1 section 1.3.8(C)(1)(b), (d)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: Proof still missing on day 30 costs a later month nothing
+    dates: {benefit_month: 2026-12-01, application_date: 2026-11-18}
+    input:
+      financial: *example_a
+      late_on_day_30: [{fact: income, person: ana, asked_on: 2026-11-20, due_on: 2026-12-05, given_on: 2026-12-28}]
+    expect:
+      outcome: pass
+      values: {monthly_allotment: 713}
+    source: *household_delay
+    provenance: llm-draft
+
   - name: "Example B: elderly woman alone gets the maximum"
     dates: *dates
     input:
