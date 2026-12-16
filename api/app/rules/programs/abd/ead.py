@@ -20,7 +20,7 @@ from datetime import date
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.db.temporal import EvidenceSource
+from app.db.temporal import EvidenceSource, VerificationStatus
 from app.models.status import DisabilitySource
 from app.params import Citation
 from app.rules import Criterion, Outcome, Program, RelevantDate, RuleContext, rule
@@ -52,7 +52,8 @@ class EadFacts(BaseModel):
 
     ``age``: on the last day of the month (65 "in or before the month", section 1.9.2(A)(1)).
     ``blind`` and ``disabled``: who found it, if anyone did; ``None`` when nobody has said the
-    person is blind or disabled. ``receives_ssi``: SSI paid for the month."""
+    person is blind or disabled, and ``*_verification`` whether the record of it is verified.
+    ``receives_ssi``: SSI paid for the month."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -62,6 +63,9 @@ class EadFacts(BaseModel):
     age: int | None = Field(default=None, ge=0, le=130)
     blind: DisabilitySource | None = None
     disabled: DisabilitySource | None = None
+    # Whether the record of the finding is verified, when it comes from evidence.
+    blind_verification: VerificationStatus | None = None
+    disabled_verification: VerificationStatus | None = None
     receives_ssi: bool | None = None
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
@@ -74,10 +78,18 @@ class EadFacts(BaseModel):
         return self
 
 
-def _found(ctx: RuleContext, name: str, by: DisabilitySource | None, source: str) -> Criterion:
+def _found(
+    ctx: RuleContext,
+    name: str,
+    by: DisabilitySource | None,
+    source: str,
+    verification: VerificationStatus | None,
+) -> Criterion:
     """Blind or disabled as SSA or MART found; anyone else's finding waits for MART's."""
     value = None if by is not None and by not in BINDING else by is not None
-    found = ctx.input(name, value, source)
+    found = ctx.input(
+        name, value, source, verification=verification, verify=verification is not None
+    )
     return ctx.is_true(found, label=f"{name.capitalize()} as SSA or MART found")
 
 
@@ -113,8 +125,8 @@ def ead(ctx: RuleContext, facts: EadFacts) -> Criterion:
     category = ctx.any_of(
         "65 or older, blind or disabled",
         ctx.compare(age, ">=", AGE, label="65 or older"),
-        _found(ctx, "blind", facts.blind, source),
-        _found(ctx, "disabled", facts.disabled, source),
+        _found(ctx, "blind", facts.blind, source, facts.blind_verification),
+        _found(ctx, "disabled", facts.disabled, source, facts.disabled_verification),
         reason_fail=NOT_IN_GROUP,
     )
     ssi = ctx.input("receives_ssi", facts.receives_ssi, source)

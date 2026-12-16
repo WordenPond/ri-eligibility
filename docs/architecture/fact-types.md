@@ -64,6 +64,7 @@ says which open fact each one answers.
 
 | Code | Holds | About |
 |---|---|---|
+| `ead_answers` | Whether the person applies | Each person on an EAD application |
 | `msp_answers` | Whether the person applies, that they have no Part A, may buy it after work, have Part B for immunosuppressive drugs only, and when the applicant applied for Extra Help and whether they objected | Each person on an MSP application |
 
 ## When to use a typed table instead

@@ -1,7 +1,8 @@
-"""Medicare Savings Program applications (#231): docs/architecture/msp-application.md."""
+"""Medicare Savings Program applications (#231): docs/architecture/msp-application.md. The work
+of both endpoints is shared with the other applications decided by the SSI method."""
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.concurrency import run_in_threadpool
@@ -19,30 +20,26 @@ from app.services.audit import default_audit_log
 from app.services.msp_applications import MspApplicationService
 from app.services.snap_applications import ApplicationNotFoundError, SubmissionConflictError
 from app.services.snap_determinations import CannotDecideError
+from app.services.ssi_applications import SsiApplicationService
 
 router = APIRouter(prefix="/v1/msp/applications", tags=["msp"])
 Db = Annotated[Session, Depends(get_db)]
 
 
-class MspDeterminationsOut(BaseModel):
+class SsiDeterminationsOut(BaseModel):
     """One determination for each person applying, the applicant first."""
 
     determinations: list[DeterminationOut]
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
-async def submit_application(
-    body: MspApplicationIn,
-    response: Response,
-    _: Annotated[Principal, Depends(authorize(Permission.PERSON_WRITE))],
-    session: Db,
+async def file(
+    service: SsiApplicationService[Any, Any], body: Any, response: Response, session: Session
 ) -> SnapApplicationCreated:
-    """Record the application and its facts as evidence, in one transaction. A retry with the
-    same ``submission_key`` returns the one recorded, with 200."""
+    """Record an application, or return the one recorded with the same key (200)."""
 
     def run() -> SnapApplicationCreated:
         try:
-            application, listed, replayed = MspApplicationService(session).submit(body)
+            application, listed, replayed = service.submit(body)
         except SubmissionConflictError:
             problem = {
                 "type": "submission_changed",
@@ -64,20 +61,18 @@ async def submit_application(
     return await run_in_threadpool(run)
 
 
-@router.post("/{application_id}/determine", status_code=status.HTTP_201_CREATED)
-async def determine_application(
+async def decide(
+    service: SsiApplicationService[Any, Any],
     application_id: uuid.UUID,
-    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_CREATE))],
-    session: Db,
-    body: DecideMspIn | None = None,
-) -> MspDeterminationsOut:
-    """Decide a month for each person applying, from the evidence on record. 409 when nothing
-    can be decided yet, and then nothing is recorded."""
-    how = body or DecideMspIn()
+    how: DecideMspIn,
+    session: Session,
+) -> SsiDeterminationsOut:
+    """Decide a month for each person applying; 409, with nothing recorded, when nothing can be
+    decided yet."""
 
-    def run() -> MspDeterminationsOut:
+    def run() -> SsiDeterminationsOut:
         try:
-            rows = MspApplicationService(session).determine(application_id, how.month)
+            rows = service.determine(application_id, how.month)
         except ApplicationNotFoundError:
             raise HTTPException(status_code=404, detail="application not found") from None
         except CannotDecideError as exc:
@@ -85,6 +80,31 @@ async def determine_application(
             raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
         shown = [disclose(session, row) for row in rows]  # before the commit
         session.commit()
-        return MspDeterminationsOut(determinations=shown)
+        return SsiDeterminationsOut(determinations=shown)
 
     return await run_in_threadpool(run)
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def submit_application(
+    body: MspApplicationIn,
+    response: Response,
+    _: Annotated[Principal, Depends(authorize(Permission.PERSON_WRITE))],
+    session: Db,
+) -> SnapApplicationCreated:
+    """Record the application and its facts as evidence, in one transaction. A retry with the
+    same ``submission_key`` returns the one recorded, with 200."""
+    return await file(MspApplicationService(session), body, response, session)
+
+
+@router.post("/{application_id}/determine", status_code=status.HTTP_201_CREATED)
+async def determine_application(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_CREATE))],
+    session: Db,
+    body: DecideMspIn | None = None,
+) -> SsiDeterminationsOut:
+    """Decide a month for each person applying, from the evidence on record. 409 when nothing
+    can be decided yet, and then nothing is recorded."""
+    service = MspApplicationService(session)
+    return await decide(service, application_id, body or DecideMspIn(), session)

@@ -163,3 +163,16 @@ cases:
   expect: {outcome: fail, reason_codes: [EAD-INCOME-OVER], values: {family_size: 2}}
   source: {kind: worked_example, reference: "210-RICR-40-05-1 section 1.11.5(C): 2,500 - 20 = 2,480, over $1,803.33 for two", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
   provenance: llm-draft
+
+- name: An SSA finding on record that isn't verified yet waits for its proof
+  dates: *dec
+  input:
+    applicant: ann
+    age: 50
+    disabled: ssa
+    disabled_verification: unverified
+    receives_ssi: false
+    income: {people: [ann]}
+  expect: {outcome: pending_verification}
+  source: {kind: regulation, reference: "42 CFR 435.948, 435.952 (verification); 210-RICR-40-05-1 section 1.10.2(B)", url: "https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435"}
+  provenance: llm-draft

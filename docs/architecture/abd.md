@@ -311,6 +311,9 @@ Medicaid for elders and adults with disabilities in the community (R.I. Gen. Law
 Medicare Premium Payment Program. So `abd.ead` starts with the resource rule, on 2026-03-19, and
 `abd.ead_month` on 2026-06-19, so every month it can reach back to is covered.
 
-**Not yet** (#231): deciding an application from the evidence, and enrollment, notices and the
-citizenship test. The Medicare Savings Programs are in [msp.md](msp.md); long-term services and
+**From the evidence:** a worker records an EAD application and decides a month with
+`abd.ead_application`, which reads the age, findings, income and resources on record
+([ead-application.md](ead-application.md)). An unverified finding of SSA or MART asks for proof.
+
+**Not yet** (#231): enrollment, notices and the citizenship test. The Medicare Savings Programs are in [msp.md](msp.md); long-term services and
 supports in [ltss.md](ltss.md).

@@ -1,0 +1,130 @@
+"""An application for Medicaid for elders and adults with disabilities as reported (#231): each
+income made a month's income by the SSI method (``app.rules.programs.abd.reported``), then
+decided by ``abd.ead_month``."""
+
+from datetime import date
+from typing import Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.db.temporal import EvidenceSource, VerificationStatus
+from app.models.status import DisabilitySource
+from app.params import Citation
+from app.rules import Criterion, Program, RelevantDate, RuleContext, rule
+from app.rules.programs.abd.ead import RICR, EadFacts, ead_month
+from app.rules.programs.abd.income import SsiIncomeFacts, SsiPersonFacts
+from app.rules.programs.abd.reported import application_problem, month_income, receives_ssi
+from app.rules.programs.abd.resources import SsiResource
+from app.rules.programs.magi.household import Ref
+from app.rules.programs.snap.reported import ReportedIncome
+
+CONCLUSIONS = ("countable_income", "ead_income_limit", "months_before_application")
+
+
+class EadPerson(BaseModel):
+    """Someone applying, or the spouse at home whose income and resources are deemed. ``age`` is
+    on the last day of the month decided. ``blind`` and ``disabled``: who found it, if anyone
+    did, and whether the record of that is verified."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    person: Ref
+    age: int | None = Field(default=None, ge=0, le=130)
+    blind: DisabilitySource | None = None
+    blind_verification: VerificationStatus | None = None
+    disabled: DisabilitySource | None = None
+    disabled_verification: VerificationStatus | None = None
+    source: EvidenceSource = EvidenceSource.SELF_ATTESTED
+
+
+class EadApplicationFacts(BaseModel):
+    """``applicant``: who is decided, one of ``applying`` (both spouses may apply).
+    ``spouse_at_home``: the applicant's spouse, living with them, who isn't applying."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    applicant: Ref
+    applying: list[Ref] = Field(min_length=1, max_length=2)
+    spouse_at_home: Ref | None = None
+    people: list[EadPerson] = Field(min_length=1, max_length=2)
+    income: list[ReportedIncome] = Field(default_factory=list)
+    resources: list[SsiResource] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if problem := application_problem(
+            self.applicant,
+            self.applying,
+            self.spouse_at_home,
+            [p.person for p in self.people],
+            self.income,
+        ):
+            raise ValueError(problem)
+        return self
+
+
+@rule(
+    id="abd.ead_application",
+    version=1,
+    program=Program.NON_MAGI_MEDICAID,
+    citation=Citation(
+        source="20 CFR 416.1111(a), 416.1123(a); R.I. Gen. Laws section 40-8.5-1; "
+        "210-RICR-40-05-1 section 1.6.2; 210-RICR-40-05-3 section 3.2(A)",
+        url=RICR,
+    ),
+    effective=date(2026, 6, 19),  # as abd.ead_month
+    relevant_date=RelevantDate.APPLICATION_DATE,
+    reasons={},
+)
+def ead_application(ctx: RuleContext, facts: EadApplicationFacts) -> Criterion:
+    """Application for Medicaid for elders and adults with disabilities
+
+    Turns each income the application reports into a month's income by the SSI method, then
+    decides whether the person qualifies for Medicaid as an elder or adult with a disability in
+    the month, given when they applied. Income counts in the month it is received. Without the
+    pay dates, a month is taken to have the fewest payments it can: four weekly payments, two
+    biweekly or semimonthly ones. A payment that comes every quarter, half year or year is spread
+    over the months between. Business expenses are taken off self-employment income.
+    """
+    used, items = month_income(ctx, facts.income)
+    who = next(p for p in facts.people if p.person == facts.applicant)
+    decided = ctx.apply(
+        ead_month,
+        EadFacts(
+            applicant=facts.applicant,
+            income=SsiIncomeFacts(
+                people=facts.applying,
+                income=items,
+                person_facts=[
+                    SsiPersonFacts(
+                        person=p.person,
+                        age=p.age,
+                        blind=p.blind is not None,
+                        disabled=p.disabled is not None,
+                    )
+                    for p in facts.people
+                    if p.person in facts.applying
+                ],
+                ineligible_spouse=facts.spouse_at_home,
+            ),
+            resources=facts.resources,
+            age=who.age,
+            blind=who.blind,
+            blind_verification=who.blind_verification,
+            disabled=who.disabled,
+            disabled_verification=who.disabled_verification,
+            receives_ssi=receives_ssi(facts.income, facts.applicant),
+            source=who.source,
+        ),
+    )
+    # What was concluded, at the top where a determination shows it.
+    for name in CONCLUSIONS:
+        if (found := decided.find(name)) is not None:
+            ctx.derive(name, lambda v=found.value: v)
+    if not used:
+        return ctx.all_of("Elders and adults with disabilities application", decided)
+    return ctx.all_of(
+        "Elders and adults with disabilities application",
+        ctx.establish("A month's income", *used),
+        decided,
+    )
