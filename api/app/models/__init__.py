@@ -1,6 +1,6 @@
 """ORM models. Import every model module here so Alembic sees the full metadata."""
 
-from app.models.application import Application, ApplicationPerson, ApplicationStatus
+from app.models.application import Application, ApplicationPerson, ApplicationStatus, SnapJoined
 from app.models.audit import AuditEvent
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.facts import FactTypeRecord, PersonFact
@@ -110,6 +110,7 @@ __all__ = [
     "ResourceType",
     "ResourceValuation",
     "SexAtBirth",
+    "SnapJoined",
     "TaxDependentClaim",
     "TaxFilingIntent",
 ]

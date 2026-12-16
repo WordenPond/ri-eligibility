@@ -65,3 +65,27 @@ class ApplicationPerson(UUIDPrimaryKeyMixin, Base):
     )
     ref: Mapped[str] = mapped_column(String(64))  # the client's name for the person in the request
     position: Mapped[int] = mapped_column(SmallInteger)  # order listed, from 0
+
+
+class SnapJoined(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """A report that someone joined the household after the application was filed (#182).
+
+    A filing record like the application: who joined, from when, and when it was reported, and
+    nothing else. What is true of them is evidence, dated from ``since``. Someone who leaves is
+    recorded there as well (living and eating together end), and is never taken off a list."""
+
+    __tablename__ = "snap_joined"
+    __table_args__ = (
+        UniqueConstraint("application_id", "person_id", name="uq_snap_joined_person"),
+    )
+
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("application.id"), index=True
+    )
+    person_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("person.id"), index=True
+    )
+    since: Mapped[date] = mapped_column(Date)  # the day they joined
+    # The time limit of 7 CFR 273.12(c)(1)(ii) runs from the report.
+    reported_on: Mapped[date] = mapped_column(Date)
+    created_by: Mapped[str] = mapped_column(String(200))  # actor id, never a name

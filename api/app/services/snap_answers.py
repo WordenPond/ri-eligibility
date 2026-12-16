@@ -85,6 +85,7 @@ from app.services.snap_applications import (
     ApplicationNotFoundError,
     SnapApplicationService,
 )
+from app.services.snap_joined import joined, people_on
 from app.services.snap_records import (
     FACT_TYPES,
     NOT_ASKED,
@@ -160,6 +161,12 @@ def _proof_needed(where: Where, message: str) -> AnswerError:
     return AnswerError("proof_needed", where, message)
 
 
+def _start(row: EvidenceBase) -> date:
+    start: date | None = row.valid_period.lower
+    assert start is not None  # noqa: S101 (a check constraint)
+    return start
+
+
 @dataclass(frozen=True)
 class Touched:
     """The records a request touched as they are now, and every row that they come from."""
@@ -201,7 +208,9 @@ class SnapAnswerService:
             raise NotFoundError from None
         self.applied = self.application.application_date
         self.applicant = self.application.applicant_person_id
-        self.people = [p.person_id for p in listed]
+        # Everyone who ever joined can be answered about, from the day they joined (#182).
+        self.people = people_on(session, self.application, listed)
+        self.joined = {j.person_id: j.since for j in joined(session, application_id)}
         if any(self.evidence.people.resolve(p).id != p for p in self.people):
             message = "The record of a person on it was merged into another"
             where = ("path", "application_id")
@@ -215,6 +224,11 @@ class SnapAnswerService:
         if person not in self.people:
             raise NotFoundError
         return person
+
+    def _first(self, person: uuid.UUID | None = None) -> date:
+        """The first day the application is about someone: the day they joined if they joined
+        later (#182), or else the application date."""
+        return self.joined.get(person, self.applied) if person else self.applied
 
     def _of(self, kind: RecordKind, person: uuid.UUID | None, day: date) -> Record | None:
         """Their record of this kind on ``day``, if there is one."""
@@ -231,7 +245,9 @@ class SnapAnswerService:
     def _touched(self, *rows: EvidenceBase, day: date | None = None) -> Touched:
         """The records of these rows, as they are now."""
         ids = {row.fact_id for row in rows}
-        found = [r for r in self.records.on(day) if r.id in ids]
+        # Without a day, each as it is from the day it starts, never before the application.
+        days = [day] if day else sorted({max(self.applied, _start(row)) for row in rows})
+        found = list({r.id: r for d in days for r in self.records.on(d) if r.id in ids}.values())
         log.info("snap_answers_recorded", application_id=str(self.application.id))
         return Touched(found, [row for r in found for row in r.rows])
 
@@ -340,17 +356,20 @@ class SnapAnswerService:
         facts = {ASKED_AS.get(name, name) for name in names}
         return any(f["fact"] in facts and f["person"] == str(record.person_id) for f in needed)
 
-    def _day(self, body: AnswerIn[Any]) -> date:
-        """The day an answer is for."""
+    def _day(self, body: AnswerIn[Any], person: uuid.UUID | None = None) -> date:
+        """The day an answer is for: from the first day the application is about ``person``,
+        or from the day it changed after that."""
+        first = self._first(person)
         changed_on = body.changed_on if isinstance(body, ChangeIn) else None
         if changed_on is None:
-            return self.applied
-        if changed_on <= self.applied:
-            raise AnswerError(
-                "change_not_after_application",
-                ("body", "changed_on"),
-                "It was so when the household applied already, so leave this date out",
+            return first
+        if changed_on <= first:
+            message = (
+                "It was so when they joined already, so leave this date out"
+                if first != self.applied
+                else "It was so when the household applied already, so leave this date out"
             )
+            raise AnswerError("change_not_after_application", ("body", "changed_on"), message)
         return changed_on
 
     def _store[T: EvidenceBase](
@@ -371,7 +390,7 @@ class SnapAnswerService:
                 .where(func.upper_inf(model.recorded_period), func.lower(model.valid_period) > day)
             )
             return repository.record(provenance, day, following, **identity, **columns)
-        if day == self.applied:
+        if day == self._first(identity.get("person_id")):
             return repository.correct(row.fact_id, provenance, **columns)
         return repository.change(row.lineage_id, day, provenance, **columns)
 
@@ -380,7 +399,7 @@ class SnapAnswerService:
     def fact(self, kind: RecordKind, person: uuid.UUID | None, body: AnswerIn[Any]) -> Touched:
         """Any answer held in a registered fact, merged with the others on the same record."""
         about = self._known(person) if person else self.applicant
-        day = self._day(body)
+        day = self._day(body, about)
         record = self._of(kind, person, day)
         if kind is K.SSN and record is not None and record.answers["on_file"]:
             where = _answer("status")
@@ -461,9 +480,8 @@ class SnapAnswerService:
     def disability_benefit(self, person: uuid.UUID, body: AnswerIn[DisabilityBenefits]) -> Touched:
         """Someone can receive several, each with a record of its own."""
         kind, benefit = K.DISABILITY_BENEFITS, body.answers.benefit
-        known = [
-            r for r in self.records.on() if r.kind is kind and r.person_id == self._known(person)
-        ]
+        first = self._first(self._known(person))
+        known = [r for r in self.records.on(first) if r.kind is kind and r.person_id == person]
         by_benefit = {r.answers["benefit"]: r for r in known}
         if benefit is DisabilityBenefit.NONE and by_benefit.keys() - {benefit}:
             message = "A benefit is on record. Rule it out first"
@@ -475,13 +493,14 @@ class SnapAnswerService:
         if provenance is None:
             assert record is not None  # noqa: S101
             return self._touched(record.row)
-        return self._touched(self._fact_row(kind, person, record, self.applied, provenance, sent))
+        return self._touched(self._fact_row(kind, person, record, first, provenance, sent))
 
     def disqualifications(self, person: uuid.UUID, body: AnswerIn[Disqualifications]) -> Touched:
         """A match is only a lead: it is recorded as pending, and bars nobody until it is
         verified (7 CFR 273.2(f)(11); #142)."""
         kind, where = K.DISQUALIFICATIONS, _answer("disqualifications")
-        record = self._of(kind, self._known(person), self.applied)
+        first = self._first(self._known(person))
+        record = self._of(kind, person, first)
         sent = sorted({d.value for d in body.answers.disqualifications})
         before = sorted(record.answers["disqualifications"]) if record else []
         new, gone = set(sent) - set(before), set(before) - set(sent)
@@ -517,20 +536,24 @@ class SnapAnswerService:
         if provenance is None:
             assert record is not None  # noqa: S101
             return self._touched(record.row)
-        return self._touched(
-            self._fact_row(kind, person, record, self.applied, provenance, answers)
-        )
+        return self._touched(self._fact_row(kind, person, record, first, provenance, answers))
 
     # -- people -------------------------------------------------------------------------
 
     def birth_date(self, person: uuid.UUID, body: AnswerIn[BirthDate]) -> Touched:
         born, where = body.answers.birth_date, _answer("birth_date")
-        if born > self.applied:
-            raise AnswerError("birth_after_application", where, "Born after the application date")
-        if self.applied.year - born.year > MAX_AGE:
+        first = self._first(self._known(person))
+        if born > first:
+            message = (
+                "Born after they joined"
+                if first != self.applied
+                else "Born after the application date"
+            )
+            raise AnswerError("birth_after_application", where, message)
+        if first.year - born.year > MAX_AGE:
             message = f"More than {MAX_AGE} years before the application"
             raise AnswerError("birth_too_early", where, message)
-        record = self._of(K.BIRTH_DATE, self._known(person), self.applied)
+        record = self._of(K.BIRTH_DATE, person, first)
         if record is None:
             raise NotFoundError
         sent = {"birth_date": born.isoformat()}
@@ -543,7 +566,7 @@ class SnapAnswerService:
         return self._touched(row)
 
     def home(self, person: uuid.UUID, body: ChangeIn[Home]) -> Touched:
-        graph, day = self.evidence.graph, self._day(body)
+        graph, day = self.evidence.graph, self._day(body, self._known(person))
         record = self._of(K.HOME, self._known(person), day)
         row: Any = record.row if record else None
         arrangement = LivingArrangement(body.answers.living_arrangement)
@@ -576,15 +599,15 @@ class SnapAnswerService:
             row = self._store(graph.residences, row, day, provenance, columns, identity)
         return self._touched(row, day=day)
 
-    def lives_together(self, person: uuid.UUID, body: AnswerIn[Together]) -> Touched:
+    def lives_together(self, person: uuid.UUID, body: ChangeIn[Together]) -> Touched:
         graph, together = self.evidence.graph, body.answers.together
         if self._known(person) == self.applicant and not together:
             message = "The applicant lives in their own home"
             raise AnswerError("answers_conflict", _answer("together"), message)
         return self._join(K.LIVES_TOGETHER, graph.living_members, LivingGroup, person, body)
 
-    def eats_together(self, person: uuid.UUID, body: AnswerIn[Together]) -> Touched:
-        record = self._of(K.EATS_TOGETHER, self._known(person), self.applied)
+    def eats_together(self, person: uuid.UUID, body: ChangeIn[Together]) -> Touched:
+        record = self._of(K.EATS_TOGETHER, self._known(person), self._day(body, person))
         alone = record is None or not record.answers["together"]
         if person == self.applicant and body.answers.together and alone:
             message = "Say this of the people who eat with the applicant"
@@ -598,19 +621,20 @@ class SnapAnswerService:
         members: EvidenceRepository[Any],
         group: type[LivingGroup] | type[MealGroup],
         person: uuid.UUID,
-        body: AnswerIn[Together],
+        body: ChangeIn[Together],
     ) -> Touched:
         """Put someone in the applicant's group, or else in one of their own."""
         column = "living_group_id" if group is LivingGroup else "meal_group_id"
-        record = self._of(kind, person, self.applied)
+        day = self._day(body, self._known(person))  # someone can join or leave later (#182)
+        record = self._of(kind, person, day)
         now = {"together": record.answers["together"]} if record else {}
         provenance = self._provenance(record, body, now, {"together": body.answers.together})
         if provenance is None:
             assert record is not None  # noqa: S101
-            return self._touched(record.row)
+            return self._touched(record.row, day=day)
         target = getattr(record.row, column) if record else None
         if record is None or now["together"] is not body.answers.together:
-            mine = self._of(kind, self.applicant, self.applied)
+            mine = self._of(kind, self.applicant, day)
             target = getattr(mine.row, column) if mine and body.answers.together else None
             if target is None:
                 new = group()
@@ -620,26 +644,27 @@ class SnapAnswerService:
                 if body.answers.together and person != self.applicant:
                     members.record(
                         provenance,
-                        self.applied,
+                        day,
                         person_id=self.applicant,
                         **{column: cast(Any, target)},
                     )
         row = self._store(
             members,
             record.row if record else None,
-            self.applied,
+            day,
             provenance,
             {column: target},
             {"person_id": person},
         )
-        return self._touched(row)
+        return self._touched(row, day=day)
 
     def ssn(self, person: uuid.UUID, body: AnswerIn[Ssn]) -> Touched:
         """The number itself, or why there is none. Only ``PersonService`` handles a number."""
         if "number" not in body.answers.model_fields_set:
             return self.fact(K.SSN, person, body)
         people, number = self.evidence.people, body.answers.number.get_secret_value()
-        record = self._of(K.SSN, self._known(person), self.applied)
+        first = self._first(self._known(person))
+        record = self._of(K.SSN, person, first)
         known = record.row if record and record.answers["on_file"] else None
         try:
             # Compared by the blind index. What is on record is never decrypted here.
@@ -657,9 +682,7 @@ class SnapAnswerService:
             row = (
                 people.correct_identifier(cast(PersonIdentifier, known), number, provenance)
                 if known
-                else people.add_identifier(
-                    person, IdentifierType.SSN, number, provenance, self.applied
-                )
+                else people.add_identifier(person, IdentifierType.SSN, number, provenance, first)
             )
         except IdentifierValidationError:
             message = "Not a Social Security number that could have been issued"
@@ -682,8 +705,8 @@ class SnapAnswerService:
     def immigration_status(
         self, person: uuid.UUID, body: ChangeIn[ImmigrationStatusAnswer]
     ) -> Touched:
-        day = self._day(body)
-        record = self._of(K.IMMIGRATION_STATUS, self._known(person), day)
+        day = self._day(body, self._known(person))
+        record = self._of(K.IMMIGRATION_STATUS, person, day)
         row = cast(ImmigrationStatusFact, record.row) if record else None
         now = record.answers if record else {}
         sent = body.answers.model_dump(mode="json", exclude_unset=True)
@@ -726,10 +749,11 @@ class SnapAnswerService:
         graph, said = self.evidence.graph, body.answers
         a, b = self._known(said.a), self._known(said.b)
         first, second = sorted((a, b))
+        day = max(self._first(a), self._first(b))  # from when both are there
         family = next(
             iter(
                 graph.relationships.as_of(
-                    self.applied,
+                    day,
                     from_person_id=first,
                     to_person_id=second,
                     rel_category=RelationshipCategory.FAMILY,
@@ -739,7 +763,7 @@ class SnapAnswerService:
         )
         pair = ParentalControl.child_person_id.in_([a, b])
         other = ParentalControl.controlling_person_id.in_([a, b])
-        control = graph.parental_controls.as_of(self.applied, where=[pair, other])
+        control = graph.parental_controls.as_of(day, where=[pair, other])
 
         as_a = {"spouse": RelationshipType.SPOUSE, "parent": RelationshipType.PARENT}.get(said.kind)
         now = (family.rel_type if a == first else INVERSE[family.rel_type]) if family else None
@@ -775,7 +799,7 @@ class SnapAnswerService:
             graph.parental_controls.retract(row.fact_id, self._not_so(new))
         if as_a is not None:
             if family is None:
-                touched.append(graph.relate(a, b, as_a, new, self.applied))
+                touched.append(graph.relate(a, b, as_a, new, day))
             elif as_a is now and not body.verified:
                 touched.append(family)
             else:
@@ -784,12 +808,12 @@ class SnapAnswerService:
         if said.kind == "parental_control":
             right = next((c for c in control if c not in wrong), None)
             if right is None:
-                touched.append(graph.set_parental_control(b, a, new, self.applied))
+                touched.append(graph.set_parental_control(b, a, new, day))
             elif body.verified:
                 touched.append(graph.parental_controls.correct(right.fact_id, new))
             else:
                 touched.append(right)
-        return self._touched(*touched)
+        return self._touched(*touched, day=day)
 
     @staticmethod
     def _not_so(proof: Provenance) -> Provenance:
