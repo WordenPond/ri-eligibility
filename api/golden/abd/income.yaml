@@ -655,3 +655,55 @@ cases:
     expect: {outcome: unknown, values: {facts_needed: ["kim's age"]}}
     source: *parent
     provenance: llm-draft
+
+  # Sponsor deeming (8 U.S.C. 1631; 210-RICR-10-00-3 section 3.8; 20 CFR 416.1166a). 2026: the
+  # sponsor's allowance is $994, and $497 for each dependent.
+  - name: A sponsor's income over the allowances is the applicant's unearned income
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: social_security, monthly_amount: 300}]
+      sponsor: {earned: 2500, unearned: 0, dependents: 1, quarters_credited: 12}
+    expect: {outcome: pass, values: {sponsor_deemed_income: 1009, countable_income: 1289}}
+    source: &sponsor {kind: regulation, reference: "210-RICR-10-00-3 section 3.8(B) deems gross income; 20 CFR 416.1166a allows $994 for the sponsor and $497 for a dependent, which favors the applicant (42 CFR 435.601(b))", url: "https://www.ecfr.gov/current/title-20/section-416.1166a"}
+    provenance: llm-draft
+
+  - name: Forty quarters of work end sponsor deeming
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: social_security, monthly_amount: 300}]
+      sponsor: {earned: 2500, unearned: 0, quarters_credited: 40}
+    expect: {outcome: pass, values: {sponsor_deemed_income: 0, countable_income: 280}}
+    source: {kind: regulation, reference: "8 U.S.C. 1631(b)(2)(A); 210-RICR-10-00-3 section 3.8(C)(2)", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+    provenance: llm-draft
+
+  - name: A waiver for battery or cruelty stops sponsor deeming
+    dates: *dates
+    input:
+      people: [ann]
+      income: [{person: ann, kind: social_security, monthly_amount: 300}]
+      sponsor: {earned: 2500, unearned: 0, quarters_credited: 4, exemption: battery_or_cruelty}
+    expect: {outcome: pass, values: {sponsor_deemed_income: 0}}
+    source: {kind: regulation, reference: "8 U.S.C. 1631(f); 210-RICR-10-00-3 section 3.8(E)", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+    provenance: llm-draft
+
+  - name: A sponsor already deemed as a spouse isn't deemed twice
+    dates: *dates
+    input:
+      people: [ann]
+      ineligible_spouse: bob
+      income: [{person: ann, kind: social_security, monthly_amount: 800}, {person: bob, kind: social_security, monthly_amount: 400}]
+      sponsor: {earned: 0, unearned: 1500, quarters_credited: 4, already_counted: true}
+    expect: {outcome: pass, values: {sponsor_deemed_income: 0, countable_income: 780}}
+    source: {kind: regulation, reference: "210-RICR-10-00-3 section 3.8(B)(2)", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+    provenance: llm-draft
+
+  - name: Sponsor deeming needs the quarters of work
+    dates: *dates
+    input:
+      people: [ann]
+      sponsor: {earned: 2500, unearned: 0}
+    expect: {outcome: unknown, values: {facts_needed: ["how many quarters of work the applicant can be credited with"]}}
+    source: *sponsor
+    provenance: llm-draft

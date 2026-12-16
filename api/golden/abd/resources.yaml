@@ -264,11 +264,298 @@ cases:
     source: {kind: regulation, reference: "210-RICR-40-00-3 section 3.6.5(A)(1)(b)", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
     provenance: llm-draft
 
-  - name: An annuity can't be counted yet
+  - name: "An annuity that can be cashed in counts"
+    dates: *dates
+    input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: annuity, value: 20000, annuity_phase: accumulation, can_be_surrendered: true}]}
+    expect: {outcome: fail, values: {countable_resources: 20000}, reason_codes: [ABD-RES-OVER]}
+    source: {kind: regulation, reference: "210-RICR-40-00-3 section 3.6.5(A)(2)(a); 20 CFR 416.1201(a)", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    provenance: llm-draft
+
+  - name: "An annuity paying out that can't be cashed in doesn't count"
+    dates: *dates
+    input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: annuity, value: 20000, annuity_phase: payout, can_be_surrendered: false}]}
+    expect: {outcome: pass, values: {countable_resources: 0}}
+    source: {kind: regulation, reference: "210-RICR-40-00-3 section 3.6.5(A)(2)(a); 20 CFR 416.1201(a)", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    provenance: llm-draft
+
+  - name: "An annuity needs its phase and whether it can be cashed in"
     dates: *dates
     input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: annuity, value: 20000}]}
-    expect: {outcome: unknown, values: {facts_needed: ["how to count ann's annuity (#201)"]}}
-    source: {kind: regulation, reference: "210-RICR-40-00-3 section 3.6.5(A)(2)(a)", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    expect: {outcome: unknown, values: {facts_needed: ["the phase of ann's annuity and whether it can be surrendered"]}}
+    source: {kind: regulation, reference: "210-RICR-40-00-3 section 3.6.5(A)(2)(a); 20 CFR 416.1201(a)", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    provenance: llm-draft
+
+  - name: "A revocable trust of the applicant's own money counts"
+    dates: *dates
+    input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: trust, value: 10000, trust_own_assets: true, trust_revocable: true}]}
+    expect: {outcome: fail, values: {countable_resources: 10000}, reason_codes: [ABD-RES-OVER]}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.11.2, 6.11.3; Social Security Act 1613(e), 1917(d); 20 CFR 416.1201", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "An irrevocable trust of the applicant's own money counts for what could be paid to them"
+    dates: *dates
+    input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: trust, value: 50000, trust_own_assets: true, trust_revocable: false, trust_payable: 3000}]}
+    expect: {outcome: pass, values: {countable_resources: 3000}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.11.2, 6.11.3; Social Security Act 1613(e), 1917(d); 20 CFR 416.1201", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "An irrevocable trust needs how much could be paid to the applicant"
+    dates: *dates
+    input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: trust, value: 50000, trust_own_assets: true, trust_revocable: false}]}
+    expect: {outcome: unknown, values: {facts_needed: ["how much of ann's trust could be paid to or for them"]}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.11.2, 6.11.3; Social Security Act 1613(e), 1917(d); 20 CFR 416.1201", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "A special needs trust doesn't count"
+    dates: *dates
+    input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: trust, value: 100000, trust_exception: special_needs}]}
+    expect: {outcome: pass, values: {countable_resources: 0}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.11.2, 6.11.3; Social Security Act 1613(e), 1917(d); 20 CFR 416.1201", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "A trust funded by others at the trustee's discretion doesn't count"
+    dates: *dates
+    input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: trust, value: 100000, trust_own_assets: false, trust_access: trustee_discretion}]}
+    expect: {outcome: pass, values: {countable_resources: 0}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.11.2, 6.11.3; Social Security Act 1613(e), 1917(d); 20 CFR 416.1201", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "A trust funded by others that the applicant may draw on for basic needs counts"
+    dates: *dates
+    input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: trust, value: 5000, trust_own_assets: false, trust_access: may_withdraw}]}
+    expect: {outcome: fail, values: {countable_resources: 5000}, reason_codes: [ABD-RES-OVER]}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.11.2, 6.11.3; Social Security Act 1613(e), 1917(d); 20 CFR 416.1201", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "Agent Orange settlement funds kept apart don't count"
+    dates: *dates
+    input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: savings, value: 20000, federal_exclusion: agent_orange, kept_identifiable: true}]}
+    expect: {outcome: pass, values: {countable_resources: 0}}
+    source: {kind: regulation, reference: "210-RICR-40-00-3 section 3.8; 20 CFR 416.1236", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    provenance: llm-draft
+
+  - name: "Agent Orange settlement funds mixed with other savings count"
+    dates: *dates
+    input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: savings, value: 20000, federal_exclusion: agent_orange, kept_identifiable: false}]}
+    expect: {outcome: fail, values: {countable_resources: 20000}, reason_codes: [ABD-RES-OVER]}
+    source: {kind: regulation, reference: "210-RICR-40-00-3 section 3.8; 20 CFR 416.1236", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    provenance: llm-draft
+
+  - name: "Whether funds that must be kept apart are has to be known"
+    dates: *dates
+    input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: savings, value: 500, federal_exclusion: liheap}]}
+    expect: {outcome: unknown, values: {facts_needed: ["whether ann's liheap funds are kept apart"]}}
+    source: {kind: regulation, reference: "210-RICR-40-00-3 section 3.8; 20 CFR 416.1236", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    provenance: llm-draft
+
+  - name: "Cash gifts count only over $2,000 in the year"
+    dates: *dates
+    input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: cash, value: 3000, federal_exclusion: cash_gift}]}
+    expect: {outcome: pass, values: {countable_resources: 1000}}
+    source: {kind: regulation, reference: "210-RICR-40-00-3 section 3.8; 20 CFR 416.1236", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    provenance: llm-draft
+
+  - name: "Cash gifts share one $2,000 a year"
+    dates: *dates
+    input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: cash, value: 1500, federal_exclusion: cash_gift}, {owners: [ann], kind: cash, value: 1500, federal_exclusion: cash_gift}]}
+    expect: {outcome: pass, values: {countable_resources: 1000}}
+    source: {kind: regulation, reference: "210-RICR-40-00-3 section 3.8; 20 CFR 416.1236", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    provenance: llm-draft
+
+  - name: "An appeal payment is left out for three months after the month received"
+    dates: *dates
+    input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: savings, value: 5000, federal_exclusion: appeal_payment, received_in: 2026-03-01}]}
+    expect: {outcome: pass, values: {countable_resources: 0}}
+    source: {kind: regulation, reference: "210-RICR-40-00-3 section 3.8; 20 CFR 416.1236", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    provenance: llm-draft
+
+  - name: "An appeal payment counts from the fourth month after"
+    dates: *dates
+    input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: savings, value: 5000, federal_exclusion: appeal_payment, received_in: 2026-02-01}]}
+    expect: {outcome: fail, values: {countable_resources: 5000}, reason_codes: [ABD-RES-OVER]}
+    source: {kind: regulation, reference: "210-RICR-40-00-3 section 3.8; 20 CFR 416.1236", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    provenance: llm-draft
+
+  - name: "A spouse's resources are counted with the applicant's against the couple's limit"
+    dates: *dates
+    input: {people: [ann], ineligible_spouse: bob, standard: ead, resources: [{owners: [ann], kind: savings, value: 3000}, {owners: [bob], kind: savings, value: 2500}]}
+    expect: {outcome: pass, values: {countable_resources: 5500}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.7(A)(1); 20 CFR 416.1202(a)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "A spouse's resources can put the couple over"
+    dates: *dates
+    input: {people: [ann], ineligible_spouse: bob, standard: ead, resources: [{owners: [ann], kind: savings, value: 3000}, {owners: [bob], kind: savings, value: 3500}]}
+    expect: {outcome: fail, values: {countable_resources: 6500}, reason_codes: [ABD-RES-OVER]}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.7(A)(1); 20 CFR 416.1202(a)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "A spouse's pension funds are not deemed"
+    dates: *dates
+    input: {people: [ann], ineligible_spouse: bob, standard: ead, resources: [{owners: [ann], kind: savings, value: 3000}, {owners: [bob], kind: retirement_account, value: 50000, retirement_access: lump_sum_available}]}
+    expect: {outcome: pass, values: {countable_resources: 3000}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.7(A)(1); 20 CFR 416.1202(a)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "A parent's resources over the parent's limit are deemed to a child"
+    dates: *dates
+    input: {people: [kim], ineligible_parents: [dee], applicant_age: 10, standard: medically_needy, resources: [{owners: [kim], kind: savings, value: 500}, {owners: [dee], kind: savings, value: 6000}]}
+    expect: {outcome: pass, values: {countable_resources: 2500, deemed_resources: 2000}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.7(A)(3); 20 CFR 416.1202(b)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "Two parents keep the couple's limit"
+    dates: *dates
+    input: {people: [kim], ineligible_parents: [dee, eli], applicant_age: 10, standard: medically_needy, resources: [{owners: [kim], kind: savings, value: 500}, {owners: [dee, eli], kind: savings, value: 6000}]}
+    expect: {outcome: pass, values: {countable_resources: 500, deemed_resources: 0}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.7(A)(3); 20 CFR 416.1202(b)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "A parent's home and pension funds are not deemed"
+    dates: *dates
+    input: {people: [kim], ineligible_parents: [dee], applicant_age: 10, standard: medically_needy, resources: [{owners: [dee], kind: home, value: 300000, principal_residence: true}, {owners: [dee], kind: retirement_account, value: 90000, retirement_access: lump_sum_available}]}
+    expect: {outcome: pass, values: {countable_resources: 0, deemed_resources: 0}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.7(A)(3); 20 CFR 416.1202(b)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "Children who apply share what is deemed"
+    dates: *dates
+    input: {people: [kim], ineligible_parents: [dee], applicant_age: 10, children_sharing_deemed_resources: 2, standard: medically_needy, resources: [{owners: [kim], kind: savings, value: 500}, {owners: [dee], kind: savings, value: 8000}]}
+    expect: {outcome: pass, values: {countable_resources: 2500, deemed_resources: 2000}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.7(A)(3); 20 CFR 416.1202(b)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "Nothing is deemed from a parent to someone 18 or older"
+    dates: *dates
+    input: {people: [kim], ineligible_parents: [dee], applicant_age: 18, standard: medically_needy, resources: [{owners: [dee], kind: savings, value: 9000}]}
+    expect: {outcome: pass, values: {countable_resources: 0}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.7(A)(3); 20 CFR 416.1202(b)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "Deeming from a parent needs the child's age"
+    dates: *dates
+    input: {people: [kim], ineligible_parents: [dee], standard: medically_needy, resources: [{owners: [dee], kind: savings, value: 9000}]}
+    expect: {outcome: unknown, values: {facts_needed: ["kim's age"]}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.7(A)(3); 20 CFR 416.1202(b)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "For LTSS a joint account counts in full"
+    dates: *dates
+    input: {people: [ann], standard: ltss, resources: [{owners: [ann], other_owners: 1, kind: checking, value: 6000}]}
+    expect: {outcome: fail, values: {countable_resources: 6000}, reason_codes: [ABD-RES-OVER]}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.5, 6.5.2, 6.5.3; 210-RICR-40-00-3 sections 3.2.8(A)(7), 3.6.5(A)(2)(b), 3.7.4(A)(9); Social Security Act 1917(f), 1924(c); CMCS bulletin of 12/9/2025", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "For LTSS a title showing a share keeps the share"
+    dates: *dates
+    input: {people: [ann], standard: ltss, resources: [{owners: [ann], other_owners: 1, share: 0.5, kind: checking, value: 6000}]}
+    expect: {outcome: pass, values: {countable_resources: 3000}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.5, 6.5.2, 6.5.3; 210-RICR-40-00-3 sections 3.2.8(A)(7), 3.6.5(A)(2)(b), 3.7.4(A)(9); Social Security Act 1917(f), 1924(c); CMCS bulletin of 12/9/2025", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "For LTSS a home with equity over the limit counts"
+    dates: *dates
+    input: {people: [ann], standard: ltss, resources: [{owners: [ann], kind: home, value: 800000, principal_residence: true}]}
+    expect: {outcome: fail, values: {countable_resources: 800000}, reason_codes: [ABD-RES-OVER]}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.5, 6.5.2, 6.5.3; 210-RICR-40-00-3 sections 3.2.8(A)(7), 3.6.5(A)(2)(b), 3.7.4(A)(9); Social Security Act 1917(f), 1924(c); CMCS bulletin of 12/9/2025", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "For LTSS a home with equity at the limit is excluded"
+    dates: *dates
+    input: {people: [ann], standard: ltss, resources: [{owners: [ann], kind: home, value: 752000, principal_residence: true}]}
+    expect: {outcome: pass, values: {countable_resources: 0}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.5, 6.5.2, 6.5.3; 210-RICR-40-00-3 sections 3.2.8(A)(7), 3.6.5(A)(2)(b), 3.7.4(A)(9); Social Security Act 1917(f), 1924(c); CMCS bulletin of 12/9/2025", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "For LTSS a home where the spouse lives is excluded whatever its equity"
+    dates: *dates
+    input: {people: [ann], standard: ltss, resources: [{owners: [ann], kind: home, value: 900000, principal_residence: true, spouse_or_dependent_lives_there: true}]}
+    expect: {outcome: pass, values: {countable_resources: 0}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.5, 6.5.2, 6.5.3; 210-RICR-40-00-3 sections 3.2.8(A)(7), 3.6.5(A)(2)(b), 3.7.4(A)(9); Social Security Act 1917(f), 1924(c); CMCS bulletin of 12/9/2025", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "The community spouse keeps half the couple's resources"
+    dates: *dates
+    input: {people: [ann], community_spouse: bob, standard: ltss, resources: [{owners: [ann, bob], kind: savings, value: 100000}]}
+    expect: {outcome: fail, values: {countable_resources: 50000, community_spouse_allowance: 50000}, reason_codes: [ABD-RES-OVER]}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.5, 6.5.2, 6.5.3; 210-RICR-40-00-3 sections 3.2.8(A)(7), 3.6.5(A)(2)(b), 3.7.4(A)(9); Social Security Act 1917(f), 1924(c); CMCS bulletin of 12/9/2025", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "The community spouse keeps at least the minimum"
+    dates: *dates
+    input: {people: [ann], community_spouse: bob, standard: ltss, resources: [{owners: [ann, bob], kind: savings, value: 36000}]}
+    expect: {outcome: pass, values: {countable_resources: 3468, community_spouse_allowance: 32532}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.5, 6.5.2, 6.5.3; 210-RICR-40-00-3 sections 3.2.8(A)(7), 3.6.5(A)(2)(b), 3.7.4(A)(9); Social Security Act 1917(f), 1924(c); CMCS bulletin of 12/9/2025", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "The community spouse keeps at most the maximum"
+    dates: *dates
+    input: {people: [ann], community_spouse: bob, standard: ltss, resources: [{owners: [bob], kind: savings, value: 400000}]}
+    expect: {outcome: fail, values: {countable_resources: 237340, community_spouse_allowance: 162660}, reason_codes: [ABD-RES-OVER]}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.5, 6.5.2, 6.5.3; 210-RICR-40-00-3 sections 3.2.8(A)(7), 3.6.5(A)(2)(b), 3.7.4(A)(9); Social Security Act 1917(f), 1924(c); CMCS bulletin of 12/9/2025", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "The spouse's half is of what the couple had when continuous LTSS began"
+    dates: *dates
+    input: {people: [ann], community_spouse: bob, couple_total_at_continuous_start: 80000, standard: ltss, resources: [{owners: [ann, bob], kind: savings, value: 43000}]}
+    expect: {outcome: pass, values: {countable_resources: 3000, community_spouse_allowance: 40000}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.5, 6.5.2, 6.5.3; 210-RICR-40-00-3 sections 3.2.8(A)(7), 3.6.5(A)(2)(b), 3.7.4(A)(9); Social Security Act 1917(f), 1924(c); CMCS bulletin of 12/9/2025", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "An allowance set at a fair hearing is kept when it is more"
+    dates: *dates
+    input: {people: [ann], community_spouse: bob, csra_ordered: 42000, standard: ltss, resources: [{owners: [ann, bob], kind: savings, value: 45000}]}
+    expect: {outcome: pass, values: {countable_resources: 3000, community_spouse_allowance: 42000}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.5, 6.5.2, 6.5.3; 210-RICR-40-00-3 sections 3.2.8(A)(7), 3.6.5(A)(2)(b), 3.7.4(A)(9); Social Security Act 1917(f), 1924(c); CMCS bulletin of 12/9/2025", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "Long-term care partnership benefits are disregarded"
+    dates: *dates
+    input: {people: [ann], ltc_partnership_disregard: 10000, standard: ltss, resources: [{owners: [ann], kind: savings, value: 13000}]}
+    expect: {outcome: pass, values: {countable_resources: 3000}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.5, 6.5.2, 6.5.3; 210-RICR-40-00-3 sections 3.2.8(A)(7), 3.6.5(A)(2)(b), 3.7.4(A)(9); Social Security Act 1917(f), 1924(c); CMCS bulletin of 12/9/2025", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "Home repair funds set aside for LTSS are excluded up to $4,000 for a year"
+    dates: *dates
+    input: {people: [ann], standard: ltss, resources: [{owners: [ann], kind: savings, value: 5000, time_limited: home_repair_set_aside, received_in: 2026-01-01}, {owners: [ann], kind: savings, value: 3000}]}
+    expect: {outcome: pass, values: {countable_resources: 4000}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.5, 6.5.2, 6.5.3; 210-RICR-40-00-3 sections 3.2.8(A)(7), 3.6.5(A)(2)(b), 3.7.4(A)(9); Social Security Act 1917(f), 1924(c); CMCS bulletin of 12/9/2025", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "Home repair funds set aside a year ago count"
+    dates: *dates
+    input: {people: [ann], standard: ltss, resources: [{owners: [ann], kind: savings, value: 3000, time_limited: home_repair_set_aside, received_in: 2025-06-01}, {owners: [ann], kind: savings, value: 3000}]}
+    expect: {outcome: fail, values: {countable_resources: 6000}, reason_codes: [ABD-RES-OVER]}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.5, 6.5.2, 6.5.3; 210-RICR-40-00-3 sections 3.2.8(A)(7), 3.6.5(A)(2)(b), 3.7.4(A)(9); Social Security Act 1917(f), 1924(c); CMCS bulletin of 12/9/2025", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: "Outside LTSS home repair funds count as savings"
+    dates: *dates
+    input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: savings, value: 3000, time_limited: home_repair_set_aside, received_in: 2026-01-01}, {owners: [ann], kind: savings, value: 3000}]}
+    expect: {outcome: fail, values: {countable_resources: 6000}, reason_codes: [ABD-RES-OVER]}
+    source: {kind: regulation, reference: "210-RICR-40-00-3 section 3.7.4(A)(9) (for a Medicaid LTSS beneficiary)", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    provenance: llm-draft
+
+  - name: "Extra Help counts neither vehicles nor life insurance"
+    dates: *dates
+    input: {people: [ann], standard: lis, resources: [{owners: [ann], kind: vehicle, value: 20000, used_for_transportation: false}, {owners: [ann], kind: life_insurance, value: 10000, face_value: 20000}, {owners: [ann], kind: savings, value: 15000}]}
+    expect: {outcome: pass, values: {countable_resources: 15000}}
+    source: {kind: regulation, reference: "42 CFR 423.773; 20 CFR 418.3405; CMS CY2027 LIS resource limits memo (2026: $18,090 / $36,100; 2027: $18,710 / $37,340)", url: "https://www.cms.gov/files/document/cy2026-lis-resource-limits-memo.pdf"}
+    provenance: llm-draft
+
+  - name: "Extra Help counts burial funds against a limit that includes them"
+    dates: *dates
+    input: {people: [ann], standard: lis, resources: [{owners: [ann], kind: burial_fund, value: 1500}, {owners: [ann], kind: savings, value: 17000}]}
+    expect: {outcome: fail, values: {countable_resources: 18500}, reason_codes: [ABD-RES-OVER]}
+    source: {kind: regulation, reference: "42 CFR 423.773; 20 CFR 418.3405; CMS CY2027 LIS resource limits memo (2026: $18,090 / $36,100; 2027: $18,710 / $37,340)", url: "https://www.cms.gov/files/document/cy2026-lis-resource-limits-memo.pdf"}
+    provenance: llm-draft
+
+  - name: "Extra Help's couple limit in 2026"
+    dates: *dates
+    input: {people: [ann, bob], standard: lis, resources: [{owners: [ann, bob], kind: savings, value: 36100}]}
+    expect: {outcome: pass, values: {countable_resources: 36100}}
+    source: {kind: regulation, reference: "42 CFR 423.773; 20 CFR 418.3405; CMS CY2027 LIS resource limits memo (2026: $18,090 / $36,100; 2027: $18,710 / $37,340)", url: "https://www.cms.gov/files/document/cy2026-lis-resource-limits-memo.pdf"}
     provenance: llm-draft
 
   - name: Savings of $7,500 are over the limit in December 2026
@@ -283,4 +570,11 @@ cases:
     input: {people: [ann], standard: ead, resources: [{owners: [ann], kind: savings, value: 7500}]}
     expect: {outcome: pass, values: {countable_resources: 7500}}
     source: {kind: regulation, reference: "FY2027 Appropriations Act, Article 8, per the Senate Fiscal Office's analysis as enacted ($8,000 / $12,000 from 2027-01-01)", url: "https://www.rilegislature.gov/sfiscal/Budget%20Analyses/FY2027%20Articles%20Budget%20as%20Enacted%20SFO.pdf"}
+    provenance: llm-draft
+
+  - name: "Extra Help's 2027 limit"
+    dates: {benefit_month: 2027-02-01, application_date: 2027-02-02}
+    input: {people: [ann], standard: lis, resources: [{owners: [ann], kind: savings, value: 18710}]}
+    expect: {outcome: pass, values: {countable_resources: 18710}}
+    source: {kind: regulation, reference: "42 CFR 423.773; 20 CFR 418.3405; CMS CY2027 LIS resource limits memo (2026: $18,090 / $36,100; 2027: $18,710 / $37,340)", url: "https://www.cms.gov/files/document/cy2026-lis-resource-limits-memo.pdf"}
     provenance: llm-draft

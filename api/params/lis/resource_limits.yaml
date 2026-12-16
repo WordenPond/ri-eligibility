@@ -1,0 +1,26 @@
+description: >-
+  Resource limits of Part D Extra Help (the low-income subsidy), for one person or a married couple
+  living together. Since 2024 everyone at or below them with income below 150% of the poverty
+  guideline has the full subsidy. The limits with the $1,500 burial allowance for each person are
+  used: SSA applies them to anyone who says they expect to use resources for burial, and using them
+  favors the applicant.
+unit: usd
+values:
+  - effective: 2026-01-01
+    value: {individual: 18090, couple: 36100}
+    citation:
+      source: >-
+        CMS, Calendar Year 2027 Resource and Cost-Sharing Limits for Low-Income Subsidy (11/5/2026,
+        which also gives 2026); 42 CFR 423.773(b)(2)(iii), (d)(2); Social Security Act
+        1860D-14(a)(3)(D), (E)
+      url: https://www.cms.gov/files/document/cy2026-lis-resource-limits-memo.pdf
+    provenance: llm-draft
+    change_ref: "#206"
+  - effective: 2027-01-01
+    value: {individual: 18710, couple: 37340}
+    citation:
+      source: >-
+        CMS, Calendar Year 2027 Resource and Cost-Sharing Limits for Low-Income Subsidy (11/5/2026)
+      url: https://www.cms.gov/files/document/cy2026-lis-resource-limits-memo.pdf
+    provenance: llm-draft
+    change_ref: "#206"

@@ -555,3 +555,89 @@ cases:
     reference: "210-RICR-40-05-1 section 1.7.2(A)(1)(d) ('Deeming rules do not apply')"
     url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
   provenance: llm-draft
+- name: An SSI recipient entitled to Part A is a QMB whatever the income
+  dates: {benefit_month: 2026-08-01, application_date: 2026-07-10}
+  input:
+    coverage:
+      applicant: ann
+      income: {people: [ann], income: [{person: ann, kind: wages, monthly_amount: 5000}]}
+      resources: [{owners: [ann], kind: savings, value: 50000}]
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+      receives_ssi: true
+  expect: {outcome: pass, values: {msp_group: qmb}}
+  source: {kind: regulation, reference: "42 CFR 435.909(b)(1)", url: "https://www.ecfr.gov/current/title-42/section-435.909"}
+  provenance: llm-draft
+- name: A spouse's resources are deemed for QI and can put the couple over
+  dates: {benefit_month: 2026-08-01, application_date: 2026-07-10}
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people: [ann]
+        ineligible_spouse: bob
+        income: [{person: ann, kind: social_security, monthly_amount: 1800}, {person: bob, kind: social_security, monthly_amount: 300}]
+      resources: [{owners: [ann], kind: savings, value: 5000}, {owners: [bob], kind: savings, value: 10000}]
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: true
+  expect: {outcome: fail, reason_codes: [ABD-RES-OVER, MSP-INCOME-OVER]}
+  source: {kind: regulation, reference: "210-RICR-40-05-1 sections 1.7.2(A)(3)(c), 1.11.7(A)(1) ($15,000 over the couple's $14,910); QMB and SLMB: income over", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+- name: QMB counts only the applicant's share of resources owned with the spouse
+  dates: {benefit_month: 2026-08-01, application_date: 2026-07-10}
+  input:
+    coverage:
+      applicant: ann
+      income:
+        people: [ann]
+        ineligible_spouse: bob
+        income: [{person: ann, kind: social_security, monthly_amount: 900}, {person: bob, kind: social_security, monthly_amount: 300}]
+      resources: [{owners: [ann, bob], kind: savings, value: 19000}, {owners: [bob], kind: savings, value: 50000}]
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: true
+  expect: {outcome: pass, values: {msp_group: qmb}}
+  source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.7.2(A)(1)(d) ('Deeming rules do not apply'); 210-RICR-40-00-3 section 3.6.5(A)(2)(b) (equal shares: $9,500)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+- name: An earlier Extra Help application is the date QMB counts from
+  dates: {benefit_month: 2026-06-01, application_date: 2026-07-10}
+  input:
+    coverage:
+      applicant: ann
+      income: {people: [ann], income: [{person: ann, kind: wages, monthly_amount: 1000}]}
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+    lis_application_date: 2026-05-20
+  expect: {outcome: pass, values: {msp_group: qmb}}
+  source: &lead {kind: regulation, reference: "Social Security Act 1935(a)(4) (42 U.S.C. 1396u-5(a)(4)); 210-RICR-40-05-1 sections 1.7.2(A)(1)(b), 1.7.3(A)(2)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+- name: Someone who objected to the Extra Help lead counts from their own application
+  dates: {benefit_month: 2026-06-01, application_date: 2026-07-10}
+  input:
+    coverage:
+      applicant: ann
+      income: {people: [ann], income: [{person: ann, kind: wages, monthly_amount: 1000}]}
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+    lis_application_date: 2026-05-20
+    objected_to_msp_application: true
+  expect: {outcome: fail, reason_codes: [MSP-NOT-THIS-MONTH]}
+  source: *lead
+  provenance: llm-draft
+- name: The 2027 resource standard
+  dates: {benefit_month: 2027-02-01, application_date: 2027-01-10}
+  input:
+    coverage:
+      applicant: ann
+      income: {people: [ann], income: [{person: ann, kind: wages, monthly_amount: 1000}]}
+      resources: [{owners: [ann], kind: savings, value: 10320}]
+      part_a: true
+      otherwise_eligible_for_medicaid: false
+      spouse_not_applying_at_home: false
+  expect: {outcome: pass, values: {msp_group: qmb}}
+  source: {kind: regulation, reference: "CMCS Informational Bulletin of 11/24/2026 ($10,320 for one person in 2027)", url: "https://www.medicaid.gov/federal-policy-guidance/downloads/cib11242026.pdf"}
+  provenance: llm-draft

@@ -1,0 +1,19 @@
+description: >-
+  Federally mandated resource exclusions that last only some months: excluded while no more than
+  this many months have passed since the month of receipt (210-RICR-40-00-3 section 3.8).
+unit: months
+values:
+  - effective: 2026-03-19
+    value:
+      coverdell_distribution: 9           # nine months following the month of receipt
+      appeal_payment: 3                   # the month received and three months after
+      cobell_settlement: 11               # twelve months beginning with the month of receipt
+      homestead_sale_proceeds: 3          # used within three full calendar months
+      representative_payee_misuse: 9      # nine months if retained after the month of receipt
+    citation:
+      source: >-
+        210-RICR-40-00-3 section 3.8 (amended 2026-03-19); 20 CFR 416.1236 and the appendix to
+        subpart K of part 416
+      url: https://rules.sos.ri.gov/regulations/part/210-40-00-3
+    provenance: llm-draft
+    change_ref: "#201"

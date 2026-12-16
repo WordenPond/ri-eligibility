@@ -16,9 +16,10 @@ values:
       life_insurance_face_value: 4000
       other_vehicle: 4500
       income_producing_property: 6000
+      home_repair_set_aside: 4000             # RICR 3.7.4(A)(9), LTSS only
     citation:
       source: >-
-        210-RICR-40-00-3 section 3.6.5(A)(1)(c), (d), (f), (h); 20 CFR 416.1222(a), 416.1230,
+        210-RICR-40-00-3 sections 3.6.5(A)(1)(c), (d), (f), (h), 3.7.4(A)(9); 20 CFR 416.1222(a), 416.1230,
         416.1231(b)
       url: https://rules.sos.ri.gov/regulations/part/210-40-00-3
     provenance: llm-draft

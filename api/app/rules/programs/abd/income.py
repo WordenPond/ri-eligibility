@@ -128,6 +128,36 @@ class IneligibleChild(BaseModel):
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
 
+class SponsorExemption(StrEnum):
+    """A year's waiver of sponsor deeming (210-RICR-10-00-3 section 3.8(E), (F))."""
+
+    BATTERY_OR_CRUELTY = "battery_or_cruelty"  # 8 USC 1631(f)
+    INDIGENCE = "indigence"  # 8 USC 1631(e)
+
+
+class Sponsor(BaseModel):
+    """The sponsor who signed an affidavit of support (USCIS Form I-864) for an applicant who
+    applied for lawful permanent residence on or after 19 December 1997 (8 USC 1631;
+    210-RICR-10-00-3 section 3.8). Listed only while the applicant isn't a citizen.
+
+    ``earned`` and ``unearned``: the monthly income of the sponsor and the sponsor's spouse
+    together, gross, self-employment net of its expenses. ``dependents``: the people the sponsor
+    supports, the spouse included. ``quarters_credited``: the applicant's quarters of work,
+    their own and their spouse's and parents', without quarters after 1996 with a federal
+    means-tested benefit."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    earned: Decimal = Field(ge=0)
+    unearned: Decimal = Field(ge=0)
+    dependents: int = Field(default=0, ge=0)
+    quarters_credited: int | None = Field(default=None, ge=0)
+    exemption: SponsorExemption | None = None
+    # The sponsor is the spouse or parent whose income is already deemed (section 3.8(B)(2)).
+    already_counted: bool = False
+    source: EvidenceSource = EvidenceSource.SELF_ATTESTED
+
+
 class SsiIncomeFacts(BaseModel):
     """The applicant, or both spouses of a couple who both apply, and their income in the month.
 
@@ -157,6 +187,7 @@ class SsiIncomeFacts(BaseModel):
     ineligible_children: list[IneligibleChild] = Field(default_factory=list)
     deemor_support_paid: Decimal = Field(default=Decimal(0), ge=0)
     children_sharing_deemed_income: int = Field(default=1, ge=1)
+    sponsor: Sponsor | None = None
 
     @property
     def deemors(self) -> list[Ref]:
@@ -234,7 +265,10 @@ def countable_income(ctx: RuleContext, facts: SsiIncomeFacts) -> Criterion:
     two count as a couple, and their income is compared with the limit for two. From a parent, the
     allowances for the other children, the usual exclusions and an allowance for the parents
     themselves (the individual's or the couple's rate) come off, and what is left is the child's
-    unearned income, shared equally among the children who apply.
+    unearned income, shared equally among the children who apply. For someone whose sponsor
+    signed an affidavit of support, the sponsor's and the sponsor's spouse's income, less an
+    allowance for the sponsor and half as much for each person the sponsor supports, is the
+    applicant's unearned income, until the applicant has forty quarters of work.
 
     Shelter given to the person counts as in-kind support and maintenance; food no longer does.
     Someone living in another person's household who gets shelter and all meals there counts one
@@ -391,6 +425,10 @@ def countable_income(ctx: RuleContext, facts: SsiIncomeFacts) -> Criterion:
     deemed = ZERO
     if facts.deemors:
         deemed, family_size = _deem(ctx, facts, deemor, about, counted, items, notes, needed)
+    sponsored = ZERO
+    if facts.sponsor is not None:
+        sponsored = _sponsor(ctx, facts.sponsor, items, notes, needed)
+        counted["unearned"] += sponsored
 
     # In-kind support and maintenance (416.1130-416.1148, as amended from 2024-09-30): shelter
     # only. Rhode Island's text (210-RICR-40-00-3 section 3.4.7) still counts food and needs
@@ -466,6 +504,7 @@ def countable_income(ctx: RuleContext, facts: SsiIncomeFacts) -> Criterion:
         "countable_income": countable_unearned + countable_earned,
         "family_size": family_size,
         "deemed_income": deemed,
+        "sponsor_deemed_income": sponsored,
         "income_explained": notes,
     }
     derived = [ctx.derive(name, lambda *_, v=v: v, *items) for name, v in values.items()]
@@ -603,3 +642,33 @@ def _deem(
     counted["unearned"] += each
     notes.append(f"parents' income after exclusions {after}, less {parents}: {each} deemed")
     return each, 1
+
+
+def _sponsor(
+    ctx: RuleContext, sponsor: Sponsor, items: list[InputUse], notes: list[str], needed: set[str]
+) -> Decimal:
+    """The income deemed from a sponsor (8 USC 1631; 210-RICR-10-00-3 section 3.8; 20 CFR
+    416.1166a)."""
+    items.append(ctx.input("sponsor", sponsor.model_dump(mode="json"), sponsor.source))
+    if sponsor.already_counted:
+        notes.append("sponsor's income already deemed as a spouse's or parent's")
+        return ZERO
+    if sponsor.exemption is not None:
+        notes.append(f"sponsor deeming waived: {sponsor.exemption.value}")
+        return ZERO
+    if sponsor.quarters_credited is None:
+        needed.add("how many quarters of work the applicant can be credited with")
+        return ZERO
+    quarters = ctx.parameter("abd.income.sponsor_deeming_quarters").number()
+    if sponsor.quarters_credited >= quarters:
+        notes.append(f"{sponsor.quarters_credited} quarters of work: no sponsor deeming")
+        return ZERO
+    # The State deems the sponsor's gross income (RICR 10-00-3 3.8(B)(1)); SSI first allows the
+    # individual's rate for the sponsor and half of it for each dependent (416.1166a). The SSI
+    # method may not be more restrictive than SSI (42 CFR 435.601(b)), and the allowance favors
+    # the applicant.
+    fbr = ctx.parameter("abd.income.federal_benefit_rate").number("individual")
+    allowance = fbr + fbr / 2 * sponsor.dependents
+    deemed = max(sponsor.earned + sponsor.unearned - allowance, ZERO)
+    notes.append(f"sponsor's income less {allowance}: {deemed} deemed")
+    return deemed
