@@ -1,0 +1,165 @@
+# Medicaid for elders and adults with disabilities (R.I. Gen. Laws section 40-8.5-1; 210-RICR-40-05-1
+# section 1.6.2). The 2026 guideline is $15,960 a year for one person ($1,330 a month) and $21,640
+# for two ($1,803.33). Income is counted by the SSI method: $20 off unearned income, then $65 and
+# half of earnings. All people and amounts are invented.
+rule: abd.ead
+cases:
+- name: At 65 with income at the guideline after the $20
+  dates: &dec {benefit_month: 2026-12-01}
+  input:
+    applicant: ann
+    age: 67
+    receives_ssi: false
+    income:
+      people: [ann]
+      income: [{person: ann, kind: social_security, monthly_amount: 1350}]
+  expect: {outcome: pass, values: {countable_income: 1330, ead_income_limit: 1330}}
+  source: {kind: worked_example, reference: "R.I. Gen. Laws 40-8.5-1 ('does not exceed'); 1,350 - 20 = 1,330", url: "http://webserver.rilegislature.gov/Statutes/TITLE40/40-8.5/40-8.5-1.htm"}
+  provenance: llm-draft
+
+- name: A cent over is over
+  dates: *dec
+  input:
+    applicant: ann
+    age: 67
+    receives_ssi: false
+    income:
+      people: [ann]
+      income: [{person: ann, kind: social_security, monthly_amount: 1350.01}]
+  expect: {outcome: fail, reason_codes: [EAD-INCOME-OVER]}
+  source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.6.2(A)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: Under 65 without a disability isn't in the group
+  dates: *dec
+  input:
+    applicant: ann
+    age: 60
+    receives_ssi: false
+    income: {people: [ann]}
+  expect: {outcome: fail, reason_codes: [EAD-NOT-AGED-BLIND-DISABLED]}
+  source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.6.2(A)(1)(a)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: Turning 65 in the month is enough
+  dates: *dec
+  input:
+    applicant: ann
+    age: 65
+    receives_ssi: false
+    income: {people: [ann]}
+  expect: {outcome: pass}
+  source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.9.2(A)(1) ('in or before the month')", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: Disabled as SSA found
+  dates: *dec
+  input:
+    applicant: ann
+    age: 50
+    disabled: ssa
+    receives_ssi: false
+    income: {people: [ann]}
+  expect: {outcome: pass}
+  source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.10.2(B) (an SSA determination is binding)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: Blind as the State's review team found
+  dates: *dec
+  input:
+    applicant: ann
+    age: 50
+    blind: state_review_team
+    receives_ssi: false
+    income: {people: [ann]}
+  expect: {outcome: pass}
+  source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.6.2(A)(1)(a)(3)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: A disability the person reports waits for MART
+  dates: *dec
+  input:
+    applicant: ann
+    age: 50
+    disabled: self_reported
+    receives_ssi: false
+    income: {people: [ann]}
+  expect: {outcome: unknown}
+  source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.6.2(A)(1)(a)(2) (determined by MART)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: Someone receiving SSI gets Medicaid through SSI instead
+  dates: *dec
+  input:
+    applicant: ann
+    age: 70
+    receives_ssi: true
+    income: {people: [ann]}
+  expect: {outcome: fail, reason_codes: [EAD-RECEIVES-SSI]}
+  source: {kind: regulation, reference: "210-RICR-40-05-1 sections 1.6.2(A)(1)(a), 1.6.4(A)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: A couple who both apply, against the guideline for two
+  dates: *dec
+  input:
+    applicant: ann
+    age: 70
+    receives_ssi: false
+    income:
+      people: [ann, bo]
+      income:
+      - {person: ann, kind: social_security, monthly_amount: 1100}
+      - {person: bo, kind: social_security, monthly_amount: 723.33}
+  expect: {outcome: pass, values: {countable_income: 1803.33}}
+  source: {kind: worked_example, reference: "210-RICR-40-05-1 section 1.11.2(A)(2): 1,823.33 - 20 = 1,803.33, the guideline for two", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: Resources over the EAD limit
+  dates: *dec
+  input:
+    applicant: ann
+    age: 70
+    receives_ssi: false
+    income: {people: [ann]}
+    resources: [{owners: [ann], kind: savings, value: 4000.01}]
+  expect: {outcome: fail, reason_codes: [ABD-RES-OVER]}
+  source: {kind: regulation, reference: "210-RICR-40-00-3 section 3.2.8(A): $4,000 in 2026", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+  provenance: llm-draft
+
+- name: From 2027 the limit is $8,000
+  dates: {benefit_month: 2027-01-01}
+  input:
+    applicant: ann
+    age: 70
+    receives_ssi: false
+    income: {people: [ann]}
+    resources: [{owners: [ann], kind: savings, value: 8000}]
+  expect: {outcome: pass}
+  source: {kind: regulation, reference: "R.I. Gen. Laws 40-8.5-1 as amended by P.L. 2026, ch. 84, art. 8, section 4", url: "http://webserver.rilegislature.gov/Statutes/TITLE40/40-8.5/40-8.5-1.htm"}
+  provenance: llm-draft
+
+- name: Nobody said whether SSI is paid
+  dates: *dec
+  input:
+    applicant: ann
+    age: 70
+    income: {people: [ann]}
+  expect: {outcome: unknown}
+  source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.6.2(A)(1)(a)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: A spouse at home who isn't applying has income deemed, against the guideline for two
+  dates: *dec
+  input:
+    applicant: ann
+    age: 70
+    receives_ssi: false
+    income:
+      people: [ann]
+      ineligible_spouse: bo
+      income:
+      - {person: ann, kind: social_security, monthly_amount: 1000}
+      - {person: bo, kind: social_security, monthly_amount: 1500}
+  expect: {outcome: fail, reason_codes: [EAD-INCOME-OVER], values: {family_size: 2}}
+  source: {kind: worked_example, reference: "210-RICR-40-05-1 section 1.11.5(C): 2,500 - 20 = 2,480, over $1,803.33 for two", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
