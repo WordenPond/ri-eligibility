@@ -132,7 +132,9 @@ def test_an_unknown_application_is_a_404(family: Family) -> None:
     assert family.api.get(url, headers=family.worker).status_code == 404
 
 
-@pytest.mark.parametrize("role", ["applicant", "authorized_representative", "assister"])
+@pytest.mark.parametrize(
+    "role", ["applicant", "authorized_representative", "assister", "policy_admin", "auditor"]
+)
 def test_only_those_who_may_read_decisions_see_it(family: Family, mint: Mint, role: str) -> None:
     family.file()
     other = bearer(mint(sub="other-0001", roles=(role,)))

@@ -77,7 +77,8 @@ def _every_request(worker: Worker) -> list[tuple[str, str]]:
         (method.upper(), path.format(record_id=uuid.uuid4(), **ids))
         for path, methods in paths.items()
         for method in methods
-        if path.startswith(start) and not path.endswith(("/determine", "/determinations"))
+        # Deciding, and reading decisions and the clock (#159), are tested where they are made.
+        if path.startswith(start) and not path.endswith(("/determine", "/determinations", "/clock"))
     ]
 
 
