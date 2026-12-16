@@ -26,7 +26,7 @@ Scope is the full E&E lifecycle: intake/application → verification → determi
 6. **Authorization on every endpoint**, least privilege, and audit every read of PII. Every route takes `Depends(authorize(Permission.X))` (a test enforces it); roles and permissions live in `app/core/auth.py`. See [docs/architecture/authentication.md](docs/architecture/authentication.md).
 7. **Migrations** via Alembic only; never destroy data; reviewable and reversible.
 8. **No TODO/FIXME comments** — fix it now. If it truly can't be done in this session, ask the user (see rule 9).
-9. **Don't open new GitHub issues by default.** When work uncovers a problem, fix it in the same session that found it. Open an issue only when the user asks for one; if something can't be fixed now, tell the user and let them decide.
+9. **Don't open new GitHub issues by default.** The goal is zero open GitHub issues, and then a release. When work uncovers a problem, fix it in the same session that found it. Open an issue only when the user asks for one; if something can't be fixed now, tell the user and let them decide.
 
 ## Evidence (facts about people)
 
