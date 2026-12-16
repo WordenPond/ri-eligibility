@@ -14,6 +14,7 @@ from datetime import date
 from typing import Any
 
 from app.core.logging import get_logger
+from app.models.determinations import Determination
 from app.models.status import DisabilityFact, DisabilitySource, DisabilityType
 from app.rules import Program
 from app.rules.programs.abd.ead import BINDING
@@ -37,6 +38,10 @@ class EadApplicationService(SsiApplicationService[EadApplicationIn, EadApplicati
     ANSWERS = "ead_answers"
     RULE = ead_application
     TITLE = "elders and adults with disabilities"
+
+    def group(self, row: Determination) -> str:
+        """Medicaid for elders and adults with disabilities."""
+        return "ead"
 
     def logged_recorded(self, application_id: uuid.UUID) -> None:
         log.info("ead_application_recorded", application_id=str(application_id))

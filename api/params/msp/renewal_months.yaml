@@ -1,0 +1,18 @@
+description: >-
+  How many months an eligibility period of a Medicare Savings Program lasts before it is renewed,
+  counted from its first month. A retroactive month is a period of its own, one month long. QI
+  also ends on December 31 of the year the application was filed (210-RICR-40-05-1 section
+  1.7.2(A)(3)(b)), whichever comes first. Counting from the first month of eligibility, not the
+  month of application, gives QMB, which begins the month after, the whole period (#231).
+unit: months
+values:
+  - effective: 2025-01-02
+    value: 12
+    citation:
+      source: >-
+        210-RICR-40-00-2 section 2.9.2(A)(1), effective 01/02/2025; 210-RICR-40-05-1 section
+        1.7.2(A)(1)(c) (QMB "is renewable in twelve (12) month periods"); 42 CFR 435.916(b) as
+        re-codified by CMS-2454-IFC
+      url: https://rules.sos.ri.gov/regulations/Part/210-40-00-2
+    provenance: llm-draft
+    change_ref: "#231"

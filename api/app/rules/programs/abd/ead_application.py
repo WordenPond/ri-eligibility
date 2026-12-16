@@ -13,6 +13,7 @@ from app.params import Citation
 from app.rules import Criterion, Program, RelevantDate, RuleContext, rule
 from app.rules.programs.abd.ead import RICR, EadFacts, ead_month
 from app.rules.programs.abd.income import SsiIncomeFacts, SsiPersonFacts
+from app.rules.programs.abd.period import period_end
 from app.rules.programs.abd.reported import application_problem, month_income, receives_ssi
 from app.rules.programs.abd.resources import SsiResource
 from app.rules.programs.magi.household import Ref
@@ -121,6 +122,7 @@ def ead_application(ctx: RuleContext, facts: EadApplicationFacts) -> Criterion:
     for name in CONCLUSIONS:
         if (found := decided.find(name)) is not None:
             ctx.derive(name, lambda v=found.value: v)
+    period_end(ctx, "abd.renewal_months")
     if not used:
         return ctx.all_of("Elders and adults with disabilities application", decided)
     return ctx.all_of(

@@ -37,6 +37,7 @@ from app.services.facts import current_attributes, sync_registry
 from app.services.financial import FinancialEvidence
 from app.services.parameters import load_parameters
 from tests.auth_helpers import bearer
+from tests.db_helpers import verify_all
 from tests.figures import reviewed_figures
 
 pytestmark = pytest.mark.db
@@ -592,3 +593,21 @@ def test_a_cost_that_isnt_monthly_is_not_guessed_at(
     response = api.post(f"{URL}/{created['application_id']}/determine", headers=worker)
     assert response.status_code == 409
     assert response.json()["detail"][0]["type"] == "expense_not_monthly"
+
+
+# -- eligibility (#231) -------------------------------------------------------------------
+
+
+def test_once_proved_a_pass_grants_ltss_until_the_renewal(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    application = file(api, worker, body())["application_id"]
+    pending = api.post(f"{URL}/{application}/determine", headers=worker).json()
+    assert pending["granted"] == []
+    verify_all(db_session)
+    november = api.post(f"{URL}/{application}/determine", headers=worker).json()
+    assert november["determinations"][0]["outcome"] == "pass"
+    assert [(g["eligibility_group"], g["start"], g["end"]) for g in november["granted"]] == [
+        ("ltss", "2026-11-01", "2027-11-01")
+    ]
+    assert november["determinations"][0]["values"]["period_end"] == "2027-11-01"

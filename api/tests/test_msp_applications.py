@@ -14,14 +14,14 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.temporal import EvidenceSource
 from app.facts import REGISTRY as FACT_TYPES
 from app.models.application import Application
-from app.models.determinations import Determination
+from app.models.determinations import Determination, EligibilitySegment
 from app.models.household import LivingGroupMember
 from app.models.status import MedicarePart
 from app.rules import Program
@@ -35,6 +35,7 @@ from app.services.parameters import load_parameters
 from app.services.person import PersonService
 from app.services.status import StatusEvidence
 from tests.auth_helpers import bearer
+from tests.db_helpers import verify_all
 from tests.figures import draft_figures, reviewed_figures
 
 pytestmark = pytest.mark.db
@@ -610,3 +611,65 @@ def test_the_medicare_parts_said_are_recorded_as_evidence(
     assert set(status.medicare_parts(ids["ann"], FILED)) == {MedicarePart.A, MedicarePart.B}
     [part_a] = status.medicare_parts(alone, FILED).values()
     assert part_a.part is MedicarePart.A and part_a.premium_free is False
+
+
+# -- eligibility (#231) -------------------------------------------------------------------
+
+
+def test_a_decision_that_passes_grants_eligibility_and_a_better_group_follows(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    created = file(api, worker, body())
+    application = created["application_id"]
+    response = api.post(f"{URL}/{application}/determine", headers=worker)
+    first = response.json()
+    assert first["determinations"][0]["outcome"] == "pending_verification"
+    assert first["granted"] == []  # nothing until it is proved
+    verify_all(db_session)
+    november = api.post(f"{URL}/{application}/determine", headers=worker).json()
+    decided = november["determinations"][0]
+    assert (decided["outcome"], decided["values"]["msp_group"]) == ("pass", "slmb")
+    ann = created["people"][0]["person_id"]
+    assert november["granted"] == [
+        {
+            "person_id": ann,
+            "determination_id": decided["determination_id"],
+            "eligibility_group": "slmb",
+            "start": "2026-11-01",
+            "end": "2027-11-01",
+        }
+    ]
+    # QMB begins the month after the application, and keeps the renewal date.
+    december = api.post(
+        f"{URL}/{application}/determine", json={"month": "2026-12-01"}, headers=worker
+    ).json()
+    assert december["granted"][0] | {"determination_id": None} == {
+        "person_id": ann,
+        "determination_id": None,
+        "eligibility_group": "qmb",
+        "start": "2026-12-01",
+        "end": "2027-11-01",
+    }
+    # Deciding November again gives nothing more than is on record.
+    again = api.post(f"{URL}/{application}/determine", headers=worker).json()
+    assert again["determinations"][0]["outcome"] == "pass"
+    assert again["granted"] == []
+    segments = db_session.scalars(
+        select(EligibilitySegment).where(func.upper_inf(EligibilitySegment.recorded_period))
+    ).all()
+    assert sorted((s.eligibility_group, str(s.period.lower)) for s in segments) == [
+        ("qmb", "2026-12-01"),
+        ("slmb", "2026-11-01"),
+    ]
+
+
+def test_two_at_once_are_refused(
+    api: TestClient, worker: dict[str, str], reviewed: None, owner_session: Session
+) -> None:
+    application = file(api, worker, body())["application_id"]
+    key = func.hashtextextended(application, 0)
+    owner_session.scalar(select(func.pg_advisory_xact_lock(key)))
+    response = api.post(f"{URL}/{application}/determine", headers=worker)
+    owner_session.rollback()
+    assert response.status_code == 409
+    assert response.json()["detail"][0]["type"] == "already_being_decided"

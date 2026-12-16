@@ -9,10 +9,12 @@ from datetime import date
 from typing import Any
 
 from app.core.logging import get_logger
+from app.models.determinations import Determination
 from app.models.status import DisabilityFact, DisabilityType, MedicareEntitlement, MedicarePart
 from app.rules import Program
 from app.rules.programs.msp.application import MspApplicationFacts, MspPerson, msp_application
 from app.schemas.msp_application import MspApplicationIn, MspPersonIn
+from app.services.determinations import conclusions
 from app.services.evidence import Provenance
 from app.services.ssi_applications import Read, SsiApplicationService, age_on
 
@@ -24,6 +26,11 @@ class MspApplicationService(SsiApplicationService[MspApplicationIn, MspApplicati
     ANSWERS = "msp_answers"
     RULE = msp_application
     TITLE = "Medicare Savings Program"
+
+    def group(self, row: Determination) -> str | None:
+        """The group the month was placed in."""
+        found = conclusions(row).get("msp_group")
+        return str(found) if found is not None else None
 
     def logged_recorded(self, application_id: uuid.UUID) -> None:
         log.info("msp_application_recorded", application_id=str(application_id))

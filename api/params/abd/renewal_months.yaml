@@ -1,0 +1,16 @@
+description: >-
+  How many months an eligibility period of Medicaid for elders and adults with disabilities lasts
+  before it is renewed, counted from its first month. A retroactive month is a period of its own,
+  one month long. The regulation doesn't say what the twelve months are counted from; counting
+  from the first month of eligibility gives the person the whole period (#231).
+unit: months
+values:
+  - effective: 2025-01-02
+    value: 12
+    citation:
+      source: >-
+        210-RICR-40-00-2 section 2.9.2(A)(1) ("at least once every twelve (12) months and no more
+        frequently"), effective 01/02/2025; 42 CFR 435.916(b) as re-codified by CMS-2454-IFC
+      url: https://rules.sos.ri.gov/regulations/Part/210-40-00-2
+    provenance: llm-draft
+    change_ref: "#231"
