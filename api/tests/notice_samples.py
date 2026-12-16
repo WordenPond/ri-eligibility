@@ -327,6 +327,75 @@ def _early_then(wages: int) -> tuple[Determination, Change]:
 
 
 # What a later decision changes for a household that was approved before.
+def _pending_answers_and_proof() -> Determination:
+    """Filed on November 2 and not decided on December 1: nobody has said whether Ana has a
+    Social Security number, and her wages wait for proof (#159)."""
+    facts = _case(
+        _person("ana", ssn=None),
+        _person("ben"),
+        relationships=[_relation("spouse", "ana", "ben")],
+        income=[_income("ana", "wages", 900) | {"verification": "unverified"}],
+        energy_assistance={"received": False} | VERIFIED,
+    )
+    return decided(facts, APPLIED, datetime(2026, 12, 1, 15, tzinfo=UTC))
+
+
+def _pending_on_us() -> Determination:
+    """Only the State is still checking something: a match in the disqualification records that
+    another source contradicts. The household has nothing to do (#159)."""
+    doubted = {"disqualification_record": {"verification": "discrepant"}}
+    facts = _case(
+        _person("ana", disqualifications=["intentional_program_violation"], **doubted),
+        income=[_income("ana", "wages", 900)],
+        energy_assistance={"received": False} | VERIFIED,
+    )
+    return decided(facts, APPLIED, datetime(2026, 12, 1, 15, tzinfo=UTC))
+
+
+def _approved_after_a_late_answer() -> Determination:
+    """Asked on November 9 to prove her wages by November 24, Ana brought the proof on December 10,
+    after day 30. She is approved from December, and nothing is paid for November (#132)."""
+    wages = str(uuid.UUID(int=132))
+    facts = _case(
+        _person("ana"),
+        income=[_income("ana", "wages", 900) | {"fact_id": wages}],
+        energy_assistance={"received": False} | VERIFIED,
+        late_on_day_30=[
+            {
+                "fact": "income",
+                "person": "ana",
+                "fact_id": wages,
+                "asked_on": "2026-11-09",
+                "due_on": "2026-11-24",
+                "given_on": "2026-12-10",
+            }
+        ],
+    )
+    return decided(facts, APPLIED, datetime(2026, 12, 14, 15, tzinfo=UTC))
+
+
+def _denied_proof_not_given() -> Determination:
+    """Asked on December 1 to prove her wages by December 16, Ana did not, and day 60 has passed.
+    A worker confirmed that, and the application is denied for it (#159)."""
+    wages = str(uuid.UUID(int=159))
+    facts = _case(
+        _person("ana"),
+        income=[_income("ana", "wages", 900) | {"verification": "unverified", "fact_id": wages}],
+        energy_assistance={"received": False} | VERIFIED,
+        leave_out_unverified=True,
+        not_given=[
+            {
+                "fact": "income",
+                "person": "ana",
+                "fact_id": wages,
+                "asked_on": "2026-12-01",
+                "due_on": "2026-12-16",
+            }
+        ],
+    )
+    return decided(facts, APPLIED, datetime(2027, 1, 5, 15, tzinfo=UTC))
+
+
 CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "change-more": _raised,
     "reduction-family": _reduced,
@@ -341,11 +410,15 @@ SAMPLES = {
     "approval-demo-mode": _minimum_in_demo_mode,
     "approval-family": _family_approved,
     "approval-homeless": _homeless,
+    "approval-month-not-paid": _approved_after_a_late_answer,
     "approval-older-couple": _couple_approved,
     "approval-status-not-given": _status_not_given,
     "denial-family": _family_denied,
     "denial-bill-not-counted": _denied_whatever_is_proved,
     "denial-nobody-eligible": _nobody_can_take_part,
+    "denial-proof-not-given": _denied_proof_not_given,
+    "pending-answers-and-proof": _pending_answers_and_proof,
+    "pending-on-us": _pending_on_us,
 }
 
 

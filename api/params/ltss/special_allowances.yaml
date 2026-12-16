@@ -1,0 +1,21 @@
+description: >-
+  Additions to the personal needs allowance for the patient share: for therapeutic employment
+  under a written plan, an amount plus a share of net earnings, up to a maximum; and court-approved
+  guardianship expenses and related legal fees each month, and a guardian ad litem's fee in the
+  month it is paid, up to these amounts.
+unit: usd_per_month
+values:
+  - effective: 2023-11-22
+    value:
+      therapeutic_base: 85
+      therapeutic_max: 400
+      guardianship_max: 125
+      guardianship_legal_max: 125
+      guardian_ad_litem_max: 250
+    citation:
+      source: >-
+        210-RICR-50-00-8 sections 8.6(A)(2)(a), (b)(1), (b)(2) (amendment effective 2023-11-22);
+        42 CFR 435.725(c)(1), 435.726(c)(1)
+      url: https://rules.sos.ri.gov/regulations/part/210-50-00-8
+    provenance: llm-draft
+    change_ref: "#223"

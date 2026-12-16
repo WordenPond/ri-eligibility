@@ -1,0 +1,14 @@
+description: >-
+  Home maintenance allowance: the most months of a continuous stay in a health institution for
+  which it is kept from income.
+unit: months
+values:
+  - effective: 2023-11-22
+    value: 6
+    citation:
+      source: >-
+        210-RICR-50-00-8 sections 8.5(D), 8.8(A)(1) (amendment effective 2023-11-22); Social
+        Security Act 1902(a)(50); 42 CFR 435.725(d)
+      url: https://rules.sos.ri.gov/regulations/part/210-50-00-8
+    provenance: llm-draft
+    change_ref: "#41"

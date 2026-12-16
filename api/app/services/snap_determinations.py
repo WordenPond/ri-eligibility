@@ -10,7 +10,7 @@ client chose for them.
 """
 
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import date, datetime
 from typing import Any
 
@@ -28,10 +28,11 @@ from app.models.household import LivingArrangement, ResidenceType
 from app.models.person import IdentifierType
 from app.models.status import DisabilityFact, FacilityType, ImmigrationStatusFact
 from app.notices.snap import postponed
-from app.params import UnreviewedParameterError
+from app.params import ParameterError, UnreviewedParameterError
 from app.rules import REGISTRY, EvaluationDates, Outcome, Program, Recorded, RuleError
 from app.rules.programs.snap.eligibility import (
     Circumstances,
+    NotGiven,
     ReportedConditions,
     ReportedEnrollment,
     ReportedLiving,
@@ -58,6 +59,8 @@ from app.services.determinations import DeterminationService
 from app.services.facts import PersonFactService, current_attributes
 from app.services.snap_applications import EvidenceReader, SnapApplicationService
 from app.services.snap_changes import NoChangeError, SnapChanges
+from app.services.snap_clock import SnapClock
+from app.services.snap_delay import late_on_day_30
 from app.services.snap_records import proofs
 
 log = get_logger(__name__)
@@ -166,6 +169,7 @@ class SnapDeterminationService:
         *,
         leave_out_unverified: bool = False,
         month: date | None = None,
+        not_given: Sequence[NotGiven] = (),
     ) -> Determination:
         """Decide the application, record the determination, and make each member who can take
         part eligible for the certification period if it passed. When the application was approved
@@ -176,6 +180,8 @@ class SnapDeterminationService:
         household was told that it can be or had its 30 days. ``month``: the first day of a later
         month of the certification period to decide for, when something changes by then (7 CFR
         273.12(c); 218-RICR-20-00-1 section 1.13.1(D)). Without it, the month of application.
+        ``not_given``: what the household was asked for and did not give, once a worker confirmed
+        that it caused the delay (``deny_for_missing_proof``).
 
         Raises ``ApplicationNotFoundError``, or ``CannotDecideError`` when the rules or their
         figures cannot be used yet, a person's record was merged into another, someone else is
@@ -193,12 +199,22 @@ class SnapDeterminationService:
         on = max(applied, month)
         self._check_decidable(people, month)
         known_at = self.session.scalars(select(func.now())).one()
+        facts = self.facts(
+            application, people, known_at, on, leave_out_unverified=leave_out_unverified
+        )
+        update: dict[str, Any] = {"not_given": list(not_given)} if not_given else {}
+        try:
+            late = late_on_day_30(self.session, application, people)
+        except ParameterError:
+            late = []  # without the days, nobody can say that the household was late
+        if late:
+            update["late_on_day_30"] = late
+        if update:
+            facts = facts.model_copy(update=update)
         try:
             row = self.determinations.determine(
                 snap_eligibility,
-                self.facts(
-                    application, people, known_at, on, leave_out_unverified=leave_out_unverified
-                ),
+                facts,
                 person_id=application.applicant_person_id,
                 dates=EvaluationDates(application_date=applied, benefit_month=month),
                 evidence_as_of=known_at,
@@ -222,6 +238,44 @@ class SnapDeterminationService:
             determination_id=str(row.id),
         )
         return row
+
+    def deny_for_missing_proof(self, application_id: uuid.UUID) -> Determination:
+        """A worker confirms that the household caused the delay, and the application is decided
+        on that (#159): without what is not verified, and denied if it still waits for what the
+        household was asked for in writing. Only once the clock says the application waits on
+        the household and the day has come (``SnapClock``). If the household would get something
+        without what is missing, it is approved instead.
+
+        Raises ``CannotDecideError`` with ``already_decided``, ``waits_on_agency`` or ``too_early``,
+        and whatever ``determine`` raises."""
+        application, _ = self.applications.get(application_id)
+        clock = SnapClock(self.session).clock(application)
+        if clock.decided:
+            raise CannotDecideError("already_decided", "The application was decided already")
+        if clock.waiting_on != "household" or clock.may_deny_from is None:
+            raise CannotDecideError(
+                "waits_on_agency",
+                "The household was not asked in writing for anything that is still missing, or "
+                "its days to answer are not over. The delay is the agency's, and the application "
+                "can't be denied for it",
+            )
+        if clock.today < clock.may_deny_from:
+            raise CannotDecideError(
+                "too_early",
+                f"The application can't be denied for this before {clock.may_deny_from}",
+            )
+        # The latest overdue request for each, since they come in order.
+        overdue = [a for a in clock.asked if a.due_on < clock.today]
+        asked = {(f["fact"], f["person"]): a for a in overdue for f in a.facts}
+        not_given = [
+            NotGiven(
+                **f,
+                asked_on=asked[(f["fact"], f["person"])].given_on,
+                due_on=asked[(f["fact"], f["person"])].due_on,
+            )
+            for f in clock.still_missing
+        ]
+        return self.determine(application_id, leave_out_unverified=True, not_given=not_given)
 
     def _check_decidable(self, people: list[uuid.UUID], benefit_month: date) -> None:
         try:

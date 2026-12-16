@@ -961,7 +961,10 @@
         "decided": "Decided",
         "decidedAny": "Either",
         "decidedYes": "Yes",
-        "decidedNo": "Not yet"
+        "decidedNo": "Not yet",
+        "order": "Order",
+        "newest": "Newest first",
+        "oldest": "Oldest first (nearest deadline first)"
       },
       "applicant": "Applicant",
       "status": "Decided",
@@ -1066,7 +1069,8 @@
       "withNext": "{{amount}}, paid together with the next month",
       "period": "Certification period",
       "interim": "Month of the Interim Report",
-      "reportOver": "Has to report monthly income over"
+      "reportOver": "Has to report monthly income over",
+      "householdDelay": "Not paid: what the household was asked for in writing had not come by day 30, so benefits start with the next month"
     },
     "people": "People on the application",
     "roles": {
@@ -1352,7 +1356,9 @@
       "as_reported": "What the household reported",
       "applied_after_the_certification_period_ended": "Applied after the certification period ended",
       "in_elementary_or_high_school_or_ged_classes": "In elementary or high school, or GED classes",
-      "a_foster_care_or_guardianship_payment_for_someone_outside_the_household": "A foster care or guardianship payment for someone outside the household"
+      "a_foster_care_or_guardianship_payment_for_someone_outside_the_household": "A foster care or guardianship payment for someone outside the household",
+      "snap_eligibility_and_what_the_household_did_not_give": "Eligibility for SNAP, and what the household did not give",
+      "what_the_household_was_asked_for_in_writing_was_given_in_time": "What the household was asked for in writing was given in time"
     },
     "names": {
       "answer": "Answer",
@@ -1483,7 +1489,9 @@
       "owes_postponed_proof": "Still owes proof from an earlier application",
       "homeless_shelter_deduction": "Deduction for a household without a home that pays for shelter",
       "for_person": "Whom the payment is for",
-      "for_member": "That person is in the household"
+      "for_member": "That person is in the household",
+      "asked_for_was_given": "Given in time",
+      "starts_next_month": "Starts with the month after the application, because of the household's delay"
     },
     "choices": {
       "none": "No",
@@ -1707,7 +1715,44 @@
       "SNAP-LPR-NO-CONDITION": "A permanent resident who meets none of the conditions for SNAP",
       "SNAP-ABAWD-TIME-LIMIT": "Used the months that the time limit allows without working enough",
       "SNAP-STUDENT-INELIGIBLE": "A student in higher education who meets none of the exemptions",
-      "SNAP-NOT-VERIFIED": "Something they reported has to be verified first"
+      "SNAP-NOT-VERIFIED": "Something they reported has to be verified first",
+      "SNAP-PROOF-NOT-GIVEN": "What the household was asked for in writing was not given in time"
+    }
+  },
+  "clock": {
+    "title": "Deadlines",
+    "loading": "Loading the deadlines…",
+    "error": "The deadlines could not be loaded.",
+    "waited": "Waiting since filing",
+    "days_one": "{{count}} day, as of {{today}}",
+    "days_other": "{{count}} days, as of {{today}}",
+    "decideBy": "Decide by (day 30)",
+    "denyAfter": "Day 60",
+    "past": "Past",
+    "decided": "This application was decided. Any change now is a change to the case.",
+    "waitingOn": {
+      "title": "Waiting on",
+      "agency": "Us. Nothing the household was asked for in writing is overdue, so the delay is ours and the application can’t be denied for it. Decide as soon as you can, or send a notice of what is missing.",
+      "household": "The household. It was asked in writing for something below, with an offer of help, and did not give it by the day it was due."
+    },
+    "asked": {
+      "title": "What the household was asked for",
+      "when": "Asked on {{given}}, due {{due}}:"
+    },
+    "missing": "Not given by the day it was due",
+    "deny": {
+      "title": "Deny for missing proof",
+      "what": "The application is decided again without what is not verified. It is denied only if it still waits for what the household was asked for and did not give. If the household gets something without it, it is approved instead. The household gets a denial notice that lists what was missing and how to ask for a hearing.",
+      "confirm": "I checked that the household did not give what it was asked for, did not ask for more time or for help it didn’t get, and that nothing it gave is still waiting to be recorded.",
+      "submit": "Deny for missing proof",
+      "submitting": "Deciding…",
+      "notYet": "If what was asked for is still missing, the application can be denied for it from {{date}}, not before."
+    },
+    "problem": {
+      "confirm": "Check the box first, to confirm that the delay is the household’s.",
+      "already_decided": "Nothing was decided. This application was decided already.",
+      "waits_on_agency": "Nothing was decided. Nothing the household was asked for in writing is overdue, so the delay is ours.",
+      "too_early": "Nothing was decided. It is too early: the household still has time to give what it was asked for."
     }
   }
 }

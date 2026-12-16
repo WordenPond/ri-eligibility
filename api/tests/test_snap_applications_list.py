@@ -45,6 +45,10 @@ def test_lists_applications_newest_first(family: Family) -> None:
     assert shown.status_code == 200
     body = shown.json()
     assert [a["application_id"] for a in body["applications"]] == [second, third, first]
+    # Or the oldest first: the nearest day 30 first, for those not decided (#159).
+    params = {"oldest_first": "true"}
+    oldest = family.api.get(URL, params=params, headers=family.worker).json()["applications"]
+    assert [a["application_id"] for a in oldest] == [first, third, second]
     assert body["page"] == 1
     assert body["total"] == 3
     row = body["applications"][0]
@@ -56,6 +60,8 @@ def test_lists_applications_newest_first(family: Family) -> None:
         "applicant_given_name",
         "applicant_family_name",
         "decided",
+        "decide_by",  # day 30 and day 60 (#159)
+        "deny_after",
     }
     assert row["application_date"] == "2026-11-04"
     assert row["status"] == "submitted"

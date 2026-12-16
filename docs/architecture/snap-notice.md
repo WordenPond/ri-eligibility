@@ -26,7 +26,7 @@ It answers **409 when there is no notice to give**, as
 
 | `type` | Meaning |
 |---|---|
-| `not_decided` | The outcome is `unknown` or `pending_verification` |
+| `not_decided` | The outcome is `unknown` or `pending_verification`, and the application was approved or denied before: a later month or a change that waits. An application that was never decided has a [notice of what is missing](#an-application-that-is-not-decided-yet) |
 | `same_as_before` | An earlier decision already made the same change. Its notice is the one to give |
 | `period_over` | The certification period ends before the decision could change anything |
 | `not_a_snap_decision` | Another rule made the determination, or it isn't about an application |
@@ -62,7 +62,7 @@ counts.
 }
 ```
 
-`kind` is `approval`, `denial`, `reduction`, `termination` or `change`. For the last three,
+`kind` is `approval`, `denial`, `reduction`, `termination`, `change` or `pending`. For the last three,
 `effective_on` is the day from which benefits change. `draft` means that nobody has reviewed the words, and `demo` that a draft figure was used for the
 decision or the notice. A passage is one statement, with a list (`items`) or a table (`lines`) under
 it if it has one, and the law it rests on. Section ids are the same in both languages.
@@ -182,10 +182,43 @@ What was given stays reproducible because the notice is rendered from the determ
 the day of the decision and so the wording version in force then. A later correction changes the
 next determination's notice, never this record of what already went out.
 
+## An application that is not decided yet
+
+An `unknown` or `pending_verification` determination on an application that was never approved or
+denied has a notice of `kind` `pending` (#159). It is the written request for what is missing, and
+the notice of pending status at day 30 (RICR §1.3.8(A)(1), (B)(1)(c); 273.2(c)(5), (h)):
+
+| Section | Content |
+|---|---|
+| `decision` | That the application is not decided yet, and when they applied |
+| `missing` | The answers nobody has given (`facts_needed`) and what has to be proved (`facts_to_verify`), by person, with examples of proof. The day to give them by, `respond_within` days after the notice is dated. That we help to get them. That the application can be denied if they are still missing on the day `deny_after` days after the application, or on the day they are due if that is later, and that it goes on if they come by then. A disqualification that the State has to verify is not listed. If nothing is for the household to do: that it doesn't have to do anything, and that a delay on our side doesn't cost it the benefits from the day it applied |
+| `hearing` | That it can ask for a fair hearing if it thinks we take too long, or disagrees with what we ask for |
+| `help` | Whom to call |
+
+The days are in `snap.application.days`: 30 to decide, at least 15 to answer, and 60 before a
+denial. RICR §1.3.8(C)(1)(a) also allows a denial 15 days after a request without an answer, and
+(A)(1)(b) gives the household until day 60. The notice uses day 60, which helps the household,
+until a reviewer decides (#159).
+
+**Recording that it was given** is the record that the household was asked, in writing, with an
+offer of help and enough time. So it is refused unless:
+- it is given on the day it is dated. Its days count from that day. Decide again for a notice dated
+  today (422);
+- it is about the latest determination of the application, whatever its outcome (409
+  `decided_again`).
+
+Whom the application waits on, and from when it could be denied, is in
+[snap-clock.md](snap-clock.md). Nothing denies it yet (#159).
+
+An approval after a delay the household caused says why the month of application is not paid
+(`benefits.not_paid`). See [snap-clock.md](snap-clock.md#the-month-of-application-after-the-households-delay).
+
+A household denied for what it did not give gets a denial notice. Its reason lists what was asked
+for, when and by when. See [snap-clock.md](snap-clock.md#denying-for-what-the-household-did-not-give).
+
 ## Not covered yet
 
-- **Other notices:** that an application is still pending or needs proof (273.2(h)(2),
-  273.10(g)(1)(iii)), a match in the disqualification records (273.2(f)(11)(ii)), the end of a
+- **Other notices:** a match in the disqualification records (273.2(f)(11)(ii)), the end of a
   certification period (273.14(b)), and the consolidated work notice (273.7(c)(1)).
 - **Sending them** (#44): mailing to the household's address in its language. The texts mention an
   Interim Report form and a reminder to apply again. Nothing here sends those; a giving is recorded

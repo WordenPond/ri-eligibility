@@ -225,6 +225,7 @@ Query parameters, all optional:
 | `page` (default 1), `page_size` (default 25, max 100) | Which page, and how many rows. `422` if `page_size` is out of range |
 | `filed_from`, `filed_to` | Bound `application_date`, inclusive. `422 date_range` if `filed_from` is after `filed_to` |
 | `decided` | `true` when the latest determination is `pass` or `fail`, `false` otherwise (no determination, or the latest is `unknown` or `pending_verification` — something is still missing), omitted for both (#172) |
+| `oldest_first` | `true` for the oldest `application_date` first. For those not decided that is the nearest day 30 and day 60 first ([snap-clock.md](snap-clock.md)) |
 
 ```json
 {
@@ -232,14 +233,15 @@ Query parameters, all optional:
     {
       "application_id": "…", "application_date": "2026-11-04", "submitted_at": "…",
       "status": "submitted", "applicant_given_name": "…", "applicant_family_name": "…",
-      "decided": false
+      "decided": false, "decide_by": "2026-12-04", "deny_after": "2027-01-03"
     }
   ],
   "page": 1, "page_size": 25, "total": 1
 }
 ```
 
-Newest `application_date` first, ties broken by id. The applicant's name is their current legal
+Newest `application_date` first unless `oldest_first`, ties broken by id. `decide_by` and
+`deny_after` are day 30 and day 60, or `null` when their figures can't be used (#159). The applicant's name is their current legal
 name (`person_name`, `name_use: legal`, as of today), not the name as it was reported on the
 application: `as_recorded` in [snap-determination.md](#what-is-read) explains why a determination
 reads facts as of the application date, but a worker picking an application out of a list wants to

@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import Permission, Principal
 from app.db.session import get_db
+from app.params import ParameterError, UnreviewedParameterError
 from app.routes.determinations import disclose
 from app.routes.security import authorize
 from app.schemas.determination import DeterminationOut, DetermineIn
@@ -28,12 +29,14 @@ from app.schemas.snap_application import (
     SnapDeterminationSummary,
 )
 from app.schemas.snap_application_v2 import SnapApplicationV2In
+from app.schemas.snap_clock import AskedOut, OpenFactOut, SnapClockOut
 from app.services.audit import default_audit_log
 from app.services.snap_applications import (
     ApplicationNotFoundError,
     SnapApplicationService,
     SubmissionConflictError,
 )
+from app.services.snap_clock import SnapClock
 from app.services.snap_determinations import CannotDecideError, SnapDeterminationService
 
 router = APIRouter(prefix="/v1/snap/applications", tags=["snap"])
@@ -174,6 +177,41 @@ async def determine_application(
     return await run_in_threadpool(run)
 
 
+@router.post("/{application_id}/deny-for-missing-proof", status_code=status.HTTP_201_CREATED)
+async def deny_for_missing_proof(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_CREATE))],
+    session: Annotated[Session, Depends(get_db)],
+) -> DeterminationOut:
+    """A worker confirms that the household caused the delay (#159). The application is decided
+    without what is not verified, and denied if it still waits for what the household was asked
+    for in writing and did not give; approved instead if the household gets something without
+    it. 409 ``already_decided``, ``waits_on_agency`` or ``too_early`` (see the clock), or as for
+    ``determine``; then nothing is recorded."""
+
+    def run() -> DeterminationOut:
+        try:
+            row = SnapDeterminationService(session).deny_for_missing_proof(application_id)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        except CannotDecideError as exc:
+            problem = {"type": exc.code, "loc": ["path", "application_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        except ParameterError as exc:
+            code = (
+                "parameters_not_reviewed"
+                if isinstance(exc, UnreviewedParameterError)
+                else "parameters_missing"
+            )
+            problem = {"type": code, "loc": ["path", "application_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        shown = disclose(session, row)
+        session.commit()
+        return shown
+
+    return await run_in_threadpool(run)
+
+
 @router.get("/{application_id}/determinations")
 async def list_determinations(
     application_id: uuid.UUID,
@@ -192,5 +230,67 @@ async def list_determinations(
                 session, found.rows, fields=["outcome", "created_at"]
             )
         return found.out
+
+    return await run_in_threadpool(run)
+
+
+@router.get("/{application_id}/clock")
+async def application_clock(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_READ))],
+    session: Annotated[Session, Depends(get_db)],
+) -> SnapClockOut:
+    """How long the application has waited, the last day to decide it and the day from which it
+    could be denied, what the household was asked for in writing, and whom it waits on: the
+    household only if it was asked, offered help and given its days to answer, and these are
+    over. Otherwise the agency (#159). 404 if unknown; 409 if the days are not on record, or
+    nobody has reviewed them outside DEMO MODE."""
+
+    def run() -> SnapClockOut:
+        try:
+            application, _ = SnapApplicationService(session).get(application_id)
+            clock = SnapClock(session).clock(application)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        except ParameterError as exc:
+            code = (
+                "parameters_not_reviewed"
+                if isinstance(exc, UnreviewedParameterError)
+                else "parameters_missing"
+            )
+            problem = {"type": code, "loc": ["path", "application_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        default_audit_log().record_disclosure(session, [application], fields=["application_date"])
+        determinations = [r for r in clock.rows if r.__tablename__ == "determination"]
+        if determinations:
+            default_audit_log().record_disclosure(
+                session, determinations, fields=["outcome", "created_at", "trace"]
+            )
+        given = [r for r in clock.rows if r.__tablename__ != "determination"]
+        if given:
+            default_audit_log().record_disclosure(session, given, fields=["kind", "given_on"])
+        return SnapClockOut(
+            application_id=clock.application_id,
+            filed_on=clock.filed_on,
+            today=clock.today,
+            days_since_filing=clock.days_since_filing,
+            decide_by=clock.decide_by,
+            deny_after=clock.deny_after,
+            decided=clock.decided,
+            latest_determination_id=clock.latest.id if clock.latest else None,
+            latest_outcome=clock.latest.outcome if clock.latest else None,
+            asked=[
+                AskedOut(
+                    determination_id=a.determination_id,
+                    given_on=a.given_on,
+                    due_on=a.due_on,
+                    facts=[OpenFactOut(**f) for f in a.facts],
+                )
+                for a in clock.asked
+            ],
+            waiting_on=clock.waiting_on,
+            still_missing=[OpenFactOut(**f) for f in clock.still_missing],
+            may_deny_from=clock.may_deny_from,
+        )
 
     return await run_in_threadpool(run)

@@ -273,9 +273,12 @@ export function Result({
               [t('result.benefits.ifVerified'), !!monthly && dollars(ifVerified)],
               [
                 t('result.benefits.first', { month: monthOf(dates.benefit_month, language) }),
-                v.issued_with_next_month
-                  ? t('result.benefits.withNext', { amount: dollars(v.initial_month_allotment) })
-                  : dollars(v.initial_month_allotment),
+                // The period starts later only after a delay the household caused (#132).
+                v.certification_start && v.certification_start > dates.benefit_month
+                  ? t('result.benefits.householdDelay')
+                  : v.issued_with_next_month
+                    ? t('result.benefits.withNext', { amount: dollars(v.initial_month_allotment) })
+                    : dollars(v.initial_month_allotment),
               ],
               [
                 t('result.benefits.period'),
@@ -351,24 +354,22 @@ export function Result({
 
       <Section title={t('result.next.title')}>
         <ul className="list-disc pl-6">
-          {(outcome === 'pass' || outcome === 'fail') && (
-            <li>
-              <Link
-                to={`/determinations/${determination.determination_id}/notice`}
-                className="underline"
-              >
-                {t('result.next.notice')}
-              </Link>
-              <div className="mt-1">
-                <span className="font-semibold">{t('notice.given.title')}: </span>
-                {deliveries.length > 0 ? (
-                  <Deliveries deliveries={deliveries} />
-                ) : (
-                  <span>{t('notice.given.none')}</span>
-                )}
-              </div>
-            </li>
-          )}
+          <li>
+            <Link
+              to={`/determinations/${determination.determination_id}/notice`}
+              className="underline"
+            >
+              {t('result.next.notice')}
+            </Link>
+            <div className="mt-1">
+              <span className="font-semibold">{t('notice.given.title')}: </span>
+              {deliveries.length > 0 ? (
+                <Deliveries deliveries={deliveries} />
+              ) : (
+                <span>{t('notice.given.none')}</span>
+              )}
+            </div>
+          </li>
           <li>
             <Link to={`/snap/applications/${determination.application_id}`} className="underline">
               {t('result.next.again')}

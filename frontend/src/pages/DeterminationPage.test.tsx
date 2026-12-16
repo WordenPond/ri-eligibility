@@ -149,7 +149,7 @@ describe('the result', () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it('lists the answers that are missing, by person, and offers no notice', async () => {
+  it('lists the answers that are missing, by person, and offers the notice of what is missing', async () => {
     const { container } = await show(UNKNOWN);
     const missing = under('What is missing');
     expect(missing).toHaveTextContent('Nobody has answered these questions.');
@@ -159,7 +159,8 @@ describe('the result', () => {
     );
     expect(household).toHaveTextContent(/^The householdWhether anyone does migrant/);
     expect(screen.queryByRole('heading', { name: 'People on the application' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Read the notice to the household' })).toBeNull();
+    // An application that is not decided yet has a notice of what is missing (#159).
+    expect(screen.getByRole('link', { name: 'Read the notice to the household' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Decide this application again' })).toHaveAttribute(
       'href',
       `/snap/applications/${APPLICATION_ID}`,
@@ -205,7 +206,8 @@ describe('the result', () => {
     expect(benefits).toHaveTextContent('Each month$713');
     expect(benefits).toHaveTextContent('Each month, without what is not verified$668');
     expect(under('People on the application')).toHaveTextContent('Ana Prueba: counted as a member');
-    expect(screen.queryByRole('link', { name: 'Read the notice to the household' })).toBeNull();
+    // An application that is not decided yet has a notice of what is missing (#159).
+    expect(screen.getByRole('link', { name: 'Read the notice to the household' })).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
   });
 
@@ -235,6 +237,21 @@ describe('the result', () => {
     expect(section).toHaveTextContent('A bill (Child support paid; $150; Every month)');
     expect(within(section).queryByRole('link')).toBeNull(); // the decision doesn't ask for it
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("says why the month of application is not paid after the household's delay", async () => {
+    const values = {
+      ...APPROVED.values,
+      initial_month_allotment: '0',
+      certification_start: '2026-12-01',
+      certification_end: '2027-11-30',
+    };
+    await show({ ...APPROVED, values });
+    const benefits = under('Benefits');
+    expect(benefits).toHaveTextContent(
+      'For November 2026Not paid: what the household was asked for in writing had not come by day 30',
+    );
+    expect(benefits).toHaveTextContent('Certification periodDecember 1, 2026 to November 30, 2027');
   });
 
   it('says that benefits came before the proof, for how long, and what can come later', async () => {

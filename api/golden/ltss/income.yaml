@@ -1,0 +1,83 @@
+# Income for long-term services and supports (210-RICR-50-00-1 section 1.9; 50-00-2 sections
+# 2.5 to 2.7). Social Security has the $20 general exclusion. In 2026 the SSI rate is $994, so
+# the special income limit is $2,982; the medically needy income limit for one is $1,200; the
+# private-pay cost of a nursing facility is $10,190, and $12,106 from 27 July 2026 (#54). All
+# people and amounts are invented.
+rule: ltss.income
+x-shared:
+  june: &june {benefit_month: 2026-06-01}
+  special: &special {kind: regulation, reference: "Social Security Act 1902(a)(10)(A)(ii)(V); 42 CFR 435.236; 210-RICR-50-00-1 section 1.9(A)(2)(a)(3), (B)(3), (B)(4); 2026 SSI rate $994", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+  needy: &needy {kind: regulation, reference: "210-RICR-50-00-2 sections 2.5(A), (B), 2.7(A); 210-RICR-40-00-3 section 3.2.8(A)(8)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-2"}
+cases:
+  - name: Income at 300% of the SSI rate is special income
+    dates: *june
+    input:
+      setting: nursing_facility
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 3002}]}
+    expect: {outcome: pass, values: {countable_income: 2982, special_income_limit: 2982}}
+    source: *special
+    provenance: llm-draft
+
+  - name: At home, a cent over 300% is over
+    dates: *june
+    input:
+      setting: home_and_community
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 3002.01}]}
+    expect: {outcome: fail, reason_codes: [LTSS-INCOME-OVER]}
+    source: *special
+    provenance: llm-draft
+
+  - name: At home, at 300% qualifies
+    dates: *june
+    input:
+      setting: home_and_community
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 3002}]}
+    expect: {outcome: pass}
+    source: *special
+    provenance: llm-draft
+
+  - name: In a nursing facility, income the cost of care absorbs is medically needy
+    dates: *june
+    input:
+      setting: nursing_facility
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 11410}]}
+    expect: {outcome: pass, values: {countable_income: 11390, spend_down: 0}}
+    source: {kind: worked_example, reference: "11,390 - 1,200 - 10,190 = 0; 'at or below' (50-00-2 section 2.5(A)) rather than 'below' (50-00-1 section 1.9(B)(5)), which favors the person", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-2"}
+    provenance: llm-draft
+
+  - name: A cent more is a spend-down
+    dates: *june
+    input:
+      setting: nursing_facility
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 11410.01}]}
+    expect: {outcome: fail, reason_codes: [LTSS-INCOME-OVER], values: {spend_down: 0.01}}
+    source: *needy
+    provenance: llm-draft
+
+  - name: Medical expenses meet the spend-down
+    dates: *june
+    input:
+      setting: long_term_hospital
+      medical_expenses: 3280
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 60000}]}
+    expect: {outcome: pass, values: {spend_down: 3280}}
+    source: {kind: worked_example, reference: "59,980 - 1,200 - 55,500 = 3,280; 210-RICR-50-00-2 sections 2.5(B)(3), 2.6", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-2"}
+    provenance: llm-draft
+
+  - name: An ICF/I-DD is compared with its own cost
+    dates: *june
+    input:
+      setting: icf_idd
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 23570}]}
+    expect: {outcome: pass, values: {spend_down: 0}}
+    source: *needy
+    provenance: llm-draft
+
+  - name: From 27 July 2026 the nursing facility cost is $12,106
+    dates: {benefit_month: 2026-08-01}
+    input:
+      setting: nursing_facility
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 13326}]}
+    expect: {outcome: pass, values: {spend_down: 0}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 section 6.6.1(D)(2) ($12,106 as of April 2026); 210-RICR-50-00-2 section 2.7(A) ($10,190, August 2023); see #54", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft

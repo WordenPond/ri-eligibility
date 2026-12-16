@@ -31,6 +31,7 @@ from tests.db_helpers import DemoMode
 from tests.figures import as_draft, draft_figures, reviewed_figures
 from tests.test_determinations import _determine, _limit, _registry
 from tests.test_snap_determinations import (
+    DOUBTED,
     FILED,
     PROVED,
     Body,
@@ -204,12 +205,49 @@ def test_people_are_called_by_their_legal_name_on_the_day_of_the_decision(family
 # -- when there is none --------------------------------------------------------------------------
 
 
-def test_there_is_none_until_the_application_is_decided(family: Family) -> None:
+def _day(on: date) -> str:
+    return f"{on:%B} {on.day}, {on.year}"
+
+
+def test_an_application_not_decided_yet_is_told_what_is_missing_and_by_when(
+    family: Family,
+) -> None:
+    """Answers first, and then proof: each by a day 15 days after the notice, with an offer of
+    help and the day from which the application can be denied (#159)."""
     unknown = family.file().determine()
     assert unknown["outcome"] == "unknown"
-    assert _why_none(family, unknown) == "not_decided"
+    notice = _notice(family, unknown)
+    assert (notice["kind"], notice["title"]) == (
+        "pending",
+        "Your SNAP application is not decided yet",
+    )
+    assert [s["id"] for s in notice["sections"]] == ["decision", "missing", "hearing", "help"]
+    missing = _section(notice, "missing")
+    asked, *_, due, help, denial = missing
+    assert asked["text"] == "Please answer these questions:" and asked["items"]
+    dated = date.fromisoformat(notice["dated"])
+    assert _day(dated + timedelta(days=15)) in due["text"] and "15 days" in due["text"]
+    assert "help you get it" in help["text"]
+    deny_on = max(FILED + timedelta(days=60), dated + timedelta(days=15))
+    assert _day(deny_on) in denial["text"]
+    spanish = _notice(family, unknown, "es")
+    assert [s["id"] for s in spanish["sections"]] == [s["id"] for s in notice["sections"]]
+
     waiting = family.complete("wages", "savings").determine()
     assert waiting["outcome"] == "pending_verification"
+    proof, examples, *_ = _section(_notice(family, waiting), "missing")
+    assert proof["text"] == "Please give us proof of these things:" and proof["items"]
+    assert "pay stubs" in examples["text"]
+
+
+def test_there_is_none_for_a_later_decision_that_waits_after_an_approval(family: Family) -> None:
+    """Then the application was decided. What a change waits for is not a pending application."""
+    family.file().complete().determine()
+    (wages,) = family.money.income.as_of(FILED)
+    family.money.income.correct(wages.fact_id, DOUBTED, amount=Decimal("2600.00"))
+    family.session.commit()
+    waiting = family.determine()
+    assert waiting["outcome"] in ("unknown", "pending_verification")
     assert _why_none(family, waiting) == "not_decided"
 
 

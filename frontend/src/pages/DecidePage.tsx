@@ -9,23 +9,14 @@ import { Button } from '../components/Button';
 import { DemoTag } from '../components/Demo';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
+import { Clock } from '../determination/Clock';
+import { problemOf } from '../determination/problem';
+import { useWords } from '../determination/useWords';
 import { AnswersLink } from '../record/AnswersLink';
 import { personLabel } from '../intake/labels';
-import { ApiError } from '../lib/api';
 import { decideSnapApplication, listDeterminations } from '../lib/determinations';
 import { longDate, moment, monthOf } from '../lib/format';
 import { getSnapApplication, type SnapApplication } from '../lib/snapApplications';
-
-/** Why nothing was decided, as a key under `decide.problem`. */
-function problemOf(error: unknown): string {
-  const { status, issues } = error instanceof ApiError ? error : { status: 0, issues: [] };
-  const type = issues[0]?.type;
-  if (status === 409 && type) return type;
-  if (status === 401) return 'signedOut';
-  if (status === 403) return 'forbidden';
-  // Any other 4xx was refused. No answer, or a 5xx from a server or proxy, proves nothing.
-  return status >= 400 && status < 500 ? 'refused' : 'unknown';
-}
 
 /** How many later months can be picked. The API knows when the certification period ends. */
 const MONTHS_AHEAD = 12;
@@ -88,6 +79,7 @@ function Decide({ application }: { application: SnapApplication }) {
   const [deciding, setDeciding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const people = application.people.map((p) => ({ ...p, id: p.person_id }));
+  const words = useWords(people);
   const date = (iso: string) => longDate(iso, i18n.language);
 
   const open = useRef(false);
@@ -136,6 +128,7 @@ function Decide({ application }: { application: SnapApplication }) {
           </ul>
         </dd>
       </dl>
+      <Clock applicationId={application.application_id} words={words} />
       <PastDecisions applicationId={application.application_id} />
       <AnswersLink applicationId={application.application_id} />
       <p className="mb-4">{t('decide.what')}</p>

@@ -111,7 +111,7 @@ def _denied(*people: Raw, applied: date = date(2026, 12, 1), **kw: Any) -> Notic
 def test_every_reason_fact_bill_and_resource_is_worded_in_both_languages(wording: Wording) -> None:
     load_rules()
     codes = {c for r in REGISTRY.all() if r.program is Program.SNAP for c in r.reasons}
-    assert len(codes) == 18
+    assert len(codes) == 19
     assert set(wording.reasons) == codes
     assert set(wording.facts) == set(FACTS)
     assert set(wording.bills) == set(ExpenseType)
@@ -484,9 +484,9 @@ def _check(row: Determination) -> None:
     listed = [p["id"] for p in row.input_snapshot["people"]]
     assert given_for_people == [(who, c) for who in listed for c in why.get(who, [])]
     # Someone left out until something is verified is told what that is.
-    left_out = [
-        item for s in en.sections if s.id == "proof" for p in s.passages for item in p.items
-    ]
+    # When it was denied for what it did not give, the reason lists that instead (#159).
+    lists = "reasons" if "SNAP-PROOF-NOT-GIVEN" in row.reason_codes else "proof"
+    left_out = [item for s in en.sections if s.id == lists for p in s.passages for item in p.items]
     for person, codes in why.items():
         if "SNAP-NOT-VERIFIED" in codes:
             assert [x for x in left_out if x.startswith(f"{person.title()} Synthetic: ")]
@@ -512,7 +512,10 @@ def _check(row: Determination) -> None:
     assert (monthly > max(maximum + share, Decimal(0))) is least
     assert monthly == Decimal(found["monthly_allotment"])
     first, *rest = [_amounts(value) for _, value in _lines(en, "benefits")]
-    assert first == Decimal(found["initial_month_allotment"])
+    # After the household's delay, the period starts with the next month, in full (#132).
+    late = bool(row.input_snapshot.get("late_on_day_30"))
+    assert first == (monthly if late else Decimal(found["initial_month_allotment"]))
+    assert ("There is no payment for" in _says(en, "benefits")) is (late or not first)
     only_one = first == monthly or found["certification_months"] == 1
     assert rest in ([monthly], [] if only_one else [monthly])
     ends = " ".join(_texts(en))

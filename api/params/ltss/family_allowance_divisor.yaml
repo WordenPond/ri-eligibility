@@ -1,0 +1,16 @@
+description: >-
+  Family allowance with a community spouse: for each family member, the minimum monthly
+  maintenance needs allowance less the member's income, divided by this. 210-RICR-50-00-8
+  section 8.6(D)(1) takes one third of the allowance and then the member's whole income; the Act
+  requires at least one third of the difference, which is never less, and is used.
+unit: count
+values:
+  - effective: 1989-09-30
+    value: 3
+    citation:
+      source: >-
+        Social Security Act 1924(d)(1)(C); 210-RICR-50-00-8 sections 8.4(A)(6), 8.6(D)(1)
+        (amendment effective 2023-11-22)
+      url: https://www.ssa.gov/OP_Home/ssact/title19/1924.htm
+    provenance: llm-draft
+    change_ref: "#41"

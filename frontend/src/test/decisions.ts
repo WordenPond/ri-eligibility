@@ -10,7 +10,7 @@ import type {
   Value,
 } from '../lib/determinations';
 import type { AnswerWith, RecordAction } from '../lib/snapAnswers';
-import type { SnapApplication } from '../lib/snapApplications';
+import type { SnapApplication, SnapClock } from '../lib/snapApplications';
 import { APPLICATION_ID } from './intake';
 
 export const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -369,3 +369,40 @@ export const notice = (language: string, demo = false): Notice => ({
     { label: 'Free legal help', name: 'Example Legal Aid (fictional)', phone: '401-555-0101' },
   ],
 });
+
+/** Filed November 4, not decided, and nothing asked for in writing yet (#159). */
+export const CLOCK: SnapClock = {
+  application_id: APPLICATION_ID,
+  filed_on: '2026-11-04',
+  today: '2026-11-20',
+  days_since_filing: 16,
+  decide_by: '2026-12-04',
+  deny_after: '2027-01-03',
+  decided: false,
+  latest_determination_id: null,
+  latest_outcome: null,
+  asked: [],
+  waiting_on: 'agency',
+  still_missing: [],
+  may_deny_from: null,
+};
+
+const ASKED = {
+  determination_id: DECISION_ID,
+  given_on: '2026-12-01',
+  due_on: '2026-12-16',
+  facts: [{ fact: 'income', person: ANA, fact_id: null }],
+};
+
+/** Asked on December 1 for proof of Ana's income, due December 16, and still missing. */
+export const OVERDUE_CLOCK: SnapClock = {
+  ...CLOCK,
+  today: '2027-01-05',
+  days_since_filing: 62,
+  latest_determination_id: DECISION_ID,
+  latest_outcome: 'pending_verification',
+  asked: [ASKED],
+  waiting_on: 'household',
+  still_missing: ASKED.facts,
+  may_deny_from: '2027-01-04',
+};

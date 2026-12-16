@@ -279,6 +279,8 @@ class SnapApplicationListIn(_Model):
 
     ``decided``: only those with a determination (``true``) or without one (``false``); omitted
     shows both. ``filed_from``/``filed_to`` bound ``application_date``, inclusive.
+    ``oldest_first``: the oldest first instead of the newest. Day 30 and day 60 follow the date
+    of application, so for those not decided this puts the nearest deadline first (#159).
     """
 
     page: Annotated[int, Field(ge=1)] = 1
@@ -287,6 +289,7 @@ class SnapApplicationListIn(_Model):
     filed_to: IsoDate | None = None
     # Not StrictBool: this is a query parameter, which arrives as the string "true"/"false".
     decided: bool | None = None
+    oldest_first: bool = False
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -322,6 +325,11 @@ class SnapApplicationSummary(_Model):
     applicant_given_name: Name
     applicant_family_name: Name
     decided: bool
+    # The last day to decide it, and the day after which it can be denied for what the household
+    # owes (#159). None when those days can't be used: not on record, or not reviewed outside
+    # DEMO MODE.
+    decide_by: IsoDate | None = None
+    deny_after: IsoDate | None = None
 
 
 class SnapApplicationPage(_Model):

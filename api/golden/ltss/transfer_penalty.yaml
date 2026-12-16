@@ -1,0 +1,244 @@
+# Transfers of assets for long-term services and supports (Social Security Act 1917(c);
+# 210-RICR-50-00-6 section 6.6). From 2026-07-27 the divisor is $12,106 a month and $398 a day;
+# before, the private-pay rate of the level of care ($22,350 and $735 for an ICF/I-DD). An
+# application on 15 September 2026 looks back to 15 September 2021. All amounts are invented.
+rule: ltss.transfer_penalty
+x-shared:
+  dates: &dates {application_date: 2026-09-15}
+  ri: &ri {kind: regulation, reference: "210-RICR-50-00-6 sections 6.6(B), 6.6.1(B)(2), (D)(2), (E)(3)(b), (E)(4); Social Security Act 1917(c)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+  exempt: &exempt {kind: regulation, reference: "Social Security Act 1917(c)(2); 210-RICR-50-00-6 section 6.6(B)(1)", url: "https://www.ssa.gov/OP_Home/ssact/title19/1917.htm"}
+cases:
+  - name: No transfers, no penalty
+    dates: *dates
+    input: {setting: nursing_facility}
+    expect: {outcome: pass}
+    source: *ri
+    provenance: llm-draft
+
+  - name: A gift of $30,000 is two months and fourteen days from the day otherwise eligible
+    dates: *dates
+    input:
+      setting: nursing_facility
+      otherwise_eligible_from: 2026-09-01
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000}]
+    expect:
+      outcome: fail
+      reason_codes: [LTSS-TRANSFER-PENALTY]
+      values: {uncompensated_value: 30000, penalty_months: 2, penalty_days: 14, penalty_start: 2026-09-01, penalty_end: 2026-11-15}
+    source: {kind: worked_example, reference: "30,000 / 12,106 = 2 months, 5,788 left; 5,788 / 398 = 14.5 days, the part day not counted (#222); 210-RICR-50-00-6 section 6.6.1(D)(2), (E)(4)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: Over half a month left over is still days, not a month
+    dates: *dates
+    input:
+      setting: nursing_facility
+      otherwise_eligible_from: 2026-09-01
+      transfers: [{transferred_on: 2025-03-10, equity_value: 20000}]
+    expect: {outcome: fail, reason_codes: [LTSS-TRANSFER-PENALTY], values: {penalty_months: 1, penalty_days: 19, penalty_end: 2026-10-20}}
+    source: {kind: worked_example, reference: "20,000 / 12,106 = 1 month, 7,894 left; 7,894 / 398 = 19.8 days, 19 counted (#222)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: A sale for less than the value is penalized on what was not received
+    dates: *dates
+    input:
+      setting: nursing_facility
+      otherwise_eligible_from: 2026-09-01
+      transfers: [{transferred_on: 2025-03-10, equity_value: 50000, received: 20000}]
+    expect:
+      outcome: fail
+      reason_codes: [LTSS-TRANSFER-PENALTY]
+      values: {uncompensated_value: 30000, penalty_end: 2026-11-15}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 section 6.3(A)(16) (uncompensated value)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: Transfers are added together; exactly two months leaves no days
+    dates: *dates
+    input:
+      setting: nursing_facility
+      otherwise_eligible_from: 2026-09-01
+      transfers: [{transferred_on: 2024-01-05, equity_value: 10000}, {transferred_on: 2025-06-20, equity_value: 14212}]
+    expect:
+      outcome: fail
+      reason_codes: [LTSS-TRANSFER-PENALTY]
+      values: {uncompensated_value: 24212, penalty_months: 2, penalty_days: 0, penalty_end: 2026-11-01}
+    source: *ri
+    provenance: llm-draft
+
+  - name: A transfer on the first day of the look-back is counted
+    dates: *dates
+    input:
+      setting: nursing_facility
+      otherwise_eligible_from: 2026-09-01
+      transfers: [{transferred_on: 2021-09-15, equity_value: 1000}]
+    expect: {outcome: fail, reason_codes: [LTSS-TRANSFER-PENALTY], values: {penalty_months: 0, penalty_days: 2, penalty_end: 2026-09-03}}
+    source: *ri
+    provenance: llm-draft
+
+  - name: A day's cost is a day's penalty
+    dates: *dates
+    input:
+      setting: nursing_facility
+      otherwise_eligible_from: 2026-09-01
+      transfers: [{transferred_on: 2026-02-01, equity_value: 398}]
+    expect: {outcome: fail, reason_codes: [LTSS-TRANSFER-PENALTY], values: {penalty_days: 1, penalty_end: 2026-09-02}}
+    source: *ri
+    provenance: llm-draft
+
+  - name: A transfer the day before the look-back is not, though in the month of its start
+    dates: *dates
+    input:
+      setting: nursing_facility
+      transfers: [{transferred_on: 2021-09-14, equity_value: 100000}]
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 section 6.5(B) (five years before the application date) rather than 6.6(B) (before the first day of the month), which favors the person (#222)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: A transfer after the application starts the penalty in its own month
+    dates: *dates
+    input:
+      setting: nursing_facility
+      otherwise_eligible_from: 2026-09-01
+      transfers: [{transferred_on: 2026-10-05, equity_value: 5000}]
+    expect:
+      outcome: fail
+      reason_codes: [LTSS-TRANSFER-PENALTY]
+      values: {penalty_start: 2026-10-01, penalty_days: 12, penalty_end: 2026-10-13}
+    source: {kind: regulation, reference: "Social Security Act 1917(c)(1)(D)(ii); 210-RICR-50-00-6 sections 6.6(B)(2), 6.6.1(B)(2)", url: "https://www.ssa.gov/OP_Home/ssact/title19/1917.htm"}
+    provenance: llm-draft
+
+  - name: Less than a day's cost is no penalty
+    dates: *dates
+    input:
+      setting: nursing_facility
+      transfers: [{transferred_on: 2026-02-01, equity_value: 397.99}]
+    expect: {outcome: pass, values: {uncompensated_value: 397.99}}
+    source: {kind: worked_example, reference: "397.99 / 398 is less than a day; the part day is not counted (#222)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: The penalty's dates wait for the day the person is otherwise eligible
+    dates: *dates
+    input:
+      setting: nursing_facility
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000}]
+    expect: {outcome: fail, reason_codes: [LTSS-TRANSFER-PENALTY], criteria: {Penalty period: unknown}}
+    source: *ri
+    provenance: llm-draft
+
+  - name: A transfer to a spouse is not penalized
+    dates: *dates
+    input:
+      setting: nursing_facility
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000, exemption: to_spouse}]
+    expect: {outcome: pass}
+    source: *exempt
+    provenance: llm-draft
+
+  - name: The home given to a child who lived there and gave care for two years is not penalized
+    dates: *dates
+    input:
+      setting: nursing_facility
+      transfers: [{transferred_on: 2025-03-10, equity_value: 300000, exemption: home_to_caregiver_child}]
+    expect: {outcome: pass}
+    source: *exempt
+    provenance: llm-draft
+
+  - name: Shown to be for a purpose other than qualifying, not penalized
+    dates: *dates
+    input:
+      setting: nursing_facility
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000, exemption: not_to_qualify}]
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "Social Security Act 1917(c)(2)(C); 210-RICR-50-00-6 sections 6.6(B)(1)(e), 6.6.2", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: All of it given back, no penalty
+    dates: *dates
+    input:
+      setting: nursing_facility
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000, returned: 30000}]
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.6(B)(1)(f), 6.6.1(F)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: Part of it given back, the rest is penalized
+    dates: *dates
+    input:
+      setting: nursing_facility
+      otherwise_eligible_from: 2026-09-01
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000, returned: 17894}]
+    expect: {outcome: fail, reason_codes: [LTSS-TRANSFER-PENALTY], values: {uncompensated_value: 12106, penalty_months: 1, penalty_days: 0, penalty_end: 2026-10-01}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 section 6.6.1(F) (uncompensated value recomputed)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: Undue hardship found by the State waives the penalty
+    dates: *dates
+    input:
+      setting: nursing_facility
+      undue_hardship: true
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000}]
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "Social Security Act 1917(c)(2)(D); 210-RICR-50-00-6 sections 6.6(D), 6.12(B)(3)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: At home the nursing facility cost is the divisor
+    dates: *dates
+    input:
+      setting: home_and_community
+      otherwise_eligible_from: 2026-09-01
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000}]
+    expect: {outcome: fail, reason_codes: [LTSS-TRANSFER-PENALTY], values: {penalty_months: 2, penalty_days: 14}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.6.1(A), (D)(2)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: Before 27 July 2026 an ICF/I-DD's own private-pay rate was the divisor
+    dates: {application_date: 2026-05-10}
+    input:
+      setting: icf_idd
+      otherwise_eligible_from: 2026-05-01
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000}]
+    expect: {outcome: fail, reason_codes: [LTSS-TRANSFER-PENALTY], values: {penalty_months: 1, penalty_days: 10, penalty_end: 2026-06-11}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 section 6.6.1(B)(2)(c), (D)(2) (2022 version); 210-RICR-50-00-2 section 2.7(A): 30,000 / 22,350 = 1 month, 7,650 / 735 = 10.4 days", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-2"}
+    provenance: llm-draft
+
+  - name: Several transfers start the penalty from the month of the first
+    dates: *dates
+    input:
+      setting: nursing_facility
+      otherwise_eligible_from: 2026-09-01
+      transfers: [{transferred_on: 2026-11-10, equity_value: 5000}, {transferred_on: 2026-10-05, equity_value: 5000}]
+    expect: {outcome: fail, reason_codes: [LTSS-TRANSFER-PENALTY], values: {penalty_start: 2026-10-01, penalty_days: 25, penalty_end: 2026-10-26}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 section 6.6.1(E)(3)(b): 10,000 / 398 = 25.1 days", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: A penalty still running comes first
+    dates: *dates
+    input:
+      setting: nursing_facility
+      otherwise_eligible_from: 2026-09-01
+      earlier_penalty_end: 2026-10-01
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000}]
+    expect: {outcome: fail, reason_codes: [LTSS-TRANSFER-PENALTY], values: {penalty_start: 2026-10-01, penalty_end: 2026-12-15}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 section 6.6.1(E)(4) (extended by the appropriate number of days)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: Shared with a spouse who becomes eligible, half the penalty
+    dates: *dates
+    input:
+      setting: nursing_facility
+      otherwise_eligible_from: 2026-09-01
+      spouse_eligible_from: 2026-09-20
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000}]
+    expect: {outcome: fail, reason_codes: [LTSS-TRANSFER-PENALTY], values: {full_penalty_end: 2026-11-15, penalty_end: 2026-10-08}}
+    source: {kind: worked_example, reference: "210-RICR-50-00-6 section 6.6.1(E)(2): 75 days from 1 September, half is 37 (#222: half of the whole period)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: Halving never ends the penalty before the spouse became eligible
+    dates: *dates
+    input:
+      setting: nursing_facility
+      otherwise_eligible_from: 2026-09-01
+      spouse_eligible_from: 2026-10-30
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000}]
+    expect: {outcome: fail, reason_codes: [LTSS-TRANSFER-PENALTY], values: {penalty_end: 2026-10-30}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 section 6.6.1(E)(2)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft

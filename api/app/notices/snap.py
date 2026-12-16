@@ -21,6 +21,7 @@ from app.notices import Language, Text, Wording
 from app.params import ParameterSet, Unit, format_value
 from app.rules import Outcome
 from app.rules.programs.snap.certification import add_months
+from app.rules.programs.snap.eligibility import PROOF_NOT_GIVEN
 from app.schemas.notice import (
     ContactOut,
     LineOut,
@@ -162,7 +163,7 @@ class SnapNotice:
         self.names, self.params, self.wording, self.language = names, params, wording, language
         self.id, self.application_id = row.id, row.application_id
         self.change = change
-        self.kind: NoticeKind = change.kind if change else KINDS[row.outcome]
+        self.kind: NoticeKind = change.kind if change else KINDS.get(row.outcome, "pending")
         self.approved = row.outcome is Outcome.PASS
         self.decided_in_demo = row.demo
         self.reason_codes = row.reason_codes
@@ -212,6 +213,8 @@ class SnapNotice:
 
     def _sections(self) -> list[SectionOut]:
         change = self.change
+        if self.kind == "pending":
+            return self.pending()
         if self.approved:
             return [
                 *(
@@ -349,6 +352,9 @@ class SnapNotice:
         first = Decimal(self.found["initial_month_allotment"])
         monthly = Decimal(self.found["monthly_allotment"])
         month, whole = self.month(self.start), self.applied == self.start
+        late = self.facts.get("late_on_day_30", [])
+        if late:  # the period starts with the next month, in full (#132)
+            first, whole = monthly, True
         lines = []
         if first != monthly:
             key = "benefits.one_month" if whole else "benefits.partial_month"
@@ -369,7 +375,9 @@ class SnapNotice:
                 )
             )
         passages = [self.passage("benefits.amounts", lines=lines)]
-        if not first:
+        if late:
+            passages.append(self._not_paid(late))
+        elif not first:
             minimum = money(self.figures["snap.allotment.minimum_initial_issuance"])
             passages.append(self.passage("benefits.too_small", month=month, minimum=minimum))
         elif not whole:
@@ -380,6 +388,22 @@ class SnapNotice:
             *self._first_payment(first, monthly),
             *([] if self.postponed else [self.passage("benefits.can_change")]),
         )
+
+    def _not_paid(self, late: list[dict[str, Any]]) -> PassageOut:
+        """Why the month of application is not paid: what the household was asked for and did
+        not give by day 30 (#132)."""
+        things = self._things()
+        items = dict.fromkeys(self._to_prove(fact, things) for fact in late)
+        asked = min(date.fromisoformat(n["asked_on"]) for n in late)
+        due = max(date.fromisoformat(n["due_on"]) for n in late)
+        within = int(self.after("snap.application.days", "decide_within"))
+        details: dict[str, str | date] = {
+            "month": self.month(self.applied.replace(day=1)),
+            "asked": asked,
+            "due": due,
+            "day_30": self.applied + timedelta(days=within),
+        }
+        return self._passage(self.wording.texts["benefits.not_paid"], details, items=list(items))
 
     def _first_payment(self, first: Decimal, monthly: Decimal) -> Iterator[PassageOut]:
         """That the first payment is for several months: those up to the decision, and the
@@ -400,7 +424,10 @@ class SnapNotice:
 
     def proof(self) -> SectionOut:
         """What the household reported that was left out until it is verified. Not a possible
-        disqualification: the State has to verify that, and everyone in the household reads this."""
+        disqualification: the State has to verify that, and everyone in the household reads this.
+        Nothing when it was denied for what it did not give: the reason lists that."""
+        if PROOF_NOT_GIVEN in self.reason_codes:
+            return self.section("proof")
         if self.postponed:
             return self._postponed_proof()
         listed = self.found["facts_to_verify"]
@@ -647,7 +674,10 @@ class SnapNotice:
 
     def reasons(self, heading: str) -> SectionOut:
         passages = [
-            self.reason(code, **self._household_figures(code)) for code in self.reason_codes
+            self._not_given()
+            if code == PROOF_NOT_GIVEN
+            else self.reason(code, **self._household_figures(code))
+            for code in self.reason_codes
         ]
         # A TANF-funded service lifts limits only for a household within this one. The trace also
         # has it when nobody has said whether there is such a service, to see if it would help.
@@ -661,6 +691,23 @@ class SnapNotice:
                     self.passage("reasons.service_limit", limit=money(limit), income=money(income))
                 )
         return self.section("reasons", *passages, heading=heading)
+
+    def _not_given(self) -> PassageOut:
+        """What the household was asked for in writing and did not give, and when (#159)."""
+        listed = self.facts.get("not_given", [])
+        things = self._things()
+        items = dict.fromkeys(self._to_prove(fact, things) for fact in listed)
+        asked = max(date.fromisoformat(n["asked_on"]) for n in listed)
+        due = max(date.fromisoformat(n["due_on"]) for n in listed)
+        after = int(self.after("snap.application.days", "deny_after"))
+        deny_on = max(self.applied + timedelta(days=after), due)
+        details = {"asked": asked, "due": due, "deny_on": deny_on}
+        return self._passage(
+            self.wording.reasons[PROOF_NOT_GIVEN],
+            details,
+            items=list(items),
+            reason_code=PROOF_NOT_GIVEN,
+        )
 
     def _household_figures(self, code: str) -> dict[str, str]:
         match code:
@@ -687,6 +734,8 @@ class SnapNotice:
 
     def next_steps(self) -> SectionOut:
         passages = [self.passage("next.apply_again")]
+        if PROOF_NOT_GIVEN in self.reason_codes:
+            passages.append(self.passage("next.bring_it"))
         if LIMITS.intersection(self.reason_codes):
             passages.append(self.passage("next.assistance"))
         return self.section("next", *passages)
@@ -753,6 +802,64 @@ class SnapNotice:
 
     def help(self) -> SectionOut:
         return self.section("help", self.passage("help.call"))
+
+    # -- an application that is not decided yet (#159) -----------------------------------
+
+    @property
+    def due(self) -> date:
+        """By when the household is asked to give what is missing."""
+        return self.decided + timedelta(days=int(self.respond_within))
+
+    @property
+    def respond_within(self) -> Decimal:
+        return self.after("snap.application.days", "respond_within")
+
+    @property
+    def deny_on(self) -> date:
+        """From when the application can be denied if it is still missing something the
+        household has to give: 60 days after it applied, and never before the day it is due."""
+        after = int(self.after("snap.application.days", "deny_after"))
+        return max(self.applied + timedelta(days=after), self.due)
+
+    def pending(self) -> list[SectionOut]:
+        """What the household has to give, by when, and that we help. Nothing it would have to
+        prove about a disqualification: the State verifies that."""
+        found = self.found
+        things = self._things()
+
+        def named(facts: list[dict[str, Any]]) -> list[str]:
+            kept = (f for f in facts if f["fact"] != "disqualifications")
+            return list(dict.fromkeys(self._to_prove(fact, things) for fact in kept))
+
+        answers, proof = named(found["facts_needed"]), named(found["facts_to_verify"])
+        decision = self.section(
+            "decision", self.passage("pending.not_decided", applied=self.applied), heading="pending"
+        )
+        if answers or proof:
+            asked = [
+                *([self.passage("pending.answers", items=answers)] if answers else []),
+                *(
+                    [self.passage("pending.proof", items=proof), self.passage("pending.examples")]
+                    if proof
+                    else []
+                ),
+            ]
+            missing = self.section(
+                "missing",
+                *asked,
+                self.passage("pending.due", due=self.due, days=count(self.respond_within)),
+                self.passage("proof.assistance"),
+                self.passage("pending.denial", deny_on=self.deny_on),
+            )
+        else:
+            within = self.after("snap.application.days", "decide_within")
+            missing = self.section(
+                "missing",
+                self.passage("pending.on_us"),
+                self.passage("pending.from_the_start", days=count(within)),
+            )
+        hearing = self.section("hearing", self.passage("pending.hearing"))
+        return [decision, missing, hearing, self.help()]
 
 
 __all__ = ["KINDS", "Change", "Contacts", "SnapNotice", "applied_on", "decided_on", "postponed"]

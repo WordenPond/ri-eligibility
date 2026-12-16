@@ -60,6 +60,8 @@ HIDDEN = frozenset(
         "facts_needed",
         "facts_to_verify",
         "facts_without_effect",
+        "not_given",  # what was asked for and not given: the notice lists it (#159)
+        "late_on_day_30",  # what was late on day 30: the notice lists it (#132)
     }
 )
 # Steps that ask one yes/no question show the answer as "answer", not under the input's own name

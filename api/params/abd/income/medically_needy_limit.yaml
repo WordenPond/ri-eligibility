@@ -1,0 +1,26 @@
+description: >-
+  Rhode Island's medically needy income limit (MNIL), monthly, by family size, with the amount
+  for each member above ten. Updated each January 1.
+unit: usd_per_month
+values:
+  - effective: 2026-01-01
+    value:
+      size_1: 1200
+      size_2: 1242
+      size_3: 1525
+      size_4: 1750
+      size_5: 1967
+      size_6: 2192
+      size_7: 2408
+      size_8: 2633
+      size_9: 2850
+      size_10: 3075
+      each_additional: 217
+    citation:
+      source: >-
+        210-RICR-40-00-3 section 3.2.8(A)(8), (8)(a) (Medically Needy Income Limit, "updated
+        January 1 annually", monthly 2026; amendment effective 2026-03-19, earlier versions not
+        checked); 42 CFR 435.811
+      url: https://rules.sos.ri.gov/regulations/part/210-40-00-3
+    provenance: llm-draft
+    change_ref: "#41"

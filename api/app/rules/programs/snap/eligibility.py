@@ -13,6 +13,7 @@ Not decided here: State residency, the applicant's identity and the interview. S
 docs/architecture/snap-determination.md.
 """
 
+import uuid
 from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
@@ -45,7 +46,7 @@ from app.rules import (
     rule,
 )
 from app.rules.programs.magi.household import Ref
-from app.rules.programs.snap.benefit import SnapBenefitFacts, snap_allotment
+from app.rules.programs.snap.benefit import LateOnDay30, SnapBenefitFacts, snap_allotment
 from app.rules.programs.snap.certification import (
     SnapCertificationFacts,
     add_months,
@@ -115,6 +116,7 @@ from app.rules.programs.snap.work import (
 
 NO_SSN = "SNAP-SSN-REFUSED"
 NOT_VERIFIED = "SNAP-NOT-VERIFIED"
+PROOF_NOT_GIVEN = "SNAP-PROOF-NOT-GIVEN"
 OTHER_INFORMATION = "Another source has different information"
 
 
@@ -454,6 +456,20 @@ class Circumstances(Recorded):
     average_expenses: bool | None = None  # wants bills averaged (273.10(d)(3))
 
 
+class NotGiven(BaseModel):
+    """Something the household was asked for in writing, with an offer of help, and had not given
+    when its days to answer and day 60 were over (#159). Named by the fact and the person id, as
+    the determination that asked for it listed it."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    fact: str
+    person: Ref | None
+    fact_id: uuid.UUID | None = None
+    asked_on: date
+    due_on: date
+
+
 class SnapEligibilityFacts(BaseModel):
     """Everything on record that SNAP eligibility turns on, for one application."""
 
@@ -481,6 +497,12 @@ class SnapEligibilityFacts(BaseModel):
     # The last day of a certification period the household is in when it applies: then this is
     # a recertification, with no expedited service (273.2(i)(4)(iv); RICR 1.3.9(B)(1)).
     certified_until: date | None = None
+    # A worker confirmed that the household caused the delay: what it was asked for and did not
+    # give (218-RICR-20-00-1 section 1.3.8(A)(1)(b), (B)(1)(c); 7 CFR 273.2(h)(1), (2)).
+    not_given: list[NotGiven] = Field(default_factory=list)
+    # Why it could not be decided by day 30, when that was the household's doing: then the month
+    # of application is not paid (RICR 1.3.8(C)(1)(b), (d); 7 CFR 273.2(h)(2)(ii); #132).
+    late_on_day_30: list[LateOnDay30] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _known_people(self) -> Self:
@@ -1399,8 +1421,11 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
         )
 
     def allotment(categorical: Categorical, owned: Decimal | None) -> Criterion:
+        initial = not case.later_month
         terms = SnapBenefitFacts(
-            financial=budget(categorical, owned), initial_month=not case.later_month
+            financial=budget(categorical, owned),
+            initial_month=initial,
+            late_on_day_30=case.facts.late_on_day_30 if initial else [],
         )
         return ctx.apply(snap_allotment, terms)
 
@@ -1441,6 +1466,7 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
         migrant_farmworker=bool(farmworker),
         liquid_resources=liquid.value,
         destitute_migrant=False if farmworker is False else facts.circumstances.destitute,
+        starts_next_month=bool(facts.late_on_day_30),
     )
     steps = [benefit]
     if benefit.outcome is not Outcome.FAIL:
@@ -2230,6 +2256,9 @@ def _on_its_word(facts: SnapEligibilityFacts) -> SnapEligibilityFacts:
     ),
     effective=IN_FORCE,
     relevant_date=RelevantDate.BENEFIT_MONTH,
+    reasons={
+        PROOF_NOT_GIVEN: "The household did not give what it was asked for in writing in time",
+    },
 )
 def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion:
     """SNAP eligibility and benefits
@@ -2275,6 +2304,11 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
     A household that was approved can be decided again for a later month of its certification
     period, on the facts and ages of the first day of that month. Expedited service and the amount
     for the first month are only worked out for the month of application.
+
+    An application that still waits can be denied only for what the household was asked for in
+    writing, with an offer of help, and did not give by the day it was due and by day 60. A
+    worker confirms that. Nothing else it lacks counts, and an application that can be decided
+    otherwise is decided so.
     """
     found = _with_choices(ctx, facts)
     screening = _screening(found.decision.reported)
@@ -2307,7 +2341,34 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
     # Whom the household still has to choose to include could change that.
     if without_effect and "household_choices" not in concluded:
         ctx.derive("facts_without_effect", lambda: [f.to_dict() for f in without_effect])
-    return result
+    return _unless_not_given(ctx, facts, result, [*needed, *waiting])
+
+
+def _unless_not_given(
+    ctx: RuleContext, facts: SnapEligibilityFacts, result: Criterion, open_facts: list[OpenFact]
+) -> Criterion:
+    """A denial for what the household did not give, if that is what it still waits for. Only
+    what it was asked for counts, and only while the application can't be decided otherwise
+    (218-RICR-20-00-1 section 1.3.8(A)(1)(b), (B)(1)(c), (C)(2))."""
+    if not facts.not_given or result.outcome in (Outcome.PASS, Outcome.FAIL):
+        return result
+    still_open = {(f.fact, f.person) for f in open_facts}
+    owed = [n for n in facts.not_given if (n.fact, n.person) in still_open]
+    if not owed:
+        return result
+    listed = ctx.input(
+        "not_given", [n.model_dump(mode="json") for n in owed], EvidenceSource.CASEWORKER
+    )
+    given = ctx.derive("asked_for_was_given", lambda _: False, listed)
+    return ctx.all_of(
+        "SNAP eligibility, and what the household did not give",
+        result,
+        ctx.is_true(
+            given,
+            label="What the household was asked for in writing was given in time",
+            reason_fail=PROOF_NOT_GIVEN,
+        ),
+    )
 
 
 def _screening(assessment: Criterion) -> Criterion | None:

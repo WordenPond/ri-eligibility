@@ -160,7 +160,9 @@ out everything that isn't verified at once, so ask for the proof first. Proof th
 change: verify the fact and decide again.
 
 Nothing here counts the days. `leave_out_unverified` is for a worker to send, and no application is
-denied because proof never came (273.2(h)).
+denied because proof never came (273.2(h)). An application that is not decided yet has a
+[notice of what is missing and by when](snap-notice.md#an-application-that-is-not-decided-yet)
+(#159).
 
 ### What makes no difference
 
@@ -316,6 +318,13 @@ with that person. Its record says whom it is for, besides who gets it.
 (`SNAP-HH-BOARDER`) only if those they live with don't want to include them, or aren't on the
 application. The notice says that those people can ask for it.
 
+### Denied for what the household did not give
+
+An application that still waits is denied only when a worker confirms that the household caused
+the delay, through `POST /v1/snap/applications/{id}/deny-for-missing-proof`. It is then denied with
+`SNAP-PROOF-NOT-GIVEN` if it still waits for what the household was asked for in writing, and
+approved on the rest if that is enough. See [snap-clock.md](snap-clock.md#denying-for-what-the-household-did-not-give).
+
 ## Facts still needed
 
 `facts_needed` and `facts_to_verify` are lists of `{fact, person, fact_id}`.
@@ -462,6 +471,8 @@ confirm each one ([instructions](../review/README.md)).
 | Whose disqualification records are checked? | Every household member's, children included | 273.16(i)(4)(i). States may exempt minors |
 | Can a household be decided without a match for an intentional violation, or a work sanction, that nobody could verify in time? | Yes, as with a felony or a warrant | 273.2(o)(4) and 273.11(n)(5) say so for those two. 273.2(f)(11)(ii) allows no adverse action on an unverified match and names no deadline for verifying it |
 | Is a household denied on time if verifying a disqualification could make it eligible? | No, it waits, as for a bill that could help | 273.2(o)(4) and 273.11(n)(5) say that the State "shall process the application without consideration" of an unverified felony or warrant. Read strictly, that is a denial. For those two it only matters when the person can't take part for another reason as well: their income and bills would then count in full (273.11(c)(1)) |
+| From when is a household paid after a delay it caused? | From the first of the next month, in full, and its certification period starts then | 273.2(h)(2)(ii): "only from the month following the month of application". RICR §1.3.8(C)(1)(d): "from the date the household provides the required documentation", which can give less, and a State can't give less than the federal rule. 273.10(f): the period starts with "the first month for which the household is eligible to participate" (#132) |
+| When was the household late on day 30? | Only for what it was asked for in writing and due before day 30, still open in the last decision by day 30, and that the records show came after day 30 or hasn't come: proof by the day it was seen (`verified_on`), an answer by the day it was given. Not when that decision could have gone on without it, and not when anything is unclear | RICR §1.3.8(B)(1)(c), 273.2(h)(1)(i). A worker who records proof late with the day it came keeps the month for the household ([snap-clock.md](snap-clock.md#the-month-of-application-after-the-households-delay)) |
 | Does a match hold up the decision if the person can't take part for another reason? | Yes, if it could change the benefit | Only a disqualified person's income and bills count in full (273.11(c)(1), (2), (d)(1)) |
 | When several reasons bar a person, which one decides how their income counts? | The first known, in the order disqualified, immigration status, SSN, time limit, student. The others aren't asked about | 273.11(c) and (d) say how each counts, not which comes first |
 | How is the income of several ineligible members shared? | Divided among everyone, and the shares of **all** of them are left out | 273.11(c)(2)(ii), RICR §1.5.6(A)(1)(a). Wisconsin and Santa Clara County publish [worked](https://www.emhandbooks.wisconsin.gov/fsh/policy_files/4/47/4.7.5.htm) [examples](https://stgenssa.sccgov.org/debs/program_handbooks/calfresh/assets/CalFresh/ExcludedNHMembers/Examples.htm) |
@@ -541,4 +552,3 @@ see to them, often by recording the right monthly amount.
 | Expenses | A home the household is temporarily away from (RICR §1.5.7(D)), phone service above the allowance (RICR §1.5.7(C)(1)(c)(1)), and medical costs of a former member or an attendant's meals (RICR §1.5.7(A)(6)(c)(4)(BB), (KK)) |
 | Resources | Lump sums in the month received (RICR §1.5.5(L)(2)), and excluded money kept in an account (RICR §1.5.5(G)(1), (I)(1)) |
 | Benefits | When one RI Works grant covers the whole household, its certification ends with the RI Works redetermination (RICR §1.8.1(A)(1)) |
-| Benefits | After a delay past day 30 that the household caused, the month of application isn't paid (273.2(h)(2)(i), (ii), RICR §1.3.8(C)(1)(b), (d)). The rules always pay it (#132) |
