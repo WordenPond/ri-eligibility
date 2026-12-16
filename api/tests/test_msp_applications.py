@@ -1,0 +1,569 @@
+"""Recording a Medicare Savings Program application and deciding it from the evidence (#231),
+through the API as its own role. The rule itself is tested in api/golden/msp/.
+
+The policy figures are loaded as if a person had reviewed them, in the test database only.
+"""
+
+import json
+import logging
+import uuid
+from collections.abc import Callable
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.db.temporal import EvidenceSource
+from app.facts import REGISTRY as FACT_TYPES
+from app.models.application import Application
+from app.models.determinations import Determination
+from app.models.household import LivingGroupMember
+from app.rules import Program
+from app.rules.programs.msp.application import MspApplicationFacts
+from app.services.determinations import DeterminationService
+from app.services.evidence import Provenance
+from app.services.facts import sync_registry
+from app.services.household import HouseholdGraph
+from app.services.msp_applications import MspApplicationService
+from app.services.parameters import load_parameters
+from app.services.person import PersonService
+from tests.auth_helpers import bearer
+from tests.figures import draft_figures, reviewed_figures
+
+pytestmark = pytest.mark.db
+
+URL = "/v1/msp/applications"
+FILED = date(2026, 11, 4)
+FIXTURES = Path(__file__).resolve().parent / "fixtures/synthetic/households.json"
+Mint = Callable[..., str]
+Body = dict[str, Any]
+
+
+def _couple() -> list[dict[str, Any]]:
+    """The older couple of the generated synthetic households (python -m app.synthetic)."""
+    households = json.loads(FIXTURES.read_text())["households"]
+    found = next(h for h in households if h["household_ref"] == "hh005")
+    return found["people"]  # type: ignore[no-any-return]
+
+
+def _person(ref: str, n: int, *, applying: bool = True, **medicare: Any) -> Body:
+    p = _couple()[n]
+    return {
+        "ref": ref,
+        "given_name": p["given_name"],
+        "family_name": p["family_name"],
+        "birth_date": p["date_of_birth"],
+        "citizenship_status": "us_citizen",
+        "disabled": False,
+        "applying": applying,
+        "medicare": {"part_a": "premium_free", "part_b": True} | medicare,
+    }
+
+
+def body(**changes: Any) -> Body:
+    """Ann applies alone, with Social Security and some savings."""
+    return {
+        "application_date": FILED.isoformat(),
+        "applicant": "ann",
+        "people": [_person("ann", 0)],
+        "spouse": None,
+        "income": [
+            {
+                "person": "ann",
+                "type": "social_security",
+                "amount": "1380.00",
+                "frequency": "monthly",
+            }
+        ],
+        "resources": [{"owners": ["ann"], "type": "savings", "value": "2400.00"}],
+    } | changes
+
+
+def couple(spouse_applying: bool = True, **changes: Any) -> Body:
+    return body(
+        people=[_person("ann", 0), _person("bo", 1, applying=spouse_applying)],
+        spouse="bo",
+        income=[
+            {
+                "person": "ann",
+                "type": "social_security",
+                "amount": "1380.00",
+                "frequency": "monthly",
+            },
+            {"person": "bo", "type": "social_security", "amount": "760.00", "frequency": "monthly"},
+        ],
+        resources=[{"owners": ["ann", "bo"], "type": "savings", "value": "5200.00"}],
+        **changes,
+    )
+
+
+@pytest.fixture
+def registered(owner_session: Session) -> None:
+    sync_registry(owner_session, FACT_TYPES)
+    owner_session.commit()
+
+
+@pytest.fixture
+def reviewed(owner_session: Session, registered: None) -> None:
+    load_parameters(owner_session, reviewed_figures())
+    owner_session.commit()
+
+
+@pytest.fixture
+def worker(mint: Mint) -> dict[str, str]:
+    return bearer(mint(sub="worker-0001"))
+
+
+def file(api: TestClient, worker: dict[str, str], said: Body) -> dict[str, Any]:
+    response = api.post(URL, json=said, headers=worker)
+    assert response.status_code == 201, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def decide(
+    api: TestClient, worker: dict[str, str], application: str, **how: Any
+) -> list[dict[str, Any]]:
+    response = api.post(f"{URL}/{application}/determine", json=how or None, headers=worker)
+    assert response.status_code == 201, response.text
+    return response.json()["determinations"]  # type: ignore[no-any-return]
+
+
+def inputs(decided: dict[str, Any]) -> dict[str, Any]:
+    """Every input in a trace, by name."""
+    found: dict[str, Any] = {}
+
+    def walk(node: dict[str, Any]) -> None:
+        for used in node.get("inputs", []):
+            found[used["name"]] = used["value"]
+        for child in node.get("children", []):
+            walk(child)
+
+    walk(decided["trace"])
+    return found
+
+
+def test_one_person_is_decided_from_what_the_application_says(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    created = file(api, worker, body())
+    ann = next(p["person_id"] for p in created["people"] if p["ref"] == "ann")
+    [decided] = decide(api, worker, created["application_id"], month="2026-12-01")
+
+    assert decided["program"] == Program.MSP
+    assert decided["rule_id"] == "msp.application"
+    assert decided["dates"]["application_date"] == "2026-11-04"
+    assert decided["dates"]["benefit_month"] == "2026-12-01"
+    # What the person said, not proved yet.
+    assert decided["outcome"] == "pending_verification"
+    assert decided["values"]["msp_group"] == "qmb"
+    used = inputs(decided)
+    assert used["income_1_social_security"] == "1380.00"
+    assert used["part_a"] is True
+    row = db_session.get(Determination, uuid.UUID(decided["determination_id"]))
+    assert row is not None and str(row.person_id) == ann
+    assert DeterminationService(db_session).replay(row.id).identical
+
+
+def test_the_month_of_application_by_default(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    created = file(api, worker, body())
+    [decided] = decide(api, worker, created["application_id"])
+    assert decided["dates"]["benefit_month"] == "2026-11-01"
+    # QMB begins the month after the application, and the others ask for QI's other Medicaid.
+    assert decided["values"].get("msp_group") != "qmb"
+
+
+def test_each_spouse_who_applies_is_decided_with_both_incomes(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    created = file(api, worker, couple())
+    ids = {p["ref"]: p["person_id"] for p in created["people"]}
+    first, second = decide(api, worker, created["application_id"], month="2026-12-01")
+    assert inputs(first)["people"] == inputs(second)["people"] == [ids["ann"], ids["bo"]]
+    rows = [
+        db_session.get(Determination, uuid.UUID(d["determination_id"])) for d in (first, second)
+    ]
+    assert [str(r.person_id) for r in rows if r] == [ids["ann"], ids["bo"]]
+    for decided in (first, second):
+        used = inputs(decided)
+        assert used["income_1_social_security"] == "1380.00"
+        assert used["income_2_social_security"] == "760.00"
+
+
+def test_a_spouse_at_home_who_is_not_applying_is_deemed_and_not_decided(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    created = file(api, worker, couple(spouse_applying=False))
+    ids = {p["ref"]: p["person_id"] for p in created["people"]}
+    [decided] = decide(api, worker, created["application_id"], month="2026-12-01")
+    used = inputs(decided)
+    assert used["spouse_not_applying_at_home"] is True
+    assert used["income_2_social_security"] == "760.00"
+    row = db_session.get(Determination, uuid.UUID(decided["determination_id"]))
+    assert row is not None and str(row.person_id) == ids["ann"]
+    assert {str(p) for p in [row.person_id, *row.other_person_ids]} == set(ids.values())
+
+
+def test_without_part_a_qdwi_asks_whether_they_may_buy_it(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    said = body(people=[_person("ann", 0, part_a="none", part_b=None)])
+    [decided] = decide(api, worker, file(api, worker, said)["application_id"], month="2026-12-01")
+    assert inputs(decided)["part_a"] is False
+    assert decided["outcome"] == "unknown"
+    said = body(people=[_person("ann", 0, part_a="none", may_buy_part_a_after_work=False)])
+    [decided] = decide(api, worker, file(api, worker, said)["application_id"], month="2026-12-01")
+    assert decided["outcome"] == "fail"
+    assert "MSP-NO-MEDICARE" in decided["reason_codes"]
+
+
+def test_nobody_says_whether_there_is_part_a(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    said = body(people=[_person("ann", 0, part_a=None)])
+    [decided] = decide(api, worker, file(api, worker, said)["application_id"], month="2026-12-01")
+    assert inputs(decided)["part_a"] is None
+    assert decided["outcome"] == "unknown"
+
+
+def test_an_extra_help_application_is_read_with_the_objection(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    said = body(extra_help_filed_on="2026-09-10")
+    [decided] = decide(api, worker, file(api, worker, said)["application_id"], month="2026-10-01")
+    assert inputs(decided)["lis_application_date"] == "2026-09-10"
+    assert decided["outcome"] == "pending_verification"
+    said = body(extra_help_filed_on="2026-09-10", objected_to_msp_application=True)
+    [decided] = decide(api, worker, file(api, worker, said)["application_id"], month="2026-10-01")
+    assert "lis_application_date" not in inputs(decided)
+
+
+def test_weekly_pay_and_business_expenses_are_kept_as_said(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    said = body(
+        income=[
+            {
+                "person": "ann",
+                "type": "wages",
+                "amount": "15.50",
+                "frequency": "hourly",
+                "hours_per_week": "10",
+            },
+            {
+                "person": "ann",
+                "type": "self_employment",
+                "amount": "800.00",
+                "frequency": "monthly",
+                "business_expenses": "300.00",
+            },
+        ],
+    )
+    [decided] = decide(api, worker, file(api, worker, said)["application_id"], month="2026-12-01")
+    used = inputs(decided)
+    assert sorted([used["income_1_monthly"], used["income_2_monthly"]]) == ["500.00", "620.00"]
+
+
+@pytest.mark.parametrize(
+    ("change", "where", "code"),
+    [
+        ({"applicant": "zed"}, ["applicant"], "unknown_ref"),
+        ({"people": [_person("ann", 0, applying=False)]}, ["applicant"], "not_applying"),
+        ({"people": [_person("ann", 0), _person("bo", 1)]}, ["people"], "not_the_spouse"),
+        ({"spouse": "ann"}, ["spouse"], "unknown_ref"),
+        (
+            {"people": [_person("ann", 0), _person("ann", 1)], "spouse": "ann"},
+            ["people", 1, "ref"],
+            "duplicate_ref",
+        ),
+        ({"application_date": "2099-01-01"}, ["application_date"], "date_in_future"),
+        (
+            {"application_date": "1950-01-01"},
+            ["people", 0, "birth_date"],
+            "birth_after_application",
+        ),
+        (
+            {
+                "application_date": "1951-06-14",
+                "people": [_person("ann", 0) | {"birth_date": "1800-01-01"}],
+            },
+            ["people", 0, "birth_date"],
+            "birth_too_early",
+        ),
+        (
+            {"people": [_person("ann", 0, part_b=False, part_b_immunosuppressive_only=True)]},
+            ["people", 0, "medicare", "part_b_immunosuppressive_only"],
+            "answers_conflict",
+        ),
+        (
+            {"people": [_person("ann", 0, may_buy_part_a_after_work=True)]},
+            ["people", 0, "medicare", "may_buy_part_a_after_work"],
+            "answers_conflict",
+        ),
+        (
+            {"income": [{"person": "zed", "type": "wages", "amount": "1", "frequency": "monthly"}]},
+            ["income", 0, "person"],
+            "unknown_ref",
+        ),
+        (
+            {
+                "income": [
+                    {"person": "ann", "type": "rental", "amount": "1", "frequency": "monthly"}
+                ]
+            },
+            ["income", 0, "type"],
+            "not_taken_yet",
+        ),
+        (
+            {"income": [{"person": "ann", "type": "wages", "amount": "1", "frequency": "daily"}]},
+            ["income", 0, "frequency"],
+            "not_taken_yet",
+        ),
+        (
+            {"income": [{"person": "ann", "type": "wages", "amount": "1", "frequency": "hourly"}]},
+            ["income", 0, "hours_per_week"],
+            "hours_per_week",
+        ),
+        (
+            {
+                "income": [
+                    {
+                        "person": "ann",
+                        "type": "wages",
+                        "amount": "1",
+                        "frequency": "monthly",
+                        "business_expenses": "1",
+                    }
+                ]
+            },
+            ["income", 0, "business_expenses"],
+            "answers_conflict",
+        ),
+        (
+            {"resources": [{"owners": ["ann", "ann"], "type": "savings", "value": "1"}]},
+            ["resources", 0, "owners"],
+            "same_person",
+        ),
+        (
+            {"resources": [{"owners": ["zed"], "type": "savings", "value": "1"}]},
+            ["resources", 0, "owners", 0],
+            "unknown_ref",
+        ),
+        ({"extra_help_filed_on": "2026-12-01"}, ["extra_help_filed_on"], "date_after_application"),
+        (
+            {"objected_to_msp_application": True},
+            ["objected_to_msp_application"],
+            "answers_conflict",
+        ),
+    ],
+)
+def test_what_could_not_be_recorded_or_decided_is_refused(
+    api: TestClient,
+    worker: dict[str, str],
+    registered: None,
+    db_session: Session,
+    change: Body,
+    where: list[Any],
+    code: str,
+) -> None:
+    response = api.post(URL, json=body(**change), headers=worker)
+    assert response.status_code == 422
+    problems = response.json()["detail"]
+    assert any(p["type"] == code and p["loc"][-len(where) :] == where for p in problems), problems
+    assert "input" not in json.dumps(problems)
+    assert db_session.scalar(select(Application).where(Application.program == Program.MSP)) is None
+
+
+def test_a_retry_returns_what_was_recorded(
+    api: TestClient, worker: dict[str, str], registered: None
+) -> None:
+    said = body(submission_key=str(uuid.uuid4()))
+    first = file(api, worker, said)
+    again = api.post(URL, json=said, headers=worker)
+    assert again.status_code == 200
+    assert again.json() == first
+    changed = api.post(URL, json=said | {"resources": []}, headers=worker)
+    assert changed.status_code == 409
+    assert changed.json()["detail"][0]["type"] == "submission_changed"
+
+
+def _refused(api: TestClient, worker: dict[str, str], application: str, code: str) -> None:
+    response = api.post(f"{URL}/{application}/determine", headers=worker)
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"][0]["type"] == code
+
+
+def test_nothing_is_decided_with_figures_nobody_reviewed(
+    api: TestClient, worker: dict[str, str], registered: None, owner_session: Session
+) -> None:
+    load_parameters(owner_session, draft_figures())
+    owner_session.commit()
+    _refused(api, worker, file(api, worker, body())["application_id"], "parameters_not_reviewed")
+
+
+def test_nothing_is_decided_before_the_rules_are_in_force(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    created = file(api, worker, body(application_date="2026-05-04"))
+    _refused(api, worker, created["application_id"], "rules_not_in_force")
+
+
+def test_nothing_is_decided_once_a_person_was_merged(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    first = file(api, worker, body())
+    second = file(api, worker, body())
+    people = PersonService(db_session)
+    people.merge(
+        uuid.UUID(first["people"][0]["person_id"]),
+        uuid.UUID(second["people"][0]["person_id"]),
+        "the same person",
+    )
+    db_session.commit()
+    _refused(api, worker, first["application_id"], "person_merged")
+
+
+def test_only_an_msp_application_and_a_first_day_of_a_month(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    missing = api.post(f"{URL}/{uuid.uuid4()}/determine", headers=worker)
+    assert missing.status_code == 404
+    created = file(api, worker, body())
+    late = api.post(
+        f"{URL}/{created['application_id']}/determine", json={"month": "2026-12-02"}, headers=worker
+    )
+    assert late.status_code == 422
+
+
+def test_an_auditor_can_neither_file_nor_decide(
+    api: TestClient, mint: Mint, worker: dict[str, str], reviewed: None
+) -> None:
+    auditor = bearer(mint(sub="auditor-0001", roles=("auditor",)))
+    assert api.post(URL, json=body(), headers=auditor).status_code == 403
+    created = file(api, worker, body())
+    refused = api.post(f"{URL}/{created['application_id']}/determine", headers=auditor)
+    assert refused.status_code == 403
+
+
+def test_logs_name_nobody(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+    created = file(api, worker, couple(spouse_applying=False))
+    decide(api, worker, created["application_id"], month="2026-12-01")
+    written = caplog.text
+    for p in _couple()[:2]:
+        assert p["given_name"] not in written
+        assert p["family_name"] not in written
+        assert p["date_of_birth"] not in written
+    assert "1380" not in written and "social_security" not in written
+
+
+def test_a_spouse_who_moved_out_is_neither_deemed_nor_counted(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    created = file(api, worker, couple(spouse_applying=False))
+    ids = {p["ref"]: uuid.UUID(p["person_id"]) for p in created["people"]}
+    graph = HouseholdGraph(db_session)
+    [moved] = graph.living_members.as_of(FILED, person_id=ids["bo"])
+    assert isinstance(moved, LivingGroupMember)
+    said = Provenance(EvidenceSource.SELF_ATTESTED, reported_on=FILED)
+    graph.leave_group(moved, date(2026, 11, 20), said)
+    db_session.commit()
+    [decided] = decide(api, worker, created["application_id"], month="2026-12-01")
+    used = inputs(decided)
+    assert used["spouse_not_applying_at_home"] is False
+    assert "income_2_social_security" not in used
+    assert used["resources[0]"]["owners"] == [str(ids["ann"])]
+
+
+def test_a_disability_is_recorded_and_read(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    ann = _person("ann", 0) | {"disabled": True}
+    [decided] = decide(
+        api, worker, file(api, worker, body(people=[ann]))["application_id"], month="2026-12-01"
+    )
+    assert inputs(decided)["person_facts[0]"]["disabled"] is True
+
+
+def test_two_attempts_at_once_cannot_both_be_recorded(
+    api: TestClient,
+    worker: dict[str, str],
+    registered: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    said = body(submission_key=str(uuid.uuid4()))
+    first = file(api, worker, said)
+    real = MspApplicationService._by_key
+    calls = {"n": 0}
+
+    def blind_once(self: MspApplicationService, key: uuid.UUID) -> Any:
+        calls["n"] += 1
+        return None if calls["n"] == 1 else real(self, key)
+
+    monkeypatch.setattr(MspApplicationService, "_by_key", blind_once)
+    again = api.post(URL, json=said, headers=worker)
+    assert again.status_code == 200, again.text
+    assert again.json() == first
+    assert calls["n"] == 2
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"applicant": "bo"}, "the applicant must be applying"),
+        ({"spouse_at_home": "ann"}, "a spouse whose income is deemed isn't applying"),
+        ({"people": [{"person": "ann"}, {"person": "cy"}]}, "people are exactly"),
+        (
+            {"income": [{"person": "cy", "type": "wages", "amount": 1, "frequency": "monthly"}]},
+            "income of someone",
+        ),
+        (
+            {"income": [{"person": "ann", "type": "rental", "amount": 1, "frequency": "monthly"}]},
+            "not taken yet",
+        ),
+        (
+            {"income": [{"person": "ann", "type": "wages", "amount": 1, "frequency": "one_time"}]},
+            "by the day or once",
+        ),
+        (
+            {
+                "income": [
+                    {
+                        "person": "ann",
+                        "type": "wages",
+                        "amount": 1,
+                        "frequency": "weekly",
+                        "hours_per_week": 3,
+                    }
+                ]
+            },
+            "hourly pay",
+        ),
+    ],
+)
+def test_the_rule_refuses_what_it_cannot_decide(change: Body, message: str) -> None:
+    facts = {"applicant": "ann", "applying": ["ann"], "people": [{"person": "ann"}]} | change
+    with pytest.raises(ValueError, match=message):
+        MspApplicationFacts.model_validate(facts)
+
+
+def test_a_failed_write_without_a_key_is_not_taken_for_a_retry(
+    api: TestClient, worker: dict[str, str], registered: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_: Any) -> Any:
+        raise IntegrityError("insert", {}, Exception("refused"))
+
+    monkeypatch.setattr(MspApplicationService, "_record", fail)
+    response = api.post(URL, json=body(), headers=worker)
+    assert response.status_code == 500

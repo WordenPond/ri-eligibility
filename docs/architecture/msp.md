@@ -92,5 +92,8 @@ SSA decides Extra Help; the rule screens for it so the State can help someone ap
 that was read, and so does `msp.coverage_group`. `msp.coverage_month` starts on 2026-06-19, so
 every month it can reach back to is covered.
 
+**Applications.** A worker records an MSP application, and each person applying is decided
+from the evidence with `msp.application`: [msp-application.md](msp-application.md) (#231).
+
 **Not yet:** the 2027 poverty guideline, which HHS publishes in January (#216); until then
 2027 months use 2026's.
