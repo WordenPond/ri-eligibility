@@ -127,7 +127,20 @@ The rule establishes each allowance and `patient_share` (never below zero); it d
   the start is unknown too. A month passes when the penalty has ended by its last day
   (`LTSS-IN-PENALTY`, with `LTSS-TRANSFER-PENALTY`). Its values are `countable_income`,
   `penalty_end` and, for an earlier month, `months_before_application`.
-- **Not yet:** the patient share from evidence, and the MAGI adult group.
+- **The patient share** (`ltss.patient_share`, built by `share_facts.py`), for a month that is
+  covered, is shown beside the decision and never changes it. The month decided is its month of
+  service. Medical expenses the income left can't absorb carry forward from the month of
+  application. It is left open:
+  - for an applicant under 65 without Medicare, until the MAGI adult group, which has no share,
+    is decided;
+  - when the application reports dependent family, whom it can't record yet;
+  - in an institution, without the day of admission.
+
+  Income is the month's gross income by the SSI method. The exclusions of 50-00-8 §8.5(B)(5),
+  (8), (9) (a veteran's reduced pension, SSI kept for a short stay, a State supplement) need
+  facts an application doesn't hold, so none is taken. A month of admission after its first day
+  is prorated from the day of admission; the months of a stay count from the month of admission.
+- **Not yet:** the MAGI adult group.
 
 ## Judgement calls (#222)
 

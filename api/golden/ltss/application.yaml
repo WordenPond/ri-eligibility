@@ -138,3 +138,137 @@ cases:
     expect: {outcome: unknown}
     source: {kind: regulation, reference: "Social Security Act 1917(c)(1)(D)(ii); 210-RICR-50-00-1 section 1.9(A)(2)(c)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
     provenance: llm-draft
+
+  # The patient share, shown beside the decision (210-RICR-50-00-8). Dates name the month of
+  # service, the same month.
+  - name: The share in a nursing facility keeps $75 and the health insurance costs
+    dates: &dec_share {benefit_month: 2026-12-01, service_month: 2026-12-01, application_date: 2026-12-03}
+    input: &share_ann
+      <<: *ann
+      income: [{person: ann, type: pension, amount: 2000, frequency: monthly, verification: verified}]
+      share: {ssi_1619b: false, dependent_family: false, health_coverage_costs: 200, admitted_on: 2026-11-01}
+    expect: {outcome: pass, values: {patient_share: 1725}}
+    source: {kind: worked_example, reference: "2,000 - 75 - 200 = 1,725; 210-RICR-50-00-8 sections 8.6(A)(1), 8.7(A)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: Admitted after the first of the month, the share is prorated by the days of care
+    dates: *dec_share
+    input: {<<: *share_ann, share: {ssi_1619b: false, dependent_family: false, health_coverage_costs: 200, admitted_on: 2026-12-10}}
+    expect: {outcome: pass, values: {patient_share: 1224.19}}
+    source: {kind: worked_example, reference: "1,725 x 22 / 31 = 1,224.19, rounded down (210-RICR-50-00-8 section 8.9(A)(1); #222)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: Keeping up a single person's home for a return
+    dates: *dec_share
+    input:
+      <<: *share_ann
+      share:
+        ssi_1619b: false
+        dependent_family: false
+        admitted_on: 2026-11-01
+        home: {monthly_costs: 800, return_certified: true, someone_at_home: false}
+    expect: {outcome: pass, values: {patient_share: 1125}}
+    source: {kind: worked_example, reference: "2,000 - 75 - 800 (within 15,960 / 12 = 1,330, the second month of the stay) = 1,125; 210-RICR-50-00-8 section 8.8(A)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: A community spouse's allowance
+    dates: *dec_share
+    input:
+      <<: *ann
+      community_spouse: bo
+      income: [{person: ann, type: pension, amount: 5000, frequency: monthly, verification: verified}]
+      spouse_income: [{person: bo, type: pension, amount: 1000, frequency: monthly, verification: verified}]
+      share: {ssi_1619b: false, dependent_family: false, health_coverage_costs: 200, admitted_on: 2026-11-01, spouse_shelter_costs: 1500, spouse_pays_utilities: true}
+    expect: {outcome: pass, values: {patient_share: 1658.50}}
+    source: {kind: worked_example, reference: "Shelter 1,500 + 874 - 811.50 = 1,562.50; 2,705 + 1,562.50, at most 4,066.50; less the spouse's 1,000 = 3,066.50. 5,000 - 75 - 3,066.50 - 200 = 1,658.50 (Social Security Act 1924(d); 210-RICR-50-00-8 section 8.6(C))", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: Working with SSI 1619(b) status, no share
+    dates: *dec_share
+    input: {<<: *share_ann, share: {ssi_1619b: true, dependent_family: false, admitted_on: 2026-11-01}}
+    expect: {outcome: pass, values: {patient_share: 0}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.3(A)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: Medical expenses more than the income left carry forward from the month of application
+    dates: {benefit_month: 2027-01-01, service_month: 2027-01-01, application_date: 2026-12-03}
+    input:
+      <<: *share_ann
+      medical_expenses: 2500
+      share: {ssi_1619b: false, dependent_family: false, admitted_on: 2026-11-01}
+    expect: {outcome: pass, values: {patient_share: 0, medical_expenses_carried_forward: 1150}}
+    source: {kind: worked_example, reference: "December: 2,500 - (2,000 - 75) = 575 forward; January: 2,500 + 575 - 1,925 = 1,150 forward (210-RICR-50-00-8 section 8.7(A)(6))", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: In assisted living, the SSI rate plus $332 is kept
+    dates: {benefit_month: 2027-01-01, service_month: 2027-01-01, application_date: 2026-12-03}
+    input:
+      <<: *share_ann
+      setting: home_and_community
+      share: {ssi_1619b: false, dependent_family: false, hcbs_household: assisted_living, determined_on: 2026-12-03}
+    expect: {outcome: pass, values: {patient_share: 639}}
+    source: {kind: worked_example, reference: "2,000 - (1,029 + 332) = 639; 210-RICR-50-00-8 section 8.6(B)(3)(b)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: At home, nothing is owed until the month after eligibility is determined
+    dates: *dec_share
+    input:
+      <<: *share_ann
+      setting: home_and_community
+      share: {ssi_1619b: false, dependent_family: false, hcbs_household: assisted_living, determined_on: 2026-12-03}
+    expect: {outcome: pass, values: {patient_share: 0}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.9(A)(1)(b)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: With dependent family, whom an application can't record yet, the share stays open
+    dates: *dec_share
+    input: {<<: *share_ann, share: {ssi_1619b: false, dependent_family: true, admitted_on: 2026-11-01}}
+    expect: {outcome: pass, values: {patient_share: null}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.6(D)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: Not admitted yet, the share stays open
+    dates: *dec_share
+    input: {<<: *share_ann, share: {ssi_1619b: false, dependent_family: false}}
+    expect: {outcome: pass, values: {patient_share: null}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.9(A)(1)(c)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: Under 65 without Medicare, the share waits for the MAGI adult group, which has none
+    dates: *dec_share
+    input: {<<: *share_ann, born: 1980-06-01, medicare: false}
+    expect: {outcome: pass, values: {patient_share: null}}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(2)(b)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: No share for a month that isn't covered
+    dates: *dec_share
+    input: {<<: *share_ann, level_of_care: preventive}
+    expect: {outcome: fail, reason_codes: [LTSS-NO-LEVEL-OF-CARE]}
+    source: *ri
+    provenance: llm-draft
+
+  - name: The home allowance ends after six months of the stay
+    dates: *dec_share
+    input:
+      <<: *share_ann
+      share:
+        ssi_1619b: false
+        dependent_family: false
+        admitted_on: 2026-06-01
+        home: {monthly_costs: 800, return_certified: true, someone_at_home: false}
+    expect: {outcome: pass, values: {patient_share: 1925}}
+    source: {kind: worked_example, reference: "December is the seventh month of a stay from June: 2,000 - 75 = 1,925 (210-RICR-50-00-8 section 8.8(A))", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: A spousal allowance ordered above the one worked out
+    dates: *dec_share
+    input:
+      <<: *ann
+      community_spouse: bo
+      income: [{person: ann, type: pension, amount: 5000, frequency: monthly, verification: verified}]
+      spouse_income: [{person: bo, type: pension, amount: 1000, frequency: monthly, verification: verified}]
+      share: {ssi_1619b: false, dependent_family: false, health_coverage_costs: 200, admitted_on: 2026-11-01, spouse_shelter_costs: 1500, spouse_pays_utilities: true, ordered_allowance: 4000}
+    expect: {outcome: pass, values: {patient_share: 725}}
+    source: {kind: worked_example, reference: "4,000 ordered, over the 3,066.50 worked out: 5,000 - 75 - 4,000 - 200 = 725 (Social Security Act 1924(d)(5); 210-RICR-50-00-8 section 8.6(C))", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft

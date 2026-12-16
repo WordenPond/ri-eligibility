@@ -10,10 +10,10 @@ It works as the Medicare Savings Program and EAD applications do
 ([msp-application.md](msp-application.md), [ead-application.md](ead-application.md)) and shares
 their code (`SsiApplicationIn`, `SsiApplicationService`). Only what differs is here.
 
-**A pass is not yet enrollment.** Nobody is made eligible, there is no notice (#44), the patient
-share isn't worked out from the evidence yet, and the MAGI adult group, which a new applicant
-under 65 without Medicare is considered for first, isn't decided yet: for them a failure is
-unknown, never a denial. Citizenship and immigration status are recorded but not tested.
+**A pass is not yet enrollment.** Nobody is made eligible and there is no notice (#44). The MAGI
+adult group, which a new applicant under 65 without Medicare is considered for first, isn't
+decided yet: for them a failure is unknown, never a denial, and the patient share is left open.
+Citizenship and immigration status are recorded but not tested.
 
 ## Endpoints
 
@@ -47,10 +47,28 @@ own applications; another id is `404`.
   registered fact `asset_transfer` of the person who made it, valid from that day.
 - **`retroactive_from`:** the first day of the first month before the month of application to
   cover, if asked.
+- **`share`:** what the patient share needs, or `null`, and then the share is left open:
+  - `ssi_1619b` and `dependent_family` (yes or no). With dependent family the share stays open:
+    an application can't record family members yet.
+  - `living` (`own`, `anothers`, `assisted_living`) and `double_room`, for care at home only.
+  - `facility` (`name`, `admitted_on`), for care in an institution: an `institutional_stay`.
+  - `expenses`: monthly costs of the applicant's or the spouse's home (rent, mortgage, property
+    tax, insurance, condominium fees, utilities), and the applicant's health insurance premiums
+    and co-payments. Each is a monthly `expense` of whoever pays it. The spouse's utilities
+    bring the utility standard.
+  - `spousal_allowance_ordered`, with a spouse; `special` (guardianship, legal fees, therapeutic
+    employment, ordered payments); `home` (`return_certified`, `someone_at_home`), for a single
+    person in an institution, whose home costs are their own home expenses.
+
+  The answers go in `ltss_answers` version 2.
 
 ## What is read
 
 As for MSP, with: the applicant's age on the last day of each month, from the birth date; the
 latest `level_of_care`; Medicare; the applicant's monthly medical expenses; the transfers of both
-spouses; and the setting and `retroactive_from` from `ltss_answers`. The values shown are
-`countable_income`, `penalty_end` and, for an earlier month, `months_before_application`.
+spouses; and the setting and `retroactive_from` from `ltss_answers`. For the share: the answers,
+the monthly costs, the stay and, for care at home, the day of the decision as the day eligibility
+is determined. A cost on record that isn't monthly is refused with `409 expense_not_monthly`,
+never turned into a month by a guess. The values shown are `countable_income`, `penalty_end`,
+`patient_share`, `medical_expenses_carried_forward` and, for an earlier month,
+`months_before_application`.

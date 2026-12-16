@@ -651,11 +651,14 @@ class RuleContext:
     def apply_in_month[**Q](
         self, month: Day, rule_def: RuleDef[Q], *args: Q.args, **kwargs: Q.kwargs
     ) -> Criterion:
-        """Evaluate another rule as a child for another benefit month, the other dates kept: a
-        rule that looks back at earlier months, such as when a penalty starts. The figures come
-        from the same parameters, so a determination still reproduces."""
+        """Evaluate another rule as a child for another month: the benefit month, and the month of
+        service if there is one, move to ``month``; the other dates are kept. For a rule that
+        looks back at earlier months, such as when a penalty starts or what a patient share
+        carries forward. The figures come from the same parameters, so a determination still
+        reproduces."""
         evaluator = self._evaluator
-        dates = replace(evaluator.dates, benefit_month=month)
+        served = month if evaluator.dates.service_month is not None else None
+        dates = replace(evaluator.dates, benefit_month=month, service_month=served)
         other = Evaluator(
             evaluator.params,
             dates,

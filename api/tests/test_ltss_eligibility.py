@@ -13,13 +13,19 @@ from app.rules import (
     Criterion,
     EvaluationDates,
     Evaluator,
+    Outcome,
     Program,
     RelevantDate,
     RuleContext,
     RuleRegistry,
     rule,
 )
-from app.rules.programs.ltss.eligibility import LtssApplicationFacts, LtssFacts, age_at_end
+from app.rules.programs.ltss.eligibility import (
+    LtssApplicationFacts,
+    LtssFacts,
+    age_at_end,
+    ltss_application,
+)
 
 ANN: dict[str, Any] = {
     "applicant": "ann",
@@ -50,6 +56,15 @@ def test_what_the_month_rule_refuses(change: dict[str, Any], message: str) -> No
             "neither applying",
         ),
         ({"retroactive_from": "2026-09-02"}, "first day of a month"),
+        (
+            {
+                "community_spouse": "bo",
+                "spouse_income": [
+                    {"person": "cy", "type": "wages", "amount": 1, "frequency": "monthly"}
+                ],
+            },
+            "the community spouse's income",
+        ),
     ],
 )
 def test_what_the_application_rule_refuses(change: dict[str, Any], message: str) -> None:
@@ -98,3 +113,75 @@ def test_a_rule_can_look_at_another_month() -> None:
     decided = Evaluator(repository_parameters(), dates, registry).evaluate(earlier, None)
     found = decided.find("month")
     assert found is not None and found.value == date(2026, 9, 1)
+
+
+def test_another_month_moves_the_month_of_service_too() -> None:
+    registry = RuleRegistry()
+    cite = Citation(source="test", url="https://example.org")
+
+    @rule(
+        id="test.served",
+        version=1,
+        program=Program.COMMON,
+        citation=cite,
+        effective=date(2020, 1, 1),
+        relevant_date=RelevantDate.SERVICE_MONTH,
+        registry=registry,
+    )
+    def served(ctx: RuleContext, _: None) -> Criterion:
+        """The month of service"""
+        return ctx.establish("The month", ctx.input("served", ctx.on, "derived"))
+
+    @rule(
+        id="test.earlier_service",
+        version=1,
+        program=Program.COMMON,
+        citation=cite,
+        effective=date(2020, 1, 1),
+        relevant_date=RelevantDate.APPLICATION_DATE,
+        registry=registry,
+    )
+    def earlier(ctx: RuleContext, _: None) -> Criterion:
+        """Earlier"""
+        return ctx.apply_in_month(date(2026, 9, 1), served, None)
+
+    dates = EvaluationDates(
+        benefit_month=date(2026, 12, 1),
+        service_month=date(2026, 12, 1),
+        application_date=date(2026, 12, 3),
+    )
+    decided = Evaluator(repository_parameters(), dates, registry).evaluate(earlier, None)
+    found = decided.find("served")
+    assert found is not None and found.value == date(2026, 9, 1)
+
+
+def test_a_month_not_covered_has_no_share() -> None:
+    """The share is worked out only for a month that is covered, or may be once proved."""
+    facts = LtssApplicationFacts.model_validate(
+        {
+            "applicant": "ann",
+            "setting": "nursing_facility",
+            "level_of_care": "preventive",
+            "level_verification": "verified",
+            "born": "1950-03-01",
+            "medicare": True,
+            "income": [
+                {
+                    "person": "ann",
+                    "type": "pension",
+                    "amount": 2000,
+                    "frequency": "monthly",
+                    "verification": "verified",
+                }
+            ],
+            "share": {"ssi_1619b": False, "dependent_family": False, "admitted_on": "2026-11-01"},
+        }
+    )
+    dates = EvaluationDates(
+        benefit_month=date(2026, 12, 1),
+        service_month=date(2026, 12, 1),
+        application_date=date(2026, 12, 3),
+    )
+    decided = Evaluator(repository_parameters(), dates).evaluate(ltss_application, facts)
+    assert decided.outcome is Outcome.FAIL
+    assert decided.find("patient_share") is None
