@@ -199,3 +199,46 @@ cases:
     expect: {outcome: fail, reason_codes: [LTSS-TRANSFER-PENALTY], values: {penalty_months: 1, penalty_days: 10, penalty_end: 2026-06-11}}
     source: {kind: regulation, reference: "210-RICR-50-00-6 section 6.6.1(B)(2)(c), (D)(2) (2022 version); 210-RICR-50-00-2 section 2.7(A): 30,000 / 22,350 = 1 month, 7,650 / 735 = 10.4 days", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-2"}
     provenance: llm-draft
+
+  - name: Several transfers start the penalty from the month of the first
+    dates: *dates
+    input:
+      setting: nursing_facility
+      otherwise_eligible_from: 2026-09-01
+      transfers: [{transferred_on: 2026-11-10, equity_value: 5000}, {transferred_on: 2026-10-05, equity_value: 5000}]
+    expect: {outcome: fail, reason_codes: [LTSS-TRANSFER-PENALTY], values: {penalty_start: 2026-10-01, penalty_days: 25, penalty_end: 2026-10-26}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 section 6.6.1(E)(3)(b): 10,000 / 398 = 25.1 days", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: A penalty still running comes first
+    dates: *dates
+    input:
+      setting: nursing_facility
+      otherwise_eligible_from: 2026-09-01
+      earlier_penalty_end: 2026-10-01
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000}]
+    expect: {outcome: fail, reason_codes: [LTSS-TRANSFER-PENALTY], values: {penalty_start: 2026-10-01, penalty_end: 2026-12-15}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 section 6.6.1(E)(4) (extended by the appropriate number of days)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: Shared with a spouse who becomes eligible, half the penalty
+    dates: *dates
+    input:
+      setting: nursing_facility
+      otherwise_eligible_from: 2026-09-01
+      spouse_eligible_from: 2026-09-20
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000}]
+    expect: {outcome: fail, reason_codes: [LTSS-TRANSFER-PENALTY], values: {full_penalty_end: 2026-11-15, penalty_end: 2026-10-08}}
+    source: {kind: worked_example, reference: "210-RICR-50-00-6 section 6.6.1(E)(2): 75 days from 1 September, half is 37 (#222: half of the whole period)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: Halving never ends the penalty before the spouse became eligible
+    dates: *dates
+    input:
+      setting: nursing_facility
+      otherwise_eligible_from: 2026-09-01
+      spouse_eligible_from: 2026-10-30
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000}]
+    expect: {outcome: fail, reason_codes: [LTSS-TRANSFER-PENALTY], values: {penalty_end: 2026-10-30}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 section 6.6.1(E)(2)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft

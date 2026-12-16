@@ -9,17 +9,23 @@ transfers are added together (6.6.1(E)(3)(b)) and a fraction of a month is not d
 (6.6.1(E)(4)): what is left after whole months is divided by the daily cost.
 
 The penalty starts on the later of the day the person is otherwise eligible and receiving an
-institutional level of care, and the first day of the month of the last transfer (1917(c)(1)(D)
-(ii); 6.6.1(B)(2)). What is left over, less than the daily cost, is not counted as a day: the
-regulation doesn't say how to treat it (#222), and dropping it favors the person. So a value less
-than a day's cost causes no penalty.
+institutional level of care, and the first day of the month of the first transfer (6.6.1(B)(2),
+(E)(3)(b); 1917(c)(1)(D)(ii)). A penalty still running from an earlier transfer that day comes
+first; this one follows it (6.6.1(E)(4)). What is left over, less than the daily cost, is not
+counted as a day: the regulation doesn't say how to treat it (#222), and dropping it favors the
+person. So a value less than a day's cost causes no penalty.
 
 The look-back runs from the application date (6.5(B)); 6.6(B) counts it from the first day of
 the month of application, which reaches further back, so 6.5(B)'s is used (#222).
 
-Not yet (#223): splitting a penalty between spouses who both come to need care (6.6.1(E)(2)) and
-penalties from earlier applications. A penalty is waived for undue hardship as the State decides
-it under 6.12(B)(3), which is recorded here as a fact.
+When the spouse comes to need care too and becomes eligible after the penalty was set, the
+period is divided in half between them (6.6.1(E)(2)). The regulation doesn't say whether the
+whole period or what is left of it is halved (#222): half of the whole, from the start, is used
+because it ends sooner, but never before the day the spouse became eligible. What happens to a
+spouse's half when they die (the remainder goes to the survivor) is left to the worker.
+
+A penalty is waived for undue hardship as the State decides it under 6.12(B)(3), which is
+recorded here as a fact.
 """
 
 import calendar
@@ -93,13 +99,17 @@ class TransferFacts(BaseModel):
 
     ``otherwise_eligible_from`` is the day they are eligible but for the penalty and receiving
     an institutional level of care (at home too); needed only when there is a penalty.
-    ``undue_hardship`` is the State's finding under 6.12(B)(3)."""
+    ``earlier_penalty_end`` is the first day after a penalty already set from earlier transfers;
+    ``spouse_eligible_from`` the day the spouse, also penalized, became eligible for long-term
+    services and supports. ``undue_hardship`` is the State's finding under 6.12(B)(3)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     setting: CareSetting
     transfers: list[Transfer] = Field(default_factory=list)
     otherwise_eligible_from: date | None = None
+    earlier_penalty_end: date | None = None
+    spouse_eligible_from: date | None = None
     undue_hardship: bool = False
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
@@ -178,12 +188,30 @@ def transfer_penalty(ctx: RuleContext, facts: TransferFacts) -> Criterion:
         penalty_value,
         whole,
     )
-    last_month = max(t.transferred_on for t in counted).replace(day=1)
+    first_month = min(t.transferred_on for t in counted).replace(day=1)
     eligible = ctx.input("otherwise_eligible_from", facts.otherwise_eligible_from, facts.source)
-    start = ctx.derive("penalty_start", lambda d: max(d, last_month), eligible)
-    end = ctx.derive(
-        "penalty_end", lambda s, m, d: plus_months(s, m) + timedelta(days=d), start, whole, days
+    earlier = facts.earlier_penalty_end
+    start = ctx.derive(
+        "penalty_start", lambda d: max(d, first_month, earlier or first_month), eligible
     )
-    return ctx.all_of(
-        "Transfers of assets", none, ctx.establish("Penalty period", whole, days, start, end)
+    full_end = ctx.derive(
+        "full_penalty_end",
+        lambda s, m, d: plus_months(s, m) + timedelta(days=d),
+        start,
+        whole,
+        days,
     )
+    period = [whole, days, start]
+    if facts.spouse_eligible_from is None:
+        end = ctx.derive("penalty_end", lambda e: e, full_end)
+    else:
+        spouse = ctx.input("spouse_eligible_from", facts.spouse_eligible_from, facts.source)
+        end = ctx.derive(
+            "penalty_end",
+            lambda s, e, shared: min(e, max(s + timedelta(days=(e - s).days // 2), shared)),
+            start,
+            full_end,
+            spouse,
+        )
+        period.append(full_end)
+    return ctx.all_of("Transfers of assets", none, ctx.establish("Penalty period", *period, end))
