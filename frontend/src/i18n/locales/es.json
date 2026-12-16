@@ -1346,7 +1346,9 @@
       "as_reported": "Lo que informó el hogar",
       "applied_after_the_certification_period_ended": "Presentó la solicitud después de que terminó el período de certificación",
       "in_elementary_or_high_school_or_ged_classes": "Cursa la escuela primaria o secundaria, o clases para el GED",
-      "a_foster_care_or_guardianship_payment_for_someone_outside_the_household": "Un pago por cuidado de crianza o tutela para alguien fuera del hogar"
+      "a_foster_care_or_guardianship_payment_for_someone_outside_the_household": "Un pago por cuidado de crianza o tutela para alguien fuera del hogar",
+      "snap_eligibility_and_what_the_household_did_not_give": "Elegibilidad para SNAP, y lo que el hogar no entregó",
+      "what_the_household_was_asked_for_in_writing_was_given_in_time": "Lo que se le pidió al hogar por escrito se entregó a tiempo"
     },
     "names": {
       "answer": "Respuesta",
@@ -1473,7 +1475,8 @@
       "owes_postponed_proof": "Todavía debe comprobantes de una solicitud anterior",
       "homeless_shelter_deduction": "Deducción para un hogar sin vivienda que paga por un lugar donde quedarse",
       "for_person": "Para quién es el pago",
-      "for_member": "Esa persona forma parte del hogar"
+      "for_member": "Esa persona forma parte del hogar",
+      "asked_for_was_given": "Entregado a tiempo"
     },
     "choices": {
       "none": "No",
@@ -1696,7 +1699,8 @@
       "SNAP-LPR-NO-CONDITION": "Tiene residencia permanente, pero no cumple ninguna de las condiciones para SNAP",
       "SNAP-ABAWD-TIME-LIMIT": "Usó los meses que permite el límite de tiempo sin trabajar lo suficiente",
       "SNAP-STUDENT-INELIGIBLE": "Cursa estudios superiores y no cumple ninguna de las exenciones",
-      "SNAP-NOT-VERIFIED": "Primero hay que verificar algo que informó"
+      "SNAP-NOT-VERIFIED": "Primero hay que verificar algo que informó",
+      "SNAP-PROOF-NOT-GIVEN": "Lo que se le pidió al hogar por escrito no se entregó a tiempo"
     }
   }
 }

@@ -352,6 +352,28 @@ def _pending_on_us() -> Determination:
     return decided(facts, APPLIED, datetime(2026, 12, 1, 15, tzinfo=UTC))
 
 
+def _denied_proof_not_given() -> Determination:
+    """Asked on December 1 to prove her wages by December 16, Ana did not, and day 60 has passed.
+    A worker confirmed that, and the application is denied for it (#159)."""
+    wages = str(uuid.UUID(int=159))
+    facts = _case(
+        _person("ana"),
+        income=[_income("ana", "wages", 900) | {"verification": "unverified", "fact_id": wages}],
+        energy_assistance={"received": False} | VERIFIED,
+        leave_out_unverified=True,
+        not_given=[
+            {
+                "fact": "income",
+                "person": "ana",
+                "fact_id": wages,
+                "asked_on": "2026-12-01",
+                "due_on": "2026-12-16",
+            }
+        ],
+    )
+    return decided(facts, APPLIED, datetime(2027, 1, 5, 15, tzinfo=UTC))
+
+
 CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "change-more": _raised,
     "reduction-family": _reduced,
@@ -371,6 +393,7 @@ SAMPLES = {
     "denial-family": _family_denied,
     "denial-bill-not-counted": _denied_whatever_is_proved,
     "denial-nobody-eligible": _nobody_can_take_part,
+    "denial-proof-not-given": _denied_proof_not_given,
     "pending-answers-and-proof": _pending_answers_and_proof,
     "pending-on-us": _pending_on_us,
 }

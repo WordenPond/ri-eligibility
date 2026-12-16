@@ -12,7 +12,7 @@ approves it.
 | The 36 values and 92 cases there were at #117 | December 12, 2026 |
 | The 15 values added since (#113, #114) | December 13, 2026 |
 | The 118 cases added since (#113) | December 13, 2026 (#141) |
-| The 7 cases added with corrections D5 to D8 (#141), the 15 with D9 (#142), the 23 with D10 and the 3 with D11 (#145), the 10 with D12 (#160), the 5 for a status the household chose not to give (#126), the 1 with #192, the 2 with #186, the 5 for foster care and guardianship payments (#164), the 5 for readings that bring the household more (#152), the 2 for different information that makes no difference (#153), the 2 more with #204 and the 2 for proof of each answer (#155) | Only when they were written |
+| The 7 cases added with corrections D5 to D8 (#141), the 15 with D9 (#142), the 23 with D10 and the 3 with D11 (#145), the 10 with D12 (#160), the 5 for a status the household chose not to give (#126), the 1 with #192, the 2 with #186, the 5 for foster care and guardianship payments (#164), the 5 for readings that bring the household more (#152), the 2 for different information that makes no difference (#153), the 2 more with #204, the 2 for proof of each answer (#155) and the 4 for a denial for what was not given (#159) | Only when they were written |
 
 **Results**
 - **matches:** the figure, date and expectation were seen in the source.
@@ -550,5 +550,9 @@ all the other batches, so do this one last.
 | But a status that decides how many take part is settled first | new | [7 CFR 273.2(f)(4)(iv)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | No income: the most for two, or for one if Ben can't take part (#204) | [ ] |
 | When her status is proved and only her 44 quarters of work are not, only the quarters wait | new | [7 CFR 273.2(f)(1), (2), (3)(ii)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | Proof is read for each answer on a record, not for the record as a whole (#155) | [ ] |
 | Told so, it is the quarters that are left out, not her status | new | [7 CFR 273.2(f)(1), (2), (3)(ii)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | The same figures as for an unverified status; the decision names the quarters (#155) | [ ] |
+| Wages she was asked in writing to prove, and did not, are why her application is denied | new | [218-RICR-20-00-1 section 1.3.8(A)(1)(b), (B)(1)(c); 7 CFR 273.2(h)(2)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Income is never left out, so it still waits, and the worker confirmed the delay is hers (#159) | [ ] |
+| Once the wages are proved after all, she is decided on them, not denied | new | [218-RICR-20-00-1 section 1.3.8(A)(1)(b), (B)(1)(c); 7 CFR 273.2(h)(2)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | What is no longer missing can't be a reason (#159) | [ ] |
+| Proved wages leave her waiting for a number nobody asked her for, not denied | new | [218-RICR-20-00-1 section 1.3.8(A)(1)(b), (B)(1)(c); 7 CFR 273.2(h)(2)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Only what was asked for in writing can be a reason (#159) | [ ] |
+| A bill she was asked to prove and did not is left out, and she is approved without it | new | [218-RICR-20-00-1 section 1.3.8(A)(1)(b), (B)(1)(c); 7 CFR 273.2(f)(3)(ii)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | A household that gets something without what is missing is approved, not denied (#159) | [ ] |
 
 Reviewed by: ____________  Date: __________

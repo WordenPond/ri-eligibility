@@ -177,6 +177,41 @@ async def determine_application(
     return await run_in_threadpool(run)
 
 
+@router.post("/{application_id}/deny-for-missing-proof", status_code=status.HTTP_201_CREATED)
+async def deny_for_missing_proof(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_CREATE))],
+    session: Annotated[Session, Depends(get_db)],
+) -> DeterminationOut:
+    """A worker confirms that the household caused the delay (#159). The application is decided
+    without what is not verified, and denied if it still waits for what the household was asked
+    for in writing and did not give; approved instead if the household gets something without
+    it. 409 ``already_decided``, ``waits_on_agency`` or ``too_early`` (see the clock), or as for
+    ``determine``; then nothing is recorded."""
+
+    def run() -> DeterminationOut:
+        try:
+            row = SnapDeterminationService(session).deny_for_missing_proof(application_id)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        except CannotDecideError as exc:
+            problem = {"type": exc.code, "loc": ["path", "application_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        except ParameterError as exc:
+            code = (
+                "parameters_not_reviewed"
+                if isinstance(exc, UnreviewedParameterError)
+                else "parameters_missing"
+            )
+            problem = {"type": code, "loc": ["path", "application_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        shown = disclose(session, row)
+        session.commit()
+        return shown
+
+    return await run_in_threadpool(run)
+
+
 @router.get("/{application_id}/determinations")
 async def list_determinations(
     application_id: uuid.UUID,

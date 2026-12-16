@@ -51,6 +51,7 @@ const HIDDEN = [
   'facts_needed',
   'facts_to_verify',
   'facts_without_effect',
+  'not_given', // what was asked for and not given (#159): the notice lists it
 ];
 
 export function parseName(text: string): Named {

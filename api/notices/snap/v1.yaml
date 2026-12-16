@@ -700,6 +700,16 @@ texts:
     es: Ayuda legal gratuita
 
 # One for every reason code the SNAP rules can give. Those about a person name them.
+  next.bring_it:
+    en: >-
+      If you apply again, bring what we asked for, or tell us if you need help getting it. Then we
+      can decide sooner.
+    es: >-
+      Si vuelve a presentar una solicitud, traiga lo que le pedimos, o avísenos si necesita ayuda
+      para conseguirlo. Así podremos decidir antes.
+    cite:
+      - "7 CFR 273.2(f)(5)(i)"
+      - "218-RICR-20-00-1 section 1.3.8(C)(1)(c)"
   # -- an application that is not decided yet (#159) ------------------------------------------
   heading.pending:
     en: Your application
@@ -960,6 +970,18 @@ reasons:
       recibir RI Works y cuidar a un menor de {child} años. Avísenos si alguna se le aplica ahora o más
       adelante.
     cite: ["7 CFR 273.1(b)(7)(i), 273.5", "218-RICR-20-00-1 sections 1.2.4(B), 1.4.13"]
+  SNAP-PROOF-NOT-GIVEN:
+    en: >-
+      On {asked} we asked you in writing for the things below, and offered to help you get them. We
+      did not have them by {due}, the day they were due, nor by {deny_on}, the day we said we could
+      deny your application:
+    es: >-
+      El {asked} le pedimos por escrito lo que figura a continuación y le ofrecimos ayuda para
+      conseguirlo. No lo teníamos el {due}, el día en que vencía el plazo, ni el {deny_on}, el día en
+      que le dijimos que podíamos denegar su solicitud:
+    cite:
+      - "7 CFR 273.2(h)(1)(i)(C), (h)(2)(i)(A)"
+      - "218-RICR-20-00-1 section 1.3.8(A)(1)(b), (B)(1)(c)"
   SNAP-NOT-VERIFIED:
     en: >-
       {name} cannot get SNAP until we have proof of something that you told us about them. What we need
