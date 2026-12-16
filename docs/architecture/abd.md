@@ -254,25 +254,32 @@ funds count against `lis.resource_limits`, which includes the burial allowance.
 Social Security Act 1902(a)(10)(C); 42 CFR 435.831; 210-RICR-40-05-2. For an elder or adult with
 a disability whose income is over the Medicaid limit.
 
-- **Budget period:** six months from the first day of the month of application (§2.2(A)(1)).
-  `income` is one month's, the same for all six, or one for each month.
+- **Budget period:** six months from the first day of the month of application (§2.2(A)(1)),
+  or of the month of renewal with `renewal` (§2.4). `income` is one month's, the same for all
+  six, or one for each month. RI's period never includes retroactive months (435.831(a)(2) is an
+  option it doesn't take).
 - **Spend-down:** the six months' countable income (SSI method) less six times the medically
   needy income limit for `family_size` (`abd.income.medically_needy_limit`: $1,200 for one and
   $1,242 for two in 2026). Nothing to spend down when the six months together are at or under,
   even if a month is over (§2.3(A)(2)).
 - **Expenses** (`expenses`): what the person owes or paid after third parties, by the day the
-  liability arose. Counted when incurred in the period, in the three months before (paid or
-  not, 435.831(f)(3)), or earlier and still unpaid (§2.5(A)(2)); less any part used for an
-  earlier spend-down (`used_before`, §2.5(B)).
+  liability arose. Counted when incurred in the period; in the first period, in the three
+  months before, paid or not (435.831(f)(3)); or earlier, if still unpaid or paid during the
+  period (`paid_on`; §2.5(A)(2); 435.831(f)(5), (6)); less any part used for an earlier
+  spend-down (`used_before`, §2.5(B)).
+- **Institutional costs** (other than an acute hospital) may be projected to the end of the
+  period at the Medicaid rate (`projected`; 435.831(g)(1), elected in §2.5(B)(2)(e)). Other
+  predictable expenses (435.831(g)(2)) aren't projected: RI hasn't elected it.
 - **Order** (435.831(h)(1); §2.5(B)(2)): health insurance costs, services the plan doesn't
-  cover, plan services over its limits, plan services; oldest first within each.
+  cover, plan services over its limits, plan services, institutional costs; oldest first
+  within each.
 - **Coverage:** from the day of the expense that meets the spend-down (`covered_from`; the first
   day of the period for an earlier expense) to the end of the period (`covered_through`). What
   the person still owes on that expense is `owed_on_last_expense`; Medicaid pays none of what
   met the spend-down (435.831(i)(5)).
 - **Resources:** as of the first month, `standard: medically_needy` ($4,000 / $6,000).
-- Reason code `MN-SPENDDOWN-NOT-MET`. Not yet: projected expenses, the MAGI groups, retroactive
-  and renewal periods (#226).
+- Reason code `MN-SPENDDOWN-NOT-MET`. Children, pregnant people and parents (§2.1(A)) wait for
+  research on their standard and income method (#227).
 
 ## Still to come
 

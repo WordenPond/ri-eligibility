@@ -87,3 +87,13 @@ def test_refused_inputs() -> None:
                 ],
             }
         )
+    with pytest.raises(ValidationError, match="only institutional"):
+        MedicallyNeedyFacts.model_validate(
+            {
+                "income": [_income(Decimal(1000))],
+                "resources": RESOURCES,
+                "expenses": [
+                    {"incurred_on": "2026-06-02", "kind": "in_plan", "amount": 5, "projected": True}
+                ],
+            }
+        )

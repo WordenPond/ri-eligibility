@@ -67,7 +67,7 @@ cases:
     input:
       income: [*ann]
       resources: *none
-      expenses: [{incurred_on: 2026-03-01, kind: in_plan, amount: 1680, paid: true}]
+      expenses: [{incurred_on: 2026-03-01, kind: in_plan, amount: 1680, paid_on: 2026-03-15}]
     expect: {outcome: pass, values: {covered_from: 2026-06-01}}
     source: {kind: regulation, reference: "42 CFR 435.831(f)(3)", url: "https://www.law.cornell.edu/cfr/text/42/435.831"}
     provenance: llm-draft
@@ -77,7 +77,7 @@ cases:
     input:
       income: [*ann]
       resources: *none
-      expenses: [{incurred_on: 2026-02-28, kind: in_plan, amount: 1680, paid: true}]
+      expenses: [{incurred_on: 2026-02-28, kind: in_plan, amount: 1680, paid_on: 2026-03-15}]
     expect: {outcome: fail, reason_codes: [MN-SPENDDOWN-NOT-MET], values: {expenses_deducted: 0}}
     source: {kind: regulation, reference: "42 CFR 435.831(f)(3), (f)(5)", url: "https://www.law.cornell.edu/cfr/text/42/435.831"}
     provenance: llm-draft
@@ -146,4 +146,59 @@ cases:
       expenses: [{incurred_on: 2026-06-05, kind: in_plan, amount: 1680}]
     expect: {outcome: fail, reason_codes: [ABD-RES-OVER]}
     source: {kind: regulation, reference: "210-RICR-40-00-3 section 3.2.8(A) ($4,000 for one)", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    provenance: llm-draft
+
+  - name: An older bill paid during the period counts
+    dates: *dates
+    input:
+      income: [*ann]
+      resources: *none
+      expenses: [{incurred_on: 2025-12-01, kind: in_plan, amount: 1680, paid_on: 2026-07-20}]
+    expect: {outcome: pass, values: {covered_from: 2026-06-01}}
+    source: {kind: regulation, reference: "42 CFR 435.831(f)(5)", url: "https://www.law.cornell.edu/cfr/text/42/435.831"}
+    provenance: llm-draft
+
+  - name: Institutional costs projected to the end of the period are deducted last
+    dates: *dates
+    input:
+      income: [*ann]
+      resources: *none
+      expenses:
+        - {incurred_on: 2026-07-01, kind: institutional, amount: 5000, projected: true}
+        - {incurred_on: 2026-08-01, kind: in_plan, amount: 1000}
+    expect: {outcome: pass, values: {expenses_deducted: 6000, covered_from: 2026-07-01, owed_on_last_expense: 680}}
+    source: {kind: regulation, reference: "42 CFR 435.831(g)(1), (h)(1); 210-RICR-40-05-2 section 2.5(B)(2)(e)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: A renewal is a new six months from the month of renewal
+    dates: {application_date: 2026-06-10, renewal_date: 2026-12-05, benefit_month: 2026-12-01}
+    input:
+      renewal: true
+      income: [*ann]
+      resources: *none
+      expenses: [{incurred_on: 2027-01-12, kind: in_plan, amount: 1680}]
+    expect: {outcome: pass, values: {covered_from: 2027-01-12, covered_through: 2027-05-31}}
+    source: {kind: regulation, reference: "210-RICR-40-05-2 section 2.4", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: At renewal a bill paid in the months before does not count
+    dates: {application_date: 2026-06-10, renewal_date: 2026-12-05, benefit_month: 2026-12-01}
+    input:
+      renewal: true
+      income: [*ann]
+      resources: *none
+      expenses: [{incurred_on: 2026-10-10, kind: in_plan, amount: 1680, paid_on: 2026-11-01}]
+    expect: {outcome: fail, reason_codes: [MN-SPENDDOWN-NOT-MET]}
+    source: {kind: regulation, reference: "42 CFR 435.831(f)(3) (the first prospective period only), (f)(5)", url: "https://www.law.cornell.edu/cfr/text/42/435.831"}
+    provenance: llm-draft
+
+  - name: At renewal a bill from before still owed counts
+    dates: {application_date: 2026-06-10, renewal_date: 2026-12-05, benefit_month: 2026-12-01}
+    input:
+      renewal: true
+      income: [*ann]
+      resources: *none
+      expenses: [{incurred_on: 2026-10-10, kind: in_plan, amount: 1680}]
+    expect: {outcome: pass, values: {covered_from: 2026-12-01}}
+    source: {kind: regulation, reference: "42 CFR 435.831(f)(6); 210-RICR-40-05-2 section 2.5(A)(2)", url: "https://www.law.cornell.edu/cfr/text/42/435.831"}
     provenance: llm-draft

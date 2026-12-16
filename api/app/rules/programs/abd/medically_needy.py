@@ -10,22 +10,31 @@ Medical expenses the person, or family they're responsible for, has to pay and n
 pays are deducted (435.831(d); 2.5(A)):
 
 - incurred in the budget period, paid or unpaid;
-- incurred in the three months before it, paid or unpaid (435.831(f)(3));
-- incurred earlier and still unpaid (2.5(A)(2); 435.831(f)(5), (g)(3));
+- in the first period, incurred in the three months before it, paid or unpaid (435.831(f)(3));
+- incurred earlier and still unpaid, or paid during the period (2.5(A)(2); 435.831(f)(5),
+  (f)(6), (g)(3));
 - never a part already used for an earlier spend-down, unless that period was denied (2.5(B)).
 
+A renewal starts a new six-month period from the month of renewal (2.4), without the three
+months before it. Costs in a health institution other than an acute hospital may be projected
+to the end of the period at the Medicaid rate (435.831(g)(1), elected in 2.5(B)(2)(e)); they are
+deducted last.
+
 They are deducted by kind (435.831(h)(1); 2.5(B)(2)): health insurance costs, services the
-State recognizes but its plan doesn't cover, plan services over the plan's limits, then plan
-services; within each kind the oldest first. Coverage begins on the day the expense that meets
-the spend-down was incurred, not the billing date (2.2(A)(3); 435.831(i)(3)), or on the first
-day of the period for an expense from before it, and lasts to the end of the period. What was
-used for the spend-down is the person's to pay (435.831(i)(5); 2.6(A)(2)).
+State recognizes but its plan doesn't cover, plan services over the plan's limits, plan
+services, then institutional costs; within each kind the oldest first. Coverage begins on the
+day the expense that meets the spend-down was incurred, not the billing date (2.2(A)(3);
+435.831(i)(3)), or on the first day of the period for an expense from before it, and lasts to
+the end of the period. What was used for the spend-down is the person's to pay (435.831(i)(5);
+2.6(A)(2)).
 
 Resources are tested as of the first month, against the medically needy limit.
 
-Not yet (#226): projecting institutional and predictable expenses (435.831(g)(1), (2); 2.5(B)(2)
-(e)), medically needy coverage for children, pregnant people and parents (2.1(A), counted by
-MAGI), and retroactive budget periods.
+Rhode Island's budget period begins in the month of application (2.2(A)(1)), so it never
+includes retroactive months (435.831(a)(2) is an option it doesn't take); bills from them count
+as above. Not elected, and not modelled: projecting other predictable expenses (435.831(g)(2)).
+Medically needy coverage for children, pregnant people and parents (2.1(A), counted by MAGI)
+needs research first (#227).
 """
 
 import calendar
@@ -59,6 +68,7 @@ class ExpenseKind(StrEnum):
     NOT_IN_PLAN = "not_in_plan"  # recognized by State law, not covered by the plan
     OVER_PLAN_LIMITS = "over_plan_limits"  # plan services beyond amount, duration or scope
     IN_PLAN = "in_plan"  # services the plan covers
+    INSTITUTIONAL = "institutional"  # a health institution other than an acute hospital
 
 
 ORDER = list(ExpenseKind)
@@ -67,15 +77,18 @@ ORDER = list(ExpenseKind)
 class MedicalExpense(BaseModel):
     """A medical expense: ``amount`` is what the person (or family they're responsible for)
     owes or paid, after anything a third party pays; ``incurred_on`` the day the liability
-    arose (the day of service, not the bill); ``paid`` whether it is paid; ``used_before`` the
-    part of it already used for an earlier spend-down whose period was not denied."""
+    arose (the day of service, not the bill); ``paid_on`` the day it was paid, if it is;
+    ``used_before`` the part of it already used for an earlier spend-down whose period was not
+    denied. ``projected``: institutional costs from ``incurred_on`` to the end of the period at
+    the Medicaid rate (435.831(g)(1))."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     incurred_on: date
     kind: ExpenseKind
     amount: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
-    paid: bool = False
+    paid_on: date | None = None
+    projected: bool = False
     used_before: Decimal = Field(default=ZERO, ge=0, max_digits=12, decimal_places=2)
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
@@ -83,11 +96,13 @@ class MedicalExpense(BaseModel):
     def _used_at_most_all(self) -> "MedicalExpense":
         if self.used_before > self.amount:
             raise ValueError("more used before than the expense")
+        if self.projected and self.kind is not ExpenseKind.INSTITUTIONAL:
+            raise ValueError("only institutional costs are projected")
         return self
 
 
 class MedicallyNeedyFacts(BaseModel):
-    """The six-month budget period of an application.
+    """The six-month budget period of an application, or of a renewal (``renewal``).
 
     ``income``: the income of the month, the same anticipated for each of the six months, or
     one entry for each of the six months in order. ``family_size``: the people the limit is
@@ -98,6 +113,7 @@ class MedicallyNeedyFacts(BaseModel):
 
     income: list[SsiIncomeFacts] = Field(min_length=1, max_length=6)
     family_size: int | None = Field(default=None, ge=1)
+    renewal: bool = False
     resources: SsiResourceFacts
     expenses: list[MedicalExpense] = Field(default_factory=list)
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
@@ -139,7 +155,8 @@ def medically_needy(ctx: RuleContext, facts: MedicallyNeedyFacts) -> Criterion:
     first within each kind. Coverage begins on the day of the bill that meets the spend-down
     and lasts to the end of the six months. Resources must be within the medically needy limit.
     """
-    start = ctx.date(RelevantDate.APPLICATION_DATE).replace(day=1)
+    begins = RelevantDate.RENEWAL_DATE if facts.renewal else RelevantDate.APPLICATION_DATE
+    start = ctx.date(begins).replace(day=1)
     end = _last_day(add_months(start, 5))
     months = 6
     monthly = facts.income * months if len(facts.income) == 1 else facts.income
@@ -154,12 +171,14 @@ def medically_needy(ctx: RuleContext, facts: MedicallyNeedyFacts) -> Criterion:
     standard = ctx.derive("period_standard", lambda _: mnil * months, family)
     spend_down = ctx.derive("spend_down", lambda i, s: max(i - s, ZERO), income, standard)
 
-    earliest = add_months(start, -EARLIER_MONTHS)
-    usable = [
-        e
-        for e in facts.expenses
-        if e.incurred_on <= end and (e.incurred_on >= earliest or not e.paid)
-    ]
+    earliest = start if facts.renewal else add_months(start, -EARLIER_MONTHS)
+
+    def counts(e: MedicalExpense) -> bool:
+        if e.incurred_on > end:
+            return False
+        return e.incurred_on >= earliest or e.paid_on is None or e.paid_on >= start
+
+    usable = [e for e in facts.expenses if counts(e)]
     usable.sort(key=lambda e: (ORDER.index(e.kind), e.incurred_on))
     amounts = [
         ctx.input(f"expense_{n}_{e.kind.value}", e.amount - e.used_before, e.source)
