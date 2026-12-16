@@ -1,0 +1,14 @@
+description: >-
+  Assisted living in a Medicaid-certified residence: the room and board allowance of someone with
+  income at or below 300% of the SSI rate is the SSI rate for one plus this addition, less the
+  personal needs allowance, which is kept besides.
+unit: usd_per_month
+values:
+  - effective: 2023-11-22
+    value: {room_and_board_addition: 332, personal_needs: 120}
+    citation:
+      source: >-
+        210-RICR-50-00-8 sections 8.6(B)(2), (B)(3)(a), (b)(1) (amendment effective 2023-11-22)
+      url: https://rules.sos.ri.gov/regulations/part/210-50-00-8
+    provenance: llm-draft
+    change_ref: "#223"
