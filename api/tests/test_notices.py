@@ -19,6 +19,7 @@ from app.models.determinations import Determination
 from app.models.financial import ExpenseType, ResourceType
 from app.notices import Language, Text, Wording, WordingError, in_force, versions
 from app.notices.snap import KINDS, Change, SnapNotice
+from app.notices.snap_restoration import SnapRestorationNotice
 from app.params import Provenance
 from app.rules import REGISTRY, Outcome, Program, load_rules
 from app.rules.programs.snap.eligibility import snap_eligibility
@@ -29,6 +30,8 @@ from tests.notice_samples import (
     CHANGES,
     CONTACTS,
     PARAMS,
+    RESTORATION_CONTACTS,
+    RESTORATIONS,
     SAMPLES,
     WORDING,
     YEAR_END,
@@ -242,7 +245,7 @@ def _as_draft(wording: Wording) -> Wording:
 
 
 @pytest.mark.parametrize("language", Language)
-@pytest.mark.parametrize("sample", [*SAMPLES, *CHANGES])
+@pytest.mark.parametrize("sample", [*SAMPLES, *CHANGES, *RESTORATIONS])
 def test_the_samples_read_exactly_as_reviewed(sample: str, language: Language) -> None:
     """After a change made on purpose: ``python -m tests.notice_samples``."""
     assert written(sample, language) == path(sample, language).read_text()
@@ -267,6 +270,14 @@ def test_every_text_is_used_in_a_sample() -> None:
     for row, change in (*unchanged, *(make() for make in CHANGES.values())):
         names = dict.fromkeys((p["id"] for p in row.input_snapshot["people"]), "A")
         SnapNotice(row, names, PARAMS, recording, EN, change).out(CONTACTS)
+    for make in RESTORATIONS.values():
+        written_restoration = SnapRestorationNotice(
+            make(), recording.month(EN, date(2026, 11, 1)), "A", recording, EN
+        )
+        written_restoration.title()
+        written_restoration.disclaimers()
+        written_restoration.sections()
+        written_restoration.contacts(RESTORATION_CONTACTS)
     late = {"proof.postponed_soon", "apply_again.after_proof_late"}  # tested further down
     assert set(wording.texts) - texts.keys_read == late
     alone = {"SNAP-HH-RESIDENCE", "SNAP-HH-BOARDER", "SNAP-NO-BENEFIT"}  # one reason, no figures
