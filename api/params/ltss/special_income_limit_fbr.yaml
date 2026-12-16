@@ -1,0 +1,16 @@
+description: >-
+  Income limit of the special income group of long-term services and supports (the federal cap),
+  as a multiple of the SSI federal benefit rate for one person. Countable income, by the SSI
+  method, at or below it qualifies.
+unit: ratio
+values:
+  - effective: 2022-12-29
+    value: 3.00
+    citation:
+      source: >-
+        Social Security Act 1902(a)(10)(A)(ii)(V); 42 CFR 435.236; 210-RICR-50-00-1 section
+        1.9(A)(2)(a)(3), (A)(3)(a), (B)(3) (direct final amendment effective 2022-12-29);
+        210-RICR-50-00-2 sections 2.1(A), 2.4.3, 2.5(A)
+      url: https://rules.sos.ri.gov/regulations/part/210-50-00-1
+    provenance: llm-draft
+    change_ref: "#41"

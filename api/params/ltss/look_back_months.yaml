@@ -1,0 +1,17 @@
+description: >-
+  Look-back period for transfers of assets: transfers within this many months before the
+  application date, or after it, are reviewed. 210-RICR-50-00-6 section 6.6(B) counts from the
+  first day of the month of application, section 6.5(B) from the application date; the
+  application date, the shorter look-back, is used because it favors the person (#222).
+unit: months
+values:
+  - effective: 2006-02-08
+    value: 60
+    citation:
+      source: >-
+        Social Security Act 1917(c)(1)(B)(i), as amended by the Deficit Reduction Act of 2005
+        section 6011(a) (transfers on or after 2006-02-08); 210-RICR-50-00-6 sections 6.5(B),
+        6.6(B), 6.6(B)(2)
+      url: https://www.ssa.gov/OP_Home/ssact/title19/1917.htm
+    provenance: llm-draft
+    change_ref: "#41"
