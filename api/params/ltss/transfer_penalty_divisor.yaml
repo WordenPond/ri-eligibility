@@ -1,0 +1,42 @@
+description: >-
+  Divisor of the uncompensated value of assets transferred for less than fair market value: the
+  penalty is that many months (and days) without payment for long-term services and supports
+  (Social Security Act 1917(c)(1)(E)(i)). Until 2026-07-27 Rhode Island divided by the average
+  private-pay rate for the person's type of institutional care, the rates of 210-RICR-50-00-2
+  section 2.7; since then by the average cost of nursing facility care, for every setting.
+unit: usd
+values:
+  - effective: 2023-12-28
+    value:
+      nursing_facility_monthly: 10190
+      nursing_facility_daily: 335
+      icf_idd_monthly: 22350
+      icf_idd_daily: 735
+      long_term_hospital_monthly: 55500
+      long_term_hospital_daily: 1825
+    citation:
+      source: >-
+        210-RICR-50-00-6 section 6.6.1(B)(2)(c), (D)(2) (periodic refile effective 2022-01-04:
+        the divisor "is always the same as the average monthly private pay rate for the type of
+        institutional care"); 210-RICR-50-00-2 section 2.7(A) (monthly and daily rates, updated
+        August 2023, effective 2023-12-28)
+      url: https://rules.sos.ri.gov/regulations/part/210-50-00-2
+    provenance: llm-draft
+    change_ref: "#41"
+  - effective: 2026-07-27
+    value:
+      nursing_facility_monthly: 12106
+      nursing_facility_daily: 398
+      icf_idd_monthly: 12106
+      icf_idd_daily: 398
+      long_term_hospital_monthly: 12106
+      long_term_hospital_daily: 398
+    citation:
+      source: >-
+        210-RICR-50-00-6 section 6.6.1(D)(2) (amendment effective 2026-07-27: "divided by the
+        average daily/monthly cost of nursing facility care in Rhode Island"; "As of April 2026,
+        the average monthly private pay rate is $12,106 and the average daily private pay rate is
+        $398")
+      url: https://rules.sos.ri.gov/regulations/part/210-50-00-6
+    provenance: llm-draft
+    change_ref: "#41"

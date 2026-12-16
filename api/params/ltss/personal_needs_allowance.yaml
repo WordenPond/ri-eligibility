@@ -1,0 +1,23 @@
+description: >-
+  Allowances kept from income before the patient share (post-eligibility treatment of income):
+  the personal needs allowance in a health institution ($30 federal and $45 State), the most of a
+  veteran's improved pension that is excluded and kept in its place, and the State-only personal
+  needs allowances for home and community based services when income is at or below 300% of the
+  SSI rate, in the person's own household or another's. The State raised its share from $20 to
+  $45 from 2023-07-01 (FY2024 budget); the earlier date is used because it favors the person.
+unit: usd_per_month
+values:
+  - effective: 2023-07-01
+    value:
+      institution: 75
+      veteran_pension: 90
+      hcbs_own_household: 39.92
+      hcbs_household_of_another: 51.92
+    citation:
+      source: >-
+        210-RICR-50-00-8 sections 8.5(B)(5), 8.6(A)(1)(a), (b), 8.6(B)(2) (amendment effective
+        2023-11-22; emergency rule from 2023-07-29; purpose statement: FY2024 budget effective
+        7/1/23); Social Security Act 1902(q); 38 USC 5503(d); 42 CFR 435.725(c)(1), 435.726(c)(1)
+      url: https://rules.sos.ri.gov/regulations/part/210-50-00-8
+    provenance: llm-draft
+    change_ref: "#41"

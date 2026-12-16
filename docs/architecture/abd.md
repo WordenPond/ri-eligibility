@@ -240,7 +240,7 @@ be found or refuses, the resource is unavailable.
   ($32,532 to $162,660 in 2026; $33,744 to $168,720 in 2027), or more if a court or hearing
   set it (`csra_ordered`). The rest is the applicant's.
 - benefits paid by a long-term care partnership policy are disregarded after that
-- not covered here: transfer of assets and the income side of spousal impoverishment (#41)
+- income, transfers of assets and the patient share are in [ltss.md](ltss.md)
 
 **Part D Extra Help** (`standard: lis`; 20 CFR 418.3405): liquid resources and real property
 other than the home. Vehicles, life insurance and other personal property don't count; burial
@@ -251,6 +251,6 @@ funds count against `lis.resource_limits`, which includes the burial allowance.
 
 ## Still to come
 
-The coverage groups that use these figures (EAD, medically needy, LTSS; the Medicare Savings
-Programs are in [msp.md](msp.md)), with their income
-limits.
+The coverage groups that use these figures (EAD and community medically needy, #39), with
+their income limits. The Medicare Savings Programs are in [msp.md](msp.md); long-term services
+and supports in [ltss.md](ltss.md).

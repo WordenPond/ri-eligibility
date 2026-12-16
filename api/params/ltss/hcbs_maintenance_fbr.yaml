@@ -1,0 +1,15 @@
+description: >-
+  Maintenance of needs allowance of a person receiving home and community based services, kept
+  from income before the patient share, as a multiple of the SSI federal benefit rate for one
+  person. It takes the place of the home maintenance allowance.
+unit: ratio
+values:
+  - effective: 2023-11-22
+    value: 3.00
+    citation:
+      source: >-
+        210-RICR-50-00-8 section 8.6(B)(1) (amendment effective 2023-11-22); 42 CFR
+        435.726(c)(1)
+      url: https://rules.sos.ri.gov/regulations/part/210-50-00-8
+    provenance: llm-draft
+    change_ref: "#41"
