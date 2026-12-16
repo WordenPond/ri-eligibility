@@ -1,11 +1,14 @@
 /** Everything on record for an application, by person, with what can be done with each record. */
 import { Button } from '../components/Button';
-import type { ProofAction, SnapRecord } from '../lib/snapAnswers';
+import { RECORD_REQUESTS, type ProofAction, type SnapRecord } from '../lib/snapAnswers';
 import { isSettled, stillToAsk } from './draft';
 import { RecordLines } from './RecordLines';
 import { correctionOf } from './records';
 import type { Task } from './task';
 import type { RecordWords } from './useRecordWords';
+
+type ItemRequest = (typeof RECORD_REQUESTS)[number];
+const isItem = (kind: string): kind is ItemRequest => RECORD_REQUESTS.some((r) => r === kind);
 
 export function RecordList({
   records,
@@ -75,6 +78,20 @@ export function RecordList({
                       )
                     );
                   })}
+                  {isItem(record.kind) && record.valid_to === null && (
+                    <Button
+                      id={`end-${record.record_id}`}
+                      onClick={() =>
+                        onOpen(
+                          { end: record.kind as ItemRequest, recordId: record.record_id },
+                          `end-${record.record_id}`,
+                        )
+                      }
+                    >
+                      {t('record.actions.end')}
+                      <span className="sr-only">: {title}</span>
+                    </Button>
+                  )}
                 </div>
               </li>
             );

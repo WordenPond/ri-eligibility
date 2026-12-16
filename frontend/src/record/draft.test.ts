@@ -323,7 +323,12 @@ describe('typed values', () => {
     ['income', 'amount', '$1,250.50', '1250.50'],
     ['income', 'amount', '1250,50', 'amount'],
   ])('%s: %s "%s" is %s', (request, name, typed, expected) => {
-    const made = make(request, { [name]: typed });
+    // An income without a record would be a new one, which needs more (#182).
+    const onRecord =
+      request === 'income'
+        ? record('income', { type: 'wages', amount: '1.00', frequency: 'monthly' })
+        : undefined;
+    const made = make(request, { [name]: typed }, onRecord);
     if ('problems' in made) expect(made.problems).toEqual([{ id: name, code: expected }]);
     else expect(made.body.answers).toEqual({ [name]: expected });
   });
@@ -373,5 +378,41 @@ describe('what may still need proof', () => {
     const now = record('resources', savings, { proved: ['value'] });
     const body = bodyOf(make('resources', { proof: 'yes', source: 'document' }, now));
     expect(body.answers).toEqual(savings);
+  });
+});
+
+describe('a new income, bill or resource (#182)', () => {
+  const adds = (request: RequestName, draft: Draft, person: string | null = LUIS) =>
+    build({
+      request,
+      draft: { reported_on: '2026-11-20', proof: 'no', ...draft },
+      record: undefined,
+      people: [ANA, LUIS],
+      applied: '2026-11-04',
+      person,
+    });
+
+  it('needs what it is, and names whose it is', () => {
+    expect(adds('income', {})).toEqual({ problems: [{ id: null, code: 'nothing' }] });
+    expect(adds('income', { amount: '100' })).toEqual({
+      problems: [
+        { id: 'type', code: 'required' },
+        { id: 'frequency', code: 'required' },
+      ],
+    });
+    const bill = { type: 'rent', amount: '700', frequency: 'monthly' };
+    expect(bodyOf(adds('expenses', bill)).answers).toMatchObject({ ...bill, paid_by: LUIS });
+    const pay = { type: 'wages', amount: '100', frequency: 'monthly' };
+    expect(bodyOf(adds('income', pay)).answers).toMatchObject({ ...pay, person_id: LUIS });
+  });
+
+  it('takes the day it began, which has to be after the application', () => {
+    const pay = { type: 'wages', amount: '100', frequency: 'monthly' };
+    expect(bodyOf(adds('income', { ...pay, changed_on: '2026-12-01' })).changed_on).toBe(
+      '2026-12-01',
+    );
+    expect(adds('income', { ...pay, changed_on: '2026-11-04' })).toEqual({
+      problems: [{ id: 'changed_on', code: 'notAChange' }],
+    });
   });
 });

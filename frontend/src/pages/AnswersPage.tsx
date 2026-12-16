@@ -5,15 +5,18 @@ import { Link, useParams } from 'react-router-dom';
 import { Guard } from '../auth/Guard';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
+import { TextField } from '../components/fields';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
 import { useFocusRequest } from '../components/useFocusRequest';
 import { useWords } from '../determination/useWords';
 import { getDetermination, type Determination } from '../lib/determinations';
-import { getRecords, type SnapRecord } from '../lib/snapAnswers';
+import { getJoined, getRecords, type Joined, type SnapRecord } from '../lib/snapAnswers';
 import { getSnapApplication, type SnapApplication } from '../lib/snapApplications';
 import { AddAnswer } from '../record/AddAnswer';
 import { AnswerForm } from '../record/AnswerForm';
+import { EndForm } from '../record/EndForm';
+import { JoinForm } from '../record/JoinForm';
 import { taskOf } from '../record/items';
 import { OpenList } from '../record/OpenList';
 import { ProofForm } from '../record/ProofForm';
@@ -33,17 +36,32 @@ function Answers({
   application,
   determination,
   records,
+  joined,
+  on,
+  onDay,
   item,
   refresh,
   outdated,
 }: Case & {
   records: SnapRecord[];
+  /** Who joined the household after it applied (#182). */
+  joined: Joined[];
+  /** The day the records are for: the application date, or a later one. */
+  on: string;
+  onDay: (day: string) => void;
   item: string;
   refresh: () => Promise<unknown>;
   /** Whether reading the records again has failed, so that the page shows an earlier state. */
   outdated: boolean;
 }) {
-  const people = application.people.map((p) => ({ ...p, id: p.person_id }));
+  const people = [
+    ...application.people.map((p) => ({ ...p, id: p.person_id })),
+    ...joined.map((j) => ({
+      id: j.person_id,
+      given_name: j.given_name ?? '',
+      family_name: j.family_name ?? '',
+    })),
+  ];
   const ids = people.map((p) => p.id);
   const words = useWords(people);
   const applicant = application.people.find((p) => p.ref === application.applicant)?.person_id;
@@ -68,14 +86,16 @@ function Answers({
     focus(opener);
   }
   function finish(touched: SnapRecord[]) {
+    // A change after the application date waits for a later decision. So does someone who joined.
+    setDone(touched.some((r) => !r.counts) || (task && 'join' in task) ? 'later' : 'saved');
     setTask(null);
-    // A change after the application date waits for a later decision.
-    setDone(touched.some((r) => !r.counts) ? 'later' : 'saved');
     focus(DONE);
     void refresh();
   }
 
   const shared = { records, words: recordWords, refresh, onDone: finish, onCancel: close };
+  const applied = application.application_date;
+  const [day, setDay] = useState(on);
   const decide = (
     <Link to={`/snap/applications/${application.application_id}`} className="underline">
       {t(determination ? 'result.next.again' : 'intake.submitted.decide')}
@@ -106,7 +126,27 @@ function Answers({
           facts={task.facts}
           takeBack={task.takeBack}
           onInstead={(to) => setTask({ to, facts: task.facts })}
+          people={ids}
           {...shared}
+        />
+      )}
+      {task && 'end' in task && (
+        <EndForm
+          applicationId={application.application_id}
+          applied={applied}
+          request={task.end}
+          recordId={task.recordId}
+          {...shared}
+        />
+      )}
+      {task && 'join' in task && (
+        <JoinForm
+          applicationId={application.application_id}
+          applied={applied}
+          words={recordWords}
+          refresh={refresh}
+          onDone={() => finish([])}
+          onCancel={close}
         />
       )}
       {task && 'action' in task && (
@@ -136,11 +176,47 @@ function Answers({
           <section className="mb-8">
             <h2 className="mb-2 text-xl font-bold">{t('record.list.title')}</h2>
             <p className="mb-4">
-              {t('record.list.text', { date: recordWords.date(application.application_date) })}
+              {t(on === applied ? 'record.list.text' : 'record.list.later', {
+                date: recordWords.date(on),
+                applied: recordWords.date(applied),
+              })}
             </p>
+            <TextField
+              id="records-on"
+              type="date"
+              label={t('record.list.on')}
+              hint={t('record.list.onHint')}
+              value={day}
+              onChange={(typed) => {
+                setDay(typed);
+                // Only a whole later day changes what is shown; anything else is the application date.
+                const whole = /^\d{4}-\d\d-\d\d$/.test(typed);
+                onDay(whole && typed > applied ? typed : applied);
+              }}
+            />
             <RecordList records={records} people={ids} words={recordWords} onOpen={open} />
           </section>
           <AddAnswer people={ids} words={recordWords} onOpen={open} />
+          <section className="mb-8">
+            <h2 className="mb-2 text-xl font-bold">{t('record.changes.title')}</h2>
+            <p className="mb-2">{t('record.changes.text')}</p>
+            <p className="mb-4">{t('record.changes.leaves')}</p>
+            {joined.length > 0 && (
+              <ul className="mb-4 list-disc pl-6">
+                {joined.map((j) => (
+                  <li key={j.person_id}>
+                    {t('record.changes.joined', {
+                      name: words.person(j.person_id),
+                      date: recordWords.date(j.since),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Button id="join-open" onClick={() => open({ join: true }, 'join-open')}>
+              {t('record.join.open')}
+            </Button>
+          </section>
         </>
       )}
     </>
@@ -150,7 +226,13 @@ function Answers({
 function Records({ found, item }: { found: Case; item: string }) {
   const { t } = useTranslation();
   const id = found.application.application_id;
-  const query = usePrivateQuery(['records', id], (token) => getRecords(id, token));
+  const applied = found.application.application_date;
+  const [on, setOn] = useState(applied);
+  const query = usePrivateQuery(['records', id, on], (token) =>
+    getRecords(id, token, on === applied ? undefined : on),
+  );
+  const joined = usePrivateQuery(['joined', id], (token) => getJoined(id, token));
+  const refresh = () => Promise.all([query.refetch(), joined.refetch()]);
   // What was read before stays on the page if reading it again fails: a form may be open.
   if (!query.data)
     return (
@@ -164,8 +246,11 @@ function Records({ found, item }: { found: Case; item: string }) {
       application={found.application}
       determination={determination}
       records={records}
+      joined={joined.data?.joined ?? []}
+      on={on}
+      onDay={setOn}
       item={item}
-      refresh={query.refetch}
+      refresh={refresh}
       outdated={query.isRefetchError}
     />
   );

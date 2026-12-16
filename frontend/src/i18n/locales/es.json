@@ -459,14 +459,22 @@
     },
     "list": {
       "title": "Lo que está registrado",
-      "text": "En qué se basaría una decisión: las respuestas para el día en que el hogar presentó la solicitud, {{date}}."
+      "text": "En qué se basaría una decisión: las respuestas para el día en que el hogar presentó la solicitud, {{date}}.",
+      "later": "Lo que usaría una decisión para un mes posterior: las respuestas del {{date}}. El hogar presentó la solicitud el {{applied}}.",
+      "on": "Mostrar lo que consta el",
+      "onHint": "Deje la fecha de la solicitud para ver lo que dijo el hogar entonces. Un día posterior muestra lo que cambió desde entonces."
     },
     "add": {
       "title": "Registrar otra cosa",
-      "text": "Para algo que el hogar le cuente y que no aparece arriba. Los ingresos, gastos y recursos aquí solo se pueden corregir, no agregar.",
+      "text": "Para algo que le cuenta el hogar y que no está en la lista de arriba, como un trabajo nuevo, una factura nueva o algo que ahora tienen.",
       "what": "¿De qué se trata?",
       "who": "¿De quién se trata?",
-      "open": "Abrir las preguntas"
+      "open": "Abrir las preguntas",
+      "new": {
+        "income": "Un ingreso nuevo",
+        "expenses": "Una factura nueva",
+        "resources": "Algo nuevo que tienen"
+      }
     },
     "actions": {
       "record": "Registrar una respuesta",
@@ -477,7 +485,8 @@
       "contradict": "Otra fuente dice algo diferente",
       "rule-out": "Resultó que no es así",
       "uscis-check": "USCIS lo está revisando",
-      "take-back": "Retirar la respuesta: {{question}}"
+      "take-back": "Retirar la respuesta: {{question}}",
+      "end": "Ya no es así"
     },
     "proof": {
       "verify": {
@@ -869,6 +878,11 @@
       "not_for_this_record": "Esto ya no se puede hacer con este registro. Vuelva para ver qué se puede hacer.",
       "ssn_in_use": "Este número está registrado para otra persona. Revise los dígitos. También podría ser la misma persona registrada dos veces, así que consulte a un supervisor.",
       "person_merged": "El registro de una persona de esta solicitud se unió a otro.",
+      "ended_before_it_began": "Terminó antes de empezar aquí. Si nunca fue así, elija «Resultó que no es así».",
+      "born_after_joining": "Nadie llega antes de nacer.",
+      "reported_before_joining": "Regístrelo una vez que sea así: el hogar no pudo decírselo antes.",
+      "already_on_application": "Esta persona ya está en la solicitud. Si se fue y volvió, registre que vive y come de nuevo con la persona solicitante.",
+      "person_not_found": "No consta nadie con este identificador.",
       "other": "El sistema no aceptó esto."
     },
     "failure": {
@@ -918,7 +932,37 @@
       "waitText": "La próxima decisión espera este comprobante, aunque lo que ya está comprobado hubiera alcanzado. Ayude al hogar a conseguirlo. Si no llega, puede retirar esta respuesta y lo comprobado antes vuelve a contar."
     },
     "canTakeBack": "“{{question}}” todavía espera un comprobante. Si no llega, puede retirar esa respuesta. Cuando ninguna respuesta de este registro espere un comprobante, lo comprobado vuelve a contar.",
-    "askToInclude": "Todavía no se le ha preguntado al hogar si quiere incluir a esta persona en su SNAP. Pregúntele antes de decidir: la respuesta puede cambiar el resultado."
+    "askToInclude": "Todavía no se le ha preguntado al hogar si quiere incluir a esta persona en su SNAP. Pregúntele antes de decidir: la respuesta puede cambiar el resultado.",
+    "end": {
+      "title": "Ya no es así",
+      "text": "Diga desde cuándo dejó de serlo. Lo que constaba hasta entonces queda igual, con su prueba. Si nunca fue así, elija «Resultó que no es así».",
+      "ended_on": "Primer día en que ya no era así",
+      "endedHint": "Después de la fecha de la solicitud, {{date}}. Cuenta desde el mes siguiente.",
+      "reported_on": "¿Cuándo se lo dijo el hogar?",
+      "submit": "Registrar que ya no es así"
+    },
+    "join": {
+      "title": "Alguien se unió al hogar",
+      "open": "Alguien se unió al hogar",
+      "text": "Para un bebé que nació después de la solicitud, o alguien que se mudó al hogar. Cuenta desde el mes siguiente a su llegada. Luego pregunte por esa persona lo mismo que a todos.",
+      "given_name": "Nombre",
+      "family_name": "Apellido",
+      "birth_date": "Fecha de nacimiento",
+      "citizenship_status": "Ciudadanía o estatus migratorio",
+      "disabled": "¿Esta persona tiene una discapacidad?",
+      "eats_together": "¿Compra y prepara la comida con la persona solicitante?",
+      "eatsHint": "Vive con la persona solicitante.",
+      "since": "¿Cuándo llegó?",
+      "sinceHint": "Después de la fecha de la solicitud, {{date}}.",
+      "reported_on": "¿Cuándo se lo dijo el hogar?",
+      "submit": "Registrar que llegó"
+    },
+    "changes": {
+      "title": "Alguien llegó o se fue",
+      "text": "Registre aquí un nacimiento o a alguien que se mudó al hogar. Cuenta desde el mes siguiente a su llegada.",
+      "leaves": "Cuando alguien se muda, registre en «Registrar otra cosa» que ya no vive ni come con la persona solicitante, con el día del cambio.",
+      "joined": "{{name}} llegó el {{date}}"
+    }
   },
   "decide": {
     "title": "Decidir una solicitud de SNAP",

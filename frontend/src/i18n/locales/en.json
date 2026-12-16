@@ -459,14 +459,22 @@
     },
     "list": {
       "title": "On record",
-      "text": "What a decision would go by: the answers for the day the household applied, {{date}}."
+      "text": "What a decision would go by: the answers for the day the household applied, {{date}}.",
+      "later": "What a decision for a later month would go by: the answers for {{date}}. The household applied on {{applied}}.",
+      "on": "Show what is on record on",
+      "onHint": "Leave the application date to see what the household said then. A later day shows what changed since."
     },
     "add": {
       "title": "Record something else",
-      "text": "For something the household tells you that is not listed above. Income, bills and resources can only be corrected here, not added.",
+      "text": "For something the household tells you that is not listed above, such as a new job, a new bill or something they now own.",
       "what": "What is it about?",
       "who": "Who is it about?",
-      "open": "Open the questions"
+      "open": "Open the questions",
+      "new": {
+        "income": "A new income",
+        "expenses": "A new bill",
+        "resources": "Something new that they own"
+      }
     },
     "actions": {
       "record": "Record an answer",
@@ -477,7 +485,8 @@
       "contradict": "Another source says otherwise",
       "rule-out": "It is not so after all",
       "uscis-check": "USCIS is checking it",
-      "take-back": "Take back the answer: {{question}}"
+      "take-back": "Take back the answer: {{question}}",
+      "end": "It stopped"
     },
     "proof": {
       "verify": {
@@ -869,6 +878,11 @@
       "not_for_this_record": "This can no longer be done with this record. Go back to see what can.",
       "ssn_in_use": "This number is on record for someone else. Check the digits. It could also be the same person, recorded twice, so ask a supervisor.",
       "person_merged": "The record of someone on this application was merged into another one.",
+      "ended_before_it_began": "It ended before it began here. If it was never so, choose “It is not so after all” instead.",
+      "born_after_joining": "Nobody joins before they are born.",
+      "reported_before_joining": "Record it once it is so: the household can't have told you before.",
+      "already_on_application": "This person is on the application already. If they left and came back, record that they live and eat with the applicant again.",
+      "person_not_found": "Nobody with this id is on record.",
       "other": "The system did not accept this."
     },
     "failure": {
@@ -918,7 +932,37 @@
       "waitText": "The next decision waits for this proof, even if what is proved already would have been enough. Help the household get it. If it does not come, you can take this answer back, and the earlier proof counts again."
     },
     "canTakeBack": "“{{question}}” still waits for proof. If the proof does not come, you can take that answer back. Once no answer on this record waits for proof, what is proved counts again.",
-    "askToInclude": "The household has not been asked yet if it wants to include this person in its SNAP. Please ask before deciding: the answer can change the result."
+    "askToInclude": "The household has not been asked yet if it wants to include this person in its SNAP. Please ask before deciding: the answer can change the result.",
+    "end": {
+      "title": "It stopped",
+      "text": "Say from when it stopped. What was on record until then stays as it was, with its proof. If it was never so, choose “It is not so after all” instead.",
+      "ended_on": "First day it was no longer so",
+      "endedHint": "After the application date, {{date}}. It counts from the month after.",
+      "reported_on": "When did the household tell you?",
+      "submit": "Record that it stopped"
+    },
+    "join": {
+      "title": "Someone joined the household",
+      "open": "Someone joined the household",
+      "text": "For a baby born after the household applied, or someone who moved in. They count from the month after they joined. Then ask about them what you ask of everyone.",
+      "given_name": "First name",
+      "family_name": "Last name",
+      "birth_date": "Date of birth",
+      "citizenship_status": "Citizenship or immigration status",
+      "disabled": "Does this person have a disability?",
+      "eats_together": "Do they buy and cook food with the applicant?",
+      "eatsHint": "They live with the applicant.",
+      "since": "When did they join?",
+      "sinceHint": "After the application date, {{date}}.",
+      "reported_on": "When did the household tell you?",
+      "submit": "Record that they joined"
+    },
+    "changes": {
+      "title": "Someone joined or left",
+      "text": "Record a birth or someone who moved in here. They count from the month after they joined.",
+      "leaves": "When someone moves out, record under “Record something else” that they no longer live or eat with the applicant, with the day it changed.",
+      "joined": "{{name}} joined on {{date}}"
+    }
   },
   "decide": {
     "title": "Decide a SNAP application",
