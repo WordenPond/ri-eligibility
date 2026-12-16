@@ -1,0 +1,149 @@
+# Community medically needy for elders and adults with disabilities (210-RICR-40-05-2; 42 CFR
+# 435.831). An application on 10 June 2026 has a budget period from 1 June to 30 November 2026.
+# The medically needy income limit is $1,200 a month for one ($7,200 for six months) and $1,242
+# for two; Social Security has the $20 general exclusion. All people and amounts are invented.
+rule: abd.medically_needy
+x-shared:
+  dates: &dates {application_date: 2026-06-10, benefit_month: 2026-06-01}
+  ann: &ann {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 1500}]}
+  none: &none {people: [ann], standard: medically_needy}
+  ri: &ri {kind: regulation, reference: "210-RICR-40-05-2 sections 2.2(A), 2.3(A), 2.5; 210-RICR-40-00-3 section 3.2.8(A)(8)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+  order: &order {kind: regulation, reference: "42 CFR 435.831(d)-(h); 210-RICR-40-05-2 section 2.5(B)(2)", url: "https://www.law.cornell.edu/cfr/text/42/435.831"}
+cases:
+  - name: Income at the limit for six months has nothing to spend down
+    dates: *dates
+    input:
+      income: [{people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 1220}]}]
+      resources: *none
+    expect: {outcome: pass, values: {period_income: 7200, period_standard: 7200, spend_down: 0, covered_from: 2026-06-01, covered_through: 2026-11-30}}
+    source: *ri
+    provenance: llm-draft
+
+  - name: Over the limit with no bills, the spend-down is not met
+    dates: *dates
+    input: {income: [*ann], resources: *none}
+    expect: {outcome: fail, reason_codes: [MN-SPENDDOWN-NOT-MET], values: {spend_down: 1680}}
+    source: {kind: worked_example, reference: "(1,500 - 20) x 6 = 8,880; 8,880 - 7,200 = 1,680", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: Coverage begins on the day of the bill that meets the spend-down
+    dates: *dates
+    input:
+      income: [*ann]
+      resources: *none
+      expenses:
+        - {incurred_on: 2026-07-10, kind: in_plan, amount: 1000}
+        - {incurred_on: 2026-08-15, kind: in_plan, amount: 900}
+    expect: {outcome: pass, values: {covered_from: 2026-08-15, covered_through: 2026-11-30, owed_on_last_expense: 680}}
+    source: {kind: regulation, reference: "210-RICR-40-05-2 section 2.2(A)(3) (the day the expense is incurred, not the billing date); 42 CFR 435.831(i)(3), (5)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: Health insurance costs are deducted before services
+    dates: *dates
+    input:
+      income: [*ann]
+      resources: *none
+      expenses:
+        - {incurred_on: 2026-07-10, kind: in_plan, amount: 1000}
+        - {incurred_on: 2026-10-01, kind: health_insurance, amount: 700}
+    expect: {outcome: pass, values: {expenses_deducted: 1700, covered_from: 2026-07-10, owed_on_last_expense: 980}}
+    source: *order
+    provenance: llm-draft
+
+  - name: Within a kind, the oldest first
+    dates: *dates
+    input:
+      income: [*ann]
+      resources: *none
+      expenses:
+        - {incurred_on: 2026-09-20, kind: in_plan, amount: 1680}
+        - {incurred_on: 2026-07-02, kind: in_plan, amount: 1680}
+    expect: {outcome: pass, values: {covered_from: 2026-07-02, owed_on_last_expense: 1680}}
+    source: *order
+    provenance: llm-draft
+
+  - name: A bill paid in the three months before counts, from the first day
+    dates: *dates
+    input:
+      income: [*ann]
+      resources: *none
+      expenses: [{incurred_on: 2026-03-01, kind: in_plan, amount: 1680, paid: true}]
+    expect: {outcome: pass, values: {covered_from: 2026-06-01}}
+    source: {kind: regulation, reference: "42 CFR 435.831(f)(3)", url: "https://www.law.cornell.edu/cfr/text/42/435.831"}
+    provenance: llm-draft
+
+  - name: A bill paid before that does not
+    dates: *dates
+    input:
+      income: [*ann]
+      resources: *none
+      expenses: [{incurred_on: 2026-02-28, kind: in_plan, amount: 1680, paid: true}]
+    expect: {outcome: fail, reason_codes: [MN-SPENDDOWN-NOT-MET], values: {expenses_deducted: 0}}
+    source: {kind: regulation, reference: "42 CFR 435.831(f)(3), (f)(5)", url: "https://www.law.cornell.edu/cfr/text/42/435.831"}
+    provenance: llm-draft
+
+  - name: An older bill still owed counts
+    dates: *dates
+    input:
+      income: [*ann]
+      resources: *none
+      expenses: [{incurred_on: 2025-11-03, kind: not_in_plan, amount: 1680}]
+    expect: {outcome: pass, values: {covered_from: 2026-06-01}}
+    source: {kind: regulation, reference: "210-RICR-40-05-2 section 2.5(A)(2); 42 CFR 435.831(g)(3)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: What an earlier spend-down used does not count again
+    dates: *dates
+    input:
+      income: [*ann]
+      resources: *none
+      expenses: [{incurred_on: 2026-04-03, kind: in_plan, amount: 2000, used_before: 1680}]
+    expect: {outcome: fail, reason_codes: [MN-SPENDDOWN-NOT-MET], values: {expenses_deducted: 320}}
+    source: {kind: regulation, reference: "210-RICR-40-05-2 section 2.5(B)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: A bill after the period does not count
+    dates: *dates
+    input:
+      income: [*ann]
+      resources: *none
+      expenses: [{incurred_on: 2026-12-01, kind: in_plan, amount: 5000}]
+    expect: {outcome: fail, reason_codes: [MN-SPENDDOWN-NOT-MET]}
+    source: *ri
+    provenance: llm-draft
+
+  - name: A month over the limit is fine when the six months are not
+    dates: *dates
+    input:
+      income:
+        - {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 2000}]}
+        - {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 1000}]}
+        - {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 1000}]}
+        - {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 1000}]}
+        - {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 1000}]}
+        - {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 1000}]}
+      resources: *none
+    expect: {outcome: pass, values: {period_income: 6880, spend_down: 0}}
+    source: {kind: regulation, reference: "210-RICR-40-05-2 section 2.3(A)(2)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: A couple's limit is for two
+    dates: *dates
+    input:
+      income:
+        - {people: [ann, bob], income: [{person: ann, kind: social_security, monthly_amount: 1500}, {person: bob, kind: social_security, monthly_amount: 1500}]}
+      resources: {people: [ann, bob], standard: medically_needy}
+      expenses: [{incurred_on: 2026-06-05, kind: in_plan, amount: 10428}]
+    expect: {outcome: pass, values: {family_size: 2, spend_down: 10428, covered_from: 2026-06-05}}
+    source: {kind: worked_example, reference: "(3,000 - 20) x 6 = 17,880; 1,242 x 6 = 7,452; 17,880 - 7,452 = 10,428", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: Resources over the medically needy limit fail
+    dates: *dates
+    input:
+      income: [*ann]
+      resources: {people: [ann], standard: medically_needy, resources: [{owners: [ann], kind: savings, value: 4000.01}]}
+      expenses: [{incurred_on: 2026-06-05, kind: in_plan, amount: 1680}]
+    expect: {outcome: fail, reason_codes: [ABD-RES-OVER]}
+    source: {kind: regulation, reference: "210-RICR-40-00-3 section 3.2.8(A) ($4,000 for one)", url: "https://rules.sos.ri.gov/regulations/part/210-40-00-3"}
+    provenance: llm-draft
