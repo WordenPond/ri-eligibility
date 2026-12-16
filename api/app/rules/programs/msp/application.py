@@ -11,6 +11,7 @@ from app.db.temporal import EvidenceSource
 from app.params import Citation
 from app.rules import Criterion, Program, RelevantDate, RuleContext, rule
 from app.rules.programs.abd.income import SsiIncomeFacts, SsiPersonFacts
+from app.rules.programs.abd.period import period_end
 from app.rules.programs.abd.reported import application_problem, month_income, receives_ssi
 from app.rules.programs.abd.resources import SsiResource
 from app.rules.programs.magi.household import Ref
@@ -122,6 +123,18 @@ def msp_application(ctx: RuleContext, facts: MspApplicationFacts) -> Criterion:
     for name in CONCLUSIONS:
         if (found := decided.find(name)) is not None:
             ctx.derive(name, lambda v=found.value: v)
+    group = decided.find("msp_group")
+    month = ctx.date(RelevantDate.BENEFIT_MONTH)
+    # QI ends with the calendar year of the application (210-RICR-40-05-1 1.7.2(A)(3)(b)).
+    qi = group is not None and group.value == "qi"
+    lead = who.lis_application_date
+    counts = lead is not None and not who.objected_to_msp_application and lead < ctx.on
+    period_end(
+        ctx,
+        "msp.renewal_months",
+        filed=lead if counts else None,
+        until=date(month.year + 1, 1, 1) if qi else None,
+    )
     if not used:
         return ctx.all_of("Medicare Savings Program application", decided)
     return ctx.all_of(

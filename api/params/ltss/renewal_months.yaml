@@ -1,0 +1,17 @@
+description: >-
+  How many months an eligibility period of Medicaid long-term services and supports lasts before
+  its financial and general eligibility is renewed, counted from its first month. A retroactive
+  month is a period of its own, one month long. The regulation doesn't say what the year is
+  counted from; counting from the first month of eligibility gives the person the whole year
+  (#231).
+unit: months
+values:
+  - effective: 2025-08-28
+    value: 12
+    citation:
+      source: >-
+        210-RICR-50-00-4 section 4.11(A) ("re-evaluated at least once a year"), effective
+        08/28/2025; 42 CFR 435.916(b) as re-codified by CMS-2454-IFC
+      url: https://rules.sos.ri.gov/regulations/Part/210-50-00-4
+    provenance: llm-draft
+    change_ref: "#231"

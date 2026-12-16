@@ -2,6 +2,10 @@
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 from app.core.audit import AuditContext
 from app.facts.registry import FactTypeRegistry
@@ -27,3 +31,34 @@ def fti_access() -> AbstractContextManager[AuditContext]:
     from app.core.audit import ActorType, Purpose, acting_as
 
     return acting_as(AuditContext("test-suite", ActorType.SYSTEM, Purpose.TESTING, fti_access=True))
+
+
+def verify_all(session: "Session") -> None:
+    """Record every fact on record as verified, as a worker would with the proof, and commit.
+    For tests whose people are only theirs."""
+    from sqlalchemy import func, select
+
+    from app.db.temporal import EvidenceBase, VerificationStatus
+    from app.services.evidence import EvidenceRepository, Provenance
+
+    def models(base: type) -> list["Any"]:
+        found: list[Any] = []
+        subclasses: list[type] = base.__subclasses__()
+        for sub in subclasses:
+            # The app's own tables, not scratch ones other tests define.
+            if getattr(sub, "__table__", None) is not None and sub.__module__.startswith("app."):
+                found.append(sub)
+            found.extend(models(sub))
+        return found
+
+    for model in models(EvidenceBase):
+        rows = session.scalars(
+            select(model).where(
+                func.upper_inf(model.recorded_period),
+                model.verification_status != VerificationStatus.VERIFIED,
+            )
+        ).all()
+        for row in rows:
+            proof = Provenance(source=row.source, verification_status=VerificationStatus.VERIFIED)
+            EvidenceRepository(session, model).correct(row.fact_id, proof)
+    session.commit()

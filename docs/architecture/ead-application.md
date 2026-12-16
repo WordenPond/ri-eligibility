@@ -12,8 +12,10 @@ contract, `SsiApplicationService` (`api/app/services/ssi_applications.py`) for r
 reading, and `api/app/rules/programs/abd/reported.py` for making income a month's income. Only
 what differs is here.
 
-**A pass is not yet enrollment.** Nobody is made eligible, there is no notice (#44), and
-citizenship and immigration status are recorded but not tested yet.
+**A pass grants eligibility, not yet enrollment.** A decision that passes grants an `ead`
+segment until its renewal, as for MSP ([msp-application.md](msp-application.md#eligibility)).
+There is no notice (#44), and citizenship and immigration status are recorded but not tested
+yet.
 
 ## Endpoints
 

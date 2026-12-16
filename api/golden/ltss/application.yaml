@@ -147,8 +147,8 @@ cases:
       <<: *ann
       income: [{person: ann, type: pension, amount: 2000, frequency: monthly, verification: verified}]
       share: {ssi_1619b: false, dependent_family: false, health_coverage_costs: 200, admitted_on: 2026-11-01}
-    expect: {outcome: pass, values: {patient_share: 1725}}
-    source: {kind: worked_example, reference: "2,000 - 75 - 200 = 1,725; 210-RICR-50-00-8 sections 8.6(A)(1), 8.7(A)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    expect: {outcome: pass, values: {patient_share: 1725, period_end: 2027-12-01}}
+    source: {kind: worked_example, reference: "2,000 - 75 - 200 = 1,725; 210-RICR-50-00-8 sections 8.6(A)(1), 8.7(A)(1). Renewed in a year (210-RICR-50-00-4 section 4.11(A))", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
     provenance: llm-draft
 
   - name: Admitted after the first of the month, the share is prorated by the days of care

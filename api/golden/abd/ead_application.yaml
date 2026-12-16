@@ -13,8 +13,8 @@ cases:
     income:
     - {person: ann, type: wages, amount: 300, frequency: weekly, verification: verified}
     - {person: ann, type: social_security, amount: 700, frequency: monthly, verification: verified}
-  expect: {outcome: pass, values: {income_1_monthly: 1200, countable_income: 1247.5}}
-  source: {kind: worked_example, reference: "20 CFR 416.1111(a): 4 x 300; 700 - 20 + (1,200 - 65) / 2 = 1,247.50 (#233: the fewest paydays)", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
+  expect: {outcome: pass, values: {income_1_monthly: 1200, countable_income: 1247.5, period_end: 2027-12-01}}
+  source: {kind: worked_example, reference: "20 CFR 416.1111(a): 4 x 300; 700 - 20 + (1,200 - 65) / 2 = 1,247.50 (#233: the fewest paydays). The period lasts twelve months from December (210-RICR-40-00-2 section 2.9.2(A)(1))", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
   provenance: llm-draft
 
 - name: SSI reported for the applicant means Medicaid through SSI
@@ -56,7 +56,7 @@ cases:
 - name: But not in a retroactive month
   dates: {benefit_month: 2026-10-01, application_date: 2026-12-03}
   input: *couple
-  expect: {outcome: pass, values: {months_before_application: 2, countable_income: 980}}
+  expect: {outcome: pass, values: {months_before_application: 2, countable_income: 980, period_end: 2026-11-01}}
   source: {kind: regulation, reference: "210-RICR-40-05-3 section 3.2(A)(1)(b)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-3"}
   provenance: llm-draft
 
