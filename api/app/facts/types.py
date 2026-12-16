@@ -454,3 +454,17 @@ class MspAnswersV1(BaseModel):
     part_b_immunosuppressive_only: bool | None = classified(DataClass.PHI, default=None)
     extra_help_filed_on: date | None = classified(DataClass.PII, default=None)
     objected_to_msp_application: bool | None = classified(DataClass.PII, default=None)
+
+
+@REGISTRY.fact_type(
+    "ead_answers",
+    1,
+    "What an application for Medicaid for elders and adults with disabilities says beyond the "
+    "facts that have their own records (#231): whether the person applies. A spouse living with "
+    "the applicant is in the group whether or not they apply (210-RICR-40-05-1 section "
+    "1.11.2(A)(2)), and only those who apply are decided.",
+)
+class EadAnswersV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    applying: bool = classified(DataClass.PII)

@@ -1,0 +1,93 @@
+# An application for Medicaid for elders and adults with disabilities as reported (#231): income as
+# an amount and how often it comes, made a month's income by the SSI method, then decided as
+# abd.ead_month does. The 2026 guideline is $1,330 a month for one person. All people and amounts
+# are invented.
+rule: abd.ead_application
+cases:
+- name: Weekly pay counts four payments a month
+  dates: &dec {benefit_month: 2026-12-01, application_date: 2026-12-03}
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, age: 67}]
+    income:
+    - {person: ann, type: wages, amount: 300, frequency: weekly, verification: verified}
+    - {person: ann, type: social_security, amount: 700, frequency: monthly, verification: verified}
+  expect: {outcome: pass, values: {income_1_monthly: 1200, countable_income: 1247.5}}
+  source: {kind: worked_example, reference: "20 CFR 416.1111(a): 4 x 300; 700 - 20 + (1,200 - 65) / 2 = 1,247.50 (#233: the fewest paydays)", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
+  provenance: llm-draft
+
+- name: SSI reported for the applicant means Medicaid through SSI
+  dates: *dec
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, age: 67}]
+    income: [{person: ann, type: ssi, amount: 994, frequency: monthly, verification: verified}]
+  expect: {outcome: fail, reason_codes: [EAD-RECEIVES-SSI]}
+  source: {kind: regulation, reference: "210-RICR-40-05-1 sections 1.6.2(A)(1)(a), 1.6.4(A)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: Under 65 with a disability SSA found
+  dates: *dec
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, age: 55, disabled: ssa, disabled_verification: verified}]
+    income: [{person: ann, type: social_security, amount: 1200, frequency: monthly, verification: verified}]
+  expect: {outcome: pass}
+  source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.10.2(B)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: The spouse at home is deemed in the month of application
+  dates: *dec
+  input: &couple
+    applicant: ann
+    applying: [ann]
+    spouse_at_home: bo
+    people: [{person: ann, age: 70}, {person: bo, age: 72}]
+    income:
+    - {person: ann, type: social_security, amount: 1000, frequency: monthly, verification: verified}
+    - {person: bo, type: pension, amount: 4500, frequency: quarterly, verification: verified}
+  expect: {outcome: fail, reason_codes: [EAD-INCOME-OVER], values: {income_2_monthly: 1500}}
+  source: {kind: worked_example, reference: "210-RICR-40-05-1 section 1.11.5(C): 1,000 + 4,500 / 3 - 20 = 2,480, over $1,803.33 for two", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: But not in a retroactive month
+  dates: {benefit_month: 2026-10-01, application_date: 2026-12-03}
+  input: *couple
+  expect: {outcome: pass, values: {months_before_application: 2, countable_income: 980}}
+  source: {kind: regulation, reference: "210-RICR-40-05-3 section 3.2(A)(1)(b)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-3"}
+  provenance: llm-draft
+
+- name: Both spouses apply, each decided with the income of both
+  dates: *dec
+  input:
+    applicant: bo
+    applying: [ann, bo]
+    people: [{person: ann, age: 70}, {person: bo, age: 60}]
+    income:
+    - {person: ann, type: social_security, amount: 1000, frequency: monthly, verification: verified}
+  expect: {outcome: fail, reason_codes: [EAD-NOT-AGED-BLIND-DISABLED]}
+  source: {kind: regulation, reference: "210-RICR-40-05-1 sections 1.6.2(A)(1)(a), 1.11.2(A)(2): Bo is 60 and not disabled", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: Blind, under 65, with no income
+  dates: *dec
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, age: 40, blind: state_review_team, blind_verification: verified}]
+  expect: {outcome: pass, values: {countable_income: 0}}
+  source: {kind: regulation, reference: "210-RICR-40-05-1 sections 1.6.2(A)(1)(a), 1.10.2(B)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: Blind as MART found, but not proved yet
+  dates: *dec
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, age: 40, blind: state_review_team, blind_verification: unverified}]
+  expect: {outcome: pending_verification}
+  source: {kind: regulation, reference: "42 CFR 435.952 (verification); 210-RICR-40-05-1 section 1.10.2(B)", url: "https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435/subpart-I"}
+  provenance: llm-draft

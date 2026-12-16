@@ -2,7 +2,9 @@
 
 Issue #231. Code: `api/app/schemas/msp_application.py`, `api/app/services/msp_applications.py`,
 `api/app/routes/msp_applications.py` and the rule `msp.application`
-(`api/app/rules/programs/msp/application.py`). Tests: `api/tests/test_msp_applications.py` and
+(`api/app/rules/programs/msp/application.py`). What it shares with the EAD application
+([ead-application.md](ead-application.md)) is `SsiApplicationIn`, `SsiApplicationService`
+(`api/app/services/ssi_applications.py`) and `api/app/rules/programs/abd/reported.py`. Tests: `api/tests/test_msp_applications.py` and
 `api/golden/msp/application.yaml`. The rules are described in [msp.md](msp.md).
 
 A worker records an application. Its facts become self-attested evidence, written in one
@@ -69,7 +71,8 @@ Any answer that is left out stays open, and the decision asks for it.
 
 ## Turning income into a month
 
-`msp.application` turns each reported income into a month's income by the SSI method, which
+`msp.application`, like `abd.ead_application`, turns each reported income into a month's income
+by the SSI method, which
 counts income in the month it is received (20 CFR 416.1111(a), 416.1123(a)). Evidence keeps no
 pay dates, so `abd.income.paydays` gives the fewest payments a month can have:
 
