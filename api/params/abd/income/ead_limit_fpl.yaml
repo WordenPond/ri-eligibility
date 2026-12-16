@@ -1,0 +1,17 @@
+description: >-
+  Income limit of Medicaid for elders and adults with disabilities (EAD), as a share of the federal
+  poverty guideline for the family size: countable income at or below it passes. The family is the
+  applicant, and a spouse they live with when the spouse's income is deemed or both apply.
+unit: ratio
+values:
+  - effective: 2026-03-19
+    value: 1.00
+    citation:
+      source: >-
+        R.I. Gen. Laws section 40-8.5-1 ("one hundred percent (100%) of the federal poverty level
+        ... applicable to the individual's family size"); 210-RICR-40-05-1 sections 1.6.2(A),
+        1.11.2(A), 1.11.5(C)(1)(d) (amendment of 2026-10-21, which changed only the Medicare
+        Premium Payment Program; earlier dates not checked)
+      url: https://rules.sos.ri.gov/regulations/part/210-40-05-1
+    provenance: llm-draft
+    change_ref: "#231"
