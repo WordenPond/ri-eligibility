@@ -12,8 +12,10 @@ from app.golden import repository_parameters
 from app.rules import EvaluationDates, Evaluator, Outcome, facts_needed, facts_to_verify
 from app.rules.programs.snap.work import (
     SnapWorkFacts,
+    WorkViolation,
     snap_abawd_time_limit,
     snap_work_registration,
+    snap_work_sanction,
 )
 
 PARAMS = repository_parameters()
@@ -32,6 +34,11 @@ def _registration(dates: EvaluationDates = DEC, **kw: Any):  # type: ignore[no-u
 
 def _limit(dates: EvaluationDates = DEC, **kw: Any):  # type: ignore[no-untyped-def]
     return Evaluator(PARAMS, dates).evaluate(snap_abawd_time_limit, _facts(**kw))
+
+
+def _sanction(dates: EvaluationDates = DEC, **kw: Any):  # type: ignore[no-untyped-def]
+    violation = WorkViolation.model_validate({"person": "max", **kw})
+    return Evaluator(PARAMS, dates).evaluate(snap_work_sanction, violation)
 
 
 def _value(trace: Any, name: str) -> Any:
@@ -414,3 +421,80 @@ def test_the_months_used_and_the_work_lost_need_proof_only_if_contradicted(
     assert _limit(**facts, **_doubt(name)).outcome is Outcome.PENDING_VERIFICATION
     for enough in ("verified", "unverified"):
         assert _limit(**facts, **_doubt(name, enough)).outcome is settled
+
+
+def test_nobody_with_no_violation_on_record_is_sanctioned() -> None:
+    trace = _sanction()
+    assert trace.outcome is Outcome.PASS
+    assert _value(trace, "disqualified_until") is None
+
+
+def test_a_violation_that_has_not_been_verified_bars_nobody() -> None:
+    facts = {"kind": "noncompliance", "occurrence": 1, "violation_date": "2026-11-15"}
+    november = EvaluationDates(benefit_month=date(2026, 11, 1))
+    doubtful = _sanction(november, **facts, **_doubt("kind"))
+    assert (doubtful.outcome, doubtful.reason_codes()) == (Outcome.PASS, [])
+    settled = _sanction(november, **facts, **_doubt("kind", "verified"))
+    assert settled.outcome is Outcome.FAIL
+
+
+@pytest.mark.parametrize(
+    ("occurrence", "while_barred", "disqualified_through"),
+    [
+        (1, date(2026, 11, 1), date(2026, 11, 30)),
+        (2, date(2026, 12, 1), date(2027, 1, 31)),
+        (3, date(2027, 1, 1), date(2027, 4, 30)),
+        (4, date(2027, 1, 1), date(2027, 4, 30)),
+    ],
+)
+def test_each_occurrence_bars_the_minimum_period(
+    occurrence: int, while_barred: date, disqualified_through: date
+) -> None:
+    trace = _sanction(
+        EvaluationDates(benefit_month=while_barred),
+        kind="noncompliance",
+        occurrence=occurrence,
+        violation_date="2026-11-15",
+    )
+    assert trace.outcome is Outcome.FAIL
+    assert trace.reason_codes() == ["SNAP-DISQ-WORK"]
+    assert _value(trace, "disqualified_until") == disqualified_through
+
+
+@given(occurrence=st.integers(min_value=1, max_value=5), more=st.integers(min_value=1, max_value=5))
+@settings(deadline=None)
+def test_a_later_occurrence_never_ends_the_sanction_sooner(occurrence: int, more: int) -> None:
+    facts = {"kind": "noncompliance", "violation_date": "2026-01-15"}
+    earlier = _value(_sanction(DEC, occurrence=occurrence, **facts), "disqualified_until")
+    later = _value(_sanction(DEC, occurrence=occurrence + more, **facts), "disqualified_until")
+    assert later >= earlier
+
+
+def test_good_cause_or_being_exempt_excuses_every_kind_of_violation() -> None:
+    for kind in ("noncompliance", "voluntary_quit", "reduced_hours"):
+        base = {"kind": kind, "occurrence": 1, "violation_date": "2026-11-15"}
+        assert _sanction(**base, good_cause=True).outcome is Outcome.PASS
+        assert _sanction(**base, exempt=True).outcome is Outcome.PASS
+
+
+def test_compliance_before_the_minimum_period_does_not_shorten_it() -> None:
+    on_time = _sanction(
+        EvaluationDates(benefit_month=date(2026, 11, 1)),
+        kind="noncompliance",
+        occurrence=1,
+        violation_date="2026-11-15",
+        compliance_date="2026-11-20",
+    )
+    assert _value(on_time, "disqualified_until") == date(2026, 11, 30)
+
+
+def test_compliance_after_the_minimum_period_extends_it() -> None:
+    late = _sanction(
+        EvaluationDates(benefit_month=date(2026, 12, 1)),
+        kind="noncompliance",
+        occurrence=1,
+        violation_date="2026-11-15",
+        compliance_date="2026-12-20",
+    )
+    assert late.outcome is Outcome.FAIL
+    assert _value(late, "disqualified_until") == date(2026, 12, 31)
