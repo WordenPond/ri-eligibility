@@ -56,6 +56,8 @@ def test_lists_applications_newest_first(family: Family) -> None:
         "applicant_given_name",
         "applicant_family_name",
         "decided",
+        "decide_by",  # day 30 and day 60 (#159)
+        "deny_after",
     }
     assert row["application_date"] == "2026-11-04"
     assert row["status"] == "submitted"

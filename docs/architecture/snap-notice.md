@@ -207,8 +207,8 @@ offer of help and enough time. So it is refused unless:
 - it is about the latest determination of the application, whatever its outcome (409
   `decided_again`).
 
-Nothing here denies an application yet, counts the days for the worker, or says who caused a delay
-(#159).
+Whom the application waits on, and from when it could be denied, is in
+[snap-clock.md](snap-clock.md). Nothing denies it yet (#159).
 
 ## Not covered yet
 

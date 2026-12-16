@@ -322,6 +322,11 @@ class SnapApplicationSummary(_Model):
     applicant_given_name: Name
     applicant_family_name: Name
     decided: bool
+    # The last day to decide it, and the day after which it can be denied for what the household
+    # owes (#159). None when those days can't be used: not on record, or not reviewed outside
+    # DEMO MODE.
+    decide_by: IsoDate | None = None
+    deny_after: IsoDate | None = None
 
 
 class SnapApplicationPage(_Model):
