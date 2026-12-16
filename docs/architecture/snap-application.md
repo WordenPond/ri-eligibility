@@ -65,6 +65,11 @@ The request names people by a `ref` the client chooses; the server assigns the p
   the pay (RICR §1.6.8(C)(5), `snap.income_conversion`). The hours also say how much someone works.
 - **Hours that change from week to week** are the average of the last four weeks (RICR
   §1.6.8(C)(3)(b)), unless the person expects something else from now on (7 CFR 273.10(c)(1)(ii)).
+- **What a resource is used for** (#183): a resource may have `use` and, if it is a vehicle,
+  `licensed` (true or false). Both are optional: left out, nobody has said. Which uses go with which
+  kind is the parameter `snap.resource_use`; anything else is a 422 `answers_conflict` at
+  `["body", "resources", n, "use"]` (or `"licensed"`), and nothing is recorded. A response has
+  them as recorded, or `null`. See [snap-determination.md](snap-determination.md).
 - **Hours at another rate,** such as overtime, are an income of their own with that rate and those
   hours. The weekly hours of all jobs are added up. RICR §1.6.8(C)(3)(b)(1) names overtime as a
   reason why hourly pay changes.

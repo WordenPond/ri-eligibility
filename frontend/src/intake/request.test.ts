@@ -30,6 +30,25 @@ it('toRequest says whom a foster care payment is for, and of no other income', (
   expect(sent('wages')).toEqual([{ ...rest, type: 'wages' }]);
 });
 
+it('toRequest sends what a resource is used for only when it fits its kind (#183)', () => {
+  const row = { id: 'r1', owner: 'p1', value: '9000' } as const;
+  const sent = (
+    type: 'vehicle' | 'other_real_property',
+    use: string,
+    licensed: '' | 'yes' | 'no',
+  ) => toRequest({ ...twoPeople(), resources: [{ ...row, type, use, licensed }] }, AGES).resources;
+  expect(sent('vehicle', 'work_travel', 'yes')).toEqual([
+    { owner: 'p1', value: '9000', type: 'vehicle', use: 'work_travel', licensed: true },
+  ]);
+  expect(sent('vehicle', '', 'no')).toEqual([
+    { owner: 'p1', value: '9000', type: 'vehicle', licensed: false },
+  ]);
+  // The kind changed after the use was chosen: land is never used for work travel, nor licensed.
+  expect(sent('other_real_property', 'work_travel', 'yes')).toEqual([
+    { owner: 'p1', value: '9000', type: 'other_real_property' },
+  ]);
+});
+
 it('toRequest trims names and sends yes/no as a boolean', () => {
   const draft = twoPeople();
   const [ana, luis] = draft.people as [Draft['people'][0], Draft['people'][0]];

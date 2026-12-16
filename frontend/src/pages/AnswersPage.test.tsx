@@ -1811,3 +1811,55 @@ describe('changes after the application (#182)', () => {
     expect(await screen.findByRole('button', { name: /^It stopped: Income/ })).toBeInTheDocument();
   });
 });
+
+describe('what a resource is used for (#183)', () => {
+  it('offers the uses of its kind, and whether a vehicle is licensed', async () => {
+    const owners = [{ person_id: ANA, share: '1', can_access: true }];
+    const car = record('resources', {
+      type: 'vehicle',
+      value: '9000',
+      owed: '0',
+      owners,
+      use: null,
+      licensed: null,
+    });
+    const { posts, container } = show(APPLICATION_PATH, { latest: null, records: [[car]] });
+    await loaded();
+    await click(/^Add or correct answers, or add proof: Resource/);
+    const use = screen.getByLabelText('What is it used for?');
+    const offered = within(use)
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    expect(offered).toContain('The household lives in it');
+    expect(offered).not.toContain('It is in probate'); // land only
+    expect(await axeViolations(container)).toEqual([]);
+    await userEvent.selectOptions(
+      use,
+      'It is needed for long trips for work, not for the daily commute',
+    );
+    await choose('Is it licensed?', 'Yes');
+    await choose('Is there proof?', 'Not yet');
+    await click('Record');
+    await screen.findByText(/^Recorded\./);
+    expect(posts()[0]?.body.answers).toMatchObject({ use: 'work_travel', licensed: true });
+  });
+
+  it('asks no licence of land, and only the uses land can have', async () => {
+    const owners = [{ person_id: ANA, share: '1', can_access: true }];
+    const land = record('resources', {
+      type: 'other_real_property',
+      value: '4000',
+      owed: '0',
+      owners,
+    });
+    show(APPLICATION_PATH, { latest: null, records: [[land]] });
+    await loaded();
+    await click(/^Add or correct answers, or add proof: Resource/);
+    expect(screen.queryByText('Is it licensed?')).toBeNull();
+    const offered = within(screen.getByLabelText('What is it used for?'))
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    expect(offered).toContain('It is in probate');
+    expect(offered).not.toContain('The household lives in it');
+  });
+});

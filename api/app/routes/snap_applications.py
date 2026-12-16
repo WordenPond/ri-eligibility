@@ -33,6 +33,7 @@ from app.schemas.snap_clock import AskedOut, OpenFactOut, SnapClockOut
 from app.services.audit import default_audit_log
 from app.services.snap_applications import (
     ApplicationNotFoundError,
+    ResourceUseError,
     SnapApplicationService,
     SubmissionConflictError,
 )
@@ -78,6 +79,15 @@ def file_application(
             "msg": "This submission was already recorded with different answers",
         }
         raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+    except ResourceUseError as error:
+        mismatch: dict[str, object] = {
+            "type": "answers_conflict",
+            "loc": ["body", "resources", error.index, error.name],
+            "msg": "Only a vehicle is licensed"
+            if error.name == "licensed"
+            else "That is not a use this kind of resource can have",
+        }
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=[mismatch]) from None
     if replayed:
         response.status_code = status.HTTP_200_OK
     # The ids are about to leave the server. Recorded before the commit: if it cannot be

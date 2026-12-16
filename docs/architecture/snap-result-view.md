@@ -56,7 +56,7 @@ A pass is not a full certification decision. The page lists what the rules don't
 State residency and the interview ([snap-determination.md](snap-determination.md)).
 
 For those who may record answers, each open fact is a link to
-[the place where it is recorded](snap-answer-pages.md). One that nothing can record yet (#148) says so.
+[the place where it is recorded](snap-answer-pages.md). One that nothing can record yet says so.
 
 ## The explanation
 

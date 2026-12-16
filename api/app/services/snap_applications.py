@@ -70,6 +70,7 @@ from app.services.financial import FinancialEvidence
 from app.services.household import AddressIn, GraphError, HouseholdGraph
 from app.services.person import DemographicsIn, NameIn, PersonService
 from app.services.snap_clock import SnapClock
+from app.services.snap_resource_use import RESOURCE_USE, resource_use, use_fits
 from app.services.status import StatusEvidence
 
 log = get_logger(__name__)
@@ -100,6 +101,14 @@ class ApplicationNotFoundError(LookupError):
 
 class AddressNotUsableError(ValueError):
     """The home address can't be recorded, such as a street with no letter or number in it."""
+
+
+class ResourceUseError(ValueError):
+    """A use that this kind of resource can't have, or a licence for what is no vehicle (#183)."""
+
+    def __init__(self, index: int, name: str) -> None:
+        super().__init__(name)
+        self.index, self.name = index, name
 
 
 class SubmissionConflictError(Exception):
@@ -268,9 +277,18 @@ class SnapApplicationService:
             self.finances.record_expense(
                 ids[e.paid_by], e.type, Decimal(e.amount), e.frequency, reported, on
             )
-        for r in body.resources:
+        for n, r in enumerate(body.resources):
+            said = {k: v for k, v in (("use", r.use), ("licensed", r.licensed)) if v is not None}
+            for name, value in said.items():
+                if not use_fits(self.session, r.type, name, value, on):
+                    raise ResourceUseError(n, name)
             self.finances.create_resource(
-                r.type, Decimal(r.value), {ids[r.owner]: SOLE_OWNER}, reported, on
+                r.type,
+                Decimal(r.value),
+                {ids[r.owner]: SOLE_OWNER},
+                reported,
+                on,
+                attributes=(RESOURCE_USE, said) if said else None,
             )
 
     def _record_answers(
@@ -607,6 +625,7 @@ class SnapApplicationService:
                 owner=facts.refs[o.person_id],
                 type=valuations[o.resource_id].resource_type,
                 value=str(valuations[o.resource_id].fair_market_value),
+                **resource_use(valuations[o.resource_id]),
             )
             for o in owned
         ]

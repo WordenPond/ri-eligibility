@@ -774,7 +774,12 @@ def test_every_kind_of_resource_has_a_treatment() -> None:
         ResourceType.HOME,
         ResourceType.RETIREMENT_ACCOUNT,
         ResourceType.LIFE_INSURANCE,
+        ResourceType.BURIAL_SPACE,  # one lot is left out and the other counts: nothing to ask
     }
+    lots = _resources(
+        {"type": "burial_space", "value": 5000}, {"type": "burial_space", "value": 5000}
+    )
+    assert _value(lots, "countable_resources") == 5000
 
 
 @pytest.mark.parametrize(
@@ -790,7 +795,8 @@ def test_the_use_of_property_is_asked_only_past_the_limit(
 
 
 def test_the_use_of_property_is_asked_when_cash_alone_is_exactly_at_the_limit() -> None:
-    cash, land = {"value": 3000}, {"type": "other_real_property", "value": 1}
+    # Land that would bring $1,500 or less is left out, whatever it is for (#183).
+    cash, land = {"value": 3000}, {"type": "other_real_property", "value": 1501}
     trace = _resources(cash, land)
     assert (trace.outcome, _needed(trace)) == (U, [("resource_use", None)])
 

@@ -114,6 +114,50 @@ export type RelationshipKind = (typeof RELATIONSHIP_KINDS)[number];
 export type IncomeType = (typeof INCOME_TYPES)[number];
 export type ExpenseType = (typeof EXPENSE_TYPES)[number];
 export type ResourceType = (typeof RESOURCE_TYPES)[number];
+
+/**
+ * What each kind of resource can be used for, where that decides whether it counts (#183). The
+ * parameter snap.resource_use says how each counts, and the API refuses a use that doesn't fit.
+ * "none": none of the others.
+ */
+export const RESOURCE_USES: Partial<Record<ResourceType, readonly string[]>> = {
+  other_real_property: [
+    'produces_income',
+    'essential_to_work',
+    'for_sale',
+    'in_probate',
+    'lot_for_home',
+    'installment_sale',
+    'vehicle_upkeep',
+    'vacation_home',
+    'none',
+  ],
+  vehicle: [
+    'produces_income',
+    'farm_vehicle_recent',
+    'work_travel',
+    'home',
+    'transports_disabled',
+    'carries_fuel_or_water',
+    'minor_commutes',
+    'none',
+  ],
+  trust: ['inaccessible_trust', 'none'],
+  annuity: ['retirement_plan', 'cannot_be_cashed', 'none'],
+  burial_fund: ['funeral_agreement', 'irrevocable', 'none'],
+  other: [
+    'personal_effects',
+    'work_equipment',
+    'produces_income',
+    'not_accessible',
+    'business_lien',
+    'none',
+  ],
+};
+export const ALL_RESOURCE_USES = [...new Set(Object.values(RESOURCE_USES).flat())];
+export const usesFor = (type: string): readonly string[] =>
+  RESOURCE_USES[type as ResourceType] ?? [];
+export const fitsUse = (type: string, use: string): boolean => usesFor(type).includes(use);
 export type Frequency = (typeof FREQUENCIES)[number];
 export type IncomeFrequency = (typeof INCOME_FREQUENCIES)[number];
 
@@ -190,7 +234,13 @@ export interface SnapApplicationRequest {
     for_person?: PersonRef;
   }[];
   expenses: { type: ExpenseType; amount: string; frequency: Frequency; paid_by: PersonRef }[];
-  resources: { owner: PersonRef; type: ResourceType; value: string }[];
+  resources: {
+    owner: PersonRef;
+    type: ResourceType;
+    value: string;
+    use?: string;
+    licensed?: boolean;
+  }[];
 }
 
 export interface SnapApplicationCreated {

@@ -594,3 +594,47 @@ class LtssAnswersV2(LtssAnswersV1):
     )
     home_return_certified: bool | None = classified(DataClass.PHI, default=None)
     someone_at_home: bool | None = classified(DataClass.PII, default=None)
+
+
+@REGISTRY.fact_type(
+    "snap_resource_use",
+    1,
+    "What a resource is used for, which decides whether it counts for SNAP (#183; "
+    "218-RICR-20-00-1 section 1.5.5(D), (F), (H), (M), (N); 7 CFR 273.8(e), (h)). Stored with the "
+    "resource's valuation. Which uses go with which kind of resource, and how each counts, is the "
+    "parameter snap.resource_use. 'none': it has none of the uses that kind of resource can have. "
+    "'licensed' is asked of vehicles only. A use can reveal a disability or work, so it is PHI.",
+)
+class SnapResourceUseV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    use: (
+        Literal[
+            "none",
+            "lot_for_home",
+            "produces_income",
+            "essential_to_work",
+            "installment_sale",
+            "vehicle_upkeep",
+            "for_sale",
+            "in_probate",
+            "vacation_home",
+            "farm_vehicle_recent",
+            "work_travel",
+            "home",
+            "transports_disabled",
+            "carries_fuel_or_water",
+            "minor_commutes",
+            "inaccessible_trust",
+            "retirement_plan",
+            "cannot_be_cashed",
+            "funeral_agreement",
+            "irrevocable",
+            "personal_effects",
+            "work_equipment",
+            "not_accessible",
+            "business_lien",
+        ]
+        | None
+    ) = classified(DataClass.PHI, default=None)
+    licensed: bool | None = classified(DataClass.PII, default=None)

@@ -1409,6 +1409,7 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
             may_receive_assistance=[p for p in counted if case.assisted(p) is None],
             coverage={p: answer for p in counted if (answer := case.people[p].ri_works)},
             elderly_or_disabled=any(p in special for p in takes_part),
+            disabled=[p for p in counted if case.is_disabled(p)],
         ),
     )
     deductible = expenses.find("deductible_expenses")
@@ -2010,7 +2011,13 @@ def _whatever_turns_out(
     few at once. Otherwise None."""
     steps = (c for c in found.reported.walk() if c.label == OTHER_INFORMATION)
     doubts = list(next((step.inputs for step in steps), ()))
-    amounts = _amounts_in_doubt(ctx, facts)
+    # A disqualification is not tried: it counts against nobody until it is verified, and can
+    # only hold up the decision (_weigh). Tried, it would make every other doubt seem to matter.
+    amounts = [
+        (used, ways)
+        for used, ways in _amounts_in_doubt(ctx, facts)
+        if not used.name.startswith("disqualifications[")
+    ]
     others = prod(len(ways) for _, ways in amounts)
     barred = any(
         p.disqualification_record and p.disqualification_record.contradicted for p in facts.people
@@ -2306,7 +2313,8 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
     the meals, an income, a status or school, the household is decided with every way that could
     turn out, for a few such facts at once. An amount is tried as reported, as nothing and as more
     than any limit, and an income as every kind of income. It only waits if they differ, or over
-    the hours of a job.
+    the hours of a job. A disqualification that another source disputes is not one of them: it
+    can hold up the decision, but it doesn't make anything else matter that would not otherwise.
 
     A household can include a foster child or a boarder if it asks to. Nobody is denied, or gets
     less, without having been asked: if nobody has, the household is decided with and without them,

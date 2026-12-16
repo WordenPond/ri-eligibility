@@ -37,8 +37,8 @@ Each entry of `facts_needed` and `facts_to_verify` in a determination has three 
 - **`record_actions`**: what can be done with the record `fact_id` as it is. Empty without one.
   `answer_with` can be empty too, when only these settle it: a contradicted stay is either verified or
   ruled out.
-- **`not_recordable_yet`**: true for what a resource is used for, which nothing can record yet
-  (#148). Both lists are then empty.
+- **`not_recordable_yet`**: true for an open fact that nothing can record yet. Both lists are then
+  empty. Since #183 there is none.
 
 `GET …/records` has the same names, with the values to fill a form with.
 
@@ -121,7 +121,7 @@ Each kind of answer has its own typed request. There is no request that sets any
 | `/relationships` | `a`, `b`, `kind`: `spouse`, `parent` (a is the parent of b), `parental_control` (a has it of b) or `none` |
 | `/income/{record_id}` | `type`, `amount`, `frequency`, `hours_per_week`, `business_expenses`, `for_person_id` |
 | `/expenses/{record_id}` | `type`, `amount`, `frequency`, `for_person_id` |
-| `/resources/{record_id}` | `type`, `value`, `owed`, `owners`: `[{person_id, share, can_access}]`, all of them. `record_id` is the resource's own, which is also what `answer_with` gives for `resource_ownership` |
+| `/resources/{record_id}` | `type`, `value`, `owed`, `owners`: `[{person_id, share, can_access}]`, all of them. `record_id` is the resource's own, which is also what `answer_with` gives for `resource_ownership` and `resource_use`. Also `use`, what it is used for, and `licensed` for a vehicle (#183): which uses go with which kind is the parameter `snap.resource_use`, and anything else is `answers_conflict`. A use that no longer fits a changed kind is left out again |
 
 **Added or ended after filing** (#182). An income, a bill or a resource that is not on record, or one
 that stopped:
@@ -396,7 +396,6 @@ repeat what was sent. Nothing is saved. `msg` is in English and neutral; transla
 | 422 | `change_not_after_application` | `changed_on` is not after the application date. Leave it out |
 | 422 | `first_of_month` | A month that isn't given by its first day |
 | 422 | `ssn_invalid` | Not a number SSA could have issued |
-| 422 | `not_recordable_yet` | What a resource is used for (#148) |
 | 409 | `record_changed` | Someone changed the record, or no `version` was sent. Read it again |
 | 409 | `proof_on_record` | Other answers on the record are proved, and no decision has asked for this one since the record last changed. Decide first, or send it with its proof or with `wait_for_proof` |
 | 409 | `being_changed` | Someone is recording or deciding right now. Try again |
@@ -466,8 +465,7 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 | `expense`, `medical_expense_is_for`, `utility_kind` | `expenses` | Yes | Yes |
 | `heating_or_cooling_billed` | `heating-or-cooling` | Yes | Yes |
 | `energy_assistance_received` | `energy-assistance` | Yes | Yes |
-| `resource`, `resource_ownership` | `resources` | With `resources` | Yes |
-| `resource_use` | **Not yet** (#148) | No | No |
+| `resource`, `resource_ownership`, `resource_use` | `resources` | With `resources` | Yes |
 
 ## Limits and out of scope
 
@@ -492,9 +490,6 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 - **A record has one source.** A verified record names the proof that was recorded last, also for a
   second match that is added to the disqualifications. The history has the others.
 - **No page shows the history of a record yet.** Only the API gives it (#47, #48).
-- **What a property, trust, annuity, burial fund or extra vehicle is used for** (#148). Open facts
-  about it have `not_recordable_yet: true`, and sending it gives a 422 with the type
-  `not_recordable_yet`.
 - **An immigration status of `american_indian_born_abroad`** stays open after it is recorded, until
   #105 is answered.
 - **A change that hasn't happened yet.** `changed_on` can't be in the future. A change after the

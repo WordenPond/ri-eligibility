@@ -63,6 +63,7 @@ from app.services.snap_clock import SnapClock
 from app.services.snap_delay import late_on_day_30
 from app.services.snap_joined import people_on
 from app.services.snap_records import proofs
+from app.services.snap_resource_use import resource_use
 
 log = get_logger(__name__)
 
@@ -536,6 +537,7 @@ class SnapDeterminationService:
                 type=worth[r].resource_type,
                 value=worth[r].fair_market_value,
                 owed=worth[r].encumbrance,
+                **resource_use(worth[r]),
                 owners=[
                     Owner(
                         person=str(o.person_id),
