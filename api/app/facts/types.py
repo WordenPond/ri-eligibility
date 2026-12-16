@@ -543,3 +543,54 @@ class AssetTransferV1(BaseModel):
         ]
         | None
     ) = classified(DataClass.PII, default=None)
+
+
+@REGISTRY.fact_type(
+    "ltss_answers",
+    2,
+    "Version 1, and what the patient share needs that has no record of its own (#231; "
+    "210-RICR-50-00-8): whether the application answered those questions; where someone at "
+    "home lives and whether they share a room in assisted living (8.6(B)); working with SSI "
+    "1619(b) status (8.3); dependent family at home (8.6(D)); an allowance for the community "
+    "spouse a court or a hearing ordered (8.6(C)); special needs a court or a taxing authority "
+    "approved or ordered, monthly (8.6(A)(2)); and, for a single person in an institution, a "
+    "physician's certificate of a likely return home and whether someone lived there at "
+    "admission (8.8(A)).",
+)
+class LtssAnswersV2(LtssAnswersV1):
+    share_answered: bool | None = classified(DataClass.PII, default=None)
+    hcbs_household: Literal["own", "anothers", "assisted_living"] | None = classified(
+        DataClass.PII, default=None
+    )
+    double_room: bool | None = classified(DataClass.PII, default=None)
+    ssi_1619b: bool | None = classified(DataClass.PII, default=None)
+    dependent_family: bool | None = classified(DataClass.PII, default=None)
+    ordered_spousal_allowance: Decimal | None = classified(
+        DataClass.PII, default=None, ge=0, max_digits=12, decimal_places=2
+    )
+    therapeutic_earnings: Decimal | None = classified(
+        DataClass.PII, default=None, ge=0, max_digits=12, decimal_places=2
+    )
+    therapeutic_deductions: Decimal | None = classified(
+        DataClass.PII, default=None, ge=0, max_digits=12, decimal_places=2
+    )
+    guardianship: Decimal | None = classified(
+        DataClass.PII, default=None, ge=0, max_digits=12, decimal_places=2
+    )
+    guardianship_legal: Decimal | None = classified(
+        DataClass.PII, default=None, ge=0, max_digits=12, decimal_places=2
+    )
+    guardian_ad_litem: Decimal | None = classified(
+        DataClass.PII, default=None, ge=0, max_digits=12, decimal_places=2
+    )
+    settlement_legal_fee: Decimal | None = classified(
+        DataClass.PII, default=None, ge=0, max_digits=12, decimal_places=2
+    )
+    settlement: Decimal | None = classified(
+        DataClass.PII, default=None, ge=0, max_digits=12, decimal_places=2
+    )
+    ordered_payments: Decimal | None = classified(
+        DataClass.PII, default=None, ge=0, max_digits=12, decimal_places=2
+    )
+    home_return_certified: bool | None = classified(DataClass.PHI, default=None)
+    someone_at_home: bool | None = classified(DataClass.PII, default=None)

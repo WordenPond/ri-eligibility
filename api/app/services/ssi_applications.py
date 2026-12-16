@@ -120,6 +120,10 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
     def rule_input(self, read: Read, month: date) -> F:
         """The input of ``RULE`` for the month."""
 
+    def dates(self, applied: date, month: date) -> EvaluationDates:
+        """The dates a determination is about: the application date and the month decided."""
+        return EvaluationDates(application_date=applied, benefit_month=month)
+
     @abstractmethod
     def logged_recorded(self, application_id: uuid.UUID) -> None:
         """Log that the application was recorded (an event name of its own)."""
@@ -296,7 +300,7 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
                     self.RULE,
                     facts.model_copy(update={"applicant": str(applicant)}),
                     person_id=applicant,
-                    dates=EvaluationDates(application_date=applied, benefit_month=month),
+                    dates=self.dates(applied, month),
                     evidence_as_of=known_at,
                     application_id=application.id,
                     other_person_ids=people,

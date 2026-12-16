@@ -21,7 +21,10 @@ application date: the month of application and later, or, if the applicant asked
 ``ltss.retroactive_months`` before it. Then transfers of assets: the penalty period
 (`ltss.transfer_penalty`) starts on the first day of the earliest month, from the first month
 asked for, that passes ``ltss.otherwise_eligible``. A month passes the transfer test when the
-penalty has ended by its last day.
+penalty has ended by its last day. For a month covered, the patient share
+(``ltss.patient_share``, ``share_facts``) is shown beside the decision, never changing it. It
+is left open while the MAGI adult group, which has none, isn't decided, and while the answers it
+needs are missing.
 """
 
 import calendar
@@ -35,7 +38,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.params import Citation
 from app.rules import DERIVED, Criterion, Outcome, Program, RelevantDate, RuleContext, rule
-from app.rules.programs.abd.income import SsiIncomeFacts
+from app.rules.programs.abd.income import SsiIncomeFacts, SsiIncomeItem
 from app.rules.programs.abd.reported import income_problem, month_income, receives_ssi
 from app.rules.programs.abd.resources import (
     ResourceStandard,
@@ -44,6 +47,8 @@ from app.rules.programs.abd.resources import (
     countable_resources,
 )
 from app.rules.programs.ltss.income import LtssIncomeFacts, ltss_income
+from app.rules.programs.ltss.patient_share import PatientShareFacts, patient_share
+from app.rules.programs.ltss.share_facts import ShareFacts, open_because, share_input
 from app.rules.programs.ltss.transfers import (
     CareSetting,
     Transfer,
@@ -196,7 +201,9 @@ class LtssApplicationFacts(BaseModel):
     ``community_spouse``: the applicant's spouse, who isn't applying, whose resources count
     with the applicant's. ``retroactive_from``: the first month before the month of application
     that the applicant asks to cover, if any. ``transfers``: assets the applicant or their spouse
-    gave away or sold. ``born``: the applicant's birth date, for their age in each month."""
+    gave away or sold. ``born``: the applicant's birth date, for their age in each month.
+    ``share``: what the patient share needs, if the application answered it, and
+    ``spouse_income`` the community spouse's income, for it."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -212,6 +219,8 @@ class LtssApplicationFacts(BaseModel):
     resources: list[SsiResource] = Field(default_factory=list)
     transfers: list[Transfer] = Field(default_factory=list)
     retroactive_from: date | None = None
+    share: ShareFacts | None = None
+    spouse_income: list[ReportedIncome] = Field(default_factory=list)
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
     @model_validator(mode="after")
@@ -220,6 +229,9 @@ class LtssApplicationFacts(BaseModel):
             raise ValueError("the community spouse isn't the applicant")
         if problem := income_problem(self.income, {self.applicant}):
             raise ValueError(problem)
+        spouse = {self.community_spouse} if self.community_spouse else set()
+        if self.spouse_income and (problem := income_problem(self.spouse_income, spouse)):
+            raise ValueError(f"the community spouse's income: {problem}")
         if self.retroactive_from is not None and self.retroactive_from.day != 1:
             raise ValueError("retroactive_from is the first day of a month")
         return self
@@ -259,6 +271,60 @@ def _month_facts(facts: LtssApplicationFacts, income: SsiIncomeFacts, month: dat
 
 
 CONCLUSIONS = ("countable_income", "penalty_end")
+MAGI_OPEN = "the MAGI adult group, which has no patient share, isn't decided yet"
+
+
+def _share(
+    ctx: RuleContext,
+    facts: LtssApplicationFacts,
+    share: ShareFacts,
+    this: Criterion,
+    income: list[SsiIncomeItem],
+    month: date,
+) -> Criterion:
+    """The patient share for the month of service, with what earlier months since the month
+    of application carry forward of medical expenses."""
+    magi = this.find("magi_adult_group_first")
+    why = MAGI_OPEN if magi is not None and magi.value is not False else None
+    if (why := why or open_because(share, facts.setting)) is not None:
+        return ctx.establish("Patient share", ctx.input("patient_share", None, why))
+    spouse: list[SsiIncomeItem] | None = None
+    if facts.community_spouse is not None:
+        _, spouse = month_income(ctx, facts.spouse_income, "spouse_income")
+
+    def facts_for(day: date, carried: Decimal) -> PatientShareFacts:
+        return share_input(
+            share,
+            setting=facts.setting,
+            month=day,
+            application_date=ctx.on,
+            age=age_at_end(facts.born, day),
+            income=income,
+            spouse_income=spouse,
+            medical_expenses=facts.medical_expenses,
+            carried=carried,
+        )
+
+    earlier: list[Criterion] = []
+    carried = ZERO
+    day = ctx.on.replace(day=1)
+    while day < month:
+        earlier.append(ctx.apply_in_month(day, patient_share, facts_for(day, carried)))
+        forward = earlier[-1].find("medical_expenses_carried_forward")
+        carried = forward.value if forward is not None else ZERO
+        day = plus_months(day, 1)
+    this_month = ctx.apply(patient_share, facts_for(month, carried))
+    # What was worked out, at the top where a determination shows it.
+    for name in ("patient_share", "medical_expenses_carried_forward"):
+        if (found := this_month.find(name)) is not None:
+            ctx.derive(name, lambda v=found.value: v)
+    if not earlier:
+        return this_month
+    return ctx.all_of(
+        "Patient share",
+        this_month,
+        ctx.alongside("Medical expenses carried forward from earlier months", *earlier),
+    )
 
 
 @rule(
@@ -288,7 +354,9 @@ def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion
     it (two for applications from January 2027) when the person asks for those months. If the
     person or their spouse gave assets away in the five years before applying, long-term care
     isn't paid until the penalty period ends. It starts in the first month, from the earliest
-    asked for, in which the person qualifies otherwise.
+    asked for, in which the person qualifies otherwise. For a month that is covered, when the
+    application answered what it needs, the patient share is shown beside the decision without
+    changing it, with any medical expenses carried forward since the month of application.
     """
     month = ctx.date(RelevantDate.BENEFIT_MONTH)
     used, items = month_income(ctx, facts.income)
@@ -360,6 +428,11 @@ def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion
                     reason_fail=IN_PENALTY,
                 )
             )
+    decided = ctx.all_of("Long-term services and supports for the month", *steps)
+    paid = decided.outcome in (Outcome.PASS, Outcome.PENDING_VERIFICATION)
+    if facts.share is not None and paid:
+        share = _share(ctx, facts, facts.share, this, items, month)
+        steps.append(ctx.alongside("Patient share, beside the decision", share))
     # What was concluded, at the top where a determination shows it.
     for name in CONCLUSIONS:
         found = next((f for step in steps if (f := step.find(name)) is not None), None)
