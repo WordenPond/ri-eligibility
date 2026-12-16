@@ -118,6 +118,10 @@ Each is a fact name, the person it is about, and the evidence row when there is 
   that rests on anything else fails. The rule fails when only proof could make it pass, and is
   unknown while an answer nobody has given could. Use it before leaving something out, so that an
   open question is asked instead of being taken for a "no". Its reason codes are not for a notice.
+- **`ctx.apply_in_month(month, rule, ...)`:** another rule for another benefit month, the other
+  dates kept. Use it for a rule that looks back at earlier months, such as when a transfer
+  penalty starts (`ltss.application`). The figures come from the same parameters, so a
+  determination still replays.
 
 ## Establishing values
 

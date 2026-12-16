@@ -94,6 +94,41 @@ first-month reduction (§8.9(A)(1)(c)) is the State's discretion and isn't appli
 
 The rule establishes each allowance and `patient_share` (never below zero); it decides nothing.
 
+## Eligibility: `ltss.otherwise_eligible` and `ltss.application` (#231)
+
+`api/app/rules/programs/ltss/eligibility.py`. Cases: `api/golden/ltss/otherwise_eligible.yaml`,
+`application.yaml`. An application is decided from the evidence as in
+[ltss-application.md](ltss-application.md).
+
+**`ltss.otherwise_eligible`** decides a month (`benefit_month`), transfers aside
+(210-RICR-50-00-1 §§1.7 to 1.9):
+- **Need:** the State's assessment found a level of care that fits the setting
+  (`LTSS-NO-LEVEL-OF-CARE`). Nursing facility care, and care at home in its place, need `high`
+  or `highest` (§1.9(A)(2)(b)(4)); an intermediate care facility `icf_iid` (BHDDH); a long-term
+  hospital `long_term_hospital`. `preventive` is never enough. Without an assessment the outcome
+  is unknown. The assessment is the established need of §1.7(A)(2)(a)(3), so no stay is
+  required.
+- **SSI recipients:** the level of care is enough; income and resources aren't looked at again
+  (§1.9(A)(1)(b), (c)).
+- **Everyone else:** `ltss.income` and `abd.countable_resources` with `standard: ltss`.
+- **MAGI first:** a new applicant under 65 without Medicare is first considered for the MAGI
+  adult group (§1.9(A)(2)(c)(1)). These rules don't decide that group yet, so for them failing
+  the SSI method is unknown, never a denial. So is an applicant under 65 whose Medicare is
+  unknown, or whose age is unknown without Medicare; 65 or older, or Medicare, settles it.
+
+**`ltss.application`** takes the application as reported (income by the SSI method, as in
+`abd.reported`) and decides a month given the application date:
+- **Months before the application** are covered only from `retroactive_from`, the first month
+  the applicant asked for, and at most `ltss.retroactive_months` back (`LTSS-NOT-THIS-MONTH`).
+- **Age** is on the last day of each month, from the birth date.
+- **Transfers:** the penalty (`ltss.transfer_penalty`) starts on the first day of the earliest
+  month, from `retroactive_from` or the month of application, that passes
+  `ltss.otherwise_eligible`, pending verification included. If a month before it is unknown,
+  the start is unknown too. A month passes when the penalty has ended by its last day
+  (`LTSS-IN-PENALTY`, with `LTSS-TRANSFER-PENALTY`). Its values are `countable_income`,
+  `penalty_end` and, for an earlier month, `months_before_application`.
+- **Not yet:** the patient share from evidence, and the MAGI adult group.
+
 ## Judgement calls (#222)
 
 | Question | Used | Instead of |
@@ -111,6 +146,9 @@ The rule establishes each allowance and `patient_share` (never below zero); it d
 | Therapeutic employment | $85 + half of all net earnings, as written | half of what is over $85 |
 | Assisted living above 300% | 300% of the SSI rate, nothing more | plus the $120 |
 | A month of care cut short | prorated by days | the whole month's share |
+| Months before the application | 3 calendar months (40-05-3 §3.2(A)), 2 from 2027 | 90 days before the eligibility date (50-00-1 §1.9(A)(3)(d)) |
+| When the penalty starts, on an application | the first month that passes every other test, from the first month asked for | a date the worker records |
+| Under 65 without Medicare, failing the SSI method | unknown until the MAGI adult group is decided | a denial |
 
 ## Limits of the data
 

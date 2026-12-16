@@ -12,6 +12,7 @@ from app.routes import (
     determinations,
     ead_applications,
     health,
+    ltss_applications,
     me,
     msp_applications,
     snap_answers,
@@ -64,6 +65,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(audit.router)
     app.include_router(determinations.router)
     app.include_router(ead_applications.router)
+    app.include_router(ltss_applications.router)
     app.include_router(msp_applications.router)
     app.include_router(snap_applications.router)
     app.include_router(snap_applications_v2.router)
