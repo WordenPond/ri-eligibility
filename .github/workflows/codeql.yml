@@ -11,6 +11,9 @@ permissions:
 jobs:
   analyze:
     name: CodeQL (${{ matrix.language }})
+    # Code scanning needs a public repository (or GitHub Advanced Security). While the repository
+    # is private the analysis is skipped, not failed.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

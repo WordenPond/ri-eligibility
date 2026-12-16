@@ -21,10 +21,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The same scan as `make secrets-scan`: the whole history, with the pinned gitleaks image.
+      # The gitleaks action needs a licence and API access on a private repository; this doesn't.
       - name: Gitleaks secret scan
-        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/secrets-scan.sh
 
   backend:
     name: Backend (ruff, mypy, pytest)
