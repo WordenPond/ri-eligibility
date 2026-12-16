@@ -33,6 +33,7 @@ from app.models.status import DisabilityFact, ImmigrationStatusFact, Institution
 from app.schemas.snap_answers import ProvedOut, RecordHistoryOut, RecordKind, VersionOut
 from app.services.audit import default_audit_log
 from app.services.snap_applications import SnapApplicationService, as_said
+from app.services.snap_joined import people_on
 from app.services.snap_open_facts import ABOUT_HOUSEHOLD
 from app.services.snap_records import (
     KINDS,
@@ -90,7 +91,7 @@ class SnapHistory:
         self.application: Application
         self.application, listed = SnapApplicationService(session).get(application_id)
         self.applicant = self.application.applicant_person_id
-        self.people = [p.person_id for p in listed]
+        self.people = people_on(session, self.application, listed)  # with who joined later
         self.refs = {p: str(p) for p in self.people}
 
     def read(self, record_id: uuid.UUID | None = None) -> list[History]:

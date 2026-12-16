@@ -486,6 +486,7 @@ def test_only_reasons_rhode_island_uses_are_ever_given(kind: Ineligibility) -> N
         "noncitizen": {"status": {"status": "undocumented"}},
         "no_ssn": {"ssn": "refused"},
         "student": {"enrollment": STUDENT, "work": {"unfit": False}},
+        "elsewhere": {"takes_part_elsewhere": True},  # 7 CFR 273.3(a) (#182)
     }
     if kind in unused | {"abawd_time_limit"}:  # the time limit has its own test above
         return
@@ -494,6 +495,7 @@ def test_only_reasons_rhode_island_uses_are_ever_given(kind: Ineligibility) -> N
     trace = _decide(_case(_person("ana"), ben, relationships=spouse))
     assert (trace.outcome, _value(trace, "snap_household_size")) == (P, 1)
     roles = {"noncitizen": "excluded_prorate", "no_ssn": "excluded_prorate", "student": "nonmember"}
+    roles["elsewhere"] = "nonmember"
     assert _value(trace, "member_roles")["ben"] == roles.get(kind.value, "excluded_full")
     assert list(_value(trace, "ineligible_members")) == ["ben"]
 

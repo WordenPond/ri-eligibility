@@ -84,6 +84,7 @@ class Ineligibility(StrEnum):
     ABAWD_TIME_LIMIT = "abawd_time_limit"
     CHILD_SUPPORT = "child_support"
     OTHER_PROGRAM = "other_program"  # 273.11(k), at State option
+    ELSEWHERE = "elsewhere"  # takes part in another household this month (273.3(a))
 
 
 # 273.11(c)(1): everything counts. (c)(2): all but the person's pro rata share of income.
@@ -100,6 +101,8 @@ ROLES: dict[Ineligibility, str] = {
     Ineligibility.CHILD_SUPPORT: "excluded_prorate",
     Ineligibility.OTHER_PROGRAM: "excluded_prorate",
     Ineligibility.STUDENT: "nonmember",
+    # Nothing of theirs counts here while it counts in the household they take part in (#182).
+    Ineligibility.ELSEWHERE: "nonmember",
 }
 
 
