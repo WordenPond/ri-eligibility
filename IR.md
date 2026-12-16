@@ -23,7 +23,7 @@ git config core.hooksPath .githooks   # secret / PII / TODO / syntax checks
 - [ ] Parameters live in the parameter store with dates, **never** as literals in code.
 - [ ] Cover edge cases from the regulation text: boundaries (exactly at 138% FPL), household composition variants, retroactive periods.
 - [ ] Add golden test cases using synthetic personas. Record the expected outcome and its source.
-- [ ] When the law is ambiguous, open a `needs-policy-research` issue and stop. Do not guess.
+- [ ] When the law is ambiguous, stop and ask the user. Do not guess, and do not open an issue unless the user asks (CLAUDE.md rule 9).
 
 ## 3. Implementation
 
