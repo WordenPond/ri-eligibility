@@ -132,6 +132,15 @@ export const decideSnapApplication = (
     token,
   );
 
+/** A worker confirms that the household caused the delay (#159). Denied for what it did not give,
+ * or approved on the rest if that is enough. */
+export const denyForMissingProof = (applicationId: string, token: string): Promise<Determination> =>
+  apiPost(
+    `/v1/snap/applications/${encodeURIComponent(applicationId)}/deny-for-missing-proof`,
+    {},
+    token,
+  );
+
 export const getDetermination = (id: string, token: string): Promise<Determination> =>
   apiGet(`/v1/determinations/${encodeURIComponent(id)}`, undefined, token);
 

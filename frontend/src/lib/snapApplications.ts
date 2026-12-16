@@ -243,6 +243,9 @@ export interface SnapApplicationSummary {
   applicant_given_name: string;
   applicant_family_name: string;
   decided: boolean;
+  /** Day 30 and day 60 (#159). None when the figures for them can't be used. */
+  decide_by: string | null;
+  deny_after: string | null;
 }
 
 export interface SnapApplicationPage {
@@ -258,6 +261,8 @@ export interface SnapApplicationListFilter {
   filedFrom?: string;
   filedTo?: string;
   decided?: boolean;
+  /** The oldest first: for those not decided, the nearest day 30 first (#159). */
+  oldestFirst?: boolean;
 }
 
 export const listSnapApplications = (
@@ -270,6 +275,36 @@ export const listSnapApplications = (
   if (filter.filedFrom) params.set('filed_from', filter.filedFrom);
   if (filter.filedTo) params.set('filed_to', filter.filedTo);
   if (filter.decided !== undefined) params.set('decided', String(filter.decided));
+  if (filter.oldestFirst) params.set('oldest_first', 'true');
   const query = params.toString();
   return apiGet(`/v1/snap/applications${query ? `?${query}` : ''}`, undefined, token);
 };
+
+/** Something the household owes, about a person (by id) or the whole household. */
+export interface ClockFact {
+  fact: string;
+  person: string | null;
+  fact_id: string | null;
+}
+
+/** How long an application has waited, and on whom (#159, docs/architecture/snap-clock.md). */
+export interface SnapClock {
+  application_id: string;
+  filed_on: string;
+  today: string;
+  days_since_filing: number;
+  decide_by: string;
+  deny_after: string;
+  decided: boolean;
+  latest_determination_id: string | null;
+  latest_outcome: 'pass' | 'fail' | 'unknown' | 'pending_verification' | null;
+  /** The notices of what is missing that the household was given. */
+  asked: { determination_id: string; given_on: string; due_on: string; facts: ClockFact[] }[];
+  waiting_on: 'household' | 'agency' | null;
+  /** What it was asked for in writing and has not given by the day it was due. */
+  still_missing: ClockFact[];
+  may_deny_from: string | null;
+}
+
+export const getSnapClock = (id: string, token: string): Promise<SnapClock> =>
+  apiGet(`/v1/snap/applications/${encodeURIComponent(id)}/clock`, undefined, token);

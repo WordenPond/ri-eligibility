@@ -61,18 +61,17 @@ function NumberForm() {
 
 type Decided = 'any' | 'yes' | 'no';
 
-function Filters({
-  filedFrom,
-  filedTo,
-  decided,
-  onChange,
-}: {
+interface Filter {
   filedFrom: string;
   filedTo: string;
   decided: Decided;
-  onChange: (next: { filedFrom: string; filedTo: string; decided: Decided }) => void;
-}) {
+  /** The oldest first: for those not decided, the nearest day 30 first (#159). */
+  oldestFirst: boolean;
+}
+
+function Filters({ filter, onChange }: { filter: Filter; onChange: (next: Filter) => void }) {
   const { t } = useTranslation();
+  const set = (change: Partial<Filter>) => onChange({ ...filter, ...change });
   return (
     <fieldset className="mb-4 flex flex-wrap items-end gap-4">
       <legend className="mb-2 font-semibold">{t('decide.list.filter.title')}</legend>
@@ -84,8 +83,8 @@ function Filters({
           id="filed-from"
           type="date"
           className="rounded border border-slate-500 px-2 py-1"
-          value={filedFrom}
-          onChange={(e) => onChange({ filedFrom: e.target.value, filedTo, decided })}
+          value={filter.filedFrom}
+          onChange={(e) => set({ filedFrom: e.target.value })}
         />
       </div>
       <div>
@@ -96,8 +95,8 @@ function Filters({
           id="filed-to"
           type="date"
           className="rounded border border-slate-500 px-2 py-1"
-          value={filedTo}
-          onChange={(e) => onChange({ filedFrom, filedTo: e.target.value, decided })}
+          value={filter.filedTo}
+          onChange={(e) => set({ filedTo: e.target.value })}
         />
       </div>
       <div>
@@ -107,15 +106,47 @@ function Filters({
         <select
           id="decided"
           className="rounded border border-slate-500 px-2 py-1"
-          value={decided}
-          onChange={(e) => onChange({ filedFrom, filedTo, decided: e.target.value as Decided })}
+          value={filter.decided}
+          onChange={(e) => set({ decided: e.target.value as Decided })}
         >
           <option value="any">{t('decide.list.filter.decidedAny')}</option>
           <option value="yes">{t('decide.list.filter.decidedYes')}</option>
           <option value="no">{t('decide.list.filter.decidedNo')}</option>
         </select>
       </div>
+      <div>
+        <label htmlFor="order" className="mb-1 block text-sm">
+          {t('decide.list.filter.order')}
+        </label>
+        <select
+          id="order"
+          className="rounded border border-slate-500 px-2 py-1"
+          value={filter.oldestFirst ? 'oldest' : 'newest'}
+          onChange={(e) => set({ oldestFirst: e.target.value === 'oldest' })}
+        >
+          <option value="newest">{t('decide.list.filter.newest')}</option>
+          <option value="oldest">{t('decide.list.filter.oldest')}</option>
+        </select>
+      </div>
     </fieldset>
+  );
+}
+
+/** Today here, as YYYY-MM-DD. The application's page has the day in Rhode Island. */
+function today(): string {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
+/** Day 30 or day 60 of an application not decided yet, and whether it is past (#159). */
+function Deadline({ date, decided }: { date: string | null; decided: boolean }) {
+  const { t, i18n } = useTranslation();
+  if (decided || !date) return null;
+  return (
+    <>
+      {longDate(date, i18n.language)}
+      {today() > date && <strong className="ml-2 text-red-800">{t('clock.past')}</strong>}
+    </>
   );
 }
 
@@ -135,6 +166,12 @@ function Table({ found }: { found: SnapApplicationPage }) {
           <th scope="col" className="py-2 pr-4">
             {t('decide.list.status')}
           </th>
+          <th scope="col" className="py-2 pr-4">
+            {t('clock.decideBy')}
+          </th>
+          <th scope="col" className="py-2 pr-4">
+            {t('clock.denyAfter')}
+          </th>
           <th scope="col" className="py-2">
             <span className="sr-only">{t('decide.open.submit')}</span>
           </th>
@@ -149,6 +186,12 @@ function Table({ found }: { found: SnapApplicationPage }) {
             <td className="py-2 pr-4">{longDate(a.application_date, i18n.language)}</td>
             <td className="py-2 pr-4">
               {t(a.decided ? 'decide.list.decided' : 'decide.list.notDecided')}
+            </td>
+            <td className="py-2 pr-4">
+              <Deadline date={a.decide_by} decided={a.decided} />
+            </td>
+            <td className="py-2 pr-4">
+              <Deadline date={a.deny_after} decided={a.decided} />
             </td>
             <td className="py-2">
               <Link to={`/snap/applications/${a.application_id}`} className="underline">
@@ -193,35 +236,35 @@ function Pager({
   );
 }
 
+const NO_FILTER: Filter = { filedFrom: '', filedTo: '', decided: 'any', oldestFirst: false };
+
 function List() {
   const { t } = useTranslation();
   const [page, setPage] = useState(1);
-  const [filedFrom, setFiledFrom] = useState('');
-  const [filedTo, setFiledTo] = useState('');
-  const [decided, setDecided] = useState<Decided>('any');
+  const [filter, setFilter] = useState(NO_FILTER);
+  const { filedFrom, filedTo, decided, oldestFirst } = filter;
 
-  const filter = {
+  const asked = {
     page,
     pageSize: PAGE_SIZE,
     filedFrom: filedFrom || undefined,
     filedTo: filedTo || undefined,
     decided: decided === 'any' ? undefined : decided === 'yes',
+    oldestFirst: oldestFirst || undefined,
   };
   const query = usePrivateQuery(
-    ['applications', String(page), filedFrom, filedTo, decided],
-    (token) => listSnapApplications(filter, token),
+    ['applications', String(page), filedFrom, filedTo, decided, String(oldestFirst)],
+    (token) => listSnapApplications(asked, token),
   );
 
-  function changeFilter(next: { filedFrom: string; filedTo: string; decided: Decided }) {
-    setFiledFrom(next.filedFrom);
-    setFiledTo(next.filedTo);
-    setDecided(next.decided);
+  function changeFilter(next: Filter) {
+    setFilter(next);
     setPage(1);
   }
 
   return (
     <>
-      <Filters filedFrom={filedFrom} filedTo={filedTo} decided={decided} onChange={changeFilter} />
+      <Filters filter={filter} onChange={changeFilter} />
       <Loaded
         query={query}
         loading={t('decide.list.loading')}

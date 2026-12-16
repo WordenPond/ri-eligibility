@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -24,6 +24,9 @@ const APP_1 = {
   applicant_given_name: 'Ana',
   applicant_family_name: 'Prueba',
   decided: false,
+  // One day long past and one far ahead, whatever day the tests run (#159).
+  decide_by: '2000-01-03' as string | null,
+  deny_after: '2999-01-02' as string | null,
 };
 const APP_2 = {
   ...APP_1,
@@ -63,6 +66,31 @@ describe('listing SNAP applications', () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it('shows day 30 and day 60 of each application not decided yet, and which is past', async () => {
+    const unknown = {
+      ...APP_1,
+      application_id: '00000000-0000-4000-8000-000000000203',
+      decide_by: null,
+      deny_after: null,
+    };
+    stub({
+      '/v1/snap/applications?page=1&page_size=25': () =>
+        respond(200, page([APP_1, APP_2, unknown])),
+    });
+    renderApp(PATH);
+    await screen.findByText('Luis Prueba');
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
+    expect(headers).toEqual(expect.arrayContaining(['Decide by (day 30)', 'Day 60']));
+    const [, first, second, third] = screen.getAllByRole('row') as HTMLElement[];
+    const cells = (row: HTMLElement | undefined) =>
+      within(row as HTMLElement)
+        .getAllByRole('cell')
+        .map((c) => c.textContent);
+    expect(cells(first).slice(3, 5)).toEqual(['January 3, 2000Past', 'January 2, 2999']);
+    expect(cells(second).slice(3, 5)).toEqual(['', '']); // decided
+    expect(cells(third).slice(3, 5)).toEqual(['', '']); // the days can't be used
+  });
+
   it('links each row to open that application', async () => {
     stub({ '/v1/snap/applications?page=1&page_size=25': () => respond(200, page()) });
     renderApp(PATH);
@@ -92,6 +120,26 @@ describe('listing SNAP applications', () => {
     expect(screen.queryByText('Ana Prueba')).not.toBeInTheDocument();
     expect(reads()).toContain(
       '/api/v1/snap/applications?page=1&page_size=25&filed_from=2026-11-03&decided=true',
+    );
+  });
+
+  it('puts the oldest first, and so the nearest deadline, when asked', async () => {
+    const { reads } = stub({
+      '/v1/snap/applications?page=1&page_size=25': () => respond(200, page()),
+      '/v1/snap/applications?page=1&page_size=25&decided=false&oldest_first=true': () =>
+        respond(200, page([APP_1])),
+    });
+    renderApp(PATH);
+    await screen.findByText('Luis Prueba');
+
+    await userEvent.selectOptions(screen.getByLabelText('Decided'), 'Not yet');
+    await userEvent.selectOptions(
+      screen.getByLabelText('Order'),
+      'Oldest first (nearest deadline first)',
+    );
+    await waitFor(() => expect(screen.queryByText('Luis Prueba')).not.toBeInTheDocument());
+    expect(reads()).toContain(
+      '/api/v1/snap/applications?page=1&page_size=25&decided=false&oldest_first=true',
     );
   });
 

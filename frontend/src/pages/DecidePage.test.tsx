@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../i18n';
-import { APPLICATION, APPROVED, DECISION_ID } from '../test/decisions';
+import { APPLICATION, APPROVED, CLOCK, DECISION_ID, OVERDUE_CLOCK } from '../test/decisions';
 import { fakeManager } from '../test/fakeAuth';
 import {
   APPLICATION_ID,
@@ -38,7 +38,7 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-const stub = (post?: () => Promise<unknown>, decisions: unknown[] = []) =>
+const stub = (post?: () => Promise<unknown>, decisions: unknown[] = [], clock: unknown = CLOCK) =>
   stubApi({
     permissions: WORKER,
     post: post ?? (() => respond(201, APPROVED)),
@@ -46,6 +46,7 @@ const stub = (post?: () => Promise<unknown>, decisions: unknown[] = []) =>
       [`/v1${PATH}`]: () => respond(200, APPLICATION),
       [`/v1/determinations/${DECISION_ID}`]: () => respond(200, APPROVED),
       [`/v1${PATH}/determinations`]: () => respond(200, decisions),
+      [`/v1${PATH}/clock`]: () => respond(200, clock),
       [`/v1/determinations/${DECISION_ID}/notice/given`]: () => respond(200, []),
     },
   });
@@ -164,6 +165,111 @@ describe('deciding an application', () => {
     await click('Decidir ahora');
     expect(await screen.findByRole('alert')).toHaveTextContent('No se decidió nada.');
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe('the deadlines of an application (#159)', () => {
+  /** Waits for the clock to settle as well. */
+  async function clockLoaded() {
+    await loaded();
+    const stillLoading = () =>
+      screen.queryByText(/^(Loading the deadlines…|Cargando los plazos…)$/);
+    if (stillLoading()) await waitForElementToBeRemoved(stillLoading);
+    return screen.getByRole('region', { name: /^(Deadlines|Plazos)$/ });
+  }
+
+  it('shows how long it has waited, day 30 and day 60, and that the delay is ours', async () => {
+    const { container } = (stub(), renderApp(PATH));
+    const clock = await clockLoaded();
+    expect(clock).toHaveTextContent('Waiting since filing16 days, as of November 20, 2026');
+    expect(clock).toHaveTextContent('Decide by (day 30)December 4, 2026');
+    expect(clock).toHaveTextContent('Day 60January 3, 2027');
+    expect(clock).toHaveTextContent('Waiting onUs.');
+    expect(clock).not.toHaveTextContent('Past');
+    expect(within(clock).queryByRole('button')).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('says when it can be denied, and offers nothing before then', async () => {
+    stub(undefined, [], { ...OVERDUE_CLOCK, today: '2026-12-20', may_deny_from: '2027-01-04' });
+    renderApp(PATH);
+    const clock = await clockLoaded();
+    expect(clock).toHaveTextContent('Waiting onThe household.');
+    expect(clock).toHaveTextContent('can be denied for it from January 4, 2027, not before');
+    expect(within(clock).queryByRole('button')).toBeNull();
+  });
+
+  it('lists what was asked for and is missing, and denies only once the worker confirms', async () => {
+    const denied = { ...APPROVED, outcome: 'fail', reason_codes: ['SNAP-PROOF-NOT-GIVEN'] };
+    const { posts } = stub(() => respond(201, denied), [], OVERDUE_CLOCK);
+    const { container } = renderApp(PATH);
+    const clock = await clockLoaded();
+    expect(clock).toHaveTextContent('Decide by (day 30)December 4, 2026Past');
+    expect(clock).toHaveTextContent(
+      'Asked on December 1, 2026, due December 16, 2026:Ana Prueba: Income',
+    );
+    expect(clock).toHaveTextContent('Not given by the day it was dueAna Prueba: Income');
+    expect(await axeViolations(container)).toEqual([]);
+
+    await userEvent.click(within(clock).getByRole('button', { name: 'Deny for missing proof' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Check the box first');
+    const box = screen.getByRole('checkbox', { name: /^I checked that the household/ });
+    expect(box).toHaveFocus();
+    expect(posts()).toEqual([]);
+
+    await userEvent.click(box);
+    await userEvent.click(within(clock).getByRole('button', { name: 'Deny for missing proof' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'SNAP decision' }),
+    ).toBeInTheDocument();
+    expect(posts()).toMatchObject([{ url: `/api/v1${PATH}/deny-for-missing-proof`, body: {} }]);
+  });
+
+  it('says why nothing was decided when the API refuses', async () => {
+    const refused = [{ type: 'waits_on_agency', loc: ['path', 'application_id'], msg: '' }];
+    stub(() => respond(409, { detail: refused }), [], OVERDUE_CLOCK);
+    renderApp(PATH);
+    const clock = await clockLoaded();
+    await userEvent.click(screen.getByRole('checkbox', { name: /^I checked that the household/ }));
+    await userEvent.click(within(clock).getByRole('button', { name: 'Deny for missing proof' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('the delay is ours');
+  });
+
+  it('says that a decided application was decided, and offers no denial', async () => {
+    stub(undefined, [], { ...OVERDUE_CLOCK, decided: true, waiting_on: null, may_deny_from: null });
+    renderApp(PATH);
+    const clock = await clockLoaded();
+    expect(clock).toHaveTextContent('This application was decided.');
+    expect(clock).not.toHaveTextContent('Past');
+    expect(clock).not.toHaveTextContent('Waiting on');
+    expect(within(clock).queryByRole('button')).toBeNull();
+  });
+
+  it('says when the figures for the deadlines are not reviewed', async () => {
+    stubApi({
+      permissions: WORKER,
+      get: {
+        [`/v1${PATH}`]: () => respond(200, APPLICATION),
+        [`/v1${PATH}/determinations`]: () => respond(200, []),
+        [`/v1${PATH}/clock`]: () =>
+          respond(409, { detail: [{ type: 'parameters_not_reviewed', loc: [], msg: '' }] }),
+      },
+    });
+    renderApp(PATH);
+    await loaded();
+    expect(await screen.findByText(/Someone has to review the SNAP figures/)).toBeInTheDocument();
+  });
+
+  it('is in Spanish when Spanish is chosen', async () => {
+    await i18n.changeLanguage('es');
+    stub(undefined, [], OVERDUE_CLOCK);
+    renderApp(PATH);
+    const clock = await clockLoaded();
+    expect(clock).toHaveTextContent('Decidir a más tardar (día 30)4 de diciembre de 2026Vencido');
+    expect(clock).toHaveTextContent('En espera deEl hogar.');
+    expect(
+      within(clock).getByRole('button', { name: 'Denegar por falta de comprobantes' }),
+    ).toBeInTheDocument();
   });
 });
 
