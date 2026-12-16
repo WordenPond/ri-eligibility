@@ -64,7 +64,10 @@ class NoticeService:
             raise NoNoticeError(
                 "not_a_snap_decision", "Only the decision on a SNAP application has a notice"
             )
-        if row.outcome not in KINDS:
+        # An application that is not decided yet has a notice of what is missing (#159). Not a
+        # later month of one that was approved or denied.
+        pending = row.outcome not in KINDS
+        if pending and self.changes.decided_before(row):
             raise NoNoticeError("not_decided", "The application is not decided yet")
         settings = get_settings()
         if row.demo and not settings.demo_mode:
@@ -83,7 +86,7 @@ class NoticeService:
                 params,
                 in_force(SNAP_WORDING, decided_on(row)),
                 language,
-                self.changes.change(row, params),
+                None if pending else self.changes.change(row, params),
             )
             out = written.out(
                 Contacts(
@@ -136,6 +139,20 @@ class NoticeService:
             raise DeliveryError("a notice cannot be recorded as given in the future")
         if given < decided_on(row):
             raise DeliveryError("a notice cannot be given before the decision was made")
+        if out.kind == "pending":
+            # It gives the household its days from the day it is dated, and asks for what is
+            # missing now (RICR 1.3.8(B)(1)(c)).
+            if given > decided_on(row):
+                raise DeliveryError(
+                    "this notice gives the household its time to answer from the day it is "
+                    "dated. Decide again for a notice dated today"
+                )
+            if self.changes.any_later(row):
+                raise NoNoticeError(
+                    "decided_again",
+                    "The application was decided again after this. Give the notice of the latest "
+                    "decision.",
+                )
         # Giving it once more, or in the other language, changes nothing.
         change = written.change if out.waits and not self.deliveries(row.id) else None
         if change:
