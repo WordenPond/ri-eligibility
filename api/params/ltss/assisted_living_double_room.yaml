@@ -1,0 +1,12 @@
+description: >-
+  Assisted living for someone medically needy, with income over 300% of the SSI rate: the
+  allowance is 300% of the rate in a single room, and this share of it in a double room.
+unit: ratio
+values:
+  - effective: 2023-11-22
+    value: 0.85
+    citation:
+      source: 210-RICR-50-00-8 section 8.6(B)(3)(b)(2) (amendment effective 2023-11-22)
+      url: https://rules.sos.ri.gov/regulations/part/210-50-00-8
+    provenance: llm-draft
+    change_ref: "#223"

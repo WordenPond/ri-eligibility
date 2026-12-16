@@ -197,3 +197,143 @@ cases:
     expect: {outcome: pass, values: {personal_needs_allowance: 2982, patient_share: 0.01}}
     source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.6(B)(1), (2)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
     provenance: llm-draft
+
+  - name: A child under 19 pays no share
+    dates: *aug
+    input: {setting: nursing_facility, exemption: under_19, income: [{monthly_amount: 2000}]}
+    expect: {outcome: pass, values: {patient_share: 0}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.3(A)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: Therapeutic employment keeps $85 and half of net earnings
+    dates: *aug
+    input: {setting: nursing_facility, income: [{monthly_amount: 2000}], special: {therapeutic_earnings: 300, therapeutic_deductions: 40}}
+    expect: {outcome: pass, values: {special_allowances: 215, patient_share: 1710}}
+    source: {kind: worked_example, reference: "210-RICR-50-00-8 section 8.6(A)(2)(a): 85 + (300 - 40) / 2 = 215 (#222)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: Up to $400
+    dates: *aug
+    input: {setting: nursing_facility, income: [{monthly_amount: 2000}], special: {therapeutic_earnings: 1000}}
+    expect: {outcome: pass, values: {special_allowances: 400, patient_share: 1525}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.6(A)(2)(a)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: Not at home
+    dates: *aug
+    input: {setting: home_and_community, income: [{monthly_amount: 3500}], special: {therapeutic_earnings: 300}}
+    expect: {outcome: pass, values: {special_allowances: 0, patient_share: 518}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.5(D) (institutional settings only)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: Guardianship costs up to their limits
+    dates: *aug
+    input: {setting: nursing_facility, income: [{monthly_amount: 2000}], special: {guardianship: 200, guardianship_legal: 150, guardian_ad_litem: 300}}
+    expect: {outcome: pass, values: {special_allowances: 500, patient_share: 1425}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.6(A)(2)(b)(2): $125, $125, $250", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: A legal fee up to a third of the settlement, and support a court orders
+    dates: *aug
+    input: {setting: nursing_facility, income: [{monthly_amount: 2000}], special: {settlement_legal_fee: 2000, settlement: 3000, ordered: 150}}
+    expect: {outcome: pass, values: {special_allowances: 1150, patient_share: 775}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.6(A)(2)(b)(3), (5)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: Assisted living keeps the SSI rate plus $332
+    dates: *aug
+    input: {setting: home_and_community, hcbs_household: assisted_living, income: [{monthly_amount: 1500}]}
+    expect: {outcome: pass, values: {personal_needs_allowance: 1326, patient_share: 174}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.6(B)(3)(b)(1): 994 + 332 - 120, and the $120", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: Above 300%, assisted living keeps 300% of the SSI rate
+    dates: *aug
+    input: {setting: home_and_community, hcbs_household: assisted_living, income: [{monthly_amount: 3500}]}
+    expect: {outcome: pass, values: {personal_needs_allowance: 2982, patient_share: 518}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.6(B)(3)(b)(2) (#222)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: In a double room, 85% of it
+    dates: *aug
+    input: {setting: home_and_community, hcbs_household: assisted_living, double_room: true, income: [{monthly_amount: 3500}]}
+    expect: {outcome: pass, values: {personal_needs_allowance: 2534.70, patient_share: 965.30}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.6(B)(3)(b)(2)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: In the I/DD programs, earnings up to 300% of the SSI rate are kept besides
+    dates: *aug
+    input: {setting: home_and_community, income: [{monthly_amount: 5000}], idd_earnings: 1500}
+    expect: {outcome: pass, values: {idd_allowance: 1500, patient_share: 518}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 sections 8.5(D), 8.6(B)(4)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: An increase at a hearing, up to the minimum allowance
+    dates: *aug
+    input: {setting: home_and_community, income: [{monthly_amount: 6000}], hearing_increase: 3000}
+    expect: {outcome: pass, values: {hearing_allowance: 2705, patient_share: 313}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.6(B)(5)(b)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: Medical expenses the month can't absorb carry forward
+    dates: *aug
+    input: {setting: nursing_facility, income: [{monthly_amount: 2000}], medical_expenses: 1500, medical_carried_over: 1000}
+    expect: {outcome: pass, values: {income_left_for_medical_expenses: 1925, medical_expenses_carried_forward: 575, patient_share: 0}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.7(A)(6)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: In an institution, the month of the determination is owed
+    dates: *aug
+    input: {setting: nursing_facility, income: [{monthly_amount: 2000}], timing: {determined_on: 2026-08-20}}
+    expect: {outcome: pass, values: {monthly_share: 1925, patient_share: 1925}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.9(A)(1)(b)(2) (an institution: from admission, whenever determined)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: Home care is owed from the month after the determination
+    dates: *aug
+    input: {setting: home_and_community, income: [{monthly_amount: 3500}], timing: {determined_on: 2026-08-20}}
+    expect: {outcome: pass, values: {monthly_share: 518, patient_share: 0}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.9(A)(1)(b)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: And in the months after
+    dates: *aug
+    input: {setting: home_and_community, income: [{monthly_amount: 3500}], timing: {determined_on: 2026-07-20}}
+    expect: {outcome: pass, values: {patient_share: 518}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.9(A)(1)(b)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: Nothing for a month before admission
+    dates: *aug
+    input: {setting: nursing_facility, income: [{monthly_amount: 2000}], timing: {admitted_on: 2026-09-03}}
+    expect: {outcome: pass, values: {patient_share: 0}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.9(A)(1)(b)(2)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: Nothing for the retroactive months
+    dates: *aug
+    input: {setting: nursing_facility, income: [{monthly_amount: 2000}], timing: {application_month: 2026-09-01, admitted_on: 2026-06-10}}
+    expect: {outcome: pass, values: {patient_share: 0}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.9(A)(1)(a)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: A month cut short is prorated by its days of care
+    dates: *aug
+    input: {setting: nursing_facility, income: [{monthly_amount: 2000}], timing: {admitted_on: 2026-08-22, days_of_care: 10}}
+    expect: {outcome: pass, values: {monthly_share: 1925, patient_share: 620.96}}
+    source: {kind: worked_example, reference: "210-RICR-50-00-8 section 8.9(A)(1)(d)(1): 1,925 x 10 / 31 = 620.97, rounded down (#222)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: I/DD earnings are kept only up to 300% of the SSI rate
+    dates: *aug
+    input: {setting: home_and_community, income: [{monthly_amount: 8000}], idd_earnings: 3500}
+    expect: {outcome: pass, values: {idd_allowance: 2982, patient_share: 2036}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.6(B)(4)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: The month of application is owed
+    dates: *aug
+    input: {setting: nursing_facility, income: [{monthly_amount: 2000}], timing: {application_month: 2026-08-01, admitted_on: 2026-06-10}}
+    expect: {outcome: pass, values: {patient_share: 1925}}
+    source: {kind: regulation, reference: "210-RICR-50-00-8 section 8.9(A)(1)(a), (b)(2)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft

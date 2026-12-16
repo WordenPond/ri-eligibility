@@ -1,7 +1,7 @@
 """Long-term services and supports (#41). Policy cases are in api/golden/ltss/; these test what
 holds for every input, and the inputs refused."""
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -116,3 +116,29 @@ def test_refused_inputs() -> None:
                 ],
             }
         )
+
+
+@given(income=money, days=st.integers(min_value=0, max_value=31))
+def test_a_month_cut_short_never_owes_more_than_a_full_one(income: Decimal, days: int) -> None:
+    timing = {"admitted_on": "2026-08-01", "days_of_care": days}
+    assert _share(income, timing=timing) <= _share(income)
+
+
+@given(value=st.decimals(min_value=400, max_value=500000, places=2), day=st.integers(0, 400))
+def test_sharing_with_a_spouse_never_lengthens_the_penalty(value: Decimal, day: int) -> None:
+    def end(**kw: Any) -> date:
+        facts = TransferFacts.model_validate(
+            {
+                "setting": "nursing_facility",
+                "otherwise_eligible_from": "2026-09-01",
+                "transfers": [{"transferred_on": "2025-03-10", "equity_value": value}],
+                **kw,
+            }
+        )
+        found = Evaluator(PARAMS, SEPTEMBER).evaluate(transfer_penalty, facts).find("penalty_end")
+        assert found is not None
+        ended: date = found.value
+        return ended
+
+    shared = date(2026, 9, 1) + timedelta(days=day)
+    assert end(spouse_eligible_from=shared) <= end()
