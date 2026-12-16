@@ -263,7 +263,7 @@ work (`work_registrant: true`) unless exempt:
   - in drug or alcohol treatment;
   - working 30 hours a week, or earning $7.25 × 30.
 
-What happens when a registrant doesn't comply is #108.
+What happens when a registrant doesn't comply is `snap.work_sanction`, below.
 
 ### `snap.abawd_time_limit`
 
@@ -311,6 +311,35 @@ ones are used first.
 - whether ages 60–64 are excepted through §1.11.1;
 - regaining eligibility "one time";
 - the combination of hours.
+
+### `snap.work_sanction` (#108)
+
+The rule follows 7 CFR 273.7(f), (j) and RICR §§1.11.5, 1.11.7, 1.11.8. It decides one person,
+for either of two provisions that share the same disqualification schedule:
+- **Noncompliance:** refusing or failing without good cause to comply with a work requirement
+  (273.7(f); RICR §1.11.5).
+- **Voluntary quit or reduced hours:** voluntarily quitting a job of 30 hours a week or more, or
+  cutting hours below that, without good cause, within 60 days before the application or any
+  time after (273.7(j); RICR §1.11.8(A), a flat 60 days rather than the CFR's 30–60 day range the
+  state may choose).
+
+**The schedule** (`snap.work.sanction_periods`, RICR §1.11.5(B), applied to voluntary quit by
+§1.11.8(A)): disqualified from the month of the violation through the later of
+- the 1st occurrence: 1 month;
+- the 2nd: 3 months;
+- the 3rd or later: 6 months;
+
+or the month compliance is shown, whichever is later (RICR §1.11.7). Someone exempt from the
+work requirement when it happened is not sanctioned, and neither is good cause (RICR
+§§1.11.5(C), 1.11.8(C)).
+
+**Reason:** `SNAP-DISQ-WORK`, the same code a `work_requirement` match on the disqualification
+records gives (`snap.member`); either source bars the person. Like any disqualification, it
+counts only once verified (273.2(f)(11)(ii)); until then it bars nobody.
+
+**Open (#219):** whether Rhode Island disqualifies the rest of the household, not just the
+person, when its head of household is sanctioned (7 CFR 273.7(f)(5), (j)(3)). The RICR text read
+for this rule does not codify that option; this rule decides the sanctioned person only.
 
 ## Certification periods, reporting and expedited service (#36)
 

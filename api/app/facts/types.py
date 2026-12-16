@@ -279,6 +279,72 @@ class SnapWorkStatusV1(BaseModel):
 
 
 @REGISTRY.fact_type(
+    "snap_work_status",
+    2,
+    "Answers the SNAP work rules need beyond the income on record (7 U.S.C. 2015(d)(2), (o); "
+    "7 CFR 273.7, 273.24; 218-RICR-20-00-1 sections 1.11.1, 1.11.5, 1.11.8, 1.11.9). "
+    "'other_exemption' covers treatment programs among others. Never record which: it can "
+    "reveal treatment. 'sanctioned', 'sanction_kind', 'sanction_occurrence' and "
+    "'sanction_violation_date' are a work sanction found on checking (7 CFR 273.7(f), (j)); "
+    "null means nobody has checked.",
+)
+class SnapWorkStatusV2(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    unfit: bool | None = classified(DataClass.PHI, default=None)
+    pregnant: bool | None = classified(DataClass.PHI, default=None)
+    complying_with_ri_works: bool | None = classified(DataClass.PII, default=None)
+    cares_for_incapacitated: bool | None = classified(DataClass.PII, default=None)
+    # Receives unemployment benefits, or applied and is meeting their work rules.
+    unemployment_claim: bool | None = classified(DataClass.PII, default=None)
+    other_exemption: bool | None = classified(DataClass.PHI, default=None)
+    # Weekly averages over the month: hours of paid work, of unpaid work or work for goods or
+    # services (7 CFR 273.24(a)(2)(ii), (iii)), and in a work program.
+    weekly_hours: Decimal | None = classified(DataClass.PII, default=None, ge=0, le=168)
+    unpaid_hours: Decimal | None = classified(DataClass.PII, default=None, ge=0, le=168)
+    program_hours: Decimal | None = classified(DataClass.PII, default=None, ge=0, le=168)
+    workfare: bool | None = classified(DataClass.PII, default=None)
+    indian: bool | None = classified(DataClass.PII, default=None)
+    waived_area: bool | None = classified(DataClass.PII, default=None)
+    # First days of the months used so far, here or in another State.
+    countable_months: list[date] | None = classified(DataClass.PII, default=None)
+    worked_80_hours_in_30_days: bool | None = classified(DataClass.PII, default=None)
+    lost_regaining_work: bool | None = classified(DataClass.PII, default=None)
+    extension_months: list[date] = classified(DataClass.PII, default_factory=list)
+    # A work sanction (273.7(f), (j); RICR 1.11.5, 1.11.8). ``sanctioned=False``: checked, none
+    # found. ``sanction_occurrence``: 1st, 2nd, 3rd or later time this has happened.
+    sanctioned: bool | None = classified(DataClass.PII, default=None)
+    sanction_kind: Literal["noncompliance", "voluntary_quit", "reduced_hours"] | None = classified(
+        DataClass.PII, default=None
+    )
+    sanction_occurrence: int | None = classified(DataClass.PII, default=None, ge=1)
+    sanction_violation_date: date | None = classified(DataClass.PII, default=None)
+    sanction_compliance_date: date | None = classified(DataClass.PII, default=None)
+    sanction_good_cause: bool | None = classified(DataClass.PII, default=None)
+    sanction_exempt: bool | None = classified(DataClass.PII, default=None)
+
+    @model_validator(mode="after")
+    def _extension_answered(self) -> Self:
+        if self.lost_regaining_work and "extension_months" not in self.model_fields_set:
+            raise ValueError("say which months were already extended, or give an empty list")
+        return self
+
+
+@REGISTRY.upgrade("snap_work_status", 2)
+def _no_sanction_fields_yet(attributes: dict[str, Any]) -> dict[str, Any]:
+    """Version 1 held no work sanction answers."""
+    return attributes | {
+        "sanctioned": None,
+        "sanction_kind": None,
+        "sanction_occurrence": None,
+        "sanction_violation_date": None,
+        "sanction_compliance_date": None,
+        "sanction_good_cause": None,
+        "sanction_exempt": None,
+    }
+
+
+@REGISTRY.fact_type(
     "energy_assistance",
     1,
     "Whether the household received more than $20 under the Low-Income Home Energy Assistance "

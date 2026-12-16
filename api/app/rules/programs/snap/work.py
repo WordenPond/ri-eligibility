@@ -8,13 +8,21 @@ month: someone 18 through 64 who is not excepted gets three countable months in 
 fixed 36-month period unless they work or take part in a work program 20 hours a week. A person
 who fails is recorded on ``snap.household`` as ``ineligibility: abawd_time_limit``.
 
-Penalties for registrants who fail to comply, or quit a job, are separate (#108).
+``snap.work_sanction`` decides whether a registrant is presently disqualified for refusing or
+failing without good cause to comply with a work requirement, or for voluntarily quitting a job
+of 30 hours a week or more, or reducing hours below that, without good cause (7 CFR 273.7(f),
+(j); 218-RICR-20-00-1 sections 1.11.5, 1.11.7, 1.11.8). A person who fails is recorded on
+``snap.household`` as ``ineligibility: work_requirement``, the same as a disqualification found
+on a records check.
+
+Whether Rhode Island disqualifies the rest of the household when its head is sanctioned is open
+(#219); this rule decides the sanctioned person only.
 """
 
 from datetime import date, timedelta
 from decimal import Decimal
 from itertools import combinations
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -34,6 +42,7 @@ from app.rules.programs.magi.household import Ref
 from app.rules.programs.snap.certification import add_months
 
 TIME_LIMIT = "SNAP-ABAWD-TIME-LIMIT"
+WORK_SANCTION = "SNAP-DISQ-WORK"
 STATUTORY = "Exempt under 7 U.S.C. 2015(d)(2)"
 SHOWN_UNFIT = "Unfit, as disability benefits show"
 
@@ -368,3 +377,109 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
     # so an open answer stays visible above without holding up the decision.
     known = [v for v in values if not v.missing]
     return ctx.all_of("SNAP time limit", allowed, ctx.establish("Time limit", *known))
+
+
+class WorkViolation(BaseModel):
+    """What a registrant did, if anything, that a work sanction can rest on. ``kind=None``
+    means no violation is on record, never that nobody has checked: like the rest of SNAP's
+    work rules, a registrant is not held to answer every exemption until something puts them
+    in question. ``occurrence`` counts this kind of violation, including ones already served
+    (273.7(f)(2), (j)(3)(vi)-(viii); RICR 1.11.5(B))."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    person: Ref
+    kind: Literal["noncompliance", "voluntary_quit", "reduced_hours"] | None = None
+    good_cause: bool | None = False
+    occurrence: int | None = Field(default=None, ge=1)
+    violation_date: date | None = None
+    compliance_date: date | None = None  # cured by complying, or by the equivalent act (1.11.7)
+    exempt: bool | None = False  # exempt from the work requirement when it happened (1.11.8(A))
+    evidence: dict[str, Recorded] = Field(default_factory=dict)
+    source: EvidenceSource = EvidenceSource.SELF_ATTESTED
+
+
+@rule(
+    id="snap.work_sanction",
+    version=1,
+    program=Program.SNAP,
+    citation=Citation(
+        source="7 CFR 273.7(f), (j); 218-RICR-20-00-1 sections 1.11.5, 1.11.7, 1.11.8",
+        url="https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.7",
+    ),
+    effective=date(2026, 10, 27),
+    relevant_date=RelevantDate.BENEFIT_MONTH,
+    reasons={WORK_SANCTION: "Disqualified for not meeting a work requirement"},
+)
+def snap_work_sanction(ctx: RuleContext, facts: WorkViolation) -> Criterion:
+    """SNAP work sanction
+
+    A registrant who refuses or fails without good cause to comply with a work requirement, or
+    who voluntarily quits a job of 30 hours a week or more, or cuts hours below that, without
+    good cause, is disqualified: one month for the first time, three months for the second, six
+    months for the third or later (218-RICR-20-00-1 section 1.11.5(B), applied to voluntary quit
+    by section 1.11.8(A)). The disqualification runs from the first day of the month of the
+    violation, and lasts through the later of that period or the month compliance is shown.
+
+    Someone exempt from the work requirement when it happened is not sanctioned. Good cause, like
+    the disqualification period, has to be settled before anyone is barred over it.
+    """
+    month = ctx.date(RelevantDate.BENEFIT_MONTH)
+    periods = ctx.parameter("snap.work.sanction_periods")
+    ctx.input("person", facts.person, facts.source)
+
+    def answer(name: str, value: object, *, helps: bool) -> InputUse:
+        return ctx.answer(name, value, facts.source, facts.evidence, helps=helps)
+
+    # A violation is a fact to find, not a "no" to assume missing: unlike the rest of this
+    # input, ``kind is None`` on its own means none is on record, so it is not routed through
+    # ``ctx.derive`` (which would treat that ``None`` as nobody having answered).
+    kind = answer("kind", facts.kind, helps=True)
+    not_violated_outcome = Outcome.PASS if facts.kind is None else Outcome.FAIL
+    not_violated = Criterion("No violation on record", not_violated_outcome, inputs=(kind,))
+    exempt = answer("exempt", facts.exempt, helps=False)
+    good_cause = answer("good_cause", facts.good_cause, helps=False)
+    excused = ctx.any_of(
+        "Not sanctioned",
+        not_violated,
+        ctx.is_true(exempt, label="Exempt from the work requirement"),
+        ctx.is_true(good_cause, label="Good cause"),
+    )
+    if facts.kind is None:
+        empty = ctx.derive("disqualified_until", lambda _: None, kind)
+        shown = Criterion("Disqualified until", Outcome.PASS, inputs=(empty,))
+        return ctx.all_of("SNAP work sanction", excused, shown)
+
+    def months_for(count: int) -> Decimal:
+        tier = "first" if count <= 1 else "second" if count == 2 else "third"
+        return periods.number(f"{tier}_months")
+
+    occurrence = answer("occurrence", facts.occurrence, helps=True)
+    minimum = ctx.derive(
+        "minimum_months", lambda n: months_for(n) if n is not None else None, occurrence
+    )
+    start = answer("violation_date", facts.violation_date, helps=True)
+    start_month = ctx.derive("violation_month", lambda s: date(s.year, s.month, 1), start)
+    cleared_after_minimum = ctx.derive(
+        "cleared_after_minimum", lambda s, n: add_months(s, int(n)), start_month, minimum
+    )
+    compliance = answer("compliance_date", facts.compliance_date, helps=False)
+    comply = compliance.value
+    cleared_after_compliance = add_months(date(comply.year, comply.month, 1), 1) if comply else None
+    cleared = ctx.derive(
+        "cleared",
+        lambda minimum_end: (
+            max(minimum_end, cleared_after_compliance) if cleared_after_compliance else minimum_end
+        ),
+        cleared_after_minimum,
+    )
+    served = ctx.compare(cleared, "<=", month, label="The disqualification has ended")
+    decided = ctx.any_of("SNAP work sanction", excused, served, reason_fail=WORK_SANCTION)
+    sanctioned = ctx.derive(
+        "disqualified_until", lambda cleared_from: cleared_from - timedelta(days=1), cleared
+    )
+    shown = Criterion("Disqualified until", Outcome.PASS, inputs=(sanctioned,))
+    whole = ctx.all_of("SNAP work sanction", decided, shown)
+    if kind.unverified:  # 7 CFR 273.2(f)(11)(ii), (o)(4): bars nobody until it is verified
+        return ctx.until_verified("Not sanctioned until it is verified", whole)
+    return whole

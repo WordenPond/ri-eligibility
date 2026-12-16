@@ -106,7 +106,13 @@ from app.rules.programs.snap.reported import (
     snap_expenses,
     snap_monthly_income,
 )
-from app.rules.programs.snap.work import TIME_LIMIT, SnapWorkFacts, snap_abawd_time_limit
+from app.rules.programs.snap.work import (
+    TIME_LIMIT,
+    SnapWorkFacts,
+    WorkViolation,
+    snap_abawd_time_limit,
+    snap_work_sanction,
+)
 
 NO_SSN = "SNAP-SSN-REFUSED"
 NOT_VERIFIED = "SNAP-NOT-VERIFIED"
@@ -165,12 +171,15 @@ class SnapMemberFacts(BaseModel):
     immigration: SnapImmigrationFacts
     student: SnapStudentFacts
     work: SnapWorkFacts
+    work_sanction: WorkViolation
     # The records behind ``disqualifications`` and, when it isn't a number, ``ssn``, by name.
     evidence: dict[str, Recorded] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _one_person(self) -> Self:
-        if len({self.immigration.person, self.student.person, self.work.person}) != 1:
+        people = {self.immigration.person, self.student.person, self.work.person}
+        people.add(self.work_sanction.person)
+        if len(people) != 1:
             raise ValueError("the facts must be about one person")
         return self
 
@@ -231,6 +240,13 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
         )
         for kind, (code, text) in DISQUALIFIED.items()
     }
+    sanction = ctx.apply(snap_work_sanction, facts.work_sanction)
+    if Disqualification.WORK_REQUIREMENT in barred:
+        barred[Disqualification.WORK_REQUIREMENT] = ctx.all_of(
+            "Not: disqualified for not meeting a work requirement",
+            barred[Disqualification.WORK_REQUIREMENT],
+            sanction,
+        )
     doubtful = []
     if checked.unverified and not checked.missing:  # 273.2(f)(11)(ii), (o)(4), 273.11(n)
         on_record = ctx.all_of("Not disqualified", *barred.values())
@@ -377,6 +393,15 @@ class ReportedWork(Recorded):
     worked_80_hours_in_30_days: bool | None = None
     lost_regaining_work: bool | None = None
     extension_months: list[date] = Field(default_factory=list)
+    # A work sanction found on checking (7 CFR 273.7(f), (j); RICR 1.11.5, 1.11.8). ``None``:
+    # nobody has checked.
+    sanctioned: bool | None = None
+    sanction_kind: Literal["noncompliance", "voluntary_quit", "reduced_hours"] | None = None
+    sanction_occurrence: int | None = None
+    sanction_violation_date: date | None = None
+    sanction_compliance_date: date | None = None
+    sanction_good_cause: bool | None = None
+    sanction_exempt: bool | None = None
 
 
 class ReportedRelationship(SnapRelationship, Recorded):
@@ -568,6 +593,7 @@ WORK_ANSWERS = {
     "countable_months_used": ("countable_months",),
     "worked_80_hours_in_30_days": ("worked_80_hours_in_30_days",),
     "lost_regaining_work": ("lost_regaining_work", "extension_months"),
+    "kind": ("sanctioned", "sanction_kind", "sanction_occurrence", "sanction_violation_date"),
 }
 WITHOUT = "Without what is not verified"  # the label of that step
 # Whose income counts, but who need not receive assistance for the household to be eligible because
@@ -1092,6 +1118,16 @@ class _Case:
                 extension_months=work.extension_months,
                 # Benefits for the month of application start on the day of application.
                 full_month=self.applied <= month,
+                evidence=evidence,
+            ),
+            work_sanction=WorkViolation(
+                person=person,
+                kind=work.sanction_kind if work.sanctioned else None,
+                occurrence=work.sanction_occurrence,
+                violation_date=work.sanction_violation_date,
+                compliance_date=work.sanction_compliance_date,
+                good_cause=work.sanction_good_cause,
+                exempt=work.sanction_exempt,
                 evidence=evidence,
             ),
             evidence={
