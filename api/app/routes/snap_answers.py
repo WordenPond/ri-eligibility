@@ -25,6 +25,7 @@ from app.schemas.snap_answers import (
     ContradictIn,
     DisabilityBenefits,
     Disqualifications,
+    EndIn,
     EnergyAssistanceAnswer,
     ExpenseAnswer,
     HeatingOrCoolingAnswer,
@@ -38,6 +39,9 @@ from app.schemas.snap_answers import (
     JoinedIn,
     JoinedListOut,
     LivingSituation,
+    NewExpense,
+    NewIncome,
+    NewResource,
     OnRecordOut,
     RecordKind,
     RecordsOut,
@@ -385,6 +389,52 @@ async def record_resource(
     application_id: uuid.UUID, record_id: uuid.UUID, body: AnswerIn[ResourceAnswer], session: Db
 ) -> RecordsOut:
     return await _record(session, application_id, lambda s: s.resource(record_id, body))
+
+
+# -- added or ended after filing (#182) --------------------------------------------------------
+
+
+@router.post("/income")
+async def add_income(
+    application_id: uuid.UUID, body: ChangeIn[NewIncome], session: Db
+) -> RecordsOut:
+    """An income that is not on record: begun since, or left off the application."""
+    return await _record(session, application_id, lambda s: s.new_income(body))
+
+
+@router.post("/expenses")
+async def add_expense(
+    application_id: uuid.UUID, body: ChangeIn[NewExpense], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.new_expense(body))
+
+
+@router.post("/resources")
+async def add_resource(
+    application_id: uuid.UUID, body: ChangeIn[NewResource], session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.new_resource(body))
+
+
+@router.post("/income/{record_id}/end")
+async def end_income(
+    application_id: uuid.UUID, record_id: uuid.UUID, body: EndIn, session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.end(record_id, K.INCOME, body))
+
+
+@router.post("/expenses/{record_id}/end")
+async def end_expense(
+    application_id: uuid.UUID, record_id: uuid.UUID, body: EndIn, session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.end(record_id, K.EXPENSES, body))
+
+
+@router.post("/resources/{record_id}/end")
+async def end_resource(
+    application_id: uuid.UUID, record_id: uuid.UUID, body: EndIn, session: Db
+) -> RecordsOut:
+    return await _record(session, application_id, lambda s: s.end(record_id, K.RESOURCES, body))
 
 
 # -- proof, and what another source says -------------------------------------------------------
