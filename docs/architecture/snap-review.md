@@ -581,3 +581,16 @@ all the other batches, so do this one last.
 | Proof of her pension that came after day 30 costs her November, not December | new | [7 CFR 273.2(h)(2)(ii); 218-RICR-20-00-1 section 1.3.8(C)(1)(b), (d)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2); 7 CFR 273.10(f) | Nothing for November; the period starts in December, the first month she may take part in, and ends a month later (#132) | [ ] |
 
 Reviewed by: ____________  Date: __________
+
+### Batch 8. Restoring benefits lost in a past month
+
+Issue #171. Not a rule a decision runs, so there are no golden cases: `RestorationService.check`
+([snap-restoration.md](snap-restoration.md)) is a worker-triggered comparison of two
+determinations, tested in `api/tests/test_snap_restoration.py`.
+
+| Parameter `snap.` | Effective | Result | Seen in | Notes | OK |
+|---|---|---|---|---|---|
+| `restoration.lookback_months` | 2026-10-25 | new | 7 CFR 273.17(a)(1), (2); 218-RICR-20-00-1 section 1.19(A)(1), (6) | 12 months, counted from the earlier of a restoration request and the agency's discovery of the loss | [ ] |
+| `restoration.agency_action_days` | 2026-10-25 | new | 7 CFR 273.12(c)(1)(i); 218-RICR-20-00-1 section 1.13.1(D)(1)(c), (D)(2) | 10 days for the agency to act on a reported change that would raise benefits, not `snap.reporting.days` (the household's own deadline to report) or `snap.adverse_action.days` (the notice period for a reduction) | [ ] |
+
+Reviewed by: ____________  Date: __________

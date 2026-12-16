@@ -46,9 +46,9 @@ Take the steps in this order. An answer in step 1 can change what comes after it
 | Step | What | How much |
 |---|---|---|
 | [1](#1-open-questions) | Questions that the sources leave open | About 55 |
-| [2](#2-figures-and-golden-cases) | Figures (limits, deductions, deadlines) and golden cases (made-up households and what the rules must decide) | About 50 and 260, in 7 batches |
+| [2](#2-figures-and-golden-cases) | Figures (limits, deductions, deadlines) and golden cases (made-up households and what the rules must decide) | About 50 and 260, in 8 batches |
 | [3](#3-the-rules-in-words) | The rules in words | 18 |
-| [4](#4-the-notices) | The notices of approval, denial and change, in English and Spanish | 14 samples |
+| [4](#4-the-notices) | The notices of approval, denial, change and a check for lost benefits, in English and Spanish | 25 samples |
 | [5](#5-the-screens) | The words on the screens, in English and Spanish | About 1,200 |
 | [6](#6-what-is-missing) | What the system doesn't do yet | 3 lists |
 
@@ -97,7 +97,10 @@ reason code fit the cases it is used for?
 
 ### 4. The notices
 
-Read the [sample notices](../../api/tests/fixtures/notices/) as a household would. Then check:
+Read the [sample notices](../../api/tests/fixtures/notices/) as a household would. The
+`restoration-*` samples are a worker's check for benefits lost in a past month (7 CFR 273.17;
+218-RICR-20-00-1 section 1.19, #171), not an approval, denial or change of a current application.
+Then check:
 
 - **Complete:** does it have what the law asks for (7 CFR 273.10(g)(1), 273.13(a)(2), 273.15(f))?
 - **Clear:** would the household know what was decided, why, and what to do next?

@@ -1,0 +1,14 @@
+description: >-
+  For how many months before a household asks to have lost benefits restored, or before the
+  agency discovers or is notified of the loss, whichever is earlier, benefits lost through the
+  agency's error or a reversed disqualification can be restored.
+unit: months
+values:
+  - effective: 2026-10-25
+    value: 12
+    citation:
+      source: "7 CFR 273.17(a)(1), (2); 218-RICR-20-00-1 section 1.19(A)(1), (6) (version effective \
+        10/25/2026)"
+      url: https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.17
+    provenance: llm-draft
+    change_ref: "#171"

@@ -133,8 +133,10 @@ the other language, changes nothing more.
   the future.
 - **Changes expected later in the period** are only decided when a worker decides that month. Nothing
   reminds anyone.
-- **Benefits for past months** that were too low or too high (273.17 and 273.18, RICR §1.19). The
-  notice of an increase says that it doesn't cover them.
+- **Benefits too high in a past month** (overpayments and claims, 273.18, RICR §1.19 as it
+  applies to them). Benefits too low in a past month are restored where 273.17 and RICR §1.19
+  apply, through a worker's own request, not automatically: [snap-restoration.md](snap-restoration.md)
+  (#171). The notice of an increase still names only the general right to ask for this.
 - **Continued benefits during a hearing** (273.15(k)). The notice says how to ask for them, but a
   hearing request can't be recorded yet (#47).
 - **Changes for everyone at once,** such as the new figures each October (273.12(e)).
