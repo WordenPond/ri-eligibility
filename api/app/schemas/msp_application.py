@@ -1,0 +1,194 @@
+"""The Medicare Savings Program application contract (#231): docs/architecture/msp-application.md.
+
+As in the SNAP contract, people are named by a ``ref`` the client chooses, every list is
+required (an empty one is an answer), and errors point at the field without repeating it. An
+answer that may be left out stays open when it is, and is never taken for a "no".
+"""
+
+import uuid
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from typing import Literal, Self
+
+from pydantic import Field, StrictBool, ValidationError, model_validator
+from pydantic_core import InitErrorDetails, PydanticCustomError
+
+from app.models.financial import Frequency, IncomeType, ResourceType
+from app.rules.programs.msp.application import NOT_TAKEN
+from app.schemas.snap_application import (
+    MAX_AGE,
+    MAX_ITEMS,
+    Amount,
+    Hours,
+    IsoDate,
+    PersonIn,
+    Ref,
+    _Model,
+    _Problem,
+)
+
+
+class MedicareIn(_Model):
+    """``part_a``: premium-free, bought, or none. ``part_b_immunosuppressive_only``: Part B
+    for immunosuppressive drugs alone. ``may_buy_part_a_after_work``: of someone without Part A,
+    who lost it on returning to work."""
+
+    part_a: Literal["premium_free", "bought", "none"] | None = None
+    part_b: StrictBool | None = None
+    part_b_immunosuppressive_only: StrictBool | None = None
+    may_buy_part_a_after_work: StrictBool | None = None
+
+
+class MspPersonIn(PersonIn):
+    applying: StrictBool
+    medicare: MedicareIn
+
+
+class MspIncomeItem(_Model):
+    person: Ref
+    type: IncomeType
+    amount: Amount  # for one hour when the frequency is hourly
+    frequency: Frequency
+    hours_per_week: Hours | None = None  # exactly for hourly pay
+    business_expenses: Amount | None = None  # self-employment only, for the same period
+
+
+class MspResourceItem(_Model):
+    """Owned by one person, or by both spouses together."""
+
+    owners: list[Ref] = Field(min_length=1, max_length=2)
+    type: ResourceType
+    value: Amount
+
+
+class MspApplicationIn(_Model):
+    """``spouse``: the applicant's spouse, living with them, and listed in ``people`` (applying
+    or not). ``None`` says there is no such spouse. ``extra_help_filed_on``: when the applicant
+    applied for Part D Extra Help, if they did, and ``objected_to_msp_application`` whether they
+    objected to its being an application for these programs."""
+
+    application_date: IsoDate
+    applicant: Ref
+    people: list[MspPersonIn] = Field(min_length=1, max_length=2)
+    spouse: Ref | None
+    income: list[MspIncomeItem] = Field(max_length=MAX_ITEMS)
+    resources: list[MspResourceItem] = Field(max_length=MAX_ITEMS)
+    extra_help_filed_on: IsoDate | None = None
+    objected_to_msp_application: StrictBool | None = None
+    submission_key: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        """Everything that could not be stored as evidence or decided is refused here."""
+        problems = [*self._people(), *self._refs(), *self._income(), *self._answers()]
+        if problems:
+            raise ValidationError.from_exception_data(
+                "MspApplicationIn",
+                [
+                    InitErrorDetails(type=PydanticCustomError(code, message), loc=loc, input=None)
+                    for code, loc, message in problems
+                ],
+                hide_input=True,
+            )
+        return self
+
+    def by_ref(self) -> dict[str, MspPersonIn]:
+        return {p.ref: p for p in self.people}
+
+    def _people(self) -> Iterator[_Problem]:
+        # UTC is never behind Rhode Island, so a local "today" always passes.
+        if self.application_date > datetime.now(UTC).date():
+            yield "date_in_future", ("application_date",), "The date cannot be in the future"
+        seen: set[str] = set()
+        for i, person in enumerate(self.people):
+            if person.ref in seen:
+                yield "duplicate_ref", ("people", i, "ref"), "Each person needs a different ref"
+            seen.add(person.ref)
+            where = ("people", i, "birth_date")
+            if person.birth_date > self.application_date:
+                yield "birth_after_application", where, "Born after the application date"
+            elif self.application_date.year - person.birth_date.year > MAX_AGE:
+                yield "birth_too_early", where, f"More than {MAX_AGE} years before the application"
+            medicare = person.medicare
+            if medicare.part_b_immunosuppressive_only and not medicare.part_b:
+                at: tuple[int | str, ...] = (
+                    "people",
+                    i,
+                    "medicare",
+                    "part_b_immunosuppressive_only",
+                )
+                yield "answers_conflict", at, "Only someone with Part B has it for drugs alone"
+            if medicare.may_buy_part_a_after_work is not None and medicare.part_a != "none":
+                at = ("people", i, "medicare", "may_buy_part_a_after_work")
+                yield "answers_conflict", at, "Only someone without Part A can buy it"
+
+    def _refs(self) -> Iterator[_Problem]:
+        people = self.by_ref()
+        if self.applicant not in people:
+            yield "unknown_ref", ("applicant",), "Not one of the people on the application"
+        elif not people[self.applicant].applying:
+            yield "not_applying", ("applicant",), "The applicant has to be applying"
+        others = [r for r in people if r != self.applicant]
+        if self.spouse is None and others:
+            message = "Only the applicant and a spouse living with them can be on it"
+            yield "not_the_spouse", ("people",), message
+        if self.spouse is not None and self.spouse not in others:
+            message = "The spouse is someone else on the application"
+            yield "unknown_ref", ("spouse",), message
+        used: list[tuple[tuple[int | str, ...], str]] = [
+            (("income", i, "person"), item.person) for i, item in enumerate(self.income)
+        ]
+        for i, owned in enumerate(self.resources):
+            used += [(("resources", i, "owners", j), r) for j, r in enumerate(owned.owners)]
+            if len(set(owned.owners)) != len(owned.owners):
+                yield "same_person", ("resources", i, "owners"), "Name each owner once"
+        for where, ref in used:
+            if ref not in people:
+                yield "unknown_ref", where, "Not one of the people on the application"
+
+    def _income(self) -> Iterator[_Problem]:
+        for i, item in enumerate(self.income):
+            if item.type in NOT_TAKEN:
+                message = f"This form doesn't take {NOT_TAKEN[item.type]} yet"
+                yield "not_taken_yet", ("income", i, "type"), message
+            if item.frequency in (Frequency.DAILY, Frequency.ONE_TIME):
+                message = "Enter pay by the day as weekly pay, with the days of a week"
+                yield "not_taken_yet", ("income", i, "frequency"), message
+            hourly = item.frequency is Frequency.HOURLY
+            if hourly != (item.hours_per_week is not None):
+                message = "Hourly pay, and only that, needs the hours worked in a week"
+                yield "hours_per_week", ("income", i, "hours_per_week"), message
+            if item.business_expenses is not None and item.type is not IncomeType.SELF_EMPLOYMENT:
+                message = "Only self-employment has business expenses"
+                yield "answers_conflict", ("income", i, "business_expenses"), message
+
+    def _answers(self) -> Iterator[_Problem]:
+        filed = self.extra_help_filed_on
+        if filed is not None and filed > self.application_date:
+            message = "Extra Help applied for after this application"
+            yield "date_after_application", ("extra_help_filed_on",), message
+        if self.objected_to_msp_application is not None and filed is None:
+            message = "Only someone who applied for Extra Help can object"
+            yield "answers_conflict", ("objected_to_msp_application",), message
+
+
+class DecideMspIn(_Model):
+    """``month``: the first day of the month to decide. Without it, the month of application."""
+
+    month: IsoDate | None = None
+
+    @model_validator(mode="after")
+    def _first_day(self) -> Self:
+        if self.month is not None and self.month.day != 1:
+            raise ValidationError.from_exception_data(
+                "DecideMspIn",
+                [
+                    InitErrorDetails(
+                        type=PydanticCustomError("first_day", "Must be the first day of a month"),
+                        loc=("month",),
+                        input=None,
+                    )
+                ],
+                hide_input=True,
+            )
+        return self

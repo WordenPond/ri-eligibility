@@ -366,3 +366,25 @@ class SnapHouseholdV1(BaseModel):
     farmworker: bool | None = classified(DataClass.PII, default=None)
     destitute: bool | None = classified(DataClass.PII, default=None)
     average_expenses: bool | None = classified(DataClass.PII, default=None)
+
+
+@REGISTRY.fact_type(
+    "msp_answers",
+    1,
+    "What a Medicare Savings Program application says beyond the Medicare parts on record (#231): "
+    "whether the person applies (both spouses may, 210-RICR-40-05-1 section 1.7.2(A)(1)(d)); that "
+    "they have no Part A, which no Medicare record can say; that they may buy Part A after "
+    "losing it on returning to work (QDWI, Social Security Act 1818A, 1905(s)); that their Part B "
+    "is for immunosuppressive drugs only (QMB, 1905(p)(1)(A)); and when they applied for Part D "
+    "Extra Help and whether they objected to that being an application for these programs "
+    "(1935(a)(4); section 1.7.3(A)(2)).",
+)
+class MspAnswersV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    applying: bool = classified(DataClass.PII)
+    without_part_a: bool | None = classified(DataClass.PHI, default=None)
+    may_buy_part_a_after_work: bool | None = classified(DataClass.PHI, default=None)
+    part_b_immunosuppressive_only: bool | None = classified(DataClass.PHI, default=None)
+    extra_help_filed_on: date | None = classified(DataClass.PII, default=None)
+    objected_to_msp_application: bool | None = classified(DataClass.PII, default=None)

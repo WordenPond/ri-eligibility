@@ -3,7 +3,8 @@
 Issue #23. Code: `api/app/services/determinations.py`, `api/app/models/determinations.py`,
 `api/app/routes/determinations.py`. Builds on [rules.md](rules.md) and
 [parameters.md](parameters.md). The first use is [deciding a SNAP application](snap-determination.md)
-(#113).
+(#113); a Medicare Savings Program application is decided the same way
+([msp-application.md](msp-application.md), #231).
 
 ## Recording a determination
 

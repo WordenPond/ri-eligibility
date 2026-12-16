@@ -1,0 +1,25 @@
+description: >-
+  Turning income reported as an amount and how often it comes into a month's income by the SSI
+  method, which counts income in the month it is received (20 CFR 416.1111(a), 416.1123(a)).
+  Weekly, biweekly, semimonthly and monthly: how many payments a month has. Without the pay dates,
+  the fewest a month can have, which favors the applicant (#233); hourly pay is the hours of a week
+  times the weekly count. Quarterly, semiannually and annually: how many months a payment is spread
+  over.
+unit: count
+values:
+  - effective: 1974-01-01
+    value:
+      weekly: 4
+      biweekly: 2
+      semimonthly: 2
+      monthly: 1
+      quarterly: 3
+      semiannually: 6
+      annually: 12
+    citation:
+      source: >-
+        20 CFR 416.1111(a), 416.1123(a); 210-RICR-40-00-3 section 3.3 (income is counted in the
+        month received)
+      url: https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K
+    provenance: llm-draft
+    change_ref: "#233"

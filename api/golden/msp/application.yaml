@@ -1,0 +1,201 @@
+# A Medicare Savings Program application as reported (#231): income as an amount and how often it
+# comes, made a month's income by the SSI method, then decided as msp.coverage_month does. The 2026
+# guideline is $1,330 a month for one person. All people and amounts are invented.
+rule: msp.application
+cases:
+- name: Weekly pay counts four payments a month
+  dates: &aug {benefit_month: 2026-08-01, application_date: 2026-07-10}
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, age: 67, part_a: true}]
+    income:
+    - {person: ann, type: wages, amount: 300, frequency: weekly, verification: verified}
+    - {person: ann, type: social_security, amount: 900, frequency: monthly, verification: verified}
+  expect:
+    outcome: pass
+    values: {income_1_monthly: 1200, income_2_monthly: 900, msp_group: qmb}
+  source: {kind: worked_example, reference: "20 CFR 416.1111(a): 4 x 300; (1,200 - 65) / 2 + 900 - 20 = 1,447.50, under 125% (#233: the fewest paydays)", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
+  provenance: llm-draft
+
+- name: Biweekly pay counts two
+  dates: *aug
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true}]
+    income: [{person: ann, type: wages, amount: 1000, frequency: biweekly, verification: verified}]
+  expect: {outcome: pass, values: {income_1_monthly: 2000}}
+  source: {kind: regulation, reference: "20 CFR 416.1111(a) (#233)", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
+  provenance: llm-draft
+
+- name: Hourly pay is the week's hours four times
+  dates: *aug
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true}]
+    income: [{person: ann, type: wages, amount: 15.5, frequency: hourly, hours_per_week: 12, verification: verified}]
+  expect: {outcome: pass, values: {income_1_monthly: 744}}
+  source: {kind: worked_example, reference: "15.50 x 12 x 4 = 744 (#233)", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
+  provenance: llm-draft
+
+- name: A yearly payment is spread over twelve months, cents rounded down
+  dates: *aug
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true}]
+    income:
+    - {person: ann, type: pension, amount: 1000, frequency: annually, verification: verified}
+    - {person: ann, type: social_security, amount: 1100, frequency: monthly, verification: verified}
+  expect: {outcome: pass, values: {income_1_monthly: 83.33, msp_group: qmb}}
+  source: {kind: worked_example, reference: "1,000 / 12 = 83.333 (#233)", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
+  provenance: llm-draft
+
+- name: Self-employment counts net of business expenses
+  dates: *aug
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true}]
+    income: [{person: ann, type: self_employment, amount: 1500, business_expenses: 600, frequency: monthly, verification: verified}]
+  expect: {outcome: pass, values: {income_1_monthly: 900}}
+  source: {kind: regulation, reference: "20 CFR 416.1110(b); 210-RICR-40-00-3 section 3.4.6", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
+  provenance: llm-draft
+
+- name: Expenses over the income leave nothing, never less
+  dates: *aug
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true}]
+    income: [{person: ann, type: self_employment, amount: 200, business_expenses: 350, frequency: monthly, verification: verified}]
+  expect: {outcome: pass, values: {income_1_monthly: 0}}
+  source: {kind: regulation, reference: "20 CFR 416.1110(b)", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
+  provenance: llm-draft
+
+- name: Quarterly income is spread over three months
+  dates: *aug
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true}]
+    income: [{person: ann, type: pension, amount: 900, frequency: quarterly, verification: verified}]
+  expect: {outcome: pass, values: {income_1_monthly: 300}}
+  source: {kind: regulation, reference: "20 CFR 416.1123(a) (#233)", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
+  provenance: llm-draft
+
+- name: Twice a year, over six
+  dates: *aug
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true}]
+    income: [{person: ann, type: pension, amount: 1000, frequency: semiannually, verification: verified}]
+  expect: {outcome: pass, values: {income_1_monthly: 166.66}}
+  source: {kind: regulation, reference: "20 CFR 416.1123(a) (#233)", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
+  provenance: llm-draft
+
+- name: Semimonthly pay counts two
+  dates: *aug
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true}]
+    income: [{person: ann, type: wages, amount: 700, frequency: semimonthly, verification: verified}]
+  expect: {outcome: pass, values: {income_1_monthly: 1400}}
+  source: {kind: regulation, reference: "20 CFR 416.1123(a) (#233)", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
+  provenance: llm-draft
+
+- name: Without Part A, no group but QDWI, and that one asks
+  dates: *aug
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: false}]
+    income: [{person: ann, type: social_security, amount: 900, frequency: monthly, verification: verified}]
+  expect: {outcome: unknown}
+  source: {kind: regulation, reference: "Social Security Act 1905(s), 1818A (QDWI: may buy Part A after work)", url: "https://www.ssa.gov/OP_Home/ssact/title19/1905.htm"}
+  provenance: llm-draft
+
+- name: No income at all is QMB
+  dates: *aug
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true}]
+  expect: {outcome: pass, values: {msp_group: qmb}}
+  source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.7.2(A)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: SSI with Part A is QMB without a test of its own
+  dates: *aug
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true}]
+    income: [{person: ann, type: ssi, amount: 994, frequency: monthly, verification: verified}]
+  expect: {outcome: pass, values: {msp_group: qmb}}
+  source: {kind: regulation, reference: "42 CFR 435.909(b)", url: "https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435"}
+  provenance: llm-draft
+
+- name: Both spouses apply, and their income is counted together
+  dates: *aug
+  input:
+    applicant: bo
+    applying: [ann, bo]
+    people: [{person: ann, part_a: true}, {person: bo, part_a: true}]
+    income:
+    - {person: ann, type: social_security, amount: 1100, frequency: monthly, verification: verified}
+    - {person: bo, type: social_security, amount: 900, frequency: monthly, verification: verified}
+  expect: {outcome: pass, values: {msp_group: qmb}}
+  source: {kind: worked_example, reference: "210-RICR-40-05-1 section 1.7.2(A)(1)(d): 2,000 - 20 = 1,980, under 125% of the couple's $1,803.33", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: The applicant's Extra Help application is the filing date
+  dates: {benefit_month: 2026-07-01, application_date: 2026-08-20}
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true, lis_application_date: 2026-06-15}]
+    income: [{person: ann, type: social_security, amount: 900, frequency: monthly, verification: verified}]
+  expect: {outcome: pass, values: {msp_group: qmb}}
+  source: {kind: regulation, reference: "Social Security Act 1935(a)(4); 210-RICR-40-05-1 section 1.7.3(A)(2)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: Unless the person objected
+  dates: {benefit_month: 2026-07-01, application_date: 2026-08-20}
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true, lis_application_date: 2026-06-15, objected_to_msp_application: true}]
+    income: [{person: ann, type: social_security, amount: 900, frequency: monthly, verification: verified}]
+  expect: {outcome: fail, reason_codes: [MSP-NOT-THIS-MONTH]}
+  source: {kind: regulation, reference: "Social Security Act 1935(a)(4)", url: "https://www.ssa.gov/OP_Home/ssact/title19/1935.htm"}
+  provenance: llm-draft
+
+- name: Income that isn't verified yet waits for its proof
+  dates: *aug
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true}]
+    income: [{person: ann, type: social_security, amount: 900, frequency: monthly}]
+  expect: {outcome: pending_verification}
+  source: {kind: regulation, reference: "42 CFR 435.940-.956 (verification)", url: "https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435"}
+  provenance: llm-draft
+
+- name: SSI paid to the spouse at home doesn't make the applicant a QMB
+  dates: *aug
+  input:
+    applicant: ann
+    applying: [ann]
+    spouse_at_home: bo
+    people: [{person: ann, part_a: true}, {person: bo}]
+    income:
+    - {person: ann, type: social_security, amount: 3000, frequency: monthly, verification: verified}
+    - {person: bo, type: ssi, amount: 994, frequency: monthly, verification: verified}
+  expect: {outcome: fail, reason_codes: [MSP-INCOME-OVER]}
+  source: {kind: regulation, reference: "42 CFR 435.909(b): the SSI recipient's own entitlement", url: "https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435"}
+  provenance: llm-draft
