@@ -21,6 +21,7 @@ from app.rules.programs.msp.coverage import (
     msp_coverage_group,
     msp_coverage_month,
 )
+from app.rules.programs.msp.lis import LisFacts
 
 PARAMS = repository_parameters()
 AFTER = EvaluationDates(benefit_month=date(2026, 8, 1), application_date=date(2026, 7, 10))
@@ -119,3 +120,20 @@ def test_the_increase_comes_off_social_security_only_first_item_first() -> None:
     )
     left = [i.monthly_amount for i in _without_cola(income, Decimal(50)).income]
     assert left == [500, 0, 880]
+
+
+def test_resources_of_someone_else_are_refused() -> None:
+    with pytest.raises(ValidationError, match="neither applying nor the spouse"):
+        MspFacts.model_validate(
+            _facts(900, resources=[{"owners": ["cy"], "kind": "savings", "value": 1}])
+        )
+
+
+def test_extra_help_refuses_deeming_and_an_applicant_not_counted() -> None:
+    income = {"people": ["ann"]}
+    with pytest.raises(ValidationError, match="among the people"):
+        LisFacts.model_validate({"applicant": "bob", "income": income})
+    with pytest.raises(ValidationError, match="spouse's income with the applicant's"):
+        LisFacts.model_validate(
+            {"applicant": "ann", "income": {**income, "ineligible_spouse": "bob"}}
+        )

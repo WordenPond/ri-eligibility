@@ -6,8 +6,10 @@ Income and resources are counted by the SSI method (``abd.countable_income``,
 ``abd.countable_resources``). Since February 2026 the State disregards income between 100% and
 125% of the poverty guideline for QMB and between 135% and 168% for QI (SPA RI-26-0003). The
 income of a spouse at home who isn't applying is deemed for QI and QDWI, not for QMB and SLMB
-(RICR 1.7.2(A)(1)(d), (3)(c)). SSI recipients' automatic QMB and Part D Extra Help leads and
-screening are #206.
+(RICR 1.7.2(A)(1)(d), (3)(c)); the same goes for a spouse's resources. SSI recipients entitled to
+Part A are QMBs without a test of their own (42 CFR 435.909(b)). An application for Part D Extra
+Help is an application for these programs from the day it was filed, unless the person objects
+(Social Security Act 1935(a)(4)). QI enrolls only while the year's federal allotment lasts.
 """
 
 from datetime import date
@@ -25,6 +27,7 @@ from app.rules.programs.abd.resources import (
     SsiResourceFacts,
     countable_resources,
 )
+from app.rules.programs.abd.resources import without_deeming as own_resources
 from app.rules.programs.magi.household import Ref
 from app.rules.programs.magi.income import IncomeKind
 from app.rules.programs.magi.retroactive import months_before
@@ -43,6 +46,7 @@ NO_MEDICARE = "MSP-NO-MEDICARE"
 INCOME_OVER = "MSP-INCOME-OVER"
 OTHER_MEDICAID = "MSP-OTHER-MEDICAID"
 NOT_THIS_MONTH = "MSP-NOT-THIS-MONTH"
+QI_CLOSED = "MSP-QI-CLOSED"
 
 
 class MspFacts(BaseModel):
@@ -68,12 +72,17 @@ class MspFacts(BaseModel):
     # with their income: QI and QDWI deem it.
     spouse_not_applying_at_home: bool | None = None
     title_ii_cola: Decimal | None = Field(default=None, ge=0)
+    receives_ssi: bool = False  # SSI as reported by SSA's 1634 data exchange
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
     @model_validator(mode="after")
     def _applicant_counted(self) -> "MspFacts":
         if self.applicant not in self.income.people:
             raise ValueError("the applicant must be among the people whose income is counted")
+        owners = {o for r in self.resources for o in r.owners}
+        spouse = self.income.ineligible_spouse
+        if owners - set(self.income.people) - ({spouse} if spouse else set()):
+            raise ValueError("resources of someone who is neither applying nor the spouse")
         if self.income.ineligible_parents:
             raise ValueError("income is deemed from a spouse here, not from parents")
         named = self.income.ineligible_spouse is not None
@@ -120,6 +129,7 @@ def _without_cola(income: SsiIncomeFacts, cola: Decimal) -> SsiIncomeFacts:
         NO_MEDICARE: "Not entitled to Medicare Part A",
         INCOME_OVER: "Countable income is over the limit",
         OTHER_MEDICAID: "Eligible for full Medicaid, which QI and QDWI are not for",
+        QI_CLOSED: "The State is not enrolling anyone more in QI this year",
     },
 )
 def msp_coverage_group(ctx: RuleContext, facts: MspFacts) -> Criterion:
@@ -135,7 +145,8 @@ def msp_coverage_group(ctx: RuleContext, facts: MspFacts) -> Criterion:
     of the guideline for QMB and from 135% to 168% for QI. Resources are counted as SSI counts
     them and compared with the standard of the full Part D Extra Help (QMB, SLMB, QI), or twice
     the SSI limit (QDWI). January's Social Security increase is not counted until the month after
-    the new guidelines come out.
+    the new guidelines come out. Someone receiving SSI who is entitled to Part A is a QMB
+    without a test of their own. QI takes new people only while the year's federal allotment lasts.
     """
     fpl = ctx.parameter("federal.fpl.first_person_annual")
     additional = ctx.parameter("federal.fpl.additional_person_annual").number("contiguous")
@@ -255,17 +266,47 @@ def msp_coverage_group(ctx: RuleContext, facts: MspFacts) -> Criterion:
         ],
     }
     resources = SsiResourceFacts(
-        people=income_facts.people, standard=ResourceStandard.MSP, resources=facts.resources
+        people=income_facts.people,
+        standard=ResourceStandard.MSP,
+        resources=facts.resources,
+        ineligible_spouse=income_facts.ineligible_spouse,
     )
-    msp_resources = ctx.apply(countable_resources, resources)
-    for g in ("qmb", "slmb", "qi"):
+    # A spouse's resources are deemed only where income is (RICR 1.7.2(A)(1)(d), (3)(c);
+    # 1.11.7(A)(1)).
+    own_res = own_resources(resources)
+    msp_resources = ctx.apply(countable_resources, own_res)
+    deemed_resources = (
+        ctx.apply(countable_resources, resources) if deeming_spouse else msp_resources
+    )
+    for g in ("qmb", "slmb"):
         fits[g].append(msp_resources)
+    fits["qi"].append(deemed_resources)
+    # 1933(g); RICR 1.7.2(A)(3): while the allotment lasts.
+    open_ = ctx.parameter("msp.qi_enrollment_open").value
+    fits["qi"].append(
+        ctx.is_true(
+            ctx.input("qi_enrollment_open", open_, "derived"),
+            label="The State is enrolling people in QI",
+            reason_fail=QI_CLOSED,
+        )
+    )
+    if facts.receives_ssi:
+        # 42 CFR 435.909(b)(1): an SSI recipient entitled to Part A is deemed a QMB. The buy-in
+        # condition for premium Part A ((b)(1)(ii)) isn't asked, which favors the applicant.
+        ssi = ctx.input("receives_ssi", True, facts.source)
+        fits["qmb"] = [
+            ctx.is_true(part_a, label="Entitled to Part A", reason_fail=NO_MEDICARE),
+            ctx.is_true(ssi, label="Receives SSI"),
+        ]
     groups = {g: ctx.all_of(LABELS[g], *fits[g]) for g in ("qmb", "slmb", "qi")}
     # QDWI (1905(s); RICR 1.7.2(A)(4)) only for someone without Part A.
     if facts.part_a is False:
         buy = ctx.input("may_buy_part_a_after_work", facts.may_buy_part_a_after_work, facts.source)
         qdwi_resources = ctx.apply(
-            countable_resources, resources.model_copy(update={"standard": ResourceStandard.QDWI})
+            countable_resources,
+            (resources if deeming_spouse else own_res).model_copy(
+                update={"standard": ResourceStandard.QDWI}
+            ),
         )
         groups["qdwi"] = ctx.all_of(
             LABELS["qdwi"],
@@ -307,9 +348,15 @@ def _counted(own: Criterion, deemed: Criterion) -> tuple[Criterion, ...]:
 
 
 class MspMonthFacts(BaseModel):
+    """``lis_application_date``: when the person applied for Part D Extra Help, if SSA sent the
+    application to the State as a lead; it is the date the application is filed, unless the person
+    objected (Social Security Act 1935(a)(4); 210-RICR-40-05-1 section 1.7.3(A)(2))."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     coverage: MspFacts
+    lis_application_date: date | None = None
+    objected_to_msp_application: bool = False
 
 
 @rule(
@@ -335,10 +382,16 @@ def msp_coverage_month(ctx: RuleContext, facts: MspMonthFacts) -> Criterion:
     month of application and reach back up to three months before it (two for applications from
     January 2027); QI covers months of the calendar year of the application only. Someone who
     qualifies for more than one group is placed in the one that pays for the most: QMB, then
-    SLMB, then QI, then QDWI.
+    SLMB, then QI, then QDWI. An application for Part D Extra Help counts as an application from
+    the day it was filed, unless the person objected.
     """
     month = ctx.date(RelevantDate.BENEFIT_MONTH)
-    back = months_before(month, ctx.on)
+    filed = ctx.on
+    lead = facts.lis_application_date
+    if lead is not None and not facts.objected_to_msp_application and lead < filed:
+        ctx.input("lis_application_date", lead, facts.coverage.source)
+        filed = lead
+    back = months_before(month, filed)
     reach = ctx.parameter("msp.retroactive_months")
     groups = ctx.apply(msp_coverage_group, facts.coverage)
     eligible_v, undecided_v = groups.find("eligible_groups"), groups.find("undecided_groups")
@@ -361,7 +414,7 @@ def msp_coverage_month(ctx: RuleContext, facts: MspMonthFacts) -> Criterion:
             )
         ]
         if g == "qi":
-            year = ctx.input("same_calendar_year", month.year == ctx.on.year, "derived")
+            year = ctx.input("same_calendar_year", month.year == filed.year, "derived")
             checks.append(ctx.is_true(year, label="In the calendar year of the application"))
         timing[g] = ctx.all_of(LABELS[g], *checks)
     covered = [g for g in timing if timing[g].outcome is Outcome.PASS]

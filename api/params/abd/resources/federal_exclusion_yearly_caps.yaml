@@ -1,0 +1,16 @@
+description: >-
+  Federally mandated resource exclusions limited to an amount received in a calendar year; what is
+  over it counts (210-RICR-40-00-3 section 3.8).
+unit: usd
+values:
+  - effective: 2026-03-19
+    value:
+      clinical_trial: 2000                # the first $2,000 a person receives in a calendar year
+      cash_gift: 2000                     # up to $2,000 of cash gifts in a calendar year
+    citation:
+      source: >-
+        210-RICR-40-00-3 section 3.8 (amended 2026-03-19); 20 CFR 416.1236 and the appendix to
+        subpart K of part 416
+      url: https://rules.sos.ri.gov/regulations/part/210-40-00-3
+    provenance: llm-draft
+    change_ref: "#201"

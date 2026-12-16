@@ -1,0 +1,60 @@
+description: >-
+  Resources that federal laws other than the Social Security Act exclude, as 210-RICR-40-00-3
+  section 3.8 lists them: excluded while kept identifiable (apart from other funds), or regardless
+  of whether they are. Some are excluded only for some months (abd.resources.federal_exclusion_months)
+  or up to an amount a year (abd.resources.federal_exclusion_yearly_caps). Where an exclusion has a
+  condition the State's list states, such as enrollment in school, the item is reported as that
+  exclusion only while the condition holds.
+unit: text
+values:
+  - effective: 2026-03-19
+    value:
+      agent_orange: identifiable
+      blood_product_settlement: identifiable
+      national_service_volunteer: identifiable
+      individual_development_account: identifiable
+      japanese_aleutian_restitution: identifiable
+      jensen_settlement: identifiable
+      liheap: identifiable
+      nazi_persecution: identifiable
+      radiation_exposure_compensation: identifiable
+      property_upkeep_set_aside: identifiable
+      federal_relocation: identifiable
+      ricky_ray: identifiable
+      title_iv_student_aid: identifiable
+      other_educational_aid: identifiable
+      coverdell_distribution: identifiable
+      va_educational_assistance: identifiable
+      pass_student_aid: identifiable
+      trade_act_training: identifiable
+      tuition_program_beneficiary: identifiable
+      tribal_trust_land: identifiable
+      tribal_per_capita: identifiable
+      tribal_settlement: identifiable
+      ugma_utma_custodial: identifiable
+      veterans_children_birth_defects: identifiable
+      vietnamese_commando: identifiable
+      adoption_assistance: regardless
+      alaska_native_claims: regardless
+      appeal_payment: regardless
+      clinical_trial: regardless
+      cobell_settlement: regardless
+      crime_victim: regardless
+      federal_disaster_assistance: regardless
+      state_disaster_assistance: regardless
+      filipino_veterans_equity: regardless
+      foster_care: regardless
+      gift_to_child_life_threatening: regardless
+      cash_gift: regardless
+      zadroga: regardless
+      kinship: regardless
+      homestead_sale_proceeds: regardless
+      representative_payee_misuse: regardless
+      state_veterans_annuity: regardless
+    citation:
+      source: >-
+        210-RICR-40-00-3 section 3.8 (amended 2026-03-19); 20 CFR 416.1236 and the appendix to
+        subpart K of part 416
+      url: https://rules.sos.ri.gov/regulations/part/210-40-00-3
+    provenance: llm-draft
+    change_ref: "#201"

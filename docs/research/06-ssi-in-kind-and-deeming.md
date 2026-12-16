@@ -88,7 +88,7 @@ One-third of $994 is $331.333…; SSA rounds the VTR and PMV to the cent (POMS S
 - **Earned in-kind income** (shelter or food instead of wages) counts at current market value as
   earned income (RICR §3.4.7(A)(1); 416.1110). It isn't ISM.
 
-Institutions (416.1144, 416.1145) belong with LTSS (#201) and aren't needed for community cases.
+Institutions (416.1144, 416.1145) belong with LTSS (#41) and aren't needed for community cases.
 
 ## 2. Deeming
 
@@ -154,7 +154,7 @@ Resource deeming (§1.11.7) follows the same people:
 - **Parent to child:** the parents' countable resources over their own limit are deemed,
   shared equally among the eligible children.
 
-This belongs with #201.
+Implemented in `abd.countable_resources` (#201).
 
 ## 3. What the rules need from evidence
 

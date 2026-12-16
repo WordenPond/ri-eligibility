@@ -115,7 +115,14 @@ benefit rate less the individual's ($497 in 2026).
 | Infrequent or irregular income of a spouse or parent | never deemed, all of it (416.1161(a)(14)) | deemed above $30 or $60 a quarter |
 | A share of a parent's income | rounded down to the cent | — |
 
-Sponsor deeming for non-citizens (210-RICR-10-00-3) isn't covered.
+**Sponsor deeming** (`sponsor`; 8 U.S.C. 1631; 210-RICR-10-00-3 §3.8; 416.1166a): for a lawful
+permanent resident whose sponsor signed an affidavit of support. The sponsor's and the sponsor's
+spouse's monthly income, less the individual's benefit rate for the sponsor and half of it for
+each dependent, is the applicant's unearned income. It stops with
+`abd.income.sponsor_deeming_quarters` (40) quarters of work, during a waiver for battery or
+cruelty or for indigence, and when the sponsor is the spouse or parent already deemed. The State
+deems gross income without the allowances; SSI's allowances are less restrictive and are used.
+The State deems no sponsor's resources.
 
 **Values.** `countable_unearned`, `countable_earned`, `countable_income`, `income_explained` (each
 item and what happened to it), or `facts_needed` with the outcome unknown.
@@ -144,6 +151,15 @@ both:
 | A couple's burial funds | $3,000 pooled | $1,500 each |
 | Tax refunds | excluded 12 months (26 USC 6409; §3.7.4(A)(3)) | 9 months (416.1235) |
 | Education funds | all excluded (§3.6.5(A)(2)(h)) | all but the State tax deduction (§3.7.3(A)(2)) |
+| An annuity in its payout phase | excluded unless it can be cashed in (§3.6.5(A)(2)(a)(3)) | comparing its commuted value with its equity value |
+| A spouse's pension funds, a parent's | not deemed (416.1202(a)(1), (b)(1)(i)) | deemed with the rest (RICR §1.11.7 is silent) |
+| A child's home or vehicle beside the parents' | the child's are excluded first | the parents' |
+| What a parent keeps before deeming | the group's own limit ($4,000 / $6,000) | SSI's ($2,000 / $3,000, 416.1205) |
+| Infrequent federal exclusions with a calendar-year cap | one cap shared by every item of that kind | — |
+| Extra Help's limit | with the $1,500 burial allowance per person | without it |
+| The community spouse standard's yearly change | January 1 (RICR 40-00-3 §3.2.8(A)(7)(d); CMS) | July 1 for the maximum (50-00-6 §6.5.2(D)(7)) |
+| Long-term care partnership benefits | disregarded after the spouse's allowance | before it |
+| SSI recipients in QMB with premium Part A | QMB whether or not the State has a Part A buy-in (435.909(b)(1)(ii) not asked) | only with the buy-in |
 
 **Kinds of resources** (`abd.resources.treatment`):
 
@@ -174,25 +190,67 @@ both:
   - victims' compensation, 12
   - relocation payments, 12
   - money for a last illness and burial, 1
-- **Annuities and trusts** are reported as facts needed (#201).
+- **Annuities** (§3.6.5(A)(2)(a)): one the applicant or spouse owns counts if it can be
+  surrendered, cashed in or assigned (presumed when the contract is silent), in either phase.
+  One that can't be turned into cash is excluded. One owned by someone else isn't listed.
+- **Trusts** (50-00-6 §6.11; 1613(e), 1917(d)):
+  - a special needs trust (1917(d)(4)(A)) or a pooled trust account ((d)(4)(C)) is excluded
+  - funded with the applicant's or spouse's own assets: if revocable, all of it counts; if
+    irrevocable, what could be paid to or for the applicant (`trust_payable`)
+  - funded by others: counts only if the trustee must pay for basic needs or the applicant may
+    withdraw for them (`trust_access`)
+- **Federally mandated exclusions** (§3.8; 416.1236), named in `federal_exclusion`, with their
+  treatment in `abd.resources.federal_exclusions`:
+  - some are excluded only while kept identifiable (`kept_identifiable`), such as Agent Orange
+    and other settlement payments, LIHEAP, federal student aid and tribal funds
+  - some whatever the case, such as disaster assistance, foster care and adoption payments
+  - some only for some months (`abd.resources.federal_exclusion_months`): Coverdell
+    distributions 9, appeal payments 3, the Cobell settlement 11, homestead sale proceeds 3,
+    reissued benefits after a payee's misuse 9
+  - some up to an amount a year (`abd.resources.federal_exclusion_yearly_caps`): clinical trial
+    payments and cash gifts, $2,000
 
 **Ownership and value.** Values are as of the first moment of the month, at equity value. A
 jointly owned resource counts for the applicants' share: the title's share if it gives one,
 otherwise equal shares, rounded down to the cent. When a co-owner whose consent is needed can't
 be found or refuses, the resource is unavailable.
 
-**What waits** (#201):
+**Deeming** (210-RICR-40-05-1 §1.11.7; 416.1202):
 
-- deeming a spouse's or parent's resources who isn't applying
-- the federally mandated exclusions of §3.8
-- trusts and annuities
-- the LTSS rules: the home equity limit, full value of joint accounts, spousal allocation
+- **A spouse at home who isn't applying** (`ineligible_spouse`): both spouses' resources are
+  counted together against the couple's limit. The spouse's pension funds are left out.
+- **Parents of a child under 18** (`ineligible_parents`, `applicant_age`): the parents'
+  resources are counted with their own exclusions, without pension funds, and with one home and
+  one vehicle for the family. What is over the parents' limit (the individual's for one parent,
+  the couple's for two) is deemed, shared equally among `children_sharing_deemed_resources`.
+- QMB and SLMB deem nothing ([msp.md](msp.md)): `without_deeming` keeps the applicant's own
+  share.
 
-**Values.** `countable_resources`, `resources_explained`, or `facts_needed` with the outcome
-unknown.
+**Long-term services and supports** (`standard: ltss`; 210-RICR-50-00-6 §6.5; part of #41):
+
+- one applicant; the limit is `ltss.resource_limit` ($4,000)
+- a joint account counts in full unless a title or deed shows a share (§3.6.5(A)(2)(b))
+- the home is excluded only with equity at or below `ltss.home_equity_limit` ($752,000 in
+  2026, $780,000 in 2027), unless a spouse or a child under 21, blind or disabled lives there
+  (1917(f))
+- home repair funds set aside are excluded up to $4,000 for a year (§3.7.4(A)(9))
+- **the community spouse's allowance** (`community_spouse`; 1924(c); §6.5.2): half the couple's
+  countable resources when continuous LTSS began (`couple_total_at_continuous_start`, or now),
+  at least the minimum and at most the maximum of `ltss.community_spouse_resource_standard`
+  ($32,532 to $162,660 in 2026; $33,744 to $168,720 in 2027), or more if a court or hearing
+  set it (`csra_ordered`). The rest is the applicant's.
+- benefits paid by a long-term care partnership policy are disregarded after that
+- not covered here: transfer of assets and the income side of spousal impoverishment (#41)
+
+**Part D Extra Help** (`standard: lis`; 20 CFR 418.3405): liquid resources and real property
+other than the home. Vehicles, life insurance and other personal property don't count; burial
+funds count against `lis.resource_limits`, which includes the burial allowance.
+
+**Values.** `countable_resources`, `resources_explained`, `deemed_resources` (from parents),
+`community_spouse_allowance` (LTSS), or `facts_needed` with the outcome unknown.
 
 ## Still to come
 
 The coverage groups that use these figures (EAD, medically needy, LTSS; the Medicare Savings
 Programs are in [msp.md](msp.md)), with their income
-limits, and the resource method's remaining parts (#201).
+limits.

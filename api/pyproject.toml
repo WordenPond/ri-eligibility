@@ -60,5 +60,10 @@ exclude_also = ["if __name__ == .__main__.:"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers"
-markers = ["db: requires a PostgreSQL database"]
+# Every run reports its 20 slowest tests and counts progress, so a slow run says why.
+addopts = "-ra --strict-markers --durations=20"
+console_output_style = "count"
+markers = [
+    "db: requires a PostgreSQL database",
+    "slow(seconds): a long test, started first and spread over the workers (tests/conftest.py); seconds as measured alone without coverage",
+]

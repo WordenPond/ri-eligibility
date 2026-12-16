@@ -88,7 +88,8 @@ jobs:
         # Coverage gate (branch, >=95%) is configured in api/pyproject.toml [tool.coverage].
         # -n auto runs across the runner's cores; each xdist worker clones the migrated rie_test
         # into its own database (tests/conftest.py), since the suite truncates between tests.
-        # worksteal: a few long property tests sit together in one file; idle workers take them.
+        # worksteal: idle workers take others' tests. The long ones (@pytest.mark.slow) start first,
+        # spread over the workers (tests/conftest.py), so none is left running alone at the end.
         run: pytest -n auto --dist worksteal --cov=app --cov-report=term-missing
       - name: Report generator tests
         working-directory: scripts/report

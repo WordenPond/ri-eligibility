@@ -1,0 +1,17 @@
+description: >-
+  Whether Rhode Island can enroll more people in the Qualifying Individuals (QI) group this year.
+  QI is paid from a yearly federal allotment (Social Security Act 1933(g)), made permanent from 2016
+  by MACRA section 211, and the State may enroll only while it lasts (210-RICR-40-05-1 section
+  1.7.2(A)(3): "contingent on Federal appropriations"). If the State stops enrolling, add a dated
+  false value.
+unit: boolean
+values:
+  - effective: 2026-01-01
+    value: true
+    citation:
+      source: >-
+        Social Security Act 1933(g)(2)(Q), (4) (42 U.S.C. 1396u-3(g)), as amended by Pub. L.
+        114-10 section 211; 210-RICR-40-05-1 section 1.7.2(A)(3)
+      url: https://www.govinfo.gov/content/pkg/USCODE-2024-title42/html/USCODE-2024-title42-chap7-subchapXIX-sec1396u-3.htm
+    provenance: llm-draft
+    change_ref: "#206"

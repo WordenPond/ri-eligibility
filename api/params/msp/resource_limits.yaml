@@ -19,3 +19,17 @@ values:
       url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib12092025.pdf
     provenance: llm-draft
     change_ref: "#40"
+  - effective: 2027-01-01
+    value:
+      msp_individual: 10320
+      msp_couple: 15470
+      qdwi_individual: 4000
+      qdwi_couple: 6000
+    citation:
+      source: >-
+        CMCS Informational Bulletin of 11/24/2026, 2027 SSI, Spousal Impoverishment, and Medicare
+        Savings Program Resource Standards; Social Security Act 1905(p)(1)(C), 1905(s)(3) (QDWI is
+        not indexed)
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib11242026.pdf
+    provenance: llm-draft
+    change_ref: "#206"

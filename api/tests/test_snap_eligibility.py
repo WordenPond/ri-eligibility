@@ -3264,6 +3264,7 @@ def test_an_open_decision_always_says_what_it_waits_for(facts: Raw, applied: dat
     json.dumps(trace.to_dict())  # it can be stored
 
 
+@pytest.mark.slow(seconds=11)
 @settings(max_examples=300)
 @given(applications(), applied_on)
 def test_a_household_is_told_what_it_gets_with_and_without_what_is_not_verified(
@@ -3306,6 +3307,7 @@ def test_a_household_is_told_what_it_gets_with_and_without_what_is_not_verified(
             assert _value(settled, amount) == _value(waits, amount)
 
 
+@pytest.mark.slow(seconds=19)
 @settings(max_examples=600)
 @given(applications(), applied_on, st.data())
 def test_the_bill_that_needs_no_proof_is_one_of_the_elderly_simplified_project(
@@ -3403,6 +3405,7 @@ def _with_bills_to_verify(draw: st.DrawFn) -> tuple[Raw, Raw]:
     return settled | {"people": doubted}, settled
 
 
+@pytest.mark.slow(seconds=77)
 @settings(max_examples=800)
 @given(_with_bills_to_verify())
 def test_a_household_is_denied_only_if_no_proof_could_help(application: tuple[Raw, Raw]) -> None:
@@ -3491,6 +3494,7 @@ def _all_but(ben: Raw, bills: list[Raw], left_out: bool = False) -> Raw:
     return facts
 
 
+@pytest.mark.slow(seconds=16)
 @settings(max_examples=600)
 @given(_people("ben"), bills, st.booleans())
 def test_no_answer_in_their_favor_would_have_changed_a_decision(
@@ -3752,6 +3756,7 @@ def _settle(
     raise AssertionError(f"still open: {_value(trace, 'facts_needed')}")
 
 
+@pytest.mark.slow(seconds=14)
 @settings(max_examples=600)
 @given(_people("ben"), bills)
 def test_only_what_makes_a_difference_holds_up_a_decision(ben: Raw, bills: list[Raw]) -> None:
@@ -3776,6 +3781,7 @@ def test_only_what_makes_a_difference_holds_up_a_decision(ben: Raw, bills: list[
         assert contradicted or with_it != without_it or TO_VERIFY[0] in _to_verify(waits)
 
 
+@pytest.mark.slow(seconds=25)
 @settings(max_examples=600)
 @given(applications(), applied_on, st.data())
 def test_a_disqualification_that_is_not_verified_counts_as_little_as_none(
@@ -3815,6 +3821,7 @@ def _benefit(trace: Criterion) -> list[Any]:
     return [members, *(_value(trace, name) for name in sorted(RESULTS - why))]
 
 
+@pytest.mark.slow(seconds=26)
 @settings(max_examples=600)
 @given(applications(), applied_on, st.sampled_from(KINDS), st.data())
 def test_a_decision_waits_for_a_disqualification_only_if_it_could_change_it(
@@ -3837,6 +3844,7 @@ def test_a_decision_waits_for_a_disqualification_only_if_it_could_change_it(
     assert _value(goes_on, "monthly_allotment") == _value(nothing, "monthly_allotment")
 
 
+@pytest.mark.slow(seconds=12)
 @settings(max_examples=600)
 @given(_people("ben"), bills)
 def test_what_another_source_contradicts_is_settled_before_the_decision(
@@ -3935,6 +3943,7 @@ def _doubts(facts: Raw) -> dict[str, tuple[Raw, Callable[[Draw], object]]]:
     return found
 
 
+@pytest.mark.slow(seconds=122)
 @settings(max_examples=1000)
 @given(applications(), applied_on, st.data())
 def test_no_decision_rests_on_what_another_source_contradicts(
@@ -3970,6 +3979,7 @@ UNSAID: dict[str, st.SearchStrategy[Any]] = {
 }
 
 
+@pytest.mark.slow(seconds=37)
 @settings(max_examples=1500)
 @given(applications(), applied_on, st.data())
 def test_no_decision_changes_however_everything_that_is_open_turns_out(
@@ -4007,6 +4017,7 @@ def test_no_decision_changes_however_everything_that_is_open_turns_out(
             assert (settled.outcome, _benefit(settled)) == (P, _benefit(decided))
 
 
+@pytest.mark.slow(seconds=15)
 @settings(max_examples=300)
 @given(applications(), applied_on, st.data())
 def test_answering_every_question_always_leads_to_a_decision(
@@ -4021,6 +4032,7 @@ def test_answering_every_question_always_leads_to_a_decision(
         assert trace.reason_codes()
 
 
+@pytest.mark.slow(seconds=32)
 @settings(max_examples=600)
 @given(applications(), applied_on, st.data())
 def test_forgetting_an_answer_never_turns_a_decision_around(
@@ -4051,6 +4063,7 @@ def test_forgetting_an_answer_never_turns_a_decision_around(
             assert _value(after, name) == _value(before, name), name
 
 
+@pytest.mark.slow(seconds=20)
 @settings(max_examples=300)
 @given(applications(), applied_on, st.integers(1, 2000), st.data())
 def test_more_unearned_income_never_helps(
@@ -4180,6 +4193,7 @@ def test_nobody_else_gets_benefits_before_the_proof() -> None:
     assert "identity" not in {fact for fact, _ in [*_needed(trace), *_to_verify(trace)]}
 
 
+@pytest.mark.slow(seconds=21)
 @settings(max_examples=400)
 @given(applications(), applied_on, st.data())
 def test_benefits_before_the_proof_are_those_the_household_gets_with_it(
@@ -4267,6 +4281,7 @@ def test_an_income_another_source_contradicts_is_tried_as_every_kind() -> None:
     assert trace.outcome is W
 
 
+@pytest.mark.slow(seconds=32)
 @settings(max_examples=600)
 @given(applications(), applied_on, st.booleans(), st.data())
 def test_what_another_source_contradicts_turns_out_as_decided(

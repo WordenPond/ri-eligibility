@@ -41,6 +41,7 @@ os.environ.update(
 
 import time
 from collections.abc import Callable, Iterator
+from itertools import islice
 from typing import Any
 
 import jwt
@@ -112,6 +113,42 @@ def _admin_engine() -> Engine:
 
 def _quoted(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Start the long tests (``@pytest.mark.slow(seconds=…)``) first, spread over the workers.
+
+    ``--dist worksteal`` gives each worker one block of the collection in order and lets idle
+    workers steal from the end of the others' blocks (xdist/scheduler/worksteal.py). A long test
+    deep in a block starts late, and the other workers wait for it. So the longest go first, each
+    to the worker with the least slow work so far, at the head of that worker's block. Every
+    worker collects the same order. Were xdist to split differently, the tests would only be
+    slower, never different."""
+    marked = [i for i in items if i.get_closest_marker("slow")]
+    if not marked:
+        return
+
+    def seconds(item: pytest.Item) -> float:
+        mark = item.get_closest_marker("slow")
+        return float(mark.kwargs.get("seconds", 1)) if mark else 0.0
+
+    workers = int(getattr(config, "workerinput", {}).get("workercount", 1))
+    heads: list[list[pytest.Item]] = [[] for _ in range(workers)]
+    loads = [0.0] * workers
+    for item in sorted(marked, key=seconds, reverse=True):
+        least = loads.index(min(loads))
+        heads[least].append(item)
+        loads[least] += seconds(item)
+    rest = iter([i for i in items if not i.get_closest_marker("slow")])
+    ordered: list[pytest.Item] = []
+    remaining = len(items)
+    for k, head in enumerate(heads):
+        size = max(remaining // (workers - k), len(head))  # as worksteal divides them
+        block = head + list(islice(rest, size - len(head)))
+        ordered += block
+        remaining -= len(block)
+    ordered += list(rest)
+    items[:] = ordered
 
 
 def pytest_configure(config: pytest.Config) -> None:

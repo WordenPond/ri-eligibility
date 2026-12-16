@@ -23,3 +23,12 @@ values:
       url: https://www.govinfo.gov/content/pkg/FR-2025-11-03/pdf/2025-19763.pdf
     provenance: llm-draft
     change_ref: "#199"
+  - effective: 2027-01-01
+    value: {individual: 1029, couple: 1544}
+    citation:
+      source: >-
+        SSA, Cost-of-Living Increase and Other Determinations for 2027, 91 FR 67380 (Oct. 26, 2026),
+        FR Doc. 2026-21796; 20 CFR 416.410, 416.412
+      url: https://www.govinfo.gov/content/pkg/FR-2026-10-26/pdf/2026-21796.pdf
+    provenance: llm-draft
+    change_ref: "#206"

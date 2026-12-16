@@ -1,0 +1,14 @@
+description: >-
+  Income limit of Part D Extra Help, as a share of the poverty guideline for the family size:
+  income must be below it. From 2024 it is also the limit of the full subsidy.
+unit: ratio
+values:
+  - effective: 2024-01-01
+    value: 1.50
+    citation:
+      source: >-
+        Social Security Act 1860D-14(a)(3)(A)(ii), (E), as amended by the Inflation Reduction Act
+        of 2022 section 11404; 42 CFR 423.773(a)(1), (b)(1)
+      url: https://www.ecfr.gov/current/title-42/section-423.773
+    provenance: llm-draft
+    change_ref: "#206"
