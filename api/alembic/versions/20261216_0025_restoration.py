@@ -4,8 +4,8 @@
 ask for: one row per month a worker asked to check, insert-only (``rie_immutable_guard``) like a
 determination. It never grants eligibility.
 
-Revision ID: 0024
-Revises: 0023
+Revision ID: 0025
+Revises: 0024
 """
 
 from collections.abc import Sequence
@@ -17,8 +17,8 @@ from alembic import op
 from app.db.privileges import APP_APPEND, APP_ROLE, CONTEXT_POLICY, grant_ddl, revoke_ddl
 from app.db.temporal_ddl import immutable_ddl
 
-revision: str = "0024"
-down_revision: str | None = "0023"
+revision: str = "0025"
+down_revision: str | None = "0024"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
