@@ -371,6 +371,7 @@ Reviewed by: ____________  Date: __________
 | `abawd.clock_start` | 2026-09-01 | matches | RI DHS notice, 7/29/2026 | The 2026-09-01 start is stated | [ ] |
 | `abawd.limits` | 2025-07-04 | conflict | 7 U.S.C. 2015(o)(2), (3); RICR 1.11.9 | Figures match RICR. Age and child wording differ from the statute (C5, C6) | [ ] |
 | `work.registration` | 2025-01-17 | matches | 273.7(b)(1); RICR 1.11.1(A) | Link corrected (subpart C) | [ ] |
+| `work.sanction_periods` | 2026-10-27 | new | 7 CFR 273.7(f)(2); RICR 1.11.5(B) | Added with #108. 1/3/6 months for the first, second and third occurrence; RI states no minimums beyond the federal ones | [ ] |
 
 | Golden case in [`work_registration.yaml`](../../api/golden/snap/work_registration.yaml) | Result | Source | Working or notes | OK |
 |---|---|---|---|---|
@@ -402,6 +403,27 @@ Reviewed by: ____________  Date: __________
 | Receiving disability benefits shows that someone is unfit for work | matches | [7 CFR 273.24(c)(2)(i)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-G/section-273.24) |  | [ ] |
 | When another source counts other months, how many were used is settled first | new | [7 CFR 273.2(f)(4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | With fewer than three months used, he could take part. See D10 | [ ] |
 | Two months into the clock it makes no difference how many were used | new | [7 U.S.C. 2015(o)(2), (3) as amended by P.L. 119-21 section 10102; RICR 1.11.9](https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm) | Nobody can have used three months in September and October. See D10 | [ ] |
+
+| Golden case in [`work_sanction.yaml`](../../api/golden/snap/work_sanction.yaml) | Result | Source | Working or notes | OK |
+|---|---|---|---|---|
+| Nobody with no violation on record is sanctioned | new | [218-RICR-20-00-1 section 1.2.5](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Added with #108 | [ ] |
+| A first refusal to comply bars the month of the violation | new | [7 CFR 273.7(f)(2); 218-RICR-20-00-1 section 1.11.5(B)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | One month from the violation. Added with #108 | [ ] |
+| The month after a one-month sanction is no longer barred | new | [7 CFR 273.7(f)(2); 218-RICR-20-00-1 section 1.11.5(B)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Added with #108 | [ ] |
+| A second refusal bars three months | new | [7 CFR 273.7(f)(2); 218-RICR-20-00-1 section 1.11.5(B)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Added with #108 | [ ] |
+| The month after a three-month sanction is no longer barred | new | [7 CFR 273.7(f)(2); 218-RICR-20-00-1 section 1.11.5(B)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Added with #108 | [ ] |
+| A third refusal bars six months | new | [7 CFR 273.7(f)(2); 218-RICR-20-00-1 section 1.11.5(B)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Added with #108 | [ ] |
+| A fourth refusal bars six months too, the same as the third | new | [218-RICR-20-00-1 section 1.11.5(B): no RI provision beyond the third occurrence](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Added with #108 | [ ] |
+| Good cause for not complying is not sanctioned | new | [218-RICR-20-00-1 section 1.11.5(C)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Added with #108 | [ ] |
+| Someone exempt from the work requirement when it happened is not sanctioned | new | [218-RICR-20-00-1 section 1.11.8(A)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Added with #108 | [ ] |
+| Showing compliance within the minimum month does not shorten it | new | [218-RICR-20-00-1 section 1.11.5(B)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Added with #108 | [ ] |
+| Showing compliance after the minimum period extends the disqualification to that month | new | [218-RICR-20-00-1 section 1.11.5(B): the later of compliance or the minimum period](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Added with #108 | [ ] |
+| The month after that late compliance is no longer barred | new | [218-RICR-20-00-1 section 1.11.7](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Added with #108 | [ ] |
+| A first voluntary quit without good cause bars the month of the violation | new | [7 CFR 273.7(j)(3)(vi)-(viii); 218-RICR-20-00-1 section 1.11.8(A)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Added with #108 | [ ] |
+| Good cause for a voluntary quit is not sanctioned | new | [218-RICR-20-00-1 section 1.11.8(C)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Added with #108 | [ ] |
+| Reducing hours below 30 a week without good cause is sanctioned the same way | new | [7 CFR 273.7(j)(1)(ii); 218-RICR-20-00-1 section 1.11.8(A)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Added with #108 | [ ] |
+| Unknown whether there was good cause leaves it open | new | [218-RICR-20-00-1 section 1.11.5(C)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Added with #108 | [ ] |
+| Unknown occurrence count leaves the period, and the outcome, open | new | [218-RICR-20-00-1 section 1.11.5(B)](https://rules.sos.ri.gov/regulations/part/218-20-00-1) | Added with #108 | [ ] |
+| A sanction that nobody has verified bars nobody | new | [7 CFR 273.2(f)(11)(ii), (iii)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2) | Added with #108, following D9 | [ ] |
 
 Reviewed by: ____________  Date: __________
 

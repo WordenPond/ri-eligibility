@@ -2981,10 +2981,12 @@ def test_the_facts_about_a_member_are_about_one_person() -> None:
         "immigration": {"status": "citizen"},
         "student": {"age": 30, "enrolled_half_time": False},
         "work": {"age": 30},
+        "work_sanction": {},
     }
 
     def facts(**persons: str) -> SnapMemberFacts:
-        people = {"immigration": "ana", "student": "ana", "work": "ana"} | persons
+        people = {"immigration": "ana", "student": "ana", "work": "ana", "work_sanction": "ana"}
+        people |= persons
         parts = {name: about[name] | {"person": people[name]} for name in about}
         return SnapMemberFacts.model_validate({"disqualifications": [], "ssn": "provided"} | parts)
 

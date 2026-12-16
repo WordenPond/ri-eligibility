@@ -1,0 +1,177 @@
+# SNAP work sanction for failing a work requirement without good cause, or voluntarily quitting
+# or cutting hours without it (7 CFR 273.7(f), (j); 218-RICR-20-00-1 sections 1.11.5, 1.11.7,
+# 1.11.8). All people are invented.
+rule: snap.work_sanction
+x-shared:
+  dates: &dates {benefit_month: 2026-11-01}
+  cfr: &cfr {kind: regulation, reference: "7 CFR 273.7(f)(2); 218-RICR-20-00-1 section 1.11.5(B)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+cases:
+  - name: Nobody with no violation on record is sanctioned
+    dates: *dates
+    input: {person: max}
+    expect:
+      outcome: pass
+      values: {disqualified_until: null}
+      criteria: {No violation on record: pass}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: A first refusal to comply bars the month of the violation
+    dates: *dates
+    input: {person: max, kind: noncompliance, occurrence: 1, violation_date: 2026-11-15}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-DISQ-WORK]
+      values: {disqualified_until: 2026-11-30}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: The month after a one-month sanction is no longer barred
+    dates: {benefit_month: 2026-12-01}
+    input: {person: max, kind: noncompliance, occurrence: 1, violation_date: 2026-11-15}
+    expect:
+      outcome: pass
+      values: {disqualified_until: 2026-11-30}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: A second refusal bars three months
+    dates: {benefit_month: 2026-12-01}
+    input: {person: max, kind: noncompliance, occurrence: 2, violation_date: 2026-10-01}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-DISQ-WORK]
+      values: {disqualified_until: 2026-12-31}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: The month after a three-month sanction is no longer barred
+    dates: {benefit_month: 2027-01-01}
+    input: {person: max, kind: noncompliance, occurrence: 2, violation_date: 2026-10-01}
+    expect:
+      outcome: pass
+      values: {disqualified_until: 2026-12-31}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: A third refusal bars six months
+    dates: {benefit_month: 2027-04-01}
+    input: {person: max, kind: noncompliance, occurrence: 3, violation_date: 2026-11-01}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-DISQ-WORK]
+      values: {disqualified_until: 2027-04-30}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: A fourth refusal bars six months too, the same as the third
+    dates: {benefit_month: 2027-04-01}
+    input: {person: max, kind: noncompliance, occurrence: 4, violation_date: 2026-11-01}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-DISQ-WORK]
+      values: {disqualified_until: 2027-04-30}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: Good cause for not complying is not sanctioned
+    dates: *dates
+    input: {person: max, kind: noncompliance, occurrence: 1, violation_date: 2026-11-15, good_cause: true}
+    expect:
+      outcome: pass
+      criteria: {Good cause: pass}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.11.5(C)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Someone exempt from the work requirement when it happened is not sanctioned
+    dates: *dates
+    input: {person: max, kind: noncompliance, occurrence: 1, violation_date: 2026-11-15, exempt: true}
+    expect:
+      outcome: pass
+      criteria: {Exempt from the work requirement: pass}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.11.8(A) excepts exempt individuals; the same follows for section 1.11.5", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Showing compliance within the minimum month does not shorten it
+    dates: *dates
+    input: {person: max, kind: noncompliance, occurrence: 1, violation_date: 2026-11-15, compliance_date: 2026-11-20}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-DISQ-WORK]
+      values: {disqualified_until: 2026-11-30}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.11.5(B): the later of the date of compliance or the minimum period", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Showing compliance after the minimum period extends the disqualification to that month
+    dates: {benefit_month: 2026-12-01}
+    input: {person: max, kind: noncompliance, occurrence: 1, violation_date: 2026-11-15, compliance_date: 2026-12-20}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-DISQ-WORK]
+      values: {disqualified_until: 2026-12-31}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.11.5(B): the later of the date of compliance or the minimum period", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: The month after that late compliance is no longer barred
+    dates: {benefit_month: 2027-01-01}
+    input: {person: max, kind: noncompliance, occurrence: 1, violation_date: 2026-11-15, compliance_date: 2026-12-20}
+    expect:
+      outcome: pass
+      values: {disqualified_until: 2026-12-31}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.11.7: participation resumes once compliance is shown", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A first voluntary quit without good cause bars the month of the violation
+    dates: *dates
+    input: {person: max, kind: voluntary_quit, occurrence: 1, violation_date: 2026-11-10}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-DISQ-WORK]
+      values: {disqualified_until: 2026-11-30}
+    source: {kind: regulation, reference: "7 CFR 273.7(j)(3)(vi)-(viii); 218-RICR-20-00-1 section 1.11.8(A)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Good cause for a voluntary quit is not sanctioned
+    dates: *dates
+    input: {person: max, kind: voluntary_quit, occurrence: 1, violation_date: 2026-11-10, good_cause: true}
+    expect:
+      outcome: pass
+      criteria: {Good cause: pass}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.11.8(C)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Reducing hours below 30 a week without good cause is sanctioned the same way
+    dates: *dates
+    input: {person: max, kind: reduced_hours, occurrence: 1, violation_date: 2026-11-10}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-DISQ-WORK]
+      values: {disqualified_until: 2026-11-30}
+    source: {kind: regulation, reference: "7 CFR 273.7(j)(1)(ii); 218-RICR-20-00-1 section 1.11.8(A)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Unknown whether there was good cause leaves it open
+    dates: *dates
+    input: {person: max, kind: noncompliance, occurrence: 1, violation_date: 2026-11-15, good_cause: null}
+    expect: {outcome: unknown}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: Unknown occurrence count leaves the period, and the outcome, open
+    dates: *dates
+    input: {person: max, kind: noncompliance, violation_date: 2026-11-15}
+    expect: {outcome: unknown}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: A sanction that nobody has verified bars nobody
+    dates: *dates
+    input:
+      person: max
+      kind: noncompliance
+      occurrence: 1
+      violation_date: 2026-11-15
+      evidence: {kind: {verification: unverified}}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(11)(ii), (iii): no adverse action over a match that is not independently verified", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft

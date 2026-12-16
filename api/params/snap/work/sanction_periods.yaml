@@ -1,0 +1,14 @@
+description: >-
+  Minimum disqualification periods for a registrant who refuses or fails without good cause to
+  comply with a work requirement (7 CFR 273.7(f)(2)), applied to voluntary quit and reducing
+  hours below 30 a week by 218-RICR-20-00-1 section 1.11.8(A). The disqualification runs until
+  the later of the period or showing compliance (section 1.11.5(B), 1.11.7).
+unit: months
+values:
+  - effective: 2026-10-27
+    value: {first_months: 1, second_months: 3, third_months: 6}
+    citation:
+      source: "218-RICR-20-00-1 section 1.11.5(B) (version effective 10/27/2026); 7 CFR 273.7(f)(2)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#108"
