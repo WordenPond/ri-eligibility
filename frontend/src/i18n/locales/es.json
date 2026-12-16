@@ -961,7 +961,10 @@
         "decided": "Decidida",
         "decidedAny": "Cualquiera",
         "decidedYes": "Sí",
-        "decidedNo": "Todavía no"
+        "decidedNo": "Todavía no",
+        "order": "Orden",
+        "newest": "Las más recientes primero",
+        "oldest": "Las más antiguas primero (el plazo más cercano primero)"
       },
       "applicant": "Solicitante",
       "status": "Decidida",
@@ -1701,6 +1704,42 @@
       "SNAP-STUDENT-INELIGIBLE": "Cursa estudios superiores y no cumple ninguna de las exenciones",
       "SNAP-NOT-VERIFIED": "Primero hay que verificar algo que informó",
       "SNAP-PROOF-NOT-GIVEN": "Lo que se le pidió al hogar por escrito no se entregó a tiempo"
+    }
+  },
+  "clock": {
+    "title": "Plazos",
+    "loading": "Cargando los plazos…",
+    "error": "No se pudieron cargar los plazos.",
+    "waited": "En espera desde la solicitud",
+    "days_one": "{{count}} día, al {{today}}",
+    "days_other": "{{count}} días, al {{today}}",
+    "decideBy": "Decidir a más tardar (día 30)",
+    "denyAfter": "Día 60",
+    "past": "Vencido",
+    "decided": "Esta solicitud ya se decidió. Cualquier cambio ahora es un cambio en el caso.",
+    "waitingOn": {
+      "title": "En espera de",
+      "agency": "Nosotros. Nada de lo que se le pidió por escrito al hogar está vencido, así que la demora es nuestra y no se puede denegar la solicitud por ella. Decida lo antes posible, o envíe un aviso de lo que falta.",
+      "household": "El hogar. Se le pidió por escrito algo de lo que figura más abajo, con una oferta de ayuda, y no lo entregó a más tardar el día en que vencía el plazo."
+    },
+    "asked": {
+      "title": "Lo que se le pidió al hogar",
+      "when": "Pedido el {{given}}, vence el {{due}}:"
+    },
+    "missing": "No entregado a más tardar el día en que vencía el plazo",
+    "deny": {
+      "title": "Denegar por falta de comprobantes",
+      "what": "La solicitud se decide de nuevo sin lo que no está verificado. Se deniega solo si todavía espera lo que se le pidió al hogar y no entregó. Si el hogar recibe algo sin eso, se aprueba. El hogar recibe un aviso de denegación con la lista de lo que faltaba y cómo pedir una audiencia.",
+      "confirm": "Comprobé que el hogar no entregó lo que se le pidió, no pidió más tiempo ni una ayuda que no recibió, y que nada de lo que entregó está pendiente de registrarse.",
+      "submit": "Denegar por falta de comprobantes",
+      "submitting": "Decidiendo…",
+      "notYet": "Si lo que se pidió todavía falta, la solicitud se puede denegar por eso a partir del {{date}}, no antes."
+    },
+    "problem": {
+      "confirm": "Primero marque la casilla, para confirmar que la demora es del hogar.",
+      "already_decided": "No se decidió nada. Esta solicitud ya se decidió.",
+      "waits_on_agency": "No se decidió nada. Nada de lo que se le pidió por escrito al hogar está vencido, así que la demora es nuestra.",
+      "too_early": "No se decidió nada. Es demasiado pronto: el hogar todavía tiene tiempo para entregar lo que se le pidió."
     }
   }
 }

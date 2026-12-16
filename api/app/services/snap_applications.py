@@ -340,7 +340,8 @@ class SnapApplicationService:
         return application, list(listed)
 
     def list_applications(self, how: SnapApplicationListIn) -> ApplicationPage:
-        """A page of applications, newest first, for a worker who lost the number. Filters by
+        """A page of applications, newest first unless ``oldest_first``, for a worker who lost the
+        number or who looks for the nearest deadlines. Filters by
         ``application_date`` and by whether it is decided: an application is decided when its
         latest determination is ``pass`` or ``fail``, not merely when any determination exists
         (``unknown`` and ``pending_verification`` mean something is still missing) (#172)."""
@@ -366,8 +367,9 @@ class SnapApplicationService:
         elif how.decided is False:
             base = base.where(Application.id.not_in(decided))
         total = self.session.scalar(select(func.count()).select_from(base.subquery())) or 0
+        filed = Application.application_date
         page = self.session.scalars(
-            base.order_by(Application.application_date.desc(), Application.id)
+            base.order_by(filed.asc() if how.oldest_first else filed.desc(), Application.id)
             .offset((how.page - 1) * how.page_size)
             .limit(how.page_size)
         ).all()
