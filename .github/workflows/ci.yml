@@ -34,7 +34,9 @@ jobs:
         working-directory: api
     services:
       db:
-        image: postgres:18
+        # Docker's official image, from its mirror on Amazon ECR Public: pulls from Docker Hub
+        # on shared runners fail when Docker Hub limits them (429 Too Many Requests).
+        image: public.ecr.aws/docker/library/postgres:18
         env:
           POSTGRES_USER: rie
           POSTGRES_PASSWORD: rie_ci_only

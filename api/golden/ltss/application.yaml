@@ -1,0 +1,140 @@
+# An application for long-term services and supports as reported (#231), decided for a month. An
+# application on 3 December 2026 can reach back to September 2026 when the applicant asks for it.
+# Transfers: $12,106 a month and $398 a day. All people and amounts are invented.
+rule: ltss.application
+x-shared:
+  ri: &ri {kind: regulation, reference: "210-RICR-50-00-1 sections 1.9(A)(3)(d); 210-RICR-40-05-3 section 3.2(A)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+  penalty: &penalty {kind: regulation, reference: "Social Security Act 1917(c)(1)(D)(ii); 210-RICR-50-00-6 section 6.6.1(E)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+  ann: &ann
+    applicant: ann
+    setting: nursing_facility
+    level_of_care: highest
+    born: 1946-05-01
+    medicare: true
+    income:
+    - {person: ann, type: pension, amount: 300, frequency: weekly, verification: verified}
+    resources: [{owners: [ann], kind: savings, value: 3000, verification: verified}]
+  gift: &gift [{transferred_on: 2025-03-10, equity_value: 30000}]
+cases:
+  - name: The month of application, with weekly pay counted four times
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input: *ann
+    expect: {outcome: pass, values: {income_1_monthly: 1200, countable_income: 1180}}
+    source: {kind: worked_example, reference: "20 CFR 416.1111(a), 416.1123(a): 4 x 300 = 1,200, less 20 (#233: the fewest paydays)", url: "https://www.ecfr.gov/current/title-20/chapter-III/part-416/subpart-K"}
+    provenance: llm-draft
+
+  - name: A month before the application that wasn't asked for
+    dates: {benefit_month: 2026-10-01, application_date: 2026-12-03}
+    input: *ann
+    expect: {outcome: fail, reason_codes: [LTSS-NOT-THIS-MONTH]}
+    source: *ri
+    provenance: llm-draft
+
+  - name: A month asked for, within reach
+    dates: {benefit_month: 2026-10-01, application_date: 2026-12-03}
+    input: {<<: *ann, retroactive_from: 2026-09-01}
+    expect: {outcome: pass, values: {months_before_application: 2}}
+    source: *ri
+    provenance: llm-draft
+
+  - name: Asked for further back than coverage can reach
+    dates: {benefit_month: 2026-08-01, application_date: 2026-12-03}
+    input: {<<: *ann, retroactive_from: 2026-07-01}
+    expect: {outcome: fail, reason_codes: [LTSS-NOT-THIS-MONTH]}
+    source: *ri
+    provenance: llm-draft
+
+  - name: A gift's penalty starts in the month of application and covers the month
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input: {<<: *ann, transfers: *gift}
+    expect: {outcome: fail, reason_codes: [LTSS-IN-PENALTY, LTSS-TRANSFER-PENALTY], values: {penalty_start: 2026-12-01, penalty_end: 2027-02-15}}
+    source: {kind: worked_example, reference: "30,000 / 12,106 = 2 months and 14 days from 2026-12-01; Social Security Act 1917(c)(1)(D)(ii)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: The month the penalty ends is covered
+    dates: {benefit_month: 2027-02-01, application_date: 2026-12-03}
+    input: {<<: *ann, transfers: *gift}
+    expect: {outcome: pass, values: {penalty_end: 2027-02-15}}
+    source: *penalty
+    provenance: llm-draft
+
+  - name: Asking for earlier months starts the penalty earlier
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input: {<<: *ann, transfers: *gift, retroactive_from: 2026-09-01}
+    expect: {outcome: pass, values: {penalty_start: 2026-09-01, penalty_end: 2026-11-15}}
+    source: *penalty
+    provenance: llm-draft
+
+  - name: The penalty starts in the first month that qualifies otherwise
+    dates: {benefit_month: 2027-01-01, application_date: 2026-12-03}
+    input:
+      <<: *ann
+      setting: home_and_community
+      transfers: *gift
+      retroactive_from: 2026-09-01
+      income: [{person: ann, type: pension, amount: 3050, frequency: monthly, verification: verified}]
+    expect: {outcome: fail, reason_codes: [LTSS-IN-PENALTY, LTSS-TRANSFER-PENALTY], values: {penalty_start: 2027-01-01, penalty_end: 2027-03-15}}
+    source: {kind: worked_example, reference: "3,050 - 20 = 3,030: over 3 x 994 = 2,982 in 2026, within 3 x 1,029 = 3,087 from January 2027; the penalty starts then (Social Security Act 1917(c)(1)(D)(ii))", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: Without an assessment, the penalty can't start
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input: {<<: *ann, transfers: *gift, level_of_care: null}
+    expect: {outcome: unknown}
+    source: *penalty
+    provenance: llm-draft
+
+  - name: An elder who turns 65 in the month is no longer considered for the MAGI adult group
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input:
+      <<: *ann
+      born: 1961-12-31
+      medicare: false
+      setting: home_and_community
+      income: [{person: ann, type: pension, amount: 4000, frequency: monthly, verification: verified}]
+    expect: {outcome: fail, reason_codes: [LTSS-INCOME-OVER], values: {age: 65}}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 sections 1.9(A)(2)(c)(1), 1.9(A)(3)(a)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: When no month qualifies otherwise, the penalty doesn't matter
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input: {<<: *ann, transfers: *gift, level_of_care: preventive}
+    expect: {outcome: fail, reason_codes: [LTSS-NO-LEVEL-OF-CARE]}
+    source: *penalty
+    provenance: llm-draft
+
+  - name: A gift to a spouse causes no penalty
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input: {<<: *ann, transfers: [{transferred_on: 2025-03-10, equity_value: 30000, exemption: to_spouse}]}
+    expect: {outcome: pass, values: {uncompensated_value: 0}}
+    source: {kind: regulation, reference: "Social Security Act 1917(c)(2)(B)(i); 210-RICR-50-00-6 section 6.6(B)(1)", url: "https://www.ssa.gov/OP_Home/ssact/title19/1917.htm"}
+    provenance: llm-draft
+
+  - name: No income at all
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input: {<<: *ann, income: []}
+    expect: {outcome: pass, values: {countable_income: 0}}
+    source: *ri
+    provenance: llm-draft
+
+  - name: The first month asked for is covered
+    dates: {benefit_month: 2026-09-01, application_date: 2026-12-03}
+    input: {<<: *ann, retroactive_from: 2026-09-01}
+    expect: {outcome: pass, values: {months_before_application: 3}}
+    source: *ri
+    provenance: llm-draft
+
+  - name: A month left open before any that qualifies keeps the penalty start open
+    dates: {benefit_month: 2027-01-01, application_date: 2026-12-03}
+    input:
+      <<: *ann
+      born: 1962-01-15
+      medicare: false
+      setting: home_and_community
+      transfers: *gift
+      retroactive_from: 2026-09-01
+      # Under 65 and over the limit until January 2027: left to the MAGI adult group.
+      income: [{person: ann, type: pension, amount: 3050, frequency: monthly, verification: verified}]
+    expect: {outcome: unknown}
+    source: {kind: regulation, reference: "Social Security Act 1917(c)(1)(D)(ii); 210-RICR-50-00-1 section 1.9(A)(2)(c)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
