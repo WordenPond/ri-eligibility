@@ -27,7 +27,7 @@ export const HOUSEHOLD_REQUESTS = [
   'heating-or-cooling',
   'relationships',
 ] as const;
-/** Requests that correct something on record. Nothing can be added with them. */
+/** Requests about one income, bill or resource. Without a record, they add one (#182). */
 export const RECORD_REQUESTS = ['income', 'expenses', 'resources'] as const;
 
 export type RequestName =
@@ -115,8 +115,17 @@ export interface AnswerBody {
 const base = (applicationId: string) =>
   `/v1/snap/applications/${encodeURIComponent(applicationId)}`;
 
-export const getRecords = (applicationId: string, token: string): Promise<SnapRecords> =>
-  apiGet(`${base(applicationId)}/records`, undefined, token);
+/** What a decision would read: true on the application date, or on `on`, a later day. */
+export const getRecords = (
+  applicationId: string,
+  token: string,
+  on?: string,
+): Promise<SnapRecords> =>
+  apiGet(
+    `${base(applicationId)}/records${on ? `?on=${encodeURIComponent(on)}` : ''}`,
+    undefined,
+    token,
+  );
 
 const isOneOf = <T extends string>(list: readonly T[], name: string): name is T =>
   (list as readonly string[]).includes(name);
@@ -126,7 +135,8 @@ export const isAboutPerson = (name: string) => isOneOf(PERSON_REQUESTS, name);
 /** Where an answer goes: a person, the household, or one income, bill or resource. */
 function pathOf({ request, person_id, record_id }: AnswerWith): string {
   if (isOneOf(PERSON_REQUESTS, request)) return `people/${person_id}/${request}`;
-  return isOneOf(RECORD_REQUESTS, request) ? `${request}/${record_id}` : request;
+  // Without a record, it adds one.
+  return isOneOf(RECORD_REQUESTS, request) && record_id ? `${request}/${record_id}` : request;
 }
 
 /** Records an answer, and gives back the records it touched. */
@@ -147,3 +157,43 @@ export const recordProof = (
   token: string,
 ): Promise<{ records: SnapRecord[] }> =>
   apiPost(`${base(applicationId)}/records/${encodeURIComponent(recordId)}/${action}`, body, token);
+
+/** Ends an income, a bill or a resource from `ended_on`, the first day it was no longer so. */
+export const endRecord = (
+  applicationId: string,
+  request: (typeof RECORD_REQUESTS)[number],
+  recordId: string,
+  body: { version: string; ended_on: string; reported_on: string },
+  token: string,
+): Promise<{ records: SnapRecord[] }> =>
+  apiPost(`${base(applicationId)}/${request}/${encodeURIComponent(recordId)}/end`, body, token);
+
+/** Someone who joined the household after it applied (#182). */
+export interface Joined {
+  person_id: string;
+  given_name: string | null;
+  family_name: string | null;
+  birth_date: string | null;
+  since: string;
+  reported_on: string;
+}
+
+export interface JoinedBody {
+  given_name: string;
+  family_name: string;
+  birth_date: string;
+  citizenship_status: string;
+  disabled: boolean;
+  eats_together: boolean;
+  since: string;
+  reported_on: string;
+}
+
+export const getJoined = (applicationId: string, token: string): Promise<{ joined: Joined[] }> =>
+  apiGet(`${base(applicationId)}/joined`, undefined, token);
+
+export const recordJoined = (
+  applicationId: string,
+  body: JoinedBody,
+  token: string,
+): Promise<{ person_id: string }> => apiPost(`${base(applicationId)}/joined`, body, token);

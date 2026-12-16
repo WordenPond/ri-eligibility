@@ -3,7 +3,12 @@ import { useState } from 'react';
 
 import { Button } from '../components/Button';
 import { SelectField } from '../components/fields';
-import { HOUSEHOLD_REQUESTS, isAboutPerson, PERSON_REQUESTS } from '../lib/snapAnswers';
+import {
+  HOUSEHOLD_REQUESTS,
+  isAboutPerson,
+  PERSON_REQUESTS,
+  RECORD_REQUESTS,
+} from '../lib/snapAnswers';
 import type { RequestName } from '../lib/snapAnswers';
 import type { Task } from './task';
 import type { RecordWords } from './useRecordWords';
@@ -20,7 +25,8 @@ export function AddAnswer({
   const { t } = words;
   const [request, setRequest] = useState('');
   const [person, setPerson] = useState(people.length === 1 ? (people[0] as string) : '');
-  const aboutPerson = isAboutPerson(request);
+  // A new income or bill is someone's. A resource names its owners in the form.
+  const aboutPerson = isAboutPerson(request) || request === 'income' || request === 'expenses';
   const ready = request && (person || !aboutPerson);
   return (
     <section className="mb-8">
@@ -31,9 +37,11 @@ export function AddAnswer({
         label={t('record.add.what')}
         value={request}
         onChange={setRequest}
-        options={[...PERSON_REQUESTS, ...HOUSEHOLD_REQUESTS].map((value) => ({
+        options={[...PERSON_REQUESTS, ...HOUSEHOLD_REQUESTS, ...RECORD_REQUESTS].map((value) => ({
           value,
-          label: words.title(value),
+          label: RECORD_REQUESTS.includes(value as (typeof RECORD_REQUESTS)[number])
+            ? t(`record.add.new.${value}`)
+            : words.title(value),
         }))}
       />
       {aboutPerson && (

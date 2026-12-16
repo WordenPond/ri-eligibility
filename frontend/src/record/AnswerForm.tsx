@@ -5,7 +5,12 @@ import { Button } from '../components/Button';
 import { RadioField, TextField } from '../components/fields';
 import { useFocusRequest } from '../components/useFocusRequest';
 import type { SnapApplication } from '../lib/snapApplications';
-import { recordAnswer, type AnswerWith, type SnapRecord } from '../lib/snapAnswers';
+import {
+  recordAnswer,
+  RECORD_REQUESTS,
+  type AnswerWith,
+  type SnapRecord,
+} from '../lib/snapAnswers';
 import {
   ABOUT_ONE_THING,
   asksForProof,
@@ -44,6 +49,7 @@ export function AnswerForm({
   onDone,
   onCancel,
   onInstead,
+  people = application.people.map((p) => p.person_id),
 }: {
   application: SnapApplication;
   to: AnswerWith;
@@ -57,10 +63,11 @@ export function AnswerForm({
   onDone: (records: SnapRecord[]) => void;
   onCancel: () => void;
   onInstead: (to: AnswerWith) => void;
+  /** Everyone the application is about, with those who joined later (#182). */
+  people?: string[];
 }) {
   const { t } = words;
   const { request } = to;
-  const people = application.people.map((p) => p.person_id);
   const [draft, setDraft] = useState<Draft>(() => {
     const given = recordFor(to, {}, records)?.answers;
     // Two people have to be named either way, so a record that is being corrected names them.
@@ -107,6 +114,7 @@ export function AnswerForm({
       record,
       people,
       applied: application.application_date,
+      person: to.person_id,
       ...(ssn !== undefined && { ssn }),
     });
     if ('problems' in built) return refuse(built.problems);
@@ -126,7 +134,8 @@ export function AnswerForm({
     <QuestionField key={q.name} question={q} context={context} number={number} />
   );
 
-  const title = words.title(request, person);
+  const adds = to.record_id === null && RECORD_REQUESTS.some((r) => r === request);
+  const title = adds ? t(`record.add.new.${request}`) : words.title(request, person);
   const eatsAlone =
     person === words.applicant &&
     request === 'eats-together' &&
@@ -271,7 +280,7 @@ export function AnswerForm({
         value={draft.reported_on ?? ''}
         onChange={(value) => set('reported_on', value)}
       />
-      {!NO_CHANGES.includes(request) && (
+      {(!NO_CHANGES.includes(request) || !record) && (
         <TextField
           id="changed_on"
           type="date"
