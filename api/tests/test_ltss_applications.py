@@ -20,16 +20,21 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.db.temporal import EvidenceSource
 from app.facts import REGISTRY as FACT_TYPES
 from app.models.application import Application
 from app.models.determinations import Determination
 from app.models.facts import PersonFact
+from app.models.financial import ExpenseType, Frequency
 from app.models.household import LivingGroupMember
+from app.models.status import FacilityType, InstitutionalStay
 from app.rules import Program
 from app.rules.programs.ltss.eligibility import LevelOfCare
 from app.rules.programs.ltss.transfers import CareSetting, TransferExemption
 from app.services.determinations import DeterminationService
+from app.services.evidence import Provenance
 from app.services.facts import current_attributes, sync_registry
+from app.services.financial import FinancialEvidence
 from app.services.parameters import load_parameters
 from tests.auth_helpers import bearer
 from tests.figures import reviewed_figures
@@ -396,3 +401,194 @@ def test_the_registered_facts_name_what_the_rules_take() -> None:
     transfer = FACT_TYPES.get("asset_transfer").model.model_json_schema()
     exemptions = transfer["properties"]["exemption"]["anyOf"][0]["enum"]
     assert set(exemptions) == {e.value for e in TransferExemption}
+
+
+# -- the patient share --------------------------------------------------------------------
+
+
+def share(**changes: Any) -> Body:
+    """In a nursing facility since 1 October, paying $200 a month for health insurance."""
+    return {
+        "ssi_1619b": False,
+        "dependent_family": False,
+        "facility": {"name": "Synthetic Care Center", "admitted_on": "2026-10-01"},
+        "expenses": [{"person": "ann", "type": "health_insurance_premium", "amount": "200.00"}],
+    } | changes
+
+
+def test_the_patient_share_is_shown_beside_the_decision(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    created = file(api, worker, body(share=share()))
+    decided = decide(api, worker, created["application_id"])
+    assert decided["outcome"] == "pending_verification"
+    # 1,500 - 75 - 200.
+    assert decided["values"]["patient_share"] == "1225.00"
+    ann = uuid.UUID(created["people"][0]["person_id"])
+    stay = db_session.scalar(select(InstitutionalStay).where(InstitutionalStay.person_id == ann))
+    assert stay is not None and stay.facility_type is FacilityType.NURSING_FACILITY
+    assert str(stay.valid_period.lower) == "2026-10-01"
+
+
+def test_without_the_share_answers_there_is_no_share(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    decided = decide(api, worker, file(api, worker, body())["application_id"])
+    assert "patient_share" not in decided["values"]
+
+
+def test_the_community_spouse_keeps_an_allowance_for_their_home(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    costs = [
+        {"person": "bo", "type": "rent", "amount": "1500.00"},
+        {"person": "bo", "type": "electric", "amount": "100.00"},
+    ]
+    said = with_spouse(share=share(expenses=costs, spousal_allowance_ordered="10.00"))
+    decided = decide(api, worker, file(api, worker, said)["application_id"])
+    used = inputs(decided)
+    assert used["spouse_shelter_costs"] == "1500.00"
+    assert used["spouse_gross_income"] == "2500.00"
+    # 1,500 + 874 - 811.50 = 1,562.50; 2,705 + 1,562.50 at most 4,066.50; less 2,500.
+    assert used["spousal_allowance"] == "1566.50"
+    assert decided["values"]["patient_share"] == "0.00"
+
+
+def test_special_needs_and_a_home_kept_for_a_return(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    said = body(
+        share=share(
+            expenses=[
+                {"person": "ann", "type": "rent", "amount": "900.00"},
+                {"person": "ann", "type": "electric", "amount": "50.00"},
+            ],
+            special={"guardianship": "100.00", "ordered": "25.00"},
+            home={"return_certified": True, "someone_at_home": False},
+        )
+    )
+    decided = decide(api, worker, file(api, worker, said)["application_id"])
+    used = inputs(decided)
+    assert used["home_costs"] == "950.00"
+    # 1,500 - 75 - (100 + 25) - 950 = 350.
+    assert decided["values"]["patient_share"] == "350.00"
+
+
+def test_care_at_home_owes_from_the_month_after_the_decision(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    said = body(
+        setting="home_and_community",
+        share=share(facility=None, living="assisted_living", double_room=False, expenses=[]),
+    )
+    created = file(api, worker, said)
+    decided = decide(api, worker, created["application_id"], month="2027-06-01")
+    assert inputs(decided)["timing"]["determined_on"] == date.today().isoformat()
+    # 1,500 - (1,029 + 332).
+    assert decided["values"]["patient_share"] == "139.00"
+
+
+def test_with_dependent_family_the_share_stays_open(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    said = body(share=share(dependent_family=True))
+    decided = decide(api, worker, file(api, worker, said)["application_id"])
+    assert decided["outcome"] == "pending_verification"
+    assert "patient_share" not in decided["values"]
+    assert inputs(decided)["patient_share"] is None
+
+
+@pytest.mark.parametrize(
+    ("change", "where", "code"),
+    [
+        (
+            {"setting": "home_and_community", "share": share(facility=None)},
+            ["share", "living"],
+            "answers_conflict",
+        ),
+        ({"share": share(living="own")}, ["share", "living"], "answers_conflict"),
+        ({"share": share(double_room=True)}, ["share", "double_room"], "answers_conflict"),
+        (
+            {"setting": "home_and_community", "share": share(living="own")},
+            ["share", "facility"],
+            "answers_conflict",
+        ),
+        (
+            {
+                "share": share(
+                    facility={"name": "Synthetic Care Center", "admitted_on": "2026-12-01"}
+                )
+            },
+            ["share", "facility", "admitted_on"],
+            "date_after_application",
+        ),
+        (
+            {
+                "setting": "home_and_community",
+                "share": share(
+                    facility=None,
+                    living="own",
+                    home={"return_certified": True, "someone_at_home": False},
+                ),
+            },
+            ["share", "home"],
+            "answers_conflict",
+        ),
+        (
+            {"share": share(spousal_allowance_ordered="10.00")},
+            ["share", "spousal_allowance_ordered"],
+            "answers_conflict",
+        ),
+        (
+            {"share": share(expenses=[{"person": "zed", "type": "rent", "amount": "1.00"}])},
+            ["share", "expenses", 0, "person"],
+            "unknown_ref",
+        ),
+        (
+            {
+                "share": share(
+                    expenses=[{"person": "ann", "type": "dependent_care", "amount": "1.00"}]
+                )
+            },
+            ["share", "expenses", 0, "type"],
+            "answers_conflict",
+        ),
+    ],
+)
+def test_share_answers_that_cannot_be_recorded_are_refused(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    change: Body,
+    where: list[Any],
+    code: str,
+) -> None:
+    response = api.post(URL, json=body(**change), headers=worker)
+    assert response.status_code == 422
+    problems = response.json()["detail"]
+    assert any(p["type"] == code and p["loc"][-len(where) :] == where for p in problems), problems
+    assert db_session.scalar(select(Application)) is None
+
+
+def test_a_spouses_health_insurance_is_not_the_applicants(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    costs = [{"person": "bo", "type": "health_insurance_premium", "amount": "1.00"}]
+    response = api.post(URL, json=with_spouse(share=share(expenses=costs)), headers=worker)
+    assert response.status_code == 422
+
+
+def test_a_cost_that_isnt_monthly_is_not_guessed_at(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    created = file(api, worker, body(share=share()))
+    ann = uuid.UUID(created["people"][0]["person_id"])
+    said = Provenance(source=EvidenceSource.SELF_ATTESTED, reported_on=FILED)
+    FinancialEvidence(db_session).record_expense(
+        ann, ExpenseType.MEDICAL, Decimal("50.00"), Frequency.WEEKLY, said, FILED
+    )
+    db_session.commit()
+    response = api.post(f"{URL}/{created['application_id']}/determine", headers=worker)
+    assert response.status_code == 409
+    assert response.json()["detail"][0]["type"] == "expense_not_monthly"

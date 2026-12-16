@@ -80,22 +80,22 @@ def income_problem(income: list[ReportedIncome], everyone: set[Ref]) -> str | No
 
 
 def month_income(
-    ctx: RuleContext, income: list[ReportedIncome]
+    ctx: RuleContext, income: list[ReportedIncome], prefix: str = "income"
 ) -> tuple[list[InputUse], list[SsiIncomeItem]]:
-    """Each income as reported and as a month's income, in the trace, and the month's income as
-    the SSI income rules take it."""
+    """Each income as reported and as a month's income, in the trace (named from ``prefix``),
+    and the month's income as the SSI income rules take it."""
     paydays = ctx.parameter("abd.income.paydays")
     used: list[InputUse] = []
     items = []
     for n, item in enumerate(income, 1):
         reported = ctx.input(
-            f"income_{n}_{item.type.value}",
+            f"{prefix}_{n}_{item.type.value}",
             item.amount,
             item.source,
             verification=item.verification,
             fact_id=item.fact_id,
         )
-        month = ctx.derive(f"income_{n}_monthly", lambda _, i=item: monthly(i, paydays), reported)
+        month = ctx.derive(f"{prefix}_{n}_monthly", lambda _, i=item: monthly(i, paydays), reported)
         used.append(month)
         items.append(
             SsiIncomeItem(

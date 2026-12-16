@@ -14,29 +14,55 @@ from decimal import Decimal
 from typing import Any
 
 from app.core.logging import get_logger
+from app.db.temporal import EvidenceBase
 from app.models.facts import PersonFact
-from app.models.financial import Expense, ExpenseType, Frequency
-from app.models.status import MedicareEntitlement, MedicarePart
-from app.rules import Program
+from app.models.financial import SHELTER_EXPENSE_TYPES, Expense, ExpenseType, Frequency
+from app.models.status import InstitutionalStay, MedicareEntitlement, MedicarePart
+from app.rules import EvaluationDates, Program
 from app.rules.programs.ltss.eligibility import LevelOfCare, LtssApplicationFacts, ltss_application
+from app.rules.programs.ltss.patient_share import HcbsHousehold, SpecialNeeds
+from app.rules.programs.ltss.share_facts import HomeKept, ShareFacts
 from app.rules.programs.ltss.transfers import CareSetting, Transfer, TransferExemption
-from app.schemas.ltss_application import LtssApplicationIn
+from app.schemas.ltss_application import (
+    INSTITUTION_FACILITY,
+    SHELTER_ONLY,
+    UTILITIES,
+    LtssApplicationIn,
+)
 from app.schemas.msp_application import ApplyingPersonIn
 from app.services.evidence import Provenance
 from app.services.facts import current_attributes
+from app.services.snap_determinations import CannotDecideError
 from app.services.ssi_applications import Read, SsiApplicationService
 
 log = get_logger(__name__)
 
 LEVEL = "level_of_care"
+HEALTH = frozenset({ExpenseType.HEALTH_INSURANCE_PREMIUM})
+# An answer whose name differs from the field of SpecialNeeds it fills.
+SPECIAL_ANSWERS = {"ordered": "ordered_payments"}
 TRANSFER = "asset_transfer"
 
 
-def _start(row: PersonFact) -> date:
+def _start(row: EvidenceBase) -> date:
     """The first day a fact holds: every evidence period has one (valid_period_has_start)."""
     start = row.valid_period.lower
     assert start is not None  # noqa: S101 (a database constraint)
     return start
+
+
+def _monthly_costs(rows: list[Expense]) -> dict[tuple[uuid.UUID, ExpenseType], Decimal]:
+    """Each person's costs a month, by type. The application records them monthly; a cost
+    recorded otherwise is refused rather than turned into a month by a guess."""
+    costs: dict[tuple[uuid.UUID, ExpenseType], Decimal] = {}
+    for row in rows:
+        if row.frequency is not Frequency.MONTHLY:
+            raise CannotDecideError(
+                "expense_not_monthly", "A cost on record isn't a monthly amount"
+            )
+        key = (row.person_id, row.expense_type)
+        costs[key] = costs.get(key, Decimal(0)) + row.amount
+    return costs
 
 
 class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplicationFacts]):
@@ -55,6 +81,10 @@ class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplic
             application_id=str(application_id),
             determination_id=str(determination_id),
         )
+
+    def dates(self, applied: date, month: date) -> EvaluationDates:
+        """The month decided is also the month of service of the patient share."""
+        return EvaluationDates(application_date=applied, benefit_month=month, service_month=month)
 
     def record_person(
         self, body: LtssApplicationIn, person: Any, who: uuid.UUID, said: Provenance
@@ -75,6 +105,11 @@ class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplic
                     {k: v for k, v in transfer.items() if v is not None},
                     said,
                     t.transferred_on,
+                )
+        for e in body.share.expenses if body.share else []:
+            if e.person == person.ref:
+                self.finances.record_expense(
+                    who, e.type, Decimal(e.amount), Frequency.MONTHLY, said, on
                 )
         if person.ref != body.applicant:
             return {}
@@ -103,11 +138,40 @@ class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplic
             self.answers.record(who, LEVEL, found, said, on)
         asked = body.retroactive_from
         return {
+            **self._record_share(body, who, said),
             "setting": body.setting.value,
             "retroactive_from": asked.isoformat() if asked else None,
             "without_medicare": True
             if medicare.part_a == "none" and medicare.part_b is False
             else None,
+        }
+
+    def _record_share(
+        self, body: LtssApplicationIn, who: uuid.UUID, said: Provenance
+    ) -> dict[str, object]:
+        """Record what the patient share needs, and return the answers about it."""
+        share = body.share
+        if share is None:
+            return {}
+        if share.facility is not None:
+            self.status.admit(
+                who,
+                INSTITUTION_FACILITY[body.setting],
+                share.facility.name,
+                said,
+                share.facility.admitted_on,
+            )
+        special = share.special.model_dump() if share.special else {}
+        return {
+            "share_answered": True,
+            "hcbs_household": share.living,
+            "double_room": share.double_room,
+            "ssi_1619b": share.ssi_1619b,
+            "dependent_family": share.dependent_family,
+            "ordered_spousal_allowance": share.spousal_allowance_ordered,
+            **{SPECIAL_ANSWERS.get(k, k): v for k, v in special.items()},
+            "home_return_certified": share.home.return_certified if share.home else None,
+            "someone_at_home": share.home.someone_at_home if share.home else None,
         }
 
     def rule_input(self, read: Read, month: date) -> LtssApplicationFacts:
@@ -138,18 +202,11 @@ class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplic
             for row in facts.of_people(self.status.medicare, MedicareEntitlement.person_id)
             if row.person_id == applicant
         }
-        medical = sum(
-            (
-                row.amount
-                for row in facts.of_people(self.finances.expenses, Expense.person_id)
-                if row.person_id == applicant
-                and row.expense_type is ExpenseType.MEDICAL
-                and row.frequency is Frequency.MONTHLY
-            ),
-            Decimal(0),
-        )
+        costs = _monthly_costs(facts.of_people(self.finances.expenses, Expense.person_id))
+        medical = costs.get((applicant, ExpenseType.MEDICAL), Decimal(0))
         asked = said.get("retroactive_from")
         born = read.born.get(applicant)
+        spouse = read.at_home
         return LtssApplicationFacts(
             applicant=str(applicant),
             community_spouse=str(read.at_home) if read.at_home else None,
@@ -163,4 +220,50 @@ class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplic
             resources=read.resources,
             transfers=transfers,
             retroactive_from=date.fromisoformat(asked) if asked else None,
+            share=self._share(read, said, costs) if said.get("share_answered") else None,
+            spouse_income=[i for i in read.income if spouse and i.person == str(spouse)],
+        )
+
+    def _share(
+        self, read: Read, said: dict[str, Any], costs: dict[tuple[uuid.UUID, ExpenseType], Decimal]
+    ) -> ShareFacts:
+        """What the patient share needs, from the answers, the costs and the stay on record."""
+        facts = read.reader
+        applicant, spouse = read.applicant, read.at_home
+
+        def paid(who: uuid.UUID | None, kinds: frozenset[ExpenseType]) -> Decimal:
+            return sum((v for (p, t), v in costs.items() if p == who and t in kinds), Decimal(0))
+
+        stay = next(
+            (
+                s
+                for s in facts.of_people(self.status.stays, InstitutionalStay.person_id)
+                if s.person_id == applicant
+            ),
+            None,
+        )
+        special = {k: said.get(SPECIAL_ANSWERS.get(k, k)) for k in SpecialNeeds.model_fields}
+        special.pop("source")
+        home = said.get("home_return_certified")
+        return ShareFacts(
+            hcbs_household=HcbsHousehold(said.get("hcbs_household") or "own"),
+            double_room=bool(said.get("double_room")),
+            ssi_1619b=said["ssi_1619b"],
+            dependent_family=said["dependent_family"],
+            spouse_shelter_costs=paid(spouse, SHELTER_ONLY),
+            spouse_pays_utilities=paid(spouse, UTILITIES) > 0,
+            ordered_allowance=said.get("ordered_spousal_allowance"),
+            health_coverage_costs=paid(applicant, HEALTH),
+            special=SpecialNeeds(**{k: v for k, v in special.items() if v is not None})
+            if any(v is not None for v in special.values())
+            else None,
+            home=None
+            if home is None
+            else HomeKept(
+                monthly_costs=paid(applicant, SHELTER_EXPENSE_TYPES),
+                return_certified=home,
+                someone_at_home=said["someone_at_home"],
+            ),
+            admitted_on=_start(stay) if stay else None,
+            determined_on=facts.known_at.date(),
         )
