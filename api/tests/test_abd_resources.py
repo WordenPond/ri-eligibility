@@ -12,7 +12,12 @@ from pydantic import ValidationError
 
 from app.golden import repository_parameters
 from app.rules import Criterion, EvaluationDates, Evaluator, Outcome
-from app.rules.programs.abd.resources import SsiResourceFacts, SsiResourceKind, countable_resources
+from app.rules.programs.abd.resources import (
+    SsiResourceFacts,
+    SsiResourceKind,
+    countable_resources,
+    without_deeming,
+)
 from app.rules.programs.magi.income import IncomeKind
 
 PARAMS = repository_parameters()
@@ -31,11 +36,13 @@ KINDS: list[dict[str, Any]] = [
 ]
 
 
-def _run(resources: list[dict[str, Any]], people: tuple[str, ...] = ("ann",)) -> Criterion:
+def _run(
+    resources: list[dict[str, Any]], people: tuple[str, ...] = ("ann",), standard: str = "ead"
+) -> Criterion:
     facts = SsiResourceFacts.model_validate(
         {
             "people": list(people),
-            "standard": "ead",
+            "standard": standard,
             "resources": [{"owners": [people[0]], **r} for r in resources],
         }
     )
@@ -85,15 +92,29 @@ def test_whoever_passes_alone_passes_as_a_couple(a: dict[str, Any], value: int) 
         ),
         ({"kind": "vehicle"}, "whether ann's vehicle is used for transportation"),
         ({"kind": "life_insurance"}, "the face value of ann's life insurance"),
-        ({"kind": "trust"}, "how to count ann's trust (#201)"),
+        ({"kind": "trust"}, "whether ann's trust was funded with their own assets"),
         (
             {"kind": "savings", "time_limited": "relocation"},
             "when ann received the relocation funds",
         ),
+        ({"kind": "trust", "trust_own_assets": True}, "whether ann's trust can be revoked"),
+        (
+            {"kind": "trust", "trust_own_assets": False},
+            "what the terms of ann's trust let them have",
+        ),
+        (
+            {"kind": "savings", "federal_exclusion": "appeal_payment"},
+            "when ann received the appeal_payment funds",
+        ),
+        (
+            {"kind": "savings", "time_limited": "home_repair_set_aside", "standard": "ltss"},
+            "when ann set the home repair funds aside",
+        ),
     ],
 )
 def test_what_has_to_be_asked(resource: dict[str, Any], needed: str) -> None:
-    trace = _run([{**resource, "value": 100}])
+    standard = resource.pop("standard", "ead")
+    trace = _run([{**resource, "value": 100}], standard=standard)
     assert trace.outcome is Outcome.UNKNOWN
     found = trace.find("facts_needed")
     assert found is not None and found.value == [needed]
@@ -131,7 +152,8 @@ def test_every_kind_has_a_treatment_the_rules_know() -> None:
         assert set(resources.values()) <= {
             "counted",
             "excluded",
-            "not_yet",
+            "annuity",
+            "trust",
             "retirement",
             "home",
             "real_property",
@@ -175,5 +197,36 @@ def test_refused_inputs() -> None:
     with pytest.raises(ValidationError, match="share"):
         _run([{"kind": "cash", "value": 1, "share": 2}])
     with pytest.raises(ValidationError, match="standard"):
-        SsiResourceFacts.model_validate({"people": ["ann"], "standard": "ltss"})
+        SsiResourceFacts.model_validate({"people": ["ann"], "standard": "nursing_home"})
     assert _count([]) == 0
+
+
+def test_refused_deeming_and_ltss() -> None:
+    def refused(match: str, **facts: Any) -> None:
+        with pytest.raises(ValidationError, match=match):
+            SsiResourceFacts.model_validate({"people": ["ann"], "standard": "ead", **facts})
+
+    refused("to one applicant", people=["ann", "cy"], ineligible_spouse="bob")
+    refused("not both", ineligible_spouse="bob", ineligible_parents=["dee"])
+    refused("for one applicant", standard="ltss", ineligible_spouse="bob")
+    refused("community spouse is for LTSS", community_spouse="bob")
+    refused("not also a spouse", ineligible_spouse="ann")
+
+
+def test_without_deeming_keeps_the_applicant_s_share() -> None:
+    facts = SsiResourceFacts.model_validate(
+        {
+            "people": ["ann"],
+            "ineligible_spouse": "bob",
+            "standard": "msp",
+            "resources": [
+                {"owners": ["ann", "bob"], "kind": "savings", "value": 1000},
+                {"owners": ["bob"], "kind": "savings", "value": 5000},
+            ],
+        }
+    )
+    own = without_deeming(facts)
+    assert own.ineligible_spouse is None
+    assert [(r.owners, r.other_owners) for r in own.resources] == [(["ann"], 1)]
+    found = Evaluator(PARAMS, DATES).evaluate(countable_resources, own).find("countable_resources")
+    assert found is not None and Decimal(found.value) == 500

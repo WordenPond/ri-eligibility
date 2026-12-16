@@ -1,0 +1,16 @@
+description: >-
+  Resource limit of Medicaid long-term services and supports for the applicant, after a community
+  spouse's allowance: the limit of the special income (217 lookalike) and medically needy LTSS
+  groups. SSI recipients' LTSS uses SSA's own determination. The FY2027 increase of the community
+  limits (abd.resources.limits) is not described as reaching LTSS, so this stays as written.
+unit: usd
+values:
+  - effective: 2026-03-19
+    value: 4000
+    citation:
+      source: >-
+        210-RICR-40-00-3 section 3.2.8(A) (resource standards: LTSS special income/HCBS and LTSS
+        medically needy, $4,000); 210-RICR-50-00-6 section 6.5(A) (effective 2026-07-27)
+      url: https://rules.sos.ri.gov/regulations/part/210-50-00-6
+    provenance: llm-draft
+    change_ref: "#201"

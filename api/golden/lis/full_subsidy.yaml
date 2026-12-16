@@ -1,0 +1,97 @@
+# Part D Extra Help, the full subsidy (42 CFR 423.773; 20 CFR 418 subparts D, E). The 2026
+# guideline is $15,960 a year for one person and $21,640 for two: 150% is $1,995 and $2,705 a
+# month. All people and amounts are invented.
+rule: lis.full_subsidy
+x-shared:
+  dates: &dates {benefit_month: 2026-06-01, application_date: 2026-06-02}
+  lis: &lis {kind: regulation, reference: "42 CFR 423.773(a), (b) as amended by 88 FR 22340; 20 CFR 418.3350, 418.3405; HHS poverty guidelines 2026; CMS CY2027 LIS memo (2026 resources $18,090)", url: "https://www.ecfr.gov/current/title-42/section-423.773"}
+cases:
+  - name: Income just below 150% of the guideline with savings under the limit is the full subsidy
+    dates: *dates
+    input:
+      applicant: ann
+      medicare: true
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 2014.99}]}
+      resources: [{owners: [ann], kind: savings, value: 18000}]
+    expect: {outcome: pass, values: {countable_income: 1994.99}}
+    source: *lis
+    provenance: llm-draft
+
+  - name: Income at 150% is over
+    dates: *dates
+    input:
+      applicant: ann
+      medicare: true
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 2015}]}
+    expect: {outcome: fail, reason_codes: [LIS-INCOME-OVER]}
+    source: *lis
+    provenance: llm-draft
+
+  - name: A spouse living with the applicant makes a family of two
+    dates: *dates
+    input:
+      applicant: ann
+      medicare: true
+      income:
+        people: [ann, bob]
+        income: [{person: ann, kind: social_security, monthly_amount: 1500}, {person: bob, kind: social_security, monthly_amount: 1200}]
+    expect: {outcome: pass, values: {countable_income: 2680}}
+    source: *lis
+    provenance: llm-draft
+
+  - name: A dependent relative living with them adds to the family
+    dates: *dates
+    input:
+      applicant: ann
+      medicare: true
+      dependents: 1
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 2500}]}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "42 CFR 423.772 (family size); 150% of $21,640 / 12 = $2,705", url: "https://www.ecfr.gov/current/title-42/section-423.772"}
+    provenance: llm-draft
+
+  - name: Help with shelter is not income for Extra Help
+    dates: *dates
+    input:
+      applicant: ann
+      medicare: true
+      income:
+        people: [ann]
+        income: [{person: ann, kind: social_security, monthly_amount: 1900}, {person: ann, kind: in_kind, monthly_amount: 400}]
+        shelter: {household: own, paid_by_others: 400}
+    expect: {outcome: pass, values: {countable_income: 1880}}
+    source: {kind: regulation, reference: "20 CFR 418.3350(a)", url: "https://www.ecfr.gov/current/title-20/section-418.3350"}
+    provenance: llm-draft
+
+  - name: Resources over the limit
+    dates: *dates
+    input:
+      applicant: ann
+      medicare: true
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 1200}]}
+      resources: [{owners: [ann], kind: savings, value: 18091}]
+    expect: {outcome: fail, reason_codes: [ABD-RES-OVER]}
+    source: *lis
+    provenance: llm-draft
+
+  - name: Someone in a Medicare Savings Program is treated as eligible
+    dates: *dates
+    input:
+      applicant: ann
+      medicare: true
+      treated_as_eligible: medicare_savings_program
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 5000}]}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "42 CFR 423.773(c)(1)(iii)", url: "https://www.ecfr.gov/current/title-42/section-423.773"}
+    provenance: llm-draft
+
+  - name: Without Medicare there is no Extra Help
+    dates: *dates
+    input:
+      applicant: ann
+      medicare: false
+      treated_as_eligible: ssi
+      income: {people: [ann]}
+    expect: {outcome: fail, reason_codes: [LIS-NO-MEDICARE]}
+    source: {kind: regulation, reference: "42 CFR 423.773(a) (a Part D eligible individual); 42 CFR 423.30", url: "https://www.ecfr.gov/current/title-42/section-423.773"}
+    provenance: llm-draft

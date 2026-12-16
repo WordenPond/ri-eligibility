@@ -437,6 +437,7 @@ def _amounts(text: str) -> Decimal:
     return Decimal(re.sub(r"[$,]", "", text).replace("\N{MINUS SIGN}", "-"))
 
 
+@pytest.mark.slow(seconds=12)
 @settings(max_examples=600, suppress_health_check=[HealthCheck.too_slow])
 @given(st.one_of(applications(), _with_gaps()), applied_on, st.integers(0, 120), st.booleans())
 def test_every_decision_has_a_complete_notice_that_is_the_same_in_both_languages(

@@ -13,9 +13,10 @@ values:
       victims_compensation: 12                # RICR 3.7.4(A)(5)
       relocation: 12                          # RICR 3.7.4(A)(6)
       last_illness_and_burial: 1              # RICR 3.7.4(A)(7)
+      home_repair_set_aside: 12               # RICR 3.7.4(A)(9): "not to exceed one (1) year", LTSS only
     citation:
       source: >-
-        210-RICR-40-00-3 section 3.7.4(A)(1)-(3), (5)-(7); 20 CFR 416.1232, 416.1233, 416.1235;
+        210-RICR-40-00-3 section 3.7.4(A)(1)-(3), (5)-(7), (9); 20 CFR 416.1232, 416.1233, 416.1235;
         26 USC 6409
       url: https://rules.sos.ri.gov/regulations/part/210-40-00-3
     provenance: llm-draft

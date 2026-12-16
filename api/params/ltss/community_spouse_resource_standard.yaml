@@ -1,0 +1,26 @@
+description: >-
+  Community spouse resource standard: the least and the most of a couple's resources the spouse who
+  isn't receiving long-term services and supports keeps (Social Security Act 1924(c), (f)(2), (g)).
+  210-RICR-40-00-3 says it changes each January 1; 210-RICR-50-00-6 section 6.5.2(D)(7) says July 1
+  for the maximum. CMS sets it each January, and the January date, which gives the higher amount
+  sooner, is used because it favors the applicant.
+unit: usd
+values:
+  - effective: 2026-01-01
+    value: {minimum: 32532, maximum: 162660}
+    citation:
+      source: >-
+        CMCS Informational Bulletin of 12/9/2025 (2026 spousal impoverishment standards);
+        210-RICR-40-00-3 section 3.2.8(A)(7)(d); 210-RICR-50-00-6 section 6.5.2
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib12092025.pdf
+    provenance: llm-draft
+    change_ref: "#201"
+  - effective: 2027-01-01
+    value: {minimum: 33744, maximum: 168720}
+    citation:
+      source: >-
+        CMCS Informational Bulletin of 11/24/2026, 2027 SSI, Spousal Impoverishment, and Medicare
+        Savings Program Resource Standards
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/cib11242026.pdf
+    provenance: llm-draft
+    change_ref: "#201"
