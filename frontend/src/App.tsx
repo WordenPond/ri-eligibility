@@ -12,6 +12,7 @@ import { AccountPage } from './pages/AccountPage';
 import { ApplicationAnswersPage, DecisionAnswersPage } from './pages/AnswersPage';
 import { DecidePage } from './pages/DecidePage';
 import { DeterminationPage } from './pages/DeterminationPage';
+import { NacPage } from './pages/NacPage';
 import { NoticePage } from './pages/NoticePage';
 import { OpenApplicationPage } from './pages/OpenApplicationPage';
 import { SnapApplicationPage } from './pages/SnapApplicationPage';
@@ -59,6 +60,7 @@ export function AppRoutes() {
               element={<SsiDecidePage key={kind} kind={kind} />}
             />,
           ])}
+          <Route path="/snap/applications/:applicationId/nac" element={<NacPage />} />
           <Route
             path="/determinations/:determinationId/answers/:item?"
             element={<DecisionAnswersPage />}

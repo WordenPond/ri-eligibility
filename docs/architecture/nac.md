@@ -13,9 +13,9 @@ the only client is a synthetic stand-in (#37).
 | The synthetic NAC | `SyntheticNac` in the same file | Keeps what it is sent in memory. Refuses any Social Security number outside the synthetic ranges, and refuses to run in production |
 | Vulnerable individuals | Fact type `nac_vulnerable_individual` ([fact-types.md](fact-types.md)) | Whether someone is one, and whether they said so or the State found it. Never why |
 | Queries and matches | `app/services/nac_queries.py`, `app/routes/snap_nac.py`, fact type `nac_query` | Query about the people on an application, record each match, and resolve it |
-
-Not built yet: what a match means for the decision, the notice of match results, the worker's
-screens, and queries at recertification. They come in the last part of #37.
+| The notice of match results | `app/notices/snap_nac.py`, texts `nac.*` in `api/notices/snap/v1.yaml` | What was found, by when to answer and what happens if not, in English and Spanish |
+| The decision | `left_out_by_matches` in `app/services/nac_queries.py` | Leaves someone out of a month once a match about it is settled |
+| The worker's screen | `frontend/src/pages/NacPage.tsx`, linked from the decision page | Query the NAC, see each match and its resolution, resolve it, and read and send the notice of match results |
 
 ## Queries (272.18(c)(2)-(3), (c)(6))
 
@@ -30,7 +30,9 @@ application's lock, like recording answers.
 
 - **Who and when:** everyone on the application (the event `application`) and everyone who joined
   later ([snap-changes.md](snap-changes.md); the event `member_add`). Each is queried once per
-  event. Recertification is not built yet.
+  event. An application from a household still in its certification period on the day it applies
+  is its recertification (273.14), so everyone on it is queried for the event `recertification`
+  instead (`SnapDeterminationService.certified_until`, as for expedited service).
 - **Only once verified:** the person's Social Security number, the household's residency (the
   applicant's home, as recorded) and the applicant's identity (the `identity` fact). Until then
   `waiting_for` lists `ssn`, `residency` and `identity`, and nobody is asked about. Someone
@@ -46,9 +48,43 @@ application's lock, like recording answers.
   the 10 days of (c)(3)(i).
 - **The resolution** is the worker's finding from what they verified ((c)(3)(ii)); it is recorded
   from the source `caseworker` and shared with the other State the same day ((c)(3)(iv)). It can
-  be neither before the query nor in the future. Nothing about it changes a decision yet.
+  be neither before the query nor in the future. On its own it changes no decision (see below).
 - **Without a NAC:** in production the synthetic NAC refuses, and the requests answer `503`
   `nac_unavailable`.
+
+## The notice of match results (272.18(c)(3)(iii))
+
+| Request | What it does |
+|---|---|
+| `GET …/nac/people/{person_id}/matches/{match_id}/notice?language=en\|es` | The notice, dated today until it is given and the day it was given after |
+| `POST …/nac/people/{person_id}/matches/{match_id}/notice/given` | The household was given it today. Once only (`409 already_given`) |
+
+- **It says:** what a national record shows (that the person may have received SNAP somewhere
+  else in those months), that this changes nothing yet, what to do by the day to answer, and that
+  without an answer the person may not get SNAP here for those months, after another notice and
+  with the right to a fair hearing. Then whom to call. Samples are in
+  `api/tests/fixtures/notices/nac-match-*.txt`.
+- **It never says where:** not the other State, nor anything that points to it ((c)(3)(iii)).
+- **The day to answer** is `snap.nac.days` (`respond_within`, 10) after the day it is given
+  ((c)(3)(iii)(A): at least 10 days). Without a reviewed figure outside DEMO MODE the notice can't be
+  written (`409 figures_not_reviewed`).
+- **No written notice** for a match resolved as not a duplicate: a word to the household, noted in
+  the case, is enough ((c)(3)(iii)(B); `409 no_notice_needed`).
+- Reading it is recorded as a disclosure of the match and of the two names in it.
+
+## The decision (272.18(c)(3)(ii); 273.3(a))
+
+Someone takes no part in the household for a month a match is about (`SNAP-IN-ANOTHER-HOUSEHOLD`,
+the reason for someone certified in another household, whose wording names no place) only once
+all of this is so, as known when the decision is made:
+
+1. a worker resolved the match as `duplicate`, from what they verified;
+2. the household was given the notice of match results; and
+3. the day to answer has passed.
+
+Until then a match counts against nobody, and it never holds a decision up ((c)(3)(v)). If the
+days to answer can't be read, nobody is left out. A worker who learns from the household's answer
+that it is not a duplicate corrects the resolution, and the next decision counts the person again.
 
 ## The upload (272.18(b))
 

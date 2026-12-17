@@ -1085,6 +1085,80 @@
     },
     "leaveOutRecords": "Esto deja fuera registros completos, también las respuestas que ya están comprobadas en ellos. Si a una respuesta le falta su comprobante y las demás están comprobadas, primero retire esa respuesta."
   },
+  "nac": {
+    "title": "Centro Nacional de Precisión (NAC)",
+    "back": "Volver a la solicitud",
+    "link": "Coincidencias del Centro Nacional de Precisión",
+    "signedOut": "Inicie sesión para ver las coincidencias del Centro Nacional de Precisión. Esta página es para el personal de elegibilidad.",
+    "noPermission": "Su cuenta no puede ver las coincidencias del Centro Nacional de Precisión. Solo los trabajadores de elegibilidad y los supervisores pueden.",
+    "unofficial": "Este es un proyecto de prueba independiente, no un servicio estatal ni el verdadero Centro Nacional de Precisión.",
+    "loading": "Cargando…",
+    "notFound": "No hay ninguna solicitud con este número.",
+    "error": "Esto no se pudo cargar.",
+    "query": "Consultar el Centro Nacional de Precisión",
+    "querying": "Consultando…",
+    "problem": {
+      "signedOut": "Su sesión expiró, así que no se consultó nada. Inicie sesión de nuevo e intente otra vez.",
+      "forbidden": "Su cuenta no tiene permiso para consultar el Centro Nacional de Precisión.",
+      "unavailable": "No se pudo comunicar con el Centro Nacional de Precisión. Inténtelo más tarde.",
+      "error": "La consulta no se pudo completar."
+    },
+    "waitingFor": "Esperando {{what}} antes de poder consultar a esta persona.",
+    "verify": {
+      "ssn": "el número de Seguro Social",
+      "identity": "la identidad",
+      "residency": "la residencia"
+    },
+    "notQueried": "Aún no consultado.",
+    "queriedOn": "Consultado el {{date}}.",
+    "noMatches": "No se encontraron coincidencias.",
+    "match": {
+      "vulnerable": "Marcado como vulnerable por el otro Estado",
+      "months": "Es posible que también haya recibido beneficios de SNAP en otro lugar en {{months}}.",
+      "initiated": "Encontrado el {{date}}.",
+      "resolution": {
+        "duplicate": "Resuelto como duplicado el {{date}}.",
+        "not_duplicate": "Resuelto como no duplicado el {{date}}."
+      },
+      "noticeGiven": "Se le entregó al hogar el aviso de resultados de la coincidencia el {{date}}."
+    },
+    "resolve": {
+      "label": "¿Cómo se resolvió esta coincidencia?",
+      "not_duplicate": "No es un duplicado: los otros beneficios terminaron o nunca se recibieron",
+      "duplicate": "Es un duplicado: la persona recibe SNAP en ambos lugares por el mismo mes",
+      "resolvedOn": "Fecha de resolución",
+      "submit": "Registrar la resolución",
+      "submitting": "Registrando…",
+      "change": "Cambiar la resolución",
+      "problem": {
+        "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e intente otra vez.",
+        "forbidden": "Su cuenta no tiene permiso para resolver esta coincidencia.",
+        "unavailable": "No se pudo comunicar con el Centro Nacional de Precisión. Inténtelo más tarde.",
+        "before_query": "La fecha de resolución no puede ser anterior a cuando se encontró la coincidencia.",
+        "in_future": "Indique cuándo se resolvió, no cuándo se resolverá.",
+        "error": "La resolución no se pudo registrar."
+      }
+    },
+    "notice": {
+      "open": "Leer el aviso de resultados de la coincidencia",
+      "language": "Idioma del aviso",
+      "loading": "Cargando el aviso…",
+      "error": "El aviso no se pudo cargar.",
+      "record": "Registrar como entregado",
+      "recording": "Registrando…",
+      "given": "Registrado como entregado al hogar.",
+      "problem": {
+        "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e intente otra vez.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "unavailable": "No se pudo comunicar con el Centro Nacional de Precisión. Inténtelo más tarde.",
+        "already_given": "Este aviso ya se registró como entregado.",
+        "no_notice_needed": "Esta coincidencia no necesita un aviso escrito: se resolvió como no duplicado.",
+        "name_missing": "No hay aviso, porque la persona de quien trata no tiene un nombre registrado. Registre el nombre primero.",
+        "figures_not_reviewed": "Aún no hay aviso: nadie ha revisado los días para responder que necesita.",
+        "error": "Esto no se pudo completar."
+      }
+    }
+  },
   "result": {
     "title": "Decisión de SNAP",
     "signedOut": "Inicie sesión para ver esta decisión. Esta página es para el personal de elegibilidad.",
