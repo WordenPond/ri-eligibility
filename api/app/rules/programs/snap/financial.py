@@ -5,7 +5,8 @@
 members' as 273.11(c) says, less exclusions) and subtracts the deductions in the order of
 273.10(e)(1)(i). Each income amount and each step is rounded to whole dollars, half up
 (273.10(e)(1)(ii)(A); RICR 1.15(C)(1)). Shelter and medical costs keep their cents until the
-deduction is rounded; RICR 1.15(C)(2) says "until totaled", see #103.
+deduction is rounded: RICR 1.15(C)(2)(a) ("not rounded until totaled") is the election in
+273.10(e)(1)(ii) to round only the final shelter and medical deductions.
 
 ``snap.income_and_resource_tests`` applies the tests of RICR 1.15(E): the 130% gross test and
 the resource limit unless the household is categorically eligible or has an elderly or

@@ -123,7 +123,8 @@ calls the amount an estimate of shelter costs, which brings less (#152).
 
 **Rounding:** each income amount, and each step, is rounded to whole dollars, half up
 (273.10(e)(1)(ii)(A), RICR §1.15(C)(1)). Shelter and medical costs keep their cents until
-totaled (§1.15(C)(2)); whether the shelter total is then rounded first is open in #103.
+totaled (§1.15(C)(2)(a)): the election in 273.10(e)(1)(ii) to keep each cost's cents and round
+only the final shelter and medical deductions (C2 in snap-review.md, #103).
 
 **Tests** (`snap.income_and_resource_tests`, RICR §1.15(E)):
 
