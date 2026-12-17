@@ -1139,8 +1139,9 @@ def test_a_disabled_member_is_treated_as_an_elderly_one() -> None:
     for name, ana in people.items():
         trace = _decide(_beyond_reach(facts | {"people": [ana]}))
         asked[name], nets[name] = _needed(trace), _value(trace, "net_income")
-    # With Zed the limits apply (``_beyond_reach``). The resource limit is $4,750 instead of $3,000, and medical costs over $35 bring the
-    # standard medical deduction: 1,300 - 217 - 183 = 900.
+    # With Zed the limits apply (``_beyond_reach``). The resource limit is $4,750 instead of
+    # $3,000, and medical costs over $35 bring the standard medical deduction: 1,300 - 217 - 183
+    # = 900.
     assert asked == {"neither": [("resource_use", None)], "elderly": [], "disabled": []}
     assert nets == {"neither": None, "elderly": 900, "disabled": 900}
 
@@ -2002,8 +2003,8 @@ SAVINGS = _couple(**WORKS) | {
     "resources": [_owned("savings", 9000, "ben")],
 }
 # None of the rent counts that Ben pays as a student, but all of it if he is disqualified. Ana's net
-# income is 1,533 without it, and 1,533 - (1,200 - 766.50) with it. The limit is 1,330, which applies
-# because Zed is with them (``_beyond_reach``).
+# income is 1,533 without it, and 1,533 - (1,200 - 766.50) with it. The limit is 1,330, which
+# applies because Zed is with them (``_beyond_reach``).
 RENT = _beyond_reach(
     _couple(enrollment=STUDENT, work={"unfit": False, "weekly_hours": 0})
     | {"income": [_income("ana", "social_security", 1750)], "expenses": [_rent(1200, "ben")]}
