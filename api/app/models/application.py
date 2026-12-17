@@ -45,6 +45,11 @@ class Application(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     # about anyone; neither it nor the body is ever logged.
     submission_key: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     content_hash: Mapped[str | None] = mapped_column(String(64))
+    # Null for a first-time application; set once a decision finds this filing continues an
+    # existing case (#45, ADR 0008). Recorded by the service that decides it, never by the client.
+    continues_case_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("eligibility_case.id"), index=True
+    )
 
 
 class ApplicationPerson(UUIDPrimaryKeyMixin, Base):
