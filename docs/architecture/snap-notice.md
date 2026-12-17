@@ -29,7 +29,7 @@ It answers **409 when there is no notice to give**, as
 | `not_decided` | The outcome is `unknown` or `pending_verification`, and the application was approved or denied before: a later month or a change that waits. An application that was never decided has a [notice of what is missing](#an-application-that-is-not-decided-yet) |
 | `same_as_before` | An earlier decision already made the same change. Its notice is the one to give |
 | `period_over` | The certification period ends before the decision could change anything |
-| `not_a_snap_decision` | Another rule made the determination, or it isn't about an application |
+| `not_a_snap_decision` | Another rule made the determination, or it isn't about an application. MSP, EAD and LTSS decisions have [their own notice](medicaid-notice.md) |
 | `name_missing` | Someone on the application had no legal name on record |
 | `parameters_not_reviewed` | The system isn't in [DEMO MODE](demo-mode.md), and nobody had approved a figure that the decision used, or one that only the notice uses (see [Where its facts come from](#where-its-facts-come-from)) |
 | `parameters_missing` | One of those figures was not on record |

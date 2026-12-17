@@ -12,7 +12,8 @@ their code (`SsiApplicationIn`, `SsiApplicationService`). Only what differs is h
 
 **A pass grants eligibility, not yet enrollment.** A decision that passes grants an `ltss`
 segment until its renewal, replacing EAD from then on, as for MSP
-([msp-application.md](msp-application.md#eligibility)). There is no notice (#44). The MAGI
+([msp-application.md](msp-application.md#eligibility)). Its notice, with the patient share, is in
+[medicaid-notice.md](medicaid-notice.md). The MAGI
 adult group, which a new applicant under 65 without Medicare is considered for first, isn't
 decided yet (#42): for them a failure is unknown, never a denial, and the patient share is left open.
 Citizenship and immigration status are recorded but not tested.

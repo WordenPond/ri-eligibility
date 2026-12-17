@@ -1202,6 +1202,7 @@
       "name_missing": "No hay aviso, porque una persona de la solicitud no tenía un nombre registrado. Registre el nombre y decida de nuevo.",
       "parameters_not_reviewed": "No hay aviso, porque nadie había revisado una de las cifras que necesita. Cuando se revise, decida de nuevo.",
       "parameters_missing": "No hay aviso, porque una de las cifras que necesita no estaba registrada. Cuando lo esté, decida de nuevo.",
+      "would_end_coverage": "Todavía no hay aviso: esta decisión terminaría o reduciría una cobertura que ya se otorgó, y eso espera a los avisos de Medicaid sobre ese tipo de cambio.",
       "other": "No hay aviso de esta decisión."
     },
     "waits": {

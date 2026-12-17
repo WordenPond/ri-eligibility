@@ -88,8 +88,7 @@ class Wording(BaseModel):
     months: dict[Language, Annotated[list[NonEmpty], Field(min_length=12, max_length=12)]]
     texts: dict[str, Text]
     reasons: dict[str, Text]  # by reason code
-    facts: dict[str, Text]  # by the name a rule reports them under
-    # Only a notice that can name a bill or a resource (SNAP's) needs these (#44).
+    facts: dict[str, Text] = Field(default_factory=dict)  # by the name a rule reports them under
     bills: dict[ExpenseType, Text] = Field(default_factory=dict)
     resources: dict[ResourceType, Text] = Field(default_factory=dict)
 

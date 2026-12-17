@@ -1202,6 +1202,7 @@
       "name_missing": "There is no notice, because someone on the application had no name on record. Record the name and decide again.",
       "parameters_not_reviewed": "There is no notice, because nobody had reviewed one of the figures it needs. Once it is reviewed, decide again.",
       "parameters_missing": "There is no notice, because one of the figures it needs was not on record. Once it is, decide again.",
+      "would_end_coverage": "There is no notice yet: this decision would end or reduce coverage that was granted, and that waits for Medicaid notices of such a change.",
       "other": "There is no notice of this decision."
     },
     "waits": {

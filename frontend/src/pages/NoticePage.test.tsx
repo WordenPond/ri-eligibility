@@ -129,6 +129,7 @@ describe('the notice', () => {
     ['name_missing', 'had no name on record'],
     ['parameters_not_reviewed', 'nobody had reviewed one of the figures'],
     ['parameters_missing', 'was not on record'],
+    ['would_end_coverage', 'would end or reduce coverage'],
     ['not_a_snap_decision', 'There is no notice of this decision.'],
   ])('explains why there is none: %s', async (type, message) => {
     stub(() => respond(409, { detail: [{ type, loc: [], msg: 'English' }] }));

@@ -46,8 +46,8 @@ that it derived from no single input, such as an allotment.
 returns the outcome, reason codes, conclusions, the facts still open and the whole trace, and
 records the disclosure. [snap-determination.md](snap-determination.md) describes the response.
 The decision on a SNAP application has a [notice](snap-notice.md) through the same endpoint,
-`GET /v1/determinations/{id}/notice`; the decision on an MSP, EAD or LTSS application has the
-shared [Medicaid fair-hearing and advance-notice framework](medicaid-notice.md) through it.
+`GET /v1/determinations/{id}/notice`; the decision on an MSP, EAD or LTSS application has its
+[Medicaid notice](medicaid-notice.md) through it.
 
 ## Federal tax information
 
@@ -111,6 +111,6 @@ in `ended_by_determination_id`.
 - **History is kept:** `segments(person, program, as_of=t)` shows exactly what was on record at
   time `t`.
 - **MSP, EAD and LTSS** grant from their applications' decisions, and only ever more until
-  Medicaid has notices ([msp-application.md](msp-application.md#eligibility)).
+  Medicaid has notices of adverse action ([msp-application.md](msp-application.md#eligibility)).
 - **No overlaps:** an exclusion constraint keeps the current segments of a person and program
   from overlapping, and the bitemporal guard allows only closing `recorded_period`.

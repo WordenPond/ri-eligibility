@@ -15,10 +15,14 @@ from typing import Any, Literal
 from app.models.determinations import Determination
 from app.models.restoration import RestorationRecord
 from app.notices import Language, in_force, versions
+from app.notices.medicaid import MedicaidNotice
 from app.notices.snap import Change, Contacts, SnapNotice, decided_on
 from app.notices.snap_restoration import RestorationContacts, SnapRestorationNotice
 from app.params import ParameterSet
 from app.rules import EvaluationDates, Evaluator, Outcome
+from app.rules.programs.abd.ead_application import EadApplicationFacts, ead_application
+from app.rules.programs.ltss.eligibility import LtssApplicationFacts, ltss_application
+from app.rules.programs.msp.application import MspApplicationFacts, msp_application
 from app.rules.programs.snap.eligibility import SnapEligibilityFacts, snap_eligibility
 from app.schemas.notice import NoticeOut
 from app.schemas.snap_restoration import RestorationNoticeOut
@@ -40,6 +44,7 @@ from tests.test_snap_eligibility import (
 FOLDER = Path(__file__).resolve().parent / "fixtures/notices"
 PARAMS = ParameterSet(reviewed_figures())
 WORDING = versions("snap")
+MEDICAID_WORDING = versions("medicaid")
 CONTACTS = Contacts("401-555-0100", "Example Legal Aid (fictional)", "401-555-0101")
 RESTORATION_CONTACTS = RestorationContacts("401-555-0100")
 
@@ -489,6 +494,200 @@ def _denied_proof_not_given() -> Determination:
     return decided(facts, APPLIED, datetime(2027, 1, 5, 15, tzinfo=UTC))
 
 
+# -- Medicaid: MSP, EAD and LTSS (#44) ------------------------------------------------------
+ANN = uuid.UUID(int=4)
+MEDICAID_RULES: dict[str, Any] = {
+    "msp": (msp_application, MspApplicationFacts),
+    "ead": (ead_application, EadApplicationFacts),
+    "ltss": (ltss_application, LtssApplicationFacts),
+}
+
+
+def medicaid(
+    program: str,
+    facts: Raw,
+    applied: date,
+    month: date,
+    at: datetime,
+    params: ParameterSet = PARAMS,
+) -> Determination:
+    """The determination of an MSP, EAD or LTSS application for ``month``, made ``at`` this
+    moment (and never stored). The applicant is Ann."""
+    rule_def, model = MEDICAID_RULES[program]
+    dates = EvaluationDates(
+        application_date=applied,
+        benefit_month=month,
+        service_month=month if program == "ltss" else None,
+    )
+    trace = Evaluator(params, dates).evaluate(rule_def, model.model_validate(facts))
+    return Determination(
+        id=uuid.UUID(int=1),
+        application_id=uuid.UUID(int=2),
+        person_id=ANN,
+        other_person_ids=[ANN],
+        rule_id=rule_def.id,
+        dates={k: v.isoformat() for k, v in dates.__dict__.items() if v is not None},
+        input_snapshot=model.model_validate(facts).model_dump(mode="json"),
+        outcome=trace.outcome,
+        reason_codes=trace.reason_codes(),
+        trace=trace.to_dict(),
+        draft_parameters=sorted(params.drafts_used),
+        created_at=at,
+    )
+
+
+def medicaid_notice(row: Determination, language: Language) -> NoticeOut:
+    wording = in_force(MEDICAID_WORDING, decided_on(row))
+    names = {str(ANN): "Ann Synthetic"}
+    return MedicaidNotice(row, names, PARAMS, wording, language).out(CONTACTS)
+
+
+def _msp(income: int | None = None, **person: Any) -> Raw:
+    return {
+        "applicant": "ann",
+        "applying": ["ann"],
+        "people": [{"person": "ann", "part_a": True} | person],
+        "income": []
+        if income is None
+        else [
+            {
+                "person": "ann",
+                "type": "social_security",
+                "amount": income,
+                "frequency": "monthly",
+                "verification": "verified",
+            }
+        ],
+    }
+
+
+LTSS_ANN: Raw = {
+    "applicant": "ann",
+    "setting": "nursing_facility",
+    "level_of_care": "highest",
+    "born": "1946-05-01",
+    "medicare": True,
+    "income": [
+        {
+            "person": "ann",
+            "type": "pension",
+            "amount": 2000,
+            "frequency": "monthly",
+            "verification": "verified",
+        }
+    ],
+    "resources": [
+        {"owners": ["ann"], "kind": "savings", "value": 3000, "verification": "verified"}
+    ],
+    "share": {
+        "ssi_1619b": False,
+        "dependent_family": False,
+        "health_coverage_costs": 200,
+        "admitted_on": "2026-11-01",
+    },
+}
+DEC_3, DEC, DEC_14 = date(2026, 12, 3), date(2026, 12, 1), datetime(2026, 12, 14, 15, tzinfo=UTC)
+
+
+def _msp_qmb() -> Determination:
+    """Ann has Part A and no income: QMB, from the month after the application."""
+    return medicaid("msp", _msp(), DEC_3, date(2027, 1, 1), DEC_14)
+
+
+def _msp_retroactive() -> Determination:
+    """Ann's Social Security of $1,500 is in SLMB's range, which reaches back to September."""
+    return medicaid("msp", _msp(1500), DEC_3, date(2026, 9, 1), DEC_14)
+
+
+def _msp_denied() -> Determination:
+    """Ann's Social Security of $3,000 is over every program's limit."""
+    return medicaid("msp", _msp(3000), DEC_3, DEC, DEC_14)
+
+
+def _msp_no_part_a() -> Determination:
+    """Ann has no Part A and too much income for QDWI."""
+    return medicaid("msp", _msp(3000, part_a=False), DEC_3, DEC, DEC_14)
+
+
+def _ead_approved() -> Determination:
+    """Ann is 67, with Social Security of $1,000."""
+    facts = {
+        "applicant": "ann",
+        "applying": ["ann"],
+        "people": [{"person": "ann", "age": 67}],
+        "income": [
+            {
+                "person": "ann",
+                "type": "social_security",
+                "amount": 1000,
+                "frequency": "monthly",
+                "verification": "verified",
+            }
+        ],
+    }
+    return medicaid("ead", facts, DEC_3, DEC, DEC_14)
+
+
+def _ead_denied() -> Determination:
+    """Ann is 55, not blind, with no finding of a disability, and $3,000 in savings."""
+    facts = {
+        "applicant": "ann",
+        "applying": ["ann"],
+        "people": [{"person": "ann", "age": 55}],
+        "resources": [
+            {"owners": ["ann"], "kind": "savings", "value": 9000, "verification": "verified"}
+        ],
+    }
+    return medicaid("ead", facts, DEC_3, DEC, DEC_14)
+
+
+def _ltss_with_share() -> Determination:
+    """Ann is in a nursing facility since November 1, with a pension of $2,000 and $200 a month of
+    health insurance."""
+    return medicaid("ltss", LTSS_ANN, DEC_3, DEC, DEC_14)
+
+
+def _ltss_medical_bills() -> Determination:
+    """Ann's medical bills of $2,500 a month are more than her income: January, with what
+    December left over."""
+    facts = LTSS_ANN | {"medical_expenses": 2500}
+    return medicaid("ltss", facts, DEC_3, date(2027, 1, 1), DEC_14)
+
+
+def _ltss_share_open() -> Determination:
+    """Ann is 60, without Medicare: the MAGI adult group comes first, and has no share."""
+    facts = LTSS_ANN | {"born": "1966-06-01", "medicare": False}
+    return medicaid("ltss", facts, DEC_3, DEC, DEC_14)
+
+
+def _ltss_in_penalty() -> Determination:
+    """Ann gave $30,000 to her nephew in March 2025."""
+    facts = LTSS_ANN | {"transfers": [{"transferred_on": "2025-03-10", "equity_value": 30000}]}
+    return medicaid("ltss", facts, DEC_3, DEC, DEC_14)
+
+
+def _ead_in_demo_mode() -> Determination:
+    """As ``_ead_approved``, decided in DEMO MODE with figures that nobody has reviewed."""
+    row = _ead_approved()
+    drafts = ParameterSet(draft_figures(), allow_drafts=True)
+    return medicaid("ead", row.input_snapshot, DEC_3, DEC, DEC_14, drafts)
+
+
+MEDICAID_SAMPLES: dict[str, Callable[[], Determination]] = {
+    "medicaid-msp-qmb": _msp_qmb,
+    "medicaid-msp-retroactive-month": _msp_retroactive,
+    "medicaid-msp-denied-income": _msp_denied,
+    "medicaid-msp-denied-no-part-a": _msp_no_part_a,
+    "medicaid-ead-approved": _ead_approved,
+    "medicaid-ead-denied": _ead_denied,
+    "medicaid-ead-demo-mode": _ead_in_demo_mode,
+    "medicaid-ltss-share": _ltss_with_share,
+    "medicaid-ltss-medical-bills": _ltss_medical_bills,
+    "medicaid-ltss-share-open": _ltss_share_open,
+    "medicaid-ltss-in-penalty": _ltss_in_penalty,
+}
+
+
 CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "change-more": _raised,
     "reduction-family": _reduced,
@@ -545,6 +744,8 @@ def as_text(out: NoticeOut | RestorationNoticeOut) -> str:
 
 
 def written(sample: str, language: Language) -> str:
+    if sample in MEDICAID_SAMPLES:
+        return as_text(medicaid_notice(MEDICAID_SAMPLES[sample](), language))
     if sample in SAMPLES:
         return as_text(notice(SAMPLES[sample](), language))
     if sample in RESTORATIONS:
@@ -559,6 +760,6 @@ def path(sample: str, language: Language) -> Path:
 
 if __name__ == "__main__":  # pragma: no cover
     FOLDER.mkdir(exist_ok=True)
-    for sample in (*SAMPLES, *CHANGES, *RESTORATIONS):
+    for sample in (*SAMPLES, *CHANGES, *RESTORATIONS, *MEDICAID_SAMPLES):
         for language in Language:
             path(sample, language).write_text(written(sample, language), encoding="utf-8")

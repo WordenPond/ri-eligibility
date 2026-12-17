@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 from app.models.determinations import Determination
 from app.notices import Language, Text, Wording
+from app.notices.writing import Writer
 from app.params import ParameterSet, Unit, format_value
 from app.rules import Outcome
 from app.rules.programs.snap.certification import add_months
@@ -29,7 +30,6 @@ from app.schemas.notice import (
     NoticeOut,
     PassageOut,
     SectionOut,
-    SourceOut,
 )
 from app.services.determinations import conclusions
 
@@ -144,7 +144,7 @@ def worked_out(row: Determination) -> tuple[dict[str, Any], dict[str, Any]]:
     return amounts, figures
 
 
-class SnapNotice:
+class SnapNotice(Writer):
     """One decided application while its notice is being written.
 
     ``names``: what to call each person on the application, by person id. ``params``: the policy
@@ -247,45 +247,6 @@ class SnapNotice:
         ]
 
     # -- words and figures ----------------------------------------------------------------
-
-    def say(self, key: str, **details: str | date) -> str:
-        return self._fill(self.wording.texts[key], details)
-
-    def passage(
-        self,
-        key: str,
-        *,
-        items: Iterable[str] = (),
-        lines: Iterable[LineOut] = (),
-        **details: str | date,
-    ) -> PassageOut:
-        return self._passage(self.wording.texts[key], details, items=[*items], lines=[*lines])
-
-    def reason(self, code: str, **details: str | date) -> PassageOut:
-        return self._passage(self.wording.reasons[code], details, reason_code=code)
-
-    def section(self, key: str, *passages: PassageOut, heading: str | None = None) -> SectionOut:
-        said = self.say(f"heading.{heading or key}")
-        return SectionOut(id=key, heading=said, passages=[*passages])
-
-    def line(self, key: str, value: str, **details: str | date) -> LineOut:
-        return LineOut(label=self.say(key, **details), value=value)
-
-    def _fill(self, text: Text, details: Mapping[str, str | date]) -> str:
-        return text.say(
-            self.language,
-            **{
-                name: self.wording.day(self.language, value) if isinstance(value, date) else value
-                for name, value in details.items()
-            },
-        )
-
-    def _passage(self, text: Text, details: Mapping[str, str | date], **more: Any) -> PassageOut:
-        sources = [SourceOut(source=c.source, url=str(c.url)) for c in text.cite]
-        return PassageOut(text=self._fill(text, details), sources=sources, **more)
-
-    def month(self, month: date) -> str:
-        return self.wording.month(self.language, month)
 
     def amount(self, name: str) -> Decimal:
         """An amount that was worked out for the decision. A deduction that a decision made

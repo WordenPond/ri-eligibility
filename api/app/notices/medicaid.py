@@ -1,197 +1,219 @@
-"""The shared fair-hearing and advance-notice framework for a Medicaid determination (42 CFR
-431.206, 431.210, 431.211; 210-RICR-10-05-2, #44): docs/architecture/medicaid-notice.md.
+"""Write the notice of a decision on an MSP, EAD or LTSS application from a stored determination
+(#44): docs/architecture/medicaid-notice.md.
 
-Every program decided by the generic ``Determination`` model (MSP, Medicaid for elders and
-adults with disabilities, long-term services and supports) shares this framework, because the
-fair-hearing and advance-notice rules it writes from are EOHHS-wide, not specific to any one of
-them. What is written here is only the shared shape: the decision, a reason section for a
-denial, the right to a fair hearing, the advance notice of an adverse action, and whom to call.
-Full per-program wording for every reason code (amounts, what was counted, the calculation) is
-separate, future work (#44); until then, a denial names its reason code and, if the wording file
-has no statement for it yet, says so plainly rather than hiding that the wording is incomplete
-(``reasons.unworded``) — a worker or household should never be left thinking a decision has no
-reason just because nobody has written the plain-language text for it yet.
+An approval says what the person qualifies for, from when and until when, what it pays for, and
+for long-term care what they pay toward it (42 CFR 435.917(b)(1)). A denial says why, with the
+rules it rests on (42 CFR 431.210). Both say how to ask for a fair hearing (42 CFR 431.206;
+210-RICR-10-05-2). Everything comes from the determination and the figures held when it was
+made, so a determination always gives the same notice. The words are in
+``api/notices/medicaid/``.
 
-Unlike SNAP's notice (``app.notices.snap``), this writer does not read a rule's explanation trace
-for amounts or figures: it writes only what 431.210 and 431.211 ask every Medicaid notice to say,
-whatever the program. A program's own notice, when one exists, can read the trace for its own
-figures and reasons; this framework is what every one of them can share underneath that.
+A decision that reduces or ends coverage needs a notice given ten days before (42 CFR 431.211)
+and isn't written here yet: such a decision changes nothing (``ssi_eligibility``).
 """
 
-from dataclasses import dataclass
+from collections.abc import Mapping
 from datetime import date, timedelta
-from zoneinfo import ZoneInfo
+from typing import Any
 
 from app.models.determinations import Determination
-from app.notices import Language, Text, Wording
-from app.rules import REGISTRY, Outcome
-from app.schemas.notice import ContactOut, NoticeKind, NoticeOut, PassageOut, SectionOut, SourceOut
+from app.notices import Language, Wording
+from app.notices.snap import Contacts, applied_on, count, decided_on, money
+from app.notices.writing import Writer
+from app.params import ParameterSet
+from app.rules import Outcome
+from app.rules.programs.abd.ead_application import ead_application
+from app.rules.programs.ltss.eligibility import ltss_application
+from app.rules.programs.msp.application import msp_application
+from app.rules.programs.snap.certification import add_months
+from app.schemas.notice import ContactOut, LineOut, NoticeKind, NoticeOut, PassageOut, SectionOut
+from app.services.determinations import conclusions
 
-RHODE_ISLAND = ZoneInfo("America/New_York")
-# What each decision is told with. There is no "pending" here: only a decided application has a
-# notice under this framework (#44; a notice of what is missing, as SNAP has, is out of scope).
-KINDS: dict[Outcome, NoticeKind] = {
-    Outcome.PASS: "approval",
-    Outcome.FAIL: "denial",
-}
-# 210-RICR-10-05-2 section 2.2.2(C) table row (f): the advance notice period for Medicaid is "10
-# days beginning on the fifth day after the date on the notice of intended action". Read plainly,
-# that is two periods back to back: 5 days before the 10-day notice period starts, so the action
-# does not take effect until at least 15 days after the date of the notice. 42 CFR 431.211 asks
-# for 10 days at least; Rhode Island's own rule is the longer of the two, so it is the one used
-# here. Neither the 8 exceptions of 431.213 nor the fraud-shortened notice of 431.214 are detected
-# by anything in this system yet; this framework states the general rule only.
-ADVANCE_NOTICE_DAYS = 15
+# The program a rule decides, by rule id, as the wording names it.
+PROGRAMS = {msp_application.id: "msp", ead_application.id: "ead", ltss_application.id: "ltss"}
+KINDS: dict[Outcome, NoticeKind] = {Outcome.PASS: "approval", Outcome.FAIL: "denial"}
+# What a decision concluded that a notice shows as a figure, in this order.
+FIGURES = ("countable_income", "ead_income_limit", "penalty_end")
 
 
-def applied_on(row: Determination) -> date:
-    """The application date, present on every program decided from an application
-    (``EvaluationDates.application_date``)."""
-    found = row.dates.get("application_date")
-    if found is None:  # pragma: no cover (every program this framework covers has one)
-        raise ValueError("this determination has no application date")
-    return date.fromisoformat(found)
-
-
-def decided_on(row: Determination) -> date:
-    """The day of the decision, which is the date of its notice."""
-    return row.created_at.astimezone(RHODE_ISLAND).date()
-
-
-@dataclass(frozen=True)
-class Contacts:
-    """Whom to call. Not part of what was decided, so always as it is today."""
-
-    office_phone: str
-    legal_aid_name: str
-    legal_aid_phone: str
-
-
-class MedicaidNotice:
-    """One decided Medicaid application (MSP, EAD or LTSS) while its notice is being written."""
+class MedicaidNotice(Writer):
+    """One decision while its notice is being written. ``names``: what to call each person on the
+    application, by person id. ``params``: the policy figures as they were held when it was
+    decided."""
 
     def __init__(
         self,
         row: Determination,
-        addressee: str,
+        names: Mapping[str, str],
+        params: ParameterSet,
         wording: Wording,
         language: Language,
     ) -> None:
-        self.row, self.addressee = row, addressee
+        self.row, self.names, self.params = row, names, params
         self.wording, self.language = wording, language
-        self.kind: NoticeKind = KINDS[row.outcome]
+        self.kind = KINDS[row.outcome]
+        self.program = PROGRAMS[row.rule_id]
+        self.found: dict[str, Any] = conclusions(row)
         self.applied = applied_on(row)
         self.decided = decided_on(row)
-
-    def say(self, key: str, **details: str | date) -> str:
-        return self._fill(self.wording.texts[key], details)
-
-    def _fill(self, text: Text, details: dict[str, str | date]) -> str:
-        return text.say(
-            self.language,
-            **{
-                name: self.wording.day(self.language, value) if isinstance(value, date) else value
-                for name, value in details.items()
-            },
-        )
-
-    def _passage(self, key: str, **details: str | date) -> PassageOut:
-        text = self.wording.texts[key]
-        sources = [SourceOut(source=c.source, url=str(c.url)) for c in text.cite]
-        return PassageOut(text=self._fill(text, details), sources=sources)
-
-    def _reason_passage(self, code: str) -> PassageOut:
-        """What this denial's reason code says, if the wording file has a statement for it yet
-        (none does today: full per-reason wording for MSP, EAD and LTSS is future work, #44).
-        Otherwise the code itself, named plainly as not yet written up, plus the specific
-        regulation the determination's own rule rests on (42 CFR 431.210(c))."""
-        if (text := self.wording.reasons.get(code)) is not None:
-            sources = [SourceOut(source=c.source, url=str(c.url)) for c in text.cite]
-            return PassageOut(text=text.say(self.language), sources=sources, reason_code=code)
-        rule = next(
-            v for v in REGISTRY.versions(self.row.rule_id) if v.version == self.row.rule_version
-        )
-        citation = rule.citation.source
-        passage = self._passage("reasons.unworded", code=code)
-        cited = self._passage("reasons.citation", citation=citation)
-        return PassageOut(
-            text=f"{passage.text} {cited.text}",
-            sources=[*passage.sources, SourceOut(source=citation, url=str(rule.citation.url))],
-            reason_code=code,
-        )
-
-    def section(self, key: str, *passages: PassageOut, heading: str | None = None) -> SectionOut:
-        said = self.say(f"heading.{heading or key}")
-        return SectionOut(id=key, heading=said, passages=[*passages])
-
-    def _decision(self) -> SectionOut:
-        passage = self._passage(f"decision.{self.kind}", applied=self.applied)
-        return self.section("decision", passage)
-
-    def _reasons(self) -> SectionOut:
-        passages = [self._reason_passage(code) for code in self.row.reason_codes]
-        return self.section("reasons", *passages)
-
-    def _hearing(self) -> SectionOut:
-        passages = [self._passage("hearing.right"), self._passage("hearing.how")]
-        if self.kind != "approval":
-            passages.append(self._passage("hearing.continues"))
-            not_before = self.decided + timedelta(days=ADVANCE_NOTICE_DAYS)
-            passages.append(self._passage("advance_notice.period", not_before=not_before))
-        passages.append(self._passage("hearing.representative"))
-        passages.append(self._passage("hearing.legal_help"))
-        return self.section("hearing", *passages)
-
-    def _help(self) -> SectionOut:
-        return self.section("help", self._passage("help.call"))
-
-    def sections(self) -> list[SectionOut]:
-        sections = [self._decision()]
-        if self.kind == "denial":
-            sections.append(self._reasons())
-        sections += [self._hearing(), self._help()]
-        return sections
-
-    def title(self) -> str:
-        return self.say(f"title.{self.kind}")
-
-    def disclaimers(self) -> list[str]:
-        demo = self.row.demo
-        return [
-            *([self.say("demo")] if demo else []),
-            self.say("disclaimer"),
-            *([self.say("draft")] if self.wording.draft else []),
-        ]
-
-    def contacts(self, contacts: Contacts) -> list[ContactOut]:
-        return [
-            ContactOut(label=self.say("contact.office"), phone=contacts.office_phone),
-            ContactOut(
-                label=self.say("contact.legal_aid"),
-                name=contacts.legal_aid_name,
-                phone=contacts.legal_aid_phone,
-            ),
-        ]
+        self.month_decided = date.fromisoformat(row.dates["benefit_month"])
+        self.name = names[str(row.person_id)]
 
     def out(self, contacts: Contacts) -> NoticeOut:
-        application_id = self.row.application_id
-        if application_id is None:  # pragma: no cover (every program this framework covers has one)
-            raise ValueError("this determination is not about an application")
+        """The whole notice. Raises ``ParameterError`` if a policy figure for what comes after
+        the decision was not on record."""
+        sections = [s for s in self._sections() if s.passages]
+        demo = self.row.demo or bool(self.params.drafts_used)
+        assert self.row.application_id is not None  # noqa: S101 (only applications have one)
         return NoticeOut(
             determination_id=self.row.id,
-            application_id=application_id,
+            application_id=self.row.application_id,
             kind=self.kind,
             language=self.language,
             wording_version=self.wording.version,
             draft=self.wording.draft,
-            demo=self.row.demo,
+            demo=demo,
             dated=self.decided,
-            addressee=self.addressee,
-            title=self.title(),
-            disclaimers=self.disclaimers(),
-            sections=self.sections(),
-            contacts=self.contacts(contacts),
+            addressee=self.name,
+            title=self.say(f"title.{self.kind}"),
+            disclaimers=[
+                *([self.say("demo")] if demo else []),
+                self.say("disclaimer"),
+                *([self.say("draft")] if self.wording.draft else []),
+            ],
+            sections=sections,
+            contacts=[
+                ContactOut(label=self.say("contact.office"), phone=contacts.office_phone),
+                ContactOut(
+                    label=self.say("contact.legal_aid"),
+                    name=contacts.legal_aid_name,
+                    phone=contacts.legal_aid_phone,
+                ),
+            ],
         )
 
+    def _sections(self) -> list[SectionOut]:
+        if self.kind == "approval":
+            return [
+                self.decision(),
+                self.coverage(),
+                self.share(),
+                self.figures(),
+                self.reporting(),
+                self.renewal(),
+                self.hearing(),
+                self.help(),
+            ]
+        return [
+            self.decision(),
+            self.section("reasons", *(self.reason(c) for c in self.row.reason_codes)),
+            self.figures(),
+            self.section("next", self.passage("next.apply_again")),
+            self.hearing(),
+            self.help(),
+        ]
 
-__all__ = ["KINDS", "Contacts", "MedicaidNotice", "applied_on", "decided_on"]
+    # -- what it says ---------------------------------------------------------------------
+
+    @property
+    def group(self) -> str:
+        """What the wording calls the program: an MSP group once one was found."""
+        found = self.found.get("msp_group") if self.program == "msp" else None
+        return str(found) if found else self.program
+
+    @property
+    def end(self) -> date:
+        """The first day after the period an approval begins."""
+        return date.fromisoformat(self.found["period_end"])
+
+    def decision(self) -> SectionOut:
+        program = self.say(f"program.{self.group}")
+        month = self.month_decided
+        if self.kind == "denial":
+            said = self.passage(
+                "decision.denial", name=self.name, program=program, month=self.month(month)
+            )
+        elif self.end == add_months(month, 1):
+            said = self.passage(
+                "decision.approval_month", name=self.name, program=program, month=self.month(month)
+            )
+        else:
+            said = self.passage(
+                "decision.approval",
+                name=self.name,
+                program=program,
+                start=self.month(month),
+                last=self.month(add_months(self.end, -1)),
+            )
+        return self.section(
+            "decision", said, self.passage("decision.applied", applied=self.applied)
+        )
+
+    def coverage(self) -> SectionOut:
+        return self.section(
+            "coverage", self.passage(f"coverage.{self.group}"), self.passage("coverage.more")
+        )
+
+    def share(self) -> SectionOut:
+        """For long-term care, what the person pays toward it in the month decided."""
+        if self.program != "ltss":
+            return self.section("share")
+        amount = self.found.get("patient_share")
+        if amount is None:
+            return self.section("share", self.passage("share.open"))
+        passages = [
+            self.passage("share.amount", amount=money(amount))
+            if float(amount) > 0
+            else self.passage("share.none")
+        ]
+        carried = self.found.get("medical_expenses_carried_forward")
+        if carried is not None and float(carried) > 0:
+            passages.append(self.passage("share.carried", amount=money(carried)))
+        return self.section("share", *passages)
+
+    def figures(self) -> SectionOut:
+        lines: list[LineOut] = []
+        for name in FIGURES:
+            value = self.found.get(name)
+            if value is None:
+                continue
+            shown = (
+                self.wording.day(self.language, date.fromisoformat(value))
+                if name == ("penalty_end")
+                else money(value)
+            )
+            lines.append(self.line(f"figure.{name}", shown))
+        if not lines:
+            return self.section("figures")
+        return self.section("figures", self.passage("figures.intro", lines=lines))
+
+    def reporting(self) -> SectionOut:
+        days = self.params.get("medicaid.report_within_days", self.decided).number()
+        return self.section("reporting", self.passage("reporting.changes", days=count(days)))
+
+    def renewal(self) -> SectionOut:
+        """Only for a period that lasts until a renewal, not a single month before the
+        application."""
+        if self.end == add_months(self.month_decided, 1):
+            return self.section("renewal")
+        return self.section("renewal", self.passage("renewal.due", date=self.end))
+
+    def hearing(self) -> SectionOut:
+        limits = self.params.get("medicaid.hearing_days", self.decided)
+        within, after = limits.number("request_within"), limits.number("after_mailing")
+        last = self.decided + timedelta(days=int(after) + int(within))
+        passages: list[PassageOut] = [
+            self.passage("hearing.right", days=count(within), after=count(after), date=last)
+        ]
+        if self.kind == "approval":
+            passages.append(self.passage("hearing.benefit_level"))
+        return self.section(
+            "hearing",
+            *passages,
+            self.passage("hearing.how"),
+            self.passage("hearing.representative"),
+            self.passage("hearing.legal_help"),
+        )
+
+    def help(self) -> SectionOut:
+        return self.section("help", self.passage("help.call"))

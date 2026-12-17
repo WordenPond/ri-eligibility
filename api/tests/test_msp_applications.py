@@ -9,6 +9,7 @@ import logging
 import uuid
 from collections.abc import Callable
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -18,19 +19,22 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.db.temporal import EvidenceSource
+from app.db.temporal import EvidenceSource, VerificationStatus
 from app.facts import REGISTRY as FACT_TYPES
 from app.models.application import Application
 from app.models.determinations import Determination, EligibilitySegment
+from app.models.financial import Income
 from app.models.household import LivingGroupMember
 from app.models.status import MedicarePart
+from app.notices import Language
 from app.rules import Program
 from app.rules.programs.msp.application import MspApplicationFacts
 from app.services.determinations import DeterminationService
-from app.services.evidence import Provenance
+from app.services.evidence import EvidenceRepository, Provenance
 from app.services.facts import sync_registry
 from app.services.household import HouseholdGraph
 from app.services.msp_applications import MspApplicationService
+from app.services.notices import NoNoticeError, NoticeService
 from app.services.parameters import load_parameters
 from app.services.person import PersonService
 from app.services.status import StatusEvidence
@@ -673,3 +677,78 @@ def test_two_at_once_are_refused(
     owner_session.rollback()
     assert response.status_code == 409
     assert response.json()["detail"][0]["type"] == "already_being_decided"
+
+
+# -- notices (#44) ------------------------------------------------------------------------
+
+
+def test_the_notice_of_a_decision_and_that_it_was_given(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    application = file(api, worker, body())["application_id"]
+    [pending] = decide(api, worker, application)
+    response = api.get(
+        f"/v1/determinations/{pending['determination_id']}/notice?language=en", headers=worker
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"][0]["type"] == "not_decided"
+    verify_all(db_session)
+    [approved] = decide(api, worker, application)
+    url = f"/v1/determinations/{approved['determination_id']}/notice"
+    shown = api.get(f"{url}?language=es", headers=worker)
+    assert shown.status_code == 200, shown.text
+    notice = shown.json()
+    assert (notice["kind"], notice["title"]) == (
+        "approval",
+        "Su solicitud de Medicaid fue aprobada",
+    )
+    assert "noviembre de 2026" in notice["sections"][0]["passages"][0]["text"]
+    given = api.post(f"{url}/given", json={"language": "en", "method": "by_mail"}, headers=worker)
+    assert given.status_code == 201, given.text
+    assert given.json()["kind"] == "approval"
+    # Income goes up: the month would be denied, but what was granted isn't taken away yet.
+    income = db_session.scalars(select(Income).where(func.upper_inf(Income.recorded_period))).one()
+    proof = Provenance(source=income.source, verification_status=VerificationStatus.VERIFIED)
+    EvidenceRepository(db_session, Income).correct(income.fact_id, proof, amount=Decimal(5000))
+    db_session.commit()
+    [denied] = decide(api, worker, application)
+    assert denied["outcome"] == "fail"
+    response = api.get(
+        f"/v1/determinations/{denied['determination_id']}/notice?language=en", headers=worker
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"][0]["type"] == "would_end_coverage"
+
+
+def test_a_denial_has_a_notice_with_its_reasons(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    rich = [
+        {"person": "ann", "type": "social_security", "amount": "5000.00", "frequency": "monthly"}
+    ]
+    application = file(api, worker, body(income=rich))["application_id"]
+    verify_all(db_session)
+    [denied] = decide(api, worker, application)
+    shown = api.get(
+        f"/v1/determinations/{denied['determination_id']}/notice?language=en", headers=worker
+    )
+    assert shown.status_code == 200, shown.text
+    sections = {s["id"]: s for s in shown.json()["sections"]}
+    assert shown.json()["kind"] == "denial"
+    assert [p["reason_code"] for p in sections["reasons"]["passages"]] == ["MSP-INCOME-OVER"]
+
+
+def test_another_rule_still_has_no_notice(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    """Only SNAP's rule and the three Medicaid applications have a notice; anything else keeps
+    the refusal rather than matching everything."""
+    application = file(api, worker, body())["application_id"]
+    [decided] = decide(api, worker, application)
+    row = db_session.get(Determination, uuid.UUID(decided["determination_id"]))
+    assert row is not None
+    db_session.expunge(row)  # changed in memory only: the API role can't UPDATE it
+    row.rule_id = "some.other.rule"
+    with pytest.raises(NoNoticeError) as exc:
+        NoticeService(db_session).notice(row, Language.EN)
+    assert exc.value.code == "not_a_snap_decision"

@@ -348,3 +348,28 @@ def test_once_proved_a_pass_grants_a_year_and_a_month_before_by_itself(
         f"{URL}/{application}/determine", json={"month": "2026-09-01"}, headers=worker
     ).json()
     assert [(g["start"], g["end"]) for g in september["granted"]] == [("2026-09-01", "2026-10-01")]
+
+
+RULED = {"reasons", "hearing", "help"}  # what 42 CFR 431.206 and 431.210 ask a notice to say
+
+
+def test_a_denial_has_a_notice_in_both_languages(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    """Receiving SSI already is its own route to Medicaid (#44,
+    docs/architecture/medicaid-notice.md)."""
+    income = [{"person": "ann", "type": "ssi", "amount": "994.00", "frequency": "monthly"}]
+    created = file(api, worker, body(income=income))
+    [decided] = decide(api, worker, created["application_id"])
+    assert decided["reason_codes"] == ["EAD-RECEIVES-SSI"]
+    url = f"/v1/determinations/{decided['determination_id']}/notice"
+    for language, title in (("en", "denied"), ("es", "denegada")):
+        shown = api.get(url, params={"language": language}, headers=worker)
+        assert shown.status_code == 200, shown.text
+        notice = shown.json()
+        assert (notice["kind"], notice["application_id"]) == ("denial", created["application_id"])
+        assert title in notice["title"]
+        [reason] = next(s for s in notice["sections"] if s["id"] == "reasons")["passages"]
+        assert reason["reason_code"] == "EAD-RECEIVES-SSI"
+        ruled = [s for s in notice["sections"] if s["id"] in RULED]
+        assert all(p["sources"] for s in ruled for p in s["passages"])
