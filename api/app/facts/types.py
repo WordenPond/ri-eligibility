@@ -692,3 +692,25 @@ class NacQueryV1(BaseModel):
     event: Literal["application", "recertification", "member_add"] = classified(DataClass.PUBLIC)
     queried_on: date = classified(DataClass.PII)
     matches: list[NacMatchV1] = classified(DataClass.PHI)
+
+
+@REGISTRY.fact_type(
+    "magi_answers",
+    1,
+    "What a MAGI Medicaid application says beyond the facts that have their own records (#42): "
+    "whether the person applies (anyone in the household may, 42 CFR 435.907(a)); whether they "
+    "care for a dependent child as a caretaker relative (435.4, 435.110); that they have no "
+    "Medicare, which no Medicare record can say (435.119(b)(3)); whether they expect to be "
+    "required to file a tax return, which decides whether a child's or a dependent's income "
+    "counts (435.603(d)(2)); and whether they are an Indian eligible for services from the Indian "
+    "Health Service, a tribe or an urban Indian organization, which keeps an adult's 12-month "
+    "renewal (Social Security Act 1902(e)(14)(L)(ii), 1902(xx)(9)(A)(ii)(II)).",
+)
+class MagiAnswersV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    applying: bool = classified(DataClass.PII)
+    caretaker_relative: bool | None = classified(DataClass.PII, default=None)
+    without_medicare: bool | None = classified(DataClass.PHI, default=None)
+    required_to_file: bool | None = classified(DataClass.PII, default=None)
+    indian_health_eligible: bool | None = classified(DataClass.PII, default=None)

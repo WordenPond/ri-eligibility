@@ -1,6 +1,7 @@
 """What the applications decided by the SSI method share (#231): recording one as self-attested
 evidence, reading it back for a month, and recording a determination for each person applying.
-docs/architecture/msp-application.md, ead-application.md.
+docs/architecture/msp-application.md, ead-application.md. ``ApplicationService`` is what every
+application decided from the evidence shares, the MAGI application too (magi-application.md).
 
 Callers own the transaction. What is read for a decision is what was true on the application
 date, or on the first day of a later month decided, as known now. Each person applying is decided
@@ -38,6 +39,7 @@ from app.rules import REGISTRY, EvaluationDates, Outcome, Program, RuleDef, Rule
 from app.rules.programs.abd.resources import SsiResource, SsiResourceKind
 from app.rules.programs.snap.reported import ReportedIncome
 from app.schemas.msp_application import (
+    ApplicationIn,
     ApplyingPersonIn,
     SsiApplicationIn,
     SsiApplicationListIn,
@@ -105,18 +107,17 @@ class Read:
     resources: list[SsiResource]
 
 
-class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
-    """One kind of application. A subclass says which program it is, where it keeps the answers
-    that are its own (``ANSWERS``, a registered fact with ``applying``), which rule decides it,
-    what it records about a person beyond what all share, and how it reads its rule's input."""
+class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
+    """What every kind of application decided from the evidence shares: recording it once for a
+    ``submission_key``, reading it back, listing it and its decisions, and deciding a month for
+    each person applying. A subclass says which program it is, where it keeps the answers that
+    are its own (``ANSWERS``, a registered fact with ``applying``), which rule decides it, how it
+    records what it says and how it reads its rule's input."""
 
     PROGRAM: ClassVar[Program]
     ANSWERS: ClassVar[str]
     RULE: ClassVar[RuleDef[Any]]
     TITLE: ClassVar[str]  # for messages
-    # Whether the spouse on it lives with the applicant (a living group), or is their spouse
-    # wherever they live: the community spouse of someone in a nursing facility.
-    SPOUSE_LIVES_WITH: ClassVar[bool] = True
 
     def __init__(self, session: Session) -> None:
         self.session = session
@@ -127,25 +128,13 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
         self.answers = PersonFactService(session)
         self.determinations = DeterminationService(session)
 
-    # -- what a kind of application adds ---------------------------------------------------
-
-    @abstractmethod
-    def record_person(
-        self, body: B, person: Any, who: uuid.UUID, said: Provenance
-    ) -> dict[str, object]:
-        """Record what this kind of application says about the person beyond what all of them
-        share, and return its own answers about them (``applying`` is added)."""
-
-    @abstractmethod
-    def rule_input(self, read: Read, month: date) -> F:
-        """The input of ``RULE`` for the month."""
-
     @abstractmethod
     def group(self, row: Determination) -> str | None:
         """The eligibility group a determination that passed grants."""
 
-    def dates(self, applied: date, month: date) -> EvaluationDates:
-        """The dates a determination is about: the application date and the month decided."""
+    def dates(self, applied: date, month: date, known_at: datetime) -> EvaluationDates:
+        """The dates a determination is about: the application date and the month decided.
+        ``known_at``: when it is decided."""
         return EvaluationDates(application_date=applied, benefit_month=month)
 
     @abstractmethod
@@ -189,77 +178,20 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
         _, listed = self.get(existing.id)
         return existing, listed, True
 
+    @abstractmethod
     def _record(
         self, body: B, key: uuid.UUID | None, digest: str
     ) -> tuple[Application, list[ApplicationPerson], bool]:
-        on = body.application_date
-        said = Provenance(source=EvidenceSource.SELF_ATTESTED, reported_on=on)
-        ids: dict[str, uuid.UUID] = {}
-        for person in body.people:
-            assert isinstance(person, ApplyingPersonIn)  # noqa: S101 (typed by the schema)
-            row = self.people.create_person(
-                said,
-                on,
-                NameIn(person.given_name, person.family_name),
-                DemographicsIn(
-                    person.birth_date, SexAtBirth.UNKNOWN, preferred_language=LANGUAGE_NOT_ASKED
-                ),
-            )
-            who = ids[person.ref] = row.id
-            self.status.record_immigration_status(who, person.citizenship_status, said, on)
-            if person.disabled:
-                self.status.record_disability(
-                    who, DisabilityType.DISABLED, DisabilitySource.SELF_REPORTED, said, on
-                )
-            answers = {"applying": person.applying, **self.record_person(body, person, who, said)}
-            self.answers.record(
-                who, self.ANSWERS, {k: v for k, v in answers.items() if v is not None}, said, on
-            )
-        if body.spouse is not None:
-            couple = [ids[body.applicant], ids[body.spouse]]
-            self.graph.relate(couple[0], couple[1], RelationshipType.SPOUSE, said, on)
-            if self.SPOUSE_LIVES_WITH:
-                self.graph.form_living_group(couple, said, on)
-        for i in body.income:
-            self.finances.record_income(
-                ids[i.person],
-                i.type,
-                Decimal(i.amount),
-                i.frequency,
-                said,
-                on,
-                hours_per_week=None if i.hours_per_week is None else Decimal(i.hours_per_week),
-                business_expenses=None
-                if i.business_expenses is None
-                else Decimal(i.business_expenses),
-            )
-        for r in body.resources:
-            share = SOLE_OWNER if len(r.owners) == 1 else HALF
-            self.finances.create_resource(
-                r.type, Decimal(r.value), {ids[o]: share for o in r.owners}, said, on
-            )
-        application = Application(
-            program=self.PROGRAM,
-            application_date=on,
-            applicant_person_id=ids[body.applicant],
-            status=ApplicationStatus.SUBMITTED,
-            created_by=current_context().actor_id,
-            submission_key=key,
-            content_hash=digest if key is not None else None,
-        )
-        self.session.add(application)
-        self.session.flush()
-        listed = [
-            ApplicationPerson(
-                application_id=application.id, person_id=ids[p.ref], ref=p.ref, position=n
-            )
-            for n, p in enumerate(body.people)
-        ]
-        self.session.add_all(listed)
-        self.session.flush()
-        audit_rows(self.session, AuditAction.CREATE, [application, *listed])
-        self.logged_recorded(application.id)
-        return application, listed, False
+        """Record the application and its facts as evidence: the application, the people on it
+        in order, and ``False``."""
+
+    @abstractmethod
+    def decision_input(
+        self, application: Application, people: list[uuid.UUID], known_at: datetime, month: date
+    ) -> tuple[list[uuid.UUID], F]:
+        """Who is applying, the applicant first, and the input of ``RULE`` for the month, from
+        what was true of ``people`` as known at ``known_at``. ``applicant`` is replaced for each
+        person applying."""
 
     # -- reading and deciding -----------------------------------------------------------
 
@@ -491,16 +423,15 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
                 "person_merged", "The record of a person on it was merged into another"
             )
         known_at = self.session.scalars(select(func.now())).one()
-        read = self.read(application, people, known_at, max(applied, month))
-        facts = self.rule_input(read, month)
+        applying, facts = self.decision_input(application, people, known_at, month)
         rows = []
-        for applicant in read.applying:
+        for applicant in applying:
             try:
                 row = self.determinations.determine(
                     self.RULE,
                     facts.model_copy(update={"applicant": str(applicant)}),
                     person_id=applicant,
-                    dates=self.dates(applied, month),
+                    dates=self.dates(applied, month, known_at),
                     evidence_as_of=known_at,
                     application_id=application.id,
                     other_person_ids=people,
@@ -515,6 +446,104 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
         eligibility = SsiEligibility(self.determinations)
         granted = [g for row in rows for g in eligibility.grant(row, self.group(row))]
         return rows, granted
+
+
+class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ApplicationService[B, F]):
+    """An application decided by the SSI method: the applicant and their spouse. A subclass says
+    what it records about a person beyond what all share, and how it reads its rule's input."""
+
+    # Whether the spouse on it lives with the applicant (a living group), or is their spouse
+    # wherever they live: the community spouse of someone in a nursing facility.
+    SPOUSE_LIVES_WITH: ClassVar[bool] = True
+
+    @abstractmethod
+    def record_person(
+        self, body: B, person: Any, who: uuid.UUID, said: Provenance
+    ) -> dict[str, object]:
+        """Record what this kind of application says about the person beyond what all of them
+        share, and return its own answers about them (``applying`` is added)."""
+
+    @abstractmethod
+    def rule_input(self, read: Read, month: date) -> F:
+        """The input of ``RULE`` for the month."""
+
+    def _record(
+        self, body: B, key: uuid.UUID | None, digest: str
+    ) -> tuple[Application, list[ApplicationPerson], bool]:
+        on = body.application_date
+        said = Provenance(source=EvidenceSource.SELF_ATTESTED, reported_on=on)
+        ids: dict[str, uuid.UUID] = {}
+        for person in body.people:
+            assert isinstance(person, ApplyingPersonIn)  # noqa: S101 (typed by the schema)
+            row = self.people.create_person(
+                said,
+                on,
+                NameIn(person.given_name, person.family_name),
+                DemographicsIn(
+                    person.birth_date, SexAtBirth.UNKNOWN, preferred_language=LANGUAGE_NOT_ASKED
+                ),
+            )
+            who = ids[person.ref] = row.id
+            self.status.record_immigration_status(who, person.citizenship_status, said, on)
+            if person.disabled:
+                self.status.record_disability(
+                    who, DisabilityType.DISABLED, DisabilitySource.SELF_REPORTED, said, on
+                )
+            answers = {"applying": person.applying, **self.record_person(body, person, who, said)}
+            self.answers.record(
+                who, self.ANSWERS, {k: v for k, v in answers.items() if v is not None}, said, on
+            )
+        if body.spouse is not None:
+            couple = [ids[body.applicant], ids[body.spouse]]
+            self.graph.relate(couple[0], couple[1], RelationshipType.SPOUSE, said, on)
+            if self.SPOUSE_LIVES_WITH:
+                self.graph.form_living_group(couple, said, on)
+        for i in body.income:
+            self.finances.record_income(
+                ids[i.person],
+                i.type,
+                Decimal(i.amount),
+                i.frequency,
+                said,
+                on,
+                hours_per_week=None if i.hours_per_week is None else Decimal(i.hours_per_week),
+                business_expenses=None
+                if i.business_expenses is None
+                else Decimal(i.business_expenses),
+            )
+        for r in body.resources:
+            share = SOLE_OWNER if len(r.owners) == 1 else HALF
+            self.finances.create_resource(
+                r.type, Decimal(r.value), {ids[o]: share for o in r.owners}, said, on
+            )
+        application = Application(
+            program=self.PROGRAM,
+            application_date=on,
+            applicant_person_id=ids[body.applicant],
+            status=ApplicationStatus.SUBMITTED,
+            created_by=current_context().actor_id,
+            submission_key=key,
+            content_hash=digest if key is not None else None,
+        )
+        self.session.add(application)
+        self.session.flush()
+        listed = [
+            ApplicationPerson(
+                application_id=application.id, person_id=ids[p.ref], ref=p.ref, position=n
+            )
+            for n, p in enumerate(body.people)
+        ]
+        self.session.add_all(listed)
+        self.session.flush()
+        audit_rows(self.session, AuditAction.CREATE, [application, *listed])
+        self.logged_recorded(application.id)
+        return application, listed, False
+
+    def decision_input(
+        self, application: Application, people: list[uuid.UUID], known_at: datetime, month: date
+    ) -> tuple[list[uuid.UUID], F]:
+        read = self.read(application, people, known_at, max(application.application_date, month))
+        return read.applying, self.rule_input(read, month)
 
     def read(
         self, application: Application, people: list[uuid.UUID], known_at: datetime, on: date
