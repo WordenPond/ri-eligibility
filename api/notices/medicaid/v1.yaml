@@ -49,6 +49,12 @@ texts:
   title.denial:
     en: Your Medicaid application is denied
     es: Su solicitud de Medicaid fue denegada
+  title.reduction:
+    en: Your Medicaid is changing
+    es: Su Medicaid está cambiando
+  title.termination:
+    en: Your Medicaid is ending
+    es: Su Medicaid está terminando
 
   heading.decision:
     en: Our decision
@@ -97,6 +103,18 @@ texts:
   decision.applied:
     en: We received the application on {applied}.
     es: Recibimos la solicitud el {applied}.
+  decision.reduction:
+    en: "Starting {date}, {name}'s Medicaid changes from {before} to a program that gives less."
+    es: >-
+      A partir del {date}, el Medicaid de {name} cambia de {before} a un programa que da menos.
+    cite: ["42 CFR 431.210(e)", "42 CFR 431.211"]
+  decision.termination:
+    en: "Starting {date}, {name} no longer qualifies for {before}."
+    es: "A partir del {date}, {name} ya no cumple los requisitos para {before}."
+    cite: ["42 CFR 431.210(e)", "42 CFR 431.211"]
+  decision.reduction_to:
+    en: From then on, {program} covers them instead.
+    es: Desde entonces, {program} les cubre en su lugar.
 
   program.qmb:
     en: the Qualified Medicare Beneficiary program (QMB)
@@ -255,6 +273,27 @@ texts:
       También puede pedir una audiencia sobre el programa o la cobertura para los que fue
       aprobado.
     cite: ["42 CFR 435.917(b)(1)(iv)(D)"]
+  advance_notice.period:
+    en: >-
+      We have to send you this notice before your Medicaid changes, at least 10 days ahead. In
+      Rhode Island, that is the 10 days that begin on the fifth day after the date of this notice,
+      so this change does not start before {date}.
+    es: >-
+      Tenemos que enviarle este aviso antes de que cambie su Medicaid, con al menos 10 días de
+      anticipación. En Rhode Island, eso son los 10 días que comienzan el quinto día después de la
+      fecha de este aviso, así que este cambio no empieza antes del {date}.
+    cite: ["42 CFR 431.211", "210-RICR-10-05-2 section 2.2.2(C)"]
+  hearing.continue:
+    en: >-
+      If you ask for a hearing by {date}, your Medicaid stays the same until there is a decision.
+    es: >-
+      Si pide una audiencia a más tardar el {date}, su Medicaid sigue igual hasta que haya una
+      decisión.
+    cite:
+      - "42 CFR 431.206(b)(4)"
+      - "42 CFR 431.210(e)"
+      - "42 CFR 431.230"
+      - "210-RICR-10-05-2 sections 2.1.4(29), 2.2.2(A)(1)"
   hearing.how:
     en: >-
       Ask online through the State's benefits website, or fill in the appeal form of the Executive

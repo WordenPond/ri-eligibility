@@ -8,7 +8,7 @@ import json
 import logging
 import uuid
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -27,8 +27,10 @@ from app.models.financial import Income
 from app.models.household import LivingGroupMember
 from app.models.status import MedicarePart
 from app.notices import Language
+from app.notices.snap import RHODE_ISLAND
 from app.rules import Program
 from app.rules.programs.msp.application import MspApplicationFacts
+from app.services import medicaid_changes
 from app.services.determinations import DeterminationService
 from app.services.evidence import EvidenceRepository, Provenance
 from app.services.facts import sync_registry
@@ -706,7 +708,8 @@ def test_the_notice_of_a_decision_and_that_it_was_given(
     given = api.post(f"{url}/given", json={"language": "en", "method": "by_mail"}, headers=worker)
     assert given.status_code == 201, given.text
     assert given.json()["kind"] == "approval"
-    # Income goes up: the month would be denied, but what was granted isn't taken away yet.
+    # Income goes up: the month would be denied, but what was granted isn't taken away until the
+    # household is told, at least 15 days ahead (#44, medicaid.adverse_action_days).
     income = db_session.scalars(select(Income).where(func.upper_inf(Income.recorded_period))).one()
     proof = Provenance(source=income.source, verification_status=VerificationStatus.VERIFIED)
     EvidenceRepository(db_session, Income).correct(income.fact_id, proof, amount=Decimal(5000))
@@ -716,8 +719,14 @@ def test_the_notice_of_a_decision_and_that_it_was_given(
     response = api.get(
         f"/v1/determinations/{denied['determination_id']}/notice?language=en", headers=worker
     )
-    assert response.status_code == 409
-    assert response.json()["detail"][0]["type"] == "would_end_coverage"
+    assert response.status_code == 200, response.text
+    assert response.json()["kind"] == "termination"
+    assert response.json()["waits"] is True
+    assert response.json()["effective_on"] is not None
+    segments = db_session.scalars(
+        select(EligibilitySegment).where(func.upper_inf(EligibilitySegment.recorded_period))
+    ).all()
+    assert {s.eligibility_group for s in segments} == {"slmb"}  # not taken away yet
 
 
 def test_a_denial_has_a_notice_with_its_reasons(
@@ -752,3 +761,123 @@ def test_another_rule_still_has_no_notice(
     with pytest.raises(NoNoticeError) as exc:
         NoticeService(db_session).notice(row, Language.EN)
     assert exc.value.code == "not_a_snap_decision"
+
+
+# -- the notice of adverse action (#44) ----------------------------------------------------
+
+
+def _raise_income(db_session: Session, amount: str) -> None:
+    income = db_session.scalars(select(Income).where(func.upper_inf(Income.recorded_period))).one()
+    proof = Provenance(source=income.source, verification_status=VerificationStatus.VERIFIED)
+    EvidenceRepository(db_session, Income).correct(income.fact_id, proof, amount=Decimal(amount))
+    db_session.commit()
+
+
+def test_a_termination_takes_effect_only_once_the_notice_is_given_in_time(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """42 CFR 431.210(e), 431.211: a decision that fails for a month an earlier decision on the
+    same application already covers is no longer refused outright (``would_end_coverage``); it
+    gets the notice of adverse action, and what was granted stands until the household is told,
+    at least 15 days ahead (#44, ``medicaid.adverse_action_days``, 210-RICR-10-05-2 section
+    2.2.2(C))."""
+    application = file(api, worker, body())["application_id"]
+    decide(api, worker, application)
+    verify_all(db_session)
+    [approved] = decide(api, worker, application)
+    assert approved["values"]["msp_group"] == "slmb"
+    _raise_income(db_session, "5000.00")
+    [denied] = decide(api, worker, application)
+    assert denied["outcome"] == "fail"
+    url = f"/v1/determinations/{denied['determination_id']}/notice"
+    shown = api.get(f"{url}?language=en", headers=worker)
+    assert shown.status_code == 200, shown.text
+    out = shown.json()
+    assert out["kind"] == "termination"
+    assert out["waits"] is True
+    today = db_session.scalar(select(func.now())).astimezone(RHODE_ISLAND).date()
+    effective = date.fromisoformat(out["effective_on"])
+    assert effective >= today + timedelta(days=15)  # at least medicaid.adverse_action_days ahead
+    decision = next(s for s in out["sections"] if s["id"] == "decision")
+    assert "no longer qualifies" in decision["passages"][0]["text"]
+    # Giving the notice too close to the day it names is refused: the household needs the days
+    # the figure asks for (15), counted from today. As if the change took effect soon.
+    soon = today + timedelta(days=10)
+    monkeypatch.setattr(medicaid_changes, "month_after", lambda _, soon=soon: soon)
+    too_late = api.post(
+        f"{url}/given", json={"language": "en", "method": "by_mail"}, headers=worker
+    )
+    assert too_late.status_code == 422, too_late.text
+    assert too_late.json()["detail"][0]["type"] == "invalid_date"
+    assert "needs" in too_late.json()["detail"][0]["msg"]
+    segments = db_session.scalars(
+        select(EligibilitySegment).where(func.upper_inf(EligibilitySegment.recorded_period))
+    ).all()
+    assert {s.eligibility_group for s in segments} == {"slmb"}  # still nothing taken away
+    # With the change far enough ahead, it goes through, and ends what stood from that day.
+    far = today + timedelta(days=30)
+    monkeypatch.setattr(medicaid_changes, "month_after", lambda _, far=far: far)
+    in_time = api.post(f"{url}/given", json={"language": "en", "method": "by_mail"}, headers=worker)
+    assert in_time.status_code == 201, in_time.text
+    assert in_time.json()["kind"] == "termination"
+    assert in_time.json()["effective_on"] == far.isoformat()
+    segments = db_session.scalars(
+        select(EligibilitySegment).where(func.upper_inf(EligibilitySegment.recorded_period))
+    ).all()
+    assert len(segments) == 1
+    assert segments[0].eligibility_group == "slmb"
+    assert segments[0].period.upper == far
+    assert segments[0].ended_by_determination_id == uuid.UUID(denied["determination_id"])
+
+
+def test_recording_the_termination_notice_twice_changes_nothing_more(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    application = file(api, worker, body())["application_id"]
+    decide(api, worker, application)
+    verify_all(db_session)
+    decide(api, worker, application)
+    _raise_income(db_session, "5000.00")
+    [denied] = decide(api, worker, application)
+    url = f"/v1/determinations/{denied['determination_id']}/notice"
+    out = api.get(f"{url}?language=en", headers=worker).json()
+    effective = date.fromisoformat(out["effective_on"])
+    monkeypatch.setattr(
+        medicaid_changes, "month_after", lambda _, eff=effective + timedelta(days=30): eff
+    )
+    first = api.post(f"{url}/given", json={"language": "en", "method": "by_mail"}, headers=worker)
+    assert first.status_code == 201, first.text
+    again = api.post(f"{url}/given", json={"language": "es", "method": "in_person"}, headers=worker)
+    assert again.status_code == 201, again.text
+    segments = db_session.scalars(
+        select(EligibilitySegment).where(func.upper_inf(EligibilitySegment.recorded_period))
+    ).all()
+    assert len(segments) == 1  # given a second time, or in the other language, changes nothing
+
+
+def test_deciding_again_after_the_notice_refuses_the_older_ones_notice(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+) -> None:
+    application = file(api, worker, body())["application_id"]
+    decide(api, worker, application)
+    verify_all(db_session)
+    decide(api, worker, application)
+    _raise_income(db_session, "5000.00")
+    [denied] = decide(api, worker, application)
+    _raise_income(db_session, "5500.00")
+    decide(api, worker, application)
+    url = f"/v1/determinations/{denied['determination_id']}/notice/given"
+    refused = api.post(url, json={"language": "en", "method": "by_mail"}, headers=worker)
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["detail"][0]["type"] == "decided_again"

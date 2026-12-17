@@ -13,6 +13,7 @@ from app.rules import REGISTRY, load_rules
 from tests.notice_samples import (
     ANN,
     CONTACTS,
+    MEDICAID_CHANGES,
     MEDICAID_SAMPLES,
     MEDICAID_WORDING,
     PARAMS,
@@ -62,6 +63,9 @@ def test_every_text_is_used_in_a_sample() -> None:
     )
     for make in MEDICAID_SAMPLES.values():
         MedicaidNotice(make(), {str(ANN): "A"}, PARAMS, recording, EN).out(CONTACTS)
+    for make_change in MEDICAID_CHANGES.values():
+        row, change = make_change()
+        MedicaidNotice(row, {str(ANN): "A"}, PARAMS, recording, EN, change).out(CONTACTS)
     assert set(wording.texts) - texts.keys_read == NOT_YET
     assert set(wording.reasons) - reasons.keys_read == REASONS_NOT_IN_SAMPLES
 
@@ -125,3 +129,47 @@ def test_only_long_term_care_says_what_is_paid_toward_it() -> None:
         "medicaid-ltss-medical-bills": 1,
         "medicaid-ltss-share-open": 1,
     }
+
+
+# -- the notice of adverse action (#44) -----------------------------------------------------
+
+
+def test_a_reduction_names_the_day_it_takes_effect_and_the_new_program() -> None:
+    """42 CFR 431.210(e), 431.211: a decision that gives a lesser group says what changes, from
+    when, and that it is told at least 10 days (longer in Rhode Island) ahead."""
+    row, change = MEDICAID_CHANGES["medicaid-msp-reduction"]()
+    out = medicaid_notice(row, EN, change)
+    assert out.kind == "reduction"
+    assert out.effective_on == change.effective == date(2027, 1, 1)
+    assert out.waits is True
+    decision = next(s for s in out.sections if s.id == "decision")
+    assert "Qualified Medicare Beneficiary" in decision.passages[0].text
+    assert "January 1, 2027" in decision.passages[0].text
+    assert "Specified Low-Income" in decision.passages[-1].text
+    hearing = next(s for s in out.sections if s.id == "hearing")
+    assert any(
+        "at least 10 days" in p.text and "January 1, 2027" in p.text for p in hearing.passages
+    )
+    assert any("December 25, 2026" in p.text for p in hearing.passages)
+
+
+def test_a_termination_names_the_day_it_ends_and_has_no_coverage_or_renewal() -> None:
+    row, change = MEDICAID_CHANGES["medicaid-msp-termination"]()
+    out = medicaid_notice(row, EN, change)
+    assert out.kind == "termination"
+    assert out.effective_on == change.effective == date(2027, 1, 1)
+    ids = [s.id for s in out.sections]
+    assert "coverage" not in ids and "renewal" not in ids and "share" not in ids
+    decision = next(s for s in out.sections if s.id == "decision")
+    assert "no longer qualifies" in decision.passages[0].text
+    assert "January 1, 2027" in decision.passages[0].text
+    reasons = next(s for s in out.sections if s.id == "reasons")
+    assert reasons.passages and all(p.reason_code for p in reasons.passages)
+
+
+@pytest.mark.parametrize("sample", MEDICAID_CHANGES)
+def test_both_languages_say_the_same_things_about_a_change(sample: str) -> None:
+    row, change = MEDICAID_CHANGES[sample]()
+    english = medicaid_notice(row, EN, change)
+    spanish = medicaid_notice(row, Language.ES, change)
+    assert [s.id for s in english.sections] == [s.id for s in spanish.sections]

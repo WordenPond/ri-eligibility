@@ -10,21 +10,27 @@ import json
 import logging
 import uuid
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.db.temporal import VerificationStatus
 from app.facts import REGISTRY as FACT_TYPES
 from app.models.application import Application
-from app.models.determinations import Determination
+from app.models.determinations import Determination, EligibilitySegment
+from app.models.financial import Income
 from app.models.status import DisabilityFact, DisabilitySource, DisabilityType
+from app.notices.snap import RHODE_ISLAND
 from app.rules import Program
+from app.services import medicaid_changes
 from app.services.determinations import DeterminationService
+from app.services.evidence import EvidenceRepository, Provenance
 from app.services.facts import sync_registry
 from app.services.parameters import load_parameters
 from tests.auth_helpers import bearer
@@ -373,3 +379,56 @@ def test_a_denial_has_a_notice_in_both_languages(
         assert reason["reason_code"] == "EAD-RECEIVES-SSI"
         ruled = [s for s in notice["sections"] if s["id"] in RULED]
         assert all(p["sources"] for s in ruled for p in s["passages"])
+
+
+# -- the notice of adverse action (#44) ----------------------------------------------------
+
+
+def test_an_income_rise_ends_ead_only_once_the_notice_is_given_in_time(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """42 CFR 431.210(e), 431.211: a later decision that fails for a month EAD already covers
+    (income now over the limit) is no longer refused outright (``would_end_coverage``); it gets
+    the notice of adverse action, and coverage stands until the household is told, at least 15
+    days ahead (#44, ``medicaid.adverse_action_days``)."""
+    application = file(api, worker, body())["application_id"]
+    verify_all(db_session)
+    [approved] = decide(api, worker, application)
+    assert approved["outcome"] == "pass"
+    income = db_session.scalars(select(Income).where(func.upper_inf(Income.recorded_period))).one()
+    proof = Provenance(source=income.source, verification_status=VerificationStatus.VERIFIED)
+    EvidenceRepository(db_session, Income).correct(income.fact_id, proof, amount=Decimal("3000.00"))
+    db_session.commit()
+    [failed] = decide(api, worker, application)
+    assert failed["outcome"] == "fail"
+    assert failed["reason_codes"] == ["EAD-INCOME-OVER"]
+    url = f"/v1/determinations/{failed['determination_id']}/notice"
+    shown = api.get(f"{url}?language=en", headers=worker)
+    assert shown.status_code == 200, shown.text
+    out = shown.json()
+    assert out["kind"] == "termination"
+    assert out["waits"] is True
+    today = db_session.scalar(select(func.now())).astimezone(RHODE_ISLAND).date()
+    effective = date.fromisoformat(out["effective_on"])
+    assert effective >= today + timedelta(days=15)
+    soon = today + timedelta(days=10)
+    monkeypatch.setattr(medicaid_changes, "month_after", lambda _, soon=soon: soon)
+    too_late = api.post(
+        f"{url}/given", json={"language": "en", "method": "by_mail"}, headers=worker
+    )
+    assert too_late.status_code == 422, too_late.text
+    far = today + timedelta(days=30)
+    monkeypatch.setattr(medicaid_changes, "month_after", lambda _, far=far: far)
+    in_time = api.post(f"{url}/given", json={"language": "en", "method": "by_mail"}, headers=worker)
+    assert in_time.status_code == 201, in_time.text
+    segments = db_session.scalars(
+        select(EligibilitySegment).where(func.upper_inf(EligibilitySegment.recorded_period))
+    ).all()
+    assert len(segments) == 1
+    assert segments[0].eligibility_group == "ead"
+    assert segments[0].period.upper == far
+    assert segments[0].ended_by_determination_id == uuid.UUID(failed["determination_id"])

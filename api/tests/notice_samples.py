@@ -536,10 +536,12 @@ def medicaid(
     )
 
 
-def medicaid_notice(row: Determination, language: Language) -> NoticeOut:
+def medicaid_notice(
+    row: Determination, language: Language, change: Change | None = None
+) -> NoticeOut:
     wording = in_force(MEDICAID_WORDING, decided_on(row))
     names = {str(ANN): "Ann Synthetic"}
-    return MedicaidNotice(row, names, PARAMS, wording, language).out(CONTACTS)
+    return MedicaidNotice(row, names, PARAMS, wording, language, change).out(CONTACTS)
 
 
 def _msp(income: int | None = None, **person: Any) -> Raw:
@@ -673,6 +675,59 @@ def _ead_in_demo_mode() -> Determination:
     return medicaid("ead", row.input_snapshot, DEC_3, DEC, DEC_14, drafts)
 
 
+NOV_3, NOV, NOV_14 = date(2026, 10, 3), date(2026, 11, 1), datetime(2026, 11, 20, 15, tzinfo=UTC)
+
+
+def _msp_reduced() -> tuple[Determination, Change]:
+    """Ann had no income and was approved for QMB from November. A later decision for the same
+    month finds her Social Security now in SLMB's range instead: a lesser group, starting 15 days
+    (#44, ``medicaid.adverse_action_days``) after the decision, the first of the month after that.
+
+    QMB's own Rhode Island income disregard (``msp.income_disregard_fpl``) reaches further than
+    SLMB's own range for one person at the month of application, so no income level moves someone
+    from QMB to SLMB for the same month under the rule as it stands; this sample instead reuses
+    the real, rule-evaluated conclusions of a genuine SLMB approval (``_msp_retroactive``, a
+    retroactive month, where QMB is never offered) to show the wording of a reduction between two
+    real MSP groups. The notice-writing mechanism only reads a decision's own conclusions and
+    reason codes; it does not re-derive which group fits an income, so this is a faithful exercise
+    of it."""
+    before = medicaid("msp", _msp(), NOV_3, NOV, NOV_14)
+    donor = medicaid("msp", _msp(1500), NOV_3, date(2026, 9, 1), NOV_14)  # a real SLMB approval
+    renewed = date(2027, 11, 1)  # twelve months from November, as a month of application would
+    trace = {
+        **donor.trace,
+        "inputs": [
+            {**i, "value": renewed.isoformat()} if i["name"] == "period_end" else i
+            for i in donor.trace["inputs"]
+        ],
+    }
+    row = Determination(
+        id=donor.id,
+        application_id=donor.application_id,
+        person_id=donor.person_id,
+        other_person_ids=donor.other_person_ids,
+        rule_id=donor.rule_id,
+        dates={**donor.dates, "benefit_month": NOV.isoformat()},
+        input_snapshot=donor.input_snapshot,
+        outcome=donor.outcome,
+        reason_codes=donor.reason_codes,
+        trace=trace,
+        draft_parameters=donor.draft_parameters,
+        created_at=donor.created_at,
+    )
+    return row, Change("reduction", before, date(2027, 1, 1), renewed, renewed, waits=True)
+
+
+def _msp_ended() -> tuple[Determination, Change]:
+    """Ann had no income and was approved for QMB from November. Her Social Security of $3,000
+    reported in a later decision is over every program's limit."""
+    before = medicaid("msp", _msp(), NOV_3, NOV, NOV_14)
+    row = medicaid("msp", _msp(3000), NOV_3, NOV, NOV_14)
+    return row, Change(
+        "termination", before, date(2027, 1, 1), date(2027, 11, 1), date(2027, 11, 1), waits=True
+    )
+
+
 MEDICAID_SAMPLES: dict[str, Callable[[], Determination]] = {
     "medicaid-msp-qmb": _msp_qmb,
     "medicaid-msp-retroactive-month": _msp_retroactive,
@@ -695,6 +750,10 @@ CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "reduction-after-early-approval": lambda: _early_then(1500),
     "termination-after-early-approval": lambda: _early_then(6200),
     "termination-family": _ended,
+}
+MEDICAID_CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
+    "medicaid-msp-reduction": _msp_reduced,
+    "medicaid-msp-termination": _msp_ended,
 }
 SAMPLES = {
     "approval-before-proof-one-month": _one_month_before_proof,
@@ -746,6 +805,9 @@ def as_text(out: NoticeOut | RestorationNoticeOut) -> str:
 def written(sample: str, language: Language) -> str:
     if sample in MEDICAID_SAMPLES:
         return as_text(medicaid_notice(MEDICAID_SAMPLES[sample](), language))
+    if sample in MEDICAID_CHANGES:
+        row, change = MEDICAID_CHANGES[sample]()
+        return as_text(medicaid_notice(row, language, change))
     if sample in SAMPLES:
         return as_text(notice(SAMPLES[sample](), language))
     if sample in RESTORATIONS:
@@ -760,6 +822,6 @@ def path(sample: str, language: Language) -> Path:
 
 if __name__ == "__main__":  # pragma: no cover
     FOLDER.mkdir(exist_ok=True)
-    for sample in (*SAMPLES, *CHANGES, *RESTORATIONS, *MEDICAID_SAMPLES):
+    for sample in (*SAMPLES, *CHANGES, *RESTORATIONS, *MEDICAID_SAMPLES, *MEDICAID_CHANGES):
         for language in Language:
             path(sample, language).write_text(written(sample, language), encoding="utf-8")

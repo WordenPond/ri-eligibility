@@ -8,8 +8,15 @@ rules it rests on (42 CFR 431.210). Both say how to ask for a fair hearing (42 C
 made, so a determination always gives the same notice. The words are in
 ``api/notices/medicaid/``.
 
-A decision that reduces or ends coverage needs a notice given ten days before (42 CFR 431.211)
-and isn't written here yet: such a decision changes nothing (``ssi_eligibility``).
+A decision that reduces or ends coverage a person already has on the same application (a
+``reduction`` or a ``termination``, from ``app.services.medicaid_changes``) adds the notice of
+adverse action: the day the change takes effect, named outright so nobody has to count days, and
+that coverage continues unchanged if a hearing is asked for before then (42 CFR 431.206(b)(4),
+431.210(e), 431.211, 431.230; 210-RICR-10-05-2 sections 2.1.4(29), 2.2.2). Rhode Island's own
+advance-notice period, read from 210-RICR-10-05-2 section 2.2.2(C) table row (f), is longer than
+the federal floor: ``medicaid.adverse_action_days`` and its own notes say why. The 8 exceptions to
+advance notice (42 CFR 431.213) and the fraud-shortened notice (431.214) are not detected by
+anything here, so every notice of this kind states the general rule.
 """
 
 from collections.abc import Mapping
@@ -18,7 +25,7 @@ from typing import Any
 
 from app.models.determinations import Determination
 from app.notices import Language, Wording
-from app.notices.snap import Contacts, applied_on, count, decided_on, money
+from app.notices.snap import Change, Contacts, applied_on, count, decided_on, money
 from app.notices.writing import Writer
 from app.params import ParameterSet
 from app.rules import Outcome
@@ -39,7 +46,8 @@ FIGURES = ("countable_income", "ead_income_limit", "penalty_end")
 class MedicaidNotice(Writer):
     """One decision while its notice is being written. ``names``: what to call each person on the
     application, by person id. ``params``: the policy figures as they were held when it was
-    decided."""
+    decided. ``change``: what it reduces or ends from a person's coverage on the same application,
+    from ``app.services.medicaid_changes``, when it does."""
 
     def __init__(
         self,
@@ -48,10 +56,12 @@ class MedicaidNotice(Writer):
         params: ParameterSet,
         wording: Wording,
         language: Language,
+        change: Change | None = None,
     ) -> None:
         self.row, self.names, self.params = row, names, params
         self.wording, self.language = wording, language
-        self.kind = KINDS[row.outcome]
+        self.change = change
+        self.kind: NoticeKind = change.kind if change else KINDS[row.outcome]
         self.program = PROGRAMS[row.rule_id]
         self.found: dict[str, Any] = conclusions(row)
         self.applied = applied_on(row)
@@ -69,6 +79,8 @@ class MedicaidNotice(Writer):
             determination_id=self.row.id,
             application_id=self.row.application_id,
             kind=self.kind,
+            effective_on=self.change.effective if self.change else None,
+            waits=self.change is not None and self.change.waits,
             language=self.language,
             wording_version=self.wording.version,
             draft=self.wording.draft,
@@ -93,7 +105,7 @@ class MedicaidNotice(Writer):
         )
 
     def _sections(self) -> list[SectionOut]:
-        if self.kind == "approval":
+        if self.kind in ("approval", "reduction"):
             return [
                 self.decision(),
                 self.coverage(),
@@ -126,10 +138,25 @@ class MedicaidNotice(Writer):
         """The first day after the period an approval begins."""
         return date.fromisoformat(self.found["period_end"])
 
+    def _program_of(self, row: Determination) -> str:
+        """What the wording calls the program a determination gives: an MSP group once one was
+        found, or else the program it decided."""
+        program = PROGRAMS[row.rule_id]
+        found = conclusions(row).get("msp_group") if program == "msp" else None
+        return self.say(f"program.{found if found else program}")
+
     def decision(self) -> SectionOut:
         program = self.say(f"program.{self.group}")
         month = self.month_decided
-        if self.kind == "denial":
+        change = self.change
+        if change is not None:
+            said = self.passage(
+                f"decision.{change.kind}",
+                name=self.name,
+                before=self._program_of(change.before),
+                date=change.effective,
+            )
+        elif self.kind == "denial":
             said = self.passage(
                 "decision.denial", name=self.name, program=program, month=self.month(month)
             )
@@ -145,9 +172,10 @@ class MedicaidNotice(Writer):
                 start=self.month(month),
                 last=self.month(add_months(self.end, -1)),
             )
-        return self.section(
-            "decision", said, self.passage("decision.applied", applied=self.applied)
-        )
+        passages = [said, self.passage("decision.applied", applied=self.applied)]
+        if change is not None and change.kind == "reduction":
+            passages.append(self.passage("decision.reduction_to", program=program))
+        return self.section("decision", *passages)
 
     def coverage(self) -> SectionOut:
         return self.section(
@@ -207,6 +235,10 @@ class MedicaidNotice(Writer):
         ]
         if self.kind == "approval":
             passages.append(self.passage("hearing.benefit_level"))
+        if self.change is not None:
+            passages.append(self.passage("advance_notice.period", date=self.change.effective))
+            continues_until = min(self.change.effective - timedelta(days=1), last)
+            passages.append(self.passage("hearing.continue", date=continues_until))
         return self.section(
             "hearing",
             *passages,

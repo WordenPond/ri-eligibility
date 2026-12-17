@@ -1,0 +1,25 @@
+description: >-
+  How many days before Medicaid (MSP, EAD or LTSS) is reduced or ended within a period already
+  granted the household has to be given the notice of it (42 CFR 431.211 sets 10 days as the
+  federal floor). Rhode Island's own rule, 210-RICR-10-05-2 section 2.2.2(C) table row (f), reads
+  "10 days beginning on the fifth day after the date on the notice of intended action." The
+  regulation never states a single total day-count, and the sentence can be read as either 14 or
+  15 days depending on whether the two spans (the 5 days, then the 10-day notice period) are
+  counted inclusively or exclusively of their shared boundary day. Read as two periods stacked
+  back to back, both counted inclusively: 5 days from the notice date, then 10 more days, for 15
+  calendar days from the date of the notice to the earliest day the change may take effect. No
+  secondary source (RI Legal Services, CMS guidance, a hearing decision) was found stating a
+  total either way. This file uses 15, the longer of the two readings, which is also the longer of
+  the state and federal floors, so it favors the household either way the ambiguity is resolved.
+  A reviewer should confirm this reading, or find a source that states the total directly.
+unit: days
+values:
+  - effective: 2022-01-04
+    value: 15
+    citation:
+      source: >-
+        210-RICR-10-05-2 section 2.2.2(C) table row (f) (periodic refile effective 01/04/2022);
+        42 CFR 431.211
+      url: https://rules.sos.ri.gov/regulations/Part/210-10-05-2
+    provenance: llm-draft
+    change_ref: "#44"
