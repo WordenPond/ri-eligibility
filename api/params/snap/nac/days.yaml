@@ -1,0 +1,13 @@
+description: >-
+  The National Accuracy Clearinghouse: how many days at least a household has to answer a notice
+  of match results, counted from the day it is given. Nothing about the match counts against
+  anyone before that (snap.nac.days).
+unit: days
+values:
+  - effective: 2026-10-25
+    value: {respond_within: 10}
+    citation:
+      source: "7 CFR 272.18(c)(3)(ii), (c)(3)(iii)(A) (87 FR 59650, Oct. 3, 2022)"
+      url: https://www.ecfr.gov/current/title-7/section-272.18
+    provenance: llm-draft
+    change_ref: "#37"

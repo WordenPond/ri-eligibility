@@ -11,33 +11,91 @@ within the 10 days of (c)(3)(i). See docs/architecture/nac.md.
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import date
-from typing import Literal
+from datetime import UTC, date, datetime, timedelta
+from typing import Any, Literal
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.db.base import Base
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.models.application import Application, ApplicationPerson, SnapJoined
 from app.models.facts import PersonFact
 from app.models.household import Residence, ResidenceType
-from app.models.person import IdentifierType, NameUse, PersonDemographic, PersonIdentifier
+from app.models.person import (
+    IdentifierType,
+    NameUse,
+    PersonDemographic,
+    PersonIdentifier,
+    PersonName,
+)
+from app.notices import Language, in_force, versions
+from app.notices.snap import RHODE_ISLAND
+from app.notices.snap_nac import NacContacts, SnapNacNotice
+from app.params import ParameterError
 from app.rules import Program
+from app.schemas.notice import ContactOut
+from app.schemas.snap_nac import NacNoticeOut
 from app.services.evidence import Provenance
 from app.services.facts import PersonFactService, current_attributes
-from app.services.nac import NacClient, NacQuery
+from app.services.nac import NacClient, NacQuery, get_nac_client
+from app.services.parameters import parameter_set
 from app.services.person import PersonService
 
 QUERY = "nac_query"
 NAC = Provenance(source=EvidenceSource.NAC)
 WORKER = Provenance(source=EvidenceSource.CASEWORKER)  # who resolves a match
-Event = Literal["application", "member_add"]
+Event = Literal["application", "recertification", "member_add"]
 Waiting = Literal["ssn", "identity", "residency"]
 Resolution = Literal["not_duplicate", "duplicate"]
 
 # What a query sends the NAC (272.18(b)(3)). Field names only, never values.
 SENT: Sequence[str] = ("given_name", "family_name", "date_of_birth", "value_ciphertext")
+
+
+DAYS = "snap.nac.days"
+SNAP_WORDING = versions("snap")
+
+
+def left_out_by_matches(
+    session: Session,
+    application_id: uuid.UUID,
+    people: list[uuid.UUID],
+    month: date,
+    known_at: datetime,
+) -> set[uuid.UUID]:
+    """Who gets SNAP in another State in ``month`` by a NAC match, so takes no part here
+    (7 CFR 273.3(a)). Only once all of this is so, as known at ``known_at``: a worker resolved the
+    match as a duplicate from what they verified, the household was given the notice of match
+    results, and its days to answer have passed (272.18(c)(3)(ii), (c)(3)(iii)(A)). If those days
+    can't be read, nobody is left out: a match must never count against anyone too soon."""
+    decided = known_at.astimezone(RHODE_ISLAND).date()
+    try:
+        params = parameter_set(session, allow_drafts=get_settings().demo_mode)
+        days = int(params.get(DAYS, decided).number("respond_within"))
+    except ParameterError:
+        return set()
+    rows = session.scalars(
+        select(PersonFact).where(
+            PersonFact.person_id.in_(people),
+            PersonFact.fact_type_code == QUERY,
+            PersonFact.attributes["application_id"].astext == str(application_id),
+            PersonFact.recorded_period.contains(known_at),
+        )
+    )
+    found: set[uuid.UUID] = set()
+    for row in rows:
+        for match in current_attributes(row)["matches"]:
+            given = match.get("notice_given_on")
+            if (
+                match.get("resolution") == "duplicate"
+                and given is not None
+                and decided > date.fromisoformat(str(given)) + timedelta(days=days)
+                and month.replace(day=1) in {date.fromisoformat(str(m)) for m in match["months"]}
+            ):
+                found.add(row.person_id)
+    return found
 
 
 class NacQueryError(Exception):
@@ -78,7 +136,15 @@ class NacQueries:
         return found
 
     def _events(self, application: Application) -> list[tuple[uuid.UUID, Event]]:
-        """Everyone on the application, then everyone who joined, in order."""
+        """Everyone on the application, then everyone who joined, in order. An application from
+        a household still in a certification period on the day it applies is its recertification
+        (273.14; see ``SnapDeterminationService.certified_until``)."""
+        # Imported here: the decision imports this module for ``left_out_by_matches``.
+        from app.services.snap_determinations import SnapDeterminationService
+
+        now = datetime.now(UTC)
+        again = SnapDeterminationService(self.session).certified_until(application, now)
+        filed: Event = "recertification" if again is not None else "application"
         listed = self.session.scalars(
             select(ApplicationPerson.person_id)
             .where(ApplicationPerson.application_id == application.id)
@@ -89,7 +155,7 @@ class NacQueries:
             .where(SnapJoined.application_id == application.id)
             .order_by(SnapJoined.since, SnapJoined.created_at)
         )
-        events: list[tuple[uuid.UUID, Event]] = [(p, "application") for p in listed]
+        events: list[tuple[uuid.UUID, Event]] = [(p, filed) for p in listed]
         events += [(p, "member_add") for p in joined]
         return events
 
@@ -250,3 +316,104 @@ class NacQueries:
             }
             return self.facts.correct(row.fact_id, attributes, WORKER)
         raise NacQueryError("not_found", "No such match about this person on this application")
+
+
+@dataclass(frozen=True)
+class MatchNotice:
+    out: NacNoticeOut
+    names: list[PersonName]  # the records the names in it come from, for the audit log
+    row: PersonFact
+
+
+class NacNotices:
+    """The notice of match results (272.18(c)(3)(iii)(A)), and the day it was given."""
+
+    def __init__(self, session: Session) -> None:
+        self.session = session
+        self.queries = NacQueries(session, get_nac_client())
+        self.people = PersonService(session)
+
+    def _find(
+        self, application_id: uuid.UUID, person_id: uuid.UUID, match_id: str
+    ) -> tuple[Application, PersonFact, dict[str, Any], dict[str, Any]]:
+        application = self.queries._application(application_id)
+        for (person, _), row in self.queries._recorded(application).items():
+            if person != person_id:
+                continue
+            attributes = current_attributes(row)
+            for match in attributes["matches"]:
+                if match["match_id"] == match_id:
+                    if match.get("resolution") == "not_duplicate":
+                        # Resolved with nothing to do: a word, not a notice (c)(3)(iii)(B).
+                        raise NacQueryError("no_notice_needed", "This match needs no notice")
+                    return application, row, attributes, match
+        raise NacQueryError("not_found", "No such match about this person on this application")
+
+    def _due(self, dated: date) -> date:
+        try:
+            params = parameter_set(self.session, allow_drafts=get_settings().demo_mode)
+            days = int(params.get(DAYS, dated).number("respond_within"))
+        except ParameterError:
+            raise NacQueryError(
+                "figures_not_reviewed", "The days to answer are not on record or not reviewed"
+            ) from None
+        return dated + timedelta(days=days)
+
+    def _name(self, person: uuid.UUID, on: date) -> PersonName:
+        names = self.people.names.as_of(on, person_id=person, name_use=NameUse.LEGAL)
+        if not names:
+            raise NacQueryError("name_missing", "Someone the notice is about has no name on record")
+        return names[-1]
+
+    def notice(
+        self,
+        application_id: uuid.UUID,
+        person_id: uuid.UUID,
+        match_id: str,
+        language: Language,
+        today: date,
+    ) -> MatchNotice:
+        """The notice, in ``language``. Dated the day it was given, or today if it hasn't been."""
+        application, row, _, match = self._find(application_id, person_id, match_id)
+        given = match.get("notice_given_on")
+        dated = date.fromisoformat(str(given)) if given else today
+        wording = in_force(SNAP_WORDING, dated)
+        addressee = self._name(application.applicant_person_id, dated)
+        about = self._name(person_id, dated)
+        written = SnapNacNotice(match, _full(about), self._due(dated), wording, language)
+        out = NacNoticeOut(
+            application_id=application.id,
+            person_id=person_id,
+            match_id=match_id,
+            language=language,
+            wording_version=wording.version,
+            draft=wording.draft,
+            given=given is not None,
+            dated=dated,
+            respond_by=written.due,
+            addressee=_full(addressee),
+            title=written.title(),
+            disclaimers=written.disclaimers(),
+            sections=written.sections(),
+            contacts=[
+                ContactOut(label=c.label, name=c.name, phone=c.phone)
+                for c in written.contacts(NacContacts(get_settings().notice_office_phone))
+            ],
+        )
+        return MatchNotice(out, [addressee, about], row)
+
+    def given(
+        self, application_id: uuid.UUID, person_id: uuid.UUID, match_id: str, today: date
+    ) -> PersonFact:
+        """Record that the household was given the notice today: its days to answer start."""
+        _, row, attributes, match = self._find(application_id, person_id, match_id)
+        if match.get("notice_given_on"):
+            raise NacQueryError("already_given", "This notice was given already")
+        self._due(today)  # refused if the days can't be read
+        match["notice_given_on"] = today.isoformat()
+        return PersonFactService(self.session).correct(row.fact_id, attributes, WORKER)
+
+
+def _full(name: PersonName) -> str:
+    parts = (name.given_name, name.middle_name, name.family_name, name.suffix)
+    return " ".join(part for part in parts if part)

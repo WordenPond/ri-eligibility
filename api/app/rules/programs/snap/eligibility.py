@@ -228,7 +228,9 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
 
     Nobody takes part in two households in the same month. Someone who joined the household and
     is still certified in another one for that month doesn't take part here, and nothing of
-    theirs counts here, until the month after.
+    theirs counts here, until the month after. Nor does someone who gets SNAP in another State
+    that month by a match from the National Accuracy Clearinghouse, once a worker has verified
+    it and the household has had its days to answer the notice of match results.
     """
     person = facts.immigration.person
     ctx.input("person", person, SOURCE)

@@ -12,12 +12,19 @@ from sqlalchemy.orm import Session
 from app.core.auth import Permission
 from app.db.session import get_db
 from app.models.facts import PersonFact
+from app.notices import Language
 from app.routes.security import authorize
-from app.schemas.snap_nac import NacMatchOut, NacOut, NacPersonOut, NacResolutionIn
+from app.schemas.snap_nac import (
+    NacMatchOut,
+    NacNoticeOut,
+    NacOut,
+    NacPersonOut,
+    NacResolutionIn,
+)
 from app.services.audit import default_audit_log
 from app.services.facts import current_attributes
 from app.services.nac import NacClient, NacRefusedError, get_nac_client
-from app.services.nac_queries import SENT, NacQueries, NacQueryError, Queried
+from app.services.nac_queries import SENT, NacNotices, NacQueries, NacQueryError, Queried
 from app.services.snap_answers import AnswerError, NotFoundError, alone
 from app.services.snap_applications import ApplicationNotFoundError
 from app.services.snap_clock import SnapClock
@@ -30,6 +37,9 @@ router = APIRouter(
 Db = Annotated[Session, Depends(get_db)]
 Nac = Annotated[NacClient, Depends(get_nac_client)]
 SHOWN = ("fact_type_code", "attributes")
+NAME_FIELDS = ("given_name", "middle_name", "family_name", "suffix")
+# What can't be done with this match as it stands.
+CONFLICTS = {"no_notice_needed", "already_given", "figures_not_reviewed", "name_missing"}
 
 
 def _matches(row: PersonFact | None) -> list[NacMatchOut]:
@@ -64,6 +74,9 @@ def _out(session: Session, done: Queried) -> NacOut:
 def _refused(exc: Exception) -> HTTPException:
     if isinstance(exc, NacRefusedError):
         return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="nac_unavailable")
+    if isinstance(exc, NacQueryError) and exc.code in CONFLICTS:
+        problem = {"type": exc.code, "loc": ["path", "match_id"], "msg": str(exc)}
+        return HTTPException(status.HTTP_409_CONFLICT, detail=[problem])
     if isinstance(exc, NacQueryError) and exc.code != "not_found":
         problem = {"type": exc.code, "loc": ["body", "resolved_on"], "msg": str(exc)}
         return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=[problem])
@@ -134,5 +147,46 @@ async def resolve_match(
             application_id, person_id, match_id, body.resolution, body.resolved_on, today
         )
         return _out(session, queries.status(application_id, today))
+
+    return await _locked(session, application_id, work)
+
+
+@router.get("/people/{person_id}/matches/{match_id}/notice")
+async def read_match_notice(
+    application_id: uuid.UUID,
+    person_id: uuid.UUID,
+    match_id: str,
+    language: Language,
+    session: Db,
+) -> NacNoticeOut:
+    """The notice of match results, in English or Spanish (272.18(c)(3)(iii)(A)). Dated today
+    until it is recorded as given, and the day it was given after. It never says where."""
+
+    def run() -> NacNoticeOut:
+        try:
+            written = NacNotices(session).notice(
+                application_id, person_id, match_id, language, SnapClock(session).today()
+            )
+        except NacQueryError as exc:
+            raise _refused(exc) from None
+        log = default_audit_log()
+        log.record_disclosure(session, [written.row], fields=SHOWN)
+        log.record_disclosure(session, written.names, fields=NAME_FIELDS)
+        return written.out
+
+    return await run_in_threadpool(run)
+
+
+@router.post("/people/{person_id}/matches/{match_id}/notice/given")
+async def record_match_notice_given(
+    application_id: uuid.UUID, person_id: uuid.UUID, match_id: str, session: Db, nac: Nac
+) -> NacOut:
+    """The household was given the notice of match results today: its days to answer start
+    (272.18(c)(3)(iii)(A)). Once only."""
+
+    def work() -> NacOut:
+        today = SnapClock(session).today()
+        NacNotices(session).given(application_id, person_id, match_id, today)
+        return _out(session, NacQueries(session, nac).status(application_id, today))
 
     return await _locked(session, application_id, work)

@@ -19,6 +19,7 @@ from app.models.determinations import Determination
 from app.models.financial import ExpenseType, ResourceType
 from app.notices import Language, Text, Wording, WordingError, in_force, versions
 from app.notices.snap import KINDS, Change, SnapNotice
+from app.notices.snap_nac import SnapNacNotice
 from app.notices.snap_restoration import SnapRestorationNotice
 from app.params import Provenance
 from app.rules import REGISTRY, Outcome, Program, load_rules
@@ -31,6 +32,8 @@ from tests.notice_samples import (
     CONTACTS,
     MEDICAID_CHANGES,
     MEDICAID_SAMPLES,
+    NAC_CONTACTS,
+    NAC_MATCHES,
     PARAMS,
     RESTORATION_CONTACTS,
     RESTORATIONS,
@@ -248,7 +251,8 @@ def _as_draft(wording: Wording) -> Wording:
 
 @pytest.mark.parametrize("language", Language)
 @pytest.mark.parametrize(
-    "sample", [*SAMPLES, *CHANGES, *RESTORATIONS, *MEDICAID_SAMPLES, *MEDICAID_CHANGES]
+    "sample",
+    [*SAMPLES, *CHANGES, *RESTORATIONS, *MEDICAID_SAMPLES, *MEDICAID_CHANGES, *NAC_MATCHES],
 )
 def test_the_samples_read_exactly_as_reviewed(sample: str, language: Language) -> None:
     """After a change made on purpose: ``python -m tests.notice_samples``."""
@@ -282,6 +286,12 @@ def test_every_text_is_used_in_a_sample() -> None:
         written_restoration.disclaimers()
         written_restoration.sections()
         written_restoration.contacts(RESTORATION_CONTACTS)
+    for match in NAC_MATCHES.values():
+        written_match = SnapNacNotice(match(), "A", date(2027, 1, 15), recording, EN)
+        written_match.title()
+        written_match.disclaimers()
+        written_match.sections()
+        written_match.contacts(NAC_CONTACTS)
     late = {"proof.postponed_soon", "apply_again.after_proof_late"}  # tested further down
     assert set(wording.texts) - texts.keys_read == late
     alone = {"SNAP-HH-RESIDENCE", "SNAP-HH-BOARDER", "SNAP-NO-BENEFIT"}  # one reason, no figures
