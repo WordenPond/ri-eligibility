@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../i18n';
-import { monthsAround, type MspApplication, type MspDecided } from '../lib/mspApplications';
+import { monthsAround, type SsiApplication, type SsiDecided } from '../lib/ssiApplications';
 import { renderApp, respond, stubApi, WORKER } from '../test/intake';
 import {
   COUPLE,
@@ -17,7 +17,7 @@ import {
   ROSA,
   TOMAS,
   TOMAS_DECISION,
-} from '../test/msp';
+} from '../test/ssi';
 import { axeViolations } from '../test/render';
 import { silentConsole } from '../test/silentConsole';
 
@@ -32,7 +32,7 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-const DECIDED: MspDecided = {
+const DECIDED: SsiDecided = {
   determinations: [MSP_APPROVED, { ...MSP_DENIED, determination_id: TOMAS_DECISION }],
   granted: [
     {
@@ -46,7 +46,7 @@ const DECIDED: MspDecided = {
 };
 
 interface Stub {
-  application?: MspApplication;
+  application?: SsiApplication;
   post?: () => Promise<unknown>;
   /** The decisions listed before, and after, a decision is made here. */
   past?: unknown[];

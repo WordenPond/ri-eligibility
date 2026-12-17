@@ -2,8 +2,14 @@ import { Link } from 'react-router-dom';
 
 import { DemoTag } from '../components/Demo';
 import type { Determination, NoticeDelivery, OpenFact, Outcome } from '../lib/determinations';
-import { dayBefore, longDate, moment, monthOf } from '../lib/format';
-import { namedPeople, type MspApplication, type MspGroup } from '../lib/mspApplications';
+import { dayBefore, longDate, moment, money, monthOf } from '../lib/format';
+import {
+  namedPeople,
+  PROGRAMS,
+  type MspGroup,
+  type SsiApplication,
+  type SsiKind,
+} from '../lib/ssiApplications';
 import { Deliveries } from './Deliveries';
 import { detailOf, stepWithReason } from './explain';
 import { Explanation } from './Explanation';
@@ -30,15 +36,19 @@ function Facts({ facts, words }: { facts: OpenFact[]; words: Words }) {
   );
 }
 
-/** A Medicare Savings Program decision about one person and one month: docs/architecture/msp.md. */
-export function MspResult({
+/** A decision about one person and one month, under a Medicare Savings Program (msp.md) or
+ * Medicaid for elders and adults with disabilities (abd.md). A value that doesn't apply to the
+ * program is absent, and its row is left out. */
+export function SsiResult({
+  kind,
   determination,
   application,
   person,
   deliveries,
 }: {
+  kind: SsiKind;
   determination: Determination;
-  application: MspApplication;
+  application: SsiApplication;
   /** Who was decided, by person id. */
   person: string;
   deliveries: NoticeDelivery[];
@@ -46,7 +56,7 @@ export function MspResult({
   const words = useWords(namedPeople(application));
   const { t, language } = words;
   const { outcome, values: v, dates, trace, demo } = determination;
-  const group = (g: MspGroup) => t(`msp.groups.${g}`);
+  const group = (g: MspGroup) => t(`ssi.groups.${g}`);
   const groups = (list?: MspGroup[]) => (list?.length ? list.map(group).join(', ') : undefined);
   const date = (iso: string) => longDate(iso, language);
 
@@ -68,9 +78,17 @@ export function MspResult({
           {demo && <DemoTag />}
           {t(`result.outcome.${outcome}.title`)}
         </h2>
-        <p>{t(`msp.result.outcome.${outcome}`, { name: words.person(person) })}</p>
+        <p>
+          {t([`${kind}.result.outcome.${outcome}`, `ssi.result.outcome.${outcome}`], {
+            name: words.person(person),
+          })}
+        </p>
         {demo && (
-          <Drafts figures={determination.draft_parameters} words={words} text="msp.result.demo" />
+          <Drafts
+            figures={determination.draft_parameters}
+            words={words}
+            text={`${kind}.result.demo`}
+          />
         )}
       </div>
 
@@ -100,14 +118,20 @@ export function MspResult({
       <Section title={t('result.about.title')} demo={demo && outcome === 'pass'}>
         <Table
           rows={[
-            [t('msp.result.person'), words.person(person)],
+            [t('ssi.result.person'), words.person(person)],
             [t('msp.result.group'), v.msp_group ? group(v.msp_group) : undefined],
             [
-              t('msp.result.through'),
+              t('ssi.result.through'),
               outcome === 'pass' && !!v.period_end && date(dayBefore(v.period_end)),
             ],
             [t('msp.result.eligible'), groups(v.eligible_groups)],
             [t('msp.result.undecided'), groups(v.undecided_groups)],
+            [t('ead.result.income'), v.countable_income && money(v.countable_income)],
+            [t('ead.result.limit'), v.ead_income_limit && money(v.ead_income_limit)],
+            [
+              t('ead.result.monthsBefore'),
+              v.months_before_application !== undefined && String(v.months_before_application),
+            ],
             [t('result.about.applied'), date(dates.application_date)],
             [t('result.about.month'), monthOf(dates.benefit_month, language)],
             [t('result.about.decided'), moment(determination.created_at, language)],
@@ -124,7 +148,7 @@ export function MspResult({
                 to={`/determinations/${determination.determination_id}/notice`}
                 className="underline"
               >
-                {t('msp.result.notice')}
+                {t('ssi.result.notice')}
               </Link>
               <div className="mt-1">
                 <span className="font-semibold">{t('notice.given.title')}: </span>
@@ -137,7 +161,10 @@ export function MspResult({
             </li>
           )}
           <li>
-            <Link to={`/msp/applications/${determination.application_id}`} className="underline">
+            <Link
+              to={`${PROGRAMS[kind].path}/${determination.application_id}`}
+              className="underline"
+            >
               {t('result.next.again')}
             </Link>
           </li>

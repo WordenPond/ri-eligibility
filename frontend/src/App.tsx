@@ -12,13 +12,14 @@ import { AccountPage } from './pages/AccountPage';
 import { ApplicationAnswersPage, DecisionAnswersPage } from './pages/AnswersPage';
 import { DecidePage } from './pages/DecidePage';
 import { DeterminationPage } from './pages/DeterminationPage';
-import { MspApplicationPage } from './pages/MspApplicationPage';
-import { MspApplicationsPage } from './pages/MspApplicationsPage';
-import { MspDecidePage } from './pages/MspDecidePage';
 import { NoticePage } from './pages/NoticePage';
 import { OpenApplicationPage } from './pages/OpenApplicationPage';
 import { SnapApplicationPage } from './pages/SnapApplicationPage';
 import { StatusPage } from './pages/StatusPage';
+import { SsiApplicationPage } from './pages/SsiApplicationPage';
+import { SsiApplicationsPage } from './pages/SsiApplicationsPage';
+import { SsiDecidePage } from './pages/SsiDecidePage';
+import { PROGRAMS, SSI_KINDS } from './lib/ssiApplications';
 
 function SigningIn() {
   const { t } = useTranslation();
@@ -41,9 +42,23 @@ export function AppRoutes() {
             path="/snap/applications/:applicationId/answers"
             element={<ApplicationAnswersPage />}
           />
-          <Route path="/msp/apply" element={<MspApplicationPage />} />
-          <Route path="/msp/applications" element={<MspApplicationsPage />} />
-          <Route path="/msp/applications/:applicationId" element={<MspDecidePage />} />
+          {SSI_KINDS.flatMap((kind) => [
+            <Route
+              key={`${kind}-apply`}
+              path={PROGRAMS[kind].apply}
+              element={<SsiApplicationPage key={kind} kind={kind} />}
+            />,
+            <Route
+              key={`${kind}-list`}
+              path={PROGRAMS[kind].path}
+              element={<SsiApplicationsPage key={kind} kind={kind} />}
+            />,
+            <Route
+              key={`${kind}-decide`}
+              path={`${PROGRAMS[kind].path}/:applicationId`}
+              element={<SsiDecidePage key={kind} kind={kind} />}
+            />,
+          ])}
           <Route
             path="/determinations/:determinationId/answers/:item?"
             element={<DecisionAnswersPage />}

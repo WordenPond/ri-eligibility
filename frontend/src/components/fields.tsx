@@ -99,7 +99,12 @@ export function SelectField({
   onChange,
   options,
   required = true,
-}: FieldProps & { options: Option[] }) {
+  blank,
+}: FieldProps & {
+  options: Option[];
+  /** What the empty choice says, when it means more than "leave open". */
+  blank?: string;
+}) {
   const { t } = useTranslation();
   const { invalid, describedBy } = useDescription(id, hint);
   return (
@@ -119,7 +124,7 @@ export function SelectField({
         aria-describedby={describedBy}
       >
         <option value="" disabled={required}>
-          {t(required ? 'intake.choose' : 'record.leaveOpen')}
+          {blank ?? t(required ? 'intake.choose' : 'record.leaveOpen')}
         </option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
