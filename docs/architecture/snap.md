@@ -319,10 +319,17 @@ ones are used first.
 - **Reason:** `SNAP-ABAWD-TIME-LIMIT`. A person who fails is recorded on `snap.household` as
   `abawd_time_limit`, and their income counts less their share.
 
-**Open (#109):** RICR's wording conflicts with the statute or CFR on three points:
-- whether ages 60–64 are excepted through §1.11.1;
-- regaining eligibility "one time";
-- the combination of hours.
+**Where RICR's wording differs, federal law is followed (#109):**
+- **Ages 60–64 are subject.** 7 U.S.C. 2015(o)(3)(D), as P.L. 119-21 §10102 rewrote it, excepts
+  only those exempt under 2015(d)(2); the age limit of work registration is in (d)(1). RICR
+  §1.11.9(F)(1)(h) refers to §1.11.1 as a whole (C7 in snap-review.md).
+- **Eligibility can be regained any number of times.** 2015(o)(5)(A) and 273.24(d)(3) set no
+  limit; only the three more months after losing a job are once in 36 months (2015(o)(5)(C)(ii);
+  273.24(e)). RICR §1.11.9(G)(1) says "one (1) time".
+- **Hours combine.** 273.24(a)(1)(iii): any combination of work and a work program totalling 20
+  hours a week. RICR §1.11.9(B)(1) lists them separately, without forbidding a combination.
+- **Where RICR favors the household and the law leaves room,** RICR is followed: 65 is excepted
+  (C5) and any child under 14 in the household excepts an adult (C6).
 
 ### `snap.work_sanction` (#108)
 
@@ -372,7 +379,7 @@ These rules are in `app/rules/programs/snap/certification.py`, keyed to the appl
   raising a grandchild qualifies.
 - **Not implemented:** 7 CFR 273.12(a)(5)(iii)(G)(2) also requires simplified reporters subject to
   the ABAWD limit to report when their hours fall below 20 a week. RICR §1.13.1 does not repeat
-  this (see #109).
+  this (see #133).
 
 ### `snap.expedited_service`
 
