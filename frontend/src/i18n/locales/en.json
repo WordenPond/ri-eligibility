@@ -64,7 +64,8 @@
     "apply": "New SNAP application",
     "decide": "Decide a SNAP application",
     "msp": "Medicare Savings Programs",
-    "ead": "Medicaid for elders and adults with disabilities"
+    "ead": "Medicaid for elders and adults with disabilities",
+    "ltss": "Medicaid long-term services and supports"
   },
   "intake": {
     "title": "SNAP application",
@@ -1893,7 +1894,13 @@
       "EAD-NOT-AGED-BLIND-DISABLED": "Not 65 or older, blind or disabled",
       "EAD-RECEIVES-SSI": "Gets SSI, which brings Medicaid on its own",
       "EAD-INCOME-OVER": "Countable income is over the limit",
-      "EAD-NOT-THIS-MONTH": "Earlier than coverage can reach back before the application"
+      "EAD-NOT-THIS-MONTH": "Earlier than coverage can reach back before the application",
+      "LTSS-NO-LEVEL-OF-CARE": "The level of care found is not the one this care needs",
+      "LTSS-INCOME-OVER": "Income is over the limit for long-term care, and medical bills don't make up for it",
+      "MN-SPENDDOWN-NOT-MET": "Medical bills are not yet enough to meet the spend-down",
+      "LTSS-TRANSFER-PENALTY": "Assets were given away or sold for less than their value, so there is a penalty period",
+      "LTSS-IN-PENALTY": "The month is in the penalty period for transferred assets",
+      "LTSS-NOT-THIS-MONTH": "A month before the application that wasn't asked for or is out of reach"
     }
   },
   "clock": {
@@ -1957,7 +1964,10 @@
       },
       "person": "Person decided",
       "through": "Eligible through",
-      "notice": "Read the notice to the person"
+      "notice": "Read the notice to the person",
+      "income": "Countable income for the month",
+      "limit": "Income limit for the month",
+      "monthsBefore": "Months before the application"
     },
     "apply": {
       "notSaved": "Nothing is saved until you submit. Leaving or reloading this page, or signing out, erases what you entered.",
@@ -2018,7 +2028,8 @@
       "slmb": "SLMB (Specified Low-Income Medicare Beneficiary)",
       "qi": "QI (Qualifying Individual)",
       "qdwi": "QDWI (Qualified Disabled and Working Individual)",
-      "ead": "Medicaid for elders and adults with disabilities"
+      "ead": "Medicaid for elders and adults with disabilities",
+      "ltss": "Medicaid long-term services and supports"
     }
   },
   "msp": {
@@ -2100,10 +2111,7 @@
         "pass": "{{name}} can get Medicaid for elders and adults with disabilities for the month, under the rules checked here.",
         "fail": "{{name}} cannot get Medicaid for elders and adults with disabilities for this month."
       },
-      "demo": "This is not a real decision, and nobody is made eligible by it. It was made with figures of Medicaid for elders and adults with disabilities that nobody has reviewed yet.",
-      "income": "Countable income for the month",
-      "limit": "Income limit for the month",
-      "monthsBefore": "Months before the application"
+      "demo": "This is not a real decision, and nobody is made eligible by it. It was made with figures of Medicaid for elders and adults with disabilities that nobody has reviewed yet."
     },
     "apply": {
       "title": "New application for Medicaid for elders and adults with disabilities",
@@ -2125,6 +2133,159 @@
           "disabled": "Found disabled by",
           "blind": "Found blind by"
         }
+      }
+    }
+  },
+  "ltss": {
+    "list": {
+      "title": "Applications for long-term services and supports",
+      "signedOut": "Sign in to find an application for long-term services and supports. This page is for eligibility staff."
+    },
+    "decide": {
+      "title": "Decide an application for long-term services and supports",
+      "signedOut": "Sign in to decide an application for long-term services and supports. This page is for eligibility staff.",
+      "what": "The rules of long-term services and supports are applied to what is on record, for the applicant, and the result is recorded with the patient share beside it. A recorded decision never changes. When more is known, you can decide again.",
+      "spouseNotApplying": "{{name}}, spouse, not applying. Their income and resources count toward what the applicant keeps and pays, wherever they live.",
+      "month": {
+        "hint": "A month before the application is decided only if the application asked for it, and the decision says when a month is too early."
+      },
+      "problem": {
+        "parameters_not_reviewed": "Nothing was decided. Someone has to review the figures of long-term services and supports this decision needs, such as income limits, before they can be used.",
+        "rules_not_in_force": "Nothing was decided. This system has no rules of long-term services and supports for the date of this application.",
+        "expense_not_monthly": "Nothing was decided. A cost on record isn't monthly, so the patient share can't use it. Record it as a monthly cost."
+      }
+    },
+    "result": {
+      "title": "Decision on long-term services and supports",
+      "outcome": {
+        "pass": "{{name}} can get Medicaid for long-term services and supports for the month, under the rules checked here.",
+        "fail": "{{name}} cannot get Medicaid for long-term services and supports for this month."
+      },
+      "demo": "This is not a real decision, and nobody is made eligible by it. It was made with figures of long-term services and supports that nobody has reviewed yet.",
+      "penaltyEnd": "Long-term care can be paid from, after the transfer penalty",
+      "share": "Patient share for the month",
+      "carried": "Medical expenses carried forward"
+    },
+    "apply": {
+      "title": "New application for long-term services and supports",
+      "signedOut": "Sign in to enter an application for long-term services and supports. This page is for eligibility staff and assisters.",
+      "spouseHint": "A husband or wife, wherever they live. They don't apply: their income and resources count toward what the applicant keeps and pays.",
+      "care": {
+        "title": "Care",
+        "settings": {
+          "nursing_facility": "A nursing facility",
+          "icf_idd": "An intermediate care facility for people with intellectual disabilities (ICF/IID)",
+          "long_term_hospital": "A long-term care hospital",
+          "home_and_community": "Care at home or in the community, in place of a nursing facility"
+        },
+        "levels": {
+          "highest": "Highest",
+          "high": "High",
+          "preventive": "Preventive services only",
+          "icf_iid": "ICF/IID level (assessed by BHDDH)",
+          "long_term_hospital": "Long-term hospital"
+        },
+        "assessedHint": "The State's assessment of the care the applicant needs. If it hasn't been made yet, the decision waits for it."
+      },
+      "medicare": {
+        "title": "The applicant's Medicare"
+      },
+      "medical": {
+        "title": "Medical expenses",
+        "hint": "Medical bills a month that no one else pays, for a spend-down. Enter 0 if there are none."
+      },
+      "transfers": {
+        "title": "Assets given away or sold",
+        "intro": "Anything the applicant or the spouse gave away or sold for less than it was worth. Leave this empty if there is none.",
+        "none": "No transfers entered.",
+        "row": "Transfer {{n}}",
+        "add": "Add a transfer",
+        "valueHint": "What it was worth then, after subtracting what was owed on it. For example, 30000.",
+        "exemptionHint": "Only if one was found. A transfer that is exempt causes no penalty.",
+        "exemptions": {
+          "home_to_spouse": "The home, to the spouse",
+          "home_to_child_under_21": "The home, to a child under 21",
+          "home_to_blind_or_disabled_child": "The home, to a blind or disabled child",
+          "home_to_sibling_with_equity": "The home, to a sibling who owns part of it and lived there a year",
+          "home_to_caregiver_child": "The home, to a child who lived there and gave care for two years",
+          "to_spouse": "To the spouse, or to another for the spouse alone",
+          "to_blind_or_disabled_child": "To a blind or disabled child, or a trust for them",
+          "trust_for_disabled_under_65": "To a trust for a disabled person under 65",
+          "intended_fair_value": "Meant to be sold for what it was worth",
+          "not_to_qualify": "Not done to qualify for Medicaid"
+        }
+      },
+      "retro": {
+        "title": "Months before the application",
+        "hint": "The first month before the month of application to cover, if the applicant asks. Months from it to the application are decided too.",
+        "none": "None asked for"
+      },
+      "share": {
+        "title": "Patient share",
+        "hint": "What the applicant pays toward their care each month. Without these answers it is left open, and the decision is made anyway.",
+        "livings": {
+          "own": "In their own home",
+          "anothers": "In someone else's home",
+          "assisted_living": "In assisted living"
+        },
+        "ssiHint": "Someone who kept Medicaid under section 1619(b) after their SSI stopped because of work.",
+        "familyHint": "A child, parent or sibling under 19 at home whom the applicant or spouse claim as a tax dependent. With one, the share is left open for now.",
+        "facility": "The facility",
+        "expenses": {
+          "title": "Monthly costs",
+          "intro": "The monthly costs of the applicant's or the spouse's home, and the applicant's health insurance premiums and co-payments.",
+          "none": "No costs entered."
+        },
+        "special": {
+          "title": "Special needs",
+          "hint": "Monthly amounts, only those that apply."
+        },
+        "home": {
+          "title": "The applicant's home",
+          "hint": "For a single person in an institution: whether they can keep their home. Leave both open if it doesn't apply."
+        }
+      },
+      "fields": {
+        "setting": "Where will the applicant get care?",
+        "assessed": "Has the State assessed the level of care the applicant needs?",
+        "level": "Level of care found",
+        "assessed_on": "Date of the assessment",
+        "medical_expenses": "Medical expenses a month",
+        "transfers": {
+          "by": "Who gave it away or sold it?",
+          "transferred_on": "Date",
+          "equity_value": "What it was worth",
+          "received": "What was received for it",
+          "returned": "What was given back",
+          "exemption": "Exemption found"
+        },
+        "retroactive_from": "Cover from",
+        "share": "Enter what the patient share needs now?",
+        "ssi_1619b": "Does the applicant have Medicaid under section 1619(b)?",
+        "dependent_family": "Is there dependent family at home?",
+        "living": "Where does the applicant live?",
+        "double_room": "Does the applicant share a double room?",
+        "facility_name": "Name of the facility",
+        "admitted_on": "Date admitted",
+        "expenses": {
+          "person": "Whose cost is it?",
+          "type": "Type of cost",
+          "amount": "Amount a month"
+        },
+        "spousal_allowance_ordered": "Allowance for the spouse ordered by a court or hearing, a month",
+        "special": {
+          "therapeutic_earnings": "Earnings from therapeutic employment",
+          "therapeutic_deductions": "Withheld from those earnings",
+          "guardianship": "Guardianship expenses approved by a court",
+          "guardianship_legal": "Legal fees for the guardianship",
+          "guardian_ad_litem": "A guardian ad litem's fee",
+          "settlement_legal_fee": "Legal fee for income or resources obtained",
+          "settlement": "What was obtained",
+          "ordered": "Payments a court or taxing authority orders"
+        },
+        "return_certified": "Has a doctor certified the applicant is likely to return home within six months?",
+        "someone_at_home": "Did a spouse or dependent live in the home when the applicant was admitted?",
+        "has_spouse": "Does the applicant have a husband or wife?"
       }
     }
   }

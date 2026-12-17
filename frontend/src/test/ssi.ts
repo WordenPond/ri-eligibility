@@ -189,3 +189,56 @@ export const EAD_DENIED = eadDecision(
   },
   { countable_income: '1450.00', ead_income_limit: '1305.00', months_before_application: 2 },
 );
+
+// -- long-term services and supports ------------------------------------------------------------
+
+export const LTSS_APPLICATION_ID = uuid(501);
+export const LTSS_DECISION = uuid(521);
+
+/** Rosa applies for care; Tomás, her husband, is the community spouse. */
+export const LTSS_APPLICATION: SsiApplication = {
+  ...MSP_APPLICATION,
+  application_id: LTSS_APPLICATION_ID,
+};
+
+const LTSS_LAW = { source: '210-RICR-50-00-1', url: 'https://example.org/ricr' };
+
+export const ltssDecision = (
+  outcome: Outcome,
+  more: Partial<Determination> = {},
+  values: SsiValues = {},
+): Determination => ({
+  ...mspDecision(outcome),
+  determination_id: LTSS_DECISION,
+  application_id: LTSS_APPLICATION_ID,
+  program: 'non_magi_medicaid',
+  rule_id: 'ltss.application',
+  values,
+  trace: step('Application for long-term services and supports', outcome, {
+    rule: { id: 'ltss.application', version: 1, on: '2026-12-01', citation: LTSS_LAW },
+    children: [
+      step('The month is not in a penalty period', outcome === 'fail' ? 'fail' : 'pass', {
+        reason_code: outcome === 'fail' ? 'LTSS-IN-PENALTY' : null,
+        inputs: [input('penalty_end', '2027-03-11')],
+      }),
+    ],
+  }),
+  ...more,
+});
+
+export const LTSS_APPROVED = ltssDecision(
+  'pass',
+  {},
+  {
+    countable_income: '1500.00',
+    patient_share: '1384.20',
+    medical_expenses_carried_forward: '0.00',
+    period_end: '2027-12-01',
+  },
+);
+
+export const LTSS_DENIED = ltssDecision(
+  'fail',
+  { reason_codes: ['LTSS-IN-PENALTY'] },
+  { countable_income: '1500.00', penalty_end: '2027-03-11' },
+);
