@@ -1054,8 +1054,9 @@ WORKS = {"work": {"weekly_hours": 30} | VERIFIED}
         ({"status": {"status": "undocumented"}}, True),
         ({"disqualifications": ["work_requirement"]}, True),
         ({"enrollment": STUDENT, "work": {"unfit": False, "weekly_hours": 0}}, True),
+        # FNS Handbook 310 section 846 leaves out someone who won't give a number too (C17).
+        ({"ssn": "refused"}, True),
         # These are still members whose income and savings count, and they receive nothing.
-        ({"ssn": "refused"}, False),
         ({"work": OUT_OF_MONTHS, "pregnant": False}, False),
         ({"disqualifications": ["intentional_program_violation"]}, False),
     ],
@@ -2558,13 +2559,11 @@ def test_a_boarder_is_turned_down_only_once_it_is_known_where_they_live() -> Non
 def test_a_status_still_to_be_verified_can_decide_whether_everyone_is_assisted(
     verification: str, outcome: Outcome
 ) -> None:
-    """Ben won't give a number, so he is out. If his status doesn't qualify either, he need not
-    receive assistance for Ana's SSI to be enough (7 CFR 273.2(j)(2)(ix))."""
+    """Ben has used his months under the time limit, so he is out. If his status doesn't qualify
+    either, he need not receive assistance for Ana's SSI to be enough (7 CFR 273.2(j)(2)(ix))."""
     status = RESIDENT | {"qualifying_quarters": 0, "granted_on": "2024-01-01"} | VERIFIED
     asylee = {"earlier_statuses": ["asylee"], "verification": verification}
-    facts = _couple(
-        ssn="refused", ssn_record=VERIFIED, status=status, conditions=asylee, work=WORKS["work"]
-    )
+    facts = _couple(status=status, conditions=asylee, work=OUT_OF_MONTHS, pregnant=False)
     facts["income"] = [_income("ana", "ssi", 900)]
     facts["resources"] = [_owned("savings", 9000, owners=[{"person": "ben"} | VERIFIED])]
     trace = _decide(facts, DECEMBER)
@@ -2576,9 +2575,10 @@ def test_a_status_still_to_be_verified_can_decide_whether_everyone_is_assisted(
 
 
 def _left_aside(**ben: Any) -> Raw:
-    """Ana receives SSI. Ben won't give a number, so he is out, and his savings are over the
-    limit. Nobody looks at them if he is out for a reason that need not be covered as well."""
-    facts = _couple(**WORKS | {"ssn": "refused", "ssn_record": VERIFIED} | ben)
+    """Ana receives SSI. Ben has used his months under the time limit, so he is out, and his
+    savings are over the limit. Nobody looks at them if he is out for a reason that need not be
+    covered as well."""
+    facts = _couple(**{"work": OUT_OF_MONTHS, "pregnant": False} | ben)
     facts["income"] = [_income("ana", "ssi", 900)]
     facts["resources"] = [_owned("savings", 9000, owners=[{"person": "ben"} | VERIFIED])]
     return facts
@@ -2638,7 +2638,7 @@ def test_so_can_being_a_student() -> None:
 
 
 def test_a_status_left_out_until_it_is_verified_is_left_aside_too() -> None:
-    facts = _left_aside(ssn="provided", ssn_record=None, status=RESIDENT | UNVERIFIED)
+    facts = _left_aside(work=WORKS["work"], status=RESIDENT | UNVERIFIED)  # not out of months
     facts["people"][1]["status"]["qualifying_quarters"] = 40
     facts["people"][1]["conditions"] = {"earlier_statuses": []} | VERIFIED
     waits, goes_on = _both_ways(facts)

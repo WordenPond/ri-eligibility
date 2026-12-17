@@ -220,9 +220,10 @@ texts:
   figure.ead_income_limit:
     en: Income limit, a month
     es: Límite de ingresos, por mes
+  # penalty_end is the first day after the penalty, when services can be paid (ltss.md).
   figure.penalty_end:
-    en: The penalty period for transferred assets ends on
-    es: El período de penalización por bienes transferidos termina el
+    en: Medicaid can pay for long-term care from
+    es: Medicaid puede pagar la atención a largo plazo desde
 
   # -- what comes after ------------------------------------------------------------------------
   reporting.changes:

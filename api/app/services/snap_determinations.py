@@ -367,6 +367,7 @@ class SnapDeterminationService:
             leave_out_unverified=leave_out_unverified,
             identity=answers.record(applicant, "identity"),
             owes_postponed_proof=self._owes_postponed_proof(application, known_at),
+            number_postponed=self._got_expedited(application, known_at),
             certified_until=self.certified_until(application, known_at),
         )
 
@@ -412,6 +413,23 @@ class SnapDeterminationService:
             )
         ]
         return max(found, key=lambda pair: pair[1], default=None)
+
+    def _got_expedited(self, application: Application, known_at: datetime) -> bool:
+        """Whether this application got expedited service before everything was verified: then
+        whoever has no Social Security number yet can take part up to the second full month
+        without it (273.2(i)(4)(i)(B); RICR 1.3.9(D)(2)). As in ``_owes_postponed_proof``, what
+        DEMO MODE decided counts only in that mode."""
+        decided = self.session.scalars(
+            select(Determination).where(
+                Determination.program == Program.SNAP,
+                Determination.application_id == application.id,
+                Determination.rule_id == snap_eligibility.id,
+                Determination.outcome == Outcome.PASS,
+                Determination.created_at <= known_at,
+            )
+        )
+        shown = (False, True) if get_settings().demo_mode else (False,)
+        return any(postponed(row) for row in decided if row.demo in shown)
 
     def _owes_postponed_proof(self, application: Application, known_at: datetime) -> bool:
         """Whether the applicant's last expedited certification postponed proof that is not

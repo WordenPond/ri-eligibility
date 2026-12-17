@@ -1,0 +1,13 @@
+description: >-
+  The months after the month a baby is born in which the household can still give the baby's
+  Social Security number, or proof of an application for one, or by its next recertification if
+  that is later.
+unit: months
+values:
+  - effective: 2026-10-25
+    value: 6
+    citation:
+      source: "7 CFR 273.6(b)(4), 273.2(i)(4)(i)(B)"
+      url: https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.6
+    provenance: llm-draft
+    change_ref: "#185"

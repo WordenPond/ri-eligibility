@@ -404,6 +404,16 @@ texts:
     en: "We count part of the income of {name}, and all of their resources."
     es: "Contamos una parte de los ingresos de {name} y todos sus recursos."
     cite: ["7 CFR 273.11(c)(2)", "218-RICR-20-00-1 section 1.5.6(A)(1)(a)"]
+  people.number_until:
+    en: >-
+      {name} does not need a Social Security number until {date}. By then, please give us the number
+      or show us that they have applied for one. If they cannot, tell us why.
+    es: >-
+      {name} no necesita un número de Seguro Social hasta el {date}. A más tardar ese día, denos el
+      número o muéstrenos que lo solicitó. Si no puede, díganos por qué.
+    cite:
+      - "7 CFR 273.2(i)(4)(i)(B), 273.6(b)(4), (d)"
+      - "218-RICR-20-00-1 section 1.3.9(D)(2)"
   people.income_left_out:
     en: "We do not count the income or resources of {name}."
     es: "No contamos los ingresos ni los recursos de {name}."
@@ -598,6 +608,16 @@ texts:
     cite:
       - "7 CFR 273.11(r), 273.12(a)(2), (a)(5)(iii)(G)(3)"
       - "218-RICR-20-00-1 section 1.13.1(A)(2)(a)(2)"
+  reporting.time_limit:
+    en: >-
+      Tell us within the same time if {person} starts working less than {hours} hours a week,
+      averaged over the month. There is a time limit for adults without dependents who work less
+      than that.
+    es: >-
+      Avísenos en el mismo plazo si {person} empieza a trabajar menos de {hours} horas por semana,
+      en promedio durante el mes. Hay un límite de tiempo para los adultos sin dependientes que
+      trabajan menos que eso.
+    cite: ["7 CFR 273.12(a)(5)(iii)(G)(2), (a)(1)(vii), 273.24(b)(7), (b)(8)"]
   reporting.interim:
     en: >-
       We will mail you an Interim Report form in {form_month}. Fill it in and send it back by {due}
@@ -649,6 +669,10 @@ texts:
   reporting.change.support:
     en: The child support that someone in your household is legally required to pay changes
     es: Cambia la manutención de menores que alguien de su hogar debe pagar por ley
+  reporting.change.time_limit:
+    en: "{person} starts working less than {hours} hours a week, averaged over the month"
+    es: "{person} empieza a trabajar menos de {hours} horas por semana, en promedio durante el mes"
+    cite: ["7 CFR 273.12(a)(1)(vii), 273.24(b)(7), (b)(8)"]
   reporting.change.winnings:
     en: >-
       Someone in your household wins {amount} or more, before taxes, in a single lottery or gambling
