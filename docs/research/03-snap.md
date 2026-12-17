@@ -385,15 +385,23 @@ ABAWDs must also report work hours falling below 20/week (273.12(a)(5)(v); 273.2
 
 Sources: RI §1.8, §1.13.1, §1.13.2, §1.24 ; RI amendment notes (rules.sos.ri.gov URL above) ; https://www.ecfr.gov/current/title-7/section-273.12
 
-### 4.4 Recertification (7 CFR 273.14; RI §1.7)
+### 4.4 Recertification (7 CFR 273.14; RI §1.7) (researched further 2026-12-17 for #45)
 
-- **Notice of expiration:** sent before the last month.
-- **Timely filing:** by the **15th of the last month** gives uninterrupted benefits.
-- **Interview:** at least every 12 months for certification periods of 12 months or less.
-- **Decision:** approve or deny before the end of the period.
-- **Late filing:** households that miss the interview or verification deadlines lose the right to uninterrupted benefits but are not denied before the period ends. Benefits are prorated if filed late.
+- **Notice of expiration:**
+  - Federal floor (7 CFR 273.14(b)(1)(i)): "before the first day of the last month of the certification period, but not before the first day of the next-to-the-last month." A household certified for one month, or in the second month of a two-month certification, gets it "at the time of certification" instead.
+  - RI (218-RICR-20-00-1 §1.7(C)(1)): "prior to the start of the last month of the household's certification period" — **no exact day or specific month**, if anything vaguer than the federal floor (RI's wording could be read to require the notice earlier than the federal "next-to-last month" window allows, since it does not name that window). **RI's regulation does not give a numeric anchor; 7 CFR 273.14(b)(1)(i) is the only sourced one.** A human should confirm whether RI DHS has an internal operational standard beyond the regulation text. Source: https://dhs.ri.gov/media/8911/download?language=en (also https://rules.sos.ri.gov/regulations/Part/218-20-00-1).
+  - RI gives exact numbers for *other* notices: the migrant/farmworker Mid-Certification Reminder Letter, "on or about the fifteenth (15th) day of the twelfth (12th) month" (§1.7(C)(3)); the ESAP combined notice, "within sixty (60) days prior to redetermination due date" (§1.7(C)(4)).
+- **Timely filing:** RI's regulation does not hardcode "the 15th of the last month" as *the* deadline. §1.7(A)(1) ties the deadline to whatever date the notice of expiration itself states. §1.7(A)(4)(c) says filing by the 15th of the last month *guarantees* a decision (eligibility or denial) before the certification period ends — a consequence of timely filing, not the deadline's definition. The prior "RI §1.7" citation in this doc was imprecise; the correct cite for the day-30-guarantee is **§1.7(A)(4)(c)**.
+- **Interview:** at least every 12 months for certification periods of 12 months or less (unchanged from federal floor; RI's ESAP/migrant variants in §4.3 above still apply).
+- **Decision:** approve or deny before the end of the period, for an application filed by the §1.7(A)(4)(c) deadline.
+- **Late filing — RI has no 30-day federal-style grace period.**
+  - Federal (7 CFR 273.14(e)(3)): a household that files "within 30 days after the end of the certification period" is still treated as a recertification, with benefits prorated per 273.10(a).
+  - RI (218-RICR-20-00-1 §1.7(A)(2)): "If an application for recertification is submitted after the household's certification period has expired, that application is considered an initial application and benefits for that month must be pro-rated." **There is no RI grace window at all** — the moment the certification period ends, the next filing is a new *initial* application, full stop. This cross-references §1.15.1(A)(1)(c)(2), which defines "initial month" to include "the first month for which an allotment is issued to a household following any period in which such household was not participating in the SNAP after the expiration of a certification period."
+  - **The proration is the same formula already documented for initial applications** (full allotment × (31 − application day) ÷ 30, §1.15.1(A)(1)), applied using the new application's own filing date — not a distinct "late recertification" formula. RI is stricter/simpler than the federal 30-day grace rule here, which states may lawfully be on this point (unlike Medicaid's one-way-more-generous-only rule).
 
-Sources: https://www.ecfr.gov/current/title-7/section-273.14 ; RI §1.7.
+**Implementation implication:** a RI SNAP "recertification filed after the certification period ended" needs no new rule or proration logic distinct from a first-time application — it *is* a first-time application by RI's own text, linked to the prior case for continuity (ADR 0008) but decided by the existing initial-application rule. Only a recertification filed *before or during* the final month of the certification period is a true "recertification" in RI's sense, and that path decides as an ordinary recertification (interview, no initial-month proration).
+
+Sources: https://www.ecfr.gov/current/title-7/section-273.14 ; https://dhs.ri.gov/media/8911/download?language=en (218-RICR-20-00-1 §1.7, §1.15.1).
 
 ### 4.5 Notices (7 CFR 273.10(g), 273.13; RI §1.14)
 
