@@ -1,8 +1,8 @@
 """Continuity across renewals (#45, ADR 0008): docs/adr/0008-case-continuity.md.
 
-Only SNAP's hook into ``SnapDeterminationService.determine`` is tested here; the ``CaseService``
-itself has no HTTP surface yet (#45 is still open for the worker's screens and the other
-programs)."""
+SNAP's hook into ``SnapDeterminationService.determine`` and MSP/EAD/LTSS's hook into
+``SsiEligibility.grant`` are tested here; ``CaseService`` itself has no HTTP surface yet (#45 is
+still open for the worker's screens, MAGI and the renewal rules themselves)."""
 
 import uuid
 from datetime import date
@@ -37,21 +37,31 @@ __all__ = ["family", "registered", "reviewed"]  # the fixtures
 pytestmark = pytest.mark.db
 
 
-def _case(session: Session, application_id: object) -> Case | None:
+def _application(session: Session, program: Program, person_id: uuid.UUID) -> Application:
+    application = Application(
+        program=program,
+        applicant_person_id=person_id,
+        application_date=date(2026, 11, 4),
+        status=ApplicationStatus.SUBMITTED,
+        created_by="test-suite",
+    )
+    session.add(application)
+    session.flush()
+    return application
+
+
+def _case(session: Session, application_id: object, person_id: uuid.UUID) -> Case | None:
     """As recorded now: the API decides through its own session and connection, so this one has
     to be told its identity-mapped rows may be stale, not just commit its own (empty) work."""
     session.commit()
     session.expire_all()
-    application = session.get(Application, application_id)
-    if application is None or application.continues_case_id is None:
-        return None
-    return session.get(Case, application.continues_case_id)
+    return CaseService(session).of_application(uuid.UUID(str(application_id)), person_id)
 
 
 def test_a_first_approval_opens_a_case(family: Family) -> None:
     shown = _urgent(family).determine()
     assert shown["outcome"] == "pass"
-    case = _case(family.session, family.application)
+    case = _case(family.session, family.application, family.ids["ana"])
     assert case is not None
     assert (case.program, case.status) == (Program.SNAP, CaseStatus.OPEN)
     assert case.case_head_person_id == family.ids["ana"]
@@ -63,7 +73,7 @@ def test_a_denial_opens_no_case(family: Family) -> None:
     wages = {"person": "ana", "type": "wages", "amount": "9000.00", "frequency": "monthly"}
     shown = family.file(income=[wages]).complete().determine()
     assert shown["outcome"] == "fail"
-    assert _case(family.session, family.application) is None
+    assert _case(family.session, family.application, family.ids["ana"]) is None
 
 
 def test_a_recertification_filed_within_the_period_continues_the_same_case(
@@ -75,14 +85,14 @@ def test_a_recertification_filed_within_the_period_continues_the_same_case(
     _urgent(family)
     _prove_income(family)
     first = family.determine()
-    opened = _case(family.session, family.application)
+    opened = _case(family.session, family.application, family.ids["ana"])
     assert opened is not None
 
     _again(family, date(2026, 12, 2))
     _prove_income(family, date(2026, 12, 2))
     second = family.determine()
     assert second["outcome"] == "pass"
-    continued = _case(family.session, family.application)
+    continued = _case(family.session, family.application, family.ids["ana"])
     assert continued is not None
     assert continued.id == opened.id
     assert continued.opened_from_application_id == uuid.UUID(first["application_id"])
@@ -99,39 +109,28 @@ def test_a_filing_with_nothing_to_continue_opens_its_own_case(db_session: Sessio
     person = Person()
     db_session.add(person)
     db_session.flush()
-    applications = [
-        Application(
-            program=Program.SNAP,
-            applicant_person_id=person.id,
-            application_date=date(2026, 11, 4),
-            status=ApplicationStatus.SUBMITTED,
-            created_by="test-suite",
-        )
-        for _ in range(2)
-    ]
-    db_session.add_all(applications)
-    db_session.flush()
+    applications = [_application(db_session, Program.SNAP, person.id) for _ in range(2)]
 
     cases = CaseService(db_session)
     first = cases.continue_or_open(
         program=Program.SNAP,
         application=applications[0],
+        person_id=person.id,
         continues_application_id=None,
-        case_head_person_id=person.id,
         renewal_due_date=date(2027, 10, 31),
     )
     second = cases.continue_or_open(
         program=Program.SNAP,
         application=applications[1],
+        person_id=person.id,
         continues_application_id=None,  # unrelated: nothing still certifies this household
-        case_head_person_id=person.id,
         renewal_due_date=date(2026, 12, 4),
     )
     db_session.commit()
     assert second.id != first.id
     assert second.opened_from_application_id == applications[1].id
-    assert cases.of_application(applications[1].id).id == second.id
-    assert cases.of_application(applications[0].id).id == first.id
+    assert cases.of_application(applications[1].id, person.id).id == second.id
+    assert cases.of_application(applications[0].id, person.id).id == first.id
 
 
 def test_a_later_month_of_the_same_certification_period_does_not_reopen_the_case(
@@ -141,13 +140,13 @@ def test_a_later_month_of_the_same_certification_period_does_not_reopen_the_case
     _urgent(family, day)
     _prove_income(family, day)
     first = family.determine()
-    opened = _case(family.session, family.application)
+    opened = _case(family.session, family.application, family.ids["ana"])
     assert opened is not None
 
     monkeypatch.setattr(snap_changes, "decided_on", lambda _: day)
     later = family.determine(month="2026-12-01")
     assert later["outcome"] == "pass"
-    still = _case(family.session, family.application)
+    still = _case(family.session, family.application, family.ids["ana"])
     assert still is not None
     assert still.id == opened.id
     assert still.renewal_due_date == date.fromisoformat(first["values"]["certification_end"])
@@ -166,7 +165,7 @@ def test_a_demo_decision_opens_no_case(
     family = Family(api, db_session, mint)
     demo = _urgent(family).determine()
     assert demo["demo"] is True
-    assert _case(family.session, family.application) is None
+    assert _case(family.session, family.application, family.ids["ana"]) is None
 
 
 def test_every_case_is_scoped_to_one_program(family: Family) -> None:
@@ -176,22 +175,42 @@ def test_every_case_is_scoped_to_one_program(family: Family) -> None:
 
 
 def test_of_application_is_none_without_a_case_or_an_application(db_session: Session) -> None:
-    cases = CaseService(db_session)
-    assert cases.of_application(uuid.uuid4()) is None  # no such application
-
     person = Person()
     db_session.add(person)
     db_session.flush()
-    application = Application(
-        program=Program.SNAP,
-        applicant_person_id=person.id,
-        application_date=date(2026, 11, 4),
-        status=ApplicationStatus.SUBMITTED,
-        created_by="test-suite",
-    )
-    db_session.add(application)
+    cases = CaseService(db_session)
+    assert cases.of_application(uuid.uuid4(), person.id) is None  # no such application
+
+    application = _application(db_session, Program.SNAP, person.id)
     db_session.commit()
-    assert cases.of_application(application.id) is None  # not linked to any case
+    assert cases.of_application(application.id, person.id) is None  # not linked to any case
+
+
+def test_of_application_is_per_person(db_session: Session) -> None:
+    """An application with several applying people continues a different case for each
+    (MSP, EAD, LTSS can decide more than one person on the same filing)."""
+    applicant, spouse = Person(), Person()
+    db_session.add_all([applicant, spouse])
+    db_session.flush()
+    application = _application(db_session, Program.MSP, applicant.id)
+
+    cases = CaseService(db_session)
+    their_case = cases.continue_or_open(
+        program=Program.MSP,
+        application=application,
+        person_id=applicant.id,
+        renewal_due_date=date(2027, 11, 1),
+    )
+    spouse_case = cases.continue_or_open(
+        program=Program.MSP,
+        application=application,
+        person_id=spouse.id,
+        renewal_due_date=date(2027, 11, 1),
+    )
+    db_session.commit()
+    assert their_case.id != spouse_case.id
+    assert cases.of_application(application.id, applicant.id).id == their_case.id
+    assert cases.of_application(application.id, spouse.id).id == spouse_case.id
 
 
 def test_continue_or_open_is_a_no_op_once_already_recorded(db_session: Session) -> None:
@@ -200,30 +219,22 @@ def test_continue_or_open_is_a_no_op_once_already_recorded(db_session: Session) 
     person = Person()
     db_session.add(person)
     db_session.flush()
-    application = Application(
-        program=Program.SNAP,
-        applicant_person_id=person.id,
-        application_date=date(2026, 11, 4),
-        status=ApplicationStatus.SUBMITTED,
-        created_by="test-suite",
-    )
-    db_session.add(application)
-    db_session.flush()
+    application = _application(db_session, Program.SNAP, person.id)
 
     cases = CaseService(db_session)
     due = date(2027, 10, 31)
     first = cases.continue_or_open(
         program=Program.SNAP,
         application=application,
+        person_id=person.id,
         continues_application_id=None,
-        case_head_person_id=person.id,
         renewal_due_date=due,
     )
     again = cases.continue_or_open(
         program=Program.SNAP,
         application=application,
+        person_id=person.id,
         continues_application_id=application.id,
-        case_head_person_id=person.id,
         renewal_due_date=due,
     )
     db_session.commit()
@@ -235,39 +246,28 @@ def test_due_for_renewal_finds_only_open_cases_due_by_the_day(db_session: Sessio
     person = Person()
     db_session.add(person)
     db_session.flush()
-    applications = [
-        Application(
-            program=Program.SNAP,
-            applicant_person_id=person.id,
-            application_date=date(2026, 11, 4),
-            status=ApplicationStatus.SUBMITTED,
-            created_by="test-suite",
-        )
-        for _ in range(3)
-    ]
-    db_session.add_all(applications)
-    db_session.flush()
+    applications = [_application(db_session, Program.SNAP, person.id) for _ in range(3)]
 
     cases = CaseService(db_session)
     due_soon = cases.continue_or_open(
         program=Program.SNAP,
         application=applications[0],
+        person_id=person.id,
         continues_application_id=None,
-        case_head_person_id=person.id,
         renewal_due_date=date(2026, 12, 1),
     )
     cases.continue_or_open(
         program=Program.SNAP,
         application=applications[1],
+        person_id=person.id,
         continues_application_id=None,
-        case_head_person_id=person.id,
         renewal_due_date=date(2027, 6, 1),  # not due yet
     )
     closed = cases.continue_or_open(
         program=Program.SNAP,
         application=applications[2],
+        person_id=person.id,
         continues_application_id=None,
-        case_head_person_id=person.id,
         renewal_due_date=date(2026, 12, 1),
     )
     closed.status = CaseStatus.CLOSED
@@ -275,3 +275,22 @@ def test_due_for_renewal_finds_only_open_cases_due_by_the_day(db_session: Sessio
 
     found = cases.due_for_renewal(Program.SNAP, date(2026, 12, 1))
     assert [c.id for c in found] == [due_soon.id]
+
+
+def test_open_for_finds_the_persons_open_case_of_a_program(db_session: Session) -> None:
+    person, other = Person(), Person()
+    db_session.add_all([person, other])
+    db_session.flush()
+    cases = CaseService(db_session)
+    application = _application(db_session, Program.MSP, person.id)
+    opened = cases.continue_or_open(
+        program=Program.MSP,
+        application=application,
+        person_id=person.id,
+        renewal_due_date=date(2027, 11, 1),
+    )
+    db_session.commit()
+
+    assert cases.open_for(person.id, Program.MSP).id == opened.id
+    assert cases.open_for(person.id, Program.NON_MAGI_MEDICAID) is None  # a different program
+    assert cases.open_for(other.id, Program.MSP) is None  # a different person

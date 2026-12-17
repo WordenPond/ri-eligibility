@@ -58,17 +58,22 @@ determination, a segment, a notice, a benefit or an appeal; those keep the keys 
     `SnapDeterminations.determine`, when `row.outcome is Outcome.PASS`, reading
     `certification_end` from that same determination's conclusions. Each program's service owns
     the one line that opens its case; there is no single chokepoint every program passes through.
-  - **MSP, EAD and LTSS call `DeterminationService.grant` already, but it does not open or reuse
-    a `Case` yet** (confirmed 2026-12-17, by reading `SsiEligibility.grant` and its callers in
-    `ssi_applications.py`/`medicaid_changes.py`: neither imports `CaseService` nor calls
-    `continue_or_open`). `grant` is the right hook for them — exactly where a passing
-    determination is recorded — but wiring it is unbuilt work for #45, not something this ADR's
-    first draft should have described as already done. The first draft of this ADR assumed
-    `grant` was both universal (wrong for SNAP) and already wired for the segment-based programs
-    (wrong for all three); both are corrected here.
-- **`Application` gains a nullable `continues_case_id`.** Null for a first-time application; set
-  when a filing is a recertification or renewal of an existing case. Everything else about the
-  application — its own determinations, its own `SnapClock`, its own NAC event — is unchanged.
+  - **MSP, EAD and LTSS open or continue a case from `SsiEligibility.grant`** (built 2026-12-17,
+    after first confirming by reading `grant` and its callers in `ssi_applications.py`/
+    `medicaid_changes.py` that neither imported `CaseService` nor called `continue_or_open`, even
+    though the ADR's first draft described this as already done). `grant` is the right hook —
+    exactly where a passing determination is recorded — but only once it actually adds a new
+    period, not on a decision that passes yet grants nothing because a better group already
+    covers it. EAD and LTSS share one case, since they are ranked within one `Program` value
+    (`Program.NON_MAGI_MEDICAID`) and never both current at once. The first draft of this ADR
+    assumed `grant` was both universal (wrong for SNAP) and already wired for the segment-based
+    programs (wrong for all three); both are corrected here.
+- **`application_case` links a filing to the case it continues, one row per person.** A single
+  `application.continues_case_id` column, this ADR's first attempt, cannot represent an
+  application that decides more than one person (MSP, EAD and LTSS can): each needs its own link
+  to its own case. The column existed briefly and was replaced by this join table before any
+  program but SNAP used it. Everything else about the application — its own determinations, its
+  own `SnapClock`, its own NAC event — is unchanged.
 - **`renewal_due_date` is recomputed, not hand-maintained.** Each determination made against a
   case's application recomputes it from that determination's own derived renewal date
   (SNAP's `certification_end`; Medicaid's 12-month or 6-month MAGI renewal date, once #45's
@@ -84,10 +89,11 @@ determination, a segment, a notice, a benefit or an appeal; those keep the keys 
 
 ## Consequences
 
-- Issue #45 (and eventually the Medicaid 6-month renewal piece, once its policy is researched
-  separately — see docs/research/01-ri-medicaid-medicare.md §4.3/§7.3 for what exists, and the
-  gap in non-MAGI/ABD/MSP/LTSS renewal research) has a concrete place to link a new filing to the
-  coverage it continues, and a field for a task queue (#48) to watch.
+- Issue #45 has a concrete place to link a new filing to the coverage it continues, and a field
+  for a task queue (#48) to watch. SNAP, MSP, EAD and LTSS all open or continue one now; the
+  renewal rules themselves (ex parte, notices) and MAGI's case (which waits on #42's application
+  pipeline) are what #45 still needs — see docs/research/01-ri-medicaid-medicare.md §4.3/§7.3 for
+  the renewal research, done since this ADR's first draft.
 - A worker's "is this case due for renewal" view reads one row (`case.renewal_due_date`) instead
   of re-deriving it from the latest determination on demand, at the cost of keeping that one
   cache column correct on every relevant determination.
