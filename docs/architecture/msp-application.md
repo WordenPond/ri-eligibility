@@ -11,8 +11,9 @@ A worker records an application. Its facts become self-attested evidence, writte
 transaction as for SNAP ([snap-application.md](snap-application.md)). Then the worker asks for a
 decision on a month. Each request records new determinations and never changes one.
 
-**A pass is not yet enrollment.**
-- Nobody is made eligible: no eligibility segment is granted.
+**A pass grants eligibility, not yet enrollment.**
+- A decision that passes grants an eligibility segment ([below](#eligibility)); nothing is sent
+  to CMS or the State's buy-in files yet (#52).
 - There is no notice (#44); `GET /v1/determinations/{id}/notice` answers 409 `not_a_snap_decision`.
 - Citizenship and immigration status are recorded but not tested yet.
 - Whether someone could get full Medicaid instead, which QI and QDWI need, is left unknown until
@@ -23,7 +24,7 @@ decision on a month. Each request records new determinations and never changes o
 | Endpoint | Permission | Returns |
 |---|---|---|
 | `POST /v1/msp/applications` | `person:write` | `201`, the application id and a person id for each `ref`. A retry with the same `submission_key` returns the one recorded, with `200`; the same key with other answers is `409 submission_changed` |
-| `POST /v1/msp/applications/{id}/determine` | `determination:create` | `201`, `{"determinations": [...]}`, one for each person applying, the applicant first, each shaped like `GET /v1/determinations/{id}` |
+| `POST /v1/msp/applications/{id}/determine` | `determination:create` | `201`, `{"determinations": [...], "granted": [...]}`: one determination for each person applying, the applicant first, each shaped like `GET /v1/determinations/{id}`, and the eligibility they granted ([below](#eligibility)) |
 
 `determine` takes an optional body, `{"month": "2026-12-01"}`: the first day of the month to
 decide. Without it, the month of application. QMB starts the month after the application, so a
@@ -31,6 +32,7 @@ worker usually asks for that month too. It answers 409, and records nothing, wit
 - `parameters_not_reviewed`: unless in [DEMO MODE](demo-mode.md)
 - `rules_not_in_force`: applications before 2026-06-19
 - `person_merged`
+- `already_being_decided`: another request is deciding the same application; try again
 
 ## What the application holds
 
@@ -87,3 +89,40 @@ Cents are rounded down, and self-employment is net of business expenses. Countin
 paydays favors the applicant. The State should confirm it (#233). The result goes to
 `msp.coverage_month`, and the groups it finds are shown as `values`: `msp_group`,
 `eligible_groups` and `undecided_groups`.
+
+## Eligibility
+
+Issue #231. Code: `api/app/services/ssi_eligibility.py`, `api/app/rules/programs/abd/period.py`.
+Tests: `api/tests/test_ssi_eligibility.py`. The same for EAD and LTSS applications.
+
+A decision that **passes**, and isn't a [demo](demo-mode.md), grants its person an eligibility
+segment ([determinations.md](determinations.md#eligibility-segments)) in its group (`qmb`,
+`slmb`, `qi`, `qdwi`; `ead`; `ltss`), from the month decided until `period_end`, which the rule
+works out and shows among the `values`:
+
+| The month | `period_end` | Source |
+|---|---|---|
+| Before the month the application counts as filed | The month after: a period of its own | 42 CFR 435.915(a); 210-RICR-40-05-3 |
+| That month or later | Twelve months later, when the renewal is due (`msp.renewal_months`, `abd.renewal_months`, `ltss.renewal_months`) | 210-RICR-40-00-2 §2.9.2(A)(1); 40-05-1 §1.7.2(A)(1)(c); 50-00-4 §4.11(A); 42 CFR 435.916(b) |
+| QI | Also no later than January 1 after the year the application was filed. QI can't be decided from an application yet (above), so this waits for that | 40-05-1 §1.7.2(A)(3)(b) |
+
+`granted` lists what each request granted: `person_id`, `determination_id`,
+`eligibility_group`, `start` and `end` (the first day after). It is empty for a decision that is
+pending, unknown or failed, and for one that gives nothing more than is on record.
+
+**Only ever more, until there are Medicaid notices.** Benefits may not be reduced or ended
+without a notice in time (42 CFR 431.206, 431.211), and Medicaid has none yet (#44). So:
+- A decision fills the months of its period that aren't covered, and replaces a lesser group from
+  then on: QDWI, then QI, SLMB, QMB; EAD, then LTSS. That holds across applications.
+- It never takes the place of a group as good or better, from any application.
+- A later month on the same application keeps the renewal date of the period it falls in, so
+  deciding it again doesn't make the period longer. A month after the period has ended begins a
+  new one. A QI period sets no renewal date for another group.
+- A decision that fails, or gives less, is recorded and changes nothing.
+
+### Interpretations to confirm
+
+| Question | What the system does | Sources |
+|---|---|---|
+| From when are the twelve months counted? | From the first month of eligibility the decision grants, not the month of application, so a QMB period, which begins the month after, gets all twelve | The regulations say how often, not from when: 40-00-2 §2.9.2(A)(1), 50-00-4 §4.11(A); 40-05-1 §1.7.2(A)(1)(c) "renewable in twelve (12) month periods" |
+| May a better group start before a notice? | Yes: nothing is reduced | 42 CFR 431.211 is about actions that reduce or end |

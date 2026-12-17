@@ -39,6 +39,7 @@ from app.db.temporal import EvidenceSource, VerificationStatus
 from app.params import Citation
 from app.rules import DERIVED, Criterion, Outcome, Program, RelevantDate, RuleContext, rule
 from app.rules.programs.abd.income import SsiIncomeFacts, SsiIncomeItem
+from app.rules.programs.abd.period import period_end
 from app.rules.programs.abd.reported import income_problem, month_income, receives_ssi
 from app.rules.programs.abd.resources import (
     ResourceStandard,
@@ -438,4 +439,5 @@ def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion
         found = next((f for step in steps if (f := step.find(name)) is not None), None)
         if found is not None:
             ctx.derive(name, lambda v=found.value: v)
+    period_end(ctx, "ltss.renewal_months")
     return ctx.all_of("Long-term services and supports for the month", *steps)

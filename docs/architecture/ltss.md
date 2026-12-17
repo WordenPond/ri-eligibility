@@ -140,7 +140,7 @@ The rule establishes each allowance and `patient_share` (never below zero); it d
   (8), (9) (a veteran's reduced pension, SSI kept for a short stay, a State supplement) need
   facts an application doesn't hold, so none is taken. A month of admission after its first day
   is prorated from the day of admission; the months of a stay count from the month of admission.
-- **Not yet:** the MAGI adult group.
+- **Not yet:** the MAGI adult group (#42).
 
 ## Judgement calls (#222)
 

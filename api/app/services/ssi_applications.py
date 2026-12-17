@@ -51,6 +51,7 @@ from app.services.snap_applications import (
     SubmissionConflictError,
 )
 from app.services.snap_determinations import CannotDecideError, _recorded
+from app.services.ssi_eligibility import Granted, SsiEligibility
 from app.services.status import StatusEvidence
 
 log = get_logger(__name__)
@@ -119,6 +120,10 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
     @abstractmethod
     def rule_input(self, read: Read, month: date) -> F:
         """The input of ``RULE`` for the month."""
+
+    @abstractmethod
+    def group(self, row: Determination) -> str | None:
+        """The eligibility group a determination that passed grants."""
 
     def dates(self, applied: date, month: date) -> EvaluationDates:
         """The dates a determination is about: the application date and the month decided."""
@@ -270,11 +275,18 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
 
     def determine(
         self, application_id: uuid.UUID, month: date | None = None
-    ) -> list[Determination]:
+    ) -> tuple[list[Determination], list[Granted]]:
         """Decide the month (by default the month of application) for each person applying,
-        the applicant first, and record each determination. Nobody is made eligible yet
-        (#231). Raises ``ApplicationNotFoundError``, or ``CannotDecideError`` when the rules or
-        their figures can't be used yet or a person's record was merged into another."""
+        the applicant first, record each determination, and grant what those that passed give
+        (``ssi_eligibility``). Raises ``ApplicationNotFoundError``, or ``CannotDecideError`` when
+        the rules or their figures can't be used yet, a person's record was merged into another,
+        or someone else is deciding the same application."""
+        # Two at once would both try to grant the same people's eligibility.
+        key = func.hashtextextended(str(application_id), 0)
+        if not self.session.scalar(select(func.pg_try_advisory_xact_lock(key))):
+            raise CannotDecideError(
+                "already_being_decided", "The application is being decided right now. Try again."
+            )
         application, listed = self.get(application_id)
         people = [p.person_id for p in listed]
         applied = application.application_date
@@ -312,7 +324,9 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
                 ) from exc
             rows.append(row)
             self.logged_determined(application.id, row.id)
-        return rows
+        eligibility = SsiEligibility(self.determinations)
+        granted = [g for row in rows for g in eligibility.grant(row, self.group(row))]
+        return rows, granted
 
     def read(
         self, application: Application, people: list[uuid.UUID], known_at: datetime, on: date

@@ -15,6 +15,7 @@ from typing import Any
 
 from app.core.logging import get_logger
 from app.db.temporal import EvidenceBase
+from app.models.determinations import Determination
 from app.models.facts import PersonFact
 from app.models.financial import SHELTER_EXPENSE_TYPES, Expense, ExpenseType, Frequency
 from app.models.status import InstitutionalStay, MedicareEntitlement, MedicarePart
@@ -71,6 +72,10 @@ class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplic
     RULE = ltss_application
     TITLE = "long-term services and supports"
     SPOUSE_LIVES_WITH = False
+
+    def group(self, row: Determination) -> str:
+        """Medicaid with long-term services and supports."""
+        return "ltss"
 
     def logged_recorded(self, application_id: uuid.UUID) -> None:
         log.info("ltss_application_recorded", application_id=str(application_id))
