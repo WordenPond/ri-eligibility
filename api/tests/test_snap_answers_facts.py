@@ -215,8 +215,31 @@ def stay_somewhere(worker: Worker) -> None:
     stay(worker, FacilityType.ASSISTED_LIVING)
 
 
+# Within 130% for the three who are left (2,960) once Ben is barred.
+MODEST = [_income("wages", "2000.00")]
+
+
+def barred(setup: Setup) -> Setup:
+    """Every household has the TANF-funded service, which lifts the resource limit (RICR
+    1.5.1(A)(7), (H)(1)(a); C19), unless it is barred. Ben's intentional program violation, proved,
+    bars it (RICR 1.4(G)(1)(a)), so what the household owns matters again. Their income has to be
+    ``MODEST`` for that to decide anything."""
+    ipv = {"disqualifications": ["intentional_program_violation"]}
+
+    def match(worker: Worker) -> None:
+        setup(worker)
+        version = worker.record("disqualifications", "ben")["version"]
+        (found,) = worker.say(
+            "disqualifications", "ben", ipv, PROOF | {"verified": False}, version=version
+        )
+        worker.act(found, "verify")
+
+    return match
+
+
 def half_of_the_savings(worker: Worker) -> None:
-    family(resources=[{"owner": "ana", "type": "savings", "value": "5000.00"}])(worker)
+    owned = [{"owner": "ana", "type": "savings", "value": "5000.00"}]
+    barred(family(income=MODEST, resources=owned))(worker)
     savings = worker.record("resources")
     half = {"person_id": str(worker.ids["ana"]), "share": "0.5", "can_access": True}
     worker.say("resources", savings["record_id"], {"owners": [half]}, version=savings["version"])
@@ -237,7 +260,10 @@ little = family(income=[_income("wages", "1000.00")], expenses=[], resources=[])
 no_hours = alone(income=[_income("wages", "900.00")])
 quarterly_bill = [_bill("rent", "900.00"), _bill("water_sewer", "240.00", "quarterly")]
 over = [_income("wages", "4000.00")]
-grant = [*over, _income("tanf", "300.00")]
+# Over 185% for four (5,088), where the TANF-funded service every household has can't lift the
+# limits (C19). Only everyone receiving assistance can (7 CFR 273.2(j)(2)(i)).
+beyond = [_income("wages", "5500.00")]
+grant = [_income("wages", "4900.00"), _income("tanf", "300.00")]  # 5,200, and a benefit if covered
 elderly = person("ben", birth_date="1951-03-04")
 ssi = family(income=[_income("wages", "1500.00"), _income("ssi", "500.00", person="ben")])
 friends = two(married=False, meals=[["ana", "ben"]])
@@ -479,11 +505,21 @@ CASES: list[tuple[str, Setup, str, Body]] = [
         "heating-or-cooling",
         {"billed": True},
     ),
-    ("resource", doubted("resources", ref=None), "resources", {"value": "700.00", "owed": "0"}),
+    (
+        "resource",
+        barred(doubted("resources", family(income=MODEST), ref=None)),
+        "resources",
+        {"value": "700.00", "owed": "0"},
+    ),
     ("resource_ownership", half_of_the_savings, "resources", {"value": "5000.00", "owed": "0"}),
     (
         "resource_use",
-        family(resources=[{"owner": "ana", "type": "other_real_property", "value": "9000.00"}]),
+        barred(
+            family(
+                income=MODEST,
+                resources=[{"owner": "ana", "type": "other_real_property", "value": "9000.00"}],
+            )
+        ),
         "resources",
         {"use": "produces_income", "value": "9000.00", "owed": "0"},  # #183
     ),
@@ -646,7 +682,9 @@ def test_whose_proof_it_is_does_not_change_the_decision(worker: Worker, proof: b
 
 
 def test_a_grant_that_another_source_knows_of_is_settled_on_its_record(worker: Worker) -> None:
-    family(income=over)(worker)
+    """Over 185%, the TANF-funded service every household has can't help (C19), so whether RI Works
+    covers everyone decides it."""
+    family(income=beyond)(worker)
     worker.say("household", None, {"tanf_funded_service": False})
     (said_no,) = worker.say(GRANT, "ben", {"covered": False})
     worker.act(said_no, "contradict")

@@ -386,10 +386,9 @@ def test_an_application_by_itself_says_what_is_needed(
     family.answer("student_status", NOT_ENROLLED, "ana", "ben")
     third = family.determine()
     assert (third["outcome"], third["facts_needed"]) == ("pending_verification", [])
-    assert family.needed(third, "facts_to_verify") == {
-        *(("income", "ana"), ("expense", "ana")),
-        ("resource", None),  # it could have several owners
-    }
+    # What they own isn't among them: with the TANF-funded service every household has, no
+    # resource limit applies (RICR 1.5.1(A)(7), (H)(1)(a); C19).
+    assert family.needed(third, "facts_to_verify") == {("income", "ana"), ("expense", "ana")}
     # Provisional, so nobody is eligible yet.
     assert Decimal(third["values"]["monthly_allotment"]) == 668
     assert family.eligible() == {}
