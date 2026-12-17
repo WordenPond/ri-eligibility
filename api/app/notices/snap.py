@@ -672,12 +672,9 @@ class SnapNotice(Writer):
             else self.reason(code, **self._household_figures(code))
             for code in self.reason_codes
         ]
-        # A TANF-funded service lifts limits only for a household within this one. The trace also
-        # has it when nobody has said whether there is such a service, to see if it would help.
-        if (
-            self.facts["circumstances"]["tanf_funded_service"]
-            and "categorical_limit" in self.amounts
-        ):
+        # The TANF-funded service every household has (C19) lifts limits only for a household
+        # within this one.
+        if "categorical_limit" in self.amounts:
             limit, income = self.amount("categorical_limit"), self.amount("gross_income")
             if income > limit:
                 passages.append(

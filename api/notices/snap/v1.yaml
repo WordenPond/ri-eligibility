@@ -1185,9 +1185,6 @@ facts:
   destitute_migrant:
     en: whether your farmworker household expects more income this month
     es: si su hogar de trabajadores agrícolas espera más ingresos este mes
-  tanf_funded_service:
-    en: whether your household was authorized a service paid for with TANF money
-    es: si a su hogar se le autorizó un servicio pagado con fondos de TANF
   receives_tanf:
     en: whether your family's RI Works payment covers them
     es: si el pago de RI Works de su familia incluye a esta persona

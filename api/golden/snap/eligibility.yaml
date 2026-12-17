@@ -289,16 +289,16 @@ cases:
     source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.15(E), Tables I, II and IV", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
-  - name: Between the limits, a TANF-funded service would decide it, so that is asked
+  - name: Between the limits, nobody is asked about a TANF-funded service, because every household has it
     dates: *november
     input:
       <<: *alone
       income: [{person: ana, type: wages, amount: 1800, frequency: monthly, verification: verified}]
       expenses: [{type: rent, amount: 800, frequency: monthly, paid_by: ana}, {type: heating_cooling, amount: 90, frequency: monthly, paid_by: ana, verification: verified}]
     expect:
-      outcome: unknown
-      values: {facts_needed: [{fact: tanf_funded_service, person: null, fact_id: null}]}
-    source: {kind: regulation, reference: "218-RICR-20-00-1 sections 1.5.1(A)(7), 1.15(E)(1)(b)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+      outcome: pass                          # over 130%, within 185%
+      values: {net_income: 454, monthly_allotment: 169, facts_needed: []}   # 306 - 137
+    source: &publication {kind: regulation, reference: "218-RICR-20-00-1 sections 1.5.1(A)(7), (H)(1)(a), 1.15(E)(1)(b); USDA, SNAP broad-based categorical eligibility chart, November 2026: \"All households are eligible (publication)\" (C19)", url: "https://www.fna.usda.gov/sites/default/files/resource-files/snap-BBCEstatesChart-Nov2026.pdf"}
     provenance: llm-draft
 
   - name: With the service authorized the same household is eligible
@@ -354,15 +354,17 @@ cases:
     source: {kind: regulation, reference: "7 CFR 273.2(j)(2)(vii)(D), 273.11(n)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
 
-  - name: Savings over the limit are denied when no service was authorized
+  - name: Savings over the limit do not matter, because every household has the TANF-funded service
     dates: *november
     input:
       <<: *alone
       income: []
       resources: [{type: savings, value: 3000.01, owners: [{person: ana}], verification: verified}]
       circumstances: {farmworker: false, tanf_funded_service: false}
-    expect: {outcome: fail, reason_codes: [SNAP-RESOURCES-OVER]}
-    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.5(B)(1)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    expect:
+      outcome: pass                          # no income: the most there is
+      values: {monthly_allotment: 306}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.5(B)(1); every household has the TANF-funded service of 218-RICR-20-00-1 section 1.5.1(A)(7), (H)(1)(a) (C19)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
   - name: A household where nobody can take part is denied
@@ -576,7 +578,7 @@ cases:
     source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
 
-  - name: A household that would get nothing without the bill waits for it, whatever it was told
+  - name: A household within 200% that gets the minimum with or without a bill does not wait for its proof
     dates: *november
     input: &ruth_over_the_limit
       <<: *ruth_with_a_bill
@@ -584,41 +586,38 @@ cases:
       circumstances: {tanf_funded_service: false}
       leave_out_unverified: true
     expect:
-      outcome: pending_verification          # 1,533; rent 900 - 766.50 = 134; 1,399 is over the net limit of $1,330
+      outcome: pass                          # C19: within $2,660 for one with an elderly member
       values:
         monthly_allotment: 25                # with it 1,350; 900 - 675 = 225; 1,125; 338 is more than 306, so the minimum
-        facts_to_verify: [{fact: expense, person: ruth, fact_id: 00000000-0000-4000-8000-000000000002}]
+        facts_to_verify: []
     source: &unless_allowed {kind: regulation, reference: "7 CFR 273.2(f)(3)(ii), last sentence, and (h)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
 
-  - name: A household that would get nothing with the bill either is denied at once
+  - name: Over the net limit with the bill too, a household within 200% gets the minimum
     dates: *november
     input:
       <<: *ruth_over_the_limit
       income: [{person: ruth, type: social_security, amount: 2000, frequency: monthly, verification: verified}]
       leave_out_unverified: false
     expect:
-      outcome: fail                          # with it 1,600; 900 - 800 = 100; 1,500 is over the limit too
-      reason_codes: [SNAP-NET-OVER]
+      outcome: pass                          # no net limit; 1,750 is within $2,660 for one with an elderly member
       values:
         net_income: 1774                     # 1,783; 900 - 891.50 = 8.50, so 9
+        monthly_allotment: 25                # 532 is more than 306, so the minimum
         facts_to_verify: []
-    source: *unless_allowed
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(3)(ii), last sentence, and (h); every household has the TANF-funded service of 218-RICR-20-00-1 section 1.5.1(A)(7), (H)(1)(a) (C19)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
 
-  - name: But nobody is denied at once while another source contradicts what she owns
+  - name: Nor does it wait while another source contradicts what she owns, because there is no limit on resources
     dates: *november
     input:
       <<: *ruth_over_the_limit                # with the bill her income is within the limit
       resources: [{type: savings, value: 9000, owners: [{person: ruth}], verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000003}]
       leave_out_unverified: false
     expect:
-      outcome: pending_verification          # over the limit of $4,750, unless it turns out to be less
-      values:
-        facts_to_verify:
-          - {fact: expense, person: ruth, fact_id: 00000000-0000-4000-8000-000000000002}
-          - {fact: resource, person: null, fact_id: 00000000-0000-4000-8000-000000000003}
-    source: {kind: regulation, reference: "7 CFR 273.2(f)(3)(ii), (4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+      outcome: pass
+      values: {monthly_allotment: 25, facts_to_verify: []}
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(3)(ii), (4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b); every household has the TANF-funded service of 218-RICR-20-00-1 section 1.5.1(A)(7), (H)(1)(a) (C19)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
 
   - name: A medical bill another source contradicts is no reason to wait for someone under 60
@@ -1094,13 +1093,15 @@ cases:
     source: *disabled_member
     provenance: llm-draft
 
-  - name: If it is not, they are over the limit
+  - name: If it is not, they are over 130% but within 185%, and eligible
     dates: *november
     input:
       <<: *on_social_security
       people: [{<<: *ana, birth_date: 1981-04-04, benefits: [{benefit: none}]}]
-    expect: {outcome: fail, reason_codes: [SNAP-GROSS-OVER]}
-    source: *disabled_member
+    expect:
+      outcome: pass                          # 1,750 is within $2,461 for one
+      values: {net_income: 899, monthly_allotment: 36}   # 306 - 270 (269.70 rounded up)
+    source: {kind: regulation, reference: "7 CFR 271.2 (elderly or disabled member, (2)), 273.9(a); 218-RICR-20-00-1 section 1.4.11(A)(2); every household has the TANF-funded service of 218-RICR-20-00-1 section 1.5.1(A)(7), (H)(1)(a) (C19)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
   - name: A veteran's rating that is not verified is not left out before anyone asks what their Social Security is for
@@ -1220,7 +1221,7 @@ cases:
     source: {kind: regulation, reference: "7 CFR 273.2(f)(11)(ii), (j)(2)(vii)(A); 218-RICR-20-00-1 sections 1.5.1(A)(7), (G)(1)(a), 1.15(A)(6)(a)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
-  - name: Nobody is denied while verifying a work sanction could make the household eligible
+  - name: A work sanction still to be verified does not hold up a household that is eligible with him
     dates: *november
     input: &sanctioned
       <<: *couple
@@ -1231,8 +1232,8 @@ cases:
       energy_assistance: {received: false}
       leave_out_unverified: true
     expect:
-      outcome: pending_verification            # with Ben, they are over the limit of $4,500
-      values: {snap_household_size: 2, facts_to_verify: *match_to_verify}
+      outcome: pass                            # C19: no limit on savings; Ben counts until the sanction is verified
+      values: {snap_household_size: 2, monthly_allotment: 357, facts_to_verify: *match_to_verify}   # 900 - 217 = 683; 562 - 205
     source: &without_him {kind: regulation, reference: "7 CFR 273.2(j)(2)(i), (ix)(E); 218-RICR-20-00-1 section 1.5.1(J)(1)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
 
@@ -1364,7 +1365,7 @@ cases:
     source: {kind: regulation, reference: "7 CFR 273.1(a)(3), (b)(3), 273.2(f)(4)(iv); 218-RICR-20-00-1 section 1.6.3(A)(1)(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
     provenance: llm-draft
 
-  - name: A mother is not denied over her son's savings while another source says the RI Works grant covers him too
+  - name: A mother is eligible whatever another source says about whom the RI Works grant covers
     dates: *november
     input:
       applicant: ana
@@ -1379,14 +1380,14 @@ cases:
       resources: [{type: savings, value: 9000, owners: [{person: kim}], verification: verified}]
       circumstances: {farmworker: false, tanf_funded_service: false}
     expect:
-      outcome: pending_verification            # if it covers them both, there is no limit on savings
+      outcome: pass                            # no limit on savings, whoever the grant covers
       values:
-        monthly_allotment: 460                 # then: 554 - 217 = 337; 562 - 102
-        facts_to_verify: [{fact: receives_tanf, person: kim, fact_id: 00000000-0000-4000-8000-000000000009}]
-    source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv), (j)(2)(i), (v); 218-RICR-20-00-1 sections 1.5.1(A)(1), 1.6.3(A)(1)(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+        monthly_allotment: 460                 # 554 - 217 = 337; 562 - 102
+        facts_to_verify: []
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv), (j)(2)(i), (v); 218-RICR-20-00-1 sections 1.5.1(A)(1), 1.6.3(A)(1)(b); every household has the TANF-funded service of 218-RICR-20-00-1 section 1.5.1(A)(7), (H)(1)(a) (C19)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
 
-  - name: Between the limits, nobody is denied while another source says that a TANF-funded service was authorized
+  - name: Between the limits, what another source says about a TANF-funded service does not matter, but the farm work on the same record does
     dates: *november
     input:
       <<: *between_limits
@@ -1394,11 +1395,9 @@ cases:
     expect:
       outcome: pending_verification
       values:
-        monthly_allotment: 169                 # if it was: net 454, 306 - 137
-        facts_to_verify:                       # two answers on one record
-          - {fact: tanf_funded_service, person: null, fact_id: 00000000-0000-4000-8000-000000000010}
-          - {fact: migrant_or_seasonal_farmworker, person: null, fact_id: 00000000-0000-4000-8000-000000000010}
-    source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv); 218-RICR-20-00-1 sections 1.5.1(A)(7), 1.6.3(A)(1)(b)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+        monthly_allotment: 169                 # net 454, 306 - 137
+        facts_to_verify: [{fact: migrant_or_seasonal_farmworker, person: null, fact_id: 00000000-0000-4000-8000-000000000010}]
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv); 218-RICR-20-00-1 sections 1.5.1(A)(7), 1.6.3(A)(1)(b); every household has the TANF-funded service of 218-RICR-20-00-1 section 1.5.1(A)(7), (H)(1)(a) (C19)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
   - name: Over every limit she is denied at once, because the service could not help
@@ -1414,7 +1413,7 @@ cases:
     source: {kind: regulation, reference: "218-RICR-20-00-1 sections 1.5.1(A)(7), 1.15(E), Tables I, II and IV", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
-  - name: Nobody is denied over savings while another source says that they belong to someone else
+  - name: Whose savings they are does not have to be settled, because there is no limit on resources
     dates: *november
     input:
       <<: *alone
@@ -1422,9 +1421,9 @@ cases:
       resources: [{type: savings, value: 9000, owners: [{person: ana, verification: discrepant, fact_id: 00000000-0000-4000-8000-000000000011}], verification: verified}]
       circumstances: {farmworker: false, tanf_funded_service: false}
     expect:
-      outcome: pending_verification            # over the limit of $3,000 only if they are hers
-      values: {facts_to_verify: [{fact: resource_ownership, person: null, fact_id: 00000000-0000-4000-8000-000000000011}]}
-    source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv), 273.8(d); 218-RICR-20-00-1 sections 1.5.5(J)(5), 1.6.3(A)(1)(b)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+      outcome: pass
+      values: {monthly_allotment: 306, facts_to_verify: []}
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(4)(iv), 273.8(d); 218-RICR-20-00-1 sections 1.5.5(J)(5), 1.6.3(A)(1)(b); every household has the TANF-funded service of 218-RICR-20-00-1 section 1.5.1(A)(7), (H)(1)(a) (C19)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
 
   - name: Whether two people are married is settled first when another source contradicts it
@@ -1615,7 +1614,7 @@ cases:
     source: {kind: regulation, reference: "7 CFR 273.2(i)(1)(iii), (3)(i), (4)(i)(B), 273.11(d)(1); 218-RICR-20-00-1 section 1.3.9(A), (B)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
 
-  - name: With a foster child, nobody is denied before the household was asked whether to include the child
+  - name: With a foster child, the household is asked whether to include the child before it is decided
     dates: *november
     input:
       <<: *with_someone
@@ -1626,9 +1625,9 @@ cases:
       values:
         facts_needed: [{fact: joins_household, person: ben, fact_id: null}]
         household_choices:
-          - {included: [], outcome: fail, monthly_allotment: null}      # 1,800 is over $1,729 for one
+          - {included: [], outcome: pass, monthly_allotment: "25"}      # 1,800 is within $2,461 for one; 1,800 - 360 - 217 = 1,223: the minimum
           - {included: [ben], outcome: pass, monthly_allotment: "195"}  # 1,800 - 360 - 217 = 1,223; 562 - 367
-    source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15; every household has the TANF-funded service of 218-RICR-20-00-1 section 1.5.1(A)(7), (H)(1)(a) (C19)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
     provenance: llm-draft
 
   - name: Included at its request, a foster child makes the household large enough for its income
@@ -1650,9 +1649,9 @@ cases:
       people: [{<<: *ana, living: {arrangement: none}}, {<<: *ben, birth_date: 2018-03-03, enrollment: null, living: {arrangement: foster, joins_household: false}}]
       income: [{person: ana, type: wages, amount: 1800, frequency: monthly, verification: verified}]
     expect:
-      outcome: fail
-      reason_codes: [SNAP-GROSS-OVER]           # 1,800 is over $1,729 for one
-    source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+      outcome: pass                            # 1,800 is within $2,461 for one
+      values: {monthly_allotment: 25}           # 1,223; 367 is more than 306, so the minimum
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15; every household has the TANF-funded service of 218-RICR-20-00-1 section 1.5.1(A)(7), (H)(1)(a) (C19)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
     provenance: llm-draft
 
   - name: A foster care payment for a child the household does not include does not count
@@ -1748,13 +1747,12 @@ cases:
       people: [{<<: *ana, living: {arrangement: none}}, {<<: *kim, living: {arrangement: none}}]
       income: [{person: ana, type: wages, amount: 1000, frequency: monthly, verification: verified}, {person: ana, type: foster_care, amount: 1500, frequency: monthly, for_person: kim, verification: verified}]
     expect:
-      outcome: fail
-      reason_codes: [SNAP-GROSS-OVER, SNAP-NET-OVER]   # 1,000 + 1,500 = 2,500, over $2,345 for two; net 2,083 is over $1,804
-
-    source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.9(b)(2)(ii), (c)(15); 218-RICR-20-00-1 sections 1.2.6(A)(1)(b), 1.5.2(A)(2)(a)(14), 1.5.3(A)(24)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+      outcome: pass                            # 1,000 + 1,500 = 2,500, within $3,337 for two
+      values: {net_income: 2083, monthly_allotment: 25}   # 625 is more than 562, so the minimum
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(4), 273.9(b)(2)(ii), (c)(15); 218-RICR-20-00-1 sections 1.2.6(A)(1)(b), 1.5.2(A)(2)(a)(14), 1.5.3(A)(24); every household has the TANF-funded service of 218-RICR-20-00-1 section 1.5.1(A)(7), (H)(1)(a) (C19)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
-  - name: With a boarder, nobody is denied before the household was asked whether to include them
+  - name: With a boarder, the household is asked whether to include them before it is decided
     dates: *november
     input:
       <<: *with_someone
@@ -1765,9 +1763,9 @@ cases:
       values:
         facts_needed: [{fact: joins_household, person: ben, fact_id: null}]
         household_choices:
-          - {included: [], outcome: fail, monthly_allotment: null}      # 1,800 is over $1,729 for one
+          - {included: [], outcome: pass, monthly_allotment: "25"}      # 1,800 is within $2,461 for one; 1,223: the minimum
           - {included: [ben], outcome: pass, monthly_allotment: "195"}  # 1,800 - 360 - 217 = 1,223; 562 - 367
-    source: {kind: regulation, reference: "7 CFR 273.1(b)(3)(ii), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(3)(ii), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15; every household has the TANF-funded service of 218-RICR-20-00-1 section 1.5.1(A)(7), (H)(1)(a) (C19)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
     provenance: llm-draft
 
   - name: Included at its request, a boarder makes the household large enough for its income
@@ -1789,9 +1787,9 @@ cases:
       people: [{<<: *ana, living: {arrangement: none}}, {<<: *ben, living: {arrangement: boarder, pays_reasonable_board: true, joins_household: false}}]
       income: [{person: ana, type: wages, amount: 1800, frequency: monthly, verification: verified}]
     expect:
-      outcome: fail
-      reason_codes: [SNAP-GROSS-OVER]           # 1,800 is over $1,729 for one
-    source: {kind: regulation, reference: "7 CFR 273.1(b)(3)(ii), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
+      outcome: pass                            # 1,800 is within $2,461 for one
+      values: {monthly_allotment: 25}           # 1,223; 367 is more than 306, so the minimum
+    source: {kind: regulation, reference: "7 CFR 273.1(b)(3)(ii), 273.10(e)(2); 218-RICR-20-00-1 sections 1.2.6(A)(1), 1.15; every household has the TANF-funded service of 218-RICR-20-00-1 section 1.5.1(A)(7), (H)(1)(a) (C19)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.1"}
     provenance: llm-draft
 
   - name: A household is told when including a boarder would bring it less

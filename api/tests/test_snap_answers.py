@@ -95,6 +95,9 @@ def test_a_disqualification(worker: Worker) -> None:
     assert open_fact["record_actions"] == ["verify", "contradict"]
 
     worker.act(match, "verify")
+    # A fleeing felon bars the TANF-funded service every household has (RICR 1.4(G)(1)(a); C19),
+    # so the limits on what the household owns apply, and that has to be proved first.
+    worker.settle_proof(worker.determine())
     barred = worker.determine()
     assert barred["outcome"] == "pass"
     assert list(barred["values"]["ineligible_members"]) == [str(worker.ids["ben"])]

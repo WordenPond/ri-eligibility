@@ -154,7 +154,6 @@ export function twoPeople(): Draft {
     household: {
       living_arrangement: 'unknown',
       ri_works: 'unknown',
-      tanf_funded_service: 'unknown',
       farmworker: 'unknown',
     },
     about: {
