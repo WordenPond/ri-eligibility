@@ -43,6 +43,24 @@ worker usually asks for that month too. It answers 409, and records nothing, wit
 - `person_merged`
 - `already_being_decided`: another request is deciding the same application; try again
 
+## The worker's screens
+
+Issue #48. Code: `frontend/src/pages/MspApplicationsPage.tsx`, `MspDecidePage.tsx`,
+`frontend/src/determination/MspResult.tsx`, `frontend/src/lib/mspApplications.ts`.
+
+| Path | Permission | What it does |
+|---|---|---|
+| `/msp/applications` | `person:read` | Open an application by its number, or find it in a list filtered by date filed and whether it is decided |
+| `/msp/applications/{id}` | `determination:create` | Who is on it and who applies; the decisions already made, by person and month; decide the month of application or another, a year either side. What a request decided, and the eligibility it granted, is shown at once |
+| `/determinations/{id}` | `determination:read` | An MSP decision is shown in its own view: the person decided, the group, until when, the groups the person qualifies for and those not decided yet, the reasons in words, what is missing, the notice once it passed or failed, and how it was decided |
+
+The notice page is the same as for SNAP ([medicaid-notice.md](medicaid-notice.md)). A decision
+made in [DEMO MODE](demo-mode.md) is labeled in the list, in what was just decided and in its
+view. Every word is in `frontend/src/i18n/locales/{en,es}.json` under `msp` and, for reason
+codes, `explain.reasons`; `mspWords.test.ts` checks every MSP reason code and group. The steps of
+the rules still fall back to the API's English until #254. Filing an application from a screen
+follows.
+
 ## What the application holds
 
 - **People:** the applicant, and their spouse if they live together (`spouse`), applying or not.

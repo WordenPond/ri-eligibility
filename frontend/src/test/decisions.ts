@@ -88,6 +88,8 @@ const decision = (
 ): Determination => ({
   determination_id: DECISION_ID,
   application_id: APPLICATION_ID,
+  program: 'snap',
+  rule_id: 'snap.eligibility',
   rule_version: 1,
   dates: { application_date: '2026-11-04', benefit_month: '2026-11-01' },
   created_at: '2026-12-13T15:18:00Z',

@@ -32,6 +32,9 @@ const PLAIN = ['person', 'type', 'kind', 'amount', 'frequency'];
 const SPARSE = ['expenses', 'deductible_expenses'];
 const isEmpty = (value: Value) => value === false || Number(value) === 0;
 
+/** A reason code, such as SNAP-INCOME-GROSS or MSP-INCOME-OVER, is its own key. */
+const REASON_CODE = /^[A-Z]+(-[A-Z0-9]+)+$/;
+
 const SETTLED = ['verified', 'reasonably_compatible', 'not_required'];
 
 export type Words = ReturnType<typeof useWords>;
@@ -71,7 +74,7 @@ export function useWords(people: Person[]) {
   function choice(value: string, name: string): string {
     const places = [CHOICES[name], 'explain.choices', 'explain.reasons'].filter(Boolean);
     return t(
-      places.map((place) => `${place}.${value.startsWith('SNAP-') ? value : slug(value)}`),
+      places.map((place) => `${place}.${REASON_CODE.test(value) ? value : slug(value)}`),
       { defaultValue: value.replaceAll('_', ' ') },
     );
   }

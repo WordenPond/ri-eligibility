@@ -1,0 +1,138 @@
+/** Medicare Savings Program applications and decisions as the API returns them: synthetic. */
+import type { Determination, Outcome, TraceStep } from '../lib/determinations';
+import type {
+  MspApplication,
+  MspApplicationSummary,
+  MspDeterminationSummary,
+  MspValues,
+} from '../lib/mspApplications';
+import { input, step, uuid } from './decisions';
+
+export const MSP_APPLICATION_ID = uuid(301);
+export const ROSA = uuid(311);
+export const TOMAS = uuid(312);
+export const MSP_DECISION = uuid(321);
+export const TOMAS_DECISION = uuid(322);
+
+/** Rosa applies; Tomás, her husband at home, doesn't. */
+export const MSP_APPLICATION: MspApplication = {
+  application_id: MSP_APPLICATION_ID,
+  application_date: '2026-11-04',
+  submitted_at: '2026-11-04T15:00:00Z',
+  status: 'submitted',
+  applicant: ROSA,
+  people: [
+    { person_id: ROSA, ref: 'rosa', given_name: 'Rosa', family_name: 'Prueba', applying: true },
+    { person_id: TOMAS, ref: 'tomas', given_name: 'Tomás', family_name: 'Prueba', applying: false },
+  ],
+};
+
+/** Both apply. */
+export const COUPLE: MspApplication = {
+  ...MSP_APPLICATION,
+  people: MSP_APPLICATION.people.map((p) => ({ ...p, applying: true })),
+};
+
+export const MSP_SUMMARY: MspApplicationSummary = {
+  application_id: MSP_APPLICATION_ID,
+  application_date: '2026-11-04',
+  submitted_at: '2026-11-04T15:00:00Z',
+  status: 'submitted',
+  applicant_given_name: 'Rosa',
+  applicant_family_name: 'Prueba',
+  decided: false,
+};
+
+const LAW = { source: '42 U.S.C. 1396d(p)', url: 'https://example.org/law' };
+
+const trace = (outcome: Outcome, children: TraceStep[]): TraceStep =>
+  step('Medicare Savings Program application', outcome, {
+    rule: { id: 'msp.application', version: 1, on: '2026-12-01', citation: LAW },
+    children,
+  });
+
+export const mspDecision = (
+  outcome: Outcome,
+  more: Partial<Determination> = {},
+  values: MspValues = {},
+): Determination => ({
+  determination_id: MSP_DECISION,
+  application_id: MSP_APPLICATION_ID,
+  program: 'msp',
+  rule_id: 'msp.application',
+  rule_version: 1,
+  dates: { application_date: '2026-11-04', benefit_month: '2026-12-01' },
+  created_at: '2026-12-13T15:18:00Z',
+  outcome,
+  reason_codes: [],
+  values,
+  facts_needed: [],
+  facts_to_verify: [],
+  facts_without_effect: [],
+  trace: trace(outcome, [
+    step('Entitled to Medicare Part A', outcome === 'unknown' ? 'unknown' : 'pass', {
+      inputs: [input('part_a', outcome === 'unknown' ? null : true, { source: 'self_attested' })],
+    }),
+  ]),
+  demo: false,
+  draft_parameters: [],
+  ...more,
+});
+
+export const MSP_APPROVED = mspDecision(
+  'pass',
+  {},
+  {
+    msp_group: 'qmb',
+    eligible_groups: ['qmb', 'slmb'],
+    undecided_groups: [],
+    period_end: '2027-12-01',
+  },
+);
+
+export const MSP_DENIED = mspDecision(
+  'fail',
+  {
+    reason_codes: ['MSP-INCOME-OVER'],
+    trace: trace('fail', [
+      step('Countable income is within a limit', 'fail', {
+        reason_code: 'MSP-INCOME-OVER',
+        detail: '2100.00 > 1695.00',
+        inputs: [input('countable_income', '2100.00')],
+      }),
+    ]),
+  },
+  { msp_group: null, eligible_groups: [], undecided_groups: [] },
+);
+
+export const MSP_UNKNOWN = mspDecision('unknown', {
+  facts_needed: [
+    {
+      fact: 'part_a',
+      person: ROSA,
+      fact_id: null,
+      answer_with: [],
+      record_actions: [],
+      not_recordable_yet: true,
+    },
+  ],
+});
+
+export const MSP_DEMO = mspDecision(
+  'pass',
+  { demo: true, draft_parameters: ['msp.income_limit_percent'] },
+  { msp_group: 'slmb', period_end: '2027-12-01' },
+);
+
+export const decisionSummary = (
+  d: Determination,
+  person = ROSA,
+  month = '2026-12-01',
+): MspDeterminationSummary => ({
+  determination_id: d.determination_id,
+  person_id: person,
+  month,
+  created_at: d.created_at,
+  outcome: d.outcome,
+  demo: d.demo,
+});

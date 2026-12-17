@@ -29,6 +29,9 @@ export function Layout({ children }: { children: ReactNode }) {
             <Link to="/snap/applications" className="underline">
               {t('nav.decide')}
             </Link>
+            <Link to="/msp/applications" className="underline">
+              {t('nav.msp')}
+            </Link>
           </nav>
           <div className="flex flex-wrap items-center gap-4">
             <AuthControls />

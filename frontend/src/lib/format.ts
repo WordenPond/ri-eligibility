@@ -27,3 +27,10 @@ export const moment = (iso: string, language: string): string =>
     timeStyle: 'short',
     timeZone: 'America/New_York',
   }).format(new Date(iso));
+
+/** The day before `iso` (YYYY-MM-DD): the last day of a period given by the first day after it. */
+export function dayBefore(iso: string): string {
+  const day = new Date(`${iso}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() - 1);
+  return day.toISOString().slice(0, 10);
+}

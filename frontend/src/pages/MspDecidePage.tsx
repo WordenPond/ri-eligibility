@@ -1,0 +1,266 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useParams } from 'react-router-dom';
+
+import { Guard } from '../auth/Guard';
+import { useAuth } from '../auth/useAuth';
+import { usePrivateQuery } from '../auth/usePrivateQuery';
+import { Button } from '../components/Button';
+import { DemoTag } from '../components/Demo';
+import { Loaded } from '../components/Loaded';
+import { Page } from '../components/Page';
+import { problemOf } from '../determination/problem';
+import { personLabel } from '../intake/labels';
+import { dayBefore, longDate, moment, monthOf } from '../lib/format';
+import {
+  decideMspApplication,
+  getMspApplication,
+  listMspDeterminations,
+  monthsAround,
+  namedPeople,
+  type MspApplication,
+  type MspDecided,
+} from '../lib/mspApplications';
+
+const decisionsKey = (id: string) => ['msp-determinations', id];
+
+type Name = (id: string) => string;
+
+/** The decisions already recorded on the application, newest first: whom and which month. */
+function PastDecisions({ applicationId, name }: { applicationId: string; name: Name }) {
+  const { t, i18n } = useTranslation();
+  const query = usePrivateQuery(decisionsKey(applicationId), (token) =>
+    listMspDeterminations(applicationId, token),
+  );
+  return (
+    <Loaded
+      query={query}
+      loading={t('decide.list.decisions.loading')}
+      problem={() => t('decide.list.decisions.error')}
+    >
+      {(decisions) =>
+        decisions.length === 0 ? null : (
+          <div className="mb-6">
+            <h2 className="mb-2 text-xl font-bold">{t('decide.list.decisions.title')}</h2>
+            <ul className="list-disc pl-6">
+              {decisions.map((d) => (
+                <li key={d.determination_id}>
+                  {d.demo && <DemoTag />}
+                  <Link to={`/determinations/${d.determination_id}`} className="underline">
+                    {t('msp.decide.decision', {
+                      name: name(d.person_id),
+                      month: d.month ? monthOf(d.month, i18n.language) : '',
+                      outcome: t(`result.outcome.${d.outcome}.title`),
+                    })}
+                  </Link>
+                  {', '}
+                  {moment(d.created_at, i18n.language)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      }
+    </Loaded>
+  );
+}
+
+/** What a request just decided, for each person applying, and the eligibility it granted.
+ * `applying` is in the order of the determinations: the applicant first. */
+function JustDecided({
+  decided,
+  applying,
+  name,
+}: {
+  decided: MspDecided;
+  applying: string[];
+  name: Name;
+}) {
+  const { t, i18n } = useTranslation();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), [decided]);
+  const date = (iso: string) => longDate(iso, i18n.language);
+  return (
+    <section className="mb-6 border-l-8 border-slate-500 bg-slate-50 p-4">
+      <h2 ref={heading} tabIndex={-1} className="mb-2 text-xl font-bold">
+        {t('msp.decide.done.title')}
+      </h2>
+      <ul className="mb-2 list-disc pl-6">
+        {decided.determinations.map((d, n) => (
+          <li key={d.determination_id}>
+            {d.demo && <DemoTag />}
+            <Link to={`/determinations/${d.determination_id}`} className="underline">
+              {t('msp.decide.decision', {
+                name: name(applying[n] ?? ''),
+                month: monthOf(d.dates.benefit_month, i18n.language),
+                outcome: t(`result.outcome.${d.outcome}.title`),
+              })}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {decided.granted.length === 0 ? (
+        <p>{t('msp.decide.done.none')}</p>
+      ) : (
+        <ul className="list-disc pl-6">
+          {decided.granted.map((g) => (
+            <li key={`${g.determination_id} ${g.start}`}>
+              {t('msp.decide.done.granted', {
+                name: name(g.person_id),
+                group: t(`msp.groups.${g.eligibility_group}`),
+                from: date(g.start),
+                to: date(dayBefore(g.end)),
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Decide({ application }: { application: MspApplication }) {
+  const { t, i18n } = useTranslation();
+  const { user } = useAuth();
+  const client = useQueryClient();
+  const [month, setMonth] = useState('');
+  const [deciding, setDeciding] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [decided, setDecided] = useState<MspDecided | null>(null);
+  const people = namedPeople(application);
+  const name: Name = (id) => personLabel({ people }, id, t);
+  const date = (iso: string) => longDate(iso, i18n.language);
+  const id = application.application_id;
+  const applicant = application.applicant;
+  const applying = application.people
+    .filter((p) => p.applying)
+    .map((p) => p.person_id)
+    .sort((a, b) => Number(b === applicant) - Number(a === applicant));
+
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+
+  // Not a TanStack mutation, because its cache would keep a copy of the decisions.
+  async function decide() {
+    setDeciding(true);
+    setProblem(null);
+    setDecided(null);
+    try {
+      const made = await decideMspApplication(id, month || null, user?.access_token as string);
+      if (!open.current) return;
+      setDecided(made);
+      const key = ['private', user?.profile.sub, ...decisionsKey(id)];
+      await client.invalidateQueries({ queryKey: key });
+    } catch (error) {
+      setProblem(problemOf(error));
+    }
+    setDeciding(false);
+  }
+
+  return (
+    <>
+      <p className="mb-2">{t('decide.unofficial')}</p>
+      <dl className="mb-6">
+        <dt className="font-semibold">{t('decide.number')}</dt>
+        <dd className="mb-2">{id}</dd>
+        <dt className="font-semibold">{t('decide.applied')}</dt>
+        <dd className="mb-2">{date(application.application_date)}</dd>
+        <dt className="font-semibold">{t('decide.people')}</dt>
+        <dd>
+          <ul className="list-disc pl-6">
+            {application.people.map((p) => (
+              <li key={p.person_id}>
+                {t(
+                  p.person_id === application.applicant
+                    ? 'msp.decide.applicant'
+                    : p.applying
+                      ? 'msp.decide.spouseApplying'
+                      : 'msp.decide.spouseNotApplying',
+                  { name: name(p.person_id) },
+                )}
+              </li>
+            ))}
+          </ul>
+        </dd>
+      </dl>
+      {decided && <JustDecided decided={decided} applying={applying} name={name} />}
+      <PastDecisions applicationId={id} name={name} />
+      <p className="mb-4">{t('msp.decide.what')}</p>
+      <div className="mb-6">
+        <label htmlFor="month" className="font-semibold">
+          {t('decide.month.label')}
+        </label>
+        <select
+          id="month"
+          className="mt-1 block rounded border border-slate-500 bg-white p-2"
+          value={month}
+          onChange={(e) => setMonth(e.target.value)}
+          aria-describedby="month-hint"
+        >
+          <option value="">
+            {t('msp.decide.month.application', {
+              month: monthOf(application.application_date, i18n.language),
+            })}
+          </option>
+          {monthsAround(application.application_date).map((first) => (
+            <option key={first} value={first}>
+              {monthOf(first, i18n.language)}
+            </option>
+          ))}
+        </select>
+        <p id="month-hint" className="mt-1 text-sm text-slate-700">
+          {t('msp.decide.month.hint')}
+        </p>
+      </div>
+      {problem && (
+        <p role="alert" className="mb-4 border-l-8 border-red-800 bg-red-50 p-4">
+          {t([
+            `msp.decide.problem.${problem}`,
+            `decide.problem.${problem}`,
+            'decide.problem.refused',
+          ])}
+        </p>
+      )}
+      <Button primary busy={deciding} onClick={() => void decide()}>
+        {t(deciding ? 'decide.submitting' : 'decide.submit')}
+      </Button>
+    </>
+  );
+}
+
+function Application({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const query = usePrivateQuery(['msp-application', id], (token) => getMspApplication(id, token));
+  return (
+    <Loaded
+      query={query}
+      loading={t('decide.loading')}
+      problem={(status) => t(status === 404 || status === 422 ? 'decide.notFound' : 'decide.error')}
+    >
+      {(application) => <Decide application={application} />}
+    </Loaded>
+  );
+}
+
+/** Decide a month of a Medicare Savings Program application for each person applying. */
+export function MspDecidePage() {
+  const { t } = useTranslation();
+  const { applicationId = '' } = useParams();
+  return (
+    <Page title={t('msp.decide.title')}>
+      <Guard
+        signedOut={t('msp.decide.signedOut')}
+        permission="determination:create"
+        noPermission={t('decide.noPermission')}
+      >
+        {() => <Application id={applicationId} />}
+      </Guard>
+    </Page>
+  );
+}
