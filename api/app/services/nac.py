@@ -99,7 +99,7 @@ class UploadSummary:
     participants: int
     without_number: int
     vulnerable: int
-    without_name_or_birth_date: int  # approved, but not sent: the NAC can't match them
+    left_out: int  # approved, but not sent: the NAC can't match them
 
 
 class NacUploads:
@@ -180,7 +180,7 @@ class NacUploads:
             participants=len(sent),
             without_number=sum(1 for p in sent if p.ssn is None),
             vulnerable=sum(1 for p in sent if p.vulnerable),
-            without_name_or_birth_date=len(ids) - len(sent),
+            left_out=len(ids) - len(sent),
         )
 
 

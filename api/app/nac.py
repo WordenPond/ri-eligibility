@@ -47,7 +47,7 @@ def main(argv: list[str]) -> int:
     print(
         f"NAC upload for {done.benefit_month:%B %Y} (synthetic NAC): {done.participants} sent, "
         f"{done.without_number} without a Social Security number, "
-        f"{done.without_name_or_birth_date} left out for want of a name or birth date"
+        f"{done.left_out} left out for want of a name or birth date"
     )
     return 0
 

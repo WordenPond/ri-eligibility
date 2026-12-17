@@ -92,7 +92,7 @@ def test_everyone_approved_for_the_month_is_sent_and_the_disclosure_recorded(
         NacParticipant(str(ben), "Ben", "Synthetica", None, BORN, vulnerable=False),
     ]
     assert (done.participants, done.without_number, done.vulnerable) == (2, 1, 1)
-    assert done.without_name_or_birth_date == 0
+    assert done.left_out == 0
     disclosed = {
         e.resource_type
         for e in default_audit_log().access_history(ana)
@@ -124,7 +124,7 @@ def test_someone_without_a_name_or_birth_date_is_left_out_and_counted(setup: Set
     service.session.commit()
     nac = SyntheticNac()
     done = NacUploads(service.session, nac).upload(UPLOADED_ON)
-    assert (done.participants, done.without_name_or_birth_date) == (0, 1)
+    assert (done.participants, done.left_out) == (0, 1)
     assert nac.batches[0].participants == ()
 
 
