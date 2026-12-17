@@ -160,8 +160,8 @@ cases:
     applying: [ann]
     people: [{person: ann, part_a: true, lis_application_date: 2026-06-15}]
     income: [{person: ann, type: social_security, amount: 900, frequency: monthly, verification: verified}]
-  expect: {outcome: pass, values: {msp_group: qmb}}
-  source: {kind: regulation, reference: "Social Security Act 1935(a)(4); 210-RICR-40-05-1 section 1.7.3(A)(2)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  expect: {outcome: pass, values: {msp_group: qmb, period_end: 2027-07-01}}
+  source: {kind: regulation, reference: "Social Security Act 1935(a)(4); 210-RICR-40-05-1 section 1.7.3(A)(2). July is after the filing month, so it begins a twelve-month period (210-RICR-40-05-1 section 1.7.2(A)(1)(c))", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
   provenance: llm-draft
 
 - name: Unless the person objected
@@ -198,4 +198,26 @@ cases:
     - {person: bo, type: ssi, amount: 994, frequency: monthly, verification: verified}
   expect: {outcome: fail, reason_codes: [MSP-INCOME-OVER]}
   source: {kind: regulation, reference: "42 CFR 435.909(b): the SSI recipient's own entitlement", url: "https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435"}
+  provenance: llm-draft
+
+# How long a period a pass begins (#231).
+- name: From the month of application on, a period lasts twelve months
+  dates: *aug
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true}]
+  expect: {outcome: pass, values: {msp_group: qmb, period_end: 2027-08-01}}
+  source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.7.2(A)(1)(c); 210-RICR-40-00-2 section 2.9.2(A)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+  provenance: llm-draft
+
+- name: A month before the application is a period of its own
+  dates: {benefit_month: 2026-05-01, application_date: 2026-07-10}
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true}]
+    income: [{person: ann, type: social_security, amount: 1500, frequency: monthly, verification: verified}]
+  expect: {outcome: pass, values: {msp_group: slmb, period_end: 2026-06-01}}
+  source: {kind: worked_example, reference: "1,500 - 20 = 1,480, over 100% and under 120% of $1,330: SLMB, which reaches back (QMB doesn't); one month (42 CFR 435.915(a); 210-RICR-40-05-1 section 1.7.2(A)(2))", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
   provenance: llm-draft

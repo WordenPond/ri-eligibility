@@ -2,6 +2,7 @@
 of both endpoints is shared with the other applications decided by the SSI method."""
 
 import uuid
+from datetime import date
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -26,10 +27,26 @@ router = APIRouter(prefix="/v1/msp/applications", tags=["msp"])
 Db = Annotated[Session, Depends(get_db)]
 
 
+SEGMENT_FIELDS = ["person_id", "eligibility_group", "period", "determination_id"]
+
+
+class GrantedOut(BaseModel):
+    """A period a decision made someone eligible for, from ``start`` until the day before
+    ``end``."""
+
+    person_id: uuid.UUID
+    determination_id: uuid.UUID
+    eligibility_group: str
+    start: date
+    end: date
+
+
 class SsiDeterminationsOut(BaseModel):
-    """One determination for each person applying, the applicant first."""
+    """One determination for each person applying, the applicant first, and the eligibility
+    those that passed granted: none for a decision that gives nothing more than is on record."""
 
     determinations: list[DeterminationOut]
+    granted: list[GrantedOut]
 
 
 async def file(
@@ -72,15 +89,31 @@ async def decide(
 
     def run() -> SsiDeterminationsOut:
         try:
-            rows = service.determine(application_id, how.month)
+            rows, granted = service.determine(application_id, how.month)
         except ApplicationNotFoundError:
             raise HTTPException(status_code=404, detail="application not found") from None
         except CannotDecideError as exc:
             problem = {"type": exc.code, "loc": ["path", "application_id"], "msg": str(exc)}
             raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
         shown = [disclose(session, row) for row in rows]  # before the commit
+        if granted:
+            default_audit_log().record_disclosure(
+                session, [g.segment for g in granted], fields=SEGMENT_FIELDS
+            )
         session.commit()
-        return SsiDeterminationsOut(determinations=shown)
+        return SsiDeterminationsOut(
+            determinations=shown,
+            granted=[
+                GrantedOut(
+                    person_id=g.person_id,
+                    determination_id=g.determination_id,
+                    eligibility_group=g.eligibility_group,
+                    start=g.start,
+                    end=g.end,
+                )
+                for g in granted
+            ],
+        )
 
     return await run_in_threadpool(run)
 

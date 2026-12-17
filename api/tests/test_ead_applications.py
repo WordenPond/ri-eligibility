@@ -28,6 +28,7 @@ from app.services.determinations import DeterminationService
 from app.services.facts import sync_registry
 from app.services.parameters import load_parameters
 from tests.auth_helpers import bearer
+from tests.db_helpers import verify_all
 from tests.figures import reviewed_figures
 
 pytestmark = pytest.mark.db
@@ -331,3 +332,19 @@ def test_logs_name_nobody(
     p = _people("hh011")[0]
     for said in (p["given_name"], p["family_name"], p["date_of_birth"], "1100", "social_security"):
         assert said not in written
+
+
+def test_once_proved_a_pass_grants_a_year_and_a_month_before_by_itself(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    application = file(api, worker, body())["application_id"]
+    verify_all(db_session)
+    november = api.post(f"{URL}/{application}/determine", headers=worker).json()
+    assert november["determinations"][0]["outcome"] == "pass"
+    assert [(g["eligibility_group"], g["start"], g["end"]) for g in november["granted"]] == [
+        ("ead", "2026-11-01", "2027-11-01")
+    ]
+    september = api.post(
+        f"{URL}/{application}/determine", json={"month": "2026-09-01"}, headers=worker
+    ).json()
+    assert [(g["start"], g["end"]) for g in september["granted"]] == [("2026-09-01", "2026-10-01")]

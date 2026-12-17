@@ -231,7 +231,7 @@ class DeterminationService:
         if person_id not in (determination.person_id, *determination.other_person_ids):
             raise DeterminationError("the determination is not about this person")
         period = Range(start, end, bounds="[)")
-        overlapping = self._current(person_id, determination.program, period)
+        overlapping = self.current(person_id, determination.program, period)
         self._close(overlapping)
         created: list[EligibilitySegment] = []
         for old in overlapping:
@@ -270,9 +270,7 @@ class DeterminationService:
             raise DeterminationError("the determination is not about this person")
         ending = [
             s
-            for s in self._current(
-                person_id, determination.program, Range(start, None, bounds="[)")
-            )
+            for s in self.current(person_id, determination.program, Range(start, None, bounds="[)"))
             if self.get(s.determination_id).application_id == determination.application_id
         ]
         self._close(ending)
@@ -286,7 +284,7 @@ class DeterminationService:
         if kept:
             audit_rows(self.session, AuditAction.CREATE, kept)
 
-    def _current(
+    def current(
         self, person_id: uuid.UUID, program: Program, period: Range[date]
     ) -> list[EligibilitySegment]:
         """The person's segments on record now that overlap ``period``."""
