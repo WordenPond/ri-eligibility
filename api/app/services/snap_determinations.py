@@ -57,6 +57,7 @@ from app.rules.programs.snap.reported import (
 )
 from app.services.determinations import DeterminationService
 from app.services.facts import PersonFactService, current_attributes
+from app.services.nac_queries import left_out_by_matches
 from app.services.snap_applications import EvidenceReader, SnapApplicationService
 from app.services.snap_changes import NoChangeError, SnapChanges
 from app.services.snap_clock import SnapClock
@@ -318,7 +319,12 @@ class SnapDeterminationService:
         )
         return SnapEligibilityFacts(
             applicant=str(applicant),
-            people=self._people(facts, answers, self._elsewhere(application, people, on)),
+            people=self._people(
+                facts,
+                answers,
+                self._elsewhere(application, people, on)
+                | left_out_by_matches(self.session, application.id, people, on, known_at),
+            ),
             relationships=[
                 ReportedRelationship(kind=r.kind, a=r.a, b=r.b, **_recorded(row))
                 for r, row in self.applications.related(facts)

@@ -17,6 +17,7 @@ from app.models.restoration import RestorationRecord
 from app.notices import Language, in_force, versions
 from app.notices.medicaid import MedicaidNotice
 from app.notices.snap import Change, Contacts, SnapNotice, decided_on
+from app.notices.snap_nac import NacContacts, SnapNacNotice
 from app.notices.snap_restoration import RestorationContacts, SnapRestorationNotice
 from app.params import ParameterSet
 from app.rules import EvaluationDates, Evaluator, Outcome
@@ -25,6 +26,7 @@ from app.rules.programs.ltss.eligibility import LtssApplicationFacts, ltss_appli
 from app.rules.programs.msp.application import MspApplicationFacts, msp_application
 from app.rules.programs.snap.eligibility import SnapEligibilityFacts, snap_eligibility
 from app.schemas.notice import NoticeOut
+from app.schemas.snap_nac import NacNoticeOut
 from app.schemas.snap_restoration import RestorationNoticeOut
 from tests.figures import draft_figures, reviewed_figures
 from tests.test_snap_eligibility import (
@@ -47,6 +49,7 @@ WORDING = versions("snap")
 MEDICAID_WORDING = versions("medicaid")
 CONTACTS = Contacts("401-555-0100", "Example Legal Aid (fictional)", "401-555-0101")
 RESTORATION_CONTACTS = RestorationContacts("401-555-0100")
+NAC_CONTACTS = NacContacts("401-555-0100")
 
 
 def bill(type: str, amount: object, number: int, **kw: Any) -> Raw:
@@ -133,6 +136,36 @@ def restoration_notice(row: RestorationRecord, language: Language) -> Restoratio
         sections=written.sections(),
         contacts=written.contacts(RESTORATION_CONTACTS),
     )
+
+
+NAC_DATED = date(2027, 1, 5)
+
+
+def nac_notice(match: dict[str, Any], language: Language) -> NacNoticeOut:
+    """The notice of match results about Ben, given on January 5, 2027 (#37)."""
+    wording = in_force(WORDING, NAC_DATED)
+    due = date(2027, 1, 15)
+    written = SnapNacNotice(match, "Ben Synthetic", due, wording, language)
+    return NacNoticeOut(
+        application_id=uuid.UUID(int=2),
+        person_id=uuid.UUID(int=4),
+        match_id=match["match_id"],
+        language=language,
+        wording_version=wording.version,
+        draft=wording.draft,
+        given=True,
+        dated=NAC_DATED,
+        respond_by=due,
+        addressee="Ana Synthetic",
+        title=written.title(),
+        disclaimers=written.disclaimers(),
+        sections=written.sections(),
+        contacts=written.contacts(NAC_CONTACTS),
+    )
+
+
+def _nac_match(*months: str) -> dict[str, Any]:
+    return {"match_id": "m-1", "state": "ZZ", "months": list(months), "vulnerable": False}
 
 
 def _restoration_restored() -> RestorationRecord:
@@ -782,7 +815,14 @@ RESTORATIONS: dict[str, Callable[[], RestorationRecord]] = {
 }
 
 
-def as_text(out: NoticeOut | RestorationNoticeOut) -> str:
+# Notices of match results from the National Accuracy Clearinghouse (#37), from one match.
+NAC_MATCHES: dict[str, Callable[[], dict[str, Any]]] = {
+    "nac-match-two-months": lambda: _nac_match("2026-11-01", "2026-12-01"),
+    "nac-match-one-month": lambda: _nac_match("2026-12-01"),
+}
+
+
+def as_text(out: NoticeOut | RestorationNoticeOut | NacNoticeOut) -> str:
     """The notice as plain text. The statements' sources are left out."""
 
     def lines() -> Iterator[str]:
@@ -812,6 +852,8 @@ def written(sample: str, language: Language) -> str:
         return as_text(notice(SAMPLES[sample](), language))
     if sample in RESTORATIONS:
         return as_text(restoration_notice(RESTORATIONS[sample](), language))
+    if sample in NAC_MATCHES:
+        return as_text(nac_notice(NAC_MATCHES[sample](), language))
     row, change = CHANGES[sample]()
     return as_text(notice(row, language, change))
 
@@ -822,6 +864,13 @@ def path(sample: str, language: Language) -> Path:
 
 if __name__ == "__main__":  # pragma: no cover
     FOLDER.mkdir(exist_ok=True)
-    for sample in (*SAMPLES, *CHANGES, *RESTORATIONS, *MEDICAID_SAMPLES, *MEDICAID_CHANGES):
+    for sample in (
+        *SAMPLES,
+        *CHANGES,
+        *RESTORATIONS,
+        *MEDICAID_SAMPLES,
+        *MEDICAID_CHANGES,
+        *NAC_MATCHES,
+    ):
         for language in Language:
             path(sample, language).write_text(written(sample, language), encoding="utf-8")

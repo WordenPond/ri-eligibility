@@ -10,6 +10,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from app.notices import Language
+from app.schemas.notice import ContactOut, SectionOut
+
 
 class NacMatchOut(BaseModel):
     match_id: str
@@ -39,3 +42,23 @@ class NacResolutionIn(BaseModel):
 
     resolution: Literal["not_duplicate", "duplicate"]
     resolved_on: date
+
+
+class NacNoticeOut(BaseModel):
+    """The notice of match results, in English or Spanish (7 CFR 272.18(c)(3)(iii)(A)). It never
+    says where the match is."""
+
+    application_id: uuid.UUID
+    person_id: uuid.UUID  # whom it is about
+    match_id: str
+    language: Language
+    wording_version: int
+    draft: bool  # nobody has reviewed the wording
+    given: bool  # recorded as given to the household; until then it is dated today
+    dated: date
+    respond_by: date  # the last day to answer
+    addressee: str
+    title: str
+    disclaimers: list[str]
+    sections: list[SectionOut]
+    contacts: list[ContactOut]

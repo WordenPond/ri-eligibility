@@ -614,5 +614,6 @@ determinations, tested in `api/tests/test_snap_restoration.py`.
 |---|---|---|---|---|---|
 | `restoration.lookback_months` | 2026-10-25 | new | 7 CFR 273.17(a)(1), (2); 218-RICR-20-00-1 section 1.19(A)(1), (6) | 12 months, counted from the earlier of a restoration request and the agency's discovery of the loss | [ ] |
 | `restoration.agency_action_days` | 2026-10-25 | new | 7 CFR 273.12(c)(1)(i); 218-RICR-20-00-1 section 1.13.1(D)(1)(c), (D)(2) | 10 days for the agency to act on a reported change that would raise benefits, not `snap.reporting.days` (the household's own deadline to report) or `snap.adverse_action.days` (the notice period for a reduction) | [ ] |
+| `nac.days` | 2026-10-25 | new | 7 CFR 272.18(c)(3)(ii), (c)(3)(iii)(A) | At least 10 days to answer a notice of match results from the National Accuracy Clearinghouse, counted from the day it is given (#37). Nothing about the match counts against anyone before that, and only once a worker resolved it as a duplicate. RICR has no NAC section | [ ] |
 
 Reviewed by: ____________  Date: __________
