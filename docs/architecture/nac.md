@@ -16,8 +16,9 @@ the only client is a synthetic stand-in (#37).
 
 | The notice of match results | `app/notices/snap_nac.py`, texts `nac.*` in `api/notices/snap/v1.yaml` | What was found, by when to answer and what happens if not, in English and Spanish |
 | The decision | `left_out_by_matches` in `app/services/nac_queries.py` | Leaves someone out of a month once a match about it is settled |
+| The worker's screen | `frontend/src/pages/NacPage.tsx`, linked from the decision page | Query the NAC, see each match and its resolution, resolve it, and read and send the notice of match results |
 
-Not built yet: the worker's screens, and queries at recertification.
+Not built yet: queries at recertification.
 
 ## Queries (272.18(c)(2)-(3), (c)(6))
 

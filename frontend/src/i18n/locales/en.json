@@ -1083,6 +1083,80 @@
     },
     "leaveOutRecords": "This leaves out whole records, also the answers on them that are proved. If one answer still waits for its proof and the others are proved, take that answer back first."
   },
+  "nac": {
+    "title": "National Accuracy Clearinghouse",
+    "back": "Back to the application",
+    "link": "National Accuracy Clearinghouse matches",
+    "signedOut": "Sign in to see National Accuracy Clearinghouse matches. This page is for eligibility staff.",
+    "noPermission": "Your account cannot see National Accuracy Clearinghouse matches. Only eligibility workers and supervisors can.",
+    "unofficial": "This is an independent test project, not a State service or the real National Accuracy Clearinghouse.",
+    "loading": "Loading…",
+    "notFound": "There is no application with this number.",
+    "error": "This could not be loaded.",
+    "query": "Query the National Accuracy Clearinghouse",
+    "querying": "Querying…",
+    "problem": {
+      "signedOut": "Your sign-in expired, so nothing was queried. Sign in again and try once more.",
+      "forbidden": "Your account is not allowed to query the National Accuracy Clearinghouse.",
+      "unavailable": "The National Accuracy Clearinghouse could not be reached. Try again later.",
+      "error": "The query could not be completed."
+    },
+    "waitingFor": "Waiting on {{what}} before this person can be queried.",
+    "verify": {
+      "ssn": "the Social Security number",
+      "identity": "identity",
+      "residency": "residency"
+    },
+    "notQueried": "Not queried yet.",
+    "queriedOn": "Queried on {{date}}.",
+    "noMatches": "No matches found.",
+    "match": {
+      "vulnerable": "Flagged vulnerable by the other State",
+      "months": "May also have received SNAP benefits elsewhere in {{months}}.",
+      "initiated": "Found on {{date}}.",
+      "resolution": {
+        "duplicate": "Resolved as a duplicate on {{date}}.",
+        "not_duplicate": "Resolved as not a duplicate on {{date}}."
+      },
+      "noticeGiven": "The household was given the notice of match results on {{date}}."
+    },
+    "resolve": {
+      "label": "How was this match resolved?",
+      "not_duplicate": "Not a duplicate: the other benefits ended or were never received",
+      "duplicate": "A duplicate: the person is getting SNAP in both places for the same month",
+      "resolvedOn": "Date resolved",
+      "submit": "Record the resolution",
+      "submitting": "Recording…",
+      "change": "Change the resolution",
+      "problem": {
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to resolve this match.",
+        "unavailable": "The National Accuracy Clearinghouse could not be reached. Try again later.",
+        "before_query": "The date resolved cannot be before the match was found.",
+        "in_future": "Say when it was resolved, not when it will be.",
+        "error": "The resolution could not be recorded."
+      }
+    },
+    "notice": {
+      "open": "Read the notice of match results",
+      "language": "Language of the notice",
+      "loading": "Loading the notice…",
+      "error": "The notice could not be loaded.",
+      "record": "Record as given",
+      "recording": "Recording…",
+      "given": "Recorded as given to the household.",
+      "problem": {
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "unavailable": "The National Accuracy Clearinghouse could not be reached. Try again later.",
+        "already_given": "This notice was already recorded as given.",
+        "no_notice_needed": "This match needs no written notice: it was resolved as not a duplicate.",
+        "name_missing": "There is no notice, because the person it is about has no name on record. Record the name first.",
+        "figures_not_reviewed": "There is no notice yet: nobody has reviewed the days to answer it needs.",
+        "error": "This could not be completed."
+      }
+    }
+  },
   "result": {
     "title": "SNAP decision",
     "signedOut": "Sign in to see this decision. This page is for eligibility staff.",
