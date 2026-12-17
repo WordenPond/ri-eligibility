@@ -54,6 +54,7 @@ says which open fact each one answers.
 | `energy_assistance` | Whether the household received energy assistance | The applicant |
 | `heating_or_cooling` | Whether it is billed for heat or air conditioning, when no bill shows that | The applicant |
 | `snap_household` | Answers about the household as a whole | The applicant |
+| `nac_vulnerable_individual` | Whether someone would be endangered if the National Accuracy Clearinghouse shared their information, and whether they said so or the State found it. Never why ([nac.md](nac.md), #37) | Each SNAP participant |
 
 - **Unanswered is not "no".** A field nobody has answered is left out or null. An empty list, or
   `none`, means the person was asked and it doesn't apply.

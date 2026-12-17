@@ -638,3 +638,20 @@ class SnapResourceUseV1(BaseModel):
         | None
     ) = classified(DataClass.PHI, default=None)
     licensed: bool | None = classified(DataClass.PII, default=None)
+
+
+@REGISTRY.fact_type(
+    "nac_vulnerable_individual",
+    1,
+    "Whether someone is a vulnerable individual for the National Accuracy Clearinghouse: one who "
+    "would be endangered if their information were shared, including someone who says they are "
+    "fleeing domestic violence and a resident of a shelter for battered women and children (#37; "
+    "7 CFR 272.18(b)(4)(i), (c)(9); 7 CFR 271.2). The person can say so, or the State decides for "
+    "someone who doesn't. It never says why: the reason is not asked for. 'vulnerable' false: "
+    "asked, and they are not.",
+)
+class NacVulnerableIndividualV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    vulnerable: bool = classified(DataClass.PHI)
+    found_by: Literal["self_identified", "state"] | None = classified(DataClass.PHI, default=None)
