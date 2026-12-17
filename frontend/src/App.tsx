@@ -15,6 +15,7 @@ import { DeterminationPage } from './pages/DeterminationPage';
 import { MspApplicationPage } from './pages/MspApplicationPage';
 import { MspApplicationsPage } from './pages/MspApplicationsPage';
 import { MspDecidePage } from './pages/MspDecidePage';
+import { NacPage } from './pages/NacPage';
 import { NoticePage } from './pages/NoticePage';
 import { OpenApplicationPage } from './pages/OpenApplicationPage';
 import { SnapApplicationPage } from './pages/SnapApplicationPage';
@@ -44,6 +45,7 @@ export function AppRoutes() {
           <Route path="/msp/apply" element={<MspApplicationPage />} />
           <Route path="/msp/applications" element={<MspApplicationsPage />} />
           <Route path="/msp/applications/:applicationId" element={<MspDecidePage />} />
+          <Route path="/snap/applications/:applicationId/nac" element={<NacPage />} />
           <Route
             path="/determinations/:determinationId/answers/:item?"
             element={<DecisionAnswersPage />}

@@ -13,6 +13,7 @@ import { Clock } from '../determination/Clock';
 import { problemOf } from '../determination/problem';
 import { useWords } from '../determination/useWords';
 import { AnswersLink } from '../record/AnswersLink';
+import { NacLink } from '../record/NacLink';
 import { personLabel } from '../intake/labels';
 import { decideSnapApplication, listDeterminations } from '../lib/determinations';
 import { longDate, moment, monthOf } from '../lib/format';
@@ -131,6 +132,7 @@ function Decide({ application }: { application: SnapApplication }) {
       <Clock applicationId={application.application_id} words={words} />
       <PastDecisions applicationId={application.application_id} />
       <AnswersLink applicationId={application.application_id} />
+      <NacLink applicationId={application.application_id} />
       <p className="mb-4">{t('decide.what')}</p>
       {approved && (
         <div className="mb-6">
