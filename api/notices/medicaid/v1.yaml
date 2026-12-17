@@ -166,5 +166,104 @@ texts:
     en: Free legal help
     es: Ayuda legal gratuita
 
-reasons: {}
+reasons:
+  # -- Medicare Savings Programs (QMB, SLMB, QI, QDWI): app.notices.msp -----------------------
+  MSP-NO-MEDICARE:
+    en: >-
+      A Medicare Savings Program pays for Medicare, so it is only for someone entitled to
+      Medicare Part A (or, for QMB, enrolled in Part B for immunosuppressive drug coverage
+      alone). Our records do not show that for you.
+    es: >-
+      Un Programa de Ahorros de Medicare paga por Medicare, así que es solo para alguien que
+      tiene derecho a la Parte A de Medicare (o, para QMB, inscrito en la Parte B solo para la
+      cobertura de medicamentos inmunosupresores). Nuestros registros no muestran eso para usted.
+    cite:
+      - "210-RICR-40-05-1 section 1.7.2(A)(1), (4)"
+  MSP-INCOME-OVER:
+    en: >-
+      Your countable monthly income is too high for any Medicare Savings Program. Counted the
+      way Supplemental Security Income counts it, your income is {income} a month. The highest
+      limit you could qualify under is {limit}.
+    es: >-
+      Su ingreso mensual contable es demasiado alto para cualquier Programa de Ahorros de
+      Medicare. Contado como lo cuenta el Seguro de Ingreso Suplementario, su ingreso es de
+      {income} al mes. El límite más alto bajo el que podría calificar es {limit}.
+    cite:
+      - "210-RICR-40-05-1 section 1.7.2(A)(1)-(4)"
+  MSP-OTHER-MEDICAID:
+    en: >-
+      Qualifying Individuals (QI) and Qualified Disabled and Working Individuals (QDWI) are for
+      people who are not otherwise eligible for full Medicaid. Our records show you are eligible
+      for full Medicaid, so one of these two programs is not available to you — though full
+      Medicaid itself may cover more than a Medicare Savings Program does.
+    es: >-
+      Las Personas Calificadas (QI) y las Personas Calificadas con Discapacidad que Trabajan
+      (QDWI) son programas para quienes no son elegibles para Medicaid completo de otra manera.
+      Nuestros registros muestran que usted es elegible para Medicaid completo, así que uno de
+      estos dos programas no está disponible para usted, aunque Medicaid completo puede cubrir
+      más que un Programa de Ahorros de Medicare.
+    cite:
+      - "210-RICR-40-05-1 section 1.7.2(A)(3), (4)"
+  MSP-NOT-THIS-MONTH:
+    en: >-
+      The month you applied for cannot be covered: you meet, or may meet, the rules for
+      {groups}, but not for that month. QMB can only start the month after the month you apply;
+      the others can start up to several months before, but only within the rules for how far
+      back they reach. A later or, for some programs, an earlier month may still be covered.
+    es: >-
+      El mes de su solicitud no puede estar cubierto: usted cumple, o puede cumplir, las reglas
+      de {groups}, pero no para ese mes. QMB solo puede comenzar el mes después del mes en que se
+      presenta la solicitud; los demás pueden comenzar hasta varios meses antes, pero solo dentro
+      de las reglas de cuánto tiempo atrás alcanzan. Es posible que un mes posterior, o para
+      algunos programas uno anterior, sí esté cubierto.
+    cite:
+      - "42 CFR 435.915(a)"
+      - "210-RICR-40-05-1 section 1.7.2(A)(1)(b), (e), (A)(3)(b), (d)"
+  MSP-QI-CLOSED:
+    en: >-
+      Qualifying Individuals (QI) is paid for by a limited amount of federal money set aside for
+      the year, and Rhode Island can only enroll new people in it while that amount lasts. Right
+      now, Rhode Island is not enrolling anyone new in QI.
+    es: >-
+      El programa de Personas Calificadas (QI) se paga con una cantidad limitada de fondos
+      federales reservados para el año, y Rhode Island solo puede inscribir a nuevas personas en
+      él mientras esa cantidad dure. En este momento, Rhode Island no está inscribiendo a nadie
+      nuevo en QI.
+    cite:
+      - "210-RICR-40-05-1 section 1.7.2(A)(3)"
+
+  # -- Part D Extra Help (the low-income subsidy): app.notices.msp -----------------------------
+  LIS-NO-MEDICARE:
+    en: >-
+      Extra Help pays part of the cost of Medicare's prescription drug coverage, so it is only
+      for someone entitled to Medicare Part A or enrolled in Part B. Our records do not show
+      that for you.
+    es: >-
+      La Ayuda Adicional paga parte del costo de la cobertura de medicamentos recetados de
+      Medicare, así que es solo para alguien que tiene derecho a la Parte A de Medicare o está
+      inscrito en la Parte B. Nuestros registros no muestran eso para usted.
+    cite: ["42 CFR 423.772, 423.773"]
+  LIS-INCOME-OVER:
+    en: >-
+      Your countable monthly income is too high for Extra Help. Counted the way Supplemental
+      Security Income counts it, without help with shelter, your income is {income} a month.
+      The limit for your household is {limit}.
+    es: >-
+      Su ingreso mensual contable es demasiado alto para la Ayuda Adicional. Contado como lo
+      cuenta el Seguro de Ingreso Suplementario, sin ayuda con la vivienda, su ingreso es de
+      {income} al mes. El límite para su hogar es de {limit}.
+    cite:
+      - "42 CFR 423.773(a)(1), (b)(1)"
+
+  # -- shared with ABD full Medicaid (EAD): app.notices.msp -------------------------------------
+  ABD-RES-OVER:
+    en: >-
+      You have too much in resources, which are things like cash, money in the bank, stocks and
+      bonds, and some other property. What counts comes to {amount}. The limit for your
+      household is {limit}.
+    es: >-
+      Usted tiene demasiados recursos, es decir, cosas como efectivo, dinero en el banco,
+      acciones y bonos, y algunas otras propiedades. Lo que cuenta suma {amount}. El límite para
+      su hogar es de {limit}.
+    cite: ["20 CFR 416.1201-416.1235", "210-RICR-40-00-3 sections 3.2.8, 3.6, 3.7"]
 facts: {}

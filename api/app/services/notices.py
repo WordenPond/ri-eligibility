@@ -16,6 +16,7 @@ from app.notices import Language, in_force, versions
 from app.notices.medicaid import KINDS as MEDICAID_KINDS
 from app.notices.medicaid import Contacts as MedicaidContacts
 from app.notices.medicaid import MedicaidNotice
+from app.notices.msp import msp as _msp_dispatch  # noqa: F401 (import registers its DISPATCH)
 from app.notices.snap import KINDS, RHODE_ISLAND, Change, Contacts, SnapNotice, decided_on
 from app.params import ParameterError, UnreviewedParameterError
 from app.rules.programs.abd.ead_application import ead_application
