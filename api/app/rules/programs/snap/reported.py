@@ -515,13 +515,50 @@ class Owner(Recorded):
     can_access: bool = True
 
 
+class ResourceUse(StrEnum):
+    """What a resource is used for (#183). Which go with which kind of resource, and how each
+    counts, is the parameter snap.resource_use. ``NONE``: none of the uses its kind can have."""
+
+    NONE = "none"
+    LOT_FOR_HOME = "lot_for_home"
+    PRODUCES_INCOME = "produces_income"
+    ESSENTIAL_TO_WORK = "essential_to_work"
+    INSTALLMENT_SALE = "installment_sale"
+    VEHICLE_UPKEEP = "vehicle_upkeep"
+    FOR_SALE = "for_sale"
+    IN_PROBATE = "in_probate"
+    VACATION_HOME = "vacation_home"
+    FARM_VEHICLE_RECENT = "farm_vehicle_recent"
+    WORK_TRAVEL = "work_travel"
+    HOME = "home"
+    TRANSPORTS_DISABLED = "transports_disabled"
+    CARRIES_FUEL_OR_WATER = "carries_fuel_or_water"
+    MINOR_COMMUTES = "minor_commutes"
+    INACCESSIBLE_TRUST = "inaccessible_trust"
+    RETIREMENT_PLAN = "retirement_plan"
+    CANNOT_BE_CASHED = "cannot_be_cashed"
+    FUNERAL_AGREEMENT = "funeral_agreement"
+    IRREVOCABLE = "irrevocable"
+    PERSONAL_EFFECTS = "personal_effects"
+    WORK_EQUIPMENT = "work_equipment"
+    NOT_ACCESSIBLE = "not_accessible"
+    BUSINESS_LIEN = "business_lien"
+
+
+# How something counts that is left out whatever it is worth (#183).
+LEFT_OUT = frozenset({"excluded", "carries_disabled", "funeral_agreement"})
+
+
 class ReportedResource(Recorded):
-    """Something owned. ``value`` is what it would sell for; ``owed`` what is owed on it."""
+    """Something owned. ``value`` is what it would sell for; ``owed`` what is owed on it.
+    ``use`` and ``licensed`` are None when nobody has said (#183)."""
 
     type: ResourceType
     value: Money = Field(ge=0, max_digits=12, decimal_places=2)
     owed: Money = Field(default=ZERO, ge=0, max_digits=12, decimal_places=2)
     owners: list[Owner] = Field(min_length=1)
+    use: ResourceUse | None = None
+    licensed: bool | None = None
 
 
 class RiWorksCoverage(Recorded):
@@ -550,6 +587,7 @@ class SnapResourceFacts(BaseModel):
     may_receive_assistance: list[Ref] = Field(default_factory=list)
     coverage: dict[Ref, RiWorksCoverage] = Field(default_factory=dict)
     elderly_or_disabled: bool = False
+    disabled: list[Ref] = Field(default_factory=list)  # for vehicles that carry them (#183)
 
 
 @rule(
@@ -573,14 +611,24 @@ def snap_countable_resources(ctx: RuleContext, facts: SnapResourceFacts) -> Crit
     member who receives SSI or RI Works, not even toward the $100 of cash that decides
     expedited service. Everything an ineligible member owns counts.
 
-    Another vehicle does not count if selling it would bring $1,500 or less. Otherwise it counts
-    for what is left after what is owed on it, or for its value over $4,650 if that is more.
+    Another vehicle does not count if selling it would bring $1,500 or less, nor does land.
+    Nor does a vehicle that is the home, or a licensed one that mostly earns money, is needed
+    for travel for work, carries fuel or water for the home, or carries a disabled member (one
+    for each). One more licensed vehicle for each adult, and one that a member under 18 drives
+    to work, school or a job search, counts only for its value over $4,650. Any other counts for
+    what is left after what is owed on it, or for its value over $4,650 if that is more.
+
+    Other property, trusts, annuities, burial funds and anything else count unless their use
+    leaves them out: land that earns what it is worth, is needed for work, is for sale or in
+    probate, or is a lot for a home; an irrevocable trust that nobody in the household
+    controls; an annuity in a retirement plan or that can't be cashed; an irrevocable burial
+    fund or one funeral agreement for each member; personal effects, tools for work, or a deposit
+    they can't get back.
 
     Something owned jointly counts in full unless the household has shown that only a share is
-    theirs, or that they cannot get at it. For other property, trusts, annuities and extra
-    vehicles the answer depends on what they are used for. That is asked only if the total
-    could end up on either side of the limit. Who owns something is settled in the same case, if
-    another source contradicts it.
+    theirs, or that they cannot get at it. What something is used for, or whether a vehicle is
+    licensed, is asked only if the total could end up on either side of the limit. Who owns
+    something is settled in the same case, if another source contradicts it.
     """
     treatment = ctx.parameter("snap.resource_treatment")
     allowed = ctx.parameter("snap.excluded_resources")
@@ -610,63 +658,138 @@ def snap_countable_resources(ctx: RuleContext, facts: SnapResourceFacts) -> Crit
         """How much of something the owners ``held`` can get at."""
         return min(sum((o.share for o in held if o.can_access), ZERO), Decimal(1))
 
-    def worth(item: ReportedResource, part: Decimal) -> Money:
-        """What ``part`` of ``item`` counts for, if it counts."""
+    uses = ctx.parameter("snap.resource_use")
+    per_adult = ctx.parameter("snap.vehicle_equity_exempt").number("per_adult")
+    funerals = ctx.parameter("snap.funeral_agreements").number("per_member") * len(members)
+    significant = vehicle.number("significant_return_over")
+    by_use = {"depends", "vehicle"}  # the kinds whose use decides how they count
+
+    def worth(item: ReportedResource, part: Decimal, *, equity_test: bool = True) -> Money:
+        """What ``part`` of ``item`` counts for, if it counts. ``equity_test``: False for a
+        vehicle that counts only for its value over the vehicle figure (RICR 1.5.5(M)(4))."""
         equity = max(item.value - item.owed, ZERO) * part
-        if treatment.text(item.type.value) != "vehicle":
-            return equity
-        if equity <= vehicle.number("significant_return_over"):
+        how = treatment.text(item.type.value)
+        # Nothing that would sell for no significant return counts: a vehicle (1.5.5(D)(1)(d)(5))
+        # or land (1.5.5(H)(6)). Stocks and bonds are the exception, and they are liquid.
+        if (how == "vehicle" or item.type is ResourceType.OTHER_REAL_PROPERTY) and (
+            equity <= significant
+        ):
             return ZERO
-        return max((item.value - vehicle.number("fair_market_value_over")) * part, equity)
+        if how != "vehicle":
+            return equity
+        over = max((item.value - vehicle.number("fair_market_value_over")) * part, ZERO)
+        return max(over, equity) if equity_test else over
+
+    def use_of(item: ReportedResource) -> str | None:
+        """How ``item`` counts by its use, or None if nobody has said what it is used for."""
+        key = f"{item.type.value}__{item.use.value}" if item.use else ""
+        table = uses.value
+        return uses.text(key) if isinstance(table, dict) and key in table else None
 
     # Unless shown to be less, the whole of a thing is theirs (RICR 1.5.5(J)(5)).
     holding = [owners(item, counting=True) for item in facts.items]
     shown = [all(o.accepted for o in held) for held in holding]
-    claims = [  # what another source contradicts may not be theirs at all
-        worth(item, share([o for o in held if not o.contradicted]))
-        for item, held in zip(facts.items, holding, strict=True)
-    ]
-    wholes = [
-        claims[n] if shown[n] else worth(item, Decimal(1)) for n, item in enumerate(facts.items)
-    ]
+    # What another source contradicts may not be theirs at all.
+    claimed_parts = [share([o for o in held if not o.contradicted]) for held in holding]
+    whole_parts = [claimed_parts[n] if shown[n] else Decimal(1) for n in range(len(facts.items))]
+
+    def count(least: bool) -> list[tuple[str, Money]]:
+        """How each item counts, and for how much: at the least, with every open answer going
+        the household's way, or at the most, with none of them doing so."""
+        parts = claimed_parts if least else whole_parts
+        states: list[str] = []
+        for item in facts.items:
+            how = treatment.text(item.type.value)
+            found = use_of(item) if how in by_use else how
+            if found is None:  # nobody has said: it may be left out, or count in full
+                found = "excluded" if least else "counted"
+            licensed = item.licensed if item.licensed is not None else least
+            if found == "excluded_if_licensed":
+                found = "excluded" if licensed else "counted"
+                if found == "excluded" and item.use is ResourceUse.TRANSPORTS_DISABLED:
+                    found = "carries_disabled"
+            if how == "vehicle" and found == "counted":
+                found = "vehicle_licensed" if licensed else "vehicle"
+            states.append(found)
+        values = [
+            worth(item, parts[n], equity_test=states[n] != "equity_exempt")
+            for n, item in enumerate(facts.items)
+        ]
+        largest = sorted(range(len(facts.items)), key=lambda n: (-values[n], n))
+        # One vehicle for each physically disabled member it carries (1.5.5(D)(1)(d)(3)(BB)),
+        # and one funeral agreement for each member (273.8(e)(2)). Any more count.
+        for limited, allowed_number, otherwise in (
+            ("carries_disabled", Decimal(len(facts.disabled)), "vehicle_licensed"),
+            ("funeral_agreement", funerals, "counted"),
+        ):
+            over = [n for n in largest if states[n] == limited][int(allowed_number) :]
+            for n in over:
+                states[n] = otherwise
+        # The vehicles and lots that would count for most are the ones left out. Something
+        # reported as worth nothing can turn out to be worth more, and takes a place too.
+        places = dict(left_out)
+        for n in largest:
+            item, kind = facts.items[n], treatment.text(facts.items[n].type.value)
+            worth_more = item.contradicted and (share(holding[n]) > 0 or not shown[n])
+            taken = states[n] in LEFT_OUT
+            if (values[n] > 0 or worth_more) and places.get(kind, 0) > 0 and not taken:
+                places[kind] -= 1
+                states[n] = "excluded"
+
+        # One more licensed vehicle for each adult counts only for its value over the vehicle
+        # figure, whatever it is used for (1.5.5(M)(4)(a)(2)): the ones that gain most from it.
+        def gain(n: int) -> Money:
+            return values[n] - worth(facts.items[n], parts[n], equity_test=False)
+
+        slots = adults * per_adult
+        for n in sorted(range(len(facts.items)), key=lambda n: (-gain(n), n)):
+            if states[n] == "vehicle_licensed" and slots > 0:
+                slots -= 1
+                states[n] = "equity_exempt"
+                values[n] = worth(facts.items[n], parts[n], equity_test=False)
+        return [(state, ZERO if state in LEFT_OUT else values[n]) for n, state in enumerate(states)]
+
+    lows, highs = count(least=True), count(least=False)
     sources: list[InputUse] = []
     open_questions: list[InputUse] = []
     unsure: set[Ref] = set()
     least = most = liquid = ZERO
-    # The vehicles and lots that would count for most are the ones left out.
-    for n in sorted(range(len(facts.items)), key=lambda n: (-wholes[n], n)):
-        item, held, claimed, full = facts.items[n], holding[n], claims[n], wholes[n]
+    for n, item in enumerate(facts.items):
+        held = holding[n]
         if liquid_kinds.text(item.type.value) == "liquid":
             # What a member on SSI or RI Works owns is "exempt for SNAP purposes" (RICR
             # 1.5.5(D)(1)(a)(1)), and expedited service goes by 1.5.5 (RICR 1.3.9(A)(1),
             # (D)(4)). 273.2(i)(1)(i) names no exception, which brings less (C12, #152).
             liquid += worth(item, share(owners(item, counting=True)))
-        how = treatment.text(item.type.value)
-        # Something reported as worth nothing can turn out to be worth more.
+        low, (high_state, high) = lows[n][1], highs[n]
         worth_more = item.contradicted and (share(held) > 0 or not shown[n])
-        has_value = full > 0 or worth_more
-        if has_value and left_out.get(how, 0) > 0:
-            left_out[how] -= 1
-            how = "excluded"
-        counts = how != "excluded" and has_value
+        counts = high_state not in LEFT_OUT and (high > 0 or worth_more)
         described = {
             "type": item.type.value,
             "value": item.value,
             "owed": item.owed,
-            "counts_for": full if counts else ZERO,
+            "counts_for": high if counts else ZERO,
             "owners": [o.person for o in held],
         }
         used = read(ctx, f"resource[{n}]", described, item, proof=counts)
+        least += low  # what it counts for when every open answer goes the household's way
+        how, found = treatment.text(item.type.value), use_of(item)
+        licence_matters = how == "vehicle" and found in ("excluded_if_licensed", "counted")
+        missing = found is None or (licence_matters and item.licensed is None)
+        if how in by_use and missing and (worth(item, whole_parts[n]) > 0 or worth_more):
+            # Even if this one is left out either way, its use can free a place for another.
+            open_questions.append(read(ctx, f"resource_use[{n}]", None, item))
+        elif how in by_use and item.use is not None:
+            answered = {"use": item.use.value, "licensed": item.licensed}
+            if counts:
+                sources.append(read(ctx, f"resource_use[{n}]", answered, item))
         if not counts:
             continue
         sources.append(used)
         unsure |= {o.person for o in held if o.person in facts.may_receive_assistance}
-        most += full
-        if how == "counted":
-            least += claimed
-        else:
-            open_questions.append(read(ctx, f"resource_use[{n}]", None, item))
-        if claimed != full:
+        most += high
+        claimed = worth(item, claimed_parts[n], equity_test=high_state != "equity_exempt")
+        if claimed != high:
             doubtful = min(held, key=lambda o: (not o.contradicted, o.accepted))
             claim = {"share": doubtful.share, "can_access": doubtful.can_access}
             open_questions.append(

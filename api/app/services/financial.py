@@ -260,6 +260,10 @@ class FinancialEvidence:
 
     # -- resources ----------------------------------------------------------------------
 
+    def typed(self, code: str, data: Mapping[str, Any]) -> dict[str, Any]:
+        """The attribute columns for ``data`` of the fact type ``code``, validated."""
+        return self._attributes((code, data))
+
     def create_resource(
         self,
         resource_type: ResourceType,

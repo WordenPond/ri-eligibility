@@ -9,7 +9,9 @@ import {
   INCOME_TYPES,
   INTAKE_CITIZENSHIP,
   RELATIONSHIP_KINDS,
+  fitsUse,
   RESOURCE_TYPES,
+  usesFor,
 } from '../lib/snapApplications';
 import {
   addRow,
@@ -316,6 +318,26 @@ export function ResourcesStep({ focus }: StepProps) {
       {(r) => (
         <>
           <SelectField {...field(r, 'type')} options={choices('resourceTypes', RESOURCE_TYPES)} />
+          {usesFor(r.type).length > 0 && (
+            <SelectField
+              {...field(r, 'use')}
+              value={fitsUse(r.type, r.use) ? r.use : ''}
+              hint={t('intake.resources.useHint')}
+              required={false}
+              options={usesFor(r.type).map((value) => ({
+                value,
+                label: t(`record.uses.${value}`),
+              }))}
+            />
+          )}
+          {r.type === 'vehicle' && (
+            <SelectField
+              {...field(r, 'licensed')}
+              hint={t('intake.resources.licensedHint')}
+              required={false}
+              options={(['yes', 'no'] as const).map((v) => ({ value: v, label: t(`intake.${v}`) }))}
+            />
+          )}
           <TextField
             {...field(r, 'value')}
             hint={t('intake.resources.valueHint')}

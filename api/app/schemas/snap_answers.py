@@ -33,7 +33,7 @@ from app.models.status import ImmigrationStatus
 from app.rules.programs.snap.eligibility import Disqualification
 from app.rules.programs.snap.household import Arrangement
 from app.rules.programs.snap.person import SnapGroup
-from app.rules.programs.snap.reported import DisabilityBenefit
+from app.rules.programs.snap.reported import DisabilityBenefit, ResourceUse
 from app.schemas.snap_application import MAX_ITEMS, MAX_PEOPLE, Amount, Hours, IsoDate, Name
 
 # Who or what can prove or contradict something. Never the IRS: what it says is federal tax
@@ -361,14 +361,10 @@ class ResourceAnswer(_Model):
     value: Amount = _optional()
     owed: Amount = _optional()
     owners: list[OwnerAnswer] = _optional(max_length=MAX_PEOPLE)
-
-    @model_validator(mode="before")
-    @classmethod
-    def _use(cls, sent: Any) -> Any:
-        if isinstance(sent, dict) and "use" in sent:
-            message = "What a resource is used for cannot be recorded yet (#148)"
-            _refuse("not_recordable_yet", ("use",), message)
-        return sent
+    # What it is used for, and whether a vehicle is licensed (#183). Which uses go with which kind
+    # of resource is the parameter snap.resource_use, so the service checks that.
+    use: ResourceUse = _optional()
+    licensed: StrictBool = _optional()
 
     @model_validator(mode="after")
     def _once_each(self) -> Self:

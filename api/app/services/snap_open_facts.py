@@ -95,8 +95,7 @@ REQUESTS: dict[str, tuple[RecordKind, ...]] = {
     **dict.fromkeys(("expense", "medical_expense_is_for", "utility_kind"), (K.EXPENSES,)),
     "heating_or_cooling_billed": (K.HEATING_OR_COOLING,),
     "energy_assistance_received": (K.ENERGY_ASSISTANCE,),
-    **dict.fromkeys(("resource", "resource_ownership"), (K.RESOURCES,)),
-    "resource_use": (),
+    **dict.fromkeys(("resource", "resource_ownership", "resource_use"), (K.RESOURCES,)),
 }
 ABOUT_HOUSEHOLD = frozenset({K.HOUSEHOLD, K.ENERGY_ASSISTANCE, K.HEATING_OR_COOLING})
 NO_REQUEST = frozenset(

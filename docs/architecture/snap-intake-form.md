@@ -83,6 +83,10 @@ The form doesn't invent fields for these; where it matters, it tells the user.
 - **What kind of place someone stays in**, or that they are a boarder, roomer or foster child. A worker
   asks after filing, without naming the kind of place.
 - **Shared ownership** of a resource, and what is owed on it.
+
+What a resource is used for, and whether a vehicle is licensed, are asked on each resource row whose
+kind they matter for (#183). Both may stay open; the uses offered are those of the row's kind
+(`RESOURCE_USES` in `snapApplications.ts`), and one that no longer fits a changed kind is not sent.
 - **Who an expense is for** (dependent care, medical costs), and self-employment costs.
 
 ## Choices

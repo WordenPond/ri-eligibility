@@ -1,0 +1,47 @@
+description: >-
+  How a resource counts, by what it is used for (key "type__use"). "excluded": it does not count.
+  "excluded_if_licensed": it does not count if it is a licensed vehicle.
+  "funeral_agreement": one for each member does not count (snap.funeral_agreements). "equity_exempt": only its
+  fair market value over the vehicle figure counts, never its equity. "counted": it counts for
+  its value less what is owed on it; a vehicle as any other vehicle. "none" is that it has none
+  of the other uses.
+unit: text
+values:
+  - effective: 2026-10-25
+    value:
+      other_real_property__lot_for_home: excluded           # 1.5.5(D)(1)(b)(4)
+      other_real_property__produces_income: excluded        # (D)(1)(d)(6)(AA), (E)(1)(a)
+      other_real_property__essential_to_work: excluded      # (D)(1)(d)(6)(BB), (CC)(i), (E)(2)
+      other_real_property__installment_sale: excluded       # (D)(1)(d)(7)
+      other_real_property__vehicle_upkeep: excluded         # (D)(1)(d)(2)
+      other_real_property__for_sale: excluded               # (F)(1), (F)(1)(a)
+      other_real_property__in_probate: excluded             # (F)(1)
+      other_real_property__vacation_home: counted           # (N)(1)
+      other_real_property__none: counted                    # (J)(2)
+      vehicle__produces_income: excluded_if_licensed        # (D)(1)(d)(1)(BB)(i), (iii)
+      vehicle__farm_vehicle_recent: excluded_if_licensed    # (D)(1)(d)(1)(BB)(ii)
+      vehicle__work_travel: excluded_if_licensed            # (D)(1)(d)(1)(BB)(iv)
+      vehicle__home: excluded                               # (D)(1)(d)(1)(BB)(v)
+      vehicle__transports_disabled: excluded_if_licensed    # (D)(1)(d)(3), one per disabled member
+      vehicle__carries_fuel_or_water: excluded_if_licensed  # (D)(1)(d)(4)
+      vehicle__minor_commutes: equity_exempt                # (M)(4)(a)(3)
+      vehicle__none: counted                                # (M)(1); (M)(4)(a)(2) if licensed
+      trust__inaccessible_trust: excluded                   # (F)(2)(a)-(b)(4)
+      trust__none: counted                                  # (J)(2)
+      annuity__retirement_plan: excluded                    # (G)(36), (37)
+      annuity__cannot_be_cashed: excluded                   # (F)(1)
+      annuity__none: counted                                # (J)
+      burial_fund__funeral_agreement: funeral_agreement     # 7 CFR 273.8(e)(2): one per member
+      burial_fund__irrevocable: excluded                    # (F)(1)
+      burial_fund__none: counted                            # (J)
+      other__personal_effects: excluded                     # (D)(1)(c)(1)
+      other__work_equipment: excluded                       # (D)(1)(d)(6)(CC)
+      other__produces_income: excluded                      # (D)(1)(d)(6)(AA)
+      other__not_accessible: excluded                       # (F)(1), such as a security deposit
+      other__business_lien: excluded                        # (H)(5)
+      other__none: counted                                  # (J)
+    citation:
+      source: "218-RICR-20-00-1 section 1.5.5(D)(1)(b)(4), (D)(1)(c)(1), (D)(1)(d)(1)-(7), (E), (F), (G)(36)-(37), (H)(5), (J), (M)(4), (N) (version effective 10/25/2026); 7 CFR 273.8(e)(2), (e)(3)(i), (e)(8), (f)(2)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#183"

@@ -29,6 +29,7 @@ from app.models.application import ApplicationStatus
 from app.models.financial import ExpenseType, Frequency, IncomeType, ResourceType
 from app.models.status import ImmigrationStatus
 from app.rules import Outcome
+from app.rules.programs.snap.reported import ResourceUse
 
 MAX_AGE = 130  # as in the SNAP rule inputs: an older birth date is a typing mistake
 MAX_PEOPLE = 50
@@ -115,6 +116,10 @@ class ResourceItem(_Model):
     owner: Ref
     type: ResourceType
     value: Amount
+    # What it is used for, and whether a vehicle is licensed (#183). Left out: nobody has said.
+    # Which uses go with which kind is the parameter snap.resource_use, so the service checks.
+    use: ResourceUse | None = None
+    licensed: StrictBool | None = None
 
 
 class _ReportedFacts(_Model):

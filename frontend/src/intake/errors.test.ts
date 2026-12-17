@@ -82,7 +82,7 @@ describe('validation', () => {
   it('checks amounts', () => {
     const draft: Draft = {
       ...twoPeople(),
-      resources: [{ id: 'r1', type: 'cash', value: '12,50', owner: 'p1' }],
+      resources: [{ id: 'r1', type: 'cash', value: '12,50', owner: 'p1', use: '', licensed: '' }],
     };
     expect(summary(validateAll(draft, AGES))).toEqual([['resources-r1-value', 'amount']]);
   });

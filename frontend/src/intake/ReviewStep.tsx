@@ -6,6 +6,7 @@ import { GROUPINGS, groupsOf, parseMoney, type Answers, type Step } from './draf
 import { groupSentence, personLabel, relationshipSentence } from './labels';
 import { householdQuestions, personQuestions, UNKNOWN, type Question } from './questions';
 import { useIntake } from './useIntake';
+import { fitsUse } from '../lib/snapApplications';
 
 export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
   const { t, i18n } = useTranslation();
@@ -138,11 +139,17 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
         list(
           draft.resources.map((r) => ({
             key: r.id,
-            text: t('intake.review.resource', {
-              person: name(r.owner),
-              type: t(`intake.resourceTypes.${r.type}`),
-              value: amount(r.value),
-            }),
+            text: [
+              t('intake.review.resource', {
+                person: name(r.owner),
+                type: t(`intake.resourceTypes.${r.type}`),
+                value: amount(r.value),
+              }),
+              ...(r.use && fitsUse(r.type, r.use) ? [t(`record.uses.${r.use}`)] : []),
+              ...(r.licensed && r.type === 'vehicle'
+                ? [t(`intake.resources.licensed.${r.licensed}`)]
+                : []),
+            ].join('. '),
           })),
           t('intake.none.resources'),
         ),

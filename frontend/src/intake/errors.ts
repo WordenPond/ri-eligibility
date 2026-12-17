@@ -75,6 +75,7 @@ function rowErrorCode(
   index: number,
   name: string,
 ): ErrorCode | null {
+  if (name === 'use' || name === 'licensed') return null; // may stay open (#183)
   const row = draft[section][index] as unknown as Record<string, string>;
   const value = (row[name] as string).trim();
   if (name === 'birth_date') return dateError(value);

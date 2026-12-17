@@ -32,6 +32,7 @@ from app.models.financial import (
     Frequency,
     IncomeType,
     ResourceOwnership,
+    ResourceType,
     ResourceValuation,
 )
 from app.models.household import (
@@ -104,8 +105,16 @@ from app.services.snap_records import (
     ruled_out,
     without,
 )
+from app.services.snap_resource_use import RESOURCE_USE, use_fits
 
 log = get_logger(__name__)
+
+USE = ("use", "licensed")  # what a resource is used for (#183)
+NO_ATTRIBUTES: dict[str, Any] = {
+    "attributes_type": None,
+    "attributes_version": None,
+    "attributes": {},
+}
 
 K = RecordKind
 Where = tuple[str | int, ...]
@@ -1024,6 +1033,7 @@ class SnapAnswerService:
         for name in ("value", "owed"):
             if name in sent:
                 sent[name] = str(Decimal(sent[name]).quantize(Decimal("0.01")))
+        use = self._use(said.type, {}, sent, day)
         provenance = self._provenance(None, body, {}, sent)
         assert provenance is not None  # noqa: S101 (everything in it is new)
         try:
@@ -1035,6 +1045,7 @@ class SnapAnswerService:
                 day,
                 encumbrance=Decimal(sent.get("owed", 0)),
                 access={o.person_id: o.can_access for o in said.owners},
+                attributes=(RESOURCE_USE, use) if use else None,
             )
         except FinancialError as exc:
             raise AnswerError("answers_conflict", _answer("owners"), str(exc)) from None
@@ -1096,13 +1107,15 @@ class SnapAnswerService:
                     message = "Confirm this as well: the household may never have been asked"
                     raise AnswerError("answer_needed", _answer(name), message)
 
-        now = {name: found.answers[name] for name in ("type", "value", "owed")}
+        now = {name: found.answers[name] for name in ("type", "value", "owed", *USE)}
         sent = said.model_dump(mode="json", exclude_unset=True, exclude={"owners"})
         if body.verified:
             sent.setdefault("type", now["type"])
         for name in ("value", "owed"):
             if name in sent:
                 sent[name] = str(Decimal(sent[name]).quantize(Decimal("0.01")))
+        kind = said.type or ResourceType(now["type"])
+        use = self._use(kind, now, sent, self.applied)
         touched: list[EvidenceBase] = [worth]
         if sent or "owners" not in sent_names:
             provenance = self._provenance(found, body, now, sent)
@@ -1110,14 +1123,38 @@ class SnapAnswerService:
                 columns: dict[str, Any] = {
                     {"value": "fair_market_value", "owed": "encumbrance"}[name]: Decimal(value)
                     for name, value in sent.items()
-                    if name != "type"
+                    if name in ("value", "owed")
                 }
                 if said.type:
                     columns["resource_type"] = said.type
+                if use != {k: now[k] for k in USE if now[k] is not None}:
+                    columns |= money.typed(RESOURCE_USE, use) if use else NO_ATTRIBUTES
                 touched.append(money.valuations.correct(worth.fact_id, provenance, **columns))
         if "owners" in sent_names:
             touched += self._owners(found, shares, body)
         return self._touched(*touched)
+
+    def _use(
+        self, kind: ResourceType, now: Mapping[str, Any], sent: Mapping[str, Any], on: date
+    ) -> dict[str, Any]:
+        """What a resource is used for and whether it is licensed, as it will be on record
+        (#183). What no longer fits a changed kind of resource is left out again."""
+        said: dict[str, Any] = {}
+        for name in USE:
+            value = sent.get(name, now.get(name))
+            if value is None:
+                continue
+            fits = use_fits(self.session, kind, name, value, on)
+            if fits:
+                said[name] = value
+            elif name in sent:
+                message = (
+                    "Only a vehicle is licensed"
+                    if name == "licensed"
+                    else "That is not a use this kind of resource can have"
+                )
+                raise AnswerError("answers_conflict", _answer(name), message)
+        return said
 
     def _owners(
         self,

@@ -22,7 +22,13 @@ from app.facts import REGISTRY
 from app.models.application import Application
 from app.models.determinations import Determination
 from app.models.facts import PersonFact
-from app.models.financial import Employment, Expense, Income, ResourceOwnership, ResourceValuation
+from app.models.financial import (
+    Employment,
+    Expense,
+    Income,
+    ResourceOwnership,
+    ResourceValuation,
+)
 from app.models.household import Address, LivingArrangement, Residence, ResidenceType
 from app.models.person import IdentifierType, PersonDemographic, PersonIdentifier
 from app.models.status import DisabilityFact, ImmigrationStatusFact, InstitutionalStay
@@ -31,6 +37,7 @@ from app.schemas.snap_answers import PROOFS, RecordKind, RecordOut
 from app.services.facts import PersonFactService, current_attributes
 from app.services.snap_applications import EvidenceReader, SnapApplicationService
 from app.services.snap_open_facts import ABOUT_HOUSEHOLD, actions
+from app.services.snap_resource_use import resource_use
 
 K = RecordKind
 # The registered fact behind each request that has one.
@@ -539,6 +546,7 @@ def resource(worth: ResourceValuation, shares: Iterable[ResourceOwnership]) -> R
         "value": str(worth.fair_market_value),
         "owed": None if owed is None else str(owed),
         "owners": [{"person_id": str(o.person_id)} | ownership(o) for o in shares],
+        **resource_use(worth),
     }
     return Record(K.RESOURCES, worth, None, answers, shares)
 

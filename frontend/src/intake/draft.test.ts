@@ -57,7 +57,7 @@ describe('people', () => {
         },
       ],
       expenses: [{ id: 'r4', type: 'rent', amount: '3', frequency: 'monthly', paid_by: 'p1' }],
-      resources: [{ id: 'r5', type: 'cash', value: '4', owner: 'p1' }],
+      resources: [{ id: 'r5', type: 'cash', value: '4', owner: 'p1', use: '', licensed: '' }],
     };
     const left = removeRow(draft, 'people', 'p1');
     expect(left.people.map((p) => p.id)).toEqual(['p2']);

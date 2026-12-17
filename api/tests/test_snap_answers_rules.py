@@ -1341,7 +1341,10 @@ def test_a_stepparent_is_a_parent(filed: Worker) -> None:
             "hourly_not_supported",
             "frequency",
         ),
-        ("resources", {}, {"use": "x"}, "not_recordable_yet", "use"),
+        ("resources", {}, {"use": "x"}, "enum", "use"),
+        # Savings are never used as a home, and only a vehicle is licensed (#183).
+        ("resources", {}, {"use": "home"}, "answers_conflict", "use"),
+        ("resources", {}, {"licensed": True}, "answers_conflict", "licensed"),
     ],
 )
 def test_money_that_cannot_be_recorded(
@@ -1464,6 +1467,8 @@ def test_proof_of_a_resource_covers_all_of_it(filed: Worker) -> None:
     assert shown["answers"] == {"type": "savings"} | everything | {
         "owed": "0.00",
         "owners": [owner],
+        "use": None,
+        "licensed": None,
     }
 
 
