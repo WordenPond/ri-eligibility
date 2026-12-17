@@ -25,7 +25,15 @@ decision on a month. Each request records new determinations and never changes o
 | Endpoint | Permission | Returns |
 |---|---|---|
 | `POST /v1/msp/applications` | `person:write` | `201`, the application id and a person id for each `ref`. A retry with the same `submission_key` returns the one recorded, with `200`; the same key with other answers is `409 submission_changed` |
+| `GET /v1/msp/applications` | `person:read` | A page of applications, newest first: `page`, `page_size` (up to 100), `filed_from`, `filed_to`, `decided`. Each row has only the applicant's legal name, the dates, the status and `decided`: every person applying has a latest decision that passed or failed (#48) |
+| `GET /v1/msp/applications/{id}` | `person:read` | The dates, the `applicant` and the `people` in the order listed: person id, ref, legal name and whether they apply. `404` if unknown |
+| `GET /v1/msp/applications/{id}/determinations` | `determination:read` | The decisions on it, newest first: `determination_id`, `person_id`, `month`, `created_at`, `outcome`, `demo`. `404` if unknown |
 | `POST /v1/msp/applications/{id}/determine` | `determination:create` | `201`, `{"determinations": [...], "granted": [...]}`: one determination for each person applying, the applicant first, each shaped like `GET /v1/determinations/{id}`, and the eligibility they granted ([below](#eligibility)) |
+
+The three reads are shared with the other applications decided by the SSI method
+(`SsiApplicationService.list_applications`, `as_recorded`, `list_determinations`) for the
+worker's screens (#48). Each read is recorded in the audit log, one event per table with the
+columns it showed and never a value.
 
 `determine` takes an optional body, `{"month": "2026-12-01"}`: the first day of the month to
 decide. Without it, the month of application. QMB starts the month after the application, so a

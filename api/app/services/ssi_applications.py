@@ -12,30 +12,41 @@ import hashlib
 import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, ClassVar
 
 from pydantic import BaseModel
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, exists, func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.audit import AuditAction, current_context
 from app.core.logging import get_logger
+from app.db.base import Base
 from app.db.temporal import EvidenceSource
 from app.models.application import Application, ApplicationPerson, ApplicationStatus
 from app.models.determinations import Determination
 from app.models.facts import PersonFact
 from app.models.financial import Income, ResourceOwnership, ResourceValuation
 from app.models.household import Relationship, RelationshipType
-from app.models.person import PersonDemographic, SexAtBirth
+from app.models.person import NameUse, PersonDemographic, PersonName, SexAtBirth
 from app.models.status import DisabilitySource, DisabilityType
 from app.params import UnreviewedParameterError
-from app.rules import REGISTRY, EvaluationDates, Program, RuleDef, RuleError
+from app.rules import REGISTRY, EvaluationDates, Outcome, Program, RuleDef, RuleError
 from app.rules.programs.abd.resources import SsiResource, SsiResourceKind
 from app.rules.programs.snap.reported import ReportedIncome
-from app.schemas.msp_application import ApplyingPersonIn, SsiApplicationIn
+from app.schemas.msp_application import (
+    ApplyingPersonIn,
+    SsiApplicationIn,
+    SsiApplicationListIn,
+    SsiApplicationOut,
+    SsiApplicationPage,
+    SsiApplicationSummary,
+    SsiDeterminationSummary,
+    SsiPersonOut,
+)
 from app.services.audit import audit_rows
 from app.services.determinations import DeterminationService
 from app.services.evidence import Provenance
@@ -66,6 +77,14 @@ def _content_hash(body: BaseModel) -> str:
 
 def age_on(born: date, on: date) -> int:
     return on.year - born.year - ((on.month, on.day) < (born.month, born.day))
+
+
+@dataclass(frozen=True)
+class Shown[T]:
+    """A response, and every row it discloses, for the audit log."""
+
+    out: T
+    rows: list[Base]
 
 
 @dataclass
@@ -259,6 +278,161 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
             .order_by(ApplicationPerson.position)
         )
         return application, list(listed)
+
+    def _owned(self) -> Any:
+        """Whether an application is of this kind: its applicant has this kind's answers."""
+        return exists().where(
+            PersonFact.person_id == Application.applicant_person_id,
+            PersonFact.fact_type_code == self.ANSWERS,
+        )
+
+    def _decided(self) -> Any:
+        """The applications whose every person decided has a latest decision that passed or
+        failed. ``unknown`` and ``pending_verification`` mean something is still missing."""
+        latest = (
+            select(
+                Determination.application_id,
+                Determination.person_id,
+                Determination.outcome.label("outcome"),
+            )
+            .where(Determination.application_id.is_not(None))
+            .ext(distinct_on(Determination.application_id, Determination.person_id))
+            .order_by(
+                Determination.application_id,
+                Determination.person_id,
+                Determination.created_at.desc(),
+            )
+            .subquery()
+        )
+        open_ = select(latest.c.application_id).where(
+            latest.c.outcome.not_in([Outcome.PASS, Outcome.FAIL])
+        )
+        return select(latest.c.application_id).where(latest.c.application_id.not_in(open_))
+
+    def list_applications(self, how: SsiApplicationListIn) -> Shown[SsiApplicationPage]:
+        """A page of this kind of application, newest first. Each row shows only the
+        applicant's legal name, the dates and whether it is decided."""
+        decided = self._decided()
+        base = select(Application).where(Application.program == self.PROGRAM, self._owned())
+        if how.filed_from is not None:
+            base = base.where(Application.application_date >= how.filed_from)
+        if how.filed_to is not None:
+            base = base.where(Application.application_date <= how.filed_to)
+        if how.decided is True:
+            base = base.where(Application.id.in_(decided))
+        elif how.decided is False:
+            base = base.where(Application.id.not_in(decided))
+        total = self.session.scalar(select(func.count()).select_from(base.subquery())) or 0
+        page = list(
+            self.session.scalars(
+                base.order_by(Application.application_date.desc(), Application.id)
+                .offset((how.page - 1) * how.page_size)
+                .limit(how.page_size)
+            )
+        )
+        decided_ids = set(
+            self.session.scalars(
+                select(Application.id).where(
+                    Application.id.in_([a.id for a in page]), Application.id.in_(decided)
+                )
+            )
+        )
+        names = self._names({a.applicant_person_id for a in page})
+        rows = [
+            SsiApplicationSummary(
+                application_id=a.id,
+                application_date=a.application_date,
+                submitted_at=a.created_at,
+                status=a.status,
+                applicant_given_name=names[a.applicant_person_id].given_name,
+                applicant_family_name=names[a.applicant_person_id].family_name,
+                decided=a.id in decided_ids,
+            )
+            for a in page
+            if a.applicant_person_id in names
+        ]
+        out = SsiApplicationPage(
+            applications=rows, page=how.page, page_size=how.page_size, total=total
+        )
+        return Shown(out, [*page, *names.values()])
+
+    def _names(self, people: set[uuid.UUID]) -> dict[uuid.UUID, PersonName]:
+        """Each person's legal name today."""
+        return {
+            n.person_id: n
+            for n in self.people.names.as_of(
+                datetime.now(UTC).date(),
+                where=(PersonName.person_id.in_(people),),
+                name_use=NameUse.LEGAL,
+            )
+        }
+
+    def as_recorded(self, application_id: uuid.UUID) -> Shown[SsiApplicationOut]:
+        """The application's dates and its people, in the order listed, with whether each one
+        applies, as recorded. Raises ``ApplicationNotFoundError``."""
+        application, listed = self.get(application_id)
+        facts = EvidenceReader(
+            application.application_date,
+            application.created_at,
+            {p.person_id: p.ref for p in listed},
+        )
+        answers = {
+            row.person_id: current_attributes(row)
+            for row in facts.of_people(
+                self.answers.facts, PersonFact.person_id, PersonFact.fact_type_code == self.ANSWERS
+            )
+        }
+        names = self._names({p.person_id for p in listed})
+        out = SsiApplicationOut(
+            application_id=application.id,
+            application_date=application.application_date,
+            submitted_at=application.created_at,
+            status=application.status,
+            applicant=application.applicant_person_id,
+            people=[
+                SsiPersonOut(
+                    person_id=p.person_id,
+                    ref=p.ref,
+                    given_name=names[p.person_id].given_name,
+                    family_name=names[p.person_id].family_name,
+                    applying=bool(answers.get(p.person_id, {}).get("applying")),
+                )
+                for p in listed
+                if p.person_id in names
+            ],
+        )
+        return Shown(out, [application, *listed, *facts.rows, *names.values()])
+
+    def list_determinations(
+        self, application_id: uuid.UUID
+    ) -> Shown[list[SsiDeterminationSummary]]:
+        """The decisions on the application, newest first: whom and which month each is about,
+        and its outcome. Raises ``ApplicationNotFoundError``."""
+        application, _ = self.get(application_id)
+        rows = list(
+            self.session.scalars(
+                select(Determination)
+                .where(Determination.application_id == application.id)
+                .order_by(Determination.created_at.desc(), Determination.id)
+            )
+        )
+
+        def month(row: Determination) -> date | None:
+            found = row.dates.get("benefit_month") or row.dates.get("service_month")
+            return date.fromisoformat(found) if found else None
+
+        out = [
+            SsiDeterminationSummary(
+                determination_id=r.id,
+                person_id=r.person_id,
+                month=month(r),
+                created_at=r.created_at,
+                outcome=r.outcome,
+                demo=r.demo,
+            )
+            for r in rows
+        ]
+        return Shown(out, list(rows))
 
     def _own(self, application: Application) -> bool:
         return (
