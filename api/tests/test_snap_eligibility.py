@@ -92,6 +92,25 @@ def _case(*people: Raw, **kw: Any) -> Raw:
     } | kw
 
 
+def _beyond_reach(facts: Raw) -> Raw:
+    """The household with Zed, who was disqualified for an intentional program violation. Since
+    every household has the TANF-funded service (RICR 1.5.1(A)(7), (H)(1)(a); C19), the limits of
+    130%, of net income and of resources apply only where nothing can make a household
+    categorically eligible (RICR 1.4(G)(1)(a), 1.5.1(G)). Zed has nothing and takes no part, so
+    nothing else changes: only he is among those who cannot take part."""
+    zed = _person("zed", disqualifications=["intentional_program_violation"])
+    head = facts["applicant"]
+
+    def joined(groups: list[list[str]]) -> list[list[str]]:
+        return [[*group, "zed"] if head in group else group for group in groups]
+
+    return facts | {
+        "people": [*facts["people"], zed],
+        "living_together": joined(facts["living_together"]),
+        "purchase_and_prepare_together": joined(facts["purchase_and_prepare_together"]),
+    }
+
+
 def _income(person: str, type: str, amount: object, **kw: Any) -> Raw:
     return (
         {"person": person, "type": type, "amount": amount, "frequency": "monthly"} | VERIFIED | kw
@@ -305,11 +324,11 @@ BOARDS = {"arrangement": "boarder", "pays_reasonable_board": True}
 
 
 def _hosting(*arrangements: Raw, wages: int, **kw: Any) -> Raw:
-    """Ana with one person for each of the arrangements. No service could lift the limits."""
+    """Ana with one person for each of the arrangements. Nothing could lift the limits: Zed is
+    with them (``_beyond_reach``)."""
     others = [_person(f"kid{n}", living=living) for n, living in enumerate(arrangements)]
     kw = {"income": [_income("ana", "wages", wages)]} | kw
-    circumstances = {"farmworker": False, "tanf_funded_service": False}
-    return _case(_person("ana"), *others, circumstances=circumstances, **kw)
+    return _beyond_reach(_case(_person("ana"), *others, **kw))
 
 
 def _choices(trace: Criterion) -> list[tuple[list[str], str, str | None]]:
@@ -1958,28 +1977,29 @@ def test_a_household_over_the_limits_either_way_is_denied_at_once() -> None:
 
 
 # All that Ben owns counts, unless he is out over a work requirement. Then Ana, who receives SSI,
-# is all there is to look at (7 CFR 273.2(j)(2)(ix)(E)).
+# is all there is to look at (7 CFR 273.2(j)(2)(ix)(E)). With her pension they are over 200%, so
+# the TANF-funded service every household has can't lift the limits (C19).
 SAVINGS = _couple(**WORKS) | {
-    "income": [_income("ana", "ssi", 900)],
+    "income": [_income("ana", "ssi", 900), _income("ana", "pension", 2800)],
     "resources": [_owned("savings", 9000, "ben")],
 }
 # None of the rent counts that Ben pays as a student, but all of it if he is disqualified. Ana's net
-# income is 1,533 without it, and 1,533 - (1,200 - 766.50) with it. The limit is 1,330.
-RENT = _couple(enrollment=STUDENT, work={"unfit": False, "weekly_hours": 0}) | {
-    "income": [_income("ana", "social_security", 1750)],
-    "expenses": [_rent(1200, "ben")],
-}
+# income is 1,533 without it, and 1,533 - (1,200 - 766.50) with it. The limit is 1,330, which applies
+# because Zed is with them (``_beyond_reach``).
+RENT = _beyond_reach(
+    _couple(enrollment=STUDENT, work={"unfit": False, "weekly_hours": 0})
+    | {"income": [_income("ana", "social_security", 1750)], "expenses": [_rent(1200, "ben")]}
+)
 RENT["people"][0]["birth_date"] = "1956-01-15"
 
 
 def _with_ben(facts: Raw, ben: Raw) -> Raw:
-    ana, other = facts["people"]
-    return facts | {"people": [ana, other | ben]}
+    return facts | {"people": [p | ben if p["id"] == "ben" else p for p in facts["people"]]}
 
 
 @pytest.mark.parametrize(
     ("facts", "kind", "allotment"),
-    [(SAVINGS, "work_requirement", 101), *((RENT, kind, 25) for kind in DISQUALIFIED)],
+    [(SAVINGS, "work_requirement", 25), *((RENT, kind, 25) for kind in DISQUALIFIED)],
 )
 def test_nobody_is_denied_while_verifying_a_disqualification_could_help(
     facts: Raw, kind: str, allotment: int
@@ -1997,8 +2017,8 @@ def test_nobody_is_denied_while_verifying_a_disqualification_could_help(
 def test_a_disqualification_that_could_not_help_does_not_hold_up_a_denial(kind: str) -> None:
     """What these members own still counts, and the household can't be eligible through SSI."""
     for trace in _both_ways(_with_ben(SAVINGS, _matched(kind))):
-        assert (trace.outcome, trace.reason_codes()) == (F, ["SNAP-RESOURCES-OVER"])
-        assert _to_verify(trace) == []
+        assert (trace.outcome, _to_verify(trace)) == (F, [])
+        assert trace.reason_codes() == ["SNAP-RESOURCES-OVER", "SNAP-NET-OVER"]
 
 
 @pytest.mark.parametrize(
