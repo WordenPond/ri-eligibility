@@ -986,29 +986,29 @@ SERVICE: dict[str, Raw] = {
 
 
 @pytest.mark.parametrize(
-    ("wages", "savings", "outcomes"),
+    ("wages", "savings", "outcome"),
     [
-        (1000, 500, {"unknown": P, "no": P, "yes": P}),
-        (1800, 500, {"unknown": U, "no": F, "yes": P}),  # over 130%, within 185%
-        (1000, 9000, {"unknown": U, "no": F, "yes": P}),
-        (2462, 500, {"unknown": F, "no": F, "yes": F}),  # over 185%
+        (1000, 500, P),
+        (1800, 500, P),  # over 130%, within 185%
+        (1000, 9000, P),  # no limit on resources
+        (2462, 500, F),  # over 185%
     ],
 )
-def test_a_tanf_funded_service_is_asked_about_only_if_it_would_help(
-    wages: int, savings: int, outcomes: dict[str, Outcome]
+def test_every_household_has_a_tanf_funded_service_and_nobody_is_asked(
+    wages: int, savings: int, outcome: Outcome
 ) -> None:
+    """RICR 1.5.1(A)(7), (H)(1)(a): who may have DHS's information publication goes by income
+    alone, and USDA's chart says "All households are eligible (publication)" (C19). Whatever was
+    said about it changes nothing, and its own limit of 185% still applies."""
     facts = _case(
         _person("ana"),
         income=[_income("ana", "wages", wages)],
         expenses=[_rent(800), _rent(90, type="heating_cooling", **VERIFIED)],
         resources=[_owned("savings", savings)],
     )
-    for answer, outcome in outcomes.items():
+    for answer in SERVICE:
         trace = _decide(facts | {"circumstances": SERVICE[answer]})
-        assert trace.outcome is outcome, answer
-        assert _needed(trace) == ([("tanf_funded_service", None)] if outcome is U else [])
-        looked_into = any(n.label == "Through a TANF-funded service" for n in trace.walk())
-        assert looked_into is (answer == "unknown" and outcome is not P)
+        assert (trace.outcome, _needed(trace)) == (outcome, []), answer
 
 
 @pytest.mark.parametrize(
@@ -1031,14 +1031,16 @@ def test_which_disqualifications_end_categorical_eligibility(
     facts = _case(
         *people,
         relationships=[{"kind": "spouse", "a": "ana", "b": "ben"}],
-        income=[_income("ana", "wages", 1800)],
+        income=[_income("ana", "wages", 2000)],
         expenses=[_rent(1500)],
     )
-    for answer, outcome in (("yes", P if helps else F), ("unknown", U if helps else F)):
-        assert _decide(facts | {"circumstances": SERVICE[answer]}).outcome is outcome
-    # Nor can everyone receiving RI Works make it eligible, or make it worth asking about.
+    # The TANF-funded service every household has (C19), unless one of these ends it.
+    for answer in SERVICE:
+        trace = _decide(facts | {"circumstances": SERVICE[answer]})
+        assert (trace.outcome, _needed(trace)) == (P if helps else F, [])
+    # Nor can everyone receiving RI Works make it eligible, or make it worth asking about. With the
+    # grant they are over 185% for one (2,600 against 2,461), where the service can't help.
     facts |= {"income": [*facts["income"], _income("ana", "tanf", 600)]}
-    facts |= {"circumstances": SERVICE["no"]}
     trace = _decide(facts)  # someone out over a work requirement need not receive it (1.5.1(J))
     assert (trace.outcome, _needed(trace)) == (
         (U, [("receives_tanf", "ana")]) if helps else (F, [])
@@ -1795,12 +1797,11 @@ def test_nobody_is_denied_while_a_question_about_a_bill_is_open() -> None:
         assert (trace.outcome, _value(trace, "monthly_allotment")) == (W, 25)
 
 
-def test_nobody_is_denied_if_proof_of_a_bill_and_an_answer_could_help_together() -> None:
-    """Without the child support Ana pays, net income is 3,400 - 680 - 217 = 2,503. That is over
-    the limit of 2,277 with or without a TANF-funded service, so there is nothing to ask. With it,
-    net income is 2,103 and only gross income is over a limit (3,000, and 2,960), which a service
-    lifts. They would get 808 - 631 = 177. With a service there is no net test (C10, #152), so
-    a household that chose to leave out what is not verified gets 808 - 751 = 57 meanwhile."""
+def test_with_the_service_a_bill_still_to_be_proved_can_bring_more() -> None:
+    """Gross income is over 130% (3,400 against 2,960) but within 185%, so the TANF-funded
+    service every household has (C19) lifts the limits, and there is no net test (C10, #152).
+    Without the child support Ana pays, net income is 3,400 - 680 - 217 = 2,503: 808 - 751 = 57.
+    With it, net income is 2,103: 808 - 631 = 177. Nobody is asked anything."""
     children = [_person(id, birth_date="2018-03-03") for id in ("ben", "kim")]
     facts = _bills(
         _person("ana"),
@@ -1810,10 +1811,8 @@ def test_nobody_is_denied_if_proof_of_a_bill_and_an_answer_could_help_together()
         expenses=[SUPPORT | {"amount": 400}],
         circumstances={"farmworker": False},
     )
-    for trace in _both_ways(facts):
-        assert (trace.outcome, _needed(trace)) == (U, [("tanf_funded_service", None)])
-    facts["circumstances"] = SERVICE["yes"]
     waits, without = _both_ways(facts)
+    assert _needed(waits) == _needed(without) == []
     assert (waits.outcome, _value(waits, "monthly_allotment")) == (W, 177)
     assert (without.outcome, _value(without, "monthly_allotment")) == (P, 57)
     assert _to_verify(without) == [("expense", "ana")]  # it can still bring the 177
@@ -2061,13 +2060,14 @@ def test_a_denial_waits_for_the_disqualifications_of_two_people() -> None:
 
 
 def test_what_a_tanf_funded_service_brings_ends_only_once_it_is_verified() -> None:
-    """Their income is over the limit of $2,345 for two, and of $1,729 for one."""
+    """Their income is over the limit of $2,345 for two, and of $1,729 for one, but within $3,337,
+    the limit of the TANF-funded service every household has (C19). A program violation ends that
+    only once it is verified (7 CFR 273.2(j)(2)(vii)(A); RICR 1.4(G)(1)(a))."""
     facts = _couple(**WORKS) | {"income": [_income("ana", "wages", 2800, hours_per_week=30)]}
-    for answer, without in (("yes", P), ("unknown", U), ("no", F)):
+    for answer in SERVICE:
         facts |= {"circumstances": SERVICE[answer]}
         _, goes_on = _both_ways(_with_ben(facts, _matched(IPV)))
-        assert goes_on.outcome is without
-        assert _needed(goes_on) == ([("tanf_funded_service", None)] if without is U else [])
+        assert (goes_on.outcome, _needed(goes_on)) == (P, [])
         assert _decide(_with_ben(facts, _matched(IPV, verification="verified"))).outcome is F
 
 
@@ -2387,10 +2387,14 @@ def test_a_grant_of_someone_outside_the_household_can_cover_them() -> None:
 
 
 @pytest.mark.parametrize("authorized", [True, False])
-def test_a_service_in_doubt_is_settled_only_where_it_decides(authorized: bool) -> None:
-    """Within the normal limits nobody needs it, and over 185% of poverty it doesn't help."""
-    service, farm_work = ("tanf_funded_service", None), ("migrant_or_seasonal_farmworker", None)
-    expected = {1000: (W, [farm_work]), 1800: (W, [service, farm_work]), 3000: (F, [])}
+def test_a_service_in_doubt_is_never_settled_because_every_household_has_one(
+    authorized: bool,
+) -> None:
+    """Every household has the TANF-funded service (RICR 1.5.1(A)(7), (H)(1)(a); C19), so what
+    another source says about it changes nothing. The farm work on the same record still has to be
+    settled, unless the household is over 185% of poverty anyway."""
+    farm_work = ("migrant_or_seasonal_farmworker", None)
+    expected = {1000: (W, [farm_work]), 1800: (W, [farm_work]), 3000: (F, [])}
     for wages, waits in expected.items():
         facts = _case(
             _person("ana"),
