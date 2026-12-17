@@ -11,7 +11,7 @@ ranges and refuses to run in production. See docs/architecture/nac.md.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol
@@ -69,8 +69,44 @@ class NacReceipt:
     accepted: int
 
 
+@dataclass(frozen=True)
+class NacQuery:
+    """Who to look for: the matching elements (272.18(b)(3)) and the State's id."""
+
+    participant_id: str
+    given_name: str
+    family_name: str
+    ssn: str
+    date_of_birth: date
+
+
+@dataclass(frozen=True)
+class NacMatch:
+    match_id: str
+    state: str  # where else they get SNAP: never shown or sent to the household (c)(3)(iii)
+    months: tuple[date, ...]
+    vulnerable: bool  # the other State flagged them (c)(9)
+
+
+@dataclass(frozen=True)
+class OtherStateRecord:
+    """What another State uploaded, for the synthetic NAC to match against."""
+
+    state: str
+    participant: NacParticipant
+    months: tuple[date, ...]
+
+
 class NacClient(Protocol):
     def upload(self, batch: NacUpload) -> NacReceipt: ...
+
+    def query(self, asked: NacQuery) -> list[NacMatch]: ...
+
+    def initiated(self, match_id: str, on: date) -> None:
+        """Tell the other State that resolving the match has begun (272.18(c)(3)(i))."""
+
+    def share(self, match_id: str, resolution: str, on: date) -> None:
+        """Tell the other State how the match was resolved (272.18(c)(3)(iv))."""
 
 
 @dataclass
@@ -80,14 +116,57 @@ class SyntheticNac:
     to run in production."""
 
     batches: list[NacUpload] = field(default_factory=list)
+    others: list[OtherStateRecord] = field(default_factory=list)  # what other States uploaded
+    told: list[tuple[str, str, date]] = field(default_factory=list)  # (match, what, when)
+    asked: list[str] = field(default_factory=list)  # the State's ids of whom it was asked about
 
     def upload(self, batch: NacUpload) -> NacReceipt:
-        if get_settings().is_production:
-            raise NacRefusedError("The synthetic NAC does not run in production")
-        if any(p.ssn is not None and not is_synthetic_ssn(p.ssn) for p in batch.participants):
-            raise NacRefusedError("The synthetic NAC takes only synthetic Social Security numbers")
+        self._check(p.ssn for p in batch.participants)
         self.batches.append(batch)
         return NacReceipt(uuid.uuid4(), len(batch.participants))
+
+    def query(self, asked: NacQuery) -> list[NacMatch]:
+        """A positive match is a record with the same matching elements (272.18(c)(1)): here the
+        same number and date of birth, and the same last name, whatever its case."""
+        self._check([asked.ssn])
+        self.asked.append(asked.participant_id)
+        return [
+            NacMatch(
+                _match_id(asked, other), other.state, other.months, other.participant.vulnerable
+            )
+            for other in self.others
+            if other.participant.ssn == asked.ssn
+            and other.participant.date_of_birth == asked.date_of_birth
+            and other.participant.family_name.casefold() == asked.family_name.casefold()
+        ]
+
+    def initiated(self, match_id: str, on: date) -> None:
+        self._check([])
+        self.told.append((match_id, "initiated", on))
+
+    def share(self, match_id: str, resolution: str, on: date) -> None:
+        self._check([])
+        self.told.append((match_id, resolution, on))
+
+    @staticmethod
+    def _check(numbers: Iterable[str | None]) -> None:
+        if get_settings().is_production:
+            raise NacRefusedError("The synthetic NAC does not run in production")
+        if any(n is not None and not is_synthetic_ssn(n) for n in numbers):
+            raise NacRefusedError("The synthetic NAC takes only synthetic Social Security numbers")
+
+
+def _match_id(asked: NacQuery, other: OtherStateRecord) -> str:
+    """The same id each time the same two records match, and nothing of either in it."""
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"nac:{asked.participant_id}:{other.state}"))
+
+
+_SYNTHETIC = SyntheticNac()
+
+
+def get_nac_client() -> NacClient:
+    """The NAC the API talks to: only ever the synthetic one, empty unless a test fills it."""
+    return _SYNTHETIC
 
 
 @dataclass(frozen=True)

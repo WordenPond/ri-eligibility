@@ -60,6 +60,7 @@ class EvidenceSource(StrEnum):
     SSA_SVES = "ssa_sves"
     SSA_LIS_LEAD = "ssa_lis_lead"
     CMS_MMA = "cms_mma"
+    NAC = "nac"  # the National Accuracy Clearinghouse (7 CFR 272.18)
     SYNTHETIC = "synthetic"
 
 
