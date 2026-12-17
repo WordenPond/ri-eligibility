@@ -117,6 +117,13 @@ def _income(person: str, type: str, amount: object, **kw: Any) -> Raw:
     )
 
 
+def _over_the_service(ssi: int = 900) -> list[Raw]:
+    """Ana's SSI, and a pension that puts a couple over 200% of the poverty line. Then the
+    TANF-funded service every household has can't lift the limits (C19), and only everyone
+    receiving assistance can (7 CFR 273.2(j)(2)(i), (ix))."""
+    return [_income("ana", "ssi", ssi), _income("ana", "pension", 2800)]
+
+
 def _rent(amount: object, paid_by: str = "ana", **kw: Any) -> Raw:
     return {"type": "rent", "amount": amount, "frequency": "monthly", "paid_by": paid_by} | kw
 
@@ -1088,14 +1095,14 @@ def test_everyone_who_counts_has_to_receive_assistance_for_the_limits_to_fall_aw
         _person("ana"),
         _person("ben", **ben),
         relationships=[_relation("spouse", "ana", "ben")],
-        income=[_income("ana", "ssi", 900)],
+        income=_over_the_service(),
         resources=[_owned("savings", 9000, "ben")],
-        circumstances=SERVICE["no"],
         energy_assistance={"received": False},
     )
     trace = _decide(facts, date(2026, 12, 1))
     assert trace.outcome is (P if eligible else F), _needed(trace)
-    assert trace.reason_codes() == ([] if eligible else ["SNAP-RESOURCES-OVER"])
+    over = ["SNAP-RESOURCES-OVER", "SNAP-NET-OVER"]
+    assert trace.reason_codes() == ([] if eligible else over)
 
 
 def test_an_assistance_household_is_not_asked_about_another_way_to_be_eligible() -> None:
@@ -2584,7 +2591,7 @@ def test_a_status_still_to_be_verified_can_decide_whether_everyone_is_assisted(
     status = RESIDENT | {"qualifying_quarters": 0, "granted_on": "2024-01-01"} | VERIFIED
     asylee = {"earlier_statuses": ["asylee"], "verification": verification}
     facts = _couple(status=status, conditions=asylee, work=OUT_OF_MONTHS, pregnant=False)
-    facts["income"] = [_income("ana", "ssi", 900)]
+    facts["income"] = _over_the_service()
     facts["resources"] = [_owned("savings", 9000, owners=[{"person": "ben"} | VERIFIED])]
     trace = _decide(facts, DECEMBER)
     assert trace.outcome is outcome
@@ -2599,7 +2606,7 @@ def _left_aside(**ben: Any) -> Raw:
     savings are over the limit. Nobody looks at them if he is out for a reason that need not be
     covered as well."""
     facts = _couple(**{"work": OUT_OF_MONTHS, "pregnant": False} | ben)
-    facts["income"] = [_income("ana", "ssi", 900)]
+    facts["income"] = _over_the_service()
     facts["resources"] = [_owned("savings", 9000, owners=[{"person": "ben"} | VERIFIED])]
     return facts
 
