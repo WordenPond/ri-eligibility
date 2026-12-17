@@ -1055,13 +1055,14 @@ def test_a_household_where_those_taking_part_receive_assistance_has_no_limits() 
         _person("ana", **COVERED),
         omar,
         relationships=[{"kind": "spouse", "a": "ana", "b": "omar"}],
-        income=[_income("ana", "tanf", 300), _income("omar", "wages", 4000)],
+        income=[_income("ana", "tanf", 300), _income("omar", "wages", 5000)],
         expenses=[_rent(1500)],
         resources=[_owned("savings", 9000, "omar", verification="unverified")],
-        circumstances=SERVICE["no"],
     )
+    # Half of Omar's pay counts: 300 + 2,500 is over 185% for one (2,461), where the TANF-funded
+    # service every household has can't help (C19).
     trace = _decide(facts)
-    assert (trace.outcome, _value(trace, "gross_income")) == (P, 2300)
+    assert (trace.outcome, _value(trace, "gross_income")) == (P, 2800)
     assert _to_verify(trace) == []  # what they own does not matter
     # A grant that is suspended or too small to be paid still counts as received. Without an
     # answer, a grant of nothing does not.
@@ -1125,9 +1126,8 @@ def test_a_disabled_member_is_treated_as_an_elderly_one() -> None:
     facts = _case(
         _person("ana"),
         income=[_income("ana", "social_security", 1300)],
-        expenses=[_rent(135, type="medical", **VERIFIED)],
+        expenses=[_rent(135, type="medical", for_person="ana", **VERIFIED)],
         resources=[_owned("other_real_property", 4000)],
-        circumstances=SERVICE["no"],
         **energy,
     )
     people = {
@@ -1137,9 +1137,9 @@ def test_a_disabled_member_is_treated_as_an_elderly_one() -> None:
     }
     asked, nets = {}, {}
     for name, ana in people.items():
-        trace = _decide(facts | {"people": [ana]})
+        trace = _decide(_beyond_reach(facts | {"people": [ana]}))
         asked[name], nets[name] = _needed(trace), _value(trace, "net_income")
-    # The resource limit is $4,750 instead of $3,000, and medical costs over $35 bring the
+    # With Zed the limits apply (``_beyond_reach``). The resource limit is $4,750 instead of $3,000, and medical costs over $35 bring the
     # standard medical deduction: 1,300 - 217 - 183 = 900.
     assert asked == {"neither": [("resource_use", None)], "elderly": [], "disabled": []}
     assert nets == {"neither": None, "elderly": 900, "disabled": 900}
@@ -1267,13 +1267,14 @@ def test_an_ineligible_member_with_only_excluded_income_has_none_of_their_own() 
 def test_resources_hold_the_decision_only_when_they_could_change_it() -> None:
     land = _owned("other_real_property", 9000, verification="unverified")
     ana = _person("ana")
-    within = _case(ana, resources=[land], circumstances=SERVICE["no"])
+    every_household = _case(ana, resources=[land])  # has the TANF-funded service (C19)
+    within = _beyond_reach(every_household)
     assert _needed(_decide(within)) == [("resource_use", None)]
     over_income = within | {"income": [_income("ana", "wages", 4000)]}
     trace = _decide(over_income)
     assert trace.outcome is F
     assert trace.reason_codes() == ["SNAP-GROSS-OVER", "SNAP-NET-OVER"]
-    service = _decide(within | {"circumstances": SERVICE["yes"]})
+    service = _decide(every_household)
     assert (service.outcome, _needed(service), _to_verify(service)) == (P, [], [])
     shown = next(n for n in service.walk() if n.label == "Resources, which do not decide it")
     assert shown.find("liquid_resources") is not None
@@ -1886,14 +1887,15 @@ def test_nobody_is_denied_over_a_bill_that_another_source_contradicts(bill: Raw)
 
 
 def test_an_amount_is_given_only_where_there_is_one() -> None:
-    """With Ben's status verified all of his pay counts, and that is over the limit for two.
-    Until then half of it does."""
+    """With Ben's status verified all of his pay counts, and 3,400 is over 185% for two (3,337),
+    where even the TANF-funded service every household has can't help (C19). Until then half of
+    it does: 1,700 - 340 - 217 = 1,143 for Ana alone, which brings the minimum."""
     ben = {"status": {"status": "cofa_migrant"}}
-    facts = _couple(**ben) | {"income": [_income("ben", "wages", 2600, hours_per_week=30)]}
+    facts = _couple(**ben) | {"income": [_income("ben", "wages", 3400, hours_per_week=30)]}
     waits, goes_on = _both_ways(facts, date(2026, 11, 2))
     assert (waits.outcome, goes_on.outcome) == (W, P)
-    assert _value(goes_on, "monthly_allotment") == 59  # 1,300 - 260 - 217 = 823; 306 - 247
-    assert _value(waits, "monthly_allotment_without_unverified") == 59
+    assert _value(goes_on, "monthly_allotment") == 25
+    assert _value(waits, "monthly_allotment_without_unverified") == 25
     assert "monthly_allotment" not in {i.name for i in waits.inputs}
     assert "monthly_allotment_if_verified" not in {i.name for i in goes_on.inputs}
 
@@ -2345,11 +2347,12 @@ def test_whom_the_grant_covers_is_settled_where_the_student_rule_goes_by_it(cove
 @pytest.mark.parametrize("against", ["income", "savings"])
 def test_a_grant_that_another_source_knows_of_can_cover_the_others_too(against: str) -> None:
     """Ana said that no grant covers her, so nobody asked Ben. If there is one after all, it can
-    cover both, and then no limit applies (7 CFR 273.2(j)(2)(i), RICR 1.5.1(A)(1))."""
+    cover both, and then no limit applies (7 CFR 273.2(j)(2)(i), RICR 1.5.1(A)(1)). Their 3,400
+    is over 185% for two (3,337), where the TANF-funded service every household has can't help
+    (C19). Their savings are over a limit too, or not."""
     facts = _couple(**WORKS, ri_works=None)
     facts["people"][0] |= WORKS | {"ri_works": {"covered": False} | RECORDS[0]}
-    wages = 2800 if against == "income" else 1000
-    facts["income"] = [_income("ana", "wages", wages, hours_per_week=35)]
+    facts["income"] = [_income("ana", "wages", 3400, hours_per_week=35)]
     facts["resources"] = [_owned("savings", 9000, "ben")] if against == "savings" else []
     trace = _decide(facts, DECEMBER)
     assert (trace.outcome, _needed(trace)) == (U, [("receives_tanf", "ben")])
@@ -2657,11 +2660,12 @@ def test_so_can_a_work_requirement_that_is_not_settled(
     ("kinds", "record"), [([], CONTRADICTED), (["work_requirement"], UNVERIFIED)]
 )
 def test_it_is_settled_together_with_whom_the_grant_covers(kinds: list[str], record: Raw) -> None:
-    """Neither would be enough for both of them, so they are asked about at once."""
+    """Neither would be enough for both of them, so they are asked about at once. Ana's 3,400 is
+    over 185% for one (2,461), where the TANF-funded service every household has can't help."""
     facts = _left_aside(disqualifications=kinds, disqualification_record=record)
     facts["people"][0]["ri_works"] = {"covered": False} | CONTRADICTED
     facts["people"][1]["ri_works"] = {"covered": False} | VERIFIED
-    facts["income"] = [_income("ana", "wages", 1000, hours_per_week=35)]
+    facts["income"] = [_income("ana", "wages", 3400, hours_per_week=35)]
     trace = _decide(facts, DECEMBER)
     expected = {("receives_tanf", "ana"), ("disqualifications", "ben")}
     assert (trace.outcome, set(_to_verify(trace))) == (W, expected)
@@ -4162,7 +4166,9 @@ def test_only_the_identity_has_to_be_verified_before_expedited_service() -> None
     """7 CFR 273.2(i)(4)(i)(A), (B); RICR 1.3.9(D)(1), (3)."""
     trace = _decide(_urgent())
     assert trace.outcome is P
-    assert _to_verify(trace) == [("income", "ana"), ("resource", None)]  # still owed
+    # Still owed. Nothing turns on what she owns: there is no resource limit with the TANF-funded
+    # service every household has (C19).
+    assert _to_verify(trace) == [("income", "ana")]
     assert _value(trace, "monthly_allotment") is not None
     assert _value(trace, "benefits_due_by") == date(2026, 11, 9)
     assert _value(trace, "postponed_proof_due_by") == date(2026, 12, 2)
@@ -4322,9 +4328,9 @@ def test_a_medical_bill_of_someone_under_60_is_no_reason_to_wait() -> None:
     trace = _decide(facts)
     assert (trace.outcome, _to_verify(trace)) == (P, [])
     assert _shown_without_effect(trace)
-    # Savings, though, could turn out over the limit.
+    # Savings, though, could turn out over the limit, where it applies (``_beyond_reach``).
     facts["resources"] = [_owned("savings", 200) | CONTRADICTED]
-    assert _decide(facts).outcome is W
+    assert _decide(_beyond_reach(facts)).outcome is W
 
 
 def test_a_bill_that_could_change_the_benefit_is_settled_first() -> None:
