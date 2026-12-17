@@ -190,7 +190,7 @@ function Decide({ kind, application }: { kind: SsiKind; application: SsiApplicat
                     ? 'ssi.decide.applicant'
                     : p.applying
                       ? 'ssi.decide.spouseApplying'
-                      : 'ssi.decide.spouseNotApplying',
+                      : [`${kind}.decide.spouseNotApplying`, 'ssi.decide.spouseNotApplying'],
                   { name: name(p.person_id) },
                 )}
               </li>

@@ -4,15 +4,28 @@ docs/architecture/ltss-application.md."""
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.auth import Permission, Principal
 from app.db.session import get_db
-from app.routes.msp_applications import SsiDeterminationsOut, decide, file
+from app.routes.msp_applications import (
+    SsiDeterminationsOut,
+    decide,
+    decisions,
+    file,
+    listed,
+    recorded,
+)
 from app.routes.security import authorize
 from app.schemas.ltss_application import LtssApplicationIn
-from app.schemas.msp_application import DecideMspIn
+from app.schemas.msp_application import (
+    DecideMspIn,
+    SsiApplicationListIn,
+    SsiApplicationOut,
+    SsiApplicationPage,
+    SsiDeterminationSummary,
+)
 from app.schemas.snap_application import SnapApplicationCreated
 from app.services.ltss_applications import LtssApplicationService
 
@@ -30,6 +43,37 @@ async def submit_application(
     """Record the application and its facts as evidence, in one transaction. A retry with the
     same ``submission_key`` returns the one recorded, with 200."""
     return await file(LtssApplicationService(session), body, response, session)
+
+
+@router.get("")
+async def list_applications(
+    how: Annotated[SsiApplicationListIn, Query()],
+    _: Annotated[Principal, Depends(authorize(Permission.PERSON_READ))],
+    session: Db,
+) -> SsiApplicationPage:
+    """A page of applications, newest first, as for MSP. Only LTSS applications: EAD ones share
+    the program, and are listed with EAD."""
+    return await listed(LtssApplicationService(session), how, session)
+
+
+@router.get("/{application_id}")
+async def read_application(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.PERSON_READ))],
+    session: Db,
+) -> SsiApplicationOut:
+    """The application's dates and its people, with whether each one applies. 404 if unknown."""
+    return await recorded(LtssApplicationService(session), application_id, session)
+
+
+@router.get("/{application_id}/determinations")
+async def list_determinations(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_READ))],
+    session: Db,
+) -> list[SsiDeterminationSummary]:
+    """The decisions on the application, newest first: whom, which month, and the outcome."""
+    return await decisions(LtssApplicationService(session), application_id, session)
 
 
 @router.post("/{application_id}/determine", status_code=status.HTTP_201_CREATED)

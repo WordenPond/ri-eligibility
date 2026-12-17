@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
@@ -32,12 +32,17 @@ import {
   validate,
   type FormError,
   type IncomeDraft,
+  type LtssDraft,
   type PersonDraft,
   type ResourceDraft,
   type SsiDraft,
   type Who,
 } from '../ssi/draft';
 import { useBeforeUnload } from '../record/useBeforeUnload';
+import { LtssAfter, LtssBefore } from '../ssi/LtssSections';
+import { ltssLabel } from '../ssi/ltssLabel';
+import { Rows, Section, type Change } from '../ssi/parts';
+import { rowWords } from '../ssi/words';
 
 const SUMMARY = 'error-summary';
 
@@ -53,12 +58,12 @@ function failureOf(error: unknown): Failure {
   return status >= 400 && status < 500 ? 'rejected' : 'unknown';
 }
 
-type Change<T> = (change: Partial<T>) => void;
-
 /** The words of a field, from its id: where an error is, in the summary. */
-function useLabelOf() {
+function useLabelOf(kind: SsiKind) {
   const { t } = useTranslation();
   return (id: string): string => {
+    const ltss = ltssLabel(id, t);
+    if (ltss) return ltss;
     const [section = '', index = '', name = '', more = ''] = id.split('-');
     if (section === 'people') {
       const who = t(`ssi.apply.${index === '0' ? 'applicant' : 'spouse'}.title`);
@@ -74,21 +79,27 @@ function useLabelOf() {
       const row = t(`intake.rows.${section}`, { n: Number(index) + 1 });
       return `${row}, ${t(`ssi.apply.fields.${section}.${name}`)}`;
     }
-    return t([`ssi.apply.fields.${section}`, `msp.apply.fields.${section}`]);
+    return t([
+      `${kind}.apply.fields.${section}`,
+      `ssi.apply.fields.${section}`,
+      `msp.apply.fields.${section}`,
+    ]);
   };
 }
 
 function ErrorSummary({
+  kind,
   errors,
   failure,
   onFix,
 }: {
+  kind: SsiKind;
   errors: FormError[];
   failure: Failure | null;
   onFix: (id: string) => void;
 }) {
   const { t } = useTranslation();
-  const labelOf = useLabelOf();
+  const labelOf = useLabelOf(kind);
   if (!errors.length && !failure) return null;
   return (
     <div
@@ -125,15 +136,6 @@ function ErrorSummary({
         })}
       </ul>
     </div>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <fieldset className="mb-8">
-      <legend className="mb-4 text-xl font-bold">{title}</legend>
-      {children}
-    </fieldset>
   );
 }
 
@@ -226,11 +228,8 @@ function PersonFields({
         value={person.disabled}
         onChange={(v) => set({ disabled: v })}
       />
-      {kind === 'ead' ? (
-        <Findings who={who} person={person} set={set} />
-      ) : (
-        <Medicare who={who} person={person} set={set} />
-      )}
+      {kind === 'ead' && <Findings who={who} person={person} set={set} />}
+      {kind === 'msp' && <Medicare who={who} person={person} set={set} />}
     </>
   );
 }
@@ -290,40 +289,6 @@ function Medicare({
           onChange={(v) => set({ part_b_immunosuppressive_only: v })}
         />
       )}
-    </>
-  );
-}
-
-function Rows<T extends { key: string }>({
-  section,
-  rows,
-  onAdd,
-  onRemove,
-  children,
-}: {
-  section: 'income' | 'resources';
-  rows: T[];
-  onAdd: () => void;
-  onRemove: (index: number) => void;
-  children: (row: T, index: number) => ReactNode;
-}) {
-  const { t } = useTranslation();
-  return (
-    <>
-      {rows.length === 0 && <p className="mb-4">{t(`ssi.apply.${section}.none`)}</p>}
-      {rows.map((row, i) => {
-        const name = t(`intake.rows.${section}`, { n: i + 1 });
-        return (
-          <div key={row.key} className="mb-6 border-l-4 border-slate-300 pl-4">
-            <h3 className="mb-2 font-semibold">{name}</h3>
-            {children(row, i)}
-            <Button onClick={() => onRemove(i)}>{t('intake.remove', { row: name })}</Button>
-          </div>
-        );
-      })}
-      <Button id={`add-${section}`} onClick={onAdd}>
-        {t(`intake.add.${section}`)}
-      </Button>
     </>
   );
 }
@@ -466,6 +431,7 @@ function Form({ kind, onFiled }: { kind: SsiKind; onFiled: (applicationId: strin
     setDraft((d) => ({ ...d, ...next }));
     setDirty(true);
   };
+  const setCare = (next: Partial<LtssDraft>) => change({ ltss: { ...draft.ltss, ...next } });
   const setPerson = (who: Who) => (next: Partial<PersonDraft>) =>
     change({ [who]: { ...draft[who], ...next } });
   const setRow =
@@ -515,7 +481,7 @@ function Form({ kind, onFiled }: { kind: SsiKind; onFiled: (applicationId: strin
 
   return (
     <form noValidate autoComplete="off" onSubmit={(e) => void submit(e)}>
-      <ErrorSummary errors={errors} failure={failure} onFix={focus} />
+      <ErrorSummary kind={kind} errors={errors} failure={failure} onFix={focus} />
       <FieldErrors.Provider
         value={errors.map((e) => ({ ...e, text: t(`intake.errors.${e.code}`) }))}
       >
@@ -536,23 +502,28 @@ function Form({ kind, onFiled }: { kind: SsiKind; onFiled: (applicationId: strin
             set={setPerson('applicant')}
           />
         </Section>
+        {kind === 'ltss' && (
+          <LtssBefore draft={draft} setApplicant={setPerson('applicant')} setCare={setCare} />
+        )}
         <Section title={t('ssi.apply.spouse.title')}>
           <YesNoField
             id="has_spouse"
-            label={t('ssi.apply.fields.has_spouse')}
-            hint={t('ssi.apply.spouse.hint')}
+            label={t([`${kind}.apply.fields.has_spouse`, 'ssi.apply.fields.has_spouse'])}
+            hint={t([`${kind}.apply.spouseHint`, 'ssi.apply.spouse.hint'])}
             value={draft.has_spouse}
             onChange={(v) => change({ has_spouse: v })}
           />
           {draft.has_spouse === 'yes' && (
             <>
-              <YesNoField
-                id="spouse_applying"
-                label={t('ssi.apply.fields.spouse_applying')}
-                hint={t('ssi.apply.spouse.applyingHint')}
-                value={draft.spouse_applying}
-                onChange={(v) => change({ spouse_applying: v })}
-              />
+              {kind !== 'ltss' && (
+                <YesNoField
+                  id="spouse_applying"
+                  label={t('ssi.apply.fields.spouse_applying')}
+                  hint={t('ssi.apply.spouse.applyingHint')}
+                  value={draft.spouse_applying}
+                  onChange={(v) => change({ spouse_applying: v })}
+                />
+              )}
               <PersonFields
                 kind={kind}
                 who="spouse"
@@ -566,6 +537,7 @@ function Form({ kind, onFiled }: { kind: SsiKind; onFiled: (applicationId: strin
           <p className="mb-4">{t('ssi.apply.income.intro')}</p>
           <Rows
             section="income"
+            words={rowWords('income')}
             rows={draft.income}
             onAdd={() => add('income')}
             onRemove={remove('income')}
@@ -579,6 +551,7 @@ function Form({ kind, onFiled }: { kind: SsiKind; onFiled: (applicationId: strin
           <p className="mb-4">{t('ssi.apply.resources.intro')}</p>
           <Rows
             section="resources"
+            words={rowWords('resources')}
             rows={draft.resources}
             onAdd={() => add('resources')}
             onRemove={remove('resources')}
@@ -593,6 +566,9 @@ function Form({ kind, onFiled }: { kind: SsiKind; onFiled: (applicationId: strin
             )}
           </Rows>
         </Section>
+        {kind === 'ltss' && (
+          <LtssAfter draft={draft} whoOptions={whoOptions} setCare={setCare} focus={focus} />
+        )}
         {kind === 'msp' && (
           <Section title={t('msp.apply.extraHelp.title')}>
             <YesNoField

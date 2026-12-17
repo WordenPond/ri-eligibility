@@ -48,7 +48,9 @@ worker usually asks for that month too. It answers 409, and records nothing, wit
 Issue #48. Code: `frontend/src/pages/SsiApplicationPage.tsx` with `frontend/src/ssi/draft.ts`,
 `SsiApplicationsPage.tsx`, `SsiDecidePage.tsx`, `frontend/src/determination/SsiResult.tsx` and
 `frontend/src/lib/ssiApplications.ts`. The same pages serve Medicaid for elders and adults with
-disabilities, under `/ead` ([ead-application.md](ead-application.md#the-workers-screens)): each
+disabilities, under `/ead` ([ead-application.md](ead-application.md#the-workers-screens)), and
+long-term services and supports, under `/ltss`
+([ltss-application.md](ltss-application.md#the-workers-screens)): each
 takes the program as its `kind`, and `PROGRAMS` says where each one's API and pages are and which
 rule decides it.
 

@@ -64,7 +64,8 @@
     "apply": "Nueva solicitud de SNAP",
     "decide": "Decidir una solicitud de SNAP",
     "msp": "Programas de Ahorros de Medicare",
-    "ead": "Medicaid para personas mayores y adultos con discapacidades"
+    "ead": "Medicaid para personas mayores y adultos con discapacidades",
+    "ltss": "Medicaid de servicios y apoyos a largo plazo"
   },
   "intake": {
     "title": "Solicitud de SNAP",
@@ -1819,7 +1820,13 @@
       "EAD-NOT-AGED-BLIND-DISABLED": "No tiene 65 años o más, ni es ciega ni tiene una discapacidad",
       "EAD-RECEIVES-SSI": "Recibe SSI, que da derecho a Medicaid por sí solo",
       "EAD-INCOME-OVER": "Los ingresos que se cuentan superan el límite",
-      "EAD-NOT-THIS-MONTH": "Anterior a lo que la cobertura puede abarcar antes de la solicitud"
+      "EAD-NOT-THIS-MONTH": "Anterior a lo que la cobertura puede abarcar antes de la solicitud",
+      "LTSS-NO-LEVEL-OF-CARE": "El nivel de atención determinado no es el que requiere esta atención",
+      "LTSS-INCOME-OVER": "Los ingresos superan el límite para la atención a largo plazo, y las facturas médicas no lo compensan",
+      "MN-SPENDDOWN-NOT-MET": "Las facturas médicas todavía no alcanzan para cubrir el gasto requerido (spend-down)",
+      "LTSS-TRANSFER-PENALTY": "Se regalaron o vendieron bienes por menos de su valor, así que hay un período de penalización",
+      "LTSS-IN-PENALTY": "El mes está dentro del período de penalización por bienes transferidos",
+      "LTSS-NOT-THIS-MONTH": "Un mes anterior a la solicitud que no se pidió o que está fuera de alcance"
     }
   },
   "clock": {
@@ -1883,7 +1890,10 @@
       },
       "person": "Persona decidida",
       "through": "Elegible hasta el",
-      "notice": "Leer el aviso para la persona"
+      "notice": "Leer el aviso para la persona",
+      "income": "Ingresos que se cuentan para el mes",
+      "limit": "Límite de ingresos para el mes",
+      "monthsBefore": "Meses antes de la solicitud"
     },
     "apply": {
       "notSaved": "No se guarda nada hasta que envíe la solicitud. Si sale de esta página, la vuelve a cargar o cierra la sesión, se borra lo que ingresó.",
@@ -1944,7 +1954,8 @@
       "slmb": "SLMB (Beneficiario de Medicare con Bajos Ingresos Especificados)",
       "qi": "QI (Individuo Calificado)",
       "qdwi": "QDWI (Individuo Calificado, Discapacitado y que Trabaja)",
-      "ead": "Medicaid para personas mayores y adultos con discapacidades"
+      "ead": "Medicaid para personas mayores y adultos con discapacidades",
+      "ltss": "Medicaid de servicios y apoyos a largo plazo"
     }
   },
   "msp": {
@@ -2026,10 +2037,7 @@
         "pass": "{{name}} puede recibir Medicaid para personas mayores y adultos con discapacidades para el mes, según las reglas que se revisan aquí.",
         "fail": "{{name}} no puede recibir Medicaid para personas mayores y adultos con discapacidades para este mes."
       },
-      "demo": "Esta no es una decisión real, y no hace elegible a nadie. Se tomó con cifras de Medicaid para personas mayores y adultos con discapacidades que nadie ha revisado todavía.",
-      "income": "Ingresos que se cuentan para el mes",
-      "limit": "Límite de ingresos para el mes",
-      "monthsBefore": "Meses antes de la solicitud"
+      "demo": "Esta no es una decisión real, y no hace elegible a nadie. Se tomó con cifras de Medicaid para personas mayores y adultos con discapacidades que nadie ha revisado todavía."
     },
     "apply": {
       "title": "Nueva solicitud de Medicaid para personas mayores y adultos con discapacidades",
@@ -2051,6 +2059,159 @@
           "disabled": "Discapacidad determinada por",
           "blind": "Ceguera determinada por"
         }
+      }
+    }
+  },
+  "ltss": {
+    "list": {
+      "title": "Solicitudes de servicios y apoyos a largo plazo",
+      "signedOut": "Inicie sesión para buscar una solicitud de servicios y apoyos a largo plazo. Esta página es para el personal de elegibilidad."
+    },
+    "decide": {
+      "title": "Decidir una solicitud de servicios y apoyos a largo plazo",
+      "signedOut": "Inicie sesión para decidir una solicitud de servicios y apoyos a largo plazo. Esta página es para el personal de elegibilidad.",
+      "what": "Se aplican las reglas de servicios y apoyos a largo plazo a lo que consta en el expediente, para el solicitante, y se registra el resultado con la parte que paga el paciente al lado. Una decisión registrada no cambia nunca. Cuando se sepa más, puede decidir otra vez.",
+      "spouseNotApplying": "{{name}}, cónyuge, no solicita. Sus ingresos y recursos cuentan para lo que el solicitante conserva y paga, viva donde viva.",
+      "month": {
+        "hint": "Un mes anterior a la solicitud se decide solo si la solicitud lo pidió, y la decisión dice cuándo un mes es demasiado anterior."
+      },
+      "problem": {
+        "parameters_not_reviewed": "No se decidió nada. Alguien tiene que revisar las cifras de servicios y apoyos a largo plazo que necesita esta decisión, como los límites de ingresos, antes de poder usarlas.",
+        "rules_not_in_force": "No se decidió nada. Este sistema no tiene reglas de servicios y apoyos a largo plazo para la fecha de esta solicitud.",
+        "expense_not_monthly": "No se decidió nada. Un gasto registrado no es mensual, así que la parte que paga el paciente no puede usarlo. Regístrelo como un gasto mensual."
+      }
+    },
+    "result": {
+      "title": "Decisión de servicios y apoyos a largo plazo",
+      "outcome": {
+        "pass": "{{name}} puede recibir Medicaid de servicios y apoyos a largo plazo para el mes, según las reglas que se revisan aquí.",
+        "fail": "{{name}} no puede recibir Medicaid de servicios y apoyos a largo plazo para este mes."
+      },
+      "demo": "Esta no es una decisión real, y no hace elegible a nadie. Se tomó con cifras de servicios y apoyos a largo plazo que nadie ha revisado todavía.",
+      "penaltyEnd": "La atención a largo plazo se puede pagar desde, tras la penalización por transferencias",
+      "share": "Parte que paga el paciente en el mes",
+      "carried": "Gastos médicos que pasan al mes siguiente"
+    },
+    "apply": {
+      "title": "Nueva solicitud de servicios y apoyos a largo plazo",
+      "signedOut": "Inicie sesión para ingresar una solicitud de servicios y apoyos a largo plazo. Esta página es para el personal de elegibilidad y los asistentes.",
+      "spouseHint": "Un esposo o una esposa, viva donde viva. No solicita: sus ingresos y recursos cuentan para lo que el solicitante conserva y paga.",
+      "care": {
+        "title": "Atención",
+        "settings": {
+          "nursing_facility": "Un hogar de ancianos (nursing facility)",
+          "icf_idd": "Un centro de atención intermedia para personas con discapacidades intelectuales (ICF/IID)",
+          "long_term_hospital": "Un hospital de atención a largo plazo",
+          "home_and_community": "Atención en el hogar o en la comunidad, en lugar de un hogar de ancianos"
+        },
+        "levels": {
+          "highest": "Máximo",
+          "high": "Alto",
+          "preventive": "Solo servicios preventivos",
+          "icf_iid": "Nivel ICF/IID (evaluado por BHDDH)",
+          "long_term_hospital": "Hospital de atención a largo plazo"
+        },
+        "assessedHint": "La evaluación del Estado de la atención que necesita el solicitante. Si aún no se ha hecho, la decisión la espera."
+      },
+      "medicare": {
+        "title": "El Medicare del solicitante"
+      },
+      "medical": {
+        "title": "Gastos médicos",
+        "hint": "Facturas médicas al mes que nadie más paga, para el gasto requerido (spend-down). Escriba 0 si no hay ninguna."
+      },
+      "transfers": {
+        "title": "Bienes regalados o vendidos",
+        "intro": "Todo lo que el solicitante o el cónyuge regaló o vendió por menos de su valor. Deje esto vacío si no hay nada.",
+        "none": "No se ingresaron transferencias.",
+        "row": "Transferencia {{n}}",
+        "add": "Agregar una transferencia",
+        "valueHint": "Lo que valía entonces, después de restar lo que se debía. Por ejemplo, 30000.",
+        "exemptionHint": "Solo si se determinó una. Una transferencia exenta no causa penalización.",
+        "exemptions": {
+          "home_to_spouse": "La vivienda, al cónyuge",
+          "home_to_child_under_21": "La vivienda, a un hijo menor de 21 años",
+          "home_to_blind_or_disabled_child": "La vivienda, a un hijo ciego o con discapacidad",
+          "home_to_sibling_with_equity": "La vivienda, a un hermano que es dueño de una parte y vivió allí un año",
+          "home_to_caregiver_child": "La vivienda, a un hijo que vivió allí y dio cuidados durante dos años",
+          "to_spouse": "Al cónyuge, o a otra persona solo en beneficio del cónyuge",
+          "to_blind_or_disabled_child": "A un hijo ciego o con discapacidad, o a un fideicomiso para él",
+          "trust_for_disabled_under_65": "A un fideicomiso para una persona con discapacidad menor de 65 años",
+          "intended_fair_value": "Se quiso vender por lo que valía",
+          "not_to_qualify": "No se hizo para calificar para Medicaid"
+        }
+      },
+      "retro": {
+        "title": "Meses antes de la solicitud",
+        "hint": "El primer mes antes del mes de la solicitud que se quiere cubrir, si el solicitante lo pide. También se deciden los meses desde ese hasta la solicitud.",
+        "none": "No se pidió ninguno"
+      },
+      "share": {
+        "title": "Parte que paga el paciente",
+        "hint": "Lo que el solicitante paga cada mes por su atención. Sin estas respuestas queda abierta, y la decisión se toma de todos modos.",
+        "livings": {
+          "own": "En su propia casa",
+          "anothers": "En la casa de otra persona",
+          "assisted_living": "En una residencia asistida"
+        },
+        "ssiHint": "Alguien que conservó Medicaid según la sección 1619(b) después de que su SSI terminó por trabajar.",
+        "familyHint": "Un hijo, padre o hermano menor de 19 años en el hogar a quien el solicitante o el cónyuge declaran como dependiente en sus impuestos. Si lo hay, por ahora la parte queda abierta.",
+        "facility": "El centro",
+        "expenses": {
+          "title": "Gastos mensuales",
+          "intro": "Los gastos mensuales de la vivienda del solicitante o del cónyuge, y las primas y copagos del seguro médico del solicitante.",
+          "none": "No se ingresaron gastos."
+        },
+        "special": {
+          "title": "Necesidades especiales",
+          "hint": "Cantidades mensuales, solo las que correspondan."
+        },
+        "home": {
+          "title": "La vivienda del solicitante",
+          "hint": "Para una persona sola en una institución: si puede conservar su vivienda. Deje ambas abiertas si no corresponde."
+        }
+      },
+      "fields": {
+        "setting": "¿Dónde recibirá atención el solicitante?",
+        "assessed": "¿El Estado evaluó el nivel de atención que necesita el solicitante?",
+        "level": "Nivel de atención determinado",
+        "assessed_on": "Fecha de la evaluación",
+        "medical_expenses": "Gastos médicos al mes",
+        "transfers": {
+          "by": "¿Quién lo regaló o vendió?",
+          "transferred_on": "Fecha",
+          "equity_value": "Lo que valía",
+          "received": "Lo que se recibió a cambio",
+          "returned": "Lo que se devolvió",
+          "exemption": "Exención determinada"
+        },
+        "retroactive_from": "Cubrir desde",
+        "share": "¿Ingresar ahora lo que necesita la parte que paga el paciente?",
+        "ssi_1619b": "¿El solicitante tiene Medicaid según la sección 1619(b)?",
+        "dependent_family": "¿Hay familiares dependientes en el hogar?",
+        "living": "¿Dónde vive el solicitante?",
+        "double_room": "¿El solicitante comparte una habitación doble?",
+        "facility_name": "Nombre del centro",
+        "admitted_on": "Fecha de ingreso",
+        "expenses": {
+          "person": "¿De quién es el gasto?",
+          "type": "Tipo de gasto",
+          "amount": "Cantidad al mes"
+        },
+        "spousal_allowance_ordered": "Asignación para el cónyuge ordenada por un tribunal o una audiencia, al mes",
+        "special": {
+          "therapeutic_earnings": "Ganancias de un empleo terapéutico",
+          "therapeutic_deductions": "Lo retenido de esas ganancias",
+          "guardianship": "Gastos de tutela aprobados por un tribunal",
+          "guardianship_legal": "Honorarios legales de la tutela",
+          "guardian_ad_litem": "Honorarios de un tutor ad litem",
+          "settlement_legal_fee": "Honorario legal por ingresos o recursos obtenidos",
+          "settlement": "Lo que se obtuvo",
+          "ordered": "Pagos que ordena un tribunal o una autoridad tributaria"
+        },
+        "return_certified": "¿Un médico certificó que es probable que el solicitante vuelva a casa dentro de seis meses?",
+        "someone_at_home": "¿Vivía un cónyuge o un dependiente en la vivienda cuando el solicitante ingresó?",
+        "has_spouse": "¿El solicitante tiene esposo o esposa?"
       }
     }
   }
