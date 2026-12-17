@@ -377,9 +377,10 @@ These rules are in `app/rules/programs/snap/certification.py`, keyed to the appl
 - **ESAP wording:** RICR §1.24.2 (the ESAP section) says "all adult members", while §1.8(A)(1)
   says "entirely of elderly or disabled members". The rule follows §1.24.2: a grandparent
   raising a grandchild qualifies.
-- **Not implemented:** 7 CFR 273.12(a)(5)(iii)(G)(2) also requires simplified reporters subject to
-  the ABAWD limit to report when their hours fall below 20 a week. RICR §1.13.1 does not repeat
-  this (see #133).
+- **Reporting hours:** 7 CFR 273.12(a)(5)(iii)(G)(2) and (a)(1)(vii) also require anyone subject to
+  the ABAWD limit to report when their hours fall below 20 a week, whatever the reporting system.
+  RICR §1.13.1 does not repeat this, but cannot take away a federal duty: the approval notice
+  names each such member (snap-notice.md, #133).
 
 ### `snap.expedited_service`
 
