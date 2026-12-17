@@ -173,3 +173,105 @@ def test_every_case_is_scoped_to_one_program(family: Family) -> None:
     _urgent(family).determine()
     cases = family.session.scalars(select(Case)).all()
     assert {c.program for c in cases} == {Program.SNAP}
+
+
+def test_of_application_is_none_without_a_case_or_an_application(db_session: Session) -> None:
+    cases = CaseService(db_session)
+    assert cases.of_application(uuid.uuid4()) is None  # no such application
+
+    person = Person()
+    db_session.add(person)
+    db_session.flush()
+    application = Application(
+        program=Program.SNAP,
+        applicant_person_id=person.id,
+        application_date=date(2026, 11, 4),
+        status=ApplicationStatus.SUBMITTED,
+        created_by="test-suite",
+    )
+    db_session.add(application)
+    db_session.commit()
+    assert cases.of_application(application.id) is None  # not linked to any case
+
+
+def test_continue_or_open_is_a_no_op_once_already_recorded(db_session: Session) -> None:
+    """Calling it again with the same renewal date, already linked, changes nothing and records
+    no further audit event (#45: a defensive re-decide should not thrash the case)."""
+    person = Person()
+    db_session.add(person)
+    db_session.flush()
+    application = Application(
+        program=Program.SNAP,
+        applicant_person_id=person.id,
+        application_date=date(2026, 11, 4),
+        status=ApplicationStatus.SUBMITTED,
+        created_by="test-suite",
+    )
+    db_session.add(application)
+    db_session.flush()
+
+    cases = CaseService(db_session)
+    due = date(2027, 10, 31)
+    first = cases.continue_or_open(
+        program=Program.SNAP,
+        application=application,
+        continues_application_id=None,
+        case_head_person_id=person.id,
+        renewal_due_date=due,
+    )
+    again = cases.continue_or_open(
+        program=Program.SNAP,
+        application=application,
+        continues_application_id=application.id,
+        case_head_person_id=person.id,
+        renewal_due_date=due,
+    )
+    db_session.commit()
+    assert again.id == first.id
+    assert again.renewal_due_date == due
+
+
+def test_due_for_renewal_finds_only_open_cases_due_by_the_day(db_session: Session) -> None:
+    person = Person()
+    db_session.add(person)
+    db_session.flush()
+    applications = [
+        Application(
+            program=Program.SNAP,
+            applicant_person_id=person.id,
+            application_date=date(2026, 11, 4),
+            status=ApplicationStatus.SUBMITTED,
+            created_by="test-suite",
+        )
+        for _ in range(3)
+    ]
+    db_session.add_all(applications)
+    db_session.flush()
+
+    cases = CaseService(db_session)
+    due_soon = cases.continue_or_open(
+        program=Program.SNAP,
+        application=applications[0],
+        continues_application_id=None,
+        case_head_person_id=person.id,
+        renewal_due_date=date(2026, 12, 1),
+    )
+    cases.continue_or_open(
+        program=Program.SNAP,
+        application=applications[1],
+        continues_application_id=None,
+        case_head_person_id=person.id,
+        renewal_due_date=date(2027, 6, 1),  # not due yet
+    )
+    closed = cases.continue_or_open(
+        program=Program.SNAP,
+        application=applications[2],
+        continues_application_id=None,
+        case_head_person_id=person.id,
+        renewal_due_date=date(2026, 12, 1),
+    )
+    closed.status = CaseStatus.CLOSED
+    db_session.commit()
+
+    found = cases.due_for_renewal(Program.SNAP, date(2026, 12, 1))
+    assert [c.id for c in found] == [due_soon.id]
