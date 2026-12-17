@@ -150,10 +150,11 @@ gives `unknown` first, with `countable_months_used` in `facts_needed`, and befor
 out only once `disability_benefit` is answered: another benefit could show the disability.
 
 **Nobody is denied while an open question and the proof could help together** either. Say that a
-family is over the gross limit, and its net income is within the limit only with a child support bill
-that isn't verified. If a TANF-funded service has been authorized for them, proving the bill makes
-them eligible. So the result is `unknown`, with `tanf_funded_service` in `facts_needed`, and not a
-denial.
+family is over the limits only without a child support bill that isn't verified, and whether
+everyone in it receives SSI or RI Works is not known yet. If they all do, proving the bill makes
+them eligible. So the result is `unknown`, with that question in `facts_needed`, and not a denial.
+Since C19 every household has the TANF-funded service, so this happens only where something keeps a
+household from categorical eligibility.
 
 The choice is stored in the determination's input, so it can be explained and replayed. It leaves
 out everything that isn't verified at once, so ask for the proof first. Proof that comes later is a
@@ -218,7 +219,8 @@ everything else rests on them: who lives in the home and how (`lives_together`, 
 Of someone who is recorded as living elsewhere, only `lives_together` is asked.
 
 **It holds up nothing it can't change:**
-- A household over every limit is denied, whatever is said about a TANF-funded service.
+- A household over every limit is denied. Nobody is asked about a TANF-funded service: every
+  household has one (C19).
 - Work study doesn't matter for a student who has 20 paid hours a week.
 - Nobody has to settle whose savings they are while the household is below the resource limit anyway.
 - The months someone has used don't matter before the clock has run for three.

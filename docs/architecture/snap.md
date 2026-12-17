@@ -90,8 +90,8 @@ own MAGI household. A test runs both rules on the same people.
 - which members are disabled;
 - countable resources;
 - categorical status: `none`; `all_assistance` (everyone receives RI Works, SSI or GPA); or
-  `tanf_service` (authorized a TANF-funded service, Rhode Island's broad-based categorical
-  eligibility).
+  `tanf_service` (the TANF-funded service, Rhode Island's broad-based categorical eligibility,
+  which every household has: C19).
 
 **Gross income**
 - Each income kind is earned, unearned or excluded (`snap.income_treatment`, 7 CFR 273.9(b), (c)).
@@ -443,7 +443,12 @@ verified, it assesses it again without that, and compares the two
 - **Age:** someone who turns 60 by the end of the application month already counts as 60 (RICR
   §1.4.11(A)(1)).
 - **Categorical eligibility** (273.2(j)(2), RICR §1.5.1): everyone receives SSI or RI Works, or the
-  household has been authorized a TANF-funded service.
+  household has the TANF-funded service, which is every household (C19). The service is DHS's
+  information publication, and who may have it goes by income alone (RICR §1.5.1(A)(7), (H)(1)(a));
+  USDA's chart of November 2026 says "All households are eligible (publication)". Its own gross
+  limits of 185% and 200% apply. So the limits of 130%, of net income and of resources apply only to
+  a household that can't be categorically eligible (RICR §1.4(G), §1.5.1(G)). Nobody is asked about
+  the service, and the forms no longer ask.
   - Noncitizens who can't take part and members disqualified over a work requirement don't have to
     receive anything (RICR §1.5.1(J)(1)), nor does someone who refuses to give a Social Security
     number (FNS Handbook 310 §846; C17, #143). Someone over the time limit does.
