@@ -62,7 +62,8 @@
     "label": "Principal",
     "status": "Estado del sistema",
     "apply": "Nueva solicitud de SNAP",
-    "decide": "Decidir una solicitud de SNAP"
+    "decide": "Decidir una solicitud de SNAP",
+    "msp": "Programas de Ahorros de Medicare"
   },
   "intake": {
     "title": "Solicitud de SNAP",
@@ -1807,7 +1808,13 @@
       "SNAP-ABAWD-TIME-LIMIT": "Usó los meses que permite el límite de tiempo sin trabajar lo suficiente",
       "SNAP-STUDENT-INELIGIBLE": "Cursa estudios superiores y no cumple ninguna de las exenciones",
       "SNAP-NOT-VERIFIED": "Primero hay que verificar algo que informó",
-      "SNAP-PROOF-NOT-GIVEN": "Lo que se le pidió al hogar por escrito no se entregó a tiempo"
+      "SNAP-PROOF-NOT-GIVEN": "Lo que se le pidió al hogar por escrito no se entregó a tiempo",
+      "MSP-NO-MEDICARE": "No tiene derecho a la Parte A de Medicare",
+      "MSP-INCOME-OVER": "Los ingresos que cuentan superan el límite",
+      "MSP-OTHER-MEDICAID": "Puede recibir Medicaid completo, y QI y QDWI no son para quien puede recibirlo",
+      "MSP-QI-CLOSED": "El Estado no inscribe a nadie más en QI este año",
+      "MSP-NOT-THIS-MONTH": "Ningún grupo de los Programas de Ahorros de Medicare puede cubrir este mes",
+      "ABD-RES-OVER": "Los recursos que cuentan superan el límite"
     }
   },
   "clock": {
@@ -1844,6 +1851,56 @@
       "already_decided": "No se decidió nada. Esta solicitud ya se decidió.",
       "waits_on_agency": "No se decidió nada. Nada de lo que se le pidió por escrito al hogar está vencido, así que la demora es nuestra.",
       "too_early": "No se decidió nada. Es demasiado pronto: el hogar todavía tiene tiempo para entregar lo que se le pidió."
+    }
+  },
+  "msp": {
+    "groups": {
+      "qmb": "QMB (Beneficiario Calificado de Medicare)",
+      "slmb": "SLMB (Beneficiario de Medicare con Bajos Ingresos Especificados)",
+      "qi": "QI (Individuo Calificado)",
+      "qdwi": "QDWI (Individuo Calificado, Discapacitado y que Trabaja)"
+    },
+    "list": {
+      "title": "Solicitudes de los Programas de Ahorros de Medicare",
+      "signedOut": "Inicie sesión para buscar una solicitud de los Programas de Ahorros de Medicare. Esta página es para el personal de elegibilidad."
+    },
+    "decide": {
+      "title": "Decidir una solicitud de los Programas de Ahorros de Medicare",
+      "signedOut": "Inicie sesión para decidir una solicitud de los Programas de Ahorros de Medicare. Esta página es para el personal de elegibilidad.",
+      "applicant": "{{name}} (solicitante)",
+      "spouseApplying": "{{name}}, cónyuge, que también solicita",
+      "spouseNotApplying": "{{name}}, cónyuge en el hogar, que no solicita. Sus ingresos y recursos pueden contar, pero no se decide nada sobre esa persona.",
+      "what": "Se aplican las reglas de los Programas de Ahorros de Medicare a lo que consta en el expediente, para cada persona que solicita, y se registra cada resultado. Una decisión registrada no cambia nunca. Cuando se sepa más, puede decidir otra vez.",
+      "month": {
+        "application": "El mes de la solicitud ({{month}})",
+        "hint": "QMB empieza el mes siguiente a la solicitud, así que decida también ese mes. Un mes anterior a la solicitud se decide con lo que era cierto cuando la persona solicitó."
+      },
+      "decision": "{{name}}, {{month}}: {{outcome}}",
+      "done": {
+        "title": "Recién decidido",
+        "granted": "{{name}}: {{group}}, del {{from}} al {{to}}",
+        "none": "Nadie quedó elegible para más de lo que ya consta en el expediente."
+      },
+      "problem": {
+        "parameters_not_reviewed": "No se decidió nada. Alguien tiene que revisar las cifras de los Programas de Ahorros de Medicare que necesita esta decisión, como los límites de ingresos, antes de poder usarlas.",
+        "rules_not_in_force": "No se decidió nada. Este sistema no tiene reglas de los Programas de Ahorros de Medicare para la fecha de esta solicitud."
+      }
+    },
+    "result": {
+      "title": "Decisión de los Programas de Ahorros de Medicare",
+      "outcome": {
+        "pass": "{{name}} puede recibir este Programa de Ahorros de Medicare para el mes, según las reglas que se revisan aquí.",
+        "fail": "{{name}} no puede recibir un Programa de Ahorros de Medicare para este mes.",
+        "unknown": "Nadie es elegible todavía. Averigüe lo que falta y decida otra vez.",
+        "pending_verification": "Nadie es elegible todavía. La decisión tiene todas las respuestas que necesita, pero algunas se tienen que verificar primero."
+      },
+      "demo": "Esta no es una decisión real, y no hace elegible a nadie. Se tomó con cifras de los Programas de Ahorros de Medicare que nadie ha revisado todavía.",
+      "person": "Persona decidida",
+      "group": "Grupo",
+      "through": "Elegible hasta el",
+      "eligible": "Grupos para los que califica la persona",
+      "undecided": "Grupos que aún no se deciden",
+      "notice": "Leer el aviso para la persona"
     }
   }
 }

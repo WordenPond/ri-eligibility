@@ -1,5 +1,6 @@
 /** Typed client for determinations and their notices: docs/architecture/snap-result-view.md. */
 import { apiGet, apiPost } from './api';
+import type { MspValues } from './mspApplications';
 import type { AnswerWith, RecordAction } from './snapAnswers';
 
 export type Outcome = 'pass' | 'fail' | 'unknown' | 'pending_verification';
@@ -101,12 +102,16 @@ export interface HouseholdChoice {
 export interface Determination {
   determination_id: string;
   application_id: string;
+  /** `snap`, or `msp` for a Medicare Savings Program; the page to show it depends on it. */
+  program: string;
+  rule_id: string;
   rule_version: number;
   dates: { application_date: string; benefit_month: string };
   created_at: string;
   outcome: Outcome;
   reason_codes: string[];
-  values: SnapValues;
+  /** What the rule concluded: SNAP's or, for a Medicare Savings Program, `MspValues`. */
+  values: SnapValues & MspValues;
   facts_needed: OpenFact[];
   facts_to_verify: OpenFact[];
   /** Not verified and not counted, but with proof the decision would be the same. */

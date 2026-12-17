@@ -62,7 +62,8 @@
     "label": "Main",
     "status": "System status",
     "apply": "New SNAP application",
-    "decide": "Decide a SNAP application"
+    "decide": "Decide a SNAP application",
+    "msp": "Medicare Savings Programs"
   },
   "intake": {
     "title": "SNAP application",
@@ -1807,7 +1808,13 @@
       "SNAP-ABAWD-TIME-LIMIT": "Used the months that the time limit allows without working enough",
       "SNAP-STUDENT-INELIGIBLE": "A student in higher education who meets none of the exemptions",
       "SNAP-NOT-VERIFIED": "Something they reported has to be verified first",
-      "SNAP-PROOF-NOT-GIVEN": "What the household was asked for in writing was not given in time"
+      "SNAP-PROOF-NOT-GIVEN": "What the household was asked for in writing was not given in time",
+      "MSP-NO-MEDICARE": "Not entitled to Medicare Part A",
+      "MSP-INCOME-OVER": "Countable income is over the limit",
+      "MSP-OTHER-MEDICAID": "Eligible for full Medicaid, which QI and QDWI are not for",
+      "MSP-QI-CLOSED": "The State is not enrolling anyone more in QI this year",
+      "MSP-NOT-THIS-MONTH": "No Medicare Savings Program group can cover this month",
+      "ABD-RES-OVER": "Countable resources are over the limit"
     }
   },
   "clock": {
@@ -1844,6 +1851,56 @@
       "already_decided": "Nothing was decided. This application was decided already.",
       "waits_on_agency": "Nothing was decided. Nothing the household was asked for in writing is overdue, so the delay is ours.",
       "too_early": "Nothing was decided. It is too early: the household still has time to give what it was asked for."
+    }
+  },
+  "msp": {
+    "groups": {
+      "qmb": "QMB (Qualified Medicare Beneficiary)",
+      "slmb": "SLMB (Specified Low-Income Medicare Beneficiary)",
+      "qi": "QI (Qualifying Individual)",
+      "qdwi": "QDWI (Qualified Disabled and Working Individual)"
+    },
+    "list": {
+      "title": "Medicare Savings Program applications",
+      "signedOut": "Sign in to find a Medicare Savings Program application. This page is for eligibility staff."
+    },
+    "decide": {
+      "title": "Decide a Medicare Savings Program application",
+      "signedOut": "Sign in to decide a Medicare Savings Program application. This page is for eligibility staff.",
+      "applicant": "{{name}} (applicant)",
+      "spouseApplying": "{{name}}, spouse, also applying",
+      "spouseNotApplying": "{{name}}, spouse at home, not applying. Their income and resources may count, but nobody decides about them.",
+      "what": "The Medicare Savings Program rules are applied to what is on record, for each person applying, and each result is recorded. A recorded decision never changes. When more is known, you can decide again.",
+      "month": {
+        "application": "The month of application ({{month}})",
+        "hint": "QMB starts the month after the application, so decide that month as well. A month before the application is decided on what was true when the person applied."
+      },
+      "decision": "{{name}}, {{month}}: {{outcome}}",
+      "done": {
+        "title": "Just decided",
+        "granted": "{{name}}: {{group}}, from {{from}} through {{to}}",
+        "none": "Nobody was made eligible for more than is already on record."
+      },
+      "problem": {
+        "parameters_not_reviewed": "Nothing was decided. Someone has to review the Medicare Savings Program figures this decision needs, such as income limits, before they can be used.",
+        "rules_not_in_force": "Nothing was decided. This system has no Medicare Savings Program rules for the date of this application."
+      }
+    },
+    "result": {
+      "title": "Medicare Savings Program decision",
+      "outcome": {
+        "pass": "{{name}} can get this Medicare Savings Program for the month, under the rules checked here.",
+        "fail": "{{name}} cannot get a Medicare Savings Program for this month.",
+        "unknown": "Nobody is eligible yet. Find out what is missing, then decide again.",
+        "pending_verification": "Nobody is eligible yet. The decision has every answer it needs, but some have to be verified first."
+      },
+      "demo": "This is not a real decision, and nobody is made eligible by it. It was made with Medicare Savings Program figures that nobody has reviewed yet.",
+      "person": "Person decided",
+      "group": "Group",
+      "through": "Eligible through",
+      "eligible": "Groups the person qualifies for",
+      "undecided": "Groups not decided yet",
+      "notice": "Read the notice to the person"
     }
   }
 }

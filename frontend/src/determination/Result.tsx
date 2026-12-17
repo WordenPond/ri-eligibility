@@ -24,7 +24,7 @@ const LOOK: Record<Outcome, string> = {
   pending_verification: 'border-amber-700 bg-amber-50',
 };
 
-function Section({
+export function Section({
   title,
   demo = false,
   children,
@@ -45,7 +45,7 @@ function Section({
 }
 
 /** Names and values, without those that are not known. */
-function Table({ rows }: { rows: [label: string, value: string | false | undefined][] }) {
+export function Table({ rows }: { rows: [label: string, value: string | false | undefined][] }) {
   return (
     <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[auto_1fr]">
       {rows.map(
@@ -119,11 +119,20 @@ function Choices({ choices, words }: { choices: HouseholdChoice[]; words: Words 
   );
 }
 
-/** What a decision made in DEMO MODE is, and the figures that make it one. */
-function Drafts({ figures, words: { t } }: { figures: string[]; words: Words }) {
+/** What a decision made in DEMO MODE is, and the figures that make it one. `text` says what it
+ * is in the words of its program. */
+export function Drafts({
+  figures,
+  words: { t },
+  text = 'demo.decision',
+}: {
+  figures: string[];
+  words: Words;
+  text?: string;
+}) {
   return (
     <div className="mt-2">
-      <p className="font-semibold">{t('demo.decision')}</p>
+      <p className="font-semibold">{t(text)}</p>
       <details className="text-sm">
         <summary className="cursor-pointer">{t('demo.figures', { n: figures.length })}</summary>
         <ul className="list-disc pl-6">

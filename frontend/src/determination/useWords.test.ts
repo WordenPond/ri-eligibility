@@ -35,6 +35,7 @@ describe('values in words', () => {
     ['arrangement', 'roomer', 'A roomer, who pays for a room only'],
     ['relationship', 'child_in_care', 'Child in the care of another adult'],
     ['something', 'a_later_choice', 'a later choice'],
+    ['reasons', ['MSP-INCOME-OVER'], 'Countable income is over the limit'],
     ['something', {}, 'None'],
   ])('%s: %j', (name, value, shown) => {
     expect(words().value(value, name)).toBe(shown);

@@ -13,8 +13,9 @@ import { listSnapApplications, type SnapApplicationPage } from '../lib/snapAppli
 const NUMBER = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const PAGE_SIZE = 25;
 
-/** Opens an application that someone else entered, by the number the form gave them. */
-function NumberForm() {
+/** Opens an application that someone else entered, by the number the form gave them. `to` is the
+ * path of the list of applications of its kind. */
+export function NumberForm({ to = '/snap/applications' }: { to?: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [number, setNumber] = useState('');
@@ -23,7 +24,7 @@ function NumberForm() {
   function open(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const typed = number.trim();
-    if (NUMBER.test(typed)) return void navigate(`/snap/applications/${typed}`);
+    if (NUMBER.test(typed)) return void navigate(`${to}/${typed}`);
     setWrong(true);
     document.getElementById('number')?.focus();
   }
@@ -205,7 +206,7 @@ function Table({ found }: { found: SnapApplicationPage }) {
   );
 }
 
-function Pager({
+export function Pager({
   page,
   pageSize,
   total,

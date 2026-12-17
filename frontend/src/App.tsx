@@ -12,6 +12,8 @@ import { AccountPage } from './pages/AccountPage';
 import { ApplicationAnswersPage, DecisionAnswersPage } from './pages/AnswersPage';
 import { DecidePage } from './pages/DecidePage';
 import { DeterminationPage } from './pages/DeterminationPage';
+import { MspApplicationsPage } from './pages/MspApplicationsPage';
+import { MspDecidePage } from './pages/MspDecidePage';
 import { NoticePage } from './pages/NoticePage';
 import { OpenApplicationPage } from './pages/OpenApplicationPage';
 import { SnapApplicationPage } from './pages/SnapApplicationPage';
@@ -38,6 +40,8 @@ export function AppRoutes() {
             path="/snap/applications/:applicationId/answers"
             element={<ApplicationAnswersPage />}
           />
+          <Route path="/msp/applications" element={<MspApplicationsPage />} />
+          <Route path="/msp/applications/:applicationId" element={<MspDecidePage />} />
           <Route
             path="/determinations/:determinationId/answers/:item?"
             element={<DecisionAnswersPage />}
