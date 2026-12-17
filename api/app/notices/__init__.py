@@ -89,8 +89,9 @@ class Wording(BaseModel):
     texts: dict[str, Text]
     reasons: dict[str, Text]  # by reason code
     facts: dict[str, Text]  # by the name a rule reports them under
-    bills: dict[ExpenseType, Text]
-    resources: dict[ResourceType, Text]
+    # Only a notice that can name a bill or a resource (SNAP's) needs these (#44).
+    bills: dict[ExpenseType, Text] = Field(default_factory=dict)
+    resources: dict[ResourceType, Text] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _complete(self) -> Self:

@@ -1,0 +1,170 @@
+# The shared wording of a Medicaid notice: docs/architecture/medicaid-notice.md.
+#
+# This is the EOHHS-wide fair-hearing and advance-notice framework (42 CFR 431.206, 431.210,
+# 431.211; 210-RICR-10-05-2), shared by every program decided by the generic Determination model:
+# MSP, Medicaid for elders and adults with disabilities (EAD), and long-term services and supports
+# (LTSS). It does not yet have the per-program wording for every reason code: that is separate,
+# future work (#44). Each text is the same statement in every language. {curly} details are filled
+# in from the determination; the languages have to use the same ones. "cite" lists what a statement
+# rests on.
+#
+# To change the wording once it is in use, add a file with the next version and the date it takes
+# effect. A notice keeps the wording that was in force when the decision was made.
+id: medicaid
+version: 1
+effective: 2026-12-16
+provenance: llm-draft
+
+months:
+  en: [January, February, March, April, May, June, July, August, September, October, November, December]
+  es: [enero, febrero, marzo, abril, mayo, junio, julio, agosto, septiembre, octubre, noviembre, diciembre]
+
+texts:
+  date.day:
+    en: "{month} {day}, {year}"
+    es: "{day} de {month} de {year}"
+  date.month:
+    en: "{month} {year}"
+    es: "{month} de {year}"
+
+  # -- what the notice is --------------------------------------------------------------------
+  demo:
+    en: >-
+      DEMO MODE. This is not a real decision. It was made with figures that nobody has checked
+      yet.
+    es: >-
+      MODO DEMO. Esta no es una decisión real. Se tomó con cifras que nadie ha revisado todavía.
+  disclaimer:
+    en: >-
+      An independent open-source project made this notice with made-up data. It is not an
+      official notice of the State of Rhode Island. It does not give anyone Medicaid or take it
+      away.
+    es: >-
+      Un proyecto independiente de código abierto creó este aviso con datos ficticios. No es un
+      aviso oficial del Estado de Rhode Island. No otorga ni quita Medicaid a nadie.
+  draft:
+    en: Nobody has checked the wording of this notice yet.
+    es: Nadie ha revisado todavía el texto de este aviso.
+  title.approval:
+    en: Your Medicaid application is approved
+    es: Su solicitud de Medicaid fue aprobada
+  title.denial:
+    en: Your Medicaid application is denied
+    es: Su solicitud de Medicaid fue denegada
+
+  # -- the decision --------------------------------------------------------------------------
+  heading.decision:
+    en: Our decision
+    es: Nuestra decisión
+  decision.approval:
+    en: We approved your Medicaid application. You applied on {applied}.
+    es: Aprobamos su solicitud de Medicaid. Usted la presentó el {applied}.
+    cite: ["42 CFR 435.912"]
+  decision.denial:
+    en: We denied your Medicaid application. You applied on {applied}.
+    es: Denegamos su solicitud de Medicaid. Usted la presentó el {applied}.
+    cite: ["42 CFR 431.210(a)", "210-RICR-10-05-2 section 2.1.4(29)"]
+
+  # -- why not -------------------------------------------------------------------------------
+  heading.reasons:
+    en: Why we denied it
+    es: Por qué la denegamos
+  reasons.citation:
+    en: This decision rests on {citation}.
+    es: Esta decisión se basa en {citation}.
+    cite: ["42 CFR 431.210(c)"]
+  reasons.unworded:
+    en: >-
+      The reason for this decision is recorded as {code}. Nobody has written the plain-language
+      explanation of this reason yet, so we cannot describe it further here. Call us if you want
+      to know more about it before deciding whether to ask for a hearing.
+    es: >-
+      El motivo de esta decisión está registrado como {code}. Todavía nadie ha redactado la
+      explicación en lenguaje sencillo de este motivo, así que no podemos describirlo más aquí.
+      Llámenos si desea saber más antes de decidir si pide una audiencia.
+    cite: ["42 CFR 431.210(b)"]
+
+  # -- the right to a fair hearing, and the advance notice of an adverse action --------------
+  heading.hearing:
+    en: If you think we are wrong
+    es: Si cree que nos equivocamos
+  hearing.right:
+    en: >-
+      You have the right to a fair hearing, where an appeals officer reviews our decision. You
+      can ask for one, and ask that it be expedited if your situation calls for it.
+    es: >-
+      Tiene derecho a una audiencia imparcial, en la que un funcionario de apelaciones revisa
+      nuestra decisión. Puede pedirla, y pedir que se acelere si su situación lo requiere.
+    cite:
+      - "42 CFR 431.206(b)(1), (2), 431.221"
+      - "210-RICR-10-05-2 section 2.2.1(A)(1)"
+  hearing.how:
+    en: >-
+      You can ask in person, by phone, by mail or in writing. We will tell you the timelines and
+      locations for asking and for the hearing itself.
+    es: >-
+      Puede pedirla en persona, por teléfono, por correo o por escrito. Le informaremos los
+      plazos y los lugares para pedirla y para la audiencia misma.
+    cite:
+      - "42 CFR 431.206(b)(2), 431.244(f)"
+      - "210-RICR-10-05-2 sections 2.1.4(29), 2.2.1(A)(1)"
+  hearing.representative:
+    en: >-
+      You can present your case yourself. A lawyer, a relative, a friend or someone else can also
+      do it for you.
+    es: >-
+      Puede presentar su caso por su cuenta. También puede hacerlo por usted un abogado, un
+      familiar, una amistad u otra persona.
+    cite: ["42 CFR 431.206(b)(3)", "210-RICR-10-05-2 section 2.2.1(A)(1)"]
+  hearing.legal_help:
+    en: You may be able to get free legal help. The number to call is at the end of this notice.
+    es: >-
+      Es posible que pueda recibir ayuda legal gratuita. Al final de este aviso está el número al
+      que puede llamar.
+    cite: ["42 CFR 431.206(b)(3)"]
+  hearing.continues:
+    en: >-
+      If this notice reduces, suspends or ends your Medicaid, or increases what you have to pay,
+      and you ask for a hearing before it takes effect, your Medicaid continues unchanged until
+      there is a decision.
+    es: >-
+      Si este aviso reduce, suspende o termina su Medicaid, o aumenta lo que debe pagar, y usted
+      pide una audiencia antes de que surta efecto, su Medicaid continúa sin cambios hasta que
+      haya una decisión.
+    cite:
+      - "42 CFR 431.206(b)(4), 431.210(e), 431.230"
+      - "210-RICR-10-05-2 sections 2.1.4(29), 2.2.2(A)(1)"
+  advance_notice.period:
+    en: >-
+      When this notice reduces, suspends or ends your Medicaid, or increases what you have to
+      pay, we have to send it to you at least 10 days before the change takes effect. In Rhode
+      Island, that advance notice period is the 10 days that begin on the fifth day after the
+      date of this notice, so the change does not take effect before {not_before}, 15 days after
+      the date on this notice.
+    es: >-
+      Cuando este aviso reduce, suspende o termina su Medicaid, o aumenta lo que debe pagar,
+      tenemos que enviárselo al menos 10 días antes de que el cambio surta efecto. En Rhode
+      Island, ese período de aviso previo son los 10 días que comienzan el quinto día después de
+      la fecha de este aviso, de modo que el cambio no surte efecto antes del {not_before}, 15
+      días después de la fecha de este aviso.
+    cite:
+      - "42 CFR 431.211"
+      - "210-RICR-10-05-2 section 2.2.2(C)"
+
+  # -- whom to call --------------------------------------------------------------------------
+  heading.help:
+    en: If you have questions
+    es: Si tiene preguntas
+  help.call:
+    en: Call us if anything in this notice is not clear.
+    es: Llámenos si algo de este aviso no está claro.
+    cite: ["42 CFR 431.206(b)(1)"]
+  contact.office:
+    en: Medicaid office
+    es: Oficina de Medicaid
+  contact.legal_aid:
+    en: Free legal help
+    es: Ayuda legal gratuita
+
+reasons: {}
+facts: {}
