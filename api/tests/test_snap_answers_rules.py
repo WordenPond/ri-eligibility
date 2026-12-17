@@ -78,7 +78,7 @@ def _every_request(worker: Worker) -> list[tuple[str, str]]:
         "restoration_id": str(uuid.uuid4()),
     }
     return [
-        (method.upper(), path.format(record_id=uuid.uuid4(), **ids))
+        (method.upper(), path.format(record_id=uuid.uuid4(), match_id="m-1", **ids))
         for path, methods in paths.items()
         for method in methods
         # Deciding, denying for what was not given, and reading decisions and the clock (#159), are
@@ -98,9 +98,9 @@ def test_only_those_who_decide_may_record(filed: Worker, mint: Mint, role: str) 
     before = filed.records()
     someone = bearer(mint(sub="someone-0001", roles=(role,)))
     requests = _every_request(filed)
-    assert (
-        len(requests) == 38
-    )  # with who joined and incomes, bills and resources added or ended (#182), restoration (#171)
+    # With who joined and incomes, bills and resources added or ended (#182), restoration (#171),
+    # and the National Accuracy Clearinghouse (#37).
+    assert len(requests) == 41
     for method, path in requests:
         response = filed.api.request(method, path, json={}, headers=someone)
         assert (response.status_code, response.json()) == (403, {"detail": "Forbidden"}), path
@@ -679,7 +679,12 @@ def test_how_an_answer_is_sent(filed: Worker, how: Body, error: Any) -> None:
 # -- two at once -------------------------------------------------------------------------------
 
 
-def test_two_workers_at_once_keep_both_answers(filed: Worker) -> None:
+def test_two_workers_at_once_keep_both_answers(
+    filed: Worker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No answer is lost. Waiting too long is ``test_one_at_a_time``: here each may wait longer
+    than its 2 seconds, which four requests in a row can take on a busy machine."""
+    monkeypatch.setattr(snap_answers, "TRIES", 300)
     sent: list[Body] = [{"unfit": True}, {"indian": False}, {"pregnant": False}, {"workfare": True}]
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda answers: filed.say(WORK, "ana", answers), sent))

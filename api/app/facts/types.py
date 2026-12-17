@@ -8,11 +8,12 @@ In the SNAP types (#113), an answer nobody has given is ``None`` or has no fact 
 version must not change when the rules do.
 """
 
+import uuid
 from datetime import date
 from decimal import Decimal
 from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.facts.classification import DataClass, classified
 from app.facts.registry import REGISTRY
@@ -655,3 +656,39 @@ class NacVulnerableIndividualV1(BaseModel):
 
     vulnerable: bool = classified(DataClass.PHI)
     found_by: Literal["self_identified", "state"] | None = classified(DataClass.PHI, default=None)
+
+
+class NacMatchV1(BaseModel):
+    """One match the NAC found: another State where the same person gets SNAP."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    match_id: str = Field(min_length=1, max_length=64)
+    state: str = Field(pattern=r"^[A-Z]{2}$")  # never shown or sent to the household (c)(3)(iii)
+    months: list[date]  # the first day of each month the other State approved them for
+    vulnerable: bool  # the other State flagged them (c)(9)
+    initiated_on: date  # resolution started, and the other State told so (c)(3)(i)
+    resolution: Literal["not_duplicate", "duplicate"] | None = None
+    resolved_on: date | None = None
+    shared_on: date | None = None  # the resolution was shared with the other State (c)(3)(iv)
+    # The household was given the notice of match results that day; its days to answer run from
+    # it (c)(3)(iii)(A). Set by the notice, never by the resolution.
+    notice_given_on: date | None = None
+
+
+@REGISTRY.fact_type(
+    "nac_query",
+    1,
+    "A query of the National Accuracy Clearinghouse about someone on a SNAP application, at "
+    "application or when they joined, and the matches it found, each with how it was resolved "
+    "(#37; 7 CFR 272.18(c)(2)-(3), (c)(6)). Made only once their Social Security number, the "
+    "household's residency and the applicant's identity are verified. The other State is kept "
+    "for the record and never shown to the household.",
+)
+class NacQueryV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    application_id: uuid.UUID = classified(DataClass.PUBLIC)
+    event: Literal["application", "recertification", "member_add"] = classified(DataClass.PUBLIC)
+    queried_on: date = classified(DataClass.PII)
+    matches: list[NacMatchV1] = classified(DataClass.PHI)
