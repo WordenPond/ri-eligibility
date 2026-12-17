@@ -10,6 +10,7 @@ from app.notices import Language, Text
 from app.notices.medicaid import PROGRAMS, MedicaidNotice
 from app.params import Provenance
 from app.rules import REGISTRY, load_rules
+from app.services.determinations import conclusions
 from tests.notice_samples import (
     ANN,
     CONTACTS,
@@ -129,6 +130,24 @@ def test_only_long_term_care_says_what_is_paid_toward_it() -> None:
         "medicaid-ltss-medical-bills": 1,
         "medicaid-ltss-share-open": 1,
     }
+
+
+@pytest.mark.parametrize(
+    ("language", "label"),
+    [
+        (EN, "Medicaid can pay for long-term care from"),
+        (ES, "Medicaid puede pagar la atención a largo plazo desde"),
+    ],
+)
+def test_a_penalty_says_the_first_day_care_can_be_paid(language: Language, label: str) -> None:
+    """``penalty_end`` is the first day after the penalty, the first day services can be paid
+    (docs/architecture/ltss.md), so the notice says that day as that, never as the last day of the
+    penalty."""
+    row = MEDICAID_SAMPLES["medicaid-ltss-in-penalty"]()
+    end = date.fromisoformat(conclusions(row)["penalty_end"])
+    [figures] = [s for s in medicaid_notice(row, language).sections if s.id == "figures"]
+    lines = {line.label: line.value for p in figures.passages for line in p.lines}
+    assert lines[label] == MEDICAID_WORDING[-1].day(language, end)
 
 
 # -- the notice of adverse action (#44) -----------------------------------------------------
