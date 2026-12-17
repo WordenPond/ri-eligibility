@@ -1,14 +1,14 @@
 /**
  * Typed client for the applications decided by the SSI method, each a program of its own (`kind`):
- * Medicare Savings Programs (docs/architecture/msp-application.md) and Medicaid for elders and
- * adults with disabilities (ead-application.md). They share their contract, their reads and their
+ * Medicare Savings Programs (docs/architecture/msp-application.md), Medicaid for elders and adults
+ * with disabilities (ead-application.md) and long-term services and supports (ltss-application.md). They share their contract, their reads and their
  * pages; what each adds is here.
  */
 import { apiGet, apiPost } from './api';
 import type { Determination, Outcome } from './determinations';
 import { INCOME_FREQUENCIES, INCOME_TYPES, type SnapApplicationCreated } from './snapApplications';
 
-export type SsiKind = 'msp' | 'ead';
+export type SsiKind = 'msp' | 'ead' | 'ltss';
 
 /** Where each kind is, in the API and on screen, and the rules that decide it. */
 export const PROGRAMS: Record<SsiKind, { api: string; path: string; apply: string; rule: string }> =
@@ -25,6 +25,12 @@ export const PROGRAMS: Record<SsiKind, { api: string; path: string; apply: strin
       apply: '/ead/apply',
       rule: 'abd.ead_application',
     },
+    ltss: {
+      api: '/v1/ltss/applications',
+      path: '/ltss/applications',
+      apply: '/ltss/apply',
+      rule: 'ltss.application',
+    },
   };
 export const SSI_KINDS = Object.keys(PROGRAMS) as SsiKind[];
 
@@ -36,7 +42,7 @@ export const kindOfRule = (rule: string): SsiKind | null =>
 export const MSP_GROUPS = ['qmb', 'slmb', 'qi', 'qdwi'] as const;
 export type MspGroup = (typeof MSP_GROUPS)[number];
 /** What a decision that passes makes someone eligible for. */
-export type EligibilityGroup = MspGroup | 'ead';
+export type EligibilityGroup = MspGroup | 'ead' | 'ltss';
 
 /** Every reason code a decision of each kind can give, with the resource test both apply. Each
  * has words under `explain.reasons` in both languages. */
@@ -56,9 +62,18 @@ export const REASONS: Record<SsiKind, readonly string[]> = {
     'EAD-NOT-THIS-MONTH',
     'ABD-RES-OVER',
   ],
+  ltss: [
+    'LTSS-NO-LEVEL-OF-CARE',
+    'LTSS-INCOME-OVER',
+    'MN-SPENDDOWN-NOT-MET',
+    'LTSS-TRANSFER-PENALTY',
+    'LTSS-IN-PENALTY',
+    'LTSS-NOT-THIS-MONTH',
+    'ABD-RES-OVER',
+  ],
 };
 
-/** What `msp.application` and `abd.ead_application` concluded. A value is left out when it isn't
+/** What `msp.application`, `abd.ead_application` and `ltss.application` concluded. A value is left out when it isn't
  * known or doesn't apply. */
 export interface SsiValues {
   msp_group?: MspGroup | null;
@@ -66,6 +81,11 @@ export interface SsiValues {
   undecided_groups?: MspGroup[];
   countable_income?: string;
   ead_income_limit?: string;
+  /** LTSS: the last day of a penalty for transferred assets, if there is one. */
+  penalty_end?: string | null;
+  /** LTSS: what the applicant pays toward their care in the month, beside the decision. */
+  patient_share?: string | null;
+  medical_expenses_carried_forward?: string | null;
   /** For a month before the application: how many months before. */
   months_before_application?: number;
   /** The first day after the period a decision that passes grants. */
@@ -227,6 +247,101 @@ export const FINDING_TYPES = ['disabled', 'blind'] as const;
 export type FindingSource = (typeof FINDING_SOURCES)[number];
 export type FindingType = (typeof FINDING_TYPES)[number];
 
+/** Long-term services and supports: where care is given, and the level the State found
+ * (`CareSetting`, app/rules/programs/ltss/transfers.py; `LevelOfCare`, eligibility.py). */
+export const CARE_SETTINGS = [
+  'nursing_facility',
+  'icf_idd',
+  'long_term_hospital',
+  'home_and_community',
+] as const;
+export type CareSetting = (typeof CARE_SETTINGS)[number];
+export const LEVELS_OF_CARE = [
+  'highest',
+  'high',
+  'preventive',
+  'icf_iid',
+  'long_term_hospital',
+] as const;
+export type LevelOfCare = (typeof LEVELS_OF_CARE)[number];
+/** BHDDH assesses the ICF/IID level, and EOHHS the others (210-RICR-50-00-1 section 1.8). */
+export const assessedBy = (level: LevelOfCare) => (level === 'icf_iid' ? 'bhddh' : 'eohhs');
+
+/** Why a transfer for less than its value causes no penalty (`TransferExemption`). */
+export const TRANSFER_EXEMPTIONS = [
+  'home_to_spouse',
+  'home_to_child_under_21',
+  'home_to_blind_or_disabled_child',
+  'home_to_sibling_with_equity',
+  'home_to_caregiver_child',
+  'to_spouse',
+  'to_blind_or_disabled_child',
+  'trust_for_disabled_under_65',
+  'intended_fair_value',
+  'not_to_qualify',
+] as const;
+
+/** The costs of a home (`SHELTER_EXPENSE_TYPES`), and the applicant's health insurance. */
+export const HOME_COSTS = [
+  'rent',
+  'mortgage',
+  'property_tax',
+  'homeowners_insurance',
+  'condo_fees',
+  'heating_cooling',
+  'electric',
+  'water_sewer',
+  'telephone',
+  'other_utility',
+] as const;
+export const HEALTH_INSURANCE = 'health_insurance_premium';
+
+/** Special needs, monthly (`SpecialIn`, 210-RICR-50-00-8 section 8.6(A)(2)). */
+export const SPECIAL_NEEDS = [
+  'therapeutic_earnings',
+  'therapeutic_deductions',
+  'guardianship',
+  'guardianship_legal',
+  'guardian_ad_litem',
+  'settlement_legal_fee',
+  'settlement',
+  'ordered',
+] as const;
+export type SpecialNeed = (typeof SPECIAL_NEEDS)[number];
+
+export interface ShareRequest {
+  living: 'own' | 'anothers' | 'assisted_living' | null;
+  double_room: boolean | null;
+  ssi_1619b: boolean;
+  dependent_family: boolean;
+  facility: { name: string; admitted_on: string } | null;
+  expenses: { person: string; type: string; amount: string }[];
+  spousal_allowance_ordered: string | null;
+  special: Partial<Record<SpecialNeed, string>> | null;
+  home: { return_certified: boolean; someone_at_home: boolean } | null;
+}
+
+/** What an LTSS application adds to the others. */
+export interface LtssRequest {
+  setting: CareSetting;
+  level_of_care: {
+    level: LevelOfCare;
+    assessed_by: 'eohhs' | 'bhddh';
+    assessed_on: string | null;
+  } | null;
+  medical_expenses: string;
+  transfers: {
+    by: string;
+    transferred_on: string;
+    equity_value: string;
+    received?: string;
+    returned?: string;
+    exemption?: string;
+  }[];
+  retroactive_from: string | null;
+  share: ShareRequest | null;
+}
+
 /** Null: nobody said. The decision asks for it then. */
 export interface MedicareRequest {
   part_a: 'premium_free' | 'bought' | 'none' | null;
@@ -249,7 +364,7 @@ export interface SsiPersonRequest {
   findings?: { type: FindingType; found_by: FindingSource }[];
 }
 
-export interface SsiApplicationRequest {
+export interface SsiApplicationRequest extends Partial<LtssRequest> {
   application_date: string;
   applicant: string;
   /** The applicant, and their spouse if they live together. */
@@ -267,6 +382,8 @@ export interface SsiApplicationRequest {
   /** MSP only. */
   extra_help_filed_on?: string | null;
   objected_to_msp_application?: boolean | null;
+  /** LTSS only: the applicant's Part A and Part B. */
+  medicare?: { part_a: MedicareRequest['part_a']; part_b: boolean | null };
   submission_key: string;
 }
 

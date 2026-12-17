@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   emptyDraft,
   fromIssue,
+  newCost,
   newIncome,
   newResource,
+  newTransfer,
   toRequest,
   validate,
   type SsiDraft,
@@ -275,6 +277,199 @@ describe('an application for Medicaid for elders and adults with disabilities', 
     expect(request.people.map((p) => 'medicare' in p)).toEqual([false, false]);
     expect('extra_help_filed_on' in request).toBe(false);
     expect('objected_to_msp_application' in request).toBe(false);
+  });
+});
+
+describe('an application for long-term services and supports', () => {
+  const ltss = (more: Partial<SsiDraft> = {}, care: Partial<SsiDraft['ltss']> = {}): SsiDraft => {
+    const base = filled({ kind: 'ltss', extra_help: '', ...more });
+    return {
+      ...base,
+      ltss: {
+        ...base.ltss,
+        setting: 'nursing_facility',
+        assessed: 'no',
+        medical_expenses: '0',
+        share: 'no',
+        ...care,
+      },
+    };
+  };
+
+  it('asks about care, medical expenses and the share, and never whether a spouse applies', () => {
+    expect(validate(ltss())).toEqual([]);
+    const empty = ltss(
+      { has_spouse: 'yes', spouse: { ...person } },
+      {
+        setting: '',
+        assessed: 'yes',
+        medical_expenses: '',
+        share: '',
+      },
+    );
+    expect(validate(empty).map((e) => `${e.id} ${e.code}`)).toEqual([
+      'setting required',
+      'level_of_care-level required',
+      'medical_expenses required',
+      'share required',
+    ]);
+  });
+
+  it('checks transfers, costs, the facility and the home', () => {
+    const errors = validate(
+      ltss(
+        {},
+        {
+          transfers: [{ ...newTransfer(), by: 'spouse', equity_value: 'a lot', returned: 'x' }],
+          share: 'yes',
+          ssi_1619b: 'no',
+          dependent_family: 'no',
+          facility_name: 'Synthetic Manor',
+          costs: [{ ...newCost(), person: 'applicant', type: 'rent', amount: '' }],
+          special: { ...emptyDraft('ltss').ltss.special, guardianship: 'ten' },
+          return_certified: 'yes',
+        },
+      ),
+    );
+    expect(errors.map((e) => `${e.id} ${e.code}`)).toEqual([
+      'transfers-0-by required', // there is no spouse
+      'transfers-0-transferred_on required',
+      'transfers-0-equity_value amount',
+      'transfers-0-returned amount',
+      'share-facility-admitted_on required', // both or neither
+      'share-expenses-0-amount required',
+      'share-special-guardianship amount',
+      'share-home-someone_at_home required',
+    ]);
+  });
+
+  it('refuses health insurance as the spouse’s cost', () => {
+    const draft = ltss(
+      { has_spouse: 'yes', spouse: { ...person, given_name: 'Tomás' } },
+      {
+        share: 'yes',
+        ssi_1619b: 'no',
+        dependent_family: 'no',
+        costs: [{ ...newCost(), person: 'spouse', type: 'health_insurance_premium', amount: '90' }],
+      },
+    );
+    expect(validate(draft).map((e) => e.id)).toEqual(['share-expenses-0-type']);
+  });
+
+  it('sends care, Medicare, transfers, the months asked for and the share', () => {
+    const request = toRequest(
+      ltss(
+        {
+          applicant: { ...person, part_a: 'premium_free', part_b: '' },
+          has_spouse: 'yes',
+          spouse: { ...person, given_name: 'Tomás' },
+          spouse_applying: 'yes', // never asked: only the applicant applies
+        },
+        {
+          setting: 'icf_idd',
+          assessed: 'yes',
+          level: 'icf_iid',
+          assessed_on: '2026-10-20',
+          medical_expenses: '$120',
+          transfers: [
+            {
+              ...newTransfer(),
+              by: 'spouse',
+              transferred_on: '2025-03-10',
+              equity_value: '30,000',
+              received: '5000',
+              exemption: 'to_spouse',
+            },
+          ],
+          retroactive_from: '2026-08-01',
+          share: 'yes',
+          ssi_1619b: 'no',
+          dependent_family: 'no',
+          facility_name: ' Synthetic Manor ',
+          admitted_on: '2026-10-01',
+          costs: [{ ...newCost(), person: 'spouse', type: 'rent', amount: '1100' }],
+          spousal_allowance_ordered: '400',
+          special: { ...emptyDraft('ltss').ltss.special, guardianship: '50' },
+          return_certified: 'yes', // only for a single person
+          someone_at_home: 'no',
+        },
+      ),
+    );
+    expect(request.people.map((p) => [p.ref, p.applying, 'medicare' in p])).toEqual([
+      ['applicant', true, false],
+      ['spouse', false, false],
+    ]);
+    expect(request).toMatchObject({
+      setting: 'icf_idd',
+      level_of_care: { level: 'icf_iid', assessed_by: 'bhddh', assessed_on: '2026-10-20' },
+      medicare: { part_a: 'premium_free', part_b: null },
+      medical_expenses: '120',
+      transfers: [
+        {
+          by: 'spouse',
+          transferred_on: '2025-03-10',
+          equity_value: '30000',
+          received: '5000',
+          exemption: 'to_spouse',
+        },
+      ],
+      retroactive_from: '2026-08-01',
+      share: {
+        living: null,
+        double_room: null,
+        ssi_1619b: false,
+        dependent_family: false,
+        facility: { name: 'Synthetic Manor', admitted_on: '2026-10-01' },
+        expenses: [{ person: 'spouse', type: 'rent', amount: '1100' }],
+        spousal_allowance_ordered: '400',
+        special: { guardianship: '50' },
+        home: null,
+      },
+    });
+    expect('returned' in (request.transfers?.[0] ?? {})).toBe(false);
+    expect('extra_help_filed_on' in request).toBe(false);
+  });
+
+  it('sends care at home, and leaves the share open when not asked', () => {
+    const home = toRequest(
+      ltss(
+        {},
+        {
+          setting: 'home_and_community',
+          assessed: 'yes',
+          level: 'high',
+          share: 'yes',
+          ssi_1619b: 'yes',
+          dependent_family: 'no',
+          living: 'assisted_living',
+          double_room: 'yes',
+          facility_name: 'Not asked at home',
+        },
+      ),
+    );
+    expect(home.level_of_care).toEqual({ level: 'high', assessed_by: 'eohhs', assessed_on: null });
+    expect(home.share).toMatchObject({
+      living: 'assisted_living',
+      double_room: true,
+      facility: null,
+      special: null,
+      home: null,
+    });
+    const single = toRequest(
+      ltss(
+        {},
+        {
+          share: 'yes',
+          ssi_1619b: 'no',
+          dependent_family: 'no',
+          return_certified: 'no',
+          someone_at_home: 'yes',
+        },
+      ),
+    );
+    expect(single.share?.home).toEqual({ return_certified: false, someone_at_home: true });
+    expect(toRequest(ltss()).share).toBeNull();
+    expect(toRequest(ltss()).level_of_care).toBeNull();
   });
 });
 

@@ -24,10 +24,13 @@ Citizenship and immigration status are recorded but not tested.
 |---|---|---|
 | `POST /v1/ltss/applications` | `person:write` | as for MSP |
 | `POST /v1/ltss/applications/{id}/determine` | `determination:create` | as for MSP: one determination of `ltss.application`, for the applicant |
+| `GET /v1/ltss/applications` | `person:read` | as for MSP (#48) |
+| `GET /v1/ltss/applications/{id}` | `person:read` | as for MSP: the spouse is listed, not applying |
+| `GET /v1/ltss/applications/{id}/determinations` | `determination:read` | as for MSP |
 
 `determine` takes an optional `{"month": "2026-12-01"}`; without it, the month of application. A
-month before it is decided only if the application asked for it. Each endpoint decides only its
-own applications; another id is `404`.
+month before it is decided only if the application asked for it. Each endpoint decides, lists
+and reads only its own applications; another id is `404`.
 
 ## What the application holds
 
@@ -75,3 +78,29 @@ is determined. A cost on record that isn't monthly is refused with `409 expense_
 never turned into a month by a guess. The values shown are `countable_income`, `penalty_end`,
 `patient_share`, `medical_expenses_carried_forward` and, for an earlier month,
 `months_before_application`.
+
+## The worker's screens
+
+Issue #48. The pages of the Medicare Savings Programs
+([msp-application.md](msp-application.md#the-workers-screens)) with the program `ltss`:
+`/ltss/apply`, `/ltss/applications` and `/ltss/applications/{id}`. Their words are under `ltss`
+in `frontend/src/i18n/locales/{en,es}.json`; what the form adds is in
+`frontend/src/ssi/LtssSections.tsx`. What differs:
+
+- The spouse is asked about wherever they live, and never whether they apply.
+- After the applicant: their Part A and Part B, which may be left open; where they will get care;
+  and whether the State has assessed the level of care, and what it found. Who assessed it follows
+  from the level, since BHDDH assesses the ICF/IID level and EOHHS the others, so it isn't asked.
+- After resources: medical expenses a month (`0` if none); assets given away or sold, with an
+  exemption only if one was found; the first month before the application to cover, if asked;
+  and whether to enter the patient share's answers now. Without them the share is left open. With
+  them: 1619(b) and dependent family; where someone at home lives, and a double room in assisted
+  living; the facility and the day admitted, both or neither, for care in an institution; monthly
+  costs, where health insurance is only the applicant's; an allowance ordered for the spouse;
+  special needs; and, for a single person in an institution, their home, both answers or neither.
+- A decision is told apart from an EAD one, which shares its program, by its rule
+  (`ltss.application`). Its view shows the patient share and the medical expenses carried forward,
+  and, after a penalty for transferred assets, the day long-term care can be paid from:
+  `penalty_end` is that first day ([ltss.md](ltss.md)). A `409 expense_not_monthly` is said in
+  words.
+- What a decision grants is named `ltss`, "Medicaid long-term services and supports".

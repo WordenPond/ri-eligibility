@@ -37,7 +37,8 @@ function Facts({ facts, words }: { facts: OpenFact[]; words: Words }) {
 }
 
 /** A decision about one person and one month, under a Medicare Savings Program (msp.md) or
- * Medicaid for elders and adults with disabilities (abd.md). A value that doesn't apply to the
+ * Medicaid for elders and adults with disabilities (abd.md) or long-term services and supports
+ * (ltss.md). A value that doesn't apply to the
  * program is absent, and its row is left out. */
 export function SsiResult({
   kind,
@@ -126,10 +127,16 @@ export function SsiResult({
             ],
             [t('msp.result.eligible'), groups(v.eligible_groups)],
             [t('msp.result.undecided'), groups(v.undecided_groups)],
-            [t('ead.result.income'), v.countable_income && money(v.countable_income)],
-            [t('ead.result.limit'), v.ead_income_limit && money(v.ead_income_limit)],
+            [t('ssi.result.income'), v.countable_income && money(v.countable_income)],
+            [t('ssi.result.limit'), v.ead_income_limit && money(v.ead_income_limit)],
+            [t('ltss.result.penaltyEnd'), !!v.penalty_end && date(v.penalty_end)],
+            [t('ltss.result.share'), !!v.patient_share && money(v.patient_share)],
             [
-              t('ead.result.monthsBefore'),
+              t('ltss.result.carried'),
+              !!v.medical_expenses_carried_forward && money(v.medical_expenses_carried_forward),
+            ],
+            [
+              t('ssi.result.monthsBefore'),
               v.months_before_application !== undefined && String(v.months_before_application),
             ],
             [t('result.about.applied'), date(dates.application_date)],
