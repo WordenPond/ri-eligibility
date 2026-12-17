@@ -14,7 +14,8 @@ decision on a month. Each request records new determinations and never changes o
 **A pass grants eligibility, not yet enrollment.**
 - A decision that passes grants an eligibility segment ([below](#eligibility)); nothing is sent
   to CMS or the State's buy-in files yet (#52).
-- There is no notice (#44); `GET /v1/determinations/{id}/notice` answers 409 `not_a_snap_decision`.
+- A decision that passed or failed has a notice ([medicaid-notice.md](medicaid-notice.md)); one
+  that would end coverage already granted doesn't yet (#44).
 - Citizenship and immigration status are recorded but not tested yet.
 - Whether someone could get full Medicaid instead, which QI and QDWI need, is left unknown until
   the ABD rule decides it (#231).
@@ -110,8 +111,9 @@ works out and shows among the `values`:
 `eligibility_group`, `start` and `end` (the first day after). It is empty for a decision that is
 pending, unknown or failed, and for one that gives nothing more than is on record.
 
-**Only ever more, until there are Medicaid notices.** Benefits may not be reduced or ended
-without a notice in time (42 CFR 431.206, 431.211), and Medicaid has none yet (#44). So:
+**Only ever more, until there are notices of adverse action.** Benefits may not be reduced or
+ended without a notice ten days ahead (42 CFR 431.206, 431.211). Approvals and denials have
+[notices](medicaid-notice.md), but that one isn't written yet (#44). So:
 - A decision fills the months of its period that aren't covered, and replaces a lesser group from
   then on: QDWI, then QI, SLMB, QMB; EAD, then LTSS. That holds across applications.
 - It never takes the place of a group as good or better, from any application.

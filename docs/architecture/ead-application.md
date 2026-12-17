@@ -14,7 +14,7 @@ what differs is here.
 
 **A pass grants eligibility, not yet enrollment.** A decision that passes grants an `ead`
 segment until its renewal, as for MSP ([msp-application.md](msp-application.md#eligibility)).
-There is no notice (#44), and citizenship and immigration status are recorded but not tested
+Its notice is in [medicaid-notice.md](medicaid-notice.md), and citizenship and immigration status are recorded but not tested
 yet.
 
 ## Endpoints

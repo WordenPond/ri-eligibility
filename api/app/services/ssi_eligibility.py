@@ -6,11 +6,11 @@ the rule worked out: a month before the month of application by itself, from tha
 until the renewal is due, and QI no later than the end of the calendar year. A later decision on
 the same application keeps the renewal date of the period it falls in.
 
-Medicaid has no notices yet (#44), and benefits may not be reduced or ended without them (42
-CFR 431.206, 431.211). So a decision only ever gives more: it fills months that aren't covered
-and replaces a lesser group (QDWI, QI, SLMB, QMB; EAD, LTSS), but never takes the place of a
-group that is as good or better, from any application. One that fails, or gives less, is
-recorded and changes nothing.
+Medicaid has no notice of adverse action yet (#44), and benefits may not be reduced or ended
+without one ten days ahead (42 CFR 431.206, 431.211). So a decision only ever gives more: it
+fills months that aren't covered and replaces a lesser group (QDWI, QI, SLMB, QMB; EAD, LTSS),
+but never takes the place of a group that is as good or better, from any application. One that
+fails, or gives less, is recorded and changes nothing.
 """
 
 import uuid

@@ -1,10 +1,13 @@
 """Give the notice of a stored determination (#114): docs/architecture/snap-notice.md."""
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
+from typing import Any
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
 from app.core.audit import AuditAction, current_context
@@ -13,11 +16,16 @@ from app.models.determinations import Determination
 from app.models.notices import DeliveryMethod, NoticeDelivery
 from app.models.person import NameUse, PersonName
 from app.notices import Language, in_force, versions
+from app.notices.medicaid import KINDS as MEDICAID_KINDS
+from app.notices.medicaid import PROGRAMS, MedicaidNotice
 from app.notices.snap import KINDS, RHODE_ISLAND, Change, Contacts, SnapNotice, decided_on
-from app.params import ParameterError, UnreviewedParameterError
+from app.params import ParameterError, ParameterSet, UnreviewedParameterError
+from app.rules import Outcome
+from app.rules.programs.snap.certification import add_months
 from app.rules.programs.snap.eligibility import snap_eligibility
 from app.schemas.notice import NoticeOut
 from app.services.audit import audit_rows
+from app.services.determinations import DeterminationService
 from app.services.parameters import parameter_set
 from app.services.person import PersonService
 from app.services.snap_applications import EvidenceReader
@@ -25,6 +33,7 @@ from app.services.snap_changes import NoChangeError, SnapChanges
 
 # Read at startup, so that a broken or missing file stops the deployment and not a notice.
 SNAP_WORDING = versions("snap")
+MEDICAID_WORDING = versions("medicaid")
 
 
 class NoNoticeError(Exception):
@@ -60,15 +69,51 @@ class NoticeService:
                 "uses_federal_tax_information",
                 "This decision used federal tax information, which a notice may not repeat",
             )
+        if row.rule_id in PROGRAMS and row.application_id is not None:
+            if row.outcome not in MEDICAID_KINDS:
+                raise NoNoticeError("not_decided", "The application is not decided yet")
+            if row.outcome is Outcome.FAIL and self._covered(row):
+                raise NoNoticeError(
+                    "would_end_coverage",
+                    "Coverage granted on this application for the month isn't ended or reduced "
+                    "until there are Medicaid notices of that (#44)",
+                )
+
+            def medicaid(names: dict[str, str], params: ParameterSet, contacts: Contacts) -> Any:
+                wording = in_force(MEDICAID_WORDING, decided_on(row))
+                return MedicaidNotice(row, names, params, wording, language).out(contacts), None
+
+            return self._written(row, medicaid)
         if row.rule_id != snap_eligibility.id or row.application_id is None:
             raise NoNoticeError(
-                "not_a_snap_decision", "Only the decision on a SNAP application has a notice"
+                "not_a_snap_decision", "Only the decision on an application has a notice"
             )
         # An application that is not decided yet has a notice of what is missing (#159). Not a
         # later month of one that was approved or denied.
         pending = row.outcome not in KINDS
         if pending and self.changes.decided_before(row):
             raise NoNoticeError("not_decided", "The application is not decided yet")
+
+        def snap(names: dict[str, str], params: ParameterSet, contacts: Contacts) -> Any:
+            written = SnapNotice(
+                row,
+                names,
+                params,
+                in_force(SNAP_WORDING, decided_on(row)),
+                language,
+                None if pending else self.changes.change(row, params),
+            )
+            return written.out(contacts), written.change
+
+        return self._written(row, snap)
+
+    def _written(
+        self,
+        row: Determination,
+        write: Callable[[dict[str, str], ParameterSet, Contacts], tuple[NoticeOut, Change | None]],
+    ) -> Notice:
+        """A notice that ``write`` writes with everyone's name, the figures held when the
+        decision was made, and whom to call now."""
         settings = get_settings()
         if row.demo and not settings.demo_mode:
             raise NoNoticeError(
@@ -79,22 +124,13 @@ class NoticeService:
         params = parameter_set(
             self.session, as_of=row.params_as_of, allow_drafts=settings.demo_mode
         )
+        contacts = Contacts(
+            office_phone=settings.notice_office_phone,
+            legal_aid_name=settings.notice_legal_aid_name,
+            legal_aid_phone=settings.notice_legal_aid_phone,
+        )
         try:
-            written = SnapNotice(
-                row,
-                {str(n.person_id): _full(n) for n in names},
-                params,
-                in_force(SNAP_WORDING, decided_on(row)),
-                language,
-                None if pending else self.changes.change(row, params),
-            )
-            out = written.out(
-                Contacts(
-                    office_phone=settings.notice_office_phone,
-                    legal_aid_name=settings.notice_legal_aid_name,
-                    legal_aid_phone=settings.notice_legal_aid_phone,
-                )
-            )
+            out, change = write({str(n.person_id): _full(n) for n in names}, params, contacts)
         except NoChangeError as exc:
             raise NoNoticeError(exc.code, str(exc)) from exc
         except UnreviewedParameterError as exc:
@@ -107,7 +143,18 @@ class NoticeService:
                 "parameters_missing",
                 "A policy figure in the notice was not on record when this was decided",
             ) from exc
-        return Notice(out, names, written.change)
+        return Notice(out, names, change)
+
+    def _covered(self, row: Determination) -> bool:
+        """Whether an earlier decision on the same application covers the person in the month."""
+        month = date.fromisoformat(row.dates["benefit_month"])
+        service = DeterminationService(self.session)
+        return any(
+            service.get(s.determination_id).application_id == row.application_id
+            for s in service.current(
+                row.person_id, row.program, Range(month, add_months(month, 1), bounds="[)")
+            )
+        )
 
     def record_given(
         self,

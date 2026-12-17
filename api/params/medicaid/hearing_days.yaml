@@ -1,0 +1,16 @@
+description: >-
+  Time limits for a Medicaid fair hearing (MSP, EAD and LTSS): how many days someone has to appeal
+  a notice, and after how many days from mailing that time begins. Thirty days, beginning five
+  days after the notice is mailed. The federal limit is a reasonable time of no more than 90 days
+  from the mailing.
+unit: days
+values:
+  - effective: 2022-01-04
+    value: {request_within: 30, after_mailing: 5}
+    citation:
+      source: >-
+        210-RICR-10-05-2 section 2.2.1(A)(9) (periodic refile effective 01/04/2022); 42 CFR
+        431.221(d)
+      url: https://rules.sos.ri.gov/regulations/Part/210-10-05-2
+    provenance: llm-draft
+    change_ref: "#44"

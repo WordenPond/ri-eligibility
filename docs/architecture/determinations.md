@@ -110,6 +110,6 @@ in `ended_by_determination_id`.
 - **History is kept:** `segments(person, program, as_of=t)` shows exactly what was on record at
   time `t`.
 - **MSP, EAD and LTSS** grant from their applications' decisions, and only ever more until
-  Medicaid has notices ([msp-application.md](msp-application.md#eligibility)).
+  Medicaid has notices of adverse action ([msp-application.md](msp-application.md#eligibility)).
 - **No overlaps:** an exclusion constraint keeps the current segments of a person and program
   from overlapping, and the bitemporal guard allows only closing `recorded_period`.

@@ -1,0 +1,382 @@
+# The wording of the notices of a decision on a Medicaid application decided by the SSI method:
+# Medicare Savings Programs, Medicaid for elders and adults with disabilities, and long-term
+# services and supports (#44). docs/architecture/medicaid-notice.md.
+#
+# Each text is the same statement in every language. {curly} details are filled in from the
+# determination; the languages have to use the same ones. Figures are never written out here:
+# they come from the determination or from api/params/. "cite" lists what a statement rests on.
+#
+# To change the wording once it is in use, add a file with the next version and the date it takes
+# effect. A notice keeps the wording that was in force when the decision was made.
+id: medicaid
+version: 1
+effective: 2026-06-19
+provenance: llm-draft
+
+months:
+  en: [January, February, March, April, May, June, July, August, September, October, November, December]
+  es: [enero, febrero, marzo, abril, mayo, junio, julio, agosto, septiembre, octubre, noviembre, diciembre]
+
+texts:
+  date.day:
+    en: "{month} {day}, {year}"
+    es: "{day} de {month} de {year}"
+  date.month:
+    en: "{month} {year}"
+    es: "{month} de {year}"
+
+  # -- what the notice is --------------------------------------------------------------------
+  demo:
+    en: >-
+      DEMO MODE. This is not a real decision. It was made with Medicaid figures that nobody has
+      checked yet.
+    es: >-
+      MODO DEMO. Esta no es una decisión real. Se tomó con cifras de Medicaid que nadie ha
+      revisado todavía.
+  disclaimer:
+    en: >-
+      An independent open-source project made this notice with made-up data. It is not an official
+      notice of the State of Rhode Island. It does not give anyone coverage or take it away.
+    es: >-
+      Un proyecto independiente de código abierto creó este aviso con datos ficticios. No es un
+      aviso oficial del Estado de Rhode Island. No otorga ni quita cobertura a nadie.
+  draft:
+    en: Nobody has checked the wording of this notice yet.
+    es: Nadie ha revisado todavía el texto de este aviso.
+  title.approval:
+    en: Your Medicaid application is approved
+    es: Su solicitud de Medicaid fue aprobada
+  title.denial:
+    en: Your Medicaid application is denied
+    es: Su solicitud de Medicaid fue denegada
+
+  heading.decision:
+    en: Our decision
+    es: Nuestra decisión
+  heading.coverage:
+    en: What it pays for
+    es: Lo que cubre
+  heading.share:
+    en: What you pay toward your care
+    es: Lo que usted paga por su atención
+  heading.figures:
+    en: What we counted
+    es: Lo que contamos
+  heading.reasons:
+    en: Why
+    es: Por qué
+  heading.reporting:
+    en: Changes you have to tell us about
+    es: Cambios que tiene que informarnos
+  heading.renewal:
+    en: When we review it again
+    es: Cuándo lo revisaremos de nuevo
+  heading.next:
+    en: What you can do now
+    es: Lo que puede hacer ahora
+  heading.hearing:
+    en: If you disagree
+    es: Si no está de acuerdo
+  heading.help:
+    en: Questions
+    es: Preguntas
+
+  # -- the decision ----------------------------------------------------------------------------
+  decision.approval:
+    en: "{name} qualifies for {program} from {start} through {last}."
+    es: "{name} cumple los requisitos para {program} desde {start} hasta {last}."
+    cite: ["42 CFR 435.917(b)(1)(i)"]
+  decision.approval_month:
+    en: "{name} qualifies for {program} for {month}."
+    es: "{name} cumple los requisitos para {program} en {month}."
+    cite: ["42 CFR 435.915(a)", "42 CFR 435.917(b)(1)(i)", "210-RICR-40-05-3"]
+  decision.denial:
+    en: "{name} does not qualify for {program} for {month}."
+    es: "{name} no cumple los requisitos para {program} en {month}."
+    cite: ["42 CFR 431.210(a)"]
+  decision.applied:
+    en: We received the application on {applied}.
+    es: Recibimos la solicitud el {applied}.
+
+  program.qmb:
+    en: the Qualified Medicare Beneficiary program (QMB)
+    es: el programa de Beneficiario Calificado de Medicare (QMB)
+  program.slmb:
+    en: the Specified Low-Income Medicare Beneficiary program (SLMB)
+    es: el programa de Beneficiario de Medicare de Bajos Ingresos Específicos (SLMB)
+  program.qi:
+    en: the Qualifying Individual program (QI)
+    es: el programa de Persona Calificada (QI)
+  program.qdwi:
+    en: the Qualified Disabled and Working Individual program (QDWI)
+    es: el programa de Persona Discapacitada y Trabajadora Calificada (QDWI)
+  program.msp:
+    en: a Medicare Savings Program
+    es: un Programa de Ahorros de Medicare
+  program.ead:
+    en: Medicaid for elders and adults with disabilities
+    es: Medicaid para personas mayores y adultos con discapacidades
+  program.ltss:
+    en: Medicaid long-term services and supports
+    es: Medicaid de servicios y apoyos a largo plazo
+
+  coverage.qmb:
+    en: >-
+      Medicaid pays the Medicare Part A and Part B premiums, and the Medicare deductibles,
+      coinsurance and copayments.
+    es: >-
+      Medicaid paga las primas de la Parte A y la Parte B de Medicare, y los deducibles, el
+      coseguro y los copagos de Medicare.
+    cite: ["210-RICR-40-05-1 section 1.7.2(A)(1)"]
+  coverage.slmb:
+    en: Medicaid pays the Medicare Part B premium.
+    es: Medicaid paga la prima de la Parte B de Medicare.
+    cite: ["210-RICR-40-05-1 section 1.7.2(A)(2)"]
+  coverage.qi:
+    en: >-
+      Medicaid pays the Medicare Part B premium. This program ends on December 31 of each year, so
+      you have to ask again for the next year.
+    es: >-
+      Medicaid paga la prima de la Parte B de Medicare. Este programa termina el 31 de diciembre de
+      cada año, así que tiene que pedirlo de nuevo para el año siguiente.
+    cite: ["210-RICR-40-05-1 section 1.7.2(A)(3)"]
+  coverage.qdwi:
+    en: Medicaid pays the Medicare Part A premium.
+    es: Medicaid paga la prima de la Parte A de Medicare.
+    cite: ["210-RICR-40-05-1 section 1.7.2(A)(4)"]
+  coverage.ead:
+    en: >-
+      Medicaid covers doctor visits, hospital care, prescriptions and the other services of
+      Medicaid in Rhode Island.
+    es: >-
+      Medicaid cubre las visitas al médico, la atención en el hospital, los medicamentos recetados
+      y los demás servicios de Medicaid en Rhode Island.
+    cite: ["210-RICR-40-05-1 section 1.6.2", "42 CFR 435.917(b)(1)(iv)"]
+  coverage.ltss:
+    en: >-
+      Medicaid pays for long-term care in the setting you asked for, and covers the other services
+      of Medicaid in Rhode Island.
+    es: >-
+      Medicaid paga la atención a largo plazo en el lugar que usted pidió, y cubre los demás
+      servicios de Medicaid en Rhode Island.
+    cite: ["210-RICR-50-00-1", "42 CFR 435.917(b)(1)(iv)"]
+  coverage.more:
+    en: Call us if you want to know more about what is covered and what you may have to pay.
+    es: Llámenos si quiere saber más sobre lo que se cubre y lo que podría tener que pagar.
+    cite: ["42 CFR 435.917(b)(1)(iv)(C)"]
+
+  # -- the patient share (LTSS) ----------------------------------------------------------------
+  share.amount:
+    en: >-
+      Each month you pay {amount} of your income toward the cost of your care. Medicaid pays the
+      rest.
+    es: >-
+      Cada mes usted paga {amount} de sus ingresos para el costo de su atención. Medicaid paga el
+      resto.
+    cite: ["210-RICR-50-00-8", "42 CFR 435.725"]
+  share.none:
+    en: You do not have to pay anything toward the cost of your care.
+    es: Usted no tiene que pagar nada para el costo de su atención.
+    cite: ["210-RICR-50-00-8"]
+  share.open:
+    en: We will tell you in another notice how much you pay each month toward the cost of your care.
+    es: >-
+      Le diremos en otro aviso cuánto paga cada mes para el costo de su atención.
+    cite: ["210-RICR-50-00-8"]
+  share.carried:
+    en: >-
+      Medical bills of {amount} that your income did not cover yet will be taken off what you pay
+      next month.
+    es: >-
+      Las facturas médicas de {amount} que sus ingresos aún no cubrieron se descontarán de lo que
+      pague el mes que viene.
+    cite: ["210-RICR-50-00-8 section 8.7(A)(6)"]
+
+  # -- figures ---------------------------------------------------------------------------------
+  figures.intro:
+    en: "These are the figures we used:"
+    es: "Estas son las cifras que usamos:"
+  figure.countable_income:
+    en: Income we counted, a month
+    es: Ingresos que contamos, por mes
+  figure.ead_income_limit:
+    en: Income limit, a month
+    es: Límite de ingresos, por mes
+  figure.penalty_end:
+    en: The penalty period for transferred assets ends on
+    es: El período de penalización por bienes transferidos termina el
+
+  # -- what comes after ------------------------------------------------------------------------
+  reporting.changes:
+    en: >-
+      Tell us within {days} days of a change in income, resources, the people you live with, a
+      disability or health condition, other health coverage or immigration status. If you do not,
+      your coverage can end.
+    es: >-
+      Infórmenos dentro de {days} días de cualquier cambio en sus ingresos, sus recursos, las
+      personas con quienes vive, una discapacidad o condición de salud, otro seguro médico o su
+      situación migratoria. Si no lo hace, su cobertura puede terminar.
+    cite: ["210-RICR-40-00-2 sections 2.7(A)(2), 2.9.1(B)", "42 CFR 435.917(b)(1)(ii)"]
+  renewal.due:
+    en: >-
+      We will review whether you still qualify before {date}. We will write to you before then.
+    es: >-
+      Revisaremos si todavía cumple los requisitos antes del {date}. Le escribiremos antes de esa
+      fecha.
+    cite: ["210-RICR-40-00-2 section 2.9.2(A)", "210-RICR-50-00-4 section 4.11(A)"]
+  next.apply_again:
+    en: You can apply again at any time, for example if your income or resources change.
+    es: >-
+      Puede volver a solicitar en cualquier momento, por ejemplo si cambian sus ingresos o sus
+      recursos.
+    cite: ["42 CFR 435.906"]
+
+  # -- a fair hearing --------------------------------------------------------------------------
+  hearing.right:
+    en: >-
+      If you disagree with this decision, you have the right to a fair hearing, where a hearing
+      officer reviews it. Ask within {days} days. They are counted from the {after}th day after
+      this notice was mailed. If it was mailed on the date of this notice, ask by {date}.
+    es: >-
+      Si no está de acuerdo con esta decisión, tiene derecho a una audiencia imparcial, en la que un
+      funcionario de audiencias la revisa. Pídala dentro de {days} días, contados a partir del día
+      {after} después de que se envió este aviso por correo. Si se envió en la fecha de este aviso,
+      pídala a más tardar el {date}.
+    cite: ["42 CFR 431.206(b)", "42 CFR 431.221(d)", "210-RICR-10-05-2 section 2.2.1(A)(9)"]
+  hearing.benefit_level:
+    en: You can also ask for a hearing about the program or the coverage that you were approved for.
+    es: >-
+      También puede pedir una audiencia sobre el programa o la cobertura para los que fue
+      aprobado.
+    cite: ["42 CFR 435.917(b)(1)(iv)(D)"]
+  hearing.how:
+    en: >-
+      Ask online through the State's benefits website, or fill in the appeal form of the Executive
+      Office of Health and Human Services and send it by mail, by fax or by hand to its hearing
+      office. We will help you to ask if you want.
+    es: >-
+      Pídala en línea en el sitio web de beneficios del Estado, o llene el formulario de apelación
+      de la Oficina Ejecutiva de Salud y Servicios Humanos y envíelo por correo, por fax o en persona
+      a su oficina de audiencias. Si quiere, le ayudaremos a pedirla.
+    cite: ["210-RICR-10-05-2 section 2.2.1(A)(4)", "42 CFR 431.206(b)(2)"]
+  hearing.representative:
+    en: >-
+      You can present your case yourself, or someone you choose in writing can do it for you: a
+      lawyer, a relative, a friend or someone else.
+    es: >-
+      Puede presentar su caso por su cuenta, o puede hacerlo por usted alguien que usted elija por
+      escrito: un abogado, un familiar, una amistad u otra persona.
+    cite: ["42 CFR 431.206(b)(3)", "210-RICR-10-05-2 section 2.2.1(A)(1)"]
+  hearing.legal_help:
+    en: You may be able to get free legal help. The number to call is at the end of this notice.
+    es: >-
+      Es posible que pueda recibir ayuda legal gratuita. Al final de este aviso está el número al que
+      puede llamar.
+  help.call:
+    en: Call us if anything in this notice is not clear.
+    es: Llámenos si algo de este aviso no está claro.
+  contact.office:
+    en: Medicaid office
+    es: Oficina de Medicaid
+  contact.legal_aid:
+    en: Free legal help
+    es: Ayuda legal gratuita
+
+reasons:
+  ABD-RES-OVER:
+    en: The resources that we count, such as money in the bank, are over the limit.
+    es: Los recursos que contamos, como el dinero en el banco, superan el límite.
+    cite: ["210-RICR-40-00-3 section 3.2.8", "20 CFR 416.1205"]
+  EAD-NOT-AGED-BLIND-DISABLED:
+    en: >-
+      This program is for people who are 65 or older, blind or disabled. Our records do not show
+      that the person is. Tell us if this is wrong.
+    es: >-
+      Este programa es para personas de 65 años o más, ciegas o con discapacidad. Nuestros
+      registros no muestran que la persona lo sea. Díganos si esto es incorrecto.
+    cite: ["210-RICR-40-05-1 section 1.6.2"]
+  EAD-RECEIVES-SSI:
+    en: >-
+      The person gets SSI. SSI brings Medicaid on its own, so this program is not needed.
+    es: >-
+      La persona recibe SSI. El SSI da derecho a Medicaid por sí solo, así que este programa no
+      hace falta.
+    cite: ["210-RICR-40-05-1 sections 1.4, 1.6.4(A)(1)"]
+  EAD-INCOME-OVER:
+    en: The income that we count is over the limit.
+    es: Los ingresos que contamos superan el límite.
+    cite: ["210-RICR-40-05-1 section 1.6.2"]
+  EAD-NOT-THIS-MONTH:
+    en: The month is earlier than coverage can reach back before the application.
+    es: El mes es anterior a lo que la cobertura puede abarcar antes de la solicitud.
+    cite: ["42 CFR 435.915(a)", "210-RICR-40-05-3"]
+  MN-SPENDDOWN-NOT-MET:
+    en: The medical bills are not yet enough to meet the spend-down.
+    es: Las facturas médicas todavía no alcanzan para cubrir el gasto requerido (spend-down).
+    cite: ["42 CFR 435.831", "210-RICR-40-05-2"]
+  LTSS-NOT-THIS-MONTH:
+    en: >-
+      The month is before the application, and it was not asked for or is earlier than coverage can
+      reach back.
+    es: >-
+      El mes es anterior a la solicitud, y no se pidió o es anterior a lo que la cobertura puede
+      abarcar.
+    cite: ["42 CFR 435.915(a)", "210-RICR-50-00-1 section 1.9"]
+  LTSS-IN-PENALTY:
+    en: >-
+      Assets were given away or sold for less than they were worth, so Medicaid does not pay for
+      long-term care during a penalty period, and the month is in it.
+    es: >-
+      Se regalaron o vendieron bienes por menos de su valor, así que Medicaid no paga la atención a
+      largo plazo durante un período de penalización, y el mes está dentro de él.
+    cite: ["210-RICR-50-00-6 sections 6.6, 6.12"]
+  LTSS-INCOME-OVER:
+    en: The income is over the limit for long-term care, and the medical bills do not make up for it.
+    es: >-
+      Los ingresos superan el límite para la atención a largo plazo, y las facturas médicas no lo
+      compensan.
+    cite: ["42 CFR 435.236", "42 CFR 435.831", "210-RICR-50-00-2 sections 2.5 to 2.7"]
+  LTSS-NO-LEVEL-OF-CARE:
+    en: >-
+      The assessment of the care the person needs did not find the level that this kind of care
+      requires.
+    es: >-
+      La evaluación de la atención que necesita la persona no encontró el nivel que requiere este
+      tipo de atención.
+    cite: ["210-RICR-50-00-1 section 1.9"]
+  LTSS-TRANSFER-PENALTY:
+    en: >-
+      Assets were given away or sold for less than they were worth within the look-back period, so
+      there is a penalty period.
+    es: >-
+      Se regalaron o vendieron bienes por menos de su valor dentro del período de revisión, así que
+      hay un período de penalización.
+    cite: ["210-RICR-50-00-6 sections 6.6, 6.12"]
+  MSP-NO-MEDICARE:
+    en: These programs are for people who have Medicare Part A. Our records do not show that.
+    es: >-
+      Estos programas son para personas que tienen la Parte A de Medicare. Nuestros registros no lo
+      muestran.
+    cite: ["210-RICR-40-05-1 section 1.7.2"]
+  MSP-INCOME-OVER:
+    en: The income that we count is over the limit of each of these programs.
+    es: Los ingresos que contamos superan el límite de cada uno de estos programas.
+    cite: ["210-RICR-40-05-1 section 1.7.2"]
+  MSP-OTHER-MEDICAID:
+    en: The person qualifies for full Medicaid, so the QI and QDWI programs are not for them.
+    es: >-
+      La persona cumple los requisitos de Medicaid completo, así que los programas QI y QDWI no son
+      para ella.
+    cite: ["210-RICR-40-05-1 section 1.7.2(A)(3), (4)"]
+  MSP-QI-CLOSED:
+    en: The State is not enrolling anyone more in the QI program this year.
+    es: El Estado no está inscribiendo a más personas en el programa QI este año.
+    cite: ["210-RICR-40-05-1 section 1.7.2(A)(3)"]
+  MSP-NOT-THIS-MONTH:
+    en: >-
+      No Medicare Savings Program can cover this month. QMB begins the month after the application,
+      and the others reach back only a few months before it.
+    es: >-
+      Ningún Programa de Ahorros de Medicare puede cubrir este mes. QMB empieza el mes después de la
+      solicitud, y los demás solo abarcan unos pocos meses antes.
+    cite: ["210-RICR-40-05-1 section 1.7.2"]

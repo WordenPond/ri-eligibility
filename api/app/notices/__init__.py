@@ -88,9 +88,9 @@ class Wording(BaseModel):
     months: dict[Language, Annotated[list[NonEmpty], Field(min_length=12, max_length=12)]]
     texts: dict[str, Text]
     reasons: dict[str, Text]  # by reason code
-    facts: dict[str, Text]  # by the name a rule reports them under
-    bills: dict[ExpenseType, Text]
-    resources: dict[ResourceType, Text]
+    facts: dict[str, Text] = Field(default_factory=dict)  # by the name a rule reports them under
+    bills: dict[ExpenseType, Text] = Field(default_factory=dict)
+    resources: dict[ResourceType, Text] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _complete(self) -> Self:

@@ -1,0 +1,16 @@
+description: >-
+  Within how many days of a change taking effect someone covered by Medicaid for elders and adults
+  with disabilities, a Medicare Savings Program or long-term services and supports has to report
+  it: a change in income, resources, household, disability or clinical factors, other coverage or
+  immigration status.
+unit: days
+values:
+  - effective: 2025-01-02
+    value: 10
+    citation:
+      source: >-
+        210-RICR-40-00-2 sections 2.7(A)(2), 2.9.1(B), effective 01/02/2025; 210-RICR-50-00-4
+        section 4.11; 42 CFR 435.916(c)
+      url: https://rules.sos.ri.gov/regulations/Part/210-40-00-2
+    provenance: llm-draft
+    change_ref: "#44"
