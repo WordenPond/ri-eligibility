@@ -7,7 +7,7 @@ import {
   newResource,
   toRequest,
   validate,
-  type MspDraft,
+  type SsiDraft,
 } from './draft';
 
 const person = {
@@ -20,10 +20,12 @@ const person = {
   part_b: 'yes',
   part_b_immunosuppressive_only: '',
   may_buy_part_a_after_work: '',
+  disabled_by: '',
+  blind_by: '',
 } as const;
 
-const filled = (more: Partial<MspDraft> = {}): MspDraft => ({
-  ...emptyDraft('00000000-0000-4000-8000-000000000999'),
+const filled = (more: Partial<SsiDraft> = {}): SsiDraft => ({
+  ...emptyDraft('msp', '00000000-0000-4000-8000-000000000999'),
   application_date: '2026-11-04',
   applicant: { ...person },
   has_spouse: 'no',
@@ -37,7 +39,7 @@ describe('checks before sending', () => {
   });
 
   it('asks for what has to be answered, and only that', () => {
-    const errors = validate({ ...emptyDraft(), application_date: '' });
+    const errors = validate({ ...emptyDraft('msp'), application_date: '' });
     expect(errors.map((e) => `${e.id} ${e.code}`)).toEqual([
       'application_date required',
       'people-0-given_name required',
@@ -231,6 +233,48 @@ describe('the request', () => {
       '2026-10-01',
       false,
     ]);
+  });
+});
+
+describe('an application for Medicaid for elders and adults with disabilities', () => {
+  const ead = (more: Partial<SsiDraft> = {}): SsiDraft =>
+    filled({ kind: 'ead', extra_help: '', ...more });
+
+  it('asks nothing about Medicare or Extra Help', () => {
+    expect(validate(ead())).toEqual([]);
+    expect(validate({ ...emptyDraft('ead'), application_date: '' }).map((e) => e.id)).not.toContain(
+      'extra_help',
+    );
+  });
+
+  it('sends who found each person disabled or blind, and nothing of Medicare', () => {
+    const request = toRequest(
+      ead({
+        applicant: {
+          ...person,
+          disabled: 'yes',
+          disabled_by: 'ssa',
+          blind_by: 'physician_statement',
+        },
+        has_spouse: 'yes',
+        spouse: { ...person, given_name: 'Tomás' },
+        spouse_applying: 'yes',
+      }),
+    );
+    expect(request.people).toEqual([
+      expect.objectContaining({
+        ref: 'applicant',
+        disabled: true,
+        findings: [
+          { type: 'disabled', found_by: 'ssa' },
+          { type: 'blind', found_by: 'physician_statement' },
+        ],
+      }),
+      expect.objectContaining({ ref: 'spouse', applying: true, findings: [] }),
+    ]);
+    expect(request.people.map((p) => 'medicare' in p)).toEqual([false, false]);
+    expect('extra_help_filed_on' in request).toBe(false);
+    expect('objected_to_msp_application' in request).toBe(false);
   });
 });
 

@@ -63,7 +63,8 @@
     "status": "System status",
     "apply": "New SNAP application",
     "decide": "Decide a SNAP application",
-    "msp": "Medicare Savings Programs"
+    "msp": "Medicare Savings Programs",
+    "ead": "Medicaid for elders and adults with disabilities"
   },
   "intake": {
     "title": "SNAP application",
@@ -1891,7 +1892,11 @@
       "MSP-OTHER-MEDICAID": "Eligible for full Medicaid, which QI and QDWI are not for",
       "MSP-QI-CLOSED": "The State is not enrolling anyone more in QI this year",
       "MSP-NOT-THIS-MONTH": "No Medicare Savings Program group can cover this month",
-      "ABD-RES-OVER": "Countable resources are over the limit"
+      "ABD-RES-OVER": "Countable resources are over the limit",
+      "EAD-NOT-AGED-BLIND-DISABLED": "Not 65 or older, blind or disabled",
+      "EAD-RECEIVES-SSI": "Gets SSI, which brings Medicaid on its own",
+      "EAD-INCOME-OVER": "Countable income is over the limit",
+      "EAD-NOT-THIS-MONTH": "Earlier than coverage can reach back before the application"
     }
   },
   "clock": {
@@ -1930,67 +1935,35 @@
       "too_early": "Nothing was decided. It is too early: the household still has time to give what it was asked for."
     }
   },
-  "msp": {
-    "groups": {
-      "qmb": "QMB (Qualified Medicare Beneficiary)",
-      "slmb": "SLMB (Specified Low-Income Medicare Beneficiary)",
-      "qi": "QI (Qualifying Individual)",
-      "qdwi": "QDWI (Qualified Disabled and Working Individual)"
-    },
+  "ssi": {
     "list": {
-      "title": "Medicare Savings Program applications",
-      "signedOut": "Sign in to find a Medicare Savings Program application. This page is for eligibility staff.",
       "apply": "Enter a new application"
     },
     "decide": {
-      "title": "Decide a Medicare Savings Program application",
-      "signedOut": "Sign in to decide a Medicare Savings Program application. This page is for eligibility staff.",
       "applicant": "{{name}} (applicant)",
       "spouseApplying": "{{name}}, spouse, also applying",
       "spouseNotApplying": "{{name}}, spouse at home, not applying. Their income and resources may count, but nobody decides about them.",
-      "what": "The Medicare Savings Program rules are applied to what is on record, for each person applying, and each result is recorded. A recorded decision never changes. When more is known, you can decide again.",
       "month": {
-        "application": "The month of application ({{month}})",
-        "hint": "QMB starts the month after the application, so decide that month as well. A month before the application is decided on what was true when the person applied."
+        "application": "The month of application ({{month}})"
       },
       "decision": "{{name}}, {{month}}: {{outcome}}",
       "done": {
         "title": "Just decided",
         "granted": "{{name}}: {{group}}, from {{from}} through {{to}}",
         "none": "Nobody was made eligible for more than is already on record."
-      },
-      "problem": {
-        "parameters_not_reviewed": "Nothing was decided. Someone has to review the Medicare Savings Program figures this decision needs, such as income limits, before they can be used.",
-        "rules_not_in_force": "Nothing was decided. This system has no Medicare Savings Program rules for the date of this application."
       }
     },
     "result": {
-      "title": "Medicare Savings Program decision",
       "outcome": {
-        "pass": "{{name}} can get this Medicare Savings Program for the month, under the rules checked here.",
-        "fail": "{{name}} cannot get a Medicare Savings Program for this month.",
         "unknown": "Nobody is eligible yet. Find out what is missing, then decide again.",
         "pending_verification": "Nobody is eligible yet. The decision has every answer it needs, but some have to be verified first."
       },
-      "demo": "This is not a real decision, and nobody is made eligible by it. It was made with Medicare Savings Program figures that nobody has reviewed yet.",
       "person": "Person decided",
-      "group": "Group",
       "through": "Eligible through",
-      "eligible": "Groups the person qualifies for",
-      "undecided": "Groups not decided yet",
       "notice": "Read the notice to the person"
     },
     "apply": {
-      "title": "New Medicare Savings Program application",
-      "signedOut": "Sign in to enter a Medicare Savings Program application. This page is for eligibility staff and assisters.",
       "notSaved": "Nothing is saved until you submit. Leaving or reloading this page, or signing out, erases what you entered.",
-      "openHint": "Leave this open if nobody knows. The decision will ask for it.",
-      "mayBuyHint": "Someone who lost premium-free Part A on going back to work, because of a disability, may be able to buy it.",
-      "partA": {
-        "premium_free": "Yes, without paying a premium",
-        "bought": "Yes, and pays a premium for it",
-        "none": "No"
-      },
       "application": {
         "title": "Application"
       },
@@ -2017,30 +1990,16 @@
         "valueHint": "What it is worth now, after subtracting what is owed on it. For example, 2400.",
         "both": "Both of them, together"
       },
-      "extraHelp": {
-        "title": "Extra Help",
-        "hint": "Part D Extra Help (the Low-Income Subsidy), applied for through Social Security.",
-        "objectedHint": "An application for Extra Help also counts as one for these programs, unless the person objected."
-      },
       "fields": {
         "application_date": "Date of application",
         "has_spouse": "Does the applicant live with a husband or wife?",
         "spouse_applying": "Is the spouse applying too?",
-        "extra_help": "Has the applicant applied for Extra Help?",
-        "extra_help_filed_on": "Date of the Extra Help application",
-        "objected_to_msp_application": "Did the applicant object to it counting as an application for these programs?",
         "people": {
           "given_name": "First name",
           "family_name": "Last name",
           "birth_date": "Date of birth",
           "citizenship_status": "Citizenship or immigration status",
           "disabled": "Does this person have a disability?"
-        },
-        "medicare": {
-          "part_a": "Does this person have Medicare Part A (hospital insurance)?",
-          "part_b": "Does this person have Medicare Part B (medical insurance)?",
-          "part_b_immunosuppressive_only": "Is it Part B only for immunosuppressive drugs?",
-          "may_buy_part_a_after_work": "Can this person buy Part A after losing it on going back to work?"
         },
         "income": {
           "person": "Who receives it?",
@@ -2054,6 +2013,120 @@
           "owners": "Who owns it?",
           "type": "Type of resource",
           "value": "Value today, after debts"
+        }
+      }
+    },
+    "groups": {
+      "qmb": "QMB (Qualified Medicare Beneficiary)",
+      "slmb": "SLMB (Specified Low-Income Medicare Beneficiary)",
+      "qi": "QI (Qualifying Individual)",
+      "qdwi": "QDWI (Qualified Disabled and Working Individual)",
+      "ead": "Medicaid for elders and adults with disabilities"
+    }
+  },
+  "msp": {
+    "list": {
+      "title": "Medicare Savings Program applications",
+      "signedOut": "Sign in to find a Medicare Savings Program application. This page is for eligibility staff."
+    },
+    "decide": {
+      "title": "Decide a Medicare Savings Program application",
+      "signedOut": "Sign in to decide a Medicare Savings Program application. This page is for eligibility staff.",
+      "what": "The Medicare Savings Program rules are applied to what is on record, for each person applying, and each result is recorded. A recorded decision never changes. When more is known, you can decide again.",
+      "month": {
+        "hint": "QMB starts the month after the application, so decide that month as well. A month before the application is decided on what was true when the person applied."
+      },
+      "problem": {
+        "parameters_not_reviewed": "Nothing was decided. Someone has to review the Medicare Savings Program figures this decision needs, such as income limits, before they can be used.",
+        "rules_not_in_force": "Nothing was decided. This system has no Medicare Savings Program rules for the date of this application."
+      }
+    },
+    "result": {
+      "title": "Medicare Savings Program decision",
+      "outcome": {
+        "pass": "{{name}} can get this Medicare Savings Program for the month, under the rules checked here.",
+        "fail": "{{name}} cannot get a Medicare Savings Program for this month."
+      },
+      "demo": "This is not a real decision, and nobody is made eligible by it. It was made with Medicare Savings Program figures that nobody has reviewed yet.",
+      "group": "Group",
+      "eligible": "Groups the person qualifies for",
+      "undecided": "Groups not decided yet"
+    },
+    "apply": {
+      "title": "New Medicare Savings Program application",
+      "signedOut": "Sign in to enter a Medicare Savings Program application. This page is for eligibility staff and assisters.",
+      "openHint": "Leave this open if nobody knows. The decision will ask for it.",
+      "mayBuyHint": "Someone who lost premium-free Part A on going back to work, because of a disability, may be able to buy it.",
+      "partA": {
+        "premium_free": "Yes, without paying a premium",
+        "bought": "Yes, and pays a premium for it",
+        "none": "No"
+      },
+      "extraHelp": {
+        "title": "Extra Help",
+        "hint": "Part D Extra Help (the Low-Income Subsidy), applied for through Social Security.",
+        "objectedHint": "An application for Extra Help also counts as one for these programs, unless the person objected."
+      },
+      "fields": {
+        "extra_help": "Has the applicant applied for Extra Help?",
+        "extra_help_filed_on": "Date of the Extra Help application",
+        "objected_to_msp_application": "Did the applicant object to it counting as an application for these programs?",
+        "medicare": {
+          "part_a": "Does this person have Medicare Part A (hospital insurance)?",
+          "part_b": "Does this person have Medicare Part B (medical insurance)?",
+          "part_b_immunosuppressive_only": "Is it Part B only for immunosuppressive drugs?",
+          "may_buy_part_a_after_work": "Can this person buy Part A after losing it on going back to work?"
+        }
+      }
+    }
+  },
+  "ead": {
+    "list": {
+      "title": "Applications for Medicaid for elders and adults with disabilities",
+      "signedOut": "Sign in to find an application for Medicaid for elders and adults with disabilities. This page is for eligibility staff."
+    },
+    "decide": {
+      "title": "Decide an application for Medicaid for elders and adults with disabilities",
+      "signedOut": "Sign in to decide an application for Medicaid for elders and adults with disabilities. This page is for eligibility staff.",
+      "what": "The rules of Medicaid for elders and adults with disabilities are applied to what is on record, for each person applying, and each result is recorded. A recorded decision never changes. When more is known, you can decide again.",
+      "month": {
+        "hint": "Coverage can reach back some months before the application, and the decision says when a month is too early. The income and resources of a spouse who isn't applying count only from the month of application on."
+      },
+      "problem": {
+        "parameters_not_reviewed": "Nothing was decided. Someone has to review the figures of Medicaid for elders and adults with disabilities this decision needs, such as income limits, before they can be used.",
+        "rules_not_in_force": "Nothing was decided. This system has no rules of Medicaid for elders and adults with disabilities for the date of this application."
+      }
+    },
+    "result": {
+      "title": "Decision on Medicaid for elders and adults with disabilities",
+      "outcome": {
+        "pass": "{{name}} can get Medicaid for elders and adults with disabilities for the month, under the rules checked here.",
+        "fail": "{{name}} cannot get Medicaid for elders and adults with disabilities for this month."
+      },
+      "demo": "This is not a real decision, and nobody is made eligible by it. It was made with figures of Medicaid for elders and adults with disabilities that nobody has reviewed yet.",
+      "income": "Countable income for the month",
+      "limit": "Income limit for the month",
+      "monthsBefore": "Months before the application"
+    },
+    "apply": {
+      "title": "New application for Medicaid for elders and adults with disabilities",
+      "signedOut": "Sign in to enter an application for Medicaid for elders and adults with disabilities. This page is for eligibility staff and assisters.",
+      "findings": {
+        "title": "Found blind or disabled",
+        "hint": "Whether an agency or a doctor has found this person blind or disabled, and which. A finding of Social Security or the State's review team (MART) counts first; any other waits for the review team.",
+        "none": "No finding",
+        "sources": {
+          "ssa": "Social Security (SSA)",
+          "state_review_team": "The State's review team (MART)",
+          "railroad_retirement_board": "The Railroad Retirement Board",
+          "veterans_affairs": "Veterans Affairs",
+          "physician_statement": "A doctor's statement"
+        }
+      },
+      "fields": {
+        "findings": {
+          "disabled": "Found disabled by",
+          "blind": "Found blind by"
         }
       }
     }

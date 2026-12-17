@@ -23,10 +23,13 @@ yet.
 |---|---|---|
 | `POST /v1/ead/applications` | `person:write` | as for MSP |
 | `POST /v1/ead/applications/{id}/determine` | `determination:create` | as for MSP: one determination of `abd.ead_application` for each person applying, the applicant first |
+| `GET /v1/ead/applications` | `person:read` | as for MSP (#48) |
+| `GET /v1/ead/applications/{id}` | `person:read` | as for MSP |
+| `GET /v1/ead/applications/{id}/determinations` | `determination:read` | as for MSP |
 
 `determine` takes an optional `{"month": "2026-12-01"}`. Without it, the month of application.
 A month before it is one of the retroactive months, decided without deeming, or, further back,
-`EAD-NOT-THIS-MONTH`. Each endpoint decides only its own applications; another id is `404`.
+`EAD-NOT-THIS-MONTH`. Each endpoint decides, lists and reads only its own applications; another id is `404`.
 EAD and LTSS applications share a program, so each knows its own by its applicant's answers
 (`ead_answers` or `ltss_answers`).
 
@@ -53,3 +56,19 @@ As the MSP application, without Medicare and the Extra Help answers, and with, f
 
 The values shown are `countable_income`, `ead_income_limit` and, for a month before the
 application, `months_before_application`.
+
+## The worker's screens
+
+Issue #48. The pages of the Medicare Savings Programs
+([msp-application.md](msp-application.md#the-workers-screens)) with the program `ead`:
+`/ead/apply` to enter an application, `/ead/applications` to find one, and
+`/ead/applications/{id}` to decide a month. Their words are under `ead` in
+`frontend/src/i18n/locales/{en,es}.json`. What differs:
+
+- The form asks nothing about Medicare or Extra Help. For each person it asks who, if anyone,
+  found them disabled and who found them blind, from the sources above; "No finding" sends none.
+  What the person says themselves stays the yes-or-no question `disabled`.
+- A decision is told apart from an LTSS one, which shares its program, by its rule
+  (`abd.ead_application`). Its view shows the countable income and the limit for the month and,
+  for a month before the application, how many months before.
+- What a decision grants is named `ead`, "Medicaid for elders and adults with disabilities".

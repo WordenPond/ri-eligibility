@@ -6,8 +6,8 @@ import { Guard } from '../auth/Guard';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
-import { MspResult } from '../determination/MspResult';
 import { Result } from '../determination/Result';
+import { SsiResult } from '../determination/SsiResult';
 import {
   getDetermination,
   getNoticeDeliveries,
@@ -15,20 +15,24 @@ import {
   type NoticeDelivery,
 } from '../lib/determinations';
 import {
-  getMspApplication,
-  listMspDeterminations,
-  type MspApplication,
-} from '../lib/mspApplications';
+  getApplication,
+  kindOfRule,
+  listApplicationDeterminations,
+  type SsiApplication,
+  type SsiKind,
+} from '../lib/ssiApplications';
 import { getSnapApplication, type SnapApplication } from '../lib/snapApplications';
 
 /** A determination calls people by their id, so their names come from the application, which
- * depends on the program. A Medicare Savings Program decides each person on its own, and the list
- * of its decisions says whom each is about. */
+ * depends on the program. The programs counted by the SSI method decide each person on their own,
+ * and the list of their decisions says whom each is about. EAD and LTSS share a program, so which
+ * one decided is known by its rule. */
 type Found =
   | {
-      msp: {
+      ssi: {
+        kind: SsiKind;
         determination: Determination;
-        application: MspApplication;
+        application: SsiApplication;
         person: string;
         deliveries: NoticeDelivery[];
       };
@@ -46,27 +50,30 @@ async function read(id: string, token: string): Promise<Found> {
   const applicationId = determination.application_id;
   // The record of notices given is supplementary, so its failure must not hide the decision.
   const deliveries = () => getNoticeDeliveries(id, token).catch((): NoticeDelivery[] => []);
-  if (determination.program === 'msp') {
+  const kind = kindOfRule(determination.rule_id);
+  if (kind) {
     const [application, decisions] = await Promise.all([
-      getMspApplication(applicationId, token),
-      listMspDeterminations(applicationId, token),
+      getApplication(kind, applicationId, token),
+      listApplicationDeterminations(kind, applicationId, token),
     ]);
     const person =
       decisions.find((d) => d.determination_id === id)?.person_id ?? application.applicant;
-    return { msp: { determination, application, person, deliveries: await deliveries() } };
+    return { ssi: { kind, determination, application, person, deliveries: await deliveries() } };
   }
   const application = await getSnapApplication(applicationId, token);
   return { snap: { determination, application, deliveries: await deliveries() } };
 }
 
+type OnProgram = (kind: SsiKind | null) => void;
+
 /** Tells the page which program it shows, for its heading. */
-function Shown({ found, onProgram }: { found: Found; onProgram: (msp: boolean) => void }) {
-  const msp = 'msp' in found;
-  useEffect(() => onProgram(msp), [msp, onProgram]);
-  return 'msp' in found ? <MspResult {...found.msp} /> : <Result {...found.snap} />;
+function Shown({ found, onProgram }: { found: Found; onProgram: OnProgram }) {
+  const kind = 'ssi' in found ? found.ssi.kind : null;
+  useEffect(() => onProgram(kind), [kind, onProgram]);
+  return 'ssi' in found ? <SsiResult {...found.ssi} /> : <Result {...found.snap} />;
 }
 
-function Decision({ id, onProgram }: { id: string; onProgram: (msp: boolean) => void }) {
+function Decision({ id, onProgram }: { id: string; onProgram: OnProgram }) {
   const { t } = useTranslation();
   const query = usePrivateQuery(['determination', id], (token) => read(id, token));
   return (
@@ -83,16 +90,16 @@ function Decision({ id, onProgram }: { id: string; onProgram: (msp: boolean) => 
 export function DeterminationPage() {
   const { t } = useTranslation();
   const { determinationId = '' } = useParams();
-  const [msp, setMsp] = useState(false);
+  const [kind, setKind] = useState<SsiKind | null>(null);
   return (
-    <Page title={t(msp ? 'msp.result.title' : 'result.title')}>
+    <Page title={t(kind ? `${kind}.result.title` : 'result.title')}>
       <p className="mb-4">{t('decide.unofficial')}</p>
       <Guard
         signedOut={t('result.signedOut')}
         permission="determination:read"
         noPermission={t('result.noPermission')}
       >
-        {() => <Decision id={determinationId} onProgram={setMsp} />}
+        {() => <Decision id={determinationId} onProgram={setKind} />}
       </Guard>
     </Page>
   );

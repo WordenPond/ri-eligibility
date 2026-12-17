@@ -4,9 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../i18n';
-import type { MspApplicationPage } from '../lib/mspApplications';
+import type { SsiApplicationPage } from '../lib/ssiApplications';
 import { renderApp, respond, stubApi, WORKER } from '../test/intake';
-import { MSP_APPLICATION, MSP_APPLICATION_ID, MSP_SUMMARY } from '../test/msp';
+import { MSP_APPLICATION, MSP_APPLICATION_ID, MSP_SUMMARY } from '../test/ssi';
 import { axeViolations } from '../test/render';
 import { silentConsole } from '../test/silentConsole';
 
@@ -30,7 +30,7 @@ const OTHER = {
 };
 
 const page = (applications = [MSP_SUMMARY, OTHER], total = applications.length, n = 1) =>
-  ({ applications, page: n, page_size: 25, total }) satisfies MspApplicationPage;
+  ({ applications, page: n, page_size: 25, total }) satisfies SsiApplicationPage;
 
 describe('listing Medicare Savings Program applications', () => {
   it('shows a page of applications, each with a link to decide it', async () => {

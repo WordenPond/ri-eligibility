@@ -63,7 +63,8 @@
     "status": "Estado del sistema",
     "apply": "Nueva solicitud de SNAP",
     "decide": "Decidir una solicitud de SNAP",
-    "msp": "Programas de Ahorros de Medicare"
+    "msp": "Programas de Ahorros de Medicare",
+    "ead": "Medicaid para personas mayores y adultos con discapacidades"
   },
   "intake": {
     "title": "Solicitud de SNAP",
@@ -1891,7 +1892,11 @@
       "MSP-OTHER-MEDICAID": "Puede recibir Medicaid completo, y QI y QDWI no son para quien puede recibirlo",
       "MSP-QI-CLOSED": "El Estado no inscribe a nadie más en QI este año",
       "MSP-NOT-THIS-MONTH": "Ningún grupo de los Programas de Ahorros de Medicare puede cubrir este mes",
-      "ABD-RES-OVER": "Los recursos que cuentan superan el límite"
+      "ABD-RES-OVER": "Los recursos que cuentan superan el límite",
+      "EAD-NOT-AGED-BLIND-DISABLED": "No tiene 65 años o más, ni es ciega ni tiene una discapacidad",
+      "EAD-RECEIVES-SSI": "Recibe SSI, que da derecho a Medicaid por sí solo",
+      "EAD-INCOME-OVER": "Los ingresos que se cuentan superan el límite",
+      "EAD-NOT-THIS-MONTH": "Anterior a lo que la cobertura puede abarcar antes de la solicitud"
     }
   },
   "clock": {
@@ -1930,67 +1935,35 @@
       "too_early": "No se decidió nada. Es demasiado pronto: el hogar todavía tiene tiempo para entregar lo que se le pidió."
     }
   },
-  "msp": {
-    "groups": {
-      "qmb": "QMB (Beneficiario Calificado de Medicare)",
-      "slmb": "SLMB (Beneficiario de Medicare con Bajos Ingresos Especificados)",
-      "qi": "QI (Individuo Calificado)",
-      "qdwi": "QDWI (Individuo Calificado, Discapacitado y que Trabaja)"
-    },
+  "ssi": {
     "list": {
-      "title": "Solicitudes de los Programas de Ahorros de Medicare",
-      "signedOut": "Inicie sesión para buscar una solicitud de los Programas de Ahorros de Medicare. Esta página es para el personal de elegibilidad.",
       "apply": "Ingresar una solicitud nueva"
     },
     "decide": {
-      "title": "Decidir una solicitud de los Programas de Ahorros de Medicare",
-      "signedOut": "Inicie sesión para decidir una solicitud de los Programas de Ahorros de Medicare. Esta página es para el personal de elegibilidad.",
       "applicant": "{{name}} (solicitante)",
       "spouseApplying": "{{name}}, cónyuge, que también solicita",
       "spouseNotApplying": "{{name}}, cónyuge en el hogar, que no solicita. Sus ingresos y recursos pueden contar, pero no se decide nada sobre esa persona.",
-      "what": "Se aplican las reglas de los Programas de Ahorros de Medicare a lo que consta en el expediente, para cada persona que solicita, y se registra cada resultado. Una decisión registrada no cambia nunca. Cuando se sepa más, puede decidir otra vez.",
       "month": {
-        "application": "El mes de la solicitud ({{month}})",
-        "hint": "QMB empieza el mes siguiente a la solicitud, así que decida también ese mes. Un mes anterior a la solicitud se decide con lo que era cierto cuando la persona solicitó."
+        "application": "El mes de la solicitud ({{month}})"
       },
       "decision": "{{name}}, {{month}}: {{outcome}}",
       "done": {
         "title": "Recién decidido",
         "granted": "{{name}}: {{group}}, del {{from}} al {{to}}",
         "none": "Nadie quedó elegible para más de lo que ya consta en el expediente."
-      },
-      "problem": {
-        "parameters_not_reviewed": "No se decidió nada. Alguien tiene que revisar las cifras de los Programas de Ahorros de Medicare que necesita esta decisión, como los límites de ingresos, antes de poder usarlas.",
-        "rules_not_in_force": "No se decidió nada. Este sistema no tiene reglas de los Programas de Ahorros de Medicare para la fecha de esta solicitud."
       }
     },
     "result": {
-      "title": "Decisión de los Programas de Ahorros de Medicare",
       "outcome": {
-        "pass": "{{name}} puede recibir este Programa de Ahorros de Medicare para el mes, según las reglas que se revisan aquí.",
-        "fail": "{{name}} no puede recibir un Programa de Ahorros de Medicare para este mes.",
         "unknown": "Nadie es elegible todavía. Averigüe lo que falta y decida otra vez.",
         "pending_verification": "Nadie es elegible todavía. La decisión tiene todas las respuestas que necesita, pero algunas se tienen que verificar primero."
       },
-      "demo": "Esta no es una decisión real, y no hace elegible a nadie. Se tomó con cifras de los Programas de Ahorros de Medicare que nadie ha revisado todavía.",
       "person": "Persona decidida",
-      "group": "Grupo",
       "through": "Elegible hasta el",
-      "eligible": "Grupos para los que califica la persona",
-      "undecided": "Grupos que aún no se deciden",
       "notice": "Leer el aviso para la persona"
     },
     "apply": {
-      "title": "Nueva solicitud de los Programas de Ahorros de Medicare",
-      "signedOut": "Inicie sesión para ingresar una solicitud de los Programas de Ahorros de Medicare. Esta página es para el personal de elegibilidad y los asistentes.",
       "notSaved": "No se guarda nada hasta que envíe la solicitud. Si sale de esta página, la vuelve a cargar o cierra la sesión, se borra lo que ingresó.",
-      "openHint": "Déjelo sin responder si nadie lo sabe. La decisión lo pedirá.",
-      "mayBuyHint": "Quien perdió la Parte A sin prima al volver a trabajar, por una discapacidad, puede que la pueda comprar.",
-      "partA": {
-        "premium_free": "Sí, sin pagar una prima",
-        "bought": "Sí, y paga una prima por ella",
-        "none": "No"
-      },
       "application": {
         "title": "Solicitud"
       },
@@ -2017,30 +1990,16 @@
         "valueHint": "Lo que vale hoy, después de restar lo que se debe. Por ejemplo, 2400.",
         "both": "De los dos, juntos"
       },
-      "extraHelp": {
-        "title": "Ayuda Adicional",
-        "hint": "La Ayuda Adicional de la Parte D (el Subsidio por Bajos Ingresos), solicitada en el Seguro Social.",
-        "objectedHint": "Una solicitud de Ayuda Adicional cuenta también como solicitud para estos programas, a menos que la persona se haya opuesto."
-      },
       "fields": {
         "application_date": "Fecha de la solicitud",
         "has_spouse": "¿La persona solicitante vive con su esposo o esposa?",
         "spouse_applying": "¿El cónyuge también solicita?",
-        "extra_help": "¿La persona solicitante pidió la Ayuda Adicional?",
-        "extra_help_filed_on": "Fecha de la solicitud de Ayuda Adicional",
-        "objected_to_msp_application": "¿Se opuso a que cuente como solicitud para estos programas?",
         "people": {
           "given_name": "Nombre",
           "family_name": "Apellido",
           "birth_date": "Fecha de nacimiento",
           "citizenship_status": "Ciudadanía o situación migratoria",
           "disabled": "¿Esta persona tiene una discapacidad?"
-        },
-        "medicare": {
-          "part_a": "¿Esta persona tiene la Parte A de Medicare (seguro de hospital)?",
-          "part_b": "¿Esta persona tiene la Parte B de Medicare (seguro médico)?",
-          "part_b_immunosuppressive_only": "¿Es la Parte B solo para medicamentos inmunosupresores?",
-          "may_buy_part_a_after_work": "¿Puede esta persona comprar la Parte A después de perderla al volver a trabajar?"
         },
         "income": {
           "person": "¿Quién lo recibe?",
@@ -2054,6 +2013,120 @@
           "owners": "¿De quién es?",
           "type": "Tipo de recurso",
           "value": "Valor hoy, después de las deudas"
+        }
+      }
+    },
+    "groups": {
+      "qmb": "QMB (Beneficiario Calificado de Medicare)",
+      "slmb": "SLMB (Beneficiario de Medicare con Bajos Ingresos Especificados)",
+      "qi": "QI (Individuo Calificado)",
+      "qdwi": "QDWI (Individuo Calificado, Discapacitado y que Trabaja)",
+      "ead": "Medicaid para personas mayores y adultos con discapacidades"
+    }
+  },
+  "msp": {
+    "list": {
+      "title": "Solicitudes de los Programas de Ahorros de Medicare",
+      "signedOut": "Inicie sesión para buscar una solicitud de los Programas de Ahorros de Medicare. Esta página es para el personal de elegibilidad."
+    },
+    "decide": {
+      "title": "Decidir una solicitud de los Programas de Ahorros de Medicare",
+      "signedOut": "Inicie sesión para decidir una solicitud de los Programas de Ahorros de Medicare. Esta página es para el personal de elegibilidad.",
+      "what": "Se aplican las reglas de los Programas de Ahorros de Medicare a lo que consta en el expediente, para cada persona que solicita, y se registra cada resultado. Una decisión registrada no cambia nunca. Cuando se sepa más, puede decidir otra vez.",
+      "month": {
+        "hint": "QMB empieza el mes siguiente a la solicitud, así que decida también ese mes. Un mes anterior a la solicitud se decide con lo que era cierto cuando la persona solicitó."
+      },
+      "problem": {
+        "parameters_not_reviewed": "No se decidió nada. Alguien tiene que revisar las cifras de los Programas de Ahorros de Medicare que necesita esta decisión, como los límites de ingresos, antes de poder usarlas.",
+        "rules_not_in_force": "No se decidió nada. Este sistema no tiene reglas de los Programas de Ahorros de Medicare para la fecha de esta solicitud."
+      }
+    },
+    "result": {
+      "title": "Decisión de los Programas de Ahorros de Medicare",
+      "outcome": {
+        "pass": "{{name}} puede recibir este Programa de Ahorros de Medicare para el mes, según las reglas que se revisan aquí.",
+        "fail": "{{name}} no puede recibir un Programa de Ahorros de Medicare para este mes."
+      },
+      "demo": "Esta no es una decisión real, y no hace elegible a nadie. Se tomó con cifras de los Programas de Ahorros de Medicare que nadie ha revisado todavía.",
+      "group": "Grupo",
+      "eligible": "Grupos para los que califica la persona",
+      "undecided": "Grupos que aún no se deciden"
+    },
+    "apply": {
+      "title": "Nueva solicitud de los Programas de Ahorros de Medicare",
+      "signedOut": "Inicie sesión para ingresar una solicitud de los Programas de Ahorros de Medicare. Esta página es para el personal de elegibilidad y los asistentes.",
+      "openHint": "Déjelo sin responder si nadie lo sabe. La decisión lo pedirá.",
+      "mayBuyHint": "Quien perdió la Parte A sin prima al volver a trabajar, por una discapacidad, puede que la pueda comprar.",
+      "partA": {
+        "premium_free": "Sí, sin pagar una prima",
+        "bought": "Sí, y paga una prima por ella",
+        "none": "No"
+      },
+      "extraHelp": {
+        "title": "Ayuda Adicional",
+        "hint": "La Ayuda Adicional de la Parte D (el Subsidio por Bajos Ingresos), solicitada en el Seguro Social.",
+        "objectedHint": "Una solicitud de Ayuda Adicional cuenta también como solicitud para estos programas, a menos que la persona se haya opuesto."
+      },
+      "fields": {
+        "extra_help": "¿La persona solicitante pidió la Ayuda Adicional?",
+        "extra_help_filed_on": "Fecha de la solicitud de Ayuda Adicional",
+        "objected_to_msp_application": "¿Se opuso a que cuente como solicitud para estos programas?",
+        "medicare": {
+          "part_a": "¿Esta persona tiene la Parte A de Medicare (seguro de hospital)?",
+          "part_b": "¿Esta persona tiene la Parte B de Medicare (seguro médico)?",
+          "part_b_immunosuppressive_only": "¿Es la Parte B solo para medicamentos inmunosupresores?",
+          "may_buy_part_a_after_work": "¿Puede esta persona comprar la Parte A después de perderla al volver a trabajar?"
+        }
+      }
+    }
+  },
+  "ead": {
+    "list": {
+      "title": "Solicitudes de Medicaid para personas mayores y adultos con discapacidades",
+      "signedOut": "Inicie sesión para buscar una solicitud de Medicaid para personas mayores y adultos con discapacidades. Esta página es para el personal de elegibilidad."
+    },
+    "decide": {
+      "title": "Decidir una solicitud de Medicaid para personas mayores y adultos con discapacidades",
+      "signedOut": "Inicie sesión para decidir una solicitud de Medicaid para personas mayores y adultos con discapacidades. Esta página es para el personal de elegibilidad.",
+      "what": "Se aplican las reglas de Medicaid para personas mayores y adultos con discapacidades a lo que consta en el expediente, para cada persona que solicita, y se registra cada resultado. Una decisión registrada no cambia nunca. Cuando se sepa más, puede decidir otra vez.",
+      "month": {
+        "hint": "La cobertura puede abarcar algunos meses antes de la solicitud, y la decisión dice cuándo un mes es demasiado anterior. Los ingresos y recursos de un cónyuge que no solicita cuentan solo desde el mes de la solicitud."
+      },
+      "problem": {
+        "parameters_not_reviewed": "No se decidió nada. Alguien tiene que revisar las cifras de Medicaid para personas mayores y adultos con discapacidades que necesita esta decisión, como los límites de ingresos, antes de poder usarlas.",
+        "rules_not_in_force": "No se decidió nada. Este sistema no tiene reglas de Medicaid para personas mayores y adultos con discapacidades para la fecha de esta solicitud."
+      }
+    },
+    "result": {
+      "title": "Decisión de Medicaid para personas mayores y adultos con discapacidades",
+      "outcome": {
+        "pass": "{{name}} puede recibir Medicaid para personas mayores y adultos con discapacidades para el mes, según las reglas que se revisan aquí.",
+        "fail": "{{name}} no puede recibir Medicaid para personas mayores y adultos con discapacidades para este mes."
+      },
+      "demo": "Esta no es una decisión real, y no hace elegible a nadie. Se tomó con cifras de Medicaid para personas mayores y adultos con discapacidades que nadie ha revisado todavía.",
+      "income": "Ingresos que se cuentan para el mes",
+      "limit": "Límite de ingresos para el mes",
+      "monthsBefore": "Meses antes de la solicitud"
+    },
+    "apply": {
+      "title": "Nueva solicitud de Medicaid para personas mayores y adultos con discapacidades",
+      "signedOut": "Inicie sesión para ingresar una solicitud de Medicaid para personas mayores y adultos con discapacidades. Esta página es para el personal de elegibilidad y los asistentes.",
+      "findings": {
+        "title": "Determinación de ceguera o discapacidad",
+        "hint": "Si una agencia o un médico determinó que esta persona es ciega o tiene una discapacidad, y quién. Cuenta primero lo que determinó el Seguro Social o el equipo de revisión del Estado (MART); cualquier otra determinación espera al equipo de revisión.",
+        "none": "Ninguna determinación",
+        "sources": {
+          "ssa": "El Seguro Social (SSA)",
+          "state_review_team": "El equipo de revisión del Estado (MART)",
+          "railroad_retirement_board": "La Junta de Retiro Ferroviario",
+          "veterans_affairs": "Asuntos de Veteranos",
+          "physician_statement": "Una declaración de un médico"
+        }
+      },
+      "fields": {
+        "findings": {
+          "disabled": "Discapacidad determinada por",
+          "blind": "Ceguera determinada por"
         }
       }
     }
