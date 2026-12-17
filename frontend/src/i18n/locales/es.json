@@ -1630,6 +1630,7 @@
       "single_parent": "Madre o padre sin pareja",
       "snap_household_size": "Personas que pueden participar",
       "ssn": "Número de Seguro Social",
+      "ssn_due": "Puede participar sin número hasta el",
       "standard_deduction": "Deducción estándar",
       "status_treatment": "Lo que significa este estatus para SNAP",
       "status_declined": "El hogar decidió no dar su estatus",

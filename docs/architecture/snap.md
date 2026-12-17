@@ -440,8 +440,8 @@ verified, it assesses it again without that, and compares the two
 - **Categorical eligibility** (273.2(j)(2), RICR §1.5.1): everyone receives SSI or RI Works, or the
   household has been authorized a TANF-funded service.
   - Noncitizens who can't take part and members disqualified over a work requirement don't have to
-    receive anything (RICR §1.5.1(J)(1)). Someone who refuses to give a Social Security number or
-    is over the time limit does.
+    receive anything (RICR §1.5.1(J)(1)), nor does someone who refuses to give a Social Security
+    number (FNS Handbook 310 §846; C17, #143). Someone over the time limit does.
   - A household over a limit is asked about a service, or whom its RI Works grant covers, only if
     that would make it eligible.
 - **RI Works:** the grant is an income of the person it is paid to. Whom it covers is a separate
@@ -449,7 +449,11 @@ verified, it assesses it again without that, and compares the two
 - **Social Security numbers** are deemed given when everyone receives SSI or RI Works (RICR
   §1.5.1(E)(1)(c)). An application for one counts once it is verified (273.6(b)(2)(ii)), and so does
   good cause for not having applied. Good cause lasts through the month after the application
-  (`snap.ssn_good_cause_months`, 273.6(d)).
+  (`snap.ssn_good_cause_months`, 273.6(d)). After expedited service a number can wait to the end of
+  the first full month (`snap.expedited.ssn_months`, 273.2(i)(4)(i)(B), RICR §1.3.9(D)(2)), also in
+  the decision on proof of the rest. A baby's can wait six months after the month of birth, or to
+  the end of the certification period if that is later (`snap.ssn_newborn_months`, 273.6(b)(4)).
+  The notice gives that date on its own (#185).
 - **Reasons:** `SNAP-DISQ-IPV`, `SNAP-DISQ-WORK`, `SNAP-DISQ-FLEEING`, `SNAP-DISQ-FELONY`,
   `SNAP-SSN-REFUSED`, `SNAP-NOT-VERIFIED`, and those of the rules above.
 

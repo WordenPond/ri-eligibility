@@ -1282,6 +1282,7 @@ def test_after_expedited_service_a_number_can_wait_until_the_first_full_month_is
     _prove_income(family)
     proved = family.determine()
     assert (proved["outcome"], proved["values"]["members_until"]) == ("pass", {ana: "2026-12-31"})
+    assert "postponed_proof_due_by" not in proved["values"]  # a normal certification
     assert family.eligible()["ana"][1] == date(2027, 1, 1)
 
 

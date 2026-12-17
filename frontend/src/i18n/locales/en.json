@@ -1630,6 +1630,7 @@
       "single_parent": "Single parent",
       "snap_household_size": "People who can take part",
       "ssn": "Social Security number",
+      "ssn_due": "Can take part without a number until",
       "standard_deduction": "Standard deduction",
       "status_treatment": "What this status means for SNAP",
       "status_declined": "The household chose not to give their status",

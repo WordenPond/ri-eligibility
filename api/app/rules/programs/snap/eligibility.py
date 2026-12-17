@@ -227,7 +227,9 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
 
     Someone without a number can take part once there is proof that they applied for one. With
     good cause for not having applied yet, which has to be shown too, they can take part in the
-    month of application and one more. For a later month they have to be asked again.
+    month of application and one more. For a later month they have to be asked again. After
+    expedited service, someone can take part without a number up to the second full month, and a
+    baby until six months after the month of birth or the next recertification if that is later.
 
     Nobody takes part in two households in the same month. Someone who joined the household and
     is still certified in another one for that month doesn't take part here, and nothing of
