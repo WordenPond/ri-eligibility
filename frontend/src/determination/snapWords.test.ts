@@ -27,7 +27,6 @@ const RELABELLED_OR_UNSHOWN = new Set<string>([
   'extension_month',
   'full_time_single_parent',
   'household_member_under_14',
-  'left_aside',
   'meets_work_requirement',
   'no_adequate_child_care',
   'normal_processing',
