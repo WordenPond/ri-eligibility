@@ -13,12 +13,9 @@ the only client is a synthetic stand-in (#37).
 | The synthetic NAC | `SyntheticNac` in the same file | Keeps what it is sent in memory. Refuses any Social Security number outside the synthetic ranges, and refuses to run in production |
 | Vulnerable individuals | Fact type `nac_vulnerable_individual` ([fact-types.md](fact-types.md)) | Whether someone is one, and whether they said so or the State found it. Never why |
 | Queries and matches | `app/services/nac_queries.py`, `app/routes/snap_nac.py`, fact type `nac_query` | Query about the people on an application, record each match, and resolve it |
-
 | The notice of match results | `app/notices/snap_nac.py`, texts `nac.*` in `api/notices/snap/v1.yaml` | What was found, by when to answer and what happens if not, in English and Spanish |
 | The decision | `left_out_by_matches` in `app/services/nac_queries.py` | Leaves someone out of a month once a match about it is settled |
 | The worker's screen | `frontend/src/pages/NacPage.tsx`, linked from the decision page | Query the NAC, see each match and its resolution, resolve it, and read and send the notice of match results |
-
-Not built yet: queries at recertification.
 
 ## Queries (272.18(c)(2)-(3), (c)(6))
 
@@ -33,7 +30,9 @@ application's lock, like recording answers.
 
 - **Who and when:** everyone on the application (the event `application`) and everyone who joined
   later ([snap-changes.md](snap-changes.md); the event `member_add`). Each is queried once per
-  event. Recertification is not built yet.
+  event. An application from a household still in its certification period on the day it applies
+  is its recertification (273.14), so everyone on it is queried for the event `recertification`
+  instead (`SnapDeterminationService.certified_until`, as for expedited service).
 - **Only once verified:** the person's Social Security number, the household's residency (the
   applicant's home, as recorded) and the applicant's identity (the `identity` fact). Until then
   `waiting_for` lists `ssn`, `residency` and `identity`, and nobody is asked about. Someone

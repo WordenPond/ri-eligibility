@@ -27,7 +27,7 @@ class NacMatchOut(BaseModel):
 
 class NacPersonOut(BaseModel):
     person_id: uuid.UUID
-    event: Literal["application", "member_add"]
+    event: Literal["application", "recertification", "member_add"]
     queried_on: date | None  # None: not queried yet
     waiting_for: list[Literal["ssn", "identity", "residency"]]  # to be verified first
     matches: list[NacMatchOut]

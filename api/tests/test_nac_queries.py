@@ -21,6 +21,9 @@ from tests.test_snap_determinations import (
     URL,
     Body,
     Family,
+    _again,
+    _prove_income,
+    _urgent,
     family,
     registered,
 )
@@ -211,3 +214,19 @@ def test_an_application_that_is_not_there_is_not_found(family: Family, nac: Synt
     family.application = str(uuid.uuid4())
     assert family.api.get(_url(family), headers=family.worker).status_code == 404
     assert family.api.post(_url(family, "/query"), headers=family.worker).status_code == 404
+
+
+def test_an_application_while_still_certified_is_queried_as_a_recertification(
+    family: Family, nac: SyntheticNac
+) -> None:
+    """7 CFR 272.18(c)(2): the query at recertification. Here a recertification is an
+    application from a household still in its certification period (273.14)."""
+    _urgent(family)
+    _prove_income(family)
+    family.determine()
+    first = _query(family)["people"]
+    assert {p["event"] for p in first} == {"application"}
+    _again(family, date(2026, 12, 2))
+    again = family.api.get(_url(family), headers=family.worker)
+    assert again.status_code == 200, again.text
+    assert {p["event"] for p in again.json()["people"]} == {"recertification"}
