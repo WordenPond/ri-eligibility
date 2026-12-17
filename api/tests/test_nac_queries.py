@@ -1,0 +1,213 @@
+"""Queries of the National Accuracy Clearinghouse about a SNAP application, against a synthetic
+NAC (#37): docs/architecture/nac.md."""
+
+import uuid
+from collections.abc import Iterator
+from datetime import date, timedelta
+
+import pytest
+
+from app.core.config import Environment, get_settings
+from app.models.person import IdentifierType
+from app.services.audit import default_audit_log
+from app.services.nac import NacParticipant, OtherStateRecord, SyntheticNac, get_nac_client
+from app.services.nac_queries import SENT
+from tests.auth_helpers import bearer
+from tests.test_snap_changes import TODAY
+from tests.test_snap_determinations import (
+    FILED,
+    PROVED,
+    SAID,
+    URL,
+    Body,
+    Family,
+    family,
+    registered,
+)
+from tests.test_snap_determinations import reviewed as reviewed
+from tests.test_snap_joined import _born
+
+__all__ = ["family", "registered", "reviewed"]  # the fixtures
+
+pytestmark = pytest.mark.db
+
+ELSEWHERE = "ZZ"  # not a real State: the code is only ever for the record
+MONTHS = (date(2026, 10, 1), date(2026, 11, 1))
+
+
+@pytest.fixture
+def nac(family: Family) -> Iterator[SyntheticNac]:
+    """A synthetic NAC that knows Ben from another State's upload."""
+    ben = family.home["people"][1]
+    other = NacParticipant(
+        "other-state-0001",
+        ben["given_name"],
+        ben["family_name"].upper(),  # the case of a name doesn't matter
+        ben["ssn"].replace("-", ""),
+        date.fromisoformat(ben["date_of_birth"]),
+        vulnerable=True,
+    )
+    synthetic = SyntheticNac(others=[OtherStateRecord(ELSEWHERE, other, MONTHS)])
+    app = family.api.app
+    app.dependency_overrides[get_nac_client] = lambda: synthetic  # type: ignore[attr-defined]
+    yield synthetic
+    app.dependency_overrides.clear()  # type: ignore[attr-defined]
+
+
+def _url(family: Family, end: str = "") -> str:
+    return f"{URL}/{family.application}/nac{end}"
+
+
+def _query(family: Family, status: int = 200) -> Body:
+    response = family.api.post(_url(family, "/query"), headers=family.worker)
+    assert response.status_code == status, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def _verified(family: Family) -> None:
+    family.answer("identity", {"confirmed": True}, "ana")
+    family.at_home()
+    family.numbers()
+
+
+def _by_person(shown: Body) -> dict[uuid.UUID, Body]:
+    return {uuid.UUID(p["person_id"]): p for p in shown["people"]}
+
+
+def test_nobody_is_queried_before_their_number_residency_and_identity_are_verified(
+    family: Family, nac: SyntheticNac
+) -> None:
+    """7 CFR 272.18(c)(2)."""
+    family.file()
+    shown = _query(family)
+    assert [(p["queried_on"], p["waiting_for"]) for p in shown["people"]] == [
+        (None, ["identity", "residency", "ssn"])
+    ] * 4
+    family.answer("identity", {"confirmed": True}, "ana")
+    family.at_home()
+    family.numbers("ana")
+    ben = family.home["people"][1]  # the number is on record, but only as reported
+    family.people.add_identifier(family.ids["ben"], IdentifierType.SSN, ben["ssn"], SAID, FILED)
+    family.session.commit()
+    by_person = _by_person(_query(family))
+    assert by_person[family.ids["ben"]]["waiting_for"] == ["ssn"]
+    assert by_person[family.ids["ana"]]["queried_on"] == TODAY.isoformat()
+    assert nac.asked == [str(family.ids["ana"])]
+
+
+def test_a_match_is_recorded_without_where_it_is_and_resolving_starts_at_once(
+    family: Family, nac: SyntheticNac
+) -> None:
+    family.file()
+    _verified(family)
+    shown = _by_person(_query(family))
+    assert {p["queried_on"] for p in shown.values()} == {TODAY.isoformat()}
+    assert all(shown[family.ids[r]]["matches"] == [] for r in ("ana", "kim", "leo"))
+    (match,) = shown[family.ids["ben"]]["matches"]
+    assert match == {
+        "match_id": match["match_id"],
+        "months": [m.isoformat() for m in MONTHS],
+        "vulnerable": True,
+        "initiated_on": TODAY.isoformat(),
+        "resolution": None,
+        "resolved_on": None,
+        "shared_on": None,
+        "notice_given_on": None,
+    }
+    assert nac.told == [(match["match_id"], "initiated", TODAY)]  # (c)(3)(i)
+    read = family.api.get(_url(family), headers=family.worker)
+    assert read.status_code == 200 and ELSEWHERE not in read.text
+    # Asked once: a second query asks about nobody again.
+    _query(family)
+    assert len(nac.asked) == 4
+
+
+def test_what_was_sent_to_the_nac_is_recorded_as_disclosed(
+    family: Family, nac: SyntheticNac
+) -> None:
+    family.file()
+    _verified(family)
+    _query(family)
+    sent = [
+        e
+        for e in default_audit_log().access_history(family.ids["kim"])
+        if e.actor_id == "worker-0001" and list(e.fields) == list(SENT)
+    ]
+    assert {e.resource_type for e in sent} == {
+        "person_name",
+        "person_demographic",
+        "person_identifier",
+    }
+
+
+def test_a_match_is_resolved_and_shared_with_the_other_state(
+    family: Family, nac: SyntheticNac
+) -> None:
+    """7 CFR 272.18(c)(3)(iv). It can be corrected, and is shared again."""
+    family.file()
+    _verified(family)
+    ben = family.ids["ben"]
+    (match,) = _by_person(_query(family))[ben]["matches"]
+    url = _url(family, f"/people/{ben}/matches/{match['match_id']}/resolution")
+
+    def resolve(body: Body, status: int = 200) -> Body:
+        response = family.api.post(url, json=body, headers=family.worker)
+        assert response.status_code == status, response.text
+        return response.json()  # type: ignore[no-any-return]
+
+    done = resolve({"resolution": "not_duplicate", "resolved_on": TODAY.isoformat()})
+    (resolved,) = _by_person(done)[ben]["matches"]
+    assert (resolved["resolution"], resolved["shared_on"]) == ("not_duplicate", TODAY.isoformat())
+    resolve({"resolution": "duplicate", "resolved_on": TODAY.isoformat()})
+    assert [what for _, what, _ in nac.told] == ["initiated", "not_duplicate", "duplicate"]
+    early = resolve(
+        {"resolution": "duplicate", "resolved_on": (TODAY - timedelta(days=1)).isoformat()}, 422
+    )
+    assert early["detail"][0]["type"] == "before_query"
+    later = resolve(
+        {"resolution": "duplicate", "resolved_on": (TODAY + timedelta(days=1)).isoformat()}, 422
+    )
+    assert later["detail"][0]["type"] == "in_future"
+    wrong = url.replace(match["match_id"], "no-such-match")
+    assert (
+        family.api.post(
+            wrong,
+            json={"resolution": "duplicate", "resolved_on": TODAY.isoformat()},
+            headers=family.worker,
+        ).status_code
+        == 404
+    )
+    assert len(nac.told) == 3
+
+
+def test_someone_who_joined_is_queried_when_they_join(family: Family, nac: SyntheticNac) -> None:
+    family.file()
+    _verified(family)
+    _query(family)
+    baby = _born(family)
+    family.people.identifiers.correct(
+        family.people.identifiers.as_of(TODAY, person_id=baby)[0].fact_id, PROVED
+    )
+    family.session.commit()
+    shown = _by_person(_query(family))
+    assert (shown[baby]["event"], shown[baby]["queried_on"]) == ("member_add", TODAY.isoformat())
+    assert nac.asked[-1] == str(baby)
+
+
+def test_an_assister_may_not_query_and_production_has_no_nac(
+    family: Family, nac: SyntheticNac, mint: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    family.file()
+    assister = bearer(mint(sub="assister-0001", roles=("assister",)))  # type: ignore[operator]
+    assert family.api.get(_url(family), headers=assister).status_code == 403
+    assert family.api.post(_url(family, "/query"), headers=assister).status_code == 403
+    _verified(family)
+    monkeypatch.setattr(get_settings(), "environment", Environment.PRODUCTION)
+    assert _query(family, 503)["detail"] == "nac_unavailable"
+    assert nac.asked == []
+
+
+def test_an_application_that_is_not_there_is_not_found(family: Family, nac: SyntheticNac) -> None:
+    family.application = str(uuid.uuid4())
+    assert family.api.get(_url(family), headers=family.worker).status_code == 404
+    assert family.api.post(_url(family, "/query"), headers=family.worker).status_code == 404
