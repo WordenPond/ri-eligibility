@@ -323,6 +323,78 @@ describe('entering an LTSS application', () => {
     expect(screen.getByLabelText('Date of the assessment')).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('asks where someone at home lives, and about a single person’s home in a facility', async () => {
+    const { posts } = await open();
+    await type('Date of application', '2026-11-04');
+    await person('Rosa', 0);
+    await answer('Has the State assessed the level of care the applicant needs?', 'No');
+    await answer('Does the applicant have a husband or wife?', 'No');
+    await type('Medical expenses a month', '0');
+    await answer('Enter what the patient share needs now?', 'Yes');
+    await answer('Does the applicant have Medicaid under section 1619(b)?', 'No');
+    await answer('Is there dependent family at home?', 'No');
+
+    // Care at home: where they live, and a double room in assisted living.
+    await answer(
+      'Where will the applicant get care?',
+      'Care at home or in the community, in place of a nursing facility',
+    );
+    expect(screen.queryByLabelText('Name of the facility')).toBeNull();
+    await answer('Where does the applicant live?', 'In assisted living');
+    await answer('Does the applicant share a double room?', 'Yes');
+    expect(screen.queryByText("The applicant's home")).toBeNull();
+
+    // In a facility, a single person is asked about their home instead.
+    await answer('Where will the applicant get care?', 'A long-term care hospital');
+    expect(screen.queryByRole('radiogroup', { name: 'Where does the applicant live?' })).toBeNull();
+    await answer(
+      'Has a doctor certified the applicant is likely to return home within six months?',
+      'Yes',
+    );
+    await type('Guardianship expenses approved by a court', 'ten');
+
+    // Rows with mistakes, named in the summary by their row.
+    await userEvent.click(screen.getByRole('button', { name: 'Add a transfer' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add a transfer' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Transfer 2' }));
+    expect(screen.getByRole('button', { name: 'Add a transfer' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Add an expense' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add an expense' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Expense 2' }));
+    expect(screen.getByRole('button', { name: 'Add an expense' })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Submit application' }));
+    const summary = await screen.findByRole('alert');
+    for (const text of [
+      'Transfer 1, Who gave it away or sold it?: Answer this question.',
+      'Expense 1, Whose cost is it?: Answer this question.',
+      'Guardianship expenses approved by a court: Enter an amount in dollars, such as 1250.50. Use a period for cents.',
+      'Did a spouse or dependent live in the home when the applicant was admitted?: Answer this question.',
+    ])
+      expect(within(summary).getByRole('link', { name: text })).toBeInTheDocument();
+    expect(posts()).toEqual([]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Transfer 1' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Expense 1' }));
+    await type('Guardianship expenses approved by a court', '40');
+    await answer(
+      'Did a spouse or dependent live in the home when the applicant was admitted?',
+      'No',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Submit application' }));
+    await screen.findByRole('heading', { level: 2, name: 'Application recorded' });
+    expect(posts()[0]?.body).toMatchObject({
+      setting: 'long_term_hospital',
+      level_of_care: null,
+      share: {
+        living: null,
+        double_room: null,
+        special: { guardianship: '40' },
+        home: { return_certified: true, someone_at_home: false },
+      },
+    });
+  });
+
   it('is in Spanish', async () => {
     await i18n.changeLanguage('es');
     stubApi({ permissions: WORKER });
