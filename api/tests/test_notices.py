@@ -29,6 +29,7 @@ from app.services.determinations import conclusions
 from tests.notice_samples import (
     CHANGES,
     CONTACTS,
+    MEDICAID_CHANGES,
     MEDICAID_SAMPLES,
     PARAMS,
     RESTORATION_CONTACTS,
@@ -246,7 +247,9 @@ def _as_draft(wording: Wording) -> Wording:
 
 
 @pytest.mark.parametrize("language", Language)
-@pytest.mark.parametrize("sample", [*SAMPLES, *CHANGES, *RESTORATIONS, *MEDICAID_SAMPLES])
+@pytest.mark.parametrize(
+    "sample", [*SAMPLES, *CHANGES, *RESTORATIONS, *MEDICAID_SAMPLES, *MEDICAID_CHANGES]
+)
 def test_the_samples_read_exactly_as_reviewed(sample: str, language: Language) -> None:
     """After a change made on purpose: ``python -m tests.notice_samples``."""
     assert written(sample, language) == path(sample, language).read_text()

@@ -7,7 +7,6 @@ from datetime import date, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
 from app.core.audit import AuditAction, current_context
@@ -20,16 +19,16 @@ from app.notices.medicaid import KINDS as MEDICAID_KINDS
 from app.notices.medicaid import PROGRAMS, MedicaidNotice
 from app.notices.snap import KINDS, RHODE_ISLAND, Change, Contacts, SnapNotice, decided_on
 from app.params import ParameterError, ParameterSet, UnreviewedParameterError
-from app.rules import Outcome
-from app.rules.programs.snap.certification import add_months
 from app.rules.programs.snap.eligibility import snap_eligibility
 from app.schemas.notice import NoticeOut
 from app.services.audit import audit_rows
-from app.services.determinations import DeterminationService
+from app.services.medicaid_changes import MedicaidChanges
+from app.services.medicaid_changes import NoChangeError as MedicaidNoChangeError
 from app.services.parameters import parameter_set
 from app.services.person import PersonService
 from app.services.snap_applications import EvidenceReader
-from app.services.snap_changes import NoChangeError, SnapChanges
+from app.services.snap_changes import NoChangeError as SnapNoChangeError
+from app.services.snap_changes import SnapChanges
 
 # Read at startup, so that a broken or missing file stops the deployment and not a notice.
 SNAP_WORDING = versions("snap")
@@ -60,6 +59,7 @@ class NoticeService:
         self.session = session
         self.people = PersonService(session)
         self.changes = SnapChanges(session)
+        self.medicaid_changes = MedicaidChanges(session)
 
     def notice(self, row: Determination, language: Language) -> Notice:
         """The notice of a determination, the same each time it is asked for, and whom to call
@@ -72,16 +72,12 @@ class NoticeService:
         if row.rule_id in PROGRAMS and row.application_id is not None:
             if row.outcome not in MEDICAID_KINDS:
                 raise NoNoticeError("not_decided", "The application is not decided yet")
-            if row.outcome is Outcome.FAIL and self._covered(row):
-                raise NoNoticeError(
-                    "would_end_coverage",
-                    "Coverage granted on this application for the month isn't ended or reduced "
-                    "until there are Medicaid notices of that (#44)",
-                )
 
             def medicaid(names: dict[str, str], params: ParameterSet, contacts: Contacts) -> Any:
                 wording = in_force(MEDICAID_WORDING, decided_on(row))
-                return MedicaidNotice(row, names, params, wording, language).out(contacts), None
+                change = self.medicaid_changes.change(row, params)
+                written = MedicaidNotice(row, names, params, wording, language, change)
+                return written.out(contacts), change
 
             return self._written(row, medicaid)
         if row.rule_id != snap_eligibility.id or row.application_id is None:
@@ -131,7 +127,7 @@ class NoticeService:
         )
         try:
             out, change = write({str(n.person_id): _full(n) for n in names}, params, contacts)
-        except NoChangeError as exc:
+        except (SnapNoChangeError, MedicaidNoChangeError) as exc:
             raise NoNoticeError(exc.code, str(exc)) from exc
         except UnreviewedParameterError as exc:
             raise NoNoticeError(
@@ -144,17 +140,6 @@ class NoticeService:
                 "A policy figure in the notice was not on record when this was decided",
             ) from exc
         return Notice(out, names, change)
-
-    def _covered(self, row: Determination) -> bool:
-        """Whether an earlier decision on the same application covers the person in the month."""
-        month = date.fromisoformat(row.dates["benefit_month"])
-        service = DeterminationService(self.session)
-        return any(
-            service.get(s.determination_id).application_id == row.application_id
-            for s in service.current(
-                row.person_id, row.program, Range(month, add_months(month, 1), bounds="[)")
-            )
-        )
 
     def record_given(
         self,
@@ -186,6 +171,7 @@ class NoticeService:
             raise DeliveryError("a notice cannot be recorded as given in the future")
         if given < decided_on(row):
             raise DeliveryError("a notice cannot be given before the decision was made")
+        medicaid = row.rule_id in PROGRAMS
         if out.kind == "pending":
             # It gives the household its days from the day it is dated, and asks for what is
             # missing now (RICR 1.3.8(B)(1)(c)).
@@ -203,14 +189,17 @@ class NoticeService:
         # Giving it once more, or in the other language, changes nothing.
         change = written.change if out.waits and not self.deliveries(row.id) else None
         if change:
-            if not self.changes.is_latest(row):
+            changes: MedicaidChanges | SnapChanges = (
+                self.medicaid_changes if medicaid else self.changes
+            )
+            if not changes.is_latest(row):
                 raise NoNoticeError(
                     "decided_again",
                     "The application was decided again after this. Give the notice of the latest "
                     "decision.",
                 )
             # The household can ask that benefits go on until the day before they change.
-            notice_days = timedelta(days=self.changes.notice_days(row))
+            notice_days = timedelta(days=changes.notice_days(row))
             if given + notice_days >= change.effective:
                 raise DeliveryError(
                     "it is too late to give this notice: the household needs "
@@ -233,7 +222,10 @@ class NoticeService:
         self.session.flush()
         audit_rows(self.session, AuditAction.CREATE, [record])
         if change:
-            self.changes.take_effect(row, change.effective, change.end)
+            if medicaid:
+                self.medicaid_changes.take_effect(row, change)
+            else:
+                self.changes.take_effect(row, change.effective, change.end)
         return record
 
     def deliveries(self, determination_id: uuid.UUID) -> list[NoticeDelivery]:

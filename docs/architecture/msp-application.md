@@ -111,16 +111,20 @@ works out and shows among the `values`:
 `eligibility_group`, `start` and `end` (the first day after). It is empty for a decision that is
 pending, unknown or failed, and for one that gives nothing more than is on record.
 
-**Only ever more, until there are notices of adverse action.** Benefits may not be reduced or
-ended without a notice ten days ahead (42 CFR 431.206, 431.211). Approvals and denials have
-[notices](medicaid-notice.md), but that one isn't written yet (#44). So:
+**By itself, only ever more.** This function alone never reduces or ends what stands:
 - A decision fills the months of its period that aren't covered, and replaces a lesser group from
   then on: QDWI, then QI, SLMB, QMB; EAD, then LTSS. That holds across applications.
 - It never takes the place of a group as good or better, from any application.
 - A later month on the same application keeps the renewal date of the period it falls in, so
   deciding it again doesn't make the period longer. A month after the period has ended begins a
   new one. A QI period sets no renewal date for another group.
-- A decision that fails, or gives less, is recorded and changes nothing.
+- A decision that fails, or gives less, is recorded here and changes nothing by itself.
+
+**A decision that gives less takes effect through the notice of adverse action instead**
+(`app.services.medicaid_changes.MedicaidChanges`, [medicaid-notice.md](medicaid-notice.md#a-decision-that-reduces-or-ends-coverage),
+#44): benefits may not be reduced or ended without a notice, at least 15 days ahead in Rhode
+Island (42 CFR 431.206, 431.211; `medicaid.adverse_action_days`). Once that notice is recorded as
+given in time, it ends what stood and grants the lesser group, if any, from the day it names.
 
 ### Interpretations to confirm
 

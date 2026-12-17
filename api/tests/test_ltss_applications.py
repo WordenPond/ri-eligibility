@@ -10,30 +10,32 @@ import json
 import logging
 import uuid
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.temporal import EvidenceSource
 from app.facts import REGISTRY as FACT_TYPES
 from app.models.application import Application
-from app.models.determinations import Determination
+from app.models.determinations import Determination, EligibilitySegment
 from app.models.facts import PersonFact
 from app.models.financial import ExpenseType, Frequency
 from app.models.household import LivingGroupMember
 from app.models.status import FacilityType, InstitutionalStay
+from app.notices.snap import RHODE_ISLAND
 from app.rules import Program
 from app.rules.programs.ltss.eligibility import LevelOfCare
 from app.rules.programs.ltss.transfers import CareSetting, TransferExemption
+from app.services import medicaid_changes
 from app.services.determinations import DeterminationService
 from app.services.evidence import Provenance
-from app.services.facts import current_attributes, sync_registry
+from app.services.facts import PersonFactService, current_attributes, sync_registry
 from app.services.financial import FinancialEvidence
 from app.services.parameters import load_parameters
 from tests.auth_helpers import bearer
@@ -626,3 +628,73 @@ def test_a_denial_has_a_notice_with_its_reason(
     [reason] = next(s for s in shown.json()["sections"] if s["id"] == "reasons")["passages"]
     assert reason["reason_code"] == "LTSS-NOT-THIS-MONTH"
     assert any("210-RICR-50-00-1" in s["source"] for s in reason["sources"])
+
+
+# -- the notice of adverse action (#44) ----------------------------------------------------
+
+
+def test_losing_the_level_of_care_takes_effect_only_once_the_notice_is_given_in_time(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """42 CFR 431.210(e), 431.211: a later assessment that finds a lower level of care fails a
+    month LTSS already covers. That is no longer refused outright (``would_end_coverage``); it
+    gets the notice of adverse action, and coverage stands until the household is told, at least
+    15 days ahead (#44, ``medicaid.adverse_action_days``)."""
+    created = file(api, worker, body())
+    application = created["application_id"]
+    ann = uuid.UUID(created["people"][0]["person_id"])
+    verify_all(db_session)
+    approved = decide(api, worker, application)
+    assert approved["outcome"] == "pass"
+    level = db_session.scalar(
+        select(PersonFact).where(
+            PersonFact.person_id == ann, PersonFact.fact_type_code == "level_of_care"
+        )
+    )
+    assert level is not None
+    said = Provenance(source=EvidenceSource.SELF_ATTESTED, reported_on=FILED)
+    PersonFactService(db_session).correct(
+        level.fact_id,
+        {"level": "preventive", "assessed_by": "eohhs", "assessed_on": "2026-11-10"},
+        said,
+    )
+    db_session.commit()
+    verify_all(db_session)
+    failed = decide(api, worker, application)
+    assert failed["outcome"] == "fail"
+    assert failed["reason_codes"] == ["LTSS-NO-LEVEL-OF-CARE"]
+    url = f"/v1/determinations/{failed['determination_id']}/notice"
+    shown = api.get(f"{url}?language=en", headers=worker)
+    assert shown.status_code == 200, shown.text
+    out = shown.json()
+    assert out["kind"] == "termination"
+    assert out["waits"] is True
+    today = db_session.scalar(select(func.now())).astimezone(RHODE_ISLAND).date()
+    effective = date.fromisoformat(out["effective_on"])
+    assert effective >= today + timedelta(days=15)
+    # Giving it before the household has its full notice period is refused.
+    soon = today + timedelta(days=10)
+    monkeypatch.setattr(medicaid_changes, "month_after", lambda _, soon=soon: soon)
+    too_late = api.post(
+        f"{url}/given", json={"language": "en", "method": "by_mail"}, headers=worker
+    )
+    assert too_late.status_code == 422, too_late.text
+    segments = db_session.scalars(
+        select(EligibilitySegment).where(func.upper_inf(EligibilitySegment.recorded_period))
+    ).all()
+    assert {s.eligibility_group for s in segments} == {"ltss"}  # still nothing taken away
+    far = today + timedelta(days=30)
+    monkeypatch.setattr(medicaid_changes, "month_after", lambda _, far=far: far)
+    in_time = api.post(f"{url}/given", json={"language": "en", "method": "by_mail"}, headers=worker)
+    assert in_time.status_code == 201, in_time.text
+    segments = db_session.scalars(
+        select(EligibilitySegment).where(func.upper_inf(EligibilitySegment.recorded_period))
+    ).all()
+    assert len(segments) == 1
+    assert segments[0].eligibility_group == "ltss"
+    assert segments[0].period.upper == far
+    assert segments[0].ended_by_determination_id == uuid.UUID(failed["determination_id"])

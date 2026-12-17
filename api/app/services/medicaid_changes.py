@@ -1,0 +1,197 @@
+"""What a later decision on an MSP, EAD or LTSS application changes, and from when (#44):
+docs/architecture/medicaid-notice.md.
+
+**Nothing gets worse without notice.** 42 CFR 431.211 and 431.210(e) ask for a notice before
+Medicaid is reduced or ended, and Rhode Island's own advance-notice period is longer than the
+federal floor: 210-RICR-10-05-2 section 2.2.2(C) table row (f) reads "10 days beginning on the
+fifth day after the date on the notice of intended action". Read as two periods stacked back to
+back, both counted inclusively, that is at least 15 calendar days from the date of the notice to
+the earliest day a reduction or termination may take effect (``medicaid.adverse_action_days``;
+the regulation never states the total outright, and 14 is also a defensible reading -- see the
+parameter file's own notes). A change that gives more, or that changes nothing a household
+already has, takes effect by itself: ``ssi_eligibility.grant`` already does that.
+
+**What counts as worse** is read from the eligibility group a decision would give, ranked by
+``ssi_eligibility.RANKS``: for MSP, a lower-ranked group (QDWI below QI below SLMB below QMB) or
+no group at all; for EAD and LTSS, which have one group each, only a failure where a pass stood
+before. This reads the group and the outcome a determination already recorded -- it derives no
+new eligibility rule of its own.
+
+**The 8 exceptions to advance notice (42 CFR 431.213) and the fraud-shortened notice (431.214)**
+are not detected by anything in this system: every notice states the general rule. A future PR
+that can detect one of their triggers (for example, a signed statement that someone has moved out
+of state) can shorten the notice period for that case specifically.
+
+**Continued coverage during a hearing** (431.230, 210-RICR-10-05-2 section 2.2.2(A)(1)) is stated
+in the notice, but is not enforced here: there is nowhere yet to record that a household asked
+for a hearing (#47). Once that exists, it can stop ``take_effect`` the same way a notice recorded
+late already does.
+"""
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+from typing import Literal
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.models.determinations import Determination, EligibilitySegment
+from app.notices.medicaid import PROGRAMS
+from app.notices.snap import Change, decided_on
+from app.params import ParameterSet
+from app.rules import Outcome, Program
+from app.rules.programs.snap.certification import add_months
+from app.services.determinations import DeterminationService, conclusions
+from app.services.parameters import parameter_set
+from app.services.ssi_eligibility import SsiEligibility, rank
+
+# EAD and LTSS have one group each; only MSP's own conclusion says which one a decision found.
+FIXED_GROUP = {"ead": "ead", "ltss": "ltss"}
+
+
+class NoChangeError(Exception):
+    """A decision changes nothing that the household could be told."""
+
+    def __init__(self, code: str, message: str) -> None:
+        self.code = code
+        super().__init__(message)
+
+
+def month_after(day: date) -> date:
+    return add_months(day.replace(day=1), 1)
+
+
+def group_of(row: Determination) -> str | None:
+    """The eligibility group ``row`` would give: the program's own group once a decision has
+    passed (an MSP group once one was found), or ``None`` on a failure or a pending decision."""
+    if row.outcome is not Outcome.PASS:
+        return None
+    program = PROGRAMS[row.rule_id]
+    fixed = FIXED_GROUP.get(program)
+    if fixed is not None:
+        return fixed
+    found = conclusions(row).get("msp_group")
+    return str(found) if found is not None else None
+
+
+def is_worse(program: Program, new_group: str | None, old_group: str | None) -> bool:
+    """Whether ``new_group`` gives less than ``old_group`` (or nothing at all), ranked as
+    ``ssi_eligibility.RANKS`` ranks a program's groups. Nothing is worse than nothing.
+
+    ``rank(program, None)`` means something different there (an unknown group, assumed better
+    than every other so it is never replaced): here ``None`` means a failure, which gives nothing
+    and so is always worse than any real group, never better."""
+    if old_group is None:
+        return False
+    if new_group is None:
+        return True
+    return rank(program, new_group) < rank(program, old_group)
+
+
+@dataclass(frozen=True)
+class Baseline:
+    """The eligibility a person has for a program and month, from an earlier decision on the
+    same application."""
+
+    segment: EligibilitySegment
+    determination: Determination
+    group: str | None
+
+
+class MedicaidChanges:
+    def __init__(self, session: Session) -> None:
+        self.session = session
+        self.determinations = DeterminationService(session)
+
+    def notice_days(self, row: Determination, params: ParameterSet | None = None) -> int:
+        """How many days before a reduction or termination the household has to be told, as held
+        and in force when the decision was made."""
+        params = params or parameter_set(
+            self.session, as_of=row.params_as_of, allow_drafts=get_settings().demo_mode
+        )
+        return int(params.get("medicaid.adverse_action_days", decided_on(row)).number())
+
+    def baseline(self, row: Determination) -> Baseline | None:
+        """What an earlier decision on the same application granted this person for this
+        program and month, as it stood the moment ``row`` was decided. None if nothing did: there
+        is nothing for this decision to take away.
+
+        Read as of ``row.created_at``, never from today's live segments
+        (``DeterminationService.segments``, bitemporal): a later decision's own notice may since
+        have taken effect and changed what is on record now, but that must not change what an
+        earlier decision's own notice says. The notice of one decision never changes (as for
+        SNAP, ``snap_changes.py``)."""
+        if row.application_id is None:
+            return None
+        month = date.fromisoformat(row.dates["benefit_month"])
+        for segment in self.determinations.segments(row.person_id, row.program, row.created_at):
+            lower, upper = segment.period.lower, segment.period.upper
+            if lower is None or lower > month or (upper is not None and upper <= month):
+                continue
+            determination = self.determinations.get(segment.determination_id)
+            if determination.application_id == row.application_id and determination.id != row.id:
+                return Baseline(segment, determination, segment.eligibility_group)
+        return None
+
+    def change(self, row: Determination, params: ParameterSet | None = None) -> Change | None:
+        """What ``row`` changes for a person whose month is already covered by an earlier
+        decision on the same application. None when it gives at least as much as stands: then
+        ``ssi_eligibility.grant`` already took effect by itself, and there is nothing more to
+        tell the household here. Since ``baseline`` reads the state as it stood when ``row`` was
+        decided, this always answers the same for the same ``row`` (``_written``), whether or not
+        its notice, or a later decision's, has since been given.
+
+        Raises ``NoChangeError`` when what was granted ends on its own before the notice period
+        could run out: there is nothing more to tell the household."""
+        base = self.baseline(row)
+        if base is None:
+            return None
+        new_group = group_of(row)
+        if not is_worse(row.program, new_group, base.group):
+            return None
+        told = decided_on(row) + timedelta(days=self.notice_days(row, params))
+        start = month_after(told)
+        end = base.segment.period.upper
+        assert end is not None  # noqa: S101 (ssi_eligibility.grant always sets a renewal date)
+        if start >= end:
+            raise NoChangeError(
+                "period_over",
+                "What was granted ends on its own before the notice period would run out. "
+                "Nothing more to tell the household here.",
+            )
+        kind: Literal["reduction", "termination"] = (
+            "termination" if new_group is None else "reduction"
+        )
+        return Change(kind, base.determination, start, end, end, waits=True)
+
+    def take_effect(self, row: Determination, change: Change) -> None:
+        """Make ``change`` happen: end what an earlier decision on the application gave from
+        ``change.effective`` on, and grant the lesser group ``row`` gives, if any, into the gap
+        this opens (``ssi_eligibility.SsiEligibility.grant``, the same way a first approval is
+        granted). Nothing in DEMO MODE."""
+        if row.demo:
+            return
+        self.determinations.end(row, change.effective, person_id=row.person_id)
+        SsiEligibility(self.determinations).grant(row, group_of(row))
+
+    def is_latest(self, row: Determination) -> bool:
+        """Whether no decision of the same rule on the application was made after ``row``."""
+        later = select(Determination.id).where(
+            Determination.application_id == row.application_id,
+            Determination.rule_id == row.rule_id,
+            Determination.person_id == row.person_id,
+            (func.cardinality(Determination.draft_parameters) > 0).is_(row.demo),
+            Determination.params_as_of > row.params_as_of,
+        )
+        return self.session.scalars(later.limit(1)).first() is None
+
+
+__all__ = [
+    "Baseline",
+    "MedicaidChanges",
+    "NoChangeError",
+    "group_of",
+    "is_worse",
+    "month_after",
+]
