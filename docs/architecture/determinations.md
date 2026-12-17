@@ -45,8 +45,9 @@ that it derived from no single input, such as an allotment.
 `GET /v1/determinations/{id}` needs `determination:read` (eligibility workers and supervisors). It
 returns the outcome, reason codes, conclusions, the facts still open and the whole trace, and
 records the disclosure. [snap-determination.md](snap-determination.md) describes the response.
-The decision on a SNAP application also has a
-[notice](snap-notice.md), `GET /v1/determinations/{id}/notice`.
+The decision on a SNAP application has a [notice](snap-notice.md) through the same endpoint,
+`GET /v1/determinations/{id}/notice`; the decision on an MSP, EAD or LTSS application has the
+shared [Medicaid fair-hearing and advance-notice framework](medicaid-notice.md) through it.
 
 ## Federal tax information
 
