@@ -1862,7 +1862,8 @@
     },
     "list": {
       "title": "Solicitudes de los Programas de Ahorros de Medicare",
-      "signedOut": "Inicie sesión para buscar una solicitud de los Programas de Ahorros de Medicare. Esta página es para el personal de elegibilidad."
+      "signedOut": "Inicie sesión para buscar una solicitud de los Programas de Ahorros de Medicare. Esta página es para el personal de elegibilidad.",
+      "apply": "Ingresar una solicitud nueva"
     },
     "decide": {
       "title": "Decidir una solicitud de los Programas de Ahorros de Medicare",
@@ -1901,6 +1902,83 @@
       "eligible": "Grupos para los que califica la persona",
       "undecided": "Grupos que aún no se deciden",
       "notice": "Leer el aviso para la persona"
+    },
+    "apply": {
+      "title": "Nueva solicitud de los Programas de Ahorros de Medicare",
+      "signedOut": "Inicie sesión para ingresar una solicitud de los Programas de Ahorros de Medicare. Esta página es para el personal de elegibilidad y los asistentes.",
+      "notSaved": "No se guarda nada hasta que envíe la solicitud. Si sale de esta página, la vuelve a cargar o cierra la sesión, se borra lo que ingresó.",
+      "openHint": "Déjelo sin responder si nadie lo sabe. La decisión lo pedirá.",
+      "mayBuyHint": "Quien perdió la Parte A sin prima al volver a trabajar, por una discapacidad, puede que la pueda comprar.",
+      "partA": {
+        "premium_free": "Sí, sin pagar una prima",
+        "bought": "Sí, y paga una prima por ella",
+        "none": "No"
+      },
+      "application": {
+        "title": "Solicitud"
+      },
+      "applicant": {
+        "title": "Solicitante"
+      },
+      "spouse": {
+        "title": "Cónyuge",
+        "hint": "El esposo o la esposa que vive con la persona solicitante. Nadie más puede estar en esta solicitud.",
+        "applyingHint": "Un cónyuge que no solicita se incluye de todos modos, porque sus ingresos y recursos pueden contar."
+      },
+      "income": {
+        "title": "Ingresos",
+        "intro": "Los ingresos de la persona solicitante y del cónyuge. Déjelo vacío si no hay ninguno.",
+        "none": "No se ingresó ningún ingreso.",
+        "typeHint": "Este formulario todavía no acepta alquiler recibido, pagos únicos de una suma global ni pagos de cuidado de crianza.",
+        "amountHint": "Por ejemplo, 1250.50.",
+        "businessHint": "Lo que costó el negocio en el mismo período, si costó algo. Por ejemplo, 300."
+      },
+      "resources": {
+        "title": "Recursos",
+        "intro": "El dinero y los bienes que son de la persona solicitante o del cónyuge. Déjelo vacío si no hay ninguno.",
+        "none": "No se ingresó ningún recurso.",
+        "valueHint": "Lo que vale hoy, después de restar lo que se debe. Por ejemplo, 2400.",
+        "both": "De los dos, juntos"
+      },
+      "extraHelp": {
+        "title": "Ayuda Adicional",
+        "hint": "La Ayuda Adicional de la Parte D (el Subsidio por Bajos Ingresos), solicitada en el Seguro Social.",
+        "objectedHint": "Una solicitud de Ayuda Adicional cuenta también como solicitud para estos programas, a menos que la persona se haya opuesto."
+      },
+      "fields": {
+        "application_date": "Fecha de la solicitud",
+        "has_spouse": "¿La persona solicitante vive con su esposo o esposa?",
+        "spouse_applying": "¿El cónyuge también solicita?",
+        "extra_help": "¿La persona solicitante pidió la Ayuda Adicional?",
+        "extra_help_filed_on": "Fecha de la solicitud de Ayuda Adicional",
+        "objected_to_msp_application": "¿Se opuso a que cuente como solicitud para estos programas?",
+        "people": {
+          "given_name": "Nombre",
+          "family_name": "Apellido",
+          "birth_date": "Fecha de nacimiento",
+          "citizenship_status": "Ciudadanía o situación migratoria",
+          "disabled": "¿Esta persona tiene una discapacidad?"
+        },
+        "medicare": {
+          "part_a": "¿Esta persona tiene la Parte A de Medicare (seguro de hospital)?",
+          "part_b": "¿Esta persona tiene la Parte B de Medicare (seguro médico)?",
+          "part_b_immunosuppressive_only": "¿Es la Parte B solo para medicamentos inmunosupresores?",
+          "may_buy_part_a_after_work": "¿Puede esta persona comprar la Parte A después de perderla al volver a trabajar?"
+        },
+        "income": {
+          "person": "¿Quién lo recibe?",
+          "type": "Tipo de ingreso",
+          "amount": "Cantidad cada vez, antes de impuestos",
+          "frequency": "¿Con qué frecuencia se recibe?",
+          "hours_per_week": "Horas pagadas por semana",
+          "business_expenses": "Gastos del negocio en el mismo período"
+        },
+        "resources": {
+          "owners": "¿De quién es?",
+          "type": "Tipo de recurso",
+          "value": "Valor hoy, después de las deudas"
+        }
+      }
     }
   }
 }

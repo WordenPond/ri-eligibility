@@ -1,6 +1,7 @@
 /** Typed client for Medicare Savings Program applications: docs/architecture/msp-application.md. */
 import { apiGet, apiPost } from './api';
 import type { Determination, Outcome } from './determinations';
+import { INCOME_FREQUENCIES, INCOME_TYPES, type SnapApplicationCreated } from './snapApplications';
 
 /** The groups a decision can place a month in, best first. */
 export const MSP_GROUPS = ['qmb', 'slmb', 'qi', 'qdwi'] as const;
@@ -155,3 +156,60 @@ export const namedPeople = (application: MspApplication) =>
     given_name: p.given_name,
     family_name: p.family_name,
   }));
+
+// -- filing an application ------------------------------------------------------------------
+
+/** The income the form takes: not yet rent received, lump sums or foster care payments
+ * (`NOT_TAKEN`, app/rules/programs/abd/reported.py). */
+export const MSP_INCOME_TYPES = INCOME_TYPES.filter(
+  (type) => !['rental', 'lump_sum', 'foster_care'].includes(type),
+);
+/** Pay by the day or once can't be made a month's income yet. */
+export const MSP_FREQUENCIES = INCOME_FREQUENCIES.filter(
+  (frequency) => !['daily', 'one_time'].includes(frequency),
+);
+
+/** Null: nobody said. The decision asks for it then. */
+export interface MedicareRequest {
+  part_a: 'premium_free' | 'bought' | 'none' | null;
+  part_b: boolean | null;
+  part_b_immunosuppressive_only: boolean | null;
+  may_buy_part_a_after_work: boolean | null;
+}
+
+export interface MspPersonRequest {
+  ref: string;
+  given_name: string;
+  family_name: string;
+  birth_date: string;
+  citizenship_status: string;
+  disabled: boolean;
+  applying: boolean;
+  medicare: MedicareRequest;
+}
+
+export interface MspApplicationRequest {
+  application_date: string;
+  applicant: string;
+  /** The applicant, and their spouse if they live together. */
+  people: MspPersonRequest[];
+  spouse: string | null;
+  income: {
+    person: string;
+    type: string;
+    amount: string;
+    frequency: string;
+    hours_per_week?: string;
+    business_expenses?: string;
+  }[];
+  resources: { owners: string[]; type: string; value: string }[];
+  extra_help_filed_on: string | null;
+  objected_to_msp_application: boolean | null;
+  submission_key: string;
+}
+
+/** Records the application. A retry with the same key returns the one already recorded. */
+export const createMspApplication = (
+  body: MspApplicationRequest,
+  token: string,
+): Promise<SnapApplicationCreated> => apiPost('/v1/msp/applications', body, token);

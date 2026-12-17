@@ -45,11 +45,13 @@ worker usually asks for that month too. It answers 409, and records nothing, wit
 
 ## The worker's screens
 
-Issue #48. Code: `frontend/src/pages/MspApplicationsPage.tsx`, `MspDecidePage.tsx`,
+Issue #48. Code: `frontend/src/pages/MspApplicationPage.tsx` with `frontend/src/msp/draft.ts`,
+`MspApplicationsPage.tsx`, `MspDecidePage.tsx`,
 `frontend/src/determination/MspResult.tsx`, `frontend/src/lib/mspApplications.ts`.
 
 | Path | Permission | What it does |
 |---|---|---|
+| `/msp/apply` | `person:write` | Enter an application on one page: the date, the applicant and their Medicare, a spouse who lives with them (applying or not), income, resources owned alone or together, and Extra Help. The Medicare questions and the objection may be left open, and the decision asks for them then. Income the contract refuses (rent received, lump sums, foster care payments, pay by the day or once) isn't offered. A retry sends the same `submission_key`. The answers are held in the page's memory only, and erased once it is left |
 | `/msp/applications` | `person:read` | Open an application by its number, or find it in a list filtered by date filed and whether it is decided |
 | `/msp/applications/{id}` | `determination:create` | Who is on it and who applies; the decisions already made, by person and month; decide the month of application or another, a year either side. What a request decided, and the eligibility it granted, is shown at once |
 | `/determinations/{id}` | `determination:read` | An MSP decision is shown in its own view: the person decided, the group, until when, the groups the person qualifies for and those not decided yet, the reasons in words, what is missing, the notice once it passed or failed, and how it was decided |
@@ -58,8 +60,9 @@ The notice page is the same as for SNAP ([medicaid-notice.md](medicaid-notice.md
 made in [DEMO MODE](demo-mode.md) is labeled in the list, in what was just decided and in its
 view. Every word is in `frontend/src/i18n/locales/{en,es}.json` under `msp` and, for reason
 codes, `explain.reasons`; `mspWords.test.ts` checks every MSP reason code and group. The steps of
-the rules still fall back to the API's English until #254. Filing an application from a screen
-follows.
+the rules still fall back to the API's English until #254. Each field of the form has the id of
+its place in the request (`people-0-medicare-part_a`), so an error the API returns is shown at
+that field.
 
 ## What the application holds
 
