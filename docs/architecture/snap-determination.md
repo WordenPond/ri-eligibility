@@ -378,7 +378,7 @@ provenance.
 | `income`, `expense`, `resource`, `resource_ownership` | The row itself, verified |
 | `business_expenses` | The income row |
 | `weekly_earnings`, `monthly_amount`, `utility_kind`, `medical_expense_is_for` | Correct the row: a monthly amount, the kind of bill, whose bill it is |
-| `resource_use` | Nowhere yet. See the limits below |
+| `resource_use` | The resource row: what it is used for (`use`) and, for a vehicle, whether it is licensed (`licensed`). Asked of other property, trusts, annuities, burial funds, anything else, and vehicles beyond those left out for the adults (#183) |
 
 **Sensitive places and programs are never named.** `exempt_facility` covers treatment centers,
 shelters and group homes, and `other_exemption` covers treatment programs, without saying which.
@@ -489,7 +489,9 @@ confirm each one ([instructions](../review/README.md)).
 | When is pay rounded that doesn't come monthly? | After it is turned into a monthly amount | RICR §1.15(C)(2) says so for weekly earnings. For the rest, (C)(1) says only that each entry is rounded |
 | How do weekly bills become monthly? | Like weekly income, times 4.3333 | 273.10(d)(5) refers to (c)(2). RICR §1.6.8(C)(5) names the factor for income only |
 | Is a finding of disability by Social Security enough? | Yes, once verified, whether or not benefits are paid | 271.2 and 273.2(f)(1)(viii)(A)(1) go by receiving them, RICR §1.4.11(A)(2) also by being certified to (C14 in the checklist) |
-| Is one more licensed vehicle per adult exempt from the equity test? | Not applied. A vehicle that could matter is asked about (`resource_use`) and never counted before | RICR §1.5.5(M)(4)(a)(2) and its table, 273.8(f)(2)(ii), (f)(4)(iii) |
+| Is one more licensed vehicle per adult exempt from the equity test? | Yes, besides the vehicles left out per adult: one more licensed vehicle for each adult counts only for its value over $4,650 (#183). The stricter reading counts the vehicles left out against it, so that two adults with three cars would have the third tested for equity | RICR §1.5.5(M)(4)(a)(2) and its table say "regardless of the use"; (D)(1)(d)(1)(AA) leaves out one per adult, at most two. 273.8(f)(2)(ii) has the exemption, (f)(4) lets a State use its TANF vehicle rules |
+| Is a funeral agreement left out? | One for each member, whatever it is worth | 273.8(e)(2). RICR §1.5.5 doesn't mention funeral agreements |
+| Is land that would sell for $1,500 or less left out? | Yes, as a vehicle would be | RICR §1.5.5(H)(6) leaves out any resource but financial instruments whose sale brings no significant return. The rules apply it to land and vehicles only, whose value is known |
 | Is a student in higher education who meets no exemption still exempt from the work rules and the time limit? | Yes | RICR §1.11.1(A)(9)(a). 273.7(b)(1)(viii) exempts only students who meet 273.5 (C16 in the checklist) |
 | What stays of a disqualified elderly or disabled member's deductions? | Their medical costs, shelter costs above the cap, and the utility allowance that energy assistance brings. The income and resource limits go by who can take part | 273.11(c)(1)(i) and RICR §1.5.6(A)(1)(b)(1)(AA) say that the deductions continue. Neither names the cap |
 | When does an ineligible member have "no income of their own"? | When all they have is the family's RI Works grant, or income that doesn't count. Then neither the grant nor the bills they pay are divided | RICR §1.5.6(A)(1)(a)(2)(BB), (3)(EE) |
@@ -513,9 +515,9 @@ confirm each one ([instructions](../review/README.md)).
   registration (RICR §1.3.9(E)) and the identity of an authorized representative (273.2(f)(1)(vii)).
 - **A recertification** gets no expedited service (#186), but is otherwise decided as a new
   application: the first month of the new period and the rest of 273.14 are not covered.
-- **Resources that depend on their use** (other property, trusts, annuities, an extra vehicle) can't
-  be described yet. They keep the result `unknown` when they could put the household over the
-  limit, unless it has been authorized a TANF-funded service.
+- **What something is used for** is one answer for each resource. A use the rules don't name, such
+  as a vehicle out of use during a time without work (RICR §1.5.5(D)(1)(d)(1)(BB)(v)), or the costs
+  of selling something, is left to the worker to judge as "none" or as the closest use.
 - **Good cause for having no Social Security number** can't be extended by showing it again, as RICR
   §1.4.12(C)(5) allows.
 - **Farm losses** are not offset against other income, and General Public Assistance is not an

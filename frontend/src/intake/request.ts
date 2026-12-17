@@ -1,4 +1,4 @@
-import type { SnapApplicationRequest, SnapIntakeAges } from '../lib/snapApplications';
+import { fitsUse, type SnapApplicationRequest, type SnapIntakeAges } from '../lib/snapApplications';
 import { groupsOf, parseHours, parseMoney, type Answers, type Draft } from './draft';
 import {
   HAS_NUMBER,
@@ -64,10 +64,13 @@ export function toRequest(draft: Draft, ages: SnapIntakeAges | null): SnapApplic
       frequency,
       paid_by,
     })),
-    resources: draft.resources.map(({ owner, type, value }) => ({
+    resources: draft.resources.map(({ owner, type, value, use, licensed }) => ({
       owner,
       type,
       value: parseMoney(value),
+      // Only what fits the kind it is now: the kind may have changed after (#183).
+      ...(use && fitsUse(type, use) && { use }),
+      ...(licensed && type === 'vehicle' && { licensed: licensed === 'yes' }),
     })),
   };
   return body as SnapApplicationRequest; // validation has ruled out the empty choices

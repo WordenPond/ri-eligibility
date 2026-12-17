@@ -155,7 +155,9 @@
       "resources": {
         "type": "Tipo de recurso",
         "value": "Valor actual",
-        "owner": "¿A quién pertenece?"
+        "owner": "¿A quién pertenece?",
+        "use": "¿Para qué se usa?",
+        "licensed": "¿Tiene licencia?"
       }
     },
     "roles": {
@@ -224,7 +226,13 @@
     },
     "resources": {
       "valueHint": "Lo que vale ahora, sin restar lo que se deba. Por ejemplo, 1250.50.",
-      "ownerHint": "Si pertenece a varias personas, ingréselo una sola vez y elija a una de ellas. Este formulario todavía no puede registrar que se comparte."
+      "ownerHint": "Si pertenece a varias personas, ingréselo una sola vez y elija a una de ellas. Este formulario todavía no puede registrar que se comparte.",
+      "useHint": "Déjelo abierto si nadie lo sabe todavía. Algunos usos hacen que no cuente.",
+      "licensedHint": "Registrado y con placas para circular.",
+      "licensed": {
+        "yes": "Con licencia",
+        "no": "Sin licencia"
+      }
     },
     "ask": {
       "home": "¿Dónde vive el solicitante?",
@@ -768,7 +776,9 @@
         "type": "Tipo de recurso",
         "value": "Valor actual",
         "owed": "¿Cuánto se debe todavía por él?",
-        "owners": "¿De quién es?"
+        "owners": "¿De quién es?",
+        "use": "¿Para qué se usa?",
+        "licensed": "¿Tiene licencia?"
       },
       "identity": {
         "confirmed": "¿Es esta persona quien dice ser?"
@@ -827,7 +837,9 @@
         "for_person_id": "Para un gasto médico o el cuidado de un menor u otro dependiente."
       },
       "resources": {
-        "owed": "Ingrese 0 si no se debe nada."
+        "owed": "Ingrese 0 si no se debe nada.",
+        "use": "Elija la opción que mejor encaje. Algunos usos hacen que no cuente. Si ninguna encaja, elija «Ninguna de estas».",
+        "licensed": "Registrado y con placas para circular."
       },
       "identity": {
         "confirmed": "Sirve cualquier documento que lo muestre de manera razonable, como una licencia, una identificación de la escuela o del trabajo, un talón de pago o un acta de nacimiento. Si no hay ninguno, puede confirmarlo alguien que conozca a la persona."
@@ -962,6 +974,32 @@
       "text": "Registre aquí un nacimiento o a alguien que se mudó al hogar. Cuenta desde el mes siguiente a su llegada.",
       "leaves": "Cuando alguien se muda, registre en «Registrar otra cosa» que ya no vive ni come con la persona solicitante, con el día del cambio.",
       "joined": "{{name}} llegó el {{date}}"
+    },
+    "uses": {
+      "produces_income": "Produce más o menos lo que vale, como un alquiler, o se usa sobre todo para ganar dinero",
+      "essential_to_work": "Es necesario para el trabajo de alguien, como tierras de cultivo",
+      "for_sale": "Está a la venta a un precio justo y no se rechazó ninguna oferta justa",
+      "in_probate": "Está en sucesión (probate)",
+      "lot_for_home": "Un terreno donde el hogar construye, o construirá, su vivienda",
+      "installment_sale": "Se vendió con un contrato a plazos que paga más o menos lo que vale",
+      "vehicle_upkeep": "Se usa para mantener o guardar un vehículo que no cuenta",
+      "vacation_home": "Una casa de vacaciones que produce menos de lo que vale",
+      "farm_vehicle_recent": "Se usó para un trabajo agrícola que terminó hace menos de un año",
+      "work_travel": "Es necesario para viajes largos de trabajo, no para ir al trabajo cada día",
+      "home": "El hogar vive en él",
+      "transports_disabled": "Es necesario para llevar a un miembro con una discapacidad física",
+      "carries_fuel_or_water": "Lleva el combustible principal para la calefacción o el agua de la casa",
+      "minor_commutes": "Un miembro menor de 18 años lo conduce al trabajo, a la escuela o a una capacitación, o para buscar trabajo",
+      "inaccessible_trust": "Un fideicomiso irrevocable que nadie del hogar puede cambiar, administrado por un tribunal, una institución ajena o un fiduciario nombrado por un tribunal",
+      "retirement_plan": "Forma parte de un plan o cuenta de jubilación",
+      "cannot_be_cashed": "No se puede cobrar",
+      "funeral_agreement": "Un contrato funerario con una funeraria",
+      "irrevocable": "Es irrevocable: el dinero no se puede recuperar",
+      "personal_effects": "Bienes del hogar o pertenencias personales",
+      "work_equipment": "Herramientas o equipo que alguien necesita para su trabajo",
+      "not_accessible": "El hogar no puede disponer de su valor, como un depósito de garantía",
+      "business_lien": "Un préstamo de negocio impide venderlo",
+      "none": "Ninguna de estas"
     }
   },
   "decide": {
@@ -1659,6 +1697,7 @@
       "snap_expense_averaging_months": "Meses entre los que se puede repartir un gasto",
       "snap_expense_treatment": "Cómo se trata cada tipo de gasto",
       "snap_federal_minimum_wage": "Salario mínimo federal",
+      "snap_funeral_agreements": "Contratos funerarios que no cuentan",
       "snap_household_ages": "Edades que importan para el hogar",
       "snap_household_elderly_disabled_separate_income_limit": "Límite de ingreso para el hogar aparte de una persona mayor",
       "snap_income_conversion": "Cómo se convierte un ingreso en una cantidad mensual",
@@ -1674,9 +1713,11 @@
       "snap_noncitizen_status_treatment": "Estatus migratorios que pueden calificar",
       "snap_resource_limit": "Límites de recursos",
       "snap_resource_treatment": "Cómo se trata cada tipo de recurso",
+      "snap_resource_use": "Cómo cuenta un bien según para qué se usa",
       "snap_ssn_good_cause_months": "Meses de participación sin número, con un motivo justificado",
       "snap_student_limits": "Edades y horas de la regla para estudiantes",
       "snap_total_disability_rating": "Porcentaje de una discapacidad total",
+      "snap_vehicle_equity_exempt": "Vehículos que cuentan solo por su valor sobre una cifra",
       "snap_vehicle_value": "Cómo cuenta el valor de un vehículo",
       "snap_work_registration": "Edades y horas de las reglas de registro para trabajar",
       "snap_work_sanction_periods": "Meses de descalificación por una sanción de trabajo"

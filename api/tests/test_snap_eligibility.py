@@ -3810,6 +3810,23 @@ def test_a_disqualification_that_is_not_verified_counts_as_little_as_none(
         assert _value(on_record, name) == _value(nothing, name), name
 
 
+def test_a_disqualification_another_source_disputes_leaves_other_doubts_as_they_were() -> None:
+    """Found by the property above (#183). Ana's electric bill is disputed and makes no difference
+    either way. A disputed disqualification on record used to be tried as one more doubt, and since
+    it could bar her, the bill seemed to matter too: it had to be verified as well."""
+    bill = {"type": "electric", "amount": 80, "frequency": "monthly", "paid_by": "ana"}
+    facts = _alone(Expenses=[bill | RECORDS[1]])
+    facts["circumstances"] |= {"tanf_funded_service": False, "destitute": False} | VERIFIED
+    facts["heating_or_cooling"] = {"billed": False} | VERIFIED
+    nothing = _decide(facts)
+    facts["people"][0] |= _matched("felony_not_in_compliance", verification="discrepant")
+    on_record = _decide(facts)
+    assert (nothing.outcome, on_record.outcome) == (P, W)
+    assert {f["fact"] for f in _value(on_record, "facts_to_verify")} == {"disqualifications"}
+    for name in RESULTS - HOW_IT_WAITS:
+        assert _value(on_record, name) == _value(nothing, name), name
+
+
 # These can differ while a decision waits.
 HOW_IT_WAITS = {"facts_needed", "facts_to_verify", "expedited", "benefits_due_by"}
 HOW_IT_WAITS |= {"monthly_allotment_without_unverified", "household_choices"}

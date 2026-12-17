@@ -223,3 +223,212 @@ cases:
     expect: {outcome: pass, values: {countable_resources: 2500}}
     source: {kind: regulation, reference: "7 CFR 273.8(b); 218-RICR-20-00-1 section 1.5.5(B)(1)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
+
+  # -- what a resource is used for (#183) --------------------------------------------------------
+
+  - name: Land that brings in what it is worth does not count
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items: [{type: other_real_property, value: 40000, use: produces_income, owners: [{person: ana}], verification: verified}]
+    expect: {outcome: pass, values: {countable_resources: 0}}
+    source: &use_land {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.5(D)(1)(d)(6)(AA), (E)(1), (F)(1), (N)(1)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Land for sale at a fair price does not count
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items: [{type: other_real_property, value: 40000, use: for_sale, owners: [{person: ana}], verification: verified}]
+    expect: {outcome: pass, values: {countable_resources: 0}}
+    source: *use_land
+    provenance: llm-draft
+
+  - name: A vacation home that brings in nothing counts
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items: [{type: other_real_property, value: 40000, owed: 30000, use: vacation_home, owners: [{person: ana}], verification: verified}]
+    expect: {outcome: pass, values: {countable_resources: 10000}}   # over the limit: eligibility says so
+    source: *use_land
+    provenance: llm-draft
+
+  - name: Land that would bring $1,500 or less does not count, and nobody is asked what it is for
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items: [{type: other_real_property, value: 9000, owed: 7600, owners: [{person: ana}]}]
+    expect: {outcome: pass, values: {countable_resources: 0}}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.5(H)(6)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: The unlicensed one counts in full when the first car is the adult's
+    dates: *dates
+    input:
+      roles: {ana: member, kim: member}
+      ages: {ana: 36, kim: 8}
+      items:
+        - {type: vehicle, value: 12000, use: none, licensed: true, owners: [{person: ana}], verification: verified}
+        - {type: vehicle, value: 9000, use: produces_income, licensed: false, owners: [{person: ana}], verification: verified}
+    expect: {outcome: pass, values: {countable_resources: 9000}}
+    source: &use_vehicle {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.5(D)(1)(d)(1)(BB), (3), (M)(4) and its Table on Treatment of Vehicles", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A licensed second vehicle that mostly earns money does not count
+    dates: *dates
+    input:
+      roles: {ana: member, kim: member}
+      ages: {ana: 36, kim: 8}
+      items:
+        - {type: vehicle, value: 12000, owners: [{person: ana}], verification: verified}
+        - {type: vehicle, value: 9000, use: produces_income, licensed: true, owners: [{person: ana}], verification: verified}
+    expect: {outcome: pass, values: {countable_resources: 0}}
+    source: *use_vehicle
+    provenance: llm-draft
+
+  - name: The same vehicle unlicensed counts in full
+    dates: *dates
+    input:
+      roles: {ana: member, kim: member}
+      ages: {ana: 36, kim: 8}
+      items:
+        - {type: vehicle, value: 12000, owners: [{person: ana}], verification: verified}
+        - {type: vehicle, value: 9000, use: produces_income, licensed: false, owners: [{person: ana}], verification: verified}
+    expect:
+      outcome: unknown                       # if the first car also earns money, Ana's place goes to this one
+      values: {countable_resources: null}
+    source: *use_vehicle
+    provenance: llm-draft
+
+  - name: A third adult's licensed car counts only for its value over $4,650
+    dates: *dates
+    input:
+      roles: {ana: member, ben: member, eva: member}
+      ages: {ana: 36, ben: 38, eva: 19}
+      items:
+        - {type: vehicle, value: 20000, owners: [{person: ana}], verification: verified}
+        - {type: vehicle, value: 15000, owners: [{person: ben}], verification: verified}
+        - {type: vehicle, value: 7000, use: none, licensed: true, owners: [{person: eva}], verification: verified}
+    expect:
+      outcome: pass
+      values: {countable_resources: 2350}    # not the 7,000 it is worth: no equity test for it
+    source: *use_vehicle
+    provenance: llm-draft
+
+  - name: A car a 16-year-old drives to work counts only for its value over $4,650, licensed or not
+    dates: *dates
+    input:
+      roles: {ana: member, kim: member}
+      ages: {ana: 36, kim: 16}
+      items:
+        - {type: vehicle, value: 20000, owners: [{person: ana}], verification: verified}
+        - {type: vehicle, value: 7000, use: minor_commutes, licensed: false, owners: [{person: ana}], verification: verified}
+    expect: {outcome: pass, values: {countable_resources: 2350}}
+    source: *use_vehicle
+    provenance: llm-draft
+
+  - name: One vehicle for each disabled member it carries is left out, and no more
+    dates: *dates
+    input:
+      roles: {ana: member, leo: member}
+      ages: {ana: 36, leo: 10}
+      elderly_or_disabled: true
+      disabled: [leo]
+      items:
+        - {type: vehicle, value: 20000, owners: [{person: ana}], verification: verified}
+        - {type: vehicle, value: 9000, use: transports_disabled, licensed: true, owners: [{person: ana}], verification: verified}
+        - {type: vehicle, value: 8000, use: transports_disabled, licensed: true, owners: [{person: ana}], verification: verified}
+    expect:
+      outcome: pass
+      values: {countable_resources: 3350}    # the 8,000 one, over $4,650: Ana's one more licensed car
+    source: *use_vehicle
+    provenance: llm-draft
+
+  - name: Whether a second car is licensed is asked when it decides the limit
+    dates: *dates
+    input:
+      roles: {ana: member, kim: member}
+      ages: {ana: 36, kim: 8}
+      items:
+        - {type: vehicle, value: 20000, owners: [{person: ana}], verification: verified}
+        - {type: vehicle, value: 7000, use: none, owners: [{person: ana}], verification: verified}
+    expect:
+      outcome: unknown                        # $2,350 if licensed, $7,000 if not
+      values: {countable_resources: null}
+    source: *use_vehicle
+    provenance: llm-draft
+
+  - name: An irrevocable trust that nobody in the household controls does not count
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items: [{type: trust, value: 25000, use: inaccessible_trust, owners: [{person: ana}], verification: verified}]
+    expect: {outcome: pass, values: {countable_resources: 0}}
+    source: &use_other {kind: regulation, reference: "218-RICR-20-00-1 section 1.5.5(D)(1)(c)(1), (D)(1)(d)(6)(CC), (F)(1), (F)(2), (G)(36), (H)(5)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Any other trust counts
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items: [{type: trust, value: 25000, use: none, owners: [{person: ana}], verification: verified}]
+    expect: {outcome: pass, values: {countable_resources: 25000}}
+    source: *use_other
+    provenance: llm-draft
+
+  - name: An annuity in a retirement plan and an irrevocable burial fund do not count
+    dates: *dates
+    input:
+      roles: {ruth: member}
+      ages: {ruth: 70}
+      elderly_or_disabled: true
+      items:
+        - {type: annuity, value: 30000, use: retirement_plan, owners: [{person: ruth}], verification: verified}
+        - {type: burial_fund, value: 8000, use: irrevocable, owners: [{person: ruth}], verification: verified}
+    expect: {outcome: pass, values: {countable_resources: 0}}
+    source: *use_other
+    provenance: llm-draft
+
+  - name: A burial fund that can be cashed in counts
+    dates: *dates
+    input:
+      roles: {ruth: member}
+      ages: {ruth: 70}
+      elderly_or_disabled: true
+      items: [{type: burial_fund, value: 8000, use: none, owners: [{person: ruth}], verification: verified}]
+    expect: {outcome: pass, values: {countable_resources: 8000}}
+    source: *use_other
+    provenance: llm-draft
+
+  - name: Tools for work and a deposit the household can't get back do not count
+    dates: *dates
+    input:
+      roles: {ana: member}
+      ages: {ana: 36}
+      items:
+        - {type: other, value: 6000, use: work_equipment, owners: [{person: ana}], verification: verified}
+        - {type: other, value: 2000, use: not_accessible, owners: [{person: ana}], verification: verified}
+    expect: {outcome: pass, values: {countable_resources: 0}}
+    source: *use_other
+    provenance: llm-draft
+
+  - name: One funeral agreement for each member does not count, whatever it is worth
+    dates: *dates
+    input:
+      roles: {ruth: member}
+      ages: {ruth: 70}
+      elderly_or_disabled: true
+      items:
+        - {type: burial_fund, value: 9000, use: funeral_agreement, owners: [{person: ruth}], verification: verified}
+        - {type: burial_fund, value: 3000, use: funeral_agreement, owners: [{person: ruth}], verification: verified}
+    expect:
+      outcome: pass
+      values: {countable_resources: 3000}    # the second one counts; Rhode Island's rule names none
+    source: {kind: regulation, reference: "7 CFR 273.8(e)(2)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.8"}
+    provenance: llm-draft

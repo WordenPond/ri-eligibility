@@ -26,6 +26,7 @@ from app.models.determinations import Determination, EligibilitySegment
 from app.models.financial import Income
 from app.models.household import LivingGroupMember
 from app.models.status import MedicarePart
+from app.notices import Language
 from app.rules import Program
 from app.rules.programs.msp.application import MspApplicationFacts
 from app.services.determinations import DeterminationService
@@ -33,6 +34,7 @@ from app.services.evidence import EvidenceRepository, Provenance
 from app.services.facts import sync_registry
 from app.services.household import HouseholdGraph
 from app.services.msp_applications import MspApplicationService
+from app.services.notices import NoNoticeError, NoticeService
 from app.services.parameters import load_parameters
 from app.services.person import PersonService
 from app.services.status import StatusEvidence
@@ -734,3 +736,19 @@ def test_a_denial_has_a_notice_with_its_reasons(
     sections = {s["id"]: s for s in shown.json()["sections"]}
     assert shown.json()["kind"] == "denial"
     assert [p["reason_code"] for p in sections["reasons"]["passages"]] == ["MSP-INCOME-OVER"]
+
+
+def test_another_rule_still_has_no_notice(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    """Only SNAP's rule and the three Medicaid applications have a notice; anything else keeps
+    the refusal rather than matching everything."""
+    application = file(api, worker, body())["application_id"]
+    [decided] = decide(api, worker, application)
+    row = db_session.get(Determination, uuid.UUID(decided["determination_id"]))
+    assert row is not None
+    db_session.expunge(row)  # changed in memory only: the API role can't UPDATE it
+    row.rule_id = "some.other.rule"
+    with pytest.raises(NoNoticeError) as exc:
+        NoticeService(db_session).notice(row, Language.EN)
+    assert exc.value.code == "not_a_snap_decision"

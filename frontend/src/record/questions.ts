@@ -10,13 +10,23 @@ import {
   FREQUENCIES,
   INCOME_TYPES,
   RELATIONSHIP_KINDS,
+  ALL_RESOURCE_USES,
   RESOURCE_TYPES,
+  RESOURCE_USES,
 } from '../lib/snapApplications';
 
 export type QuestionKind =
   | { kind: 'yesNo' | 'onlyYes' | 'date' | 'money' | 'hours' | 'count' | 'months' }
-  /** One of a list. `words` is where the locale files have the choices. */
-  | { kind: 'choice'; values: readonly string[]; words: string }
+  /**
+   * One of a list. `words` is where the locale files have the choices. `offered`: the ones that
+   * fit the answers as they would be after recording, if not all of them.
+   */
+  | {
+      kind: 'choice';
+      values: readonly string[];
+      words: string;
+      offered?: (answers: Answers) => readonly string[];
+    }
   /** Any number of a list, or none of them. */
   | { kind: 'several'; values: readonly string[]; words: string }
   | { kind: 'dateOrNone' | 'person' | 'address' | 'owners' | 'ssn' };
@@ -57,6 +67,8 @@ export const mayBeIncluded = ({ arrangement }: { arrangement?: Value }) =>
   arrangement === 'boarder' || arrangement === 'foster';
 
 const isHourly = ({ frequency }: Answers) => frequency === 'hourly';
+const usesOf = ({ type }: Answers): readonly string[] =>
+  RESOURCE_USES[type as keyof typeof RESOURCE_USES] ?? [];
 
 export const QUESTIONS: Record<RequestName, Question[]> = {
   identity: [{ kind: 'onlyYes', name: 'confirmed', facts: ['identity'] }],
@@ -288,6 +300,17 @@ export const QUESTIONS: Record<RequestName, Question[]> = {
     { kind: 'money', name: 'value', facts: ['resource'], needed: 'withProof' },
     { kind: 'money', name: 'owed', facts: ['resource'], needed: 'withProof' },
     { kind: 'owners', name: 'owners', facts: ['resource_ownership'], needed: 'withProof' },
+    // What it is used for, where that decides whether it counts (#183). It can't be cleared.
+    {
+      kind: 'choice',
+      name: 'use',
+      values: ALL_RESOURCE_USES,
+      words: 'record.uses',
+      offered: usesOf,
+      facts: ['resource_use'],
+      when: (a) => usesOf(a).length > 0,
+    },
+    { kind: 'yesNo', name: 'licensed', facts: ['resource_use'], when: (a) => a.type === 'vehicle' },
   ],
 };
 

@@ -236,13 +236,19 @@ texts:
     en: >-
       If you disagree with this decision, you have the right to a fair hearing, where a hearing
       officer reviews it. Ask within {days} days. They are counted from the {after}th day after
-      this notice was mailed. If it was mailed on the date of this notice, ask by {date}.
+      this notice was mailed. If it was mailed on the date of this notice, ask by {date}. If
+      waiting could seriously harm your health, you can ask for an expedited hearing.
     es: >-
       Si no está de acuerdo con esta decisión, tiene derecho a una audiencia imparcial, en la que un
       funcionario de audiencias la revisa. Pídala dentro de {days} días, contados a partir del día
       {after} después de que se envió este aviso por correo. Si se envió en la fecha de este aviso,
-      pídala a más tardar el {date}.
-    cite: ["42 CFR 431.206(b)", "42 CFR 431.221(d)", "210-RICR-10-05-2 section 2.2.1(A)(9)"]
+      pídala a más tardar el {date}. Si esperar pudiera perjudicar gravemente su salud, puede
+      pedir una audiencia acelerada.
+    cite:
+      - "42 CFR 431.206(b)"
+      - "42 CFR 431.221(d)"
+      - "42 CFR 431.224"
+      - "210-RICR-10-05-2 section 2.2.1(A)(9)"
   hearing.benefit_level:
     en: You can also ask for a hearing about the program or the coverage that you were approved for.
     es: >-
@@ -272,9 +278,11 @@ texts:
     es: >-
       Es posible que pueda recibir ayuda legal gratuita. Al final de este aviso está el número al que
       puede llamar.
+    cite: ["42 CFR 431.206(b)(3)"]
   help.call:
     en: Call us if anything in this notice is not clear.
     es: Llámenos si algo de este aviso no está claro.
+    cite: ["42 CFR 435.917(b)(1)(v)"]
   contact.office:
     en: Medicaid office
     es: Oficina de Medicaid

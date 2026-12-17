@@ -6,7 +6,7 @@ import { CheckField, RadioField, SelectField, TextField, type Option } from '../
 import { today } from '../intake/draft';
 import { monthOf } from '../lib/format';
 import type { Answers, RequestName } from '../lib/snapAnswers';
-import { isOwner, itemsOf, refusedOfApplicant, UNKNOWN, type Draft } from './draft';
+import { after, isOwner, itemsOf, refusedOfApplicant, UNKNOWN, type Draft } from './draft';
 import { ADDRESS_LINES, ownersOf, type Question } from './questions';
 import type { RecordWords } from './useRecordWords';
 
@@ -363,16 +363,20 @@ export function QuestionField({
       const options = left.map((value) => ({ value, label: t(`intake.${value}`) }));
       return <RadioField {...field} options={[...options, ...unknown]} />;
     }
-    case 'choice':
+    case 'choice': {
+      const values = question.offered
+        ? question.offered(after(request, draft, answers))
+        : question.values;
       return (
         <SelectField
           {...field}
           options={[
-            ...question.values.map((v) => ({ value: v, label: t(`${question.words}.${v}`) })),
+            ...values.map((v) => ({ value: v, label: t(`${question.words}.${v}`) })),
             ...unknown,
           ]}
         />
       );
+    }
     case 'person': {
       const options = people.map((id) => ({ value: id, label: words.person(id) }));
       return (

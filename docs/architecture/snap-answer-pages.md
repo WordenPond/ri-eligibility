@@ -48,7 +48,8 @@ most, so the page doesn't guess.
 `questions.ts` has every question of every request as a table, and `AnswerForm` draws any of them. A new
 question needs a row there and its words in both locale files. `ProofForm` does the same for the four
 requests about a record. The fields are the ones of the [intake form](snap-intake-form.md), in
-`frontend/src/components/fields.tsx`.
+`frontend/src/components/fields.tsx`. A choice can offer only the values that fit the other answers
+(`offered`): what a resource is used for depends on its kind (#183).
 
 - The questions that the decision waits for come first. The others on the same record are folded away.
 - **Nothing is chosen beforehand.** What is on record is written next to the question, not filled in. So a
@@ -129,5 +130,4 @@ The rules for this are the API's: [What is proved stays proved](snap-answers.md#
 
 ## Not covered yet
 
-- What a resource is used for (#148). The page says that it can't be recorded yet.
 - **A review of the wording.** An AI drafted it in both languages, and nobody has checked it (#137).

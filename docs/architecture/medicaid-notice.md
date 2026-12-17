@@ -59,10 +59,25 @@ no sample.
 | From when is the hearing deadline counted on a notice that is written on demand? | The rule, and the day that comes to if the notice was mailed on its date | 210-RICR-10-05-2 §2.2.1(A)(9) counts from five days after mailing; when it was mailed is recorded only when the notice is recorded as given |
 | Does the effective date in 10-05-2 hold? | 01/04/2022, a periodic refile, read from the page's summary | To confirm on the page |
 
-## Not covered yet
+## Review
+
+Nobody has reviewed this wording: it is `provenance: llm-draft`, and every notice says so. There is
+no Medicaid counterpart of [snap-review.md](snap-review.md) yet. Until there is, a reviewer should:
+
+1. Read `api/notices/medicaid/v1.yaml` against its citations, and the samples
+   `api/tests/fixtures/notices/medicaid-*.txt` in both languages.
+2. Check the two figures, `medicaid.hearing_days` and `medicaid.report_within_days`, against their
+   sources.
+3. When satisfied, set `provenance: reviewed` and `approved_by` in the wording file and the
+   figures, as for SNAP ([docs/review/README.md](../review/README.md)).
+
 
 - **A decision that reduces or ends coverage** (`would_end_coverage`): the notice of adverse action,
   ten days ahead, with the right to keep coverage while a hearing is pending, and coverage that
   changes only once it is given (42 CFR 431.210(e), 431.211; 210-RICR-10-05-2 §2.2.2).
+  Rhode Island's advance-notice period for Medicaid is "10 days beginning on the fifth day after the
+  date on the notice of intended action" (210-RICR-10-05-2 §2.2.2(C), row (f)), read as at least
+  15 days after the date of the notice, longer than the federal 10. A first wording of it, and of
+  keeping coverage during a hearing, came with #246 and is in the history of this file's wording.
 - **A notice of what is missing** while an application is pending.
 - **Other bases of eligibility** (435.917(c)) once MAGI is decided (#42).

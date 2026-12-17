@@ -611,3 +611,18 @@ def test_once_proved_a_pass_grants_ltss_until_the_renewal(
         ("ltss", "2026-11-01", "2027-11-01")
     ]
     assert november["determinations"][0]["values"]["period_end"] == "2027-11-01"
+
+
+def test_a_denial_has_a_notice_with_its_reason(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    """A month before the application is out of reach (#44, medicaid-notice.md)."""
+    created = file(api, worker, body())
+    decided = decide(api, worker, created["application_id"], month="2026-10-01")
+    assert decided["reason_codes"] == ["LTSS-NOT-THIS-MONTH"]
+    url = f"/v1/determinations/{decided['determination_id']}/notice"
+    shown = api.get(url, params={"language": "en"}, headers=worker)
+    assert shown.status_code == 200, shown.text
+    [reason] = next(s for s in shown.json()["sections"] if s["id"] == "reasons")["passages"]
+    assert reason["reason_code"] == "LTSS-NOT-THIS-MONTH"
+    assert any("210-RICR-50-00-1" in s["source"] for s in reason["sources"])

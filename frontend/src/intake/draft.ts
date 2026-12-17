@@ -55,7 +55,15 @@ export interface Rows {
     frequency: Frequency | '';
     paid_by: PersonRef;
   };
-  resources: { id: string; type: ResourceType | ''; value: string; owner: PersonRef };
+  resources: {
+    id: string;
+    type: ResourceType | '';
+    value: string;
+    owner: PersonRef;
+    /** What it is used for, and whether a vehicle is licensed (#183). '' leaves it open. */
+    use: string;
+    licensed: YesNo;
+  };
 }
 export type RowSection = keyof Rows;
 
@@ -89,7 +97,7 @@ const BLANK: { [S in RowSection]: Omit<Rows[S], 'id'> } = {
   relationships: { kind: '', a: '', b: '' },
   income: { person: '', type: '', amount: '', frequency: '', hours_per_week: '', for_person: '' },
   expenses: { type: '', amount: '', frequency: '', paid_by: '' },
-  resources: { type: '', value: '', owner: '' },
+  resources: { type: '', value: '', owner: '', use: '', licensed: '' },
 };
 
 /** The fields of a section's rows, in the order they are shown. */

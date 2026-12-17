@@ -484,8 +484,8 @@ CASES: list[tuple[str, Setup, str, Body]] = [
     (
         "resource_use",
         family(resources=[{"owner": "ana", "type": "other_real_property", "value": "9000.00"}]),
-        NOT_YET,
-        {},
+        "resources",
+        {"use": "produces_income", "value": "9000.00", "owed": "0"},  # #183
     ),
 ]
 

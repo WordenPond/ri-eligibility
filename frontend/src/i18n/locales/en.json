@@ -155,7 +155,9 @@
       "resources": {
         "type": "Type of resource",
         "value": "Value today",
-        "owner": "Who owns it?"
+        "owner": "Who owns it?",
+        "use": "What is it used for?",
+        "licensed": "Is it licensed?"
       }
     },
     "roles": {
@@ -224,7 +226,13 @@
     },
     "resources": {
       "valueHint": "What it is worth now, before subtracting anything owed on it. For example, 1250.50.",
-      "ownerHint": "If several people own it, enter it once and choose one of them. This form cannot record shared ownership yet."
+      "ownerHint": "If several people own it, enter it once and choose one of them. This form cannot record shared ownership yet.",
+      "useHint": "Leave this open if nobody knows yet. Some uses keep it from counting.",
+      "licensedHint": "Registered and plated to drive on the road.",
+      "licensed": {
+        "yes": "Licensed",
+        "no": "Not licensed"
+      }
     },
     "ask": {
       "home": "Where does the applicant live?",
@@ -768,7 +776,9 @@
         "type": "Type of resource",
         "value": "Value today",
         "owed": "What is still owed on it?",
-        "owners": "Who owns it?"
+        "owners": "Who owns it?",
+        "use": "What is it used for?",
+        "licensed": "Is it licensed?"
       },
       "identity": {
         "confirmed": "Is this person who they say they are?"
@@ -827,7 +837,9 @@
         "for_person_id": "For a medical bill or the care of a child or other dependent."
       },
       "resources": {
-        "owed": "Enter 0 if nothing is owed."
+        "owed": "Enter 0 if nothing is owed.",
+        "use": "Choose the one that fits best. Some uses keep it from counting. If none fits, choose “None of these”.",
+        "licensed": "Registered and plated to drive on the road."
       },
       "identity": {
         "confirmed": "Any document that reasonably shows it will do, such as a license, a school or work ID, a pay stub or a birth certificate. If there is none, someone who knows them can confirm it."
@@ -962,6 +974,32 @@
       "text": "Record a birth or someone who moved in here. They count from the month after they joined.",
       "leaves": "When someone moves out, record under “Record something else” that they no longer live or eat with the applicant, with the day it changed.",
       "joined": "{{name}} joined on {{date}}"
+    },
+    "uses": {
+      "produces_income": "It brings in about what it is worth, such as rent, or it is mostly used to earn money",
+      "essential_to_work": "It is needed for someone's work, such as farmland",
+      "for_sale": "It is for sale at a fair price, and no fair offer was turned down",
+      "in_probate": "It is in probate",
+      "lot_for_home": "A lot where the household is building, or will build, its home",
+      "installment_sale": "It was sold on an installment contract that pays about what it is worth",
+      "vehicle_upkeep": "It is used to keep up or park a vehicle that does not count",
+      "vacation_home": "A vacation home that brings in less than it is worth",
+      "farm_vehicle_recent": "It was used for farming that stopped less than a year ago",
+      "work_travel": "It is needed for long trips for work, not for the daily commute",
+      "home": "The household lives in it",
+      "transports_disabled": "It is needed to carry a member with a physical disability",
+      "carries_fuel_or_water": "It carries the household's main fuel for heat or water for the home",
+      "minor_commutes": "A member under 18 drives it to work, school or training, or to look for work",
+      "inaccessible_trust": "An irrevocable trust that nobody in the household can change, run by a court, an outside institution or a court-appointed trustee",
+      "retirement_plan": "It is part of a retirement plan or account",
+      "cannot_be_cashed": "It can't be cashed in",
+      "funeral_agreement": "A funeral agreement with a funeral home",
+      "irrevocable": "It is irrevocable: the money can't be taken back",
+      "personal_effects": "Household goods or personal belongings",
+      "work_equipment": "Tools or equipment someone needs for their work",
+      "not_accessible": "The household can't get at its value, such as a security deposit",
+      "business_lien": "A business loan bars selling it",
+      "none": "None of these"
     }
   },
   "decide": {
@@ -1659,6 +1697,7 @@
       "snap_expense_averaging_months": "Months over which a bill can be averaged",
       "snap_expense_treatment": "How each kind of expense is treated",
       "snap_federal_minimum_wage": "Federal minimum wage",
+      "snap_funeral_agreements": "Funeral agreements that do not count",
       "snap_household_ages": "Ages that matter for the household",
       "snap_household_elderly_disabled_separate_income_limit": "Income limit for an older person's separate household",
       "snap_income_conversion": "How pay becomes a monthly amount",
@@ -1674,9 +1713,11 @@
       "snap_noncitizen_status_treatment": "Immigration statuses that can qualify",
       "snap_resource_limit": "Resource limits",
       "snap_resource_treatment": "How each kind of resource is treated",
+      "snap_resource_use": "How a resource counts by what it is used for",
       "snap_ssn_good_cause_months": "Months of taking part without a number, with good cause",
       "snap_student_limits": "Ages and hours of the student rule",
       "snap_total_disability_rating": "Rating of a total disability",
+      "snap_vehicle_equity_exempt": "Vehicles that count only for their value over a figure",
       "snap_vehicle_value": "How the value of a vehicle counts",
       "snap_work_registration": "Ages and hours of the work registration rules",
       "snap_work_sanction_periods": "Months of disqualification for a work sanction"

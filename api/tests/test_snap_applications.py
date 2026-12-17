@@ -280,15 +280,16 @@ def test_hourly_pay_is_recorded_as_the_rate_and_the_weekly_hours(
 
 
 def test_a_field_added_later_does_not_turn_a_retry_into_a_conflict(body: Body) -> None:
-    """The hash of an application without hourly pay is what it was before the hours were added
-    to the contract, so a retry across that deployment is still the same application (#127)."""
+    """The hash of an application without hourly pay, or without what a resource is used for, is
+    what it was before those were added to the contract (#183), so a retry across that deployment is
+    still the same application (#127)."""
     before = json.dumps(
         {
             k: v
             for k, v in SnapApplicationIn(**body).model_dump(mode="json").items()
-            if k not in {"submission_key", "income"}
+            if k not in {"submission_key", "income", "resources"}
         }
-        | {"income": body["income"]},
+        | {"income": body["income"], "resources": body["resources"]},  # with fields added later
         sort_keys=True,
     )
     assert _content_hash(SnapApplicationIn(**body)) == hashlib.sha256(before.encode()).hexdigest()
