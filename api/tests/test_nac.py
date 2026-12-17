@@ -91,7 +91,7 @@ def test_everyone_approved_for_the_month_is_sent_and_the_disclosure_recorded(
         NacParticipant(str(ana), "Ana", "Synthetica", "900110001", BORN, vulnerable=True),
         NacParticipant(str(ben), "Ben", "Synthetica", None, BORN, vulnerable=False),
     ]
-    assert (done.participants, done.without_ssn, done.vulnerable) == (2, 1, 1)
+    assert (done.participants, done.without_number, done.vulnerable) == (2, 1, 1)
     assert done.without_name_or_birth_date == 0
     disclosed = {
         e.resource_type

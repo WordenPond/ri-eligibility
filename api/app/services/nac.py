@@ -97,7 +97,7 @@ class UploadSummary:
     batch_id: uuid.UUID
     benefit_month: date
     participants: int
-    without_ssn: int
+    without_number: int
     vulnerable: int
     without_name_or_birth_date: int  # approved, but not sent: the NAC can't match them
 
@@ -178,7 +178,7 @@ class NacUploads:
             batch_id=receipt.batch_id,
             benefit_month=on.replace(day=1),
             participants=len(sent),
-            without_ssn=sum(1 for p in sent if p.ssn is None),
+            without_number=sum(1 for p in sent if p.ssn is None),
             vulnerable=sum(1 for p in sent if p.vulnerable),
             without_name_or_birth_date=len(ids) - len(sent),
         )

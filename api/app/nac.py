@@ -46,7 +46,7 @@ def main(argv: list[str]) -> int:
     # Counts only, and not how many are vulnerable: in a small batch that could point at someone.
     print(
         f"NAC upload for {done.benefit_month:%B %Y} (synthetic NAC): {done.participants} sent, "
-        f"{done.without_ssn} without a Social Security number, "
+        f"{done.without_number} without a Social Security number, "
         f"{done.without_name_or_birth_date} left out for want of a name or birth date"
     )
     return 0
