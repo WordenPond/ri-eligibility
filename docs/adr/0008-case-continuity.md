@@ -51,16 +51,21 @@ determination, a segment, a notice, a benefit or an appeal; those keep the keys 
 - **`case`**: `case_id`, `program`, `case_head_person_id`, `opened_from_application_id`,
   `renewal_due_date`, `status`. Opened the first time an application for that person and program
   passes; one case per person per program, not per filing.
-  - **The hook is program-defined, not one shared method.** MSP, EAD and LTSS already call
-    `DeterminationService.grant` to record an `EligibilitySegment`; that is where they open or
-    reuse a case. **SNAP does not call `grant` at all** — it has no `EligibilitySegment`, and
-    `certification_start`/`certification_end` live only inside a determination's `values`,
-    re-read fresh every time (`app/services/snap_determinations.py`). SNAP opens or reuses its
-    case directly in `SnapDeterminations.determine`, when `row.outcome is Outcome.PASS`, reading
+  - **The hook is program-defined, not one shared method.** SNAP does not call `grant` at all —
+    it has no `EligibilitySegment`, and `certification_start`/`certification_end` live only
+    inside a determination's `values`, re-read fresh every time
+    (`app/services/snap_determinations.py`). SNAP opens or reuses its case directly in
+    `SnapDeterminations.determine`, when `row.outcome is Outcome.PASS`, reading
     `certification_end` from that same determination's conclusions. Each program's service owns
-    the one line that opens its case; there is no single chokepoint every program passes through
-    (corrected 2026-12-17; the first draft of this ADR assumed `grant` was universal, which is
-    wrong for SNAP).
+    the one line that opens its case; there is no single chokepoint every program passes through.
+  - **MSP, EAD and LTSS call `DeterminationService.grant` already, but it does not open or reuse
+    a `Case` yet** (confirmed 2026-12-17, by reading `SsiEligibility.grant` and its callers in
+    `ssi_applications.py`/`medicaid_changes.py`: neither imports `CaseService` nor calls
+    `continue_or_open`). `grant` is the right hook for them — exactly where a passing
+    determination is recorded — but wiring it is unbuilt work for #45, not something this ADR's
+    first draft should have described as already done. The first draft of this ADR assumed
+    `grant` was both universal (wrong for SNAP) and already wired for the segment-based programs
+    (wrong for all three); both are corrected here.
 - **`Application` gains a nullable `continues_case_id`.** Null for a first-time application; set
   when a filing is a recertification or renewal of an existing case. Everything else about the
   application — its own determinations, its own `SnapClock`, its own NAC event — is unchanged.

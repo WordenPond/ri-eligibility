@@ -30,8 +30,10 @@ decision finds the filing continues an existing case.
 There is no single chokepoint every program passes through, because not every program grants
 eligibility the same way:
 
-- **MSP, EAD and LTSS** call `DeterminationService.grant` to record an `EligibilitySegment`;
-  that is where they open or reuse a case.
+- **MSP, EAD and LTSS** call `DeterminationService.grant` to record an `EligibilitySegment` —
+  the right place to open or reuse a case, since it already runs exactly when a determination
+  passes — but as of #45's SNAP-only slice, `grant` does not open or reuse a case yet for these
+  three programs. Wiring it is still open work, not done by calling `grant` alone.
 - **SNAP never calls `grant`** — it has no `EligibilitySegment`; `certification_start` and
   `certification_end` live only inside a determination's `values`, re-read fresh every time.
   `SnapDeterminationService.determine` opens or continues the case directly, only on the first
@@ -70,10 +72,16 @@ to the one before it.
 
 ## Not built yet
 
+- **MSP, EAD and LTSS do not open or reuse a case at all yet.** `SsiEligibility.grant` (called
+  from `ssi_applications.py` and `medicaid_changes.py`) writes an `EligibilitySegment` but never
+  calls `CaseService`. This is the actual prerequisite for renewing any of the three, not the
+  renewal rule itself.
 - A worker's screen for a case or its renewal date (#45, #48).
 - `CaseService.due_for_renewal` exists (open cases of a program due on or before a date) but has
   no caller yet; it is for #48's task queue.
-- MAGI, MSP, EAD and LTSS renewal rules themselves. The research is in
+- MAGI's application and determination pipeline does not exist at all (#42); MAGI renewal (and
+  MAGI's own Case wiring) waits on that.
+- The MSP/EAD/LTSS and MAGI renewal rules themselves — the policy research is in
   [docs/research/01-ri-medicaid-medicare.md](../research/01-ri-medicaid-medicare.md) §4.3, §7.3;
   the expansion-adult 6-month renewal cycle is self-executing federal law (SSA §1902(e)(14)(L),
   SMD #26-001) from 2027-01-01, **not yet codified in 210-RICR-30-00-3**, which still says 12
