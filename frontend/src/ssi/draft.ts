@@ -1,12 +1,21 @@
 /**
- * A Medicare Savings Program application being entered (#48): docs/architecture/msp-application.md.
- * Held in the page's memory only, never written anywhere.
+ * An application being entered for a program counted by the SSI method (#48): a Medicare Savings
+ * Program (docs/architecture/msp-application.md) or Medicaid for elders and adults with
+ * disabilities (ead-application.md). Held in the page's memory only, never written anywhere.
+ *
+ * The two share the people, income and resources. MSP adds each person's Medicare and the
+ * applicant's Extra Help; EAD adds who found each person blind or disabled.
  *
  * Every field's id is the place of its answer in the request (`people-0-medicare-part_a`), so an
  * error the API returns at `["body", "people", 0, "medicare", "part_a"]` is shown at that field.
  */
 import type { ApiIssue } from '../lib/api';
-import type { MspApplicationRequest, MspPersonRequest } from '../lib/mspApplications';
+import type {
+  FindingSource,
+  SsiApplicationRequest,
+  SsiKind,
+  SsiPersonRequest,
+} from '../lib/ssiApplications';
 import { parseHours, parseMoney, today, type YesNo } from '../intake/draft';
 
 export type { YesNo };
@@ -26,6 +35,9 @@ export interface PersonDraft {
   part_b: YesNo;
   part_b_immunosuppressive_only: YesNo;
   may_buy_part_a_after_work: YesNo;
+  /** EAD: who found the person disabled, or blind; empty for nobody. */
+  disabled_by: FindingSource | '';
+  blind_by: FindingSource | '';
 }
 
 export interface IncomeDraft {
@@ -45,7 +57,8 @@ export interface ResourceDraft {
   value: string;
 }
 
-export interface MspDraft {
+export interface SsiDraft {
+  kind: SsiKind;
   application_date: string;
   applicant: PersonDraft;
   /** Whether the applicant lives with a spouse. */
@@ -71,9 +84,15 @@ const person = (): PersonDraft => ({
   part_b: '',
   part_b_immunosuppressive_only: '',
   may_buy_part_a_after_work: '',
+  disabled_by: '',
+  blind_by: '',
 });
 
-export const emptyDraft = (submissionKey: string = crypto.randomUUID()): MspDraft => ({
+export const emptyDraft = (
+  kind: SsiKind,
+  submissionKey: string = crypto.randomUUID(),
+): SsiDraft => ({
+  kind,
   application_date: today(),
   applicant: person(),
   has_spouse: '',
@@ -105,11 +124,13 @@ export const newResource = (): ResourceDraft => ({
 });
 
 /** The people on the application, in the order of the request: the applicant, then a spouse. */
-export const people = (draft: MspDraft): Who[] =>
+export const people = (draft: SsiDraft): Who[] =>
   draft.has_spouse === 'yes' ? ['applicant', 'spouse'] : ['applicant'];
 
 export const personId = (who: Who, name: string) => `people-${who === 'applicant' ? 0 : 1}-${name}`;
 export const medicareId = (who: Who, name: string) => personId(who, `medicare-${name}`);
+export const findingId = (who: Who, type: 'disabled' | 'blind') =>
+  personId(who, `findings-${type}`);
 
 // -- checks before sending ----------------------------------------------------------------------
 
@@ -135,7 +156,7 @@ function dateError(id: string, text: string, required = true): FormError[] {
 const required = (id: string, answer: string): FormError[] =>
   answer ? [] : [{ code: 'required', id }];
 
-function personErrors(draft: MspDraft, who: Who): FormError[] {
+function personErrors(draft: SsiDraft, who: Who): FormError[] {
   const p = draft[who];
   const id = (name: string) => personId(who, name);
   return [
@@ -153,7 +174,7 @@ function moneyError(id: string, text: string, needed = true): FormError[] {
 }
 
 /** What has to be fixed before the application can be sent. */
-export function validate(draft: MspDraft): FormError[] {
+export function validate(draft: SsiDraft): FormError[] {
   const who = people(draft);
   return [
     ...dateError('application_date', draft.application_date),
@@ -192,9 +213,13 @@ export function validate(draft: MspDraft): FormError[] {
         ...moneyError(id('value'), item.value),
       ];
     }),
-    ...required('extra_help', draft.extra_help),
-    ...(draft.extra_help === 'yes'
-      ? dateError('extra_help_filed_on', draft.extra_help_filed_on)
+    ...(draft.kind === 'msp'
+      ? [
+          ...required('extra_help', draft.extra_help),
+          ...(draft.extra_help === 'yes'
+            ? dateError('extra_help_filed_on', draft.extra_help_filed_on)
+            : []),
+        ]
       : []),
   ];
 }
@@ -203,10 +228,16 @@ export function validate(draft: MspDraft): FormError[] {
 
 const yesNo = (answer: YesNo): boolean | null => (answer ? answer === 'yes' : null);
 
-function personRequest(draft: MspDraft, who: Who): MspPersonRequest {
+function personRequest(draft: SsiDraft, who: Who): SsiPersonRequest {
   const p = draft[who];
   const partB = yesNo(p.part_b);
-  return {
+  const found = (
+    [
+      ['disabled', p.disabled_by],
+      ['blind', p.blind_by],
+    ] as const
+  ).flatMap(([type, by]) => (by ? [{ type, found_by: by }] : []));
+  const asked = {
     ref: who,
     given_name: p.given_name.trim(),
     family_name: p.family_name.trim(),
@@ -214,6 +245,10 @@ function personRequest(draft: MspDraft, who: Who): MspPersonRequest {
     citizenship_status: p.citizenship_status,
     disabled: p.disabled === 'yes',
     applying: who === 'applicant' || draft.spouse_applying === 'yes',
+  };
+  if (draft.kind === 'ead') return { ...asked, findings: found };
+  return {
+    ...asked,
     medicare: {
       part_a: p.part_a || null,
       part_b: partB,
@@ -225,10 +260,10 @@ function personRequest(draft: MspDraft, who: Who): MspPersonRequest {
 }
 
 /** The request for a draft that `validate` found nothing wrong with. */
-export function toRequest(draft: MspDraft): MspApplicationRequest {
+export function toRequest(draft: SsiDraft): SsiApplicationRequest {
   const spouse = draft.has_spouse === 'yes';
   const filed = draft.extra_help === 'yes';
-  return {
+  const request: SsiApplicationRequest = {
     application_date: draft.application_date,
     applicant: 'applicant',
     people: people(draft).map((who) => personRequest(draft, who)),
@@ -249,9 +284,13 @@ export function toRequest(draft: MspDraft): MspApplicationRequest {
       type: item.type,
       value: parseMoney(item.value) as string,
     })),
+    submission_key: draft.submission_key,
+  };
+  if (draft.kind === 'ead') return request;
+  return {
+    ...request,
     extra_help_filed_on: filed ? draft.extra_help_filed_on : null,
     objected_to_msp_application: filed ? yesNo(draft.objected) : null,
-    submission_key: draft.submission_key,
   };
 }
 

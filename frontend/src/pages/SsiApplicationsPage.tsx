@@ -7,11 +7,15 @@ import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
 import { longDate } from '../lib/format';
-import { listMspApplications, type MspApplicationPage } from '../lib/mspApplications';
+import {
+  listApplications,
+  PROGRAMS,
+  type SsiApplicationPage,
+  type SsiKind,
+} from '../lib/ssiApplications';
 import { NumberForm, Pager } from './OpenApplicationPage';
 
 const PAGE_SIZE = 25;
-const BASE = '/msp/applications';
 
 type Decided = 'any' | 'yes' | 'no';
 
@@ -70,7 +74,7 @@ function Filters({ filter, onChange }: { filter: Filter; onChange: (next: Filter
   );
 }
 
-function Table({ found }: { found: MspApplicationPage }) {
+function Table({ found, base }: { found: SsiApplicationPage; base: string }) {
   const { t, i18n } = useTranslation();
   if (found.applications.length === 0) return <p>{t('decide.list.none')}</p>;
   return (
@@ -102,7 +106,7 @@ function Table({ found }: { found: MspApplicationPage }) {
               {t(a.decided ? 'decide.list.decided' : 'decide.list.notDecided')}
             </td>
             <td className="py-2">
-              <Link to={`${BASE}/${a.application_id}`} className="underline">
+              <Link to={`${base}/${a.application_id}`} className="underline">
                 {t('decide.open.submit')}
               </Link>
             </td>
@@ -115,7 +119,7 @@ function Table({ found }: { found: MspApplicationPage }) {
 
 const NO_FILTER: Filter = { filedFrom: '', filedTo: '', decided: 'any' };
 
-function List() {
+function List({ kind }: { kind: SsiKind }) {
   const { t } = useTranslation();
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState(NO_FILTER);
@@ -128,8 +132,8 @@ function List() {
     decided: decided === 'any' ? undefined : decided === 'yes',
   };
   const query = usePrivateQuery(
-    ['msp-applications', String(page), filedFrom, filedTo, decided],
-    (token) => listMspApplications(asked, token),
+    ['ssi-applications', kind, String(page), filedFrom, filedTo, decided],
+    (token) => listApplications(kind, asked, token),
   );
 
   function changeFilter(next: Filter) {
@@ -147,7 +151,7 @@ function List() {
       >
         {(found) => (
           <>
-            <Table found={found} />
+            <Table found={found} base={PROGRAMS[kind].path} />
             <Pager
               page={found.page}
               pageSize={found.page_size}
@@ -161,13 +165,13 @@ function List() {
   );
 }
 
-/** Find a Medicare Savings Program application, by its number or in a list. */
-export function MspApplicationsPage() {
+/** Find an application of the program, by its number or in a list. */
+export function SsiApplicationsPage({ kind }: { kind: SsiKind }) {
   const { t } = useTranslation();
   return (
-    <Page title={t('msp.list.title')}>
+    <Page title={t(`${kind}.list.title`)}>
       <Guard
-        signedOut={t('msp.list.signedOut')}
+        signedOut={t(`${kind}.list.signedOut`)}
         permission="person:read"
         noPermission={t('decide.open.noPermission')}
       >
@@ -175,15 +179,15 @@ export function MspApplicationsPage() {
           <>
             {me.permissions.includes('person:write') && (
               <p className="mb-6">
-                <Link to="/msp/apply" className="underline">
-                  {t('msp.list.apply')}
+                <Link to={PROGRAMS[kind].apply} className="underline">
+                  {t('ssi.list.apply')}
                 </Link>
               </p>
             )}
-            <NumberForm to={BASE} />
+            <NumberForm to={PROGRAMS[kind].path} />
             <h2 className="mb-4 text-xl font-bold">{t('decide.list.title')}</h2>
             <p className="mb-4">{t('decide.list.hint')}</p>
-            <List />
+            <List kind={kind} />
           </>
         )}
       </Guard>

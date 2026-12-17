@@ -14,24 +14,33 @@ import { problemOf } from '../determination/problem';
 import { personLabel } from '../intake/labels';
 import { dayBefore, longDate, moment, monthOf } from '../lib/format';
 import {
-  decideMspApplication,
-  getMspApplication,
-  listMspDeterminations,
+  decideApplication,
+  getApplication,
+  listApplicationDeterminations,
   monthsAround,
   namedPeople,
-  type MspApplication,
-  type MspDecided,
-} from '../lib/mspApplications';
+  type SsiApplication,
+  type SsiDecided,
+  type SsiKind,
+} from '../lib/ssiApplications';
 
-const decisionsKey = (id: string) => ['msp-determinations', id];
+const decisionsKey = (kind: SsiKind, id: string) => ['ssi-determinations', kind, id];
 
 type Name = (id: string) => string;
 
 /** The decisions already recorded on the application, newest first: whom and which month. */
-function PastDecisions({ applicationId, name }: { applicationId: string; name: Name }) {
+function PastDecisions({
+  kind,
+  applicationId,
+  name,
+}: {
+  kind: SsiKind;
+  applicationId: string;
+  name: Name;
+}) {
   const { t, i18n } = useTranslation();
-  const query = usePrivateQuery(decisionsKey(applicationId), (token) =>
-    listMspDeterminations(applicationId, token),
+  const query = usePrivateQuery(decisionsKey(kind, applicationId), (token) =>
+    listApplicationDeterminations(kind, applicationId, token),
   );
   return (
     <Loaded
@@ -48,7 +57,7 @@ function PastDecisions({ applicationId, name }: { applicationId: string; name: N
                 <li key={d.determination_id}>
                   {d.demo && <DemoTag />}
                   <Link to={`/determinations/${d.determination_id}`} className="underline">
-                    {t('msp.decide.decision', {
+                    {t('ssi.decide.decision', {
                       name: name(d.person_id),
                       month: d.month ? monthOf(d.month, i18n.language) : '',
                       outcome: t(`result.outcome.${d.outcome}.title`),
@@ -73,7 +82,7 @@ function JustDecided({
   applying,
   name,
 }: {
-  decided: MspDecided;
+  decided: SsiDecided;
   applying: string[];
   name: Name;
 }) {
@@ -84,14 +93,14 @@ function JustDecided({
   return (
     <section className="mb-6 border-l-8 border-slate-500 bg-slate-50 p-4">
       <h2 ref={heading} tabIndex={-1} className="mb-2 text-xl font-bold">
-        {t('msp.decide.done.title')}
+        {t('ssi.decide.done.title')}
       </h2>
       <ul className="mb-2 list-disc pl-6">
         {decided.determinations.map((d, n) => (
           <li key={d.determination_id}>
             {d.demo && <DemoTag />}
             <Link to={`/determinations/${d.determination_id}`} className="underline">
-              {t('msp.decide.decision', {
+              {t('ssi.decide.decision', {
                 name: name(applying[n] ?? ''),
                 month: monthOf(d.dates.benefit_month, i18n.language),
                 outcome: t(`result.outcome.${d.outcome}.title`),
@@ -101,14 +110,14 @@ function JustDecided({
         ))}
       </ul>
       {decided.granted.length === 0 ? (
-        <p>{t('msp.decide.done.none')}</p>
+        <p>{t('ssi.decide.done.none')}</p>
       ) : (
         <ul className="list-disc pl-6">
           {decided.granted.map((g) => (
             <li key={`${g.determination_id} ${g.start}`}>
-              {t('msp.decide.done.granted', {
+              {t('ssi.decide.done.granted', {
                 name: name(g.person_id),
-                group: t(`msp.groups.${g.eligibility_group}`),
+                group: t(`ssi.groups.${g.eligibility_group}`),
                 from: date(g.start),
                 to: date(dayBefore(g.end)),
               })}
@@ -120,14 +129,14 @@ function JustDecided({
   );
 }
 
-function Decide({ application }: { application: MspApplication }) {
+function Decide({ kind, application }: { kind: SsiKind; application: SsiApplication }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const client = useQueryClient();
   const [month, setMonth] = useState('');
   const [deciding, setDeciding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [decided, setDecided] = useState<MspDecided | null>(null);
+  const [decided, setDecided] = useState<SsiDecided | null>(null);
   const people = namedPeople(application);
   const name: Name = (id) => personLabel({ people }, id, t);
   const date = (iso: string) => longDate(iso, i18n.language);
@@ -152,10 +161,10 @@ function Decide({ application }: { application: MspApplication }) {
     setProblem(null);
     setDecided(null);
     try {
-      const made = await decideMspApplication(id, month || null, user?.access_token as string);
+      const made = await decideApplication(kind, id, month || null, user?.access_token as string);
       if (!open.current) return;
       setDecided(made);
-      const key = ['private', user?.profile.sub, ...decisionsKey(id)];
+      const key = ['private', user?.profile.sub, ...decisionsKey(kind, id)];
       await client.invalidateQueries({ queryKey: key });
     } catch (error) {
       setProblem(problemOf(error));
@@ -178,10 +187,10 @@ function Decide({ application }: { application: MspApplication }) {
               <li key={p.person_id}>
                 {t(
                   p.person_id === application.applicant
-                    ? 'msp.decide.applicant'
+                    ? 'ssi.decide.applicant'
                     : p.applying
-                      ? 'msp.decide.spouseApplying'
-                      : 'msp.decide.spouseNotApplying',
+                      ? 'ssi.decide.spouseApplying'
+                      : 'ssi.decide.spouseNotApplying',
                   { name: name(p.person_id) },
                 )}
               </li>
@@ -190,8 +199,8 @@ function Decide({ application }: { application: MspApplication }) {
         </dd>
       </dl>
       {decided && <JustDecided decided={decided} applying={applying} name={name} />}
-      <PastDecisions applicationId={id} name={name} />
-      <p className="mb-4">{t('msp.decide.what')}</p>
+      <PastDecisions kind={kind} applicationId={id} name={name} />
+      <p className="mb-4">{t(`${kind}.decide.what`)}</p>
       <div className="mb-6">
         <label htmlFor="month" className="font-semibold">
           {t('decide.month.label')}
@@ -204,7 +213,7 @@ function Decide({ application }: { application: MspApplication }) {
           aria-describedby="month-hint"
         >
           <option value="">
-            {t('msp.decide.month.application', {
+            {t('ssi.decide.month.application', {
               month: monthOf(application.application_date, i18n.language),
             })}
           </option>
@@ -215,13 +224,13 @@ function Decide({ application }: { application: MspApplication }) {
           ))}
         </select>
         <p id="month-hint" className="mt-1 text-sm text-slate-700">
-          {t('msp.decide.month.hint')}
+          {t(`${kind}.decide.month.hint`)}
         </p>
       </div>
       {problem && (
         <p role="alert" className="mb-4 border-l-8 border-red-800 bg-red-50 p-4">
           {t([
-            `msp.decide.problem.${problem}`,
+            `${kind}.decide.problem.${problem}`,
             `decide.problem.${problem}`,
             'decide.problem.refused',
           ])}
@@ -234,32 +243,34 @@ function Decide({ application }: { application: MspApplication }) {
   );
 }
 
-function Application({ id }: { id: string }) {
+function Application({ kind, id }: { kind: SsiKind; id: string }) {
   const { t } = useTranslation();
-  const query = usePrivateQuery(['msp-application', id], (token) => getMspApplication(id, token));
+  const query = usePrivateQuery(['ssi-application', kind, id], (token) =>
+    getApplication(kind, id, token),
+  );
   return (
     <Loaded
       query={query}
       loading={t('decide.loading')}
       problem={(status) => t(status === 404 || status === 422 ? 'decide.notFound' : 'decide.error')}
     >
-      {(application) => <Decide application={application} />}
+      {(application) => <Decide kind={kind} application={application} />}
     </Loaded>
   );
 }
 
-/** Decide a month of a Medicare Savings Program application for each person applying. */
-export function MspDecidePage() {
+/** Decide a month of an application of the program for each person applying. */
+export function SsiDecidePage({ kind }: { kind: SsiKind }) {
   const { t } = useTranslation();
   const { applicationId = '' } = useParams();
   return (
-    <Page title={t('msp.decide.title')}>
+    <Page title={t(`${kind}.decide.title`)}>
       <Guard
-        signedOut={t('msp.decide.signedOut')}
+        signedOut={t(`${kind}.decide.signedOut`)}
         permission="determination:create"
         noPermission={t('decide.noPermission')}
       >
-        {() => <Application id={applicationId} />}
+        {() => <Application kind={kind} id={applicationId} />}
       </Guard>
     </Page>
   );

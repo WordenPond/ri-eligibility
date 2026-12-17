@@ -45,9 +45,12 @@ worker usually asks for that month too. It answers 409, and records nothing, wit
 
 ## The worker's screens
 
-Issue #48. Code: `frontend/src/pages/MspApplicationPage.tsx` with `frontend/src/msp/draft.ts`,
-`MspApplicationsPage.tsx`, `MspDecidePage.tsx`,
-`frontend/src/determination/MspResult.tsx`, `frontend/src/lib/mspApplications.ts`.
+Issue #48. Code: `frontend/src/pages/SsiApplicationPage.tsx` with `frontend/src/ssi/draft.ts`,
+`SsiApplicationsPage.tsx`, `SsiDecidePage.tsx`, `frontend/src/determination/SsiResult.tsx` and
+`frontend/src/lib/ssiApplications.ts`. The same pages serve Medicaid for elders and adults with
+disabilities, under `/ead` ([ead-application.md](ead-application.md#the-workers-screens)): each
+takes the program as its `kind`, and `PROGRAMS` says where each one's API and pages are and which
+rule decides it.
 
 | Path | Permission | What it does |
 |---|---|---|
@@ -58,8 +61,10 @@ Issue #48. Code: `frontend/src/pages/MspApplicationPage.tsx` with `frontend/src/
 
 The notice page is the same as for SNAP ([medicaid-notice.md](medicaid-notice.md)). A decision
 made in [DEMO MODE](demo-mode.md) is labeled in the list, in what was just decided and in its
-view. Every word is in `frontend/src/i18n/locales/{en,es}.json` under `msp` and, for reason
-codes, `explain.reasons`; `mspWords.test.ts` checks every MSP reason code and group. The steps of
+view. Every word is in `frontend/src/i18n/locales/{en,es}.json`: what both programs say under `ssi`,
+what names the program under `msp`, and reason codes under `explain.reasons`; `ssiWords.test.ts`
+checks every reason code and group, and `keysUsed.test.ts` that every fixed key the code asks for
+exists. The steps of
 the rules still fall back to the API's English until #254. Each field of the form has the id of
 its place in the request (`people-0-medicare-part_a`), so an error the API returns is shown at
 that field.

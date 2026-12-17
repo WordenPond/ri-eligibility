@@ -1,6 +1,6 @@
 /** Typed client for determinations and their notices: docs/architecture/snap-result-view.md. */
 import { apiGet, apiPost } from './api';
-import type { MspValues } from './mspApplications';
+import type { SsiValues } from './ssiApplications';
 import type { AnswerWith, RecordAction } from './snapAnswers';
 
 export type Outcome = 'pass' | 'fail' | 'unknown' | 'pending_verification';
@@ -110,8 +110,8 @@ export interface Determination {
   created_at: string;
   outcome: Outcome;
   reason_codes: string[];
-  /** What the rule concluded: SNAP's or, for a Medicare Savings Program, `MspValues`. */
-  values: SnapValues & MspValues;
+  /** What the rule concluded: SNAP's or, for the programs counted by the SSI method, `SsiValues`. */
+  values: SnapValues & SsiValues;
   facts_needed: OpenFact[];
   facts_to_verify: OpenFact[];
   /** Not verified and not counted, but with proof the decision would be the same. */

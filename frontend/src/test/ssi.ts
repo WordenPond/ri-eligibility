@@ -1,11 +1,12 @@
-/** Medicare Savings Program applications and decisions as the API returns them: synthetic. */
+/** Applications and decisions of the programs counted by the SSI method, as the API returns them:
+ * Medicare Savings Programs and Medicaid for elders and adults with disabilities. Synthetic. */
 import type { Determination, Outcome, TraceStep } from '../lib/determinations';
 import type {
-  MspApplication,
-  MspApplicationSummary,
-  MspDeterminationSummary,
-  MspValues,
-} from '../lib/mspApplications';
+  SsiApplication,
+  SsiApplicationSummary,
+  SsiDeterminationSummary,
+  SsiValues,
+} from '../lib/ssiApplications';
 import { input, step, uuid } from './decisions';
 
 export const MSP_APPLICATION_ID = uuid(301);
@@ -15,7 +16,7 @@ export const MSP_DECISION = uuid(321);
 export const TOMAS_DECISION = uuid(322);
 
 /** Rosa applies; Tomás, her husband at home, doesn't. */
-export const MSP_APPLICATION: MspApplication = {
+export const MSP_APPLICATION: SsiApplication = {
   application_id: MSP_APPLICATION_ID,
   application_date: '2026-11-04',
   submitted_at: '2026-11-04T15:00:00Z',
@@ -28,12 +29,12 @@ export const MSP_APPLICATION: MspApplication = {
 };
 
 /** Both apply. */
-export const COUPLE: MspApplication = {
+export const COUPLE: SsiApplication = {
   ...MSP_APPLICATION,
   people: MSP_APPLICATION.people.map((p) => ({ ...p, applying: true })),
 };
 
-export const MSP_SUMMARY: MspApplicationSummary = {
+export const MSP_SUMMARY: SsiApplicationSummary = {
   application_id: MSP_APPLICATION_ID,
   application_date: '2026-11-04',
   submitted_at: '2026-11-04T15:00:00Z',
@@ -54,7 +55,7 @@ const trace = (outcome: Outcome, children: TraceStep[]): TraceStep =>
 export const mspDecision = (
   outcome: Outcome,
   more: Partial<Determination> = {},
-  values: MspValues = {},
+  values: SsiValues = {},
 ): Determination => ({
   determination_id: MSP_DECISION,
   application_id: MSP_APPLICATION_ID,
@@ -128,7 +129,7 @@ export const decisionSummary = (
   d: Determination,
   person = ROSA,
   month = '2026-12-01',
-): MspDeterminationSummary => ({
+): SsiDeterminationSummary => ({
   determination_id: d.determination_id,
   person_id: person,
   month,
@@ -136,3 +137,55 @@ export const decisionSummary = (
   outcome: d.outcome,
   demo: d.demo,
 });
+
+// -- Medicaid for elders and adults with disabilities ------------------------------------------
+
+export const EAD_APPLICATION_ID = uuid(401);
+export const EAD_DECISION = uuid(421);
+
+export const EAD_APPLICATION: SsiApplication = {
+  ...MSP_APPLICATION,
+  application_id: EAD_APPLICATION_ID,
+};
+
+const EAD_LAW = { source: '210-RICR-40-05-1', url: 'https://example.org/ricr' };
+
+export const eadDecision = (
+  outcome: Outcome,
+  more: Partial<Determination> = {},
+  values: SsiValues = {},
+): Determination => ({
+  ...mspDecision(outcome),
+  determination_id: EAD_DECISION,
+  application_id: EAD_APPLICATION_ID,
+  program: 'non_magi_medicaid',
+  rule_id: 'abd.ead_application',
+  values,
+  trace: step('Medicaid for elders and adults with disabilities', outcome, {
+    rule: { id: 'abd.ead_application', version: 1, on: '2026-12-01', citation: EAD_LAW },
+    children: [
+      step('Countable income is within the limit', outcome === 'fail' ? 'fail' : 'pass', {
+        reason_code: outcome === 'fail' ? 'EAD-INCOME-OVER' : null,
+        detail: outcome === 'fail' ? '1450.00 > 1305.00' : null,
+        inputs: [input('countable_income', outcome === 'fail' ? '1450.00' : '980.00')],
+      }),
+    ],
+  }),
+  ...more,
+});
+
+export const EAD_APPROVED = eadDecision(
+  'pass',
+  {},
+  { countable_income: '980.00', ead_income_limit: '1305.00', period_end: '2027-12-01' },
+);
+
+/** A retroactive month, two before the application. */
+export const EAD_DENIED = eadDecision(
+  'fail',
+  {
+    reason_codes: ['EAD-INCOME-OVER'],
+    dates: { application_date: '2026-11-04', benefit_month: '2026-09-01' },
+  },
+  { countable_income: '1450.00', ead_income_limit: '1305.00', months_before_application: 2 },
+);

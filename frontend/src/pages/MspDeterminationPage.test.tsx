@@ -16,7 +16,7 @@ import {
   MSP_DENIED,
   MSP_UNKNOWN,
   TOMAS,
-} from '../test/msp';
+} from '../test/ssi';
 import { axeViolations } from '../test/render';
 import { silentConsole } from '../test/silentConsole';
 

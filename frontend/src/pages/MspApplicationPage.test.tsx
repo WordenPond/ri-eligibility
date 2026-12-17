@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../i18n';
 import { ASSISTER, renderApp, respond, stubApi, WORKER } from '../test/intake';
-import { MSP_APPLICATION_ID } from '../test/msp';
+import { MSP_APPLICATION_ID } from '../test/ssi';
 import { axeViolations } from '../test/render';
 import { silentConsole } from '../test/silentConsole';
 

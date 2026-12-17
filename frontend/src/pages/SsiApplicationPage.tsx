@@ -10,10 +10,18 @@ import { RadioField, SelectField, TextField, YesNoField } from '../components/fi
 import { Page } from '../components/Page';
 import { useFocusRequest } from '../components/useFocusRequest';
 import { ApiError } from '../lib/api';
-import { createMspApplication, MSP_FREQUENCIES, MSP_INCOME_TYPES } from '../lib/mspApplications';
+import {
+  createApplication,
+  FINDING_SOURCES,
+  PROGRAMS,
+  SSI_FREQUENCIES,
+  SSI_INCOME_TYPES,
+  type SsiKind,
+} from '../lib/ssiApplications';
 import { CITIZENSHIP_STATUSES, RESOURCE_TYPES } from '../lib/snapApplications';
 import {
   emptyDraft,
+  findingId,
   fromIssue,
   medicareId,
   newIncome,
@@ -24,11 +32,11 @@ import {
   validate,
   type FormError,
   type IncomeDraft,
-  type MspDraft,
   type PersonDraft,
   type ResourceDraft,
+  type SsiDraft,
   type Who,
-} from '../msp/draft';
+} from '../ssi/draft';
 import { useBeforeUnload } from '../record/useBeforeUnload';
 
 const SUMMARY = 'error-summary';
@@ -53,15 +61,20 @@ function useLabelOf() {
   return (id: string): string => {
     const [section = '', index = '', name = '', more = ''] = id.split('-');
     if (section === 'people') {
-      const who = t(`msp.apply.${index === '0' ? 'applicant' : 'spouse'}.title`);
-      const field = name === 'medicare' ? `medicare.${more}` : `people.${name}`;
-      return `${who}, ${t(`msp.apply.fields.${field}`)}`;
+      const who = t(`ssi.apply.${index === '0' ? 'applicant' : 'spouse'}.title`);
+      const field =
+        name === 'medicare'
+          ? `msp.apply.fields.medicare.${more}`
+          : name === 'findings'
+            ? `ead.apply.fields.findings.${more}`
+            : `ssi.apply.fields.people.${name}`;
+      return `${who}, ${t(field)}`;
     }
     if (section === 'income' || section === 'resources') {
       const row = t(`intake.rows.${section}`, { n: Number(index) + 1 });
-      return `${row}, ${t(`msp.apply.fields.${section}.${name}`)}`;
+      return `${row}, ${t(`ssi.apply.fields.${section}.${name}`)}`;
     }
-    return t(`msp.apply.fields.${section}`);
+    return t([`ssi.apply.fields.${section}`, `msp.apply.fields.${section}`]);
   };
 }
 
@@ -124,7 +137,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function PersonFields({
+/** Who found the person disabled, and who blind: EAD only. */
+function Findings({
   who,
   person,
   set,
@@ -134,10 +148,44 @@ function PersonFields({
   set: Change<PersonDraft>;
 }) {
   const { t } = useTranslation();
+  const options = FINDING_SOURCES.map((value) => ({
+    value,
+    label: t(`ead.apply.findings.sources.${value}`),
+  }));
+  return (
+    <fieldset className="mb-4">
+      <legend className="mb-1 font-semibold">{t('ead.apply.findings.title')}</legend>
+      <p className="mb-2 text-sm text-slate-700">{t('ead.apply.findings.hint')}</p>
+      {(['disabled', 'blind'] as const).map((type) => (
+        <SelectField
+          key={type}
+          id={findingId(who, type)}
+          label={t(`ead.apply.fields.findings.${type}`)}
+          required={false}
+          blank={t('ead.apply.findings.none')}
+          value={person[`${type}_by`]}
+          onChange={(v) => set({ [`${type}_by`]: v as PersonDraft['disabled_by'] })}
+          options={options}
+        />
+      ))}
+    </fieldset>
+  );
+}
+
+function PersonFields({
+  kind,
+  who,
+  person,
+  set,
+}: {
+  kind: SsiKind;
+  who: Who;
+  person: PersonDraft;
+  set: Change<PersonDraft>;
+}) {
+  const { t } = useTranslation();
   const id = (name: string) => personId(who, name);
-  const medicare = (name: string) => medicareId(who, name);
-  const label = (name: string) => t(`msp.apply.fields.people.${name}`);
-  const open = t('msp.apply.openHint');
+  const label = (name: string) => t(`ssi.apply.fields.people.${name}`);
   return (
     <>
       <TextField
@@ -174,10 +222,34 @@ function PersonFields({
       <YesNoField
         id={id('disabled')}
         label={label('disabled')}
-        hint={t('msp.apply.disabledHint')}
+        hint={t('intake.people.disabledHint')}
         value={person.disabled}
         onChange={(v) => set({ disabled: v })}
       />
+      {kind === 'ead' ? (
+        <Findings who={who} person={person} set={set} />
+      ) : (
+        <Medicare who={who} person={person} set={set} />
+      )}
+    </>
+  );
+}
+
+/** Each person's Medicare: MSP only. Every answer may be left open. */
+function Medicare({
+  who,
+  person,
+  set,
+}: {
+  who: Who;
+  person: PersonDraft;
+  set: Change<PersonDraft>;
+}) {
+  const { t } = useTranslation();
+  const medicare = (name: string) => medicareId(who, name);
+  const open = t('msp.apply.openHint');
+  return (
+    <>
       <RadioField
         id={medicare('part_a')}
         label={t('msp.apply.fields.medicare.part_a')}
@@ -238,7 +310,7 @@ function Rows<T extends { key: string }>({
   const { t } = useTranslation();
   return (
     <>
-      {rows.length === 0 && <p className="mb-4">{t(`msp.apply.${section}.none`)}</p>}
+      {rows.length === 0 && <p className="mb-4">{t(`ssi.apply.${section}.none`)}</p>}
       {rows.map((row, i) => {
         const name = t(`intake.rows.${section}`, { n: i + 1 });
         return (
@@ -269,7 +341,7 @@ function IncomeFields({
 }) {
   const { t } = useTranslation();
   const id = (name: string) => `income-${i}-${name}`;
-  const label = (name: string) => t(`msp.apply.fields.income.${name}`);
+  const label = (name: string) => t(`ssi.apply.fields.income.${name}`);
   const hourly = item.frequency === 'hourly';
   return (
     <>
@@ -283,10 +355,10 @@ function IncomeFields({
       <SelectField
         id={id('type')}
         label={label('type')}
-        hint={t('msp.apply.income.typeHint')}
+        hint={t('ssi.apply.income.typeHint')}
         value={item.type}
         onChange={(v) => set({ type: v })}
-        options={MSP_INCOME_TYPES.map((value) => ({
+        options={SSI_INCOME_TYPES.map((value) => ({
           value,
           label: t(`intake.incomeTypes.${value}`),
         }))}
@@ -296,7 +368,7 @@ function IncomeFields({
         label={label('frequency')}
         value={item.frequency}
         onChange={(v) => set({ frequency: v })}
-        options={MSP_FREQUENCIES.map((value) => ({
+        options={SSI_FREQUENCIES.map((value) => ({
           value,
           label: t(`intake.frequencies.${value}`),
         }))}
@@ -304,7 +376,7 @@ function IncomeFields({
       <TextField
         id={id('amount')}
         label={hourly ? t('intake.fields.income.hourly_rate') : label('amount')}
-        hint={t(hourly ? 'intake.income.rateHint' : 'msp.apply.income.amountHint')}
+        hint={t(hourly ? 'intake.income.rateHint' : 'ssi.apply.income.amountHint')}
         value={item.amount}
         onChange={(v) => set({ amount: v })}
         inputMode="decimal"
@@ -323,7 +395,7 @@ function IncomeFields({
         <TextField
           id={id('business_expenses')}
           label={label('business_expenses')}
-          hint={t('msp.apply.income.businessHint')}
+          hint={t('ssi.apply.income.businessHint')}
           required={false}
           value={item.business_expenses}
           onChange={(v) => set({ business_expenses: v })}
@@ -347,7 +419,7 @@ function ResourceFields({
 }) {
   const { t } = useTranslation();
   const id = (name: string) => `resources-${i}-${name}`;
-  const label = (name: string) => t(`msp.apply.fields.resources.${name}`);
+  const label = (name: string) => t(`ssi.apply.fields.resources.${name}`);
   return (
     <>
       <SelectField
@@ -370,7 +442,7 @@ function ResourceFields({
       <TextField
         id={id('value')}
         label={label('value')}
-        hint={t('msp.apply.resources.valueHint')}
+        hint={t('ssi.apply.resources.valueHint')}
         value={item.value}
         onChange={(v) => set({ value: v })}
         inputMode="decimal"
@@ -379,18 +451,18 @@ function ResourceFields({
   );
 }
 
-function Form({ onFiled }: { onFiled: (applicationId: string) => void }) {
+function Form({ kind, onFiled }: { kind: SsiKind; onFiled: (applicationId: string) => void }) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const focus = useFocusRequest();
-  const [draft, setDraft] = useState<MspDraft>(() => emptyDraft());
+  const [draft, setDraft] = useState<SsiDraft>(() => emptyDraft(kind));
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState<FormError[]>([]);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [submitting, setSubmitting] = useState(false);
   useBeforeUnload(dirty);
 
-  const change = (next: Partial<MspDraft>) => {
+  const change = (next: Partial<SsiDraft>) => {
     setDraft((d) => ({ ...d, ...next }));
     setDirty(true);
   };
@@ -398,7 +470,7 @@ function Form({ onFiled }: { onFiled: (applicationId: string) => void }) {
     change({ [who]: { ...draft[who], ...next } });
   const setRow =
     <S extends 'income' | 'resources'>(section: S, i: number) =>
-    (next: Partial<MspDraft[S][number]>) =>
+    (next: Partial<SsiDraft[S][number]>) =>
       change({ [section]: draft[section].map((row, n) => (n === i ? { ...row, ...next } : row)) });
   const remove = (section: 'income' | 'resources') => (i: number) => {
     change({ [section]: draft[section].filter((_, n) => n !== i) });
@@ -411,12 +483,12 @@ function Form({ onFiled }: { onFiled: (applicationId: string) => void }) {
   };
 
   const name = (who: Who) =>
-    `${draft[who].given_name} ${draft[who].family_name}`.trim() || t(`msp.apply.${who}.title`);
+    `${draft[who].given_name} ${draft[who].family_name}`.trim() || t(`ssi.apply.${who}.title`);
   const whoOptions = people(draft).map((who) => ({ value: who, label: name(who) }));
   const ownerOptions = [
     ...whoOptions,
     ...(draft.has_spouse === 'yes'
-      ? [{ value: 'both', label: t('msp.apply.resources.both') }]
+      ? [{ value: 'both', label: t('ssi.apply.resources.both') }]
       : []),
   ];
 
@@ -429,7 +501,7 @@ function Form({ onFiled }: { onFiled: (applicationId: string) => void }) {
     if (found.length) return focus(SUMMARY);
     setSubmitting(true);
     try {
-      const created = await createMspApplication(toRequest(draft), user?.access_token ?? '');
+      const created = await createApplication(kind, toRequest(draft), user?.access_token ?? '');
       setDirty(false);
       onFiled(created.application_id);
     } catch (error) {
@@ -447,23 +519,28 @@ function Form({ onFiled }: { onFiled: (applicationId: string) => void }) {
       <FieldErrors.Provider
         value={errors.map((e) => ({ ...e, text: t(`intake.errors.${e.code}`) }))}
       >
-        <Section title={t('msp.apply.application.title')}>
+        <Section title={t('ssi.apply.application.title')}>
           <TextField
             id="application_date"
             type="date"
-            label={t('msp.apply.fields.application_date')}
+            label={t('ssi.apply.fields.application_date')}
             value={draft.application_date}
             onChange={(v) => change({ application_date: v })}
           />
         </Section>
-        <Section title={t('msp.apply.applicant.title')}>
-          <PersonFields who="applicant" person={draft.applicant} set={setPerson('applicant')} />
+        <Section title={t('ssi.apply.applicant.title')}>
+          <PersonFields
+            kind={kind}
+            who="applicant"
+            person={draft.applicant}
+            set={setPerson('applicant')}
+          />
         </Section>
-        <Section title={t('msp.apply.spouse.title')}>
+        <Section title={t('ssi.apply.spouse.title')}>
           <YesNoField
             id="has_spouse"
-            label={t('msp.apply.fields.has_spouse')}
-            hint={t('msp.apply.spouse.hint')}
+            label={t('ssi.apply.fields.has_spouse')}
+            hint={t('ssi.apply.spouse.hint')}
             value={draft.has_spouse}
             onChange={(v) => change({ has_spouse: v })}
           />
@@ -471,17 +548,22 @@ function Form({ onFiled }: { onFiled: (applicationId: string) => void }) {
             <>
               <YesNoField
                 id="spouse_applying"
-                label={t('msp.apply.fields.spouse_applying')}
-                hint={t('msp.apply.spouse.applyingHint')}
+                label={t('ssi.apply.fields.spouse_applying')}
+                hint={t('ssi.apply.spouse.applyingHint')}
                 value={draft.spouse_applying}
                 onChange={(v) => change({ spouse_applying: v })}
               />
-              <PersonFields who="spouse" person={draft.spouse} set={setPerson('spouse')} />
+              <PersonFields
+                kind={kind}
+                who="spouse"
+                person={draft.spouse}
+                set={setPerson('spouse')}
+              />
             </>
           )}
         </Section>
-        <Section title={t('msp.apply.income.title')}>
-          <p className="mb-4">{t('msp.apply.income.intro')}</p>
+        <Section title={t('ssi.apply.income.title')}>
+          <p className="mb-4">{t('ssi.apply.income.intro')}</p>
           <Rows
             section="income"
             rows={draft.income}
@@ -493,8 +575,8 @@ function Form({ onFiled }: { onFiled: (applicationId: string) => void }) {
             )}
           </Rows>
         </Section>
-        <Section title={t('msp.apply.resources.title')}>
-          <p className="mb-4">{t('msp.apply.resources.intro')}</p>
+        <Section title={t('ssi.apply.resources.title')}>
+          <p className="mb-4">{t('ssi.apply.resources.intro')}</p>
           <Rows
             section="resources"
             rows={draft.resources}
@@ -511,34 +593,36 @@ function Form({ onFiled }: { onFiled: (applicationId: string) => void }) {
             )}
           </Rows>
         </Section>
-        <Section title={t('msp.apply.extraHelp.title')}>
-          <YesNoField
-            id="extra_help"
-            label={t('msp.apply.fields.extra_help')}
-            hint={t('msp.apply.extraHelp.hint')}
-            value={draft.extra_help}
-            onChange={(v) => change({ extra_help: v })}
-          />
-          {draft.extra_help === 'yes' && (
-            <>
-              <TextField
-                id="extra_help_filed_on"
-                type="date"
-                label={t('msp.apply.fields.extra_help_filed_on')}
-                value={draft.extra_help_filed_on}
-                onChange={(v) => change({ extra_help_filed_on: v })}
-              />
-              <YesNoField
-                id="objected_to_msp_application"
-                label={t('msp.apply.fields.objected_to_msp_application')}
-                hint={`${t('msp.apply.extraHelp.objectedHint')} ${t('msp.apply.openHint')}`}
-                required={false}
-                value={draft.objected}
-                onChange={(v) => change({ objected: v })}
-              />
-            </>
-          )}
-        </Section>
+        {kind === 'msp' && (
+          <Section title={t('msp.apply.extraHelp.title')}>
+            <YesNoField
+              id="extra_help"
+              label={t('msp.apply.fields.extra_help')}
+              hint={t('msp.apply.extraHelp.hint')}
+              value={draft.extra_help}
+              onChange={(v) => change({ extra_help: v })}
+            />
+            {draft.extra_help === 'yes' && (
+              <>
+                <TextField
+                  id="extra_help_filed_on"
+                  type="date"
+                  label={t('msp.apply.fields.extra_help_filed_on')}
+                  value={draft.extra_help_filed_on}
+                  onChange={(v) => change({ extra_help_filed_on: v })}
+                />
+                <YesNoField
+                  id="objected_to_msp_application"
+                  label={t('msp.apply.fields.objected_to_msp_application')}
+                  hint={`${t('msp.apply.extraHelp.objectedHint')} ${t('msp.apply.openHint')}`}
+                  required={false}
+                  value={draft.objected}
+                  onChange={(v) => change({ objected: v })}
+                />
+              </>
+            )}
+          </Section>
+        )}
       </FieldErrors.Provider>
       <Button primary type="submit" busy={submitting}>
         {t('intake.submit')}
@@ -551,10 +635,12 @@ function Form({ onFiled }: { onFiled: (applicationId: string) => void }) {
 }
 
 function Submitted({
+  kind,
   applicationId,
   mayDecide,
   onReset,
 }: {
+  kind: SsiKind;
   applicationId: string;
   mayDecide: boolean;
   onReset: () => void;
@@ -573,7 +659,7 @@ function Submitted({
       <p className="mb-4">{t('intake.submitted.next')}</p>
       {mayDecide && (
         <p className="mb-4">
-          <Link to={`/msp/applications/${applicationId}`} className="underline">
+          <Link to={`${PROGRAMS[kind].path}/${applicationId}`} className="underline">
             {t('intake.submitted.decide')}
           </Link>
         </p>
@@ -583,22 +669,23 @@ function Submitted({
   );
 }
 
-/** File a Medicare Savings Program application for a person, and a spouse who lives with them. */
-export function MspApplicationPage() {
+/** File an application of the program for a person, and a spouse who lives with them. */
+export function SsiApplicationPage({ kind }: { kind: SsiKind }) {
   const { t } = useTranslation();
   const [filed, setFiled] = useState<string | null>(null);
   // A new form each time, so nothing of the last application stays.
   const [form, setForm] = useState(0);
   return (
-    <Page title={t('msp.apply.title')}>
+    <Page title={t(`${kind}.apply.title`)}>
       <Guard
-        signedOut={t('msp.apply.signedOut')}
+        signedOut={t(`${kind}.apply.signedOut`)}
         permission="person:write"
         noPermission={t('intake.noPermission')}
       >
         {(me) =>
           filed ? (
             <Submitted
+              kind={kind}
               applicationId={filed}
               mayDecide={me.permissions.includes('determination:create')}
               onReset={() => {
@@ -609,8 +696,8 @@ export function MspApplicationPage() {
           ) : (
             <>
               <p className="mb-2">{t('intake.unofficial')}</p>
-              <p className="mb-6">{t('msp.apply.notSaved')}</p>
-              <Form key={form} onFiled={setFiled} />
+              <p className="mb-6">{t('ssi.apply.notSaved')}</p>
+              <Form key={form} kind={kind} onFiled={setFiled} />
             </>
           )
         }
