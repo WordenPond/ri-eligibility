@@ -1,0 +1,200 @@
+"""The National Accuracy Clearinghouse (NAC): the daily upload of SNAP participants (#37).
+
+Every State uploads, once each working day, everyone approved to receive SNAP for the month it
+uploads in: name, Social Security number, date of birth, the State's id for them, and whether
+they are a vulnerable individual (7 CFR 272.18(b)). The NAC uses it to find people who get SNAP
+in more than one State in the same month.
+
+There is no connection to the real NAC, and there can't be one from this repository: the only
+client is :class:`SyntheticNac`, which refuses any Social Security number outside the synthetic
+ranges and refuses to run in production. See docs/architecture/nac.md.
+"""
+
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Protocol
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.db.base import Base
+from app.models.determinations import EligibilitySegment
+from app.models.facts import PersonFact
+from app.models.person import (
+    IdentifierType,
+    NameUse,
+    PersonDemographic,
+    PersonIdentifier,
+    PersonName,
+)
+from app.rules import Program
+from app.rules.programs.snap.certification import add_months
+from app.services.audit import default_audit_log
+from app.services.facts import current_attributes
+from app.services.identifiers import is_synthetic_ssn
+from app.services.person import PersonService
+
+VULNERABLE = "nac_vulnerable_individual"
+
+
+class NacRefusedError(Exception):
+    """The NAC client would not take the upload. The message never holds a value."""
+
+
+@dataclass(frozen=True)
+class NacParticipant:
+    """One active participant, as the NAC receives them (272.18(b)(3)-(4))."""
+
+    participant_id: str  # the State's id: the person's internal UUID, never an identifier
+    given_name: str
+    family_name: str
+    ssn: str | None  # None when there is none yet: 7 CFR 273.6 applies (272.18(b)(4))
+    date_of_birth: date
+    vulnerable: bool
+
+
+@dataclass(frozen=True)
+class NacUpload:
+    sent_on: date
+    benefit_month: date  # the first day of the month the participants are approved for
+    participants: tuple[NacParticipant, ...]
+
+
+@dataclass(frozen=True)
+class NacReceipt:
+    batch_id: uuid.UUID
+    accepted: int
+
+
+class NacClient(Protocol):
+    def upload(self, batch: NacUpload) -> NacReceipt: ...
+
+
+@dataclass
+class SyntheticNac:
+    """A stand-in for the NAC that keeps what it is sent in memory. It takes only synthetic
+    Social Security numbers, so real ones can never be sent anywhere from here, and it refuses
+    to run in production."""
+
+    batches: list[NacUpload] = field(default_factory=list)
+
+    def upload(self, batch: NacUpload) -> NacReceipt:
+        if get_settings().is_production:
+            raise NacRefusedError("The synthetic NAC does not run in production")
+        if any(p.ssn is not None and not is_synthetic_ssn(p.ssn) for p in batch.participants):
+            raise NacRefusedError("The synthetic NAC takes only synthetic Social Security numbers")
+        self.batches.append(batch)
+        return NacReceipt(uuid.uuid4(), len(batch.participants))
+
+
+@dataclass(frozen=True)
+class UploadSummary:
+    """What was sent, in counts only: this is what may be logged and printed."""
+
+    batch_id: uuid.UUID
+    benefit_month: date
+    participants: int
+    without_ssn: int
+    vulnerable: int
+    without_name_or_birth_date: int  # approved, but not sent: the NAC can't match them
+
+
+class NacUploads:
+    def __init__(self, session: Session, client: NacClient, people: PersonService | None = None):
+        self.session = session
+        self.client = client
+        self.people = people or PersonService(session)
+
+    def active(self, on: date) -> list[uuid.UUID]:
+        """Everyone approved to receive SNAP for the month of ``on``, as on record now
+        (272.18(b)(1))."""
+        month = on.replace(day=1)
+        segments = select(EligibilitySegment.person_id).where(
+            EligibilitySegment.program == Program.SNAP,
+            func.upper_inf(EligibilitySegment.recorded_period),
+            EligibilitySegment.period.overlaps(func.daterange(month, add_months(month, 1), "[)")),
+        )
+        return sorted(set(self.session.scalars(segments)))
+
+    def upload(self, on: date) -> UploadSummary:
+        """Send the NAC everyone active on ``on``, and record that their name, date of birth,
+        Social Security number and vulnerable individual answer were disclosed to it. Each number
+        is decrypted through ``reveal_identifier``, which records that too."""
+        ids = self.active(on)
+        people = self.people
+        names = {
+            n.person_id: n
+            for n in people.names.as_of(
+                on, where=(PersonName.person_id.in_(ids),), name_use=NameUse.LEGAL
+            )
+        }
+        births = {
+            d.person_id: d
+            for d in people.demographics.as_of(on, where=(PersonDemographic.person_id.in_(ids),))
+        }
+        numbers = {
+            i.person_id: i
+            for i in people.identifiers.as_of(
+                on,
+                where=(PersonIdentifier.person_id.in_(ids),),
+                id_type=IdentifierType.SSN,
+            )
+        }
+        answers = {
+            f.person_id: f
+            for f in people.session.scalars(
+                select(PersonFact).where(
+                    PersonFact.person_id.in_(ids),
+                    PersonFact.fact_type_code == VULNERABLE,
+                    PersonFact.valid_period.contains(on),
+                    func.upper_inf(PersonFact.recorded_period),
+                )
+            )
+        }
+        sent: list[NacParticipant] = []
+        disclosed: list[Base] = []
+        for person in ids:
+            name, birth = names.get(person), births.get(person)
+            if name is None or birth is None:
+                continue
+            number, answer = numbers.get(person), answers.get(person)
+            sent.append(
+                NacParticipant(
+                    participant_id=str(person),
+                    given_name=name.given_name,
+                    family_name=name.family_name,
+                    ssn=people.reveal_identifier(number) if number else None,
+                    date_of_birth=birth.date_of_birth,
+                    vulnerable=_vulnerable(answer),
+                )
+            )
+            disclosed += [r for r in (name, birth, number, answer) if r is not None]
+        receipt = self.client.upload(NacUpload(on, on.replace(day=1), tuple(sent)))
+        default_audit_log().record_disclosure(self.session, disclosed, fields=DISCLOSED)
+        return UploadSummary(
+            batch_id=receipt.batch_id,
+            benefit_month=on.replace(day=1),
+            participants=len(sent),
+            without_ssn=sum(1 for p in sent if p.ssn is None),
+            vulnerable=sum(1 for p in sent if p.vulnerable),
+            without_name_or_birth_date=len(ids) - len(sent),
+        )
+
+
+# What leaves for the NAC (272.18(b)(3)-(4)). Field names only, never values.
+DISCLOSED: Sequence[str] = (
+    "given_name",
+    "family_name",
+    "date_of_birth",
+    "value_ciphertext",
+    "attributes.vulnerable",
+)
+
+
+def _vulnerable(answer: PersonFact | None) -> bool:
+    """Whether to flag someone: only if they said so, or the State found it (272.18(b)(4)(i)).
+    Someone nobody has asked is not flagged, since the upload has to be accurate (b)(5)."""
+    return answer is not None and bool(current_attributes(answer).get("vulnerable"))
