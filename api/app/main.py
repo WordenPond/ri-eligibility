@@ -22,6 +22,7 @@ from app.routes import (
     snap_history,
     snap_nac,
     snap_restoration,
+    tasks,
 )
 from app.routes.errors import add_error_handlers
 
@@ -77,6 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(snap_nac.router)
     app.include_router(snap_history.router)
     app.include_router(snap_restoration.router)
+    app.include_router(tasks.router)
     add_error_handlers(app)
     get_logger(__name__).info(
         "app_started", environment=settings.environment.value, demo_mode=settings.demo_mode

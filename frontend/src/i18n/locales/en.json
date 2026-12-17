@@ -65,7 +65,8 @@
     "decide": "Decide a SNAP application",
     "msp": "Medicare Savings Programs",
     "ead": "Medicaid for elders and adults with disabilities",
-    "ltss": "Medicaid long-term services and supports"
+    "ltss": "Medicaid long-term services and supports",
+    "tasks": "Work waiting"
   },
   "intake": {
     "title": "SNAP application",
@@ -2359,6 +2360,51 @@
         "bhddh": "BHDDH"
       },
       "transferOn": "An asset given away or sold on {{date}}"
+    }
+  },
+  "tasks": {
+    "title": "Work waiting",
+    "signedOut": "Sign in to see the work waiting.",
+    "noPermission": "Your role can't see decisions, so it can't see the work waiting.",
+    "loading": "Loading the work waiting…",
+    "error": "The work waiting could not be loaded. Try again later.",
+    "intro": "Worked out from what is on record each time the page loads, the longest waiting first. Nothing here is assigned to anyone.",
+    "applicant": "Applicant",
+    "about": "About",
+    "program": "Program",
+    "programs": {
+      "snap": "SNAP",
+      "msp": "Medicare Savings Program",
+      "ead": "Medicaid for elders and adults with disabilities",
+      "ltss": "Medicaid long-term services and supports"
+    },
+    "decide": {
+      "title": "Applications to decide",
+      "intro": "Applications not approved or denied yet. For SNAP, whether the application waits on the household or on us.",
+      "none": "Every application is decided.",
+      "waiting": "Waiting on",
+      "onHousehold_one": "The household: {{count}} thing asked for in writing. It can be denied from {{date}}.",
+      "onHousehold_other": "The household: {{count}} things asked for in writing. It can be denied from {{date}}.",
+      "onAgency": "Us: decide by {{date}}, or send a notice of what is missing.",
+      "noClock": "Decide when what it needs is on record.",
+      "open": "Open the application"
+    },
+    "notices": {
+      "title": "Notices to give",
+      "intro": "Decisions whose notice is not recorded as given. A reduction or an end of benefits takes effect only once it is.",
+      "none": "Every notice is recorded as given.",
+      "decision": "Decision",
+      "decided": "{{month}}: {{outcome}}, decided {{at}}.",
+      "decidedNoMonth": "{{outcome}}, decided {{at}}.",
+      "open": "Open the notice"
+    },
+    "changes": {
+      "title": "Changes to decide",
+      "intro": "Approved applications about whose people something was recorded, corrected or ended since the latest decision read the record.",
+      "none": "Nothing has changed since the latest decisions.",
+      "what": "What changed",
+      "since_one": "{{count}} record changed {{changed}}, after the decision of {{decided}}.",
+      "since_other": "{{count}} records changed, the latest {{changed}}, after the decision of {{decided}}."
     }
   }
 }
