@@ -201,11 +201,22 @@ education must meet one of these exemptions:
 **Reason:** `SNAP-STUDENT-INELIGIBLE`. **Parameters:** `snap.student.limits`,
 `snap.federal_minimum_wage`.
 
-**Open questions (#105):**
-- tribal members who are not permanent residents;
-- COFA conditions;
-- the timing of the five-year anniversary;
-- RICR applying the earnings test to every working student.
+**Questions settled (#105):**
+- **American Indians born abroad** take part only as permanent residents: P.L. 119-21 §10108
+  limits 7 U.S.C. 2015(f) to citizens and nationals, permanent residents, Cuban and Haitian
+  entrants and COFA residents, and RICR §1.4.2(D)(2)(a) says "after adjusting their status to
+  LPR". Someone born in Canada to whom INA 289 applies "shall be regarded as having been lawfully
+  admitted for permanent residence" (8 CFR 289.2), so is recorded as one. As permanent residents
+  they wait no five years (8 U.S.C. 1612(a)(2)(G)). Only that status alone stays unknown.
+- **COFA residents** have no condition left: 2015(f)(2)(D) names them, 8 U.S.C. 1612(a)(2)(N)
+  lifts the bar for SNAP (a "specified Federal program", (a)(3)(B)), and 1613(b)(3) the
+  five-year wait.
+- **Working students:** 20 hours a week of paid work is enough (7 U.S.C. 2015(e)(4); 273.5(b)(5)).
+  The earnings test is for the self-employed only. RICR §1.4.13(A)(3) applies it to everyone,
+  which would add a condition to a federal test; the federal test is followed.
+
+**Still open:** whether someone whose five years end mid-month takes part that month (C20 in
+snap-review.md).
 
 ## Allotment (#34)
 

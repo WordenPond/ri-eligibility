@@ -564,8 +564,9 @@ STATUSES: dict[ImmigrationStatus, SnapStatus] = {
     ImmigrationStatus.NONIMMIGRANT: SnapStatus.OTHER_LAWFUL,
     ImmigrationStatus.OTHER_LAWFULLY_PRESENT: SnapStatus.OTHER_LAWFUL,
     ImmigrationStatus.UNDOCUMENTED: SnapStatus.UNDOCUMENTED,
-    # AMERICAN_INDIAN_BORN_ABROAD is left out: whether P.L. 119-21 still lets this group take
-    # part is an open question (#105), so the status stays unknown.
+    # AMERICAN_INDIAN_BORN_ABROAD is left out: since P.L. 119-21 this group takes part only as
+    # permanent residents (7 U.S.C. 2015(f)(2); RICR 1.4.2(D)(2)(a); 8 CFR 289.2), so the status
+    # alone stays unknown until a permanent residence is recorded (#105).
 }
 # What an address says about living in an institution. The others can be either kind.
 PLACES: dict[LivingArrangement, Institution] = {
