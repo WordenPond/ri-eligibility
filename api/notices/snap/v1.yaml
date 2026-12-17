@@ -598,6 +598,16 @@ texts:
     cite:
       - "7 CFR 273.11(r), 273.12(a)(2), (a)(5)(iii)(G)(3)"
       - "218-RICR-20-00-1 section 1.13.1(A)(2)(a)(2)"
+  reporting.time_limit:
+    en: >-
+      Tell us within the same time if {person} starts working less than {hours} hours a week,
+      averaged over the month. There is a time limit for adults without dependents who work less
+      than that.
+    es: >-
+      Avísenos en el mismo plazo si {person} empieza a trabajar menos de {hours} horas por semana,
+      en promedio durante el mes. Hay un límite de tiempo para los adultos sin dependientes que
+      trabajan menos que eso.
+    cite: ["7 CFR 273.12(a)(5)(iii)(G)(2), (a)(1)(vii), 273.24(b)(7), (b)(8)"]
   reporting.interim:
     en: >-
       We will mail you an Interim Report form in {form_month}. Fill it in and send it back by {due}
@@ -649,6 +659,10 @@ texts:
   reporting.change.support:
     en: The child support that someone in your household is legally required to pay changes
     es: Cambia la manutención de menores que alguien de su hogar debe pagar por ley
+  reporting.change.time_limit:
+    en: "{person} starts working less than {hours} hours a week, averaged over the month"
+    es: "{person} empieza a trabajar menos de {hours} horas por semana, en promedio durante el mes"
+    cite: ["7 CFR 273.12(a)(1)(vii), 273.24(b)(7), (b)(8)"]
   reporting.change.winnings:
     en: >-
       Someone in your household wins {amount} or more, before taxes, in a single lottery or gambling

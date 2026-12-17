@@ -483,6 +483,19 @@ def _pending_on_us() -> Determination:
     return decided(facts, APPLIED, datetime(2026, 12, 1, 15, tzinfo=UTC))
 
 
+def _farmworker_time_limit() -> Determination:
+    """A farmworker alone who travels for work, so reports changes, and works 25 hours a week for
+    less than 30 hours at the minimum wage: under the time limit, Ana has to report working fewer
+    than 20 hours (#133)."""
+    facts = _case(
+        _person("ana", work={"weekly_hours": 25, "unfit": False} | VERIFIED),
+        income=[_income("ana", "wages", 600)],
+        energy_assistance={"received": False} | VERIFIED,
+        circumstances={"farmworker": True},
+    )
+    return decided(facts, date(2026, 11, 3), datetime(2026, 11, 20, 15, tzinfo=UTC))
+
+
 def _approved_after_a_late_answer() -> Determination:
     """Asked on November 9 to prove her wages by November 24, Ana brought the proof on December 10,
     after day 30. She is approved from December, and nothing is paid for November (#132)."""
@@ -796,6 +809,7 @@ SAMPLES = {
     "approval-homeless": _homeless,
     "approval-in-another-household": _in_another_household,
     "approval-month-not-paid": _approved_after_a_late_answer,
+    "approval-farmworker-time-limit": _farmworker_time_limit,
     "approval-older-couple": _couple_approved,
     "approval-status-not-given": _status_not_given,
     "denial-family": _family_denied,
