@@ -974,7 +974,7 @@ cases:
     source: {kind: regulation, reference: "7 CFR 273.11(c)(1)(i); 218-RICR-20-00-1 section 1.5.6(A)(1)(b)(1)(AA)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
-  - name: A mother on SSI does not make up for a son who refuses to give his number
+  - name: A mother on SSI is categorically eligible although her son refuses to give his number
     dates: *november
     input:
       applicant: ruth
@@ -990,10 +990,10 @@ cases:
       circumstances: {farmworker: false, tanf_funded_service: false}
       energy_assistance: {received: false}
     expect:
-      outcome: fail                          # he would have to receive assistance too
-      reason_codes: [SNAP-RESOURCES-OVER]
-      values: {ineligible_members: {theo: [SNAP-SSN-REFUSED]}}
-    source: {kind: regulation, reference: "7 CFR 273.2(j)(2)(ix); 218-RICR-20-00-1 section 1.5.1(J)(1), which leave out others who cannot take part, but not him", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+      outcome: pass                          # no resource limit: his savings do not count
+      # 994 - 217 = 777; 30% is 233.10, up to 234; 306 - 234 = 72.
+      values: {ineligible_members: {theo: [SNAP-SSN-REFUSED]}, monthly_allotment: 72}
+    source: {kind: policy_manual, reference: "FNS Handbook 310 (Change 1, October 27, 2025) section 846, which leaves out of categorical eligibility someone disqualified for failing to provide or apply for an SSN; 7 CFR 273.2(j)(2)(ix); C17", url: "https://snapqcs.fns.usda.gov/Welcome/Doc/FNS310Handbook.pdf"}
     provenance: llm-draft
 
   - name: Good cause for having no Social Security number yet lasts through the next month
@@ -1551,8 +1551,6 @@ cases:
         - *ana
         - <<: *ben
           status: {status: lawful_permanent_resident, granted_on: 2024-01-15, qualifying_quarters: 0, verification: verified}
-          ssn: refused
-          ssn_record: {verification: verified}
           conditions: {earlier_statuses: [asylee], verification: unverified, fact_id: 00000000-0000-4000-8000-000000000017}
       income: [{person: ana, type: ssi, amount: 900, frequency: monthly, verification: verified}]
       resources: [{type: savings, value: 9000, owners: [{person: ben, verification: verified}], verification: verified}]

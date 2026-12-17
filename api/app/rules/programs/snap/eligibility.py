@@ -621,8 +621,12 @@ WORK_ANSWERS = {
 }
 WITHOUT = "Without what is not verified"  # the label of that step
 # Whose income counts, but who need not receive assistance for the household to be eligible because
-# everyone does (273.2(j)(2)(ix); RICR 1.5.1(J)(1)). So is anyone one of these rules bars as well.
-LEFT_ASIDE = frozenset({Ineligibility.NONCITIZEN, Ineligibility.WORK_REQUIREMENT})
+# everyone does (273.2(j)(2)(ix); RICR 1.5.1(J)(1)). So is anyone one of these rules bars as well,
+# and someone out for not giving or applying for a Social Security number: FNS Handbook 310 (Change
+# 1, October 27, 2025) section 846 names them among those left out of the question (C17, #143).
+LEFT_ASIDE = frozenset(
+    {Ineligibility.NONCITIZEN, Ineligibility.WORK_REQUIREMENT, Ineligibility.NO_SSN}
+)
 LEFT_ASIDE_BY = (snap_immigration_status.id, snap_student.id)
 # Reasons for which someone is out, but might not be with another income: earnings and unemployment
 # compensation except them from the time limit, for example, and SSI shows a disability.
