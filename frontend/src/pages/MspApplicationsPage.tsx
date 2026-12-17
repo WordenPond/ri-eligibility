@@ -171,8 +171,15 @@ export function MspApplicationsPage() {
         permission="person:read"
         noPermission={t('decide.open.noPermission')}
       >
-        {() => (
+        {(me) => (
           <>
+            {me.permissions.includes('person:write') && (
+              <p className="mb-6">
+                <Link to="/msp/apply" className="underline">
+                  {t('msp.list.apply')}
+                </Link>
+              </p>
+            )}
             <NumberForm to={BASE} />
             <h2 className="mb-4 text-xl font-bold">{t('decide.list.title')}</h2>
             <p className="mb-4">{t('decide.list.hint')}</p>
