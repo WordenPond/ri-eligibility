@@ -33,7 +33,6 @@ REQUESTS: dict[str, tuple[RecordKind, ...]] = {
         (
             "migrant_or_seasonal_farmworker",
             "destitute_migrant",
-            "tanf_funded_service",
             "average_expenses",
         ),
         (K.HOUSEHOLD,),

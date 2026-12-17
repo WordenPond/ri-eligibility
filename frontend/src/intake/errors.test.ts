@@ -189,7 +189,6 @@ describe('the questions of version 2', () => {
       ['household-state', 'state'],
       ['household-zip5', 'zip'],
       ['household-ri_works', 'required'],
-      ['household-tanf_funded_service', 'required'],
       ['household-farmworker', 'required'],
     ]);
     const alone = { ...twoPeople(), people: twoPeople().people.slice(0, 1), about: {} };

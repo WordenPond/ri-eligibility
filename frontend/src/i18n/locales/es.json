@@ -745,7 +745,6 @@
         "covered": "¿Incluye a esta persona el pago de RI Works del hogar?"
       },
       "household": {
-        "tanf_funded_service": "¿Se le autorizó al hogar un servicio pagado con fondos de TANF?",
         "farmworker": "¿Alguien hace trabajo agrícola migrante o de temporada?",
         "destitute": "Si es así, ¿está el hogar sin dinero en este momento?",
         "average_expenses": "¿Quiere el hogar repartir los gastos entre los meses que cubren?"
@@ -1814,7 +1813,6 @@
       "joins_household": "Si el hogar quiere incluir a un menor en cuidado de crianza o a alguien que paga por sus comidas",
       "migrant_or_seasonal_farmworker": "Si alguien hace trabajo agrícola migrante o de temporada",
       "destitute_migrant": "Si un hogar de trabajadores agrícolas no tiene medios económicos",
-      "tanf_funded_service": "Si al hogar se le autorizó un servicio pagado con fondos de TANF",
       "receives_tanf": "Si el pago de RI Works del hogar incluye a esta persona",
       "disqualifications": "El resultado de revisar los registros de descalificación",
       "ssn": "Un número de Seguro Social, o una solicitud para obtenerlo",

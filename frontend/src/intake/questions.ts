@@ -139,7 +139,6 @@ export function householdQuestions(draft: Draft, ages: SnapIntakeAges | null): Q
     ...(receives(draft, 'tanf')
       ? []
       : [yesNo(['ri_works'], 'intake.ask.riWorks', 'intake.ask.riWorksHint')]),
-    yesNo(['tanf_funded_service'], 'record.ask.household.tanf_funded_service'),
     yesNo(['farmworker'], 'record.ask.household.farmworker'),
   ];
 }

@@ -331,7 +331,6 @@ CASES: list[tuple[str, Setup, str, Body]] = [
         "household",
         {"destitute": False},
     ),
-    ("tanf_funded_service", family(income=over), "household", {"tanf_funded_service": False}),
     (
         "average_expenses",
         family(expenses=quarterly_bill),

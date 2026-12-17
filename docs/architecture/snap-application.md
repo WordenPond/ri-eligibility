@@ -115,7 +115,6 @@ Everything else about an application stays under `/v1`.
              "address": {"line1": "100 Synthetic St", "city": "Providence", "state": "RI", "zip5": "02903"}},
     "heating_or_cooling_billed": true,
     "energy_assistance_received": false,
-    "tanf_funded_service": false,
     "farmworker": false
   }
 }
@@ -148,6 +147,10 @@ Everything else about an application stays under `/v1`.
 | `home` | `residence` | The applicant |
 | `heating_or_cooling_billed`, `energy_assistance_received` | `heating_or_cooling`, `energy_assistance` | The applicant |
 | `tanf_funded_service`, `farmworker` | `snap_household` | The applicant |
+
+The form no longer asks `tanf_funded_service`: every household has the TANF-funded service, so no
+rule reads it (C19 in [snap-review.md](snap-review.md)). The contract still accepts it, so older
+clients keep working.
 
 They are recorded in the same transaction as the rest, `self_attested` and `unverified`.
 

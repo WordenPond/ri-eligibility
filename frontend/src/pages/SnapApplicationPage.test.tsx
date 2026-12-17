@@ -198,7 +198,6 @@ describe('entering a household', () => {
     await answer(/help with energy costs/, 'Yes'); // Rosa is 60 or older
     expect(screen.queryByText(/pay for heat or air conditioning/)).not.toBeInTheDocument();
     await answer(/get RI Works/, 'No');
-    await answer(/TANF-funded service/, "I don't know");
     await click('Next');
     const alert = screen.getByRole('alert');
     expect(within(alert).getAllByRole('link')).toHaveLength(2);
@@ -252,7 +251,6 @@ describe('entering a household', () => {
       'Savings account, $1,234,567, owned by Ana Prueba',
       'Where does the applicant live? In a home',
       'State (two letters) RI',
-      'Has the household been authorized a TANF-funded service? Not known yet',
       'Are they in a work-study program? Yes',
       'Hours of paid work a week 30',
     ]) {

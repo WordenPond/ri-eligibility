@@ -529,17 +529,17 @@ describe('recording', () => {
     const { posts } = show(APPLICATION_PATH, { latest: null });
     await openQuestions('household');
     await choose(/farm work/, 'Nobody knows yet');
-    await choose(/TANF-funded/, 'Yes');
     await choose(/averaged/, 'No');
     await click(/^Take back this answer: Does the household want bills/);
     expect(radios(/averaged/).getByRole('radio', { name: 'Yes' })).toHaveFocus();
+    await choose(/averaged/, 'Yes');
     await choose('Is there proof?', 'Not yet');
     expect(form()).toHaveTextContent('accept any reasonable document');
     await click('Record');
     await screen.findByText(/^Recorded\./);
     expect(posts()[0]).toMatchObject({
       url: `${API}/household`,
-      body: { answers: { tanf_funded_service: true }, source: 'self_attested', verified: false },
+      body: { answers: { average_expenses: true }, source: 'self_attested', verified: false },
     });
   });
 
@@ -1789,7 +1789,7 @@ describe('changes after the application (#182)', () => {
     );
     show(APPLICATION_PATH, {
       latest: null,
-      records: [[ended, record('household', { tanf_funded_service: false }, { person_id: null })]],
+      records: [[ended, record('household', { farmworker: false }, { person_id: null })]],
     });
     await loaded();
     expect(screen.queryByRole('button', { name: /^It stopped/ })).toBeNull();
