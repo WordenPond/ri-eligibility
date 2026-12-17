@@ -1710,13 +1710,23 @@ def test_someone_shown_to_be_unfit_is_not_asked_about_the_time_limit() -> None:
 
 
 def _over_the_limit(income: int, *bills: Raw, **kw: Any) -> Raw:
-    """Ana is 70, so she has no gross income limit, only the net one ($1,330)."""
+    """Ana is 70, so she has no gross income limit, only the net one ($1,330), which applies
+    because Zed is with her (``_beyond_reach``)."""
     income_of = [_income("ana", kw.pop("type", "social_security"), income)]
-    return _bills(_person("ana", **RUTH), expenses=list(bills), income=income_of, **kw)
+    facts = _bills(_person("ana", **RUTH), expenses=list(bills), income=income_of, **kw)
+    return _beyond_reach(facts)
 
 
-MEDICAL = _rent(100, type="medical", fact_id="00000000-0000-4000-8000-000000000001")
-PREMIUM = _rent(90, type="health_insurance_premium", fact_id="00000000-0000-4000-8000-000000000002")
+# Ana's own, which matters once Zed is with her (``_over_the_limit``).
+MEDICAL = _rent(
+    100, type="medical", fact_id="00000000-0000-4000-8000-000000000001", for_person="ana"
+)
+PREMIUM = _rent(
+    90,
+    type="health_insurance_premium",
+    fact_id="00000000-0000-4000-8000-000000000002",
+    for_person="ana",
+)
 SUPPORT = _rent(10, type="child_support_paid", fact_id="00000000-0000-4000-8000-000000000003")
 
 
