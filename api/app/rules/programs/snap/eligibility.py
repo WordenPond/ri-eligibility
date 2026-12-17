@@ -177,6 +177,9 @@ class SnapMemberFacts(BaseModel):
     evidence: dict[str, Recorded] = Field(default_factory=dict)
     # Certified in another household for this month, as this system granted it (273.3(a); #182).
     takes_part_elsewhere: bool = False
+    # The last day they can take part before a number has to be given: a newborn's, or after
+    # expedited service (273.6(b)(4), 273.2(i)(4)(i)(B); RICR 1.3.9(D)(2); #185).
+    ssn_due: date | None = None
 
     @model_validator(mode="after")
     def _one_person(self) -> Self:
@@ -224,7 +227,9 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
 
     Someone without a number can take part once there is proof that they applied for one. With
     good cause for not having applied yet, which has to be shown too, they can take part in the
-    month of application and one more. For a later month they have to be asked again.
+    month of application and one more. For a later month they have to be asked again. After
+    expedited service, someone can take part without a number up to the second full month, and a
+    baby until six months after the month of birth or the next recertification if that is later.
 
     Nobody takes part in two households in the same month. Someone who joined the household and
     is still certified in another one for that month doesn't take part here, and nothing of
@@ -274,14 +279,18 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
         doubtful = [ctx.until_verified("Not disqualified until it is verified", on_record)]
         barred = {}
     until = None
-    if facts.ssn is SsnAnswer.GOOD_CAUSE:
+    ssn = facts.ssn
+    if ssn is SsnAnswer.GOOD_CAUSE:
         more = int(ctx.parameter("snap.ssn_good_cause_months").number())
         applied = ctx.date(RelevantDate.APPLICATION_DATE)
         until = add_months(applied, 1 + more) - timedelta(days=1)
+    elif ssn in (None, SsnAnswer.POSTPONED) and facts.ssn_due is not None:
+        until = ctx.input("ssn_due", facts.ssn_due, SOURCE).value
+        ssn = SsnAnswer.POSTPONED
     over = until is not None and until < ctx.date(RelevantDate.BENEFIT_MONTH)
     number = ctx.answer(
         "ssn",
-        facts.ssn.value if facts.ssn and not over else None,
+        ssn.value if ssn and not over else None,
         SOURCE,
         facts.evidence,
         helps=facts.ssn in (SsnAnswer.APPLIED, SsnAnswer.GOOD_CAUSE),  # 273.6(b)(2)(ii), (d)
@@ -517,6 +526,9 @@ class SnapEligibilityFacts(BaseModel):
     # Whether the household got expedited service before and still owes the proof that was
     # postponed then (273.2(i)(4)(iv); RICR 1.3.9(G)(1)).
     owes_postponed_proof: bool = False
+    # Whether this application got expedited service: then whoever has no Social Security number
+    # yet can take part up to the second full month without it (273.2(i)(4)(i)(B); #185).
+    number_postponed: bool = False
     # The last day of a certification period the household is in when it applies: then this is
     # a recertification, with no expedited service (273.2(i)(4)(iv); RICR 1.3.9(B)(1)).
     certified_until: date | None = None
@@ -564,8 +576,9 @@ STATUSES: dict[ImmigrationStatus, SnapStatus] = {
     ImmigrationStatus.NONIMMIGRANT: SnapStatus.OTHER_LAWFUL,
     ImmigrationStatus.OTHER_LAWFULLY_PRESENT: SnapStatus.OTHER_LAWFUL,
     ImmigrationStatus.UNDOCUMENTED: SnapStatus.UNDOCUMENTED,
-    # AMERICAN_INDIAN_BORN_ABROAD is left out: whether P.L. 119-21 still lets this group take
-    # part is an open question (#105), so the status stays unknown.
+    # AMERICAN_INDIAN_BORN_ABROAD is left out: since P.L. 119-21 this group takes part only as
+    # permanent residents (7 U.S.C. 2015(f)(2); RICR 1.4.2(D)(2)(a); 8 CFR 289.2), so the status
+    # alone stays unknown until a permanent residence is recorded (#105).
 }
 # What an address says about living in an institution. The others can be either kind.
 PLACES: dict[LivingArrangement, Institution] = {
@@ -620,8 +633,12 @@ WORK_ANSWERS = {
 }
 WITHOUT = "Without what is not verified"  # the label of that step
 # Whose income counts, but who need not receive assistance for the household to be eligible because
-# everyone does (273.2(j)(2)(ix); RICR 1.5.1(J)(1)). So is anyone one of these rules bars as well.
-LEFT_ASIDE = frozenset({Ineligibility.NONCITIZEN, Ineligibility.WORK_REQUIREMENT})
+# everyone does (273.2(j)(2)(ix); RICR 1.5.1(J)(1)). So is anyone one of these rules bars as well,
+# and someone out for not giving or applying for a Social Security number: FNS Handbook 310 (Change
+# 1, October 27, 2025) section 846 names them among those left out of the question (C17, #143).
+LEFT_ASIDE = frozenset(
+    {Ineligibility.NONCITIZEN, Ineligibility.WORK_REQUIREMENT, Ineligibility.NO_SSN}
+)
 LEFT_ASIDE_BY = (snap_immigration_status.id, snap_student.id)
 # Reasons for which someone is out, but might not be with another income: earnings and unemployment
 # compensation except them from the time limit, for example, and SSI shows a disability.
@@ -690,6 +707,7 @@ class _Case:
         self.out: dict[Ref, Criterion] = {}  # what was checked about them, as reported
         self.reasons: dict[Ref, list[str]] = {}
         self.until: dict[Ref, date] = {}  # who can take part for a limited time only
+        self.newborns: set[Ref] = set()  # whose number can wait for the next recertification
 
     # -- steps ----------------------------------------------------------------------------
 
@@ -1062,6 +1080,24 @@ class _Case:
 
     # -- one member -----------------------------------------------------------------------
 
+    def _ssn_due(self, p: ReportedPerson) -> date | None:
+        """The last day someone without a number can take part before it has to be given, if
+        that is later than the decision. After expedited service, up to the second full month
+        (273.2(i)(4)(i)(B); RICR 1.3.9(D)(2)). For a baby, six months after the month of birth,
+        or the next recertification if that is later (273.6(b)(4); see ``_concluded``)."""
+        ends = []
+        if self.facts.number_postponed:
+            applied = self.ctx.date(RelevantDate.APPLICATION_DATE)
+            months = int(self.ctx.parameter("snap.expedited.ssn_months").number())
+            ends.append(add_months(applied, 1 + months) - timedelta(days=1))
+        if p.birth_date is not None:
+            months = int(self.ctx.parameter("snap.ssn_newborn_months").number())
+            newborn = add_months(p.birth_date, 1 + months) - timedelta(days=1)
+            if newborn >= self.ctx.date(RelevantDate.BENEFIT_MONTH):
+                self.newborns.add(p.id)
+                ends.append(newborn)
+        return max(ends, default=None)
+
     def _member(self, person: Ref) -> SnapMemberFacts:
         p = self.people[person]
         work = p.work or ReportedWork()
@@ -1091,6 +1127,7 @@ class _Case:
             takes_part_elsewhere=p.takes_part_elsewhere,
             disqualifications=p.disqualifications,
             ssn=SsnAnswer.DEEMED if p.ssn is None and all_assisted else p.ssn,
+            ssn_due=self._ssn_due(p) if p.ssn in (None, SsnAnswer.POSTPONED) else None,
             immigration=self._immigration(p),
             student=SnapStudentFacts(
                 person=person,
@@ -1533,6 +1570,7 @@ def _concluded(
 ) -> Criterion:
     """Repeat the conclusions at the top of the assessment: who takes part and the figures.
     While facts are missing, only what does not rest on them is given."""
+    benefit = list(benefit)
 
     def repeat(steps: Iterable[Criterion], *names: str) -> None:
         for name in names:
@@ -1548,7 +1586,14 @@ def _concluded(
         repeat(benefit, *FIGURES)
     if result.outcome in (Outcome.PASS, Outcome.PENDING_VERIFICATION):
         repeat(benefit, *BENEFIT, *PERIOD)
-        limited = {p: day.isoformat() for p, day in case.until.items() if p not in case.ineligible}
+        # A baby's number can wait for the next recertification if that is later (273.6(b)(4)).
+        found = next((f for s in benefit if (f := s.find("certification_end"))), None)
+        end = found.value if found is not None and not found.missing else None
+        limited = {
+            p: (max(day, end) if p in case.newborns and end else day).isoformat()
+            for p, day in case.until.items()
+            if p not in case.ineligible
+        }
         ctx.derive("members_until", lambda: limited)
     return result
 
@@ -2272,7 +2317,8 @@ def _on_its_word(facts: SnapEligibilityFacts) -> SnapEligibilityFacts:
         p.model_copy(update={"ssn": SsnAnswer.POSTPONED}) if p.ssn is None else p
         for p in said.people
     ]
-    return said.model_copy(update={"people": people, "leave_out_unverified": False})
+    update = {"people": people, "leave_out_unverified": False, "number_postponed": True}
+    return said.model_copy(update=update)
 
 
 @rule(

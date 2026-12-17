@@ -127,6 +127,27 @@ def postponed(row: Determination) -> bool:
     return "postponed_proof_due_by" in conclusions(row)
 
 
+def time_limited(row: Determination) -> list[str]:
+    """Who takes part and is not excepted from the time limit for adults without dependents, by
+    person id: they have to report work hours falling below 20 a week (7 CFR
+    273.12(a)(5)(iii)(G)(2), (a)(1)(vii); 273.24(b)(7)). Someone whose exception is not known is
+    among them: being told does them no harm."""
+    (eligibility,) = row.trace["children"]
+    members = {
+        p for p, role in conclusions(row).get("member_roles", {}).items() if role == "member"
+    }
+    found: list[str] = []
+    for step in _steps(eligibility["children"][1 if postponed(row) else 0]):
+        if (step.get("rule") or {}).get("id") != "snap.abawd_time_limit":
+            continue
+        person = next((str(i["value"]) for i in step["inputs"] if i["name"] == "person"), None)
+        # The time limit, then "may take part this month", then "excepted from the time limit".
+        excepted = step["children"][0]["children"][0]["children"][0]
+        if person is not None and person in members and excepted["outcome"] != "pass":
+            found.append(person)
+    return list(dict.fromkeys(found))
+
+
 def worked_out(row: Determination) -> tuple[dict[str, Any], dict[str, Any]]:
     """Each amount that was worked out and each policy figure that was used, from the first step
     that has it. The decision rests on the first assessment, or on the second if it
@@ -173,6 +194,7 @@ class SnapNotice(Writer):
         self.found = conclusions(row)
         self.amounts, self.figures = worked_out(row)
         self.postponed = postponed(row)
+        self.time_limited = time_limited(row)
         self.roles: dict[str, str] = self.found.get("member_roles", {})
         self.listed = [p["id"] for p in self.facts["people"]]
 
@@ -423,7 +445,12 @@ class SnapNotice(Writer):
     def _postponed_proof(self) -> SectionOut:
         """What the household still owes, now that it got its first benefits without it. A Social
         Security number that nobody gave yet is owed as well."""
-        listed = [*self.found["facts_needed"], *self.found["facts_to_verify"]]
+        later = self.found.get("members_until", {})  # their number has its own date (people)
+        listed = [
+            fact
+            for fact in [*self.found["facts_needed"], *self.found["facts_to_verify"]]
+            if fact["fact"] != "ssn" or fact.get("person") not in later
+        ]
         waiting = [fact for fact in listed if fact["fact"] != "disqualifications"]
         passages = []
         if waiting:
@@ -496,6 +523,8 @@ class SnapNotice(Writer):
 
     def reporting(self) -> SectionOut:
         winnings = money(self.after("snap.resource_limit", "elderly_or_disabled"))
+        hours = count(self.after("snap.abawd.limits", "weekly_hours"))
+        limited = [self.names[p] for p in self.time_limited]
         if self.found["reporting"] == "simplified":
             return self.section(
                 "reporting",
@@ -505,6 +534,7 @@ class SnapNotice(Writer):
                     days=count(self.after("snap.reporting.days", "income_over_limit")),
                 ),
                 self.passage("reporting.winnings", amount=winnings),
+                *(self.passage("reporting.time_limit", person=p, hours=hours) for p in limited),
                 *([] if self.postponed else [self._interim_report()]),
                 self.passage("reporting.may_increase"),
                 self.passage("reporting.how"),
@@ -521,6 +551,7 @@ class SnapNotice(Writer):
             self.say("reporting.change.resources", limit=resources),
             self.say("reporting.change.support"),
             self.say("reporting.change.winnings", amount=winnings),
+            *(self.say("reporting.change.time_limit", person=p, hours=hours) for p in limited),
         ]
         days = count(self.after("snap.reporting.days", "change"))
         return self.section(
@@ -714,10 +745,13 @@ class SnapNotice(Writer):
         if members:
             key = "people.members" if self.approved else "people.counted"
             passages.append(self.passage(key, items=[self.names[p] for p in members]))
+        good_cause = {p["id"] for p in self.facts["people"] if p.get("ssn") == "good_cause"}
         for person in members:
             if person in until:
                 last = date.fromisoformat(until[person])
-                passages.append(self.passage("people.until", name=self.names[person], date=last))
+                # Otherwise the number can come later: after expedited service, or for a baby.
+                key = "people.until" if person in good_cause else "people.number_until"
+                passages.append(self.passage(key, name=self.names[person], date=last))
         for person in self.listed:
             passages += [self._reason_about(person, code) for code in why.get(person, [])]
             if members and person in why:

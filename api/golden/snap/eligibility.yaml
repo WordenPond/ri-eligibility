@@ -974,7 +974,7 @@ cases:
     source: {kind: regulation, reference: "7 CFR 273.11(c)(1)(i); 218-RICR-20-00-1 section 1.5.6(A)(1)(b)(1)(AA)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
-  - name: A mother on SSI does not make up for a son who refuses to give his number
+  - name: A mother on SSI is categorically eligible although her son refuses to give his number
     dates: *november
     input:
       applicant: ruth
@@ -990,10 +990,10 @@ cases:
       circumstances: {farmworker: false, tanf_funded_service: false}
       energy_assistance: {received: false}
     expect:
-      outcome: fail                          # he would have to receive assistance too
-      reason_codes: [SNAP-RESOURCES-OVER]
-      values: {ineligible_members: {theo: [SNAP-SSN-REFUSED]}}
-    source: {kind: regulation, reference: "7 CFR 273.2(j)(2)(ix); 218-RICR-20-00-1 section 1.5.1(J)(1), which leave out others who cannot take part, but not him", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+      outcome: pass                          # no resource limit: his savings do not count
+      # 994 - 217 = 777; 30% is 233.10, up to 234; 306 - 234 = 72.
+      values: {ineligible_members: {theo: [SNAP-SSN-REFUSED]}, monthly_allotment: 72}
+    source: {kind: policy_manual, reference: "FNS Handbook 310 (Change 1, October 27, 2025) section 846, which leaves out of categorical eligibility someone disqualified for failing to provide or apply for an SSN; 7 CFR 273.2(j)(2)(ix); C17", url: "https://snapqcs.fns.usda.gov/Welcome/Doc/FNS310Handbook.pdf"}
     provenance: llm-draft
 
   - name: Good cause for having no Social Security number yet lasts through the next month
@@ -1551,8 +1551,6 @@ cases:
         - *ana
         - <<: *ben
           status: {status: lawful_permanent_resident, granted_on: 2024-01-15, qualifying_quarters: 0, verification: verified}
-          ssn: refused
-          ssn_record: {verification: verified}
           conditions: {earlier_statuses: [asylee], verification: unverified, fact_id: 00000000-0000-4000-8000-000000000017}
       income: [{person: ana, type: ssi, amount: 900, frequency: monthly, verification: verified}]
       resources: [{type: savings, value: 9000, owners: [{person: ben, verification: verified}], verification: verified}]
@@ -1859,6 +1857,92 @@ cases:
       outcome: pass
       values: {monthly_allotment: "306", initial_month_allotment: "112", issued_with_next_month: true, certification_months: 2, certification_end: 2026-12-31, postponed_proof_due_by: 2026-12-20}
     source: {kind: regulation, reference: "7 CFR 273.2(i)(4)(i), (iii), 273.10(a)(1)(ii); 218-RICR-20-00-1 sections 1.3.9(D), (F)(4), 1.15", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: After expedited service on the 15th, a Social Security number can wait until the end of the next month
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-15}
+    input: &number_later
+      applicant: ana
+      people: [{<<: *ana, ssn: null}]
+      relationships: []
+      living_together: [[ana]]
+      purchase_and_prepare_together: [[ana]]
+      income: [{person: ana, type: wages, amount: 100, frequency: monthly, verification: unverified}]
+      expenses: []
+      resources: [{type: cash, value: 40, owners: [{person: ana}], verification: unverified}]
+      circumstances: *no_farmwork
+      identity: {source: document, verification: verified}
+    expect:
+      outcome: pass                          # December is the first full month, January the second
+      values: {certification_end: 2026-11-30, postponed_proof_due_by: 2026-12-15, members_until: {ana: 2026-12-31}}
+    source: &number_source {kind: regulation, reference: "7 CFR 273.2(i)(4)(i)(B): a number \"before the second full month of participation\"; 218-RICR-20-00-1 section 1.3.9(D)(2)(a): \"thirty (30) days from the first (1st) day of the first (1st) full month\" (#185)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: After expedited service on the 16th, the number is due by the same day
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-16}
+    input: *number_later
+    expect:
+      outcome: pass                          # November and December are paid together
+      values: {certification_end: 2026-12-31, postponed_proof_due_by: 2026-12-16, members_until: {ana: 2026-12-31}}
+    source: *number_source
+    provenance: llm-draft
+
+  - name: Once the rest is proved, she takes part in the first full month without the number
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-15}
+    input:
+      <<: *number_later
+      number_postponed: true
+      income: [{person: ana, type: wages, amount: 100, frequency: monthly, verification: verified}]
+      resources: [{type: cash, value: 40, owners: [{person: ana}], verification: verified}]
+    expect:
+      outcome: pass
+      values: {members_until: {ana: 2026-12-31}}
+    source: *number_source
+    provenance: llm-draft
+
+  - name: Decided again for January, the number is needed
+    dates: {benefit_month: 2027-01-01, application_date: 2026-11-15}
+    input:
+      <<: *number_later
+      people: [{<<: *ana, birth_date: 1960-05-01, ssn: null}]  # no questions about the time limit
+      number_postponed: true
+      energy_assistance: {received: false}
+      income: [{person: ana, type: wages, amount: 100, frequency: monthly, verification: verified}]
+      resources: [{type: cash, value: 40, owners: [{person: ana}], verification: verified}]
+    expect:
+      outcome: unknown
+      values: {facts_needed: [{fact: ssn, person: ana, fact_id: null}]}
+    source: *number_source
+    provenance: llm-draft
+
+  - name: A baby's number can wait until the next recertification when that is later than six months
+    dates: *november
+    input: &baby
+      applicant: ana
+      people: [*ana, {<<: *kim, birth_date: 2026-09-10, ssn: null}]
+      relationships: [{kind: parent, a: ana, b: kim}]
+      living_together: [[ana, kim]]
+      purchase_and_prepare_together: [[ana, kim]]
+      income: [{person: ana, type: wages, amount: 1000, frequency: monthly, verification: verified}]
+      expenses: []
+      resources: []
+      circumstances: *no_farmwork
+      energy_assistance: {received: false}
+    expect:
+      outcome: pass                          # six months after September end on March 31
+      values: {certification_end: 2027-10-31, members_until: {kim: 2027-10-31}}
+    source: &newborn {kind: regulation, reference: "7 CFR 273.6(b)(4): \"at its next recertification or within 6 months following the month the baby is born, whichever is later\"; 273.2(i)(4)(i)(B) (#185)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.6"}
+    provenance: llm-draft
+
+  - name: Six months after the month of birth, the baby's number is needed
+    dates: *november
+    input:
+      <<: *baby
+      people: [*ana, {<<: *kim, birth_date: 2026-04-10, ssn: null}]
+    expect:
+      outcome: unknown                       # six months after April ended on October 31
+      values: {facts_needed: [{fact: ssn, person: kim, fact_id: null}]}
+    source: *newborn
     provenance: llm-draft
 
   - name: Without proof of identity even expedited benefits wait

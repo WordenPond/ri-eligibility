@@ -123,7 +123,8 @@ calls the amount an estimate of shelter costs, which brings less (#152).
 
 **Rounding:** each income amount, and each step, is rounded to whole dollars, half up
 (273.10(e)(1)(ii)(A), RICR §1.15(C)(1)). Shelter and medical costs keep their cents until
-totaled (§1.15(C)(2)); whether the shelter total is then rounded first is open in #103.
+totaled (§1.15(C)(2)(a)): the election in 273.10(e)(1)(ii) to keep each cost's cents and round
+only the final shelter and medical deductions (C2 in snap-review.md, #103).
 
 **Tests** (`snap.income_and_resource_tests`, RICR §1.15(E)):
 
@@ -200,11 +201,22 @@ education must meet one of these exemptions:
 **Reason:** `SNAP-STUDENT-INELIGIBLE`. **Parameters:** `snap.student.limits`,
 `snap.federal_minimum_wage`.
 
-**Open questions (#105):**
-- tribal members who are not permanent residents;
-- COFA conditions;
-- the timing of the five-year anniversary;
-- RICR applying the earnings test to every working student.
+**Questions settled (#105):**
+- **American Indians born abroad** take part only as permanent residents: P.L. 119-21 §10108
+  limits 7 U.S.C. 2015(f) to citizens and nationals, permanent residents, Cuban and Haitian
+  entrants and COFA residents, and RICR §1.4.2(D)(2)(a) says "after adjusting their status to
+  LPR". Someone born in Canada to whom INA 289 applies "shall be regarded as having been lawfully
+  admitted for permanent residence" (8 CFR 289.2), so is recorded as one. As permanent residents
+  they wait no five years (8 U.S.C. 1612(a)(2)(G)). Only that status alone stays unknown.
+- **COFA residents** have no condition left: 2015(f)(2)(D) names them, 8 U.S.C. 1612(a)(2)(N)
+  lifts the bar for SNAP (a "specified Federal program", (a)(3)(B)), and 1613(b)(3) the
+  five-year wait.
+- **Working students:** 20 hours a week of paid work is enough (7 U.S.C. 2015(e)(4); 273.5(b)(5)).
+  The earnings test is for the self-employed only. RICR §1.4.13(A)(3) applies it to everyone,
+  which would add a condition to a federal test; the federal test is followed.
+
+**Still open:** whether someone whose five years end mid-month takes part that month (C20 in
+snap-review.md).
 
 ## Allotment (#34)
 
@@ -307,10 +319,17 @@ ones are used first.
 - **Reason:** `SNAP-ABAWD-TIME-LIMIT`. A person who fails is recorded on `snap.household` as
   `abawd_time_limit`, and their income counts less their share.
 
-**Open (#109):** RICR's wording conflicts with the statute or CFR on three points:
-- whether ages 60–64 are excepted through §1.11.1;
-- regaining eligibility "one time";
-- the combination of hours.
+**Where RICR's wording differs, federal law is followed (#109):**
+- **Ages 60–64 are subject.** 7 U.S.C. 2015(o)(3)(D), as P.L. 119-21 §10102 rewrote it, excepts
+  only those exempt under 2015(d)(2); the age limit of work registration is in (d)(1). RICR
+  §1.11.9(F)(1)(h) refers to §1.11.1 as a whole (C7 in snap-review.md).
+- **Eligibility can be regained any number of times.** 2015(o)(5)(A) and 273.24(d)(3) set no
+  limit; only the three more months after losing a job are once in 36 months (2015(o)(5)(C)(ii);
+  273.24(e)). RICR §1.11.9(G)(1) says "one (1) time".
+- **Hours combine.** 273.24(a)(1)(iii): any combination of work and a work program totalling 20
+  hours a week. RICR §1.11.9(B)(1) lists them separately, without forbidding a combination.
+- **Where RICR favors the household and the law leaves room,** RICR is followed: 65 is excepted
+  (C5) and any child under 14 in the household excepts an adult (C6).
 
 ### `snap.work_sanction` (#108)
 
@@ -337,9 +356,14 @@ work requirement when it happened is not sanctioned, and neither is good cause (
 records gives (`snap.member`); either source bars the person. Like any disqualification, it
 counts only once verified (273.2(f)(11)(ii)); until then it bars nobody.
 
-**Open (#219):** whether Rhode Island disqualifies the rest of the household, not just the
-person, when its head of household is sanctioned (7 CFR 273.7(f)(5), (j)(3)). The RICR text read
-for this rule does not codify that option; this rule decides the sanctioned person only.
+**Only the person (#219).** Disqualifying the rest of the household when its head is sanctioned
+is a State option ("at its option", 7 CFR 273.7(f)(5)(i), (j)(3)(viii)). Rhode Island's rule doesn't
+take it: RICR §1.2.5 and §1.5.6(A) leave out the sanctioned person only, as for a program
+violation, and no section elects 273.7(f)(5). Without an election the default stands, so this rule
+decides the sanctioned person only. What RICR does take from the head's sanction is the loss of
+categorical eligibility (§1.4(G)(1)(b)), which `snap.eligibility` applies. The reviewer can confirm
+that Rhode Island isn't listed for the option in the FNS SNAP State Options Report
+(*Could not be retrieved* in [snap-review.md](snap-review.md)).
 
 ## Certification periods, reporting and expedited service (#36)
 
@@ -358,9 +382,10 @@ These rules are in `app/rules/programs/snap/certification.py`, keyed to the appl
 - **ESAP wording:** RICR §1.24.2 (the ESAP section) says "all adult members", while §1.8(A)(1)
   says "entirely of elderly or disabled members". The rule follows §1.24.2: a grandparent
   raising a grandchild qualifies.
-- **Not implemented:** 7 CFR 273.12(a)(5)(iii)(G)(2) also requires simplified reporters subject to
-  the ABAWD limit to report when their hours fall below 20 a week. RICR §1.13.1 does not repeat
-  this (see #109).
+- **Reporting hours:** 7 CFR 273.12(a)(5)(iii)(G)(2) and (a)(1)(vii) also require anyone subject to
+  the ABAWD limit to report when their hours fall below 20 a week, whatever the reporting system.
+  RICR §1.13.1 does not repeat this, but cannot take away a federal duty: the approval notice
+  names each such member (snap-notice.md, #133).
 
 ### `snap.expedited_service`
 
@@ -420,8 +445,8 @@ verified, it assesses it again without that, and compares the two
 - **Categorical eligibility** (273.2(j)(2), RICR §1.5.1): everyone receives SSI or RI Works, or the
   household has been authorized a TANF-funded service.
   - Noncitizens who can't take part and members disqualified over a work requirement don't have to
-    receive anything (RICR §1.5.1(J)(1)). Someone who refuses to give a Social Security number or
-    is over the time limit does.
+    receive anything (RICR §1.5.1(J)(1)), nor does someone who refuses to give a Social Security
+    number (FNS Handbook 310 §846; C17, #143). Someone over the time limit does.
   - A household over a limit is asked about a service, or whom its RI Works grant covers, only if
     that would make it eligible.
 - **RI Works:** the grant is an income of the person it is paid to. Whom it covers is a separate
@@ -429,7 +454,11 @@ verified, it assesses it again without that, and compares the two
 - **Social Security numbers** are deemed given when everyone receives SSI or RI Works (RICR
   §1.5.1(E)(1)(c)). An application for one counts once it is verified (273.6(b)(2)(ii)), and so does
   good cause for not having applied. Good cause lasts through the month after the application
-  (`snap.ssn_good_cause_months`, 273.6(d)).
+  (`snap.ssn_good_cause_months`, 273.6(d)). After expedited service a number can wait to the end of
+  the first full month (`snap.expedited.ssn_months`, 273.2(i)(4)(i)(B), RICR §1.3.9(D)(2)), also in
+  the decision on proof of the rest. A baby's can wait six months after the month of birth, or to
+  the end of the certification period if that is later (`snap.ssn_newborn_months`, 273.6(b)(4)).
+  The notice gives that date on its own (#185).
 - **Reasons:** `SNAP-DISQ-IPV`, `SNAP-DISQ-WORK`, `SNAP-DISQ-FLEEING`, `SNAP-DISQ-FELONY`,
   `SNAP-SSN-REFUSED`, `SNAP-NOT-VERIFIED`, and those of the rules above.
 
