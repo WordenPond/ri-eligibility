@@ -23,6 +23,8 @@ Your household's income is too high. Before deductions it is $6,200 a month. The
 
 Your household's income is too high. After deductions it is $4,743 a month. The limit for a household of 3 people is $2,277.
 
+Your household was authorized a service paid for with TANF money. That would help only if your income before deductions were $4,212 a month or less. It is $6,200.
+
 THE PEOPLE ON YOUR APPLICATION
 
 In the size of your household we counted:
