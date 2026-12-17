@@ -2,7 +2,7 @@
 import { apiGet, apiPost } from './api';
 import type { Source } from './determinations';
 
-export type NacEvent = 'application' | 'member_add';
+export type NacEvent = 'application' | 'recertification' | 'member_add';
 export type NacWaiting = 'ssn' | 'identity' | 'residency';
 export type NacResolution = 'not_duplicate' | 'duplicate';
 

@@ -11,7 +11,7 @@ within the 10 days of (c)(3)(i). See docs/architecture/nac.md.
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
 from sqlalchemy import func, select
@@ -46,7 +46,7 @@ from app.services.person import PersonService
 QUERY = "nac_query"
 NAC = Provenance(source=EvidenceSource.NAC)
 WORKER = Provenance(source=EvidenceSource.CASEWORKER)  # who resolves a match
-Event = Literal["application", "member_add"]
+Event = Literal["application", "recertification", "member_add"]
 Waiting = Literal["ssn", "identity", "residency"]
 Resolution = Literal["not_duplicate", "duplicate"]
 
@@ -136,7 +136,15 @@ class NacQueries:
         return found
 
     def _events(self, application: Application) -> list[tuple[uuid.UUID, Event]]:
-        """Everyone on the application, then everyone who joined, in order."""
+        """Everyone on the application, then everyone who joined, in order. An application from
+        a household still in a certification period on the day it applies is its recertification
+        (273.14; see ``SnapDeterminationService.certified_until``)."""
+        # Imported here: the decision imports this module for ``left_out_by_matches``.
+        from app.services.snap_determinations import SnapDeterminationService
+
+        now = datetime.now(UTC)
+        again = SnapDeterminationService(self.session).certified_until(application, now)
+        filed: Event = "recertification" if again is not None else "application"
         listed = self.session.scalars(
             select(ApplicationPerson.person_id)
             .where(ApplicationPerson.application_id == application.id)
@@ -147,7 +155,7 @@ class NacQueries:
             .where(SnapJoined.application_id == application.id)
             .order_by(SnapJoined.since, SnapJoined.created_at)
         )
-        events: list[tuple[uuid.UUID, Event]] = [(p, "application") for p in listed]
+        events: list[tuple[uuid.UUID, Event]] = [(p, filed) for p in listed]
         events += [(p, "member_add") for p in joined]
         return events
 
