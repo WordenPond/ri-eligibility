@@ -351,10 +351,10 @@ class SnapDeterminationService:
             leave_out_unverified=leave_out_unverified,
             identity=answers.record(applicant, "identity"),
             owes_postponed_proof=self._owes_postponed_proof(application, known_at),
-            certified_until=self._certified_until(application, known_at),
+            certified_until=self.certified_until(application, known_at),
         )
 
-    def _certified_until(self, application: Application, known_at: datetime) -> date | None:
+    def certified_until(self, application: Application, known_at: datetime) -> date | None:
         """The last day of a certification period that the applicant's household is in on the
         day it applies again, if it is in one: a recertification gets no expedited service
         (273.2(i)(4)(iv); RICR 1.3.9(B)(1)). Found like ``_owes_postponed_proof``: under records
