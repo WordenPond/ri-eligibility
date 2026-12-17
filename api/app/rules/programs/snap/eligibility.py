@@ -177,6 +177,9 @@ class SnapMemberFacts(BaseModel):
     evidence: dict[str, Recorded] = Field(default_factory=dict)
     # Certified in another household for this month, as this system granted it (273.3(a); #182).
     takes_part_elsewhere: bool = False
+    # The last day they can take part before a number has to be given: a newborn's, or after
+    # expedited service (273.6(b)(4), 273.2(i)(4)(i)(B); RICR 1.3.9(D)(2); #185).
+    ssn_due: date | None = None
 
     @model_validator(mode="after")
     def _one_person(self) -> Self:
@@ -274,14 +277,18 @@ def snap_member(ctx: RuleContext, facts: SnapMemberFacts) -> Criterion:
         doubtful = [ctx.until_verified("Not disqualified until it is verified", on_record)]
         barred = {}
     until = None
-    if facts.ssn is SsnAnswer.GOOD_CAUSE:
+    ssn = facts.ssn
+    if ssn is SsnAnswer.GOOD_CAUSE:
         more = int(ctx.parameter("snap.ssn_good_cause_months").number())
         applied = ctx.date(RelevantDate.APPLICATION_DATE)
         until = add_months(applied, 1 + more) - timedelta(days=1)
+    elif ssn in (None, SsnAnswer.POSTPONED) and facts.ssn_due is not None:
+        until = ctx.input("ssn_due", facts.ssn_due, SOURCE).value
+        ssn = SsnAnswer.POSTPONED
     over = until is not None and until < ctx.date(RelevantDate.BENEFIT_MONTH)
     number = ctx.answer(
         "ssn",
-        facts.ssn.value if facts.ssn and not over else None,
+        ssn.value if ssn and not over else None,
         SOURCE,
         facts.evidence,
         helps=facts.ssn in (SsnAnswer.APPLIED, SsnAnswer.GOOD_CAUSE),  # 273.6(b)(2)(ii), (d)
@@ -517,6 +524,9 @@ class SnapEligibilityFacts(BaseModel):
     # Whether the household got expedited service before and still owes the proof that was
     # postponed then (273.2(i)(4)(iv); RICR 1.3.9(G)(1)).
     owes_postponed_proof: bool = False
+    # Whether this application got expedited service: then whoever has no Social Security number
+    # yet can take part up to the second full month without it (273.2(i)(4)(i)(B); #185).
+    number_postponed: bool = False
     # The last day of a certification period the household is in when it applies: then this is
     # a recertification, with no expedited service (273.2(i)(4)(iv); RICR 1.3.9(B)(1)).
     certified_until: date | None = None
@@ -695,6 +705,7 @@ class _Case:
         self.out: dict[Ref, Criterion] = {}  # what was checked about them, as reported
         self.reasons: dict[Ref, list[str]] = {}
         self.until: dict[Ref, date] = {}  # who can take part for a limited time only
+        self.newborns: set[Ref] = set()  # whose number can wait for the next recertification
 
     # -- steps ----------------------------------------------------------------------------
 
@@ -1067,6 +1078,24 @@ class _Case:
 
     # -- one member -----------------------------------------------------------------------
 
+    def _ssn_due(self, p: ReportedPerson) -> date | None:
+        """The last day someone without a number can take part before it has to be given, if
+        that is later than the decision. After expedited service, up to the second full month
+        (273.2(i)(4)(i)(B); RICR 1.3.9(D)(2)). For a baby, six months after the month of birth,
+        or the next recertification if that is later (273.6(b)(4); see ``_concluded``)."""
+        ends = []
+        if self.facts.number_postponed:
+            applied = self.ctx.date(RelevantDate.APPLICATION_DATE)
+            months = int(self.ctx.parameter("snap.expedited.ssn_months").number())
+            ends.append(add_months(applied, 1 + months) - timedelta(days=1))
+        if p.birth_date is not None:
+            months = int(self.ctx.parameter("snap.ssn_newborn_months").number())
+            newborn = add_months(p.birth_date, 1 + months) - timedelta(days=1)
+            if newborn >= self.ctx.date(RelevantDate.BENEFIT_MONTH):
+                self.newborns.add(p.id)
+                ends.append(newborn)
+        return max(ends, default=None)
+
     def _member(self, person: Ref) -> SnapMemberFacts:
         p = self.people[person]
         work = p.work or ReportedWork()
@@ -1096,6 +1125,7 @@ class _Case:
             takes_part_elsewhere=p.takes_part_elsewhere,
             disqualifications=p.disqualifications,
             ssn=SsnAnswer.DEEMED if p.ssn is None and all_assisted else p.ssn,
+            ssn_due=self._ssn_due(p) if p.ssn in (None, SsnAnswer.POSTPONED) else None,
             immigration=self._immigration(p),
             student=SnapStudentFacts(
                 person=person,
@@ -1538,6 +1568,7 @@ def _concluded(
 ) -> Criterion:
     """Repeat the conclusions at the top of the assessment: who takes part and the figures.
     While facts are missing, only what does not rest on them is given."""
+    benefit = list(benefit)
 
     def repeat(steps: Iterable[Criterion], *names: str) -> None:
         for name in names:
@@ -1553,7 +1584,14 @@ def _concluded(
         repeat(benefit, *FIGURES)
     if result.outcome in (Outcome.PASS, Outcome.PENDING_VERIFICATION):
         repeat(benefit, *BENEFIT, *PERIOD)
-        limited = {p: day.isoformat() for p, day in case.until.items() if p not in case.ineligible}
+        # A baby's number can wait for the next recertification if that is later (273.6(b)(4)).
+        found = next((f for s in benefit if (f := s.find("certification_end"))), None)
+        end = found.value if found is not None and not found.missing else None
+        limited = {
+            p: (max(day, end) if p in case.newborns and end else day).isoformat()
+            for p, day in case.until.items()
+            if p not in case.ineligible
+        }
         ctx.derive("members_until", lambda: limited)
     return result
 
@@ -2277,7 +2315,8 @@ def _on_its_word(facts: SnapEligibilityFacts) -> SnapEligibilityFacts:
         p.model_copy(update={"ssn": SsnAnswer.POSTPONED}) if p.ssn is None else p
         for p in said.people
     ]
-    return said.model_copy(update={"people": people, "leave_out_unverified": False})
+    update = {"people": people, "leave_out_unverified": False, "number_postponed": True}
+    return said.model_copy(update=update)
 
 
 @rule(

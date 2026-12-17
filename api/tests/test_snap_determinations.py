@@ -1236,13 +1236,16 @@ def test_every_field_of_a_registered_fact_is_read() -> None:
 # -- expedited service before everything is verified (#154) --------------------------------------
 
 
-def _urgent(family: Family, day: date = FILED, *, number: bool = True) -> Family:
+def _urgent(
+    family: Family, day: date = FILED, *, number: bool = True, unsaid: str | None = None
+) -> Family:
     """They have nearly nothing, and only Ana's identity is verified. ``number``: whether they
-    gave Social Security numbers, which another record of the same person can't have too."""
+    gave Social Security numbers, which another record of the same person can't have too.
+    ``unsaid``: whose number nobody has given or said anything about yet."""
     pay = {"person": "ana", "type": "wages", "amount": "100.00", "frequency": "monthly"}
     family.file(application_date=day.isoformat(), income=[pay], expenses=[], resources=[])
     if number:
-        family.numbers()
+        family.numbers(*(ref for ref in family.ids if ref != unsaid))
     else:
         family.answer("ssn_status", {"status": "applied"}, valid_from=day)
     family.at_home()
@@ -1266,6 +1269,20 @@ def _again(family: Family, day: date = FILED) -> None:
     _urgent(family, day, number=False)
     family.people.merge(before, family.ids["ana"], "the same person")
     family.session.commit()
+
+
+def test_after_expedited_service_a_number_can_wait_until_the_first_full_month_is_over(
+    family: Family,
+) -> None:
+    """7 CFR 273.2(i)(4)(i)(B); RICR 1.3.9(D)(2) (#185). Ben has given his, Ana not yet."""
+    shown = _urgent(family, unsaid="ana").determine()
+    ana = str(family.ids["ana"])
+    assert shown["values"]["members_until"] == {ana: "2026-12-31"}
+    assert ("ssn", "ana") in family.needed(shown, "facts_needed")
+    _prove_income(family)
+    proved = family.determine()
+    assert (proved["outcome"], proved["values"]["members_until"]) == ("pass", {ana: "2026-12-31"})
+    assert family.eligible()["ana"][1] == date(2027, 1, 1)
 
 
 def test_expedited_benefits_are_for_the_short_period_until_the_proof_is_in(

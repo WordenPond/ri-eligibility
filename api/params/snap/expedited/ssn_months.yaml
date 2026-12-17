@@ -1,0 +1,13 @@
+description: >-
+  The months after the month of application in which someone in a household that got expedited
+  service can take part without a Social Security number, or proof of an application for one: up
+  to the second full month of participation. The month of application is not a full month.
+unit: months
+values:
+  - effective: 2026-10-25
+    value: 1
+    citation:
+      source: "7 CFR 273.2(i)(4)(i)(B); 218-RICR-20-00-1 section 1.3.9(D)(2) (version effective 10/25/2026)"
+      url: https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2
+    provenance: llm-draft
+    change_ref: "#185"

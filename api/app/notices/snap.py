@@ -445,7 +445,12 @@ class SnapNotice(Writer):
     def _postponed_proof(self) -> SectionOut:
         """What the household still owes, now that it got its first benefits without it. A Social
         Security number that nobody gave yet is owed as well."""
-        listed = [*self.found["facts_needed"], *self.found["facts_to_verify"]]
+        later = self.found.get("members_until", {})  # their number has its own date (people)
+        listed = [
+            fact
+            for fact in [*self.found["facts_needed"], *self.found["facts_to_verify"]]
+            if fact["fact"] != "ssn" or fact.get("person") not in later
+        ]
         waiting = [fact for fact in listed if fact["fact"] != "disqualifications"]
         passages = []
         if waiting:
@@ -740,10 +745,13 @@ class SnapNotice(Writer):
         if members:
             key = "people.members" if self.approved else "people.counted"
             passages.append(self.passage(key, items=[self.names[p] for p in members]))
+        good_cause = {p["id"] for p in self.facts["people"] if p.get("ssn") == "good_cause"}
         for person in members:
             if person in until:
                 last = date.fromisoformat(until[person])
-                passages.append(self.passage("people.until", name=self.names[person], date=last))
+                # Otherwise the number can come later: after expedited service, or for a baby.
+                key = "people.until" if person in good_cause else "people.number_until"
+                passages.append(self.passage(key, name=self.names[person], date=last))
         for person in self.listed:
             passages += [self._reason_about(person, code) for code in why.get(person, [])]
             if members and person in why:
