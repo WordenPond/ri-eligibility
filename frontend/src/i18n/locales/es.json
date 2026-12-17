@@ -652,7 +652,10 @@
       "pregnancy": "Embarazo",
       "job": "Horas de un empleo",
       "resource-ownership": "Parte de un recurso",
-      "identity": "Identidad"
+      "identity": "Identidad",
+      "medicare": "Medicare",
+      "level-of-care": "Nivel de atención",
+      "asset-transfer": "Un bien regalado o vendido"
     },
     "intro": {
       "ssn": "Quien no tiene número puede haberlo solicitado o tener un buen motivo. Pregunte y ofrezca ayuda para solicitarlo.",
@@ -2290,6 +2293,72 @@
         "someone_at_home": "¿Vivía un cónyuge o un dependiente en la vivienda cuando el solicitante ingresó?",
         "has_spouse": "¿El solicitante tiene esposo o esposa?"
       }
+    }
+  },
+  "person": {
+    "title": "El caso de una persona",
+    "signedOut": "Inicie sesión para ver el caso de una persona.",
+    "noPermission": "Su función no puede ver decisiones, así que no puede ver el caso de una persona.",
+    "loading": "Cargando el caso…",
+    "notFound": "No hay nadie registrado con este número.",
+    "error": "No se pudo cargar el caso. Inténtelo más tarde.",
+    "link": "Ver el caso de {{name}}",
+    "name": "Nombre",
+    "noName": "No hay un nombre registrado",
+    "number": "Número de la persona",
+    "someoneElse": "otra persona",
+    "programs": {
+      "snap": "SNAP",
+      "msp": "Programa de Ahorros de Medicare",
+      "non_magi_medicaid": "Medicaid para personas mayores y adultos con discapacidades, o atención a largo plazo",
+      "magi_medicaid": "Medicaid",
+      "part_d_lis": "Ayuda Adicional con los costos de medicamentos de Medicare",
+      "common": "Componente compartido"
+    },
+    "coverage": {
+      "title": "Cobertura",
+      "none": "Ninguna decisión ha hecho elegible a esta persona para nada.",
+      "period": "{{program}}: del {{from}} al {{to}}.",
+      "open": "{{program}}: desde el {{from}}.",
+      "decision": "La decisión que la otorgó",
+      "endedBy": "La decisión posterior que la terminó antes"
+    },
+    "applications": {
+      "title": "Solicitudes",
+      "none": "Esta persona no está en ninguna solicitud.",
+      "program": "Programa",
+      "role": "Está en ella como",
+      "applicant": "El solicitante",
+      "onIt": "Alguien en la solicitud"
+    },
+    "decisions": {
+      "title": "Decisiones",
+      "none": "Todavía no se ha decidido nada sobre esta persona.",
+      "item": "{{program}}, {{month}}: {{outcome}}",
+      "itemNoMonth": "{{program}}: {{outcome}}",
+      "aboutSomeoneElse": "sobre otra persona, con datos de esta persona"
+    },
+    "records": {
+      "title": "Registros a lo largo del tiempo",
+      "intro": "Todo lo registrado sobre esta persona, venga de la solicitud que venga, empezando por lo más antiguo. Cada registro muestra todas sus versiones: lo que se dijo, lo que lo cambió y lo que mostró que no era así.",
+      "loading": "Cargando los registros…",
+      "error": "No se pudieron cargar los registros. Inténtelo más tarde.",
+      "none": "No hay nada registrado sobre esta persona.",
+      "notOnRecord": "Ya no está registrado: se descartó o se retiró.",
+      "recorded": "Registrado {{at}} por {{by}}",
+      "ruledOut": "Descartado {{at}} por {{by}}",
+      "unknownWriter": "alguien que el registro de auditoría no nombra",
+      "trueFrom": "Cierto desde el {{from}}",
+      "trueUntil": "Cierto desde el {{from}} hasta el {{to}}",
+      "replaced": "Reemplazado {{at}}",
+      "medicarePart": "Medicare Parte {{part}}",
+      "premiumFree": "Sin prima",
+      "assessedBy": "Evaluado por",
+      "assessors": {
+        "eohhs": "EOHHS",
+        "bhddh": "BHDDH"
+      },
+      "transferOn": "Un bien regalado o vendido el {{date}}"
     }
   }
 }

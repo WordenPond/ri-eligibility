@@ -99,6 +99,7 @@ DISCLOSED_FIELDS = {
     "resource_ownership": ("person_id", "ownership_share", "can_access"),
     "person_name": ("given_name", "family_name"),
     "snap_joined": ("person_id", "since", "reported_on"),
+    "medicare_entitlement": ("part", "premium_free"),  # in a person's case view (#48)
 }
 
 

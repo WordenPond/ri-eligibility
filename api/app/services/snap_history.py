@@ -92,6 +92,8 @@ class SnapHistory:
         self.application, listed = SnapApplicationService(session).get(application_id)
         self.applicant = self.application.applicant_person_id
         self.people = people_on(session, self.application, listed)  # with who joined later
+        # Records that ended before it are left out. None: none are.
+        self.since: date | None = self.application.application_date
         self.refs = {p: str(p) for p in self.people}
 
     def read(self, record_id: uuid.UUID | None = None) -> list[History]:
@@ -121,7 +123,7 @@ class SnapHistory:
 
     def _matters(self, row: EvidenceBase) -> bool:
         end = row.valid_period.upper
-        return end is None or end > self.application.application_date
+        return self.since is None or end is None or end > self.since
 
     def _all[T: EvidenceBase](self, model: type[T], *where: ColumnElement[bool]) -> list[T]:
         """Every version, oldest first. One that closes a record has no time, so it is last."""
@@ -158,8 +160,8 @@ class SnapHistory:
     def _then(self, row: EvidenceBase, others: Iterable[Any]) -> list[Any]:
         """Those of ``others`` that were on record when ``row`` was recorded, for the day of
         application or, if it starts later, its first day."""
-        applied = self.application.application_date
-        day = applied if applied in row.valid_period else cast(date, row.valid_period.lower)
+        since = self.since
+        day = since if since and since in row.valid_period else cast(date, row.valid_period.lower)
         at = _recorded(row)
         return [o for o in others if at in o.recorded_period and day in o.valid_period]
 

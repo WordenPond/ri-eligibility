@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
+import { CaseLink } from '../case/CaseLink';
 import { useAuth } from '../auth/useAuth';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
@@ -124,6 +125,7 @@ function Decide({ application }: { application: SnapApplication }) {
                   name: personLabel({ people }, p.id, t),
                   date: date(p.birth_date),
                 })}
+                <CaseLink personId={p.id} name={personLabel({ people }, p.id, t)} />
               </li>
             ))}
           </ul>

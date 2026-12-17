@@ -15,6 +15,7 @@ from app.routes import (
     ltss_applications,
     me,
     msp_applications,
+    people,
     snap_answers,
     snap_applications,
     snap_applications_v2,
@@ -69,6 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ead_applications.router)
     app.include_router(ltss_applications.router)
     app.include_router(msp_applications.router)
+    app.include_router(people.router)
     app.include_router(snap_applications.router)
     app.include_router(snap_applications_v2.router)
     app.include_router(snap_answers.router)
