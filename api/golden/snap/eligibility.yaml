@@ -289,16 +289,16 @@ cases:
     source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.15(E), Tables I, II and IV", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
-  - name: Between the limits, a TANF-funded service would decide it, so that is asked
+  - name: Between the limits, nobody is asked about a TANF-funded service, because every household has it
     dates: *november
     input:
       <<: *alone
       income: [{person: ana, type: wages, amount: 1800, frequency: monthly, verification: verified}]
       expenses: [{type: rent, amount: 800, frequency: monthly, paid_by: ana}, {type: heating_cooling, amount: 90, frequency: monthly, paid_by: ana, verification: verified}]
     expect:
-      outcome: unknown
-      values: {facts_needed: [{fact: tanf_funded_service, person: null, fact_id: null}]}
-    source: {kind: regulation, reference: "218-RICR-20-00-1 sections 1.5.1(A)(7), 1.15(E)(1)(b)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+      outcome: pass                          # over 130%, within 185%
+      values: {net_income: 454, monthly_allotment: 169, facts_needed: []}   # 306 - 137
+    source: &publication {kind: regulation, reference: "218-RICR-20-00-1 sections 1.5.1(A)(7), (H)(1)(a), 1.15(E)(1)(b); USDA, SNAP broad-based categorical eligibility chart, November 2026: \"All households are eligible (publication)\" (C19)", url: "https://www.fna.usda.gov/sites/default/files/resource-files/snap-BBCEstatesChart-Nov2026.pdf"}
     provenance: llm-draft
 
   - name: With the service authorized the same household is eligible
