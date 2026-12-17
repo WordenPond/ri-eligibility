@@ -8,20 +8,24 @@ answer that may be left out stays open when it is, and is never taken for a "no"
 import uuid
 from abc import abstractmethod
 from collections.abc import Iterator
-from datetime import UTC, datetime
-from typing import Literal, Self
+from datetime import UTC, date, datetime
+from typing import Annotated, Literal, Self
 
 from pydantic import Field, StrictBool, ValidationError, model_validator
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
+from app.models.application import ApplicationStatus
 from app.models.financial import Frequency, IncomeType, ResourceType
+from app.rules import Outcome
 from app.rules.programs.abd.reported import NOT_TAKEN
 from app.schemas.snap_application import (
     MAX_AGE,
     MAX_ITEMS,
+    MAX_PAGE_SIZE,
     Amount,
     Hours,
     IsoDate,
+    Name,
     PersonIn,
     Ref,
     _Model,
@@ -208,3 +212,94 @@ class DecideMspIn(_Model):
                 hide_input=True,
             )
         return self
+
+
+# -- Reading applications back (#48): the worker's screens -------------------------------------
+
+
+class SsiApplicationListIn(_Model):
+    """How to list applications: a page, newest first, and optional filters. ``decided``: only
+    those whose every person applying has a latest decision that passed or failed (``true``), or
+    the others (``false``); omitted shows both. ``filed_from``/``filed_to`` bound
+    ``application_date``, inclusive."""
+
+    page: Annotated[int, Field(ge=1)] = 1
+    page_size: Annotated[int, Field(ge=1, le=MAX_PAGE_SIZE)] = 25
+    filed_from: IsoDate | None = None
+    filed_to: IsoDate | None = None
+    # Not StrictBool: this is a query parameter, which arrives as the string "true"/"false".
+    decided: bool | None = None
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if (
+            self.filed_from is not None
+            and self.filed_to is not None
+            and self.filed_from > self.filed_to
+        ):
+            raise ValidationError.from_exception_data(
+                type(self).__name__,
+                [
+                    InitErrorDetails(
+                        type=PydanticCustomError(
+                            "date_range", "The start date is after the end date"
+                        ),
+                        loc=("filed_to",),
+                        input=None,
+                    )
+                ],
+                hide_input=True,
+            )
+        return self
+
+
+class SsiApplicationSummary(_Model):
+    """As little as a worker needs to pick the right application out of a list."""
+
+    application_id: uuid.UUID
+    application_date: IsoDate
+    submitted_at: datetime
+    status: ApplicationStatus
+    applicant_given_name: Name
+    applicant_family_name: Name
+    decided: bool
+
+
+class SsiApplicationPage(_Model):
+    applications: list[SsiApplicationSummary]
+    page: int
+    page_size: int
+    total: int
+
+
+class SsiPersonOut(_Model):
+    """Someone on the application, in the order listed: the name to show and whether they apply.
+    A spouse who isn't applying is listed, and decided by nobody."""
+
+    person_id: uuid.UUID
+    ref: str
+    given_name: Name
+    family_name: Name
+    applying: bool
+
+
+class SsiApplicationOut(_Model):
+    """What the screen to decide a month needs: the dates and who is on it."""
+
+    application_id: uuid.UUID
+    application_date: IsoDate
+    submitted_at: datetime
+    status: ApplicationStatus
+    applicant: uuid.UUID
+    people: list[SsiPersonOut]
+
+
+class SsiDeterminationSummary(_Model):
+    """One decision about one person and one month, newest first."""
+
+    determination_id: uuid.UUID
+    person_id: uuid.UUID
+    month: date | None
+    created_at: datetime
+    outcome: Outcome
+    demo: bool
