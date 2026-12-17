@@ -61,7 +61,7 @@ Where the sources disagree, the rules follow the reading that brings the househo
 | C1 | Is the homeless amount ($205.66) a deduction or an estimate of shelter cost? | 7 U.S.C. 2014(e)(6)(D), 7 CFR 273.9(d)(6)(i) and 273.10(e)(1)(i)(G) subtract it from income. RICR 1.5.7(A)(6)(e)(1)(AA) calls it a "standard shelter expense estimate" | Follow the statute (#152): subtract the homeless shelter deduction from income, unless the excess shelter deduction is larger. In the golden case net income is $177; under RICR it would be $369 |
 | C2 | Is the shelter total rounded before it is compared with half of income? (#103) | RICR 1.15(C) settles income rounding. It says shelter and medical costs "are not rounded until totaled", not what happens next | Keep the cents until the deduction is rounded. The other reading can change it by $1 |
 | C3 | Is there a 200% gross limit for households with an elderly or disabled member? (#55) | RICR 1.15(E)(1)(d), (e) and Table V: yes, for these households by name. RICR 1.15(A)(6) and FNA's November 2026 categorical eligibility chart: 185% only. Read as settled for 200%: (E)(1)(d), (e) are the specific provisions, (A)(6) the general one, and 7 CFR 273.2(j)(2)(i)(C), (ii)(B) let a TANF-funded service confer categorical eligibility with a limit up to 200% of poverty. The chart summarizes and may simplify. Left to confirm: that the DHS TANF Information Publication, which confers it, says 200% for these households | Use 200% |
-| C4 | Are $874 (utilities) and $28 (telephone) approved for FY2027? (#56) | RICR 1.5.7. FNA's public page lists only FY2026 ($844 and $27) | Use RICR's figures |
+| C4 | Are $874 (utilities) and $28 (telephone) approved for FY2027? (#56) | RICR 1.5.7. FNA's public page lists only FY2026 ($844 and $27). The FY2027 table is linked under "Could not be retrieved" below | Use RICR's figures |
 | C5 | Does the ABAWD exception start at 65 or after 65? (#109) | 7 U.S.C. 2015(o)(3)(A): "over 65". RICR 1.11.9 and a USDA paper of October 22, 2025: through 64 | 65 is excepted |
 | C6 | Does any child under 14 in the household except an adult? (#109) | The statute requires "responsibility for a dependent child". RICR 1.11.9(F)(1)(c), (e) excepts every member of the household | Follow RICR |
 | C7 | Are people aged 60 to 64 subject to the time limit? (#109) | The statute's exception covers 2015(d)(2), not the age limit in (d)(1). The USDA paper and California's ACL 25-93 agree. RICR refers to 1.11.1 as a whole | Subject |
@@ -83,7 +83,10 @@ Where the sources disagree, the rules follow the reading that brings the househo
 - **USDA guidance portal (`www.usda.gov`), 403 to automated requests:** the FY2027 utility
   allowance memo, the FY2027 cost-of-living memo, the revised ABAWD exceptions memo, ABAWD
   time-limit Q&A #1, the revised noncitizen memo (November 19, 2026) and noncitizen Q&A #1. A
-  person should open these in a browser; they bear on C4 to C8.
+  person should open these in a browser; they bear on C4 to C8. For C4 the FY2027 table is
+  <https://www.usda.gov/sites/default/files/guidance-documents/fna.snap-sua2027.pdf> (still 403 to
+  automated requests on 2026-12-17, #56): Rhode Island's heating and cooling allowance should
+  read $874 and its telephone allowance $28.
 - **eCFR web pages** send automated clients to an access form. The CFR text was read through
   eCFR's public API instead (as of 2026-12-10), so the links themselves were not opened.
 
