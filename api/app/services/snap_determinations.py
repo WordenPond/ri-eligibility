@@ -55,7 +55,8 @@ from app.rules.programs.snap.reported import (
     ReportedResource,
     RiWorksCoverage,
 )
-from app.services.determinations import DeterminationService
+from app.services.cases import CaseService
+from app.services.determinations import DeterminationService, conclusions
 from app.services.facts import PersonFactService, current_attributes
 from app.services.nac_queries import left_out_by_matches
 from app.services.snap_applications import EvidenceReader, SnapApplicationService
@@ -165,6 +166,7 @@ class SnapDeterminationService:
         self.answers = PersonFactService(session)
         self.determinations = DeterminationService(session)
         self.changes = SnapChanges(session)
+        self.cases = CaseService(session)
 
     def determine(
         self,
@@ -233,8 +235,22 @@ class SnapDeterminationService:
             self.changes.check_month(row)
         except NoChangeError as exc:
             raise CannotDecideError(exc.code, str(exc)) from exc
+        first_decision = not self.changes.decided_before(row)
         if row.outcome in (Outcome.PASS, Outcome.FAIL):
             self.changes.decided(row)
+        # The case opens or continues on the first approval of this application only (#45, ADR
+        # 0008), not on every later-month redecision: certification_start, and so the renewal
+        # date, is fixed by the household's circumstances on the application date and does not
+        # move when a later month of the same certification period is decided again.
+        if row.outcome is Outcome.PASS and first_decision and not row.demo:
+            found = self.recertifies(application, known_at)
+            self.cases.continue_or_open(
+                program=Program.SNAP,
+                application=application,
+                continues_application_id=found[0] if found else None,
+                case_head_person_id=application.applicant_person_id,
+                renewal_due_date=date.fromisoformat(conclusions(row)["certification_end"]),
+            )
         log.info(
             "snap_determined",
             application_id=str(application.id),
@@ -358,8 +374,18 @@ class SnapDeterminationService:
     def certified_until(self, application: Application, known_at: datetime) -> date | None:
         """The last day of a certification period that the applicant's household is in on the
         day it applies again, if it is in one: a recertification gets no expedited service
-        (273.2(i)(4)(iv); RICR 1.3.9(B)(1)). Found like ``_owes_postponed_proof``: under records
-        merged into the applicant's, and with what DEMO MODE decided only in that mode."""
+        (273.2(i)(4)(iv); RICR 1.3.9(B)(1))."""
+        found = self.recertifies(application, known_at)
+        return found[1] if found else None
+
+    def recertifies(
+        self, application: Application, known_at: datetime
+    ) -> tuple[uuid.UUID, date] | None:
+        """The prior application this one recertifies, with the last day of the certification
+        period it is still in on the day it applies, if any (#45, ADR 0008: continues an
+        existing case). Found like ``_owes_postponed_proof``: under records merged into the
+        applicant's, and with what DEMO MODE decided only in that mode. When more than one prior
+        application still certifies the household, the one with the later end wins."""
         applied_before = self.applications.people.records_of(application.applicant_person_id)
         earlier = self.session.scalars(
             select(Determination.application_id)
@@ -375,8 +401,8 @@ class SnapDeterminationService:
             .distinct()
         ).all()
         kinds = (False, True) if get_settings().demo_mode else (False,)
-        ends = [
-            end
+        found = [
+            (other, end)
             for other in earlier
             if other is not None
             for demo in kinds
@@ -386,7 +412,7 @@ class SnapDeterminationService:
                 )
             )
         ]
-        return max(ends, default=None)
+        return max(found, key=lambda pair: pair[1], default=None)
 
     def _got_expedited(self, application: Application, known_at: datetime) -> bool:
         """Whether this application got expedited service before everything was verified: then

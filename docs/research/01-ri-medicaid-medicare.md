@@ -227,19 +227,35 @@ Other SSI-methodology and LTSS rules:
 - **Non-MAGI:** self-attestation starts the process, then electronic data matches. Documents may be required for income, resources and disability (40-00-2 §2.6).
 
 ### 4.3 Renewal
+
 - **MAGI:**
   - Every 12 months, with passive ex parte renewal where possible. Otherwise a "modified passive renewal" asks for documents.
   - Initial renewal notice goes out at least **60 days** before the renewal date. Final notice at least **15 days** before termination.
   - **90-day reconsideration/reinstatement** after procedural termination.
   - Changes must be reported within 10 days.
   - Source: 30-00-3 §3.2.
+  - **§3.2.2 still says 12 months for all MACC group members, unamended, confirmed as of 2026-12-17** — this is now stale for expansion adults; see the 6-month renewal correction below. Do not cite §3.2.2 for an expansion adult's renewal cycle.
 - **IHCC:**
   - Every 12 months; passive where possible, otherwise a pre-populated form.
   - Renewal notice at least 30 days ahead. Outcome notice at least 10 days ahead. 90-day reconsideration.
   - Ex parte review of other pathways before any termination.
-  - Source: 40-00-2 §2.8.2.3, §2.9.
+  - Source: 40-00-2 §2.8.2.3, §2.9. §2.9.1(B) names "special MPPP renewal provisions" without detail; the MSP-specific text lives in 40-05-1 (see below) — not confirmed whether 40-05-1 is 40-00-2's complete cross-reference.
 - **Katie Beckett:** financial review annually; clinical review annually or on change (50-10-3 §3.5).
-- **2027 change:** expansion adults move to 6-month renewals (see §6).
+- **MSP / MPPP (40-05-1), researched further 2026-12-17 for #45:**
+  - QMB: "renewable in twelve (12) month periods" (§1.7.2(A)(1)(c)) — the IHCC 12-month cycle.
+  - QI: renews to **Dec 31 of the year**, not a rolling 12 months (§1.7.2(A)(3)(b)).
+  - QDWI: renews after one year (§1.7.2(A)(4)(b)).
+  - **No deemed renewal from LIS/Extra Help status.** The LIS linkage is at *application* only (§1.7.3(A)(2): an SSA Extra Help application starts an MPPP application via data transmit); no automatic-renewal-by-LIS-status language was found. The §7.7 CMS delay of "MSP auto-enrollment provisions" is a separate streamlining matter and does not change this renewal cycle.
+- **LTSS (210-RICR-50-00-4, -5, -6, -8), researched further 2026-12-17 for #45:**
+  - Financial and general eligibility: **at least annually** (§4.11(A), citing 42 CFR 435.916(b) directly). Same 30-day renewal notice / 10-day outcome notice / 90-day reconsideration as IHCC, via 40-00-2.
+  - Level-of-care (clinical/functional) redetermination is **not** uniformly annual (§4.11(B): "may be performed annually or less frequently"). NF and long-term-hospital: at least annually (50-00-5 §5.6.6, §5.8.B). **ICF/I-DD: every 5 years** unless a reassessment warrants earlier review (50-00-5 §5.7.5) — permissible, since 42 CFR 441.302(c)'s annual LOC requirement applies to 1915(c) HCBS waiver participants, not institutional ICF/IDD, and 435.916 governs eligibility renewal, not LOC.
+  - Mid-period changes are event-driven, not deferred to the renewal date: households must report income/resource/status changes within 10 days (50-00-4 §4.7(D); 50-00-6 §6.6(G)). Patient share / PETI recalculates prospectively "at any time there is a change in a factor" (50-00-8 §8.9(A)(1)(d)) — even if the change was reported late.
+  - **Open point, not found:** 50-00-6 §6.6(F) says transfer-of-asset examination happens "at the initial determination and at the time of renewal," but does not state whether the full 60-month lookback window re-runs at renewal or only new transfers since the last determination are reviewed. A human should resolve this before an LTSS renewal rule touches transfers.
+- **EAD (210-RICR-40-05-1), researched further 2026-12-17 for #45:** routine financial renewal is the ordinary IHCC 12-month cycle. The EAD-specific piece is **disability/medical-improvement review**, which runs on SSA's own continuing-disability-review (CDR) schedule (20 CFR 416.990(b), (d)) per 40-05-1 §1.10.5(A), paused while the person works under Sherlock/Ticket to Work (§1.10.5(B)). This is a federal disability-review cadence layered on top of the financial renewal, not a RI-imposed extra financial cycle.
+- **Federal floor (42 CFR 435.916), confirmed directly 2026-12-17:**
+  - MAGI (§435.916(a)(1)): "once every 12 months, and no more frequently than once every 12 months" — a ceiling as well as a floor.
+  - Non-MAGI/ABD (§435.916 via §435.603(j)): "at least every 12 months" — **no "no more frequently" cap**. RI may lawfully redetermine non-MAGI eligibility more often than annually; none of RI's LTSS/MSP/EAD financial-renewal rules above exceed annual, so there is no compliance flag on renewal *frequency* today. Ex parte renewal, a pre-populated form when ex parte fails, and 90-day reconsideration are all required by §435.916(b) for every program above.
+- **2027 change — six-month renewals for expansion adults — corrected 2026-12-17:** see the dedicated correction in §7.3 and §8. **210-RICR-30-00-3 is not the citation to use for this**; it still says 12 months.
 
 ### 4.4 Notices
 - Advance notice of adverse action: **10 days**, counted from day 5 after the notice date for Medicaid (10-05-2 §2.2.2).
@@ -392,10 +408,16 @@ The STCs also make reasonable promptness (§1902(a)(8)) "not applicable" to HCBS
 - Emergency Medicaid is unaffected.
 
 ### 7.3 Six-month renewals for expansion adults, from 1/1/2027
-- The 3/31/2027 renewal cohort is the first. Notices are mailed around 2/1/2027.
-- Passive renewal → Benefits Decision Notice. Active renewal → yellow renewal notice plus white document request.
-- Sources: https://staycovered.ri.gov/updates-news/medicaid-updates/6-month-renewals and the webinar slides.
-- I found no rule amendment to 30-00-3 yet; it still says 12 months. See §8.
+
+**Legal status confirmed 2026-12-17 (resolves the open question in §8 item 1 as it stood 2026-12-11): the 6-month cycle is already in force as self-executing federal law, independent of any RI rule amendment.**
+
+- **The operative citation is federal, not RI's own regulation.** SSA §1902(e)(14)(L), added by P.L. 119-21 §71107 ("One Big Beautiful Bill," H.R.1): redeterminations "scheduled on or after the first day of the first quarter that begins after December 31, 2026" must happen "once every 6 months" for the adult expansion group. Effective nationally **2027-01-01** — this date is independent of RI's own "3/31/2027 first cohort" framing, which is just RI's transition schedule.
+- **CMS guidance:** SMD #26-001 (3/6/2026), https://www.medicaid.gov/federal-policy-guidance/downloads/smd26001.pdf, requires a state plan amendment (SPA) *attesting* that the state will conduct these redeterminations every 6 months, submittable by 3/31/2027 to be compliant by 1/1/2027. The SPA is confirmation, not a precondition — the letter states the statute "did not amend the steps states must take," and the duty binds any state that covers the expansion group regardless of SPA timing.
+- **210-RICR-30-00-3 §3.2.2 is confirmed still unamended as of 2026-12-17** (no rulemaking since the 8/28/2025 amendment, which was about commercial wage-data verification, not renewal frequency): it still reads "the State is responsible to ensure that the Medicaid renewal process occurs once every twelve (12) months for all MACC group members." **Do not cite this section for an expansion adult's renewal cycle — it is wrong on this specific point, superseded by the self-executing federal statute above.** No pending amendment addressing this was found on https://eohhs.ri.gov/reference-center/rules-procedures/proposed-and-pending-actions.
+- **Exempt from the 6-month cycle:** certain American Indian/Alaska Native enrollees (per the statute); non-expansion MAGI and non-MAGI/ABD groups stay at the ordinary 12-month cycle (§4.3 above).
+- The 3/31/2027 renewal cohort is RI's first, with notices mailed around 2/1/2027. Passive renewal → Benefits Decision Notice. Active renewal → yellow renewal notice plus white document request.
+- Sources: SSA §1902(e)(14)(L) (P.L. 119-21 §71107); SMD #26-001 (above); https://rules.sos.ri.gov/regulations/Part/210-30-00-3 ; https://staycovered.ri.gov/updates-news/medicaid-updates/6-month-renewals and the webinar slides.
+- **Implementation implication:** a rule implementing the expansion-adult 6-month renewal cycle must cite SSA §1902(e)(14)(L) and SMD #26-001 as its authority, with an effective date of 2027-01-01 — not 210-RICR-30-00-3, and not RI's 3/31/2027 cohort date (which is an operational rollout detail, not the rule's own effective date).
 
 ### 7.4 Work / community engagement requirements
 - **Original target:** 1/1/2027. FCAG and Senate Fiscal list it as effective 12/31/2026.
@@ -461,7 +483,7 @@ The STCs also make reasonable promptness (§1902(a)(8)) "not applicable" to HCBS
 ## 8. Open questions / not publicly documented
 
 1. **Rules not yet updated for H.R.1.**
-   - 30-00-3 still states 12-month renewals for all MACC members.
+   - 30-00-3 still states 12-month renewals for all MACC members. **Resolved for the expansion-adult 6-month cycle specifically, 2026-12-17: this does not block implementation, because the federal statute (SSA §1902(e)(14)(L)) is self-executing and is the correct citation regardless — see §7.3.** Still open for anything else that might depend on 30-00-3's renewal text for non-expansion-adult MAGI groups, where 12 months remains correct and unaffected.
    - 40-05-3 and 50-00-1 still state 90-day/3-month retroactive coverage.
    - The $8,000/$12,000 asset limit is not yet in 40-00-3 or 50-00-6.
    - Watch https://eohhs.ri.gov/reference-center/rules-procedures/proposed-and-pending-actions and https://eohhs.ri.gov/reference-center/spa-and-1115-waiver-changes.
@@ -485,3 +507,6 @@ The STCs also make reasonable promptness (§1902(a)(8)) "not applicable" to HCBS
 11. **"Cover All Kids" (state-funded children).** Statutory basis R.I. Gen. Laws §42-12.3 per 10-00-3. Funding level, enrollment, and whether coverage extends to age 21 or adults (an FCAG option) are not confirmed.
 12. **Dual-eligible products for 2027.** The 2027 contract status of the FIDE-SNP and coordination-only D-SNP, and whether there is a year-round SEP, were not verified.
 13. **PACE operator.** The operator's name and current capacity were not verified **[unverified – from memory: PACE Organization of Rhode Island]**.
+14. **LTSS transfer-of-asset lookback at renewal (added 2026-12-17, #45).** 50-00-6 §6.6(F) says the transfer examination happens "at the initial determination and at the time of renewal," but does not state whether the full 60-month lookback window re-runs at each renewal or only transfers made since the last determination are reviewed. Resolve before an LTSS renewal rule touches transfers.
+15. **MPPP's "special renewal provisions" cross-reference (added 2026-12-17, #45).** 40-00-2 §2.9.1(B) names "special MPPP renewal provisions" without stating them; 40-05-1 §1.7.2 has program-specific renewal cycles (QMB 12 months, QI to Dec 31, QDWI one year), but it has not been confirmed that 40-05-1 is 40-00-2's complete cross-reference, or whether another part also applies.
+16. **SNAP recertification notice-of-expiration exact timing (added 2026-12-17, #45; cross-ref docs/research/03-snap.md §4.4).** RI's own text (218-RICR-20-00-1 §1.7(C)(1)) gives no exact day; only the federal 7 CFR 273.14(b)(1)(i) "next-to-last month" window is sourced. Confirm with RI DHS whether an internal operational standard fixes an exact day before building a reminder/task-queue deadline off this.

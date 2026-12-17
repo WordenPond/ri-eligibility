@@ -42,6 +42,10 @@ export const OTHER_KINDS = [
   'pregnancy',
   'job',
   'resource-ownership',
+  // Records of the Medicaid applications, shown only in a person's case view.
+  'medicare',
+  'level-of-care',
+  'asset-transfer',
 ] as const;
 export type RecordKind = RequestName | (typeof OTHER_KINDS)[number];
 

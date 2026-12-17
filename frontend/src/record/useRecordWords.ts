@@ -116,6 +116,41 @@ export function useRecordWords(words: Words, applicant?: string) {
       case 'stay':
       case 'pregnancy':
         return [];
+      case 'medicare':
+        return typeof answers.premium_free === 'boolean'
+          ? [
+              [
+                t('person.records.premiumFree'),
+                t(answers.premium_free ? 'intake.yes' : 'intake.no'),
+              ],
+            ]
+          : [];
+      case 'level-of-care':
+        return [
+          [t('ltss.apply.fields.level'), t(`ltss.apply.care.levels.${String(answers.level)}`)],
+          [
+            t('person.records.assessedBy'),
+            t(`person.records.assessors.${String(answers.assessed_by)}`),
+          ],
+          ...(answers.assessed_on
+            ? [[t('ltss.apply.fields.assessed_on'), date(answers.assessed_on as string)] as Line]
+            : []),
+        ];
+      case 'asset-transfer':
+        return [
+          ...(['equity_value', 'received', 'returned'] as const).map((name): Line => [
+            t(`ltss.apply.fields.transfers.${name}`),
+            money(answers[name] as string),
+          ]),
+          ...(answers.exemption
+            ? [
+                [
+                  t('ltss.apply.fields.transfers.exemption'),
+                  t(`ltss.apply.transfers.exemptions.${String(answers.exemption)}`),
+                ] as Line,
+              ]
+            : []),
+        ];
       default:
         return QUESTIONS[kind].flatMap((q): Line[] => {
           const given = answers[q.name];
@@ -169,6 +204,10 @@ export function useRecordWords(words: Words, applicant?: string) {
   /** What a record is called, so that two of a kind can be told apart. */
   function headline(record: SnapRecord): string {
     const { kind, answers, person_id } = record;
+    if (kind === 'medicare')
+      return t('person.records.medicarePart', { part: String(answers.part).toUpperCase() });
+    if (kind === 'asset-transfer')
+      return t('person.records.transferOn', { date: date(record.valid_from) });
     if (kind === 'stay')
       return record.valid_to
         ? t('record.stayUntil', { from: date(record.valid_from), to: date(record.valid_to) })

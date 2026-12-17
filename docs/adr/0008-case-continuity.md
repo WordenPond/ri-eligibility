@@ -50,7 +50,17 @@ determination, a segment, a notice, a benefit or an appeal; those keep the keys 
 
 - **`case`**: `case_id`, `program`, `case_head_person_id`, `opened_from_application_id`,
   `renewal_due_date`, `status`. Opened the first time an application for that person and program
-  is granted (`DeterminationService.grant`); one case per person per program, not per filing.
+  passes; one case per person per program, not per filing.
+  - **The hook is program-defined, not one shared method.** MSP, EAD and LTSS already call
+    `DeterminationService.grant` to record an `EligibilitySegment`; that is where they open or
+    reuse a case. **SNAP does not call `grant` at all** — it has no `EligibilitySegment`, and
+    `certification_start`/`certification_end` live only inside a determination's `values`,
+    re-read fresh every time (`app/services/snap_determinations.py`). SNAP opens or reuses its
+    case directly in `SnapDeterminations.determine`, when `row.outcome is Outcome.PASS`, reading
+    `certification_end` from that same determination's conclusions. Each program's service owns
+    the one line that opens its case; there is no single chokepoint every program passes through
+    (corrected 2026-12-17; the first draft of this ADR assumed `grant` was universal, which is
+    wrong for SNAP).
 - **`Application` gains a nullable `continues_case_id`.** Null for a first-time application; set
   when a filing is a recertification or renewal of an existing case. Everything else about the
   application — its own determinations, its own `SnapClock`, its own NAC event — is unchanged.

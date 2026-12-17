@@ -24,7 +24,7 @@ from app.models.financial import Frequency, IncomeType
 from app.models.household import INVERSE, LivingArrangement, RelationshipType
 from app.models.person import IdentifierType, Person, SexAtBirth
 from app.models.status import DisabilitySource, DisabilityType, FacilityType
-from app.schemas.snap_answers import RecordKind, WorkStatus
+from app.schemas.snap_answers import MEDICAID_ONLY, RecordKind, WorkStatus
 from app.services import snap_answers
 from app.services.evidence import Provenance, SameTransactionError
 from app.services.person import DemographicsIn, NameIn
@@ -325,7 +325,7 @@ def test_what_nobody_was_asked_is_not_shown_as_an_answer(
 
 
 def test_every_request_is_tried_by_itself() -> None:
-    assert {kind for kind, _ in BY_ITSELF} == set(RecordKind) - NO_REQUEST
+    assert {kind for kind, _ in BY_ITSELF} == set(RecordKind) - NO_REQUEST - MEDICAID_ONLY
     # The extended months come with ``lost_regaining_work``, tested below.
     tried = {name for kind, answers in BY_ITSELF if kind == WORK for name in answers}
     assert tried == WorkStatus.model_fields.keys() - {"extension_months"}

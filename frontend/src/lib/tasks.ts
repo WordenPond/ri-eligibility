@@ -1,0 +1,47 @@
+/** What is waiting on a worker (#48): docs/architecture/task-queues.md. */
+import { apiGet } from './api';
+import type { Outcome } from './determinations';
+import type { ApplicationKind } from './people';
+
+interface Task {
+  application_id: string;
+  kind: ApplicationKind;
+  /** The applicant, or whom the decision is about. */
+  person_id: string;
+  given_name: string | null;
+  family_name: string | null;
+}
+
+/** An application not approved or denied yet. The days are SNAP's; null for other programs. */
+export interface DecideTask extends Task {
+  application_date: string;
+  waiting_on: 'household' | 'agency' | null;
+  decide_by: string | null;
+  may_deny_from: string | null;
+  still_missing: number | null;
+}
+
+/** A decision whose notice is not recorded as given. */
+export interface NoticeTask extends Task {
+  determination_id: string;
+  month: string | null;
+  outcome: Outcome;
+  decided_at: string;
+  demo: boolean;
+}
+
+/** An approved application about whose people something changed since its latest decision. */
+export interface ChangeTask extends Task {
+  determination_id: string;
+  decided_at: string;
+  changed_at: string;
+  changes: number;
+}
+
+export interface Tasks {
+  to_decide: DecideTask[];
+  notices: NoticeTask[];
+  changes: ChangeTask[];
+}
+
+export const getTasks = (token: string): Promise<Tasks> => apiGet('/v1/tasks', undefined, token);

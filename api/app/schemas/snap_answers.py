@@ -52,7 +52,8 @@ PROOFS = frozenset(EvidenceSource(source) for source in get_args(Proof))
 
 
 class RecordKind(StrEnum):
-    """A kind of record, by the name of the request that corrects it. The last five have none."""
+    """A kind of record, by the name of the request that corrects it. ``NO_REQUEST`` has those
+    that have none, and ``MEDICAID_ONLY`` those that only a person's case view shows."""
 
     IDENTITY = "identity"
     BIRTH_DATE = "birth-date"
@@ -81,6 +82,15 @@ class RecordKind(StrEnum):
     PREGNANCY = "pregnancy"
     JOB = "job"
     RESOURCE_OWNERSHIP = "resource-ownership"
+    MEDICARE = "medicare"
+    LEVEL_OF_CARE = "level-of-care"
+    ASSET_TRANSFER = "asset-transfer"
+
+
+# Records no SNAP request or decision reads: shown only in a person's case view (#48).
+MEDICAID_ONLY = frozenset(
+    {RecordKind.MEDICARE, RecordKind.LEVEL_OF_CARE, RecordKind.ASSET_TRANSFER}
+)
 
 
 class RecordAction(StrEnum):

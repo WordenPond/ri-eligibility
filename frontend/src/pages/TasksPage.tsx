@@ -1,0 +1,219 @@
+/** What is waiting on a worker (#48): applications to decide, notices to give and changes to
+ * decide, the longest waiting first. docs/architecture/task-queues.md */
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+
+import { Guard } from '../auth/Guard';
+import { usePrivateQuery } from '../auth/usePrivateQuery';
+import { DemoTag } from '../components/Demo';
+import { Loaded } from '../components/Loaded';
+import { Page } from '../components/Page';
+import { longDate, moment, monthOf } from '../lib/format';
+import type { ApplicationKind } from '../lib/people';
+import { PROGRAMS } from '../lib/ssiApplications';
+import {
+  getTasks,
+  type ChangeTask,
+  type DecideTask,
+  type NoticeTask,
+  type Tasks,
+} from '../lib/tasks';
+
+const applicationPath = (kind: ApplicationKind, id: string) =>
+  kind === 'snap' ? `/snap/applications/${id}` : `${PROGRAMS[kind].path}/${id}`;
+
+function useNames() {
+  const { t } = useTranslation();
+  const name = (task: { given_name: string | null; family_name: string | null }) =>
+    [task.given_name, task.family_name].filter(Boolean).join(' ') || t('person.noName');
+  const program = (kind: ApplicationKind) => t(`tasks.programs.${kind}`);
+  return { name, program };
+}
+
+function Queue({
+  title,
+  intro,
+  none,
+  headings,
+  rows,
+}: {
+  title: string;
+  intro: string;
+  none: string;
+  headings: string[];
+  rows: ReactNode[];
+}) {
+  return (
+    <section className="mb-8">
+      <h2 className="mb-2 text-xl font-bold">
+        {title} ({rows.length})
+      </h2>
+      <p className="mb-2">{intro}</p>
+      {rows.length === 0 ? (
+        <p>{none}</p>
+      ) : (
+        <table className="w-full border-collapse text-left">
+          <thead>
+            <tr className="border-b border-slate-400">
+              {headings.map((h) => (
+                <th key={h} scope="col" className="py-2 pr-4">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>{rows}</tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
+function ToDecide({ tasks }: { tasks: DecideTask[] }) {
+  const { t, i18n } = useTranslation();
+  const { name, program } = useNames();
+  const date = (iso: string) => longDate(iso, i18n.language);
+  return (
+    <Queue
+      title={t('tasks.decide.title')}
+      intro={t('tasks.decide.intro')}
+      none={t('tasks.decide.none')}
+      headings={[
+        t('tasks.applicant'),
+        t('tasks.program'),
+        t('decide.applied'),
+        t('tasks.decide.waiting'),
+      ]}
+      rows={tasks.map((task) => (
+        <tr key={task.application_id} className="border-b border-slate-200">
+          <td className="py-2 pr-4">
+            <Link to={`/people/${task.person_id}`} className="underline">
+              {name(task)}
+            </Link>
+          </td>
+          <td className="py-2 pr-4">{program(task.kind)}</td>
+          <td className="py-2 pr-4">{date(task.application_date)}</td>
+          <td className="py-2 pr-4">
+            {task.waiting_on === 'household'
+              ? t('tasks.decide.onHousehold', {
+                  count: task.still_missing ?? 0,
+                  date: task.may_deny_from ? date(task.may_deny_from) : '',
+                })
+              : task.waiting_on === 'agency'
+                ? t('tasks.decide.onAgency', { date: task.decide_by ? date(task.decide_by) : '' })
+                : t('tasks.decide.noClock')}{' '}
+            <Link to={applicationPath(task.kind, task.application_id)} className="underline">
+              {t('tasks.decide.open')}
+            </Link>
+          </td>
+        </tr>
+      ))}
+    />
+  );
+}
+
+function Notices({ tasks }: { tasks: NoticeTask[] }) {
+  const { t, i18n } = useTranslation();
+  const { name, program } = useNames();
+  return (
+    <Queue
+      title={t('tasks.notices.title')}
+      intro={t('tasks.notices.intro')}
+      none={t('tasks.notices.none')}
+      headings={[t('tasks.about'), t('tasks.program'), t('tasks.notices.decision')]}
+      rows={tasks.map((task) => (
+        <tr key={task.determination_id} className="border-b border-slate-200">
+          <td className="py-2 pr-4">
+            <Link to={`/people/${task.person_id}`} className="underline">
+              {name(task)}
+            </Link>
+          </td>
+          <td className="py-2 pr-4">{program(task.kind)}</td>
+          <td className="py-2 pr-4">
+            {task.demo && <DemoTag />}
+            {t(task.month ? 'tasks.notices.decided' : 'tasks.notices.decidedNoMonth', {
+              month: task.month ? monthOf(task.month, i18n.language) : '',
+              outcome: t(`result.outcome.${task.outcome}.title`),
+              at: moment(task.decided_at, i18n.language),
+            })}{' '}
+            <Link to={`/determinations/${task.determination_id}/notice`} className="underline">
+              {t('tasks.notices.open')}
+            </Link>
+          </td>
+        </tr>
+      ))}
+    />
+  );
+}
+
+function Changes({ tasks }: { tasks: ChangeTask[] }) {
+  const { t, i18n } = useTranslation();
+  const { name, program } = useNames();
+  const at = (iso: string) => moment(iso, i18n.language);
+  return (
+    <Queue
+      title={t('tasks.changes.title')}
+      intro={t('tasks.changes.intro')}
+      none={t('tasks.changes.none')}
+      headings={[t('tasks.applicant'), t('tasks.program'), t('tasks.changes.what')]}
+      rows={tasks.map((task) => (
+        <tr key={task.application_id} className="border-b border-slate-200">
+          <td className="py-2 pr-4">
+            <Link to={`/people/${task.person_id}`} className="underline">
+              {name(task)}
+            </Link>
+          </td>
+          <td className="py-2 pr-4">{program(task.kind)}</td>
+          <td className="py-2 pr-4">
+            {t('tasks.changes.since', {
+              count: task.changes,
+              changed: at(task.changed_at),
+              decided: at(task.decided_at),
+            })}{' '}
+            <Link to={applicationPath(task.kind, task.application_id)} className="underline">
+              {t('tasks.decide.open')}
+            </Link>
+          </td>
+        </tr>
+      ))}
+    />
+  );
+}
+
+function Queues({ tasks }: { tasks: Tasks }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <p className="mb-6">{t('tasks.intro')}</p>
+      <ToDecide tasks={tasks.to_decide} />
+      <Notices tasks={tasks.notices} />
+      <Changes tasks={tasks.changes} />
+    </>
+  );
+}
+
+function Loading() {
+  const { t } = useTranslation();
+  const query = usePrivateQuery(['tasks'], getTasks);
+  return (
+    <Loaded query={query} loading={t('tasks.loading')} problem={() => t('tasks.error')}>
+      {(tasks) => <Queues tasks={tasks} />}
+    </Loaded>
+  );
+}
+
+export function TasksPage() {
+  const { t } = useTranslation();
+  return (
+    <Page title={t('tasks.title')}>
+      <Guard
+        signedOut={t('tasks.signedOut')}
+        permission="determination:read"
+        noPermission={t('tasks.noPermission')}
+      >
+        {() => <Loading />}
+      </Guard>
+    </Page>
+  );
+}
