@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.models.financial import Frequency, IncomeType
 from app.models.status import DisabilitySource, DisabilityType, FacilityType
 from app.rules.programs.snap.facts import FACTS
-from app.schemas.snap_answers import RecordKind
+from app.schemas.snap_answers import MEDICAID_ONLY, RecordKind
 from app.services.snap_open_facts import NO_REQUEST, REQUESTS
 from tests.snap_answers_helpers import FILED, PROOF, SAID, Worker
 from tests.test_snap_determinations import PROVED, Body, Mint, registered, reviewed
@@ -564,7 +564,7 @@ def test_every_fact_and_every_request_is_covered() -> None:
     not_yet = {(fact, NOT_YET) for fact, all_of in REQUESTS.items() if not all_of}
     assert covered == named | not_yet
     assert {request for all_of in REQUESTS.values() for request in all_of} == (
-        set(RecordKind) - NO_REQUEST
+        set(RecordKind) - NO_REQUEST - MEDICAID_ONLY
     )
 
 

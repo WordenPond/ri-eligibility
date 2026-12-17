@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
+import { CaseLink } from '../case/CaseLink';
 import { useAuth } from '../auth/useAuth';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
@@ -193,6 +194,7 @@ function Decide({ kind, application }: { kind: SsiKind; application: SsiApplicat
                       : [`${kind}.decide.spouseNotApplying`, 'ssi.decide.spouseNotApplying'],
                   { name: name(p.person_id) },
                 )}
+                <CaseLink personId={p.person_id} name={name(p.person_id)} />
               </li>
             ))}
           </ul>

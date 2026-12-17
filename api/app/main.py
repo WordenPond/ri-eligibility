@@ -15,12 +15,14 @@ from app.routes import (
     ltss_applications,
     me,
     msp_applications,
+    people,
     snap_answers,
     snap_applications,
     snap_applications_v2,
     snap_history,
     snap_nac,
     snap_restoration,
+    tasks,
 )
 from app.routes.errors import add_error_handlers
 
@@ -69,12 +71,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ead_applications.router)
     app.include_router(ltss_applications.router)
     app.include_router(msp_applications.router)
+    app.include_router(people.router)
     app.include_router(snap_applications.router)
     app.include_router(snap_applications_v2.router)
     app.include_router(snap_answers.router)
     app.include_router(snap_nac.router)
     app.include_router(snap_history.router)
     app.include_router(snap_restoration.router)
+    app.include_router(tasks.router)
     add_error_handlers(app)
     get_logger(__name__).info(
         "app_started", environment=settings.environment.value, demo_mode=settings.demo_mode

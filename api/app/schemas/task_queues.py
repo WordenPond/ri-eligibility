@@ -1,0 +1,60 @@
+"""What is waiting on a worker (#48): docs/architecture/task-queues.md."""
+
+import uuid
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from app.rules import Outcome
+from app.schemas.person_case import ApplicationKind
+
+
+class _Task(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    application_id: uuid.UUID
+    kind: ApplicationKind  # which worker's pages show it
+    person_id: uuid.UUID  # the applicant, or whom the decision is about
+    given_name: str | None = None  # their legal name today, if one is on record
+    family_name: str | None = None
+
+
+class DecideTaskOut(_Task):
+    """An application not approved or denied yet. The days are SNAP's (snap-clock.md); null for
+    other programs, or when the days to decide are not on record."""
+
+    application_date: date
+    waiting_on: Literal["household", "agency"] | None
+    decide_by: date | None
+    may_deny_from: date | None
+    still_missing: int | None  # what the household was asked for in writing and still owes
+
+
+class NoticeTaskOut(_Task):
+    """A decision whose notice is not recorded as given. A reduction or an end of benefits takes
+    effect only once it is."""
+
+    determination_id: uuid.UUID
+    month: date | None
+    outcome: Outcome  # one not decided yet is SNAP's notice of what is missing
+    decided_at: datetime
+    demo: bool
+
+
+class ChangeTaskOut(_Task):
+    """An approved application about whose people something was recorded, corrected or ended
+    since its latest decision read the evidence."""
+
+    determination_id: uuid.UUID  # that decision
+    decided_at: datetime
+    changed_at: datetime  # the latest such change
+    changes: int  # how many records
+
+
+class TasksOut(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    to_decide: list[DecideTaskOut]  # the oldest first
+    notices: list[NoticeTaskOut]  # the longest waiting first
+    changes: list[ChangeTaskOut]  # the longest waiting first
