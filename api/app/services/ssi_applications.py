@@ -309,6 +309,20 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ABC):
         )
         return select(latest.c.application_id).where(latest.c.application_id.not_in(open_))
 
+    def undecided(self) -> list[Application]:
+        """Every application of this kind that someone applying still waits on, oldest first."""
+        return list(
+            self.session.scalars(
+                select(Application)
+                .where(
+                    Application.program == self.PROGRAM,
+                    self._owned(),
+                    Application.id.not_in(self._decided()),
+                )
+                .order_by(Application.application_date, Application.id)
+            )
+        )
+
     def list_applications(self, how: SsiApplicationListIn) -> Shown[SsiApplicationPage]:
         """A page of this kind of application, newest first. Each row shows only the
         applicant's legal name, the dates and whether it is decided."""

@@ -65,7 +65,8 @@
     "decide": "Decidir una solicitud de SNAP",
     "msp": "Programas de Ahorros de Medicare",
     "ead": "Medicaid para personas mayores y adultos con discapacidades",
-    "ltss": "Medicaid de servicios y apoyos a largo plazo"
+    "ltss": "Medicaid de servicios y apoyos a largo plazo",
+    "tasks": "Trabajo pendiente"
   },
   "intake": {
     "title": "Solicitud de SNAP",
@@ -2359,6 +2360,51 @@
         "bhddh": "BHDDH"
       },
       "transferOn": "Un bien regalado o vendido el {{date}}"
+    }
+  },
+  "tasks": {
+    "title": "Trabajo pendiente",
+    "signedOut": "Inicie sesión para ver el trabajo pendiente.",
+    "noPermission": "Su función no puede ver decisiones, así que no puede ver el trabajo pendiente.",
+    "loading": "Cargando el trabajo pendiente…",
+    "error": "No se pudo cargar el trabajo pendiente. Inténtelo más tarde.",
+    "intro": "Se calcula a partir de lo registrado cada vez que se carga la página, empezando por lo que lleva más tiempo esperando. Nada aquí está asignado a nadie.",
+    "applicant": "Solicitante",
+    "about": "Sobre",
+    "program": "Programa",
+    "programs": {
+      "snap": "SNAP",
+      "msp": "Programa de Ahorros de Medicare",
+      "ead": "Medicaid para personas mayores y adultos con discapacidades",
+      "ltss": "Medicaid de servicios y apoyos a largo plazo"
+    },
+    "decide": {
+      "title": "Solicitudes por decidir",
+      "intro": "Solicitudes que todavía no se han aprobado ni negado. En SNAP, si la solicitud espera al hogar o a nosotros.",
+      "none": "Todas las solicitudes están decididas.",
+      "waiting": "Espera a",
+      "onHousehold_one": "El hogar: se le pidió {{count}} cosa por escrito. Se puede negar a partir del {{date}}.",
+      "onHousehold_other": "El hogar: se le pidieron {{count}} cosas por escrito. Se puede negar a partir del {{date}}.",
+      "onAgency": "Nosotros: decidir antes del {{date}}, o enviar un aviso de lo que falta.",
+      "noClock": "Decidir cuando lo que necesita esté registrado.",
+      "open": "Abrir la solicitud"
+    },
+    "notices": {
+      "title": "Avisos por entregar",
+      "intro": "Decisiones cuyo aviso no está registrado como entregado. Una reducción o el fin de los beneficios solo tiene efecto cuando lo está.",
+      "none": "Todos los avisos están registrados como entregados.",
+      "decision": "Decisión",
+      "decided": "{{month}}: {{outcome}}, decidido {{at}}.",
+      "decidedNoMonth": "{{outcome}}, decidido {{at}}.",
+      "open": "Abrir el aviso"
+    },
+    "changes": {
+      "title": "Cambios por decidir",
+      "intro": "Solicitudes aprobadas sobre cuyas personas se registró, corrigió o terminó algo desde que la última decisión leyó lo registrado.",
+      "none": "Nada ha cambiado desde las últimas decisiones.",
+      "what": "Qué cambió",
+      "since_one": "{{count}} registro cambió {{changed}}, después de la decisión del {{decided}}.",
+      "since_other": "{{count}} registros cambiaron, el último {{changed}}, después de la decisión del {{decided}}."
     }
   }
 }

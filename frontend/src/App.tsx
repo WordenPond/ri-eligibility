@@ -18,6 +18,7 @@ import { OpenApplicationPage } from './pages/OpenApplicationPage';
 import { PersonPage } from './pages/PersonPage';
 import { SnapApplicationPage } from './pages/SnapApplicationPage';
 import { StatusPage } from './pages/StatusPage';
+import { TasksPage } from './pages/TasksPage';
 import { SsiApplicationPage } from './pages/SsiApplicationPage';
 import { SsiApplicationsPage } from './pages/SsiApplicationsPage';
 import { SsiDecidePage } from './pages/SsiDecidePage';
@@ -68,6 +69,7 @@ export function AppRoutes() {
           />
           <Route path="/determinations/:determinationId" element={<DeterminationPage />} />
           <Route path="/people/:personId" element={<PersonPage />} />
+          <Route path="/tasks" element={<TasksPage />} />
           <Route path="/determinations/:determinationId/notice" element={<NoticePage />} />
           <Route path={CALLBACK_PATH} element={<SigningIn />} />
         </Routes>
