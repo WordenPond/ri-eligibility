@@ -216,6 +216,11 @@ An approval after a delay the household caused says why the month of application
 A household denied for what it did not give gets a denial notice. Its reason lists what was asked
 for, when and by when. See [snap-clock.md](snap-clock.md#denying-for-what-the-household-did-not-give).
 
+## Other notices
+
+- A check for benefits lost in a past month: [snap-restoration.md](snap-restoration.md).
+- The notice of match results from the National Accuracy Clearinghouse: [nac.md](nac.md) (#37).
+
 ## Not covered yet
 
 - **Other notices:** a match in the disqualification records (273.2(f)(11)(ii)), the end of a
