@@ -60,7 +60,7 @@ Where the sources disagree, the rules follow the reading that brings the househo
 |---|---|---|---|
 | C1 | Is the homeless amount ($205.66) a deduction or an estimate of shelter cost? | 7 U.S.C. 2014(e)(6)(D), 7 CFR 273.9(d)(6)(i) and 273.10(e)(1)(i)(G) subtract it from income. RICR 1.5.7(A)(6)(e)(1)(AA) calls it a "standard shelter expense estimate" | Follow the statute (#152): subtract the homeless shelter deduction from income, unless the excess shelter deduction is larger. In the golden case net income is $177; under RICR it would be $369 |
 | C2 | Is the shelter total rounded before it is compared with half of income? (#103) | RICR 1.15(C) settles income rounding. It says shelter and medical costs "are not rounded until totaled", not what happens next | Keep the cents until the deduction is rounded. The other reading can change it by $1 |
-| C3 | Is there a 200% gross limit for households with an elderly or disabled member? (#55) | RICR 1.15(E)(1) and Table V: yes. RICR 1.15(A)(6) and FNA's November 2026 categorical eligibility chart: 185% only | Use 200% |
+| C3 | Is there a 200% gross limit for households with an elderly or disabled member? (#55) | RICR 1.15(E)(1)(d), (e) and Table V: yes, for these households by name. RICR 1.15(A)(6) and FNA's November 2026 categorical eligibility chart: 185% only. Read as settled for 200%: (E)(1)(d), (e) are the specific provisions, (A)(6) the general one, and 7 CFR 273.2(j)(2)(i)(C), (ii)(B) let a TANF-funded service confer categorical eligibility with a limit up to 200% of poverty. The chart summarizes and may simplify. Left to confirm: that the DHS TANF Information Publication, which confers it, says 200% for these households | Use 200% |
 | C4 | Are $874 (utilities) and $28 (telephone) approved for FY2027? (#56) | RICR 1.5.7. FNA's public page lists only FY2026 ($844 and $27) | Use RICR's figures |
 | C5 | Does the ABAWD exception start at 65 or after 65? (#109) | 7 U.S.C. 2015(o)(3)(A): "over 65". RICR 1.11.9 and a USDA paper of October 22, 2025: through 64 | 65 is excepted |
 | C6 | Does any child under 14 in the household except an adult? (#109) | The statute requires "responsibility for a dependent child". RICR 1.11.9(F)(1)(c), (e) excepts every member of the household | Follow RICR |
@@ -144,7 +144,7 @@ Reviewed by: ____________  Date: __________
 | `deduction.shares` | 2025-01-17 | matches | 273.9(d)(2), (d)(6)(ii) | 20% and 50% | [ ] |
 | `deduction.standard` | 2026-10-01 | matches | RICR 1.5.7 table; FNA table 2 | 217, 217, 217, 229, 268, 308 | [ ] |
 | `income_limit.bbce_185` | 2026-10-01 | matches | RICR 1.15(E) Table IV | All 16 sizes and the increment | [ ] |
-| `income_limit.bbce_200` | 2026-10-01 | conflict | RICR 1.15(E) Table V | Figures match RICR; whether the tier exists is in conflict (C3) | [ ] |
+| `income_limit.bbce_200` | 2026-10-01 | conflict | RICR 1.15(E) Table V; 7 CFR 273.2(j)(2)(i)(C), (ii)(B) | Figures match RICR. The tier is read as RICR's specific rule for these households, within the federal 200% ceiling; confirm with the TANF publication (C3) | [ ] |
 | `income_limit.gross_130` | 2025-10-01 | matches | FNS table 2; FY2027 also RICR Table I |  | [ ] |
 | `income_limit.gross_130` | 2026-10-01 | matches | FNS table 2; FY2027 also RICR Table I |  | [ ] |
 | `income_limit.net_100` | 2025-10-01 | matches | FNS table 1; FY2027 also RICR Table II |  | [ ] |
