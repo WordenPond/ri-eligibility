@@ -356,9 +356,14 @@ work requirement when it happened is not sanctioned, and neither is good cause (
 records gives (`snap.member`); either source bars the person. Like any disqualification, it
 counts only once verified (273.2(f)(11)(ii)); until then it bars nobody.
 
-**Open (#219):** whether Rhode Island disqualifies the rest of the household, not just the
-person, when its head of household is sanctioned (7 CFR 273.7(f)(5), (j)(3)). The RICR text read
-for this rule does not codify that option; this rule decides the sanctioned person only.
+**Only the person (#219).** Disqualifying the rest of the household when its head is sanctioned
+is a State option ("at its option", 7 CFR 273.7(f)(5)(i), (j)(3)(viii)). Rhode Island's rule doesn't
+take it: RICR §1.2.5 and §1.5.6(A) leave out the sanctioned person only, as for a program
+violation, and no section elects 273.7(f)(5). Without an election the default stands, so this rule
+decides the sanctioned person only. What RICR does take from the head's sanction is the loss of
+categorical eligibility (§1.4(G)(1)(b)), which `snap.eligibility` applies. The reviewer can confirm
+that Rhode Island isn't listed for the option in the FNS SNAP State Options Report
+(*Could not be retrieved* in [snap-review.md](snap-review.md)).
 
 ## Certification periods, reporting and expedited service (#36)
 

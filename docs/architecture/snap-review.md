@@ -89,6 +89,10 @@ Where the sources disagree, the rules follow the reading that brings the househo
   <https://www.usda.gov/sites/default/files/guidance-documents/fna.snap-sua2027.pdf> (still 403 to
   automated requests on 2026-12-17, #56): Rhode Island's heating and cooling allowance should
   read $874 and its telephone allowance $28.
+- **FNS SNAP State Options Report** (fns.usda.gov, 403 to automated requests): Rhode Island should
+  not be among the States that disqualify the whole household when its head is sanctioned for a
+  work requirement (7 CFR 273.7(f)(5), (j)(3)). RICR doesn't elect it, so the rules sanction only
+  the person (#219).
 - **eCFR web pages** send automated clients to an access form. The CFR text was read through
   eCFR's public API instead (as of 2026-12-10), so the links themselves were not opened.
 
