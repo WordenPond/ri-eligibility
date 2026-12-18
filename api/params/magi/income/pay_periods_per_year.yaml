@@ -1,0 +1,17 @@
+description: >-
+  Pay periods in a year, by how often income is paid, used to make income reported for another
+  period a current monthly amount (42 CFR 435.603(h)(1)): the amount times the periods in a year,
+  divided by the months in a year (the monthly value). Hourly pay is the rate times the hours a
+  week, then weekly. No Rhode Island Medicaid source gives a method; this is exact arithmetic
+  (52/12 = 4.3333...), the factor of Rhode Island's own DHS child care rule (218-RICR-20-00-4.6,
+  4.3333 weeks per month) and of CMS's income frequency table, with no rounding until the
+  comparison (decision of 2026-12-17, #94). Replace it if the State gives its RIBridges method.
+unit: count
+values:
+  - effective: 2014-01-01
+    value: {weekly: 52, biweekly: 26, semimonthly: 24, monthly: 12}
+    citation:
+      source: "42 CFR 435.603(h)(1) (current monthly income; the State chooses the method); 218-RICR-20-00-4.6 section 4.6.1(c)(1) ('converted to a monthly amount using the 4.3333 weeks per month conversion method'), by analogy; CMS, Guide to Confirming Your Income Information (Product No. 11954, July 2026): weekly x52, every 2 weeks x26, twice a month x24, monthly x12"
+      url: https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435/subpart-G/section-435.603
+    provenance: llm-draft
+    change_ref: "#94"

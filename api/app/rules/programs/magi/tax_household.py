@@ -17,6 +17,7 @@ from app.rules.programs.magi.household import FamilyGraph, Options
 from app.rules.programs.magi.income import (
     FamilySize,
     HouseholdIncomeFacts,
+    as_reported,
     poverty_guideline,
     required_to_file,
 )
@@ -80,14 +81,11 @@ def magi_tax_household_income(ctx: RuleContext, facts: HouseholdIncomeFacts) -> 
     for n, item in enumerate(facts.income):
         if item.person not in family:
             continue
+        said, monthly = as_reported(ctx, item)
         items.append(
             ctx.input(
                 f"income[{n}]",
-                {
-                    "person": item.person,
-                    "kind": item.kind.value,
-                    "monthly_amount": item.monthly_amount,
-                },
+                said,
                 item.source,
                 verification=item.verification,
                 verify=item.verification is not None,
@@ -112,7 +110,7 @@ def magi_tax_household_income(ctx: RuleContext, facts: HouseholdIncomeFacts) -> 
                 continue
             if not files:
                 continue
-        total += item.monthly_amount
+        total += monthly
     size = ctx.derive("tax_family_size", lambda f: len(f), used)
     if needed:
         missing = ctx.derive("facts_needed", lambda *_: sorted(needed), used, *items)

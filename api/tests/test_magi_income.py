@@ -19,6 +19,7 @@ from app.rules import EvaluationDates, Evaluator, Outcome, RuleError
 from app.rules.programs.magi.household import magi_household
 from app.rules.programs.magi.income import (
     HouseholdIncomeFacts,
+    IncomeItem,
     IncomeKind,
     TaxYear,
     magi_household_income,
@@ -340,3 +341,18 @@ def test_an_unknown_pregnancy_counting_election_is_refused() -> None:
     params = _with("magi.household.pregnant_woman_in_others_household", "three")
     with pytest.raises(RuleError, match="unknown pregnancy counting three"):
         Evaluator(params, DATES).evaluate(magi_household, _facts().household)
+
+
+@pytest.mark.parametrize(
+    ("given", "message"),
+    [
+        ({}, "either monthly_amount, or amount and frequency"),
+        ({"monthly_amount": 100, "amount": 100, "frequency": "weekly"}, "either monthly_amount"),
+        ({"amount": 100}, "an amount needs its frequency"),
+        ({"amount": 100, "frequency": "hourly"}, "hours_per_week goes with hourly pay"),
+        ({"monthly_amount": 100, "hours_per_week": 40}, "hours_per_week goes with hourly pay"),
+    ],
+)
+def test_income_is_said_one_way(given: dict[str, object], message: str) -> None:
+    with pytest.raises(ValidationError, match=message):
+        IncomeItem(person="x", kind=IncomeKind.WAGES, **given)  # type: ignore[arg-type]

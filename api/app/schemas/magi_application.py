@@ -4,8 +4,9 @@ As in the other contracts, people are named by a ``ref`` the client chooses, eve
 required (an empty one is an answer), and errors point at the field without repeating it. An
 answer that may be left out stays open when it is, and is never taken for a "no".
 
-This first form takes income as monthly amounts only, and refuses the kinds of income whose MAGI
-treatment depends on facts it does not ask (decision of 2026-12-17, in the document above).
+This form takes income as an amount and how often it is paid (hourly, weekly, every two weeks,
+twice a month or monthly; #94), and refuses the kinds of income whose MAGI treatment depends on
+facts it does not ask (decision of 2026-12-17, in the document above).
 """
 
 from collections.abc import Iterator
@@ -18,6 +19,7 @@ from pydantic_core import InitErrorDetails, PydanticCustomError
 
 from app.models.financial import IncomeType
 from app.models.household import FilingStatus
+from app.rules.programs.magi.income import PayFrequency
 from app.schemas.msp_application import ApplicationIn, ApplyingPersonIn
 from app.schemas.snap_application import MAX_AGE, MAX_ITEMS, Amount, IsoDate, Ref, _Model, _Problem
 
@@ -86,11 +88,14 @@ class MagiRelationship(_Model):
 
 
 class MagiIncomeItem(_Model):
-    """A month's gross income. ``business_expenses``: of self-employment only, for the month."""
+    """Gross income as paid: ``amount`` each ``frequency``, an hourly rate with
+    ``hours_per_week``. ``business_expenses``: of self-employment only, for the same period."""
 
     person: Ref
     type: IncomeType
-    monthly_amount: Amount
+    amount: Amount
+    frequency: PayFrequency
+    hours_per_week: Decimal | None = Field(default=None, gt=0, le=168, decimal_places=2)
     business_expenses: Amount | None = None
 
 
@@ -209,11 +214,18 @@ class MagiApplicationIn(ApplicationIn):
             if item.type in NOT_TAKEN:
                 message = f"This form doesn't take {NOT_TAKEN[item.type]} yet"
                 yield "not_taken_yet", ("income", i, "type"), message
+            hourly = item.frequency is PayFrequency.HOURLY
+            if hourly != (item.hours_per_week is not None):
+                message = "Hours a week go with hourly pay, and only with it"
+                yield "answers_conflict", ("income", i, "hours_per_week"), message
             expenses = item.business_expenses
-            if expenses is not None and item.type is not IncomeType.SELF_EMPLOYMENT:
+            if expenses is not None and hourly:
+                message = "Business expenses are for a pay period, not an hour"
+                yield "answers_conflict", ("income", i, "business_expenses"), message
+            elif expenses is not None and item.type is not IncomeType.SELF_EMPLOYMENT:
                 message = "Only self-employment has business expenses"
                 yield "answers_conflict", ("income", i, "business_expenses"), message
-            elif expenses is not None and Decimal(expenses) > Decimal(item.monthly_amount):
+            elif expenses is not None and Decimal(expenses) > Decimal(item.amount):
                 # A loss lowers adjusted gross income by offsetting other income (26 USC 62).
                 message = "This form doesn't take a self-employment loss yet"
                 yield "not_taken_yet", ("income", i, "business_expenses"), message
