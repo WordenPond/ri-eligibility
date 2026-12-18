@@ -5,6 +5,13 @@ description: >-
   expansion adults are 19 to 64 (42 CFR 435.119(b)(1); section 1.6(A)(4)).
 unit: count
 values:
+  - effective: 2014-01-01
+    value: {child_under: 19, dependent_child_under: 18, dependent_student_under: 19, adult_from: 19, adult_under: 65}
+    citation:
+      source: "42 CFR 435.4 (dependent child: under 18, or 18 and a full-time student), 435.118 (children under 19), 435.119(b)(1) (adults 19 to 64); Medicaid Code of Administrative Rules section 1301 (children up to the age of 19; adults 19-64), the Rhode Island rule until 06/07/2018"
+      url: https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435
+    provenance: llm-draft
+    change_ref: "#98"
   - effective: 2025-08-17
     value: {child_under: 19, dependent_child_under: 18, dependent_student_under: 19, adult_from: 19, adult_under: 65}
     citation:

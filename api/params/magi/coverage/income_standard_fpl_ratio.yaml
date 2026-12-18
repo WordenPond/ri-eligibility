@@ -3,8 +3,26 @@ description: >-
   poverty level for the family size, before the 5% disregard. Income up to the threshold
   qualifies. The 5% disregard (42 CFR 435.603(d)(4)) is added only for the person's
   highest-standard group, giving the ceilings in the RICR table (121, 138, 258, 266, 138).
+  History (#98): from 2014 parents and caretakers above the section 1931 level were covered to
+  133% under the 1115 waiver; from 06/07/2018 the rule, and the State in practice, used 136%
+  (141%), which the 08/17/2025 version corrected to 133% as the only authorized figure. The
+  136% period is kept as applied, because it is what the rule said and favors the applicant.
 unit: ratio
 values:
+  - effective: 2014-01-01
+    value: {parent_caretaker_1931: 1.16, other_parent_caretaker: 1.33, pregnant: 2.53, child: 2.61, expansion_adult: 1.33}
+    citation:
+      source: "Medicaid Code of Administrative Rules section 1301, Medicaid Affordable Care Coverage Groups (effective 12/31/2013, amended 04/19/2015; replaced by 210-RICR-30-00-1 on 06/07/2018): parents/caretaker relatives from 110% to 133% under the 1115 waiver, pregnant women 253%, children 261%, adults 19-64 133%. Section 1931 families: RI SPA 13-0018 page S25-2 (effective 01/01/2014), 116% FPL; MCAR 1301 says 110%, the pre-MAGI figure, and the state plan's 116% is used because it favors the applicant"
+      url: https://rules.sos.ri.gov/regulations/part/210-XXX-XX-7565
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2018-06-07
+    value: {parent_caretaker_1931: 1.16, other_parent_caretaker: 1.36, pregnant: 2.53, child: 2.61, expansion_adult: 1.33}
+    citation:
+      source: "210-RICR-30-00-1 section 1.6, versions effective 06/07/2018 to 12/26/2024: parents/caretaker relatives 'from 116% to 141% of the FPL' under the 1115 waiver (136% before the 5% disregard), as also stated in 210-RICR-30-00-5 from 08/21/2018. EOHHS said in the 2025 rulemaking (notice of 05/14/2025, concise explanatory statement of 07/28/2025) that it 'incorrectly implemented' 136% and that 133% (R.I. Gen. Laws 40-8.4-4(b)) was the authorized figure; the figure as applied is kept because it favors the applicant (#98)"
+      url: https://rules.sos.ri.gov/regulations/part/210-30-00-1
+    provenance: llm-draft
+    change_ref: "#98"
   - effective: 2025-08-17
     value: {parent_caretaker_1931: 1.16, other_parent_caretaker: 1.33, pregnant: 2.53, child: 2.61, expansion_adult: 1.33}
     citation:

@@ -221,3 +221,14 @@ cases:
   expect: {outcome: pass, values: {msp_group: slmb, period_end: 2026-06-01}}
   source: {kind: worked_example, reference: "1,500 - 20 = 1,480, over 100% and under 120% of $1,330: SLMB, which reaches back (QMB doesn't); one month (42 CFR 435.915(a); 210-RICR-40-05-1 section 1.7.2(A)(2))", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
   provenance: llm-draft
+
+- name: An Extra Help lead without income or resources is not decided on none
+  dates: *aug
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, age: 70, part_a: true, lis_application_date: 2026-07-01}]
+    income_and_resources_reported: false
+  expect: {outcome: unknown}
+  source: {kind: policy_manual, reference: "CMS SMDL #10-003 (all leads adjudicated; missing information requested from the applicant), Appendix A position 497 (stopped at question 3) and denial code FTC (#215)", url: "https://www.medicaid.gov/Federal-Policy-Guidance/downloads/SMD10003.PDF"}
+  provenance: llm-draft

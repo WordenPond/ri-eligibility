@@ -34,6 +34,10 @@ def _amounts(year: int):  # type: ignore[no-untyped-def]
     return PARAMS.get("federal.irs.filing_requirement", date(year, 6, 1))
 
 
+def _exemption(year: int) -> Decimal:
+    return PARAMS.get("federal.irs.personal_exemption", date(year, 6, 1)).number()
+
+
 def _files(year: int, earned: int, unearned: int, **kw: object) -> bool | None:
     entry = TaxYear(
         person="x",
@@ -41,7 +45,12 @@ def _files(year: int, earned: int, unearned: int, **kw: object) -> bool | None:
         expected_annual_unearned=Decimal(unearned),
     )
     options = {"dependent": True, "married": False, "age": 16, **kw}
-    return required_to_file(entry, amounts=_amounts(year), **options)  # type: ignore[arg-type]
+    return required_to_file(
+        entry,
+        amounts=_amounts(year),
+        exemption=_exemption(year),
+        **options,  # type: ignore[arg-type]
+    )
 
 
 # IRS Publication 501, Table 2 (single dependents) and Table 1 (single filers), as printed.
@@ -71,6 +80,25 @@ def test_the_dependent_filing_requirement_matches_publication_501(
     assert _files(year, earned, unearned) is expected
 
 
+# IRS Publication 501, Table 1, single under 65: before 2018 the threshold is the standard
+# deduction plus the personal exemption; from 2018 the exemption is $0 (26 USC 151(d)(5)).
+@pytest.mark.parametrize(
+    ("year", "gross", "expected"),
+    [
+        (2014, 10149, False),  # "at least $10,150"
+        (2014, 10150, True),
+        (2017, 10399, False),  # "at least $10,400"
+        (2017, 10400, True),
+        (2018, 11999, False),  # "at least $12,000"
+        (2018, 12000, True),
+    ],
+)
+def test_the_single_filing_requirement_counts_the_exemption_until_2018(
+    year: int, gross: int, expected: bool
+) -> None:
+    assert _files(year, gross, 0, dependent=False, age=40) is expected
+
+
 def test_age_blindness_independence_and_marriage() -> None:
     # 2025 Table 2, 65 or older: unearned more than $3,350 ($5,350 if also blind).
     assert _files(2025, 0, 3350, age=70) is False
@@ -81,13 +109,21 @@ def test_age_blindness_independence_and_marriage() -> None:
         expected_annual_unearned=Decimal(5351),
         blind=True,
     )
-    assert required_to_file(blind, dependent=True, married=False, age=70, amounts=_amounts(2025))
+    assert required_to_file(
+        blind,
+        dependent=True,
+        married=False,
+        age=70,
+        amounts=_amounts(2025),
+        exemption=_exemption(2025),
+    )
     assert not required_to_file(
         blind.model_copy(update={"expected_annual_unearned": Decimal(5350)}),
         dependent=True,
         married=False,
         age=70,
         amounts=_amounts(2025),
+        exemption=_exemption(2025),
     )
     # Table 1, single: at least $15,750 (under 65) or $17,750 (65 or older) in 2025.
     assert _files(2025, 15749, 0, dependent=False) is False
@@ -97,16 +133,37 @@ def test_age_blindness_independence_and_marriage() -> None:
     # What cannot be told from the facts is left undecided.
     assert _files(2025, 0, 0, married=True) is None
     assert (
-        required_to_file(None, dependent=True, married=False, age=10, amounts=_amounts(2025))
+        required_to_file(
+            None,
+            dependent=True,
+            married=False,
+            age=10,
+            amounts=_amounts(2025),
+            exemption=_exemption(2025),
+        )
         is None
     )
     partial = TaxYear(person="x", expected_annual_earned=Decimal(1))
     assert (
-        required_to_file(partial, dependent=True, married=False, age=10, amounts=_amounts(2025))
+        required_to_file(
+            partial,
+            dependent=True,
+            married=False,
+            age=10,
+            amounts=_amounts(2025),
+            exemption=_exemption(2025),
+        )
         is None
     )
     told = TaxYear(person="x", required_to_file=True)
-    assert required_to_file(told, dependent=True, married=True, age=None, amounts=_amounts(2025))
+    assert required_to_file(
+        told,
+        dependent=True,
+        married=True,
+        age=None,
+        amounts=_amounts(2025),
+        exemption=_exemption(2025),
+    )
 
 
 @given(

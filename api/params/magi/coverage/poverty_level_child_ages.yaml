@@ -1,0 +1,13 @@
+description: >-
+  Age bands of Rhode Island's poverty-level children's groups (42 CFR 435.118): infants are
+  under 1, young children are 1 to 5 (under 6), and older children are 6 to 18 (under the
+  children's age limit of 19 in magi.coverage.ages).
+unit: count
+values:
+  - effective: 2014-01-01
+    value: {infant_under: 1, young_child_under: 6}
+    citation:
+      source: "RI SPA 13-0018 page S30 (age groups: under age 1, age 1 through age 5, age 6 through age 18); Social Security Act 1902(l)(1)(B) to (D)"
+      url: https://www.medicaid.gov/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-13-0018-MM1.pdf
+    provenance: llm-draft
+    change_ref: "#97"

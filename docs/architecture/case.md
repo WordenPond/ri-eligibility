@@ -46,16 +46,19 @@ eligibility the same way:
   approval of an application (`not changes.decided_before(row)`), never on a later-month
   redecision of the same application and never for a demo decision. The renewal date comes from
   `conclusions(row)["certification_end"]`.
-- **MSP, EAD and LTSS** call `DeterminationService.grant` through `SsiEligibility.grant`
-  (`app/services/ssi_eligibility.py`), which already runs exactly when a determination passes.
+- **MSP, EAD, LTSS and MAGI** call `DeterminationService.grant` through `SsiEligibility.grant`
+  (`app/services/ssi_eligibility.py`), which already runs exactly when a determination passes —
+  shared by every subclass of `ApplicationService.determine` (`app/services/ssi_applications.py`),
+  so nothing program-specific was added for MAGI once its application pipeline (#42) existed.
   Once `grant` actually adds a new period — not on a decision that passes but grants nothing,
   because a better group already covers it — `SsiEligibility` opens or continues the case for
-  that person and program, found by `CaseService.open_for` (person + program alone: these three
+  that person and program, found by `CaseService.open_for` (person + program alone: these
   programs already have `EligibilitySegment` history to key off, unlike SNAP, which has to scan
   prior applications itself).
   - EAD and LTSS open **one shared case**, not two: they are ranked within the same `Program`
     value (`Program.NON_MAGI_MEDICAID`), because LTSS replaces EAD and never both are current at
-    once (`ssi_eligibility.RANKS`).
+    once (`ssi_eligibility.RANKS`). MAGI's own groups never replace each other either
+    (`RANKS[Program.MAGI_MEDICAID]` is empty), so a later decision only fills uncovered months.
   - Medicaid has no notice of adverse action yet (#44), so a later decision that gives less is
     recorded and changes nothing (`medicaid_changes.py`); it therefore never reaches the case
     hook either, since `grant` returns nothing granted for it.
@@ -92,13 +95,18 @@ to the one before it.
 
 ## Not built yet
 
+Every program now opens or continues a case, and every program's own rule already sets how long
+a period lasts before renewal is due (`abd.period_end` for MSP/EAD/LTSS since #231, with
+`renewal_months` parameters citing 210-RICR-40-00-2 §2.9.2(A)(1) and 50-00-4 §4.11(A);
+`magi.eligibility_period` for MAGI since #42/#269, citing 42 CFR 435.916(a)(1) and, from
+2027-01-01, SSA §1902(e)(14)(L)). What #45 still needs is the renewal *process* itself:
+
 - A worker's screen for a case or its renewal date (#45, #48).
 - `CaseService.due_for_renewal` exists (open cases of a program due on or before a date) but has
   no caller yet; it is for #48's task queue.
-- MAGI's application and determination pipeline does not exist at all (#42); MAGI renewal (and
-  MAGI's own Case wiring) waits on that.
-- The MSP/EAD/LTSS and MAGI renewal rules themselves — the policy research is in
-  [docs/research/01-ri-medicaid-medicare.md](../research/01-ri-medicaid-medicare.md) §4.3, §7.3;
-  the expansion-adult 6-month renewal cycle is self-executing federal law (SSA §1902(e)(14)(L),
-  SMD #26-001) from 2027-01-01, **not yet codified in 210-RICR-30-00-3**, which still says 12
-  months — a rule implementing it cites the federal statute, not that section.
+- Nothing yet turns a case whose renewal is due into a new filing: no ex parte renewal (deciding
+  from evidence already on record, without asking the household to refile), no prepopulated
+  renewal form, and no notice telling a household its renewal is due or that coverage ended
+  because it wasn't completed (#44).
+- SNAP's own clock stays entirely separate (`certification_end`, re-read from a determination's
+  `values` every time): nothing here changes 273.14's recertification process.

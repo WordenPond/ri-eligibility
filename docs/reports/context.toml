@@ -168,8 +168,8 @@ evidence = "Automated axe-core checks on every rendered page in tests and strict
 [[controls]]
 framework = "CMS ARC-AMPE"
 control = "Exchange/Medicaid E&E security and privacy baseline"
-status = "pending-source"
-evidence = "Official v1.04 text not yet obtained (#57); NIST 800-53 Moderate used as the working baseline."
+status = "partial"
+evidence = "Official v1.02 text and its 402-control AE baseline obtained from cms.gov (#57); later versions come only through CMS zONE. Implemented in code: 15-minute idle lock (AC-11), read and write audit with 10-year retention design (AU-2, AU-11). Account inactivity, MFA and proofing are deployment requirements of the State's identity provider."
 
 # Federal enhanced-funding conditions for Medicaid IT (42 CFR 433.112(b)); self-assessment.
 [[federal_conditions]]
@@ -201,11 +201,6 @@ why = "An AI drafted every figure, rule and text. Until people who know Rhode Is
 title = "Hosting platform"
 issue = 10
 why = "Determines encryption at rest, TLS, identity provider and FTI isolation design. Blocks production-like environments."
-
-[[decisions]]
-title = "Official CMS ARC-AMPE text"
-issue = 57
-why = "Needed to confirm the security baseline beyond NIST 800-53 Moderate."
 
 [[decisions]]
 title = "AGPL boundary for the PolicyEngine-US test oracle"
