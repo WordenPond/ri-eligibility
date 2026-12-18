@@ -64,9 +64,10 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     ),
     # Insert-only records and anchors.
     "address": APP_APPEND,
-    # continues_case_id is set once a decision finds this filing continues a case (#45).
-    "application": TableGrant(insert=True, update_columns=("continues_case_id",)),
+    "application": APP_APPEND,
     "application_person": APP_APPEND,
+    # Which case a filing continues, one row per person (#45, ADR 0008): insert-only.
+    "application_case": APP_APPEND,
     "snap_joined": APP_APPEND,
     "audit_event": APP_APPEND,
     "living_group": APP_APPEND,

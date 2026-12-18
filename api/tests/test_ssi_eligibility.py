@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.golden import repository_parameters
 from app.models.application import Application, ApplicationStatus
+from app.models.case import CaseStatus
 from app.models.person import Person
 from app.params import Citation
 from app.rules import (
@@ -25,6 +26,7 @@ from app.rules import (
     rule,
 )
 from app.rules.programs.abd.period import period_end
+from app.services.cases import CaseService
 from app.services.determinations import DeterminationService
 from app.services.ssi_eligibility import SsiEligibility, _gaps, rank
 
@@ -213,6 +215,83 @@ def test_ltss_replaces_ead(case: Case) -> None:
     assert case.decide("ltss", DEC, program=Program.NON_MAGI_MEDICAID) == [
         ("ltss", DEC, month(2027, 11))
     ]
+
+
+# -- continuity across renewals (#45, ADR 0008) ------------------------------------------------
+
+
+def test_a_pass_opens_a_case(case: Case) -> None:
+    case.decide("slmb")
+    cases = CaseService(case.service.session)
+    opened = cases.open_for(case.person.id, Program.MSP)
+    assert opened is not None
+    assert opened.status == CaseStatus.OPEN
+    assert opened.opened_from_application_id == case.application()
+    assert opened.renewal_due_date == month(2027, 11)
+    assert cases.of_application(case.application(), case.person.id).id == opened.id
+
+
+def test_a_decision_that_grants_nothing_opens_no_case(case: Case) -> None:
+    case.decide("slmb", passes=False)
+    cases = CaseService(case.service.session)
+    assert cases.open_for(case.person.id, Program.MSP) is None
+
+
+def test_a_pass_that_grants_nothing_does_not_call_case_service(
+    case: Case, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A lesser group's decision can pass (outcome PASS) and still grant nothing (a better group
+    already covers the exact same period) — ``CaseService`` must not be called at all then, not
+    merely called harmlessly."""
+    case.decide("qmb")
+    called = []
+    monkeypatch.setattr(CaseService, "continue_or_open", lambda self, **kw: called.append(kw) or kw)
+    assert case.decide("slmb", NOV, month(2027, 11)) == []  # the same period QMB already covers
+    assert called == []
+
+
+def test_a_better_group_from_another_application_continues_the_same_case(case: Case) -> None:
+    """A renewal is another application for the same person; its case is the one already open,
+    not a new one, whichever group it decides (ADR 0008: one case per person per program)."""
+    case.decide("slmb")
+    cases = CaseService(case.service.session)
+    first = cases.open_for(case.person.id, Program.MSP)
+    assert first is not None
+
+    case.decide("qmb", DEC, application="renewal")
+    renewed = cases.open_for(case.person.id, Program.MSP)
+    assert renewed is not None
+    assert renewed.id == first.id
+    assert renewed.renewal_due_date == month(2027, 12)
+    assert cases.of_application(case.application("renewal"), case.person.id).id == first.id
+
+
+def test_a_decision_on_the_same_application_that_grants_nothing_more_does_not_touch_the_case(
+    case: Case,
+) -> None:
+    case.decide("slmb")
+    cases = CaseService(case.service.session)
+    first = cases.open_for(case.person.id, Program.MSP)
+    assert first is not None
+
+    assert case.decide("slmb") == []  # the same decision again grants nothing more
+    unchanged = cases.open_for(case.person.id, Program.MSP)
+    assert unchanged is not None
+    assert unchanged.renewal_due_date == first.renewal_due_date
+
+
+def test_ead_and_ltss_share_one_case(case: Case) -> None:
+    """EAD and LTSS are ranked within the same program, Program.NON_MAGI_MEDICAID (one replaces
+    the other, never both); they open one case, not two."""
+    case.decide("ead", program=Program.NON_MAGI_MEDICAID)
+    cases = CaseService(case.service.session)
+    first = cases.open_for(case.person.id, Program.NON_MAGI_MEDICAID)
+    assert first is not None
+
+    case.decide("ltss", DEC, program=Program.NON_MAGI_MEDICAID)
+    still = cases.open_for(case.person.id, Program.NON_MAGI_MEDICAID)
+    assert still is not None
+    assert still.id == first.id
 
 
 def test_an_unknown_group_outranks_every_other() -> None:

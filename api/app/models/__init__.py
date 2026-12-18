@@ -2,7 +2,7 @@
 
 from app.models.application import Application, ApplicationPerson, ApplicationStatus, SnapJoined
 from app.models.audit import AuditEvent
-from app.models.case import Case, CaseStatus
+from app.models.case import ApplicationCase, Case, CaseStatus
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.facts import FactTypeRecord, PersonFact
 from app.models.financial import (
@@ -63,6 +63,7 @@ __all__ = [
     "INVERSE",
     "Address",
     "Application",
+    "ApplicationCase",
     "ApplicationPerson",
     "ApplicationStatus",
     "AuditEvent",
