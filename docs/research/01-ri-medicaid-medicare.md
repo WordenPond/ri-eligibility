@@ -489,7 +489,21 @@ The STCs also make reasonable promptness (§1902(a)(8)) "not applicable" to HCBS
    - Watch https://eohhs.ri.gov/reference-center/rules-procedures/proposed-and-pending-actions and https://eohhs.ri.gov/reference-center/spa-and-1115-waiver-changes.
 2. **EAD resource limit: settled (#53).** $4,000/$6,000 by statute (40-8.5-1), State plan (RI-19-0002) and rule (40-00-3 §3.2.8(A)(5)); Senate Fiscal's $2,000/$3,000 is §40-8-3's medically-needy-only figure.
 3. **Community medically needy standard.** 40-05-2 (2022) frames the spend-down against FPL percentages (100% EAD, 266% children, 258% pregnant, 138% parents). 40-00-3 and SPA RI-26-0001 publish a dollar MNIL ($1,200 for one person). It is unclear whether RI computes the community MN spend-down against the MNIL or against the FPL standards (a less-restrictive 1902(r)(2)-type approach?). Requires reading the full SPA MN pages and policy.
-4. **LTSS private-pay rates (#54):** the same measure. 50-00-6 uses $12,106 (April 2026) as the divisor from 2026-07-27; 50-00-2 still lists $10,190 (2023) for the MN spend-down, and the 2023 concise explanatory statement says §2.7(B) reimbursement rates, not §2.7(A), decide MN eligibility, contradicting §2.5(B)(2). Still for EOHHS: which applies to the MN spend-down today. Divisor history: MCAR 0384.20 $9,113 (2014); 40-00-3 $9,581 (2019-01-08), $9,961 (2020-01-01), $10,190 (2023-11-23).
+4. **LTSS private-pay rates (#54):** the same measure. 50-00-6 uses $12,106 (April 2026) as the divisor from 2026-07-27; 50-00-2 still lists $10,190 (2023) for the MN spend-down, and the 2023 concise explanatory statement says §2.7(B) reimbursement rates, not §2.7(A), decide MN eligibility, contradicting §2.5(B)(2). Still for EOHHS: which applies to the MN spend-down today. Divisor and private-pay history (monthly / daily; nursing facility, ICF/I-DD, long-term hospital), from each version's final text on rules.sos.ri.gov:
+
+   | In force | Source | NF | ICF/I-DD | Long-term hospital |
+   |---|---|---|---|---|
+   | 2012-04-01 | MCAR 0384.20 (reg 6824, 6834) | $8,492 / – | – | – |
+   | 2013-04-01 | MCAR 0384.20 (reg 7221) | $8,643 / – | – | – |
+   | 2014-04-01 – 2019-01-02 | MCAR 0384.20 (reg 7728, 7765; repealed 2019-01-02) | $9,113 / – | – | – |
+   | 2019-01-08 | 40-00-3 §3.1.7(A)(3)(d) (reg 10392), "2018-2019"; 50-00-2 (reg 10083, from 2018-09-16) | $9,581 / $319 | $37,858 / $1,261 | $45,599 / $1,519 |
+   | 2020-01-01 | 40-00-3 (reg 10945, redline) | $9,961 / $328 | $37,858 / $1,261 | $48,000 / $1,600 |
+   | 2020-04-28 | 40-00-3 (reg 10982) | $9,961 / $328 | $39,046 / $1,284 | $48,000 / $1,600 |
+   | 2021-06-03 | 40-00-3 (reg 11305); 50-00-2 from 2021-02-23 (reg 11232) | $9,961 / $328 | $21,600 / $720 | $48,665 / $1,600 |
+   | 2023-11-23 | 40-00-3 (reg 13018), "updated August 2023"; 50-00-2 from 2023-12-28 (reg 13019) | $10,190 / $335 | $22,350 / $735 | $55,500 / $1,825 |
+   | 2026-07-27 | 50-00-6 §6.6.1(D)(2) (reg 13485), every setting | $12,106 / $398 | (same) | (same) |
+
+   40-00-3's rates "take effect the first day of the month after the effective date of this regulation"; from 2025-01-02 it points to 50-00-2. Before 2026, 50-00-6 pointed to both: §6.6.1(D)(2) to "§ 40-00-3.1.7(A)(7)(d)" (the table was at (A)(3)(d)), §6.6.1(B)(2)(c) to Part 2 "§ 2.6" (the table is §2.7). No regulation states a divisor between 2019-01-02 and 2019-01-20. Not in the parameters, because `ltss.transfer_penalty` starts on 2023-12-28.
 5. **Work-requirement details not yet published:**
    - The final RI medical-frailty definition after *Massachusetts v. Oz*.
    - Whether CMS approves the 4/1/2027 delay.
