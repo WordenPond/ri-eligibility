@@ -141,7 +141,7 @@ both:
 
 | Question | Used | Instead of |
 |---|---|---|
-| EAD limit (#53) | $4,000 / $6,000 (210-RICR-40-00-3 §3.2.8) | $2,000 / $3,000 (Senate Fiscal Office) |
+| EAD limit (#53, settled) | $4,000 / $6,000 (R.I. Gen. Laws 40-8.5-1; SPA RI-19-0002; 210-RICR-40-00-3 §3.2.8(A)(5)) | $2,000 / $3,000 (Senate Fiscal Office, which matches §40-8-3's medically-needy-only figure that no rule applies) |
 | From 1 January 2027 | $8,000 / $12,000 (FY2027 budget, Article 8) | waiting for the amended regulation and State plan |
 | Joint account with someone not applying | equal shares (§3.6.5(A)(2)(b)) | all of it (§3.7.2(A)(4)(b)(1); 416.1208(c)) |
 | Vehicles after the one excluded | equity over $4,500 for each | over $4,500 for all together; SSI counts all of it |
