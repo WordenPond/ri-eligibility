@@ -10,15 +10,8 @@ import { RadioField, SelectField, TextField, YesNoField } from '../components/fi
 import { Page } from '../components/Page';
 import { useFocusRequest } from '../components/useFocusRequest';
 import { ApiError } from '../lib/api';
-import {
-  createApplication,
-  FINDING_SOURCES,
-  PROGRAMS,
-  SSI_FREQUENCIES,
-  SSI_INCOME_TYPES,
-  type SsiKind,
-} from '../lib/ssiApplications';
-import { CITIZENSHIP_STATUSES, RESOURCE_TYPES } from '../lib/snapApplications';
+import { createApplication, FINDING_SOURCES, PROGRAMS, type SsiKind } from '../lib/ssiApplications';
+import { CITIZENSHIP_STATUSES } from '../lib/snapApplications';
 import {
   emptyDraft,
   findingId,
@@ -31,16 +24,15 @@ import {
   toRequest,
   validate,
   type FormError,
-  type IncomeDraft,
   type LtssDraft,
   type PersonDraft,
-  type ResourceDraft,
   type SsiDraft,
   type Who,
 } from '../ssi/draft';
 import { useBeforeUnload } from '../record/useBeforeUnload';
 import { LtssAfter, LtssBefore } from '../ssi/LtssSections';
 import { ltssLabel } from '../ssi/ltssLabel';
+import { IncomeFields, ResourceFields } from '../ssi/figures';
 import { Rows, Section, type Change } from '../ssi/parts';
 import { rowWords } from '../ssi/words';
 
@@ -289,129 +281,6 @@ function Medicare({
           onChange={(v) => set({ part_b_immunosuppressive_only: v })}
         />
       )}
-    </>
-  );
-}
-
-function IncomeFields({
-  item,
-  i,
-  whoOptions,
-  set,
-}: {
-  item: IncomeDraft;
-  i: number;
-  whoOptions: { value: string; label: string }[];
-  set: Change<IncomeDraft>;
-}) {
-  const { t } = useTranslation();
-  const id = (name: string) => `income-${i}-${name}`;
-  const label = (name: string) => t(`ssi.apply.fields.income.${name}`);
-  const hourly = item.frequency === 'hourly';
-  return (
-    <>
-      <SelectField
-        id={id('person')}
-        label={label('person')}
-        value={item.person}
-        onChange={(v) => set({ person: v as Who })}
-        options={whoOptions}
-      />
-      <SelectField
-        id={id('type')}
-        label={label('type')}
-        hint={t('ssi.apply.income.typeHint')}
-        value={item.type}
-        onChange={(v) => set({ type: v })}
-        options={SSI_INCOME_TYPES.map((value) => ({
-          value,
-          label: t(`intake.incomeTypes.${value}`),
-        }))}
-      />
-      <SelectField
-        id={id('frequency')}
-        label={label('frequency')}
-        value={item.frequency}
-        onChange={(v) => set({ frequency: v })}
-        options={SSI_FREQUENCIES.map((value) => ({
-          value,
-          label: t(`intake.frequencies.${value}`),
-        }))}
-      />
-      <TextField
-        id={id('amount')}
-        label={hourly ? t('intake.fields.income.hourly_rate') : label('amount')}
-        hint={t(hourly ? 'intake.income.rateHint' : 'ssi.apply.income.amountHint')}
-        value={item.amount}
-        onChange={(v) => set({ amount: v })}
-        inputMode="decimal"
-      />
-      {hourly && (
-        <TextField
-          id={id('hours_per_week')}
-          label={label('hours_per_week')}
-          hint={t('intake.income.hoursHint')}
-          value={item.hours_per_week}
-          onChange={(v) => set({ hours_per_week: v })}
-          inputMode="decimal"
-        />
-      )}
-      {item.type === 'self_employment' && (
-        <TextField
-          id={id('business_expenses')}
-          label={label('business_expenses')}
-          hint={t('ssi.apply.income.businessHint')}
-          required={false}
-          value={item.business_expenses}
-          onChange={(v) => set({ business_expenses: v })}
-          inputMode="decimal"
-        />
-      )}
-    </>
-  );
-}
-
-function ResourceFields({
-  item,
-  i,
-  ownerOptions,
-  set,
-}: {
-  item: ResourceDraft;
-  i: number;
-  ownerOptions: { value: string; label: string }[];
-  set: Change<ResourceDraft>;
-}) {
-  const { t } = useTranslation();
-  const id = (name: string) => `resources-${i}-${name}`;
-  const label = (name: string) => t(`ssi.apply.fields.resources.${name}`);
-  return (
-    <>
-      <SelectField
-        id={id('owners')}
-        label={label('owners')}
-        value={item.owner}
-        onChange={(v) => set({ owner: v as ResourceDraft['owner'] })}
-        options={ownerOptions}
-      />
-      <SelectField
-        id={id('type')}
-        label={label('type')}
-        value={item.type}
-        onChange={(v) => set({ type: v })}
-        options={RESOURCE_TYPES.map((value) => ({
-          value,
-          label: t(`intake.resourceTypes.${value}`),
-        }))}
-      />
-      <TextField
-        id={id('value')}
-        label={label('value')}
-        hint={t('ssi.apply.resources.valueHint')}
-        value={item.value}
-        onChange={(v) => set({ value: v })}
-        inputMode="decimal"
-      />
     </>
   );
 }

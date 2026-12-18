@@ -393,3 +393,55 @@ export const createApplication = (
   body: SsiApplicationRequest,
   token: string,
 ): Promise<SnapApplicationCreated> => apiPost(PROGRAMS[kind].api, body, token);
+
+// -- answers after filing (MSP; docs/architecture/msp-application.md#answers-after-filing) ----
+
+/** How the worker knows: what the person said, a document seen, or CMS's Medicare data. */
+export const MEDICARE_PROOFS = ['self_attested', 'document', 'cms_data'] as const;
+export type MedicareProof = (typeof MEDICARE_PROOFS)[number];
+export const FIGURES_PROOFS = ['self_attested', 'document'] as const;
+export type FiguresProof = (typeof FIGURES_PROOFS)[number];
+
+/** What a decision reads about one person's Medicare. Null: unanswered. */
+export interface MspPersonAnswers extends MedicareRequest {
+  person_id: string;
+  ref: string;
+  applying: boolean;
+}
+
+export interface MspAnswers {
+  application_id: string;
+  /** False only for an application filed without its income and resources. */
+  figures_reported: boolean;
+  people: MspPersonAnswers[];
+}
+
+/** Only the answers given are recorded. */
+export type MedicareAnswersRequest = Partial<MedicareRequest> & { proof: MedicareProof };
+
+export interface FiguresRequest {
+  income: SsiApplicationRequest['income'];
+  resources: SsiApplicationRequest['resources'];
+  proof: FiguresProof;
+}
+
+const answersPath = (id: string) => `${one('msp', id)}/answers`;
+
+export const getMspAnswers = (id: string, token: string): Promise<MspAnswers> =>
+  apiGet(answersPath(id), undefined, token);
+
+/** Records one person's Medicare answers, and returns what is on record then. */
+export const answerMedicare = (
+  id: string,
+  person: string,
+  body: MedicareAnswersRequest,
+  token: string,
+): Promise<MspAnswers> =>
+  apiPost(`${one('msp', id)}/people/${encodeURIComponent(person)}/medicare`, body, token);
+
+/** Records the income and resources of an application filed without them. */
+export const answerFigures = (
+  id: string,
+  body: FiguresRequest,
+  token: string,
+): Promise<MspAnswers> => apiPost(`${one('msp', id)}/figures`, body, token);
