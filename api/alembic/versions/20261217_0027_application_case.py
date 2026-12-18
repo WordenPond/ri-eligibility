@@ -68,6 +68,18 @@ def upgrade() -> None:
         "USING (rie_has_context()) WITH CHECK (rie_has_context())"
     )
 
+    # Carry forward anything already linked under the column this replaces, one row per
+    # applicant, before it is dropped below — a database that ran 0026 before this migration
+    # must not lose the link.
+    op.execute(
+        f"""
+        INSERT INTO {TABLE} (id, application_id, person_id, case_id, created_by)
+        SELECT gen_random_uuid(), a.id, a.applicant_person_id, a.continues_case_id, 'migration-0027'
+        FROM application a
+        WHERE a.continues_case_id IS NOT NULL
+        """  # noqa: S608 (constants)
+    )
+
     op.execute(f"REVOKE UPDATE (continues_case_id) ON TABLE application FROM {APP_ROLE}")
     op.drop_index("ix_application_continues_case_id", table_name="application")
     op.drop_constraint(
@@ -103,6 +115,18 @@ def downgrade() -> None:
     )
     op.create_index("ix_application_continues_case_id", "application", ["continues_case_id"])
     op.execute(f"GRANT UPDATE (continues_case_id) ON TABLE application TO {APP_ROLE}")
+
+    # Carry back the applicant's own link; continues_case_id has no room for anyone else's
+    # (MSP, EAD and LTSS can continue a different case per person on the same application),
+    # so a downgrade after one of those recorded a second person's link loses that one only.
+    op.execute(
+        """
+        UPDATE application a
+        SET continues_case_id = ac.case_id
+        FROM application_case ac
+        WHERE ac.application_id = a.id AND ac.person_id = a.applicant_person_id
+        """
+    )
 
     op.execute(f"DROP POLICY {CONTEXT_POLICY} ON {TABLE}")
     op.execute(revoke_ddl(TABLE))
