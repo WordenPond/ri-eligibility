@@ -7,7 +7,7 @@ API := $(COMPOSE) exec -T api
 TEST_DB := postgresql://rie_api:rie_api_local_dev@db:5432/rie_test  # gitleaks:allow (dev-only)
 TEST_OWNER_DB := postgresql://rie:rie_local_dev@db:5432/rie_test  # gitleaks:allow (dev-only)
 TEST_ENV := DATABASE_URL=$(TEST_DB) MIGRATION_DATABASE_URL=$(TEST_OWNER_DB)
-NODE := docker run --rm -v $(CURDIR)/frontend:/app -w /app -u $(shell id -u):$(shell id -g) -e npm_config_cache=/tmp/.npm node:22-alpine
+NODE := docker run --rm -v $(CURDIR)/frontend:/app -w /app -u $(shell id -u):$(shell id -g) -e npm_config_cache=/tmp/.npm node:26-alpine
 
 # Local production-like deployment (docker-compose.deploy.yml)
 IMAGE_TAG ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo local)

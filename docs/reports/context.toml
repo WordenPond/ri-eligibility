@@ -163,7 +163,7 @@ evidence = "Shares the PII protections above; disclosure controls arrive with ro
 framework = "WCAG 2.1 AA / Section 508"
 control = "Accessibility of user interfaces"
 status = "partial"
-evidence = "Automated axe-core checks on every rendered page in tests and strict jsx-a11y linting; English and Spanish. The SNAP decision and notice pages were also checked with axe in real Chromium and Firefox. Manual assistive-technology testing not yet done."
+evidence = "Automated axe-core checks on every rendered page in tests and strict jsx-a11y linting (eslint-plugin-jsx-a11y-x, the eslint-community fork that supports ESLint 10); English and Spanish. The SNAP decision and notice pages were also checked with axe in real Chromium and Firefox. Manual assistive-technology testing not yet done."
 
 [[controls]]
 framework = "CMS ARC-AMPE"
