@@ -125,7 +125,7 @@ Rule `magi.coverage_group`, in `api/app/rules/programs/magi/coverage.py`. Golden
 
 Age and pregnancy come from the household facts.
 
-**Groups** ([210-RICR-30-00-1 §1.6](https://rules.sos.ri.gov/regulations/part/210-30-00-1), version effective 08/17/2025)
+**Groups** ([210-RICR-30-00-1 §1.6](https://rules.sos.ri.gov/regulations/part/210-30-00-1), version effective 08/17/2025; earlier figures under **History** below)
 
 | Group | Who | Threshold | Ceiling with disregard |
 |---|---|---|---|
@@ -159,9 +159,81 @@ including turning 19, are applied by renewals and changes (#45).
 - `MAGI-NO-GROUP`: in no group.
 - `MAGI-INCOME-OVER`: in at least one group, but over every applicable limit.
 
-**Not yet**
-- Medicaid vs CHIP funding, and two conditions on parents (#97).
-- Thresholds before 08/17/2025 (#98).
+**History (#98).** The rule runs from 01/01/2014. Its parameters keep each earlier figure, with
+the version of the rule it comes from:
+
+| Period | §1931 parents | Other parents and caretakers | Pregnant | Children | Adults |
+|---|---|---|---|---|---|
+| 01/01/2014 – 06/06/2018 | 116% | 133% | 253% | 261% | 133% |
+| 06/07/2018 – 08/16/2025 | 116% | **136%** | 253% | 261% | 133% |
+| from 08/17/2025 | 116% | 133% | 253% | 261% | 133% |
+
+- **2014 to 2018:** [MCAR section 1301](https://rules.sos.ri.gov/regulations/part/210-XXX-XX-7565)
+  covered §1931 families "up to 110%" and parents "from 110% to 133%" under the 1115 waiver. The
+  State plan ([SPA 13-0018](https://www.medicaid.gov/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-13-0018-MM1.pdf)
+  page S25-2) sets the §1931 standard at 116%, the MAGI-converted figure; it is used because it
+  favors the applicant.
+- **The 136% period.** From the version of 06/07/2018 the rule said 141% with the disregard
+  (136% before it), and the State applied it. In 2025 EOHHS said it had "incorrectly
+  implemented" 136% without authority, and corrected it to 133% (R.I. Gen. Laws 40-8.4-4(b)).
+  The figure as applied is kept (decision of 2026-12-17), so a replay or a retroactive month in
+  that period gives what the rule then gave.
+- **Continuous eligibility** for children is 12 months from 01/01/2024, when section 5112 of the
+  Consolidated Appropriations Act, 2023 made it mandatory; no earlier version of
+  210-RICR-30-00-5 adopted the option, so it is 0 before then.
+- **Federal figures** go back as far: poverty guidelines from 2014 and IRS filing amounts from
+  tax year 2014, with the personal exemption that counted until 2017. The 2016 poverty
+  guidelines don't add a constant amount per person, which `first + additional × (n − 1)` can't
+  express, so that year is left out and a month that needs it raises a missing parameter.
+
+**Two conditions on parents (#97)** change no outcome in Rhode Island, so neither is a test:
+- 435.119(c) keeps a parent out of the **adult group** unless their child has coverage
+  ([SPA 13-0030](https://www.medicaid.gov/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-13-0030-MM1.pdf)
+  page S32). The other parents' standard is never below the adult standard, so any parent who
+  qualifies as an adult is placed in the parents' group first and the condition never applies.
+- §1.6(A)(1) asks that the dependent child be eligible for Medicaid. A parent's household at or
+  below the parents' ceiling (138%, 141% from 2018 to 2025) puts a child in it far under the
+  children's 266%.
+
+## Medicaid or CHIP (#97)
+
+Rule `magi.medicaid_or_chip`, in `api/app/rules/programs/magi/funding.py`. Golden cases are in
+`api/golden/magi/funding.yaml`. It runs the coverage group, then says who pays (`funding`:
+`title_xix` or `title_xxi`). Funding never changes what the person gets: Rhode Island covers
+children above the Medicaid levels as a CHIP-funded expansion of Medicaid, and has a separate
+CHIP only for the unborn child.
+
+| Group | Medicaid (Title XIX) | CHIP (Title XXI) |
+|---|---|---|
+| Children | Up to the poverty-level limit for their age, or insured | Above it, up to 261% (266%), uninsured |
+| Pregnant | At or below 190%, or insured | Above 190%, up to 253% (258%), uninsured |
+| Parents, caretakers, adults | Always | Never |
+
+**Poverty-level children** ([SPA 13-0018](https://www.medicaid.gov/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-13-0018-MM1.pdf)
+page S30, 42 CFR 435.118): infants under 1 up to 190%, children 1 to 5 up to 142%, 6 to 18 up to
+133% (`magi.coverage.poverty_level_child_fpl_ratio`, `…_ages`). These are the
+1902(a)(10)(A)(i)(IV), (VI) and (VII) groups, so they are also the children the 1115 waiver
+leaves retroactive coverage to. A child found eligible through the tax family fallback is below
+100% FPL, under every band.
+
+**Two readings chosen (decisions of 2026-12-17), both `llm-draft`:**
+- **Children: the 5% disregard is added to the band.** 435.603(d)(4) gives it only for the
+  highest-standard group (here, the children's 261%), but neither the State plan nor the waiver
+  says how a child is sorted into the poverty-level groups, and adding it favors the child, who
+  then keeps retroactive coverage.
+- **Pregnant: 190% is measured without the disregard, and is inclusive.** No Rhode Island source
+  says which; the federal rule gives the disregard only for the highest group (253%). The State
+  plan ("at or below 190%") and the waiver ("above 190 and up to 253 percent") include exactly
+  190% in Medicaid; RICR §1.6(A)(2) says "under 190%". This decides funding only.
+
+**Insurance** (`other_coverage`): a child or pregnant person with a group health plan or other
+insurance can't be a targeted low-income child or pregnant woman (Social Security Act 2110(b)(1)(C),
+2112), so their coverage is Medicaid-funded. Above the Medicaid level the answer is needed, and the
+result is `unknown` without it.
+
+**Not modelled:** CHIPRA 214 coverage of lawfully residing children and pregnant women (both
+elected in the CHIP plan), and the unborn-child option, which covers pregnant people who are not
+otherwise eligible. Neither has the immigration facts it needs in these inputs.
 
 ## Retroactive coverage (#31)
 
@@ -179,7 +251,7 @@ How far back coverage can reach depends on the group the person was in then. It'
 
 | Applications | Pregnant | Child in a 1902(l)(4)(A) group | Parents, caretakers, expansion adults |
 |---|---|---|---|
-| 1/1/2026 – 12/31/2026 | 3 months (435.915(a)) | 3 months | none (1115 waiver) |
+| 1/1/2014 – 12/31/2026 | 3 months (435.915(a)) | 3 months | none (1115 waiver) |
 | from 1/1/2027 | 2 months (P.L. 119-21 §71112, 1902(a)(34)(B)) | 2 months | none |
 
 **Sources and gaps**
@@ -189,12 +261,19 @@ How far back coverage can reach depends on the group the person was in then. It'
 - Without the waiver, the statute would give expansion adults one month (1902(a)(34)(A)).
 - **To confirm with the State:**
   - 210-RICR-30-00-1 §1.6(A) gives retroactive coverage only to pregnant people, "ninety (90)
-    days" before the eligibility date. The waiver also requires it for poverty-level children.
-    Which RI children are in those groups is #97. Until then the rule asks for
-    `poverty_level_child` and is `unknown` without it.
+    days" before the eligibility date. The waiver also requires it for poverty-level children,
+    which the rule works out from the child's age and income (see **Medicaid or CHIP**).
   - RICR counts in days; the federal rule counts in months.
   - RICR doesn't yet reflect the 2027 change (#59).
-- Values before 2026 are #98.
+- **Before 2026 (#98)** the figures are the same, from 01/01/2014: every version of the waiver
+  since 2009 waived retroactive eligibility "except for individuals under section 1902(l)(4)(A)"
+  ([2013–2018 waiver list](https://www.medicaid.gov/Medicaid-CHIP-Program-Information/By-Topics/Waivers/1115/downloads/ri/Comprehensive-Demonstration/ri-global-consumer-choice-compact-demo-appvl-04232014.pdf),
+  item 5; the [2019–2024 list](https://www.medicaid.gov/medicaid/section-1115-demonstrations/downloads/ri-comphnsve-dmnstrtn-aprvl.pdf)
+  and the extensions into 2025). RI's own rules (MCAR 1309.07, then 210-RICR-30-00-1 §1.6(A))
+  say MACC groups have none except pregnant people; the waiver's exception for poverty-level
+  children is used because it is the federal authority and favors the child. Children above the
+  poverty-level limits (CHIP-funded) have none, as the rules say. The COVID emergency changed
+  nothing here.
 
 **Reason codes**
 - `MAGI-RETRO-NOT-AVAILABLE`: the group has no retroactive coverage.

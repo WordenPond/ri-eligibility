@@ -26,6 +26,9 @@ OFFICIAL_HOSTS = {
     "www.irs.gov",
 }
 YEARS = (2024, 2025, 2026, 2027)
+# The 2016 poverty guidelines add 4,140, then 4,150 and 4,160 per person (81 FR 4036), which a
+# constant amount per person can't hold, so that year is left out rather than approximated.
+KNOWN_GAPS = {("federal.fpl.additional_person_annual", date(2016, 1, 25))}
 
 
 def value(parameter_id: str, on: date) -> object:
@@ -33,12 +36,13 @@ def value(parameter_id: str, on: date) -> object:
 
 
 def test_every_federal_figure_is_cited_to_an_official_source_with_no_gaps() -> None:
-    assert len(FILES) == 18
+    assert len(FILES) == 19
     for parameter in FILES:
         held = periods(parameter)
         assert urlparse(str(held[0].citation.url)).hostname in OFFICIAL_HOSTS, parameter.id
         for earlier, later in itertools.pairwise(held):
-            assert earlier.end == later.start, parameter.id
+            gap = (parameter.id, earlier.end) in KNOWN_GAPS
+            assert earlier.end == later.start or gap, parameter.id
             assert urlparse(str(later.citation.url)).hostname in OFFICIAL_HOSTS
         assert held[-1].end is None, parameter.id
         # Every figure covers the whole 2024 benefit year onward.
@@ -47,6 +51,51 @@ def test_every_federal_figure_is_cited_to_an_official_source_with_no_gaps() -> N
 
 # HHS poverty guidelines as printed in the notices' tables (household sizes 1 to 8).
 POVERTY_TABLES = {
+    date(2014, 1, 22): {
+        "contiguous": [11670, 15730, 19790, 23850, 27910, 31970, 36030, 40090],
+        "alaska": [14580, 19660, 24740, 29820, 34900, 39980, 45060, 50140],
+        "hawaii": [13420, 18090, 22760, 27430, 32100, 36770, 41440, 46110],
+    },
+    date(2015, 1, 22): {
+        "contiguous": [11770, 15930, 20090, 24250, 28410, 32570, 36730, 40890],
+        "alaska": [14720, 19920, 25120, 30320, 35520, 40720, 45920, 51120],
+        "hawaii": [13550, 18330, 23110, 27890, 32670, 37450, 42230, 47010],
+    },
+    date(2017, 1, 26): {
+        "contiguous": [12060, 16240, 20420, 24600, 28780, 32960, 37140, 41320],
+        "alaska": [15060, 20290, 25520, 30750, 35980, 41210, 46440, 51670],
+        "hawaii": [13860, 18670, 23480, 28290, 33100, 37910, 42720, 47530],
+    },
+    date(2018, 1, 13): {
+        "contiguous": [12140, 16460, 20780, 25100, 29420, 33740, 38060, 42380],
+        "alaska": [15180, 20580, 25980, 31380, 36780, 42180, 47580, 52980],
+        "hawaii": [13960, 18930, 23900, 28870, 33840, 38810, 43780, 48750],
+    },
+    date(2019, 1, 11): {
+        "contiguous": [12490, 16910, 21330, 25750, 30170, 34590, 39010, 43430],
+        "alaska": [15600, 21130, 26660, 32190, 37720, 43250, 48780, 54310],
+        "hawaii": [14380, 19460, 24540, 29620, 34700, 39780, 44860, 49940],
+    },
+    date(2020, 1, 14): {
+        "contiguous": [12760, 17240, 21720, 26200, 30680, 35160, 39640, 44120],
+        "alaska": [15950, 21550, 27150, 32750, 38350, 43950, 49550, 55150],
+        "hawaii": [14680, 19830, 24980, 30130, 35280, 40430, 45580, 50730],
+    },
+    date(2021, 1, 13): {
+        "contiguous": [12880, 17420, 21960, 26500, 31040, 35580, 40120, 44660],
+        "alaska": [16090, 21770, 27450, 33130, 38810, 44490, 50170, 55850],
+        "hawaii": [14820, 20040, 25260, 30480, 35700, 40920, 46140, 51360],
+    },
+    date(2022, 1, 12): {
+        "contiguous": [13590, 18310, 23030, 27750, 32470, 37190, 41910, 46630],
+        "alaska": [16990, 22890, 28790, 34690, 40590, 46490, 52390, 58290],
+        "hawaii": [15630, 21060, 26490, 31920, 37350, 42780, 48210, 53640],
+    },
+    date(2023, 1, 12): {
+        "contiguous": [14580, 19720, 24860, 30000, 35140, 40280, 45420, 50560],
+        "alaska": [18210, 24640, 31070, 37500, 43930, 50360, 56790, 63220],
+        "hawaii": [16770, 22680, 28590, 34500, 40410, 46320, 52230, 58140],
+    },
     date(2024, 1, 11): {
         "contiguous": [15060, 20440, 25820, 31200, 36580, 41960, 47340, 52720],
         "alaska": [18810, 25540, 32270, 39000, 45730, 52460, 59190, 65920],
@@ -73,13 +122,24 @@ def test_the_poverty_guidelines_reproduce_the_published_tables(effective: date) 
     for region, table in POVERTY_TABLES[effective].items():
         computed = [first[region] + extra[region] * (size - 1) for size in range(1, 9)]
         assert computed == table, region
-    # Until the day before, the previous guideline applies; nothing is held before 2024's.
+    # Until the day before, the previous guideline applies; nothing is held before 2014's.
     day_before = effective - timedelta(days=1)
     if effective == min(POVERTY_TABLES):
-        with pytest.raises(ParameterError, match="no value on 2024-01-10"):
+        with pytest.raises(ParameterError, match="no value on 2014-01-21"):
             value("federal.fpl.first_person_annual", day_before)
     else:
         assert value("federal.fpl.first_person_annual", day_before) != first
+
+
+def test_2016_has_its_first_person_figure_but_no_constant_step() -> None:
+    on = date(2016, 6, 1)
+    assert value("federal.fpl.first_person_annual", on) == {
+        "contiguous": 11880,
+        "alaska": 14840,
+        "hawaii": 13670,
+    }
+    with pytest.raises(ParameterError, match="no value on 2016-06-01"):
+        value("federal.fpl.additional_person_annual", on)
 
 
 @pytest.mark.parametrize("year", YEARS)

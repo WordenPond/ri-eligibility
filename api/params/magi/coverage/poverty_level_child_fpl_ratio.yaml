@@ -1,0 +1,17 @@
+description: >-
+  Income standard of each federal poverty-level children's group in Rhode Island's Medicaid
+  state plan (42 CFR 435.118), as a ratio of the federal poverty level, before the 5% disregard:
+  infants under 1 (Social Security Act 1902(a)(10)(A)(i)(IV)), children 1 to 5 ((i)(VI)) and
+  children 6 to 18 ((i)(VII)). A child with income up to their band is in a 1902(l)(4)(A)
+  group, funded by Title XIX and kept retroactive coverage by the 1115 waiver. A child above
+  it, up to the children's limit of 261%, is covered as an optional targeted low-income child
+  (42 CFR 435.229), funded by CHIP unless insured.
+unit: ratio
+values:
+  - effective: 2014-01-01
+    value: {infant: 1.90, young_child: 1.42, older_child: 1.33}
+    citation:
+      source: "RI SPA 13-0018 page S30, Infants and Children under Age 19 (approved 01/10/2014, effective 01/01/2014): maximum income standard 190% FPL under age 1, 142% FPL ages 1 through 5, 133% FPL ages 6 through 18; the same figures as Medicaid-funded levels in MACPAC MACStats (February 2026) Exhibit 35"
+      url: https://www.medicaid.gov/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-13-0018-MM1.pdf
+    provenance: llm-draft
+    change_ref: "#97"
