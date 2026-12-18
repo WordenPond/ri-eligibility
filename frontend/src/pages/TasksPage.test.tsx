@@ -82,6 +82,22 @@ const TASKS: Tasks = {
       changes: 3,
     },
   ],
+  renewals: [
+    {
+      case_id: uuid(1301),
+      program: 'non_magi_medicaid',
+      kind: 'ltss',
+      ...named(ROSA, 'Rosa'),
+      renewal_due_date: '2027-01-01',
+    },
+    {
+      case_id: uuid(1302),
+      program: 'magi_medicaid',
+      kind: null,
+      ...named(ANA, 'Ana'),
+      renewal_due_date: '2027-02-01',
+    },
+  ],
 };
 
 function show(tasks: Tasks = TASKS, permissions = WORKER) {
@@ -140,15 +156,28 @@ describe('the work waiting', () => {
       `/msp/applications/${uuid(1104)}`,
     );
 
+    const renewals = queue(/^Renewals due/);
+    const [ltss, magi] = renewals.getAllByRole('row').slice(1) as [HTMLElement, HTMLElement];
+    expect(ltss).toHaveTextContent('Rosa Prueba');
+    expect(ltss).toHaveTextContent('Medicaid long-term services and supports');
+    expect(ltss).toHaveTextContent('January 1, 2027');
+    expect(within(ltss).getByRole('link', { name: 'Rosa Prueba' })).toHaveAttribute(
+      'href',
+      `/people/${ROSA}`,
+    );
+    expect(magi).toHaveTextContent('Ana Prueba');
+    expect(magi).toHaveTextContent('Medicaid'); // no page: falls back to the program's own name
+
     expect(screen.getByRole('link', { name: 'Work waiting' })).toHaveAttribute('href', '/tasks');
     expect(await axeViolations(container)).toEqual([]);
   });
 
   it('says when nothing is waiting', async () => {
-    show({ to_decide: [], notices: [], changes: [] });
+    show({ to_decide: [], notices: [], changes: [], renewals: [] });
     expect(await screen.findByText('Every application is decided.')).toBeInTheDocument();
     expect(screen.getByText('Every notice is recorded as given.')).toBeInTheDocument();
     expect(screen.getByText('Nothing has changed since the latest decisions.')).toBeInTheDocument();
+    expect(screen.getByText('No renewal is due within its notice lead time.')).toBeInTheDocument();
   });
 
   it('is in Spanish too', async () => {

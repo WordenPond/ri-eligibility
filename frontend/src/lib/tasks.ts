@@ -38,10 +38,23 @@ export interface ChangeTask extends Task {
   changes: number;
 }
 
+/** A case whose renewal is due within its program's own renewal-notice lead time (#45). `kind`
+ * is null for MAGI (no page yet) or when EAD/LTSS can't be told apart; `program` always names it. */
+export interface RenewalTask {
+  case_id: string;
+  program: string;
+  kind: ApplicationKind | null;
+  person_id: string;
+  given_name: string | null;
+  family_name: string | null;
+  renewal_due_date: string;
+}
+
 export interface Tasks {
   to_decide: DecideTask[];
   notices: NoticeTask[];
   changes: ChangeTask[];
+  renewals: RenewalTask[];
 }
 
 export const getTasks = (token: string): Promise<Tasks> => apiGet('/v1/tasks', undefined, token);

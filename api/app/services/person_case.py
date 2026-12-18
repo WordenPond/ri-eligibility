@@ -46,6 +46,36 @@ _KINDS: dict[Program, ApplicationKind] = {Program.SNAP: "snap", Program.MSP: "ms
 _SSI_FACTS = {"level_of_care": K.LEVEL_OF_CARE, "asset_transfer": K.ASSET_TRANSFER}
 
 
+def kinds_of(
+    session: Session, applications: Iterable[Application]
+) -> dict[uuid.UUID, ApplicationKind | None]:
+    """Which worker's page shows each application, by its id: ``_KINDS`` for a program with only
+    one, or else which of ``_ANSWERS`` its applicant has on record. ``None`` when it can't be
+    told (no page shows the program, or more than one answer is on record)."""
+    listed = list(applications)
+    applicants = {a.applicant_person_id for a in listed if a.program not in _KINDS}
+    answers: dict[uuid.UUID, set[str]] = {}
+    if applicants:
+        for person, code in session.execute(
+            select(PersonFact.person_id, PersonFact.fact_type_code).where(
+                PersonFact.person_id.in_(applicants),
+                PersonFact.fact_type_code.in_(list(_ANSWERS)),
+            )
+        ):
+            answers.setdefault(person, set()).add(code)
+
+    def kind(a: Application) -> ApplicationKind | None:
+        if a.program in _KINDS:
+            return _KINDS[a.program]
+        if a.program is not Program.NON_MAGI_MEDICAID:
+            return None
+        found = answers.get(a.applicant_person_id, set())
+        # Only one kind, or it can't be told which: then no page is offered for it.
+        return _ANSWERS[next(iter(found))] if len(found) == 1 else None
+
+    return {a.id: kind(a) for a in listed}
+
+
 class PersonNotFoundError(LookupError):
     pass
 
@@ -150,27 +180,8 @@ class PersonCase:
                 .order_by(Application.application_date.desc(), Application.created_at.desc())
             )
         )
-        applicants = {a.applicant_person_id for a in rows if a.program not in _KINDS}
-        answers: dict[uuid.UUID, set[str]] = {}
-        if applicants:
-            for person, code in self.session.execute(
-                select(PersonFact.person_id, PersonFact.fact_type_code).where(
-                    PersonFact.person_id.in_(applicants),
-                    PersonFact.fact_type_code.in_(list(_ANSWERS)),
-                )
-            ):
-                answers.setdefault(person, set()).add(code)
-
-        def kind(a: Application) -> ApplicationKind | None:
-            if a.program in _KINDS:
-                return _KINDS[a.program]
-            if a.program is not Program.NON_MAGI_MEDICAID:
-                return None
-            found = answers.get(a.applicant_person_id, set())
-            # Only one kind, or it can't be told which: then no page is offered for it.
-            return _ANSWERS[next(iter(found))] if len(found) == 1 else None
-
-        return [(a, kind(a)) for a in rows]
+        kinds = kinds_of(self.session, rows)
+        return [(a, kinds[a.id]) for a in rows]
 
     def _coverage(self) -> list[EligibilitySegment]:
         """The eligibility on record now, the latest first."""
