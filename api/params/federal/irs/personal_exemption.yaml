@@ -1,0 +1,42 @@
+description: >-
+  Personal exemption amount (26 USC 151(d)), part of the gross income at which a person nobody
+  claims as a dependent must file a return (26 USC 6012(a)(1)(A): the exemption amount plus the
+  basic standard deduction). Zero from tax year 2018 (26 USC 151(d)(5)). Used by 42 CFR
+  435.603(d)(2) to decide whose income counts in a MAGI household.
+unit: usd_per_year
+values:
+  - effective: 2014-01-01
+    value: 3950
+    citation:
+      source: "Rev. Proc. 2013-35, section 3.23(1)"
+      url: https://www.irs.gov/pub/irs-drop/rp-13-35.pdf
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2015-01-01
+    value: 4000
+    citation:
+      source: "Rev. Proc. 2014-61, section 3.24(1)"
+      url: https://www.irs.gov/pub/irs-drop/rp-14-61.pdf
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2016-01-01
+    value: 4050
+    citation:
+      source: "Rev. Proc. 2015-53, section 3.24(1)"
+      url: https://www.irs.gov/pub/irs-drop/rp-15-53.pdf
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2017-01-01
+    value: 4050
+    citation:
+      source: "Rev. Proc. 2016-55, section 3.24(1)"
+      url: https://www.irs.gov/pub/irs-drop/rp-16-55.pdf
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2018-01-01
+    value: 0
+    citation:
+      source: "Rev. Proc. 2018-18 section 3.24 (2018-10 I.R.B. 392): 'the personal exemption amount under § 151(d) is $0'; 26 USC 151(d)(5)(A) (P.L. 115-97 section 11041; made permanent by P.L. 119-21): the exemption amount is zero for taxable years beginning after December 31, 2017"
+      url: https://www.irs.gov/pub/irs-irbs/irb18-10.pdf
+    provenance: llm-draft
+    change_ref: "#98"

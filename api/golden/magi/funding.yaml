@@ -1,0 +1,170 @@
+# Medicaid (Title XIX) or CHIP (Title XXI) funding of MAGI coverage (#97). Children: Medicaid
+# up to the poverty-level limit for their age (190% under 1, 142% from 1 to 5, 133% from 6 to
+# 18, RI SPA 13-0018 page S30, each with the 5% disregard), above it CHIP unless insured.
+# Pregnant people: Medicaid at or below 190% without the disregard (page S28), above it CHIP
+# unless insured. 2026 poverty guidelines: $21,640 for two, $33,000 for four. All people and
+# amounts are invented.
+rule: magi.medicaid_or_chip
+x-shared:
+  dates: &dates {benefit_month: 2026-03-01, application_date: 2026-02-15}
+  four: &four
+    applicant: kid2
+    people:
+      - {id: dad, age: 41, expects_to_file: true, files_jointly_with: mom}
+      - {id: mom, age: 39, expects_to_file: true, files_jointly_with: dad}
+      - {id: kid1, age: 16, expects_to_file: false, expects_to_be_claimed_by: dad}
+      - {id: kid2, age: 7, expects_to_file: false, expects_to_be_claimed_by: dad}
+    relationships:
+      - {kind: spouse, a: dad, b: mom}
+      - {kind: parent, a: dad, b: kid1}
+      - {kind: parent, a: mom, b: kid1}
+      - {kind: parent, a: dad, b: kid2}
+      - {kind: parent, a: mom, b: kid2}
+    living_together: [[dad, mom, kid1, kid2]]
+  older_child_145: &older_child_145
+    income:
+      household: *four
+      income: [{person: dad, kind: wages, monthly_amount: 4000}]  # 145% of $33,000
+  pregnant: &pregnant
+    applicant: ana
+    people: [{id: ana, age: 28, expects_to_file: true, expected_children: 1}]
+  spa: &spa {kind: regulation, reference: "RI SPA 13-0018 pages S28, S30 and S54", url: "https://www.medicaid.gov/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-13-0018-MM1.pdf"}
+  chip: &chip {kind: regulation, reference: "RI SPA 13-0018 page S30; Social Security Act 2110(b)(1)(C) (a targeted low-income child has no other health insurance)", url: "https://www.ssa.gov/OP_Home/ssact/title21/2110.htm"}
+  waiver: &waiver {kind: regulation, reference: "RI SPA 13-0018 page S28; RI Comprehensive Demonstration approval of 11/28/2025, budget populations 6a and 6b", url: "https://www.medicaid.gov/medicaid/section-1115-demonstrations/downloads/ri-comp-demo-appvl-11282025.pdf"}
+cases:
+  - name: An uninsured child of 7 at 145% FPL is covered with CHIP funds
+    dates: *dates
+    input: {coverage: *older_child_145, other_coverage: false}
+    expect:
+      outcome: pass
+      values: {coverage_group: child, poverty_level_child: false, funding: title_xxi}
+    source: *chip
+    provenance: llm-draft
+
+  - name: An insured child of 7 at 145% FPL is covered with Medicaid funds
+    dates: *dates
+    input: {coverage: *older_child_145, other_coverage: true}
+    expect:
+      outcome: pass
+      values: {poverty_level_child: false, funding: title_xix}
+    source: *chip
+    provenance: llm-draft
+
+  - name: Above the poverty-level limit, funding waits on whether the child is insured
+    dates: *dates
+    input: {coverage: *older_child_145}
+    expect:
+      outcome: unknown
+      criteria: {Children under 19: pass}
+    source: *chip
+    provenance: llm-draft
+
+  - name: A child of 5 at 139% FPL is in a poverty-level group and Medicaid-funded
+    dates: *dates
+    input:
+      coverage:
+        income:
+          household:
+            applicant: son
+            people:
+              - {id: mom, age: 30, expects_to_file: true}
+              - {id: son, age: 5, expects_to_file: false, expects_to_be_claimed_by: mom}
+            relationships: [{kind: parent, a: mom, b: son}]
+            living_together: [[mom, son]]
+          income: [{person: mom, kind: wages, monthly_amount: 2500}]
+    expect:
+      outcome: pass
+      values: {coverage_group: child, poverty_level_child: true, funding: title_xix}
+    source: *spa
+    provenance: llm-draft
+
+  - name: A child eligible through the tax family fallback is in a poverty-level group
+    dates: *dates
+    input:
+      coverage:
+        income:
+          household:
+            applicant: kid
+            people:
+              - {id: mom, age: 38, expects_to_file: true}
+              - {id: dad, age: 40, expects_to_file: true}
+              - {id: kid, age: 10, expects_to_file: false, expects_to_be_claimed_by: dad, claimed_by_non_custodial_parent: true}
+            relationships:
+              - {kind: parent, a: mom, b: kid}
+              - {kind: parent, a: dad, b: kid}
+            living_together: [[mom, kid], [dad]]
+          income:
+            - {person: mom, kind: wages, monthly_amount: 6000}
+            - {person: dad, kind: wages, monthly_amount: 1000}
+    expect:
+      outcome: pass
+      values: {tax_family_fallback: true, poverty_level_child: true, funding: title_xix}
+    source: {kind: regulation, reference: "42 CFR 435.603(i) (tax family below 100% FPL); RI SPA 13-0018 page S30", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
+  - name: A pregnant woman at exactly 190% FPL is Medicaid-funded
+    dates: *dates
+    input:
+      coverage:
+        income: {household: *pregnant, income: [{person: ana, kind: wages, monthly_amount: 3426.33}]}
+        medicare: false
+    expect:
+      outcome: pass
+      values: {coverage_group: pregnant, funding: title_xix}
+    source: *waiver
+    provenance: llm-draft
+
+  - name: An uninsured pregnant woman at 200% FPL is covered with CHIP funds
+    dates: *dates
+    input:
+      coverage:
+        income: {household: *pregnant, income: [{person: ana, kind: wages, monthly_amount: 3606.67}]}
+        medicare: false
+      other_coverage: false
+    expect:
+      outcome: pass
+      criteria: {Income at or below 190% FPL: fail}
+      values: {coverage_group: pregnant, funding: title_xxi}
+    source: *waiver
+    provenance: llm-draft
+
+  - name: An insured pregnant woman at 200% FPL is covered with Medicaid funds
+    dates: *dates
+    input:
+      coverage:
+        income: {household: *pregnant, income: [{person: ana, kind: wages, monthly_amount: 3606.67}]}
+        medicare: false
+      other_coverage: true
+    expect:
+      outcome: pass
+      values: {funding: title_xix}
+    source: *waiver
+    provenance: llm-draft
+
+  - name: An expansion adult is Medicaid-funded
+    dates: *dates
+    input:
+      coverage:
+        income:
+          household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+          income: [{person: pat, kind: wages, monthly_amount: 1000}]
+        medicare: false
+    expect:
+      outcome: pass
+      values: {coverage_group: expansion_adult, funding: title_xix}
+    source: {kind: regulation, reference: "42 CFR 435.119", url: "https://www.ecfr.gov/current/title-42/section-435.119"}
+    provenance: llm-draft
+
+  - name: Someone in no coverage group has no funding
+    dates: *dates
+    input:
+      coverage:
+        income:
+          household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+          income: [{person: pat, kind: wages, monthly_amount: 5000}]
+        medicare: false
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-INCOME-OVER]
+    source: {kind: regulation, reference: "210-RICR-30-00-1 section 1.6(B)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-1"}
+    provenance: llm-draft

@@ -1,0 +1,19 @@
+description: >-
+  Income up to which a pregnant person's coverage is funded by Title XIX Medicaid in every case,
+  as a ratio of the federal poverty level, measured before the 5% disregard. Above it, up to the
+  pregnancy limit of 253%, an uninsured pregnant person is covered with CHIP funds and an
+  insured one with Medicaid funds. The State plan ("at or below 190%") and the 1115 waiver
+  ("above 190 and up to 253 percent") put exactly 190% in Medicaid, where 210-RICR-30-00-1
+  section 1.6(A)(2) says "under 190%"; the inclusive reading is used. No Rhode Island source says
+  whether the split is measured before or after the 5% disregard; 42 CFR 435.603(d)(4) applies
+  the disregard only to eligibility under the highest-standard group, so it is left out here
+  (decision of 2026-12-17). The split decides funding only, never eligibility.
+unit: ratio
+values:
+  - effective: 2014-01-01
+    value: 1.90
+    citation:
+      source: "RI SPA 13-0018 page S28, Pregnant Women, 42 CFR 435.116 (effective 01/01/2014): maximum income standard 190% FPL; RI Comprehensive Demonstration approval of 11/28/2025, budget populations 6a and 6b (uninsured or insured pregnant women 'above 190 and up to 253 percent of the FPL'); 210-RICR-30-00-1 section 1.6(A)(2)"
+      url: https://www.medicaid.gov/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-13-0018-MM1.pdf
+    provenance: llm-draft
+    change_ref: "#97"

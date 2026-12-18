@@ -121,9 +121,12 @@ def required_to_file(
     married: bool,
     age: int | None,
     amounts: ParameterValue,
+    exemption: Decimal,
 ) -> bool | None:
     """Whether a single filer is expected to be required to file (IRS Publication 501, tables 1
-    and 2). ``None`` when it cannot be told from the facts."""
+    and 2). ``None`` when it cannot be told from the facts. ``exemption`` is the personal
+    exemption, part of the gross income test for someone nobody claims (26 USC 6012(a)(1)(A));
+    zero from 2018 (26 USC 151(d)(5))."""
     if entry is not None and entry.required_to_file is not None:
         return entry.required_to_file
     if (
@@ -139,8 +142,8 @@ def required_to_file(
     )
     earned, unearned = entry.expected_annual_earned, entry.expected_annual_unearned
     standard = amounts.number("single_standard_deduction")
-    if not dependent:  # table 1: gross income at least the standard deduction
-        return earned + unearned >= standard + extra
+    if not dependent:  # table 1: gross income at least the standard deduction (and exemption)
+        return earned + unearned >= standard + exemption + extra
     minimum, addition = (
         amounts.number("dependent_minimum"),
         amounts.number("dependent_earned_addition"),
@@ -217,6 +220,7 @@ def magi_household_income(ctx: RuleContext, facts: HouseholdIncomeFacts) -> Crit
     treatment = ctx.parameter("magi.income.treatment")
     cash_support = ctx.parameter("magi.income.count_claimant_cash_support")
     filing = ctx.parameter("federal.irs.filing_requirement")
+    exemption = ctx.parameter("federal.irs.personal_exemption").number()
     disregard_pct = ctx.parameter("magi.income_disregard_pct_fpl")
     if members_used is None or size_used is None or members_used.missing:
         return ctx.all_of("MAGI household income", household)
@@ -279,6 +283,7 @@ def magi_household_income(ctx: RuleContext, facts: HouseholdIncomeFacts) -> Crit
                 married=bool(graph.spouses.get(item.person)),
                 age=person.age,
                 amounts=filing,
+                exemption=exemption,
             )
             if files is None:
                 needed.add(f"whether {item.person} is expected to be required to file taxes")
