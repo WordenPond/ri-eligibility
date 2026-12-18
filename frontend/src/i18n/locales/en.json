@@ -1592,7 +1592,8 @@
       "the_state_is_enrolling_people_in_qi": "The State is enrolling people in QI",
       "transfers_of_assets": "Assets given away",
       "uncompensated_value_less_than_a_day_s_cost_of_care": "What was given away is worth less than a day's cost of care",
-      "under_65_without_medicare": "Under 65 and without Medicare"
+      "under_65_without_medicare": "Under 65 and without Medicare",
+      "the_income_and_resources_are_reported": "The income and resources are reported"
     },
     "names": {
       "answer": "Answer",

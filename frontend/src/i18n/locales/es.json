@@ -1592,7 +1592,8 @@
       "the_state_is_enrolling_people_in_qi": "El Estado está inscribiendo personas en QI",
       "transfers_of_assets": "Bienes regalados",
       "uncompensated_value_less_than_a_day_s_cost_of_care": "Lo que se regaló vale menos que el costo de un día de atención",
-      "under_65_without_medicare": "Menor de 65 años y sin Medicare"
+      "under_65_without_medicare": "Menor de 65 años y sin Medicare",
+      "the_income_and_resources_are_reported": "Se informaron los ingresos y los recursos"
     },
     "names": {
       "answer": "Respuesta",
