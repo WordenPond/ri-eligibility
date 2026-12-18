@@ -70,7 +70,7 @@ The `testing` purpose is refused in production. The test suite runs as `test-sui
 
 ## Retention (design)
 
-Business audit records are kept **10 years** (ARC-AMPE v1.04, research 05 §B6). Retention drops
+Audit records are kept **10 years** (ARC-AMPE v1.02 AU-11, 45 CFR 155.1210; research 05 §B6). Retention drops
 whole partitions older than 120 months. `DROP` is not blocked by triggers, so it must be
 restricted to a dedicated role (#20). Verification skips the link check on the first remaining
 row, so dropping old partitions does not show up as tampering.

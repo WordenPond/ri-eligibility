@@ -68,7 +68,8 @@ fails with `MSP-QI-CLOSED`.
 application for these programs, filed on the Extra Help application's date, unless the person
 objects (1935(a)(4); RICR §1.7.3(A)(2)). `msp.coverage_month` takes `lis_application_date` and
 `objected_to_msp_application` and counts from the earlier date. Taking in SSA's lead records is
-#215.
+#215; the public record layout, the objection (no record is sent) and CMS's processing guidance
+are in research 02 §6.2.1.
 
 ## Part D Extra Help
 

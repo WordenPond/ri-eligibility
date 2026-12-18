@@ -244,7 +244,10 @@ def test_federal_report_controls_and_evidence(inputs: dict[str, Path]) -> None:
         "| NIST SP 800-53 (Moderate) | SC-28 Protection of information at rest | "
         "Partially implemented |" in text
     )
-    assert "| CMS ARC-AMPE |" in text and "Awaiting source document" in text
+    assert (
+        "| CMS ARC-AMPE | Exchange/Medicaid E&E security and privacy baseline | "
+        "Partially implemented |" in text
+    )
     assert "42 CFR 433.112(b)" in text
     assert "| Backend tests (real PostgreSQL) | 247 run, 0 failed, 0 errors, 1 skipped |" in text
     assert "| Backend coverage (gate 95%) | 99.0% lines, 90.0% branches |" in text
