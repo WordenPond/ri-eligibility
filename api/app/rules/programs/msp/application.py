@@ -51,6 +51,9 @@ class MspApplicationFacts(BaseModel):
     people: list[MspPerson] = Field(min_length=1, max_length=2)
     income: list[ReportedIncome] = Field(default_factory=list)
     resources: list[SsiResource] = Field(default_factory=list)
+    # False for an Extra Help lead that reports no income or resources (#215): they are still to
+    # be asked, never taken as none.
+    income_and_resources_reported: bool = True
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -87,10 +90,21 @@ def msp_application(ctx: RuleContext, facts: MspApplicationFacts) -> Criterion:
     weekly payments, two biweekly or semimonthly ones. A payment that comes every quarter, half
     year or year is spread over the months between. Business expenses are taken off
     self-employment income.
+
+    An application SSA sent as an Extra Help lead without income or resources, because the
+    person stopped at question 3 or didn't give SSA what it asked for, isn't decided until they
+    are reported.
     """
-    used, items = month_income(ctx, facts.income)
     by_person = {p.person: p for p in facts.people}
     who = by_person[facts.applicant]
+    if not facts.income_and_resources_reported:
+        # An Extra Help lead without its figures (#215): nothing is decided on none.
+        figures = ctx.input("income_and_resources_reported", None, who.source)
+        return ctx.all_of(
+            "Medicare Savings Program application",
+            ctx.is_true(figures, label="The income and resources are reported"),
+        )
+    used, items = month_income(ctx, facts.income)
     coverage = MspFacts(
         applicant=facts.applicant,
         income=SsiIncomeFacts(

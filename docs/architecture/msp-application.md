@@ -92,7 +92,8 @@ that field.
   - foster care payments
 - **Resources:** the value after debts, owned by one person or by both spouses (half each).
 - **Extra Help:** `extra_help_filed_on` and `objected_to_msp_application`, about the applicant
-  (Social Security Act 1935(a)(4)).
+  (Social Security Act 1935(a)(4)). An application SSA sends as an Extra Help lead is recorded
+  with the same facts, SSA as their source ([lis-leads.md](lis-leads.md)).
 
 Any answer that is left out stays open, and the decision asks for it.
 

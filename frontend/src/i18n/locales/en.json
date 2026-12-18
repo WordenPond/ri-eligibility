@@ -1867,7 +1867,8 @@
       "resource": "Something the household owns",
       "resource_use": "What a property, trust or other resource is used for or allows",
       "resource_ownership": "What share of a resource is theirs, and whether they can get at it",
-      "identity": "Proof of who they are"
+      "identity": "Proof of who they are",
+      "income_and_resources_reported": "Whether the income and resources are reported (an Extra Help lead that stopped at question 3, or was denied for not giving Social Security what it asked for, has none)"
     },
     "reasons": {
       "SNAP-GROSS-OVER": "Monthly income before deductions is over the limit",

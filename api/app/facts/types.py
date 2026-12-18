@@ -458,6 +458,18 @@ class MspAnswersV1(BaseModel):
 
 
 @REGISTRY.fact_type(
+    "msp_answers",
+    2,
+    "Version 1, and whether an application SSA sent as an Extra Help lead reported no income or "
+    "resources (#215): the person stopped at question 3, saying their resources are too high, or "
+    "Extra Help was denied because they didn't give SSA what it asked for (CMS SMDL #10-003, "
+    "Appendix A). Those figures are then still to be asked, never taken as none.",
+)
+class MspAnswersV2(MspAnswersV1):
+    figures_not_reported: bool | None = classified(DataClass.PII, default=None)
+
+
+@REGISTRY.fact_type(
     "ead_answers",
     1,
     "What an application for Medicaid for elders and adults with disabilities says beyond the "
