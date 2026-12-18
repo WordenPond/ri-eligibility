@@ -72,6 +72,8 @@ class RelevantDate(StrEnum):
     APPLICATION_DATE = "application_date"
     RENEWAL_DATE = "renewal_date"
     SERVICE_MONTH = "service_month"
+    # The day the decision is made: what a period granted then lasts (MAGI renewals, #42).
+    DECISION_DATE = "decision_date"
 
 
 MONTHLY = frozenset({RelevantDate.BENEFIT_MONTH, RelevantDate.SERVICE_MONTH})
@@ -85,6 +87,7 @@ class EvaluationDates:
     application_date: date | None = None
     renewal_date: date | None = None
     service_month: date | None = None
+    decision_date: date | None = None
 
     def __post_init__(self) -> None:
         for kind in MONTHLY:
