@@ -55,6 +55,7 @@ The first slice is deliberately narrow. Confirmed with the maintainer on 2026-12
 | `GET /v1/magi/applications/{id}/determinations` | `determination:read` | The decisions on it, newest first. `404` if unknown |
 | `POST /v1/magi/applications/{id}/income-check` | `evidence:record` | `{"asked", "found", "without_ssn"}`: counts only ([below](#electronic-income-data)). `409 refused` if the source won't be asked |
 | `POST /v1/magi/applications/{id}/income-explanation` | `evidence:record` | `204`: `{"person_id", "explanation"}` recorded. `404` if the person isn't on the application |
+| `POST /v1/magi/applications/{id}/income-proof` | `evidence:record` | `204`: `{"person_id"}`'s income is proved by documents. `404` if the person isn't on the application; `409 nothing_to_prove` if none of their income waits for proof |
 | `POST /v1/magi/applications/{id}/determine` | `determination:create` | `201`, `{"determinations": [...], "granted": [...]}`: one determination of `magi.application` for each person applying, the applicant first, and the eligibility they granted |
 
 Each read is recorded in the audit log, one event per table with the columns it showed and never
@@ -139,10 +140,17 @@ Issue #43. Code: `api/app/services/income_data.py`, `api/app/services/magi_verif
   in it. It takes only synthetic numbers (area 9xx, group 01–49) and refuses to run in production
   (`409 refused`). Never add a client for a real source without a decision to. Federal tax
   information is never asked here: it could not be kept outside the `fti` schema.
+- **Proving.** `income-proof` records that documents prove what a person reported (pay stubs for
+  the last four weeks, an employer's letter: 210-RICR-30-00-5.12(A)). Each item of their income
+  on the application date not proved yet is corrected to the same amounts, `verified` by
+  `document`; the item before stays in the history.
 - **Explaining.** `income-explanation` records one of the reasonable explanations of
   210-RICR-30-00-5.10(B) as the registered fact `income_explanation`.
 - **Deciding.** `determine` reads each person's latest `income_data` and `income_explanation` into
-  `magi.application` (`income_data`, `income_data_source`, `explanation`). Someone without a number
+  `magi.application` (`income_data`, `income_data_source`, `explanation`, and the latest
+  `asked_on` as `income_data_asked_on`). Income still not compatible waits 30 days from then for
+  proof, showing `documents_due`, and is denied after them
+  ([magi.md](magi.md#reasonable-compatibility-of-income-43)). Someone without a number
   isn't asked, so their household isn't compared and its income waits for proof.
-- **Not yet:** the 30-day reconciliation period of §5.11 for income that isn't compatible, and
-  verifying citizenship and immigration status, with its reasonable opportunity period.
+- **Not yet:** verifying citizenship and immigration status, with its reasonable opportunity
+  period.

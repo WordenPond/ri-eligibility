@@ -325,6 +325,11 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
             },
             # One source names them all; with several, the State's own wage records.
             income_data_source=sources.pop() if len(sources) == 1 else EvidenceSource.SWICA,
+            # The latest asking restarts the days to prove income: what was found is new.
+            income_data_asked_on=max(
+                (date.fromisoformat(current_attributes(r)["asked_on"]) for r in data.values()),
+                default=None,
+            ),
             explanation={
                 str(p): Explanation(current_attributes(row)["explanation"])
                 for p, row in explained.items()

@@ -23,9 +23,12 @@ from app.rules.programs.magi.coverage import CoverageFacts, magi_coverage_group
 from app.rules.programs.magi.household import Ref
 from app.rules.programs.magi.income import HouseholdIncomeFacts
 from app.rules.programs.magi.verification import (
+    DOCUMENTS_DUE,
     CompatibilityFacts,
     Explanation,
+    ReconciliationFacts,
     income_compatibility,
+    income_reconciliation,
 )
 from app.rules.programs.snap.certification import add_months
 
@@ -46,8 +49,9 @@ class MagiApplicationFacts(BaseModel):
     """The household as recorded, and what is asked of each person applying. ``applicant`` is
     the person this determination decides; the household's own ``applicant`` is replaced by it.
     A person missing from a map was not asked. ``income_data``: each person's monthly income as
-    electronic sources found it, ``0`` when they found none, for those they were asked about;
-    ``explanation``: a reasonable explanation the applicant gave for a difference."""
+    electronic sources found it, ``0`` when they found none, for those they were asked about, on
+    ``income_data_asked_on``; ``explanation``: a reasonable explanation the applicant gave for a
+    difference."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -59,6 +63,7 @@ class MagiApplicationFacts(BaseModel):
     renewal_exempt: dict[Ref, bool | None] = Field(default_factory=dict)
     income_data: dict[Ref, Decimal] = Field(default_factory=dict)
     income_data_source: EvidenceSource = EvidenceSource.SWICA
+    income_data_asked_on: date | None = None
     explanation: dict[Ref, Explanation] = Field(default_factory=dict)
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
@@ -185,8 +190,19 @@ def _compatibility(
         ),
     )
     if compatible.outcome is not Outcome.PASS:
-        # Not compatible asks for proof of current income (section 5.11): it denies nothing.
-        return ctx.alongside("Reasonable compatibility, before proof", compatible), decided
+        # Not compatible asks for proof of current income (section 5.11), within its days.
+        before = ctx.alongside("Reasonable compatibility, before proof", compatible)
+        if facts.income_data_asked_on is None:
+            return before, decided
+        days = ctx.apply(
+            income_reconciliation,
+            ReconciliationFacts(
+                asked_on=facts.income_data_asked_on, source=facts.income_data_source
+            ),
+        )
+        if (due := days.find(DOCUMENTS_DUE)) is not None:
+            ctx.derive(DOCUMENTS_DUE, lambda v=due.value: v)
+        return before, ctx.all_of("Waiting for proof of income", decided, days)
     accepted = [
         i.model_copy(update={"verification": VerificationStatus.REASONABLY_COMPATIBLE})
         if i.person in members.value and i.verification not in ACCEPTED

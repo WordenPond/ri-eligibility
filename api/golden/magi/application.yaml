@@ -120,6 +120,40 @@ cases:
     source: {kind: worked_example, reference: "2,200 - 1,330 = 870, more than 10% of 2,200; 210-RICR-30-00-5.9(B)(4), 5.11", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
     provenance: llm-draft
 
+  - name: Asked about on the application date, income still to be proved waits 30 days
+    dates: *in2026
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      income:
+        household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+        income: [{person: pat, kind: wages, monthly_amount: 1330, verification: unverified}]
+      income_data: {pat: 2200}
+      income_data_asked_on: 2026-12-03
+    expect:
+      outcome: pending_verification
+      values: {documents_due: 2027-01-02}
+      reason_codes: []
+    source: {kind: worked_example, reference: "December 3 + 30 days = January 2, decided December 17; 210-RICR-30-00-5.11(A)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: Decided after the 30 days, income never proved denies the application
+    dates: *in2027
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      income:
+        household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+        income: [{person: pat, kind: wages, monthly_amount: 1330, verification: unverified}]
+      income_data: {pat: 2200}
+      income_data_asked_on: 2026-12-03
+    expect:
+      outcome: fail
+      values: {documents_due: 2027-01-02}
+      reason_codes: [MAGI-INCOME-NOT-VERIFIED]
+    source: {kind: worked_example, reference: "Decided January 4, after January 2; 210-RICR-30-00-5.11(A), 42 CFR 435.952(c)(2)(ii)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
   - name: A reasonable explanation of the difference accepts what was said
     dates: *in2026
     input:

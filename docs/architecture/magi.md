@@ -365,5 +365,16 @@ with what electronic data sources found, against the monthly limit of the group 
 | At the limit | under it, as the coverage groups count it | over it |
 
 What electronic sources found, and the explanation given, are recorded on the application
-([magi-application.md](magi-application.md#electronic-income-data)). **Not yet:** the 30-day
-reconciliation period of §5.11.
+([magi-application.md](magi-application.md#electronic-income-data)).
+
+**Time to prove income** (`magi.income_reconciliation`, relevant date: the day of the decision;
+42 CFR 435.952(c)(2)(ii); 210-RICR-30-00-5.11, 5.12). Income not compatible and not explained is
+to be proved within `magi.verification.reconciliation_days` (30, llm-draft) of the day the data was
+asked for (`income_data_asked_on`), which is when documents are asked for until Medicaid notices
+(#44) record the request. `magi.application` shows the day as `documents_due`. Decided by then,
+the application waits; decided after it with the income still unproved, it fails with
+`MAGI-INCOME-NOT-VERIFIED`. Asking the sources again restarts the days, since what they found is
+new. Coverage isn't given while it waits. §5.11(A)'s "Medicaid eligibility is only available
+during the reconciliation period as specified" could be read as coverage during it, but a grant
+can't be undone until there are notices of adverse action (#44); the reading that grants nothing
+yet is used, for the State to confirm.
