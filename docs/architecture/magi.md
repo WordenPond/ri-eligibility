@@ -364,6 +364,6 @@ with what electronic data sources found, against the monthly limit of the group 
 | Said over the limit, found under it | the statement stands; §5.9(B) has no row for it | asking for proof |
 | At the limit | under it, as the coverage groups count it | over it |
 
-**Not yet:** a record of what electronic sources found, and of the explanation given (the inputs
-`income_data`, `income_data_source`, `explanation`), comes in the next part of #43. So does the
-30-day reconciliation period of §5.11.
+What electronic sources found, and the explanation given, are recorded on the application
+([magi-application.md](magi-application.md#electronic-income-data)). **Not yet:** the 30-day
+reconciliation period of §5.11.

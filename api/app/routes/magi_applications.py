@@ -4,7 +4,8 @@ endpoint is shared with the other applications decided from the evidence."""
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.core.auth import Permission, Principal
@@ -18,7 +19,7 @@ from app.routes.msp_applications import (
     recorded,
 )
 from app.routes.security import authorize
-from app.schemas.magi_application import MagiApplicationIn
+from app.schemas.magi_application import IncomeCheckOut, IncomeExplanationIn, MagiApplicationIn
 from app.schemas.msp_application import (
     DecideMspIn,
     SsiApplicationListIn,
@@ -27,10 +28,18 @@ from app.schemas.msp_application import (
     SsiDeterminationSummary,
 )
 from app.schemas.snap_application import SnapApplicationCreated
+from app.services.income_data import (
+    IncomeDataClient,
+    IncomeDataRefusedError,
+    get_income_data_client,
+)
 from app.services.magi_applications import MagiApplicationService
+from app.services.magi_verification import MagiVerificationService, NotOnApplicationError
+from app.services.snap_applications import ApplicationNotFoundError
 
 router = APIRouter(prefix="/v1/magi/applications", tags=["magi"])
 Db = Annotated[Session, Depends(get_db)]
+IncomeData = Annotated[IncomeDataClient, Depends(get_income_data_client)]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -87,3 +96,52 @@ async def determine_application(
     to each one who passes. 409 when nothing can be decided yet, and then nothing is recorded."""
     service = MagiApplicationService(session)
     return await decide(service, application_id, body or DecideMspIn(), session)
+
+
+@router.post("/{application_id}/income-check")
+async def check_income(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+    client: IncomeData,
+) -> IncomeCheckOut:
+    """Ask the income data sources about everyone on the application who gave a Social Security
+    number, and record what they found beside what was reported (#43). Says how many were asked,
+    never what was found. 404 if unknown; 409 ``refused`` if the source wouldn't be asked."""
+
+    def run() -> IncomeCheckOut:
+        try:
+            checked = MagiVerificationService(session, client).check_income(application_id)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        except IncomeDataRefusedError as exc:
+            problem = {"type": "refused", "loc": ["path", "application_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        session.commit()
+        return IncomeCheckOut(
+            asked=checked.asked, found=checked.found, without_ssn=checked.without_ssn
+        )
+
+    return await run_in_threadpool(run)
+
+
+@router.post("/{application_id}/income-explanation", status_code=status.HTTP_204_NO_CONTENT)
+async def explain_income(
+    application_id: uuid.UUID,
+    body: IncomeExplanationIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> Response:
+    """Record the reasonable explanation a person gave for a difference in income (#43). 404 if
+    the application is unknown or the person isn't on it."""
+
+    def run() -> Response:
+        service = MagiVerificationService(session, get_income_data_client())
+        try:
+            service.explain(application_id, body.person_id, body.explanation)
+        except (ApplicationNotFoundError, NotOnApplicationError):
+            raise HTTPException(status_code=404, detail="not found") from None
+        session.commit()
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    return await run_in_threadpool(run)
