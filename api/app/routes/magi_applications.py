@@ -24,6 +24,8 @@ from app.schemas.magi_application import (
     IncomeExplanationIn,
     IncomeProofIn,
     MagiApplicationIn,
+    StatusCheckOut,
+    StatusProofIn,
 )
 from app.schemas.msp_application import (
     DecideMspIn,
@@ -39,16 +41,23 @@ from app.services.income_data import (
     get_income_data_client,
 )
 from app.services.magi_applications import MagiApplicationService
+from app.services.magi_status import MagiStatusService
 from app.services.magi_verification import (
     MagiVerificationService,
     NothingToProveError,
     NotOnApplicationError,
 )
 from app.services.snap_applications import ApplicationNotFoundError
+from app.services.status_data import (
+    StatusDataClient,
+    StatusDataRefusedError,
+    get_status_data_client,
+)
 
 router = APIRouter(prefix="/v1/magi/applications", tags=["magi"])
 Db = Annotated[Session, Depends(get_db)]
 IncomeData = Annotated[IncomeDataClient, Depends(get_income_data_client)]
+StatusData = Annotated[StatusDataClient, Depends(get_status_data_client)]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -171,6 +180,61 @@ async def prove_income(
         service = MagiVerificationService(session, get_income_data_client())
         try:
             service.prove_income(application_id, body.person_id)
+        except (ApplicationNotFoundError, NotOnApplicationError):
+            raise HTTPException(status_code=404, detail="not found") from None
+        except NothingToProveError as exc:
+            problem = {"type": "nothing_to_prove", "loc": ["body", "person_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        session.commit()
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    return await run_in_threadpool(run)
+
+
+@router.post("/{application_id}/status-check")
+async def check_status(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+    client: StatusData,
+) -> StatusCheckOut:
+    """Ask SSA and SAVE about everyone on the application whose citizenship or immigration
+    status isn't verified and who gave a Social Security number (#43). A status they confirm
+    becomes verified; one they don't has its reasonable opportunity period counted from today.
+    Says how many were asked, never what was found. 404 if unknown; 409 ``refused`` if the
+    sources wouldn't be asked."""
+
+    def run() -> StatusCheckOut:
+        try:
+            checked = MagiStatusService(session, client).check_status(application_id)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        except StatusDataRefusedError as exc:
+            problem = {"type": "refused", "loc": ["path", "application_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        session.commit()
+        return StatusCheckOut(
+            asked=checked.asked, confirmed=checked.confirmed, without_ssn=checked.without_ssn
+        )
+
+    return await run_in_threadpool(run)
+
+
+@router.post("/{application_id}/status-proof", status_code=status.HTTP_204_NO_CONTENT)
+async def prove_status(
+    application_id: uuid.UUID,
+    body: StatusProofIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> Response:
+    """Record that documents prove the status a person said they have (#43). 404 if the
+    application is unknown or the person isn't on it; 409 ``nothing_to_prove`` if their status
+    is verified already."""
+
+    def run() -> Response:
+        service = MagiStatusService(session, get_status_data_client())
+        try:
+            service.prove_status(application_id, body.person_id)
         except (ApplicationNotFoundError, NotOnApplicationError):
             raise HTTPException(status_code=404, detail="not found") from None
         except NothingToProveError as exc:

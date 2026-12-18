@@ -774,3 +774,19 @@ class IncomeExplanationV1(BaseModel):
         "death_in_family",
         "identity_theft",
     ] = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
+    "status_check",
+    1,
+    "When a person's citizenship or immigration status was checked electronically during a MAGI "
+    "application (SSA for citizens, SAVE through VLP for others; 42 CFR 435.956(a); "
+    "210-RICR-10-00-3 section 3.7(G)), and whether the sources confirmed the status said. A status "
+    "not confirmed has a reasonable opportunity period to be proved, counted from the day it was "
+    "checked (section 3.7.1).",
+)
+class StatusCheckV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    asked_on: date = classified(DataClass.PII)
+    found: Literal["confirmed", "not_confirmed", "no_record"] = classified(DataClass.PII)

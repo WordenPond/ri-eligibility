@@ -137,3 +137,24 @@ cases:
     expect: {outcome: fail, reason_codes: [MAGI-IMMIGRATION-STATUS]}
     source: *qualified
     provenance: llm-draft
+
+  - name: Not confirmed electronically, a status counts until the period ends
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03, decision_date: 2026-12-10}
+    input: {status: lawful_permanent_resident, status_granted_on: 2015-06-01, age: 40, checked_on: 2026-12-04}
+    expect: {outcome: pass, values: {reasonable_opportunity: true, reasonable_opportunity_ends: 2027-03-09}}
+    source: {kind: regulation, reference: "210-RICR-10-00-3 section 3.7.1(A)(2)(a)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+    provenance: llm-draft
+
+  - name: After the period, a status never proved doesn't make someone eligible
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03, decision_date: 2027-03-10}
+    input: {status: lawful_permanent_resident, status_granted_on: 2015-06-01, age: 40, checked_on: 2026-12-04}
+    expect: {outcome: fail, values: {reasonable_opportunity_ends: 2027-03-09}, reason_codes: [MAGI-STATUS-NOT-VERIFIED]}
+    source: {kind: regulation, reference: "42 CFR 435.956(b)(3); 210-RICR-10-00-3 section 3.7.1(A)(2)(b)(3)", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+    provenance: llm-draft
+
+  - name: A verified status needs no period
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03, decision_date: 2027-03-10}
+    input: {status: lawful_permanent_resident, verification: verified, status_granted_on: 2015-06-01, age: 40, checked_on: 2026-12-04}
+    expect: {outcome: pass, values: {eligible_status: true}}
+    source: {kind: regulation, reference: "210-RICR-10-00-3 section 3.7(G)", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+    provenance: llm-draft

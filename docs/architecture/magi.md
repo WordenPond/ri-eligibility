@@ -280,7 +280,16 @@ replay as they were.
   that happens: temporary, provisional eligibility during the reasonable opportunity period
   (RICR §3.7.1(A)(2)(a)(1); 42 CFR 435.956(b), 435.911(c)). The decision then shows
   `reasonable_opportunity: true`. A status that isn't eligible is taken as said.
-- **Not yet:** the electronic check (SAVE, SSA) and the end of the 90-day period.
+- **The end of the period** (`magi.reasonable_opportunity`, relevant date: the day of the
+  decision; 42 CFR 435.956(b); RICR §3.7.1(A)(2)). When SSA or SAVE didn't confirm the status
+  ([magi-application.md](magi-application.md#electronic-status-checks)), the period is counted
+  from the day of that check (`checked_on`), taken as the date of the notice until Medicaid
+  notices (#44) record it. It begins when the notice is received, presumed 5 days later, and
+  lasts 90 days (`magi.immigration.reasonable_opportunity_days`, llm-draft). The decision shows
+  `reasonable_opportunity_ends`. Decided after it, with the status still unproved, the status
+  fails with `MAGI-STATUS-NOT-VERIFIED`. Coverage already granted isn't ended by that decision
+  until Medicaid has notices of adverse action (#44); RICR §3.7.1(A)(2)(b)(3) ends it within
+  30 days with one. Extensions (§3.7.1(A)(2)(b)(2)) are not modelled.
 
 ## Retroactive coverage (#31)
 

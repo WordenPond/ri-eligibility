@@ -1,0 +1,11 @@
+description: >-
+  The reasonable opportunity period to prove a citizenship or immigration status the electronic sources didn't confirm: it begins on the day the notice is received, presumed this many days after the day on the notice (notice_received), and lasts this many days (period). The notice is taken as dated the day the status was checked, until Medicaid notices (#44) record it. For the State to confirm (#43).
+unit: days
+values:
+  - effective: 2014-01-01
+    value: {notice_received: 5, period: 90}
+    citation:
+      source: "42 CFR 435.956(b)(2)(ii) (90 days from the day the notice is received); 210-RICR-10-00-3 section 3.7.1(A)(2)(a) (received five calendar days after the date on the notice; up to ninety days)"
+      url: https://rules.sos.ri.gov/regulations/part/210-10-00-3
+    provenance: llm-draft
+    change_ref: "#43"

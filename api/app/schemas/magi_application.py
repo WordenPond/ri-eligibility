@@ -296,3 +296,20 @@ class IncomeProofIn(_Model):
     weeks or an employer's letter (210-RICR-30-00-5.12(A))."""
 
     person_id: uuid.UUID
+
+
+class StatusCheckOut(_Model):
+    """What asking SSA and SAVE came to, in counts only (#43): how many people were asked, how
+    many statuses were confirmed, and how many couldn't be asked for want of a Social Security
+    number. Someone whose status is verified already isn't asked."""
+
+    asked: int
+    confirmed: int
+    without_ssn: int
+
+
+class StatusProofIn(_Model):
+    """Documents prove the citizenship or immigration status ``person_id`` said they have
+    (42 CFR 435.407; 210-RICR-10-00-3 section 3.7(G)(1))."""
+
+    person_id: uuid.UUID

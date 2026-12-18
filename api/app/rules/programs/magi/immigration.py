@@ -22,7 +22,7 @@ temporary, provisional eligibility during the reasonable opportunity period to p
 
 import calendar
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 from pydantic import BaseModel, ConfigDict
 
@@ -36,6 +36,8 @@ RICR = "https://rules.sos.ri.gov/regulations/part/210-10-00-3"
 NOT_ELIGIBLE_STATUS = "MAGI-IMMIGRATION-STATUS"
 WAITING = "MAGI-FIVE-YEAR-WAIT"
 PROVISIONAL = "reasonable_opportunity"
+OPPORTUNITY_ENDS = "reasonable_opportunity_ends"
+NOT_PROVED = "MAGI-STATUS-NOT-VERIFIED"
 REASONS = {
     NOT_ELIGIBLE_STATUS: "Not a citizen, or a non-citizen whose status is eligible in the month",
     WAITING: "Not yet five years in a status that waits for full Medicaid",
@@ -104,7 +106,48 @@ class StatusFacts(BaseModel):
     military_connection: bool = False
     age: int | None = None
     pregnant: bool = False
+    # The day the electronic sources were asked and didn't confirm the status: the reasonable
+    # opportunity period to prove it is counted from then.
+    checked_on: date | None = None
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
+
+
+class OpportunityFacts(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    checked_on: date
+    source: EvidenceSource = EvidenceSource.FDSH_VLP
+
+
+@rule(
+    id="magi.reasonable_opportunity",
+    version=1,
+    program=Program.MAGI_MEDICAID,
+    citation=Citation(source="42 CFR 435.956(b); 210-RICR-10-00-3 section 3.7.1(A)(2)", url=RICR),
+    effective=date(2014, 1, 1),
+    relevant_date=RelevantDate.DECISION_DATE,
+    reasons={NOT_PROVED: "The status was not proved within the reasonable opportunity period"},
+)
+def reasonable_opportunity(ctx: RuleContext, facts: OpportunityFacts) -> Criterion:
+    """Time to prove a status
+
+    When the electronic sources don't confirm a citizenship or immigration status that would make
+    someone eligible, they have a reasonable opportunity to prove it, and are covered meanwhile:
+    90 days from the day the notice asking for proof is received, five days after the day on it.
+    Decided after that, with the status still unproved, they are not eligible on it.
+    """
+    days = ctx.parameter("magi.immigration.reasonable_opportunity_days")
+    received, period = int(days.number("notice_received")), int(days.number("period"))
+    checked = ctx.input("status_checked_on", facts.checked_on, facts.source)
+    ends = ctx.derive(OPPORTUNITY_ENDS, lambda c: c + timedelta(days=received + period), checked)
+    decided = ctx.input("decision_date", ctx.date(RelevantDate.DECISION_DATE), "derived")
+    return ctx.compare(
+        decided,
+        "<=",
+        ends,
+        label="Within the reasonable opportunity period",
+        reason_fail=NOT_PROVED,
+    )
 
 
 def _decide(ctx: RuleContext, facts: StatusFacts, eligible: frozenset[S]) -> Criterion:
@@ -160,8 +203,18 @@ def _decide(ctx: RuleContext, facts: StatusFacts, eligible: frozenset[S]) -> Cri
         )
     decided = ctx.all_of("Citizenship or immigration status", *steps)
     if decided.outcome is Outcome.PENDING_VERIFICATION:
-        ctx.derive(PROVISIONAL, lambda: True)
-        decided = ctx.before_verified("Eligible while the status is being verified", decided)
+        opportunity = None
+        if facts.checked_on is not None:
+            opportunity = ctx.apply(
+                reasonable_opportunity, OpportunityFacts(checked_on=facts.checked_on)
+            )
+            if (ends := opportunity.find(OPPORTUNITY_ENDS)) is not None:
+                ctx.derive(OPPORTUNITY_ENDS, lambda v=ends.value: v)
+        if opportunity is not None and opportunity.outcome is Outcome.FAIL:
+            decided = ctx.all_of("Not proved in time", decided, opportunity)
+        else:
+            ctx.derive(PROVISIONAL, lambda: True)
+            decided = ctx.before_verified("Eligible while the status is being verified", decided)
     if child.outcome is Outcome.UNKNOWN:  # a child, whatever the status, if young enough
         return ctx.any_of("A child, or a status that is eligible", child, decided)
     return decided

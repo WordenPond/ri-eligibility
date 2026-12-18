@@ -4,19 +4,31 @@ tested in api/golden/magi/immigration.yaml.
 The policy figures are loaded as if a person had reviewed them, in the test database only.
 """
 
-from collections.abc import Callable
-from datetime import date
+import logging
+import uuid
+from collections.abc import Callable, Iterator
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import Environment, get_settings
+from app.db.temporal import EvidenceSource, VerificationStatus
 from app.facts import REGISTRY as FACT_TYPES
+from app.models.facts import PersonFact
 from app.models.status import ImmigrationStatus, ImmigrationStatusFact
-from app.services.facts import sync_registry
+from app.services import magi_status
+from app.services.facts import current_attributes, sync_registry
 from app.services.parameters import load_parameters
+from app.services.status_data import (
+    StatusDataRefusedError,
+    StatusFound,
+    SyntheticStatusData,
+    get_status_data_client,
+)
 from tests.auth_helpers import bearer
 from tests.figures import reviewed_figures
 from tests.test_magi_applications import URL, alone, body
@@ -133,3 +145,218 @@ def test_nothing_is_recorded_for_a_status_refused(
     response = api.post(URL, json=alone(prior_status="refugee"), headers=worker)
     assert response.status_code == 422
     assert db_session.scalars(select(ImmigrationStatusFact)).all() == []
+
+
+SSN = "900-23-4567"  # synthetic: area 9xx, group 01-49
+DIGITS = "900234567"
+LPR = {
+    "citizenship_status": "lawful_permanent_resident",
+    "status_since": "2015-06-01",
+    "ssn": SSN,
+}
+
+
+@pytest.fixture
+def sources() -> Iterator[SyntheticStatusData]:
+    """The synthetic status data the API asks, emptied after each test."""
+    client = get_status_data_client()
+    assert isinstance(client, SyntheticStatusData)
+    yield client
+    client.records.clear()
+    client.asked = 0
+
+
+def filed(api: TestClient, worker: dict[str, str], **answers: Any) -> dict[str, Any]:
+    response = api.post(URL, json=alone(**answers), headers=worker)
+    assert response.status_code == 201, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def check(api: TestClient, worker: dict[str, str], application: str) -> dict[str, Any]:
+    response = api.post(f"{URL}/{application}/status-check", headers=worker)
+    assert response.status_code == 200, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def determine(api: TestClient, worker: dict[str, str], application: str) -> dict[str, Any]:
+    response = api.post(f"{URL}/{application}/determine", headers=worker)
+    assert response.status_code == 201, response.text
+    [decided] = response.json()["determinations"]
+    return decided  # type: ignore[no-any-return]
+
+
+def test_a_status_the_sources_confirm_is_verified(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    sources: SyntheticStatusData,
+    db_session: Session,
+) -> None:
+    created = filed(api, worker, **LPR)
+    application = created["application_id"]
+    sources.records[DIGITS] = StatusFound(
+        ImmigrationStatus.LAWFUL_PERMANENT_RESIDENT, date(2015, 5, 20)
+    )
+    assert check(api, worker, application) == {"asked": 1, "confirmed": 1, "without_ssn": 0}
+    [status] = db_session.scalars(
+        select(ImmigrationStatusFact).where(
+            ImmigrationStatusFact.person_id == uuid.UUID(created["people"][0]["person_id"]),
+            func.upper_inf(ImmigrationStatusFact.recorded_period),
+        )
+    ).all()
+    assert status.verification_status is VerificationStatus.VERIFIED
+    assert status.source is EvidenceSource.FDSH_VLP
+    assert status.status_granted_on == date(2015, 5, 20)
+    decided = determine(api, worker, application)
+    assert "reasonable_opportunity" not in decided["values"]
+    # Verified, it isn't asked about again.
+    assert check(api, worker, application) == {"asked": 0, "confirmed": 0, "without_ssn": 0}
+    assert sources.asked == 1
+
+
+def test_a_citizen_is_confirmed_by_ssa(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    sources: SyntheticStatusData,
+    db_session: Session,
+) -> None:
+    created = filed(api, worker, ssn=SSN)
+    sources.records[DIGITS] = StatusFound(ImmigrationStatus.US_CITIZEN)
+    check(api, worker, created["application_id"])
+    [status] = db_session.scalars(
+        select(ImmigrationStatusFact).where(func.upper_inf(ImmigrationStatusFact.recorded_period))
+    ).all()
+    assert status.source is EvidenceSource.FDSH_SSA
+    assert status.verification_status is VerificationStatus.VERIFIED
+    assert status.status_granted_on is None
+
+
+@pytest.mark.parametrize(
+    ("found", "result"),
+    [(None, "no_record"), (StatusFound(ImmigrationStatus.PAROLEE), "not_confirmed")],
+)
+def test_a_status_not_confirmed_counts_during_its_period(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    sources: SyntheticStatusData,
+    db_session: Session,
+    found: StatusFound | None,
+    result: str,
+) -> None:
+    created = filed(api, worker, **LPR)
+    application = created["application_id"]
+    if found is not None:
+        sources.records[DIGITS] = found
+    assert check(api, worker, application) == {"asked": 1, "confirmed": 0, "without_ssn": 0}
+    [checked] = db_session.scalars(
+        select(PersonFact).where(PersonFact.fact_type_code == "status_check")
+    ).all()
+    today = datetime.now(UTC).date()
+    assert current_attributes(checked) == {"asked_on": today.isoformat(), "found": result}
+    [status] = db_session.scalars(
+        select(ImmigrationStatusFact).where(func.upper_inf(ImmigrationStatusFact.recorded_period))
+    ).all()
+    assert status.status is ImmigrationStatus.LAWFUL_PERMANENT_RESIDENT  # never replaced
+    assert status.verification_status is VerificationStatus.UNVERIFIED
+    decided = determine(api, worker, application)
+    assert decided["values"]["reasonable_opportunity"] is True
+    ends = today + timedelta(days=95)
+    assert decided["values"]["reasonable_opportunity_ends"] == ends.isoformat()
+
+
+def test_after_the_period_a_status_never_proved_is_not_enough_until_documents_prove_it(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    sources: SyntheticStatusData,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    created = filed(api, worker, **LPR)
+    application, dad = created["application_id"], created["people"][0]["person_id"]
+    asked = datetime.now(UTC) - timedelta(days=96)
+
+    class Then(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> "Then":
+            return cls.fromtimestamp(asked.timestamp(), tz)
+
+    monkeypatch.setattr(magi_status, "datetime", Then)
+    check(api, worker, application)
+    monkeypatch.undo()
+    late = determine(api, worker, application)
+    assert late["outcome"] == "fail"
+    assert late["reason_codes"] == ["MAGI-STATUS-NOT-VERIFIED"]
+    proof = f"{URL}/{application}/status-proof"
+    assert api.post(proof, json={"person_id": dad}, headers=worker).status_code == 204
+    proved = determine(api, worker, application)
+    assert proved["outcome"] == "pending_verification"  # only the income he reported now
+    assert proved["reason_codes"] == []
+    again = api.post(proof, json={"person_id": dad}, headers=worker)
+    assert again.status_code == 409
+    assert again.json()["detail"][0]["type"] == "nothing_to_prove"
+
+
+def test_without_a_number_nobody_is_asked(
+    api: TestClient, worker: dict[str, str], reviewed: None, sources: SyntheticStatusData
+) -> None:
+    application = filed(api, worker)["application_id"]
+    assert check(api, worker, application) == {"asked": 0, "confirmed": 0, "without_ssn": 1}
+    assert sources.asked == 0
+
+
+def test_only_a_known_application_and_someone_on_it(
+    api: TestClient, worker: dict[str, str], reviewed: None, mint: Mint
+) -> None:
+    application = filed(api, worker)["application_id"]
+    missing = uuid.uuid4()
+    assert api.post(f"{URL}/{missing}/status-check", headers=worker).status_code == 404
+    stranger = {"person_id": str(uuid.uuid4())}
+    for where in (application, missing):
+        response = api.post(f"{URL}/{where}/status-proof", json=stranger, headers=worker)
+        assert response.status_code == 404
+    auditor = bearer(mint(sub="auditor-0001", roles=("auditor",)))
+    assert api.post(f"{URL}/{application}/status-check", headers=auditor).status_code == 403
+    response = api.post(f"{URL}/{application}/status-proof", json=stranger, headers=auditor)
+    assert response.status_code == 403
+
+
+def test_production_never_asks_the_synthetic_data(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    sources: SyntheticStatusData,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    application = filed(api, worker, ssn=SSN)["application_id"]
+    monkeypatch.setattr(get_settings(), "environment", Environment.PRODUCTION)
+    response = api.post(f"{URL}/{application}/status-check", headers=worker)
+    assert response.status_code == 409
+    assert response.json()["detail"][0]["type"] == "refused"
+    assert sources.asked == 0
+
+
+def test_the_synthetic_data_takes_no_real_number() -> None:
+    data = SyntheticStatusData()
+    with pytest.raises(StatusDataRefusedError, match="only synthetic") as refused:
+        data.status("123456789")  # outside the synthetic ranges, as a real one would be
+    assert "123" not in str(refused.value)
+    assert data.asked == 0
+
+
+def test_logs_name_nobody(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    sources: SyntheticStatusData,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+    created = filed(api, worker, **LPR)
+    application, dad = created["application_id"], created["people"][0]["person_id"]
+    check(api, worker, application)
+    api.post(f"{URL}/{application}/status-proof", json={"person_id": dad}, headers=worker)
+    written = caplog.text
+    for secret in (DIGITS, SSN, "lawful_permanent_resident", "no_record", "2015-06-01"):
+        assert secret not in written

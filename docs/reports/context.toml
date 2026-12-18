@@ -501,3 +501,10 @@ area = "MAGI citizenship and immigration status (42 CFR 435.406, 435.956(b); 8 U
 # Pregnancy passed from the application to the status rule survived at first; a golden case catches it now.
 caught = 22
 total = 22
+
+[[mutation]]
+pr = 0
+area = "MAGI electronic status checks and the reasonable opportunity period (42 CFR 435.956; 210-RICR-10-00-3 sections 3.7(G), 3.7.1)"
+# One survivor was an equivalent mutant (a confirmed check leaves the status verified); the redundant condition was removed.
+caught = 17
+total = 17

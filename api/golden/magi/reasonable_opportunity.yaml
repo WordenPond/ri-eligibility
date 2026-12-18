@@ -1,0 +1,27 @@
+# The reasonable opportunity period to prove a citizenship or immigration status the electronic
+# sources didn't confirm (42 CFR 435.956(b); 210-RICR-10-00-3 section 3.7.1): 90 days from the day
+# the notice is received, five days after the day on it. All dates are invented.
+rule: magi.reasonable_opportunity
+x-shared:
+  ricr: &ricr {kind: regulation, reference: "210-RICR-10-00-3 section 3.7.1(A)(2)(a): the period begins when the notice is received, presumed five calendar days after its date, for up to ninety days", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+cases:
+  - name: Decided the day the status wasn't confirmed, the period has begun
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03, decision_date: 2026-12-04}
+    input: {checked_on: 2026-12-04}
+    expect: {outcome: pass, values: {reasonable_opportunity_ends: 2027-03-09}}
+    source: {kind: worked_example, reference: "December 4 + 5 days = December 9; + 90 days = March 9", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+    provenance: llm-draft
+
+  - name: On its last day it still covers
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03, decision_date: 2027-03-09}
+    input: {checked_on: 2026-12-04}
+    expect: {outcome: pass}
+    source: *ricr
+    provenance: llm-draft
+
+  - name: The day after, a status never proved is not enough
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03, decision_date: 2027-03-10}
+    input: {checked_on: 2026-12-04}
+    expect: {outcome: fail, reason_codes: [MAGI-STATUS-NOT-VERIFIED]}
+    source: {kind: regulation, reference: "42 CFR 435.956(b)(3); 210-RICR-10-00-3 section 3.7.1(A)(2)(b)(3)", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+    provenance: llm-draft
