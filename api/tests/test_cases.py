@@ -1,8 +1,9 @@
 """Continuity across renewals (#45, ADR 0008): docs/adr/0008-case-continuity.md.
 
-SNAP's hook into ``SnapDeterminationService.determine`` and MSP/EAD/LTSS's hook into
-``SsiEligibility.grant`` are tested here; ``CaseService`` itself has no HTTP surface yet (#45 is
-still open for the worker's screens, MAGI and the renewal rules themselves)."""
+SNAP's hook into ``SnapDeterminationService.determine`` and MSP/EAD/LTSS/MAGI's shared hook into
+``SsiEligibility.grant`` (through ``ApplicationService.determine``) are tested here;
+``CaseService`` itself has no HTTP surface yet (#45 is still open for the worker's screens and the
+renewal rules themselves)."""
 
 import uuid
 from datetime import date
@@ -18,8 +19,14 @@ from app.rules import Program
 from app.services import snap_changes
 from app.services.cases import CaseService
 from app.services.parameters import load_parameters
-from tests.db_helpers import DemoMode
+from tests.db_helpers import DemoMode, verify_all
 from tests.figures import draft_figures
+from tests.test_magi_applications import alone as magi_alone
+from tests.test_magi_applications import decided as magi_decided
+from tests.test_magi_applications import file as magi_file
+from tests.test_magi_applications import ids as magi_ids
+from tests.test_magi_applications import reviewed as magi_reviewed
+from tests.test_magi_applications import worker as magi_worker
 from tests.test_snap_determinations import (
     Family,
     Mint,
@@ -32,7 +39,7 @@ from tests.test_snap_determinations import (
 )
 from tests.test_snap_determinations import reviewed as reviewed
 
-__all__ = ["family", "registered", "reviewed"]  # the fixtures
+__all__ = ["family", "magi_reviewed", "magi_worker", "registered", "reviewed"]  # the fixtures
 
 pytestmark = pytest.mark.db
 
@@ -166,6 +173,24 @@ def test_a_demo_decision_opens_no_case(
     demo = _urgent(family).determine()
     assert demo["demo"] is True
     assert _case(family.session, family.application, family.ids["ana"]) is None
+
+
+def test_a_magi_pass_opens_a_case(
+    api: TestClient, magi_worker: dict[str, str], magi_reviewed: None, db_session: Session
+) -> None:
+    """MAGI shares ``ApplicationService.determine`` with MSP, EAD and LTSS (#42, #45): nothing
+    MAGI-specific was wired for it to open or continue a case through ``SsiEligibility.grant``."""
+    created = magi_file(api, magi_worker, magi_alone(indian_health_eligible=False))
+    who = magi_ids(created)["dad"]
+    verify_all(db_session)
+    out = magi_decided(api, magi_worker, created["application_id"])
+    [granted] = out["granted"]
+    case = _case(db_session, created["application_id"], uuid.UUID(who))
+    assert case is not None
+    assert (case.program, case.status) == (Program.MAGI_MEDICAID, CaseStatus.OPEN)
+    assert case.case_head_person_id == uuid.UUID(who)
+    assert case.opened_from_application_id == uuid.UUID(created["application_id"])
+    assert case.renewal_due_date == date.fromisoformat(granted["end"])
 
 
 def test_every_case_is_scoped_to_one_program(family: Family) -> None:
