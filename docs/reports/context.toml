@@ -487,3 +487,10 @@ pr = 296
 area = "MAGI electronic income data and explanations (42 CFR 435.948, 435.952; 210-RICR-30-00-5.10)"
 caught = 11
 total = 11
+
+[[mutation]]
+pr = 297
+area = "MAGI reconciliation period and documents proving income (42 CFR 435.952(c)(2)(ii); 210-RICR-30-00-5.11, 5.12)"
+# The latest asking across the household survived at first; a household test catches it now.
+caught = 10
+total = 10

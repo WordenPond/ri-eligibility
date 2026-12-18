@@ -41,6 +41,10 @@ class NotOnApplicationError(Exception):
     """The person isn't on the application."""
 
 
+class NothingToProveError(Exception):
+    """The person has no income on record on the application date that isn't proved already."""
+
+
 @dataclass(frozen=True)
 class IncomeChecked:
     """How many people were asked about, how many had a record, and how many couldn't be asked
@@ -113,6 +117,33 @@ class MagiVerificationService:
         )
         log.info("magi_income_explained", application_id=str(application.id))
         return [application, row]
+
+    def prove_income(self, application_id: uuid.UUID, person_id: uuid.UUID) -> list[Base]:
+        """Record that documents prove the income ``person_id`` reported on the application date
+        (210-RICR-30-00-5.12(A)): each item not proved yet is corrected to the same amounts,
+        ``verified`` by ``document``. Raises ``ApplicationNotFoundError``,
+        ``NotOnApplicationError`` or ``NothingToProveError``."""
+        application, listed = self.applications.get(application_id)
+        if person_id not in {p.person_id for p in listed}:
+            raise NotOnApplicationError("The person isn't on this application")
+        on = application.application_date
+        unproved = [
+            row
+            for row in self.applications.finances.income.as_of(on, person_id=person_id)
+            if row.verification_status is not VerificationStatus.VERIFIED
+        ]
+        if not unproved:
+            raise NothingToProveError("No income on record that isn't proved already")
+        today = datetime.now(UTC).date()
+        shown = Provenance(
+            source=EvidenceSource.DOCUMENT,
+            verification_status=VerificationStatus.VERIFIED,
+            reported_on=today,
+        )
+        rows: list[Base] = [application]
+        rows += [self.applications.finances.income.correct(r.fact_id, shown) for r in unproved]
+        log.info("magi_income_proved", application_id=str(application.id))
+        return rows
 
     def _number(self, person: uuid.UUID, application: Application) -> PersonIdentifier | None:
         """The person's Social Security number on record on the application date."""

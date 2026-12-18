@@ -5,9 +5,16 @@ electronic data sources found, against the income limit of the coverage group de
 two are reasonably compatible, or a reasonable explanation is given for the difference, the
 attestation is accepted and nothing more is asked. Otherwise the applicant is asked for proof of
 current income (section 5.11).
+
+``magi.income_reconciliation`` gives them 30 days to send it, from the day the data was asked
+for. A decision within the 30 days waits; one after them, with the income still unproved, denies
+the application. Coverage isn't given while it waits: section 5.11(A)'s "Medicaid eligibility is
+only available during the reconciliation period as specified" could be read as coverage during
+it, but a grant can't be undone until Medicaid has notices of adverse action (#44), so the reading
+that grants nothing yet is used, for the State to confirm.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from enum import StrEnum
 
@@ -19,6 +26,8 @@ from app.rules import Criterion, Program, RelevantDate, RuleContext, rule
 
 RICR = "https://rules.sos.ri.gov/regulations/part/210-30-00-5"
 NOT_COMPATIBLE = "MAGI-INCOME-NOT-COMPATIBLE"
+NOT_VERIFIED = "MAGI-INCOME-NOT-VERIFIED"
+DOCUMENTS_DUE = "documents_due"
 Money = Decimal
 NONE_GIVEN = "none"
 
@@ -104,4 +113,42 @@ def income_compatibility(ctx: RuleContext, facts: CompatibilityFacts) -> Criteri
         ctx.compare(difference, "<=", allowed, label="Within 10% of the data"),
         ctx.is_true(given, label="A reasonable explanation for the difference"),
         reason_fail=NOT_COMPATIBLE,
+    )
+
+
+class ReconciliationFacts(BaseModel):
+    """``asked_on``: the day electronic data was asked for, which is when documents are asked
+    for."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    asked_on: date
+    source: EvidenceSource = EvidenceSource.SWICA
+
+
+@rule(
+    id="magi.income_reconciliation",
+    version=1,
+    program=Program.MAGI_MEDICAID,
+    citation=Citation(
+        source="42 CFR 435.952(c)(2)(ii); 210-RICR-30-00-5 sections 5.11, 5.12", url=RICR
+    ),
+    effective=date(2019, 12, 1),  # as magi.verification.reconciliation_days
+    relevant_date=RelevantDate.DECISION_DATE,
+    reasons={NOT_VERIFIED: "Income was not proved within the days given to prove it"},
+)
+def income_reconciliation(ctx: RuleContext, facts: ReconciliationFacts) -> Criterion:
+    """Time to prove income
+
+    When the income an application states is not reasonably compatible with electronic data and
+    no reasonable explanation was given, the person has 30 days to send documents that prove it,
+    such as pay stubs for the last four weeks or an employer's letter. Until then the application
+    waits. Decided after the 30 days, with the income still unproved, it is denied.
+    """
+    asked = ctx.input("income_data_asked_on", facts.asked_on, facts.source)
+    days = int(ctx.parameter("magi.verification.reconciliation_days").number())
+    due = ctx.derive(DOCUMENTS_DUE, lambda a: a + timedelta(days=days), asked)
+    decided = ctx.input("decision_date", ctx.date(RelevantDate.DECISION_DATE), "derived")
+    return ctx.compare(
+        decided, "<=", due, label="Within the days to send proof", reason_fail=NOT_VERIFIED
     )

@@ -268,3 +268,10 @@ class IncomeExplanationIn(_Model):
 
     person_id: uuid.UUID
     explanation: Explanation
+
+
+class IncomeProofIn(_Model):
+    """Documents prove the income ``person_id`` reported, such as pay stubs for the last four
+    weeks or an employer's letter (210-RICR-30-00-5.12(A))."""
+
+    person_id: uuid.UUID

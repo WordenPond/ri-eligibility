@@ -19,7 +19,12 @@ from app.routes.msp_applications import (
     recorded,
 )
 from app.routes.security import authorize
-from app.schemas.magi_application import IncomeCheckOut, IncomeExplanationIn, MagiApplicationIn
+from app.schemas.magi_application import (
+    IncomeCheckOut,
+    IncomeExplanationIn,
+    IncomeProofIn,
+    MagiApplicationIn,
+)
 from app.schemas.msp_application import (
     DecideMspIn,
     SsiApplicationListIn,
@@ -34,7 +39,11 @@ from app.services.income_data import (
     get_income_data_client,
 )
 from app.services.magi_applications import MagiApplicationService
-from app.services.magi_verification import MagiVerificationService, NotOnApplicationError
+from app.services.magi_verification import (
+    MagiVerificationService,
+    NothingToProveError,
+    NotOnApplicationError,
+)
 from app.services.snap_applications import ApplicationNotFoundError
 
 router = APIRouter(prefix="/v1/magi/applications", tags=["magi"])
@@ -141,6 +150,32 @@ async def explain_income(
             service.explain(application_id, body.person_id, body.explanation)
         except (ApplicationNotFoundError, NotOnApplicationError):
             raise HTTPException(status_code=404, detail="not found") from None
+        session.commit()
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    return await run_in_threadpool(run)
+
+
+@router.post("/{application_id}/income-proof", status_code=status.HTTP_204_NO_CONTENT)
+async def prove_income(
+    application_id: uuid.UUID,
+    body: IncomeProofIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> Response:
+    """Record that documents prove the income a person reported (#43): every item of it on the
+    application date not proved yet. 404 if the application is unknown or the person isn't on
+    it; 409 ``nothing_to_prove`` if they have no such income."""
+
+    def run() -> Response:
+        service = MagiVerificationService(session, get_income_data_client())
+        try:
+            service.prove_income(application_id, body.person_id)
+        except (ApplicationNotFoundError, NotOnApplicationError):
+            raise HTTPException(status_code=404, detail="not found") from None
+        except NothingToProveError as exc:
+            problem = {"type": "nothing_to_prove", "loc": ["body", "person_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
         session.commit()
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
