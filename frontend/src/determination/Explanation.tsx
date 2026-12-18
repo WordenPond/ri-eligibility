@@ -5,7 +5,7 @@ import { Button } from '../components/Button';
 import { DemoTag } from '../components/Demo';
 import type { Source, TraceFigure, TraceInput, TraceStep } from '../lib/determinations';
 import { longDate, money } from '../lib/format';
-import { explain, parseName, type Status, type Step } from './explain';
+import { ENGLISH_NOTES, explain, parseName, type Status, type Step } from './explain';
 import { slug, type Words } from './useWords';
 
 const LOOK: Record<Status, { icon: string; color: string }> = {
@@ -42,7 +42,12 @@ function Values({ values, about, words }: { values: TraceInput[]; about: string 
         return (
           <li key={v.name}>
             {person && person !== about && `${words.person(person)}: `}
-            {words.field(name)}: {words.value(v.value, name)}
+            {words.field(name)}:{' '}
+            {ENGLISH_NOTES.includes(name) ? (
+              <span lang="en">{words.value(v.value, name)}</span>
+            ) : (
+              words.value(v.value, name)
+            )}
             {words.standing(v)}
           </li>
         );

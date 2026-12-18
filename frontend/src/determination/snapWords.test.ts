@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import en from '../i18n/locales/en.json';
 import es from '../i18n/locales/es.json';
+import { missingWords } from '../test/ruleWords';
 import tokens from './snapRuleTokens.json';
 
 // Value names the rules derive but the page never shows under their own name: a step that asks one
@@ -50,21 +51,7 @@ describe('SNAP rule words', () => {
   it.each(Object.entries(LOCALES))(
     'has %s words for every token the rules show',
     (lang, locale) => {
-      const explain = locale.explain as unknown as Record<string, Record<string, unknown>>;
-      const has = (group: string, key: string) => key in (explain[group] ?? {});
-      const missing: string[] = [];
-      for (const step of tokens.steps) if (!has('steps', step)) missing.push(`steps.${step}`);
-      for (const figure of tokens.figures)
-        if (!has('figures', figure)) missing.push(`figures.${figure}`);
-      for (const reason of tokens.reasons)
-        if (!has('reasons', reason)) missing.push(`reasons.${reason}`);
-      // A choice's words may live under explain.choices or, for a reason code, explain.reasons.
-      for (const choice of tokens.choices)
-        if (!has('choices', choice) && !has('reasons', choice)) missing.push(`choices.${choice}`);
-      // A value name's words may live under explain.names or explain.facts.
-      for (const name of tokens.names)
-        if (!has('names', name) && !has('facts', name) && !RELABELLED_OR_UNSHOWN.has(name))
-          missing.push(`names.${name}`);
+      const missing = missingWords(tokens, locale, RELABELLED_OR_UNSHOWN);
       expect(missing, `missing ${lang} words:\n${missing.join('\n')}`).toEqual([]);
     },
   );

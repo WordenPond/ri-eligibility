@@ -97,6 +97,19 @@ keeps it current with the rules), and `snapWords.test.ts` fails when any token h
 English or Spanish. The few value names the page relabels or hides at render time are listed as
 exceptions there.
 
+The pages of the programs counted by the SSI method (MSP, EAD and LTSS) show their explanation the
+same way and are checked the same way (#254): `app.rules.programs.ssi_vocabulary` harvests the
+golden cases of `msp.application`, `abd.ead_application` and `ltss.application` into
+`ssiRuleTokens.json`, also written by `make snap-words`, and `ssiWords.test.ts` checks it. Two things
+are particular to those rules:
+
+- Values they number, one of a list, such as `income_2_wages` or `income_2_monthly`, take their words
+  from `explain.names.income_n_monthly` when there are words for what follows the number, and else
+  from `explain.names.income_n`, with `{{n}}` and the kind in the words of the form as `{{kind}}`.
+- The notes in which the SSI method explains what it counted (`income_explained`,
+  `resources_explained`) are lines of English with people and amounts in them. The page shows them
+  as they are, marked `lang="en"`; their names have words.
+
 ## People's data
 
 - Pages read through `usePrivateQuery`. The API records every read as a disclosure, so a page reads

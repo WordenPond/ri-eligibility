@@ -51,11 +51,15 @@ test:      ## Backend tests + migration round trip + >=95% coverage gate
 golden:    ## Run the golden policy cases (api/golden/) and print each result
 	$(API) python -m app.golden run
 
-snap-words: ## Regenerate the SNAP page-token list the bilingual words test checks (#135)
+snap-words: ## Regenerate the page-token lists of the SNAP and SSI-method pages the bilingual words tests check (#135, #254)
 	$(COMPOSE) run --rm --no-deps -T api python -m app.rules.programs.snap.vocabulary \
 		> frontend/src/determination/snapRuleTokens.json
 	$(COMPOSE) run --rm --no-deps -T api python -m app.rules.programs.snap.vocabulary --sha \
 		> api/app/rules/programs/snap/page_tokens.sha256
+	$(COMPOSE) run --rm --no-deps -T api python -m app.rules.programs.ssi_vocabulary \
+		> frontend/src/determination/ssiRuleTokens.json
+	$(COMPOSE) run --rm --no-deps -T api python -m app.rules.programs.ssi_vocabulary --sha \
+		> api/app/rules/programs/ssi_page_tokens.sha256
 
 lint:      ## Backend lint + format check
 	$(API) ruff check . && $(API) ruff format --check .

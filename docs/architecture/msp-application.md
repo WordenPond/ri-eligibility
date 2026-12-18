@@ -69,8 +69,11 @@ made in [DEMO MODE](demo-mode.md) is labeled in the list, in what was just decid
 view. Every word is in `frontend/src/i18n/locales/{en,es}.json`: what both programs say under `ssi`,
 what names the program under `msp`, and reason codes under `explain.reasons`; `ssiWords.test.ts`
 checks every reason code and group, and `keysUsed.test.ts` that every fixed key the code asks for
-exists. The steps of
-the rules still fall back to the API's English until #254. Each field of the form has the id of
+exists. The steps, values, choices and figures of the rules have words under `explain` too, checked
+the way SNAP's are (#254, `docs/architecture/snap-result-view.md`, "Words"): `ssiWords.test.ts`
+reads the tokens harvested into `ssiRuleTokens.json`. Only the notes in which the SSI method explains
+how it counted income and resources (`income_explained`, `resources_explained`) stay in English, as
+the rules write them with people and amounts in them, and the page marks them `lang="en"`. Each field of the form has the id of
 its place in the request (`people-0-medicare-part_a`), so an error the API returns is shown at
 that field.
 
