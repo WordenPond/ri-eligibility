@@ -1,10 +1,13 @@
 description: >-
   Resource limits of Medicaid for elders and adults with disabilities (EAD) and of the community
   medically needy, for one person applying or a couple who both apply. Countable resources at or
-  below the limit pass. The regulation says $4,000 / $6,000; the Senate Fiscal Office has said
-  $2,000 / $3,000 applies to EAD (#53). The regulation's figure is used because it favors the
-  applicant. The FY2027 budget raises both limits from 1 January 2027; the State has not yet
-  amended the regulation or its State plan.
+  below the limit pass. The statute (R.I. Gen. Laws 40-8.5-1), the State plan (RI-19-0002) and
+  the regulation agree on $4,000 / $6,000 (#53). The Senate Fiscal Office's "$2,000 and $3,000
+  for non-LTSS elderly and adults with disabilities" is the figure of section 40-8-3 for the
+  medically-needy-only group, which neither the regulation nor the State plan applies, or of SSI
+  cases SSA decides; it is not used. From 1 January 2027 the FY2027 budget raises both limits to
+  $8,000 / $12,000; the State plan amendment was noticed on 2026-11-23 and the regulation is not
+  yet amended.
 unit: usd
 values:
   - effective: 2026-03-19
@@ -15,8 +18,11 @@ values:
       medically_needy_couple: 6000
     citation:
       source: >-
-        210-RICR-40-00-3 sections 3.2.8(A) and 3.7.5(A) (amended 2026-03-19; earlier versions not
-        checked); 42 CFR 435.601(b), (d); see #53
+        R.I. Gen. Laws 40-8.5-1 (EAD: resources not over $4,000 per individual or $6,000 per
+        couple); RI SPA RI-19-0002, Medically Needy Resource Level (effective 2019-01-01: one
+        person $4,000, two $6,000); 210-RICR-40-00-3 section 3.2.8(A)(5), Resource Standards for
+        IHCC Groups ("Community Medicaid - EAD and MN $4,000.00 (I) $6,000.00 (C)"; the same in
+        every version read since 2020; amended 2026-03-19); 42 CFR 435.601(b), (d); see #53
       url: https://rules.sos.ri.gov/regulations/part/210-40-00-3
     provenance: llm-draft
     change_ref: "#38"
@@ -28,9 +34,12 @@ values:
       medically_needy_couple: 12000
     citation:
       source: >-
-        FY2027 Appropriations Act, Article 8 (Relating to Medical Assistance), as described in the
-        Senate Fiscal Office's analysis of the articles as enacted; State plan amendment and rule
-        change pending (docs/research/01-ri-medicaid-medicare.md section 7.7)
-      url: https://www.rilegislature.gov/sfiscal/Budget%20Analyses/FY2027%20Articles%20Budget%20as%20Enacted%20SFO.pdf
+        R.I. Gen. Laws 40-8.5-1 as amended by P.L. 2026, ch. 84, art. 8, section 4 ("eight
+        thousand dollars ($8,000) per individual, or ... twelve thousand dollars ($12,000) per
+        couple", effective January 1, 2027) and section 40-8-3 (medically needy, same amounts);
+        art. 8 section 8(i) ("Community Medicaid, long-term services and supports, and medically
+        needy beneficiaries"). State plan amendment noticed 2026-11-23 (comments to 2026-12-23),
+        not yet approved; regulation not yet amended
+      url: https://webserver.rilegislature.gov/PublicLaws/law26/law26084-08.htm
     provenance: llm-draft
     change_ref: "#38"
