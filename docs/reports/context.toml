@@ -503,7 +503,7 @@ caught = 22
 total = 22
 
 [[mutation]]
-pr = 0
+pr = 300
 area = "MAGI electronic status checks and the reasonable opportunity period (42 CFR 435.956; 210-RICR-10-00-3 sections 3.7(G), 3.7.1)"
 # One survivor was an equivalent mutant (a confirmed check leaves the status verified); the redundant condition was removed.
 caught = 17
