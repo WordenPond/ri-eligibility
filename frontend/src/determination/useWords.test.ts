@@ -81,6 +81,18 @@ describe('names and facts', () => {
     expect(words().fact('a_later_fact')).toBe('a later fact');
   });
 
+  it('words one of a numbered list by its number and kind', async () => {
+    expect(words().field('income_2_wages')).toBe('Income 2: Wages or salary');
+    expect(words().field('income_1_monthly')).toBe('Income 1, for a month');
+    expect(words().field('spouse_income_1_pension')).toBe("Spouse's income 1: Pension");
+    expect(words().field('transfer_3_uncompensated')).toBe('Value of what was given away (3)');
+    expect(words().field('works_20_hours')).toBe('works 20 hours'); // not a numbered list
+    await act(() => i18n.changeLanguage('es'));
+    expect(words().field('income_2_social_security')).toBe(
+      'Ingreso 2: Seguro Social (jubilación, sobrevivientes o discapacidad)',
+    );
+  });
+
   it('makes a key of any text', () => {
     expect(slug('Under 18, or 50 or older (7 CFR)')).toBe('under_18_or_50_or_older_7_cfr');
   });

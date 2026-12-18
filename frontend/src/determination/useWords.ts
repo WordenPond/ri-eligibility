@@ -32,6 +32,11 @@ const PLAIN = ['person', 'type', 'kind', 'amount', 'frequency'];
 const SPARSE = ['expenses', 'deductible_expenses'];
 const isEmpty = (value: Value) => value === false || Number(value) === 0;
 
+/** One of several things the rules number, such as `income_2_wages` (the second income, wages) or
+ * `income_2_monthly` (its month's worth): words of its own for what follows the number, or else
+ * words for the list with the kind in them. */
+const NUMBERED = /^(income|spouse_income|family|expense|transfer)_(\d+)_(.+)$/;
+
 /** A reason code, such as SNAP-INCOME-GROSS or MSP-INCOME-OVER, is its own key. */
 const REASON_CODE = /^[A-Z]+(-[A-Z0-9]+)+$/;
 
@@ -44,10 +49,18 @@ export function useWords(people: Person[]) {
   const language = i18n.language;
   const isPerson = (id: string) => people.some((p) => p.id === id);
   const person = (id: string) => personLabel({ people }, id, t);
-  const field = (name: string) =>
-    t([`explain.names.${name}`, `explain.facts.${name}`], {
+  const field = (name: string) => {
+    const [, list, n, rest] = NUMBERED.exec(name) ?? [];
+    if (list && n && rest)
+      return t([`explain.names.${list}_n_${rest}`, `explain.names.${list}_n`], {
+        n,
+        kind: choice(rest, list.endsWith('income') ? 'income.type' : list),
+        defaultValue: name.replaceAll('_', ' '),
+      });
+    return t([`explain.names.${name}`, `explain.facts.${name}`], {
       defaultValue: name.replaceAll('_', ' '),
     });
+  };
   /** What somebody has to find out or verify. */
   const fact = (name: string) =>
     t([`explain.facts.${name}`, `explain.names.${name}`], {
