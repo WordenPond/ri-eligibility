@@ -75,7 +75,7 @@ From report 05 Part A:
 From report 05 Part B:
 
 - **Compliance targets:**
-  - CMS **ARC-AMPE** (successor to MARS-E; v1.04 includes 10-year retention for business audit records)
+  - CMS **ARC-AMPE** (successor to MARS-E; the public v1.02 keeps all audit records 10 years)
   - **IRS Pub 1075**, once FTI is received
   - **HIPAA** (Medicaid is a covered entity)
   - **7 CFR 272.1(c)** SNAP confidentiality
@@ -91,7 +91,7 @@ From report 05 Part B:
 2. **Average private-pay nursing facility rate:** two values appear in different RICR parts ($10,190 vs $12,106) (01 §8).
 3. **SNAP 200% BBCE tier** for elderly/disabled households: the FNS chart shows only 185% (03 §9).
 4. **FY2027 SUA**: values come from RICR only; the FNS memo could not be retrieved (03 §9).
-5. **ARC-AMPE text** came from secondary sources; obtain the official CMS document (05).
+5. **ARC-AMPE text:** settled for v1.02, the only version CMS publishes (#57); v1.03 and v1.04 come through CMS zONE, so the State supplies them. Where v1.02 and the vendor's account of later versions differ, the stricter reading is used (05).
 6. **AGPL boundary** for the PolicyEngine oracle: get a legal opinion (05).
 7. **RICR not yet updated** for H.R.1 (renewal frequency, retro coverage). Track the rulemaking (01 §7).
 8. **No public RIBridges data dictionary or worker manual.** Consider records requests to EOHHS and DHS.
