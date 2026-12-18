@@ -467,3 +467,10 @@ area = "LTSS: the MAGI adult group first, from the applicant's MAGI decision for
 # have tests now.
 caught = 14
 total = 14
+
+[[mutation]]
+pr = 291
+area = "MAGI poverty guideline: the 2016 table by household size (81 FR 4036), and optional parameters (ParameterSet.holds, parameter_if_any)"
+# Hand-made mutations of the table lookup, the size over 8 and the optional lookup.
+caught = 7
+total = 7
