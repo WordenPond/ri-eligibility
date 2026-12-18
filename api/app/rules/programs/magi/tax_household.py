@@ -60,6 +60,7 @@ def magi_tax_household_income(ctx: RuleContext, facts: HouseholdIncomeFacts) -> 
     """
     treatment = ctx.parameter("magi.income.treatment")
     filing = ctx.parameter("federal.irs.filing_requirement")
+    exemption = ctx.parameter("federal.irs.personal_exemption").number()
     limits = ctx.parameter("magi.household.child_age_limit")
     household = facts.household
     graph = FamilyGraph(
@@ -106,6 +107,7 @@ def magi_tax_household_income(ctx: RuleContext, facts: HouseholdIncomeFacts) -> 
                 married=bool(graph.spouses.get(item.person)),
                 age=person.age,
                 amounts=filing,
+                exemption=exemption,
             )
             if files is None:
                 needed.add(f"whether {item.person} is expected to be required to file taxes")

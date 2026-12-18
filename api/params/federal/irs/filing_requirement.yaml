@@ -7,6 +7,76 @@ description: >-
   income counts in a MAGI household.
 unit: usd_per_year
 values:
+  - effective: 2014-01-01
+    value: {single_standard_deduction: 6200, dependent_minimum: 1000, dependent_earned_addition: 350, aged_or_blind_addition: 1550}
+    citation:
+      source: "Rev. Proc. 2013-35, sections 3.13(1)-(3); IRS Publication 501 (2014), Table 1 ($10,150 single under 65: standard deduction plus exemption)"
+      url: https://www.irs.gov/pub/irs-drop/rp-13-35.pdf
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2015-01-01
+    value: {single_standard_deduction: 6300, dependent_minimum: 1050, dependent_earned_addition: 350, aged_or_blind_addition: 1550}
+    citation:
+      source: "Rev. Proc. 2014-61, sections 3.14(1)-(3); IRS Publication 501 (2015), Table 1 ($10,300)"
+      url: https://www.irs.gov/pub/irs-drop/rp-14-61.pdf
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2016-01-01
+    value: {single_standard_deduction: 6300, dependent_minimum: 1050, dependent_earned_addition: 350, aged_or_blind_addition: 1550}
+    citation:
+      source: "Rev. Proc. 2015-53, sections 3.14(1)-(3); IRS Publication 501 (2016), Table 1 ($10,350)"
+      url: https://www.irs.gov/pub/irs-drop/rp-15-53.pdf
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2017-01-01
+    value: {single_standard_deduction: 6350, dependent_minimum: 1050, dependent_earned_addition: 350, aged_or_blind_addition: 1550}
+    citation:
+      source: "Rev. Proc. 2016-55, sections 3.14(1)-(3); IRS Publication 501 (2017), Table 1 ($10,400)"
+      url: https://www.irs.gov/pub/irs-drop/rp-16-55.pdf
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2018-01-01
+    value: {single_standard_deduction: 12000, dependent_minimum: 1050, dependent_earned_addition: 350, aged_or_blind_addition: 1600}
+    citation:
+      source: "Rev. Proc. 2018-18 as modified and superseded for P.L. 115-97, sections 2.04, 3.14(1)-(3), 2018-10 I.R.B. 392; IRS Publication 501 (2018), Table 1 ($12,000)"
+      url: https://www.irs.gov/pub/irs-irbs/irb18-10.pdf
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2019-01-01
+    value: {single_standard_deduction: 12200, dependent_minimum: 1100, dependent_earned_addition: 350, aged_or_blind_addition: 1650}
+    citation:
+      source: "Rev. Proc. 2018-57, sections 3.16(1)-(3)"
+      url: https://www.irs.gov/pub/irs-drop/rp-18-57.pdf
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2020-01-01
+    value: {single_standard_deduction: 12400, dependent_minimum: 1100, dependent_earned_addition: 350, aged_or_blind_addition: 1650}
+    citation:
+      source: "Rev. Proc. 2019-44, sections 3.16(1)-(3)"
+      url: https://www.irs.gov/pub/irs-drop/rp-19-44.pdf
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2021-01-01
+    value: {single_standard_deduction: 12550, dependent_minimum: 1100, dependent_earned_addition: 350, aged_or_blind_addition: 1700}
+    citation:
+      source: "Rev. Proc. 2020-45, sections 3.16(1)-(3)"
+      url: https://www.irs.gov/pub/irs-drop/rp-20-45.pdf
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2022-01-01
+    value: {single_standard_deduction: 12950, dependent_minimum: 1150, dependent_earned_addition: 400, aged_or_blind_addition: 1750}
+    citation:
+      source: "Rev. Proc. 2021-45, sections 3.15(1)-(3)"
+      url: https://www.irs.gov/pub/irs-drop/rp-21-45.pdf
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2023-01-01
+    value: {single_standard_deduction: 13850, dependent_minimum: 1250, dependent_earned_addition: 400, aged_or_blind_addition: 1850}
+    citation:
+      source: "Rev. Proc. 2022-38, sections 3.15(1)-(3)"
+      url: https://www.irs.gov/pub/irs-drop/rp-22-38.pdf
+    provenance: llm-draft
+    change_ref: "#98"
   - effective: 2024-01-01
     value: {single_standard_deduction: 14600, dependent_minimum: 1300, dependent_earned_addition: 450, aged_or_blind_addition: 1950}
     citation:

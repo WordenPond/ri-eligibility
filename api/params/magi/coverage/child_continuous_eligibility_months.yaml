@@ -1,9 +1,26 @@
 description: >-
   Months of continuous eligibility granted to a child found eligible for Medicaid or CHIP,
   from the date found eligible. It ends early only for the exceptions in the rule, including
-  turning 19.
+  turning 19. None before 2024: continuous eligibility for children was a State option
+  (Social Security Act 1902(e)(12)) and no version of 210-RICR-30-00-5 or its predecessor
+  from 2013 to 2022 adopts it; section 5112 of the Consolidated Appropriations Act, 2023 made
+  it mandatory from 01/01/2024.
 unit: months
 values:
+  - effective: 2014-01-01
+    value: 0
+    citation:
+      source: "Social Security Act 1902(e)(12) (continuous eligibility for children an option before 2024); Medicaid Code of Administrative Rules section 1307 and 210-RICR-30-00-5 (versions of 12/2013 to 01/04/2022) contain no continuous eligibility provision"
+      url: https://www.ssa.gov/OP_Home/ssact/title19/1902.htm
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2024-01-01
+    value: 12
+    citation:
+      source: "Social Security Act 1902(e)(12) as amended by section 5112 of the Consolidated Appropriations Act, 2023 (Pub. L. 117-328): 12 months of continuous eligibility for children under 19, from 01/01/2024"
+      url: https://www.congress.gov/117/plaws/publ328/PLAW-117publ328.pdf
+    provenance: llm-draft
+    change_ref: "#98"
   - effective: 2025-08-28
     value: 12
     citation:
