@@ -24,6 +24,10 @@ def gross_income_test(ctx: RuleContext, hh: SnapHousehold) -> Criterion:
 
 - **Versions:** a law change is a new version of the rule with its own `effective`/`until`
   dates. Versions of one rule may not overlap in time, and must stay in one program.
+  - Correcting a rule is not a law change: it keeps its version when every stored determination
+    of it still replays identically. That holds when none is stored yet (`magi.retroactive_month`,
+    #284), or when a new input defaults to what the rule did before.
+  - Otherwise, ask before changing a version in force.
 - **Relevant date:** each rule declares which date governs it: benefit month, application date,
   renewal date or month of service.
 - **Selection:** the `Evaluator` picks both the rule version and every parameter by that date,

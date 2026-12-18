@@ -194,7 +194,9 @@ the version of the rule it comes from:
 - **Federal figures** go back as far: poverty guidelines from 2014 and IRS filing amounts from
   tax year 2014, with the personal exemption that counted until 2017. The 2016 poverty
   guidelines don't add a constant amount per person, which `first + additional × (n − 1)` can't
-  express, so that year is left out and a month that needs it raises a missing parameter.
+  express, so that year is the published table by size, `federal.fpl.by_size_annual` (sizes 1
+  to 8, then a step for each person over 8; #284). `magi.poverty_guideline` uses the table in a
+  year that has one (`ctx.parameter_if_any`) and the formula in every other year.
 
 **Two conditions on parents (#97)** change no outcome in Rhode Island, so neither is a test:
 - 435.119(c) keeps a parent out of the **adult group** unless their child has coverage

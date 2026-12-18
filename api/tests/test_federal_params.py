@@ -27,8 +27,10 @@ OFFICIAL_HOSTS = {
 }
 YEARS = (2024, 2025, 2026, 2027)
 # The 2016 poverty guidelines add 4,140, then 4,150 and 4,160 per person (81 FR 4036), which a
-# constant amount per person can't hold, so that year is left out rather than approximated.
+# constant amount per person can't hold: that year is the table by size instead.
 KNOWN_GAPS = {("federal.fpl.additional_person_annual", date(2016, 1, 25))}
+# Held only for the years whose guidelines aren't a constant step.
+BY_SIZE = "federal.fpl.by_size_annual"
 
 
 def value(parameter_id: str, on: date) -> object:
@@ -36,8 +38,10 @@ def value(parameter_id: str, on: date) -> object:
 
 
 def test_every_federal_figure_is_cited_to_an_official_source_with_no_gaps() -> None:
-    assert len(FILES) == 19
+    assert len(FILES) == 20
     for parameter in FILES:
+        if parameter.id == BY_SIZE:
+            continue
         held = periods(parameter)
         assert urlparse(str(held[0].citation.url)).hostname in OFFICIAL_HOSTS, parameter.id
         for earlier, later in itertools.pairwise(held):
@@ -131,15 +135,30 @@ def test_the_poverty_guidelines_reproduce_the_published_tables(effective: date) 
         assert value("federal.fpl.first_person_annual", day_before) != first
 
 
-def test_2016_has_its_first_person_figure_but_no_constant_step() -> None:
+# 81 FR 4036, as printed: sizes 1 to 8, then the amount for each person over 8.
+TABLE_2016 = {
+    "contiguous": ([11880, 16020, 20160, 24300, 28440, 32580, 36730, 40890], 4160),
+    "alaska": ([14840, 20020, 25200, 30380, 35560, 40740, 45920, 51120], 5200),
+    "hawaii": ([13670, 18430, 23190, 27950, 32710, 37470, 42230, 47010], 4780),
+}
+
+
+def test_2016_is_its_published_table_and_has_no_constant_step() -> None:
     on = date(2016, 6, 1)
-    assert value("federal.fpl.first_person_annual", on) == {
-        "contiguous": 11880,
-        "alaska": 14840,
-        "hawaii": 13670,
-    }
+    first = value("federal.fpl.first_person_annual", on)
+    table = value(BY_SIZE, on)
+    assert isinstance(first, dict) and isinstance(table, dict)
+    expected: dict[str, int] = {}
+    for region, (sizes, over) in TABLE_2016.items():
+        assert first[region] == sizes[0]
+        expected |= {f"{region}_{n}": amount for n, amount in enumerate(sizes, start=1)}
+        expected[f"{region}_each_over_8"] = over
+    assert table == expected
     with pytest.raises(ParameterError, match="no value on 2016-06-01"):
         value("federal.fpl.additional_person_annual", on)
+    # The table is held for exactly the 2016 guideline year.
+    [held] = periods(next(f for f in FILES if f.id == BY_SIZE))
+    assert (held.start, held.end) == (date(2016, 1, 25), date(2017, 1, 26))
 
 
 @pytest.mark.parametrize("year", YEARS)
