@@ -1,5 +1,5 @@
-"""What is waiting on a worker (#48): applications to decide, notices to give and changes to
-decide, all worked out from what is on record (docs/architecture/task-queues.md)."""
+"""What is waiting on a worker (#48): applications to decide, notices to give, changes to decide
+and renewals due, all worked out from what is on record (docs/architecture/task-queues.md)."""
 
 from datetime import date, timedelta
 from typing import Any
@@ -14,15 +14,36 @@ from app.models.audit import AuditEvent
 from app.models.financial import Income
 from app.models.status import MedicareEntitlement, MedicarePart
 from app.services.evidence import EvidenceRepository, Provenance
+from app.services.snap_clock import SnapClock
 from tests.auth_helpers import bearer
 from tests.db_helpers import verify_all
 from tests.test_ltss_applications import URL, Mint, body, file, reviewed, worker
+from tests.test_magi_applications import alone as magi_alone
+from tests.test_magi_applications import decided as magi_decided
+from tests.test_magi_applications import file as magi_file
+from tests.test_magi_applications import reviewed as magi_reviewed
+from tests.test_magi_applications import worker as magi_worker
+from tests.test_msp_applications import URL as MSP_URL
+from tests.test_msp_applications import body as msp_body
+from tests.test_msp_applications import file as msp_file
+from tests.test_msp_applications import registered  # msp_reviewed's and magi_reviewed's own
+from tests.test_msp_applications import reviewed as msp_reviewed
+from tests.test_msp_applications import worker as msp_worker
 from tests.test_snap_determinations import FILED, Family
 from tests.test_snap_determinations import registered as snap_registered
 
 pytestmark = pytest.mark.db
 
-__all__ = ["reviewed", "snap_registered", "worker"]  # fixtures, used by name
+__all__ = [  # fixtures
+    "magi_reviewed",
+    "magi_worker",
+    "msp_reviewed",
+    "msp_worker",
+    "registered",
+    "reviewed",
+    "snap_registered",
+    "worker",
+]
 
 TASKS = "/v1/tasks"
 
@@ -122,6 +143,83 @@ def test_an_ltss_application_then_a_change_after_its_approval(
     assert change["determination_id"] == approved["determination_id"]
     assert change["changes"] == 1  # one record, though two of its versions changed
     assert change["changed_at"] > change["decided_at"]
+
+
+# -- renewals due (#45, ADR 0008) ----------------------------------------------------------------
+
+
+def test_an_ltss_renewal_shows_once_within_its_lead_time(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """EAD and LTSS share one case (``Program.NON_MAGI_MEDICAID``); the live segment's group
+    tells LTSS apart for the worker's page. Shown only within the 30-day IHCC lead time
+    (210-RICR-40-00-2 sections 2.8.2.3, 2.9, via 50-00-4 section 4.11(A))."""
+    created = file(api, worker, body())
+    application, ann = created["application_id"], created["people"][0]["person_id"]
+    verify_all(db_session)
+    [approved] = api.post(f"{URL}/{application}/determine", headers=worker).json()["determinations"]
+    assert approved["outcome"] == "pass"
+    due = date.fromisoformat(approved["values"]["period_end"])
+    assert _tasks(api, worker)["renewals"] == []  # real today: far from due
+
+    monkeypatch.setattr(SnapClock, "today", lambda self: due - timedelta(days=45))
+    assert _tasks(api, worker)["renewals"] == []  # outside the 30-day lead time
+
+    monkeypatch.setattr(SnapClock, "today", lambda self: due - timedelta(days=10))
+    [renewal] = _tasks(api, worker)["renewals"]
+    assert (renewal["kind"], renewal["person_id"]) == ("ltss", ann)
+    assert renewal["renewal_due_date"] == due.isoformat()
+
+
+def test_an_msp_renewal_shows_by_its_own_lead_time(
+    api: TestClient,
+    msp_worker: dict[str, str],
+    msp_reviewed: None,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    created = msp_file(api, msp_worker, msp_body())
+    application = created["application_id"]
+    api.post(f"{MSP_URL}/{application}/determine", headers=msp_worker)
+    verify_all(db_session)
+    [approved] = api.post(f"{MSP_URL}/{application}/determine", headers=msp_worker).json()[
+        "determinations"
+    ]
+    assert approved["outcome"] == "pass"
+    due = date.fromisoformat(approved["values"]["period_end"])
+
+    monkeypatch.setattr(SnapClock, "today", lambda self: due - timedelta(days=10))
+    [renewal] = _tasks(api, msp_worker)["renewals"]
+    assert (renewal["kind"], renewal["renewal_due_date"]) == ("msp", due.isoformat())
+
+
+def test_a_magi_renewal_has_no_kind_but_names_its_program(
+    api: TestClient,
+    magi_worker: dict[str, str],
+    magi_reviewed: None,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No worker's page shows a MAGI application yet (#42), so ``kind`` is always ``None``; the
+    renewal is still listed, named by its program, with its own 60-day lead time
+    (210-RICR-30-00-3 section 3.2)."""
+    created = magi_file(api, magi_worker, magi_alone(indian_health_eligible=False))
+    verify_all(db_session)
+    out = magi_decided(api, magi_worker, created["application_id"])
+    [granted] = out["granted"]
+    due = date.fromisoformat(granted["end"])
+
+    monkeypatch.setattr(SnapClock, "today", lambda self: due - timedelta(days=90))
+    assert _tasks(api, magi_worker)["renewals"] == []  # outside the 60-day lead time
+
+    monkeypatch.setattr(SnapClock, "today", lambda self: due - timedelta(days=10))
+    [renewal] = _tasks(api, magi_worker)["renewals"]
+    assert (renewal["kind"], renewal["program"]) == (None, "magi_medicaid")
+    assert renewal["renewal_due_date"] == due.isoformat()
 
 
 # -- who may read it, and the audit log --------------------------------------------------------

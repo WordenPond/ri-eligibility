@@ -1,0 +1,17 @@
+description: >-
+  How many days before long-term services and supports' financial and general eligibility
+  renewal is due the initial renewal notice must go out: the same 30-day IHCC cycle as MSP and
+  EAD, via 210-RICR-40-00-2 (docs/research/01-ri-medicaid-medicare.md section 4.3). Used only to
+  decide when a case is worth showing a worker as coming due, not by any rule: nothing here
+  changes a determination.
+unit: days
+values:
+  - effective: 2025-08-28
+    value: 30
+    citation:
+      source: >-
+        210-RICR-40-00-2 sections 2.8.2.3, 2.9 (initial renewal notice at least 30 days before the
+        renewal date), via 210-RICR-50-00-4 section 4.11(A), effective 08/28/2025
+      url: https://rules.sos.ri.gov/regulations/Part/210-50-00-4
+    provenance: llm-draft
+    change_ref: "#45"

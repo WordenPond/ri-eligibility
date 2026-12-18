@@ -2674,6 +2674,12 @@
       "what": "What changed",
       "since_one": "{{count}} record changed {{changed}}, after the decision of {{decided}}.",
       "since_other": "{{count}} records changed, the latest {{changed}}, after the decision of {{decided}}."
+    },
+    "renewals": {
+      "title": "Renewals due",
+      "intro": "Coverage due for renewal within the time its own renewal notice must go out. SNAP keeps its own recertification clock and isn't here yet.",
+      "none": "No renewal is due within its notice lead time.",
+      "due": "Renewal due"
     }
   }
 }

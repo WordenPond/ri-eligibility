@@ -1,0 +1,16 @@
+description: >-
+  How many days before Medicaid for elders and adults with disabilities' renewal is due the
+  initial renewal notice must go out, the IHCC cycle (210-RICR-40-00-2 sections 2.8.2.3, 2.9).
+  Used only to decide when a case is worth showing a worker as coming due, not by any rule:
+  nothing here changes a determination.
+unit: days
+values:
+  - effective: 2025-01-02
+    value: 30
+    citation:
+      source: >-
+        210-RICR-40-00-2 sections 2.8.2.3, 2.9 (initial renewal notice at least 30 days before the
+        renewal date), effective 01/02/2025
+      url: https://rules.sos.ri.gov/regulations/Part/210-40-00-2
+    provenance: llm-draft
+    change_ref: "#45"

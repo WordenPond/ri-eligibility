@@ -8,16 +8,19 @@ notices given and evidence on record, so it can't disagree with them.
 import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any, cast
 
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.db.base import Base
 from app.db.temporal import EvidenceBase
 from app.models.application import Application, ApplicationPerson, SnapJoined
+from app.models.case import Case
 from app.models.determinations import Determination
 from app.models.facts import PersonFact
 from app.models.financial import ResourceOwnership, ResourceValuation
@@ -29,10 +32,19 @@ from app.params import ParameterError
 from app.rules import Outcome, Program
 from app.rules.programs.snap.eligibility import snap_eligibility
 from app.schemas.person_case import ApplicationKind
-from app.schemas.task_queues import ChangeTaskOut, DecideTaskOut, NoticeTaskOut, TasksOut
+from app.schemas.task_queues import (
+    ChangeTaskOut,
+    DecideTaskOut,
+    NoticeTaskOut,
+    RenewalTaskOut,
+    TasksOut,
+)
+from app.services.cases import CaseService
+from app.services.determinations import DeterminationService
 from app.services.ead_applications import EadApplicationService
 from app.services.ltss_applications import LtssApplicationService
 from app.services.msp_applications import MspApplicationService
+from app.services.parameters import parameter_set
 from app.services.person import PersonService
 from app.services.snap_changes import SnapChanges
 from app.services.snap_clock import SnapClock
@@ -43,6 +55,20 @@ DECIDED = (Outcome.PASS, Outcome.FAIL)
 RULES: dict[str, ApplicationKind] = {snap_eligibility.id: "snap", **PROGRAMS}  # type: ignore[dict-item]
 # Records that say nothing about a person's circumstances: a query of the clearinghouse.
 NOT_A_CHANGE = frozenset({"nac_query"})
+# How many days ahead of renewal_due_date each program's own renewal notice must go out
+# (docs/research/01-ri-medicaid-medicare.md section 4.3): shown this far ahead of time, so a
+# worker sees it before the notice is due. SNAP keeps its own clock (snap-clock.md) and isn't
+# here: its recertification notice window has no single cited figure yet (218-RICR-20-00-1
+# section 1.7(C)(1) gives no exact day). EAD and LTSS share one case (Program.NON_MAGI_MEDICAID)
+# and the same 30-day IHCC figure, cited by whichever of their own parameter files applies; the
+# cutoff is queried once with EAD's (abd.renewal_notice_days, the lower program-level id), and
+# which citation actually applies to a given case is resolved per case in ``_renewal_kind``.
+RENEWAL_NOTICE_DAYS: dict[Program, str] = {
+    Program.MSP: "msp.renewal_notice_days",
+    Program.NON_MAGI_MEDICAID: "abd.renewal_notice_days",
+    Program.MAGI_MEDICAID: "magi.renewal.notice_days",
+}
+_EAD_LTSS: dict[str, ApplicationKind] = {"ead": "ead", "ltss": "ltss"}
 
 
 def _ssi(session: Session) -> dict[ApplicationKind, SsiApplicationService[Any, Any]]:
@@ -90,6 +116,7 @@ class TaskQueues:
         to_decide = self._to_decide(read)
         notices = self._notices(read)
         changes = self._changes(read)
+        renewals = self._renewals(read)
         names = self._names(read.people)
         read.rows.extend(names.values())
 
@@ -101,7 +128,12 @@ class TaskQueues:
 
             return [one(t) for t in tasks]
 
-        out = TasksOut(to_decide=named(to_decide), notices=named(notices), changes=named(changes))
+        out = TasksOut(
+            to_decide=named(to_decide),
+            notices=named(notices),
+            changes=named(changes),
+            renewals=named(renewals),
+        )
         return Shown(out, read.rows)
 
     # -- applications to decide ----------------------------------------------------------------
@@ -289,6 +321,52 @@ class TaskQueues:
                 ResourceValuation.resource_id.in_(owned), after(ResourceValuation)
             )
         )
+
+    # -- renewals due ---------------------------------------------------------------------------
+
+    def _renewals(self, read: _Read) -> list[RenewalTaskOut]:
+        """Open cases whose renewal is due within their program's own renewal-notice lead time
+        (#45, ADR 0008), the soonest due first. SNAP keeps its own clock and isn't here: its
+        recertification notice window has no single cited figure yet (snap-clock.md)."""
+        today = SnapClock(self.session).today()
+        cases = CaseService(self.session)
+        params = parameter_set(self.session, allow_drafts=get_settings().demo_mode)
+        found: list[RenewalTaskOut] = []
+        for program, parameter_id in RENEWAL_NOTICE_DAYS.items():
+            try:
+                lead = int(params.get(parameter_id, today).number())
+            except ParameterError:
+                continue  # not on record, or not reviewed outside DEMO MODE: say nothing of it
+            for case in cases.due_for_renewal(program, today + timedelta(days=lead)):
+                due = cast(date, case.renewal_due_date)  # due_for_renewal filters non-null
+                read.rows.append(case)
+                found.append(
+                    RenewalTaskOut(
+                        case_id=case.id,
+                        program=case.program,
+                        kind=self._renewal_kind(case),
+                        person_id=case.case_head_person_id,
+                        renewal_due_date=due,
+                    )
+                )
+        read.people.update(t.person_id for t in found)
+        return sorted(found, key=lambda t: (t.renewal_due_date, str(t.case_id)))
+
+    def _renewal_kind(self, case: Case) -> ApplicationKind | None:
+        """Which worker's page shows it: ``None`` for MAGI (no page yet, #42). EAD and LTSS share
+        one case (``Program.NON_MAGI_MEDICAID``): told apart by the group its live segment is in,
+        or not at all if it somehow has none or more than one. Any segment ever granted, not just
+        one covering the renewal date: the period due for renewal ends exactly on it, exclusive
+        (the same reason ``SsiEligibility._renewal`` looks from ``date.min``)."""
+        if case.program is Program.MSP:
+            return "msp"
+        if case.program is not Program.NON_MAGI_MEDICAID:
+            return None
+        segments = DeterminationService(self.session).current(
+            case.case_head_person_id, case.program, Range(date.min, None, bounds="[)")
+        )
+        groups = {s.eligibility_group for s in segments if s.eligibility_group in _EAD_LTSS}
+        return _EAD_LTSS[next(iter(groups))] if len(groups) == 1 else None
 
     def _names(self, people: set[uuid.UUID]) -> dict[uuid.UUID, PersonName]:
         if not people:
