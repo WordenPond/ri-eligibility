@@ -1,0 +1,18 @@
+description: >-
+  How long a lawful permanent resident (and, before October 1, 2026, another qualified non-citizen subject to it) waits for full Medicaid, counted from the day they got the status, unless an exception applies: the five-year waiting period of 8 U.S.C. 1613(a). Children under 19 and pregnant people never wait (CHIPRA 214, elected in Rhode Island; 210-RICR-10-00-3 section 3.7(C)).
+unit: months
+values:
+  - effective: 2014-01-01
+    value: 60
+    citation:
+      source: "8 U.S.C. 1613(a) (five years beginning on the date of entry with a qualified status); 42 CFR 435.406(a)(2)"
+      url: https://www.law.cornell.edu/uscode/text/8/1613
+    provenance: llm-draft
+    change_ref: "#43"
+  - effective: 2026-12-03
+    value: 60
+    citation:
+      source: "210-RICR-10-00-3 section 3.7(B)(1) (version effective 12/03/2026); 8 U.S.C. 1613(a)"
+      url: https://rules.sos.ri.gov/regulations/part/210-10-00-3
+    provenance: llm-draft
+    change_ref: "#43"

@@ -22,6 +22,7 @@ from app.core.config import get_settings
 from app.models.financial import IncomeType
 from app.models.household import FilingStatus
 from app.models.person import IdentifierType
+from app.models.status import CITIZEN_STATUSES, ImmigrationStatus
 from app.rules.programs.magi.income import PayFrequency
 from app.rules.programs.magi.verification import Explanation
 from app.schemas.msp_application import ApplicationIn, ApplyingPersonIn
@@ -73,9 +74,16 @@ class MagiPersonIn(ApplyingPersonIn):
     Alaska Native who may get services from the Indian Health Service, a tribe or an urban
     Indian organization. ``ssn``: their Social Security number, if they gave it, so that
     electronic data sources can be asked about their income (42 CFR 435.910, 435.948; #43).
-    Only someone applying has to give one (435.907(e)), and the form never requires it."""
+    Only someone applying has to give one (435.907(e)), and the form never requires it.
+    For someone who is not a citizen (#43): ``status_since``, the day they got their status,
+    from which a permanent resident's five years are counted; ``prior_status``, what a permanent
+    resident held before; ``military_connection``, a veteran or on active duty, or the spouse or
+    unmarried dependent child of one (8 U.S.C. 1613)."""
 
     ssn: SecretStr | None = None
+    status_since: IsoDate | None = None
+    prior_status: ImmigrationStatus | None = None
+    military_connection: StrictBool = False
     pregnancy: PregnancyIn | None = None
     school: SchoolIn | None = None
     medicare: MagiMedicareIn = MagiMedicareIn()
@@ -161,6 +169,19 @@ class MagiApplicationIn(ApplicationIn):
                 yield "birth_after_application", where, "Born after the application date"
             elif self.application_date.year - person.birth_date.year > MAX_AGE:
                 yield "birth_too_early", where, f"More than {MAX_AGE} years before the application"
+            if person.citizenship_status in CITIZEN_STATUSES and (
+                person.status_since is not None
+                or person.prior_status is not None
+                or person.military_connection
+            ):
+                message = "Only someone who is not a citizen is asked about their status"
+                yield "answers_conflict", ("people", i, "citizenship_status"), message
+            if person.status_since is not None and person.status_since > self.application_date:
+                where = ("people", i, "status_since")
+                yield "date_after_application", where, "After the application date"
+            if person.prior_status in CITIZEN_STATUSES:
+                where = ("people", i, "prior_status")
+                yield "answers_conflict", where, "A status held before being a permanent resident"
             if person.pregnancy is not None and person.pregnancy.due_date < self.application_date:
                 where = ("people", i, "pregnancy", "due_date")
                 yield "date_before_application", where, "Due before the application date"

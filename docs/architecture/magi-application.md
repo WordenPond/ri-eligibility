@@ -78,6 +78,7 @@ decide; without it, the month of application. It answers 409, and records nothin
 |---|---|---|
 | Name, birth date, citizenship, disability | `PersonService`, `StatusEvidence` | the age on the day read |
 | `ssn`, if given (never required; only someone applying would have to, 435.907(e)) | `PersonService.add_identifier`: encrypted, with a blind index. A number already on someone's record stays theirs | asked about by `income-check`, never read by the rules |
+| `status_since`, `prior_status`, `military_connection`: only for someone who is not a citizen (else `422 answers_conflict`) | `StatusEvidence.record_immigration_status`, with `citizenship_status` | `magi.immigration_status` ([magi.md](magi.md#citizenship-and-immigration-status-43)) |
 | `applying`, `caretaker_relative`, `required_to_file`, `indian_health_eligible` | the registered fact `magi_answers` | as said; one left out stays open |
 | `medicare`: Part A premium-free, bought or none; Part B | `MedicareEntitlement` for each part held; no Part A and no Part B is `without_medicare` in `magi_answers` | `true` with either part, `false` without both, otherwise open |
 | `pregnancy`: due date and children expected | the registered fact `pregnancy` | `expected_children` |
@@ -152,5 +153,6 @@ Issue #43. Code: `api/app/services/income_data.py`, `api/app/services/magi_verif
   proof, showing `documents_due`, and is denied after them
   ([magi.md](magi.md#reasonable-compatibility-of-income-43)). Someone without a number
   isn't asked, so their household isn't compared and its income waits for proof.
-- **Not yet:** verifying citizenship and immigration status, with its reasonable opportunity
-  period.
+- **Not yet:** verifying citizenship and immigration status electronically, and the end of its
+  reasonable opportunity period. Until then a status that would make someone eligible counts
+  provisionally ([magi.md](magi.md#citizenship-and-immigration-status-43)).

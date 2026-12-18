@@ -494,3 +494,10 @@ area = "MAGI reconciliation period and documents proving income (42 CFR 435.952(
 # The latest asking across the household survived at first; a household test catches it now.
 caught = 10
 total = 10
+
+[[mutation]]
+pr = 298
+area = "MAGI citizenship and immigration status (42 CFR 435.406, 435.956(b); 8 U.S.C. 1613, 1641; P.L. 119-21 section 71109; 210-RICR-10-00-3 section 3.7)"
+# Pregnancy passed from the application to the status rule survived at first; a golden case catches it now.
+caught = 22
+total = 22

@@ -21,6 +21,7 @@ from app.rules import ACCEPTED, Criterion, Outcome, Program, RelevantDate, RuleC
 from app.rules.programs.abd.period import PERIOD_END
 from app.rules.programs.magi.coverage import CoverageFacts, magi_coverage_group
 from app.rules.programs.magi.household import Ref
+from app.rules.programs.magi.immigration import PROVISIONAL, StatusFacts, immigration_status_v2
 from app.rules.programs.magi.income import HouseholdIncomeFacts
 from app.rules.programs.magi.verification import (
     DOCUMENTS_DUE,
@@ -65,6 +66,9 @@ class MagiApplicationFacts(BaseModel):
     income_data_source: EvidenceSource = EvidenceSource.SWICA
     income_data_asked_on: date | None = None
     explanation: dict[Ref, Explanation] = Field(default_factory=dict)
+    # Each person's status as recorded (#43). Left out, as before it was read, status decides
+    # nothing; a person missing from it has no status on record.
+    immigration: dict[Ref, StatusFacts] | None = None
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
 
@@ -144,6 +148,17 @@ def magi_application(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion
         steps = [compatible, decided]
     else:
         steps = [decided]
+    if facts.immigration is not None:
+        me = next(p for p in household.people if p.id == who)
+        status = facts.immigration.get(who) or StatusFacts(source=facts.source)
+        steps.append(
+            ctx.apply(
+                immigration_status_v2,
+                status.model_copy(update={"age": me.age, "pregnant": me.expected_children > 0}),
+            )
+        )
+        if (provisional := steps[-1].find(PROVISIONAL)) is not None:
+            ctx.derive(PROVISIONAL, lambda v=provisional.value: v)
     for name in CONCLUSIONS:
         if (found := decided.find(name)) is not None:
             ctx.derive(name, lambda v=found.value: v)

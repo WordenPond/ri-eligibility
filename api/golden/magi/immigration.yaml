@@ -1,0 +1,139 @@
+# Citizenship and immigration status for MAGI Medicaid (42 CFR 435.406; 8 U.S.C. 1613, 1641;
+# Social Security Act 1903(v)(5) from October 1, 2026, P.L. 119-21 section 71109; 210-RICR-10-00-3
+# section 3.7). Version 1 decides months until September 2026, version 2 months from October 2026.
+# All people and dates are invented.
+rule: magi.immigration_status
+x-shared:
+  dec: &dec {benefit_month: 2026-12-01, application_date: 2026-12-03}
+  aug: &aug {benefit_month: 2026-08-01, application_date: 2026-08-05}
+  ricr: &ricr {kind: regulation, reference: "210-RICR-10-00-3 section 3.7(A) (version effective 12/03/2026)", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+  wait: &wait {kind: regulation, reference: "210-RICR-10-00-3 section 3.7(B); 8 U.S.C. 1613", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+  kids: &kids {kind: regulation, reference: "210-RICR-10-00-3 section 3.7(C)-(E): CHIPRA 214, the unborn child, state-funded coverage for children", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+  rop: &rop {kind: regulation, reference: "210-RICR-10-00-3 section 3.7.1(A)(2)(a)(1): temporary, provisional eligibility during the reasonable opportunity period; 42 CFR 435.956(b), 435.911(c)", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+  qualified: &qualified {kind: regulation, reference: "8 U.S.C. 1641(b), 1613(b)(1): refugees are qualified non-citizens and don't wait", url: "https://www.law.cornell.edu/uscode/text/8/1641"}
+cases:
+  - name: A citizen who said so is covered while it is verified
+    dates: *dec
+    input: {status: us_citizen, age: 40}
+    expect: {outcome: pass, values: {reasonable_opportunity: true}}
+    source: *rop
+    provenance: llm-draft
+
+  - name: A verified citizen
+    dates: *dec
+    input: {status: us_citizen, verification: verified, age: 40}
+    expect: {outcome: pass, values: {eligible_status: true}}
+    source: *ricr
+    provenance: llm-draft
+
+  - name: From October 2026 a refugee adult who isn't a permanent resident is not eligible
+    dates: *dec
+    input: {status: refugee, verification: verified, age: 30}
+    expect: {outcome: fail, reason_codes: [MAGI-IMMIGRATION-STATUS]}
+    source: {kind: regulation, reference: "210-RICR-10-00-3 section 3.7(A); CMS SHO #26-001", url: "https://www.medicaid.gov/federal-policy-guidance/downloads/sho26001.pdf"}
+    provenance: llm-draft
+
+  - name: Said to be undocumented, an adult is not eligible, without proof
+    dates: *dec
+    input: {status: undocumented, age: 30}
+    expect: {outcome: fail, reason_codes: [MAGI-IMMIGRATION-STATUS]}
+    source: {kind: regulation, reference: "210-RICR-10-00-3 section 3.7(A); only a status that would make someone eligible waits for proof (42 CFR 435.956(b))", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+    provenance: llm-draft
+
+  - name: A refugee child is covered
+    dates: *dec
+    input: {status: refugee, age: 10}
+    expect: {outcome: pass}
+    source: *kids
+    provenance: llm-draft
+
+  - name: An undocumented pregnant adult is covered
+    dates: *dec
+    input: {status: undocumented, age: 28, pregnant: true}
+    expect: {outcome: pass}
+    source: *kids
+    provenance: llm-draft
+
+  - name: A permanent resident for four years waits
+    dates: *dec
+    input: {status: lawful_permanent_resident, verification: verified, status_granted_on: 2023-01-15, age: 35}
+    expect: {outcome: fail, values: {months_in_status: 47}, reason_codes: [MAGI-FIVE-YEAR-WAIT]}
+    source: *wait
+    provenance: llm-draft
+
+  - name: The month the five years end is covered
+    dates: *dec
+    input: {status: lawful_permanent_resident, verification: verified, status_granted_on: 2021-12-15, age: 35}
+    expect: {outcome: pass, values: {months_in_status: 60}}
+    source: {kind: worked_example, reference: "December 15, 2021 to December 31, 2026 is 60 whole months: the month the wait ends is covered, the reading that favors the applicant; 8 U.S.C. 1613(a)", url: "https://www.law.cornell.edu/uscode/text/8/1613"}
+    provenance: llm-draft
+
+  - name: A permanent resident who was a refugee doesn't wait
+    dates: *dec
+    input: {status: lawful_permanent_resident, verification: verified, status_granted_on: 2025-03-01, prior_status: refugee, age: 35}
+    expect: {outcome: pass}
+    source: *wait
+    provenance: llm-draft
+
+  - name: A veteran's spouse doesn't wait
+    dates: *dec
+    input: {status: lawful_permanent_resident, verification: verified, status_granted_on: 2025-03-01, military_connection: true, age: 35}
+    expect: {outcome: pass}
+    source: *wait
+    provenance: llm-draft
+
+  - name: Without the day a permanent resident got the status, the wait is open
+    dates: *dec
+    input: {status: lawful_permanent_resident, verification: verified, age: 35}
+    expect: {outcome: unknown}
+    source: *wait
+    provenance: llm-draft
+
+  - name: A COFA migrant doesn't wait
+    dates: *dec
+    input: {status: cofa_migrant, verification: verified, age: 45}
+    expect: {outcome: pass}
+    source: *ricr
+    provenance: llm-draft
+
+  - name: A Cuban or Haitian entrant is eligible
+    dates: *dec
+    input: {status: cuban_haitian_entrant, verification: verified, age: 45}
+    expect: {outcome: pass}
+    source: *ricr
+    provenance: llm-draft
+
+  - name: Without an age, an undocumented person may be a child
+    dates: *dec
+    input: {status: undocumented}
+    expect: {outcome: unknown}
+    source: *kids
+    provenance: llm-draft
+
+  - name: Without a status, an adult's is open
+    dates: *dec
+    input: {age: 40}
+    expect: {outcome: unknown}
+    source: *ricr
+    provenance: llm-draft
+
+  - name: Until October 2026 a refugee adult is a qualified non-citizen
+    dates: *aug
+    input: {status: refugee, verification: verified, age: 30}
+    expect: {outcome: pass}
+    source: *qualified
+    provenance: llm-draft
+
+  - name: Until October 2026 a parolee waits five years
+    dates: *aug
+    input: {status: parolee, verification: verified, status_granted_on: 2024-02-01, age: 30}
+    expect: {outcome: fail, reason_codes: [MAGI-FIVE-YEAR-WAIT]}
+    source: {kind: regulation, reference: "8 U.S.C. 1641(b)(4), 1613(a)", url: "https://www.law.cornell.edu/uscode/text/8/1613"}
+    provenance: llm-draft
+
+  - name: Temporary protected status was never a qualified status
+    dates: *aug
+    input: {status: temporary_protected_status, verification: verified, age: 30}
+    expect: {outcome: fail, reason_codes: [MAGI-IMMIGRATION-STATUS]}
+    source: *qualified
+    provenance: llm-draft
