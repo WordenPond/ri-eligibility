@@ -89,6 +89,7 @@ const TASKS: Tasks = {
       kind: 'ltss',
       ...named(ROSA, 'Rosa'),
       renewal_due_date: '2027-01-01',
+      application_id: uuid(1103),
     },
     {
       case_id: uuid(1302),
@@ -96,6 +97,7 @@ const TASKS: Tasks = {
       kind: null,
       ...named(ANA, 'Ana'),
       renewal_due_date: '2027-02-01',
+      application_id: null,
     },
   ],
 };
@@ -165,8 +167,15 @@ describe('the work waiting', () => {
       'href',
       `/people/${ROSA}`,
     );
+    expect(within(ltss).getByRole('link', { name: 'Decide the renewal' })).toHaveAttribute(
+      'href',
+      `/ltss/applications/${uuid(1103)}?month=2027-01-01`,
+    );
     expect(magi).toHaveTextContent('Ana Prueba');
     expect(magi).toHaveTextContent('Medicaid'); // no page: falls back to the program's own name
+    expect(
+      within(magi).queryByRole('link', { name: 'Decide the renewal' }),
+    ).not.toBeInTheDocument();
 
     expect(screen.getByRole('link', { name: 'Work waiting' })).toHaveAttribute('href', '/tasks');
     expect(await axeViolations(container)).toEqual([]);

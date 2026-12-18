@@ -116,3 +116,17 @@ class CaseService:
                 )
             ).all()
         )
+
+    def latest_application(self, case_id: uuid.UUID, person_id: uuid.UUID) -> uuid.UUID | None:
+        """The most recently linked application for this person on this case (#45): the one to
+        redecide for a renewal, ex parte, from whatever evidence is on record now — nothing about
+        deciding it is case-specific, so there is no separate renewal rule or entry point."""
+        link = self.session.scalars(
+            select(ApplicationCase)
+            .where(
+                ApplicationCase.case_id == case_id,
+                ApplicationCase.person_id.in_(self.people.records_of(person_id)),
+            )
+            .order_by(ApplicationCase.created_at.desc())
+        ).first()
+        return link.application_id if link else None
