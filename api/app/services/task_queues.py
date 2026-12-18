@@ -39,8 +39,12 @@ from app.services.snap_clock import SnapClock
 from app.services.ssi_applications import Shown, SsiApplicationService
 
 DECIDED = (Outcome.PASS, Outcome.FAIL)
-# The rule that decides each kind of application, and so has its notice.
-RULES: dict[str, ApplicationKind] = {snap_eligibility.id: "snap", **PROGRAMS}  # type: ignore[dict-item]
+# The rule that decides each kind of application with a worker's pages, and so has its notice.
+# MAGI has a notice but no worker's pages yet (#48), so no queue lists it.
+RULES: dict[str, ApplicationKind] = {
+    snap_eligibility.id: "snap",
+    **{rule: kind for rule, kind in PROGRAMS.items() if kind != "magi"},  # type: ignore[misc]
+}
 # Records that say nothing about a person's circumstances: a query of the clearinghouse.
 NOT_A_CHANGE = frozenset({"nac_query"})
 

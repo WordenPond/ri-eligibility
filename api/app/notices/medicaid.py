@@ -1,5 +1,5 @@
-"""Write the notice of a decision on an MSP, EAD or LTSS application from a stored determination
-(#44): docs/architecture/medicaid-notice.md.
+"""Write the notice of a decision on an MSP, EAD, LTSS or MAGI application from a stored
+determination (#44): docs/architecture/medicaid-notice.md.
 
 An approval says what the person qualifies for, from when and until when, what it pays for, and
 for long-term care what they pay toward it (42 CFR 435.917(b)(1)). A denial says why, with the
@@ -17,30 +17,69 @@ advance-notice period, read from 210-RICR-10-05-2 section 2.2.2(C) table row (f)
 the federal floor: ``medicaid.adverse_action_days`` and its own notes say why. The 8 exceptions to
 advance notice (42 CFR 431.213) and the fraud-shortened notice (431.214) are not detected by
 anything here, so every notice of this kind states the general rule.
+
+A MAGI notice also says what other bases of eligibility there are and how to ask for a decision
+on them (42 CFR 435.917(c)), and a MAGI denial or termination where else to look for coverage
+(210-RICR-30-00-3 section 3.1.8(A)). Its figures are the household income and size the coverage
+group was tested on, read from the stored trace.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Any
 
 from app.models.determinations import Determination
 from app.notices import Language, Wording
 from app.notices.snap import Change, Contacts, applied_on, count, decided_on, money
 from app.notices.writing import Writer
-from app.params import ParameterSet
+from app.params import ParameterSet, Unit, format_value
 from app.rules import Outcome
 from app.rules.programs.abd.ead_application import ead_application
 from app.rules.programs.ltss.eligibility import ltss_application
+from app.rules.programs.magi.application import magi_application
+from app.rules.programs.magi.coverage import INCOME_OVER
 from app.rules.programs.msp.application import msp_application
 from app.rules.programs.snap.certification import add_months
 from app.schemas.notice import ContactOut, LineOut, NoticeKind, NoticeOut, PassageOut, SectionOut
 from app.services.determinations import conclusions
 
 # The program a rule decides, by rule id, as the wording names it.
-PROGRAMS = {msp_application.id: "msp", ead_application.id: "ead", ltss_application.id: "ltss"}
+PROGRAMS = {
+    msp_application.id: "msp",
+    ead_application.id: "ead",
+    ltss_application.id: "ltss",
+    magi_application.id: "magi",
+}
 KINDS: dict[Outcome, NoticeKind] = {Outcome.PASS: "approval", Outcome.FAIL: "denial"}
 # What a decision concluded that a notice shows as a figure, in this order.
 FIGURES = ("countable_income", "ead_income_limit", "penalty_end")
+# What a MAGI coverage group was tested on, read from the trace: the household's, or the tax
+# family's once its income decided instead (42 CFR 435.603(i)). Name in the trace, then the figure.
+MAGI_FIGURES = (("household_income", "magi_income"), ("family_size", "magi_size"))
+TAX_FAMILY_FIGURES = (
+    ("tax_household_income", "magi_tax_income"),
+    ("tax_family_size", "magi_tax_size"),
+)
+
+
+def _traced(node: Mapping[str, Any]) -> Iterator[Mapping[str, Any]]:
+    """Every value used anywhere in a stored trace, from the top down."""
+    yield from node["inputs"]
+    for child in node["children"]:
+        yield from _traced(child)
+
+
+def traced(row: Determination, name: str) -> Any:
+    """The first value called ``name`` in the determination's trace, or None."""
+    return next((i["value"] for i in _traced(row.trace) if i["name"] == name), None)
+
+
+def magi_group(row: Determination) -> str:
+    """What the wording calls a MAGI decision's program: its coverage group once one was found,
+    or Medicaid."""
+    found = conclusions(row).get("coverage_group")
+    return f"magi_{found}" if found else "magi"
 
 
 class MedicaidNotice(Writer):
@@ -113,6 +152,7 @@ class MedicaidNotice(Writer):
                 self.figures(),
                 self.reporting(),
                 self.renewal(),
+                self.other_bases(),
                 self.hearing(),
                 self.help(),
             ]
@@ -120,7 +160,8 @@ class MedicaidNotice(Writer):
             self.decision(),
             self.section("reasons", *(self.reason(c) for c in self.row.reason_codes)),
             self.figures(),
-            self.section("next", self.passage("next.apply_again")),
+            self.other_bases(),
+            self.next(),
             self.hearing(),
             self.help(),
         ]
@@ -130,6 +171,8 @@ class MedicaidNotice(Writer):
     @property
     def group(self) -> str:
         """What the wording calls the program: an MSP group once one was found."""
+        if self.program == "magi":
+            return magi_group(self.row)
         found = self.found.get("msp_group") if self.program == "msp" else None
         return str(found) if found else self.program
 
@@ -142,6 +185,8 @@ class MedicaidNotice(Writer):
         """What the wording calls the program a determination gives: an MSP group once one was
         found, or else the program it decided."""
         program = PROGRAMS[row.rule_id]
+        if program == "magi":
+            return self.say(f"program.{magi_group(row)}")
         found = conclusions(row).get("msp_group") if program == "msp" else None
         return self.say(f"program.{found if found else program}")
 
@@ -178,9 +223,22 @@ class MedicaidNotice(Writer):
         return self.section("decision", *passages)
 
     def coverage(self) -> SectionOut:
-        return self.section(
-            "coverage", self.passage(f"coverage.{self.group}"), self.passage("coverage.more")
-        )
+        if self.program != "magi":
+            return self.section(
+                "coverage", self.passage(f"coverage.{self.group}"), self.passage("coverage.more")
+            )
+        passages = [self.passage("coverage.magi")]
+        months = self.found.get("continuous_eligibility_months")
+        if self.change is None and months:
+            # Continuous eligibility for a child, from the date found eligible (SSA 1902(e)(12)).
+            passages.append(
+                self.passage(
+                    "coverage.continuous",
+                    months=count(Decimal(months)),
+                    start=self.month(self.month_decided),
+                )
+            )
+        return self.section("coverage", *passages, self.passage("coverage.more"))
 
     def share(self) -> SectionOut:
         """For long-term care, what the person pays toward it in the month decided."""
@@ -200,6 +258,8 @@ class MedicaidNotice(Writer):
         return self.section("share", *passages)
 
     def figures(self) -> SectionOut:
+        if self.program == "magi":
+            return self._magi_figures()
         lines: list[LineOut] = []
         for name in FIGURES:
             value = self.found.get(name)
@@ -215,7 +275,31 @@ class MedicaidNotice(Writer):
             return self.section("figures")
         return self.section("figures", self.passage("figures.intro", lines=lines))
 
+    def _magi_figures(self) -> SectionOut:
+        """The household income and size the coverage group was tested on, when income decided
+        it: an approval, or a denial because income is over every limit. The tax family's, when
+        its income decided instead (``tax_family_fallback``)."""
+        if self.kind not in ("approval", "reduction") and INCOME_OVER not in self.row.reason_codes:
+            return self.section("figures")
+        fallback = bool(self.found.get("tax_family_fallback"))
+        lines: list[LineOut] = []
+        for name, label in TAX_FAMILY_FIGURES if fallback else MAGI_FIGURES:
+            value = traced(self.row, name)
+            if value is not None:
+                shown = money(value) if label.endswith("income") else count(Decimal(value))
+                lines.append(self.line(f"figure.{label}", shown))
+        percent = None if fallback else traced(self.row, "percent_fpl")
+        if percent is not None:
+            ratio = format_value(Unit.RATIO, Decimal(percent) / 100)
+            lines.append(self.line("figure.magi_percent_fpl", ratio))
+        if not lines:  # pragma: no cover - a decided coverage group always tested income
+            return self.section("figures")
+        return self.section("figures", self.passage("figures.intro", lines=lines))
+
     def reporting(self) -> SectionOut:
+        if self.program == "magi":
+            days = self.params.get("magi.report_within_days", self.decided).number()
+            return self.section("reporting", self.passage("reporting.magi", days=count(days)))
         days = self.params.get("medicaid.report_within_days", self.decided).number()
         return self.section("reporting", self.passage("reporting.changes", days=count(days)))
 
@@ -224,7 +308,26 @@ class MedicaidNotice(Writer):
         application."""
         if self.end == add_months(self.month_decided, 1):
             return self.section("renewal")
-        return self.section("renewal", self.passage("renewal.due", date=self.end))
+        key = "renewal.magi_due" if self.program == "magi" else "renewal.due"
+        return self.section("renewal", self.passage(key, date=self.end))
+
+    def other_bases(self) -> SectionOut:
+        """For MAGI, the other bases of eligibility, what they give, and how to ask for a
+        decision on them (42 CFR 435.917(c)). Read to cover every MAGI notice: the regulation
+        names approvals, denials and terminations based on the MAGI standard, and telling every
+        MAGI household favors the applicant."""
+        if self.program != "magi":
+            return self.section("other_bases")
+        return self.section(
+            "other_bases", self.passage("other_bases.intro"), self.passage("other_bases.ask")
+        )
+
+    def next(self) -> SectionOut:
+        if self.program != "magi":
+            return self.section("next", self.passage("next.apply_again"))
+        return self.section(
+            "next", self.passage("next.magi_apply_again"), self.passage("next.marketplace")
+        )
 
     def hearing(self) -> SectionOut:
         limits = self.params.get("medicaid.hearing_days", self.decided)

@@ -8,7 +8,7 @@ import json
 import logging
 import uuid
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.temporal import EvidenceSource
+from app.db.temporal import EvidenceSource, VerificationStatus
 from app.facts import REGISTRY as FACT_TYPES
 from app.models.application import Application
 from app.models.determinations import Determination, EligibilitySegment
@@ -29,8 +29,9 @@ from app.models.status import MedicareEntitlement
 from app.notices.snap import RHODE_ISLAND
 from app.rules import Program
 from app.rules.programs.snap.certification import add_months
+from app.services import medicaid_changes
 from app.services.determinations import DeterminationService
-from app.services.evidence import Provenance
+from app.services.evidence import EvidenceRepository, Provenance
 from app.services.facts import current_attributes, sync_registry
 from app.services.financial import FinancialEvidence
 from app.services.parameters import load_parameters
@@ -644,3 +645,103 @@ def test_logs_name_nobody(
         assert p["family_name"] not in written
         assert p["date_of_birth"] not in written
     assert "2500" not in written and "wages" not in written
+
+
+# -- notices (#44) ------------------------------------------------------------------------
+
+
+def _segments(db_session: Session) -> list[EligibilitySegment]:
+    return list(
+        db_session.scalars(
+            select(EligibilitySegment).where(func.upper_inf(EligibilitySegment.recorded_period))
+        ).all()
+    )
+
+
+def test_the_notice_of_a_magi_decision_and_that_it_was_given(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    """42 CFR 435.917: the group and its basis, what to report, the renewal, the other bases of
+    eligibility (435.917(c)) and the hearing, in either language; and the record it was given."""
+    application = file(api, worker, alone())["application_id"]
+    verify_all(db_session)
+    [approved] = decided(api, worker, application)["determinations"]
+    assert approved["outcome"] == "pass"
+    url = f"/v1/determinations/{approved['determination_id']}/notice"
+    shown = api.get(f"{url}?language=es", headers=worker)
+    assert shown.status_code == 200, shown.text
+    notice = shown.json()
+    assert notice["kind"] == "approval"
+    assert notice["title"] == "Su solicitud de Medicaid fue aprobada"
+    assert "Medicaid para adultos de 19 a 64 años" in notice["sections"][0]["passages"][0]["text"]
+    ids = [s["id"] for s in notice["sections"]]
+    assert ids == [
+        "decision",
+        "coverage",
+        "figures",
+        "reporting",
+        "renewal",
+        "other_bases",
+        "hearing",
+        "help",
+    ]
+    given = api.post(f"{url}/given", json={"language": "es", "method": "by_mail"}, headers=worker)
+    assert given.status_code == 201, given.text
+    assert given.json()["kind"] == "approval"
+
+
+def test_a_magi_termination_takes_effect_only_once_its_notice_is_given_in_time(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """42 CFR 431.210, 431.211: a later decision that fails where a pass stood ends coverage only
+    once its notice is given, at least ``medicaid.adverse_action_days`` (15) ahead."""
+    application = file(api, worker, alone())["application_id"]
+    verify_all(db_session)
+    [approved] = decided(api, worker, application)["determinations"]
+    assert approved["values"]["coverage_group"] == "expansion_adult"
+    income = db_session.scalars(select(Income).where(func.upper_inf(Income.recorded_period))).one()
+    proof = Provenance(source=income.source, verification_status=VerificationStatus.VERIFIED)
+    EvidenceRepository(db_session, Income).correct(income.fact_id, proof, amount=Decimal(5000))
+    db_session.commit()
+    [denied] = decided(api, worker, application)["determinations"]
+    assert (denied["outcome"], denied["reason_codes"]) == ("fail", ["MAGI-INCOME-OVER"])
+    url = f"/v1/determinations/{denied['determination_id']}/notice"
+    out = api.get(f"{url}?language=en", headers=worker).json()
+    assert (out["kind"], out["waits"]) == ("termination", True)
+    today = db_session.scalar(select(func.now())).astimezone(RHODE_ISLAND).date()
+    assert date.fromisoformat(out["effective_on"]) >= today + timedelta(days=15)
+    assert "other_bases" in [s["id"] for s in out["sections"]]
+    [segment] = _segments(db_session)
+    assert segment.ended_by_determination_id is None  # nothing taken away yet
+    far = today + timedelta(days=30)
+    monkeypatch.setattr(medicaid_changes, "month_after", lambda _, far=far: far)
+    given = api.post(f"{url}/given", json={"language": "en", "method": "by_mail"}, headers=worker)
+    assert given.status_code == 201, given.text
+    assert (given.json()["kind"], given.json()["effective_on"]) == ("termination", far.isoformat())
+    [segment] = _segments(db_session)
+    assert (segment.eligibility_group, segment.period.upper) == ("expansion_adult", far)
+    assert segment.ended_by_determination_id == uuid.UUID(denied["determination_id"])
+
+
+def test_a_magi_decision_is_compared_by_its_coverage_group(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    """What a later decision is compared with is the coverage group the rules found; deciding
+    again in a group that gives as much is an approval, and nothing waits on its notice. (That
+    no MAGI group gives less than another is in test_medicaid_notices.py.)"""
+    application = file(api, worker, alone())["application_id"]
+    verify_all(db_session)
+    [first] = decided(api, worker, application)["determinations"]
+    assert first["outcome"] == "pass"
+    row = db_session.get(Determination, uuid.UUID(first["determination_id"]))
+    assert row is not None
+    assert medicaid_changes.group_of(row) == first["values"]["coverage_group"]
+    [again] = decided(api, worker, application)["determinations"]
+    shown = api.get(
+        f"/v1/determinations/{again['determination_id']}/notice?language=en", headers=worker
+    ).json()
+    assert (shown["kind"], shown["waits"]) == ("approval", False)

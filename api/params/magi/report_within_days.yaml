@@ -1,0 +1,18 @@
+description: >-
+  Within how many days of a change taking effect someone covered by Medicaid in a MAGI coverage
+  group (a MACC group: children, pregnant people, parents and caretaker relatives, and adults 19 to
+  64) has to report a change in an eligibility factor. The notice of a MAGI approval says so
+  (42 CFR 435.917(b)(1)(ii)). Only the version of 210-RICR-30-00-3 in force from 08/28/2025 was
+  read; earlier versions are not on record here.
+unit: days
+values:
+  - effective: 2025-08-28
+    value: 10
+    citation:
+      source: >-
+        210-RICR-30-00-3 section 3.2.3(A)(2), effective 08/28/2025: "Medicaid members are required
+        to report changes in eligibility factors to the Medicaid agency within ten (10) days from
+        the date the change takes effect."
+      url: https://rules.sos.ri.gov/regulations/Part/210-30-00-3
+    provenance: llm-draft
+    change_ref: "#44"

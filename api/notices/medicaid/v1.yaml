@@ -77,6 +77,9 @@ texts:
   heading.renewal:
     en: When we review it again
     es: Cuándo lo revisaremos de nuevo
+  heading.other_bases:
+    en: Other ways to qualify
+    es: Otras formas de cumplir los requisitos
   heading.next:
     en: What you can do now
     es: Lo que puede hacer ahora
@@ -323,6 +326,129 @@ texts:
     en: Call us if anything in this notice is not clear.
     es: Llámenos si algo de este aviso no está claro.
     cite: ["42 CFR 435.917(b)(1)(v)"]
+  # -- MAGI: children, pregnant people, parents and caretaker relatives, adults 19 to 64 -------
+  # The notice of a decision on a MAGI application (#44): the same sections, with what Rhode
+  # Island's MAGI rules (210-RICR-30-00-3) and 42 CFR 435.917(c) add.
+  program.magi:
+    en: Medicaid
+    es: Medicaid
+  program.magi_child:
+    en: Medicaid for children under 19
+    es: Medicaid para menores de 19 años
+  program.magi_pregnant:
+    en: Medicaid for pregnant people
+    es: Medicaid para personas embarazadas
+  program.magi_parent_caretaker_1931:
+    en: Medicaid for parents and caretaker relatives
+    es: Medicaid para padres y familiares a cargo
+  program.magi_other_parent_caretaker:
+    en: Medicaid for parents and caretaker relatives
+    es: Medicaid para padres y familiares a cargo
+  program.magi_expansion_adult:
+    en: Medicaid for adults 19 to 64
+    es: Medicaid para adultos de 19 a 64 años
+  coverage.magi:
+    en: >-
+      Medicaid covers doctor visits, hospital care, prescriptions and the other services of
+      Medicaid in Rhode Island.
+    es: >-
+      Medicaid cubre las visitas al médico, la atención en el hospital, los medicamentos recetados
+      y los demás servicios de Medicaid en Rhode Island.
+    cite: ["210-RICR-30-00-3 section 3.1.8(B)", "42 CFR 435.917(b)(1)(iv)"]
+  coverage.continuous:
+    en: >-
+      This coverage lasts for {months} months from {start}, even if the household's income
+      changes. It ends sooner only in a few cases, such as turning 19.
+    es: >-
+      Esta cobertura dura {months} meses a partir de {start}, aunque cambien los ingresos del
+      hogar. Termina antes solo en algunos casos, como al cumplir 19 años.
+    cite:
+      - "Social Security Act 1902(e)(12)"
+      - "210-RICR-30-00-3 section 3.2.1"
+      - "210-RICR-30-00-5 section 5.13(C)"
+  figure.magi_income:
+    en: Household income we counted, a month
+    es: Ingresos del hogar que contamos, por mes
+    cite: ["42 CFR 435.603(d)"]
+  figure.magi_size:
+    en: People in the household
+    es: Personas en el hogar
+    cite: ["42 CFR 435.603(b)"]
+  figure.magi_tax_income:
+    en: Income of the tax family we counted, a month
+    es: Ingresos de la familia tributaria que contamos, por mes
+    cite: ["42 CFR 435.603(i)"]
+  figure.magi_tax_size:
+    en: People in the tax family
+    es: Personas en la familia tributaria
+    cite: ["42 CFR 435.603(i)"]
+  figure.magi_percent_fpl:
+    en: That income as a share of the federal poverty level
+    es: Esos ingresos como porcentaje del nivel federal de pobreza
+  reporting.magi:
+    en: >-
+      Tell us within {days} days of a change in income, in who lives with you or is in your tax
+      household, in your address, a pregnancy, or getting Medicare. If you do not, your coverage
+      can end.
+    es: >-
+      Infórmenos dentro de {days} días de cualquier cambio en sus ingresos, en quiénes viven con
+      usted o forman parte de su hogar para los impuestos, en su dirección, un embarazo o si
+      empieza a tener Medicare. Si no lo hace, su cobertura puede terminar.
+    cite: ["210-RICR-30-00-3 section 3.2.3(A)(2)", "42 CFR 435.917(b)(1)(ii)"]
+  renewal.magi_due:
+    en: >-
+      We will review whether you still qualify before {date}. We will write to you before then.
+    es: >-
+      Revisaremos si todavía cumple los requisitos antes del {date}. Le escribiremos antes de esa
+      fecha.
+    cite:
+      - "210-RICR-30-00-3 section 3.2.2(A)"
+      - "42 CFR 435.916(a)(1)"
+      - "Social Security Act 1902(e)(14)(L)"
+  other_bases.intro:
+    en: >-
+      We decided this by the rules for children, pregnant people, parents and caretaker relatives,
+      and adults 19 to 64. Medicaid can also be given in other ways, which count income
+      differently and may also look at what you own: Medicaid for people who are 65 or older,
+      blind or have a disability, with the same services; long-term care in a nursing home or at
+      home; Medicare Savings Programs, which pay Medicare premiums and costs for people who have
+      Medicare; and Medicaid for people whose medical bills are high compared with their income.
+    es: >-
+      Decidimos esto según las reglas para menores, personas embarazadas, padres y familiares a
+      cargo, y adultos de 19 a 64 años. Medicaid también se puede dar de otras formas, que cuentan
+      los ingresos de otra manera y que también pueden tener en cuenta lo que usted posee: Medicaid
+      para personas de 65 años o más, ciegas o con discapacidad, con los mismos servicios; atención
+      a largo plazo en un hogar de ancianos o en casa; los Programas de Ahorros de Medicare, que
+      pagan las primas y los costos de Medicare para quienes tienen Medicare; y Medicaid para
+      personas cuyas facturas médicas son altas en comparación con sus ingresos.
+    cite:
+      - "42 CFR 435.917(c)(1)"
+      - "210-RICR-40-05-1 sections 1.6.2, 1.7.2"
+      - "210-RICR-50-00-1 section 1.7"
+      - "210-RICR-40-05-2 sections 2.2 to 2.6"
+  other_bases.ask:
+    en: >-
+      If you think one of these could fit you, you can ask us to decide whether you qualify that
+      way. Call the Medicaid office at the number at the end of this notice.
+    es: >-
+      Si cree que alguna de estas podría corresponderle, puede pedirnos que decidamos si cumple
+      los requisitos de esa forma. Llame a la oficina de Medicaid al número que aparece al final
+      de este aviso.
+    cite: ["42 CFR 435.917(c)(2)"]
+  next.magi_apply_again:
+    en: You can apply again at any time, for example if your income or your household changes.
+    es: >-
+      Puede volver a solicitar en cualquier momento, por ejemplo si cambian sus ingresos o su
+      hogar.
+    cite: ["42 CFR 435.906"]
+  next.marketplace:
+    en: >-
+      You may be able to get other health coverage through HealthSource RI, Rhode Island's health
+      insurance marketplace, at www.HealthSourceRI.com.
+    es: >-
+      Es posible que pueda obtener otro seguro médico a través de HealthSource RI, el mercado de
+      seguros médicos de Rhode Island, en www.HealthSourceRI.com.
+    cite: ["210-RICR-30-00-3 section 3.1.8(A)", "42 CFR 435.1200(e)(1)"]
   contact.office:
     en: Medicaid office
     es: Oficina de Medicaid
@@ -428,3 +554,41 @@ reasons:
       Ningún Programa de Ahorros de Medicare puede cubrir este mes. QMB empieza el mes después de la
       solicitud, y los demás solo abarcan unos pocos meses antes.
     cite: ["210-RICR-40-05-1 section 1.7.2"]
+  MAGI-NO-GROUP:
+    en: >-
+      This Medicaid is for children under 19, pregnant people, parents and caretaker relatives of a
+      dependent child, and adults 19 to 64 who do not have Medicare. Our records do not show that
+      the person is one of them. Tell us if this is wrong.
+    es: >-
+      Este Medicaid es para menores de 19 años, personas embarazadas, padres y familiares a cargo
+      de un menor dependiente, y adultos de 19 a 64 años que no tienen Medicare. Nuestros registros
+      no muestran que la persona sea una de ellas. Díganos si esto es incorrecto.
+    cite:
+      - "210-RICR-30-00-1 section 1.6"
+      - "42 CFR 435.110"
+      - "42 CFR 435.116"
+      - "42 CFR 435.118"
+      - "42 CFR 435.119"
+  MAGI-INCOME-OVER:
+    en: The household's income is over the limit of each group the person could be in.
+    es: >-
+      Los ingresos del hogar superan el límite de cada grupo al que la persona podría pertenecer.
+    cite: ["210-RICR-30-00-1 section 1.6", "42 CFR 435.603(d)"]
+  MAGI-RETRO-NOT-AVAILABLE:
+    en: >-
+      Coverage for months before the application is not available to the group the person was in
+      that month.
+    es: >-
+      La cobertura de meses anteriores a la solicitud no está disponible para el grupo al que la
+      persona pertenecía ese mes.
+    cite: ["42 CFR 435.915(a)", "Social Security Act 1902(a)(34)"]
+  MAGI-RETRO-TOO-EARLY:
+    en: The month is earlier than coverage can reach back before the application.
+    es: El mes es anterior a lo que la cobertura puede abarcar antes de la solicitud.
+    cite: ["42 CFR 435.915(a)", "Social Security Act 1902(a)(34)"]
+  MAGI-RETRO-NO-SERVICES:
+    en: The person got no medical care that Medicaid covers in the months before the application.
+    es: >-
+      La persona no recibió atención médica cubierta por Medicaid en los meses anteriores a la
+      solicitud.
+    cite: ["42 CFR 435.915(a)(1)"]

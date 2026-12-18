@@ -1,4 +1,4 @@
-"""What a later decision on an MSP, EAD or LTSS application changes, and from when (#44):
+"""What a later decision on an MSP, EAD, LTSS or MAGI application changes, and from when (#44):
 docs/architecture/medicaid-notice.md.
 
 **Nothing gets worse without notice.** 42 CFR 431.211 and 431.210(e) ask for a notice before
@@ -14,8 +14,10 @@ already has, takes effect by itself: ``ssi_eligibility.grant`` already does that
 **What counts as worse** is read from the eligibility group a decision would give, ranked by
 ``ssi_eligibility.RANKS``: for MSP, a lower-ranked group (QDWI below QI below SLMB below QMB) or
 no group at all; for EAD and LTSS, which have one group each, only a failure where a pass stood
-before. This reads the group and the outcome a determination already recorded -- it derives no
-new eligibility rule of its own.
+before. Every MAGI coverage group gives full Medicaid (``RANKS`` has none above another), so a MAGI
+decision is worse only when it fails where a pass stood: moving between MAGI groups reduces
+nothing, and is not an action (42 CFR 431.201). This reads the group and the outcome a
+determination already recorded -- it derives no new eligibility rule of its own.
 
 **The 8 exceptions to advance notice (42 CFR 431.213) and the fraud-shortened notice (431.214)**
 are not detected by anything in this system: every notice states the general rule. A future PR
@@ -46,8 +48,10 @@ from app.services.determinations import DeterminationService, conclusions
 from app.services.parameters import parameter_set
 from app.services.ssi_eligibility import SsiEligibility, rank
 
-# EAD and LTSS have one group each; only MSP's own conclusion says which one a decision found.
+# EAD and LTSS have one group each; MSP's and MAGI's own conclusions say which one a decision
+# found.
 FIXED_GROUP = {"ead": "ead", "ltss": "ltss"}
+FOUND_GROUP = {"msp": "msp_group", "magi": "coverage_group"}
 
 
 class NoChangeError(Exception):
@@ -71,7 +75,7 @@ def group_of(row: Determination) -> str | None:
     fixed = FIXED_GROUP.get(program)
     if fixed is not None:
         return fixed
-    found = conclusions(row).get("msp_group")
+    found = conclusions(row).get(FOUND_GROUP[program])
     return str(found) if found is not None else None
 
 
