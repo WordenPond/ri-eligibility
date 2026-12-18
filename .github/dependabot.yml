@@ -4,6 +4,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      # Every github/codeql-action step must run the same version, or CodeQL fails (#276, #284).
+      codeql-action:
+        patterns: ["github/codeql-action*"]
   - package-ecosystem: pip
     directory: /api
     schedule:
@@ -25,15 +29,11 @@ updates:
         dependency-type: development
         update-types: ["minor", "patch"]
     ignore:
-      # eslint-plugin-jsx-a11y does not support ESLint 10 yet (peer conflict). See #70.
-      - dependency-name: eslint
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@eslint/js"
-        update-types: ["version-update:semver-major"]
-      # Runtime is Node 22 LTS; types must match the runtime major.
+      # Runtime is Node 26 LTS; types must match the runtime major. See #70.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-      # TypeScript majors are evaluated deliberately. See #70.
+      # TypeScript 7 waits for typescript-eslint, whose peer range ends below 6.1. Bump it when
+      # typescript-eslint accepts 7. See #70.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
