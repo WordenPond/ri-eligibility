@@ -474,3 +474,10 @@ area = "MAGI poverty guideline: the 2016 table by household size (81 FR 4036), a
 # Hand-made mutations of the table lookup, the size over 8 and the optional lookup.
 caught = 7
 total = 7
+
+[[mutation]]
+pr = 295
+area = "MAGI reasonable compatibility of income (42 CFR 435.952(c); 210-RICR-30-00-5.9, 5.10)"
+# Two survived at first and changed only the trace; a golden value and a unit test catch them now.
+caught = 13
+total = 13
