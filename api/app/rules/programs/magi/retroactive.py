@@ -41,10 +41,11 @@ def months_before(month: date, application_date: date) -> int:
     program=Program.MAGI_MEDICAID,
     citation=Citation(
         source="42 CFR 435.915(a); Social Security Act 1902(a)(34) (P.L. 119-21 section 71112); "
-        "RI Comprehensive Demonstration waiver of retroactive eligibility",
+        "RI Comprehensive Demonstration waiver of retroactive eligibility (every version since "
+        "2009)",
         url="https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435/subpart-J/section-435.915",
     ),
-    effective=date(2026, 1, 1),
+    effective=date(2014, 1, 1),
     relevant_date=RelevantDate.APPLICATION_DATE,
     reasons={
         NOT_AVAILABLE: "Retroactive coverage is not available to the coverage group the person "

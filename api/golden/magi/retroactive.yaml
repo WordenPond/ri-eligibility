@@ -179,3 +179,30 @@ cases:
       reason_codes: [MAGI-INCOME-OVER]
     source: {kind: regulation, reference: "Social Security Act 1902(a)(34): eligible at the time the services were furnished", url: "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm"}
     provenance: llm-draft
+
+  # Before 2026 (#98): every version of the waiver since 2009 waived retroactive eligibility
+  # except for the 1902(l)(4)(A) groups. RI's rules gave it to pregnant people only; the waiver's
+  # exception for poverty-level children is used because it favors the child. 2019 guideline for
+  # two: $16,910.
+  - name: In 2019 a poverty-level child is covered three months back
+    dates: {benefit_month: 2019-03-01, application_date: 2019-06-10}
+    input:
+      coverage:
+        income:
+          household: *child_household
+          income: [{person: mom, kind: wages, monthly_amount: 1500}]  # 106% FPL
+      received_covered_services: true
+    expect:
+      outcome: pass
+      values: {coverage_group: child, poverty_level_child: true, months_before_application: 3}
+    source: &waiver_history {kind: regulation, reference: "RI Comprehensive Demonstration waiver list (12/23/2013, corrected 02/25/2014), item 5: retroactive eligibility waived except for 1902(l)(4)(A); 210-RICR-30-00-1 section 1.6(A) (MACC groups: pregnant people only)", url: "https://www.medicaid.gov/Medicaid-CHIP-Program-Information/By-Topics/Waivers/1115/downloads/ri/Comprehensive-Demonstration/ri-global-consumer-choice-compact-demo-appvl-04232014.pdf"}
+    provenance: llm-draft
+
+  - name: In 2019 an expansion adult had no retroactive coverage
+    dates: {benefit_month: 2019-05-01, application_date: 2019-06-10}
+    input: {coverage: *adult, received_covered_services: true}
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-RETRO-NOT-AVAILABLE]
+    source: *waiver_history
+    provenance: llm-draft

@@ -1,13 +1,20 @@
 description: >-
   How many months before the month of application Medicaid can be made effective, by MAGI
   coverage group, keyed to the application date. Rhode Island's 1115 demonstration waives
-  retroactive eligibility, except for the section 1902(l)(4)(A) groups (pregnant women,
+  retroactive eligibility, as every version since 2009 has, except for the section 1902(l)(4)(A) groups (pregnant women,
   infants and poverty-level children) and aged, blind or disabled people. The waiver
   therefore leaves parents, caretakers and expansion adults with none. The child value applies only to a child in a
   1902(l)(4)(A) group (#97). For applications from January 1, 2027, P.L. 119-21 section 71112
   limits retroactive coverage to one month for the expansion group and two months for others.
 unit: months
 values:
+  - effective: 2014-01-01
+    value: {child: 3, pregnant: 3, parent_caretaker_1931: 0, other_parent_caretaker: 0, expansion_adult: 0}
+    citation:
+      source: "42 CFR 435.915(a); RI Comprehensive Demonstration waiver lists of 12/23/2013 (technical corrections of 02/25/2014) and 03/21/2024, item 5 (retroactive eligibility waived; 'does not apply to individuals under section 1902(l)(4)(A) of the Act'), carried into 2025 by the temporary extensions. MCAR 1309.07 (to 01/08/2018) and 210-RICR-30-00-1 section 1.6(A) (from 06/07/2018) say MACC groups have no retroactive coverage except pregnant people; the waiver's exception for poverty-level children is used because it is the federal authority and favors the child (#98)"
+      url: https://www.medicaid.gov/Medicaid-CHIP-Program-Information/By-Topics/Waivers/1115/downloads/ri/Comprehensive-Demonstration/ri-global-consumer-choice-compact-demo-appvl-04232014.pdf
+    provenance: llm-draft
+    change_ref: "#98"
   - effective: 2026-01-01
     value: {child: 3, pregnant: 3, parent_caretaker_1931: 0, other_parent_caretaker: 0, expansion_adult: 0}
     citation:

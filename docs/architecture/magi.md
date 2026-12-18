@@ -251,7 +251,7 @@ How far back coverage can reach depends on the group the person was in then. It'
 
 | Applications | Pregnant | Child in a 1902(l)(4)(A) group | Parents, caretakers, expansion adults |
 |---|---|---|---|
-| 1/1/2026 – 12/31/2026 | 3 months (435.915(a)) | 3 months | none (1115 waiver) |
+| 1/1/2014 – 12/31/2026 | 3 months (435.915(a)) | 3 months | none (1115 waiver) |
 | from 1/1/2027 | 2 months (P.L. 119-21 §71112, 1902(a)(34)(B)) | 2 months | none |
 
 **Sources and gaps**
@@ -265,8 +265,15 @@ How far back coverage can reach depends on the group the person was in then. It'
     which the rule works out from the child's age and income (see **Medicaid or CHIP**).
   - RICR counts in days; the federal rule counts in months.
   - RICR doesn't yet reflect the 2027 change (#59).
-- Retroactive coverage before 2026 isn't recorded: what earlier versions of the waiver said
-  about it hasn't been researched, so a month before 2026 raises a missing parameter.
+- **Before 2026 (#98)** the figures are the same, from 01/01/2014: every version of the waiver
+  since 2009 waived retroactive eligibility "except for individuals under section 1902(l)(4)(A)"
+  ([2013–2018 waiver list](https://www.medicaid.gov/Medicaid-CHIP-Program-Information/By-Topics/Waivers/1115/downloads/ri/Comprehensive-Demonstration/ri-global-consumer-choice-compact-demo-appvl-04232014.pdf),
+  item 5; the [2019–2024 list](https://www.medicaid.gov/medicaid/section-1115-demonstrations/downloads/ri-comphnsve-dmnstrtn-aprvl.pdf)
+  and the extensions into 2025). RI's own rules (MCAR 1309.07, then 210-RICR-30-00-1 §1.6(A))
+  say MACC groups have none except pregnant people; the waiver's exception for poverty-level
+  children is used because it is the federal authority and favors the child. Children above the
+  poverty-level limits (CHIP-funded) have none, as the rules say. The COVID emergency changed
+  nothing here.
 
 **Reason codes**
 - `MAGI-RETRO-NOT-AVAILABLE`: the group has no retroactive coverage.
