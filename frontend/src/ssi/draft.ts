@@ -353,6 +353,44 @@ function ltssErrors(draft: SsiDraft): FormError[] {
   ];
 }
 
+/** What has to be fixed in rows of income, for the people on the application. */
+export function incomeErrors(income: IncomeDraft[], who: Who[]): FormError[] {
+  return income.flatMap((item, i) => {
+    const id = (name: string) => `income-${i}-${name}`;
+    const hourly = item.frequency === 'hourly';
+    return [
+      ...required(id('person'), who.includes(item.person as Who) ? item.person : ''),
+      ...required(id('type'), item.type),
+      ...moneyError(id('amount'), item.amount),
+      ...required(id('frequency'), item.frequency),
+      ...(hourly && parseHours(item.hours_per_week.trim()) === null
+        ? [
+            {
+              code: item.hours_per_week.trim() ? 'hours' : 'required',
+              id: id('hours_per_week'),
+            } as const,
+          ]
+        : []),
+      ...(item.type === 'self_employment'
+        ? moneyError(id('business_expenses'), item.business_expenses, false)
+        : []),
+    ];
+  });
+}
+
+/** What has to be fixed in rows of resources: owned by both only when there is a spouse. */
+export function resourceErrors(resources: ResourceDraft[], who: Who[]): FormError[] {
+  return resources.flatMap((item, i) => {
+    const id = (name: string) => `resources-${i}-${name}`;
+    const owner = item.owner === 'both' ? (who.includes('spouse') ? 'both' : '') : item.owner;
+    return [
+      ...required(id('owners'), owner && (owner === 'both' || who.includes(owner)) ? owner : ''),
+      ...required(id('type'), item.type),
+      ...moneyError(id('value'), item.value),
+    ];
+  });
+}
+
 /** What has to be fixed before the application can be sent. */
 export function validate(draft: SsiDraft): FormError[] {
   const who = people(draft);
@@ -366,36 +404,8 @@ export function validate(draft: SsiDraft): FormError[] {
           ...(draft.kind === 'ltss' ? [] : required('spouse_applying', draft.spouse_applying)),
         ]
       : []),
-    ...draft.income.flatMap((item, i) => {
-      const id = (name: string) => `income-${i}-${name}`;
-      const hourly = item.frequency === 'hourly';
-      return [
-        ...required(id('person'), who.includes(item.person as Who) ? item.person : ''),
-        ...required(id('type'), item.type),
-        ...moneyError(id('amount'), item.amount),
-        ...required(id('frequency'), item.frequency),
-        ...(hourly && parseHours(item.hours_per_week.trim()) === null
-          ? [
-              {
-                code: item.hours_per_week.trim() ? 'hours' : 'required',
-                id: id('hours_per_week'),
-              } as const,
-            ]
-          : []),
-        ...(item.type === 'self_employment'
-          ? moneyError(id('business_expenses'), item.business_expenses, false)
-          : []),
-      ];
-    }),
-    ...draft.resources.flatMap((item, i) => {
-      const id = (name: string) => `resources-${i}-${name}`;
-      const owner = item.owner === 'both' ? (draft.has_spouse === 'yes' ? 'both' : '') : item.owner;
-      return [
-        ...required(id('owners'), owner && (owner === 'both' || who.includes(owner)) ? owner : ''),
-        ...required(id('type'), item.type),
-        ...moneyError(id('value'), item.value),
-      ];
-    }),
+    ...incomeErrors(draft.income, who),
+    ...resourceErrors(draft.resources, who),
     ...(draft.kind === 'ltss' ? ltssErrors(draft) : []),
     ...(draft.kind === 'msp'
       ? [
@@ -444,6 +454,28 @@ function personRequest(draft: SsiDraft, who: Who): SsiPersonRequest {
   };
 }
 
+/** Rows of income as the API takes them, once `incomeErrors` found nothing wrong. */
+export const incomeRequest = (income: IncomeDraft[]): SsiApplicationRequest['income'] =>
+  income.map((item) => ({
+    person: item.person,
+    type: item.type,
+    amount: parseMoney(item.amount) as string,
+    frequency: item.frequency,
+    ...(item.frequency === 'hourly' && { hours_per_week: item.hours_per_week.trim() }),
+    ...(item.type === 'self_employment' &&
+      item.business_expenses.trim() && {
+        business_expenses: parseMoney(item.business_expenses) as string,
+      }),
+  }));
+
+/** Rows of resources as the API takes them, once `resourceErrors` found nothing wrong. */
+export const resourceRequest = (resources: ResourceDraft[]): SsiApplicationRequest['resources'] =>
+  resources.map((item) => ({
+    owners: item.owner === 'both' ? ['applicant', 'spouse'] : [item.owner],
+    type: item.type,
+    value: parseMoney(item.value) as string,
+  }));
+
 /** The request for a draft that `validate` found nothing wrong with. */
 export function toRequest(draft: SsiDraft): SsiApplicationRequest {
   const spouse = draft.has_spouse === 'yes';
@@ -453,22 +485,8 @@ export function toRequest(draft: SsiDraft): SsiApplicationRequest {
     applicant: 'applicant',
     people: people(draft).map((who) => personRequest(draft, who)),
     spouse: spouse ? 'spouse' : null,
-    income: draft.income.map((item) => ({
-      person: item.person,
-      type: item.type,
-      amount: parseMoney(item.amount) as string,
-      frequency: item.frequency,
-      ...(item.frequency === 'hourly' && { hours_per_week: item.hours_per_week.trim() }),
-      ...(item.type === 'self_employment' &&
-        item.business_expenses.trim() && {
-          business_expenses: parseMoney(item.business_expenses) as string,
-        }),
-    })),
-    resources: draft.resources.map((item) => ({
-      owners: item.owner === 'both' ? ['applicant', 'spouse'] : [item.owner],
-      type: item.type,
-      value: parseMoney(item.value) as string,
-    })),
+    income: incomeRequest(draft.income),
+    resources: resourceRequest(draft.resources),
     submission_key: draft.submission_key,
   };
   if (draft.kind === 'ead') return request;

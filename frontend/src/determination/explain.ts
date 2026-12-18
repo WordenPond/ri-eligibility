@@ -55,6 +55,10 @@ const HIDDEN = [
   'late_on_day_30', // what was late on day 30 (#132): the notice lists it
 ];
 
+/** Notes the SSI-method rules write in English, with people and amounts in them. The page shows them
+ * as they are, marked as English; their names have words. */
+export const ENGLISH_NOTES = ['income_explained', 'resources_explained'];
+
 export function parseName(text: string): Named {
   const [, name = text, key = ''] = /^([^[]+)\[(.+)\]$/.exec(text) ?? [];
   return { name, person: /^\d*$/.test(key) ? null : key }; // a number is a place in a list

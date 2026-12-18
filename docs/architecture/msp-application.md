@@ -29,6 +29,9 @@ decision on a month. Each request records new determinations and never changes o
 | `GET /v1/msp/applications/{id}` | `person:read` | The dates, the `applicant` and the `people` in the order listed: person id, ref, legal name and whether they apply. `404` if unknown |
 | `GET /v1/msp/applications/{id}/determinations` | `determination:read` | The decisions on it, newest first: `determination_id`, `person_id`, `month`, `created_at`, `outcome`, `demo`. `404` if unknown |
 | `POST /v1/msp/applications/{id}/determine` | `determination:create` | `201`, `{"determinations": [...], "granted": [...]}`: one determination for each person applying, the applicant first, each shaped like `GET /v1/determinations/{id}`, and the eligibility they granted ([below](#eligibility)) |
+| `GET /v1/msp/applications/{id}/answers` | `evidence:record` | What a decision reads about each person's Medicare, and whether the application has its income and resources ([below](#answers-after-filing)) |
+| `POST /v1/msp/applications/{id}/people/{person_id}/medicare` | `evidence:record` | Records one person's Medicare answers, then returns the answers as `GET .../answers` does |
+| `POST /v1/msp/applications/{id}/figures` | `evidence:record` | Records the income and resources of an application filed without them, then returns the answers |
 
 The three reads are shared with the other applications decided by the SSI method
 (`SsiApplicationService.list_applications`, `as_recorded`, `list_determinations`) for the
@@ -58,7 +61,7 @@ rule decides it.
 |---|---|---|
 | `/msp/apply` | `person:write` | Enter an application on one page: the date, the applicant and their Medicare, a spouse who lives with them (applying or not), income, resources owned alone or together, and Extra Help. The Medicare questions and the objection may be left open, and the decision asks for them then. Income the contract refuses (rent received, lump sums, foster care payments, pay by the day or once) isn't offered. A retry sends the same `submission_key`. The answers are held in the page's memory only, and erased once it is left |
 | `/msp/applications` | `person:read` | Open an application by its number, or find it in a list filtered by date filed and whether it is decided |
-| `/msp/applications/{id}` | `determination:create` | Who is on it and who applies; the decisions already made, by person and month; decide the month of application or another, a year either side. What a request decided, and the eligibility it granted, is shown at once |
+| `/msp/applications/{id}` | `determination:create` | Who is on it and who applies; the decisions already made, by person and month; decide the month of application or another, a year either side. What a request decided, and the eligibility it granted, is shown at once. With `evidence:record` too, the [answers after filing](#answers-after-filing) (`frontend/src/ssi/MspAnswers.tsx`) |
 | `/determinations/{id}` | `determination:read` | An MSP decision is shown in its own view: the person decided, the group, until when, the groups the person qualifies for and those not decided yet, the reasons in words, what is missing, the notice once it passed or failed, and how it was decided |
 
 The notice page is the same as for SNAP ([medicaid-notice.md](medicaid-notice.md)). A decision
@@ -66,8 +69,11 @@ made in [DEMO MODE](demo-mode.md) is labeled in the list, in what was just decid
 view. Every word is in `frontend/src/i18n/locales/{en,es}.json`: what both programs say under `ssi`,
 what names the program under `msp`, and reason codes under `explain.reasons`; `ssiWords.test.ts`
 checks every reason code and group, and `keysUsed.test.ts` that every fixed key the code asks for
-exists. The steps of
-the rules still fall back to the API's English until #254. Each field of the form has the id of
+exists. The steps, values, choices and figures of the rules have words under `explain` too, checked
+the way SNAP's are (#254, `docs/architecture/snap-result-view.md`, "Words"): `ssiWords.test.ts`
+reads the tokens harvested into `ssiRuleTokens.json`. Only the notes in which the SSI method explains
+how it counted income and resources (`income_explained`, `resources_explained`) stay in English, as
+the rules write them with people and amounts in them, and the page marks them `lang="en"`. Each field of the form has the id of
 its place in the request (`people-0-medicare-part_a`), so an error the API returns is shown at
 that field.
 
@@ -96,6 +102,48 @@ that field.
   with the same facts, SSA as their source ([lis-leads.md](lis-leads.md)).
 
 Any answer that is left out stays open, and the decision asks for it.
+
+## Answers after filing
+
+Code: `app/services/msp_answers.py`, the last three endpoints [above](#endpoints), and
+`frontend/src/ssi/MspAnswers.tsx` on the decision page. Recording an answer decides nothing: the
+worker decides again. Only staff who record evidence may (`evidence:record`, never assisters,
+as for SNAP's [answers](snap-answers.md)).
+
+- **Medicare, for one person on the application:** any of `part_a` (`premium_free`, `bought`,
+  `none`), `part_b`, `part_b_immunosuppressive_only` and `may_buy_part_a_after_work`, with
+  `proof`: `self_attested` (the person said so; unverified), `document` (verified) or `cms_data`
+  (CMS's Medicare data; verified). Only the answers given change.
+  - A part held is a `medicare_entitlement` row. One the person only said they had is
+    corrected with the proof, and what they said stays in its history; `premium_free` or
+    `bought` can be corrected the same way. **What was proved is never lost:** the same answer
+    without better proof changes nothing, and a different one that isn't verified, against a
+    verified record, is `409 on_record`.
+  - `none`, the immunosuppressive drugs and buying Part A after work go in `msp_answers`, as a
+    correction of that fact, so the earlier answers stay in its history. The fact holds all of
+    a person's answers, so its latest version carries the source of the latest answer, and the
+    versions before keep theirs (an Extra Help date from SSA, say). A decision reads its values,
+    not its source. Part A recorded later
+    replaces a `none`, and buying it no longer applies.
+  - **Refused, never written over:** `none` for Part A, or `false` for Part B, when a Medicare
+    record says otherwise (`409 on_record`); a record changes only through a change. Part B only
+    for drugs without Part B, or buying Part A while having it (`409 answers_conflict`, or `422`
+    when the request says both). A request with no answer is `422 nothing_answered`.
+  - Someone not on the application, or an unknown application, is `404`.
+- **Income and resources, once:** only for an application recorded without them, which is an
+  [Extra Help lead](lis-leads.md) that came without figures (`figures_not_reported`). The rows
+  are those of the form, naming people by the application's refs (`applicant`, `spouse`), with
+  `proof`: `self_attested` or `document`. Both lists may be empty: no income and no resources is
+  an answer. They are recorded together, and `figures_not_reported` is taken off the answers. An
+  application that has its figures already is `409 figures_on_record`: a later change of
+  income or resources is a change, not an answer. A ref not on the application is
+  `409 unknown_ref`; income the contract refuses, or one resource owned twice by the same
+  person, is `422`.
+
+Each fact is valid from the application date, reported on the day it is recorded, with
+`answered after filing` as the reason. Every read is recorded in the audit log, one event per
+table with its columns; the log has only `msp_answers_recorded` or `msp_figures_recorded` with
+the application id.
 
 ## What is read
 

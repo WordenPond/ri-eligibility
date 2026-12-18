@@ -18,6 +18,9 @@ from app.routes.security import authorize
 from app.schemas.determination import DeterminationOut
 from app.schemas.msp_application import (
     DecideMspIn,
+    FiguresIn,
+    MedicareAnswersIn,
+    MspAnswersOut,
     MspApplicationIn,
     SsiApplicationListIn,
     SsiApplicationOut,
@@ -26,6 +29,7 @@ from app.schemas.msp_application import (
 )
 from app.schemas.snap_application import PersonRefOut, SnapApplicationCreated
 from app.services.audit import default_audit_log
+from app.services.msp_answers import AnswerRefusedError, MspAnswerService
 from app.services.msp_applications import MspApplicationService
 from app.services.snap_applications import ApplicationNotFoundError, SubmissionConflictError
 from app.services.snap_determinations import CannotDecideError
@@ -47,6 +51,18 @@ DISCLOSED_FIELDS = {
     "person_fact": ("applying",),
 }
 DETERMINATION_LIST_FIELDS = ["person_id", "dates", "outcome", "created_at"]
+ANSWERS_DISCLOSED_FIELDS = {
+    "application": ("application_date", "applicant_person_id"),
+    "application_person": ("person_id", "ref"),
+    "person_fact": (
+        "applying",
+        "without_part_a",
+        "part_b_immunosuppressive_only",
+        "may_buy_part_a_after_work",
+        "figures_not_reported",
+    ),
+    "medicare_entitlement": ("part", "premium_free"),
+}
 
 
 class GrantedOut(BaseModel):
@@ -242,3 +258,67 @@ async def determine_application(
     can be decided yet, and then nothing is recorded."""
     service = MspApplicationService(session)
     return await decide(service, application_id, body or DecideMspIn(), session)
+
+
+def _answers(session: Session, application_id: uuid.UUID, write: Any = None) -> MspAnswersOut:
+    """Record what ``write`` records, if anything, then show what is on record (404 for an
+    unknown application or person, 409 for an answer refused, and nothing is then recorded)."""
+    service = MspAnswerService(session)
+    try:
+        if write is not None:
+            write(service)
+        found = service.on_record(application_id)
+    except ApplicationNotFoundError:
+        raise HTTPException(status_code=404, detail="application not found") from None
+    except AnswerRefusedError as refused:
+        if refused.not_found:
+            raise HTTPException(status_code=404, detail="person not on the application") from None
+        problem = {"type": refused.code, "loc": list(refused.loc), "msg": str(refused)}
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+    disclosed(session, found.rows, ANSWERS_DISCLOSED_FIELDS)
+    session.commit()
+    return found.out
+
+
+@router.get("/{application_id}/answers")
+async def read_answers(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> MspAnswersOut:
+    """What a decision reads about each person's Medicare, and whether the income and resources
+    are reported. 404 if unknown."""
+    return await run_in_threadpool(_answers, session, application_id)
+
+
+@router.post("/{application_id}/people/{person_id}/medicare")
+async def answer_medicare(
+    application_id: uuid.UUID,
+    person_id: uuid.UUID,
+    body: MedicareAnswersIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> MspAnswersOut:
+    """Record one person's Medicare answers, then show what is on record. 409, with nothing
+    recorded, for an answer that contradicts a Medicare record on file."""
+
+    def write(service: MspAnswerService) -> None:
+        service.medicare(application_id, person_id, body)
+
+    return await run_in_threadpool(_answers, session, application_id, write)
+
+
+@router.post("/{application_id}/figures")
+async def answer_figures(
+    application_id: uuid.UUID,
+    body: FiguresIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> MspAnswersOut:
+    """Record the income and resources of an application filed without them, then show what is
+    on record. 409 when it has them already."""
+
+    def write(service: MspAnswerService) -> None:
+        service.figures(application_id, body)
+
+    return await run_in_threadpool(_answers, session, application_id, write)
