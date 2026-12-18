@@ -65,6 +65,13 @@ ANA = _person("ana", work={"unfit": True} | VERIFIED, benefits=[{"benefit": "non
 CHILDREN = [_person(i, birth_date="2018-01-01", enrollment=None) for i in ("kim", "leo")]
 WITH_CHILDREN = {"relationships": [_relation("parent", "ana", c["id"]) for c in CHILDREN]}
 NO_HELP = {"energy_assistance": {"received": False} | VERIFIED}
+# Every household has the TANF-funded service (C19), which lifts the limits of 130%, of net income
+# and of resources unless the household is barred. Zed, disqualified for an intentional program
+# violation, bars it (RICR 1.4(G)(1)(a)), and takes no part.
+ZED = _person(
+    "zed", disqualifications=["intentional_program_violation"], disqualification_record=VERIFIED
+)
+SERVICE_LIMIT = "Your household was authorized a service paid for with TANF money."
 
 
 def _service(authorized: bool | None) -> Raw:
@@ -375,8 +382,10 @@ def test_the_end_of_benefits_gives_the_reasons_and_no_new_amount() -> None:
     assert out.title == "Your SNAP benefits will end"
     assert len(_lines(out, "benefits")) == 1
     assert "There are no payments from January 1, 2027 on." in _says(out, "benefits")
-    codes = [p.reason_code for p in _section(out, "reasons").passages]
-    assert codes == ["SNAP-GROSS-OVER", "SNAP-NET-OVER"]
+    reasons = _section(out, "reasons").passages
+    # 6,200 is over 185% too, where the TANF-funded service every household has can't help (C19).
+    assert [p.reason_code for p in reasons] == ["SNAP-GROSS-OVER", "SNAP-NET-OVER", None]
+    assert reasons[-1].text.startswith(SERVICE_LIMIT)
     assert not {"calculation", "reporting", "apply_again"} & {s.id for s in out.sections}
 
 
@@ -671,30 +680,32 @@ def test_a_household_for_which_nothing_is_left() -> None:
 
 
 def test_a_household_over_a_limit_is_told_of_the_help_that_would_lift_it() -> None:
-    """2,500 is within 130% of the poverty line for one person, 1,729, only with RI Works, SSI or
-    GPA, which lift the limits."""
+    """2,500 is over 130% of the poverty line for one person, 1,729, and over 185%, 2,461, where
+    the TANF-funded service every household has can't help (C19). RI Works, SSI or GPA would lift
+    the limits."""
     out = _denied(income=[_income("ana", "unemployment", 2500)], **_service(False))
-    assert [p.reason_code for p in _section(out, "reasons").passages] == [
-        "SNAP-GROSS-OVER",
-        "SNAP-NET-OVER",
-    ]
+    reasons = _section(out, "reasons").passages
+    assert [p.reason_code for p in reasons] == ["SNAP-GROSS-OVER", "SNAP-NET-OVER", None]
+    assert reasons[-1].text.startswith(SERVICE_LIMIT)
     again, help = (p.text for p in _section(out, "next").passages)
     assert "apply again at any time" in again
     assert "approved for RI Works, Supplemental Security Income (SSI)" in help
 
 
-@pytest.mark.parametrize(
-    ("unemployment", "authorized", "said"),
-    [(4212, True, False), (4213, True, True), (4213, None, False), (4213, False, False)],
-)
-def test_the_limit_for_a_service_is_given_to_those_who_have_one_and_are_over_it(
-    unemployment: int, authorized: bool | None, said: bool
+@pytest.mark.parametrize(("unemployment", "said"), [(4212, False), (4213, True)])
+def test_the_limit_for_the_service_every_household_has_is_given_to_those_over_it(
+    unemployment: int, said: bool
 ) -> None:
+    """Every household has the TANF-funded service (RICR 1.5.1(A)(7), (H)(1)(a); C19), so whatever
+    a household said about one, it is told of the limit of 185% (4,212 for three) once it is over
+    it. Zed keeps the household that is within it under the other limits, to be denied."""
     income = [_income("ana", "unemployment", unemployment)]
-    out = _denied(ANA, *CHILDREN, income=income, **WITH_CHILDREN, **_service(authorized))
-    limit = "before deductions were $4,212 a month or less. It is $4,213."
-    assert (limit in _says(out, "reasons")) is said
-    assert ("Your household was authorized a service" in _says(out, "reasons")) is said
+    for authorized in (True, None, False):
+        people = (ANA, *CHILDREN, *([] if said else [ZED]))
+        out = _denied(*people, income=income, **WITH_CHILDREN, **_service(authorized))
+        limit = "before deductions were $4,212 a month or less. It is $4,213."
+        assert (limit in _says(out, "reasons")) is said
+        assert (SERVICE_LIMIT in _says(out, "reasons")) is said
 
 
 @pytest.mark.parametrize(
@@ -702,7 +713,7 @@ def test_the_limit_for_a_service_is_given_to_those_who_have_one_and_are_over_it(
 )
 def test_the_resource_limit_is_the_one_for_the_household(birth_date: str, limit: str) -> None:
     ana = ANA | {"birth_date": birth_date}
-    out = _denied(ana, resources=[_owned("savings", "8000.50")], **_service(False))
+    out = _denied(ana, ZED, resources=[_owned("savings", "8000.50")], **_service(False))
     assert _says(out, "reasons").endswith(
         f"What counts for SNAP comes to $8,000.50. The limit for your household is {limit}."
     )
@@ -740,16 +751,20 @@ def test_a_bill_is_named_once_with_its_amount_whatever_is_open_about_it() -> Non
 
 
 def test_something_owned_is_named_with_its_value_and_not_its_owners() -> None:
-    """RI Works covers Ana only. With Ben the household would have a limit on resources, so what
-    the two own would have to be proved as well."""
+    """RI Works covers Ana only. With Ben, who is elderly, the two have 3,700, over 200% of the
+    poverty line for two, where the TANF-funded service every household has can't help (C19). Then
+    there is a limit on resources, so what the two own would have to be proved as well. Their net
+    income, 3,700 - 217 - 1,965 for Ben's medical costs, is 1,518, within the limit."""
     ana = ANA | {"ri_works": {"covered": True} | VERIFIED}
     resident = {"status": "lawful_permanent_resident", "granted_on": "2010-01-15"}
-    ben = ANA | {"id": "ben", "status": resident | {"verification": "unverified"}}
+    status = resident | {"verification": "unverified"}
+    ben = ANA | {"id": "ben", "birth_date": "1950-01-15", "status": status}
     both = [{"person": p, "fact_id": str(uuid.UUID(int=n))} for n, p in ((6, "ana"), (7, "ben"))]
     savings = _owned("savings", 900, fact_id=str(uuid.UUID(int=5)), verification="unverified")
     household = {
         "relationships": [_relation("spouse", "ana", "ben")],
-        "income": [_income("ana", "tanf", 300)],
+        "income": [_income("ana", "tanf", 300), _income("ben", "social_security", 3400)],
+        "expenses": [bill("medical", 2000, 1, paid_by="ben", for_person="ben") | VERIFIED],
         "resources": [savings | {"owners": both}],
     }
     assert _proof(ana, ben, **household)[0] == [

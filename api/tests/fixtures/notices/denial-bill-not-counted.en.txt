@@ -12,7 +12,9 @@ We denied your application for food benefits from SNAP, the Supplemental Nutriti
 
 WHY WE DENIED IT
 
-Your household's income is too high. After deductions it is $1,774 a month. The limit for a household of 1 person is $1,330.
+Your household's income is too high. After deductions it is $2,483 a month. The limit for a household of 1 person is $1,330.
+
+Your household was authorized a service paid for with TANF money. That would help only if your income before deductions were $2,660 a month or less. It is $2,700.
 
 THE PEOPLE ON YOUR APPLICATION
 

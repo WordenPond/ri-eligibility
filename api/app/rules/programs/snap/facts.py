@@ -20,7 +20,6 @@ FACTS: dict[str, str] = {
     "joins_household": "Whether the household wants to include a foster child or a boarder",
     "migrant_or_seasonal_farmworker": "Whether anyone does migrant or seasonal farm work",
     "destitute_migrant": "Whether a farmworker household is destitute",
-    "tanf_funded_service": "Whether the household has been authorized a TANF-funded service",
     "receives_tanf": "Whether the household's RI Works grant covers them",
     # Who can take part
     "identity": "Proof of who they are",

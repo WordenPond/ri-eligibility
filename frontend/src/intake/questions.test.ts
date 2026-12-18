@@ -146,7 +146,7 @@ describe('each person', () => {
 });
 
 describe('the household', () => {
-  const ALWAYS = ['living_arrangement', 'ri_works', 'tanf_funded_service', 'farmworker'];
+  const ALWAYS = ['living_arrangement', 'ri_works', 'farmworker'];
   const bill = (type: Rows['expenses']['type']) => ({
     id: `r-${type}`,
     type,

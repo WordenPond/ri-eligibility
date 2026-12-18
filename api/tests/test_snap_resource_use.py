@@ -14,7 +14,7 @@ from app.facts.types import SnapResourceUseV1
 from app.models.application import Application
 from app.models.financial import ResourceType
 from app.rules.programs.snap.reported import ResourceUse
-from tests.snap_answers_helpers import Worker
+from tests.snap_answers_helpers import PROOF, Worker
 from tests.test_snap_determinations import URL, Body, Mint, registered, reviewed
 
 __all__ = ["registered", "reviewed"]  # the fixtures
@@ -40,7 +40,17 @@ def _open(shown: Body) -> list[Body]:
 
 
 def test_what_land_is_used_for_is_asked_and_settles_it(worker: Worker) -> None:
-    worker.file(resources=[LAND]).complete()
+    """Every household has the TANF-funded service, which lifts the resource limit (C19), unless it
+    is barred. Ben's intentional program violation, proved, bars it (RICR 1.4(G)(1)(a)), so what
+    the land is used for matters, with Ana's 2,000 within 130% for the three who are left."""
+    wages = {"person": "ana", "type": "wages", "amount": "2000.00", "frequency": "monthly"}
+    worker.file(resources=[LAND], income=[wages]).complete()
+    ipv = {"disqualifications": ["intentional_program_violation"]}
+    version = worker.record("disqualifications", "ben")["version"]
+    (found,) = worker.say(
+        "disqualifications", "ben", ipv, PROOF | {"verified": False}, version=version
+    )
+    worker.act(found, "verify")
     land = worker.record("resources")
     asked = [f for f in _open(worker.determine()) if f["fact"] == "resource_use"]
     assert [(f["answer_with"], f["not_recordable_yet"]) for f in asked] == [

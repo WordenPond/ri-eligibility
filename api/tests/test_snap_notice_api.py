@@ -139,7 +139,9 @@ def test_the_notice_of_a_denial(family: Family) -> None:
     notice = _notice(family, denied)
     assert (notice["kind"], notice["title"]) == ("denial", "Your SNAP application is denied")
     reasons = _section(notice, "reasons")
-    assert [p["reason_code"] for p in reasons] == ["SNAP-GROSS-OVER", "SNAP-NET-OVER"]
+    # And over 200%, where the TANF-funded service every household has can't help (C19).
+    assert [p["reason_code"] for p in reasons] == ["SNAP-GROSS-OVER", "SNAP-NET-OVER", None]
+    assert "a service paid for with TANF money" in reasons[-1]["text"]
     assert "$9,000" in reasons[0]["text"] and "$3,575" in reasons[0]["text"]
     assert all(p["sources"] for p in reasons)
 

@@ -233,7 +233,6 @@ export const QUESTIONS: Record<RequestName, Question[]> = {
   ],
   'ri-works-coverage': [{ kind: 'yesNo', name: 'covered', facts: ['receives_tanf'] }],
   household: [
-    yesNo('tanf_funded_service', 'tanf_funded_service'),
     yesNo('farmworker', 'migrant_or_seasonal_farmworker'),
     yesNo('destitute', 'destitute_migrant'),
     yesNo('average_expenses', 'average_expenses'),

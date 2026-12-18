@@ -27,7 +27,12 @@ These instructions say what to check, against what, and how to record it. The re
 - **Your sign-off will be public.** Sign with a role, such as "Rhode Island SNAP policy reviewer", or
   with your name if you agree to that.
 
-Everything can be read on GitHub. To see the system at work as well, start it
+**The review packet** has all of it as spreadsheets, with a column for each answer, plus the sample
+notices and the policy manual. Whoever works with the repository makes it with `make review-packet`
+and sends `build/review-packet.zip`; start with its `README.txt`. It is made fresh from the
+repository each time, so write corrections in its columns or in [#137], never into a copy of a file.
+
+Everything can also be read on GitHub. To see the system at work as well, start it
 [on a computer with Docker](../../README.md#local-deployment-for-human-testing):
 
 ```bash
@@ -45,26 +50,30 @@ Take the steps in this order. An answer in step 1 can change what comes after it
 
 | Step | What | How much |
 |---|---|---|
-| [1](#1-open-questions) | Questions that the sources leave open | About 55 |
-| [2](#2-figures-and-golden-cases) | Figures (limits, deductions, deadlines) and golden cases (made-up households and what the rules must decide) | About 50 and 260, in 8 batches |
+| [1](#1-open-questions) | Questions that the sources leave open | About 80 |
+| [2](#2-figures-and-golden-cases) | Figures (limits, deductions, deadlines) and golden cases (made-up households and what the rules must decide) | About 65 and 350, in 8 batches |
 | [3](#3-the-rules-in-words) | The rules in words | 18 |
-| [4](#4-the-notices) | The notices of approval, denial, change and a check for lost benefits, in English and Spanish | 25 samples |
-| [5](#5-the-screens) | The words on the screens, in English and Spanish | About 1,200 |
+| [4](#4-the-notices) | The notices of approval, denial, change and a check for lost benefits, in English and Spanish | 42 samples |
+| [5](#5-the-screens) | The words on the screens, in English and Spanish | About 1,900 |
 | [6](#6-what-is-missing) | What the system doesn't do yet | 3 lists |
 
 ### 1. Open questions
 
 Decide each one, or ask the State. Say which source settles it.
 
-- [C1 to C19](../architecture/snap-review.md#questions-for-a-person-to-decide) in the checklist. Start
-  with C19: it decides whether some households are denied or get benefits.
+- [C1 to C21](../architecture/snap-review.md#questions-for-a-person-to-decide) in the checklist. Start
+  with C19, which the project owner decided on 2026-12-17: every household has the TANF-funded
+  service, as USDA's chart says. Confirm it or say why not. It decides whether some households are
+  denied or get benefits, and the proposed federal rule above would change it.
 - The interpretations behind
   [decisions](../architecture/snap-determination.md#interpretations-to-confirm) and
   [notices](../architecture/snap-notice.md#interpretations-to-confirm), and
   [when a change takes effect](../architecture/snap-changes.md#interpretations-to-confirm). The one that could matter
   most: RICR §1.5.6(A)(1)(c) says that leaving out a member may not raise the allotment. The rules
   don't apply that.
-- The [open policy issues](https://github.com/WordenPond/ri-eligibility/issues?q=is%3Aissue+is%3Aopen+label%3Aneeds-policy-research+label%3Aprogram%3Asnap).
+- The [policy issues](https://github.com/WordenPond/ri-eligibility/issues?q=is%3Aissue+label%3Aneeds-policy-research+label%3Aprogram%3Asnap).
+  None is open as of 2026-12-17. Each closed one says where its answer went, and what is still open
+  from them is among C1 to C21.
 
 Some USDA memos couldn't be opened automatically. The checklist
 [lists them](../architecture/snap-review.md#could-not-be-retrieved). Open them in a browser first.

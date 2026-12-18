@@ -1458,14 +1458,16 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
 
     # Categorical eligibility (273.2(j)(2); RICR 1.5.1(A), (G)). A disqualified member rules it
     # out for everyone, but over a work requirement only the head of household does ((vii)).
-    service = facts.circumstances.tanf_funded_service
-    service_open = service is None or facts.circumstances.contradicted
+    # Every household has the TANF-funded service, DHS's information publication: who may have it
+    # goes by income alone (RICR 1.5.1(A)(7), (H)(1)(a)), and USDA's chart of November 2026 says
+    # "All households are eligible (publication)" (C19). So nobody is asked; its own limits on
+    # gross income apply (snap.income_limit.bbce, bbce_200).
     barred = any(
         kind is not Disqualification.WORK_REQUIREMENT or p == facts.applicant
         for p in members
         for kind in case.people[p].disqualified
     )
-    known: Categorical = "tanf_service" if service and not service_open else "none"
+    known: Categorical = "tanf_service"
     obstacles = {p: free for p in counted if not (free := case.no_obstacle(p))}
     if barred:
         known = "none"
@@ -1500,14 +1502,6 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
             asked = [case.open_obstacle(p) for p in obstacles]
             through_grant = allotment("all_assistance", owned)
             ways.append(ctx.all_of("Everyone receives SSI or RI Works", *asked, through_grant))
-        if service_open:
-            authorized = read(ctx, "tanf_funded_service", service, facts.circumstances)
-            through_service = allotment("tanf_service", owned)
-            ways.append(
-                ctx.all_of(
-                    "Through a TANF-funded service", ctx.is_true(authorized), through_service
-                )
-            )
         if len(ways) == 1:
             return normal
         return ctx.any_of("Within the limits, or eligible through assistance", *ways)

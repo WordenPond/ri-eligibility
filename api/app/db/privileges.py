@@ -66,6 +66,8 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     "address": APP_APPEND,
     "application": APP_APPEND,
     "application_person": APP_APPEND,
+    # Which case a filing continues, one row per person (#45, ADR 0008): insert-only.
+    "application_case": APP_APPEND,
     "snap_joined": APP_APPEND,
     "audit_event": APP_APPEND,
     "living_group": APP_APPEND,
@@ -86,6 +88,8 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     "notice_delivery": APP_APPEND,
     # A record of whether a month's lost SNAP benefits are restored (#171): insert-only.
     "restoration": APP_APPEND,
+    # Continuity across renewals (#45, ADR 0008): status and the renewal_due_date cache change.
+    "eligibility_case": TableGrant(insert=True, update_columns=("status", "renewal_due_date")),
     # Federal tax information: same rights as evidence, but RLS also requires FTI access.
     "fti.fti_income": EVIDENCE,
     # The snapshot and trace of a determination that used FTI (#88): insert-only, like it.

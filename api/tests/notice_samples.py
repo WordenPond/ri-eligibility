@@ -333,10 +333,12 @@ def _family_denied() -> Determination:
 
 
 def _denied_whatever_is_proved() -> Determination:
-    """Over the net income limit with or without the medical bill that nobody has proved."""
+    """Over the net income limit with or without the medical bill that nobody has proved. Her
+    2,700 is over 200% for one (2,660), so the TANF-funded service every household has can't lift
+    the limits (C19)."""
     facts = _case(
         _person("ruth", birth_date="1956-01-15"),
-        income=[_income("ruth", "social_security", 2000)],
+        income=[_income("ruth", "social_security", 2700)],
         expenses=[
             _rent(900, paid_by="ruth"),
             bill("medical", 100, 1, paid_by="ruth", for_person="ruth", verification="unverified"),

@@ -1,4 +1,4 @@
-.PHONY: help up down logs migrate test lint typecheck check fe-check preflight land synthetic golden snap-words manual \
+.PHONY: help up down logs migrate test lint typecheck check fe-check preflight land synthetic golden snap-words manual review-packet \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
 	report report-test words browser-check browser-check-dev demo demo-dev
 
@@ -101,6 +101,12 @@ report-test: ## Tests of scripts/report: progress reports and review material (>
 words:     ## All screen texts in English and Spanish side by side, for a reviewer (build/words.csv)
 	mkdir -p build
 	python3 scripts/report/words.py build/words.csv
+
+review-packet: manual ## The SNAP review packet for #137: spreadsheets, samples and the manual (build/review-packet.zip)
+	$(COMPOSE) run --rm --no-deps -v $(CURDIR):/repo -w /repo/scripts/report api python packet.py /repo/build/review-packet
+	cp -r build/manual build/review-packet/manual
+	cd build && rm -f review-packet.zip && python3 -m zipfile -c review-packet.zip review-packet
+	@echo "build/review-packet.zip: start with README.txt"
 
 REPORT_DIR ?= reports/$(shell date +%Y-%m-%d)
 report:    ## Build executive, state, federal and technical progress reports into reports/<date>/
