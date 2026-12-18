@@ -173,6 +173,7 @@ def test_an_ltss_renewal_shows_once_within_its_lead_time(
     [renewal] = _tasks(api, worker)["renewals"]
     assert (renewal["kind"], renewal["person_id"]) == ("ltss", ann)
     assert renewal["renewal_due_date"] == due.isoformat()
+    assert renewal["application_id"] == application  # the one to redecide, ex parte
 
 
 def test_an_msp_renewal_shows_by_its_own_lead_time(

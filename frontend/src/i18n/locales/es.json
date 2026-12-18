@@ -2694,7 +2694,8 @@
       "title": "Renovaciones pendientes",
       "intro": "Cobertura que debe renovarse dentro del plazo en que debe enviarse su propio aviso de renovación. SNAP mantiene su propio reloj de recertificación y todavía no está aquí.",
       "none": "Ninguna renovación está pendiente dentro de su plazo de aviso.",
-      "due": "Renovación pendiente"
+      "due": "Renovación pendiente",
+      "decide": "Decidir la renovación"
     }
   }
 }

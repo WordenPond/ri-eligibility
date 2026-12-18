@@ -59,9 +59,9 @@ eligibility the same way:
     value (`Program.NON_MAGI_MEDICAID`), because LTSS replaces EAD and never both are current at
     once (`ssi_eligibility.RANKS`). MAGI's own groups never replace each other either
     (`RANKS[Program.MAGI_MEDICAID]` is empty), so a later decision only fills uncovered months.
-  - Medicaid has no notice of adverse action yet (#44), so a later decision that gives less is
-    recorded and changes nothing (`medicaid_changes.py`); it therefore never reaches the case
-    hook either, since `grant` returns nothing granted for it.
+  - `grant` itself only ever gives more (never takes something away, whether or not a notice of
+    adverse action has gone out — that is `medicaid_changes.py`'s separate job, #44); a decision
+    that gives less by itself grants nothing, so it never reaches the case hook either.
 
 ```python
 cases = CaseService(session)

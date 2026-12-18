@@ -68,6 +68,15 @@ program's renewal-notice lead time, the soonest due first, read from `CaseServic
   [docs/research/03-snap.md](../research/03-snap.md) section 4.4).
 - **MAGI's `kind` is always `null`:** no worker's page shows a MAGI application yet (#42); the
   renewal is still listed, with its `program` so a worker can tell what it is.
+- **`application_id`** is the one to redecide, ex parte, from `CaseService.latest_application`:
+  the case's most recently linked filing, not necessarily its first
+  (`opened_from_application_id`) — a case can be renewed more than once. Deciding it is not
+  case-specific: the worker's existing decide page already reads whatever evidence is on record
+  now for whatever month it is asked about ([msp-application.md](msp-application.md) and the
+  other application docs), so the renewal needs no rule or endpoint of its own — only a link, with
+  the renewal's month pre-selected by `?month=` when the application's own month picker offers it
+  (within a year either side of its filing date; outside that, the worker still opens the
+  application and picks the month themselves).
 
 A lead-time figure not on record, or not reviewed outside [DEMO MODE](demo-mode.md), says nothing
 of that program's renewals rather than failing the whole read.
@@ -86,6 +95,7 @@ No value is in any event.
 Every queue is worked out over every application or case on each read: fine for this project's
 volumes, not for a State's. Paging, filters by program or office, and assignment to workers wait
 for real volumes and for hosting (#10). NAC matches to resolve stay on the NAC page, because they
-need `evidence:record`. SNAP's own renewal reminder, and the renewal process itself (ex parte, a
-prepopulated form, the notice when coverage lapses unrenewed), are what #45 still needs; this
-queue only says a renewal is coming, not what to do about it.
+need `evidence:record`. Ex parte redetermination (deciding from evidence already on record, no
+new filing) links straight to the existing decide page; a prepopulated form for when that fails,
+SNAP's own renewal reminder, and the notice when coverage lapses unrenewed, are what #45 still
+needs.
