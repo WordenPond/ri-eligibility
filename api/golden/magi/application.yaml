@@ -86,3 +86,65 @@ cases:
       reason_codes: [MAGI-INCOME-OVER]
     source: {kind: regulation, reference: "210-RICR-30-00-1 section 1.6(B): adults 133%, 138% with the disregard", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-1"}
     provenance: llm-draft
+
+  # Reasonable compatibility (#43): income said but not proved, against electronic data. The
+  # adult group's limit for one in 2026 is 138% of $1,330, $1,835.40 a month.
+  - name: Unproved income compatible with the data is accepted
+    dates: *in2026
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      income:
+        household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+        income: [{person: pat, kind: wages, monthly_amount: 1330, verification: unverified}]
+      income_data: {pat: 1500}
+    expect:
+      outcome: pass
+      values: {coverage_group: expansion_adult, period_end: 2027-12-01}
+    source: {kind: regulation, reference: "210-RICR-30-00-5.9(A), (B)(1): both under the limit, no further verification", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: Data well over the limit leaves the income to be proved
+    dates: *in2026
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      income:
+        household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+        income: [{person: pat, kind: wages, monthly_amount: 1330, verification: unverified}]
+      income_data: {pat: 2200}
+    expect:
+      outcome: pending_verification
+      values: {income_difference: 870.00, difference_allowed: 220.000}
+      reason_codes: []
+    source: {kind: worked_example, reference: "2,200 - 1,330 = 870, more than 10% of 2,200; 210-RICR-30-00-5.9(B)(4), 5.11", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: A reasonable explanation of the difference accepts what was said
+    dates: *in2026
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      income:
+        household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+        income: [{person: pat, kind: wages, monthly_amount: 1330, verification: unverified}]
+      income_data: {pat: 2200}
+      explanation: {pat: decrease_in_hours}
+    expect:
+      outcome: pass
+      values: {coverage_group: expansion_adult}
+    source: {kind: regulation, reference: "210-RICR-30-00-5.10(B)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: Without data for everyone in the household, nothing is compared
+    dates: *in2026
+    input:
+      applicant: dad
+      medicare: {dad: false}
+      income:
+        household: {applicant: dad, <<: *four}
+        income: [{person: dad, kind: wages, monthly_amount: 1500, verification: unverified}]
+      income_data: {dad: 1500}
+    expect: {outcome: pending_verification}
+    source: {kind: regulation, reference: "42 CFR 435.952(c): the household's income is compared", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
+    provenance: llm-draft
