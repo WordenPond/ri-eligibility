@@ -330,3 +330,40 @@ counted, since for tax purposes it's a gift.
   435.603(h).
 - Using the Medicaid poverty guideline rather than the one 1.36B-1(h) defines for tax credits.
 
+
+## Reasonable compatibility of income (#43)
+
+Code: `api/app/rules/programs/magi/verification.py`. Cases: `api/golden/magi/compatibility.yaml`,
+and the last four of `application.yaml`. Figure: `magi.verification.compatibility_pct`.
+
+`magi.income_compatibility` compares the household's monthly income as the application states it
+with what electronic data sources found, against the monthly limit of the group decided
+(42 CFR 435.952(c); 210-RICR-30-00-5.9):
+
+| Said | Found | Result |
+|---|---|---|
+| at or below the limit | at or below it | compatible (§5.9(B)(1)) |
+| above the limit | anything | the statement stands (§5.9(B)(2); 435.952(c)(1)) |
+| at or below the limit | above it, by no more than 10% of what was found | compatible (§5.9(B)(3)) |
+| at or below the limit | above it, by more | not compatible (`MAGI-INCOME-NOT-COMPATIBLE`) unless one of the reasonable explanations of §5.10(B) was given |
+
+`magi.application` uses it only when the decision waits for proof (`pending_verification`) and
+`income_data` covers everyone in the person's MAGI household. A person found to have no income is
+`0`, and a person not asked about leaves the comparison out.
+- **Compatible, or explained:** the income items said but not proved are taken as
+  `reasonably_compatible`, and the group is decided again on them.
+- **Not compatible:** the comparison is shown beside the decision, which stays pending. Proof of
+  current income is then needed (§5.11). It denies nothing.
+
+### Interpretations to confirm
+
+| Question | Used | Instead of |
+|---|---|---|
+| A difference of exactly 10% | compatible: the table's "ten percent (10%) or less" | §5.9(B)(3)'s "less than ten percent" |
+| 10% of what | of the income found, the larger base | of the income said |
+| Said over the limit, found under it | the statement stands; §5.9(B) has no row for it | asking for proof |
+| At the limit | under it, as the coverage groups count it | over it |
+
+**Not yet:** a record of what electronic sources found, and of the explanation given (the inputs
+`income_data`, `income_data_source`, `explanation`), comes in the next part of #43. So does the
+30-day reconciliation period of §5.11.

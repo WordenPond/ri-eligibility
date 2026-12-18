@@ -1,0 +1,11 @@
+description: >-
+  Reasonable compatibility of MAGI income: when the attested income is at or below the income limit and the electronic data is above it, the two are reasonably compatible if the data exceeds the attestation by no more than this share of the data. 210-RICR-30-00-5.9(B)'s table says "ten percent (10%) or less" and its paragraph 3 "less than ten percent"; "or less" is used, and the difference is taken as a share of the data, the larger base, both the readings that favor the applicant, for the State to confirm (#43).
+unit: ratio
+values:
+  - effective: 2019-12-01
+    value: 0.10
+    citation:
+      source: "210-RICR-30-00-5.9(B) (Medicaid Reasonable Compatibility Standards); Rhode Island MAGI verification plan (December 2019), income threshold of 10%"
+      url: https://rules.sos.ri.gov/regulations/part/210-30-00-5
+    provenance: llm-draft
+    change_ref: "#43"

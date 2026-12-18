@@ -38,7 +38,9 @@ The first slice is deliberately narrow. Confirmed with the maintainer on 2026-12
   - screens for the worker (#48);
   - the notices of a MAGI decision, and the end of coverage through a notice of adverse action
     (#44);
-  - electronic verification (#43) and retroactive months (#31's rule is there, the application
+  - electronic verification (#43): the rule comparing what was said with electronic data,
+    `magi.income_compatibility`, is in [magi.md](magi.md#reasonable-compatibility-of-income-43),
+    but nothing records the data yet; and retroactive months (#31's rule is there, the application
     doesn't ask for them).
 
   An LTSS application reads the decision on the adult group from here
