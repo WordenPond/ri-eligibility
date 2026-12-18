@@ -182,3 +182,45 @@ cases:
     expect: {outcome: pending_verification}
     source: {kind: regulation, reference: "42 CFR 435.952(c): the household's income is compared", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
     provenance: llm-draft
+
+  - name: An undocumented adult is not eligible for full Medicaid
+    dates: *in2026
+    input:
+      <<: *single
+      applicant: pat
+      medicare: {pat: false}
+      immigration: {pat: {status: undocumented}}
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-IMMIGRATION-STATUS]
+    source: {kind: regulation, reference: "210-RICR-10-00-3 section 3.7(A); Emergency Medicaid (section 3.7(F)) is not decided here", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+    provenance: llm-draft
+
+  - name: A citizen who said so is covered during the reasonable opportunity period
+    dates: *in2026
+    input:
+      <<: *single
+      applicant: pat
+      medicare: {pat: false}
+      immigration: {pat: {status: us_citizen}}
+    expect:
+      outcome: pass
+      values: {coverage_group: expansion_adult, reasonable_opportunity: true}
+    source: {kind: regulation, reference: "210-RICR-10-00-3 section 3.7.1(A)(2)(a)(1); 42 CFR 435.956(b), 435.911(c)", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+    provenance: llm-draft
+
+
+  - name: An undocumented pregnant person is covered
+    dates: *in2026
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      income:
+        household: {applicant: pat, people: [{id: pat, age: 30, expects_to_file: true, expected_children: 1}]}
+        income: [{person: pat, kind: wages, monthly_amount: 1330}]
+      immigration: {pat: {status: undocumented}}
+    expect:
+      outcome: pass
+      values: {coverage_group: pregnant}
+    source: {kind: regulation, reference: "210-RICR-10-00-3 section 3.7(D): eligible on the basis of the baby they are carrying", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+    provenance: llm-draft

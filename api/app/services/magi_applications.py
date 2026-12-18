@@ -36,6 +36,7 @@ from app.rules import EvaluationDates, Program
 from app.rules.programs.magi.application import MagiApplicationFacts, magi_application
 from app.rules.programs.magi.household import HouseholdFacts, Person
 from app.rules.programs.magi.household import Relationship as Related
+from app.rules.programs.magi.immigration import StatusFacts
 from app.rules.programs.magi.income import (
     HouseholdIncomeFacts,
     IncomeItem,
@@ -139,7 +140,15 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
         joint: set[frozenset[str]] = set()
         for person in body.people:
             who = ids[person.ref]
-            self.status.record_immigration_status(who, person.citizenship_status, said, on)
+            self.status.record_immigration_status(
+                who,
+                person.citizenship_status,
+                said,
+                on,
+                status_granted_on=person.status_since,
+                prior_status=person.prior_status,
+                military_connection=person.military_connection,
+            )
             if person.disabled:
                 self.status.record_disability(
                     who, DisabilityType.DISABLED, DisabilitySource.SELF_REPORTED, said, on
@@ -311,6 +320,7 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
             ],
         )
         said = {str(p): answers.get(p, {}) for p in people}
+        statuses = facts.by_person(self.status.immigration)
         data, explained = latest("income_data"), latest("income_explanation")
         sources = {row.source for row in data.values()}
         return applying, MagiApplicationFacts(
@@ -333,6 +343,18 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
             explanation={
                 str(p): Explanation(current_attributes(row)["explanation"])
                 for p, row in explained.items()
+            },
+            immigration={
+                str(p): StatusFacts(
+                    status=row.status,
+                    verification=row.verification_status,
+                    fact_id=row.fact_id,
+                    status_granted_on=row.status_granted_on,
+                    prior_status=row.prior_status,
+                    military_connection=row.military_connection,
+                    source=row.source,
+                )
+                for p, row in statuses.items()
             },
         )
 
