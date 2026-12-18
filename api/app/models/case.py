@@ -9,7 +9,7 @@ import uuid
 from datetime import date
 from enum import StrEnum
 
-from sqlalchemy import Date, ForeignKey, String
+from sqlalchemy import Date, ForeignKey, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -37,12 +37,36 @@ class Case(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     case_head_person_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("person.id"), index=True
     )
-    # Not a foreign key: application.continues_case_id already points back at this table, and a
-    # hard FK on both directions would be a cycle between the two tables. Always set from a
-    # committed application.id by CaseService, never from client input.
-    opened_from_application_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    opened_from_application_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("application.id")
+    )
     # Recomputed from the latest determination's own renewal date; never a second source of
     # truth. If this and the determination ever disagree, the determination wins.
     renewal_due_date: Mapped[date | None] = mapped_column(Date)
     status: Mapped[CaseStatus] = mapped_column(str_enum(CaseStatus))
+    created_by: Mapped[str] = mapped_column(String(200))  # actor id, never a name
+
+
+class ApplicationCase(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Which case a filing continues, for one person on it (#45, ADR 0008). One row per person
+    per application that continues something: an application with several applying people (MSP,
+    EAD, LTSS) can continue a different case for each. Insert-only, and set once: a person's link
+    for an application never changes once ``CaseService.continue_or_open`` has recorded it."""
+
+    __tablename__ = "application_case"
+    __table_args__ = (
+        UniqueConstraint(
+            "application_id", "person_id", name="uq_application_case_application_person"
+        ),
+    )
+
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("application.id"), index=True
+    )
+    person_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("person.id"), index=True
+    )
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("eligibility_case.id"), index=True
+    )
     created_by: Mapped[str] = mapped_column(String(200))  # actor id, never a name

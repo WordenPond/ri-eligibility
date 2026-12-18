@@ -247,8 +247,8 @@ class SnapDeterminationService:
             self.cases.continue_or_open(
                 program=Program.SNAP,
                 application=application,
+                person_id=application.applicant_person_id,
                 continues_application_id=found[0] if found else None,
-                case_head_person_id=application.applicant_person_id,
                 renewal_due_date=date.fromisoformat(conclusions(row)["certification_end"]),
             )
         log.info(
