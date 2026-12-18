@@ -321,6 +321,7 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
         )
         said = {str(p): answers.get(p, {}) for p in people}
         statuses = facts.by_person(self.status.immigration)
+        checks = {p: current_attributes(row) for p, row in latest("status_check").items()}
         data, explained = latest("income_data"), latest("income_explanation")
         sources = {row.source for row in data.values()}
         return applying, MagiApplicationFacts(
@@ -352,6 +353,9 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
                     status_granted_on=row.status_granted_on,
                     prior_status=row.prior_status,
                     military_connection=row.military_connection,
+                    # The period to prove it runs from the last check; one that confirmed it
+                    # left it verified, so no period applies.
+                    checked_on=date.fromisoformat(checks[p]["asked_on"]) if p in checks else None,
                     source=row.source,
                 )
                 for p, row in statuses.items()

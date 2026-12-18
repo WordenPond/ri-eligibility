@@ -56,6 +56,8 @@ The first slice is deliberately narrow. Confirmed with the maintainer on 2026-12
 | `POST /v1/magi/applications/{id}/income-check` | `evidence:record` | `{"asked", "found", "without_ssn"}`: counts only ([below](#electronic-income-data)). `409 refused` if the source won't be asked |
 | `POST /v1/magi/applications/{id}/income-explanation` | `evidence:record` | `204`: `{"person_id", "explanation"}` recorded. `404` if the person isn't on the application |
 | `POST /v1/magi/applications/{id}/income-proof` | `evidence:record` | `204`: `{"person_id"}`'s income is proved by documents. `404` if the person isn't on the application; `409 nothing_to_prove` if none of their income waits for proof |
+| `POST /v1/magi/applications/{id}/status-check` | `evidence:record` | `{"asked", "confirmed", "without_ssn"}`: counts only ([below](#electronic-status-checks)). `409 refused` if the sources won't be asked |
+| `POST /v1/magi/applications/{id}/status-proof` | `evidence:record` | `204`: `{"person_id"}`'s status is proved by documents. `404` if the person isn't on the application; `409 nothing_to_prove` if it is verified already |
 | `POST /v1/magi/applications/{id}/determine` | `determination:create` | `201`, `{"determinations": [...], "granted": [...]}`: one determination of `magi.application` for each person applying, the applicant first, and the eligibility they granted |
 
 Each read is recorded in the audit log, one event per table with the columns it showed and never
@@ -153,6 +155,29 @@ Issue #43. Code: `api/app/services/income_data.py`, `api/app/services/magi_verif
   proof, showing `documents_due`, and is denied after them
   ([magi.md](magi.md#reasonable-compatibility-of-income-43)). Someone without a number
   isn't asked, so their household isn't compared and its income waits for proof.
-- **Not yet:** verifying citizenship and immigration status electronically, and the end of its
-  reasonable opportunity period. Until then a status that would make someone eligible counts
-  provisionally ([magi.md](magi.md#citizenship-and-immigration-status-43)).
+- **Status** is checked separately ([below](#electronic-status-checks)).
+
+## Electronic status checks
+
+Issue #43. Code: `api/app/services/status_data.py`, `api/app/services/magi_status.py`. Tests:
+`api/tests/test_magi_immigration.py`. The rules are in
+[magi.md](magi.md#citizenship-and-immigration-status-43).
+
+- **Asking.** `status-check` asks SSA (for citizens and nationals) and SAVE through VLP (for
+  everyone else) about each person whose status on the application date isn't verified and who
+  has a Social Security number (42 CFR 435.956(a); 210-RICR-10-00-3 §3.7(G)). The response gives
+  counts only, revealing each number is audited, and the log names only the application.
+  - When the sources confirm the status said, the status record is corrected to `verified`, with
+    `fdsh_ssa` or `fdsh_vlp` as its source and the date they give for it; the version before stays
+    in the history.
+  - Every check is recorded as the registered fact `status_check` (`asked_on`, `found`:
+    `confirmed`, `not_confirmed` or `no_record`). A status that wasn't confirmed has its
+    reasonable opportunity period counted from `asked_on`.
+  - A status the sources contradict is never replaced: the worker resolves it with the person
+    (prompt resolution, §3.7.1(A)(1)) and records what is right.
+- **The only source is synthetic.** `SyntheticStatusData` answers by synthetic number only and
+  refuses to run in production (`409 refused`). The real services are asked with a name, a birth
+  date and a document number too; this stand-in needs only the number. Never add a client for a
+  real source without a decision to.
+- **Proving.** `status-proof` records that documents prove the status said (42 CFR 435.407;
+  §3.7(G)(1)): the status is corrected to the same, `verified` by `document`.

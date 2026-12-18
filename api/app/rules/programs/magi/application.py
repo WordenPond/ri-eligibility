@@ -21,7 +21,12 @@ from app.rules import ACCEPTED, Criterion, Outcome, Program, RelevantDate, RuleC
 from app.rules.programs.abd.period import PERIOD_END
 from app.rules.programs.magi.coverage import CoverageFacts, magi_coverage_group
 from app.rules.programs.magi.household import Ref
-from app.rules.programs.magi.immigration import PROVISIONAL, StatusFacts, immigration_status_v2
+from app.rules.programs.magi.immigration import (
+    OPPORTUNITY_ENDS,
+    PROVISIONAL,
+    StatusFacts,
+    immigration_status_v2,
+)
 from app.rules.programs.magi.income import HouseholdIncomeFacts
 from app.rules.programs.magi.verification import (
     DOCUMENTS_DUE,
@@ -157,8 +162,9 @@ def magi_application(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion
                 status.model_copy(update={"age": me.age, "pregnant": me.expected_children > 0}),
             )
         )
-        if (provisional := steps[-1].find(PROVISIONAL)) is not None:
-            ctx.derive(PROVISIONAL, lambda v=provisional.value: v)
+        for name in (PROVISIONAL, OPPORTUNITY_ENDS):
+            if (found := steps[-1].find(name)) is not None:
+                ctx.derive(name, lambda v=found.value: v)
     for name in CONCLUSIONS:
         if (found := decided.find(name)) is not None:
             ctx.derive(name, lambda v=found.value: v)
