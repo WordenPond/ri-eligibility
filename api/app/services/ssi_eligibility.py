@@ -1,5 +1,5 @@
-"""Eligibility from the decisions on an MSP, EAD or LTSS application (#231): the segments a
-decision that passed grants, and what a later one may change.
+"""Eligibility from the decisions on an MSP, EAD, LTSS or MAGI application (#231, #42): the
+segments a decision that passed grants, and what a later one may change.
 
 A decision that passes grants its month until ``period_end``, the end of the eligibility period
 the rule worked out: a month before the month of application by itself, from that month on
@@ -35,6 +35,8 @@ from app.services.determinations import DeterminationService, conclusions
 RANKS: dict[Program, tuple[str, ...]] = {
     Program.MSP: ("qdwi", "qi", "slmb", "qmb"),
     Program.NON_MAGI_MEDICAID: ("ead", "ltss"),
+    # Every MAGI group gives full Medicaid: none takes the place of another (#42).
+    Program.MAGI_MEDICAID: (),
 }
 QI = "qi"
 

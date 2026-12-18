@@ -1,0 +1,219 @@
+"""The MAGI Medicaid application contract (#42): docs/architecture/magi-application.md.
+
+As in the other contracts, people are named by a ``ref`` the client chooses, every list is
+required (an empty one is an answer), and errors point at the field without repeating it. An
+answer that may be left out stays open when it is, and is never taken for a "no".
+
+This first form takes income as monthly amounts only, and refuses the kinds of income whose MAGI
+treatment depends on facts it does not ask (decision of 2026-12-17, in the document above).
+"""
+
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Literal, Self
+
+from pydantic import Field, StrictBool, ValidationError, model_validator
+from pydantic_core import InitErrorDetails, PydanticCustomError
+
+from app.models.financial import IncomeType
+from app.models.household import FilingStatus
+from app.schemas.msp_application import ApplicationIn, ApplyingPersonIn
+from app.schemas.snap_application import MAX_AGE, MAX_ITEMS, Amount, IsoDate, Ref, _Model, _Problem
+
+MAX_PEOPLE = 12
+
+# The kinds of income the form takes, and those it refuses with what it would need to ask.
+NOT_TAKEN: dict[IncomeType, str] = {
+    IncomeType.PENSION: "a pension, whose taxable part it doesn't ask",
+    IncomeType.RETIREMENT_DISTRIBUTION: "a retirement distribution, whose taxable part it "
+    "doesn't ask",
+    IncomeType.ALIMONY_RECEIVED: "alimony, which counts only under a divorce before 2019",
+    IncomeType.RENTAL: "rental income, whose net it doesn't ask",
+    IncomeType.FOSTER_CARE: "foster care payments, which may not be income for taxes",
+    IncomeType.OTHER: "other income, whose kind it needs",
+}
+
+
+class PregnancyIn(_Model):
+    due_date: IsoDate
+    expected: int = Field(default=1, ge=1, le=8)
+
+
+class MagiMedicareIn(_Model):
+    """``part_a``: premium-free, bought, or none. Either part keeps an adult out of the adult
+    group (42 CFR 435.119(b)(3))."""
+
+    part_a: Literal["premium_free", "bought", "none"] | None = None
+    part_b: StrictBool | None = None
+
+
+class SchoolIn(_Model):
+    """As ``student_status`` records it: the level of someone enrolled, and only then."""
+
+    enrollment: Literal["not_enrolled", "less_than_half_time", "half_time", "full_time"]
+    level: Literal["secondary", "post_secondary"] | None = None
+
+
+class MagiPersonIn(ApplyingPersonIn):
+    """Someone in the household. ``medicare``: the parts they have; ``school``: whether they are
+    enrolled, which decides whether an 18-year-old is a dependent child (210-RICR-30-00-1
+    section 1.3(A)(3)); ``taxes``:
+    how they expect to file this year, or ``not_filing``; ``files_jointly_with`` the spouse,
+    exactly when filing jointly; ``claimed_by`` whoever expects to claim them as a dependent.
+    ``required_to_file``: whether they expect to be required to file, which decides whether a
+    child's or a dependent's income counts. ``indian_health_eligible``: an American Indian or
+    Alaska Native who may get services from the Indian Health Service, a tribe or an urban
+    Indian organization."""
+
+    pregnancy: PregnancyIn | None = None
+    school: SchoolIn | None = None
+    medicare: MagiMedicareIn = MagiMedicareIn()
+    caretaker_relative: StrictBool | None = None
+    taxes: FilingStatus | Literal["not_filing"] | None = None
+    files_jointly_with: Ref | None = None
+    claimed_by: Ref | None = None
+    required_to_file: StrictBool | None = None
+    indian_health_eligible: StrictBool | None = None
+
+
+class MagiRelationship(_Model):
+    """``parent``: a is the natural, adoptive or step parent of b. The others go both ways."""
+
+    kind: Literal["spouse", "parent", "sibling"]
+    a: Ref
+    b: Ref
+
+
+class MagiIncomeItem(_Model):
+    """A month's gross income. ``business_expenses``: of self-employment only, for the month."""
+
+    person: Ref
+    type: IncomeType
+    monthly_amount: Amount
+    business_expenses: Amount | None = None
+
+
+class MagiApplicationIn(ApplicationIn):
+    """``living_together``: who lives with whom, in groups; someone in none lives on their own."""
+
+    applicant: Ref
+    people: list[MagiPersonIn] = Field(min_length=1, max_length=MAX_PEOPLE)
+    relationships: list[MagiRelationship] = Field(max_length=MAX_ITEMS)
+    living_together: list[list[Ref]] = Field(max_length=MAX_PEOPLE)
+    income: list[MagiIncomeItem] = Field(max_length=MAX_ITEMS)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        """Everything that could not be stored as evidence or decided is refused here."""
+        problems = [*self._people(), *self._refs(), *self._taxes(), *self._income()]
+        if problems:
+            raise ValidationError.from_exception_data(
+                type(self).__name__,
+                [
+                    InitErrorDetails(type=PydanticCustomError(code, message), loc=loc, input=None)
+                    for code, loc, message in problems
+                ],
+                hide_input=True,
+            )
+        return self
+
+    def by_ref(self) -> dict[str, MagiPersonIn]:
+        return {p.ref: p for p in self.people}
+
+    def _people(self) -> Iterator[_Problem]:
+        # UTC is never behind Rhode Island, so a local "today" always passes.
+        if self.application_date > datetime.now(UTC).date():
+            yield "date_in_future", ("application_date",), "The date cannot be in the future"
+        seen: set[str] = set()
+        for i, person in enumerate(self.people):
+            if person.ref in seen:
+                yield "duplicate_ref", ("people", i, "ref"), "Each person needs a different ref"
+            seen.add(person.ref)
+            where: tuple[int | str, ...] = ("people", i, "birth_date")
+            if person.birth_date > self.application_date:
+                yield "birth_after_application", where, "Born after the application date"
+            elif self.application_date.year - person.birth_date.year > MAX_AGE:
+                yield "birth_too_early", where, f"More than {MAX_AGE} years before the application"
+            if person.pregnancy is not None and person.pregnancy.due_date < self.application_date:
+                where = ("people", i, "pregnancy", "due_date")
+                yield "date_before_application", where, "Due before the application date"
+            if (person.school is None or person.school.enrollment == "not_enrolled") != (
+                person.school is None or person.school.level is None
+            ):
+                message = "The level of someone enrolled, and only then"
+                yield "answers_conflict", ("people", i, "school", "level"), message
+
+    def _refs(self) -> Iterator[_Problem]:
+        people = self.by_ref()
+        if self.applicant not in people:
+            yield "unknown_ref", ("applicant",), "Not one of the people on the application"
+        elif not people[self.applicant].applying:
+            yield "not_applying", ("applicant",), "The applicant has to be applying"
+        used: list[tuple[tuple[int | str, ...], str]] = []
+        pairs: set[frozenset[str]] = set()
+        for i, rel in enumerate(self.relationships):
+            used += [(("relationships", i, "a"), rel.a), (("relationships", i, "b"), rel.b)]
+            if rel.a == rel.b:
+                yield "same_person", ("relationships", i, "b"), "Two different people"
+            elif (pair := frozenset((rel.a, rel.b))) in pairs:
+                message = "Two people are related one way only"
+                yield "duplicate_relationship", ("relationships", i), message
+            else:
+                pairs.add(pair)
+        placed: set[str] = set()
+        for i, group in enumerate(self.living_together):
+            if len(group) < 2:
+                message = "A group is two people or more; someone alone is in none"
+                yield "group_too_small", ("living_together", i), message
+            for j, ref in enumerate(group):
+                used.append((("living_together", i, j), ref))
+                if ref in placed:
+                    message = "Someone lives in one group only"
+                    yield "in_two_groups", ("living_together", i, j), message
+                placed.add(ref)
+        for i, person in enumerate(self.people):
+            for field in ("files_jointly_with", "claimed_by"):
+                ref = getattr(person, field)
+                if ref is not None:
+                    used.append((("people", i, field), ref))
+                    if ref == person.ref:
+                        yield "same_person", ("people", i, field), "Someone else on it"
+        used += [(("income", i, "person"), item.person) for i, item in enumerate(self.income)]
+        for where, ref in used:
+            if ref not in people:
+                yield "unknown_ref", where, "Not one of the people on the application"
+
+    def _taxes(self) -> Iterator[_Problem]:
+        people = self.by_ref()
+        spouses = {
+            frozenset((r.a, r.b)) for r in self.relationships if r.kind == "spouse" and r.a != r.b
+        }
+        for i, person in enumerate(self.people):
+            joint = person.taxes is FilingStatus.MARRIED_FILING_JOINTLY
+            other = person.files_jointly_with
+            if joint != (other is not None):
+                message = "A joint return, and only that, needs the spouse it is filed with"
+                yield "answers_conflict", ("people", i, "files_jointly_with"), message
+            elif other is not None and other in people:
+                if frozenset((person.ref, other)) not in spouses:
+                    message = "Only spouses file jointly"
+                    yield "not_spouses", ("people", i, "files_jointly_with"), message
+                theirs = people[other]
+                if theirs.taxes is not None and theirs.files_jointly_with != person.ref:
+                    message = "Both spouses say they file one joint return"
+                    yield "answers_conflict", ("people", i, "files_jointly_with"), message
+
+    def _income(self) -> Iterator[_Problem]:
+        for i, item in enumerate(self.income):
+            if item.type in NOT_TAKEN:
+                message = f"This form doesn't take {NOT_TAKEN[item.type]} yet"
+                yield "not_taken_yet", ("income", i, "type"), message
+            expenses = item.business_expenses
+            if expenses is not None and item.type is not IncomeType.SELF_EMPLOYMENT:
+                message = "Only self-employment has business expenses"
+                yield "answers_conflict", ("income", i, "business_expenses"), message
+            elif expenses is not None and Decimal(expenses) > Decimal(item.monthly_amount):
+                # A loss lowers adjusted gross income by offsetting other income (26 USC 62).
+                message = "This form doesn't take a self-employment loss yet"
+                yield "not_taken_yet", ("income", i, "business_expenses"), message

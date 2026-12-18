@@ -33,7 +33,7 @@ from app.services.msp_answers import AnswerRefusedError, MspAnswerService
 from app.services.msp_applications import MspApplicationService
 from app.services.snap_applications import ApplicationNotFoundError, SubmissionConflictError
 from app.services.snap_determinations import CannotDecideError
-from app.services.ssi_applications import SsiApplicationService
+from app.services.ssi_applications import ApplicationService
 
 router = APIRouter(prefix="/v1/msp/applications", tags=["msp"])
 Db = Annotated[Session, Depends(get_db)]
@@ -85,7 +85,7 @@ class SsiDeterminationsOut(BaseModel):
 
 
 async def file(
-    service: SsiApplicationService[Any, Any], body: Any, response: Response, session: Session
+    service: ApplicationService[Any, Any], body: Any, response: Response, session: Session
 ) -> SnapApplicationCreated:
     """Record an application, or return the one recorded with the same key (200)."""
 
@@ -121,7 +121,7 @@ def disclosed(session: Session, rows: list[Any], fields: dict[str, tuple[str, ..
 
 
 async def listed(
-    service: SsiApplicationService[Any, Any], how: SsiApplicationListIn, session: Session
+    service: ApplicationService[Any, Any], how: SsiApplicationListIn, session: Session
 ) -> SsiApplicationPage:
     def run() -> SsiApplicationPage:
         found = service.list_applications(how)
@@ -132,7 +132,7 @@ async def listed(
 
 
 async def recorded(
-    service: SsiApplicationService[Any, Any], application_id: uuid.UUID, session: Session
+    service: ApplicationService[Any, Any], application_id: uuid.UUID, session: Session
 ) -> SsiApplicationOut:
     def run() -> SsiApplicationOut:
         try:
@@ -146,7 +146,7 @@ async def recorded(
 
 
 async def decisions(
-    service: SsiApplicationService[Any, Any], application_id: uuid.UUID, session: Session
+    service: ApplicationService[Any, Any], application_id: uuid.UUID, session: Session
 ) -> list[SsiDeterminationSummary]:
     def run() -> list[SsiDeterminationSummary]:
         try:
@@ -163,7 +163,7 @@ async def decisions(
 
 
 async def decide(
-    service: SsiApplicationService[Any, Any],
+    service: ApplicationService[Any, Any],
     application_id: uuid.UUID,
     how: DecideMspIn,
     session: Session,

@@ -188,6 +188,25 @@ cases:
     source: {kind: regulation, reference: "42 CFR 435.603(f)(4)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
     provenance: llm-draft
 
+  - name: On a joint return, the children one spouse claims are in the other spouse's household too
+    dates: {benefit_month: 2026-03-01}
+    input:
+      applicant: wife
+      people:
+        - {id: husband, age: 41, expects_to_file: true, files_jointly_with: wife}
+        - {id: wife, age: 39, expects_to_file: true, files_jointly_with: husband}
+        - {id: kid, age: 7, expects_to_file: false, expects_to_be_claimed_by: husband}
+      relationships:
+        - {kind: spouse, a: husband, b: wife}
+        - {kind: parent, a: husband, b: kid}
+        - {kind: parent, a: wife, b: kid}
+      living_together: [[husband, wife, kid]]
+    expect:
+      outcome: pass
+      values: {household_members: [husband, kid, wife], family_size: 3, household_basis: 435.603(f)(1)}
+    source: {kind: regulation, reference: "42 CFR 435.603(f)(1): the taxpayer's household includes all persons the taxpayer expects to claim as a tax dependent; a joint return is filed by both spouses (26 USC 6013)", url: "https://www.ecfr.gov/current/title-42/section-435.603"}
+    provenance: llm-draft
+
   - name: A pregnant woman expecting twins counts as three in her own household
     dates: {benefit_month: 2026-03-01}
     input:

@@ -105,6 +105,7 @@ class Dates(BaseModel):
     benefit_month: date | None = None
     application_date: date | None = None
     renewal_date: date | None = None
+    decision_date: date | None = None
     service_month: date | None = None
 
     def evaluation(self) -> EvaluationDates:

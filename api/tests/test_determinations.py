@@ -45,6 +45,7 @@ from app.rules import (
 from app.services.determinations import (
     DeterminationError,
     DeterminationService,
+    _dates_from,
     conclusions,
     differences,
     input_type,
@@ -175,7 +176,11 @@ def test_a_determination_stores_everything_needed_to_reproduce_it(
         "application_date": "2025-12-15",
         "renewal_date": None,
         "service_month": None,
+        "decision_date": None,
     }
+    # One stored before there was a decision date reads back the same.
+    older = {k: v for k, v in row.dates.items() if k != "decision_date"}
+    assert _dates_from(older) == _dates_from(row.dates)
     assert row.evidence_as_of == NOW
     assert row.input_type == "tests.test_determinations.Applicant"
     assert row.input_snapshot == {

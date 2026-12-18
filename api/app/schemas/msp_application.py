@@ -69,18 +69,24 @@ class MspResourceItem(_Model):
     value: Amount
 
 
-class SsiApplicationIn[P: ApplyingPersonIn](_Model):
+class ApplicationIn(_Model):
+    """What every application has: the day it was filed, and the key a client sends again with a
+    retry."""
+
+    application_date: IsoDate
+    submission_key: uuid.UUID | None = None
+
+
+class SsiApplicationIn[P: ApplyingPersonIn](ApplicationIn):
     """What applications decided by the SSI method have in common: the applicant, and their
     spouse if they live together (``spouse``, listed in ``people``, applying or not; ``None``
     says there is no such spouse), their income and their resources."""
 
-    application_date: IsoDate
     applicant: Ref
     people: list[P] = Field(min_length=1, max_length=2)
     spouse: Ref | None
     income: list[MspIncomeItem] = Field(max_length=MAX_ITEMS)
     resources: list[MspResourceItem] = Field(max_length=MAX_ITEMS)
-    submission_key: uuid.UUID | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
