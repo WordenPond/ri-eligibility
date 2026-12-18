@@ -458,3 +458,12 @@ area = "SNAP corrections D10 and D11: what another source contradicts is settled
 # found denials that these tests had missed. They are corrected and have tests now.
 caught = 594
 total = 620
+
+[[mutation]]
+pr = 289
+area = "LTSS: the MAGI adult group first, from the applicant's MAGI decision for the month (210-RICR-50-00-1 section 1.9(A)(2)(b)(1), (c)(1), (d))"
+# Hand-made mutations of the new rule and service code. Two survived at first (the pending
+# verification of a MAGI decision, and leaving out a pending one outside the adult group); both
+# have tests now.
+caught = 14
+total = 14

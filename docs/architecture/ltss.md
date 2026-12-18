@@ -112,9 +112,18 @@ The rule establishes each allowance and `patient_share` (never below zero); it d
   (§1.9(A)(1)(b), (c)).
 - **Everyone else:** `ltss.income` and `abd.countable_resources` with `standard: ltss`.
 - **MAGI first:** a new applicant under 65 without Medicare is first considered for the MAGI
-  adult group (§1.9(A)(2)(c)(1)). These rules don't decide that group yet, so for them failing
-  the SSI method is unknown, never a denial. So is an applicant under 65 whose Medicare is
-  unknown, or whose age is unknown without Medicare; 65 or older, or Medicare, settles it.
+  adult group (§1.9(A)(2)(c)(1)), which has no resource test. `magi.application` decides that
+  group; its decision for the month is the input `magi_adult_group` (#42):
+  - in the adult group, the month passes on the level of care alone;
+  - found outside it, the SSI method decides, and failing it is a denial;
+  - with no MAGI decision for the month, failing the SSI method is unknown, never a denial. So
+    is an applicant under 65 whose Medicare is unknown, or whose age is unknown without
+    Medicare; 65 or older, or Medicare, settles it.
+
+  A MAGI decision pending verification that placed them in the adult group makes the month
+  pending too. A month **before the month of application** is decided by the SSI method alone,
+  since the MAGI groups have no retroactive coverage (§1.9(A)(2)(c)(1), (d)): the input
+  `month_before_application`.
 
 **`ltss.application`** takes the application as reported (income by the SSI method, as in
 `abd.reported`) and decides a month given the application date:
@@ -131,8 +140,9 @@ The rule establishes each allowance and `patient_share` (never below zero); it d
   covered, is shown beside the decision and never changes it. The month decided is its month of
   service. Medical expenses the income left can't absorb carry forward from the month of
   application. It is left open:
-  - for an applicant under 65 without Medicare, until the MAGI adult group, which has no share,
-    is decided;
+  - for an applicant under 65 without Medicare, until the MAGI adult group is decided. In that
+    group the share is `0`: the post-eligibility treatment of income doesn't apply
+    (§1.9(A)(2)(b)(1));
   - when the application reports dependent family, whom it can't record yet;
   - in an institution, without the day of admission.
 
@@ -140,7 +150,6 @@ The rule establishes each allowance and `patient_share` (never below zero); it d
   (8), (9) (a veteran's reduced pension, SSI kept for a short stay, a State supplement) need
   facts an application doesn't hold, so none is taken. A month of admission after its first day
   is prorated from the day of admission; the months of a stay count from the month of admission.
-- **Not yet:** the MAGI adult group (#42).
 
 ## Judgement calls (#222)
 
@@ -162,6 +171,9 @@ The rule establishes each allowance and `patient_share` (never below zero); it d
 | Months before the application | 3 calendar months (40-05-3 §3.2(A)), 2 from 2027 | 90 days before the eligibility date (50-00-1 §1.9(A)(3)(d)) |
 | When the penalty starts, on an application | the first month that passes every other test, from the first month asked for | a date the worker records |
 | Under 65 without Medicare, failing the SSI method | unknown until the MAGI adult group is decided | a denial |
+| A MAGI decision pending verification | counts only if it placed them in the adult group, and the month is pending too | waiting for its proof |
+| In a MAGI group other than the adult group (a pregnant applicant) | the SSI method decides, with the share (§1.9(A)(2)(c)(1) names the adult group) | no share in any MAGI group |
+| Retroactive months for someone under 65 | the SSI method for those months only; the MAGI adult group first from the month of application | the SSI method for the whole application (§1.9(A)(2)(c)(1) can be read so) |
 
 ## Limits of the data
 

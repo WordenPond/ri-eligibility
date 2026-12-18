@@ -39,8 +39,10 @@ The first slice is deliberately narrow. Confirmed with the maintainer on 2026-12
   - the notices of a MAGI decision, and the end of coverage through a notice of adverse action
     (#44);
   - electronic verification (#43) and retroactive months (#31's rule is there, the application
-    doesn't ask for them);
-  - a referral to LTSS.
+    doesn't ask for them).
+
+  An LTSS application reads the decision on the adult group from here
+  ([ltss-application.md](ltss-application.md#the-magi-adult-group-first)).
 
 ## Endpoints
 
