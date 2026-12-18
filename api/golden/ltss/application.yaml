@@ -133,7 +133,8 @@ cases:
       setting: home_and_community
       transfers: *gift
       retroactive_from: 2026-09-01
-      # Under 65 and over the limit until January 2027: left to the MAGI adult group.
+      # Under 65 and over the limit until January 2027. September to November are decided by the
+      # SSI method (no retroactive MAGI coverage) and fail; December is left to the MAGI adult group.
       income: [{person: ann, type: pension, amount: 3050, frequency: monthly, verification: verified}]
     expect: {outcome: unknown}
     source: {kind: regulation, reference: "Social Security Act 1917(c)(1)(D)(ii); 210-RICR-50-00-1 section 1.9(A)(2)(c)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
@@ -239,6 +240,52 @@ cases:
     input: {<<: *share_ann, born: 1980-06-01, medicare: false}
     expect: {outcome: pass, values: {patient_share: null}}
     source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(2)(b)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: In the MAGI adult group, there is no patient share
+    dates: *dec_share
+    input:
+      <<: *share_ann
+      born: 1980-06-01
+      medicare: false
+      magi: [{month: 2026-12-01, adult_group: true, determination_id: 00000000-0000-4000-8000-000000000042}]
+    expect: {outcome: pass, values: {patient_share: 0}}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(2)(b)(1): PETI rules do not apply to the MACC group for adults", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: Found outside the MAGI adult group, the share is worked out
+    dates: *dec_share
+    input:
+      <<: *share_ann
+      born: 1980-06-01
+      medicare: false
+      magi: [{month: 2026-12-01, adult_group: false, determination_id: 00000000-0000-4000-8000-000000000042}]
+    expect: {outcome: pass, values: {patient_share: 1725}}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(2)(c)(1): found ineligible for the MACC group, all steps including PETI apply. 2,000 - 75 - 200 = 1,725", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: A MAGI decision for another month leaves the share open
+    dates: *dec_share
+    input:
+      <<: *share_ann
+      born: 1980-06-01
+      medicare: false
+      magi: [{month: 2026-11-01, adult_group: true, determination_id: 00000000-0000-4000-8000-000000000042}]
+    expect: {outcome: pass, values: {patient_share: null}}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(2)(b)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: A month asked for before the application is decided by the SSI method, under 65 too
+    dates: {benefit_month: 2026-10-01, application_date: 2026-12-03}
+    input:
+      <<: *ann
+      born: 1980-06-01
+      medicare: false
+      setting: home_and_community
+      retroactive_from: 2026-09-01
+      income: [{person: ann, type: pension, amount: 4000, frequency: monthly, verification: verified}]
+    expect: {outcome: fail, reason_codes: [LTSS-INCOME-OVER], values: {month_before_application: true}}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(2)(c)(1), (d): retroactive coverage uses the SSI method; MAGI groups have none", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
     provenance: llm-draft
 
   - name: No share for a month that isn't covered

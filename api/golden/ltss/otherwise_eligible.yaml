@@ -117,6 +117,81 @@ cases:
     source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(2)(c)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
     provenance: llm-draft
 
+  - name: Found outside the MAGI adult group, failing the SSI method is a denial
+    dates: *dates
+    input:
+      applicant: ann
+      setting: home_and_community
+      level_of_care: highest
+      age: 50
+      medicare: false
+      receives_ssi: false
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 4000, verification: verified}]}
+      resources: *resources
+      magi_adult_group: false
+      magi_determination: 00000000-0000-4000-8000-000000000042
+    expect: {outcome: fail, reason_codes: [LTSS-INCOME-OVER]}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(2)(c)(1): found ineligible for the MACC group, the SSI method is used", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: In the MAGI adult group, the SSI method's limits don't matter
+    dates: *dates
+    input:
+      applicant: ann
+      setting: home_and_community
+      level_of_care: highest
+      age: 50
+      medicare: false
+      receives_ssi: false
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 4000, verification: verified}]}
+      resources: {people: [ann], standard: ltss, resources: [{owners: [ann], kind: savings, value: 9000, verification: verified}]}
+      magi_adult_group: true
+      magi_determination: 00000000-0000-4000-8000-000000000042
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 sections 1.9(A)(2)(a)(1), (b)(1): the MACC group for adults has no resource limit", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: In the MAGI adult group on a decision still pending its proof, the month waits too
+    dates: *dates
+    input:
+      applicant: ann
+      setting: home_and_community
+      level_of_care: highest
+      age: 50
+      medicare: false
+      receives_ssi: false
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 4000, verification: verified}]}
+      resources: *resources
+      magi_adult_group: true
+      magi_proved: false
+      magi_determination: 00000000-0000-4000-8000-000000000042
+    expect: {outcome: pending_verification}
+    source: {kind: regulation, reference: "42 CFR 435.952; 210-RICR-50-00-1 section 1.9(A)(2)(c)(1)", url: "https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435/subpart-I"}
+    provenance: llm-draft
+
+  - name: Still the level of care the setting needs, in the MAGI adult group too
+    dates: *dates
+    input: {applicant: ann, setting: home_and_community, level_of_care: preventive, age: 50, medicare: false, receives_ssi: false, income: *income, resources: *resources, magi_adult_group: true, magi_determination: 00000000-0000-4000-8000-000000000042}
+    expect: {outcome: fail, reason_codes: [LTSS-NO-LEVEL-OF-CARE]}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.3(A)(18): if they meet the applicable clinical/functional criteria", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
+  - name: A month before the application is decided by the SSI method alone
+    dates: *dates
+    input:
+      applicant: ann
+      setting: home_and_community
+      level_of_care: highest
+      age: 50
+      medicare: false
+      receives_ssi: false
+      income: {people: [ann], income: [{person: ann, kind: social_security, monthly_amount: 4000, verification: verified}]}
+      resources: *resources
+      before_application: true
+    expect: {outcome: fail, reason_codes: [LTSS-INCOME-OVER]}
+    source: {kind: regulation, reference: "210-RICR-50-00-1 section 1.9(A)(2)(c)(1), (d): retroactive coverage uses the SSI method; MAGI groups have none", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-1"}
+    provenance: llm-draft
+
   - name: But passing it decides the month
     dates: *dates
     input: {applicant: ann, setting: home_and_community, level_of_care: highest, age: 50, medicare: false, receives_ssi: false, income: *income, resources: *resources}

@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.db.temporal import EvidenceSource
 from app.facts import REGISTRY as FACT_TYPES
 from app.models.application import Application
@@ -38,6 +39,7 @@ from app.services.evidence import Provenance
 from app.services.facts import PersonFactService, current_attributes, sync_registry
 from app.services.financial import FinancialEvidence
 from app.services.parameters import load_parameters
+from app.services.person import PersonService
 from tests.auth_helpers import bearer
 from tests.db_helpers import verify_all
 from tests.figures import reviewed_figures
@@ -277,6 +279,188 @@ def test_under_65_without_medicare_is_left_to_the_magi_group(
     said["medicare"] = {}
     decided = decide(api, worker, file(api, worker, said)["application_id"])
     assert inputs(decided)["medicare"] is None
+
+
+MAGI = "/v1/magi/applications"
+
+
+def magi_decided(
+    api: TestClient,
+    worker: dict[str, str],
+    ltss: dict[str, Any],
+    wages: str,
+    *proved: Session,
+    **answers: Any,
+) -> dict[str, Any]:
+    """File a MAGI application for the same person as the LTSS applicant on ``ltss``, alone and
+    earning ``wages`` a month, decide it, then merge its record into the LTSS one, as a worker
+    would on finding them the same. With a session in ``proved``, its facts are verified first."""
+    p = _people("hh002")[0]
+    said = {
+        "application_date": FILED.isoformat(),
+        "applicant": "dad",
+        "people": [
+            {
+                "ref": "dad",
+                "given_name": p["given_name"],
+                "family_name": p["family_name"],
+                "birth_date": p["date_of_birth"],
+                "citizenship_status": "us_citizen",
+                "disabled": False,
+                "applying": True,
+                "medicare": {"part_a": "none", "part_b": False},
+                "taxes": "single",
+            }
+            | answers
+        ],
+        "relationships": [],
+        "living_together": [],
+        "income": [{"person": "dad", "type": "wages", "amount": wages, "frequency": "monthly"}],
+    }
+    created = api.post(MAGI, json=said, headers=worker)
+    assert created.status_code == 201, created.text
+    application = created.json()
+    for session in proved:
+        verify_all(session)
+    response = api.post(f"{MAGI}/{application['application_id']}/determine", headers=worker)
+    assert response.status_code == 201, response.text
+    [decided] = response.json()["determinations"]
+    return decided | {"person_id": application["people"][0]["person_id"]}  # type: ignore[no-any-return]
+
+
+def merge_into(session: Session, decided: dict[str, Any], ltss: dict[str, Any]) -> None:
+    PersonService(session).merge(
+        uuid.UUID(decided["person_id"]),
+        uuid.UUID(ltss["people"][0]["person_id"]),
+        "the same person",
+    )
+    session.commit()
+
+
+def under_65(**changes: Any) -> Body:
+    """The father of hh002, under 65 without Medicare, over the LTSS income limit, in a nursing
+    facility, with the share's answers."""
+    return body(
+        people=[_person("dad", "hh002")],
+        applicant="dad",
+        income=[_income("dad", "4000.00", "pension")],
+        resources=[],
+        medicare={"part_a": "none", "part_b": False},
+        **({"share": share(expenses=[])} | changes),
+    )
+
+
+def magi_input(session: Session, decided: dict[str, Any]) -> list[dict[str, Any]]:
+    """The MAGI decisions an LTSS determination took, as its input snapshot holds them."""
+    row = session.get(Determination, uuid.UUID(decided["determination_id"]))
+    assert row is not None
+    return row.input_snapshot["magi"]  # type: ignore[no-any-return]
+
+
+def test_in_the_magi_adult_group_ltss_has_no_patient_share(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    ltss = file(api, worker, under_65())
+    magi = magi_decided(api, worker, ltss, "1330.00", db_session)
+    assert magi["outcome"] == "pass"
+    assert magi["values"]["coverage_group"] == "expansion_adult"
+    merge_into(db_session, magi, ltss)
+    decided = decide(api, worker, ltss["application_id"])
+    # Over the SSI method's limit, but in the adult group: covered, with nothing to pay.
+    assert decided["outcome"] == "pass"
+    assert inputs(decided)["magi_adult_group"] is True
+    assert decided["values"]["patient_share"] == "0"
+    assert magi_input(db_session, decided) == [
+        {
+            "month": "2026-11-01",
+            "adult_group": True,
+            "proved": True,
+            "determination_id": magi["determination_id"],
+        }
+    ]
+    assert DeterminationService(db_session).replay(uuid.UUID(decided["determination_id"])).identical
+
+
+def test_outside_the_magi_adult_group_failing_the_ssi_method_is_a_denial(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    # At home, over 300% of the SSI rate: no medically needy spend-down to the cost of a facility.
+    ltss = file(api, worker, under_65(setting="home_and_community", share=None))
+    magi = magi_decided(api, worker, ltss, "4000.00", db_session)
+    assert magi["outcome"] == "fail"
+    merge_into(db_session, magi, ltss)
+    decided = decide(api, worker, ltss["application_id"])
+    assert decided["outcome"] == "fail"
+    assert decided["reason_codes"] == ["LTSS-INCOME-OVER"]
+    assert inputs(decided)["magi_adult_group"] is False
+    # A MAGI decision for November says nothing about December.
+    december = decide(api, worker, ltss["application_id"], month="2026-12-01")
+    assert december["outcome"] == "unknown"
+    assert inputs(december)["magi_adult_group"] is None
+
+
+def test_a_magi_decision_pending_its_proof_keeps_the_month_pending(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    ltss = file(api, worker, under_65())
+    magi = magi_decided(api, worker, ltss, "1330.00")
+    assert magi["outcome"] == "pending_verification"
+    merge_into(db_session, magi, ltss)
+    decided = decide(api, worker, ltss["application_id"])
+    assert decided["outcome"] == "pending_verification"
+    assert [m["proved"] for m in magi_input(db_session, decided)] == [False]
+    assert decided["values"]["patient_share"] == "0"
+
+
+def test_a_pending_magi_decision_outside_the_adult_group_decides_nothing(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    ltss = file(api, worker, under_65(setting="home_and_community", share=None))
+    # Pregnant, so in the pregnancy group, not the adult group, until her income is proved.
+    pregnant = {"pregnancy": {"due_date": "2027-03-01"}}
+    magi = magi_decided(api, worker, ltss, "1330.00", **pregnant)
+    assert magi["outcome"] == "pending_verification"
+    assert magi["values"]["eligible_groups"] == ["pregnant"]
+    merge_into(db_session, magi, ltss)
+    decided = decide(api, worker, ltss["application_id"])
+    assert magi_input(db_session, decided) == []
+    assert decided["outcome"] == "unknown"
+
+
+def test_the_latest_magi_decision_of_the_month_counts(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    ltss = file(api, worker, under_65())
+    first = magi_decided(api, worker, ltss, "4000.00", db_session)
+    merge_into(db_session, first, ltss)
+    later = magi_decided(api, worker, ltss, "1330.00", db_session)
+    merge_into(db_session, later, ltss)
+    decided = decide(api, worker, ltss["application_id"])
+    assert [m["determination_id"] for m in magi_input(db_session, decided)] == [
+        later["determination_id"]
+    ]
+    assert inputs(decided)["magi_adult_group"] is True
+
+
+def test_a_demo_magi_decision_counts_only_in_demo_mode(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ltss = file(api, worker, under_65())
+    magi = magi_decided(api, worker, ltss, "4000.00", db_session)
+    merge_into(db_session, magi, ltss)
+    row = db_session.get(Determination, uuid.UUID(magi["determination_id"]))
+    assert row is not None
+    monkeypatch.setattr(type(row), "demo", property(lambda _: True))
+    assert magi_input(db_session, decide(api, worker, ltss["application_id"])) == []
+    monkeypatch.setattr(get_settings(), "demo_mode", True)
+    assert [
+        m["adult_group"]
+        for m in magi_input(db_session, decide(api, worker, ltss["application_id"]))
+    ] == [False]
 
 
 def test_ssi_is_enough_with_the_level_of_care(

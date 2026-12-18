@@ -6,6 +6,9 @@ determination of ``ltss.application``.
 The spouse on it is the community spouse, wherever they live, so no living group is formed. The
 applicant's own income counts; the couple's resources count together. A transfer of assets is a
 registered fact of the person who made it, valid from the day of the transfer.
+
+An applicant under 65 without Medicare is considered for the MAGI adult group first: the latest
+decision on their MAGI application for each month, made by then, is part of the input.
 """
 
 import uuid
@@ -13,17 +16,27 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
+from sqlalchemy import select
+
+from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.db.temporal import EvidenceBase
 from app.models.determinations import Determination
 from app.models.facts import PersonFact
 from app.models.financial import SHELTER_EXPENSE_TYPES, Expense, ExpenseType, Frequency
 from app.models.status import InstitutionalStay, MedicareEntitlement, MedicarePart
-from app.rules import EvaluationDates, Program
-from app.rules.programs.ltss.eligibility import LevelOfCare, LtssApplicationFacts, ltss_application
+from app.rules import EvaluationDates, Outcome, Program
+from app.rules.programs.ltss.eligibility import (
+    MAGI_RULE,
+    LevelOfCare,
+    LtssApplicationFacts,
+    MagiDecided,
+    ltss_application,
+)
 from app.rules.programs.ltss.patient_share import HcbsHousehold, SpecialNeeds
 from app.rules.programs.ltss.share_facts import HomeKept, ShareFacts
 from app.rules.programs.ltss.transfers import CareSetting, Transfer, TransferExemption
+from app.rules.programs.magi.application import ADULT
 from app.schemas.ltss_application import (
     INSTITUTION_FACILITY,
     SHELTER_ONLY,
@@ -31,6 +44,7 @@ from app.schemas.ltss_application import (
     LtssApplicationIn,
 )
 from app.schemas.msp_application import ApplyingPersonIn
+from app.services.determinations import conclusions
 from app.services.evidence import Provenance
 from app.services.facts import current_attributes
 from app.services.snap_determinations import CannotDecideError
@@ -43,6 +57,7 @@ HEALTH = frozenset({ExpenseType.HEALTH_INSURANCE_PREMIUM})
 # An answer whose name differs from the field of SpecialNeeds it fills.
 SPECIAL_ANSWERS = {"ordered": "ordered_payments"}
 TRANSFER = "asset_transfer"
+DECIDED = (Outcome.PASS, Outcome.PENDING_VERIFICATION, Outcome.FAIL)
 
 
 def _start(row: EvidenceBase) -> date:
@@ -227,7 +242,40 @@ class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplic
             retroactive_from=date.fromisoformat(asked) if asked else None,
             share=self._share(read, said, costs) if said.get("share_answered") else None,
             spouse_income=[i for i in read.income if spouse and i.person == str(spouse)],
+            magi=self._magi(applicant, facts.known_at),
         )
+
+    def _magi(self, applicant: uuid.UUID, known_at: datetime) -> list[MagiDecided]:
+        """The latest MAGI decision on the applicant, or a record merged into theirs, for each
+        month, made by ``known_at``: whether it placed them in the adult group. One pending
+        verification counts only if it placed them there, and then as not proved yet; one still
+        unknown decides nothing, so it is left out. So is a demo one outside DEMO MODE, and one
+        that used federal tax information, which a decision on long-term care may not carry."""
+        rows = self.session.scalars(
+            select(Determination)
+            .where(
+                Determination.person_id.in_(self.people.records_of(applicant)),
+                Determination.rule_id == MAGI_RULE,
+                Determination.fti.is_(False),
+                Determination.created_at <= known_at,
+                Determination.outcome.in_(DECIDED),
+            )
+            .order_by(Determination.created_at.desc(), Determination.id)
+        )
+        demo = get_settings().demo_mode
+        found: dict[date, MagiDecided] = {}
+        for row in rows:
+            month = date.fromisoformat(row.dates["benefit_month"])
+            if month in found or (row.demo and not demo):
+                continue
+            adult = row.outcome is not Outcome.FAIL and ADULT in conclusions(row)["eligible_groups"]
+            pending = row.outcome is Outcome.PENDING_VERIFICATION
+            if pending and not adult:
+                continue
+            found[month] = MagiDecided(
+                month=month, adult_group=adult, proved=not pending, determination_id=row.id
+            )
+        return sorted(found.values(), key=lambda m: m.month)
 
     def _share(
         self, read: Read, said: dict[str, Any], costs: dict[tuple[uuid.UUID, ExpenseType], Decimal]

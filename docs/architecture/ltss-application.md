@@ -13,10 +13,30 @@ their code (`SsiApplicationIn`, `SsiApplicationService`). Only what differs is h
 **A pass grants eligibility, not yet enrollment.** A decision that passes grants an `ltss`
 segment until its renewal, replacing EAD from then on, as for MSP
 ([msp-application.md](msp-application.md#eligibility)). Its notice, with the patient share, is in
-[medicaid-notice.md](medicaid-notice.md). The MAGI
-adult group, which a new applicant under 65 without Medicare is considered for first, isn't
-decided yet (#42): for them a failure is unknown, never a denial, and the patient share is left open.
+[medicaid-notice.md](medicaid-notice.md). A new applicant under 65 without Medicare is considered
+for the MAGI adult group first, on their MAGI application ([below](#the-magi-adult-group-first)).
 Citizenship and immigration status are recorded but not tested.
+
+## The MAGI adult group first
+
+Issue #42. For each month it looks at, `determine` takes the applicant's latest decision of
+`magi.application` for that month ([magi-application.md](magi-application.md)), made by then, on
+their record or a record merged into it. A worker who finds that the person on a MAGI application
+is the LTSS applicant merges that record into the LTSS one. The decisions taken are in the input
+as `magi` (month, `adult_group`, `proved`, `determination_id`), so a replay reproduces them, and
+each one read is the input `magi_adult_group`, with the determination as its fact.
+
+| The MAGI decision for the month | `magi_adult_group` | LTSS for a month that fails the SSI method | Patient share |
+|---|---|---|---|
+| None, or unknown | open | unknown | open |
+| Passed, in the adult group | `true` | passes | `0` (§1.9(A)(2)(b)(1)) |
+| Pending verification, in the adult group | `true`, not proved | pending verification | `0` |
+| Pending verification, not in the adult group | open: left out | unknown | open |
+| Passed outside the adult group, or failed | `false` | fails, with the SSI method's reasons | worked out |
+
+Left out as well: a [demo](demo-mode.md) decision outside DEMO MODE, and one that used federal tax
+information, which a decision on long-term care may not carry (#88). Months before the month of
+application are decided by the SSI method whatever MAGI decided ([ltss.md](ltss.md)).
 
 ## Endpoints
 
