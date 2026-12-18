@@ -67,18 +67,66 @@ class IncomeKind(StrEnum):
     OTHER_UNTAXED = "other_untaxed"
 
 
+class PayFrequency(StrEnum):
+    """How often income reported for a period other than a month is paid (#94)."""
+
+    HOURLY = "hourly"
+    WEEKLY = "weekly"
+    BIWEEKLY = "biweekly"
+    SEMIMONTHLY = "semimonthly"
+    MONTHLY = "monthly"
+
+
 class IncomeItem(BaseModel):
-    """One person's income of one kind, as a current monthly amount (gross; net for
-    self-employment and rental income)."""
+    """One person's income of one kind (gross; net for self-employment and rental income):
+    either a current ``monthly_amount``, or an ``amount`` paid at a ``frequency`` that the rule
+    makes monthly with ``magi.income.pay_periods_per_year`` (hourly: with ``hours_per_week``)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     person: Ref
     kind: IncomeKind
-    monthly_amount: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    monthly_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    frequency: PayFrequency | None = None
+    hours_per_week: Decimal | None = Field(default=None, gt=0, le=168, decimal_places=2)
     received_this_month: bool = True  # a lump sum counts only in the month received
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
     verification: VerificationStatus | None = None
+
+    @model_validator(mode="after")
+    def _one_way_of_saying_it(self) -> Self:
+        if (self.monthly_amount is None) == (self.amount is None):
+            raise ValueError("give either monthly_amount, or amount and frequency")
+        if (self.amount is None) != (self.frequency is None):
+            raise ValueError("an amount needs its frequency, and a frequency its amount")
+        if (self.frequency is PayFrequency.HOURLY) != (self.hours_per_week is not None):
+            raise ValueError("hours_per_week goes with hourly pay, and only with it")
+        return self
+
+
+def as_reported(ctx: RuleContext, item: IncomeItem) -> tuple[dict[str, Any], Decimal]:
+    """The item as recorded in the explanation, and its current monthly amount (#94): the
+    amount times the pay periods in a year, divided by the months in one; hourly pay is the
+    rate times the hours a week, paid weekly. Not rounded: the comparison is exact."""
+    said: dict[str, Any] = {"person": item.person, "kind": item.kind.value}
+    if item.monthly_amount is not None:
+        return {**said, "monthly_amount": item.monthly_amount}, item.monthly_amount
+    assert item.amount is not None and item.frequency is not None  # noqa: S101 (validated)
+    periods = ctx.parameter("magi.income.pay_periods_per_year")
+    each, how = item.amount, item.frequency.value
+    if item.frequency is PayFrequency.HOURLY:
+        assert item.hours_per_week is not None  # noqa: S101 (validated)
+        each, how = item.amount * item.hours_per_week, PayFrequency.WEEKLY.value
+        said["hours_per_week"] = item.hours_per_week
+    monthly = each * periods.number(how) / periods.number(PayFrequency.MONTHLY.value)
+    said |= {"amount": item.amount, "frequency": item.frequency.value, "monthly_amount": monthly}
+    return said, monthly
+
+
+def _shown(monthly: Decimal) -> str:
+    """A monthly amount for a note: to the cent when a conversion made it longer."""
+    return f"{monthly.quantize(CENT) if monthly != monthly.quantize(CENT) else monthly}"
 
 
 class TaxYear(BaseModel):
@@ -239,16 +287,17 @@ def magi_household_income(ctx: RuleContext, facts: HouseholdIncomeFacts) -> Crit
     for n, item in enumerate(facts.income):
         if item.person not in members:
             continue
+        said, monthly = as_reported(ctx, item)
         used = ctx.input(
             f"income[{n}]",
-            {"person": item.person, "kind": item.kind.value, "monthly_amount": item.monthly_amount},
+            said,
             item.source,
             verification=item.verification,
             verify=item.verification is not None,
         )
         items.append(used)
         how = treatment.text(item.kind.value)
-        label = f"{item.person} {item.kind.value} {item.monthly_amount}"
+        label = f"{item.person} {item.kind.value} {_shown(monthly)}"
         claimant = graph.claimant(item.person)
         # A (f)(2)(i) dependent: claimed by someone who is not their spouse or parent.
         other_dependent = claimant is not None and not (
@@ -293,7 +342,7 @@ def magi_household_income(ctx: RuleContext, facts: HouseholdIncomeFacts) -> Crit
                 notes.append(f"{label}: not counted, not required to file (435.603{paragraph})")
                 continue
         notes.append(f"{label}: counted")
-        counted.append((used, item.monthly_amount))
+        counted.append((used, monthly))
     needed |= graph.missing  # an age the household rule did not need, but (d)(2)(i) does
     sources = (members_used, size_used, *items)
     if needed:

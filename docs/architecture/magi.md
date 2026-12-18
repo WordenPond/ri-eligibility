@@ -65,8 +65,18 @@ Rules `magi.household_income` and `magi.poverty_guideline`, in
   current monthly income for beneficiaries, SPA 13-0020 S10).
 - Optionally, per person, what decides whether they must file a tax return.
 
-The input takes monthly amounts because RI's method for converting weekly, biweekly or hourly pay
-is not published. That question is #94.
+**Pay for another period (#94).** An income item gives either a `monthly_amount`, or an `amount`
+with its `frequency` (`hourly` with `hours_per_week`, `weekly`, `biweekly`, `semimonthly`,
+`monthly`). The rule makes it monthly with `magi.income.pay_periods_per_year`: the amount times the
+pay periods in a year, divided by 12; an hourly rate times the hours a week, weekly. Nothing is
+rounded before the comparison, and the trace keeps both the amount as said and the monthly figure.
+
+No Rhode Island Medicaid source gives a method (RICR Part 30-00-5 asks for "current monthly
+income" and says no more). Exact arithmetic (52/12 = 4.3333…) was chosen on 2026-12-17: it is the
+factor of RI's own DHS child care rule (218-RICR-20-00-4.6, "4.3333 weeks per month") and of CMS's
+income frequency table (weekly ×52, every two weeks ×26, twice a month ×24). SNAP's 4.3 and 2.15
+(7 CFR 273.10(c)(2)) are a SNAP rule. The figure is `llm-draft`; if the State gives its RIBridges
+method, add it as the next value.
 
 **What counts (435.603(e))**
 `magi.income.treatment` maps each `IncomeKind` to one of:

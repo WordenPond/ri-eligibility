@@ -176,3 +176,41 @@ cases:
       values: {household_income: 900}
     source: {kind: reviewer, reference: "42 CFR 435.940-435.965: income is verified before a final decision"}
     provenance: llm-draft
+
+  # Pay reported for another period (#94): no Rhode Island Medicaid source gives a method, so the
+  # rule uses exact arithmetic, the factor of RI's DHS child care rule (4.3333 weeks a month) and
+  # CMS's frequency table (decision of 2026-12-17).
+  - name: Weekly pay is 52/12 of the week's amount a month, not rounded
+    dates: {benefit_month: 2026-03-01, application_date: 2026-02-15}
+    input:
+      household: *single
+      income: [{person: pat, kind: wages, amount: 500, frequency: weekly}]
+    expect:
+      outcome: pass
+      values: {household_income: 2166.666666666666666666666667}
+    source: &pay {kind: regulation, reference: "42 CFR 435.603(h)(1); 218-RICR-20-00-4.6 section 4.6.1(c)(1) (4.3333 weeks per month), by analogy; CMS Product No. 11954 (weekly x52, every 2 weeks x26, twice a month x24)", url: "https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435/subpart-G/section-435.603"}
+    provenance: llm-draft
+
+  - name: Pay every two weeks is 26/12 of it, and twice a month is twice it
+    dates: {benefit_month: 2026-03-01, application_date: 2026-02-15}
+    input:
+      household: *single
+      income:
+        - {person: pat, kind: wages, amount: 1200, frequency: biweekly}
+        - {person: pat, kind: tips, amount: 100, frequency: semimonthly}
+    expect:
+      outcome: pass
+      values: {household_income: 2800}
+    source: *pay
+    provenance: llm-draft
+
+  - name: An hourly rate is paid for the hours of a week, weekly
+    dates: {benefit_month: 2026-03-01, application_date: 2026-02-15}
+    input:
+      household: *single
+      income: [{person: pat, kind: wages, amount: 15, frequency: hourly, hours_per_week: 40}]
+    expect:
+      outcome: pass
+      values: {household_income: 2600}
+    source: *pay
+    provenance: llm-draft

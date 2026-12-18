@@ -22,8 +22,11 @@ new determinations and never changes one.
 The first slice is deliberately narrow. Confirmed with the maintainer on 2026-12-17:
 
 - **Up to 12 people** on one application, anyone of them applying.
-- **Income as monthly amounts only.** The form takes a month's gross amount of each kind of
-  income, and self-employment net of the month's business expenses. A self-employment loss is
+- **Income as paid.** The form takes each kind of income as a gross `amount` and how often it is
+  paid (`frequency`: `hourly` with `hours_per_week`, `weekly`, `biweekly`, `semimonthly` or
+  `monthly`), and self-employment net of the same period's business expenses. Evidence keeps it
+  as said; the rules make it monthly (52/12 a week, 26/12 every two weeks, twice a month; #94,
+  [MAGI rules](magi.md#household-income-29)). Income paid less often than monthly is refused. A self-employment loss is
   refused for now: it would offset other income (26 USC 62), and `magi.household_income` takes no
   negative amounts.
 - **Refused, not guessed at:** kinds of income whose MAGI treatment depends on a fact the form
@@ -75,7 +78,7 @@ decide; without it, the month of application. It answers 409, and records nothin
 | `taxes`, `files_jointly_with`, `claimed_by` | `HouseholdGraph`: a filing intent and dependent claims for the year of the application | `expects_to_file`, `files_jointly_with`, `expects_to_be_claimed_by`, for the year of the month decided |
 | `relationships`: spouse, parent, sibling | `HouseholdGraph.relate` | the household rule's relationships |
 | `living_together`: groups of two or more | `HouseholdGraph.form_living_group` | `living_together` |
-| `income` | `FinancialEvidence`, monthly, as said | `IncomeItem`, net of business expenses |
+| `income` | `FinancialEvidence`, amount and frequency as said | `IncomeItem` as paid, net of business expenses; the rule makes it monthly |
 
 Program households are never stored: `magi.household` derives one for each person from these
 facts, when it decides them.

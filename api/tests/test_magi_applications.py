@@ -94,7 +94,7 @@ def body(**changes: Any) -> Body:
             {"kind": "sibling", "a": "kid", "b": "teen"},
         ],
         "living_together": [list(REFS)],
-        "income": [{"person": "dad", "type": "wages", "monthly_amount": "2500.00"}],
+        "income": [{"person": "dad", "type": "wages", "amount": "2500.00", "frequency": "monthly"}],
     } | changes
 
 
@@ -104,7 +104,7 @@ def alone(**answers: Any) -> Body:
         people=[_person(0, taxes="single") | answers],
         relationships=[],
         living_together=[],
-        income=[{"person": "dad", "type": "wages", "monthly_amount": "1330.00"}],
+        income=[{"person": "dad", "type": "wages", "amount": "1330.00", "frequency": "monthly"}],
     )
 
 
@@ -305,8 +305,8 @@ def test_a_child_whose_income_counts_only_if_required_to_file(
     api: TestClient, worker: dict[str, str], reviewed: None
 ) -> None:
     pay = [
-        {"person": "dad", "type": "wages", "monthly_amount": "2500.00"},
-        {"person": "teen", "type": "wages", "monthly_amount": "400.00"},
+        {"person": "dad", "type": "wages", "amount": "2500.00", "frequency": "monthly"},
+        {"person": "teen", "type": "wages", "amount": "400.00", "frequency": "monthly"},
     ]
     open_ = file(api, worker, body(income=pay))
     first = decided(api, worker, open_["application_id"])["determinations"][0]
@@ -352,7 +352,11 @@ def test_someone_not_applying_is_counted_but_not_decided(
     ("change", "where", "code"),
     [
         (
-            {"income": [{"person": "dad", "type": "pension", "monthly_amount": "900.00"}]},
+            {
+                "income": [
+                    {"person": "dad", "type": "pension", "amount": "900.00", "frequency": "monthly"}
+                ]
+            },
             ["income", 0, "type"],
             "not_taken_yet",
         ),
@@ -362,7 +366,8 @@ def test_someone_not_applying_is_counted_but_not_decided(
                     {
                         "person": "dad",
                         "type": "self_employment",
-                        "monthly_amount": "900.00",
+                        "amount": "900.00",
+                        "frequency": "monthly",
                         "business_expenses": "1000.00",
                     }
                 ]
@@ -376,8 +381,49 @@ def test_someone_not_applying_is_counted_but_not_decided(
                     {
                         "person": "dad",
                         "type": "wages",
-                        "monthly_amount": "900.00",
+                        "amount": "900.00",
+                        "frequency": "monthly",
                         "business_expenses": "100.00",
+                    }
+                ]
+            },
+            ["income", 0, "business_expenses"],
+            "answers_conflict",
+        ),
+        (
+            {
+                "income": [
+                    {"person": "dad", "type": "wages", "amount": "15.00", "frequency": "hourly"}
+                ]
+            },
+            ["income", 0, "hours_per_week"],
+            "answers_conflict",
+        ),
+        (
+            {
+                "income": [
+                    {
+                        "person": "dad",
+                        "type": "wages",
+                        "amount": "600.00",
+                        "frequency": "weekly",
+                        "hours_per_week": "40",
+                    }
+                ]
+            },
+            ["income", 0, "hours_per_week"],
+            "answers_conflict",
+        ),
+        (
+            {
+                "income": [
+                    {
+                        "person": "dad",
+                        "type": "self_employment",
+                        "amount": "30.00",
+                        "frequency": "hourly",
+                        "hours_per_week": "20",
+                        "business_expenses": "5.00",
                     }
                 ]
             },
@@ -526,7 +572,36 @@ def test_nothing_is_decided_once_a_person_was_merged(
     _refused(api, worker, first["application_id"], "person_merged")
 
 
-def test_income_on_record_that_isnt_a_months_is_refused(
+@pytest.mark.parametrize(
+    "pay",
+    [
+        {"amount": "600.00", "frequency": "weekly"},
+        {"amount": "1200.00", "frequency": "biweekly"},
+        {"amount": "1300.00", "frequency": "semimonthly"},
+        {"amount": "15.00", "frequency": "hourly", "hours_per_week": "40"},
+    ],
+)
+def test_pay_at_another_frequency_is_made_a_months_by_the_rules(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session, pay: Body
+) -> None:
+    """52/12 a week, 26/12 every two weeks, twice a month, hourly as weekly (#94): each of
+    these is $2,600 a month, recorded as said and converted only in the decision."""
+    created = file(api, worker, body(income=[{"person": "dad", "type": "wages", **pay}]))
+    [stored] = db_session.scalars(select(Income)).all()
+    assert (stored.amount, stored.frequency.value) == (Decimal(pay["amount"]), pay["frequency"])
+    assert stored.hours_per_week == (
+        Decimal(pay["hours_per_week"]) if "hours_per_week" in pay else None
+    )
+    first = decided(api, worker, created["application_id"])["determinations"][0]
+    used = inputs(first)
+    assert Decimal(str(used["household_income"])) == Decimal("2600")
+    assert used["income[0]"]["frequency"] == pay["frequency"]
+    assert Decimal(str(used["income[0]"]["monthly_amount"])) == Decimal("2600")
+    row = db_session.get(Determination, uuid.UUID(first["determination_id"]))
+    assert row is not None and DeterminationService(db_session).replay(row.id).identical
+
+
+def test_income_on_record_paid_less_often_than_monthly_is_refused(
     api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
 ) -> None:
     created = file(api, worker, body())
@@ -534,8 +609,8 @@ def test_income_on_record_that_isnt_a_months_is_refused(
     FinancialEvidence(db_session).record_income(
         uuid.UUID(ids(created)["mom"]),
         IncomeType.WAGES,
-        Decimal("300.00"),
-        Frequency.WEEKLY,
+        Decimal("3000.00"),
+        Frequency.QUARTERLY,
         said,
         FILED,
     )

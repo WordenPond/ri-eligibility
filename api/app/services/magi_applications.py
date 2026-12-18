@@ -36,7 +36,13 @@ from app.rules import EvaluationDates, Program
 from app.rules.programs.magi.application import MagiApplicationFacts, magi_application
 from app.rules.programs.magi.household import HouseholdFacts, Person
 from app.rules.programs.magi.household import Relationship as Related
-from app.rules.programs.magi.income import HouseholdIncomeFacts, IncomeItem, IncomeKind, TaxYear
+from app.rules.programs.magi.income import (
+    HouseholdIncomeFacts,
+    IncomeItem,
+    IncomeKind,
+    PayFrequency,
+    TaxYear,
+)
 from app.schemas.magi_application import MagiApplicationIn
 from app.services.audit import audit_rows
 from app.services.determinations import conclusions
@@ -49,6 +55,8 @@ from app.services.ssi_applications import ApplicationService, age_on
 
 log = get_logger(__name__)
 
+# How often income can be paid for the rules to make it monthly (#94).
+PAID = {f.value for f in PayFrequency}
 # What each kind of income the form takes is for the MAGI rules (the others are refused).
 KINDS: dict[IncomeType, IncomeKind] = {
     IncomeType.WAGES: IncomeKind.WAGES,
@@ -177,10 +185,11 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
             self.finances.record_income(
                 ids[item.person],
                 item.type,
-                Decimal(item.monthly_amount),
-                Frequency.MONTHLY,
+                Decimal(item.amount),
+                Frequency(item.frequency.value),
                 said,
                 on,
+                hours_per_week=item.hours_per_week,
                 business_expenses=None
                 if item.business_expenses is None
                 else Decimal(item.business_expenses),
@@ -314,15 +323,16 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
         return found
 
     def _income(self, facts: EvidenceReader) -> list[IncomeItem]:
-        """Each month's income, net of a business's expenses. Raises ``CannotDecideError`` for
-        income that isn't a month's, or of a kind the rules here can't treat."""
+        """Each income as paid, net of a business's expenses; the rules make it monthly (#94).
+        Raises ``CannotDecideError`` for income paid less often than monthly, or of a kind the
+        rules here can't treat."""
         items = []
         for row in facts.of_people(self.finances.income, Income.person_id):
             kind = KINDS.get(row.income_type)
-            if row.frequency is not Frequency.MONTHLY or kind is None:
+            if row.frequency.value not in PAID or kind is None:
                 raise CannotDecideError(
                     "income_not_taken",
-                    "Income on record isn't a month's income of a kind decided here",
+                    "Income on record isn't paid at a frequency, or of a kind, decided here",
                 )
             amount = row.amount - (row.business_expenses or Decimal(0))
             if amount < 0:
@@ -333,7 +343,9 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
                 IncomeItem(
                     person=str(row.person_id),
                     kind=kind,
-                    monthly_amount=amount,
+                    amount=amount,
+                    frequency=PayFrequency(row.frequency.value),
+                    hours_per_week=row.hours_per_week,
                     source=row.source,
                     verification=row.verification_status,
                 )
