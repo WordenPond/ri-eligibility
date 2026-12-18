@@ -1,0 +1,31 @@
+description: >-
+  How many months a MAGI eligibility period lasts before it is renewed, counted from its first
+  month, by the date the person is determined eligible: a grant schedules the next renewal (CMS
+  SMD #26-001, footnote 17). `expansion_adult` is the adult group (Social Security Act
+  1902(a)(10)(A)(i)(VIII); 42 CFR 435.119); `other` every other MAGI group, and an American Indian
+  or Alaska Native exempt under 1902(e)(14)(L)(ii). From January 1, 2027, someone determined or
+  redetermined eligible in the adult group is renewed every 6 months; every other MAGI group stays
+  at 12 and may not be renewed every 6 (SMD #26-001, pages 3-4). Someone determined eligible in
+  2026 keeps the 12-month period then granted: CMS's Option 2 (pages 8-10), the reading that
+  favors the applicant; which option Rhode Island takes is to confirm with the State (#42).
+unit: months
+values:
+  - effective: 2014-01-01
+    value: {expansion_adult: 12, other: 12}
+    citation:
+      source: >-
+        42 CFR 435.916(a)(1) (renewal of MAGI-based eligibility once every 12 months);
+        210-RICR-30-00-5
+      url: https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435/subpart-J/section-435.916
+    provenance: llm-draft
+    change_ref: "#42"
+  - effective: 2027-01-01
+    value: {expansion_adult: 6, other: 12}
+    citation:
+      source: >-
+        Social Security Act 1902(e)(14)(L), added by P.L. 119-21 section 71107: redeterminations
+        "scheduled on or after" January 1, 2027 once every 6 months for the adult group; CMS State
+        Medicaid Director Letter #26-001 (March 6, 2026), pages 1-4 and 7-10
+      url: https://www.medicaid.gov/federal-policy-guidance/downloads/smd26001.pdf
+    provenance: llm-draft
+    change_ref: "#42"

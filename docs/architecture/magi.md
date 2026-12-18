@@ -11,7 +11,7 @@ households can differ.
 
 | Situation | Paragraph | Household |
 |---|---|---|
-| Expects to file, and nobody expects to claim them | (f)(1) | The taxpayer and everyone they expect to claim |
+| Expects to file, and nobody expects to claim them | (f)(1) | The taxpayer and everyone they expect to claim. On a joint return both spouses claim the dependents, whichever is named as claiming them (#42) |
 | Expects to be claimed | (f)(2) | The claiming taxpayer's household, including that taxpayer's spouse at home |
 | Claimed, but not as a spouse or child (for example a parent) | (f)(2)(i) → (f)(3) | Non-filer rules |
 | A child living with both parents, who won't file jointly | (f)(2)(ii) → (f)(3) | Non-filer rules |

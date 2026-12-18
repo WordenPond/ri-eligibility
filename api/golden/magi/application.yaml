@@ -1,0 +1,88 @@
+# A MAGI application decided for one person and one month (#42): the coverage group, and how
+# long the period it begins lasts by the day of the decision. 12 months (42 CFR 435.916(a)(1));
+# from January 1, 2027, 6 for someone determined eligible in the adult group, unless an American
+# Indian or Alaska Native exempt under Social Security Act 1902(e)(14)(L)(ii) (CMS SMD #26-001).
+# 2026 poverty guideline: $15,960 for one ($1,330 a month). All people and amounts are invented.
+rule: magi.application
+x-families:
+  single: &single
+    income:
+      household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+      income: [{person: pat, kind: wages, monthly_amount: 1330}]
+  four: &four
+    people:
+      - {id: dad, age: 41, expects_to_file: true, files_jointly_with: mom}
+      - {id: mom, age: 39, expects_to_file: true, files_jointly_with: dad}
+      - {id: kid, age: 7, expects_to_file: false, expects_to_be_claimed_by: dad}
+    relationships:
+      - {kind: spouse, a: dad, b: mom}
+      - {kind: parent, a: dad, b: kid}
+      - {kind: parent, a: mom, b: kid}
+    living_together: [[dad, mom, kid]]
+  in2026: &in2026 {benefit_month: 2026-12-01, application_date: 2026-12-03, decision_date: 2026-12-17}
+  in2027: &in2027 {benefit_month: 2026-12-01, application_date: 2026-12-03, decision_date: 2027-01-04}
+  cfr: &cfr {kind: regulation, reference: "42 CFR 435.916(a)(1)", url: "https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435/subpart-J/section-435.916"}
+  smd: &smd {kind: policy_manual, reference: "Social Security Act 1902(e)(14)(L); CMS SMD #26-001 pages 3-4, 9-10", url: "https://www.medicaid.gov/federal-policy-guidance/downloads/smd26001.pdf"}
+cases:
+  - name: An adult determined eligible in 2026 has a 12-month period
+    dates: *in2026
+    input: {applicant: pat, medicare: {pat: false}, <<: *single}
+    expect:
+      outcome: pass
+      values: {coverage_group: expansion_adult, period_end: 2027-12-01}
+    source: *cfr
+    provenance: llm-draft
+
+  - name: An adult determined eligible from 2027 has a 6-month period
+    dates: *in2027
+    input: {applicant: pat, medicare: {pat: false}, renewal_exempt: {pat: false}, <<: *single}
+    expect:
+      outcome: pass
+      values: {coverage_group: expansion_adult, period_end: 2027-06-01}
+    source: *smd
+    provenance: llm-draft
+
+  - name: An exempt American Indian or Alaska Native adult keeps a 12-month period
+    dates: *in2027
+    input: {applicant: pat, medicare: {pat: false}, renewal_exempt: {pat: true}, <<: *single}
+    expect:
+      outcome: pass
+      values: {coverage_group: expansion_adult, period_end: 2027-12-01}
+    source: *smd
+    provenance: llm-draft
+
+  - name: From 2027 an adult not yet asked about the exemption is covered for 6 months
+    dates: *in2027
+    input: {applicant: pat, medicare: {pat: false}, <<: *single}
+    expect:
+      outcome: pass
+      values: {coverage_group: expansion_adult, period_end: 2027-06-01}
+    source: *smd
+    provenance: llm-draft
+
+  - name: A child determined eligible from 2027 still has 12 months, without being asked
+    dates: *in2027
+    input:
+      applicant: kid
+      income:
+        household: {applicant: kid, <<: *four}
+        income: [{person: dad, kind: wages, monthly_amount: 4000}]
+    expect:
+      outcome: pass
+      values: {coverage_group: child, period_end: 2027-12-01}
+    source: *smd
+    provenance: llm-draft
+
+  - name: An adult over every limit fails and begins no period
+    dates: *in2027
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      income:
+        household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+        income: [{person: pat, kind: wages, monthly_amount: 2000}]
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-INCOME-OVER]
+    source: {kind: regulation, reference: "210-RICR-30-00-1 section 1.6(B): adults 133%, 138% with the disregard", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-1"}
+    provenance: llm-draft

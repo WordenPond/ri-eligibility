@@ -173,14 +173,17 @@ class FamilyGraph:
                     members.add(sibling)
         return members
 
-    # 435.603(f)(1): a taxpayer not claimed by anyone.
+    # 435.603(f)(1): a taxpayer not claimed by anyone, with the dependents they expect to claim.
+    # On a joint return both spouses claim them, whichever of the two is named.
     def taxpayer(self, p: str) -> set[str]:
+        filers = {p} | {s for s in self.people if s != p and self.joint(p, s)}
         members = {p}
         for q in self.people:
-            if self.people[q].expects_to_be_claimed_by != p or q == p:
+            claimer = self.people[q].expects_to_be_claimed_by
+            if claimer not in filers or q in filers:
                 continue
             # (f)(5): a claim that cannot be established counts only as (f)(3) would.
-            if self.claimant(q) == p or q in self.non_filer(p):
+            if self.claimant(q) == claimer or q in self.non_filer(claimer):
                 members.add(q)
         return members
 
