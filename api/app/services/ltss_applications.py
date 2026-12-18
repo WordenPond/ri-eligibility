@@ -9,7 +9,7 @@ registered fact of the person who made it, valid from the day of the transfer.
 """
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -87,7 +87,7 @@ class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplic
             determination_id=str(determination_id),
         )
 
-    def dates(self, applied: date, month: date) -> EvaluationDates:
+    def dates(self, applied: date, month: date, known_at: datetime) -> EvaluationDates:
         """The month decided is also the month of service of the patient share."""
         return EvaluationDates(application_date=applied, benefit_month=month, service_month=month)
 

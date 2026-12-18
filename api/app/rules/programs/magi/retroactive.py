@@ -15,6 +15,7 @@ from app.db.temporal import EvidenceSource
 from app.params import Citation
 from app.rules import Criterion, Program, RelevantDate, RuleContext, RuleError, rule
 from app.rules.programs.magi.coverage import CoverageFacts, magi_coverage_group
+from app.rules.programs.magi.funding import poverty_level_child
 
 NOT_AVAILABLE = "MAGI-RETRO-NOT-AVAILABLE"
 TOO_EARLY = "MAGI-RETRO-TOO-EARLY"
@@ -26,9 +27,6 @@ class RetroactiveMonthFacts(BaseModel):
 
     coverage: CoverageFacts  # as things stood in the retroactive month
     received_covered_services: bool | None = None  # 435.915(a)(1): services in the period
-    # For a child: in a 1902(l)(4)(A) group (infants, poverty-level children), the only
-    # children the RI waiver leaves retroactive coverage to (#97).
-    poverty_level_child: bool | None = None
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
 
@@ -43,10 +41,11 @@ def months_before(month: date, application_date: date) -> int:
     program=Program.MAGI_MEDICAID,
     citation=Citation(
         source="42 CFR 435.915(a); Social Security Act 1902(a)(34) (P.L. 119-21 section 71112); "
-        "RI Comprehensive Demonstration waiver of retroactive eligibility",
+        "RI Comprehensive Demonstration waiver of retroactive eligibility (every version since "
+        "2009)",
         url="https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435/subpart-J/section-435.915",
     ),
-    effective=date(2026, 1, 1),
+    effective=date(2014, 1, 1),
     relevant_date=RelevantDate.APPLICATION_DATE,
     reasons={
         NOT_AVAILABLE: "Retroactive coverage is not available to the coverage group the person "
@@ -61,7 +60,9 @@ def magi_retroactive_month(ctx: RuleContext, facts: RetroactiveMonthFacts) -> Cr
     Decides whether Medicaid can cover one month before the application month. The person
     must have been eligible in that month, judged on that month's facts, and must have received
     covered services in the period. Rhode Island's waiver leaves retroactive coverage only to
-    pregnant people and children in the federal poverty-level groups. From January 2027 it
+    pregnant people and children in the federal poverty-level groups: infants up to 190% of the
+    poverty guideline, children 1 to 5 up to 142% and 6 to 18 up to 133%, each with the 5%
+    disregard. From January 2027 it
     reaches back at most two months; before then, three.
     """
     month = ctx.date(RelevantDate.BENEFIT_MONTH)
@@ -83,11 +84,8 @@ def magi_retroactive_month(ctx: RuleContext, facts: RetroactiveMonthFacts) -> Cr
     if allowed == 0:
         return ctx.all_of("Retroactive month", eligible, served, available)
     checks = [available]
-    if group.value == "child":
-        poverty = ctx.input("poverty_level_child", facts.poverty_level_child, facts.source)
-        checks.append(
-            ctx.is_true(poverty, label="Child in a poverty-level group", reason_fail=NOT_AVAILABLE)
-        )
+    if group.value == "child":  # only the 1902(l)(4)(A) children keep it (#97)
+        checks.append(poverty_level_child(ctx, eligible, reason_fail=NOT_AVAILABLE))
     within = ctx.compare(
         months, "<=", allowed, label=f"No more than {allowed} months back", reason_fail=TOO_EARLY
     )

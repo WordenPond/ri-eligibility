@@ -2092,7 +2092,8 @@
       "resource": "Algo que pertenece al hogar",
       "resource_use": "Para qué se usa una propiedad, un fideicomiso u otro recurso, o qué permite",
       "resource_ownership": "Qué parte de un recurso le pertenece y si puede disponer de ella",
-      "identity": "Una prueba de su identidad"
+      "identity": "Una prueba de su identidad",
+      "income_and_resources_reported": "Si se informaron los ingresos y los recursos (una solicitud de Ayuda Adicional que se detuvo en la pregunta 3, o que se negó por no dar al Seguro Social lo que pidió, no los tiene)"
     },
     "reasons": {
       "SNAP-GROSS-OVER": "El ingreso mensual antes de las deducciones pasa del límite",

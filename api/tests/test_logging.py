@@ -17,7 +17,16 @@ IDS = {
 }
 ABOUT_THE_SYSTEM = {
     *("added", "constraint", "demo_mode", "environment", "error", "exc_info", "method", "path"),
-    *("permission", "retired", "snapshot_hash", "sqlstate", "status_code", "table", "unchanged"),
+    *(
+        "permission",
+        "refused",
+        "retired",
+        "snapshot_hash",
+        "sqlstate",
+        "status_code",
+        "table",
+        "unchanged",
+    ),
 }
 LOG_CALLS = {
     *("debug", "info", "warning", "error", "exception", "critical"),

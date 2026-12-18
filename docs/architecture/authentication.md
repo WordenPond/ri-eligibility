@@ -101,9 +101,12 @@ These are provider and deployment configuration, not application code. They must
 before any real data (research 05 §B3):
 
 - **Phishing-resistant MFA** (FIDO2/WebAuthn or PIV) for every staff role (IA-2(1)(2)(8)).
-  Consumers get MFA after identity proofing at IAL2 (IA-12).
-- **Inactivity:** disable staff accounts after 60 days and consumer accounts after 15 months
-  (AC-2(3)). Sessions lock after 15 minutes idle (AC-11/AC-12).
+  Consumers get MFA after identity proofing at IAL2 (IA-12). ARC-AMPE v1.02 IA-12(01) also
+  requires supervisor or sponsor authorization for every account, consumers included; v1.03
+  reportedly drops it for proofed consumers, but that text isn't public (#57).
+- **Inactivity:** disable staff accounts after 60 days (AC-2(3), ARC-AMPE v1.02) and consumer
+  accounts after 15 months (v1.03, known only from a vendor's summary). Sessions lock after 15
+  minutes idle (AC-11/AC-12, v1.02).
 - **Provisioning** via SCIM. The `roles` claim is mapped from groups, and roles that grant FTI
   access require current training and background attestations (PS-3, AT-2/3).
 - **TLS everywhere;** `OIDC_ISSUER` and `OIDC_JWKS_URL` must be https in production (enforced

@@ -67,8 +67,9 @@ fails with `MSP-QI-CLOSED`.
 **Extra Help leads.** An application for Part D Extra Help that SSA sends to the State starts an
 application for these programs, filed on the Extra Help application's date, unless the person
 objects (1935(a)(4); RICR §1.7.3(A)(2)). `msp.coverage_month` takes `lis_application_date` and
-`objected_to_msp_application` and counts from the earlier date. Taking in SSA's lead records is
-#215.
+`objected_to_msp_application` and counts from the earlier date. SSA's lead records are taken in
+as applications by `python -m app.lis_leads take-in` ([lis-leads.md](lis-leads.md), #215); the
+sources are in research 02 §6.2.1.
 
 ## Part D Extra Help
 

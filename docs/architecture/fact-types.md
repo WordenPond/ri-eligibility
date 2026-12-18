@@ -70,7 +70,7 @@ says which open fact each one answers.
 | `level_of_care` | The level of care the State's assessment found, who assessed it, and when | The LTSS applicant |
 | `ltss_answers` | Whether the person applies, the setting of care sought, the first month before the application asked for, and that they have no Medicare. Version 2 adds what the patient share needs: where someone at home lives, SSI 1619(b) status, dependent family, an ordered spousal allowance, special needs, and a home kept for a return | Each person on an LTSS application |
 | `ead_answers` | Whether the person applies | Each person on an EAD application |
-| `msp_answers` | Whether the person applies, that they have no Part A, may buy it after work, have Part B for immunosuppressive drugs only, and when the applicant applied for Extra Help and whether they objected | Each person on an MSP application |
+| `msp_answers` | Whether the person applies, that they have no Part A, may buy it after work, have Part B for immunosuppressive drugs only, and when the applicant applied for Extra Help and whether they objected. Version 2: whether an Extra Help lead reported no income or resources (`figures_not_reported`, #215) | Each person on an MSP application |
 
 ## When to use a typed table instead
 

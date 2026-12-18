@@ -58,16 +58,19 @@ determination, a segment, a notice, a benefit or an appeal; those keep the keys 
     `SnapDeterminations.determine`, when `row.outcome is Outcome.PASS`, reading
     `certification_end` from that same determination's conclusions. Each program's service owns
     the one line that opens its case; there is no single chokepoint every program passes through.
-  - **MSP, EAD and LTSS open or continue a case from `SsiEligibility.grant`** (built 2026-12-17,
-    after first confirming by reading `grant` and its callers in `ssi_applications.py`/
-    `medicaid_changes.py` that neither imported `CaseService` nor called `continue_or_open`, even
-    though the ADR's first draft described this as already done). `grant` is the right hook —
-    exactly where a passing determination is recorded — but only once it actually adds a new
-    period, not on a decision that passes yet grants nothing because a better group already
-    covers it. EAD and LTSS share one case, since they are ranked within one `Program` value
-    (`Program.NON_MAGI_MEDICAID`) and never both current at once. The first draft of this ADR
-    assumed `grant` was both universal (wrong for SNAP) and already wired for the segment-based
-    programs (wrong for all three); both are corrected here.
+  - **MSP, EAD, LTSS and MAGI open or continue a case from `SsiEligibility.grant`** (built
+    2026-12-17, after first confirming by reading `grant` and its callers in
+    `ssi_applications.py`/`medicaid_changes.py` that neither imported `CaseService` nor called
+    `continue_or_open`, even though the ADR's first draft described this as already done). `grant`
+    is the right hook — exactly where a passing determination is recorded — but only once it
+    actually adds a new period, not on a decision that passes yet grants nothing because a better
+    group already covers it. EAD and LTSS share one case, since they are ranked within one
+    `Program` value (`Program.NON_MAGI_MEDICAID`) and never both current at once; MAGI's own groups
+    never replace each other either. The first draft of this ADR assumed `grant` was both
+    universal (wrong for SNAP) and already wired for the segment-based programs (wrong for all
+    three); both are corrected here. MAGI picked up the same hook for free when its application
+    pipeline (#42, #269) was built afterward, since `SsiEligibility.grant` is shared by every
+    `ApplicationService` subclass and keyed only on `program` — nothing MAGI-specific was needed.
 - **`application_case` links a filing to the case it continues, one row per person.** A single
   `application.continues_case_id` column, this ADR's first attempt, cannot represent an
   application that decides more than one person (MSP, EAD and LTSS can): each needs its own link
@@ -75,11 +78,11 @@ determination, a segment, a notice, a benefit or an appeal; those keep the keys 
   program but SNAP used it. Everything else about the application — its own determinations, its
   own `SnapClock`, its own NAC event — is unchanged.
 - **`renewal_due_date` is recomputed, not hand-maintained.** Each determination made against a
-  case's application recomputes it from that determination's own derived renewal date
-  (SNAP's `certification_end`; Medicaid's 12-month or 6-month MAGI renewal date, once #45's
-  Medicaid piece is researched and built) and writes the new value. It is a cache of derived
-  state for scheduling and worklists, not a second source of truth — if it and the latest
-  determination ever disagree, the determination wins.
+  case's application recomputes it from that determination's own derived renewal date (SNAP's
+  `certification_end`; `abd.period_end` for MSP/EAD/LTSS, #231; `magi.eligibility_period` for
+  MAGI, #42/#269) and writes the new value. It is a cache of derived state for scheduling and
+  worklists, not a second source of truth — if it and the latest determination ever disagree, the
+  determination wins.
 - **A recertification is a new `Application` row**, not an edit to the old one. It gets the
   normal intake, determination and notice machinery for free, and the new NAC event is
   `recertification` beside `application` and `member_add`.
@@ -90,10 +93,13 @@ determination, a segment, a notice, a benefit or an appeal; those keep the keys 
 ## Consequences
 
 - Issue #45 has a concrete place to link a new filing to the coverage it continues, and a field
-  for a task queue (#48) to watch. SNAP, MSP, EAD and LTSS all open or continue one now; the
-  renewal rules themselves (ex parte, notices) and MAGI's case (which waits on #42's application
-  pipeline) are what #45 still needs — see docs/research/01-ri-medicaid-medicare.md §4.3/§7.3 for
-  the renewal research, done since this ADR's first draft.
+  for a task queue (#48) to watch. SNAP, MSP, EAD, LTSS and MAGI all open or continue one now, and
+  each program's own rule already sets how long a period lasts before renewal is due
+  (`abd.period_end` since #231; `magi.eligibility_period` since #42/#269). The renewal *process*
+  itself — ex parte renewal, a prepopulated form, and the notice that coverage ended because a
+  renewal wasn't completed (#44) — is what #45 still needs; see
+  docs/research/01-ri-medicaid-medicare.md §4.3/§7.3 for the renewal research, done since this
+  ADR's first draft.
 - A worker's "is this case due for renewal" view reads one row (`case.renewal_due_date`) instead
   of re-deriving it from the latest determination on demand, at the cost of keeping that one
   cache column correct on every relevant determination.

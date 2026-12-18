@@ -1,6 +1,7 @@
 # Retroactive MAGI coverage, one month at a time: benefit_month is the retroactive month,
 # application_date the application. RI's 1115 waiver leaves retroactive coverage only to the
-# 1902(l)(4)(A) groups (pregnant women, infants, poverty-level children). Up to three months
+# 1902(l)(4)(A) groups (pregnant women, infants, poverty-level children: up to 190% under 1,
+# 142% from 1 to 5, 133% from 6 to 18, each with the 5% disregard; 2026 guideline for two $21,640). Up to three months
 # before the application month (42 CFR 435.915(a)); two for applications from 1/1/2027
 # (P.L. 119-21 section 71112). All people and amounts are invented.
 rule: magi.retroactive_month
@@ -17,7 +18,7 @@ x-people:
     medicare: false
   child: &child
     income:
-      household:
+      household: &child_household
         applicant: kid
         people:
           - {id: mom, age: 35, expects_to_file: true}
@@ -26,6 +27,7 @@ x-people:
         living_together: [[mom, kid]]
       income: [{person: mom, kind: wages, monthly_amount: 2500}]
   waiver: &waiver {kind: regulation, reference: "RI Comprehensive Demonstration approval 11/28/2025, waiver authority 4 (retroactive eligibility)", url: "https://www.medicaid.gov/medicaid/section-1115-demonstrations/downloads/ri-comp-demo-appvl-11282025.pdf"}
+  spa: &spa {kind: regulation, reference: "RI SPA 13-0018 page S30: 190% under 1, 142% from 1 to 5, 133% from 6 to 18; the 5% disregard added because it favors the child", url: "https://www.medicaid.gov/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-13-0018-MM1.pdf"}
   statute: &statute {kind: regulation, reference: "P.L. 119-21 section 71112; Social Security Act 1902(a)(34)(B)", url: "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm"}
 cases:
   - name: A pregnant woman is covered two months before she applied
@@ -74,22 +76,84 @@ cases:
     source: *waiver
     provenance: llm-draft
 
-  - name: A child in a poverty-level group is covered retroactively
-    dates: {benefit_month: 2026-02-01, application_date: 2026-03-10}
-    input: {coverage: *child, received_covered_services: true, poverty_level_child: true}
-    expect:
-      outcome: pass
-      values: {coverage_group: child}
-    source: *waiver
-    provenance: llm-draft
-
-  - name: A child's retroactive coverage waits on whether they are in a poverty-level group
+  - name: A child of 4 at 139% FPL is in a poverty-level group and covered retroactively
     dates: {benefit_month: 2026-02-01, application_date: 2026-03-10}
     input: {coverage: *child, received_covered_services: true}
     expect:
-      outcome: unknown
-      criteria: {Child in a poverty-level group: unknown}
-    source: {kind: reviewer, reference: "Which RI children are in 1902(l)(4)(A) groups is open (#97)"}
+      outcome: pass
+      criteria: {Child in a poverty-level group: pass}
+      values: {coverage_group: child, poverty_level_child: true}
+    source: *waiver
+    provenance: llm-draft
+
+  - name: A child of 4 at exactly 147% FPL is still in a poverty-level group
+    dates: {benefit_month: 2026-02-01, application_date: 2026-03-10}
+    input:
+      coverage:
+        income:
+          household: *child_household
+          income: [{person: mom, kind: wages, monthly_amount: 2650.90}]
+      received_covered_services: true
+    expect:
+      outcome: pass
+      values: {poverty_level_child: true}
+    source: *spa
+    provenance: llm-draft
+
+  - name: A child of 4 at 150% FPL is covered, but not retroactively
+    dates: {benefit_month: 2026-02-01, application_date: 2026-03-10}
+    input:
+      coverage:
+        income:
+          household: *child_household
+          income: [{person: mom, kind: wages, monthly_amount: 2705}]
+      received_covered_services: true
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-RETRO-NOT-AVAILABLE]
+      values: {coverage_group: child, poverty_level_child: false}
+    source: *spa
+    provenance: llm-draft
+
+  - name: An infant at 180% FPL is in a poverty-level group
+    dates: {benefit_month: 2026-02-01, application_date: 2026-03-10}
+    input:
+      coverage:
+        income:
+          household:
+            applicant: baby
+            people:
+              - {id: mom, age: 25, expects_to_file: true}
+              - {id: baby, age: 0, expects_to_file: false, expects_to_be_claimed_by: mom}
+            relationships: [{kind: parent, a: mom, b: baby}]
+            living_together: [[mom, baby]]
+          income: [{person: mom, kind: wages, monthly_amount: 3246}]
+      received_covered_services: true
+    expect:
+      outcome: pass
+      values: {poverty_level_child: true}
+    source: *spa
+    provenance: llm-draft
+
+  - name: A child of 10 at 140% FPL is over the poverty-level limit for 6 to 18
+    dates: {benefit_month: 2026-02-01, application_date: 2026-03-10}
+    input:
+      coverage:
+        income:
+          household:
+            applicant: kid
+            people:
+              - {id: mom, age: 35, expects_to_file: true}
+              - {id: kid, age: 10, expects_to_file: false, expects_to_be_claimed_by: mom}
+            relationships: [{kind: parent, a: mom, b: kid}]
+            living_together: [[mom, kid]]
+          income: [{person: mom, kind: wages, monthly_amount: 2524.67}]
+      received_covered_services: true
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-RETRO-NOT-AVAILABLE]
+      values: {poverty_level_child: false}
+    source: *spa
     provenance: llm-draft
 
   - name: No covered services in the period means no retroactive coverage
@@ -114,4 +178,31 @@ cases:
       outcome: fail
       reason_codes: [MAGI-INCOME-OVER]
     source: {kind: regulation, reference: "Social Security Act 1902(a)(34): eligible at the time the services were furnished", url: "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm"}
+    provenance: llm-draft
+
+  # Before 2026 (#98): every version of the waiver since 2009 waived retroactive eligibility
+  # except for the 1902(l)(4)(A) groups. RI's rules gave it to pregnant people only; the waiver's
+  # exception for poverty-level children is used because it favors the child. 2019 guideline for
+  # two: $16,910.
+  - name: In 2019 a poverty-level child is covered three months back
+    dates: {benefit_month: 2019-03-01, application_date: 2019-06-10}
+    input:
+      coverage:
+        income:
+          household: *child_household
+          income: [{person: mom, kind: wages, monthly_amount: 1500}]  # 106% FPL
+      received_covered_services: true
+    expect:
+      outcome: pass
+      values: {coverage_group: child, poverty_level_child: true, months_before_application: 3}
+    source: &waiver_history {kind: regulation, reference: "RI Comprehensive Demonstration waiver list (12/23/2013, corrected 02/25/2014), item 5: retroactive eligibility waived except for 1902(l)(4)(A); 210-RICR-30-00-1 section 1.6(A) (MACC groups: pregnant people only)", url: "https://www.medicaid.gov/Medicaid-CHIP-Program-Information/By-Topics/Waivers/1115/downloads/ri/Comprehensive-Demonstration/ri-global-consumer-choice-compact-demo-appvl-04232014.pdf"}
+    provenance: llm-draft
+
+  - name: In 2019 an expansion adult had no retroactive coverage
+    dates: {benefit_month: 2019-05-01, application_date: 2019-06-10}
+    input: {coverage: *adult, received_covered_services: true}
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-RETRO-NOT-AVAILABLE]
+    source: *waiver_history
     provenance: llm-draft

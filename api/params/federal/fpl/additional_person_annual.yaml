@@ -2,6 +2,70 @@ description: >-
   HHS poverty guideline amount added for each additional household member, annual dollars, by region. The HHS date applies unless a program specifies another; each program's rules choose which guideline year applies to them (for example SNAP adopts new figures each October 1).
 unit: usd_per_year
 values:
+  - effective: 2014-01-22
+    value: {contiguous: 4060, alaska: 5080, hawaii: 4670}
+    citation:
+      source: "HHS Poverty Guidelines, 79 FR 3593 (Jan 22, 2014); effective on the date of publication"
+      url: https://www.govinfo.gov/content/pkg/FR-2014-01-22/html/2014-01303.htm
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2015-01-22
+    until: 2016-01-25
+    value: {contiguous: 4160, alaska: 5200, hawaii: 4780}
+    citation:
+      source: "HHS Poverty Guidelines, 80 FR 3236 (Jan 22, 2015); effective January 22, 2015; no value from January 25, 2016 to January 26, 2017: the 2016 guidelines do not add a constant amount per person (contiguous: 4,140 for sizes 2 to 6, then 4,150 and 4,160), so that year is left out rather than approximated"
+      url: https://www.govinfo.gov/content/pkg/FR-2015-01-22/html/2015-01120.htm
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2017-01-26
+    value: {contiguous: 4180, alaska: 5230, hawaii: 4810}
+    citation:
+      source: "HHS Poverty Guidelines, 82 FR 8831 (Jan 31, 2017); effective January 26, 2017"
+      url: https://www.govinfo.gov/content/pkg/FR-2017-01-31/html/2017-02076.htm
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2018-01-13
+    value: {contiguous: 4320, alaska: 5400, hawaii: 4970}
+    citation:
+      source: "HHS Poverty Guidelines, 83 FR 2642 (Jan 18, 2018); applicable beginning January 13, 2018"
+      url: https://www.govinfo.gov/content/pkg/FR-2018-01-18/html/2018-00814.htm
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2019-01-11
+    value: {contiguous: 4420, alaska: 5530, hawaii: 5080}
+    citation:
+      source: "HHS Poverty Guidelines, 84 FR 1167 (Feb 1, 2019); applicable date January 11, 2019"
+      url: https://www.govinfo.gov/content/pkg/FR-2019-02-01/html/2019-00621.htm
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2020-01-14
+    value: {contiguous: 4480, alaska: 5600, hawaii: 5150}
+    citation:
+      source: "HHS Poverty Guidelines, 85 FR 3060 (Jan 17, 2020); applicable date January 14, 2020"
+      url: https://www.govinfo.gov/content/pkg/FR-2020-01-17/html/2020-00858.htm
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2021-01-13
+    value: {contiguous: 4540, alaska: 5680, hawaii: 5220}
+    citation:
+      source: "HHS Poverty Guidelines, 86 FR 7732 (Feb 1, 2021); applicable January 13, 2021"
+      url: https://www.govinfo.gov/content/pkg/FR-2021-02-01/html/2021-01969.htm
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2022-01-12
+    value: {contiguous: 4720, alaska: 5900, hawaii: 5430}
+    citation:
+      source: "HHS Poverty Guidelines, 87 FR 3315 (Jan 21, 2022); applicable January 12, 2022"
+      url: https://www.govinfo.gov/content/pkg/FR-2022-01-21/html/2022-01166.htm
+    provenance: llm-draft
+    change_ref: "#98"
+  - effective: 2023-01-12
+    value: {contiguous: 5140, alaska: 6430, hawaii: 5910}
+    citation:
+      source: "HHS Poverty Guidelines, 88 FR 3424 (Jan 19, 2023); applicable January 12, 2023"
+      url: https://www.govinfo.gov/content/pkg/FR-2023-01-19/html/2023-00885.htm
+    provenance: llm-draft
+    change_ref: "#98"
   - effective: 2024-01-11
     value: {contiguous: 5380, alaska: 6730, hawaii: 6190}
     citation:

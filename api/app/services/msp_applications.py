@@ -93,7 +93,9 @@ class MspApplicationService(SsiApplicationService[MspApplicationIn, MspApplicati
                 objected_to_msp_application=bool(said.get("objected_to_msp_application")),
             )
 
+        mine = read.answers.get(read.applicant, {})
         return MspApplicationFacts(
+            income_and_resources_reported=not mine.get("figures_not_reported"),
             applicant=str(read.applicant),
             applying=[str(p) for p in read.applying],
             spouse_at_home=str(read.at_home) if read.at_home else None,

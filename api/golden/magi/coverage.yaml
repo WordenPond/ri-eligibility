@@ -185,3 +185,54 @@ cases:
       values: {coverage_group: parent_caretaker_1931}
     source: {kind: regulation, reference: "42 CFR 435.110(b), 435.4 (caretaker relative); 210-RICR-30-00-5.3; Medicare does not exclude parents and caretakers", url: "https://www.ecfr.gov/current/title-42/section-435.110"}
     provenance: llm-draft
+
+  - name: In 2019 a parent at 140% FPL qualified under the 136% standard then applied
+    dates: {benefit_month: 2019-06-01, application_date: 2019-05-20}
+    input:
+      income:
+        household: *mother_and_son
+        income: [{person: mom, kind: wages, monthly_amount: 1972.83}]  # 140% of $16,910
+      medicare: false
+    expect:
+      outcome: pass
+      values: {coverage_group: other_parent_caretaker, disregard_applied: true}
+    source: {kind: regulation, reference: "210-RICR-30-00-1 section 1.6 (version of 06/07/2018): parents/caretaker relatives up to 141% with the disregard; kept as applied (#98)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-1"}
+    provenance: llm-draft
+
+  - name: Since the 2025 correction the same parent at 140% FPL is over every limit
+    dates: *dates
+    input:
+      income:
+        household: *mother_and_son
+        income: [{person: mom, kind: wages, monthly_amount: 2524.67}]  # 140% of $21,640
+      medicare: false
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-INCOME-OVER]
+    source: *ricr
+    provenance: llm-draft
+
+  - name: In 2015 a parent at 140% FPL was over the 133% waiver standard
+    dates: {benefit_month: 2015-06-01, application_date: 2015-05-20}
+    input:
+      income:
+        household: *mother_and_son
+        income: [{person: mom, kind: wages, monthly_amount: 1858.50}]  # 140% of $15,930
+      medicare: false
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-INCOME-OVER]
+    source: {kind: regulation, reference: "Medicaid Code of Administrative Rules section 1301 (effective 12/31/2013): parents/caretaker relatives from 110% to 133% of the FPL", url: "https://rules.sos.ri.gov/regulations/part/210-XXX-XX-7565"}
+    provenance: llm-draft
+
+  - name: Before 2024 a child had no continuous eligibility
+    dates: {benefit_month: 2019-06-01, application_date: 2019-05-20}
+    input:
+      income:
+        household: {applicant: son, <<: *mother_and_son}
+        income: [{person: mom, kind: wages, monthly_amount: 1972.83}]
+    expect:
+      outcome: pass
+      values: {coverage_group: child, continuous_eligibility_months: 0}
+    source: {kind: regulation, reference: "Social Security Act 1902(e)(12) (a State option before 2024, mandatory from 01/01/2024 under section 5112 of the Consolidated Appropriations Act, 2023)", url: "https://www.ssa.gov/OP_Home/ssact/title19/1902.htm"}
+    provenance: llm-draft

@@ -69,11 +69,12 @@ def _cares_for_dependent_child(
     version=1,
     program=Program.MAGI_MEDICAID,
     citation=Citation(
-        source="210-RICR-30-00-1 section 1.6; 42 CFR 435.110, 435.116, 435.118, 435.119, "
+        source="210-RICR-30-00-1 section 1.6 (from 06/07/2018; before then Medicaid Code of "
+        "Administrative Rules section 1301); 42 CFR 435.110, 435.116, 435.118, 435.119, "
         "435.603(d)(4)",
         url=RICR,
     ),
-    effective=date(2025, 8, 17),
+    effective=date(2014, 1, 1),
     relevant_date=RelevantDate.BENEFIT_MONTH,
     reasons={
         NO_GROUP: "Not in any MAGI coverage group: not a child, pregnant, caring for a "
