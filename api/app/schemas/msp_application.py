@@ -145,24 +145,29 @@ class SsiApplicationIn[P: ApplyingPersonIn](_Model):
                 yield "unknown_ref", where, "Not one of the people on the application"
 
     def _income(self) -> Iterator[_Problem]:
-        for i, item in enumerate(self.income):
-            if item.type in NOT_TAKEN:
-                message = f"This form doesn't take {NOT_TAKEN[item.type]} yet"
-                yield "not_taken_yet", ("income", i, "type"), message
-            if item.frequency in (Frequency.DAILY, Frequency.ONE_TIME):
-                message = "Enter pay by the day as weekly pay, with the days of a week"
-                yield "not_taken_yet", ("income", i, "frequency"), message
-            hourly = item.frequency is Frequency.HOURLY
-            if hourly != (item.hours_per_week is not None):
-                message = "Hourly pay, and only that, needs the hours worked in a week"
-                yield "hours_per_week", ("income", i, "hours_per_week"), message
-            if item.business_expenses is not None and item.type is not IncomeType.SELF_EMPLOYMENT:
-                message = "Only self-employment has business expenses"
-                yield "answers_conflict", ("income", i, "business_expenses"), message
+        return income_problems(self.income)
 
     def _answers(self) -> Iterator[_Problem]:
         """What a kind of application refuses about its own answers."""
         return iter(())
+
+
+def income_problems(income: list[MspIncomeItem]) -> Iterator[_Problem]:
+    """What can't be made a month's income by the SSI method, or contradicts itself."""
+    for i, item in enumerate(income):
+        if item.type in NOT_TAKEN:
+            message = f"This form doesn't take {NOT_TAKEN[item.type]} yet"
+            yield "not_taken_yet", ("income", i, "type"), message
+        if item.frequency in (Frequency.DAILY, Frequency.ONE_TIME):
+            message = "Enter pay by the day as weekly pay, with the days of a week"
+            yield "not_taken_yet", ("income", i, "frequency"), message
+        hourly = item.frequency is Frequency.HOURLY
+        if hourly != (item.hours_per_week is not None):
+            message = "Hourly pay, and only that, needs the hours worked in a week"
+            yield "hours_per_week", ("income", i, "hours_per_week"), message
+        if item.business_expenses is not None and item.type is not IncomeType.SELF_EMPLOYMENT:
+            message = "Only self-employment has business expenses"
+            yield "answers_conflict", ("income", i, "business_expenses"), message
 
 
 class MspApplicationIn(SsiApplicationIn[MspPersonIn]):
@@ -212,6 +217,99 @@ class DecideMspIn(_Model):
                 hide_input=True,
             )
         return self
+
+
+# -- Answers after filing: docs/architecture/msp-application.md#answers-after-filing ----------
+
+# How the worker knows: what the person said, a document seen, or CMS's Medicare data.
+MedicareProof = Literal["self_attested", "document", "cms_data"]
+FiguresProof = Literal["self_attested", "document"]
+
+
+def _refused(model: str, problems: list[_Problem]) -> None:
+    if problems:
+        raise ValidationError.from_exception_data(
+            model,
+            [
+                InitErrorDetails(type=PydanticCustomError(code, message), loc=loc, input=None)
+                for code, loc, message in problems
+            ],
+            hide_input=True,
+        )
+
+
+class MedicareAnswersIn(_Model):
+    """The Medicare answers of one person on the application. Only those given are recorded;
+    one left out stays as it is."""
+
+    part_a: Literal["premium_free", "bought", "none"] | None = None
+    part_b: StrictBool | None = None
+    part_b_immunosuppressive_only: StrictBool | None = None
+    may_buy_part_a_after_work: StrictBool | None = None
+    proof: MedicareProof
+
+    @model_validator(mode="after")
+    def _something(self) -> Self:
+        given = [
+            self.part_a,
+            self.part_b,
+            self.part_b_immunosuppressive_only,
+            self.may_buy_part_a_after_work,
+        ]
+        problems: list[_Problem] = []
+        if all(answer is None for answer in given):
+            problems.append(("nothing_answered", (), "Answer at least one question"))
+        if self.part_b is False and self.part_b_immunosuppressive_only:
+            at: tuple[int | str, ...] = ("part_b_immunosuppressive_only",)
+            problems.append(
+                ("answers_conflict", at, "Only someone with Part B has it for drugs alone")
+            )
+        if self.may_buy_part_a_after_work is not None and self.part_a not in (None, "none"):
+            at = ("may_buy_part_a_after_work",)
+            problems.append(("answers_conflict", at, "Only someone without Part A can buy it"))
+        _refused(type(self).__name__, problems)
+        return self
+
+
+class FiguresIn(_Model):
+    """The income and resources of an application filed without them: an Extra Help lead whose
+    person stopped at question 3, or didn't give SSA what it asked for. People are named by
+    their ``ref`` on the application."""
+
+    income: list[MspIncomeItem] = Field(max_length=MAX_ITEMS)
+    resources: list[MspResourceItem] = Field(max_length=MAX_ITEMS)
+    proof: FiguresProof
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        problems = list(income_problems(self.income))
+        for i, owned in enumerate(self.resources):
+            if len(set(owned.owners)) != len(owned.owners):
+                problems.append(("same_person", ("resources", i, "owners"), "Name each owner once"))
+        _refused(type(self).__name__, problems)
+        return self
+
+
+class MspPersonAnswersOut(_Model):
+    """What a decision reads about one person's Medicare, as on record for the application date.
+    ``null`` is unanswered: Part B not on record is ``null``, since nothing records its absence."""
+
+    person_id: uuid.UUID
+    ref: str
+    applying: bool
+    part_a: Literal["premium_free", "bought", "none"] | None
+    part_b: bool | None
+    part_b_immunosuppressive_only: bool | None
+    may_buy_part_a_after_work: bool | None
+
+
+class MspAnswersOut(_Model):
+    """``figures_reported``: false only for an application filed without its income and
+    resources, until they are recorded."""
+
+    application_id: uuid.UUID
+    figures_reported: bool
+    people: list[MspPersonAnswersOut]
 
 
 # -- Reading applications back (#48): the worker's screens -------------------------------------

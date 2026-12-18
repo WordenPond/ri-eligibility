@@ -2092,6 +2092,50 @@
           "may_buy_part_a_after_work": "Can this person buy Part A after losing it on going back to work?"
         }
       }
+    },
+    "answers": {
+      "title": "Answers after filing",
+      "intro": "Record what is still missing, or proof of what someone said. Recording decides nothing: decide again afterward. An answer that contradicts a Medicare record on file is refused, never written over it.",
+      "loading": "Loading the answers on record…",
+      "error": "The answers on record could not be loaded. Try again later.",
+      "keep": "Keep what is on record",
+      "save": "Record the Medicare answers for {{name}}",
+      "saved": "Recorded. Decide again to use it.",
+      "missing": "Choose at least one answer, and how you know.",
+      "onRecord": {
+        "part_a": "Part A on record",
+        "part_b": "Part B on record",
+        "part_b_immunosuppressive_only": "Part B only for immunosuppressive drugs",
+        "may_buy_part_a_after_work": "Can buy Part A after going back to work"
+      },
+      "value": {
+        "yes": "Yes",
+        "no": "No",
+        "open": "No answer yet"
+      },
+      "proof": {
+        "label": "How do you know?",
+        "self_attested": "The person said so",
+        "document": "I saw a document",
+        "cms_data": "Medicare's (CMS) data"
+      },
+      "figures": {
+        "title": "Income and resources",
+        "intro": "This application came from Social Security's Extra Help without the person's income and resources, so no decision can be made yet. Record them here once, everyone's together. No income or resources is an answer too.",
+        "save": "Record the income and resources",
+        "missing": "Fill in every row, and say how you know.",
+        "saved": "The income and resources are recorded. Decide again to use them."
+      },
+      "problem": {
+        "on_record": "That contradicts a Medicare record on file. Nothing was recorded.",
+        "answers_conflict": "These answers contradict each other or what is on record: Part B only for drugs needs Part B, and buying Part A after work needs no Part A.",
+        "figures_on_record": "This application already has its income and resources. They are recorded here only for an application filed without them.",
+        "unknown_ref": "Someone in the rows is not on this application.",
+        "signedOut": "You are signed out. Sign in again and try again.",
+        "forbidden": "You do not have permission to record answers.",
+        "refused": "The answers could not be recorded. Check them and try again.",
+        "unknown": "The server did not answer. Nothing may have been recorded: reload the page to see."
+      }
     }
   },
   "ead": {

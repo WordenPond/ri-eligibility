@@ -6,6 +6,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Guard } from '../auth/Guard';
 import { CaseLink } from '../case/CaseLink';
 import { useAuth } from '../auth/useAuth';
+import { useMe } from '../auth/useMe';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
 import { DemoTag } from '../components/Demo';
@@ -24,6 +25,7 @@ import {
   type SsiDecided,
   type SsiKind,
 } from '../lib/ssiApplications';
+import { MspAnswers } from '../ssi/MspAnswers';
 
 const decisionsKey = (kind: SsiKind, id: string) => ['ssi-determinations', kind, id];
 
@@ -133,6 +135,7 @@ function JustDecided({
 function Decide({ kind, application }: { kind: SsiKind; application: SsiApplication }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const me = useMe();
   const client = useQueryClient();
   const [month, setMonth] = useState('');
   const [deciding, setDeciding] = useState(false);
@@ -202,6 +205,9 @@ function Decide({ kind, application }: { kind: SsiKind; application: SsiApplicat
       </dl>
       {decided && <JustDecided decided={decided} applying={applying} name={name} />}
       <PastDecisions kind={kind} applicationId={id} name={name} />
+      {kind === 'msp' && me.data?.permissions.includes('evidence:record') && (
+        <MspAnswers applicationId={id} name={name} />
+      )}
       <p className="mb-4">{t(`${kind}.decide.what`)}</p>
       <div className="mb-6">
         <label htmlFor="month" className="font-semibold">

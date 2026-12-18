@@ -136,9 +136,9 @@ starts the month after it (`msp.coverage_month`).
   (SMDL #10-003; Pub. 100-24 §1.6.2.3).
 - Citizenship or immigration status and disability, as for the form.
 
-There is no way yet to add an answer to an MSP application after it is filed: not for the form's,
-and not for a lead's. Until there is, a worker who gets the missing answers records them on a new
-application with `extra_help_filed_on` set to the lead's date, which keeps the filing date.
+A worker who gets the missing answers records them on the same application, which keeps the
+filing date: each person's Medicare, and the income and resources once
+([msp-application.md](msp-application.md#answers-after-filing)). Then the worker decides again.
 
 ## Interpretations to confirm
 

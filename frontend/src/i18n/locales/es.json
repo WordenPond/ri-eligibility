@@ -2092,6 +2092,50 @@
           "may_buy_part_a_after_work": "¿Puede esta persona comprar la Parte A después de perderla al volver a trabajar?"
         }
       }
+    },
+    "answers": {
+      "title": "Respuestas después de presentar la solicitud",
+      "intro": "Registre lo que aún falta, o la prueba de lo que alguien dijo. Registrar no decide nada: decida de nuevo después. Se rechaza una respuesta que contradice un registro de Medicare; nunca se escribe encima de él.",
+      "loading": "Cargando las respuestas registradas…",
+      "error": "No se pudieron cargar las respuestas registradas. Inténtelo más tarde.",
+      "keep": "Mantener lo registrado",
+      "save": "Registrar las respuestas sobre Medicare de {{name}}",
+      "saved": "Registrado. Decida de nuevo para usarlo.",
+      "missing": "Elija al menos una respuesta y cómo lo sabe.",
+      "onRecord": {
+        "part_a": "Parte A registrada",
+        "part_b": "Parte B registrada",
+        "part_b_immunosuppressive_only": "Parte B solo para medicamentos inmunosupresores",
+        "may_buy_part_a_after_work": "Puede comprar la Parte A tras volver a trabajar"
+      },
+      "value": {
+        "yes": "Sí",
+        "no": "No",
+        "open": "Sin respuesta todavía"
+      },
+      "proof": {
+        "label": "¿Cómo lo sabe?",
+        "self_attested": "La persona lo dijo",
+        "document": "Vi un documento",
+        "cms_data": "Los datos de Medicare (CMS)"
+      },
+      "figures": {
+        "title": "Ingresos y recursos",
+        "intro": "Esta solicitud llegó de la Ayuda Adicional del Seguro Social sin los ingresos ni los recursos de la persona, así que aún no se puede decidir. Regístrelos aquí una sola vez, los de todos juntos. No tener ingresos ni recursos también es una respuesta.",
+        "save": "Registrar los ingresos y recursos",
+        "missing": "Complete cada fila y diga cómo lo sabe.",
+        "saved": "Los ingresos y recursos están registrados. Decida de nuevo para usarlos."
+      },
+      "problem": {
+        "on_record": "Eso contradice un registro de Medicare. No se registró nada.",
+        "answers_conflict": "Estas respuestas se contradicen entre sí o con lo registrado: la Parte B solo para medicamentos requiere la Parte B, y comprar la Parte A tras volver a trabajar requiere no tener la Parte A.",
+        "figures_on_record": "Esta solicitud ya tiene sus ingresos y recursos. Aquí solo se registran para una solicitud presentada sin ellos.",
+        "unknown_ref": "Alguien en las filas no está en esta solicitud.",
+        "signedOut": "Su sesión terminó. Inicie sesión de nuevo e inténtelo otra vez.",
+        "forbidden": "No tiene permiso para registrar respuestas.",
+        "refused": "No se pudieron registrar las respuestas. Revíselas e inténtelo de nuevo.",
+        "unknown": "El servidor no respondió. Puede que no se haya registrado nada: recargue la página para verlo."
+      }
     }
   },
   "ead": {
