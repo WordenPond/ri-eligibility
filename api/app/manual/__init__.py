@@ -52,7 +52,7 @@ h1,h2,h3{font-family:"Open Sans",Verdana,Helvetica,sans-serif;font-weight:600;co
 line-height:1.5}
 h1{border-bottom:2px solid #03355e;padding-bottom:.25rem}
 a{color:#06478c}
-a:hover{color:#ce4648}
+a:hover{color:#b9342f}
 :focus-visible{outline:3px solid #12768e;outline-offset:2px}
 nav{font-size:.95rem;margin-bottom:1rem}
 .notice{border-left:4px solid #8a5a00;background:#fff8e6;padding:.5rem 1rem}

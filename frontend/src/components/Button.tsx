@@ -17,7 +17,7 @@ export function Button({
   busy?: boolean;
 }) {
   const look = primary
-    ? 'bg-rigov-navy-800 text-white hover:bg-rigov-navy-900'
+    ? 'bg-rigov-navy-800 text-white hover:not-aria-disabled:bg-rigov-navy-900'
     : 'border border-rigov-navy-800 bg-white text-rigov-navy-800';
   return (
     <button
