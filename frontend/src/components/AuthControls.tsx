@@ -11,7 +11,7 @@ export function AuthControls() {
     return (
       <button
         type="button"
-        className="rounded border border-slate-500 px-3 py-1 text-sm"
+        className="rounded border border-current px-3 py-1 text-sm"
         onClick={() => signIn()}
       >
         {t('auth.signIn')}
@@ -25,7 +25,7 @@ export function AuthControls() {
       </Link>
       <button
         type="button"
-        className="rounded border border-slate-500 px-3 py-1"
+        className="rounded border border-current px-3 py-1"
         onClick={() => signOut()}
       >
         {t('auth.signOut')}

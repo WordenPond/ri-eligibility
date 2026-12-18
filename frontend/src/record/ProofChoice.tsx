@@ -25,7 +25,7 @@ export function ProofChoice({
       <Link
         key="decide"
         to={`/snap/applications/${applicationId}`}
-        className="inline-block rounded bg-blue-800 px-4 py-2 text-white"
+        className="inline-block rounded bg-rigov-navy-800 px-4 py-2 text-white no-underline hover:bg-rigov-navy-900 hover:text-white"
       >
         {t('record.choice.decide')}
       </Link>,

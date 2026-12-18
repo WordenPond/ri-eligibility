@@ -2,6 +2,7 @@
   "realm": "ri-eligibility",
   "enabled": true,
   "displayName": "ri-eligibility (independent project; synthetic test accounts only)",
+  "loginTheme": "ri-eligibility",
   "sslRequired": "external",
   "registrationAllowed": false,
   "loginWithEmailAllowed": false,

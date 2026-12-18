@@ -43,16 +43,23 @@ NOTICE = (
     "<strong>DEMO MODE</strong> are drafts that no person has checked against their source yet. "
     "They are for demonstrations only, and no real decision may use them."
 )
+# Look and feel after the RI.gov portal, darkened where it fails WCAG AA (#288, ADR 0009;
+# docs/style-guides/ri-gov/). Same values as frontend/src/index.css.
 STYLE = """
-body{font-family:system-ui,sans-serif;max-width:72rem;margin:0 auto;padding:1rem 1.5rem;
-color:#1b1b1b;line-height:1.5}
-a{color:#0b4f8a}
+body{font-family:sans-serif;max-width:72rem;margin:0 auto;padding:1rem 1.5rem;
+color:#222527;line-height:1.7;letter-spacing:.01em}
+h1,h2,h3{font-family:"Open Sans",Verdana,Helvetica,sans-serif;font-weight:600;color:#0f3b61;
+line-height:1.5}
+h1{border-bottom:2px solid #03355e;padding-bottom:.25rem}
+a{color:#06478c}
+a:hover{color:#b9342f}
+:focus-visible{outline:3px solid #12768e;outline-offset:2px}
 nav{font-size:.95rem;margin-bottom:1rem}
 .notice{border-left:4px solid #8a5a00;background:#fff8e6;padding:.5rem 1rem}
 table{border-collapse:collapse;margin:.5rem 0 1.5rem;font-variant-numeric:tabular-nums}
 caption{text-align:left;font-weight:600;padding:.25rem 0}
 th,td{border:1px solid #9a9a9a;padding:.3rem .6rem;text-align:left;vertical-align:top}
-thead th{background:#eef2f6}
+thead th{background:#eaeaea}
 td.num{text-align:right}
 .draft{background:#fde2e1;color:#7a1a14;padding:0 .4rem;border-radius:.25rem;font-size:.85rem}
 .demo{background:#4c1d95;color:#fff;font-weight:700;padding:0 .4rem;border-radius:.25rem;

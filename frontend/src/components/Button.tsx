@@ -16,7 +16,9 @@ export function Button({
   /** Announced as unavailable but still focusable, so focus isn't lost while submitting. */
   busy?: boolean;
 }) {
-  const look = primary ? 'bg-blue-800 text-white' : 'border border-slate-500 bg-white';
+  const look = primary
+    ? 'bg-rigov-navy-800 text-white hover:not-aria-disabled:bg-rigov-navy-900'
+    : 'border border-rigov-navy-800 bg-white text-rigov-navy-800';
   return (
     <button
       id={id}
