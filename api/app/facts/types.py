@@ -726,3 +726,51 @@ class MagiAnswersV1(BaseModel):
     without_medicare: bool | None = classified(DataClass.PHI, default=None)
     required_to_file: bool | None = classified(DataClass.PII, default=None)
     indian_health_eligible: bool | None = classified(DataClass.PII, default=None)
+
+
+@REGISTRY.fact_type(
+    "income_data",
+    1,
+    "A person's monthly income as an electronic data source found it when asked during a MAGI "
+    "application (42 CFR 435.948, 435.949; 210-RICR-30-00-5.9(A)): 0 when it found none. Kept "
+    "apart from the income the person reported, so nothing is counted twice; the rules compare "
+    "the two (magi.income_compatibility). The source is the evidence source of the record "
+    "(state wage data, The Work Number); federal tax information is never kept here.",
+)
+class IncomeDataV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    monthly_amount: Decimal = classified(DataClass.PII, ge=0, max_digits=12, decimal_places=2)
+    asked_on: date = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
+    "income_explanation",
+    1,
+    "The reasonable explanation a person gave for a difference between the income they reported "
+    "and the income electronic data found, one of those Rhode Island accepts "
+    "(210-RICR-30-00-5.10(B)); with it, eligibility is based on what they reported.",
+)
+class IncomeExplanationV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    explanation: Literal[
+        "lost_job",
+        "decrease_in_hours",
+        "multiple_employers",
+        "self_employed",
+        "do_not_file_taxes",
+        "have_not_filed_taxes_yet",
+        "homeless",
+        "domestic_violence",
+        "natural_disaster",
+        "fluctuating_income",
+        "commissions",
+        "capital_gains",
+        "dividends",
+        "royalties",
+        "seasonal_worker",
+        "divorce_or_marriage",
+        "death_in_family",
+        "identity_theft",
+    ] = classified(DataClass.PII)

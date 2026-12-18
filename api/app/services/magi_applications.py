@@ -11,7 +11,7 @@ never by a name or a ``ref``.
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import and_
 
@@ -29,7 +29,7 @@ from app.models.household import (
     TaxDependentClaim,
     TaxFilingIntent,
 )
-from app.models.person import SexAtBirth
+from app.models.person import IdentifierType, SexAtBirth
 from app.models.status import DisabilitySource, DisabilityType, MedicareEntitlement, MedicarePart
 from app.notices.snap import RHODE_ISLAND
 from app.rules import EvaluationDates, Program
@@ -43,6 +43,7 @@ from app.rules.programs.magi.income import (
     PayFrequency,
     TaxYear,
 )
+from app.rules.programs.magi.verification import Explanation
 from app.schemas.magi_application import MagiApplicationIn
 from app.services.audit import audit_rows
 from app.services.determinations import conclusions
@@ -129,6 +130,11 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
                 ),
             )
             ids[person.ref] = row.id
+            if person.ssn is not None:
+                number = person.ssn.get_secret_value()
+                # A number already on someone's record stays theirs: one owner (as for leads).
+                if not self.people.find_people_by_identifier(IdentifierType.SSN, number, on=on):
+                    self.people.add_identifier(row.id, IdentifierType.SSN, number, said, on)
         year = on.year
         joint: set[frozenset[str]] = set()
         for person in body.people:
@@ -232,6 +238,15 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
             )
             return {row.person_id: current_attributes(row) for row in rows}
 
+        def latest(code: str) -> dict[uuid.UUID, PersonFact]:
+            """Each person's most recently recorded fact of ``code``: asked again, the newer
+            answer counts."""
+            rows = facts.of_people(
+                self.answers.facts, PersonFact.person_id, PersonFact.fact_type_code == code
+            )
+            ordered = sorted(rows, key=lambda r: cast(datetime, r.recorded_period.lower))
+            return {r.person_id: r for r in ordered}
+
         answers, pregnant, studying = of(self.ANSWERS), of("pregnancy"), of("student_status")
         applicant = application.applicant_person_id
         applying = [p for p in people if answers.get(p, {}).get("applying")]
@@ -296,12 +311,24 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
             ],
         )
         said = {str(p): answers.get(p, {}) for p in people}
+        data, explained = latest("income_data"), latest("income_explanation")
+        sources = {row.source for row in data.values()}
         return applying, MagiApplicationFacts(
             applicant=str(applicant),
             income=income,
             medicare={str(p): medicare(p) for p in people},
             caretaker_relative={r: bool(a.get("caretaker_relative")) for r, a in said.items()},
             renewal_exempt={r: a.get("indian_health_eligible") for r, a in said.items()},
+            income_data={
+                str(p): Decimal(str(current_attributes(row)["monthly_amount"]))
+                for p, row in data.items()
+            },
+            # One source names them all; with several, the State's own wage records.
+            income_data_source=sources.pop() if len(sources) == 1 else EvidenceSource.SWICA,
+            explanation={
+                str(p): Explanation(current_attributes(row)["explanation"])
+                for p, row in explained.items()
+            },
         )
 
     def _relationships(self, facts: EvidenceReader, ids: list[uuid.UUID]) -> list[Related]:

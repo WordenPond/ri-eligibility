@@ -481,3 +481,9 @@ area = "MAGI reasonable compatibility of income (42 CFR 435.952(c); 210-RICR-30-
 # Two survived at first and changed only the trace; a golden value and a unit test catch them now.
 caught = 13
 total = 13
+
+[[mutation]]
+pr = 0
+area = "MAGI electronic income data and explanations (42 CFR 435.948, 435.952; 210-RICR-30-00-5.10)"
+caught = 11
+total = 11

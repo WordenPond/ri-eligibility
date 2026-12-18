@@ -9,19 +9,24 @@ twice a month or monthly; #94), and refuses the kinds of income whose MAGI treat
 facts it does not ask (decision of 2026-12-17, in the document above).
 """
 
+import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Literal, Self
 
-from pydantic import Field, StrictBool, ValidationError, model_validator
+from pydantic import Field, SecretStr, StrictBool, ValidationError, field_validator, model_validator
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
+from app.core.config import get_settings
 from app.models.financial import IncomeType
 from app.models.household import FilingStatus
+from app.models.person import IdentifierType
 from app.rules.programs.magi.income import PayFrequency
+from app.rules.programs.magi.verification import Explanation
 from app.schemas.msp_application import ApplicationIn, ApplyingPersonIn
 from app.schemas.snap_application import MAX_AGE, MAX_ITEMS, Amount, IsoDate, Ref, _Model, _Problem
+from app.services.identifiers import IdentifierValidationError, normalize
 
 MAX_PEOPLE = 12
 
@@ -66,8 +71,11 @@ class MagiPersonIn(ApplyingPersonIn):
     ``required_to_file``: whether they expect to be required to file, which decides whether a
     child's or a dependent's income counts. ``indian_health_eligible``: an American Indian or
     Alaska Native who may get services from the Indian Health Service, a tribe or an urban
-    Indian organization."""
+    Indian organization. ``ssn``: their Social Security number, if they gave it, so that
+    electronic data sources can be asked about their income (42 CFR 435.910, 435.948; #43).
+    Only someone applying has to give one (435.907(e)), and the form never requires it."""
 
+    ssn: SecretStr | None = None
     pregnancy: PregnancyIn | None = None
     school: SchoolIn | None = None
     medicare: MagiMedicareIn = MagiMedicareIn()
@@ -77,6 +85,19 @@ class MagiPersonIn(ApplyingPersonIn):
     claimed_by: Ref | None = None
     required_to_file: StrictBool | None = None
     indian_health_eligible: StrictBool | None = None
+
+    @field_validator("ssn")
+    @classmethod
+    def _a_social_security_number(cls, ssn: SecretStr | None) -> SecretStr | None:
+        """Refused as the person record would refuse it, never echoing the number."""
+        if ssn is None:
+            return None
+        allowed = get_settings().allow_synthetic_identifiers
+        try:
+            digits = normalize(IdentifierType.SSN, ssn.get_secret_value(), allow_synthetic=allowed)
+        except IdentifierValidationError:
+            raise PydanticCustomError("ssn_invalid", "Not a Social Security number") from None
+        return SecretStr(digits)
 
 
 class MagiRelationship(_Model):
@@ -229,3 +250,21 @@ class MagiApplicationIn(ApplicationIn):
                 # A loss lowers adjusted gross income by offsetting other income (26 USC 62).
                 message = "This form doesn't take a self-employment loss yet"
                 yield "not_taken_yet", ("income", i, "business_expenses"), message
+
+
+class IncomeCheckOut(_Model):
+    """What asking the income data sources came to, in counts only (#43): how many people were
+    asked, how many had a record, and how many couldn't be asked for want of a Social Security
+    number. What each source found is evidence, read with the decision."""
+
+    asked: int
+    found: int
+    without_ssn: int
+
+
+class IncomeExplanationIn(_Model):
+    """The reasonable explanation ``person_id`` gave for a difference between the income they
+    reported and what electronic data found (210-RICR-30-00-5.10(B))."""
+
+    person_id: uuid.UUID
+    explanation: Explanation
