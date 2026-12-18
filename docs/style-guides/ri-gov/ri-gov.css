@@ -1,0 +1,230 @@
+/*
+ * RI.gov portal styles, as observed: design tokens and base element styles.
+ *
+ * Derived on 2026-12-18 from https://www.ri.gov/ and its stylesheet
+ * https://www.ri.gov/styles/portal2016/css/portal.min.css ("portal2016").
+ * Values are those the live portal applies after its overrides, not the
+ * Foundation framework defaults the same file also carries.
+ * See README.md in this folder for sources, usage and contrast results.
+ *
+ * Research only: nothing in the app imports this file. It contains no State
+ * seal, coat of arms, logo or image (R.I. Gen. Laws § 11-15-4; RI.gov policy:
+ * "All images and standards belong to the state of Rhode Island ...").
+ * Whether and how the app may use it is the scope decision in #288.
+ */
+
+:root {
+  /* --- Color: navy and teal family (header, panels, footer) --- */
+  --rigov-navy-900: #071e35; /* breadcrumb hover, text shadow */
+  --rigov-navy-850: #141741; /* footer, dark panel, header gradient start */
+  --rigov-navy-800: #112d46; /* home buttons, panel titles, search border */
+  --rigov-navy-700: #03355e; /* header bar fallback, h4 rule and text */
+  --rigov-navy-650: #0f3b61; /* headings */
+  --rigov-navy-600: #273d67; /* dark button */
+  --rigov-blue-700: #06478c; /* links */
+  --rigov-blue-600: #315273; /* section subheaders */
+  --rigov-blue-400: #5496d7; /* light button (top of gradient) */
+  --rigov-blue-200: #9dc1d8; /* home button border */
+  --rigov-blue-100: #a8b7c5; /* hairlines */
+  --rigov-teal-600: #12768e; /* header gradient end, home subheaders */
+  --rigov-teal-500: #18899e; /* breadcrumbs, search band, page backdrop */
+
+  /* --- Color: accents --- */
+  --rigov-coral-500: #eb5052; /* link hover (fails AA for body text) */
+  --rigov-orange-500: #f15a23; /* button hover text */
+  --rigov-amber-600: #c87d09; /* alerts */
+  --rigov-green-500: #69aa6f; /* mega-menu headings (fails AA) */
+  --rigov-yellow-200: #f7f39b; /* feature callout (gradient top) */
+  --rigov-yellow-100: #faf8c1; /* feature callout (gradient bottom) */
+
+  /* --- Color: neutrals --- */
+  --rigov-ink: #222527; /* body text */
+  --rigov-gray-800: #303030; /* panel text */
+  --rigov-gray-700: #525252; /* copyright bar */
+  --rigov-gray-300: #cccccc; /* copyright text */
+  --rigov-gray-250: #d4d4d4; /* footer links */
+  --rigov-gray-200: #dddddd; /* rules */
+  --rigov-gray-100: #eaeaea; /* panels */
+  --rigov-gray-50: #eceded; /* panel border, hover wash */
+  --rigov-white: #ffffff;
+
+  /* --- Color: roles --- */
+  --rigov-text: var(--rigov-ink);
+  --rigov-heading: var(--rigov-navy-650);
+  --rigov-link: var(--rigov-blue-700);
+  --rigov-link-hover: var(--rigov-coral-500);
+  --rigov-focus: #7cbbec; /* as observed; fails 3:1 on white, see README */
+  --rigov-surface: var(--rigov-white);
+  --rigov-surface-muted: var(--rigov-gray-100);
+  --rigov-header-gradient: linear-gradient(
+    to right,
+    var(--rigov-navy-850) 0%,
+    var(--rigov-teal-600) 78%,
+    var(--rigov-teal-600) 100%
+  );
+  --rigov-footer: var(--rigov-navy-850);
+
+  /* --- Typography --- */
+  /* The portal names Open Sans for headings but never loads it, so headings
+     render in Verdana on Windows and Helvetica on macOS. Body text uses the
+     browser's generic sans-serif. */
+  --rigov-font-body: sans-serif;
+  --rigov-font-heading: "Open Sans", Verdana, Helvetica, sans-serif;
+  --rigov-weight-body: 500;
+  --rigov-weight-heading: 600;
+  --rigov-line-body: 1.7;
+  --rigov-line-heading: 1.5;
+  --rigov-tracking-body: 0.01em;
+  --rigov-size-h1: 1.75rem;
+  --rigov-size-h2: 1.5625rem;
+  --rigov-size-h3: 1.4375rem;
+  --rigov-size-h4: 1.5rem; /* 24px, with a 2px navy rule under it */
+  --rigov-size-h5: 1rem; /* uppercase */
+  --rigov-size-h6: 1rem;
+  --rigov-size-body: 1rem;
+  --rigov-size-small: 0.75rem; /* footer menu, uppercase */
+
+  /* --- Shape, depth, layout --- */
+  --rigov-radius: 5px;
+  --rigov-radius-sm: 3px;
+  --rigov-shadow: 0 5px 5px 0 rgba(84, 84, 84, 0.45);
+  --rigov-header-height: 80px;
+  --rigov-space-block: 1.25rem; /* paragraph and panel bottom margin */
+  --rigov-transition: 0.3s linear;
+  --rigov-bp-medium: 40.0625em; /* 641px */
+  --rigov-bp-large: 64.0625em; /* 1025px */
+  --rigov-bp-nav: 1170px; /* desktop navigation */
+  --rigov-bp-xlarge: 90.0625em; /* 1441px */
+}
+
+/* --- Base elements, scoped so this file can be previewed without leaking --- */
+
+.rigov {
+  color: var(--rigov-text);
+  font-family: var(--rigov-font-body);
+  font-size: var(--rigov-size-body);
+  font-weight: var(--rigov-weight-body);
+  letter-spacing: var(--rigov-tracking-body);
+  line-height: var(--rigov-line-body);
+  background: var(--rigov-surface);
+}
+
+.rigov :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--rigov-heading);
+  font-family: var(--rigov-font-heading);
+  font-weight: var(--rigov-weight-heading);
+  line-height: var(--rigov-line-heading);
+  margin: 0.2rem 0 0.5rem;
+}
+.rigov h1 { font-size: var(--rigov-size-h1); }
+.rigov h2 { font-size: var(--rigov-size-h2); }
+.rigov h3 { font-size: var(--rigov-size-h3); }
+.rigov h4 {
+  font-size: var(--rigov-size-h4);
+  color: var(--rigov-navy-700);
+  border-bottom: 2px solid var(--rigov-navy-700);
+  padding: 10px 0 8px 5px;
+}
+.rigov h5 { font-size: var(--rigov-size-h5); text-transform: uppercase; }
+.rigov h6 { font-size: var(--rigov-size-h6); }
+
+.rigov p { margin: 0 0 var(--rigov-space-block); }
+
+.rigov a {
+  color: var(--rigov-link);
+  text-decoration: none;
+  transition: color var(--rigov-transition);
+}
+.rigov a:hover { color: var(--rigov-link-hover); }
+.rigov a:focus { color: var(--rigov-focus); }
+
+/* --- Components in use on the home page --- */
+
+.rigov-header {
+  height: var(--rigov-header-height);
+  background: var(--rigov-navy-700);
+  background: var(--rigov-header-gradient);
+  color: var(--rigov-white);
+}
+
+.rigov-subheader {
+  color: var(--rigov-blue-600);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-shadow: var(--rigov-white) 1px 1px 0;
+}
+.rigov-subheader--teal { color: var(--rigov-teal-600); }
+
+.rigov-panel {
+  background: var(--rigov-surface-muted);
+  border: 1px solid var(--rigov-gray-50);
+  border-radius: var(--rigov-radius);
+  color: var(--rigov-gray-800);
+  padding: 10px;
+  margin-bottom: var(--rigov-space-block);
+}
+.rigov-panel--dark {
+  background: var(--rigov-navy-850);
+  color: var(--rigov-white);
+}
+
+.rigov-button {
+  display: inline-block;
+  padding: 8px 16px;
+  border: 5px solid var(--rigov-blue-200);
+  border-radius: var(--rigov-radius);
+  background: var(--rigov-navy-800);
+  color: var(--rigov-white);
+  font-weight: 600;
+  text-transform: uppercase;
+  box-shadow: var(--rigov-shadow);
+  cursor: pointer;
+  transition: all 0.3s ease-in-out;
+}
+.rigov-button:hover { color: var(--rigov-orange-500); }
+.rigov-button--dark { background: linear-gradient(var(--rigov-navy-600), #23365b); border-color: transparent; }
+
+.rigov-breadcrumbs { display: flex; gap: 2px; list-style: none; margin: 0; padding: 0; }
+.rigov-breadcrumbs a {
+  display: block;
+  padding: 4px 12px;
+  background: var(--rigov-teal-500);
+  color: var(--rigov-white);
+  font-weight: 600;
+  text-shadow: var(--rigov-navy-900) 1px 1px 0;
+}
+.rigov-breadcrumbs li:nth-child(even) a { background: var(--rigov-navy-850); }
+.rigov-breadcrumbs a:hover { background: var(--rigov-navy-900); color: var(--rigov-white); }
+
+.rigov-alert {
+  display: block;
+  padding: 1em;
+  background: var(--rigov-amber-600);
+  color: var(--rigov-white);
+  border-radius: var(--rigov-radius);
+  box-shadow: var(--rigov-shadow);
+}
+
+.rigov-feature {
+  background: linear-gradient(var(--rigov-yellow-200) 0%, var(--rigov-yellow-100) 98%);
+  border-radius: var(--rigov-radius);
+  padding: 10px;
+}
+
+.rigov-footer {
+  background: var(--rigov-footer);
+  border-top: 1px solid #686868;
+  color: var(--rigov-white);
+  padding-top: 40px;
+}
+.rigov-footer h5 { color: var(--rigov-white); }
+.rigov-footer a { color: var(--rigov-gray-250); }
+.rigov-footer__bar {
+  background: var(--rigov-gray-700);
+  border-top: 1px solid #b4bdc4;
+  color: var(--rigov-gray-300);
+  font-size: var(--rigov-size-small);
+  text-transform: uppercase;
+  padding: 10px;
+}

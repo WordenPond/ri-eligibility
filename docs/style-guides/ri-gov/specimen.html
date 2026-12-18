@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RI.gov portal styles, as observed (research specimen)</title>
+<link rel="stylesheet" href="ri-gov.css">
+<style>
+  body { margin: 0; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 16px 40px; }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .swatch { border: 1px solid #ccc; border-radius: 5px; overflow: hidden; font-size: 0.8rem; }
+  .swatch div { height: 56px; }
+  .swatch code { display: block; padding: 6px; }
+  .notice { background: #fff3cd; border: 1px solid #c87d09; padding: 10px; margin: 16px 0; }
+</style>
+</head>
+<body class="rigov">
+<header class="rigov-header">
+  <div class="wrap" style="padding-top: 24px; font-size: 1.25rem; font-weight: 600;">Header bar (no seal, no logo)</div>
+</header>
+<main class="wrap">
+  <p class="notice">Research specimen for #288. Independent project, not a State of Rhode Island website. It reproduces the portal's colors and type only, with no State marks.</p>
+
+  <h1>Heading 1</h1>
+  <h2>Heading 2</h2>
+  <h3>Heading 3</h3>
+  <h4>Heading 4</h4>
+  <h5>Heading 5</h5>
+  <p>Body text in the browser's sans-serif at 1rem, weight 500, line height 1.7. <a href="#palette">A link</a> turns coral on hover.</p>
+
+  <p class="rigov-subheader">Section subheader</p>
+  <p class="rigov-subheader rigov-subheader--teal">Home page subheader</p>
+
+  <ul class="rigov-breadcrumbs"><li><a href="#">Home</a></li><li><a href="#">Residents</a></li><li><a href="#">Food assistance</a></li></ul>
+  <p></p>
+
+  <p><button class="rigov-button" type="button">Home button</button>
+     <button class="rigov-button rigov-button--dark" type="button">Dark button</button></p>
+
+  <div class="rigov-panel"><strong>Panel.</strong> Gray panel with a 5px radius.</div>
+  <div class="rigov-panel rigov-panel--dark"><strong>Dark panel.</strong></div>
+  <div class="rigov-feature"><strong>Feature callout.</strong></div>
+  <p></p>
+  <span class="rigov-alert">Alert (white on amber: large text only, 3.28:1)</span>
+
+  <h2 id="palette">Palette</h2>
+  <div class="swatches">
+    <div class="swatch"><div style="background:var(--rigov-navy-900)"></div><code>navy-900 #071e35</code></div>
+    <div class="swatch"><div style="background:var(--rigov-navy-850)"></div><code>navy-850 #141741</code></div>
+    <div class="swatch"><div style="background:var(--rigov-navy-800)"></div><code>navy-800 #112d46</code></div>
+    <div class="swatch"><div style="background:var(--rigov-navy-700)"></div><code>navy-700 #03355e</code></div>
+    <div class="swatch"><div style="background:var(--rigov-navy-650)"></div><code>navy-650 #0f3b61</code></div>
+    <div class="swatch"><div style="background:var(--rigov-navy-600)"></div><code>navy-600 #273d67</code></div>
+    <div class="swatch"><div style="background:var(--rigov-blue-700)"></div><code>blue-700 #06478c</code></div>
+    <div class="swatch"><div style="background:var(--rigov-blue-600)"></div><code>blue-600 #315273</code></div>
+    <div class="swatch"><div style="background:var(--rigov-blue-400)"></div><code>blue-400 #5496d7</code></div>
+    <div class="swatch"><div style="background:var(--rigov-blue-200)"></div><code>blue-200 #9dc1d8</code></div>
+    <div class="swatch"><div style="background:var(--rigov-teal-600)"></div><code>teal-600 #12768e</code></div>
+    <div class="swatch"><div style="background:var(--rigov-teal-500)"></div><code>teal-500 #18899e</code></div>
+    <div class="swatch"><div style="background:var(--rigov-coral-500)"></div><code>coral-500 #eb5052</code></div>
+    <div class="swatch"><div style="background:var(--rigov-orange-500)"></div><code>orange-500 #f15a23</code></div>
+    <div class="swatch"><div style="background:var(--rigov-amber-600)"></div><code>amber-600 #c87d09</code></div>
+    <div class="swatch"><div style="background:var(--rigov-green-500)"></div><code>green-500 #69aa6f</code></div>
+    <div class="swatch"><div style="background:var(--rigov-yellow-200)"></div><code>yellow-200 #f7f39b</code></div>
+    <div class="swatch"><div style="background:var(--rigov-ink)"></div><code>ink #222527</code></div>
+    <div class="swatch"><div style="background:var(--rigov-gray-700)"></div><code>gray-700 #525252</code></div>
+    <div class="swatch"><div style="background:var(--rigov-gray-100)"></div><code>gray-100 #eaeaea</code></div>
+  </div>
+</main>
+<footer class="rigov-footer">
+  <div class="wrap"><h5>Footer</h5><p><a href="#">Footer link</a></p></div>
+  <div class="rigov-footer__bar">Copyright bar</div>
+</footer>
+</body>
+</html>

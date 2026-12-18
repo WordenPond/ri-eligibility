@@ -22,7 +22,7 @@ export function Page({ title, children }: { title: string; children: ReactNode }
 
   return (
     <section aria-labelledby={id}>
-      <h1 ref={heading} id={id} tabIndex={-1} className="mb-4 text-2xl font-bold">
+      <h1 ref={heading} id={id} tabIndex={-1} className="mb-4 text-2xl font-semibold">
         {title}
       </h1>
       {children}

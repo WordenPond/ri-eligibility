@@ -1,7 +1,79 @@
 @import 'tailwindcss';
 
-/* Visible focus for keyboard users (WCAG 2.4.7). */
+/*
+ * Look and feel after the RI.gov portal, #288 (ADR 0009). Values come from
+ * docs/style-guides/ri-gov/ (observed 2026-12-18). Where the portal's own pair fails
+ * WCAG 2.1 AA, the value here is darkened until it passes; the observed value is in the
+ * comment. No State seal, logo or image: this stays an independent project.
+ */
+@theme {
+  --color-rigov-navy-900: #071e35;
+  --color-rigov-navy-850: #141741; /* footer, start of the header gradient */
+  --color-rigov-navy-800: #112d46; /* primary buttons */
+  --color-rigov-navy-700: #03355e;
+  --color-rigov-navy-650: #0f3b61; /* headings */
+  --color-rigov-blue-700: #06478c; /* links */
+  --color-rigov-blue-600: #315273;
+  --color-rigov-teal-600: #12768e; /* end of the header gradient, focus ring */
+  --color-rigov-coral-700: #ce4648; /* link hover; portal #eb5052 is 3.62:1 on white */
+  --color-rigov-ink: #222527; /* body text */
+  --color-rigov-footer-text: #d4d4d4;
+  --color-rigov-footer-rule: #686868;
+
+  --font-sans: sans-serif;
+  --font-heading: 'Open Sans', Verdana, Helvetica, sans-serif;
+}
+
+@layer base {
+  body {
+    color: var(--color-rigov-ink);
+    letter-spacing: 0.01em;
+    line-height: 1.7;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    color: var(--color-rigov-navy-650);
+    font-family: var(--font-heading);
+    line-height: 1.5;
+  }
+
+  /* Underlined, unlike the portal: link blue is only 1.68:1 against body text, so color
+     alone can't mark a link (WCAG 1.4.1). */
+  a {
+    color: var(--color-rigov-blue-700);
+    text-decoration: underline;
+  }
+  a:hover {
+    color: var(--color-rigov-coral-700);
+  }
+}
+
+/* Visible focus for keyboard users (WCAG 2.4.7). Teal is 5.24:1 on white and 3.26:1 on
+   navy; on the header gradient it would vanish, so dark bands use white. The portal's own
+   focus color, #7cbbec, is 2.06:1 on white. */
 :focus-visible {
-  outline: 3px solid #1d4ed8;
+  outline: 3px solid var(--color-rigov-teal-600);
   outline-offset: 2px;
+}
+.rigov-dark :focus-visible {
+  outline-color: #fff;
+}
+.rigov-dark a,
+.rigov-dark a:hover {
+  color: inherit;
+}
+
+.rigov-header {
+  background: var(--color-rigov-navy-850);
+  background: linear-gradient(
+    to right,
+    var(--color-rigov-navy-850) 0%,
+    var(--color-rigov-teal-600) 78%,
+    var(--color-rigov-teal-600) 100%
+  );
 }
