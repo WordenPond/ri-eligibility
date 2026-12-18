@@ -42,7 +42,7 @@ source; the citation names the exact document.
 
 | Folder | Figures | Source | Changes |
 |---|---|---|---|
-| `fpl/` | Poverty guideline for one person and per additional person, annual, by region | HHS notices in the Federal Register | Each January (date in the notice) |
+| `fpl/` | Poverty guideline for one person and per additional person, annual, by region; the table by household size for a year without a constant step (2016) | HHS notices in the Federal Register | Each January (date in the notice) |
 | `ssi/` | Federal benefit rate, 300% special income level, SGA, resource limit | SSA cost-of-living notices; CMS SSI standards bulletins; 20 CFR 416.1205 | January 1 |
 | `medicare/` | Part B premium and deductible, Part A premiums and inpatient deductible | CMS annual fact sheets | January 1 |
 | `msp/` | QMB, SLMB and QI resource limit | CMS SSI standards bulletins | January 1 |

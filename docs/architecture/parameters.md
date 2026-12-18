@@ -21,6 +21,11 @@ treatment.text("wages")        # text, plain or keyed
 cash_support.flag()            # yes or no
 ```
 
+A figure that only some periods have, such as the 2016 poverty guidelines by size
+(`federal.fpl.by_size_annual`), is read in a rule with `ctx.parameter_if_any(id)`. It returns
+`None` on a date without a value (`ParameterSet.holds`) and is still an error for an unknown id.
+Every other figure uses `ctx.parameter`, so a gap is never taken for "doesn't apply".
+
 ## Validation (CI)
 
 `load_tree` validates every file and reports every problem at once. The test suite runs it on

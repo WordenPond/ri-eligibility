@@ -153,6 +153,17 @@ cases:
     source: {kind: policy_manual, reference: "210-RICR-30-00-5.6(B)(4); 2025 guideline in effect until January 13, 2026 (91 FR 1797)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
     provenance: llm-draft
 
+  - name: In 2016 the guideline is the published table by household size
+    dates: {benefit_month: 2016-06-01, application_date: 2016-06-01}
+    input:
+      household: *four
+      income: [{person: dad, kind: wages, monthly_amount: 2025}]
+    expect:
+      outcome: pass
+      values: {household_income: 2025, percent_fpl: 100.00, monthly_fpl: 2025.00}
+    source: {kind: worked_example, reference: "81 FR 4036 (Jan 25, 2016): $24,300 for four, not 11,880 + 3 x a constant step; 24,300 / 12 = 2,025", url: "https://www.govinfo.gov/content/pkg/FR-2016-01-25/html/2016-01450.htm"}
+    provenance: llm-draft
+
   - name: A child's income cannot be weighed without knowing whether they must file
     dates: {benefit_month: 2026-03-01, application_date: 2026-02-15}
     input:

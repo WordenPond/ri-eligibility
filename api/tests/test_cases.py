@@ -3,7 +3,7 @@
 SNAP's hook into ``SnapDeterminationService.determine`` and MSP/EAD/LTSS/MAGI's shared hook into
 ``SsiEligibility.grant`` (through ``ApplicationService.determine``) are tested here;
 ``CaseService`` itself has no HTTP surface yet (#45 is still open for the worker's screens and the
-renewal rules themselves)."""
+renewal process: ex parte renewal, a prepopulated form, the notice when coverage lapses)."""
 
 import uuid
 from datetime import date

@@ -15,14 +15,16 @@ from pydantic import ValidationError
 
 from app.golden import repository_parameters
 from app.params import ParameterError, ParameterSet
-from app.rules import EvaluationDates, Evaluator, Outcome, RuleError
+from app.rules import EvaluationDates, Evaluator, Outcome, RuleError, parameters_used
 from app.rules.programs.magi.household import magi_household
 from app.rules.programs.magi.income import (
+    FamilySize,
     HouseholdIncomeFacts,
     IncomeItem,
     IncomeKind,
     TaxYear,
     magi_household_income,
+    poverty_guideline,
     required_to_file,
 )
 
@@ -413,3 +415,35 @@ def test_an_unknown_pregnancy_counting_election_is_refused() -> None:
 def test_income_is_said_one_way(given: dict[str, object], message: str) -> None:
     with pytest.raises(ValidationError, match=message):
         IncomeItem(person="x", kind=IncomeKind.WAGES, **given)  # type: ignore[arg-type]
+
+
+# 81 FR 4036: the 2016 table for the 48 contiguous states and DC, then $4,160 for each person
+# over 8. 82 FR 8831: $12,060 for one and $4,180 for each other person in 2017.
+@pytest.mark.parametrize(
+    ("applied", "size", "annual"),
+    [
+        (date(2016, 6, 1), 1, 11880),
+        (date(2016, 6, 1), 2, 16020),
+        (date(2016, 6, 1), 6, 32580),
+        (date(2016, 6, 1), 7, 36730),
+        (date(2016, 6, 1), 8, 40890),
+        (date(2016, 6, 1), 10, 40890 + 2 * 4160),
+        (date(2016, 1, 25), 3, 20160),
+        (date(2017, 1, 25), 3, 20160),
+        (date(2017, 1, 26), 3, 12060 + 2 * 4180),
+        (date(2016, 1, 24), 3, 11770 + 2 * 4160),
+    ],
+)
+def test_2016_takes_the_published_table_by_size(applied: date, size: int, annual: int) -> None:
+    dates = EvaluationDates(benefit_month=applied.replace(day=1), application_date=applied)
+    found = Evaluator(PARAMS, dates).evaluate(poverty_guideline, FamilySize(family_size=size))
+    assert found.find("annual_fpl").value == annual  # type: ignore[union-attr]
+    used = {p.parameter_id for p in parameters_used(found)}
+    table = date(2016, 1, 25) <= applied < date(2017, 1, 26)
+    assert ("federal.fpl.by_size_annual" in used) is table
+    assert ("federal.fpl.additional_person_annual" in used) is not table
+
+
+def test_an_unknown_parameter_is_still_an_error_when_it_may_have_no_value() -> None:
+    with pytest.raises(ParameterError, match="unknown parameter"):
+        PARAMS.holds("federal.fpl.no_such_figure", date(2016, 6, 1))
