@@ -30,14 +30,16 @@ Option 1 of #288: **look and feel only.**
 - No State seal, coat of arms, logo, image or official agency name. Every "independent, not a State
   site" notice and its tests stay unchanged. The `demo` label keeps its own purple, so nothing in
   the palette can be mistaken for it.
-- The sign-in pages (Keycloak's stock theme) are not restyled here.
+- The sign-in pages use a CSS-only Keycloak login theme, `keycloak/themes/ri-eligibility`, on top of
+  Keycloak's own (`keycloak.v2`), with the same values. The markup stays Keycloak's. The header shows
+  the realm's display name, which says the project is independent.
 
 ## Consequences
 
 - The app looks related to RI.gov while saying plainly that it is not the State's.
 - Before a public deployment, ask the State whether colors and type count as "standards" under its
-  policy. If the State says no, revert to neutral tokens; only `index.css` and the manual's `STYLE`
-  carry the values.
+  policy. If the State says no, revert to neutral tokens; only `index.css`, the manual's `STYLE` and
+  the Keycloak theme's stylesheet carry the values.
 - Agency sites (dhs.ri.gov and others) use a different template that wasn't recorded. If the State
   supplies its digital style guide, it replaces the observed values.
 - Moving to full branding (options 2 or 3 of #288) needs the State's written permission and a new

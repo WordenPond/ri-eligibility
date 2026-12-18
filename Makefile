@@ -130,6 +130,8 @@ deploy-local: build  ## Build, migrate, start and smoke-test at http://localhost
 	DEPLOY_PORT=$(DEPLOY_PORT) $(DEPLOY) up -d --wait db
 	$(DEPLOY) run --rm migrate
 	DEPLOY_PORT=$(DEPLOY_PORT) $(DEPLOY) up -d --wait api keycloak web
+	@# A realm imported before #288 keeps its old sign-in theme (import skips existing realms).
+	$(DEPLOY) exec -T keycloak sh -c '/opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080/auth --realm master --user admin --password "$$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null && /opt/keycloak/bin/kcadm.sh update realms/ri-eligibility -s loginTheme=ri-eligibility'
 	$(SMOKE)
 	@echo ""
 	@echo "Deployed $(IMAGE_TAG): $(DEPLOY_PUBLIC_URL)  (API docs: /api/docs)"
