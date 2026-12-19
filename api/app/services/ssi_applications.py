@@ -12,22 +12,23 @@ their person id, never by a name or a ``ref``.
 import hashlib
 import uuid
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, ClassVar, cast
 
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
 from sqlalchemy import and_, exists, func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.audit import AuditAction, current_context
+from app.core.crypto import FieldCipher
 from app.core.logging import get_logger
 from app.db.base import Base
 from app.db.temporal import EvidenceSource
-from app.models.application import Application, ApplicationPerson, ApplicationStatus
+from app.models.application import Application, ApplicationPerson
 from app.models.determinations import Determination
 from app.models.facts import PersonFact
 from app.models.financial import Income, ResourceOwnership, ResourceValuation
@@ -55,10 +56,10 @@ from app.schemas.msp_application import (
     SsiDeterminationSummary,
     SsiPersonOut,
 )
-from app.services.audit import audit_rows
 from app.services.determinations import DeterminationService
 from app.services.evidence import Provenance
 from app.services.facts import PersonFactService, current_attributes
+from app.services.filing import file_application
 from app.services.financial import FinancialEvidence
 from app.services.household import HouseholdGraph
 from app.services.person import DemographicsIn, NameIn, PersonService
@@ -81,8 +82,17 @@ BENEFIT_DATA = "benefit_data"  # what SSA said it pays (#43)
 INCOME_DATA = "income_data"  # what wage data found (#43)
 
 
-def _content_hash(body: BaseModel) -> str:
+def content_hash(body: ApplicationIn, numbers: Iterable[SecretStr | None] = ()) -> str:
+    """A hash of what was submitted. The Social Security ``numbers`` are masked in the body, so
+    their blind indexes are added: a retry with another number is other content. Without any
+    number, the hash is of the body alone."""
     said = body.model_dump_json(exclude={"submission_key"})
+    if any(numbers := list(numbers)):
+        cipher = FieldCipher()
+        said += "".join(
+            "-" if n is None else cipher.blind_index(n.get_secret_value(), "submission")
+            for n in numbers
+        )
     return hashlib.sha256(said.encode()).hexdigest()
 
 
@@ -160,14 +170,12 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
 
     # -- writing ------------------------------------------------------------------------
 
-    def record_ssn(
-        self, who: uuid.UUID, person: ApplyingPersonIn, said: Provenance, on: date
-    ) -> None:
+    def record_ssn(self, who: uuid.UUID, ssn: SecretStr | None, said: Provenance, on: date) -> None:
         """The Social Security number the person gave, if any. A number already on someone's
         record stays theirs: one owner (as for leads)."""
-        if person.ssn is None:
+        if ssn is None:
             return
-        number = person.ssn.get_secret_value()
+        number = ssn.get_secret_value()
         if not self.people.find_people_by_identifier(IdentifierType.SSN, number, on=on):
             self.people.add_identifier(who, IdentifierType.SSN, number, said, on)
 
@@ -175,7 +183,8 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
         """Record the application, or return the one already recorded with the same
         ``submission_key`` (the third value is then ``True``). Raises
         ``SubmissionConflictError`` when the key was used for different answers."""
-        key, digest = body.submission_key, _content_hash(body)
+        numbers = [getattr(p, "ssn", None) for p in getattr(body, "people", ())]
+        key, digest = body.submission_key, content_hash(body, numbers)
         if key is not None and (existing := self._by_key(key)) is not None:
             return self._already(existing, digest)
         try:
@@ -508,7 +517,7 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ApplicationS
                 ),
             )
             who = ids[person.ref] = row.id
-            self.record_ssn(who, person, said, on)
+            self.record_ssn(who, person.ssn, said, on)
             self.status.record_immigration_status(who, person.citizenship_status, said, on)
             if person.disabled:
                 self.status.record_disability(
@@ -541,26 +550,16 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ApplicationS
             self.finances.create_resource(
                 r.type, Decimal(r.value), {ids[o]: share for o in r.owners}, said, on
             )
-        application = Application(
-            program=self.PROGRAM,
-            application_date=on,
-            applicant_person_id=ids[body.applicant],
-            status=ApplicationStatus.SUBMITTED,
-            created_by=current_context().actor_id,
+        application, listed = file_application(
+            self.session,
+            self.PROGRAM,
+            on,
+            body.applicant,
+            [p.ref for p in body.people],
+            ids,
             submission_key=key,
-            content_hash=digest if key is not None else None,
+            digest=digest,
         )
-        self.session.add(application)
-        self.session.flush()
-        listed = [
-            ApplicationPerson(
-                application_id=application.id, person_id=ids[p.ref], ref=p.ref, position=n
-            )
-            for n, p in enumerate(body.people)
-        ]
-        self.session.add_all(listed)
-        self.session.flush()
-        audit_rows(self.session, AuditAction.CREATE, [application, *listed])
         self.logged_recorded(application.id)
         return application, listed, False
 

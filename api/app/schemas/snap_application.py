@@ -112,14 +112,17 @@ class ExpenseItem(_Model):
     paid_by: Ref
 
 
-class ResourceItem(_Model):
-    owner: Ref
+class ResourceWorth(_Model):
     type: ResourceType
     value: Amount
     # What it is used for, and whether a vehicle is licensed (#183). Left out: nobody has said.
     # Which uses go with which kind is the parameter snap.resource_use, so the service checks.
     use: ResourceUse | None = None
     licensed: StrictBool | None = None
+
+
+class ResourceItem(ResourceWorth):
+    owner: Ref
 
 
 class _ReportedFacts(_Model):

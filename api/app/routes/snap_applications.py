@@ -66,6 +66,28 @@ LIST_DISCLOSED_FIELDS = {
 }
 
 
+def submission_changed() -> HTTPException:
+    """409: the key was already used for different answers, and nothing was recorded (#127)."""
+    problem = {
+        "type": "submission_changed",
+        "loc": ["body", "submission_key"],
+        "msg": "This submission was already recorded with different answers",
+    }
+    return HTTPException(status.HTTP_409_CONFLICT, detail=[problem])
+
+
+def resource_use_refused(error: ResourceUseError) -> HTTPException:
+    """422: a use this kind of resource can't have (#183)."""
+    mismatch: dict[str, object] = {
+        "type": "answers_conflict",
+        "loc": ["body", "resources", error.index, error.name],
+        "msg": "Only a vehicle is licensed"
+        if error.name == "licensed"
+        else "That is not a use this kind of resource can have",
+    }
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=[mismatch])
+
+
 def file_application(
     body: SnapApplicationIn | SnapApplicationV2In, response: Response, session: Session
 ) -> SnapApplicationCreated:
@@ -73,21 +95,9 @@ def file_application(
     try:
         application, listed, replayed = SnapApplicationService(session).submit(body)
     except SubmissionConflictError:
-        problem = {
-            "type": "submission_changed",
-            "loc": ["body", "submission_key"],
-            "msg": "This submission was already recorded with different answers",
-        }
-        raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        raise submission_changed() from None
     except ResourceUseError as error:
-        mismatch: dict[str, object] = {
-            "type": "answers_conflict",
-            "loc": ["body", "resources", error.index, error.name],
-            "msg": "Only a vehicle is licensed"
-            if error.name == "licensed"
-            else "That is not a use this kind of resource can have",
-        }
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=[mismatch]) from None
+        raise resource_use_refused(error) from None
     if replayed:
         response.status_code = status.HTTP_200_OK
     # The ids are about to leave the server. Recorded before the commit: if it cannot be

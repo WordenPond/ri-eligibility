@@ -21,11 +21,10 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.audit import AuditAction, current_context
 from app.core.logging import get_logger
 from app.db.base import Base
 from app.db.temporal import EvidenceBase, EvidenceSource
-from app.models.application import Application, ApplicationPerson, ApplicationStatus
+from app.models.application import Application, ApplicationPerson
 from app.models.determinations import Determination
 from app.models.facts import PersonFact
 from app.models.financial import Expense, Income, ResourceOwnership, ResourceValuation
@@ -47,6 +46,7 @@ from app.schemas.snap_application import (
     PersonOut,
     RelationshipItem,
     ResourceItem,
+    ResourceWorth,
     SnapApplicationIn,
     SnapApplicationListIn,
     SnapApplicationOut,
@@ -63,9 +63,9 @@ from app.schemas.snap_application_v2 import (
     SnapApplicationV2In,
     SnapApplicationV2Out,
 )
-from app.services.audit import audit_rows
 from app.services.evidence import EvidenceRepository, Provenance
 from app.services.facts import PersonFactService, current_attributes
+from app.services.filing import file_application
 from app.services.financial import FinancialEvidence
 from app.services.household import AddressIn, GraphError, HouseholdGraph
 from app.services.person import DemographicsIn, NameIn, PersonService
@@ -78,6 +78,7 @@ log = get_logger(__name__)
 # ISO 639-2 "undetermined": the application does not ask, so "en" would be a made-up answer.
 LANGUAGE_NOT_ASKED = "und"
 SOLE_OWNER = Decimal(1)
+CENT = Decimal("0.01")
 PARENT_TYPES = frozenset(
     {RelationshipType.PARENT, RelationshipType.STEP_PARENT, RelationshipType.ADOPTIVE_PARENT}
 )
@@ -215,28 +216,18 @@ class SnapApplicationService:
         self._record_household(body, ids, reported)
         self._record_finances(body, ids, reported)
         if isinstance(body, SnapApplicationV2In):
-            self._record_answers(body, ids, reported)
+            self.record_answers(body, ids, reported)
 
-        application = Application(
-            program=Program.SNAP,
-            application_date=on,
-            applicant_person_id=ids[body.applicant],
-            status=ApplicationStatus.SUBMITTED,
-            created_by=current_context().actor_id,
+        application, listed = file_application(
+            self.session,
+            Program.SNAP,
+            on,
+            body.applicant,
+            [p.ref for p in body.people],
+            ids,
             submission_key=key,
-            content_hash=digest if key is not None else None,
+            digest=digest,
         )
-        self.session.add(application)
-        self.session.flush()
-        listed = [
-            ApplicationPerson(
-                application_id=application.id, person_id=ids[p.ref], ref=p.ref, position=n
-            )
-            for n, p in enumerate(body.people)
-        ]
-        self.session.add_all(listed)
-        self.session.flush()
-        audit_rows(self.session, AuditAction.CREATE, [application, *listed])
         log.info("application_recorded", application_id=str(application.id))
         return application, listed, False
 
@@ -254,8 +245,14 @@ class SnapApplicationService:
                 self.graph.relate(a, b, RelationshipType(rel.kind), reported, on)
         for group in body.living_together:
             self.graph.form_living_group([ids[r] for r in group], reported, on)
+        self.record_meals(body, ids, reported)
+
+    def record_meals(
+        self, body: Submitted, ids: dict[str, uuid.UUID], reported: Provenance
+    ) -> None:
+        """Who buys and prepares food together."""
         for group in body.purchase_and_prepare_together:
-            self.graph.form_meal_group([ids[r] for r in group], reported, on)
+            self.graph.form_meal_group([ids[r] for r in group], reported, body.application_date)
 
     def _record_finances(
         self, body: Submitted, ids: dict[str, uuid.UUID], reported: Provenance
@@ -273,25 +270,46 @@ class SnapApplicationService:
                 hours_per_week=None if i.hours_per_week is None else Decimal(i.hours_per_week),
                 for_person_id=None if paid_for is None else ids[paid_for],
             )
+        self.record_expenses(body, ids, reported)
+        for n, r in enumerate(body.resources):
+            self.record_resource(n, r, {ids[r.owner]: SOLE_OWNER}, reported, on)
+
+    def record_expenses(
+        self, body: Submitted, ids: dict[str, uuid.UUID], reported: Provenance
+    ) -> None:
         for e in body.expenses:
             self.finances.record_expense(
-                ids[e.paid_by], e.type, Decimal(e.amount), e.frequency, reported, on
-            )
-        for n, r in enumerate(body.resources):
-            said = {k: v for k, v in (("use", r.use), ("licensed", r.licensed)) if v is not None}
-            for name, value in said.items():
-                if not use_fits(self.session, r.type, name, value, on):
-                    raise ResourceUseError(n, name)
-            self.finances.create_resource(
-                r.type,
-                Decimal(r.value),
-                {ids[r.owner]: SOLE_OWNER},
+                ids[e.paid_by],
+                e.type,
+                Decimal(e.amount),
+                e.frequency,
                 reported,
-                on,
-                attributes=(RESOURCE_USE, said) if said else None,
+                body.application_date,
             )
 
-    def _record_answers(
+    def record_resource(
+        self,
+        n: int,
+        item: ResourceWorth,
+        owners: dict[uuid.UUID, Decimal],
+        reported: Provenance,
+        on: date,
+    ) -> None:
+        """Record the ``n``th resource, with each owner's share. Raises ``ResourceUseError``."""
+        said = {k: v for k, v in (("use", item.use), ("licensed", item.licensed)) if v is not None}
+        for name, value in said.items():
+            if not use_fits(self.session, item.type, name, value, on):
+                raise ResourceUseError(n, name)
+        self.finances.create_resource(
+            item.type,
+            Decimal(item.value),
+            owners,
+            reported,
+            on,
+            attributes=(RESOURCE_USE, said) if said else None,
+        )
+
+    def record_answers(
         self, body: SnapApplicationV2In, ids: dict[str, uuid.UUID], reported: Provenance
     ) -> None:
         """What version 2 asks. An answer that was left out is not recorded at all."""
@@ -612,6 +630,7 @@ class SnapApplicationService:
         return sorted(out, key=place)
 
     def _resources_out(self, facts: "EvidenceReader") -> list[ResourceItem]:
+        """Each owner's share of each resource: one owned together is an item for each (#42)."""
         owned = facts.of_people(self.finances.ownership, ResourceOwnership.person_id)
         valuations = {
             v.resource_id: v
@@ -624,7 +643,9 @@ class SnapApplicationService:
             ResourceItem(
                 owner=facts.refs[o.person_id],
                 type=valuations[o.resource_id].resource_type,
-                value=str(valuations[o.resource_id].fair_market_value),
+                value=str(
+                    (valuations[o.resource_id].fair_market_value * o.ownership_share).quantize(CENT)
+                ),
                 **resource_use(valuations[o.resource_id]),
             )
             for o in owned

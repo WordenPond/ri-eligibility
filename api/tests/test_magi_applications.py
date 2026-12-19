@@ -745,3 +745,32 @@ def test_a_magi_decision_is_compared_by_its_coverage_group(
         f"/v1/determinations/{again['determination_id']}/notice?language=en", headers=worker
     ).json()
     assert (shown["kind"], shown["waits"]) == ("approval", False)
+
+
+@pytest.mark.parametrize("prior", ["refugee", "lawful_permanent_resident"])
+def test_only_a_permanent_resident_held_another_status_before(
+    api: TestClient, worker: dict[str, str], reviewed: None, prior: str
+) -> None:
+    """What the records can't hold is refused at its field, never an error of the server."""
+    now = "asylee" if prior == "refugee" else prior
+    said = alone(citizenship_status=now, prior_status=prior)
+    response = api.post(URL, json=said, headers=worker)
+    assert response.status_code == 422, response.text
+    (problem,) = response.json()["detail"]
+    assert (problem["type"], problem["loc"]) == (
+        "answers_conflict",
+        ["body", "people", 0, "prior_status"],
+    )
+
+
+def test_a_retry_with_another_social_security_number_is_not_the_same_application(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    said = alone(ssn="900-01-0001") | {"submission_key": str(uuid.uuid4())}
+    created = file(api, worker, said)
+    again = api.post(URL, json=said, headers=worker)
+    assert (again.status_code, again.json()) == (200, created)
+    said["people"][0]["ssn"] = "900-01-0002"
+    changed = api.post(URL, json=said, headers=worker)
+    assert changed.status_code == 409
+    assert changed.json()["detail"][0]["type"] == "submission_changed"
