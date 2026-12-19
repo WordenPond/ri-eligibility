@@ -16,10 +16,12 @@ from app.rules.programs.abd.income import SsiIncomeFacts, SsiPersonFacts
 from app.rules.programs.abd.period import period_end
 from app.rules.programs.abd.reported import application_problem, month_income, receives_ssi
 from app.rules.programs.abd.resources import SsiResource
+from app.rules.programs.abd.verification import AssetData, check_assets
 from app.rules.programs.magi.household import Ref
 from app.rules.programs.snap.reported import ReportedIncome
 
 CONCLUSIONS = ("countable_income", "ead_income_limit", "months_before_application")
+LABEL = "Elders and adults with disabilities application"
 
 
 class EadPerson(BaseModel):
@@ -50,6 +52,8 @@ class EadApplicationFacts(BaseModel):
     people: list[EadPerson] = Field(min_length=1, max_length=2)
     income: list[ReportedIncome] = Field(default_factory=list)
     resources: list[SsiResource] = Field(default_factory=list)
+    # What an asset verification system found (#43): see abd.resource_compatibility.
+    asset_data: AssetData | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -85,8 +89,13 @@ def ead_application(ctx: RuleContext, facts: EadApplicationFacts) -> Criterion:
     the month, given when they applied. Income counts in the month it is received. Without the
     pay dates, a month is taken to have the fewest payments it can: four weekly payments, two
     biweekly or semimonthly ones. A payment that comes every quarter, half year or year is spread
-    over the months between. Business expenses are taken off self-employment income.
+    over the months between. Business expenses are taken off self-employment income. Resources
+    reported are compared with what an asset verification system found, if it was asked
+    (``abd.resource_compatibility``).
     """
+    if facts.asset_data is not None:
+        counted = [*facts.applying, *([facts.spouse_at_home] if facts.spouse_at_home else [])]
+        return check_assets(ctx, lambda f: ctx.apply(ead_application, f), facts, counted, LABEL)
     used, items = month_income(ctx, facts.income)
     who = next(p for p in facts.people if p.person == facts.applicant)
     decided = ctx.apply(
@@ -124,9 +133,9 @@ def ead_application(ctx: RuleContext, facts: EadApplicationFacts) -> Criterion:
             ctx.derive(name, lambda v=found.value: v)
     period_end(ctx, "abd.renewal_months")
     if not used:
-        return ctx.all_of("Elders and adults with disabilities application", decided)
+        return ctx.all_of(LABEL, decided)
     return ctx.all_of(
-        "Elders and adults with disabilities application",
+        LABEL,
         ctx.establish("A month's income", *used),
         decided,
     )

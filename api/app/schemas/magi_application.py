@@ -15,19 +15,16 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Literal, Self
 
-from pydantic import Field, SecretStr, StrictBool, ValidationError, field_validator, model_validator
+from pydantic import Field, StrictBool, ValidationError, model_validator
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
-from app.core.config import get_settings
 from app.models.financial import IncomeType
 from app.models.household import FilingStatus
-from app.models.person import IdentifierType
 from app.models.status import CITIZEN_STATUSES, ImmigrationStatus
 from app.rules.programs.magi.income import PayFrequency
 from app.rules.programs.magi.verification import Explanation
 from app.schemas.msp_application import ApplicationIn, ApplyingPersonIn
 from app.schemas.snap_application import MAX_AGE, MAX_ITEMS, Amount, IsoDate, Ref, _Model, _Problem
-from app.services.identifiers import IdentifierValidationError, normalize
 
 MAX_PEOPLE = 12
 
@@ -72,15 +69,13 @@ class MagiPersonIn(ApplyingPersonIn):
     ``required_to_file``: whether they expect to be required to file, which decides whether a
     child's or a dependent's income counts. ``indian_health_eligible``: an American Indian or
     Alaska Native who may get services from the Indian Health Service, a tribe or an urban
-    Indian organization. ``ssn``: their Social Security number, if they gave it, so that
-    electronic data sources can be asked about their income (42 CFR 435.910, 435.948; #43).
-    Only someone applying has to give one (435.907(e)), and the form never requires it.
-    For someone who is not a citizen (#43): ``status_since``, the day they got their status,
-    from which a permanent resident's five years are counted; ``prior_status``, what a permanent
-    resident held before; ``military_connection``, a veteran or on active duty, or the spouse or
+    Indian organization. ``ssn`` (``ApplyingPersonIn``): their Social Security number, if
+    they gave it, so that electronic data sources can be asked about their income. For someone
+    who is not a citizen (#43): ``status_since``, the day they got their status, from which a
+    permanent resident's five years are counted; ``prior_status``, what a permanent resident
+    held before; ``military_connection``, a veteran or on active duty, or the spouse or
     unmarried dependent child of one (8 U.S.C. 1613)."""
 
-    ssn: SecretStr | None = None
     status_since: IsoDate | None = None
     prior_status: ImmigrationStatus | None = None
     military_connection: StrictBool = False
@@ -93,19 +88,6 @@ class MagiPersonIn(ApplyingPersonIn):
     claimed_by: Ref | None = None
     required_to_file: StrictBool | None = None
     indian_health_eligible: StrictBool | None = None
-
-    @field_validator("ssn")
-    @classmethod
-    def _a_social_security_number(cls, ssn: SecretStr | None) -> SecretStr | None:
-        """Refused as the person record would refuse it, never echoing the number."""
-        if ssn is None:
-            return None
-        allowed = get_settings().allow_synthetic_identifiers
-        try:
-            digits = normalize(IdentifierType.SSN, ssn.get_secret_value(), allow_synthetic=allowed)
-        except IdentifierValidationError:
-            raise PydanticCustomError("ssn_invalid", "Not a Social Security number") from None
-        return SecretStr(digits)
 
 
 class MagiRelationship(_Model):

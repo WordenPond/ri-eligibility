@@ -28,6 +28,7 @@ yet.
 | `GET /v1/ead/applications/{id}/determinations` | `determination:read` | as for MSP |
 | `POST /v1/ead/applications/{id}/income-proof` | `evidence:record` | as for MSP ([proof](msp-application.md#proof-of-income-and-resources), #43) |
 | `POST /v1/ead/applications/{id}/resource-proof` | `evidence:record` | as for MSP |
+| `POST /v1/ead/applications/{id}/asset-check` | `evidence:record` | as for MSP ([asset checks](msp-application.md#electronic-asset-checks), #43) |
 
 `determine` takes an optional `{"month": "2026-12-01"}`. Without it, the month of application.
 A month before it is one of the retroactive months, decided without deeming, or, further back,

@@ -52,6 +52,7 @@ from app.rules.programs.abd.resources import (
     SsiResourceFacts,
     countable_resources,
 )
+from app.rules.programs.abd.verification import AssetData, check_assets
 from app.rules.programs.ltss.income import LtssIncomeFacts, ltss_income
 from app.rules.programs.ltss.patient_share import PatientShareFacts, patient_share
 from app.rules.programs.ltss.share_facts import ShareFacts, open_because, share_input
@@ -265,6 +266,8 @@ class LtssApplicationFacts(BaseModel):
     spouse_income: list[ReportedIncome] = Field(default_factory=list)
     magi: list[MagiDecided] = Field(default_factory=list)
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
+    # What an asset verification system found (#43): see abd.resource_compatibility.
+    asset_data: AssetData | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -324,6 +327,7 @@ def _month_facts(
 
 
 CONCLUSIONS = ("countable_income", "penalty_end")
+LTSS_LABEL = "Long-term services and supports for the month"
 MAGI_OPEN = "the MAGI adult group, which has no patient share, isn't decided yet"
 
 
@@ -417,7 +421,14 @@ def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion
     asked for, in which the person qualifies otherwise. For a month that is covered, when the
     application answered what it needs, the patient share is shown beside the decision without
     changing it, with any medical expenses carried forward since the month of application.
+    Resources reported are compared with what an asset verification system found, if it was
+    asked (``abd.resource_compatibility``).
     """
+    if facts.asset_data is not None:
+        counted = [facts.applicant, *([facts.community_spouse] if facts.community_spouse else [])]
+        return check_assets(
+            ctx, lambda f: ctx.apply(ltss_application, f), facts, counted, LTSS_LABEL
+        )
     month = ctx.date(RelevantDate.BENEFIT_MONTH)
     used, items = month_income(ctx, facts.income)
     income = SsiIncomeFacts(people=[facts.applicant], income=items)
@@ -444,7 +455,7 @@ def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion
             )
         )
         if steps[-1].outcome is Outcome.FAIL:
-            return ctx.all_of("Long-term services and supports for the month", *steps)
+            return ctx.all_of(LTSS_LABEL, *steps)
     this = ctx.apply(otherwise_eligible, _month_facts(facts, income, month, applied))
     steps.append(this)
     if facts.transfers:
@@ -490,7 +501,7 @@ def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion
                     reason_fail=IN_PENALTY,
                 )
             )
-    decided = ctx.all_of("Long-term services and supports for the month", *steps)
+    decided = ctx.all_of(LTSS_LABEL, *steps)
     paid = decided.outcome in (Outcome.PASS, Outcome.PENDING_VERIFICATION)
     if facts.share is not None and paid:
         share = _share(ctx, facts, facts.share, this, items, month)
@@ -501,4 +512,4 @@ def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion
         if found is not None:
             ctx.derive(name, lambda v=found.value: v)
     period_end(ctx, "ltss.renewal_months")
-    return ctx.all_of("Long-term services and supports for the month", *steps)
+    return ctx.all_of(LTSS_LABEL, *steps)

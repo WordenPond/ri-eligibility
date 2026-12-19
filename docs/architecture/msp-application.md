@@ -34,6 +34,7 @@ decision on a month. Each request records new determinations and never changes o
 | `POST /v1/msp/applications/{id}/figures` | `evidence:record` | Records the income and resources of an application filed without them, then returns the answers |
 | `POST /v1/msp/applications/{id}/income-proof` | `evidence:record` | `204`: documents prove `{"person_id"}`'s income ([below](#proof-of-income-and-resources)). `404` if the person isn't on the application; `409 nothing_to_prove` if none of it waits for proof |
 | `POST /v1/msp/applications/{id}/resource-proof` | `evidence:record` | `204`: documents prove the value of the resources `{"person_id"}` owns, alone or with someone. `404` and `409 nothing_to_prove` as for income |
+| `POST /v1/msp/applications/{id}/asset-check` | `evidence:record` | `200`, `{"asked", "without_ssn"}`: the asset verification system is asked about everyone on the application who gave a Social Security number ([below](#electronic-asset-checks)). Counts only, never what was found. `409 refused` if it wouldn't be asked, and nothing is recorded |
 
 The three reads are shared with the other applications decided by the SSI method
 (`SsiApplicationService.list_applications`, `as_recorded`, `list_determinations`) for the
@@ -163,8 +164,51 @@ App. F). A worker who has them records it (`evidence:record`, never assisters):
 
 What was said stays in each record's history. Recording decides nothing: the worker decides
 again. The log has only `income_proved` or `resources_proved` with the application id. Asking an
-electronic source about income or resources first, as MAGI does, is still to come for these
-programs; until then documents are the only proof.
+electronic source about income first, as MAGI does, is still to come for these programs; resources
+are compared with an asset verification system ([below](#electronic-asset-checks)).
+
+## Electronic asset checks
+
+Code: `app/services/asset_data.py`, `app/services/ssi_assets.py`,
+`app/rules/programs/abd/verification.py` (#43). Each State verifies the resources of aged, blind
+and disabled applicants with an asset verification system (AVS) that asks financial institutions
+(Social Security Act §1940; 42 CFR 435.948(a)), and compares what it finds with what the
+application reports (§435.952(c), which covers assets and stays in force under P.L. 119-21, CIB
+11/18/2025 App. F).
+
+- **The number.** Each person on the form may give `ssn`, as on the MAGI form: refused as
+  `ssn_invalid` without echoing it, kept encrypted as an identifier, never on two records.
+- **Asking.** `asset-check` asks about everyone on the application (applying, or the spouse whose
+  resources count) with a number on the application date. Each answer is the registered fact
+  `asset_data` (`balances`: each account's balance by the source's own reference, never an
+  account number; `asked_on`, the day in Rhode Island), from `avs`, verified, valid from the
+  application date, beside the resources reported, never in place of them. Asked again, the
+  latest answer counts. The only client is `SyntheticAssetData`: synthetic numbers only, never in
+  production (`409 refused`). Never add a client for a real AVS without a decision to; a real one
+  needs the person's written authorization (§1940(b)), a name and an address too.
+- **Deciding.** `determine` gives `msp.application`, `abd.ead_application` and `ltss.application`
+  what was found as `asset_data`: the people asked, and each account once, with the people it
+  names as owners (an account found for both spouses is one account they own together). When
+  the AVS was asked about everyone whose resources count, and the decision waits for deposit
+  accounts reported and not proved, the application is decided again with the accounts found in
+  place of the deposit accounts reported. `abd.resource_compatibility` passes when the two
+  decisions agree: then the deposit accounts reported are taken as `reasonably_compatible` and
+  the application is decided a third time on them, which is the decision shown. When they
+  disagree, the first decision stands, pending, with the comparison beside it, and the worker
+  asks for documents (`resource-proof`). A decision that fails, or can't be made, on what was
+  reported compares nothing.
+- **What isn't compared.** The AVS says nothing about a house, a car or anything else not held by
+  a financial institution: those still wait for documents. Accounts found that weren't reported
+  at all change nothing here; how they are reported, as a change, is for the State to decide.
+
+### Interpretations to confirm (#43)
+
+- Reasonably compatible means the decision is the same either way: neither the State nor CMS
+  gives a figure by which resources may differ, so none is used.
+- A statement that already makes someone ineligible stands whatever was found, as for MAGI
+  income (210-RICR-30-00-5.9(B)(2)).
+- No reasonable explanations are listed for resources, and no number of days to send documents:
+  a decision waits for them rather than denying.
 
 ## What is read
 

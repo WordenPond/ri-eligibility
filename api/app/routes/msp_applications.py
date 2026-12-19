@@ -17,6 +17,7 @@ from app.routes.determinations import disclose
 from app.routes.security import authorize
 from app.schemas.determination import DeterminationOut
 from app.schemas.msp_application import (
+    AssetCheckOut,
     DecideMspIn,
     FiguresIn,
     MedicareAnswersIn,
@@ -34,15 +35,22 @@ from app.services.application_proof import (
     NothingToProveError,
     NotOnApplicationError,
 )
+from app.services.asset_data import (
+    AssetDataClient,
+    AssetDataRefusedError,
+    get_asset_data_client,
+)
 from app.services.audit import default_audit_log
 from app.services.msp_answers import AnswerRefusedError, MspAnswerService
 from app.services.msp_applications import MspApplicationService
 from app.services.snap_applications import ApplicationNotFoundError, SubmissionConflictError
 from app.services.snap_determinations import CannotDecideError
 from app.services.ssi_applications import ApplicationService
+from app.services.ssi_assets import SsiAssetService
 
 router = APIRouter(prefix="/v1/msp/applications", tags=["msp"])
 Db = Annotated[Session, Depends(get_db)]
+AssetData = Annotated[AssetDataClient, Depends(get_asset_data_client)]
 
 
 SEGMENT_FIELDS = ["person_id", "eligibility_group", "period", "determination_id"]
@@ -293,6 +301,31 @@ async def prove(
     return await run_in_threadpool(run)
 
 
+async def check_assets(
+    service: ApplicationService[Any, Any],
+    application_id: uuid.UUID,
+    client: AssetDataClient,
+    session: Session,
+) -> AssetCheckOut:
+    """Ask the asset verification system about everyone on the application who gave a Social
+    Security number, and record what it found beside what was reported (#43). Says how many
+    were asked, never what was found. 404 if unknown; 409 ``refused`` if it wouldn't be asked,
+    and then nothing is recorded."""
+
+    def run() -> AssetCheckOut:
+        try:
+            checked = SsiAssetService(service, client).check_assets(application_id)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        except AssetDataRefusedError as exc:
+            problem = {"type": "refused", "loc": ["path", "application_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        session.commit()
+        return AssetCheckOut(asked=checked.asked, without_ssn=checked.without_ssn)
+
+    return await run_in_threadpool(run)
+
+
 def _answers(session: Session, application_id: uuid.UUID, write: Any = None) -> MspAnswersOut:
     """Record what ``write`` records, if anything, then show what is on record (404 for an
     unknown application or person, 409 for an answer refused, and nothing is then recorded)."""
@@ -379,3 +412,16 @@ async def prove_resources(
     """Record that documents prove the value of the resources a person owns (#43): every one on
     the application date not proved yet. 404 if unknown; 409 ``nothing_to_prove``."""
     return await prove(MspApplicationService(session), application_id, body, "resources", session)
+
+
+@router.post("/{application_id}/asset-check")
+async def ask_about_assets(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+    client: AssetData,
+) -> AssetCheckOut:
+    """Ask the asset verification system about everyone on the application who gave a Social
+    Security number (#43). Says how many were asked, never what was found. 404 if unknown;
+    409 ``refused`` if it wouldn't be asked."""
+    return await check_assets(MspApplicationService(session), application_id, client, session)

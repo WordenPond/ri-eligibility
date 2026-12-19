@@ -515,3 +515,10 @@ area = "Documents that prove income and resources on MSP, EAD and LTSS applicati
 # One survivor (proving resources ignored who owns them) was killed by a resource Ann owns alone.
 caught = 12
 total = 12
+
+[[mutation]]
+pr = 302
+area = "Asset verification system for MSP, EAD and LTSS, and reasonable compatibility of resources (Social Security Act 1940; 42 CFR 435.952(c))"
+# Three survivors (a would-fail decision taken as eligible, compatibility given to a car, a failing decision compared) were killed by two golden cases and a test.
+caught = 17
+total = 17

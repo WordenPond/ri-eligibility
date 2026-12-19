@@ -11,11 +11,20 @@ from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from typing import Annotated, Literal, Self
 
-from pydantic import Field, StrictBool, ValidationError, model_validator
+from pydantic import (
+    Field,
+    SecretStr,
+    StrictBool,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
+from app.core.config import get_settings
 from app.models.application import ApplicationStatus
 from app.models.financial import Frequency, IncomeType, ResourceType
+from app.models.person import IdentifierType
 from app.rules import Outcome
 from app.rules.programs.abd.reported import NOT_TAKEN
 from app.schemas.snap_application import (
@@ -31,6 +40,7 @@ from app.schemas.snap_application import (
     _Model,
     _Problem,
 )
+from app.services.identifiers import IdentifierValidationError, normalize
 
 
 class MedicareIn(_Model):
@@ -45,7 +55,25 @@ class MedicareIn(_Model):
 
 
 class ApplyingPersonIn(PersonIn):
+    """``ssn``: their Social Security number, if they gave it, so that electronic data sources
+    can be asked about them (42 CFR 435.910, 435.948; Social Security Act 1940; #43). Only
+    someone applying has to give one (435.907(e)), and the form never requires it."""
+
     applying: StrictBool
+    ssn: SecretStr | None = None
+
+    @field_validator("ssn")
+    @classmethod
+    def _a_social_security_number(cls, ssn: SecretStr | None) -> SecretStr | None:
+        """Refused as the person record would refuse it, never echoing the number."""
+        if ssn is None:
+            return None
+        allowed = get_settings().allow_synthetic_identifiers
+        try:
+            digits = normalize(IdentifierType.SSN, ssn.get_secret_value(), allow_synthetic=allowed)
+        except IdentifierValidationError:
+            raise PydanticCustomError("ssn_invalid", "Not a Social Security number") from None
+        return SecretStr(digits)
 
 
 class MspPersonIn(ApplyingPersonIn):
@@ -208,6 +236,15 @@ class ProofIn(_Model):
     letter, or the value of their resources, such as a bank statement or a deed (#43)."""
 
     person_id: uuid.UUID
+
+
+class AssetCheckOut(_Model):
+    """What asking the asset verification system came to, in counts only (#43): how many people
+    were asked, and how many couldn't be for want of a Social Security number. What it found is
+    evidence, read with the decision."""
+
+    asked: int
+    without_ssn: int
 
 
 class DecideMspIn(_Model):
