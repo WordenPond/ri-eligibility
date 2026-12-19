@@ -1,0 +1,27 @@
+# Time to prove MAGI income (42 CFR 435.952(c)(2)(ii); 210-RICR-30-00-5.11): income not reasonably
+# compatible with electronic data, and not explained, is to be proved within 30 days of the day
+# the data was asked for. All dates are invented.
+rule: magi.income_reconciliation
+x-shared:
+  ricr: &ricr {kind: regulation, reference: "210-RICR-30-00-5.11(A): a thirty (30) day period to submit satisfactory documentation", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+cases:
+  - name: Decided on the day the data was asked for, it waits
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03, decision_date: 2026-12-10}
+    input: {asked_on: 2026-12-10}
+    expect: {outcome: pass, values: {documents_due: 2027-01-09}}
+    source: *ricr
+    provenance: llm-draft
+
+  - name: On the 30th day it still waits
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03, decision_date: 2027-01-09}
+    input: {asked_on: 2026-12-10}
+    expect: {outcome: pass, values: {documents_due: 2027-01-09}}
+    source: {kind: worked_example, reference: "December 10 + 30 days = January 9; 210-RICR-30-00-5.11(A)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: The day after, unproved income denies
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03, decision_date: 2027-01-10}
+    input: {asked_on: 2026-12-10}
+    expect: {outcome: fail, reason_codes: [MAGI-INCOME-NOT-VERIFIED]}
+    source: *ricr
+    provenance: llm-draft

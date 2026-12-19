@@ -13,8 +13,11 @@ Two rules. ``ltss.otherwise_eligible`` decides one month on everything but trans
 - **Everyone else:** `ltss.income` and the LTSS resource test (`abd.countable_resources`,
   `standard: ltss`, with the community spouse's allowance).
 - **MAGI first:** a new applicant under 65 without Medicare is first checked for the MAGI adult
-  group (section 1.9(A)(2)(c)(1)), which has no resource test. Nothing checks that group here
-  yet, so failing the SSI method leaves such a person undecided, never denied.
+  group (section 1.9(A)(2)(c)(1)), which has no resource test. That group is decided by
+  ``magi.application``: its decision for the month is an input here. Without one, failing the SSI
+  method leaves such a person undecided, never denied; when it found them outside the adult
+  group, the SSI method decides. A month before the month of application is always decided by
+  the SSI method, since the MAGI groups have no retroactive coverage (section 1.9(A)(2)(d)).
 
 ``ltss.application`` takes the application as reported and decides a month given the
 application date: the month of application and later, or, if the applicant asked for it, up to
@@ -22,12 +25,14 @@ application date: the month of application and later, or, if the applicant asked
 (`ltss.transfer_penalty`) starts on the first day of the earliest month, from the first month
 asked for, that passes ``ltss.otherwise_eligible``. A month passes the transfer test when the
 penalty has ended by its last day. For a month covered, the patient share
-(``ltss.patient_share``, ``share_facts``) is shown beside the decision, never changing it. It
-is left open while the MAGI adult group, which has none, isn't decided, and while the answers it
-needs are missing.
+(``ltss.patient_share``, ``share_facts``) is shown beside the decision, never changing it. In the
+MAGI adult group it is nothing, since the post-eligibility treatment of income doesn't apply
+(section 1.9(A)(2)(b)(1)). It is left open while that group isn't decided, and while the answers
+it needs are missing.
 """
 
 import calendar
+import uuid
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
@@ -47,6 +52,7 @@ from app.rules.programs.abd.resources import (
     SsiResourceFacts,
     countable_resources,
 )
+from app.rules.programs.abd.verification import AssetData, IncomeData, check_assets, check_income
 from app.rules.programs.ltss.income import LtssIncomeFacts, ltss_income
 from app.rules.programs.ltss.patient_share import PatientShareFacts, patient_share
 from app.rules.programs.ltss.share_facts import ShareFacts, open_because, share_input
@@ -65,6 +71,7 @@ RICR = "https://rules.sos.ri.gov/regulations/part/210-50-00-1"
 NO_LEVEL = "LTSS-NO-LEVEL-OF-CARE"
 NOT_THIS_MONTH = "LTSS-NOT-THIS-MONTH"
 IN_PENALTY = "LTSS-IN-PENALTY"
+MAGI_RULE = "magi.application"
 AGE = 65
 ZERO = Decimal(0)
 
@@ -92,7 +99,11 @@ class LtssFacts(BaseModel):
     the State's assessment found, if it has, and ``level_verification`` whether the record of it
     is verified. ``age`` on the last day of the month; ``medicare``: enrolled in Part A or B.
     ``income`` is the applicant's own, and ``resources`` the couple's when there is a community
-    spouse. ``medical_expenses``: allowable medical expenses in the month, for a spend-down."""
+    spouse. ``medical_expenses``: allowable medical expenses in the month, for a spend-down.
+    ``magi_adult_group``: whether the applicant's MAGI decision for the month (the determination
+    ``magi_determination``) placed them in the adult group, or ``None`` without one; with
+    ``magi_proved`` false when that decision is still pending verification.
+    ``before_application``: the month is before the month of application."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -106,6 +117,10 @@ class LtssFacts(BaseModel):
     income: SsiIncomeFacts
     medical_expenses: Decimal = Field(default=ZERO, ge=0, max_digits=12, decimal_places=2)
     resources: SsiResourceFacts
+    magi_adult_group: bool | None = None
+    magi_determination: uuid.UUID | None = None
+    magi_proved: bool = True
+    before_application: bool = False
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
     @model_validator(mode="after")
@@ -138,8 +153,9 @@ def otherwise_eligible(ctx: RuleContext, facts: LtssFacts) -> Criterion:
     care facility, the hospital level for a long-term hospital. Someone receiving SSI qualifies
     on that alone. Anyone else also has to meet the income and resource tests for long-term
     care. A new applicant under 65 without Medicare is first considered for the MAGI adult
-    group, which this rule doesn't decide yet: until it does, failing these tests leaves them
-    undecided.
+    group, which has no resource test, as decided on their MAGI application: until that is
+    decided, failing these tests leaves them undecided. A month before the month of application
+    is decided by these tests alone, since the MAGI groups don't cover earlier months.
     """
     source = facts.source
     verification = facts.level_verification
@@ -169,8 +185,11 @@ def otherwise_eligible(ctx: RuleContext, facts: LtssFacts) -> Criterion:
     ssi_method = ctx.all_of("Income and resources by the SSI method", income, resources)
     age = ctx.input("age", facts.age, source)
     medicare = ctx.input("medicare", facts.medicare, source)
-    # 65 or older, or with Medicare, settles it whatever the other is.
-    if age.value is not None and age.value >= AGE:
+    # 65 or older, Medicare, or a month before the application settles it whatever the rest is.
+    if facts.before_application:
+        earlier = ctx.input("month_before_application", True, DERIVED)
+        magi_first = ctx.derive("magi_adult_group_first", lambda _: False, earlier)
+    elif age.value is not None and age.value >= AGE:
         magi_first = ctx.derive("magi_adult_group_first", lambda _: False, age)
     elif medicare.value is True:
         magi_first = ctx.derive("magi_adult_group_first", lambda _: False, medicare)
@@ -180,8 +199,18 @@ def otherwise_eligible(ctx: RuleContext, facts: LtssFacts) -> Criterion:
         )
     if magi_first.value is False:
         return ctx.all_of("Long-term services and supports", need, ssi_method)
-    # Nothing decides the MAGI adult group yet: open, so a failure here denies nobody.
-    magi = ctx.input("magi_adult_group", None, "not decided by these rules")
+    if facts.magi_adult_group is None:
+        # No MAGI decision for the month: open, so a failure here denies nobody.
+        magi = ctx.input("magi_adult_group", None, "not decided by these rules")
+    else:
+        magi = ctx.input(
+            "magi_adult_group",
+            facts.magi_adult_group,
+            MAGI_RULE,
+            verification=None if facts.magi_proved else VerificationStatus.PENDING,
+            verify=not facts.magi_proved,
+            fact_id=facts.magi_determination,
+        )
     return ctx.all_of(
         "Long-term services and supports",
         need,
@@ -197,6 +226,18 @@ def otherwise_eligible(ctx: RuleContext, facts: LtssFacts) -> Criterion:
     )
 
 
+class MagiDecided(BaseModel):
+    """The applicant's MAGI decision for a month: whether it placed them in the adult group, and
+    whether that is ``proved`` or still pending verification."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    month: date
+    adult_group: bool
+    proved: bool = True
+    determination_id: uuid.UUID
+
+
 class LtssApplicationFacts(BaseModel):
     """An application for long-term services and supports as reported, decided for a month.
     ``community_spouse``: the applicant's spouse, who isn't applying, whose resources count
@@ -204,7 +245,8 @@ class LtssApplicationFacts(BaseModel):
     that the applicant asks to cover, if any. ``transfers``: assets the applicant or their spouse
     gave away or sold. ``born``: the applicant's birth date, for their age in each month.
     ``share``: what the patient share needs, if the application answered it, and
-    ``spouse_income`` the community spouse's income, for it."""
+    ``spouse_income`` the community spouse's income, for it. ``magi``: the applicant's MAGI
+    decisions, at most one a month."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -222,7 +264,12 @@ class LtssApplicationFacts(BaseModel):
     retroactive_from: date | None = None
     share: ShareFacts | None = None
     spouse_income: list[ReportedIncome] = Field(default_factory=list)
+    magi: list[MagiDecided] = Field(default_factory=list)
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
+    # What an asset verification system found (#43): see abd.resource_compatibility.
+    asset_data: AssetData | None = None
+    # What wage data and SSA found (#43): see abd.income_compatibility.
+    income_data: IncomeData | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -235,6 +282,9 @@ class LtssApplicationFacts(BaseModel):
             raise ValueError(f"the community spouse's income: {problem}")
         if self.retroactive_from is not None and self.retroactive_from.day != 1:
             raise ValueError("retroactive_from is the first day of a month")
+        months = [m.month for m in self.magi]
+        if any(m.day != 1 for m in months) or len(set(months)) != len(months):
+            raise ValueError("a MAGI decision is for a month, and one a month")
         return self
 
 
@@ -250,7 +300,10 @@ def age_at_end(born: date | None, month: date) -> int | None:
     return last.year - born.year - ((last.month, last.day) < (born.month, born.day))
 
 
-def _month_facts(facts: LtssApplicationFacts, income: SsiIncomeFacts, month: date) -> LtssFacts:
+def _month_facts(
+    facts: LtssApplicationFacts, income: SsiIncomeFacts, month: date, applied: date
+) -> LtssFacts:
+    magi = next((m for m in facts.magi if m.month == month), None)
     return LtssFacts(
         applicant=facts.applicant,
         setting=facts.setting,
@@ -267,11 +320,16 @@ def _month_facts(facts: LtssApplicationFacts, income: SsiIncomeFacts, month: dat
             resources=facts.resources,
             community_spouse=facts.community_spouse,
         ),
+        magi_adult_group=magi.adult_group if magi else None,
+        magi_determination=magi.determination_id if magi else None,
+        magi_proved=magi.proved if magi else True,
+        before_application=month < applied,
         source=facts.source,
     )
 
 
 CONCLUSIONS = ("countable_income", "penalty_end")
+LTSS_LABEL = "Long-term services and supports for the month"
 MAGI_OPEN = "the MAGI adult group, which has no patient share, isn't decided yet"
 
 
@@ -285,9 +343,16 @@ def _share(
 ) -> Criterion:
     """The patient share for the month of service, with what earlier months since the month
     of application carry forward of medical expenses."""
-    magi = this.find("magi_adult_group_first")
-    why = MAGI_OPEN if magi is not None and magi.value is not False else None
-    if (why := why or open_because(share, facts.setting)) is not None:
+    first = this.find("magi_adult_group_first")
+    if first is not None and first.value is not False:
+        magi = this.find("magi_adult_group")
+        if first.value is True and magi is not None and magi.value is True:
+            # Section 1.9(A)(2)(b)(1): the post-eligibility treatment of income doesn't apply.
+            none = ctx.derive("patient_share", lambda: ZERO)
+            return ctx.establish("No patient share in the MAGI adult group", none)
+        if magi is None or magi.value is not False:
+            return ctx.establish("Patient share", ctx.input("patient_share", None, MAGI_OPEN))
+    if (why := open_because(share, facts.setting)) is not None:
         return ctx.establish("Patient share", ctx.input("patient_share", None, why))
     spouse: list[SsiIncomeItem] | None = None
     if facts.community_spouse is not None:
@@ -358,7 +423,19 @@ def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion
     asked for, in which the person qualifies otherwise. For a month that is covered, when the
     application answered what it needs, the patient share is shown beside the decision without
     changing it, with any medical expenses carried forward since the month of application.
+    Resources reported are compared with what an asset verification system found, if it was
+    asked (``abd.resource_compatibility``).
     """
+    if facts.income_data is not None:
+        # Only the applicant's income decides; the spouse's is for the patient share.
+        return check_income(
+            ctx, lambda f: ctx.apply(ltss_application, f), facts, [facts.applicant], LTSS_LABEL
+        )
+    if facts.asset_data is not None:
+        counted = [facts.applicant, *([facts.community_spouse] if facts.community_spouse else [])]
+        return check_assets(
+            ctx, lambda f: ctx.apply(ltss_application, f), facts, counted, LTSS_LABEL
+        )
     month = ctx.date(RelevantDate.BENEFIT_MONTH)
     used, items = month_income(ctx, facts.income)
     income = SsiIncomeFacts(people=[facts.applicant], income=items)
@@ -385,8 +462,8 @@ def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion
             )
         )
         if steps[-1].outcome is Outcome.FAIL:
-            return ctx.all_of("Long-term services and supports for the month", *steps)
-    this = ctx.apply(otherwise_eligible, _month_facts(facts, income, month))
+            return ctx.all_of(LTSS_LABEL, *steps)
+    this = ctx.apply(otherwise_eligible, _month_facts(facts, income, month, applied))
     steps.append(this)
     if facts.transfers:
         start = None
@@ -395,7 +472,9 @@ def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion
             decided = (
                 this
                 if day == month
-                else ctx.apply_in_month(day, otherwise_eligible, _month_facts(facts, income, day))
+                else ctx.apply_in_month(
+                    day, otherwise_eligible, _month_facts(facts, income, day, applied)
+                )
             )
             if decided.outcome in (Outcome.PASS, Outcome.PENDING_VERIFICATION):
                 start = day
@@ -429,7 +508,7 @@ def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion
                     reason_fail=IN_PENALTY,
                 )
             )
-    decided = ctx.all_of("Long-term services and supports for the month", *steps)
+    decided = ctx.all_of(LTSS_LABEL, *steps)
     paid = decided.outcome in (Outcome.PASS, Outcome.PENDING_VERIFICATION)
     if facts.share is not None and paid:
         share = _share(ctx, facts, facts.share, this, items, month)
@@ -440,4 +519,4 @@ def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion
         if found is not None:
             ctx.derive(name, lambda v=found.value: v)
     period_end(ctx, "ltss.renewal_months")
-    return ctx.all_of("Long-term services and supports for the month", *steps)
+    return ctx.all_of(LTSS_LABEL, *steps)

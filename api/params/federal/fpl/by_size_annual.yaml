@@ -1,0 +1,39 @@
+description: >-
+  HHS poverty guidelines by household size, annual dollars, for a year whose guidelines don't add a constant amount for each person, so that the first-person figure and a step can't reproduce them. Keys are the region (contiguous = the 48 contiguous states and DC) and the size, 1 to 8; `<region>_each_over_8` is added for each person over 8. Only such years have a value: in every other year the guideline is federal.fpl.first_person_annual plus federal.fpl.additional_person_annual for each person after the first.
+unit: usd_per_year
+values:
+  - effective: 2016-01-25
+    until: 2017-01-26
+    value:
+      contiguous_1: 11880
+      contiguous_2: 16020
+      contiguous_3: 20160
+      contiguous_4: 24300
+      contiguous_5: 28440
+      contiguous_6: 32580
+      contiguous_7: 36730
+      contiguous_8: 40890
+      contiguous_each_over_8: 4160
+      alaska_1: 14840
+      alaska_2: 20020
+      alaska_3: 25200
+      alaska_4: 30380
+      alaska_5: 35560
+      alaska_6: 40740
+      alaska_7: 45920
+      alaska_8: 51120
+      alaska_each_over_8: 5200
+      hawaii_1: 13670
+      hawaii_2: 18430
+      hawaii_3: 23190
+      hawaii_4: 27950
+      hawaii_5: 32710
+      hawaii_6: 37470
+      hawaii_7: 42230
+      hawaii_8: 47010
+      hawaii_each_over_8: 4780
+    citation:
+      source: "HHS Poverty Guidelines, 81 FR 4036 (Jan 25, 2016), the three tables; effective January 25, 2016, until the 2017 guidelines of January 26, 2017"
+      url: https://www.govinfo.gov/content/pkg/FR-2016-01-25/html/2016-01450.htm
+    provenance: llm-draft
+    change_ref: "#284"

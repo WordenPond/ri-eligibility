@@ -139,6 +139,24 @@ describe('deciding a Medicare Savings Program application', () => {
     expect(posts()[0]?.body).toEqual({ month: '2026-12-01' });
   });
 
+  it('pre-selects a renewal month from the URL, when the dropdown offers it (#45)', async () => {
+    const { posts } = stub({ post: () => respond(201, { ...DECIDED, granted: [] }) });
+    renderApp(`${PATH}?month=2027-11-01`);
+    await shown('Rosa Prueba (applicant)');
+    expect(screen.getByLabelText('Decide for')).toHaveDisplayValue('November 2027');
+    await decide();
+    expect(posts()[0]?.body).toEqual({ month: '2027-11-01' });
+  });
+
+  it('ignores a month from the URL the dropdown does not offer', async () => {
+    const { posts } = stub({ post: () => respond(201, { ...DECIDED, granted: [] }) });
+    renderApp(`${PATH}?month=2099-01-01`);
+    await shown('Rosa Prueba (applicant)');
+    await decide();
+    // Not submitted as the decided month: an unoffered month never becomes the default either.
+    expect(posts()[0]?.body).toEqual({});
+  });
+
   it('lists the decisions already made, marking those made in DEMO MODE', async () => {
     stub({ past: [decisionSummary(MSP_DEMO, ROSA, '2026-11-01')] });
     renderApp(PATH);

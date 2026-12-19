@@ -3,19 +3,39 @@
 ``magi.application`` decides one person applying, for one month, with ``magi.coverage_group``
 on the household as recorded, and says how long a period it would begin lasts
 (``magi.eligibility_period``), so that a pass can be granted until its renewal.
+
+When electronic sources were asked about the household's income (#43) and the decision waits only
+for proof of what was said, ``magi.income_compatibility`` compares the two. If they are reasonably
+compatible, or the applicant explained the difference, what was said is accepted: the group is
+decided again with that income taken as reasonably compatible.
 """
 
 from datetime import date
+from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.db.temporal import EvidenceSource
+from app.db.temporal import EvidenceSource, VerificationStatus
 from app.params import Citation
-from app.rules import Criterion, Program, RelevantDate, RuleContext, rule
+from app.rules import ACCEPTED, Criterion, Outcome, Program, RelevantDate, RuleContext, rule
 from app.rules.programs.abd.period import PERIOD_END
 from app.rules.programs.magi.coverage import CoverageFacts, magi_coverage_group
 from app.rules.programs.magi.household import Ref
+from app.rules.programs.magi.immigration import (
+    OPPORTUNITY_ENDS,
+    PROVISIONAL,
+    StatusFacts,
+    immigration_status_v2,
+)
 from app.rules.programs.magi.income import HouseholdIncomeFacts
+from app.rules.programs.magi.verification import (
+    DOCUMENTS_DUE,
+    CompatibilityFacts,
+    Explanation,
+    ReconciliationFacts,
+    income_compatibility,
+    income_reconciliation,
+)
 from app.rules.programs.snap.certification import add_months
 
 SMD = "https://www.medicaid.gov/federal-policy-guidance/downloads/smd26001.pdf"
@@ -28,12 +48,16 @@ CONCLUSIONS = (
     "continuous_eligibility_months",
 )
 ADULT = "expansion_adult"
+CENT = Decimal("0.01")  # amounts compared for compatibility, to the cent
 
 
 class MagiApplicationFacts(BaseModel):
     """The household as recorded, and what is asked of each person applying. ``applicant`` is
     the person this determination decides; the household's own ``applicant`` is replaced by it.
-    A person missing from a map was not asked."""
+    A person missing from a map was not asked. ``income_data``: each person's monthly income as
+    electronic sources found it, ``0`` when they found none, for those they were asked about, on
+    ``income_data_asked_on``; ``explanation``: a reasonable explanation the applicant gave for a
+    difference."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -43,6 +67,13 @@ class MagiApplicationFacts(BaseModel):
     caretaker_relative: dict[Ref, bool] = Field(default_factory=dict)
     # An American Indian or Alaska Native exempt from 6-month renewals (1902(e)(14)(L)(ii)).
     renewal_exempt: dict[Ref, bool | None] = Field(default_factory=dict)
+    income_data: dict[Ref, Decimal] = Field(default_factory=dict)
+    income_data_source: EvidenceSource = EvidenceSource.SWICA
+    income_data_asked_on: date | None = None
+    explanation: dict[Ref, Explanation] = Field(default_factory=dict)
+    # Each person's status as recorded (#43). Left out, as before it was read, status decides
+    # nothing; a person missing from it has no status on record.
+    immigration: dict[Ref, StatusFacts] | None = None
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
 
@@ -109,21 +140,37 @@ def magi_application(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion
     """
     who = facts.applicant
     household = facts.income.household.model_copy(update={"applicant": who})
-    decided = ctx.apply(
-        magi_coverage_group,
-        CoverageFacts(
-            income=facts.income.model_copy(update={"household": household}),
-            medicare=facts.medicare.get(who),
-            caretaker_relative=facts.caretaker_relative.get(who, False),
-            source=facts.source,
-        ),
+    coverage = CoverageFacts(
+        income=facts.income.model_copy(update={"household": household}),
+        medicare=facts.medicare.get(who),
+        caretaker_relative=facts.caretaker_relative.get(who, False),
+        source=facts.source,
     )
+    decided = ctx.apply(magi_coverage_group, coverage)
+    checked = _compatibility(ctx, facts, coverage, decided)
+    if checked is not None:
+        compatible, decided = checked
+        steps = [compatible, decided]
+    else:
+        steps = [decided]
+    if facts.immigration is not None:
+        me = next(p for p in household.people if p.id == who)
+        status = facts.immigration.get(who) or StatusFacts(source=facts.source)
+        steps.append(
+            ctx.apply(
+                immigration_status_v2,
+                status.model_copy(update={"age": me.age, "pregnant": me.expected_children > 0}),
+            )
+        )
+        for name in (PROVISIONAL, OPPORTUNITY_ENDS):
+            if (found := steps[-1].find(name)) is not None:
+                ctx.derive(name, lambda v=found.value: v)
     for name in CONCLUSIONS:
         if (found := decided.find(name)) is not None:
             ctx.derive(name, lambda v=found.value: v)
     group = decided.find("coverage_group")
     if group is None or group.value is None:
-        return ctx.all_of("MAGI application", decided)
+        return ctx.all_of("MAGI application", *steps)
     period = ctx.apply(
         magi_eligibility_period,
         PeriodFacts(
@@ -132,4 +179,58 @@ def magi_application(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion
     )
     if (end := period.find(PERIOD_END)) is not None:
         ctx.derive(PERIOD_END, lambda v=end.value: v)
-    return ctx.all_of("MAGI application", decided, period)
+    return ctx.all_of("MAGI application", *steps, period)
+
+
+def _compatibility(
+    ctx: RuleContext, facts: MagiApplicationFacts, coverage: CoverageFacts, decided: Criterion
+) -> tuple[Criterion, Criterion] | None:
+    """When the decision waits for proof of income and electronic data covers everyone in the
+    household, compare the two. If they are compatible, decide again with the income said taken
+    as reasonably compatible. ``None`` when there is nothing to compare."""
+    if decided.outcome is not Outcome.PENDING_VERIFICATION:
+        return None
+    members = decided.find("household_members")
+    total = decided.find("household_income")
+    group = decided.find("coverage_group")
+    if members is None or total is None or group is None or group.value is None:
+        return None
+    if not set(members.value) <= set(facts.income_data):
+        return None
+    limit = decided.find(f"{group.value}_income_limit")
+    assert limit is not None  # noqa: S101 (derived for every group)
+    compatible = ctx.apply(
+        income_compatibility,
+        CompatibilityFacts(
+            attested=Decimal(total.value).quantize(CENT),
+            data=sum((facts.income_data[m] for m in members.value), Decimal(0)).quantize(CENT),
+            limit=Decimal(limit.value).quantize(CENT),
+            data_source=facts.income_data_source,
+            explanation=facts.explanation.get(facts.applicant),
+            source=facts.source,
+        ),
+    )
+    if compatible.outcome is not Outcome.PASS:
+        # Not compatible asks for proof of current income (section 5.11), within its days.
+        before = ctx.alongside("Reasonable compatibility, before proof", compatible)
+        if facts.income_data_asked_on is None:
+            return before, decided
+        days = ctx.apply(
+            income_reconciliation,
+            ReconciliationFacts(
+                asked_on=facts.income_data_asked_on, source=facts.income_data_source
+            ),
+        )
+        if (due := days.find(DOCUMENTS_DUE)) is not None:
+            ctx.derive(DOCUMENTS_DUE, lambda v=due.value: v)
+        return before, ctx.all_of("Waiting for proof of income", decided, days)
+    accepted = [
+        i.model_copy(update={"verification": VerificationStatus.REASONABLY_COMPATIBLE})
+        if i.person in members.value and i.verification not in ACCEPTED
+        else i
+        for i in coverage.income.income
+    ]
+    again = coverage.model_copy(
+        update={"income": coverage.income.model_copy(update={"income": accepted})}
+    )
+    return compatible, ctx.apply(magi_coverage_group, again)

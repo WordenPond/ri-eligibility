@@ -21,6 +21,7 @@ DETERMINATION_FIELDS = ("application_id", "person_id", "dates", "outcome", "crea
 APPLICATION_FIELDS = ("program", "application_date", "applicant_person_id")
 NAME_FIELDS = ("given_name", "family_name")
 NOTICE_FIELDS = ("determination_id", "kind", "given_on")
+CASE_FIELDS = ("program", "case_head_person_id", "renewal_due_date")
 CHANGED_FIELDS = ("recorded_period",)
 
 
@@ -30,6 +31,7 @@ def _fields(table: str) -> tuple[str, ...]:
         "application": APPLICATION_FIELDS,
         "person_name": NAME_FIELDS,
         "notice_delivery": NOTICE_FIELDS,
+        "eligibility_case": CASE_FIELDS,
     }.get(table, CHANGED_FIELDS)
 
 
@@ -38,8 +40,8 @@ async def read_tasks(
     _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_READ))],
     session: Annotated[Session, Depends(get_db)],
 ) -> TasksOut:
-    """Applications to decide, notices to give and changes to decide, each the longest waiting
-    first."""
+    """Applications to decide, notices to give, changes to decide and renewals due, each the
+    longest waiting first."""
 
     def run() -> TasksOut:
         found = TaskQueues(session).read()

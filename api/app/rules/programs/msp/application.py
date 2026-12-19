@@ -14,11 +14,13 @@ from app.rules.programs.abd.income import SsiIncomeFacts, SsiPersonFacts
 from app.rules.programs.abd.period import period_end
 from app.rules.programs.abd.reported import application_problem, month_income, receives_ssi
 from app.rules.programs.abd.resources import SsiResource
+from app.rules.programs.abd.verification import AssetData, IncomeData, check_assets, check_income
 from app.rules.programs.magi.household import Ref
 from app.rules.programs.msp.coverage import RICR, MspFacts, MspMonthFacts, msp_coverage_month
 from app.rules.programs.snap.reported import ReportedIncome
 
 CONCLUSIONS = ("msp_group", "eligible_groups", "undecided_groups")
+LABEL = "Medicare Savings Program application"
 
 
 class MspPerson(BaseModel):
@@ -54,6 +56,10 @@ class MspApplicationFacts(BaseModel):
     # False for an Extra Help lead that reports no income or resources (#215): they are still to
     # be asked, never taken as none.
     income_and_resources_reported: bool = True
+    # What an asset verification system found (#43): see abd.resource_compatibility.
+    asset_data: AssetData | None = None
+    # What wage data and SSA found (#43): see abd.income_compatibility.
+    income_data: IncomeData | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -91,17 +97,30 @@ def msp_application(ctx: RuleContext, facts: MspApplicationFacts) -> Criterion:
     year or year is spread over the months between. Business expenses are taken off
     self-employment income.
 
+    When an asset verification system was asked about everyone whose resources count, and the
+    decision waits for the deposit accounts reported, the two are compared
+    (``abd.resource_compatibility``).
+
     An application SSA sent as an Extra Help lead without income or resources, because the
     person stopped at question 3 or didn't give SSA what it asked for, isn't decided until they
     are reported.
     """
+    counted = [*facts.applying, *([facts.spouse_at_home] if facts.spouse_at_home else [])]
+    if facts.income_data is not None:
+        return check_income(
+            ctx, lambda f: ctx.apply(msp_application, f), facts, counted, LABEL, "msp_group"
+        )
+    if facts.asset_data is not None:
+        return check_assets(
+            ctx, lambda f: ctx.apply(msp_application, f), facts, counted, LABEL, "msp_group"
+        )
     by_person = {p.person: p for p in facts.people}
     who = by_person[facts.applicant]
     if not facts.income_and_resources_reported:
         # An Extra Help lead without its figures (#215): nothing is decided on none.
         figures = ctx.input("income_and_resources_reported", None, who.source)
         return ctx.all_of(
-            "Medicare Savings Program application",
+            LABEL,
             ctx.is_true(figures, label="The income and resources are reported"),
         )
     used, items = month_income(ctx, facts.income)
@@ -150,9 +169,9 @@ def msp_application(ctx: RuleContext, facts: MspApplicationFacts) -> Criterion:
         until=date(month.year + 1, 1, 1) if qi else None,
     )
     if not used:
-        return ctx.all_of("Medicare Savings Program application", decided)
+        return ctx.all_of(LABEL, decided)
     return ctx.all_of(
-        "Medicare Savings Program application",
+        LABEL,
         ctx.establish("A month's income", *used),
         decided,
     )

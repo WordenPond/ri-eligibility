@@ -37,6 +37,9 @@ def months_before(month: date, application_date: date) -> int:
 
 @rule(
     id="magi.retroactive_month",
+    # Still 1 after #272 dropped the poverty_level_child input (the rule now works it out from
+    # age and income): no application decides retroactive months yet, so no determination of
+    # it was ever stored for a replay to break (docs/architecture/rules.md, #284).
     version=1,
     program=Program.MAGI_MEDICAID,
     citation=Citation(

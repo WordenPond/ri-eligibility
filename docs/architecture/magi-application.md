@@ -36,9 +36,12 @@ The first slice is deliberately narrow. Confirmed with the maintainer on 2026-12
   the income item.
 - **Not in this slice:**
   - screens for the worker (#48);
-  - electronic verification (#43) and retroactive months (#31's rule is there, the application
-    doesn't ask for them);
-  - a referral to LTSS.
+  - electronic verification beyond income ([below](#electronic-income-data), #43); and
+    retroactive months (#31's rule is there, the application
+    doesn't ask for them).
+
+  An LTSS application reads the decision on the adult group from here
+  ([ltss-application.md](ltss-application.md#the-magi-adult-group-first)).
 
 ## Notices
 
@@ -57,6 +60,11 @@ yet, since there are no worker's screens for MAGI (#48).
 | `GET /v1/magi/applications` | `person:read` | A page of applications, newest first, as for MSP |
 | `GET /v1/magi/applications/{id}` | `person:read` | The dates, the `applicant` and the `people` in the order listed, with whether each one applies. `404` if unknown |
 | `GET /v1/magi/applications/{id}/determinations` | `determination:read` | The decisions on it, newest first. `404` if unknown |
+| `POST /v1/magi/applications/{id}/income-check` | `evidence:record` | `{"asked", "found", "without_ssn"}`: counts only ([below](#electronic-income-data)). `409 refused` if the source won't be asked |
+| `POST /v1/magi/applications/{id}/income-explanation` | `evidence:record` | `204`: `{"person_id", "explanation"}` recorded. `404` if the person isn't on the application |
+| `POST /v1/magi/applications/{id}/income-proof` | `evidence:record` | `204`: `{"person_id"}`'s income is proved by documents. `404` if the person isn't on the application; `409 nothing_to_prove` if none of their income waits for proof |
+| `POST /v1/magi/applications/{id}/status-check` | `evidence:record` | `{"asked", "confirmed", "without_ssn"}`: counts only ([below](#electronic-status-checks)). `409 refused` if the sources won't be asked |
+| `POST /v1/magi/applications/{id}/status-proof` | `evidence:record` | `204`: `{"person_id"}`'s status is proved by documents. `404` if the person isn't on the application; `409 nothing_to_prove` if it is verified already |
 | `POST /v1/magi/applications/{id}/determine` | `determination:create` | `201`, `{"determinations": [...], "granted": [...]}`: one determination of `magi.application` for each person applying, the applicant first, and the eligibility they granted |
 
 Each read is recorded in the audit log, one event per table with the columns it showed and never
@@ -78,6 +86,8 @@ decide; without it, the month of application. It answers 409, and records nothin
 | Asked | Recorded as | Read for the rule as |
 |---|---|---|
 | Name, birth date, citizenship, disability | `PersonService`, `StatusEvidence` | the age on the day read |
+| `ssn`, if given (never required; only someone applying would have to, 435.907(e)) | `PersonService.add_identifier`: encrypted, with a blind index. A number already on someone's record stays theirs | asked about by `income-check`, never read by the rules |
+| `status_since`, `prior_status`, `military_connection`: only for someone who is not a citizen (else `422 answers_conflict`) | `StatusEvidence.record_immigration_status`, with `citizenship_status` | `magi.immigration_status` ([magi.md](magi.md#citizenship-and-immigration-status-43)) |
 | `applying`, `caretaker_relative`, `required_to_file`, `indian_health_eligible` | the registered fact `magi_answers` | as said; one left out stays open |
 | `medicare`: Part A premium-free, bought or none; Part B | `MedicareEntitlement` for each part held; no Part A and no Part B is `without_medicare` in `magi_answers` | `true` with either part, `false` without both, otherwise open |
 | `pregnancy`: due date and children expected | the registered fact `pregnancy` | `expected_children` |
@@ -121,3 +131,64 @@ The months are counted from the month decided.
 
 Everything here is `provenance: llm-draft`: the parameter `magi.renewal.months`, the golden
 cases, and these readings.
+
+## Electronic income data
+
+Issue #43. Code: `api/app/services/income_data.py`, `api/app/services/magi_verification.py`. Tests:
+`api/tests/test_magi_income_data.py`. The rule that compares is in
+[magi.md](magi.md#reasonable-compatibility-of-income-43).
+
+- **Asking.** `income-check` asks the income data sources about everyone on the application with a
+  Social Security number on record on the application date. Each answer is recorded as the
+  registered fact `income_data` (`monthly_amount`, `asked_on`), valid from the application date,
+  `verified`, with the source as its evidence source (`swica`, `work_number`). It sits beside the
+  income reported and never replaces it, so nothing is counted twice. When nothing is found, the
+  amount is `0` from `swica`, the State's own wage records. Asked again, the newer answer counts.
+  The response gives counts only; revealing each number is audited, and the log names only the
+  application.
+- **The only source is synthetic.** `SyntheticIncomeData` answers from what a test or a demo put
+  in it. It takes only synthetic numbers (area 9xx, group 01–49) and refuses to run in production
+  (`409 refused`). Never add a client for a real source without a decision to. Federal tax
+  information is never asked here: it could not be kept outside the `fti` schema.
+- **Proving.** `income-proof` records that documents prove what a person reported (pay stubs for
+  the last four weeks, an employer's letter: 210-RICR-30-00-5.12(A)). Each item of their income
+  on the application date not proved yet is corrected to the same amounts, `verified` by
+  `document`; the item before stays in the history. The same code proves income and resources
+  on MSP, EAD and LTSS applications ([msp-application.md](msp-application.md#proof-of-income-and-resources)).
+- **The day asked** is the day in Rhode Island, as the day of a decision is: at 8 p.m. in
+  Providence it is already the next day in UTC, which would move the days to prove income, and the
+  reasonable opportunity period, by one.
+- **Explaining.** `income-explanation` records one of the reasonable explanations of
+  210-RICR-30-00-5.10(B) as the registered fact `income_explanation`.
+- **Deciding.** `determine` reads each person's latest `income_data` and `income_explanation` into
+  `magi.application` (`income_data`, `income_data_source`, `explanation`, and the latest
+  `asked_on` as `income_data_asked_on`). Income still not compatible waits 30 days from then for
+  proof, showing `documents_due`, and is denied after them
+  ([magi.md](magi.md#reasonable-compatibility-of-income-43)). Someone without a number
+  isn't asked, so their household isn't compared and its income waits for proof.
+- **Status** is checked separately ([below](#electronic-status-checks)).
+
+## Electronic status checks
+
+Issue #43. Code: `api/app/services/status_data.py`, `api/app/services/magi_status.py`. Tests:
+`api/tests/test_magi_immigration.py`. The rules are in
+[magi.md](magi.md#citizenship-and-immigration-status-43).
+
+- **Asking.** `status-check` asks SSA (for citizens and nationals) and SAVE through VLP (for
+  everyone else) about each person whose status on the application date isn't verified and who
+  has a Social Security number (42 CFR 435.956(a); 210-RICR-10-00-3 §3.7(G)). The response gives
+  counts only, revealing each number is audited, and the log names only the application.
+  - When the sources confirm the status said, the status record is corrected to `verified`, with
+    `fdsh_ssa` or `fdsh_vlp` as its source and the date they give for it; the version before stays
+    in the history.
+  - Every check is recorded as the registered fact `status_check` (`asked_on`, `found`:
+    `confirmed`, `not_confirmed` or `no_record`). A status that wasn't confirmed has its
+    reasonable opportunity period counted from `asked_on`.
+  - A status the sources contradict is never replaced: the worker resolves it with the person
+    (prompt resolution, §3.7.1(A)(1)) and records what is right.
+- **The only source is synthetic.** `SyntheticStatusData` answers by synthetic number only and
+  refuses to run in production (`409 refused`). The real services are asked with a name, a birth
+  date and a document number too; this stand-in needs only the number. Never add a client for a
+  real source without a decision to.
+- **Proving.** `status-proof` records that documents prove the status said (42 CFR 435.407;
+  §3.7(G)(1)): the status is corrected to the same, `verified` by `document`.

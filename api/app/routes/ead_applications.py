@@ -10,17 +10,25 @@ from sqlalchemy.orm import Session
 from app.core.auth import Permission, Principal
 from app.db.session import get_db
 from app.routes.msp_applications import (
+    AssetData,
+    BenefitData,
     SsiDeterminationsOut,
+    WageData,
+    check_assets,
+    check_income,
     decide,
     decisions,
     file,
     listed,
+    prove,
     recorded,
 )
 from app.routes.security import authorize
 from app.schemas.ead_application import EadApplicationIn
 from app.schemas.msp_application import (
+    DataCheckOut,
     DecideMspIn,
+    ProofIn,
     SsiApplicationListIn,
     SsiApplicationOut,
     SsiApplicationPage,
@@ -88,3 +96,56 @@ async def determine_application(
     can be decided yet, and then nothing is recorded."""
     service = EadApplicationService(session)
     return await decide(service, application_id, body or DecideMspIn(), session)
+
+
+@router.post("/{application_id}/income-proof", status_code=status.HTTP_204_NO_CONTENT)
+async def prove_income(
+    application_id: uuid.UUID,
+    body: ProofIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> Response:
+    """Record that documents prove the income a person reported (#43): every item of it on the
+    application date not proved yet. 404 if unknown; 409 ``nothing_to_prove``."""
+    return await prove(EadApplicationService(session), application_id, body, "income", session)
+
+
+@router.post("/{application_id}/resource-proof", status_code=status.HTTP_204_NO_CONTENT)
+async def prove_resources(
+    application_id: uuid.UUID,
+    body: ProofIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> Response:
+    """Record that documents prove the value of the resources a person owns (#43): every one on
+    the application date not proved yet. 404 if unknown; 409 ``nothing_to_prove``."""
+    return await prove(EadApplicationService(session), application_id, body, "resources", session)
+
+
+@router.post("/{application_id}/asset-check")
+async def ask_about_assets(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+    client: AssetData,
+) -> DataCheckOut:
+    """Ask the asset verification system about everyone on the application who gave a Social
+    Security number (#43). Says how many were asked, never what was found. 404 if unknown;
+    409 ``refused`` if it wouldn't be asked."""
+    return await check_assets(EadApplicationService(session), application_id, client, session)
+
+
+@router.post("/{application_id}/income-check")
+async def ask_about_income(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+    wages: WageData,
+    benefits: BenefitData,
+) -> DataCheckOut:
+    """Ask wage data and SSA about everyone on the application who gave a Social Security
+    number (#43). Says how many were asked, never what was found. 404 if unknown; 409
+    ``refused`` if a source wouldn't be asked."""
+    return await check_income(
+        EadApplicationService(session), application_id, wages, benefits, session
+    )

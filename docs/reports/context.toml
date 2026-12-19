@@ -458,3 +458,74 @@ area = "SNAP corrections D10 and D11: what another source contradicts is settled
 # found denials that these tests had missed. They are corrected and have tests now.
 caught = 594
 total = 620
+
+[[mutation]]
+pr = 289
+area = "LTSS: the MAGI adult group first, from the applicant's MAGI decision for the month (210-RICR-50-00-1 section 1.9(A)(2)(b)(1), (c)(1), (d))"
+# Hand-made mutations of the new rule and service code. Two survived at first (the pending
+# verification of a MAGI decision, and leaving out a pending one outside the adult group); both
+# have tests now.
+caught = 14
+total = 14
+
+[[mutation]]
+pr = 291
+area = "MAGI poverty guideline: the 2016 table by household size (81 FR 4036), and optional parameters (ParameterSet.holds, parameter_if_any)"
+# Hand-made mutations of the table lookup, the size over 8 and the optional lookup.
+caught = 7
+total = 7
+
+[[mutation]]
+pr = 295
+area = "MAGI reasonable compatibility of income (42 CFR 435.952(c); 210-RICR-30-00-5.9, 5.10)"
+# Two survived at first and changed only the trace; a golden value and a unit test catch them now.
+caught = 13
+total = 13
+
+[[mutation]]
+pr = 296
+area = "MAGI electronic income data and explanations (42 CFR 435.948, 435.952; 210-RICR-30-00-5.10)"
+caught = 11
+total = 11
+
+[[mutation]]
+pr = 297
+area = "MAGI reconciliation period and documents proving income (42 CFR 435.952(c)(2)(ii); 210-RICR-30-00-5.11, 5.12)"
+# The latest asking across the household survived at first; a household test catches it now.
+caught = 10
+total = 10
+
+[[mutation]]
+pr = 298
+area = "MAGI citizenship and immigration status (42 CFR 435.406, 435.956(b); 8 U.S.C. 1613, 1641; P.L. 119-21 section 71109; 210-RICR-10-00-3 section 3.7)"
+# Pregnancy passed from the application to the status rule survived at first; a golden case catches it now.
+caught = 22
+total = 22
+
+[[mutation]]
+pr = 300
+area = "MAGI electronic status checks and the reasonable opportunity period (42 CFR 435.956; 210-RICR-10-00-3 sections 3.7(G), 3.7.1)"
+# One survivor was an equivalent mutant (a confirmed check leaves the status verified); the redundant condition was removed.
+caught = 17
+total = 17
+
+[[mutation]]
+pr = 301
+area = "Documents that prove income and resources on MSP, EAD and LTSS applications (42 CFR 435.952(c)(2)); checks dated in Rhode Island"
+# One survivor (proving resources ignored who owns them) was killed by a resource Ann owns alone.
+caught = 12
+total = 12
+
+[[mutation]]
+pr = 302
+area = "Asset verification system for MSP, EAD and LTSS, and reasonable compatibility of resources (Social Security Act 1940; 42 CFR 435.952(c))"
+# Three survivors (a would-fail decision taken as eligible, compatibility given to a car, a failing decision compared) were killed by two golden cases and a test.
+caught = 17
+total = 17
+
+[[mutation]]
+pr = 303
+area = "Wage data and SSA benefit checks for MSP, EAD and LTSS, and reasonable compatibility of income (42 CFR 435.948(a), 435.952(c)); the MSP program compared too"
+# Three survivors (a pension taken as compatible, SSA's amounts read as 0) were killed by a golden case and a test. One equivalent mutant: adding the sources' zero amounts as income changes no decision.
+caught = 20
+total = 21

@@ -1,5 +1,5 @@
-/** What is waiting on a worker (#48): applications to decide, notices to give and changes to
- * decide, the longest waiting first. docs/architecture/task-queues.md */
+/** What is waiting on a worker (#48): applications to decide, notices to give, changes to decide
+ * and renewals due, the longest waiting first. docs/architecture/task-queues.md */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -17,6 +17,7 @@ import {
   type ChangeTask,
   type DecideTask,
   type NoticeTask,
+  type RenewalTask,
   type Tasks,
 } from '../lib/tasks';
 
@@ -181,6 +182,53 @@ function Changes({ tasks }: { tasks: ChangeTask[] }) {
   );
 }
 
+/** The page to redecide this renewal, ex parte, with its month pre-selected if the page offers
+ * it — null when no worker's page shows the program yet (MAGI, #42). */
+const renewalPath = (task: RenewalTask) =>
+  task.kind && task.application_id
+    ? `${applicationPath(task.kind, task.application_id)}?month=${task.renewal_due_date}`
+    : null;
+
+function Renewals({ tasks }: { tasks: RenewalTask[] }) {
+  const { t, i18n } = useTranslation();
+  const { name } = useNames();
+  const date = (iso: string) => longDate(iso, i18n.language);
+  return (
+    <Queue
+      title={t('tasks.renewals.title')}
+      intro={t('tasks.renewals.intro')}
+      none={t('tasks.renewals.none')}
+      headings={[t('tasks.applicant'), t('tasks.program'), t('tasks.renewals.due')]}
+      rows={tasks.map((task) => {
+        const path = renewalPath(task);
+        return (
+          <tr key={task.case_id} className="border-b border-slate-200">
+            <td className="py-2 pr-4">
+              <Link to={`/people/${task.person_id}`} className="underline">
+                {name(task)}
+              </Link>
+            </td>
+            <td className="py-2 pr-4">
+              {task.kind ? t(`tasks.programs.${task.kind}`) : t(`person.programs.${task.program}`)}
+            </td>
+            <td className="py-2 pr-4">
+              {date(task.renewal_due_date)}
+              {path && (
+                <>
+                  {' '}
+                  <Link to={path} className="underline">
+                    {t('tasks.renewals.decide')}
+                  </Link>
+                </>
+              )}
+            </td>
+          </tr>
+        );
+      })}
+    />
+  );
+}
+
 function Queues({ tasks }: { tasks: Tasks }) {
   const { t } = useTranslation();
   return (
@@ -189,6 +237,7 @@ function Queues({ tasks }: { tasks: Tasks }) {
       <ToDecide tasks={tasks.to_decide} />
       <Notices tasks={tasks.notices} />
       <Changes tasks={tasks.changes} />
+      <Renewals tasks={tasks.renewals} />
     </>
   );
 }

@@ -1,6 +1,6 @@
 # Task queues
 
-Part of #48. One page, `/tasks` ("Work waiting"), shows what is waiting on a worker in three
+Part of #48. One page, `/tasks` ("Work waiting"), shows what is waiting on a worker in four
 queues, the longest waiting first. Code: `app/services/task_queues.py`, `app/routes/tasks.py`,
 `frontend/src/pages/TasksPage.tsx`.
 
@@ -54,6 +54,33 @@ circumstances. `changes` counts records, not versions. Federal tax information i
 This is the reminder that [snap-changes.md](snap-changes.md) said was missing. The decision itself
 is still the worker's, made on the application's pages.
 
+### Renewals due (`renewals`)
+
+Open cases ([case.md](case.md), ADR 0008) whose `renewal_due_date` falls within their own
+program's renewal-notice lead time, the soonest due first, read from `CaseService.due_for_renewal`:
+- **MSP** and **MAGI**: `msp.renewal_notice_days` and `magi.renewal.notice_days`.
+- **EAD and LTSS** share one case (`Program.NON_MAGI_MEDICAID`): the cutoff is queried once with
+  EAD's figure (`abd.renewal_notice_days`, the same 30 days as LTSS's own `ltss.renewal_notice_days`
+  — both cite the IHCC cycle, 210-RICR-40-00-2 sections 2.8.2.3, 2.9); which citation actually
+  applies to a given case is resolved per case from its live segment's `eligibility_group`.
+- **SNAP is not here.** It keeps its own recertification clock, and its notice window has no
+  single cited figure yet (218-RICR-20-00-1 section 1.7(C)(1) gives no exact day;
+  [docs/research/03-snap.md](../research/03-snap.md) section 4.4).
+- **MAGI's `kind` is always `null`:** no worker's page shows a MAGI application yet (#42); the
+  renewal is still listed, with its `program` so a worker can tell what it is.
+- **`application_id`** is the one to redecide, ex parte, from `CaseService.latest_application`:
+  the case's most recently linked filing, not necessarily its first
+  (`opened_from_application_id`) — a case can be renewed more than once. Deciding it is not
+  case-specific: the worker's existing decide page already reads whatever evidence is on record
+  now for whatever month it is asked about ([msp-application.md](msp-application.md) and the
+  other application docs), so the renewal needs no rule or endpoint of its own — only a link, with
+  the renewal's month pre-selected by `?month=` when the application's own month picker offers it
+  (within a year either side of its filing date; outside that, the worker still opens the
+  application and picks the month themselves).
+
+A lead-time figure not on record, or not reviewed outside [DEMO MODE](demo-mode.md), says nothing
+of that program's renewals rather than failing the whole read.
+
 ## Audit
 
 Every read records one disclosure per table:
@@ -65,7 +92,10 @@ No value is in any event.
 
 ## Limits
 
-Every queue is worked out over every application on each read: fine for this project's volumes,
-not for a State's. Paging, filters by program or office, and assignment to workers wait for real
-volumes and for hosting (#10). Renewals due (ADR 0008's `renewal_due_date`) join the queues once
-#45 builds them. NAC matches to resolve stay on the NAC page, because they need `evidence:record`.
+Every queue is worked out over every application or case on each read: fine for this project's
+volumes, not for a State's. Paging, filters by program or office, and assignment to workers wait
+for real volumes and for hosting (#10). NAC matches to resolve stay on the NAC page, because they
+need `evidence:record`. Ex parte redetermination (deciding from evidence already on record, no
+new filing) links straight to the existing decide page; a prepopulated form for when that fails,
+SNAP's own renewal reminder, and the notice when coverage lapses unrenewed, are what #45 still
+needs.

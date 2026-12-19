@@ -1,0 +1,57 @@
+# Reasonable compatibility of MAGI income (42 CFR 435.952(c); 210-RICR-30-00-5.9, 5.10). Monthly
+# amounts: the income said, the income electronic data found, and the limit of the group decided.
+# All amounts are invented.
+rule: magi.income_compatibility
+x-shared:
+  dates: &dates {benefit_month: 2026-12-01, application_date: 2026-12-03}
+  table: &table {kind: regulation, reference: "210-RICR-30-00-5.9(B), the table of standards", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+  explanations: &explanations {kind: regulation, reference: "210-RICR-30-00-5.10(B): with any one of these explanations, eligibility is based on the attestation", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+cases:
+  - name: Both under the limit, whatever the difference
+    dates: *dates
+    input: {attested: 500, data: 1700, limit: 1800}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "210-RICR-30-00-5.9(B)(1)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: Both over the limit
+    dates: *dates
+    input: {attested: 2500, data: 1900, limit: 1800}
+    expect: {outcome: pass, values: {same_side_of_the_limit: true}}
+    source: {kind: regulation, reference: "210-RICR-30-00-5.9(B)(2)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: Said over the limit, found under it, the statement stands
+    dates: *dates
+    input: {attested: 2500, data: 1000, limit: 1800}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "42 CFR 435.952(c)(1): only data that would make a person ineligible calls for more; 210-RICR-30-00-5.9(B) has no row for it", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
+    provenance: llm-draft
+
+  - name: Said under, found over by exactly 10% of the data
+    dates: *dates
+    input: {attested: 1800, data: 2000, limit: 1900}
+    expect: {outcome: pass, values: {income_difference: 200, difference_allowed: 200}}
+    source: {kind: worked_example, reference: "2,000 - 1,800 = 200 = 10% of 2,000: 'ten percent (10%) or less' in the table of 210-RICR-30-00-5.9(B), the reading that favors the applicant over 'less than' in (B)(3)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: Said under, found over by more than 10%
+    dates: *dates
+    input: {attested: 1500, data: 2000, limit: 1900}
+    expect: {outcome: fail, reason_codes: [MAGI-INCOME-NOT-COMPATIBLE], values: {income_difference: 500, difference_allowed: 200}}
+    source: {kind: regulation, reference: "210-RICR-30-00-5.9(B)(4); then section 5.11's reconciliation", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: A reasonable explanation accepts the statement
+    dates: *dates
+    input: {attested: 1500, data: 2000, limit: 1900, explanation: lost_job}
+    expect: {outcome: pass}
+    source: *explanations
+    provenance: llm-draft
+
+  - name: At the limit counts as under it
+    dates: *dates
+    input: {attested: 1000, data: 1900, limit: 1900}
+    expect: {outcome: pass}
+    source: *table
+    provenance: llm-draft

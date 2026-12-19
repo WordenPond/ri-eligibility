@@ -511,6 +511,13 @@ class RuleContext:
         self._parameters[parameter_id] = found
         return found
 
+    def parameter_if_any(self, parameter_id: str) -> ParameterValue | None:
+        """Like ``parameter``, but ``None`` when it has no value on this rule's relevant date:
+        for a figure that only some periods have."""
+        if not self._evaluator.params.holds(parameter_id, self.on):
+            return None
+        return self.parameter(parameter_id)
+
     def compare(
         self,
         left: Operand,

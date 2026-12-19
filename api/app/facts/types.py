@@ -11,9 +11,9 @@ version must not change when the rules do.
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Any, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.facts.classification import DataClass, classified
 from app.facts.registry import REGISTRY
@@ -726,3 +726,103 @@ class MagiAnswersV1(BaseModel):
     without_medicare: bool | None = classified(DataClass.PHI, default=None)
     required_to_file: bool | None = classified(DataClass.PII, default=None)
     indian_health_eligible: bool | None = classified(DataClass.PII, default=None)
+
+
+@REGISTRY.fact_type(
+    "income_data",
+    1,
+    "A person's monthly income as an electronic data source found it when asked during a MAGI "
+    "application (42 CFR 435.948, 435.949; 210-RICR-30-00-5.9(A)): 0 when it found none. Kept "
+    "apart from the income the person reported, so nothing is counted twice; the rules compare "
+    "the two (magi.income_compatibility). The source is the evidence source of the record "
+    "(state wage data, The Work Number); federal tax information is never kept here.",
+)
+class IncomeDataV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    monthly_amount: Decimal = classified(DataClass.PII, ge=0, max_digits=12, decimal_places=2)
+    asked_on: date = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
+    "income_explanation",
+    1,
+    "The reasonable explanation a person gave for a difference between the income they reported "
+    "and the income electronic data found, one of those Rhode Island accepts "
+    "(210-RICR-30-00-5.10(B)); with it, eligibility is based on what they reported.",
+)
+class IncomeExplanationV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    explanation: Literal[
+        "lost_job",
+        "decrease_in_hours",
+        "multiple_employers",
+        "self_employed",
+        "do_not_file_taxes",
+        "have_not_filed_taxes_yet",
+        "homeless",
+        "domestic_violence",
+        "natural_disaster",
+        "fluctuating_income",
+        "commissions",
+        "capital_gains",
+        "dividends",
+        "royalties",
+        "seasonal_worker",
+        "divorce_or_marriage",
+        "death_in_family",
+        "identity_theft",
+    ] = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
+    "status_check",
+    1,
+    "When a person's citizenship or immigration status was checked electronically during a MAGI "
+    "application (SSA for citizens, SAVE through VLP for others; 42 CFR 435.956(a); "
+    "210-RICR-10-00-3 section 3.7(G)), and whether the sources confirmed the status said. A status "
+    "not confirmed has a reasonable opportunity period to be proved, counted from the day it was "
+    "checked (section 3.7.1).",
+)
+class StatusCheckV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    asked_on: date = classified(DataClass.PII)
+    found: Literal["confirmed", "not_confirmed", "no_record"] = classified(DataClass.PII)
+
+
+Account = Annotated[str, StringConstraints(min_length=1, max_length=64)]
+Balance = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
+
+
+@REGISTRY.fact_type(
+    "asset_data",
+    1,
+    "The accounts at financial institutions an asset verification system found for a person when "
+    "asked during an MSP, EAD or LTSS application (Social Security Act 1940; 42 CFR 435.948(a)): "
+    "each account's balance, by the source's own reference for it, never an account number; none "
+    "found is an empty map. Kept apart from the resources the person reported, so nothing is "
+    "counted twice; the rules compare the two (abd.resource_compatibility).",
+)
+class AssetDataV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    balances: dict[Account, Balance] = classified(DataClass.PII, max_length=100)
+    asked_on: date = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
+    "benefit_data",
+    1,
+    "What the Social Security Administration said it pays a person a month, Social Security and "
+    "SSI, when asked during an MSP, EAD or LTSS application (42 CFR 435.948(a)(2), 435.949): 0 "
+    "for what it pays none of. Kept apart from the income the person reported, so nothing is "
+    "counted twice; the rules compare the two (abd.income_compatibility).",
+)
+class BenefitDataV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    social_security: Decimal = classified(DataClass.PII, ge=0, max_digits=12, decimal_places=2)
+    ssi: Decimal = classified(DataClass.PII, ge=0, max_digits=12, decimal_places=2)
+    asked_on: date = classified(DataClass.PII)

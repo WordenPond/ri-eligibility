@@ -392,6 +392,13 @@ class ParameterSet:
     def values(self) -> list[ParameterValue]:
         return [v for pid in self.ids() for v in self._by_id[pid]]
 
+    def holds(self, parameter_id: str, on: date) -> bool:
+        """Whether the parameter has a value on ``on``; an unknown parameter is an error."""
+        bucket = self._by_id.get(parameter_id)
+        if bucket is None:
+            raise ParameterError(f"unknown parameter {parameter_id}")
+        return any(v.applies_on(on) for v in bucket)
+
     def get(self, parameter_id: str, on: date) -> ParameterValue:
         """The value in force on ``on``, with its citation. Drafts are refused unless allowed."""
         bucket = self._by_id.get(parameter_id)

@@ -194,7 +194,9 @@ the version of the rule it comes from:
 - **Federal figures** go back as far: poverty guidelines from 2014 and IRS filing amounts from
   tax year 2014, with the personal exemption that counted until 2017. The 2016 poverty
   guidelines don't add a constant amount per person, which `first + additional × (n − 1)` can't
-  express, so that year is left out and a month that needs it raises a missing parameter.
+  express, so that year is the published table by size, `federal.fpl.by_size_annual` (sizes 1
+  to 8, then a step for each person over 8; #284). `magi.poverty_guideline` uses the table in a
+  year that has one (`ctx.parameter_if_any`) and the formula in every other year.
 
 **Two conditions on parents (#97)** change no outcome in Rhode Island, so neither is a test:
 - 435.119(c) keeps a parent out of the **adult group** unless their child has coverage
@@ -241,9 +243,53 @@ insurance can't be a targeted low-income child or pregnant woman (Social Securit
 2112), so their coverage is Medicaid-funded. Above the Medicaid level the answer is needed, and the
 result is `unknown` without it.
 
-**Not modelled:** CHIPRA 214 coverage of lawfully residing children and pregnant women (both
-elected in the CHIP plan), and the unborn-child option, which covers pregnant people who are not
-otherwise eligible. Neither has the immigration facts it needs in these inputs.
+**Status and funding:** children and pregnant people are covered whatever their immigration
+status ([below](#citizenship-and-immigration-status-43)): CHIPRA 214 for lawfully residing ones,
+the unborn-child option for other pregnant people, and state-funded coverage for other children.
+Which of these funds someone is not decided yet.
+
+## Citizenship and immigration status (#43)
+
+Rule `magi.immigration_status`, in `api/app/rules/programs/magi/immigration.py`. Golden cases are
+in `api/golden/magi/immigration.yaml`, and the figure is `magi.immigration.waiting_months` (60).
+The relevant date is the benefit month. `magi.application` applies it to the person applying when
+its input `immigration` is given. The service always gives it; snapshots from before it was read
+replay as they were.
+
+- **Children under 19 and pregnant people** are covered whatever their status
+  (210-RICR-10-00-3 §3.7(C)-(E)): lawfully residing ones under CHIPRA 214, other pregnant people
+  through the baby they carry, and other children by state-funded coverage. Nothing about their
+  status is asked to be proved.
+- **Anyone else** needs an eligible status. **Version 1** (months until September 2026) takes
+  citizens, nationals and the qualified non-citizens of 8 U.S.C. 1641(b), (c), with COFA migrants.
+  **Version 2** (from October 1, 2026, Social Security Act 1903(v)(5) as amended by P.L. 119-21
+  §71109; RICR §3.7(A)) takes citizens and nationals, lawful permanent residents, Cuban and Haitian
+  entrants and COFA migrants. Amerasians and American Indians born in Canada are admitted for
+  permanent residence, so they count as permanent residents. Refugees, asylees and parolees who
+  are not permanent residents fail with `MAGI-IMMIGRATION-STATUS`. Emergency Medicaid (§3.7(F))
+  is not decided here.
+- **The five-year wait** (8 U.S.C. 1613(a); RICR §3.7(B)) applies to permanent residents, and
+  under version 1 also to parolees, conditional entrants and battered non-citizens. It is counted
+  from `status_since` to the last day of the month, so the month in which the five years end is
+  covered (the reading that favors the applicant). No wait applies to someone who held a
+  refugee-like status before (refugee, asylee, withholding, trafficking victim, Iraqi or Afghan
+  SIV, Cuban or Haitian entrant, Amerasian), nor to anyone with a `military_connection`. A
+  shorter wait fails with `MAGI-FIVE-YEAR-WAIT`; without the date it stays open. Afghan and
+  Ukrainian parolees, treated as refugees, are recorded as parolees and are not told apart yet.
+- **Proof.** A status that would make someone eligible is asked to be proved, and it counts while
+  that happens: temporary, provisional eligibility during the reasonable opportunity period
+  (RICR §3.7.1(A)(2)(a)(1); 42 CFR 435.956(b), 435.911(c)). The decision then shows
+  `reasonable_opportunity: true`. A status that isn't eligible is taken as said.
+- **The end of the period** (`magi.reasonable_opportunity`, relevant date: the day of the
+  decision; 42 CFR 435.956(b); RICR §3.7.1(A)(2)). When SSA or SAVE didn't confirm the status
+  ([magi-application.md](magi-application.md#electronic-status-checks)), the period is counted
+  from the day of that check (`checked_on`), taken as the date of the notice until Medicaid
+  notices (#44) record it. It begins when the notice is received, presumed 5 days later, and
+  lasts 90 days (`magi.immigration.reasonable_opportunity_days`, llm-draft). The decision shows
+  `reasonable_opportunity_ends`. Decided after it, with the status still unproved, the status
+  fails with `MAGI-STATUS-NOT-VERIFIED`. Coverage already granted isn't ended by that decision
+  until Medicaid has notices of adverse action (#44); RICR §3.7.1(A)(2)(b)(3) ends it within
+  30 days with one. Extensions (§3.7.1(A)(2)(b)(2)) are not modelled.
 
 ## Retroactive coverage (#31)
 
@@ -328,3 +374,51 @@ counted, since for tax purposes it's a gift.
   435.603(h).
 - Using the Medicaid poverty guideline rather than the one 1.36B-1(h) defines for tax credits.
 
+
+## Reasonable compatibility of income (#43)
+
+Code: `api/app/rules/programs/magi/verification.py`. Cases: `api/golden/magi/compatibility.yaml`,
+and the last four of `application.yaml`. Figure: `magi.verification.compatibility_pct`.
+
+`magi.income_compatibility` compares the household's monthly income as the application states it
+with what electronic data sources found, against the monthly limit of the group decided
+(42 CFR 435.952(c); 210-RICR-30-00-5.9):
+
+| Said | Found | Result |
+|---|---|---|
+| at or below the limit | at or below it | compatible (§5.9(B)(1)) |
+| above the limit | anything | the statement stands (§5.9(B)(2); 435.952(c)(1)) |
+| at or below the limit | above it, by no more than 10% of what was found | compatible (§5.9(B)(3)) |
+| at or below the limit | above it, by more | not compatible (`MAGI-INCOME-NOT-COMPATIBLE`) unless one of the reasonable explanations of §5.10(B) was given |
+
+`magi.application` uses it only when the decision waits for proof (`pending_verification`) and
+`income_data` covers everyone in the person's MAGI household. A person found to have no income is
+`0`, and a person not asked about leaves the comparison out.
+- **Compatible, or explained:** the income items said but not proved are taken as
+  `reasonably_compatible`, and the group is decided again on them.
+- **Not compatible:** the comparison is shown beside the decision, which stays pending. Proof of
+  current income is then needed (§5.11). It denies nothing.
+
+### Interpretations to confirm
+
+| Question | Used | Instead of |
+|---|---|---|
+| A difference of exactly 10% | compatible: the table's "ten percent (10%) or less" | §5.9(B)(3)'s "less than ten percent" |
+| 10% of what | of the income found, the larger base | of the income said |
+| Said over the limit, found under it | the statement stands; §5.9(B) has no row for it | asking for proof |
+| At the limit | under it, as the coverage groups count it | over it |
+
+What electronic sources found, and the explanation given, are recorded on the application
+([magi-application.md](magi-application.md#electronic-income-data)).
+
+**Time to prove income** (`magi.income_reconciliation`, relevant date: the day of the decision;
+42 CFR 435.952(c)(2)(ii); 210-RICR-30-00-5.11, 5.12). Income not compatible and not explained is
+to be proved within `magi.verification.reconciliation_days` (30, llm-draft) of the day the data was
+asked for (`income_data_asked_on`), which is when documents are asked for until Medicaid notices
+(#44) record the request. `magi.application` shows the day as `documents_due`. Decided by then,
+the application waits; decided after it with the income still unproved, it fails with
+`MAGI-INCOME-NOT-VERIFIED`. Asking the sources again restarts the days, since what they found is
+new. Coverage isn't given while it waits. §5.11(A)'s "Medicaid eligibility is only available
+during the reconciliation period as specified" could be read as coverage during it, but a grant
+can't be undone until there are notices of adverse action (#44); the reading that grants nothing
+yet is used, for the State to confirm.

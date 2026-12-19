@@ -9,6 +9,7 @@ twice a month or monthly; #94), and refuses the kinds of income whose MAGI treat
 facts it does not ask (decision of 2026-12-17, in the document above).
 """
 
+import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -19,7 +20,9 @@ from pydantic_core import InitErrorDetails, PydanticCustomError
 
 from app.models.financial import IncomeType
 from app.models.household import FilingStatus
+from app.models.status import CITIZEN_STATUSES, ImmigrationStatus
 from app.rules.programs.magi.income import PayFrequency
+from app.rules.programs.magi.verification import Explanation
 from app.schemas.msp_application import ApplicationIn, ApplyingPersonIn
 from app.schemas.snap_application import MAX_AGE, MAX_ITEMS, Amount, IsoDate, Ref, _Model, _Problem
 
@@ -66,8 +69,16 @@ class MagiPersonIn(ApplyingPersonIn):
     ``required_to_file``: whether they expect to be required to file, which decides whether a
     child's or a dependent's income counts. ``indian_health_eligible``: an American Indian or
     Alaska Native who may get services from the Indian Health Service, a tribe or an urban
-    Indian organization."""
+    Indian organization. ``ssn`` (``ApplyingPersonIn``): their Social Security number, if
+    they gave it, so that electronic data sources can be asked about their income. For someone
+    who is not a citizen (#43): ``status_since``, the day they got their status, from which a
+    permanent resident's five years are counted; ``prior_status``, what a permanent resident
+    held before; ``military_connection``, a veteran or on active duty, or the spouse or
+    unmarried dependent child of one (8 U.S.C. 1613)."""
 
+    status_since: IsoDate | None = None
+    prior_status: ImmigrationStatus | None = None
+    military_connection: StrictBool = False
     pregnancy: PregnancyIn | None = None
     school: SchoolIn | None = None
     medicare: MagiMedicareIn = MagiMedicareIn()
@@ -140,6 +151,19 @@ class MagiApplicationIn(ApplicationIn):
                 yield "birth_after_application", where, "Born after the application date"
             elif self.application_date.year - person.birth_date.year > MAX_AGE:
                 yield "birth_too_early", where, f"More than {MAX_AGE} years before the application"
+            if person.citizenship_status in CITIZEN_STATUSES and (
+                person.status_since is not None
+                or person.prior_status is not None
+                or person.military_connection
+            ):
+                message = "Only someone who is not a citizen is asked about their status"
+                yield "answers_conflict", ("people", i, "citizenship_status"), message
+            if person.status_since is not None and person.status_since > self.application_date:
+                where = ("people", i, "status_since")
+                yield "date_after_application", where, "After the application date"
+            if person.prior_status in CITIZEN_STATUSES:
+                where = ("people", i, "prior_status")
+                yield "answers_conflict", where, "A status held before being a permanent resident"
             if person.pregnancy is not None and person.pregnancy.due_date < self.application_date:
                 where = ("people", i, "pregnancy", "due_date")
                 yield "date_before_application", where, "Due before the application date"
@@ -229,3 +253,45 @@ class MagiApplicationIn(ApplicationIn):
                 # A loss lowers adjusted gross income by offsetting other income (26 USC 62).
                 message = "This form doesn't take a self-employment loss yet"
                 yield "not_taken_yet", ("income", i, "business_expenses"), message
+
+
+class IncomeCheckOut(_Model):
+    """What asking the income data sources came to, in counts only (#43): how many people were
+    asked, how many had a record, and how many couldn't be asked for want of a Social Security
+    number. What each source found is evidence, read with the decision."""
+
+    asked: int
+    found: int
+    without_ssn: int
+
+
+class IncomeExplanationIn(_Model):
+    """The reasonable explanation ``person_id`` gave for a difference between the income they
+    reported and what electronic data found (210-RICR-30-00-5.10(B))."""
+
+    person_id: uuid.UUID
+    explanation: Explanation
+
+
+class IncomeProofIn(_Model):
+    """Documents prove the income ``person_id`` reported, such as pay stubs for the last four
+    weeks or an employer's letter (210-RICR-30-00-5.12(A))."""
+
+    person_id: uuid.UUID
+
+
+class StatusCheckOut(_Model):
+    """What asking SSA and SAVE came to, in counts only (#43): how many people were asked, how
+    many statuses were confirmed, and how many couldn't be asked for want of a Social Security
+    number. Someone whose status is verified already isn't asked."""
+
+    asked: int
+    confirmed: int
+    without_ssn: int
+
+
+class StatusProofIn(_Model):
+    """Documents prove the citizenship or immigration status ``person_id`` said they have
+    (42 CFR 435.407; 210-RICR-10-00-3 section 3.7(G)(1))."""
+
+    person_id: uuid.UUID

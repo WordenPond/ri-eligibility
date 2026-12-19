@@ -1,0 +1,13 @@
+description: >-
+  How many days before a MAGI case's renewal is due the initial renewal notice must go out
+  (210-RICR-30-00-3 section 3.2). Used only to decide when a case is worth showing a worker as
+  coming due, not by any rule: nothing here changes a determination.
+unit: days
+values:
+  - effective: 2014-01-01
+    value: 60
+    citation:
+      source: 210-RICR-30-00-3 section 3.2 (initial renewal notice at least 60 days before the renewal date)
+      url: https://rules.sos.ri.gov/regulations/Part/210-30-00-3
+    provenance: llm-draft
+    change_ref: "#45"

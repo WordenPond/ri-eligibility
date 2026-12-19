@@ -43,6 +43,15 @@ REASONS_NOT_IN_SAMPLES = {
     "MAGI-RETRO-NOT-AVAILABLE",
     "MAGI-RETRO-TOO-EARLY",
     "MAGI-RETRO-NO-SERVICES",
+    # Verification (#43): no sample's evidence is unproved or contradicted.
+    "MAGI-INCOME-NOT-COMPATIBLE",
+    "MAGI-INCOME-NOT-VERIFIED",
+    "MAGI-IMMIGRATION-STATUS",
+    "MAGI-FIVE-YEAR-WAIT",
+    "MAGI-STATUS-NOT-VERIFIED",
+    # Shown beside a decision that waits for proof of resources or income, never its reason (#43).
+    "ABD-RESOURCES-NOT-COMPATIBLE",
+    "ABD-INCOME-NOT-COMPATIBLE",
 }
 MAGI = [s for s in MEDICAID_SAMPLES if "magi" in s]
 

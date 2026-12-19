@@ -249,6 +249,24 @@ funds count against `lis.resource_limits`, which includes the burial allowance.
 **Values.** `countable_resources`, `resources_explained`, `deemed_resources` (from parents),
 `community_spouse_allowance` (LTSS), or `facts_needed` with the outcome unknown.
 
+### Reasonable compatibility of resources: `abd.resource_compatibility` (#43)
+
+Resources reported are compared with the accounts an asset verification system found (Social
+Security Act §1940; 42 CFR 435.952(c)). The rule takes whether the person would be eligible on
+the resources reported and on the accounts found in place of the deposit accounts reported
+(`eligible_as_reported`, `eligible_on_data`), and passes when the difference changes nothing
+(`difference_changes_nothing`): both eligible, both not, or not eligible as reported, which
+stands. Otherwise `ABD-RESOURCES-NOT-COMPATIBLE`, and documents are needed. The applications
+(`msp.application`, `abd.ead_application`, `ltss.application`) run it through `check_assets`
+when they have `asset_data`; how is in
+[msp-application.md](msp-application.md#electronic-asset-checks). Cases in
+`api/golden/abd/resource_compatibility.yaml`.
+
+`abd.income_compatibility` is the same test for the wages, Social Security and SSI reported,
+against state wage data and SSA (`ABD-INCOME-NOT-COMPATIBLE`), run through `check_income`. For
+MSP both also take the program decided either way (`group_as_reported`, `group_on_data`): another
+program is another decision. Cases in `api/golden/abd/income_compatibility.yaml`.
+
 ## Community medically needy: `abd.medically_needy` (#39)
 
 Social Security Act 1902(a)(10)(C); 42 CFR 435.831; 210-RICR-40-05-2. For an elder or adult with

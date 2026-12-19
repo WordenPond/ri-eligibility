@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from app.rules import Outcome
+from app.rules import Outcome, Program
 from app.schemas.person_case import ApplicationKind
 
 
@@ -52,9 +52,29 @@ class ChangeTaskOut(_Task):
     changes: int  # how many records
 
 
+class RenewalTaskOut(BaseModel):
+    """A case whose renewal is due within its program's notice lead time (#45, ADR 0008).
+    ``kind``: ``None`` for MAGI (no page yet, #42) or when EAD/LTSS can't be told apart; ``program``
+    is always there, for a page-less case to still name its program. ``application_id``: the one
+    to redecide for the renewal, ex parte — the case's most recently linked filing, from whatever
+    evidence is on record now. ``None`` only if the case somehow has no linked application."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    case_id: uuid.UUID
+    program: Program
+    kind: ApplicationKind | None
+    person_id: uuid.UUID
+    given_name: str | None = None
+    family_name: str | None = None
+    renewal_due_date: date
+    application_id: uuid.UUID | None
+
+
 class TasksOut(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     to_decide: list[DecideTaskOut]  # the oldest first
     notices: list[NoticeTaskOut]  # the longest waiting first
     changes: list[ChangeTaskOut]  # the longest waiting first
+    renewals: list[RenewalTaskOut]  # the soonest due first

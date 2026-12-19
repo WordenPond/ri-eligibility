@@ -3,7 +3,7 @@
 SNAP's hook into ``SnapDeterminationService.determine`` and MSP/EAD/LTSS/MAGI's shared hook into
 ``SsiEligibility.grant`` (through ``ApplicationService.determine``) are tested here;
 ``CaseService`` itself has no HTTP surface yet (#45 is still open for the worker's screens and the
-renewal rules themselves)."""
+renewal process: ex parte renewal, a prepopulated form, the notice when coverage lapses)."""
 
 import uuid
 from datetime import date
@@ -319,3 +319,40 @@ def test_open_for_finds_the_persons_open_case_of_a_program(db_session: Session) 
     assert cases.open_for(person.id, Program.MSP).id == opened.id
     assert cases.open_for(person.id, Program.NON_MAGI_MEDICAID) is None  # a different program
     assert cases.open_for(other.id, Program.MSP) is None  # a different person
+
+
+def test_latest_application_finds_the_most_recently_linked_filing(db_session: Session) -> None:
+    """The one to redecide for a renewal, ex parte (#45): the case's newest linked application,
+    not its first (``opened_from_application_id``) — a case can be renewed more than once."""
+    person = Person()
+    db_session.add(person)
+    db_session.flush()
+    cases = CaseService(db_session)
+    first = _application(db_session, Program.MSP, person.id)
+    case = cases.continue_or_open(
+        program=Program.MSP,
+        application=first,
+        person_id=person.id,
+        renewal_due_date=date(2027, 11, 1),
+    )
+    db_session.commit()
+    assert cases.latest_application(case.id, person.id) == first.id
+
+    second = _application(db_session, Program.MSP, person.id)
+    cases.continue_or_open(
+        program=Program.MSP,
+        application=second,
+        person_id=person.id,
+        existing_case=case,
+        renewal_due_date=date(2028, 11, 1),
+    )
+    db_session.commit()
+    assert cases.latest_application(case.id, person.id) == second.id
+
+
+def test_latest_application_is_none_without_a_link(db_session: Session) -> None:
+    person = Person()
+    db_session.add(person)
+    db_session.flush()
+    cases = CaseService(db_session)
+    assert cases.latest_application(uuid.uuid4(), person.id) is None

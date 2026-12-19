@@ -1,0 +1,11 @@
+description: >-
+  How many days someone whose income is not reasonably compatible with electronic data, and who gave no reasonable explanation, has to send documents proving it (the reconciliation period). The 30 days are counted from the day the data was asked for, the day documents are asked for, until Medicaid notices (#44) record the request itself; a decision after them with income still unproved denies the application. For the State to confirm (#43).
+unit: days
+values:
+  - effective: 2019-12-01
+    value: 30
+    citation:
+      source: "210-RICR-30-00-5.11(A) (Reconciliation Period); 42 CFR 435.952(c)(2)(ii)"
+      url: https://rules.sos.ri.gov/regulations/part/210-30-00-5
+    provenance: llm-draft
+    change_ref: "#43"

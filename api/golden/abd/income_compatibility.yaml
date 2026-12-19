@@ -1,0 +1,33 @@
+# Reasonable compatibility of income (#43): the decision on the wages, Social Security and SSI
+# reported, and on what state wage data and SSA found in their place. 42 CFR 435.948(a),
+# 435.952(c). The State gives no figure by which income decided by the SSI method may differ, so
+# none is used (for the State to confirm). All people and amounts are invented.
+rule: abd.income_compatibility
+cases:
+- name: The same Medicare Savings Program either way, the income reported is accepted
+  dates: {application_date: 2026-07-10}
+  input: {eligible_as_reported: true, eligible_on_data: true, group_as_reported: qmb, group_on_data: qmb}
+  expect: {outcome: pass}
+  source: {kind: regulation, reference: "42 CFR 435.952(c)(1)", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
+  provenance: llm-draft
+
+- name: Another Medicare Savings Program on what was found, proof is needed
+  dates: {application_date: 2026-07-10}
+  input: {eligible_as_reported: true, eligible_on_data: true, group_as_reported: qmb, group_on_data: slmb}
+  expect: {outcome: fail, reason_codes: [ABD-INCOME-NOT-COMPATIBLE]}
+  source: {kind: regulation, reference: "42 CFR 435.952(c)(2): QMB and SLMB have different standards", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
+  provenance: llm-draft
+
+- name: Eligible as reported but not on what was found, proof is needed
+  dates: {application_date: 2026-07-10}
+  input: {eligible_as_reported: true, eligible_on_data: false}
+  expect: {outcome: fail, reason_codes: [ABD-INCOME-NOT-COMPATIBLE]}
+  source: {kind: regulation, reference: "42 CFR 435.952(c)(2)", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
+  provenance: llm-draft
+
+- name: Ineligible as reported, the statement stands
+  dates: {application_date: 2026-07-10}
+  input: {eligible_as_reported: false, eligible_on_data: true, group_on_data: qmb}
+  expect: {outcome: pass}
+  source: {kind: policy_manual, reference: "210-RICR-30-00-5.9(B)(2), as for MAGI income: a statement over the limit stands (an interpretation for the State to confirm)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+  provenance: llm-draft

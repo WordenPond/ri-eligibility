@@ -461,6 +461,23 @@ reasons:
     en: The resources that we count, such as money in the bank, are over the limit.
     es: Los recursos que contamos, como el dinero en el banco, superan el límite.
     cite: ["210-RICR-40-00-3 section 3.2.8", "20 CFR 416.1205"]
+  ABD-INCOME-NOT-COMPATIBLE:
+    en: >-
+      The income you told us about is different from what the Social Security Administration or
+      employers' records told us. Send us proof, such as pay stubs or an award letter.
+    es: >-
+      Los ingresos que nos declaró son diferentes de lo que nos informaron la Administración del
+      Seguro Social o los registros de los empleadores. Envíenos pruebas, como talones de pago o
+      una carta de concesión de beneficios.
+    cite: ["42 CFR 435.952(c)(2)", "42 CFR 435.948(a)"]
+  ABD-RESOURCES-NOT-COMPATIBLE:
+    en: >-
+      The money you told us you have in the bank is different from what banks told us. Send us
+      proof, such as bank statements.
+    es: >-
+      El dinero que nos dijo que tiene en el banco es diferente de lo que nos dijeron los bancos.
+      Envíenos pruebas, como estados de cuenta bancarios.
+    cite: ["42 CFR 435.952(c)(2)", "42 CFR 435.948(a)"]
   EAD-NOT-AGED-BLIND-DISABLED:
     en: >-
       This program is for people who are 65 or older, blind or disabled. Our records do not show
@@ -592,3 +609,41 @@ reasons:
       La persona no recibió atención médica cubierta por Medicaid en los meses anteriores a la
       solicitud.
     cite: ["42 CFR 435.915(a)(1)"]
+  MAGI-INCOME-NOT-COMPATIBLE:
+    en: >-
+      The income you told us about is different from what electronic records told us. Send us
+      proof, such as pay stubs, or tell us why it is different.
+    es: >-
+      Los ingresos que nos declaró son diferentes de lo que nos informaron los registros
+      electrónicos. Envíenos pruebas, como talones de pago, o díganos por qué son diferentes.
+    cite: ["42 CFR 435.952(c)(2)", "210-RICR-30-00-5 sections 5.9, 5.10"]
+  MAGI-INCOME-NOT-VERIFIED:
+    en: We did not get proof of the income within the days we gave to send it.
+    es: No recibimos pruebas de los ingresos dentro de los días que le dimos para enviarlas.
+    cite: ["42 CFR 435.952(c)(2)", "210-RICR-30-00-5 sections 5.11, 5.12"]
+  MAGI-IMMIGRATION-STATUS:
+    en: >-
+      Except for children and pregnant people, this Medicaid is for citizens and for people with
+      an immigration status that qualifies. Our records do not show that the person has one. Tell
+      us if this is wrong.
+    es: >-
+      Salvo para menores y personas embarazadas, este Medicaid es para ciudadanos y para personas
+      con un estatus migratorio que cumpla los requisitos. Nuestros registros no muestran que la
+      persona lo tenga. Díganos si esto es incorrecto.
+    cite: ["42 CFR 435.406", "210-RICR-10-00-3 section 3.7", "Social Security Act 1903"]
+  MAGI-FIVE-YEAR-WAIT:
+    en: >-
+      The person's immigration status gives full Medicaid to an adult only after five years in that
+      status, and five years have not passed yet.
+    es: >-
+      El estatus migratorio de la persona da Medicaid completo a un adulto solo después de cinco
+      años con ese estatus, y todavía no han pasado cinco años.
+    cite: ["42 CFR 435.406", "210-RICR-10-00-3 section 3.7"]
+  MAGI-STATUS-NOT-VERIFIED:
+    en: >-
+      We did not get proof of the citizenship or immigration status within the time given to prove
+      it.
+    es: >-
+      No recibimos pruebas de la ciudadanía o del estatus migratorio dentro del plazo que se dio
+      para probarlo.
+    cite: ["42 CFR 435.956(b)", "210-RICR-10-00-3 section 3.7.1(A)(2)"]

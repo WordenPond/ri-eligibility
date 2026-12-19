@@ -86,3 +86,141 @@ cases:
       reason_codes: [MAGI-INCOME-OVER]
     source: {kind: regulation, reference: "210-RICR-30-00-1 section 1.6(B): adults 133%, 138% with the disregard", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-1"}
     provenance: llm-draft
+
+  # Reasonable compatibility (#43): income said but not proved, against electronic data. The
+  # adult group's limit for one in 2026 is 138% of $1,330, $1,835.40 a month.
+  - name: Unproved income compatible with the data is accepted
+    dates: *in2026
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      income:
+        household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+        income: [{person: pat, kind: wages, monthly_amount: 1330, verification: unverified}]
+      income_data: {pat: 1500}
+    expect:
+      outcome: pass
+      values: {coverage_group: expansion_adult, period_end: 2027-12-01}
+    source: {kind: regulation, reference: "210-RICR-30-00-5.9(A), (B)(1): both under the limit, no further verification", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: Data well over the limit leaves the income to be proved
+    dates: *in2026
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      income:
+        household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+        income: [{person: pat, kind: wages, monthly_amount: 1330, verification: unverified}]
+      income_data: {pat: 2200}
+    expect:
+      outcome: pending_verification
+      values: {income_difference: 870.00, difference_allowed: 220.000}
+      reason_codes: []
+    source: {kind: worked_example, reference: "2,200 - 1,330 = 870, more than 10% of 2,200; 210-RICR-30-00-5.9(B)(4), 5.11", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: Asked about on the application date, income still to be proved waits 30 days
+    dates: *in2026
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      income:
+        household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+        income: [{person: pat, kind: wages, monthly_amount: 1330, verification: unverified}]
+      income_data: {pat: 2200}
+      income_data_asked_on: 2026-12-03
+    expect:
+      outcome: pending_verification
+      values: {documents_due: 2027-01-02}
+      reason_codes: []
+    source: {kind: worked_example, reference: "December 3 + 30 days = January 2, decided December 17; 210-RICR-30-00-5.11(A)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: Decided after the 30 days, income never proved denies the application
+    dates: *in2027
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      income:
+        household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+        income: [{person: pat, kind: wages, monthly_amount: 1330, verification: unverified}]
+      income_data: {pat: 2200}
+      income_data_asked_on: 2026-12-03
+    expect:
+      outcome: fail
+      values: {documents_due: 2027-01-02}
+      reason_codes: [MAGI-INCOME-NOT-VERIFIED]
+    source: {kind: worked_example, reference: "Decided January 4, after January 2; 210-RICR-30-00-5.11(A), 42 CFR 435.952(c)(2)(ii)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: A reasonable explanation of the difference accepts what was said
+    dates: *in2026
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      income:
+        household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+        income: [{person: pat, kind: wages, monthly_amount: 1330, verification: unverified}]
+      income_data: {pat: 2200}
+      explanation: {pat: decrease_in_hours}
+    expect:
+      outcome: pass
+      values: {coverage_group: expansion_adult}
+    source: {kind: regulation, reference: "210-RICR-30-00-5.10(B)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: Without data for everyone in the household, nothing is compared
+    dates: *in2026
+    input:
+      applicant: dad
+      medicare: {dad: false}
+      income:
+        household: {applicant: dad, <<: *four}
+        income: [{person: dad, kind: wages, monthly_amount: 1500, verification: unverified}]
+      income_data: {dad: 1500}
+    expect: {outcome: pending_verification}
+    source: {kind: regulation, reference: "42 CFR 435.952(c): the household's income is compared", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
+    provenance: llm-draft
+
+  - name: An undocumented adult is not eligible for full Medicaid
+    dates: *in2026
+    input:
+      <<: *single
+      applicant: pat
+      medicare: {pat: false}
+      immigration: {pat: {status: undocumented}}
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-IMMIGRATION-STATUS]
+    source: {kind: regulation, reference: "210-RICR-10-00-3 section 3.7(A); Emergency Medicaid (section 3.7(F)) is not decided here", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+    provenance: llm-draft
+
+  - name: A citizen who said so is covered during the reasonable opportunity period
+    dates: *in2026
+    input:
+      <<: *single
+      applicant: pat
+      medicare: {pat: false}
+      immigration: {pat: {status: us_citizen}}
+    expect:
+      outcome: pass
+      values: {coverage_group: expansion_adult, reasonable_opportunity: true}
+    source: {kind: regulation, reference: "210-RICR-10-00-3 section 3.7.1(A)(2)(a)(1); 42 CFR 435.956(b), 435.911(c)", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+    provenance: llm-draft
+
+
+  - name: An undocumented pregnant person is covered
+    dates: *in2026
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      income:
+        household: {applicant: pat, people: [{id: pat, age: 30, expects_to_file: true, expected_children: 1}]}
+        income: [{person: pat, kind: wages, monthly_amount: 1330}]
+      immigration: {pat: {status: undocumented}}
+    expect:
+      outcome: pass
+      values: {coverage_group: pregnant}
+    source: {kind: regulation, reference: "210-RICR-10-00-3 section 3.7(D): eligible on the basis of the baby they are carrying", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+    provenance: llm-draft

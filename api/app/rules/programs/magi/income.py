@@ -32,6 +32,8 @@ CITE = Citation(
     url="https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-435/subpart-G/section-435.603",
 )
 CENT = Decimal("0.01")
+# HHS publishes its tables for households of 1 to 8; the keys of federal.fpl.by_size_annual.
+TABLE_SIZES = 8
 
 
 class IncomeKind(StrEnum):
@@ -227,13 +229,23 @@ def poverty_guideline(ctx: RuleContext, size: FamilySize) -> Criterion:
     Rhode Island compares MAGI household income with the most recently published federal
     poverty guideline in effect when the applicant applies, so the guideline year follows the
     application date rather than the benefit month. Rhode Island uses the guideline for the 48
-    contiguous states and DC.
+    contiguous states and DC. It is the figure for one person plus a step for each other
+    person, except in a year whose guidelines don't add the same amount for each person (2016):
+    then the published table by household size.
     """
     region = "contiguous"
-    first = ctx.parameter("federal.fpl.first_person_annual").number(region)
-    additional = ctx.parameter("federal.fpl.additional_person_annual").number(region)
     used = ctx.input("family_size", size.family_size, "derived")
-    annual = first + additional * (size.family_size - 1)
+    n = size.family_size
+    table = ctx.parameter_if_any("federal.fpl.by_size_annual")
+    if table is not None:
+        over = max(n - TABLE_SIZES, 0)
+        annual = table.number(f"{region}_{n - over}") + over * table.number(
+            f"{region}_each_over_{TABLE_SIZES}"
+        )
+    else:
+        first = ctx.parameter("federal.fpl.first_person_annual").number(region)
+        additional = ctx.parameter("federal.fpl.additional_person_annual").number(region)
+        annual = first + additional * (n - 1)
     return ctx.establish(
         "Poverty guideline",
         ctx.derive("annual_fpl", lambda _: annual, used),  # exact: comparisons use this

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
 import { CaseLink } from '../case/CaseLink';
@@ -137,7 +137,12 @@ function Decide({ kind, application }: { kind: SsiKind; application: SsiApplicat
   const { user } = useAuth();
   const me = useMe();
   const client = useQueryClient();
-  const [month, setMonth] = useState('');
+  const [searchParams] = useSearchParams();
+  const asked = searchParams.get('month');
+  // Only pre-select a month the dropdown actually offers (a renewal due far outside it is
+  // still decided from the application page, just not pre-filled — see TasksPage.tsx).
+  const offered = asked && monthsAround(application.application_date).includes(asked) ? asked : '';
+  const [month, setMonth] = useState(offered);
   const [deciding, setDeciding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [decided, setDecided] = useState<SsiDecided | null>(null);

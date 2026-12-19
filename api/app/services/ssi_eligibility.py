@@ -6,11 +6,13 @@ the rule worked out: a month before the month of application by itself, from tha
 until the renewal is due, and QI no later than the end of the calendar year. A later decision on
 the same application keeps the renewal date of the period it falls in.
 
-Medicaid has no notice of adverse action yet (#44), and benefits may not be reduced or ended
-without one ten days ahead (42 CFR 431.206, 431.211). So a decision only ever gives more: it
-fills months that aren't covered and replaces a lesser group (QDWI, QI, SLMB, QMB; EAD, LTSS),
-but never takes the place of a group that is as good or better, from any application. One that
-fails, or gives less, is recorded and changes nothing.
+A decision only ever gives more here: it fills months that aren't covered and replaces a
+lesser group (QDWI, QI, SLMB, QMB; EAD, LTSS), but never takes the place of a group that is as
+good or better, from any application. One that fails, or gives less, is recorded and changes
+nothing by itself. What actually takes something away is a separate step, gated on a notice of
+adverse action at least `medicaid.adverse_action_days` ahead (42 CFR 431.206, 431.211): see
+`MedicaidChanges` (#44, `app/services/medicaid_changes.py`), which reads what `grant` already
+recorded and decides from it, deriving no eligibility rule of its own.
 
 A grant that actually adds a period opens or continues a case for its person (#45, ADR 0008):
 the determination's own application and person, by `CaseService.open_for`, since MSP/EAD/LTSS

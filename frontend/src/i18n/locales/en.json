@@ -1571,6 +1571,7 @@
       "medicare_savings_program_groups": "Medicare Savings Program groups",
       "month_after_the_month_of_application": "The month after the month of the application",
       "no_more_than_3_months_before_the_month_of_application": "No more than 3 months before the month of the application",
+      "no_patient_share_in_the_magi_adult_group": "No patient share in the adult group by MAGI",
       "no_penalty_for_transfers_of_assets": "No penalty for assets given away",
       "not_eligible_for_full_medicaid": "Doesn't qualify for full Medicaid",
       "patient_share": "Patient share",
@@ -1593,7 +1594,12 @@
       "transfers_of_assets": "Assets given away",
       "uncompensated_value_less_than_a_day_s_cost_of_care": "What was given away is worth less than a day's cost of care",
       "under_65_without_medicare": "Under 65 and without Medicare",
-      "the_income_and_resources_are_reported": "The income and resources are reported"
+      "the_income_and_resources_are_reported": "The income and resources are reported",
+      "reasonable_compatibility_of_resources": "Resources reported compared with the accounts banks reported",
+      "reasonable_compatibility_of_resources_before_proof": "Resources reported compared with the accounts banks reported, before proof",
+      "the_difference_doesn_t_change_eligibility": "The difference doesn't change eligibility",
+      "reasonable_compatibility_of_income": "Income reported compared with what wage records and Social Security reported",
+      "reasonable_compatibility_of_income_before_proof": "Income reported compared with what wage records and Social Security reported, before proof"
     },
     "names": {
       "answer": "Answer",
@@ -1771,6 +1777,7 @@
       "medical_expenses_carried_forward": "Medical bills carried over",
       "medical_expenses_total": "All medical bills",
       "medicare": "Has Medicare",
+      "month_before_application": "A month before the month of application",
       "monthly_fpl": "Monthly poverty guideline",
       "monthly_share": "Share for the month",
       "months_before_application": "Months before the application",
@@ -1825,7 +1832,12 @@
       "transfer_n_uncompensated": "Value of what was given away ({{n}})",
       "uncompensated_value": "Value of what was given away",
       "undecided_groups": "Groups still to decide",
-      "undue_hardship": "A penalty would cause undue hardship"
+      "undue_hardship": "A penalty would cause undue hardship",
+      "difference_changes_nothing": "The difference changes nothing",
+      "eligible_as_reported": "Eligible on the resources reported",
+      "eligible_on_data": "Eligible on the accounts banks reported",
+      "group_as_reported": "Group on what was reported",
+      "group_on_data": "Group on what was found"
     },
     "choices": {
       "none": "No",
@@ -1930,7 +1942,8 @@
       "ssi_1619b": "Works, with SSI 1619(b) status",
       "under_19": "Under 19",
       "veteran_pension": "Veteran's pension",
-      "ssi_temporary": "SSI kept for a short stay"
+      "ssi_temporary": "SSI kept for a short stay",
+      "vehicle": "Vehicle"
     },
     "arrangements": {
       "none": "A member of the household",
@@ -2132,7 +2145,9 @@
       "MN-SPENDDOWN-NOT-MET": "Medical bills are not yet enough to meet the spend-down",
       "LTSS-TRANSFER-PENALTY": "Assets were given away or sold for less than their value, so there is a penalty period",
       "LTSS-IN-PENALTY": "The month is in the penalty period for transferred assets",
-      "LTSS-NOT-THIS-MONTH": "A month before the application that wasn't asked for or is out of reach"
+      "LTSS-NOT-THIS-MONTH": "A month before the application that wasn't asked for or is out of reach",
+      "ABD-RESOURCES-NOT-COMPATIBLE": "The resources reported and the accounts banks reported differ too much",
+      "ABD-INCOME-NOT-COMPATIBLE": "The income reported and the income found differ too much"
     }
   },
   "clock": {
@@ -2674,6 +2689,13 @@
       "what": "What changed",
       "since_one": "{{count}} record changed {{changed}}, after the decision of {{decided}}.",
       "since_other": "{{count}} records changed, the latest {{changed}}, after the decision of {{decided}}."
+    },
+    "renewals": {
+      "title": "Renewals due",
+      "intro": "Coverage due for renewal within the time its own renewal notice must go out. SNAP keeps its own recertification clock and isn't here yet.",
+      "none": "No renewal is due within its notice lead time.",
+      "due": "Renewal due",
+      "decide": "Decide the renewal"
     }
   }
 }
