@@ -37,7 +37,12 @@ from app.models.status import DisabilitySource, DisabilityType
 from app.params import UnreviewedParameterError
 from app.rules import REGISTRY, EvaluationDates, Outcome, Program, RuleDef, RuleError
 from app.rules.programs.abd.resources import SsiResource, SsiResourceKind
-from app.rules.programs.abd.verification import AccountFound, AssetData
+from app.rules.programs.abd.verification import (
+    AccountFound,
+    AssetData,
+    IncomeData,
+    IncomeFoundFor,
+)
 from app.rules.programs.snap.reported import ReportedIncome
 from app.schemas.msp_application import (
     ApplicationIn,
@@ -72,6 +77,8 @@ log = get_logger(__name__)
 
 HALF = Decimal("0.5")
 ASSET_DATA = "asset_data"  # what an asset verification system found (#43)
+BENEFIT_DATA = "benefit_data"  # what SSA said it pays (#43)
+INCOME_DATA = "income_data"  # what wage data found (#43)
 
 
 def _content_hash(body: BaseModel) -> str:
@@ -109,6 +116,8 @@ class Read:
     resources: list[SsiResource]
     # What an asset verification system found, if it was asked about anyone (#43).
     assets: AssetData | None = None
+    # What wage data and SSA found, if they were asked about anyone (#43).
+    income_found: IncomeData | None = None
 
 
 class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
@@ -604,6 +613,7 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ApplicationS
             ],
             resources=self._resources(facts, refs),
             assets=self._assets(facts, refs),
+            income_found=self._income_found(facts, refs),
         )
 
     def _spouse(self, facts: EvidenceReader, applicant: uuid.UUID) -> uuid.UUID | None:
@@ -626,17 +636,52 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ApplicationS
                 return theirs.person_id  # type: ignore[no-any-return]
         return None
 
-    def _assets(self, facts: EvidenceReader, refs: dict[uuid.UUID, str]) -> AssetData | None:
-        """What the AVS found for each of ``refs`` it was asked about, the latest asking of
-        each; an account found for two people is one account they own together."""
+    def _latest(
+        self, facts: EvidenceReader, refs: dict[uuid.UUID, str], code: str
+    ) -> dict[uuid.UUID, PersonFact]:
+        """Each of ``refs``'s most recently recorded fact of ``code``: asked again, the newer
+        answer counts."""
         rows = facts.of_people(
-            self.answers.facts, PersonFact.person_id, PersonFact.fact_type_code == ASSET_DATA
+            self.answers.facts, PersonFact.person_id, PersonFact.fact_type_code == code
         )
-        latest = {
+        return {
             r.person_id: r
             for r in sorted(rows, key=lambda r: cast(datetime, r.recorded_period.lower))
             if r.person_id in refs
         }
+
+    def _income_found(self, facts: EvidenceReader, refs: dict[uuid.UUID, str]) -> IncomeData | None:
+        """What wage data and SSA found for each of ``refs`` they were asked about: SSA's
+        answer marks someone asked; wages are 0 unless wage data found some."""
+        benefits = self._latest(facts, refs, BENEFIT_DATA)
+        if not benefits:
+            return None
+        wages = self._latest(facts, refs, INCOME_DATA)
+        people = []
+        for person, row in benefits.items():
+            paid = current_attributes(row)
+            earned = wages.get(person)
+            people.append(
+                IncomeFoundFor(
+                    person=refs[person],
+                    social_security=Decimal(paid["social_security"]),
+                    ssi=Decimal(paid["ssi"]),
+                    **(
+                        {
+                            "wages": Decimal(current_attributes(earned)["monthly_amount"]),
+                            "wage_source": earned.source,
+                        }
+                        if earned is not None
+                        else {}
+                    ),
+                )
+            )
+        return IncomeData(people=people)
+
+    def _assets(self, facts: EvidenceReader, refs: dict[uuid.UUID, str]) -> AssetData | None:
+        """What the AVS found for each of ``refs`` it was asked about, the latest asking of
+        each; an account found for two people is one account they own together."""
+        latest = self._latest(facts, refs, ASSET_DATA)
         if not latest:
             return None
         owners: dict[str, list[str]] = {}

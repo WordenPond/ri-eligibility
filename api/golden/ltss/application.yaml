@@ -341,3 +341,15 @@ cases:
     expect: {outcome: pending_verification}
     source: {kind: regulation, reference: "42 CFR 435.952(c)(2): 3,000 reported, 5,000 found, over 4,000", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
     provenance: llm-draft
+
+  - name: A pension isn't compared; Social Security close to what SSA pays is accepted
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input:
+      <<: *ann
+      income:
+      - {person: ann, type: pension, amount: 300, frequency: weekly, verification: verified}
+      - {person: ann, type: social_security, amount: 400, frequency: monthly, verification: unverified}
+      income_data: {people: [{person: ann, social_security: 410}]}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "42 CFR 435.952(c)(1)", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
+    provenance: llm-draft

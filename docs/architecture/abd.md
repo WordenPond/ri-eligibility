@@ -262,6 +262,11 @@ when they have `asset_data`; how is in
 [msp-application.md](msp-application.md#electronic-asset-checks). Cases in
 `api/golden/abd/resource_compatibility.yaml`.
 
+`abd.income_compatibility` is the same test for the wages, Social Security and SSI reported,
+against state wage data and SSA (`ABD-INCOME-NOT-COMPATIBLE`), run through `check_income`. For
+MSP both also take the program decided either way (`group_as_reported`, `group_on_data`): another
+program is another decision. Cases in `api/golden/abd/income_compatibility.yaml`.
+
 ## Community medically needy: `abd.medically_needy` (#39)
 
 Social Security Act 1902(a)(10)(C); 42 CFR 435.831; 210-RICR-40-05-2. For an elder or adult with

@@ -4,6 +4,7 @@
     "highest",
     "ltss",
     "msp",
+    "none",
     "preventive",
     "qdwi",
     "qi",
@@ -86,6 +87,8 @@
     "family_size",
     "full_penalty_end",
     "gross_income",
+    "group_as_reported",
+    "group_on_data",
     "health_coverage_costs",
     "home_costs",
     "home_maintenance_allowance",
@@ -171,6 +174,7 @@
     "value"
   ],
   "reasons": [
+    "ABD-INCOME-NOT-COMPATIBLE",
     "ABD-RES-OVER",
     "ABD-RESOURCES-NOT-COMPATIBLE",
     "EAD-INCOME-OVER",
@@ -248,6 +252,8 @@
     "qualified_disabled_and_working_individuals_qdwi",
     "qualified_medicare_beneficiaries_qmb",
     "qualifying_individuals_qi",
+    "reasonable_compatibility_of_income",
+    "reasonable_compatibility_of_income_before_proof",
     "reasonable_compatibility_of_resources",
     "reasonable_compatibility_of_resources_before_proof",
     "receives_ssi",

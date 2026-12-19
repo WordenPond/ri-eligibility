@@ -238,10 +238,10 @@ class ProofIn(_Model):
     person_id: uuid.UUID
 
 
-class AssetCheckOut(_Model):
-    """What asking the asset verification system came to, in counts only (#43): how many people
-    were asked, and how many couldn't be for want of a Social Security number. What it found is
-    evidence, read with the decision."""
+class DataCheckOut(_Model):
+    """What asking an electronic source came to (the asset verification system, or wage data and
+    SSA), in counts only (#43): how many people were asked, and how many couldn't be for want of a
+    Social Security number. What was found is evidence, read with the decision."""
 
     asked: int
     without_ssn: int

@@ -810,3 +810,19 @@ class AssetDataV1(BaseModel):
 
     balances: dict[Account, Balance] = classified(DataClass.PII, max_length=100)
     asked_on: date = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
+    "benefit_data",
+    1,
+    "What the Social Security Administration said it pays a person a month, Social Security and "
+    "SSI, when asked during an MSP, EAD or LTSS application (42 CFR 435.948(a)(2), 435.949): 0 "
+    "for what it pays none of. Kept apart from the income the person reported, so nothing is "
+    "counted twice; the rules compare the two (abd.income_compatibility).",
+)
+class BenefitDataV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    social_security: Decimal = classified(DataClass.PII, ge=0, max_digits=12, decimal_places=2)
+    ssi: Decimal = classified(DataClass.PII, ge=0, max_digits=12, decimal_places=2)
+    asked_on: date = classified(DataClass.PII)

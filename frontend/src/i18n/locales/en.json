@@ -1597,7 +1597,9 @@
       "the_income_and_resources_are_reported": "The income and resources are reported",
       "reasonable_compatibility_of_resources": "Resources reported compared with the accounts banks reported",
       "reasonable_compatibility_of_resources_before_proof": "Resources reported compared with the accounts banks reported, before proof",
-      "the_difference_doesn_t_change_eligibility": "The difference doesn't change eligibility"
+      "the_difference_doesn_t_change_eligibility": "The difference doesn't change eligibility",
+      "reasonable_compatibility_of_income": "Income reported compared with what wage records and Social Security reported",
+      "reasonable_compatibility_of_income_before_proof": "Income reported compared with what wage records and Social Security reported, before proof"
     },
     "names": {
       "answer": "Answer",
@@ -1833,7 +1835,9 @@
       "undue_hardship": "A penalty would cause undue hardship",
       "difference_changes_nothing": "The difference changes nothing",
       "eligible_as_reported": "Eligible on the resources reported",
-      "eligible_on_data": "Eligible on the accounts banks reported"
+      "eligible_on_data": "Eligible on the accounts banks reported",
+      "group_as_reported": "Group on what was reported",
+      "group_on_data": "Group on what was found"
     },
     "choices": {
       "none": "No",
@@ -2142,7 +2146,8 @@
       "LTSS-TRANSFER-PENALTY": "Assets were given away or sold for less than their value, so there is a penalty period",
       "LTSS-IN-PENALTY": "The month is in the penalty period for transferred assets",
       "LTSS-NOT-THIS-MONTH": "A month before the application that wasn't asked for or is out of reach",
-      "ABD-RESOURCES-NOT-COMPATIBLE": "The resources reported and the accounts banks reported differ too much"
+      "ABD-RESOURCES-NOT-COMPATIBLE": "The resources reported and the accounts banks reported differ too much",
+      "ABD-INCOME-NOT-COMPATIBLE": "The income reported and the income found differ too much"
     }
   },
   "clock": {

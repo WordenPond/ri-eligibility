@@ -522,3 +522,10 @@ area = "Asset verification system for MSP, EAD and LTSS, and reasonable compatib
 # Three survivors (a would-fail decision taken as eligible, compatibility given to a car, a failing decision compared) were killed by two golden cases and a test.
 caught = 17
 total = 17
+
+[[mutation]]
+pr = 303
+area = "Wage data and SSA benefit checks for MSP, EAD and LTSS, and reasonable compatibility of income (42 CFR 435.948(a), 435.952(c)); the MSP program compared too"
+# Three survivors (a pension taken as compatible, SSA's amounts read as 0) were killed by a golden case and a test. One equivalent mutant: adding the sources' zero amounts as income changes no decision.
+caught = 20
+total = 21
