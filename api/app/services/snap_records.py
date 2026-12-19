@@ -80,8 +80,13 @@ class Proof:
     seen_on: date | None
 
 
+def contradicted_by(source: EvidenceSource) -> str:
+    """How the note on a record that ``source`` contradicts begins."""
+    return f"contradicted by {source.value} on "
+
+
 def contradicted(source: EvidenceSource, on: date) -> str:
-    return f"contradicted by {source.value} on {on.isoformat()}"
+    return contradicted_by(source) + on.isoformat()
 
 
 def ruled_out(source: EvidenceSource, on: date) -> str:

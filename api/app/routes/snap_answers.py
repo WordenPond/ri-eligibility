@@ -18,6 +18,7 @@ from app.core.auth import Permission
 from app.db.base import Base
 from app.db.session import get_db
 from app.routes.security import authorize
+from app.schemas.msp_application import DataCheckOut
 from app.schemas.snap_answers import (
     AnswerIn,
     BirthDate,
@@ -57,8 +58,19 @@ from app.schemas.snap_answers import (
     WorkStatus,
 )
 from app.services.audit import default_audit_log
+from app.services.benefit_data import (
+    BenefitDataClient,
+    BenefitDataRefusedError,
+    get_benefit_data_client,
+)
+from app.services.income_data import (
+    IncomeDataClient,
+    IncomeDataRefusedError,
+    get_income_data_client,
+)
 from app.services.snap_answers import AnswerError, NotFoundError, SnapAnswerService, Touched, alone
 from app.services.snap_applications import ApplicationNotFoundError
+from app.services.snap_income_check import SnapIncomeCheck
 from app.services.snap_joined import JoinError, SnapJoinService
 
 router = APIRouter(
@@ -67,6 +79,8 @@ router = APIRouter(
     dependencies=[Depends(authorize(Permission.EVIDENCE_RECORD))],
 )
 Db = Annotated[Session, Depends(get_db)]
+WageData = Annotated[IncomeDataClient, Depends(get_income_data_client)]
+BenefitData = Annotated[BenefitDataClient, Depends(get_benefit_data_client)]
 K = RecordKind
 
 # What the records show from each table (column names only), for the audit log.
@@ -436,6 +450,37 @@ async def end_resource(
     application_id: uuid.UUID, record_id: uuid.UUID, body: EndIn, session: Db
 ) -> RecordsOut:
     return await _record(session, application_id, lambda s: s.end(record_id, K.RESOURCES, body))
+
+
+# -- electronic sources (#43) ------------------------------------------------------------------
+
+
+@router.post("/income-check")
+async def check_income(
+    application_id: uuid.UUID, session: Db, wages: WageData, benefits: BenefitData
+) -> DataCheckOut:
+    """Ask wage data and SSA about everyone on the application with a Social Security number.
+    What SSA pays is verified upon receipt; wage data is a lead that has to be verified (7 CFR
+    273.2(f)(9)). Says how many were asked, never what was found: read ``/records``. 409
+    ``refused`` if a source wouldn't be asked, and then nothing is recorded."""
+
+    def run() -> DataCheckOut:
+        def write(service: SnapAnswerService) -> DataCheckOut:
+            checked = SnapIncomeCheck(service, wages, benefits).check()
+            session.commit()
+            return DataCheckOut(asked=checked.asked, without_ssn=checked.without_ssn)
+
+        try:
+            return alone(session, application_id, write)
+        except (AnswerError, NotFoundError) as exc:
+            session.rollback()
+            raise _refused(exc) from None
+        except (IncomeDataRefusedError, BenefitDataRefusedError) as exc:
+            session.rollback()
+            where = ("path", "application_id")
+            raise _refused(AnswerError("refused", where, str(exc), conflict=True)) from None
+
+    return await run_in_threadpool(run)
 
 
 # -- proof, and what another source says -------------------------------------------------------

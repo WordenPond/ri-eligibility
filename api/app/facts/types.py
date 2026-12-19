@@ -731,8 +731,9 @@ class MagiAnswersV1(BaseModel):
 @REGISTRY.fact_type(
     "income_data",
     1,
-    "A person's monthly income as an electronic data source found it when asked during a MAGI "
-    "application (42 CFR 435.948, 435.949; 210-RICR-30-00-5.9(A)): 0 when it found none. Kept "
+    "A person's monthly income as an electronic data source found it when asked during a MAGI, "
+    "MSP, EAD, LTSS or SNAP application (42 CFR 435.948, 435.949; 210-RICR-30-00-5.9(A); 7 CFR "
+    "272.8(a)(1)(i), 273.2(f)(9)): 0 when it found none. Kept "
     "apart from the income the person reported, so nothing is counted twice; the rules compare "
     "the two (magi.income_compatibility). The source is the evidence source of the record "
     "(state wage data, The Work Number); federal tax information is never kept here.",
@@ -816,7 +817,8 @@ class AssetDataV1(BaseModel):
     "benefit_data",
     1,
     "What the Social Security Administration said it pays a person a month, Social Security and "
-    "SSI, when asked during an MSP, EAD or LTSS application (42 CFR 435.948(a)(2), 435.949): 0 "
+    "SSI, when asked during an MSP, EAD, LTSS or SNAP application (42 CFR 435.948(a)(2), 435.949; "
+    "7 CFR 272.8(a)(1)(ii), 273.2(f)(9)(iii)): 0 "
     "for what it pays none of. Kept apart from the income the person reported, so nothing is "
     "counted twice; the rules compare the two (abd.income_compatibility).",
 )
