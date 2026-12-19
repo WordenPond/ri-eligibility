@@ -536,3 +536,9 @@ area = "Wage data and SSA checks for SNAP: verified upon receipt or a lead (7 CF
 # Three survivors (someone who joined later, a lead contradicted by wage data, a verified lead still taken as one) were killed by three new tests.
 caught = 17
 total = 17
+
+[[mutation]]
+pr = 305
+area = "Unemployment insurance and TANF for the SNAP income check: verified upon receipt, weekly amounts compared by the month (7 CFR 272.8(a), 273.2(f)(9)(iii))"
+caught = 11
+total = 11

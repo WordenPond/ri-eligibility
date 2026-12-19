@@ -28,6 +28,12 @@ from app.services.income_data import (
     SyntheticIncomeData,
     get_income_data_client,
 )
+from app.services.state_benefit_data import (
+    StateBenefitDataRefusedError,
+    StateBenefitsFound,
+    SyntheticStateBenefitData,
+    get_state_benefit_data_client,
+)
 from tests.auth_helpers import bearer
 from tests.snap_answers_helpers import PROOF, Worker
 from tests.test_snap_determinations import URL, Body, Mint, registered, reviewed
@@ -39,9 +45,10 @@ pytestmark = pytest.mark.db
 
 
 class Checker(Worker):
-    """The household of ``Family``, and what the two synthetic sources know about it."""
+    """The household of ``Family``, and what the synthetic sources know about it."""
 
     ssa: SyntheticBenefitData
+    state: SyntheticStateBenefitData
     wages: SyntheticIncomeData
 
     def digits(self, ref: str) -> str:
@@ -51,6 +58,10 @@ class Checker(Worker):
     def paid(self, ref: str, social_security: str = "0", ssi: str = "0") -> None:
         found = BenefitsFound(Decimal(social_security), Decimal(ssi))
         self.ssa.records[self.digits(ref)] = found
+
+    def paid_by_state(self, ref: str, unemployment: str = "0", tanf: str = "0") -> None:
+        found = StateBenefitsFound(Decimal(unemployment), Decimal(tanf))
+        self.state.records[self.digits(ref)] = found
 
     def earned(self, ref: str, amount: str, source: DataSource = "swica") -> None:
         self.wages.records[self.digits(ref)] = IncomeFound(Decimal(amount), source)
@@ -67,9 +78,11 @@ def worker(api: TestClient, db_session: Session, mint: Mint, reviewed: None) -> 
     household = Checker(api, db_session, mint)
     ssa, wages = get_benefit_data_client(), get_income_data_client()
     assert isinstance(ssa, SyntheticBenefitData) and isinstance(wages, SyntheticIncomeData)
-    household.ssa, household.wages = ssa, wages
+    state = get_state_benefit_data_client()
+    assert isinstance(state, SyntheticStateBenefitData)
+    household.ssa, household.wages, household.state = ssa, wages, state
     yield household
-    for client in (ssa, wages):
+    for client in (ssa, wages, state):
         client.records.clear()
         client.asked = 0
 
@@ -174,6 +187,83 @@ def test_documents_that_say_otherwise_are_for_the_worker_to_settle(worker: Check
     assert status(worker.income("ben")) == ("verified", "document", None)
 
 
+# -- unemployment insurance and TANF, verified upon receipt too --------------------------------
+
+
+def test_unemployment_is_compared_by_the_month(worker: Checker) -> None:
+    """200 a week is 200 x 4.3333 = 866.66 a month, the 867 that was reported."""
+    filed(worker, said("ben", "unemployment", "867.00"))
+    worker.paid_by_state("ben", unemployment="200.00")
+    worker.check()
+    record = worker.income("ben")
+    assert status(record) == ("verified", "ui_agency", None)
+    assert (record["answers"]["amount"], record["answers"]["frequency"]) == ("867.00", "monthly")
+
+
+def test_unemployment_is_corrected_to_what_is_paid_a_week(worker: Checker) -> None:
+    """The same figure, but paid a week and not a month."""
+    filed(worker, said("ben", "unemployment", "200.00"))
+    worker.paid_by_state("ben", unemployment="200.00")
+    worker.check()
+    record = worker.income("ben")
+    assert status(record) == ("verified", "ui_agency", None)
+    assert (record["answers"]["amount"], record["answers"]["frequency"]) == ("200.00", "weekly")
+
+
+def test_state_benefits_nobody_reported_are_added(worker: Checker) -> None:
+    filed(worker)
+    worker.paid_by_state("ana", unemployment="310.00", tanf="554.00")
+    worker.check()
+    claim, cash = (worker.income("ana", type=kind) for kind in ("unemployment", "tanf"))
+    assert (claim["answers"]["amount"], claim["answers"]["frequency"]) == ("310.00", "weekly")
+    assert (cash["answers"]["amount"], cash["answers"]["frequency"]) == ("554.00", "monthly")
+    assert status(claim) == ("verified", "ui_agency", None)
+    assert status(cash) == ("verified", "tanf_agency", None)
+    assert {i.type.value for i in worker.read().income if not i.lead} == {"unemployment", "tanf"}
+    worker.check()
+    assert len(worker.records("income")) == 2
+
+
+def test_each_agency_contradicts_only_its_own_benefit(worker: Checker) -> None:
+    """Neither pays anything, and SSA has nothing to say about either."""
+    filed(
+        worker,
+        said("ben", "unemployment", "200.00", "weekly"),
+        said("ana", "tanf", "554.00"),
+    )
+    worker.check()
+    assert status(worker.income("ben")) == ("discrepant", "self_attested", "ui_agency")
+    assert status(worker.income("ana")) == ("discrepant", "self_attested", "tanf_agency")
+
+
+def test_what_each_agency_said_is_kept(worker: Checker, db_session: Session) -> None:
+    worker.file(income=[])
+    worker.say("ssn", "ben", {"number": worker.home["people"][1]["ssn"]})
+    worker.paid_by_state("ben", unemployment="200.00")
+    worker.check()
+    kept = db_session.scalars(
+        select(PersonFact).where(PersonFact.fact_type_code == "state_benefit_data")
+    ).all()
+    says = {row.source: current_attributes(row) for row in kept}
+    assert {source: (said["benefit"], said["amount"]) for source, said in says.items()} == {
+        EvidenceSource.UI_AGENCY: ("unemployment", "200.00"),
+        EvidenceSource.TANF_AGENCY: ("tanf", "0"),
+    }
+
+
+def test_the_synthetic_state_benefit_data_takes_no_real_number(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    data = SyntheticStateBenefitData()
+    with pytest.raises(StateBenefitDataRefusedError, match="only synthetic") as refused:
+        data.benefits("123456789")  # outside the synthetic ranges, as a real one would be
+    assert "123" not in str(refused.value)
+    monkeypatch.setattr(get_settings(), "environment", Environment.PRODUCTION)
+    with pytest.raises(StateBenefitDataRefusedError, match="production"):
+        data.benefits("900123456")
+    assert data.asked == 0
+
+
 # -- wage data, which is only a lead -----------------------------------------------------------
 
 
@@ -270,7 +360,7 @@ def test_what_each_source_said_is_kept(worker: Checker, db_session: Session) -> 
     worker.say("ssn", "ben", {"number": worker.home["people"][1]["ssn"]})
     worker.paid("ben", "700.00")
     assert worker.check() == {"asked": 1, "without_ssn": 3}
-    assert (worker.ssa.asked, worker.wages.asked) == (1, 1)
+    assert (worker.ssa.asked, worker.wages.asked, worker.state.asked) == (1, 1, 1)
     kept = {
         row.fact_type_code: row
         for row in db_session.scalars(
@@ -295,7 +385,7 @@ def test_production_never_asks_the_synthetic_data(
     monkeypatch.setattr(get_settings(), "environment", Environment.PRODUCTION)
     (problem,) = worker.post("/income-check", {}, 409)["detail"]
     assert problem["type"] == "refused"
-    assert worker.ssa.asked == worker.wages.asked == 0
+    assert worker.ssa.asked == worker.wages.asked == worker.state.asked == 0
     assert worker.records() == before
 
 

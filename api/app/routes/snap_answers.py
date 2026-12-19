@@ -72,6 +72,11 @@ from app.services.snap_answers import AnswerError, NotFoundError, SnapAnswerServ
 from app.services.snap_applications import ApplicationNotFoundError
 from app.services.snap_income_check import SnapIncomeCheck
 from app.services.snap_joined import JoinError, SnapJoinService
+from app.services.state_benefit_data import (
+    StateBenefitDataClient,
+    StateBenefitDataRefusedError,
+    get_state_benefit_data_client,
+)
 
 router = APIRouter(
     prefix="/v1/snap/applications/{application_id}",
@@ -81,6 +86,7 @@ router = APIRouter(
 Db = Annotated[Session, Depends(get_db)]
 WageData = Annotated[IncomeDataClient, Depends(get_income_data_client)]
 BenefitData = Annotated[BenefitDataClient, Depends(get_benefit_data_client)]
+StateBenefitData = Annotated[StateBenefitDataClient, Depends(get_state_benefit_data_client)]
 K = RecordKind
 
 # What the records show from each table (column names only), for the audit log.
@@ -457,16 +463,21 @@ async def end_resource(
 
 @router.post("/income-check")
 async def check_income(
-    application_id: uuid.UUID, session: Db, wages: WageData, benefits: BenefitData
+    application_id: uuid.UUID,
+    session: Db,
+    wages: WageData,
+    benefits: BenefitData,
+    state_benefits: StateBenefitData,
 ) -> DataCheckOut:
-    """Ask wage data and SSA about everyone on the application with a Social Security number.
-    What SSA pays is verified upon receipt; wage data is a lead that has to be verified (7 CFR
-    273.2(f)(9)). Says how many were asked, never what was found: read ``/records``. 409
-    ``refused`` if a source wouldn't be asked, and then nothing is recorded."""
+    """Ask wage data, SSA, and the agencies for unemployment insurance and TANF about everyone
+    on the application with a Social Security number. What a benefit agency pays is verified upon
+    receipt; wage data is a lead that has to be verified (7 CFR 273.2(f)(9)). Says how many were
+    asked, never what was found: read ``/records``. 409 ``refused`` if a source wouldn't be asked,
+    and then nothing is recorded."""
 
     def run() -> DataCheckOut:
         def write(service: SnapAnswerService) -> DataCheckOut:
-            checked = SnapIncomeCheck(service, wages, benefits).check()
+            checked = SnapIncomeCheck(service, wages, benefits, state_benefits).check()
             session.commit()
             return DataCheckOut(asked=checked.asked, without_ssn=checked.without_ssn)
 
@@ -475,7 +486,11 @@ async def check_income(
         except (AnswerError, NotFoundError) as exc:
             session.rollback()
             raise _refused(exc) from None
-        except (IncomeDataRefusedError, BenefitDataRefusedError) as exc:
+        except (
+            IncomeDataRefusedError,
+            BenefitDataRefusedError,
+            StateBenefitDataRefusedError,
+        ) as exc:
             session.rollback()
             where = ("path", "application_id")
             raise _refused(AnswerError("refused", where, str(exc), conflict=True)) from None
