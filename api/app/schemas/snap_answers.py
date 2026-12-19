@@ -47,6 +47,8 @@ Proof = Literal[
     "work_number",
     "swica",
     "ssa_sves",
+    "ui_agency",
+    "tanf_agency",
 ]
 PROOFS = frozenset(EvidenceSource(source) for source in get_args(Proof))
 

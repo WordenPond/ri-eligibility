@@ -557,6 +557,8 @@
       "work_number": "The Work Number (employers)",
       "swica": "State wage records",
       "ssa_sves": "Social Security benefit records (SVES)",
+      "ui_agency": "unemployment insurance records",
+      "tanf_agency": "RI Works cash assistance records",
       "other": "another source"
     },
     "access": {

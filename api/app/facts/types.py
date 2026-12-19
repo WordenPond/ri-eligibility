@@ -828,3 +828,20 @@ class BenefitDataV1(BaseModel):
     social_security: Decimal = classified(DataClass.PII, ge=0, max_digits=12, decimal_places=2)
     ssi: Decimal = classified(DataClass.PII, ge=0, max_digits=12, decimal_places=2)
     asked_on: date = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
+    "state_benefit_data",
+    1,
+    "What the agencies that administer unemployment insurance and TANF said they pay a person, "
+    "unemployment a week and TANF a month, when asked during a SNAP application (7 CFR "
+    "272.8(a)(1)(iv), (2)(i), 273.2(f)(9)(iii)): 0 for what is not paid. The evidence source is "
+    "the agency, with one record for each. Kept beside the income on record, so nothing is "
+    "counted twice.",
+)
+class StateBenefitDataV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    benefit: Literal["unemployment", "tanf"] = classified(DataClass.PII)
+    amount: Decimal = classified(DataClass.PII, ge=0, max_digits=12, decimal_places=2)
+    asked_on: date = classified(DataClass.PII)

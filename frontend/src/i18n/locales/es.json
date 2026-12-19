@@ -557,6 +557,8 @@
       "work_number": "The Work Number (empleadores)",
       "swica": "los registros estatales de salarios",
       "ssa_sves": "los registros de beneficios del Seguro Social (SVES)",
+      "ui_agency": "los registros del seguro de desempleo",
+      "tanf_agency": "los registros de asistencia en efectivo de RI Works",
       "other": "otra fuente"
     },
     "access": {

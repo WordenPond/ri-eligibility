@@ -59,6 +59,8 @@ export const PROOFS = [
   'work_number',
   'swica',
   'ssa_sves',
+  'ui_agency',
+  'tanf_agency',
 ] as const;
 
 /** What can be done with a record as it is. */

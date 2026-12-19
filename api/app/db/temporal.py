@@ -58,6 +58,8 @@ class EvidenceSource(StrEnum):
     WORK_NUMBER = "work_number"
     SWICA = "swica"
     SSA_SVES = "ssa_sves"
+    UI_AGENCY = "ui_agency"  # pays unemployment insurance (7 CFR 272.8(a)(1)(iv))
+    TANF_AGENCY = "tanf_agency"  # pays TANF, RI Works (7 CFR 272.8(a)(2)(i))
     SSA_LIS_LEAD = "ssa_lis_lead"
     CMS_MMA = "cms_mma"
     NAC = "nac"  # the National Accuracy Clearinghouse (7 CFR 272.18)
