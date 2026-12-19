@@ -529,3 +529,10 @@ area = "Wage data and SSA benefit checks for MSP, EAD and LTSS, and reasonable c
 # Three survivors (a pension taken as compatible, SSA's amounts read as 0) were killed by a golden case and a test. One equivalent mutant: adding the sources' zero amounts as income changes no decision.
 caught = 20
 total = 21
+
+[[mutation]]
+pr = 304
+area = "Wage data and SSA checks for SNAP: verified upon receipt or a lead (7 CFR 272.8, 273.2(f)(9)), and expedited service without the leads"
+# Three survivors (someone who joined later, a lead contradicted by wage data, a verified lead still taken as one) were killed by three new tests.
+caught = 17
+total = 17

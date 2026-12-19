@@ -324,6 +324,51 @@ on the corrected record.
 - An immigration status that USCIS is checking. Use `uscis-check` (7 CFR 273.2(f)(10)(iii)). While it
   is `pending`, `contradict` is refused. Record the result with `verify` or `immigration-status`.
 
+### Electronic income checks
+
+`POST /v1/snap/applications/{id}/income-check` (#43), with an empty body. Code:
+`app/services/snap_income_check.py`. Tests: `api/tests/test_snap_income_check.py` and
+`api/golden/snap/eligibility.yaml`.
+
+The State uses its income and eligibility verification system to verify what a household gets (7 CFR
+272.8, 273.2(f)(9)). This asks two sources about everyone who has a Social Security number on record,
+members or not, including someone who joined later: wage data (state wage records or The Work Number)
+and the Social Security Administration. It answers `200` with `{"asked", "without_ssn"}`, in counts
+only. Read `GET /records` for what changed, and decide again. `409 refused` if a source wouldn't be
+asked; nothing is recorded then. The only clients are `SyntheticIncomeData` and
+`SyntheticBenefitData`: synthetic numbers only, and never in production. The IRS is never asked.
+
+SNAP has no test of reasonable compatibility, as Medicaid has. What matters is which source it is:
+
+| Source | On record | What is recorded |
+|---|---|---|
+| **SSA**: Social Security and SSI, verified upon receipt (273.2(f)(9)(iii)) | The same amount a month, to the dollar | What isn't proved yet is verified by `ssa_sves` |
+| | One unproved amount, and SSA pays another | Corrected to what SSA pays, verified |
+| | Nothing, and SSA pays something | Added, verified |
+| | Documents prove another amount, SSA pays nothing, or several amounts that don't add up | Contradicted by `ssa_sves`: what SSA says is in question, so the household settles it |
+| **Wage data**: unverified upon receipt (273.2(f)(9)(iv)) | Nothing, and wages were found | Added **unverified** as a lead. Decisions wait until it is verified independently |
+| | Wages or tips that are not proved and come to less than was found | Contradicted by the source |
+| | As much as was found, or more | Nothing changes: wage data proves no wages, so pay stubs are still needed |
+| | Wages that are proved | Nothing changes: no other proof is needed |
+
+- **A lead** is settled like any record: `verify` it, or answer with the right amount, or `"0"`, and
+  what shows it. It is never contradicted by wage data, and is not added twice.
+- **A contradiction that a worker settled** isn't opened again when the same source is asked again.
+- **Expedited service** goes by what the household reported. Wages that only wage data found are left
+  out of it (`lead` in the input of `snap.eligibility`), so old wage data can't slow a household down.
+  Benefits can be paid before the lead is verified, like other proof (273.2(i)(4)(i)(B)).
+- **What each source said** is kept beside the records, as the registered facts `income_data` and
+  `benefit_data` (272.8(e)), whether or not anything changed.
+
+**Interpretations to confirm (#43):**
+- Documents that prove wages are taken as the independent verification, even if wage data found more.
+- "The same amount" is to the dollar, as SNAP counts income (273.10(e)(1)(ii)(A)).
+- SSA having no record of a payment is a question to settle, and not proof that there is none.
+
+**Not yet:** unemployment and TANF benefits, which are verified upon receipt too, have no source to
+ask. Nothing sends the household the written request with its 10 days to respond (273.2(f)(9)(v)):
+the worker does.
+
 ## The history of a record
 
 `GET /v1/snap/applications/{id}/history` (#156) gives every version of every record that was ever on

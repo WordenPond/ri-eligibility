@@ -103,6 +103,11 @@ INCOME_KINDS: dict[IncomeType, IncomeKind] = {
 NET_OF_COSTS = frozenset({IncomeType.SELF_EMPLOYMENT, IncomeType.RENTAL})
 
 
+# Wage data, which is unverified upon receipt (273.2(f)(9)(iv)): until someone verifies it
+# independently, an income on record from one of these is a lead, and no report of the household.
+LEADS = frozenset({EvidenceSource.SWICA, EvidenceSource.WORK_NUMBER})
+
+
 class ReportedIncome(Recorded):
     """One stream of income before taxes. ``amount`` and ``business_expenses`` are for one
     period of ``frequency``; an hourly ``amount`` is the rate of pay."""
@@ -115,6 +120,9 @@ class ReportedIncome(Recorded):
     hours_record: Recorded | None = None  # where the hours are, if not with the pay
     business_expenses: Money | None = Field(default=None, ge=0)
     for_person: Ref | None = None  # whom a foster care or guardianship payment is for
+    # Found in wage data and not verified yet (``LEADS``). The household didn't report it. Left
+    # out of a snapshot unless it is so, so one made before is the same.
+    lead: bool = Field(default=False, exclude_if=lambda found: not found)
 
     @model_validator(mode="after")
     def _paid_for(self) -> Self:
