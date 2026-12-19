@@ -369,6 +369,28 @@ SNAP has no test of reasonable compatibility, as Medicaid has. What matters is w
 **Not yet:** nothing sends the household the written request with its 10 days to respond (273.2(f)(9)(v)):
 the worker does.
 
+### Electronic status checks
+
+`POST /v1/snap/applications/{id}/status-check` (#43), with an empty body. Code:
+`app/services/snap_status_check.py`. Tests: `api/tests/test_snap_status_check.py`.
+
+The State verifies the immigration status of every noncitizen who applies through SAVE (7 CFR
+273.2(f)(1)(ii), (10)). It answers `200` with `{"asked", "confirmed", "without_ssn"}`, in counts only.
+The only client is `SyntheticStatusData`, shared with MAGI: synthetic numbers only, and never in
+production (`409 refused`, and nothing is recorded). The real service is asked with a document number.
+
+- **Who is asked about:** noncitizens who gave a status that isn't proved, and have a Social Security
+  number on record. Not citizens, whose status is verified only if it is questionable (273.2(f)(2)).
+  Not whoever declined to give a status, or doesn't want USCIS asked: they take no part. Not someone
+  USCIS is checking already.
+- **Confirmed:** the status is proved by `fdsh_vlp`, with the date SAVE gives. Anything else that has
+  to be proved, such as quarters of work, still has to be.
+- **Not confirmed, or no record:** nothing changes. The State has to send USCIS Form G-845. The worker
+  does, and records it with `uscis-check`. From then on nobody is delayed or denied over the status
+  (273.2(f)(10)(iii)). The check never says that a form was sent.
+- **Every check is kept** as the registered fact `snap_status_check` (273.2(f)(10)(v)). MAGI's
+  `status_check` is another fact, because it begins a Medicaid reasonable opportunity period.
+
 ## The history of a record
 
 `GET /v1/snap/applications/{id}/history` (#156) gives every version of every record that was ever on

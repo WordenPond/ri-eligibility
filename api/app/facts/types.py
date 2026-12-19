@@ -793,6 +793,21 @@ class StatusCheckV1(BaseModel):
     found: Literal["confirmed", "not_confirmed", "no_record"] = classified(DataClass.PII)
 
 
+@REGISTRY.fact_type(
+    "snap_status_check",
+    1,
+    "When SAVE was asked about a noncitizen's immigration status during a SNAP application, and "
+    "whether it confirmed the status said (7 CFR 273.2(f)(10), (v)). Apart from status_check, "
+    "which begins a Medicaid reasonable opportunity period. A status not confirmed is sent to "
+    "USCIS on Form G-845, and nobody is delayed or denied over it meanwhile ((f)(10)(iii)).",
+)
+class SnapStatusCheckV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    asked_on: date = classified(DataClass.PII)
+    found: Literal["confirmed", "not_confirmed", "no_record"] = classified(DataClass.PII)
+
+
 Account = Annotated[str, StringConstraints(min_length=1, max_length=64)]
 Balance = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
 

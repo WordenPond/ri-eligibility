@@ -30,7 +30,6 @@ from sqlalchemy import select
 from app.core.logging import get_logger
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.models.financial import Frequency, Income, IncomeType
-from app.models.person import IdentifierType, PersonIdentifier
 from app.notices.snap import RHODE_ISLAND
 from app.rules.programs.snap.financial import dollars
 from app.rules.programs.snap.reported import LEADS
@@ -93,13 +92,11 @@ class SnapIncomeCheck:
         asked = without = 0
         for person in self.answers.people:
             on = self.answers.joined.get(person, self.answers.applied)
-            numbers = people.identifiers.as_of(
-                on, where=(PersonIdentifier.person_id == person,), id_type=IdentifierType.SSN
-            )
-            if not numbers:
+            number = self.answers.number_of(person, on)
+            if number is None:
                 without += 1
                 continue
-            ssn = people.reveal_identifier(numbers[0])
+            ssn = people.reveal_identifier(number)
             earned, paid = self.wages.income(ssn), self.benefits.benefits(ssn)
             by_state = self.state_benefits.benefits(ssn) or StateBenefitsFound()
             asked += 1
