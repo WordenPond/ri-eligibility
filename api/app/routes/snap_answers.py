@@ -18,6 +18,7 @@ from app.core.auth import Permission
 from app.db.base import Base
 from app.db.session import get_db
 from app.routes.security import authorize
+from app.schemas.magi_application import StatusCheckOut
 from app.schemas.msp_application import DataCheckOut
 from app.schemas.snap_answers import (
     AnswerIn,
@@ -72,10 +73,16 @@ from app.services.snap_answers import AnswerError, NotFoundError, SnapAnswerServ
 from app.services.snap_applications import ApplicationNotFoundError
 from app.services.snap_income_check import SnapIncomeCheck
 from app.services.snap_joined import JoinError, SnapJoinService
+from app.services.snap_status_check import SnapStatusCheck
 from app.services.state_benefit_data import (
     StateBenefitDataClient,
     StateBenefitDataRefusedError,
     get_state_benefit_data_client,
+)
+from app.services.status_data import (
+    StatusDataClient,
+    StatusDataRefusedError,
+    get_status_data_client,
 )
 
 router = APIRouter(
@@ -87,6 +94,7 @@ Db = Annotated[Session, Depends(get_db)]
 WageData = Annotated[IncomeDataClient, Depends(get_income_data_client)]
 BenefitData = Annotated[BenefitDataClient, Depends(get_benefit_data_client)]
 StateBenefitData = Annotated[StateBenefitDataClient, Depends(get_state_benefit_data_client)]
+StatusData = Annotated[StatusDataClient, Depends(get_status_data_client)]
 K = RecordKind
 
 # What the records show from each table (column names only), for the audit log.
@@ -461,6 +469,35 @@ async def end_resource(
 # -- electronic sources (#43) ------------------------------------------------------------------
 
 
+async def _ask[T](
+    session: Session, application_id: uuid.UUID, ask: Callable[[SnapAnswerService], T]
+) -> T:
+    """Ask an electronic source and record what it says, or nothing if it refuses."""
+
+    def run() -> T:
+        def write(service: SnapAnswerService) -> T:
+            out = ask(service)
+            session.commit()
+            return out
+
+        try:
+            return alone(session, application_id, write)
+        except (AnswerError, NotFoundError) as exc:
+            session.rollback()
+            raise _refused(exc) from None
+        except (
+            IncomeDataRefusedError,
+            BenefitDataRefusedError,
+            StateBenefitDataRefusedError,
+            StatusDataRefusedError,
+        ) as exc:
+            session.rollback()
+            where = ("path", "application_id")
+            raise _refused(AnswerError("refused", where, str(exc), conflict=True)) from None
+
+    return await run_in_threadpool(run)
+
+
 @router.post("/income-check")
 async def check_income(
     application_id: uuid.UUID,
@@ -475,27 +512,30 @@ async def check_income(
     asked, never what was found: read ``/records``. 409 ``refused`` if a source wouldn't be asked,
     and then nothing is recorded."""
 
-    def run() -> DataCheckOut:
-        def write(service: SnapAnswerService) -> DataCheckOut:
-            checked = SnapIncomeCheck(service, wages, benefits, state_benefits).check()
-            session.commit()
-            return DataCheckOut(asked=checked.asked, without_ssn=checked.without_ssn)
+    def ask(service: SnapAnswerService) -> DataCheckOut:
+        checked = SnapIncomeCheck(service, wages, benefits, state_benefits).check()
+        return DataCheckOut(asked=checked.asked, without_ssn=checked.without_ssn)
 
-        try:
-            return alone(session, application_id, write)
-        except (AnswerError, NotFoundError) as exc:
-            session.rollback()
-            raise _refused(exc) from None
-        except (
-            IncomeDataRefusedError,
-            BenefitDataRefusedError,
-            StateBenefitDataRefusedError,
-        ) as exc:
-            session.rollback()
-            where = ("path", "application_id")
-            raise _refused(AnswerError("refused", where, str(exc), conflict=True)) from None
+    return await _ask(session, application_id, ask)
 
-    return await run_in_threadpool(run)
+
+@router.post("/status-check")
+async def check_status(
+    application_id: uuid.UUID, session: Db, statuses: StatusData
+) -> StatusCheckOut:
+    """Ask SAVE about every noncitizen on the application who gave a status that isn't proved and
+    has a Social Security number (7 CFR 273.2(f)(10)). A status it confirms is verified. Any other
+    stays as it is: send USCIS Form G-845 and record that with ``uscis-check``. Says how many,
+    never who or what: read ``/records``. 409 ``refused`` if the source wouldn't be asked, and then
+    nothing is recorded."""
+
+    def ask(service: SnapAnswerService) -> StatusCheckOut:
+        checked = SnapStatusCheck(service, statuses).check()
+        return StatusCheckOut(
+            asked=checked.asked, confirmed=checked.confirmed, without_ssn=checked.without_ssn
+        )
+
+    return await _ask(session, application_id, ask)
 
 
 # -- proof, and what another source says -------------------------------------------------------

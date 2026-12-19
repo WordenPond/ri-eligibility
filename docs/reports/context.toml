@@ -542,3 +542,9 @@ pr = 305
 area = "Unemployment insurance and TANF for the SNAP income check: verified upon receipt, weekly amounts compared by the month (7 CFR 272.8(a), 273.2(f)(9)(iii))"
 caught = 11
 total = 11
+
+[[mutation]]
+pr = 306
+area = "SAVE checks of noncitizens' status for SNAP: who is asked about, what is confirmed, and what is left for USCIS (7 CFR 273.2(f)(1)(ii), (10))"
+caught = 11
+total = 11

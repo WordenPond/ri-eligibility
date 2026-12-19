@@ -239,6 +239,13 @@ class SnapAnswerService:
             raise NotFoundError
         return person
 
+    def number_of(self, person: uuid.UUID, on: date) -> PersonIdentifier | None:
+        """Their Social Security number on record on that day, for asking an electronic source."""
+        numbers = self.evidence.people.identifiers.as_of(
+            on, where=(PersonIdentifier.person_id == person,), id_type=IdentifierType.SSN
+        )
+        return numbers[0] if numbers else None
+
     def _first(self, person: uuid.UUID | None = None) -> date:
         """The first day the application is about someone: the day they joined if they joined
         later (#182), or else the application date."""
