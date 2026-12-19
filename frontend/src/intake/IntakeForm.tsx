@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next';
 
 import { Button } from '../components/Button';
 import { FieldErrors } from '../components/fieldErrors';
-import { STEPS, type Step } from './draft';
+import { stepsOf, type Step } from './draft';
 import { validateAll, validateStep, type FieldError } from './errors';
 import { AboutStep, HouseholdStep } from './QuestionSteps';
+import { ProgramsStep } from './ProgramsStep';
 import { ReviewStep } from './ReviewStep';
 import {
   ExpensesStep,
@@ -72,7 +73,8 @@ export function IntakeForm() {
   const { t } = useTranslation();
   const { draft, ages, step, reviewed, errors, submitting, goTo, submit } = useIntake();
   const focus = useFocusRequest();
-  const index = STEPS.indexOf(step);
+  const steps = stepsOf(draft);
+  const index = steps.indexOf(step);
 
   function move(to: Step) {
     if (submitting) return;
@@ -99,7 +101,7 @@ export function IntakeForm() {
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    void advance(STEPS[index + 1]);
+    void advance(steps[index + 1]);
   }
 
   function fix(error: FieldError) {
@@ -115,16 +117,23 @@ export function IntakeForm() {
       <h2 id={HEADING} tabIndex={-1} className="mb-4 text-xl font-bold">
         {t('intake.stepOf', {
           n: index + 1,
-          total: STEPS.length,
+          total: steps.length,
           title: t(`intake.steps.${step}`),
         })}
       </h2>
       <ErrorSummary onFix={fix} />
-      <p className="mb-4">{t(`intake.intro.${step}`)}</p>
+      <p className="mb-4">
+        {t(
+          draft.form === 'one'
+            ? [`apply.intro.${step}`, `intake.intro.${step}`]
+            : `intake.intro.${step}`,
+        )}
+      </p>
       <FieldErrors.Provider
         value={errors.map((e) => ({ ...e, text: t(`intake.errors.${e.code}`) }))}
       >
         {step === 'people' && <PeopleStep focus={focus} />}
+        {step === 'programs' && <ProgramsStep />}
         {step === 'relationships' && <RelationshipsStep focus={focus} />}
         {step === 'living' && <LivingStep />}
         {step === 'income' && <IncomeStep focus={focus} />}
@@ -136,7 +145,7 @@ export function IntakeForm() {
       </FieldErrors.Provider>
       <div className="flex gap-4">
         {index > 0 && (
-          <Button busy={submitting} onClick={() => move(STEPS[index - 1] as Step)}>
+          <Button busy={submitting} onClick={() => move(steps[index - 1] as Step)}>
             {t('intake.back')}
           </Button>
         )}

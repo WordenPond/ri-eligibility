@@ -2,8 +2,9 @@
 
 The household is described once. From it this contract makes the application of each program
 asked for (``snap``, ``magi``, ``ssi``), and checks it as that program's own contract does, so
-nothing is recorded here that the program's own application would refuse. Errors point at the
-field of *this* contract, and never repeat what was submitted.
+nothing is recorded here that contradicts itself. What a program can't count *yet* never holds up
+the filing: its application is filed too, and waits. Errors point at the field of *this* contract,
+and never repeat what was submitted.
 
 As in the other contracts, an empty list is an answer, and an answer that may be left out stays
 open when it is, and is never taken for a "no".
@@ -19,10 +20,16 @@ from typing import Any, Literal, Self
 
 from pydantic import Field, SecretStr, StrictBool, ValidationError, field_validator, model_validator
 
+from app.models.financial import Frequency, IncomeType
 from app.models.household import FilingStatus
 from app.models.status import CITIZEN_STATUSES, DisabilitySource, ImmigrationStatus
 from app.schemas.ead_application import EadApplicationIn, FindingIn
-from app.schemas.magi_application import CommunityEngagementIn, MagiApplicationIn, PregnancyIn
+from app.schemas.magi_application import (
+    CommunityEngagementIn,
+    MagiApplicationIn,
+    MagiPersonIn,
+    PregnancyIn,
+)
 from app.schemas.msp_application import (
     ApplicationIn,
     ApplyingPersonIn,
@@ -34,6 +41,7 @@ from app.schemas.msp_application import (
 from app.schemas.snap_application import (
     MAX_ITEMS,
     MAX_PEOPLE,
+    Amount,
     ExpenseItem,
     IsoDate,
     Name,
@@ -58,12 +66,6 @@ MedicaidKind = Literal["magi", "ead", "msp"]
 SsiKind = Literal["ead", "msp"]
 Kind = Literal["snap", "magi", "ead", "msp"]
 SSI_KINDS: tuple[SsiKind, ...] = ("ead", "msp")
-NAMES: dict[Kind, str] = {
-    "snap": "SNAP",
-    "magi": "MAGI Medicaid",
-    "ead": "Medicaid for elders and adults with disabilities",
-    "msp": "Medicare Savings Program",
-}
 # What only one program asks about a person. Said for nobody who needs it, it is refused: an
 # answer is never quietly dropped.
 MAGI_ONLY = (
@@ -132,6 +134,7 @@ class OneResourceItem(ResourceWorth):
     """Owned by one person, or by two in equal shares."""
 
     owners: list[Ref] = Field(min_length=1, max_length=2)
+    owed: Amount | None = None  # on it, such as a car loan; ``value`` is before subtracting it
 
 
 class SnapPartIn(_Model):
@@ -140,6 +143,12 @@ class SnapPartIn(_Model):
     purchase_and_prepare_together: list[list[Ref]] = Field(max_length=MAX_PEOPLE)
     expenses: list[ExpenseItem] = Field(max_length=MAX_ITEMS)
     household: HouseholdIn | None = None
+
+
+class _MagiOfAnySize(MagiApplicationIn):
+    """The rules have no limit of people; only the form of MAGI's own application does."""
+
+    people: list[MagiPersonIn] = Field(min_length=1, max_length=MAX_PEOPLE)
 
 
 @dataclass(frozen=True)
@@ -156,28 +165,58 @@ class Part:
     # Where each entry of a list came from, and what a field is called here.
     places: dict[str, list[int]] = field(default_factory=dict)
     renamed: dict[str, Loc] = field(default_factory=dict)
+    # What it can't count yet, found while it was made (a resource shared beyond the couple).
+    set_aside: tuple[_Problem, ...] = ()
 
     @cached_property
+    def _checked(self) -> tuple[Any, list[_Problem], list[_Problem]]:
+        """The program's own application, what it refuses, and what it doesn't take *yet*. An
+        income it can't count yet is no mistake of the household, so it is set aside and the rest
+        is checked without it: the application is filed, and waits (``waiting``)."""
+        payload = self.payload
+        refused: list[_Problem] = []
+        waiting = list(self.set_aside)
+        places = self.places | {
+            "income": self.places.get("income", list(range(len(payload["income"]))))
+        }
+        while True:
+            try:
+                return self.model.model_validate(payload), refused, waiting
+            except ValidationError as error:
+                later: set[int] = set()
+                for found in error.errors(include_url=False, include_context=False):
+                    code, loc, message = found["type"], found["loc"], found["msg"]
+                    if code == "enum" and loc[-1] == "frequency":
+                        code, message = "not_taken_yet", "Not income paid this often"
+                    problem = (code, self._here(loc, places), message)
+                    if code == "not_taken_yet":
+                        waiting.append(problem)
+                        later.add(int(loc[1]))
+                    else:
+                        refused.append(problem)
+                if not later:
+                    return None, refused, waiting
+                kept = [n for n in range(len(payload["income"])) if n not in later]
+                payload = payload | {"income": [payload["income"][n] for n in kept]}
+                places = places | {"income": [places["income"][n] for n in kept]}
+
+    @property
     def body(self) -> Any:
-        return self.model.model_validate(self.payload)
+        return self._checked[0]
 
-    def problems(self) -> Iterator[_Problem]:
-        """What the program's contract refuses, at the place it was said."""
-        try:
-            _ = self.body
-        except ValidationError as refused:
-            for error in refused.errors(include_url=False, include_context=False):
-                code, message = error["type"], error["msg"]
-                if code == "enum" and error["loc"][-1] == "frequency":
-                    code, message = "not_taken_yet", "Not income paid this often"
-                if code == "not_taken_yet":
-                    message = f"{NAMES[self.kind]}: {message}"
-                yield code, self._here(error["loc"]), message
+    @property
+    def problems(self) -> list[_Problem]:
+        return self._checked[1]
 
-    def _here(self, loc: Loc) -> Loc:
+    @property
+    def waiting(self) -> list[_Problem]:
+        """Why it can't be decided yet, though it is filed and keeps its date."""
+        return self._checked[2]
+
+    def _here(self, loc: Loc, places: dict[str, list[int]]) -> Loc:
         name, *rest = loc
-        if rest and name in self.places:
-            rest = [self.places[str(name)][int(rest[0])], *rest[1:]]
+        if rest and name in places:
+            rest = [places[str(name)][int(rest[0])], *rest[1:]]
         if rest and name == "people" and rest[1:2] == ["student"]:
             rest[1] = "school"
         if rest and name == "resources" and rest[1:] == ["owner"]:
@@ -202,7 +241,7 @@ class OneApplicationIn(ApplicationIn):
         """What the household's description gets wrong by itself comes first: the programs'
         applications can't be made from one that doesn't hold together."""
         _refuse_all(_each_once(self._own_problems()))
-        _refuse_all(_each_once(p for part in self.parts for p in part.problems()))
+        _refuse_all(_each_once(p for part in self.parts for p in part.problems))
         return self
 
     # -- what each program's application is made of -------------------------------------
@@ -271,6 +310,7 @@ class OneApplicationIn(ApplicationIn):
             item.pop("business_expenses")  # recorded, and read by the rules; not in its contract
         for item in (resources := payload["resources"]):
             item["owner"] = item.pop("owners")[0]
+            del item["owed"]
         return Part(
             kind="snap",
             applicant=self.applicant,
@@ -307,7 +347,7 @@ class OneApplicationIn(ApplicationIn):
             kind="magi",
             applicant=self._first_applying("magi", everyone),
             people=everyone,
-            model=MagiApplicationIn,
+            model=_MagiOfAnySize,
             payload=payload
             | {
                 "applicant": self._first_applying("magi", everyone),
@@ -330,14 +370,18 @@ class OneApplicationIn(ApplicationIn):
                 said["findings"] = [f.model_dump(mode="json") for f in person.findings]
             people.append(said)
         income = [n for n, i in enumerate(self.income) if i.person in couple]
-        owned = [
-            n for n, r in enumerate(self.resources or []) if not set(couple).isdisjoint(r.owners)
-        ]
+        owned, set_aside = [], []
+        for n, resource in enumerate(self.resources or []):
+            if set(resource.owners) <= set(couple):
+                owned.append(n)
+            elif not set(couple).isdisjoint(resource.owners):
+                message = "Owned together with someone other than a spouse living with them"
+                set_aside.append(("not_taken_yet", ("resources", n, "owners"), message))
         shared = self._shared([], income, owned)
         for item in shared["income"]:
             item.pop("for_person")
         for item in shared["resources"]:
-            del item["use"], item["licensed"]
+            del item["use"], item["licensed"], item["owed"]
         applicant = self._first_applying(kind, couple)
         payload = {name: shared[name] for name in ("application_date", "income", "resources")} | {
             "applicant": applicant,
@@ -357,6 +401,7 @@ class OneApplicationIn(ApplicationIn):
             payload=payload,
             places={"people": listed, "income": income, "resources": owned},
             renamed={name: (*at, name) for name in MSP_ONLY},
+            set_aside=tuple(set_aside),
         )
 
     def _shared(
@@ -386,9 +431,30 @@ class OneApplicationIn(ApplicationIn):
         ):
             yield "answer_needed", ("resources",), "List what they own; an empty list is none"
         for n, item in enumerate(self.income):
-            if self.snap is None and item.for_person is not None:
-                message = "Only SNAP asks whom a payment is for"
-                yield "not_asked", ("income", n, "for_person"), message
+            foster = item.type is IncomeType.FOSTER_CARE
+            if foster and item.for_person is None:
+                where = ("income", n, "for_person")
+                yield "for_person_required", where, "Say whom the payment is for"
+            elif not foster and item.for_person is not None:
+                message = "Only a foster care payment is for someone"
+                yield "for_person_not_foster_care", ("income", n, "for_person"), message
+            elif item.for_person is not None and item.for_person == item.person:
+                message = "Choose someone other than who gets the payment"
+                yield "same_person", ("income", n, "for_person"), message
+            # Checked here, because an income a program sets aside is not checked by it.
+            hourly, hours = item.frequency is Frequency.HOURLY, item.hours_per_week is not None
+            at: Loc = ("income", n, "hours_per_week")
+            if hourly and not hours:
+                yield "hours_required", at, "Enter how many hours a week are paid"
+            elif hours and not hourly:
+                yield "hours_not_hourly", at, "Hours go only with pay by the hour"
+            if item.business_expenses is not None:
+                at = ("income", n, "business_expenses")
+                if item.type is not IncomeType.SELF_EMPLOYMENT:
+                    yield "answers_conflict", at, "Only self-employment has business expenses"
+                elif hourly:
+                    message = "Business expenses are for a pay period, not an hour"
+                    yield "answers_conflict", at, message
 
     def _refs(self) -> Iterator[_Problem]:
         seen: set[str] = set()
@@ -419,6 +485,8 @@ class OneApplicationIn(ApplicationIn):
                 placed.add(ref)
         for i, item in enumerate(self.income):
             used.append((("income", i, "person"), item.person))
+            if item.for_person is not None:
+                used.append((("income", i, "for_person"), item.for_person))
         for i, owned in enumerate(self.resources or []):
             used += [(("resources", i, "owners", j), r) for j, r in enumerate(owned.owners)]
             if len(set(owned.owners)) != len(owned.owners):
@@ -529,15 +597,6 @@ class OneApplicationIn(ApplicationIn):
                     message = "Nobody applies for a program that asks this"
                     yield "not_asked", ("people", i, name), message
             yield from self._medicare(i, person, parts=magi or msp, msp=msp)
-        for n, owned in enumerate(self.resources or []):
-            for kind in SSI_KINDS:
-                for couple in self._couples(kind):
-                    if 0 < len(set(couple) & set(owned.owners)) < len(set(owned.owners)):
-                        message = (
-                            f"{NAMES[kind]}: This form doesn't take something owned together "
-                            "with someone other than a spouse living with them yet"
-                        )
-                        yield "not_taken_yet", ("resources", n, "owners"), message
 
     @staticmethod
     def _medicare(i: int, person: OnePersonIn, *, parts: bool, msp: bool) -> Iterator[_Problem]:
@@ -550,11 +609,9 @@ class OneApplicationIn(ApplicationIn):
 
 def _each_once(problems: Iterable[_Problem]) -> list[_Problem]:
     """Two programs may refuse the same thing at the same place: say it once."""
-    found: dict[tuple[str, Loc, str], _Problem] = {}
-    for code, loc, message in problems:
-        # What a program doesn't take yet names the program, so each is said.
-        key = (code, loc, message if code == "not_taken_yet" else "")
-        found.setdefault(key, (code, loc, message))
+    found: dict[tuple[str, Loc], _Problem] = {}
+    for problem in problems:
+        found.setdefault(problem[:2], problem)
     return list(found.values())
 
 
@@ -573,12 +630,29 @@ class FiledApplicationOut(_Model):
     people: list[uuid.UUID]
 
 
+class WaitingOut(_Model):
+    """Something said that the program can't count yet, shaped like an error: ``loc`` is its place
+    in the request. The application is on file with its date, and can't be decided until the
+    program takes it, or the record is corrected."""
+
+    type: str
+    loc: list[int | str]
+    msg: str
+
+
+class FiledNowOut(FiledApplicationOut):
+    waiting: list[WaitingOut]
+
+
 class FilingCreated(_Model):
     filing_id: uuid.UUID
     people: list[PersonRefOut]
+    applications: list[FiledNowOut]
+
+
+class FilingOut(_Model):
+    filing_id: uuid.UUID
+    people: list[PersonRefOut]
     applications: list[FiledApplicationOut]
-
-
-class FilingOut(FilingCreated):
     application_date: IsoDate
     submitted_at: datetime

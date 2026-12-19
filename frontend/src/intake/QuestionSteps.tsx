@@ -19,6 +19,7 @@ function QuestionFields({
   onChange: (answers: Answers) => void;
 }) {
   const { t } = useTranslation();
+  const { draft } = useIntake();
   return questions.map((q) => {
     const field = {
       id: questionId(q.name, person),
@@ -33,17 +34,29 @@ function QuestionFields({
       const options = ['yes', 'no'].map((value) => ({ value, label: t(`intake.${value}`) }));
       return <RadioField key={q.name} {...field} options={[...options, unknown]} />;
     }
-    if (q.kind === 'choice') {
-      const options = (q.values ?? []).map((value) => ({ value, label: t(`${q.words}.${value}`) }));
-      const choices = q.knowable === false ? options : [...options, unknown];
-      return <SelectField key={q.name} {...field} options={choices} />;
+    if (q.kind === 'choice' || q.kind === 'number' || q.kind === 'person') {
+      const words = (value: string) =>
+        q.kind === 'person'
+          ? personLabel(draft, value, t)
+          : q.kind === 'number'
+            ? value
+            : t(`${q.words}.${value}`);
+      const options = (q.values ?? []).map((value) => ({ value, label: words(value) }));
+      const choices = q.kind !== 'choice' || q.knowable === false ? options : [...options, unknown];
+      return (
+        <SelectField key={q.name} {...field} options={choices} blank={q.empty && t(q.empty)} />
+      );
     }
-    const limit = { text: 60, state: 2, zip5: 5, hours: 6 }[q.kind];
+    if (q.kind === 'date' || q.kind === 'dueDate') {
+      return <TextField key={q.name} {...field} type="date" />;
+    }
+    const limit = { text: 60, state: 2, zip5: 5, hours: 6, ssn: 11 }[q.kind];
     const inputMode = {
       text: undefined,
       state: undefined,
       zip5: 'numeric',
       hours: 'decimal',
+      ssn: 'numeric',
     } as const;
     return <TextField key={q.name} {...field} maxLength={limit} inputMode={inputMode[q.kind]} />;
   });

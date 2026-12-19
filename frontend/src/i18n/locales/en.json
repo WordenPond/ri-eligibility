@@ -66,7 +66,8 @@
     "msp": "Medicare Savings Programs",
     "ead": "Medicaid for elders and adults with disabilities",
     "ltss": "Medicaid long-term services and supports",
-    "tasks": "Work waiting"
+    "tasks": "Work waiting",
+    "applyAll": "New application for several programs"
   },
   "intake": {
     "title": "SNAP application",
@@ -84,7 +85,8 @@
       "resources": "Resources",
       "household": "Home and help received",
       "about": "About each person",
-      "review": "Review and submit"
+      "review": "Review and submit",
+      "programs": "Programs"
     },
     "intro": {
       "people": "Add the applicant and everyone who lives or eats with them, even if they are not asking for SNAP. Answer every question.",
@@ -148,7 +150,8 @@
         "hourly_rate": "Pay for one hour, before taxes",
         "frequency": "How often is it received?",
         "hours_per_week": "Paid hours a week",
-        "for_person": "Whom is it for?"
+        "for_person": "Whom is it for?",
+        "business_expenses": "Business expenses for the same period"
       },
       "expenses": {
         "type": "Type of expense",
@@ -161,7 +164,9 @@
         "value": "Value today",
         "owner": "Who owns it?",
         "use": "What is it used for?",
-        "licensed": "Is it licensed?"
+        "licensed": "Is it licensed?",
+        "owner2": "Who else owns it?",
+        "owed": "What is still owed on it?"
       }
     },
     "roles": {
@@ -173,6 +178,10 @@
         "a": "Who is the parent?",
         "b": "Who is the child?"
       },
+      "sibling": {
+        "a": "First brother or sister",
+        "b": "Second brother or sister"
+      },
       "parental_control": {
         "a": "Who is the adult with parental control?",
         "b": "Who is the child under that adult's control?"
@@ -181,11 +190,13 @@
     "relationshipKinds": {
       "spouse": "Married to each other",
       "parent": "Parent and child",
+      "sibling": "Brothers or sisters",
       "parental_control": "Adult with parental control of a child"
     },
     "sentence": {
       "spouse": "{{a}} and {{b}} are married to each other.",
       "parent": "{{a}} is the parent of {{b}}.",
+      "sibling": "{{a}} and {{b}} are brothers or sisters.",
       "parental_control": "{{a}} has parental control of {{b}}."
     },
     "relationships": {
@@ -284,7 +295,12 @@
       "samePerson": "Choose two different people.",
       "duplicatePair": "These two people already have a relationship above.",
       "sameGroup": "Everyone is in the same group. Answer Yes, or change a group below.",
-      "server": "The system did not accept this answer."
+      "server": "The system did not accept this answer.",
+      "pastDate": "Enter a date on or after the date of application.",
+      "ssn": "Enter all nine digits, or leave it empty.",
+      "noProgram": "Choose SNAP, or at least one kind of Medicaid for someone.",
+      "notAsked": "No program chosen here asks about this person. Choose one for them, say that they are married to and live with someone who applies, or remove them from the application.",
+      "statusNeeded": "Someone who asks for Medicaid needs to say their citizenship or status. If they would rather not, they can stay on the application without asking for Medicaid, and the others can still apply."
     },
     "failure": {
       "signedOut": "Your sign-in expired, so the application was not recorded. Signing in again erases what you entered here.",
@@ -2707,6 +2723,101 @@
       "none": "No renewal is due within its notice lead time.",
       "due": "Renewal due",
       "decide": "Decide the renewal"
+    }
+  },
+  "apply": {
+    "title": "One application for several programs",
+    "signedOut": "Sign in to enter an application for several programs. This page is for staff and assisters.",
+    "kinds": {
+      "snap": "SNAP",
+      "magi": "Medicaid for children, parents, pregnant people and adults (MAGI)",
+      "ead": "Medicaid for elders and adults with disabilities (EAD)",
+      "msp": "Medicare Savings Programs (MSP)"
+    },
+    "intro": {
+      "people": "Add the applicant and everyone who lives or eats with them, even if they are not asking for anything. Each question is asked only once, for every program. Answer every question.",
+      "programs": "Choose what the household asks for. Anyone may ask for any program, and for more than one: asking never counts against them.",
+      "relationships": "Add each married couple, each parent and child, brothers and sisters, and each adult who has parental control of a child who is not their own. Leave out other relationships, such as roommates.",
+      "living": "Tell us who lives with whom.",
+      "income": "Add all money that anyone receives, one entry for each source, even if you are not sure that it counts. If a program cannot count something yet, its application is still filed and keeps its date. If no one has income, continue."
+    },
+    "programs": {
+      "snap": "Does the household ask for SNAP?",
+      "snapHint": "Help to buy food. The household asks for it together.",
+      "medicaid": "Who asks for Medicaid, or for help with Medicare costs?",
+      "about": {
+        "magi": "Health coverage based on income, without a limit on what people own.",
+        "ead": "Health coverage for older adults, and for people who are blind or disabled. It looks at income and at what they own.",
+        "msp": "Pays Medicare premiums, and sometimes other Medicare costs, for people who have Medicare."
+      },
+      "ltss": "Long-term care, at home or in a nursing home, has its own application: use the page “Medicaid long-term services and supports”.",
+      "asksFor": "{{name}} asks for",
+      "who": "What this person asks for",
+      "pregnant": "Is anyone pregnant?",
+      "pregnantHint": "A pregnancy can help someone qualify. Leave this empty if nobody is, if nobody knows, or if someone prefers not to say."
+    },
+    "people": {
+      "citizenshipHint": "Choose what the person tells you, and never guess. Nobody has to say: if they would rather not, choose “Does not want to say”. That person cannot get SNAP or Medicaid then, but everyone else can still apply."
+    },
+    "relationships": {
+      "kindHint": "“Parent and child” covers birth, adoptive and step-parents, and children of any age. “Parental control” is for a child who lives under the care of an adult who is not their parent."
+    },
+    "resources": {
+      "owedHint": "For example, what is left to pay on a car loan. Leave it empty if nothing is owed.",
+      "owner2Hint": "If two people own it together, half is counted for each of them.",
+      "nobodyElse": "Nobody else"
+    },
+    "taxes": {
+      "single": "Yes, as single",
+      "married_filing_jointly": "Yes, jointly with their spouse",
+      "married_filing_separately": "Yes, married but separately",
+      "head_of_household": "Yes, as head of household",
+      "qualifying_surviving_spouse": "Yes, as a qualifying surviving spouse",
+      "not_filing": "No"
+    },
+    "ask": {
+      "openHint": "Leave this open if nobody knows.",
+      "ssnHint": "Help with applying for one is free. Someone who can't apply for a good reason can still get SNAP for now.",
+      "numberHint": "Nine digits. It helps to check answers without asking for papers. Leave it empty if they don't have it at hand, or would rather not give it: the application is filed all the same. Someone who asks for nothing never has to give it.",
+      "military_connection": "Are they a veteran or on active duty, or the spouse or child of someone who is?",
+      "military_connectionHint": "A yes can help them get coverage sooner.",
+      "due_date": "When is the baby due?",
+      "expected": "How many babies are expected?",
+      "taxes": "Do they expect to file a tax return for this year?",
+      "taxesHint": "Medicaid uses this to see whom to count together. Nobody has to file taxes to get Medicaid.",
+      "files_jointly_with": "Whom do they file with?",
+      "files_jointly_withHint": "Their husband or wife. If nobody is listed here, add the marriage under “Relationships” first.",
+      "claimed_by": "Does someone on this application expect to claim them as a dependent?",
+      "claimed_byHint": "On that person's tax return for this year.",
+      "nobodyHere": "Nobody here",
+      "required_to_file": "Do they expect to have to file a tax return?",
+      "required_to_fileHint": "If a child or a dependent doesn't have to file, their income often doesn't count.",
+      "caretaker_relative": "Do they live with and take care of a child who is their relative?",
+      "caretaker_relativeHint": "Such as their own child, a grandchild, a brother or sister, or a niece or nephew.",
+      "indian_health_eligible": "Are they an American Indian or Alaska Native who can get care from the Indian Health Service, a tribe or an urban Indian organization?",
+      "extra_help": "Have they applied for Extra Help?",
+      "objected": "Did they object to that counting as an application for the Medicare Savings Programs?"
+    },
+    "review": {
+      "asksFor": "{{name}}: {{programs}}.",
+      "noMedicaid": "does not ask for Medicaid",
+      "pregnant": "Pregnant.",
+      "numberGiven": "Given",
+      "business": "Business expenses: {{amount}}",
+      "owed": "Still owed: {{amount}}"
+    },
+    "submitted": {
+      "title": "Applications recorded",
+      "next": "Write down these numbers: they are not shown again. Each program decides its own application. No eligibility decision has been made, and nothing was sent to the State.",
+      "waiting": "This application is filed and keeps its date. It can't be decided until the program can count this:",
+      "why": {
+        "type": "the program can't count this kind yet.",
+        "frequency": "the program can't count money paid this often yet.",
+        "business_expenses": "the program can't count a loss yet.",
+        "owners": "the program can't count something owned with anyone but a husband or wife at home yet."
+      },
+      "open": "Open this application: {{program}}",
+      "noPage": "There is no page to decide this one yet. Keep its number."
     }
   }
 }

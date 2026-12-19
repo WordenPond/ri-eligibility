@@ -38,6 +38,7 @@ from app.models.status import DisabilitySource, DisabilityType
 from app.notices.snap import RHODE_ISLAND
 from app.params import UnreviewedParameterError
 from app.rules import REGISTRY, EvaluationDates, Outcome, Program, RuleDef, RuleError
+from app.rules.programs.abd.reported import income_problem
 from app.rules.programs.abd.resources import SsiResource, SsiResourceKind
 from app.rules.programs.abd.verification import (
     AccountFound,
@@ -574,6 +575,9 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ApplicationS
         self, application: Application, people: list[uuid.UUID], known_at: datetime, month: date
     ) -> tuple[list[uuid.UUID], F]:
         read = self.read(application, people, known_at, max(application.application_date, month))
+        # Another program may take what this one can't count yet (one-application.md).
+        if problem := income_problem(read.income, set(read.refs.values())):
+            raise CannotDecideError("income_not_taken", f"Income on record is {problem}")
         return read.applying, self.rule_input(read, month)
 
     def read(
@@ -612,6 +616,7 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ApplicationS
                     frequency=row.frequency,
                     hours_per_week=row.hours_per_week,
                     business_expenses=row.business_expenses,
+                    for_person=str(row.for_person_id) if row.for_person_id else None,
                     **_recorded(row),
                 )
                 for row in facts.of_people(self.finances.income, Income.person_id)
@@ -712,6 +717,14 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ApplicationS
                 self.finances.valuations, ResourceValuation.resource_id.in_(list(owned))
             )
         }
+        # Counting all of it would count what belongs to someone this application knows nothing
+        # about. A spouse on the application who has moved out is not such a person.
+        shares = facts.read(self.finances.ownership, ResourceOwnership.resource_id.in_(list(worth)))
+        if any(share.person_id not in facts.refs for share in shares):
+            raise CannotDecideError(
+                "resource_not_taken",
+                "Something on record is owned together with someone not on this application",
+            )
         return [
             SsiResource(
                 owners=[refs[o.person_id] for o in owners],

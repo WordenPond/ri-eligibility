@@ -294,6 +294,7 @@ class SnapApplicationService:
         owners: dict[uuid.UUID, Decimal],
         reported: Provenance,
         on: date,
+        owed: Decimal = Decimal(0),
     ) -> None:
         """Record the ``n``th resource, with each owner's share. Raises ``ResourceUseError``."""
         said = {k: v for k, v in (("use", item.use), ("licensed", item.licensed)) if v is not None}
@@ -306,6 +307,7 @@ class SnapApplicationService:
             owners,
             reported,
             on,
+            encumbrance=owed,
             attributes=(RESOURCE_USE, said) if said else None,
         )
 

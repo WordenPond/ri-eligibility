@@ -43,7 +43,8 @@ function Submitted({
 
 export function SnapApplicationPage() {
   const { t } = useTranslation();
-  const { applicationId, reset } = useIntake();
+  const { filed, reset } = useIntake();
+  const applicationId = filed?.[0]?.applicationId;
   return (
     <Page title={t('intake.title')}>
       <Guard
