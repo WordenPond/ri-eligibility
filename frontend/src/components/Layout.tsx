@@ -19,7 +19,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <header className="rigov-header rigov-dark text-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 p-4">
           <p className="font-heading text-lg font-semibold">{t('app.name')}</p>
-          <nav aria-label={t('nav.label')} className="flex gap-4 text-sm">
+          <nav aria-label={t('nav.label')} className="flex flex-wrap gap-4 text-sm">
             <Link to="/" className="underline">
               {t('nav.status')}
             </Link>
