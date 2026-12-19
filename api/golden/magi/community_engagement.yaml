@@ -277,3 +277,10 @@ cases:
     expect: {outcome: pass}
     source: {kind: policy_manual, reference: "42 CFR 435.555(d)(4); Rhode Island EOHHS, Work Requirements: travel for medical care of 10 days or more", url: "https://staycovered.ri.gov/updates-news/medicaid-updates/work-requirements"}
     provenance: llm-draft
+
+  - name: Excluded for part of the month deems it shown
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, excluded: [treatment_program]}]}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "42 CFR 435.553(a)(4): a specified excluded individual for part or all of the month", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft

@@ -62,3 +62,10 @@ cases:
     expect: {outcome: unknown, values: {community_engagement_asked: true}}
     source: *ifr
     provenance: llm-draft
+
+  - name: A change decided during the hold-harmless period is held harmless
+    dates: {benefit_month: 2027-05-01, application_date: 2027-01-10, decision_date: 2027-04-20}
+    input: {kind: change, months: [2027-02-01, 2027-03-01, 2027-04-01]}
+    expect: {outcome: pass, values: {community_engagement: held_harmless}}
+    source: {kind: policy_manual, reference: "CMS SMD #26-006 names applications and renewals; a change decided in the same period held harmless too, the reading that favors the applicant", url: "https://staycovered.ri.gov/updates-news/medicaid-updates/work-requirements/ri-requests-delay-medicaid-work-requirements"}
+    provenance: llm-draft

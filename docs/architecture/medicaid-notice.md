@@ -21,7 +21,8 @@ the determination each time, and always comes out the same.
 ## When there is none
 
 As for SNAP (`parameters_not_reviewed`, `parameters_missing`, `name_missing`), `not_decided`
-(the outcome is `unknown` or `pending_verification`), and `decided_again` (a later decision on the
+(the outcome is `unknown` or `pending_verification`, unless it is a MAGI decision that asks for
+community engagement, below), and `decided_again` (a later decision on the
 application was made after this one; give its notice instead).
 
 ## A decision that reduces or ends coverage
@@ -141,6 +142,21 @@ denial, which found none). Two things in it are readings to confirm:
   Nothing here does that, so the notice only points to HealthSource RI (210-RICR-30-00-3
   §3.1.8(A)) and never says an account was sent.
 
+### Community engagement
+
+From 2027 a MAGI notice says what was found about community engagement (42 CFR 435.556(d)):
+excluded, shown for which months, not assessed until renewal, or not shown and held harmless
+through June 30, 2027 ([community-engagement.md](community-engagement.md)). A decision that asks
+for it (`community_engagement_asked`) has a notice of noncompliance with everything 435.558(c) asks
+for: the months, the day to answer by (the notice's date, 5 days for receipt and 30 to answer, or
+the day already set by the first notice for the same months), how to show it or an exception or an
+exclusion, how to send it, what follows for Medicaid and premium tax credits (Social Security Act
+1902(xx)(7)(B)), how to apply again, and the hardships Rhode Island offers, from
+`magi.community_engagement.hardship_events`. For an application that waits it is a notice of kind
+`pending`, given on the day it is dated as SNAP's is; for someone covered, part of their renewal's
+approval, with "Your Medicaid continues". A denial or termination for `MAGI-CE-NOT-SHOWN` lists the
+months looked at. Recording the notice as given starts the days to answer.
+
 ## Interpretations to confirm
 
 | Question | What the notice says | Sources |
@@ -167,7 +183,7 @@ no Medicaid counterpart of [snap-review.md](snap-review.md) yet. Until there is,
 ## Not covered yet
 
 - **A notice of what is missing** while an application is pending, as SNAP has (#159's Medicaid
-  counterpart).
+  counterpart), except the notice of noncompliance with community engagement (above).
 - **MAGI's own notice of benefits** (435.917(b)(1)(iv)(A), (B)): how the alternative benefit plan
   of the adult group differs from the standard plan, and any premiums or cost sharing. The notice
   says to call to learn what is covered and what may have to be paid.

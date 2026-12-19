@@ -106,11 +106,6 @@ def latest(
     return ordered[-1] if ordered else None
 
 
-def month_said(row: PersonFact) -> dict[str, Any]:
-    """A recorded month as the rule takes it, with where it came from."""
-    return current_attributes(row) | {"source": row.source, "fact_id": row.fact_id}
-
-
 class CommunityEngagementService:
     def __init__(self, session: Session, applications: ApplicationService[Any, Any]) -> None:
         self.session = session

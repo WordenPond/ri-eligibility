@@ -18,11 +18,12 @@ from sqlalchemy.orm import Session
 
 from app.db.temporal import EvidenceSource
 from app.models.application import Application
+from app.models.determinations import Determination
 from app.models.facts import PersonFact
 from app.models.household import FilingStatus
 from app.models.notices import DeliveryMethod, NoticeDelivery
 from app.models.status import DisabilitySource, DisabilityType, FacilityType, MedicarePart
-from app.rules import EvaluationDates
+from app.rules import EvaluationDates, Outcome, Program
 from app.rules.programs.magi.application import magi_application
 from app.rules.programs.magi.community_engagement import (
     EngagementFacts,
@@ -30,7 +31,7 @@ from app.rules.programs.magi.community_engagement import (
     Hardship,
     NoticeGiven,
 )
-from app.services.community_engagement import EngagementReader, _birthday
+from app.services.community_engagement import EngagementReader, _birthday, _registrant, _traced
 from app.services.determinations import DeterminationService, conclusions
 from app.services.evidence import Provenance
 from app.services.facts import PersonFactService, current_attributes
@@ -349,3 +350,103 @@ def _read(session: Session, application_id: str, month: date) -> EngagementFacts
     assert facts.engagement is not None
     [found] = facts.engagement.values()
     return found
+
+
+def test_a_month_said_again_is_corrected_in_place(
+    api: TestClient, clerk: dict[str, str], db_session: Session
+) -> None:
+    created = file(api, clerk, engaged(months=[{"month": "2026-10-01", "work_hours": 30}]))
+    application, who = created["application_id"], ids(created)["dad"]
+    again = {
+        "person_id": who,
+        "source": "document",
+        "months": [{"month": "2026-10-01", "work_program_hours": 80}],
+    }
+    path = f"{URL}/{application}/community-engagement"
+    assert api.post(path, json=again, headers=clerk).status_code == 204
+    row = january(api, clerk, db_session, created)
+    assert row["values"]["community_engagement"] == "shown"
+    assert "work_hours[2026-10]" not in inputs(row)  # the month as said now, not added to
+
+
+def test_a_va_total_disability_benefit_excludes(
+    api: TestClient, clerk: dict[str, str], db_session: Session
+) -> None:
+    created = file(api, clerk, alone())
+    who = uuid.UUID(ids(created)["dad"])
+    PersonFactService(db_session).record(
+        who, "disability_benefit", {"benefit": "va_total_disability"}, SAID, date(2026, 11, 4)
+    )
+    db_session.commit()
+    facts = _read(db_session, created["application_id"], date(2027, 1, 1))
+    assert facts.exclusions[Exclusion.DISABLED_VETERAN].value is True
+    assert Exclusion.MEDICALLY_FRAIL not in facts.exclusions
+
+
+def _snap_trace(person: str, registrant: bool | None) -> dict[str, Any]:
+    """A stored SNAP trace with one member's work registration, and its certification."""
+
+    def node(rule: str | None, inputs: list[tuple[str, Any]], *children: Any) -> dict[str, Any]:
+        return {
+            "rule": {"id": rule} if rule else None,
+            "inputs": [{"name": n, "value": v} for n, v in inputs],
+            "children": list(children),
+        }
+
+    registration = node(
+        "snap.work_registration",
+        [("person", person)],
+        node(None, [("work_registrant", registrant)]),
+    )
+    return node(
+        "snap.eligibility",
+        [("certification_end", "2027-04-30")],
+        node("snap.work_registration", [("person", "someone else")]),
+        registration,
+    )
+
+
+def test_a_snap_work_registrant_is_found_in_the_snap_decision() -> None:
+    trace = _snap_trace("p1", True)
+    assert _registrant(trace, "p1") is True
+    assert _registrant(_snap_trace("p1", False), "p1") is False
+    assert _registrant(trace, "p2") is None
+    assert _traced(trace, "certification_end") == "2027-04-30"
+    assert _traced(trace, "nothing") is None
+
+
+def test_an_approved_snap_decision_excludes_a_work_registrant(
+    api: TestClient, clerk: dict[str, str], db_session: Session
+) -> None:
+    """42 CFR 435.554(c)(7): in a household getting SNAP, and not exempt from its work rules."""
+    created = file(api, clerk, alone())
+    who = uuid.UUID(ids(created)["dad"])
+    now = db_session.scalars(select(func.now())).one()
+    db_session.add(
+        Determination(
+            person_id=who,
+            other_person_ids=[who],
+            program=Program.SNAP,
+            rule_id="snap.eligibility",
+            rule_version=1,
+            dates={"benefit_month": "2026-11-01", "application_date": "2026-11-04"},
+            evidence_as_of=now,
+            params_as_of=now,
+            param_snapshot_hash="0" * 64,
+            draft_parameters=[],
+            ruleset_fingerprint="0" * 64,
+            input_type="SnapEligibilityFacts",
+            outcome=Outcome.PASS,
+            reason_codes=[],
+            public_input={},
+            public_input_hash="0" * 64,
+            public_trace=_snap_trace(str(who), True),
+            public_trace_hash="0" * 64,
+            created_by="test-suite",
+        )
+    )
+    db_session.commit()
+    facts = _read(db_session, created["application_id"], date(2027, 1, 1))
+    assert facts.exclusions[Exclusion.SNAP_WORK_REGISTRANT].value is True
+    months = {m.month: m for m in facts.months}
+    assert Exclusion.SNAP_WORK_REGISTRANT not in months[date(2026, 10, 1)].excluded  # before it
