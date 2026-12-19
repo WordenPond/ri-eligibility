@@ -1,0 +1,13 @@
+description: >-
+  A seasonal worker (26 U.S.C. 45R(d)(5)(B)) shows community engagement for a month when their
+  average monthly income over this many preceding months is at least the federal minimum wage
+  times the hours a month (42 CFR 435.552(a)(7), (g)).
+unit: months
+values:
+  - effective: 2026-07-31
+    value: 6
+    citation:
+      source: 42 CFR 435.552(a)(7), (g) (CMS-2454-IFC, 91 FR 33348, June 3, 2026)
+      url: https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm
+    provenance: llm-draft
+    change_ref: "#46"

@@ -23,11 +23,18 @@ from tests.notice_samples import (
 )
 
 EN, ES = Language.EN, Language.ES
-APPROVALS = [s for s in MEDICAID_SAMPLES if "denied" not in s and "penalty" not in s]
+# A notice of noncompliance decides nothing yet (42 CFR 435.558(a)(1)).
+PENDING = ["medicaid-magi-ce-noncompliance"]
+APPROVALS = [
+    s for s in MEDICAID_SAMPLES if "denied" not in s and "penalty" not in s and s not in PENDING
+]
 DENIALS = [s for s in MEDICAID_SAMPLES if "denied" in s or "penalty" in s]
 # QI and QDWI can't be decided from an application yet: whether someone could get full Medicaid
 # is left unknown (msp-application.md). Their words wait for that, as do these reasons.
-NOT_YET = {"program.qi", "program.qdwi", "coverage.qi", "coverage.qdwi"}
+NOT_YET = {"program.qi", "program.qdwi", "coverage.qi", "coverage.qdwi"} | {
+    # Rhode Island doesn't offer the high-unemployment hardship (#46): its words wait for it.
+    "ce.hardship.high_unemployment",
+}
 REASONS_NOT_IN_SAMPLES = {
     "EAD-RECEIVES-SSI",
     "EAD-INCOME-OVER",
@@ -53,7 +60,7 @@ REASONS_NOT_IN_SAMPLES = {
     "ABD-RESOURCES-NOT-COMPATIBLE",
     "ABD-INCOME-NOT-COMPATIBLE",
 }
-MAGI = [s for s in MEDICAID_SAMPLES if "magi" in s]
+MAGI = [s for s in MEDICAID_SAMPLES if "magi" in s and s not in PENDING]
 
 
 def test_every_reason_these_rules_can_give_has_words_and_no_more() -> None:
@@ -331,3 +338,66 @@ def test_moving_between_magi_groups_takes_nothing_away() -> None:
         for new in [*groups, "expansion_adult"]:
             assert not is_worse(Program.MAGI_MEDICAID, new, old)
         assert is_worse(Program.MAGI_MEDICAID, None, old)
+
+
+# -- Community engagement (#46) -------------------------------------------------------------
+
+
+def _section(sample: str, language: Language = EN) -> list[str]:
+    out = medicaid_notice(MEDICAID_SAMPLES[sample](), language)
+    found = [s for s in out.sections if s.id == "community_engagement"]
+    return [p.text for s in found for p in s.passages]
+
+
+def test_a_notice_of_noncompliance_says_what_the_regulation_asks_for() -> None:
+    """42 CFR 435.558(c)(1): the months; how to show it, a deemed exception or an exclusion; the
+    deadline, 5 days for receipt and 30 to answer; how to send it; what follows for Medicaid and
+    premium tax credits; how to apply again; the hardships the State offers."""
+    out = medicaid_notice(MEDICAID_SAMPLES["medicaid-magi-ce-noncompliance"](), EN)
+    assert out.kind == "pending"
+    assert [s.id for s in out.sections] == ["decision", "community_engagement", "help"]
+    [engagement] = [s for s in out.sections if s.id == "community_engagement"]
+    text = " ".join(p.text for p in engagement.passages)
+    assert "by August 16, 2027" in text  # given July 12: received July 17, 30 days to answer
+    assert [line.label for line in engagement.passages[0].lines] == ["June 2027"]
+    for said in ("80 hours", "$580", "under 19", "does not apply to", "13 or younger"):
+        assert said in text
+    hardships = [line.label for p in engagement.passages for line in p.lines][1:]
+    assert len(hardships) == 3  # inpatient, disaster, medical travel; not high unemployment
+    sources = {s.source for p in engagement.passages for s in p.sources}
+    assert {"42 CFR 435.907(a)", "Social Security Act 1902(xx)(7)(B)"} <= sources
+    assert "deny this coverage" in text and "premium tax credits" in text
+    assert "Medicaid continues" not in text
+
+
+def test_a_renewal_asks_while_coverage_continues() -> None:
+    """42 CFR 435.558(a)(3): an enrolled beneficiary stays covered while they answer."""
+    text = " ".join(_section("medicaid-magi-ce-renewal"))
+    assert "Your Medicaid continues while you do this." in text
+    assert "end this coverage" in text and "deny" not in text
+
+
+def test_a_denial_for_it_gives_the_months_and_no_deadline() -> None:
+    out = medicaid_notice(MEDICAID_SAMPLES["medicaid-magi-ce-denied"](), EN)
+    assert out.kind == "denial"
+    text = " ".join(_section("medicaid-magi-ce-denied"))
+    assert "Send us information by" not in text
+    assert "premium tax credits" in text and "apply again" in text
+
+
+@pytest.mark.parametrize(
+    ("sample", "said"),
+    [
+        ("medicaid-magi-ce-shown", "showed work or community engagement"),
+        ("medicaid-magi-ce-excluded", "does not have to show"),
+        ("medicaid-magi-ce-held-harmless", "Until June 30, 2027"),
+    ],
+)
+def test_an_approval_says_how_community_engagement_was_decided(sample: str, said: str) -> None:
+    """42 CFR 435.556(d): excluded, or shown or deemed for which months."""
+    assert said in _section(sample)[0]
+    assert _section(sample, ES)
+
+
+def test_a_decision_before_2027_says_nothing_about_it() -> None:
+    assert _section("medicaid-magi-adult") == []

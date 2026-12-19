@@ -19,6 +19,16 @@ from app.db.temporal import EvidenceSource, VerificationStatus
 from app.params import Citation
 from app.rules import ACCEPTED, Criterion, Outcome, Program, RelevantDate, RuleContext, rule
 from app.rules.programs.abd.period import PERIOD_END
+from app.rules.programs.magi.community_engagement import (
+    ASSESSMENT,
+    IFR,
+    MONTHS,
+    EngagementFacts,
+    NoncomplianceFacts,
+    community_engagement_noncompliance,
+    magi_community_engagement,
+)
+from app.rules.programs.magi.community_engagement import CONCLUSIONS as CE_CONCLUSIONS
 from app.rules.programs.magi.coverage import CoverageFacts, magi_coverage_group
 from app.rules.programs.magi.household import Ref
 from app.rules.programs.magi.immigration import (
@@ -74,6 +84,9 @@ class MagiApplicationFacts(BaseModel):
     # Each person's status as recorded (#43). Left out, as before it was read, status decides
     # nothing; a person missing from it has no status on record.
     immigration: dict[Ref, StatusFacts] | None = None
+    # Community engagement for each person applying (#46), read from version 2 on. Left out, or
+    # a person missing from it, nothing about it is on record.
+    engagement: dict[Ref, EngagementFacts] | None = None
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
 
@@ -129,6 +142,7 @@ def magi_eligibility_period(ctx: RuleContext, facts: PeriodFacts) -> Criterion:
         url="https://rules.sos.ri.gov/regulations/part/210-30-00-1",
     ),
     effective=date(2025, 8, 17),  # as magi.coverage_group
+    until=date(2027, 1, 1),  # version 2 adds community engagement
     relevant_date=RelevantDate.BENEFIT_MONTH,
     reasons={},
 )
@@ -138,6 +152,45 @@ def magi_application(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion
     Decides one person applying for a month: the MAGI coverage group they are placed in, on the
     household as recorded, and, when they are in one, how long the period it begins lasts.
     """
+    steps, group = _placed(ctx, facts)
+    if group is None:
+        return ctx.all_of("MAGI application", *steps)
+    return ctx.all_of("MAGI application", *steps, _period(ctx, facts, group))
+
+
+@rule(
+    id="magi.application",
+    version=2,
+    program=Program.MAGI_MEDICAID,
+    citation=Citation(
+        source="42 CFR 435.603, 435.911, 435.916, 435.550-435.560; Social Security Act "
+        "1902(xx); 210-RICR-30-00-1 section 1.6",
+        url=IFR,
+    ),
+    effective=date(2027, 1, 1),  # 42 CFR 435.559(a)
+    relevant_date=RelevantDate.BENEFIT_MONTH,
+    reasons={},
+)
+def magi_application_v2(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion:
+    """MAGI application, with community engagement
+
+    As before, and from January 1, 2027, someone placed in the adult group also has to show
+    community engagement, or be excluded from it. Someone who has not shown it is given a notice
+    of noncompliance and 30 days to answer it: an application waits meanwhile, and coverage
+    someone already has continues. Nothing is decided against anyone for it during the
+    hold-harmless period.
+    """
+    steps, group = _placed(ctx, facts)
+    if group is None:
+        return ctx.all_of("MAGI application", *steps)
+    if group == ADULT:
+        steps.append(_engagement(ctx, facts))
+    return ctx.all_of("MAGI application", *steps, _period(ctx, facts, group))
+
+
+def _placed(ctx: RuleContext, facts: MagiApplicationFacts) -> tuple[list[Criterion], str | None]:
+    """The coverage group, decided again on income found reasonably compatible, and status:
+    the steps, and the group the person was placed in, if any."""
     who = facts.applicant
     household = facts.income.household.model_copy(update={"applicant": who})
     coverage = CoverageFacts(
@@ -170,16 +223,68 @@ def magi_application(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion
             ctx.derive(name, lambda v=found.value: v)
     group = decided.find("coverage_group")
     if group is None or group.value is None:
-        return ctx.all_of("MAGI application", *steps)
+        return steps, None
+    return steps, str(group.value)
+
+
+def _period(ctx: RuleContext, facts: MagiApplicationFacts, group: str) -> Criterion:
+    """How long a period in ``group`` lasts, with its end shown at the top."""
     period = ctx.apply(
         magi_eligibility_period,
         PeriodFacts(
-            group=group.value, renewal_exempt=facts.renewal_exempt.get(who), source=facts.source
+            group=group,
+            renewal_exempt=facts.renewal_exempt.get(facts.applicant),
+            source=facts.source,
         ),
     )
     if (end := period.find(PERIOD_END)) is not None:
         ctx.derive(PERIOD_END, lambda v=end.value: v)
-    return ctx.all_of("MAGI application", *steps, period)
+    return period
+
+
+def _engagement(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion:
+    """Community engagement for someone in the adult group (42 CFR 435.551), and what follows
+    if they did not show it (435.558). Someone applying waits while they have time to answer the
+    notice; someone already covered stays covered (435.558(a)(3))."""
+    who = facts.applicant
+    said = (facts.engagement or {}).get(who) or EngagementFacts(person=who, source=facts.source)
+    assessed = ctx.apply(magi_community_engagement, said)
+    if assessed.outcome is not Outcome.FAIL:
+        _concluded(ctx, assessed)
+        return assessed
+    kind = assessed.find(ASSESSMENT)
+    months = assessed.find(MONTHS)
+    assert kind is not None and months is not None  # noqa: S101 (always established)
+    enrollment = said.enrollment
+    then = ctx.apply(
+        community_engagement_noncompliance,
+        NoncomplianceFacts(
+            kind=kind.value,
+            months=[date.fromisoformat(m) for m in months.value],
+            period_end=enrollment.end if enrollment is not None else None,
+            notices=said.notices,
+            source=facts.source,
+        ),
+    )
+    _concluded(ctx, assessed, then)
+    if then.outcome is Outcome.FAIL:
+        return ctx.all_of("Community engagement", assessed, then)
+    covered = kind.value != "application"
+    if then.outcome is Outcome.PASS or covered:
+        return ctx.alongside("Community engagement", assessed, then)
+    return ctx.all_of("Community engagement", ctx.alongside("Assessed", assessed), then)
+
+
+def _concluded(ctx: RuleContext, *steps: Criterion) -> None:
+    """Show what community engagement concluded at the top: what a later step found (held
+    harmless, say) in place of what an earlier one did."""
+    found: dict[str, object] = {}
+    for step in steps:
+        for name in CE_CONCLUSIONS:
+            if (used := step.find(name)) is not None:
+                found[name] = used.value
+    for name, value in found.items():
+        ctx.derive(name, lambda v=value: v)
 
 
 def _compatibility(

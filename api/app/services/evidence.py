@@ -116,6 +116,29 @@ class EvidenceRepository[T: EvidenceBase]:
         )
         return list(self.session.scalars(stmt))
 
+    def during(
+        self,
+        start: date,
+        end: date,
+        known_at: datetime | None = None,
+        *,
+        where: Sequence[ColumnElement[bool]] = (),
+        **filters: Any,
+    ) -> list[T]:
+        """Facts true on any day from ``start`` up to, not including, ``end``, as believed at
+        ``known_at`` (default: now): a stay that began and ended within a month, say."""
+        m = self.model
+        known = known_at if known_at is not None else func.now()
+        stmt = (
+            select(m)
+            .where(m.valid_period.overlaps(Range(start, end, bounds="[)")))
+            .where(m.recorded_period.contains(known))
+            .where(*where)
+            .filter_by(**filters)
+            .order_by(func.lower(m.valid_period))
+        )
+        return list(self.session.scalars(stmt))
+
     def timeline(self, lineage_id: uuid.UUID, known_at: datetime | None = None) -> list[T]:
         """All facts in a lineage across valid time, as believed at ``known_at``."""
         m = self.model

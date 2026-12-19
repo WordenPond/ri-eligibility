@@ -33,6 +33,7 @@ from app.models.status import DisabilitySource, DisabilityType, MedicareEntitlem
 from app.notices.snap import RHODE_ISLAND
 from app.rules import EvaluationDates, Program
 from app.rules.programs.magi.application import MagiApplicationFacts, magi_application
+from app.rules.programs.magi.community_engagement import magi_community_engagement
 from app.rules.programs.magi.household import HouseholdFacts, Person
 from app.rules.programs.magi.household import Relationship as Related
 from app.rules.programs.magi.immigration import StatusFacts
@@ -45,6 +46,7 @@ from app.rules.programs.magi.income import (
 )
 from app.rules.programs.magi.verification import Explanation
 from app.schemas.magi_application import MagiApplicationIn, MagiPersonIn
+from app.services.community_engagement import EngagementReader, record_engagement
 from app.services.determinations import conclusions
 from app.services.evidence import Provenance
 from app.services.facts import current_attributes
@@ -209,6 +211,8 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
         self.answers.record(
             who, self.ANSWERS, {k: v for k, v in answers.items() if v is not None}, said, on
         )
+        if person.community_engagement is not None:
+            record_engagement(self.answers, who, person.community_engagement, said, on)
 
     def record_taxes(
         self, body: MagiApplicationIn, ids: dict[str, uuid.UUID], said: Provenance
@@ -320,6 +324,12 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
             ],
         )
         said = {str(p): answers.get(p, {}) for p in people}
+        engagement = None
+        if magi_community_engagement.applies_on(month):
+            reader = EngagementReader(self)
+            engagement = {
+                str(p): reader.read(application, p, known_at, month, household) for p in applying
+            }
         statuses = facts.by_person(self.status.immigration)
         checks = {p: current_attributes(row) for p, row in latest("status_check").items()}
         data, explained = latest("income_data"), latest("income_explanation")
@@ -345,6 +355,7 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
                 str(p): Explanation(current_attributes(row)["explanation"])
                 for p, row in explained.items()
             },
+            engagement=engagement,
             immigration={
                 str(p): StatusFacts(
                     status=row.status,

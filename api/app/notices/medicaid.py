@@ -38,6 +38,7 @@ from app.rules import Outcome
 from app.rules.programs.abd.ead_application import ead_application
 from app.rules.programs.ltss.eligibility import ltss_application
 from app.rules.programs.magi.application import magi_application
+from app.rules.programs.magi.community_engagement import ASKED, DUE, MONTHS, RESULT
 from app.rules.programs.magi.coverage import INCOME_OVER
 from app.rules.programs.msp.application import msp_application
 from app.rules.programs.snap.certification import add_months
@@ -100,7 +101,7 @@ class MedicaidNotice(Writer):
         self.row, self.names, self.params = row, names, params
         self.wording, self.language = wording, language
         self.change = change
-        self.kind: NoticeKind = change.kind if change else KINDS[row.outcome]
+        self.kind: NoticeKind = change.kind if change else KINDS.get(row.outcome, "pending")
         self.program = PROGRAMS[row.rule_id]
         self.found: dict[str, Any] = conclusions(row)
         self.applied = applied_on(row)
@@ -144,12 +145,15 @@ class MedicaidNotice(Writer):
         )
 
     def _sections(self) -> list[SectionOut]:
+        if self.kind == "pending":
+            return [self.decision(), self.community_engagement(), self.help()]
         if self.kind in ("approval", "reduction"):
             return [
                 self.decision(),
                 self.coverage(),
                 self.share(),
                 self.figures(),
+                self.community_engagement(),
                 self.reporting(),
                 self.renewal(),
                 self.other_bases(),
@@ -159,6 +163,7 @@ class MedicaidNotice(Writer):
         return [
             self.decision(),
             self.section("reasons", *(self.reason(c) for c in self.row.reason_codes)),
+            self.community_engagement(),
             self.figures(),
             self.other_bases(),
             self.next(),
@@ -193,6 +198,11 @@ class MedicaidNotice(Writer):
     def decision(self) -> SectionOut:
         program = self.say(f"program.{self.group}")
         month = self.month_decided
+        if self.kind == "pending":
+            waits = self.passage(
+                "decision.ce_pending", name=self.name, program=program, month=self.month(month)
+            )
+            return self.section("decision", waits)
         change = self.change
         if change is not None:
             said = self.passage(
@@ -295,6 +305,87 @@ class MedicaidNotice(Writer):
         if not lines:  # pragma: no cover - a decided coverage group always tested income
             return self.section("figures")
         return self.section("figures", self.passage("figures.intro", lines=lines))
+
+    def community_engagement(self) -> SectionOut:
+        """What a MAGI decision found about community engagement (42 CFR 435.556(d)) and, when it
+        asks for it, everything a notice of noncompliance says (435.558(c)): the months, the
+        day to answer by, how to show it or that it does not apply, how to send it, what follows
+        for Medicaid and for premium tax credits, and how to apply again."""
+        result = self.found.get(RESULT)
+        if self.program != "magi" or result is None:
+            return self.section("community_engagement")
+        months = [
+            LineOut(label=self.month(date.fromisoformat(m)), value="")
+            for m in self.found.get(MONTHS) or []
+        ]
+        if result == "excluded":
+            return self.section("community_engagement", self.passage("ce.excluded", name=self.name))
+        if result == "shown":
+            shown = self.passage("ce.shown", name=self.name, lines=months)
+            return self.section("community_engagement", shown)
+        if result == "not_assessed":
+            return self.section(
+                "community_engagement", self.passage("ce.not_assessed", name=self.name)
+            )
+        on = self.month_decided
+        if result == "held_harmless":
+            through = self.params.get("magi.community_engagement.hold_harmless_through", on)
+            held = self.passage(
+                "ce.held_harmless",
+                name=self.name,
+                date=date.fromisoformat(through.text()),
+                lines=months,
+            )
+            return self.section("community_engagement", held, *self._how_to_show(on))
+        if not self.found.get(ASKED):  # decided: denied or ended for it
+            return self.section(
+                "community_engagement",
+                self.passage("ce.not_shown", lines=months),
+                self.passage("ce.tax_credit"),
+                self.passage("ce.reapply"),
+            )
+        due = self.found.get(DUE)
+        if due is None:  # this notice is the first: its days run from its date
+            receipt = self.params.get("magi.community_engagement.notice_receipt_days", on)
+            days = self.params.get("magi.community_engagement.noncompliance_days", on)
+            answer_by = self.decided + timedelta(days=int(receipt.number()) + int(days.number()))
+        else:
+            answer_by = date.fromisoformat(due)
+        enrolled = self.kind != "pending"
+        asked = [self.passage("ce.asked", name=self.name, date=answer_by, lines=months)]
+        if enrolled:
+            asked.append(self.passage("ce.covered"))
+        consequence = "ce.consequence_enrolled" if enrolled else "ce.consequence_application"
+        return self.section(
+            "community_engagement",
+            *asked,
+            *self._how_to_show(on),
+            self.passage("ce.submit"),
+            self.passage(consequence, name=self.name),
+            self.passage("ce.tax_credit"),
+            self.passage("ce.reapply"),
+        )
+
+    def _how_to_show(self, on: date) -> list[PassageOut]:
+        """How a month is shown or deemed shown, and who is excluded, with the figures and the
+        hardships held when it was decided."""
+        hours = self.params.get("magi.community_engagement.hours", on).number()
+        wage = self.params.get("snap.federal_minimum_wage", on).number()
+        seasonal = self.params.get("magi.community_engagement.seasonal_months", on).number()
+        age = self.params.get("magi.community_engagement.dependent_child_age", on).number()
+        elected = self.params.get("magi.community_engagement.hardship_events", on)
+        offered = [
+            self.line(f"ce.hardship.{h}", "")
+            for h in ("inpatient", "disaster", "high_unemployment", "medical_travel")
+            if elected.flag(h)
+        ]
+        return [
+            self.passage(
+                "ce.how", hours=count(hours), income=money(hours * wage), seasonal=count(seasonal)
+            ),
+            self.passage("ce.deemed", lines=offered),
+            self.passage("ce.exclusions", age=count(age)),
+        ]
 
     def reporting(self) -> SectionOut:
         if self.program == "magi":

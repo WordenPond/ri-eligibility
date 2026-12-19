@@ -1,0 +1,279 @@
+# Community engagement for the adult group (Social Security Act 1902(xx); 42 CFR 435.551-435.556,
+# CMS-2454-IFC, 91 FR 33348, June 3, 2026). Someone applying shows it for the month before the
+# month of application (Rhode Island's choice of 1 month, 435.556(a)(1)); at renewal, any one
+# month of the period. 80 hours, or income of $7.25 x 80 = $580. All people and dates are
+# invented.
+rule: magi.community_engagement
+x-shared:
+  ifr: &ifr {kind: regulation, reference: "42 CFR 435.552(a): at least 80 hours ... or monthly income ... at least equal to the Federal minimum wage ... multiplied by 80 hours", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+  excluded: &excluded {kind: regulation, reference: "42 CFR 435.554(c), 435.556(c): not applied to a specified excluded individual", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+  deemed: &deemed {kind: regulation, reference: "42 CFR 435.553(a), (b); 435.555(a)", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+  ri: &ri {kind: policy_manual, reference: "Rhode Island EOHHS, Work Requirements: $580 a month or 80 hours; at application, the month before applying; at renewal, any one month since the last decision", url: "https://staycovered.ri.gov/updates-news/medicaid-updates/work-requirements"}
+  applying: &applying {benefit_month: 2027-02-01, application_date: 2027-02-10, decision_date: 2027-02-20}
+cases:
+  - name: 80 hours of work in the month before applying shows it
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, work_hours: 80}]}
+    expect: {outcome: pass, values: {community_engagement: shown, community_engagement_assessment: application, community_engagement_months: ["2027-01-01"]}}
+    source: *ifr
+    provenance: llm-draft
+
+  - name: 79 hours and nothing else does not
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, work_hours: 79}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN], values: {community_engagement: not_shown}}
+    source: *ifr
+    provenance: llm-draft
+
+  - name: Nothing on record for the month shows nothing
+    dates: *applying
+    input: {person: a}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN]}
+    source: {kind: regulation, reference: "42 CFR 435.558(a), (b)(1): unable to verify leads to the notice of noncompliance", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: Hours in the month of application don't count for it
+    dates: *applying
+    input: {person: a, months: [{month: 2027-02-01, work_hours: 120}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN]}
+    source: {kind: regulation, reference: "42 CFR 435.556(a)(1): consecutive months immediately preceding the month during which the individual applies", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: Work, community service and a work program add up
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, work_hours: 40, community_service_hours: 20, work_program_hours: 20}]}
+    expect: {outcome: pass, values: {community_engagement: shown}}
+    source: {kind: regulation, reference: "42 CFR 435.552(a)(5): any combination ... for a total of at least 80 hours", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: Two credit hours taken less than half time and 54 hours of work fall just short
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, work_hours: 54, education: less_than_half_time, credit_hours: 2}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN], values: {"hours[2027-01]": "79.98"}}
+    source: &credits {kind: worked_example, reference: "2 credit hours x 3 hours a week x 4.33 weeks = 25.98 hours (42 CFR 435.552(d)(1)); 54 + 25.98 = 79.98; 55 + 25.98 = 80.98", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: With 55 hours of work they are enough
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, work_hours: 55, education: less_than_half_time, credit_hours: 2}]}
+    expect: {outcome: pass, values: {"hours[2027-01]": "80.98"}}
+    source: *credits
+    provenance: llm-draft
+
+  - name: Without credit hours, hours in class count as they are
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, work_hours: 50, education: less_than_half_time, class_hours: 30}]}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "42 CFR 435.552(d)(2): hours in class and related activities, for a program without credit hours", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: School at least half time shows it without any hours
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, education: half_time}]}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "42 CFR 435.552(a)(4): enrolled in an educational program at least half-time", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: Weekly hours of school less than half time still need the hours
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, education: less_than_half_time}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN]}
+    source: *ifr
+    provenance: llm-draft
+
+  - name: $580 of wages in the month shows it
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, income: [{person: a, kind: wages, monthly_amount: "580.00"}]}]}
+    expect: {outcome: pass, values: {"income_needed[2027-01]": "580"}}
+    source: *ri
+    provenance: llm-draft
+
+  - name: Income MAGI does not count shows nothing
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, income: [{person: a, kind: ssi, monthly_amount: "994.00"}]}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN], values: {"income[2027-01]": "0"}}
+    source: {kind: regulation, reference: "42 CFR 435.552(f)(2): the individual's household income determined under 435.603; SSI is not MAGI-based income (435.603(e))", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: Wages short of $580, as hours at the minimum wage, add to community service
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, community_service_hours: 25, income: [{person: a, kind: wages, monthly_amount: "400.00"}]}]}
+    expect: {outcome: pass}
+    source: {kind: worked_example, reference: "$400 / $7.25 = 55.17 hours of work (42 CFR 435.552(e)(2), the State option taken); 55.17 + 25 = 80.17", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: Weekly hours of work are made monthly
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, weekly_work_hours: "18.5"}]}
+    expect: {outcome: pass, values: {"hours[2027-01]": "80.105"}}
+    source: {kind: worked_example, reference: "18.5 hours a week x 4.33 weeks = 80.105 hours (42 CFR 435.552(d)(1)(ii))", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: A seasonal worker averages the six months before
+    dates: *applying
+    input:
+      person: a
+      seasonal_worker: {value: true}
+      months:
+        - month: 2027-01-01
+          preceding_income:
+            - [{person: a, kind: wages, monthly_amount: "0"}]
+            - [{person: a, kind: wages, monthly_amount: "0"}]
+            - [{person: a, kind: wages, monthly_amount: "1200.00"}]
+            - [{person: a, kind: wages, monthly_amount: "1200.00"}]
+            - [{person: a, kind: wages, monthly_amount: "1100.00"}]
+            - [{person: a, kind: wages, monthly_amount: "0"}]
+    expect: {outcome: pass, values: {"average_income[2027-01]": "583.3333333333333333333333333"}}
+    source: {kind: worked_example, reference: "(1200 + 1200 + 1100) / 6 = 583.33, at least $580 (42 CFR 435.552(a)(7), (g))", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: Not a seasonal worker, the same months don't count
+    dates: *applying
+    input:
+      person: a
+      months:
+        - month: 2027-01-01
+          preceding_income:
+            - [{person: a, kind: wages, monthly_amount: "3500.00"}]
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN]}
+    source: *ifr
+    provenance: llm-draft
+
+  - name: An Indian is excluded, with nothing else on record
+    dates: *applying
+    input: {person: a, exclusions: {indian: {value: true}}}
+    expect: {outcome: pass, values: {community_engagement: excluded, community_engagement_excluded_as: [indian]}}
+    source: *excluded
+    provenance: llm-draft
+
+  - name: Medically frail, without showing it keeps them from complying
+    dates: *applying
+    input: {person: a, exclusions: {medically_frail: {value: true}}}
+    expect: {outcome: pass, values: {community_engagement: excluded}}
+    source: {kind: regulation, reference: "Massachusetts v. Oz (D. Mass., October 29, 2026) vacated the added condition that the condition significantly impair the ability to comply; 42 CFR 435.554(c)(5)", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: Said not to be a veteran rated totally disabled excludes nothing
+    dates: *applying
+    input: {person: a, exclusions: {disabled_veteran: {value: false}}}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN]}
+    source: *excluded
+    provenance: llm-draft
+
+  - name: A parent living with a child of 13 is excluded
+    dates: *applying
+    input: {person: a, children_ages: [16, 13]}
+    expect: {outcome: pass, values: {community_engagement_excluded_as: [caregiver]}}
+    source: {kind: regulation, reference: "42 CFR 435.554(a): dependent child means a child 13 years of age or under; (c)(3)", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: A parent of a child of 14 is not
+    dates: *applying
+    input: {person: a, children_ages: [14]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN]}
+    source: {kind: regulation, reference: "42 CFR 435.554(a): dependent child means a child 13 years of age or under", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: An inpatient stay in the month is a hardship Rhode Island offers
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, hardship: [inpatient]}]}
+    expect: {outcome: pass}
+    source: {kind: policy_manual, reference: "42 CFR 435.555(d)(1); Rhode Island EOHHS, Work Requirements: inpatient care is a short-term hardship", url: "https://staycovered.ri.gov/updates-news/medicaid-updates/work-requirements"}
+    provenance: llm-draft
+
+  - name: High county unemployment is not offered
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, hardship: [high_unemployment]}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN]}
+    source: {kind: policy_manual, reference: "Rhode Island EOHHS, Work Requirements: the high-unemployment exception currently does not apply", url: "https://staycovered.ri.gov/updates-news/medicaid-updates/work-requirements"}
+    provenance: llm-draft
+
+  - name: Under 19 for part of the month deems it shown
+    dates: *applying
+    input: {person: a, nineteen_on: 2027-01-15}
+    expect: {outcome: pass}
+    source: *deemed
+    provenance: llm-draft
+
+  - name: Medicare for part of the month deems it shown
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, medicare: true}]}
+    expect: {outcome: pass}
+    source: *deemed
+    provenance: llm-draft
+
+  - name: An inmate in one of the three months before deems it shown
+    dates: {benefit_month: 2027-05-01, application_date: 2027-05-04, decision_date: 2027-05-10}
+    input: {person: a, months: [{month: 2027-01-01, excluded: [inmate]}]}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "42 CFR 435.553(b): an inmate ... at any point during the 3-month period ending on the first day of the month; April's three months are January to March", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: Four months before does not
+    dates: {benefit_month: 2027-06-01, application_date: 2027-06-04, decision_date: 2027-06-10}
+    input: {person: a, months: [{month: 2027-01-01, excluded: [inmate]}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN]}
+    source: {kind: regulation, reference: "42 CFR 435.553(b): May's three months are February to April", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: At renewal, any one month of the period is enough
+    dates: {benefit_month: 2027-09-01, application_date: 2027-02-10, decision_date: 2027-08-10}
+    input:
+      person: a
+      enrollment: {start: 2027-03-01, end: 2027-09-01, group: expansion_adult}
+      months: [{month: 2027-05-01, work_hours: 90}]
+    expect: {outcome: pass, values: {community_engagement_assessment: renewal, months_shown: 1, community_engagement_months: ["2027-03-01", "2027-04-01", "2027-05-01", "2027-06-01", "2027-07-01", "2027-08-01"]}}
+    source: *ri
+    provenance: llm-draft
+
+  - name: At renewal, no month shown is noncompliance
+    dates: {benefit_month: 2027-09-01, application_date: 2027-02-10, decision_date: 2027-08-10}
+    input: {person: a, enrollment: {start: 2027-03-01, end: 2027-09-01, group: expansion_adult}}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN], values: {community_engagement_assessment: renewal}}
+    source: *ri
+    provenance: llm-draft
+
+  - name: In the adult group already, a month during the period is not assessed again
+    dates: {benefit_month: 2027-05-01, application_date: 2027-02-10, decision_date: 2027-04-20}
+    input: {person: a, enrollment: {start: 2027-03-01, end: 2027-09-01, group: expansion_adult}}
+    expect: {outcome: pass, values: {community_engagement: not_assessed, community_engagement_assessment: none}}
+    source: {kind: regulation, reference: "42 CFR 435.556(a)(2): enrollees are assessed at regularly scheduled renewals; 435.559(c)", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: Joining the adult group from another during a period assesses the months so far
+    dates: {benefit_month: 2027-06-01, application_date: 2027-02-10, decision_date: 2027-05-20}
+    input:
+      person: a
+      enrollment: {start: 2027-03-01, end: 2028-03-01, group: parent_caretaker}
+      months: [{month: 2027-04-01, community_service_hours: 80}]
+    expect: {outcome: pass, values: {community_engagement_assessment: change, community_engagement_months: ["2027-03-01", "2027-04-01", "2027-05-01"]}}
+    source: {kind: regulation, reference: "42 CFR 435.556(a)(2)(iii): a change in circumstances that makes the individual an applicable individual: the months from the most recent determination to the month before", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: Through 2027, hours the person only said count
+    dates: {benefit_month: 2027-12-01, application_date: 2027-12-03, decision_date: 2027-12-31}
+    input: {person: a, months: [{month: 2027-11-01, work_hours: 80}]}
+    expect: {outcome: pass}
+    source: &attested {kind: regulation, reference: "42 CFR 435.557(b)(2)(i): before January 1, 2028, the agency may require documentation or accept other information as provided in 435.952(c); (ii): from then documentation whenever reasonably available", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: From 2028 they wait for proof, and show nothing until then
+    dates: {benefit_month: 2028-01-01, application_date: 2028-01-03, decision_date: 2028-01-05}
+    input: {person: a, months: [{month: 2027-12-01, work_hours: 80}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN]}
+    source: *attested
+    provenance: llm-draft
+
+  - name: Hours a document shows count from 2028
+    dates: {benefit_month: 2028-01-01, application_date: 2028-01-03, decision_date: 2028-01-05}
+    input: {person: a, months: [{month: 2027-12-01, work_hours: 80, source: document}]}
+    expect: {outcome: pass}
+    source: *attested
+    provenance: llm-draft
+
+  - name: Travel far from home for serious medical care is a hardship Rhode Island offers
+    dates: *applying
+    input: {person: a, months: [{month: 2027-01-01, hardship: [medical_travel]}]}
+    expect: {outcome: pass}
+    source: {kind: policy_manual, reference: "42 CFR 435.555(d)(4); Rhode Island EOHHS, Work Requirements: travel for medical care of 10 days or more", url: "https://staycovered.ri.gov/updates-news/medicaid-updates/work-requirements"}
+    provenance: llm-draft

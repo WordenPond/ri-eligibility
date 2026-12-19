@@ -926,6 +926,72 @@ def _magi_ended() -> tuple[Determination, Change]:
     )
 
 
+# Community engagement (#46), from January 1, 2027. Ann applies July 6, 2027, after the
+# hold-harmless period, and earns $900 a month.
+JUL_6, JUL, JUL_12 = date(2027, 7, 6), date(2027, 7, 1), datetime(2027, 7, 12, 15, tzinfo=UTC)
+
+
+def _magi_engaged(**engagement: Any) -> Raw:
+    """Ann in the adult group from 2027, with what is on record about her community
+    engagement."""
+    return _magi_adult(900) | {
+        "renewal_exempt": {"ann": False},
+        "engagement": {"ann": {"person": "ann", **engagement}},
+    }
+
+
+def _magi_ce_shown() -> Determination:
+    """Ann worked 85 hours in June, the month before she applied."""
+    return medicaid(
+        "magi",
+        _magi_engaged(months=[{"month": "2027-06-01", "work_hours": 85}]),
+        JUL_6,
+        JUL,
+        JUL_12,
+    )
+
+
+def _magi_ce_excluded() -> Determination:
+    """Ann is a former foster youth: the requirement does not apply to her."""
+    excluded = {"former_foster_youth": {"value": True}}
+    return medicaid("magi", _magi_engaged(exclusions=excluded), JUL_6, JUL, JUL_12)
+
+
+def _magi_ce_held_harmless() -> Determination:
+    """Ann applied June 15, 2027, and nothing on record shows May: approved, held harmless."""
+    at = datetime(2027, 7, 1, 15, tzinfo=UTC)
+    return medicaid("magi", _magi_engaged(), date(2027, 6, 15), date(2027, 6, 1), at)
+
+
+def _magi_ce_pending() -> Determination:
+    """Nothing on record shows June: the application waits, and this is the notice of
+    noncompliance."""
+    return medicaid("magi", _magi_engaged(), JUL_6, JUL, JUL_12)
+
+
+def _magi_ce_denied() -> Determination:
+    """The notice of noncompliance was given July 12; decided August 20, nothing was sent."""
+    given = [{"months": ["2027-06-01"], "given_on": "2027-07-12"}]
+    at = datetime(2027, 8, 20, 15, tzinfo=UTC)
+    return medicaid("magi", _magi_engaged(notices=given), JUL_6, JUL, at)
+
+
+def _magi_ce_renewal() -> Determination:
+    """Ann's period from July 2027 is due for renewal in January 2028, and nothing on record
+    shows any month of it: her coverage continues while she answers."""
+    enrolled = {"start": "2027-07-01", "end": "2028-01-01", "group": "expansion_adult"}
+    at = datetime(2027, 12, 1, 15, tzinfo=UTC)
+    return medicaid("magi", _magi_engaged(enrollment=enrolled), JUL_6, date(2028, 1, 1), at)
+
+
+def _magi_ce_not_assessed() -> Determination:
+    """Ann's period in the adult group began in July 2027; September is decided again during it,
+    and isn't assessed until renewal."""
+    enrolled = {"start": "2027-07-01", "end": "2028-01-01", "group": "expansion_adult"}
+    at = datetime(2027, 8, 20, 15, tzinfo=UTC)
+    return medicaid("magi", _magi_engaged(enrollment=enrolled), JUL_6, date(2027, 9, 1), at)
+
+
 MEDICAID_SAMPLES: dict[str, Callable[[], Determination]] = {
     "medicaid-msp-qmb": _msp_qmb,
     "medicaid-msp-retroactive-month": _msp_retroactive,
@@ -946,6 +1012,13 @@ MEDICAID_SAMPLES: dict[str, Callable[[], Determination]] = {
     "medicaid-magi-tax-family": _magi_tax_family,
     "medicaid-magi-denied-income": _magi_denied_income,
     "medicaid-magi-denied-no-group": _magi_no_group,
+    "medicaid-magi-ce-shown": _magi_ce_shown,
+    "medicaid-magi-ce-excluded": _magi_ce_excluded,
+    "medicaid-magi-ce-held-harmless": _magi_ce_held_harmless,
+    "medicaid-magi-ce-noncompliance": _magi_ce_pending,
+    "medicaid-magi-ce-denied": _magi_ce_denied,
+    "medicaid-magi-ce-renewal": _magi_ce_renewal,
+    "medicaid-magi-ce-not-assessed": _magi_ce_not_assessed,
 }
 
 

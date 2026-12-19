@@ -19,9 +19,11 @@ from app.notices.medicaid import KINDS as MEDICAID_KINDS
 from app.notices.medicaid import PROGRAMS, MedicaidNotice
 from app.notices.snap import KINDS, RHODE_ISLAND, Change, Contacts, SnapNotice, decided_on
 from app.params import ParameterError, ParameterSet, UnreviewedParameterError
+from app.rules.programs.magi.community_engagement import ASKED
 from app.rules.programs.snap.eligibility import snap_eligibility
 from app.schemas.notice import NoticeOut
 from app.services.audit import audit_rows
+from app.services.determinations import conclusions
 from app.services.medicaid_changes import MedicaidChanges
 from app.services.medicaid_changes import NoChangeError as MedicaidNoChangeError
 from app.services.parameters import parameter_set
@@ -70,7 +72,10 @@ class NoticeService:
                 "This decision used federal tax information, which a notice may not repeat",
             )
         if row.rule_id in PROGRAMS and row.application_id is not None:
-            if row.outcome not in MEDICAID_KINDS:
+            # Not decided, a MAGI application has a notice only when it waits on community
+            # engagement: the notice of noncompliance (42 CFR 435.558(a)(1)).
+            waits = bool(conclusions(row).get(ASKED))
+            if row.outcome not in MEDICAID_KINDS and not waits:
                 raise NoNoticeError("not_decided", "The application is not decided yet")
 
             def medicaid(names: dict[str, str], params: ParameterSet, contacts: Contacts) -> Any:
@@ -180,7 +185,7 @@ class NoticeService:
                     "this notice gives the household its time to answer from the day it is "
                     "dated. Decide again for a notice dated today"
                 )
-            if self.changes.any_later(row):
+            if self.changes.any_later(row, same_person=medicaid):
                 raise NoNoticeError(
                     "decided_again",
                     "The application was decided again after this. Give the notice of the latest "

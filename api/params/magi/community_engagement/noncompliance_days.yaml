@@ -1,0 +1,13 @@
+description: >-
+  Days someone has, from receiving a notice of noncompliance, to show community engagement or
+  that it does not apply to them (42 CFR 435.558(a)(2)). Coverage already given continues
+  meanwhile (435.558(a)(3)).
+unit: days
+values:
+  - effective: 2026-07-31
+    value: 30
+    citation:
+      source: 42 CFR 435.558(a)(2), (a)(3) (CMS-2454-IFC, 91 FR 33348, June 3, 2026); Social Security Act 1902(xx)(5)(A)
+      url: https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm
+    provenance: llm-draft
+    change_ref: "#46"

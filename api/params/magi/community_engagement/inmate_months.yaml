@@ -1,0 +1,13 @@
+description: >-
+  Someone who was an inmate of a public institution at any point in this many months, ending on
+  the first day of a month, is deemed to have shown community engagement for that month (42 CFR
+  435.553(b)).
+unit: months
+values:
+  - effective: 2026-07-31
+    value: 3
+    citation:
+      source: 42 CFR 435.553(b) (CMS-2454-IFC, 91 FR 33348, June 3, 2026); Social Security Act 1902(xx)(3)(A)(ii)
+      url: https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm
+    provenance: llm-draft
+    change_ref: "#46"

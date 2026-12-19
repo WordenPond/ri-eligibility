@@ -1,0 +1,13 @@
+description: >-
+  The age through which a child who relies on someone for care is a dependent child, whose
+  parent, guardian, caretaker relative or family caregiver is excluded from community engagement
+  (42 CFR 435.554(a), (c)(3)): 13 years of age or under.
+unit: count
+values:
+  - effective: 2026-07-31
+    value: 13
+    citation:
+      source: 42 CFR 435.554(a) ("Dependent child means a child 13 years of age or under"), (c)(3); Social Security Act 1902(xx)(9)(A)(ii)(V)
+      url: https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm
+    provenance: llm-draft
+    change_ref: "#46"
