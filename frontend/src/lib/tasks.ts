@@ -39,7 +39,9 @@ export interface ChangeTask extends Task {
 }
 
 /** A case whose renewal is due within its program's own renewal-notice lead time (#45). `kind`
- * is null for MAGI (no page yet) or when EAD/LTSS can't be told apart; `program` always names it. */
+ * is null for MAGI (no page yet) or when EAD/LTSS can't be told apart; `program` always names it.
+ * `application_id` is the one to redecide for the renewal, ex parte — the case's most recently
+ * linked filing; null only if the case somehow has no linked application. */
 export interface RenewalTask {
   case_id: string;
   program: string;
@@ -48,6 +50,7 @@ export interface RenewalTask {
   given_name: string | null;
   family_name: string | null;
   renewal_due_date: string;
+  application_id: string | null;
 }
 
 export interface Tasks {

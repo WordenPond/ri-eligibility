@@ -2694,7 +2694,8 @@
       "title": "Renewals due",
       "intro": "Coverage due for renewal within the time its own renewal notice must go out. SNAP keeps its own recertification clock and isn't here yet.",
       "none": "No renewal is due within its notice lead time.",
-      "due": "Renewal due"
+      "due": "Renewal due",
+      "decide": "Decide the renewal"
     }
   }
 }
