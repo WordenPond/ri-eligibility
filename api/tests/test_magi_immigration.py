@@ -20,6 +20,7 @@ from app.db.temporal import EvidenceSource, VerificationStatus
 from app.facts import REGISTRY as FACT_TYPES
 from app.models.facts import PersonFact
 from app.models.status import ImmigrationStatus, ImmigrationStatusFact
+from app.notices.snap import RHODE_ISLAND
 from app.services import magi_status
 from app.services.facts import current_attributes, sync_registry
 from app.services.parameters import load_parameters
@@ -253,7 +254,7 @@ def test_a_status_not_confirmed_counts_during_its_period(
     [checked] = db_session.scalars(
         select(PersonFact).where(PersonFact.fact_type_code == "status_check")
     ).all()
-    today = datetime.now(UTC).date()
+    today = datetime.now(RHODE_ISLAND).date()
     assert current_attributes(checked) == {"asked_on": today.isoformat(), "found": result}
     [status] = db_session.scalars(
         select(ImmigrationStatusFact).where(func.upper_inf(ImmigrationStatusFact.recorded_period))
@@ -360,3 +361,29 @@ def test_logs_name_nobody(
     written = caplog.text
     for secret in (DIGITS, SSN, "lawful_permanent_resident", "no_record", "2015-06-01"):
         assert secret not in written
+
+
+def test_a_check_in_the_evening_is_dated_in_rhode_island(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    sources: SyntheticStatusData,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """At 8 p.m. in Providence it is already tomorrow in UTC; a decision is dated in Rhode
+    Island, so the check that starts its period is too."""
+    application = filed(api, worker, **LPR)["application_id"]
+    evening = datetime(2026, 12, 19, 1, 0, tzinfo=UTC)
+
+    class Then(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> "Then":
+            return cls.fromtimestamp(evening.timestamp(), tz)
+
+    monkeypatch.setattr(magi_status, "datetime", Then)
+    check(api, worker, application)
+    [checked] = db_session.scalars(
+        select(PersonFact).where(PersonFact.fact_type_code == "status_check")
+    ).all()
+    assert current_attributes(checked)["asked_on"] == "2026-12-18"

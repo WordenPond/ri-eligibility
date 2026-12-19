@@ -22,6 +22,7 @@ from app.facts import REGISTRY as FACT_TYPES
 from app.models.facts import PersonFact
 from app.models.financial import Income
 from app.models.person import IdentifierType, PersonIdentifier
+from app.notices.snap import RHODE_ISLAND
 from app.services import magi_verification
 from app.services.evidence import Provenance
 from app.services.facts import PersonFactService, current_attributes, sync_registry
@@ -269,7 +270,7 @@ def test_unproved_income_waits_30_days_for_documents_that_prove_it(
     check(api, worker, application)
     waiting = decide(api, worker, application)
     assert waiting["outcome"] == "pending_verification"
-    due = datetime.now(UTC).date() + timedelta(days=30)
+    due = datetime.now(RHODE_ISLAND).date() + timedelta(days=30)
     assert waiting["values"]["documents_due"] == due.isoformat()
     proof = f"{URL}/{application}/income-proof"
     assert api.post(proof, json={"person_id": dad}, headers=worker).status_code == 204
@@ -335,7 +336,7 @@ def test_the_latest_asking_in_the_household_counts_the_days(
     assert response.status_code == 201, response.text
     created = response.json()
     application = created["application_id"]
-    today = datetime.now(UTC).date()
+    today = datetime.now(RHODE_ISLAND).date()
     found = Provenance(EvidenceSource.SWICA, VerificationStatus.VERIFIED, reported_on=today)
     facts = PersonFactService(db_session)
     for n, person in enumerate(created["people"]):
@@ -354,3 +355,30 @@ def test_the_latest_asking_in_the_household_counts_the_days(
     for each in decided.json()["determinations"]:
         assert each["outcome"] == "pending_verification"
         assert each["values"]["documents_due"] == (today + timedelta(days=30)).isoformat()
+
+
+def test_data_asked_for_in_the_evening_is_dated_in_rhode_island(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    sources: SyntheticIncomeData,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """At 8 p.m. in Providence it is already tomorrow in UTC; a decision is dated in Rhode
+    Island, so the asking that starts the days to prove income is too."""
+    application = filed(api, worker, ssn=SSN)["application_id"]
+    sources.records[DIGITS] = IncomeFound(Decimal("1500.00"), "work_number")
+    evening = datetime(2026, 12, 19, 1, 0, tzinfo=UTC)
+
+    class Then(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> "Then":
+            return cls.fromtimestamp(evening.timestamp(), tz)
+
+    monkeypatch.setattr(magi_verification, "datetime", Then)
+    check(api, worker, application)
+    [data] = db_session.scalars(
+        select(PersonFact).where(PersonFact.fact_type_code == "income_data")
+    ).all()
+    assert current_attributes(data)["asked_on"] == "2026-12-18"

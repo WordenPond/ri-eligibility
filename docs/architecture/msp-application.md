@@ -32,6 +32,8 @@ decision on a month. Each request records new determinations and never changes o
 | `GET /v1/msp/applications/{id}/answers` | `evidence:record` | What a decision reads about each person's Medicare, and whether the application has its income and resources ([below](#answers-after-filing)) |
 | `POST /v1/msp/applications/{id}/people/{person_id}/medicare` | `evidence:record` | Records one person's Medicare answers, then returns the answers as `GET .../answers` does |
 | `POST /v1/msp/applications/{id}/figures` | `evidence:record` | Records the income and resources of an application filed without them, then returns the answers |
+| `POST /v1/msp/applications/{id}/income-proof` | `evidence:record` | `204`: documents prove `{"person_id"}`'s income ([below](#proof-of-income-and-resources)). `404` if the person isn't on the application; `409 nothing_to_prove` if none of it waits for proof |
+| `POST /v1/msp/applications/{id}/resource-proof` | `evidence:record` | `204`: documents prove the value of the resources `{"person_id"}` owns, alone or with someone. `404` and `409 nothing_to_prove` as for income |
 
 The three reads are shared with the other applications decided by the SSI method
 (`SsiApplicationService.list_applications`, `as_recorded`, `list_determinations`) for the
@@ -144,6 +146,25 @@ Each fact is valid from the application date, reported on the day it is recorded
 `answered after filing` as the reason. Every read is recorded in the audit log, one event per
 table with its columns; the log has only `msp_answers_recorded` or `msp_figures_recorded` with
 the application id.
+
+## Proof of income and resources
+
+Code: `app/services/application_proof.py` (#43), shared with EAD, LTSS and MAGI. Income and
+resources from the form are what the person said, so a decision on them is pending until they are
+proved. When electronic data can't prove them, the agency asks for documents (42 CFR
+435.952(c)(2); 435.952 covers assets too, and stays in force under P.L. 119-21, CIB 11/18/2025
+App. F). A worker who has them records it (`evidence:record`, never assisters):
+
+- `income-proof`: each income of the person on the application date not verified yet (pay stubs,
+  an award letter) is corrected to the same amounts, `verified` by `document`.
+- `resource-proof`: the value of each resource the person owns on the application date, alone or
+  with someone, not verified yet (a bank statement, a deed). A resource owned together is proved
+  once, by either owner.
+
+What was said stays in each record's history. Recording decides nothing: the worker decides
+again. The log has only `income_proved` or `resources_proved` with the application id. Asking an
+electronic source about income or resources first, as MAGI does, is still to come for these
+programs; until then documents are the only proof.
 
 ## What is read
 

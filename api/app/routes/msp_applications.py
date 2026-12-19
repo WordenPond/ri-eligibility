@@ -22,12 +22,18 @@ from app.schemas.msp_application import (
     MedicareAnswersIn,
     MspAnswersOut,
     MspApplicationIn,
+    ProofIn,
     SsiApplicationListIn,
     SsiApplicationOut,
     SsiApplicationPage,
     SsiDeterminationSummary,
 )
 from app.schemas.snap_application import PersonRefOut, SnapApplicationCreated
+from app.services.application_proof import (
+    ApplicationProof,
+    NothingToProveError,
+    NotOnApplicationError,
+)
 from app.services.audit import default_audit_log
 from app.services.msp_answers import AnswerRefusedError, MspAnswerService
 from app.services.msp_applications import MspApplicationService
@@ -260,6 +266,33 @@ async def determine_application(
     return await decide(service, application_id, body or DecideMspIn(), session)
 
 
+async def prove(
+    service: ApplicationService[Any, Any],
+    application_id: uuid.UUID,
+    body: ProofIn,
+    what: str,
+    session: Session,
+) -> Response:
+    """Record that documents prove ``what`` (``income`` or ``resources``) the person reported
+    on the application date (#43). 404 if the application is unknown or the person isn't on it;
+    409 ``nothing_to_prove`` if nothing of it is left to prove."""
+
+    def run() -> Response:
+        proof = ApplicationProof(service)
+        record = proof.prove_income if what == "income" else proof.prove_resources
+        try:
+            record(application_id, body.person_id)
+        except (ApplicationNotFoundError, NotOnApplicationError):
+            raise HTTPException(status_code=404, detail="not found") from None
+        except NothingToProveError as exc:
+            problem = {"type": "nothing_to_prove", "loc": ["body", "person_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        session.commit()
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    return await run_in_threadpool(run)
+
+
 def _answers(session: Session, application_id: uuid.UUID, write: Any = None) -> MspAnswersOut:
     """Record what ``write`` records, if anything, then show what is on record (404 for an
     unknown application or person, 409 for an answer refused, and nothing is then recorded)."""
@@ -322,3 +355,27 @@ async def answer_figures(
         service.figures(application_id, body)
 
     return await run_in_threadpool(_answers, session, application_id, write)
+
+
+@router.post("/{application_id}/income-proof", status_code=status.HTTP_204_NO_CONTENT)
+async def prove_income(
+    application_id: uuid.UUID,
+    body: ProofIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> Response:
+    """Record that documents prove the income a person reported (#43): every item of it on the
+    application date not proved yet. 404 if unknown; 409 ``nothing_to_prove``."""
+    return await prove(MspApplicationService(session), application_id, body, "income", session)
+
+
+@router.post("/{application_id}/resource-proof", status_code=status.HTTP_204_NO_CONTENT)
+async def prove_resources(
+    application_id: uuid.UUID,
+    body: ProofIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> Response:
+    """Record that documents prove the value of the resources a person owns (#43): every one on
+    the application date not proved yet. 404 if unknown; 409 ``nothing_to_prove``."""
+    return await prove(MspApplicationService(session), application_id, body, "resources", session)
