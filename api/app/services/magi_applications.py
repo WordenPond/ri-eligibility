@@ -15,10 +15,9 @@ from typing import Any, cast
 
 from sqlalchemy import and_
 
-from app.core.audit import AuditAction, current_context
 from app.core.logging import get_logger
 from app.db.temporal import EvidenceSource
-from app.models.application import Application, ApplicationPerson, ApplicationStatus
+from app.models.application import Application, ApplicationPerson
 from app.models.determinations import Determination
 from app.models.facts import PersonFact
 from app.models.financial import Frequency, Income, IncomeType
@@ -45,11 +44,11 @@ from app.rules.programs.magi.income import (
     TaxYear,
 )
 from app.rules.programs.magi.verification import Explanation
-from app.schemas.magi_application import MagiApplicationIn
-from app.services.audit import audit_rows
+from app.schemas.magi_application import MagiApplicationIn, MagiPersonIn
 from app.services.determinations import conclusions
 from app.services.evidence import Provenance
 from app.services.facts import current_attributes
+from app.services.filing import file_application
 from app.services.person import DemographicsIn, NameIn
 from app.services.snap_applications import LANGUAGE_NOT_ASKED, EvidenceReader
 from app.services.snap_determinations import CannotDecideError
@@ -131,9 +130,7 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
                 ),
             )
             ids[person.ref] = row.id
-            self.record_ssn(row.id, person, said, on)
-        year = on.year
-        joint: set[frozenset[str]] = set()
+            self.record_ssn(row.id, person.ssn, said, on)
         for person in body.people:
             who = ids[person.ref]
             self.status.record_immigration_status(
@@ -164,30 +161,8 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
                 self.status.record_medicare(who, MedicarePart.A, said, on, premium_free=free)
             if medicare.part_b:
                 self.status.record_medicare(who, MedicarePart.B, said, on)
-            without = medicare.part_a == "none" and medicare.part_b is False
-            if person.taxes == "not_filing":
-                self.graph.record_filing_intent(who, year, None, said, on)
-            elif person.taxes is FilingStatus.MARRIED_FILING_JOINTLY:
-                assert person.files_jointly_with is not None  # noqa: S101 (the schema checks)
-                pair = frozenset((person.ref, person.files_jointly_with))
-                if pair not in joint:
-                    joint.add(pair)
-                    spouse = ids[person.files_jointly_with]
-                    self.graph.file_jointly(who, spouse, year, said, on)
-            elif person.taxes is not None:
-                self.graph.record_filing_intent(who, year, person.taxes, said, on)
-            if person.claimed_by is not None:
-                self.graph.claim_dependent(ids[person.claimed_by], who, year, said, on)
-            answers = {
-                "applying": person.applying,
-                "caretaker_relative": person.caretaker_relative,
-                "without_medicare": True if without else None,
-                "required_to_file": person.required_to_file,
-                "indian_health_eligible": person.indian_health_eligible,
-            }
-            self.answers.record(
-                who, self.ANSWERS, {k: v for k, v in answers.items() if v is not None}, said, on
-            )
+            self.record_answers(person, who, said, on)
+        self.record_taxes(body, ids, said)
         for rel in body.relationships:
             self.graph.relate(ids[rel.a], ids[rel.b], RELATED[rel.kind], said, on)
         for group in body.living_together:
@@ -205,28 +180,57 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
                 if item.business_expenses is None
                 else Decimal(item.business_expenses),
             )
-        application = Application(
-            program=self.PROGRAM,
-            application_date=on,
-            applicant_person_id=ids[body.applicant],
-            status=ApplicationStatus.SUBMITTED,
-            created_by=current_context().actor_id,
+        application, listed = file_application(
+            self.session,
+            self.PROGRAM,
+            on,
+            body.applicant,
+            [p.ref for p in body.people],
+            ids,
             submission_key=key,
-            content_hash=digest if key is not None else None,
+            digest=digest,
         )
-        self.session.add(application)
-        self.session.flush()
-        listed = [
-            ApplicationPerson(
-                application_id=application.id, person_id=ids[p.ref], ref=p.ref, position=n
-            )
-            for n, p in enumerate(body.people)
-        ]
-        self.session.add_all(listed)
-        self.session.flush()
-        audit_rows(self.session, AuditAction.CREATE, [application, *listed])
         self.logged_recorded(application.id)
         return application, listed, False
+
+    def record_answers(
+        self, person: MagiPersonIn, who: uuid.UUID, said: Provenance, on: date
+    ) -> None:
+        """The answers only this application asks (``magi_answers``)."""
+        medicare = person.medicare
+        without = medicare.part_a == "none" and medicare.part_b is False
+        answers = {
+            "applying": person.applying,
+            "caretaker_relative": person.caretaker_relative,
+            "without_medicare": True if without else None,
+            "required_to_file": person.required_to_file,
+            "indian_health_eligible": person.indian_health_eligible,
+        }
+        self.answers.record(
+            who, self.ANSWERS, {k: v for k, v in answers.items() if v is not None}, said, on
+        )
+
+    def record_taxes(
+        self, body: MagiApplicationIn, ids: dict[str, uuid.UUID], said: Provenance
+    ) -> None:
+        """How each person expects to file for the year of the application, and who claims them."""
+        on, year = body.application_date, body.application_date.year
+        joint: set[frozenset[str]] = set()
+        for person in body.people:
+            who = ids[person.ref]
+            if person.taxes == "not_filing":
+                self.graph.record_filing_intent(who, year, None, said, on)
+            elif person.taxes is FilingStatus.MARRIED_FILING_JOINTLY:
+                assert person.files_jointly_with is not None  # noqa: S101 (the schema checks)
+                pair = frozenset((person.ref, person.files_jointly_with))
+                if pair not in joint:
+                    joint.add(pair)
+                    spouse = ids[person.files_jointly_with]
+                    self.graph.file_jointly(who, spouse, year, said, on)
+            elif person.taxes is not None:
+                self.graph.record_filing_intent(who, year, person.taxes, said, on)
+            if person.claimed_by is not None:
+                self.graph.claim_dependent(ids[person.claimed_by], who, year, said, on)
 
     # -- reading ------------------------------------------------------------------------
 

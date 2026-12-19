@@ -161,7 +161,12 @@ class MagiApplicationIn(ApplicationIn):
             if person.status_since is not None and person.status_since > self.application_date:
                 where = ("people", i, "status_since")
                 yield "date_after_application", where, "After the application date"
-            if person.prior_status in CITIZEN_STATUSES:
+            resident = ImmigrationStatus.LAWFUL_PERMANENT_RESIDENT
+            if person.prior_status in {*CITIZEN_STATUSES, resident} or (
+                # A citizen's is refused above.
+                person.prior_status is not None
+                and person.citizenship_status not in {*CITIZEN_STATUSES, resident}
+            ):
                 where = ("people", i, "prior_status")
                 yield "answers_conflict", where, "A status held before being a permanent resident"
             if person.pregnancy is not None and person.pregnancy.due_date < self.application_date:

@@ -66,6 +66,8 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     "address": APP_APPEND,
     "application": APP_APPEND,
     "application_person": APP_APPEND,
+    # One filing that opened applications for several programs (#42): insert-only.
+    "application_filing": APP_APPEND,
     # Which case a filing continues, one row per person (#45, ADR 0008): insert-only.
     "application_case": APP_APPEND,
     "snap_joined": APP_APPEND,

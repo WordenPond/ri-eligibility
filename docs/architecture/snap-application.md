@@ -83,7 +83,9 @@ The request names people by a `ref` the client chooses; the server assigns the p
 - **Limits:** 50 people and 200 entries per list. These bound the work of one request.
 
 `GET` returns the same fields plus `application_id`, `status` (`submitted`), `submitted_at`, and
-`person_id` on each person. Entries come back ordered by the people's order in the request; several
+`person_id` on each person. A resource owned together, from
+[one application for several programs](one-application.md), is an entry for each owner with their
+share of the value. Entries come back ordered by the people's order in the request; several
 entries for one person come in a stable order that may differ from the request. Amounts always
 have two decimals.
 
