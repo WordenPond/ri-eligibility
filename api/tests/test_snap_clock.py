@@ -196,7 +196,7 @@ def test_nobody_is_denied_for_a_delay_that_is_the_agencys(family: Family) -> Non
 def test_nor_before_day_60_and_the_day_it_was_due_are_over(
     family: Family, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Filed today, so that day 60 is still ahead 16 days from now whatever the calendar says.
+    # Filed today, so the 15 days to answer are over well before day 60.
     _give(family, family.file(application_date=_today().isoformat()).determine())
     _days_later(monkeypatch, 16)
     clock = _clock(family)

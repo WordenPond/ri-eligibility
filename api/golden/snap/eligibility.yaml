@@ -1614,6 +1614,36 @@ cases:
     source: {kind: regulation, reference: "7 CFR 273.2(i)(1)(iii), (3)(i), (4)(i)(B), 273.11(d)(1); 218-RICR-20-00-1 section 1.3.9(A), (B)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
 
+  # Wages nobody reported, found in state wage data (#43), are unverified upon receipt.
+  - name: Wages that only wage data found hold the decision, but do not take away expedited service
+    dates: *november
+    input:
+      <<: *alone
+      income: [{person: ana, type: wages, amount: 5000, frequency: monthly, source: swica, lead: true, fact_id: 00000000-0000-4000-8000-000000000021}]
+    expect:
+      outcome: pending_verification
+      values:
+        facts_to_verify: [{fact: income, person: ana, fact_id: 00000000-0000-4000-8000-000000000021}]
+        expedited: true                      # she reported no income
+        benefits_due_by: 2026-11-09
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(9)(iv): no denial on wage data before it is verified independently; 273.2(i)(1)(i), (4)(i)(B)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: With proof of identity, expedited benefits come before wage data is verified
+    dates: *november
+    input:
+      <<: *alone
+      identity: {verification: verified}
+      income: [{person: ana, type: wages, amount: 5000, frequency: monthly, source: swica, lead: true, fact_id: 00000000-0000-4000-8000-000000000021}]
+    expect:
+      outcome: pass
+      values:
+        expedited: true
+        certification_months: 1
+        facts_to_verify: [{fact: income, person: ana, fact_id: 00000000-0000-4000-8000-000000000021}]
+    source: {kind: regulation, reference: "7 CFR 273.2(f)(9)(iv), (i)(4)(i)(B), (iii)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
   - name: With a foster child, the household is asked whether to include the child before it is decided
     dates: *november
     input:

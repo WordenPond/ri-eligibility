@@ -2320,9 +2320,9 @@ def _on_its_word(facts: SnapEligibilityFacts) -> SnapEligibilityFacts:
     version=1,
     program=Program.SNAP,
     citation=Citation(
-        source="7 CFR 273.1(b)(3)(ii), (4), 273.2(f)(1)(ii), (2)(ii), (3)(ii), (4)(iv), (11), "
-        "(h), (i), (o)(4), 273.11(n)(5); 218-RICR-20-00-1 sections 1.2.6, 1.3.8, 1.3.9, "
-        "1.4.2(D)(6), 1.5.7(C), 1.6.3(A)(1)(b), 1.6.7",
+        source="7 CFR 273.1(b)(3)(ii), (4), 273.2(f)(1)(ii), (2)(ii), (3)(ii), (4)(iv), "
+        "(9)(iv), (11), (h), (i), (o)(4), 273.11(n)(5); 218-RICR-20-00-1 sections 1.2.6, "
+        "1.3.8, 1.3.9, 1.4.2(D)(6), 1.5.7(C), 1.6.3(A)(1)(b), 1.6.7",
         url=RICR_URL,
     ),
     effective=IN_FORCE,
@@ -2456,7 +2456,8 @@ def _entitled(screening: Criterion | None) -> bool:
 
 
 def _as_said(facts: SnapEligibilityFacts) -> SnapEligibilityFacts:
-    """The application as it was reported, whatever another source says."""
+    """The application as it was reported, whatever another source says. Wages that only wage
+    data found were not reported, and count against nobody yet (273.2(f)(9)(iv))."""
 
     def plain(value: Any) -> Any:
         if isinstance(value, dict):
@@ -2465,7 +2466,9 @@ def _as_said(facts: SnapEligibilityFacts) -> SnapEligibilityFacts:
             return [plain(part) for part in value]
         return VerificationStatus.UNVERIFIED if value is VerificationStatus.DISCREPANT else value
 
-    return SnapEligibilityFacts.model_validate(plain(facts.model_dump()))
+    said = plain(facts.model_dump())
+    said["income"] = [item for item in said["income"] if not item.get("lead")]
+    return SnapEligibilityFacts.model_validate(said)
 
 
 def _same_benefit(a: dict[str, Any], b: dict[str, Any]) -> bool:

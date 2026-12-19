@@ -29,7 +29,7 @@ from app.models.person import IdentifierType
 from app.models.status import DisabilityFact, FacilityType, ImmigrationStatusFact
 from app.notices.snap import postponed
 from app.params import ParameterError, UnreviewedParameterError
-from app.rules import REGISTRY, EvaluationDates, Outcome, Program, Recorded, RuleError
+from app.rules import ACCEPTED, REGISTRY, EvaluationDates, Outcome, Program, Recorded, RuleError
 from app.rules.programs.snap.eligibility import (
     Circumstances,
     NotGiven,
@@ -45,6 +45,7 @@ from app.rules.programs.snap.eligibility import (
     snap_eligibility,
 )
 from app.rules.programs.snap.reported import (
+    LEADS,
     EnergyAssistance,
     HeatingOrCooling,
     Owner,
@@ -568,6 +569,7 @@ class SnapDeterminationService:
                 hours_record=Recorded(**_recorded(job)) if with_job and job else None,
                 business_expenses=row.business_expenses,
                 for_person=str(row.for_person_id) if row.for_person_id else None,
+                lead=row.source in LEADS and row.verification_status not in ACCEPTED,
                 **_recorded(row),
             )
 
