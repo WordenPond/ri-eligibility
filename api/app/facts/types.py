@@ -11,9 +11,9 @@ version must not change when the rules do.
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Any, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.facts.classification import DataClass, classified
 from app.facts.registry import REGISTRY
@@ -790,3 +790,23 @@ class StatusCheckV1(BaseModel):
 
     asked_on: date = classified(DataClass.PII)
     found: Literal["confirmed", "not_confirmed", "no_record"] = classified(DataClass.PII)
+
+
+Account = Annotated[str, StringConstraints(min_length=1, max_length=64)]
+Balance = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
+
+
+@REGISTRY.fact_type(
+    "asset_data",
+    1,
+    "The accounts at financial institutions an asset verification system found for a person when "
+    "asked during an MSP, EAD or LTSS application (Social Security Act 1940; 42 CFR 435.948(a)): "
+    "each account's balance, by the source's own reference for it, never an account number; none "
+    "found is an empty map. Kept apart from the resources the person reported, so nothing is "
+    "counted twice; the rules compare the two (abd.resource_compatibility).",
+)
+class AssetDataV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    balances: dict[Account, Balance] = classified(DataClass.PII, max_length=100)
+    asked_on: date = classified(DataClass.PII)

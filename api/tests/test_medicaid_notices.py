@@ -38,6 +38,8 @@ REASONS_NOT_IN_SAMPLES = {
     "MSP-OTHER-MEDICAID",
     "MSP-QI-CLOSED",
     "MSP-NOT-THIS-MONTH",
+    # Shown beside a decision that waits for proof of resources, never its reason (#43).
+    "ABD-RESOURCES-NOT-COMPATIBLE",
 }
 
 

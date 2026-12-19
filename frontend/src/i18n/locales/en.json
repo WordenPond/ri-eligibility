@@ -1594,7 +1594,10 @@
       "transfers_of_assets": "Assets given away",
       "uncompensated_value_less_than_a_day_s_cost_of_care": "What was given away is worth less than a day's cost of care",
       "under_65_without_medicare": "Under 65 and without Medicare",
-      "the_income_and_resources_are_reported": "The income and resources are reported"
+      "the_income_and_resources_are_reported": "The income and resources are reported",
+      "reasonable_compatibility_of_resources": "Resources reported compared with the accounts banks reported",
+      "reasonable_compatibility_of_resources_before_proof": "Resources reported compared with the accounts banks reported, before proof",
+      "the_difference_doesn_t_change_eligibility": "The difference doesn't change eligibility"
     },
     "names": {
       "answer": "Answer",
@@ -1827,7 +1830,10 @@
       "transfer_n_uncompensated": "Value of what was given away ({{n}})",
       "uncompensated_value": "Value of what was given away",
       "undecided_groups": "Groups still to decide",
-      "undue_hardship": "A penalty would cause undue hardship"
+      "undue_hardship": "A penalty would cause undue hardship",
+      "difference_changes_nothing": "The difference changes nothing",
+      "eligible_as_reported": "Eligible on the resources reported",
+      "eligible_on_data": "Eligible on the accounts banks reported"
     },
     "choices": {
       "none": "No",
@@ -1932,7 +1938,8 @@
       "ssi_1619b": "Works, with SSI 1619(b) status",
       "under_19": "Under 19",
       "veteran_pension": "Veteran's pension",
-      "ssi_temporary": "SSI kept for a short stay"
+      "ssi_temporary": "SSI kept for a short stay",
+      "vehicle": "Vehicle"
     },
     "arrangements": {
       "none": "A member of the household",
@@ -2134,7 +2141,8 @@
       "MN-SPENDDOWN-NOT-MET": "Medical bills are not yet enough to meet the spend-down",
       "LTSS-TRANSFER-PENALTY": "Assets were given away or sold for less than their value, so there is a penalty period",
       "LTSS-IN-PENALTY": "The month is in the penalty period for transferred assets",
-      "LTSS-NOT-THIS-MONTH": "A month before the application that wasn't asked for or is out of reach"
+      "LTSS-NOT-THIS-MONTH": "A month before the application that wasn't asked for or is out of reach",
+      "ABD-RESOURCES-NOT-COMPATIBLE": "The resources reported and the accounts banks reported differ too much"
     }
   },
   "clock": {

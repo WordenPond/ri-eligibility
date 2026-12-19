@@ -1,0 +1,33 @@
+# Reasonable compatibility of resources (#43): the decision on the resources reported, and on the
+# accounts an asset verification system found in their place. Social Security Act 1940; 42 CFR
+# 435.952(c). The State gives no figure by which they may differ, so none is used (for the State
+# to confirm). All people and amounts are invented.
+rule: abd.resource_compatibility
+cases:
+- name: Eligible either way, the resources reported are accepted
+  dates: {application_date: 2026-08-10}
+  input: {eligible_as_reported: true, eligible_on_data: true}
+  expect: {outcome: pass}
+  source: {kind: regulation, reference: "42 CFR 435.952(c)(1)", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
+  provenance: llm-draft
+
+- name: Eligible as reported but not on the accounts found, documents are needed
+  dates: {application_date: 2026-08-10}
+  input: {eligible_as_reported: true, eligible_on_data: false}
+  expect: {outcome: fail, reason_codes: [ABD-RESOURCES-NOT-COMPATIBLE]}
+  source: {kind: regulation, reference: "42 CFR 435.952(c)(2)", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
+  provenance: llm-draft
+
+- name: Ineligible as reported, the statement stands whatever was found
+  dates: {application_date: 2026-08-10}
+  input: {eligible_as_reported: false, eligible_on_data: true}
+  expect: {outcome: pass}
+  source: {kind: policy_manual, reference: "210-RICR-30-00-5.9(B)(2), as for MAGI income: a statement over the limit stands (an interpretation for the State to confirm)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+  provenance: llm-draft
+
+- name: Ineligible either way
+  dates: {application_date: 2026-08-10}
+  input: {eligible_as_reported: false, eligible_on_data: false}
+  expect: {outcome: pass}
+  source: {kind: regulation, reference: "42 CFR 435.952(c)(1)", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
+  provenance: llm-draft

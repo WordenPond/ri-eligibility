@@ -232,3 +232,88 @@ cases:
   expect: {outcome: unknown}
   source: {kind: policy_manual, reference: "CMS SMDL #10-003 (all leads adjudicated; missing information requested from the applicant), Appendix A position 497 (stopped at question 3) and denial code FTC (#215)", url: "https://www.medicaid.gov/Federal-Policy-Guidance/downloads/SMD10003.PDF"}
   provenance: llm-draft
+
+# Resources compared with an asset verification system (#43): Social Security Act 1940; 42 CFR
+# 435.952(c). The 2026 resource limit is $9,950 for one person.
+- name: Savings close to what the AVS found are accepted
+  dates: &avs {benefit_month: 2026-08-01, application_date: 2026-07-10}
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, age: 67, part_a: true}]
+    income: [{person: ann, type: social_security, amount: 1100, frequency: monthly, verification: verified}]
+    resources:
+    - {owners: [ann], kind: savings, value: 4000, verification: unverified}
+    - {owners: [ann], kind: vehicle, value: 6000, used_for_transportation: true, verification: verified}
+    asset_data: {asked: [ann], accounts: [{owners: [ann], balance: 4300}]}
+  expect: {outcome: pass, values: {msp_group: qmb}}
+  source: {kind: regulation, reference: "42 CFR 435.952(c)(1): 4,000 reported, 4,300 found, both under 9,950", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
+  provenance: llm-draft
+
+- name: Accounts found over the limit leave the savings reported to be proved
+  dates: *avs
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, age: 67, part_a: true}]
+    income: [{person: ann, type: social_security, amount: 1100, frequency: monthly, verification: verified}]
+    resources: [{owners: [ann], kind: savings, value: 4000, verification: unverified}]
+    asset_data: {asked: [ann], accounts: [{owners: [ann], balance: 3000}, {owners: [ann], balance: 9000}]}
+  expect: {outcome: pending_verification}
+  source: {kind: regulation, reference: "42 CFR 435.952(c)(2): 4,000 reported, 12,000 found, over 9,950", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
+  provenance: llm-draft
+
+- name: Savings reported over the limit stand
+  dates: *avs
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, age: 67, part_a: true}]
+    income: [{person: ann, type: social_security, amount: 1100, frequency: monthly, verification: verified}]
+    resources: [{owners: [ann], kind: savings, value: 12000, verification: unverified}]
+    asset_data: {asked: [ann], accounts: [{owners: [ann], balance: 2000}]}
+  expect: {outcome: fail, reason_codes: [ABD-RES-OVER]}
+  source: {kind: policy_manual, reference: "210-RICR-30-00-5.9(B)(2), as for MAGI income: a statement over the limit stands (an interpretation for the State to confirm)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+  provenance: llm-draft
+
+- name: Without the spouse at home asked about, nothing is compared
+  dates: *avs
+  input:
+    applicant: ann
+    applying: [ann]
+    spouse_at_home: bob
+    people: [{person: ann, age: 67, part_a: true}, {person: bob, age: 70}]
+    income: [{person: ann, type: social_security, amount: 1100, frequency: monthly, verification: verified}]
+    resources: [{owners: [ann, bob], kind: savings, value: 4000, verification: unverified}]
+    asset_data: {asked: [ann], accounts: [{owners: [ann], balance: 4000}]}
+  expect: {outcome: pending_verification}
+  source: {kind: regulation, reference: "Social Security Act 1940(a)(1): the resources of a spouse count, so the AVS has to be asked about them too", url: "https://www.ssa.gov/OP_Home/ssact/title19/1940.htm"}
+  provenance: llm-draft
+
+- name: Savings reported and accounts found, both over the limit
+  dates: *avs
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, age: 67, part_a: true}]
+    income: [{person: ann, type: social_security, amount: 1100, frequency: monthly, verification: verified}]
+    resources: [{owners: [ann], kind: savings, value: 12000, verification: unverified}]
+    asset_data: {asked: [ann], accounts: [{owners: [ann], balance: 15000}]}
+  expect: {outcome: fail, reason_codes: [ABD-RES-OVER]}
+  source: {kind: regulation, reference: "42 CFR 435.952(c)(1): 12,000 reported, 15,000 found, both over 9,950", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
+  provenance: llm-draft
+
+- name: The AVS says nothing about a car, which still waits for proof
+  dates: *avs
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, age: 67, part_a: true}]
+    income: [{person: ann, type: social_security, amount: 1100, frequency: monthly, verification: verified}]
+    resources:
+    - {owners: [ann], kind: savings, value: 4000, verification: unverified}
+    - {owners: [ann], kind: vehicle, value: 6000, used_for_transportation: true, verification: unverified}
+    asset_data: {asked: [ann], accounts: [{owners: [ann], balance: 4300}]}
+  expect: {outcome: pending_verification}
+  source: {kind: regulation, reference: "Social Security Act 1940(a)(1): the AVS asks financial institutions only", url: "https://www.ssa.gov/OP_Home/ssact/title19/1940.htm"}
+  provenance: llm-draft

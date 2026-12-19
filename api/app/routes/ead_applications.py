@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 from app.core.auth import Permission, Principal
 from app.db.session import get_db
 from app.routes.msp_applications import (
+    AssetData,
     SsiDeterminationsOut,
+    check_assets,
     decide,
     decisions,
     file,
@@ -21,6 +23,7 @@ from app.routes.msp_applications import (
 from app.routes.security import authorize
 from app.schemas.ead_application import EadApplicationIn
 from app.schemas.msp_application import (
+    AssetCheckOut,
     DecideMspIn,
     ProofIn,
     SsiApplicationListIn,
@@ -114,3 +117,16 @@ async def prove_resources(
     """Record that documents prove the value of the resources a person owns (#43): every one on
     the application date not proved yet. 404 if unknown; 409 ``nothing_to_prove``."""
     return await prove(EadApplicationService(session), application_id, body, "resources", session)
+
+
+@router.post("/{application_id}/asset-check")
+async def ask_about_assets(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+    client: AssetData,
+) -> AssetCheckOut:
+    """Ask the asset verification system about everyone on the application who gave a Social
+    Security number (#43). Says how many were asked, never what was found. 404 if unknown;
+    409 ``refused`` if it wouldn't be asked."""
+    return await check_assets(EadApplicationService(session), application_id, client, session)

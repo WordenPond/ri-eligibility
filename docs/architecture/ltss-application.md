@@ -49,6 +49,7 @@ application are decided by the SSI method whatever MAGI decided ([ltss.md](ltss.
 | `GET /v1/ltss/applications/{id}/determinations` | `determination:read` | as for MSP |
 | `POST /v1/ltss/applications/{id}/income-proof` | `evidence:record` | as for MSP ([proof](msp-application.md#proof-of-income-and-resources), #43) |
 | `POST /v1/ltss/applications/{id}/resource-proof` | `evidence:record` | as for MSP |
+| `POST /v1/ltss/applications/{id}/asset-check` | `evidence:record` | as for MSP ([asset checks](msp-application.md#electronic-asset-checks), #43) |
 
 `determine` takes an optional `{"month": "2026-12-01"}`; without it, the month of application. A
 month before it is decided only if the application asked for it. Each endpoint decides, lists

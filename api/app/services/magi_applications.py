@@ -29,7 +29,7 @@ from app.models.household import (
     TaxDependentClaim,
     TaxFilingIntent,
 )
-from app.models.person import IdentifierType, SexAtBirth
+from app.models.person import SexAtBirth
 from app.models.status import DisabilitySource, DisabilityType, MedicareEntitlement, MedicarePart
 from app.notices.snap import RHODE_ISLAND
 from app.rules import EvaluationDates, Program
@@ -131,11 +131,7 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
                 ),
             )
             ids[person.ref] = row.id
-            if person.ssn is not None:
-                number = person.ssn.get_secret_value()
-                # A number already on someone's record stays theirs: one owner (as for leads).
-                if not self.people.find_people_by_identifier(IdentifierType.SSN, number, on=on):
-                    self.people.add_identifier(row.id, IdentifierType.SSN, number, said, on)
+            self.record_ssn(row.id, person, said, on)
         year = on.year
         joint: set[frozenset[str]] = set()
         for person in body.people:

@@ -319,3 +319,25 @@ cases:
     expect: {outcome: pass, values: {patient_share: 725}}
     source: {kind: worked_example, reference: "4,000 ordered, over the 3,066.50 worked out: 5,000 - 75 - 4,000 - 200 = 725 (Social Security Act 1924(d)(5); 210-RICR-50-00-8 section 8.6(C))", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
     provenance: llm-draft
+
+  # Resources compared with an asset verification system (#43): Social Security Act 1940; 42 CFR
+  # 435.952(c). The LTSS limit is $4,000.
+  - name: Savings close to what the AVS found are accepted
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input:
+      <<: *ann
+      resources: [{owners: [ann], kind: savings, value: 3000, verification: unverified}]
+      asset_data: {asked: [ann], accounts: [{owners: [ann], balance: 3200}]}
+    expect: {outcome: pass, values: {countable_income: 1180}}
+    source: {kind: regulation, reference: "42 CFR 435.952(c)(1): 3,000 reported, 3,200 found, both under 4,000", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
+    provenance: llm-draft
+
+  - name: Accounts found over the limit leave the savings to be proved
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input:
+      <<: *ann
+      resources: [{owners: [ann], kind: savings, value: 3000, verification: unverified}]
+      asset_data: {asked: [ann], accounts: [{owners: [ann], balance: 5000}]}
+    expect: {outcome: pending_verification}
+    source: {kind: regulation, reference: "42 CFR 435.952(c)(2): 3,000 reported, 5,000 found, over 4,000", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
+    provenance: llm-draft

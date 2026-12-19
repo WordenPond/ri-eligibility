@@ -335,6 +335,14 @@ reasons:
     en: The resources that we count, such as money in the bank, are over the limit.
     es: Los recursos que contamos, como el dinero en el banco, superan el límite.
     cite: ["210-RICR-40-00-3 section 3.2.8", "20 CFR 416.1205"]
+  ABD-RESOURCES-NOT-COMPATIBLE:
+    en: >-
+      The money you told us you have in the bank is different from what banks told us. Send us
+      proof, such as bank statements.
+    es: >-
+      El dinero que nos dijo que tiene en el banco es diferente de lo que nos dijeron los bancos.
+      Envíenos pruebas, como estados de cuenta bancarios.
+    cite: ["42 CFR 435.952(c)(2)", "42 CFR 435.948(a)"]
   EAD-NOT-AGED-BLIND-DISABLED:
     en: >-
       This program is for people who are 65 or older, blind or disabled. Our records do not show

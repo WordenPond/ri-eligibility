@@ -1594,7 +1594,10 @@
       "transfers_of_assets": "Bienes regalados",
       "uncompensated_value_less_than_a_day_s_cost_of_care": "Lo que se regaló vale menos que el costo de un día de atención",
       "under_65_without_medicare": "Menor de 65 años y sin Medicare",
-      "the_income_and_resources_are_reported": "Se informaron los ingresos y los recursos"
+      "the_income_and_resources_are_reported": "Se informaron los ingresos y los recursos",
+      "reasonable_compatibility_of_resources": "Recursos declarados comparados con las cuentas que informaron los bancos",
+      "reasonable_compatibility_of_resources_before_proof": "Recursos declarados comparados con las cuentas que informaron los bancos, antes de las pruebas",
+      "the_difference_doesn_t_change_eligibility": "La diferencia no cambia la elegibilidad"
     },
     "names": {
       "answer": "Respuesta",
@@ -1827,7 +1830,10 @@
       "transfer_n_uncompensated": "Valor de lo que se regaló ({{n}})",
       "uncompensated_value": "Valor de lo que se regaló",
       "undecided_groups": "Grupos por decidir",
-      "undue_hardship": "Una penalidad causaría dificultades excesivas"
+      "undue_hardship": "Una penalidad causaría dificultades excesivas",
+      "difference_changes_nothing": "La diferencia no cambia nada",
+      "eligible_as_reported": "Elegible con los recursos declarados",
+      "eligible_on_data": "Elegible con las cuentas que informaron los bancos"
     },
     "choices": {
       "none": "No",
@@ -1932,7 +1938,8 @@
       "ssi_1619b": "Trabaja y tiene el estatus 1619(b) de SSI",
       "under_19": "Menor de 19 años",
       "veteran_pension": "Pensión de veterano",
-      "ssi_temporary": "SSI que se mantiene durante una estadía corta"
+      "ssi_temporary": "SSI que se mantiene durante una estadía corta",
+      "vehicle": "Vehículo"
     },
     "arrangements": {
       "none": "Miembro del hogar",
@@ -2134,7 +2141,8 @@
       "MN-SPENDDOWN-NOT-MET": "Las facturas médicas todavía no alcanzan para cubrir el gasto requerido (spend-down)",
       "LTSS-TRANSFER-PENALTY": "Se regalaron o vendieron bienes por menos de su valor, así que hay un período de penalización",
       "LTSS-IN-PENALTY": "El mes está dentro del período de penalización por bienes transferidos",
-      "LTSS-NOT-THIS-MONTH": "Un mes anterior a la solicitud que no se pidió o que está fuera de alcance"
+      "LTSS-NOT-THIS-MONTH": "Un mes anterior a la solicitud que no se pidió o que está fuera de alcance",
+      "ABD-RESOURCES-NOT-COMPATIBLE": "Los recursos declarados y las cuentas que informaron los bancos son demasiado diferentes"
     }
   },
   "clock": {

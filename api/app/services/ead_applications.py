@@ -94,4 +94,5 @@ class EadApplicationService(SsiApplicationService[EadApplicationIn, EadApplicati
             people=[person(p) for p in read.refs],
             income=read.income,
             resources=read.resources,
+            asset_data=read.assets,
         )
