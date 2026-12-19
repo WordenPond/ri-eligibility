@@ -112,12 +112,14 @@ def test_a_month_the_household_was_never_eligible_for_restores_nothing(family: F
 
 
 def test_a_household_underpaid_through_its_own_fault_is_not_restored(family: Family) -> None:
-    """Ana only told the agency about the lower wages well after the month in question, and
-    more than the agency's 10 days before it began: her own delay (218-RICR-20-00-1 section
-    1.19(D))."""
+    """Ana only told the agency about the lower wages after it had already decided, and less
+    than the agency's 10 days before the benefit month began: her own delay (218-RICR-20-00-1
+    section 1.19(D)). The report is pinned to the day after the decision (today, since that is
+    when ``determine`` runs), not a fixed offset from ``FILED``: that offset only lands after
+    the decision once real "today" is far enough past ``FILED``, which it now is."""
     first = family.file().complete().determine()
     before = Decimal(first["values"]["monthly_allotment"])
-    reported = FILED + timedelta(days=45)
+    reported = TODAY + timedelta(days=1)
     _lower_income(family, amount="500.00", reported_on=reported, valid_from=FILED)
 
     shown = _check(family, FILED.replace(day=1), requested_on=(reported + timedelta(days=1)))
@@ -300,8 +302,10 @@ def test_the_notice_in_spanish_says_the_same_thing(family: Family) -> None:
 
 
 def test_the_notice_of_a_not_restored_month_says_why_not(family: Family) -> None:
+    """The report is pinned after today (when ``determine`` decides), not a fixed offset from
+    ``FILED``: see ``test_a_household_underpaid_through_its_own_fault_is_not_restored``."""
     family.file().complete().determine()
-    reported = FILED + timedelta(days=45)
+    reported = TODAY + timedelta(days=1)
     _lower_income(family, amount="500.00", reported_on=reported, valid_from=FILED)
     shown = _check(family, FILED.replace(day=1), requested_on=(reported + timedelta(days=1)))
     assert shown["reason"] == "household_fault"

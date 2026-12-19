@@ -196,11 +196,19 @@ def test_nobody_is_denied_for_a_delay_that_is_the_agencys(family: Family) -> Non
 def test_nor_before_day_60_and_the_day_it_was_due_are_over(
     family: Family, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _give(family, family.file().determine())
-    _days_later(monkeypatch, 16)
+    """The day before it may be denied is still too early. Filed and given today, not on the
+    fixed ``FILED`` other tests use: that keeps the 60-day floor from filing comfortably after
+    the 15-day floor from being given, so the regime this test means to check (day 60 is later)
+    holds regardless of the real day the suite runs, instead of drifting as real "today" moves
+    further past ``FILED``."""
+    today = datetime.now(RHODE_ISLAND).date()
+    given = _give(family, family.file(application_date=today.isoformat()).determine())
+    due = date.fromisoformat(given["given_on"]) + timedelta(days=15)
+    after = max(today + timedelta(days=60), due) + timedelta(days=1)
+    monkeypatch.setattr(SnapClock, "today", lambda self: after - timedelta(days=1))
     clock = _clock(family)
     assert clock["waiting_on"] == "household"
-    assert _today() + timedelta(days=16) < date.fromisoformat(clock["may_deny_from"])
+    assert clock["may_deny_from"] == after.isoformat()
     assert _refused(family) == "too_early"
 
 
