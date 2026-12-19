@@ -239,6 +239,7 @@ class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplic
             medical_expenses=medical,
             resources=read.resources,
             asset_data=read.assets,
+            income_data=read.income_found,
             transfers=transfers,
             retroactive_from=date.fromisoformat(asked) if asked else None,
             share=self._share(read, said, costs) if said.get("share_answered") else None,

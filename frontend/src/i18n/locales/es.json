@@ -1597,7 +1597,9 @@
       "the_income_and_resources_are_reported": "Se informaron los ingresos y los recursos",
       "reasonable_compatibility_of_resources": "Recursos declarados comparados con las cuentas que informaron los bancos",
       "reasonable_compatibility_of_resources_before_proof": "Recursos declarados comparados con las cuentas que informaron los bancos, antes de las pruebas",
-      "the_difference_doesn_t_change_eligibility": "La diferencia no cambia la elegibilidad"
+      "the_difference_doesn_t_change_eligibility": "La diferencia no cambia la elegibilidad",
+      "reasonable_compatibility_of_income": "Ingresos declarados comparados con lo que informaron los registros de salarios y el Seguro Social",
+      "reasonable_compatibility_of_income_before_proof": "Ingresos declarados comparados con lo que informaron los registros de salarios y el Seguro Social, antes de las pruebas"
     },
     "names": {
       "answer": "Respuesta",
@@ -1833,7 +1835,9 @@
       "undue_hardship": "Una penalidad causaría dificultades excesivas",
       "difference_changes_nothing": "La diferencia no cambia nada",
       "eligible_as_reported": "Elegible con los recursos declarados",
-      "eligible_on_data": "Elegible con las cuentas que informaron los bancos"
+      "eligible_on_data": "Elegible con las cuentas que informaron los bancos",
+      "group_as_reported": "Grupo con lo declarado",
+      "group_on_data": "Grupo con lo encontrado"
     },
     "choices": {
       "none": "No",
@@ -2142,7 +2146,8 @@
       "LTSS-TRANSFER-PENALTY": "Se regalaron o vendieron bienes por menos de su valor, así que hay un período de penalización",
       "LTSS-IN-PENALTY": "El mes está dentro del período de penalización por bienes transferidos",
       "LTSS-NOT-THIS-MONTH": "Un mes anterior a la solicitud que no se pidió o que está fuera de alcance",
-      "ABD-RESOURCES-NOT-COMPATIBLE": "Los recursos declarados y las cuentas que informaron los bancos son demasiado diferentes"
+      "ABD-RESOURCES-NOT-COMPATIBLE": "Los recursos declarados y las cuentas que informaron los bancos son demasiado diferentes",
+      "ABD-INCOME-NOT-COMPATIBLE": "Los ingresos declarados y los ingresos encontrados son demasiado diferentes"
     }
   },
   "clock": {

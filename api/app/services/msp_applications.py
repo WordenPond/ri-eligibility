@@ -103,4 +103,5 @@ class MspApplicationService(SsiApplicationService[MspApplicationIn, MspApplicati
             income=read.income,
             resources=read.resources,
             asset_data=read.assets,
+            income_data=read.income_found,
         )

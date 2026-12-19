@@ -335,6 +335,15 @@ reasons:
     en: The resources that we count, such as money in the bank, are over the limit.
     es: Los recursos que contamos, como el dinero en el banco, superan el límite.
     cite: ["210-RICR-40-00-3 section 3.2.8", "20 CFR 416.1205"]
+  ABD-INCOME-NOT-COMPATIBLE:
+    en: >-
+      The income you told us about is different from what the Social Security Administration or
+      employers' records told us. Send us proof, such as pay stubs or an award letter.
+    es: >-
+      Los ingresos que nos declaró son diferentes de lo que nos informaron la Administración del
+      Seguro Social o los registros de los empleadores. Envíenos pruebas, como talones de pago o
+      una carta de concesión de beneficios.
+    cite: ["42 CFR 435.952(c)(2)", "42 CFR 435.948(a)"]
   ABD-RESOURCES-NOT-COMPATIBLE:
     en: >-
       The money you told us you have in the bank is different from what banks told us. Send us

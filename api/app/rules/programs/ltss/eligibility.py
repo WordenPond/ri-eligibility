@@ -52,7 +52,7 @@ from app.rules.programs.abd.resources import (
     SsiResourceFacts,
     countable_resources,
 )
-from app.rules.programs.abd.verification import AssetData, check_assets
+from app.rules.programs.abd.verification import AssetData, IncomeData, check_assets, check_income
 from app.rules.programs.ltss.income import LtssIncomeFacts, ltss_income
 from app.rules.programs.ltss.patient_share import PatientShareFacts, patient_share
 from app.rules.programs.ltss.share_facts import ShareFacts, open_because, share_input
@@ -268,6 +268,8 @@ class LtssApplicationFacts(BaseModel):
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
     # What an asset verification system found (#43): see abd.resource_compatibility.
     asset_data: AssetData | None = None
+    # What wage data and SSA found (#43): see abd.income_compatibility.
+    income_data: IncomeData | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -424,6 +426,11 @@ def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion
     Resources reported are compared with what an asset verification system found, if it was
     asked (``abd.resource_compatibility``).
     """
+    if facts.income_data is not None:
+        # Only the applicant's income decides; the spouse's is for the patient share.
+        return check_income(
+            ctx, lambda f: ctx.apply(ltss_application, f), facts, [facts.applicant], LTSS_LABEL
+        )
     if facts.asset_data is not None:
         counted = [facts.applicant, *([facts.community_spouse] if facts.community_spouse else [])]
         return check_assets(

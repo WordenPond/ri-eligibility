@@ -35,6 +35,7 @@ decision on a month. Each request records new determinations and never changes o
 | `POST /v1/msp/applications/{id}/income-proof` | `evidence:record` | `204`: documents prove `{"person_id"}`'s income ([below](#proof-of-income-and-resources)). `404` if the person isn't on the application; `409 nothing_to_prove` if none of it waits for proof |
 | `POST /v1/msp/applications/{id}/resource-proof` | `evidence:record` | `204`: documents prove the value of the resources `{"person_id"}` owns, alone or with someone. `404` and `409 nothing_to_prove` as for income |
 | `POST /v1/msp/applications/{id}/asset-check` | `evidence:record` | `200`, `{"asked", "without_ssn"}`: the asset verification system is asked about everyone on the application who gave a Social Security number ([below](#electronic-asset-checks)). Counts only, never what was found. `409 refused` if it wouldn't be asked, and nothing is recorded |
+| `POST /v1/msp/applications/{id}/income-check` | `evidence:record` | `200`, `{"asked", "without_ssn"}`: state wage data and SSA are asked about everyone on the application who gave a Social Security number ([below](#electronic-income-checks)). Counts only. `409 refused` if a source wouldn't be asked, and nothing is recorded |
 
 The three reads are shared with the other applications decided by the SSI method
 (`SsiApplicationService.list_applications`, `as_recorded`, `list_determinations`) for the
@@ -163,9 +164,10 @@ App. F). A worker who has them records it (`evidence:record`, never assisters):
   once, by either owner.
 
 What was said stays in each record's history. Recording decides nothing: the worker decides
-again. The log has only `income_proved` or `resources_proved` with the application id. Asking an
-electronic source about income first, as MAGI does, is still to come for these programs; resources
-are compared with an asset verification system ([below](#electronic-asset-checks)).
+again. The log has only `income_proved` or `resources_proved` with the application id. Before
+asking for documents, the worker can ask electronic sources: for income
+([below](#electronic-income-checks)), and for resources, an asset verification system
+([below](#electronic-asset-checks)).
 
 ## Electronic asset checks
 
@@ -196,19 +198,49 @@ application reports (§435.952(c), which covers assets and stays in force under 
   the application is decided a third time on them, which is the decision shown. When they
   disagree, the first decision stands, pending, with the comparison beside it, and the worker
   asks for documents (`resource-proof`). A decision that fails, or can't be made, on what was
-  reported compares nothing.
+  reported compares nothing. For MSP the same decision means the same program too (QMB, SLMB,
+  QI or QDWI): each has its own standard.
 - **What isn't compared.** The AVS says nothing about a house, a car or anything else not held by
   a financial institution: those still wait for documents. Accounts found that weren't reported
   at all change nothing here; how they are reported, as a change, is for the State to decide.
 
+## Electronic income checks
+
+Code: `app/services/benefit_data.py`, `app/services/income_data.py` (shared with MAGI),
+`app/services/ssi_income.py`, `check_income` in `app/rules/programs/abd/verification.py` (#43).
+The State asks its data sources about income before asking for proof (42 CFR 435.948(a),
+435.949, 435.952(c)): the State's wage records or The Work Number for wages, and the Social
+Security Administration for Social Security and SSI.
+
+- **Asking.** `income-check` asks both about everyone on the application with a Social Security
+  number on the application date. Each answer is recorded beside the income reported, never in
+  place of it: `income_data` (the wages a month, as for MAGI, from `swica` or `work_number`; 0
+  from `swica` when none were found) and `benefit_data` (`social_security` and `ssi` a month,
+  0 for what SSA pays none of, from `ssa_sves`), verified, valid from the application date, with
+  `asked_on` the day in Rhode Island. Asked again, the latest answer counts. The only clients
+  are `SyntheticIncomeData` and `SyntheticBenefitData`: synthetic numbers only, never in
+  production (`409 refused`).
+- **Deciding.** `determine` gives the three rules what was found as `income_data`, for the
+  people SSA was asked about. When the sources were asked about everyone whose income counts
+  (MSP and EAD: those applying and a spouse at home; LTSS: the applicant, as the spouse's income
+  is only for the patient share), and the decision waits for wages, Social Security or SSI
+  reported, the application is decided again with what was found in their place, as monthly
+  income. `abd.income_compatibility` then works as `abd.resource_compatibility` above: the same
+  decision either way (for MSP, the same program) takes what was reported as
+  `reasonably_compatible`; otherwise it waits for documents (`income-proof`). Income comes first:
+  each of its decisions compares the resources too, when the AVS was asked.
+- **What isn't compared.** A pension, support, interest or any other income the sources don't
+  report still waits for documents.
+
 ### Interpretations to confirm (#43)
 
-- Reasonably compatible means the decision is the same either way: neither the State nor CMS
-  gives a figure by which resources may differ, so none is used.
+- Reasonably compatible means the decision is the same either way, for MSP the same program:
+  neither the State nor CMS gives a figure by which income decided by the SSI method, or
+  resources, may differ, so none is used.
 - A statement that already makes someone ineligible stands whatever was found, as for MAGI
   income (210-RICR-30-00-5.9(B)(2)).
-- No reasonable explanations are listed for resources, and no number of days to send documents:
-  a decision waits for them rather than denying.
+- No reasonable explanations are listed for these programs, and no number of days to send
+  documents: a decision waits for them rather than denying.
 
 ## What is read
 

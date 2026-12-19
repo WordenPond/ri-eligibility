@@ -11,8 +11,11 @@ from app.core.auth import Permission, Principal
 from app.db.session import get_db
 from app.routes.msp_applications import (
     AssetData,
+    BenefitData,
     SsiDeterminationsOut,
+    WageData,
     check_assets,
+    check_income,
     decide,
     decisions,
     file,
@@ -23,7 +26,7 @@ from app.routes.msp_applications import (
 from app.routes.security import authorize
 from app.schemas.ead_application import EadApplicationIn
 from app.schemas.msp_application import (
-    AssetCheckOut,
+    DataCheckOut,
     DecideMspIn,
     ProofIn,
     SsiApplicationListIn,
@@ -125,8 +128,24 @@ async def ask_about_assets(
     _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
     session: Db,
     client: AssetData,
-) -> AssetCheckOut:
+) -> DataCheckOut:
     """Ask the asset verification system about everyone on the application who gave a Social
     Security number (#43). Says how many were asked, never what was found. 404 if unknown;
     409 ``refused`` if it wouldn't be asked."""
     return await check_assets(EadApplicationService(session), application_id, client, session)
+
+
+@router.post("/{application_id}/income-check")
+async def ask_about_income(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+    wages: WageData,
+    benefits: BenefitData,
+) -> DataCheckOut:
+    """Ask wage data and SSA about everyone on the application who gave a Social Security
+    number (#43). Says how many were asked, never what was found. 404 if unknown; 409
+    ``refused`` if a source wouldn't be asked."""
+    return await check_income(
+        EadApplicationService(session), application_id, wages, benefits, session
+    )

@@ -12,7 +12,7 @@ the transaction.
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from app.core.logging import get_logger
@@ -78,7 +78,7 @@ class SsiAssetService:
         log.info("assets_checked", application_id=str(application.id))
         return AssetsChecked(asked=asked, without_ssn=without, rows=rows)
 
-    def _number(self, person: uuid.UUID, on: Any) -> PersonIdentifier | None:
+    def _number(self, person: uuid.UUID, on: date) -> PersonIdentifier | None:
         numbers = self.applications.people.identifiers.as_of(
             on, where=(PersonIdentifier.person_id == person,), id_type=IdentifierType.SSN
         )

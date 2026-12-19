@@ -16,7 +16,7 @@ from app.rules.programs.abd.income import SsiIncomeFacts, SsiPersonFacts
 from app.rules.programs.abd.period import period_end
 from app.rules.programs.abd.reported import application_problem, month_income, receives_ssi
 from app.rules.programs.abd.resources import SsiResource
-from app.rules.programs.abd.verification import AssetData, check_assets
+from app.rules.programs.abd.verification import AssetData, IncomeData, check_assets, check_income
 from app.rules.programs.magi.household import Ref
 from app.rules.programs.snap.reported import ReportedIncome
 
@@ -54,6 +54,8 @@ class EadApplicationFacts(BaseModel):
     resources: list[SsiResource] = Field(default_factory=list)
     # What an asset verification system found (#43): see abd.resource_compatibility.
     asset_data: AssetData | None = None
+    # What wage data and SSA found (#43): see abd.income_compatibility.
+    income_data: IncomeData | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -93,8 +95,10 @@ def ead_application(ctx: RuleContext, facts: EadApplicationFacts) -> Criterion:
     reported are compared with what an asset verification system found, if it was asked
     (``abd.resource_compatibility``).
     """
+    counted = [*facts.applying, *([facts.spouse_at_home] if facts.spouse_at_home else [])]
+    if facts.income_data is not None:
+        return check_income(ctx, lambda f: ctx.apply(ead_application, f), facts, counted, LABEL)
     if facts.asset_data is not None:
-        counted = [*facts.applying, *([facts.spouse_at_home] if facts.spouse_at_home else [])]
         return check_assets(ctx, lambda f: ctx.apply(ead_application, f), facts, counted, LABEL)
     used, items = month_income(ctx, facts.income)
     who = next(p for p in facts.people if p.person == facts.applicant)
