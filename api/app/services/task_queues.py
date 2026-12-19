@@ -339,6 +339,7 @@ class TaskQueues:
                 continue  # not on record, or not reviewed outside DEMO MODE: say nothing of it
             for case in cases.due_for_renewal(program, today + timedelta(days=lead)):
                 due = cast(date, case.renewal_due_date)  # due_for_renewal filters non-null
+                application_id = cases.latest_application(case.id, case.case_head_person_id)
                 read.rows.append(case)
                 found.append(
                     RenewalTaskOut(
@@ -347,6 +348,7 @@ class TaskQueues:
                         kind=self._renewal_kind(case),
                         person_id=case.case_head_person_id,
                         renewal_due_date=due,
+                        application_id=application_id,
                     )
                 )
         read.people.update(t.person_id for t in found)
