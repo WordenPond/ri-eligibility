@@ -36,14 +36,21 @@ The first slice is deliberately narrow. Confirmed with the maintainer on 2026-12
   the income item.
 - **Not in this slice:**
   - screens for the worker (#48);
-  - the notices of a MAGI decision, and the end of coverage through a notice of adverse action
-    (#44);
   - electronic verification beyond income ([below](#electronic-income-data), #43); and
     retroactive months (#31's rule is there, the application
     doesn't ask for them).
 
   An LTSS application reads the decision on the adult group from here
   ([ltss-application.md](ltss-application.md#the-magi-adult-group-first)).
+
+## Notices
+
+A decision that passed or failed has a notice, as for MSP, EAD and LTSS
+([medicaid-notice.md](medicaid-notice.md#magi)): `GET /v1/determinations/{id}/notice`, recorded
+as given with `POST .../notice/given`. A later decision that fails where a pass stood is a
+termination. It takes effect only once its notice is given in time, and what was granted stands
+until then. A decision in another MAGI group takes nothing away. No task queue lists MAGI notices
+yet, since there are no worker's screens for MAGI (#48).
 
 ## Endpoints
 

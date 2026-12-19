@@ -23,6 +23,7 @@ from app.params import ParameterSet
 from app.rules import EvaluationDates, Evaluator, Outcome
 from app.rules.programs.abd.ead_application import EadApplicationFacts, ead_application
 from app.rules.programs.ltss.eligibility import LtssApplicationFacts, ltss_application
+from app.rules.programs.magi.application import MagiApplicationFacts, magi_application
 from app.rules.programs.msp.application import MspApplicationFacts, msp_application
 from app.rules.programs.snap.eligibility import SnapEligibilityFacts, snap_eligibility
 from app.schemas.notice import NoticeOut
@@ -548,6 +549,7 @@ MEDICAID_RULES: dict[str, Any] = {
     "msp": (msp_application, MspApplicationFacts),
     "ead": (ead_application, EadApplicationFacts),
     "ltss": (ltss_application, LtssApplicationFacts),
+    "magi": (magi_application, MagiApplicationFacts),
 }
 
 
@@ -559,13 +561,14 @@ def medicaid(
     at: datetime,
     params: ParameterSet = PARAMS,
 ) -> Determination:
-    """The determination of an MSP, EAD or LTSS application for ``month``, made ``at`` this
-    moment (and never stored). The applicant is Ann."""
+    """The determination of an MSP, EAD, LTSS or MAGI application for ``month``, made ``at``
+    this moment (and never stored). The applicant is Ann."""
     rule_def, model = MEDICAID_RULES[program]
     dates = EvaluationDates(
         application_date=applied,
         benefit_month=month,
         service_month=month if program == "ltss" else None,
+        decision_date=at.date() if program == "magi" else None,
     )
     trace = Evaluator(params, dates).evaluate(rule_def, model.model_validate(facts))
     return Determination(
@@ -776,6 +779,153 @@ def _msp_ended() -> tuple[Determination, Change]:
     )
 
 
+def _magi_adult(wages: int, age: int = 40, medicare: bool = False) -> Raw:
+    """Ann alone, who expects to file taxes, with ``wages`` a month."""
+    return {
+        "applicant": "ann",
+        "medicare": {"ann": medicare},
+        "income": {
+            "household": {
+                "applicant": "ann",
+                "people": [{"id": "ann", "age": age, "expects_to_file": True}],
+            },
+            "income": [{"person": "ann", "kind": "wages", "monthly_amount": wages}],
+        },
+    }
+
+
+def _magi_approved() -> Determination:
+    """Ann is 40, without Medicare, and earns $1,330 a month: the adult group, decided in 2026,
+    so for 12 months."""
+    return medicaid("magi", _magi_adult(1330), DEC_3, DEC, DEC_14)
+
+
+def _magi_child() -> Determination:
+    """Ann is 7. Her father earns $4,000 a month for the three of them: the children's group,
+    with 12 months of continuous eligibility."""
+    family = {
+        "people": [
+            {"id": "dad", "age": 41, "expects_to_file": True, "files_jointly_with": "mom"},
+            {"id": "mom", "age": 39, "expects_to_file": True, "files_jointly_with": "dad"},
+            {"id": "ann", "age": 7, "expects_to_file": False, "expects_to_be_claimed_by": "dad"},
+        ],
+        "relationships": [
+            {"kind": "spouse", "a": "dad", "b": "mom"},
+            {"kind": "parent", "a": "dad", "b": "ann"},
+            {"kind": "parent", "a": "mom", "b": "ann"},
+        ],
+        "living_together": [["dad", "mom", "ann"]],
+    }
+    facts = {
+        "applicant": "ann",
+        "income": {
+            "household": {"applicant": "ann", **family},
+            "income": [{"person": "dad", "kind": "wages", "monthly_amount": 4000}],
+        },
+    }
+    return medicaid("magi", facts, DEC_3, DEC, DEC_14)
+
+
+def _magi_parent(wages: int) -> Determination:
+    """Ann is 30 and lives with her son of 5, whom she claims, earning ``wages`` a month."""
+    facts = {
+        "applicant": "ann",
+        "medicare": {"ann": False},
+        "income": {
+            "household": {
+                "applicant": "ann",
+                "people": [
+                    {"id": "ann", "age": 30, "expects_to_file": True},
+                    {
+                        "id": "son",
+                        "age": 5,
+                        "expects_to_file": False,
+                        "expects_to_be_claimed_by": "ann",
+                    },
+                ],
+                "relationships": [{"kind": "parent", "a": "ann", "b": "son"}],
+                "living_together": [["ann", "son"]],
+            },
+            "income": [{"person": "ann", "kind": "wages", "monthly_amount": wages}],
+        },
+    }
+    return medicaid("magi", facts, DEC_3, DEC, DEC_14)
+
+
+def _magi_pregnant() -> Determination:
+    """Ann is 28, expects a child, and earns $4,600 a month: over the adult group's limit, in the
+    group for pregnant people with the 5% disregard. Her family size counts the expected child."""
+    facts = {
+        "applicant": "ann",
+        "medicare": {"ann": False},
+        "income": {
+            "household": {
+                "applicant": "ann",
+                "people": [
+                    {"id": "ann", "age": 28, "expects_to_file": True, "expected_children": 1}
+                ],
+            },
+            "income": [{"person": "ann", "kind": "wages", "monthly_amount": 4600}],
+        },
+    }
+    return medicaid("magi", facts, DEC_3, DEC, DEC_14)
+
+
+def _magi_tax_family() -> Determination:
+    """Ann is 10 and lives with her mother, who earns $6,000 a month; her father, who lives apart
+    and earns $1,000, claims her. Her mother's household is over every limit, so her father's tax
+    family's income decides instead (42 CFR 435.603(i))."""
+    facts = {
+        "applicant": "ann",
+        "income": {
+            "household": {
+                "applicant": "ann",
+                "people": [
+                    {"id": "mom", "age": 38, "expects_to_file": True},
+                    {"id": "dad", "age": 40, "expects_to_file": True},
+                    {
+                        "id": "ann",
+                        "age": 10,
+                        "expects_to_file": False,
+                        "expects_to_be_claimed_by": "dad",
+                        "claimed_by_non_custodial_parent": True,
+                    },
+                ],
+                "relationships": [
+                    {"kind": "parent", "a": "mom", "b": "ann"},
+                    {"kind": "parent", "a": "dad", "b": "ann"},
+                ],
+                "living_together": [["mom", "ann"], ["dad"]],
+            },
+            "income": [
+                {"person": "mom", "kind": "wages", "monthly_amount": 6000},
+                {"person": "dad", "kind": "wages", "monthly_amount": 1000},
+            ],
+        },
+    }
+    return medicaid("magi", facts, DEC_3, DEC, DEC_14)
+
+
+def _magi_denied_income() -> Determination:
+    """Ann is 40 and earns $3,000 a month, over the adult group's limit."""
+    return medicaid("magi", _magi_adult(3000), DEC_3, DEC, DEC_14)
+
+
+def _magi_no_group() -> Determination:
+    """Ann is 70 and has Medicare: in no MAGI group. The notice says what else she can ask for."""
+    return medicaid("magi", _magi_adult(900, age=70, medicare=True), DEC_3, DEC, DEC_14)
+
+
+def _magi_ended() -> tuple[Determination, Change]:
+    """Ann was approved in the adult group from November. A later decision for the same month
+    finds her wages of $3,000 a month over the limit."""
+    before = medicaid("magi", _magi_adult(1330), NOV_3, NOV, NOV_14)
+    row = medicaid("magi", _magi_adult(3000), NOV_3, NOV, NOV_14)
+    return row, Change(
+        "termination", before, date(2027, 1, 1), date(2027, 11, 1), date(2027, 11, 1), waits=True
+    )
+
+
 MEDICAID_SAMPLES: dict[str, Callable[[], Determination]] = {
     "medicaid-msp-qmb": _msp_qmb,
     "medicaid-msp-retroactive-month": _msp_retroactive,
@@ -788,6 +938,14 @@ MEDICAID_SAMPLES: dict[str, Callable[[], Determination]] = {
     "medicaid-ltss-medical-bills": _ltss_medical_bills,
     "medicaid-ltss-share-open": _ltss_share_open,
     "medicaid-ltss-in-penalty": _ltss_in_penalty,
+    "medicaid-magi-adult": _magi_approved,
+    "medicaid-magi-child": _magi_child,
+    "medicaid-magi-parent": lambda: _magi_parent(1800),  # 100% FPL for two: section 1931
+    "medicaid-magi-other-parent": lambda: _magi_parent(2160),  # 120%: over 1931's limit
+    "medicaid-magi-pregnant": _magi_pregnant,
+    "medicaid-magi-tax-family": _magi_tax_family,
+    "medicaid-magi-denied-income": _magi_denied_income,
+    "medicaid-magi-denied-no-group": _magi_no_group,
 }
 
 
@@ -802,6 +960,7 @@ CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
 MEDICAID_CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "medicaid-msp-reduction": _msp_reduced,
     "medicaid-msp-termination": _msp_ended,
+    "medicaid-magi-termination": _magi_ended,
 }
 SAMPLES = {
     "approval-before-proof-one-month": _one_month_before_proof,

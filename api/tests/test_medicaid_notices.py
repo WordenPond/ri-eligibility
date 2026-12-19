@@ -1,6 +1,6 @@
-"""The notices of MSP, EAD and LTSS decisions (#44): what they say, that every word is there in
-both languages and is used, and that they say what the law asks for. The samples themselves are
-compared in test_notices.py, and the API in each program's tests."""
+"""The notices of MSP, EAD, LTSS and MAGI decisions (#44): what they say, that every word is
+there in both languages and is used, and that they say what the law asks for. The samples
+themselves are compared in test_notices.py, and the API in each program's tests."""
 
 from datetime import date
 
@@ -9,8 +9,9 @@ import pytest
 from app.notices import Language, Text
 from app.notices.medicaid import PROGRAMS, MedicaidNotice
 from app.params import Provenance
-from app.rules import REGISTRY, load_rules
+from app.rules import REGISTRY, Program, load_rules
 from app.services.determinations import conclusions
+from app.services.medicaid_changes import is_worse
 from tests.notice_samples import (
     ANN,
     CONTACTS,
@@ -38,15 +39,26 @@ REASONS_NOT_IN_SAMPLES = {
     "MSP-OTHER-MEDICAID",
     "MSP-QI-CLOSED",
     "MSP-NOT-THIS-MONTH",
+    # magi.retroactive_month is not part of an application yet: its words wait for it.
+    "MAGI-RETRO-NOT-AVAILABLE",
+    "MAGI-RETRO-TOO-EARLY",
+    "MAGI-RETRO-NO-SERVICES",
+    # Verification (#43): no sample's evidence is unproved or contradicted.
+    "MAGI-INCOME-NOT-COMPATIBLE",
+    "MAGI-INCOME-NOT-VERIFIED",
+    "MAGI-IMMIGRATION-STATUS",
+    "MAGI-FIVE-YEAR-WAIT",
+    "MAGI-STATUS-NOT-VERIFIED",
     # Shown beside a decision that waits for proof of resources or income, never its reason (#43).
     "ABD-RESOURCES-NOT-COMPATIBLE",
     "ABD-INCOME-NOT-COMPATIBLE",
 }
+MAGI = [s for s in MEDICAID_SAMPLES if "magi" in s]
 
 
 def test_every_reason_these_rules_can_give_has_words_and_no_more() -> None:
     load_rules()
-    families = {rule_id.split(".")[0] for rule_id in PROGRAMS}  # msp, abd, ltss
+    families = {rule_id.split(".")[0] for rule_id in PROGRAMS}  # msp, abd, ltss, magi
     codes = {code for r in REGISTRY.all() if r.id.split(".")[0] in families for code in r.reasons}
     assert set(MEDICAID_WORDING[-1].reasons) == codes
 
@@ -195,3 +207,127 @@ def test_both_languages_say_the_same_things_about_a_change(sample: str) -> None:
     english = medicaid_notice(row, EN, change)
     spanish = medicaid_notice(row, Language.ES, change)
     assert [s.id for s in english.sections] == [s.id for s in spanish.sections]
+
+
+# -- MAGI (#44) -----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("sample", MAGI)
+def test_every_magi_notice_says_how_to_ask_about_other_bases(sample: str) -> None:
+    """42 CFR 435.917(c): a decision based on the MAGI standard says what other bases of
+    eligibility there are, what they give, and how to ask for a decision on them. Read to cover
+    approvals and denials alike, which favors the applicant."""
+    out = medicaid_notice(MEDICAID_SAMPLES[sample](), EN)
+    [other] = [s for s in out.sections if s.id == "other_bases"]
+    assert [p.sources[0].source for p in other.passages] == [
+        "42 CFR 435.917(c)(1)",
+        "42 CFR 435.917(c)(2)",
+    ]
+    assert "65 or older, blind or have a disability" in other.passages[0].text
+    assert "ask us to decide" in other.passages[1].text
+
+
+@pytest.mark.parametrize("sample", [s for s in MEDICAID_SAMPLES if "magi" not in s])
+def test_notices_decided_by_the_ssi_method_have_no_other_bases(sample: str) -> None:
+    out = medicaid_notice(MEDICAID_SAMPLES[sample](), EN)
+    assert "other_bases" not in [s.id for s in out.sections]
+
+
+def test_a_magi_approval_names_the_group_and_what_it_was_tested_on() -> None:
+    """The basis of the decision (42 CFR 435.917(b)(1)(i)): the coverage group, and the household
+    income and size it was tested on, read from the trace; reporting within 10 days
+    (210-RICR-30-00-3 section 3.2.3(A)(2)) and the renewal date (``period_end``)."""
+    row = MEDICAID_SAMPLES["medicaid-magi-adult"]()
+    out = medicaid_notice(row, EN)
+    assert out.title == "Your Medicaid application is approved"
+    decision = next(s for s in out.sections if s.id == "decision")
+    assert "Medicaid for adults 19 to 64 from December 2026 through November 2027" in (
+        decision.passages[0].text
+    )
+    [figures] = [s for s in out.sections if s.id == "figures"]
+    lines = {line.label: line.value for p in figures.passages for line in p.lines}
+    assert lines == {
+        "Household income we counted, a month": "$1,330",
+        "People in the household": "1",
+        "That income as a share of the federal poverty level": "100%",
+    }
+    [reporting] = [s for s in out.sections if s.id == "reporting"]
+    assert "within 10 days" in reporting.passages[0].text
+    assert reporting.passages[0].sources[0].source == "210-RICR-30-00-3 section 3.2.3(A)(2)"
+    [renewal] = [s for s in out.sections if s.id == "renewal"]
+    assert "before December 1, 2027" in renewal.passages[0].text
+    # Only a child's has continuous eligibility.
+    assert not any("12 months from" in p.text for s in out.sections for p in s.passages)
+
+
+def test_a_childs_notice_says_how_long_continuous_eligibility_lasts() -> None:
+    """Social Security Act 1902(e)(12); 210-RICR-30-00-5 section 5.13(C): 12 months, from the
+    figure the decision used."""
+    row = MEDICAID_SAMPLES["medicaid-magi-child"]()
+    assert conclusions(row)["continuous_eligibility_months"] == 12
+    for language, said in ((EN, "12 months from December 2026"), (ES, "12 meses a partir de")):
+        [coverage] = [s for s in medicaid_notice(row, language).sections if s.id == "coverage"]
+        assert any(said in p.text for p in coverage.passages)
+
+
+def test_the_tax_familys_income_is_shown_when_it_decided() -> None:
+    """42 CFR 435.603(i): when the household's income is over every limit and the tax family's
+    decides instead, the notice shows the tax family's figures, under their own name."""
+    row = MEDICAID_SAMPLES["medicaid-magi-tax-family"]()
+    assert conclusions(row)["tax_family_fallback"] is True
+    [figures] = [s for s in medicaid_notice(row, EN).sections if s.id == "figures"]
+    lines = {line.label: line.value for p in figures.passages for line in p.lines}
+    assert lines == {
+        "Income of the tax family we counted, a month": "$1,000",
+        "People in the tax family": "2",
+    }
+
+
+def test_a_magi_denial_shows_figures_only_when_income_decided_it() -> None:
+    over = medicaid_notice(MEDICAID_SAMPLES["medicaid-magi-denied-income"](), EN)
+    assert [p.reason_code for s in over.sections if s.id == "reasons" for p in s.passages] == [
+        "MAGI-INCOME-OVER"
+    ]
+    [figures] = [s for s in over.sections if s.id == "figures"]
+    assert figures.passages[0].lines[0].value == "$3,000"
+    no_group = medicaid_notice(MEDICAID_SAMPLES["medicaid-magi-denied-no-group"](), EN)
+    assert [p.reason_code for s in no_group.sections if s.id == "reasons" for p in s.passages] == [
+        "MAGI-NO-GROUP"
+    ]
+    assert "figures" not in [s.id for s in no_group.sections]
+
+
+@pytest.mark.parametrize("sample", ["medicaid-magi-denied-income", "medicaid-magi-termination"])
+def test_a_magi_denial_or_end_says_where_else_to_look(sample: str) -> None:
+    """210-RICR-30-00-3 section 3.1.8(A): coverage other than Medicaid is through HealthSource RI.
+    The notice points there; it never says an account was sent anywhere (42 CFR 435.1200(e) is
+    the agency's to do, and is not built)."""
+    if sample in MEDICAID_SAMPLES:
+        out = medicaid_notice(MEDICAID_SAMPLES[sample](), EN)
+    else:
+        row, change = MEDICAID_CHANGES[sample]()
+        out = medicaid_notice(row, EN, change)
+    [after] = [s for s in out.sections if s.id == "next"]
+    assert "HealthSource RI" in after.passages[-1].text
+    assert not any("sent" in p.text or "transfer" in p.text for p in after.passages)
+
+
+def test_a_magi_termination_has_no_coverage_or_renewal() -> None:
+    row, change = MEDICAID_CHANGES["medicaid-magi-termination"]()
+    out = medicaid_notice(row, EN, change)
+    assert (out.kind, out.effective_on, out.waits) == ("termination", date(2027, 1, 1), True)
+    ids = [s.id for s in out.sections]
+    assert "coverage" not in ids and "renewal" not in ids and "reporting" not in ids
+    assert "other_bases" in ids
+    decision = next(s for s in out.sections if s.id == "decision")
+    assert "no longer qualifies for Medicaid for adults 19 to 64" in decision.passages[0].text
+
+
+def test_moving_between_magi_groups_takes_nothing_away() -> None:
+    """Every MAGI group gives full Medicaid: a later decision in another group is not a
+    reduction (42 CFR 431.201), and only a failure ends coverage."""
+    groups = ["child", "pregnant", "parent_caretaker_1931", "other_parent_caretaker"]
+    for old in [*groups, "expansion_adult"]:
+        for new in [*groups, "expansion_adult"]:
+            assert not is_worse(Program.MAGI_MEDICAID, new, old)
+        assert is_worse(Program.MAGI_MEDICAID, None, old)
