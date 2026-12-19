@@ -1,0 +1,69 @@
+/*
+ * Sign-in pages after the RI.gov portal, darkened where needed for WCAG 2.1 AA (#288,
+ * ADR 0009). Same values as frontend/src/index.css; observed values and contrast results
+ * are in docs/style-guides/ri-gov/. No State seal, logo or image. The header shows the
+ * realm's display name, which says this is an independent project.
+ */
+:root {
+  --rie-navy-900: #071e35;
+  --rie-navy-850: #141741;
+  --rie-navy-800: #112d46;
+  --rie-navy-650: #0f3b61;
+  --rie-blue-700: #06478c;
+  --rie-teal-600: #12768e;
+  --rie-coral-700: #b9342f;
+  --rie-ink: #222527;
+  --rie-heading-font: "Open Sans", Verdana, Helvetica, sans-serif;
+
+  --keycloak-card-top-color: var(--rie-teal-600);
+  --pf-v5-global--FontFamily--text: sans-serif;
+  --pf-v5-global--FontFamily--heading: var(--rie-heading-font);
+  --pf-v5-global--Color--100: var(--rie-ink);
+  --pf-v5-global--primary-color--100: var(--rie-navy-800);
+  --pf-v5-global--primary-color--200: var(--rie-navy-900);
+  --pf-v5-global--link--Color: var(--rie-blue-700);
+  --pf-v5-global--link--Color--hover: var(--rie-coral-700);
+}
+
+/* The header gradient of the app, in place of Keycloak's background picture. */
+.login-pf body {
+  background: var(--rie-navy-850);
+  background: linear-gradient(
+      to right,
+      var(--rie-navy-850) 0%,
+      var(--rie-teal-600) 78%,
+      var(--rie-teal-600) 100%
+    )
+    fixed;
+}
+
+/* White on the gradient: at least 5.24:1. */
+#kc-header-wrapper {
+  color: #fff;
+  font-family: var(--rie-heading-font);
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+#kc-page-title {
+  color: var(--rie-navy-650);
+  font-weight: 600;
+}
+
+.pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--rie-navy-800);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--rie-navy-900);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--rie-navy-900);
+}
+
+/* Links underlined, as in the app (WCAG 1.4.1). */
+.login-pf a {
+  text-decoration: underline;
+}
+
+/* The app's focus ring (teal is 5.24:1 on white). */
+.login-pf :focus-visible {
+  outline: 3px solid var(--rie-teal-600);
+  outline-offset: 2px;
+}

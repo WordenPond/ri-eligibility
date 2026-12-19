@@ -9,17 +9,17 @@ import { DemoBanner } from './Demo';
 export function Layout({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
   return (
-    <div className="flex min-h-screen flex-col bg-white text-slate-900">
+    <div className="flex min-h-screen flex-col bg-white">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:bg-white focus:p-2"
       >
         {t('app.skipToContent')}
       </a>
-      <header className="border-b border-slate-200 bg-slate-50">
+      <header className="rigov-header rigov-dark text-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 p-4">
-          <p className="text-lg font-semibold">{t('app.name')}</p>
-          <nav aria-label={t('nav.label')} className="flex gap-4 text-sm">
+          <p className="font-heading text-lg font-semibold">{t('app.name')}</p>
+          <nav aria-label={t('nav.label')} className="flex flex-wrap gap-4 text-sm">
             <Link to="/" className="underline">
               {t('nav.status')}
             </Link>
@@ -47,7 +47,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <label className="flex items-center gap-2 text-sm">
               {t('app.language')}
               <select
-                className="rounded border border-slate-400 px-2 py-1"
+                className="rounded border border-white bg-white px-2 py-1 text-rigov-ink"
                 value={i18n.resolvedLanguage}
                 onChange={(e) => void i18n.changeLanguage(e.target.value)}
               >
@@ -66,8 +66,10 @@ export function Layout({ children }: { children: ReactNode }) {
         <AuthNotice />
         {children}
       </main>
-      <footer className="border-t border-slate-200 bg-slate-50">
-        <p className="mx-auto max-w-5xl p-4 text-sm text-slate-700">{t('app.disclaimer')}</p>
+      <footer className="rigov-dark border-t border-rigov-footer-rule bg-rigov-navy-850">
+        <p className="mx-auto max-w-5xl p-4 text-sm text-rigov-footer-text">
+          {t('app.disclaimer')}
+        </p>
       </footer>
     </div>
   );

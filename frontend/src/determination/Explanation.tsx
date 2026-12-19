@@ -108,7 +108,7 @@ function StepItem({
       )}
     </div>
   );
-  const edge = step.deciding ? 'border-l-4 border-blue-800' : 'border-l border-slate-400';
+  const edge = step.deciding ? 'border-l-4 border-rigov-navy-700' : 'border-l border-slate-400';
 
   if (!step.rule && !step.steps.length)
     return (

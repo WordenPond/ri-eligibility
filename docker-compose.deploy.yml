@@ -90,6 +90,8 @@ services:
     volumes:
       - deploy_kcdata:/opt/keycloak/data
       - ./keycloak:/opt/keycloak/data/import:ro
+      # Sign-in pages in the app's look (#288).
+      - ./keycloak/themes:/opt/keycloak/themes:ro
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /auth/health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
       interval: 5s
