@@ -15,12 +15,14 @@ from app.routes.msp_applications import (
     decisions,
     file,
     listed,
+    prove,
     recorded,
 )
 from app.routes.security import authorize
 from app.schemas.ltss_application import LtssApplicationIn
 from app.schemas.msp_application import (
     DecideMspIn,
+    ProofIn,
     SsiApplicationListIn,
     SsiApplicationOut,
     SsiApplicationPage,
@@ -88,3 +90,27 @@ async def determine_application(
     nothing can be decided yet, and then nothing is recorded."""
     service = LtssApplicationService(session)
     return await decide(service, application_id, body or DecideMspIn(), session)
+
+
+@router.post("/{application_id}/income-proof", status_code=status.HTTP_204_NO_CONTENT)
+async def prove_income(
+    application_id: uuid.UUID,
+    body: ProofIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> Response:
+    """Record that documents prove the income a person reported (#43): every item of it on the
+    application date not proved yet. 404 if unknown; 409 ``nothing_to_prove``."""
+    return await prove(LtssApplicationService(session), application_id, body, "income", session)
+
+
+@router.post("/{application_id}/resource-proof", status_code=status.HTTP_204_NO_CONTENT)
+async def prove_resources(
+    application_id: uuid.UUID,
+    body: ProofIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> Response:
+    """Record that documents prove the value of the resources a person owns (#43): every one on
+    the application date not proved yet. 404 if unknown; 409 ``nothing_to_prove``."""
+    return await prove(LtssApplicationService(session), application_id, body, "resources", session)

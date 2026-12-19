@@ -14,7 +14,7 @@ again. Callers own the transaction.
 
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
@@ -23,10 +23,11 @@ from app.db.base import Base
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.models.person import IdentifierType, PersonIdentifier
 from app.models.status import ImmigrationStatusFact
+from app.notices.snap import RHODE_ISLAND
+from app.services.application_proof import NothingToProveError, NotOnApplicationError
 from app.services.evidence import Provenance
 from app.services.facts import PersonFactService
 from app.services.magi_applications import MagiApplicationService
-from app.services.magi_verification import NothingToProveError, NotOnApplicationError
 from app.services.person import PersonService
 from app.services.status_data import StatusDataClient
 
@@ -60,7 +61,7 @@ class MagiStatusService:
         and who has a Social Security number. Raises ``ApplicationNotFoundError``."""
         application, listed = self.applications.get(application_id)
         on = application.application_date
-        today = datetime.now(UTC).date()
+        today = datetime.now(RHODE_ISLAND).date()
         asked = confirmed = without = 0
         rows: list[Base] = [application, *listed]
         for person in listed:
@@ -122,7 +123,7 @@ class MagiStatusService:
         shown = Provenance(
             source=EvidenceSource.DOCUMENT,
             verification_status=VerificationStatus.VERIFIED,
-            reported_on=datetime.now(UTC).date(),
+            reported_on=datetime.now(RHODE_ISLAND).date(),
         )
         row = self.applications.status.immigration.correct(said.fact_id, shown)
         log.info("magi_status_proved", application_id=str(application.id))

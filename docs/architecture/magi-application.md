@@ -146,7 +146,11 @@ Issue #43. Code: `api/app/services/income_data.py`, `api/app/services/magi_verif
 - **Proving.** `income-proof` records that documents prove what a person reported (pay stubs for
   the last four weeks, an employer's letter: 210-RICR-30-00-5.12(A)). Each item of their income
   on the application date not proved yet is corrected to the same amounts, `verified` by
-  `document`; the item before stays in the history.
+  `document`; the item before stays in the history. The same code proves income and resources
+  on MSP, EAD and LTSS applications ([msp-application.md](msp-application.md#proof-of-income-and-resources)).
+- **The day asked** is the day in Rhode Island, as the day of a decision is: at 8 p.m. in
+  Providence it is already the next day in UTC, which would move the days to prove income, and the
+  reasonable opportunity period, by one.
 - **Explaining.** `income-explanation` records one of the reasonable explanations of
   210-RICR-30-00-5.10(B) as the registered fact `income_explanation`.
 - **Deciding.** `determine` reads each person's latest `income_data` and `income_explanation` into

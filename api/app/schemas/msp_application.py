@@ -203,6 +203,13 @@ class MspApplicationIn(SsiApplicationIn[MspPersonIn]):
             yield "answers_conflict", ("objected_to_msp_application",), message
 
 
+class ProofIn(_Model):
+    """Documents prove what ``person_id`` reported: their income, such as pay stubs or an award
+    letter, or the value of their resources, such as a bank statement or a deed (#43)."""
+
+    person_id: uuid.UUID
+
+
 class DecideMspIn(_Model):
     """``month``: the first day of the month to decide. Without it, the month of application."""
 

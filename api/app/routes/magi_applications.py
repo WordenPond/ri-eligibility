@@ -35,6 +35,7 @@ from app.schemas.msp_application import (
     SsiDeterminationSummary,
 )
 from app.schemas.snap_application import SnapApplicationCreated
+from app.services.application_proof import NothingToProveError, NotOnApplicationError
 from app.services.income_data import (
     IncomeDataClient,
     IncomeDataRefusedError,
@@ -42,11 +43,7 @@ from app.services.income_data import (
 )
 from app.services.magi_applications import MagiApplicationService
 from app.services.magi_status import MagiStatusService
-from app.services.magi_verification import (
-    MagiVerificationService,
-    NothingToProveError,
-    NotOnApplicationError,
-)
+from app.services.magi_verification import MagiVerificationService
 from app.services.snap_applications import ApplicationNotFoundError
 from app.services.status_data import (
     StatusDataClient,

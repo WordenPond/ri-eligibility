@@ -508,3 +508,10 @@ area = "MAGI electronic status checks and the reasonable opportunity period (42 
 # One survivor was an equivalent mutant (a confirmed check leaves the status verified); the redundant condition was removed.
 caught = 17
 total = 17
+
+[[mutation]]
+pr = 301
+area = "Documents that prove income and resources on MSP, EAD and LTSS applications (42 CFR 435.952(c)(2)); checks dated in Rhode Island"
+# One survivor (proving resources ignored who owns them) was killed by a resource Ann owns alone.
+caught = 12
+total = 12
