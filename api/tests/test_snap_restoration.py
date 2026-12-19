@@ -69,6 +69,14 @@ def _lower_income(family: Family, *, amount: str, reported_on: date, valid_from:
     family.session.commit()
 
 
+def _after_the_decision() -> date:
+    """A day the household reported a change: at least 45 days after filing, and always after
+    the decision, which the tests make today. Never ``FILED`` plus a fixed span alone: that day
+    reaches today as the calendar moves, and a report on the day of the decision is one the agency
+    had (``agency_error``), not the household's own delay."""
+    return max(FILED + timedelta(days=45), TODAY + timedelta(days=1))
+
+
 def _row(family: Family, restoration_id: str) -> RestorationRecord:
     row = family.session.get(RestorationRecord, uuid.UUID(restoration_id))
     assert row is not None
@@ -117,7 +125,7 @@ def test_a_household_underpaid_through_its_own_fault_is_not_restored(family: Fam
     1.19(D))."""
     first = family.file().complete().determine()
     before = Decimal(first["values"]["monthly_allotment"])
-    reported = FILED + timedelta(days=45)
+    reported = _after_the_decision()
     _lower_income(family, amount="500.00", reported_on=reported, valid_from=FILED)
 
     shown = _check(family, FILED.replace(day=1), requested_on=(reported + timedelta(days=1)))
@@ -301,7 +309,7 @@ def test_the_notice_in_spanish_says_the_same_thing(family: Family) -> None:
 
 def test_the_notice_of_a_not_restored_month_says_why_not(family: Family) -> None:
     family.file().complete().determine()
-    reported = FILED + timedelta(days=45)
+    reported = _after_the_decision()
     _lower_income(family, amount="500.00", reported_on=reported, valid_from=FILED)
     shown = _check(family, FILED.replace(day=1), requested_on=(reported + timedelta(days=1)))
     assert shown["reason"] == "household_fault"
