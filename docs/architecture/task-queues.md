@@ -63,9 +63,11 @@ program's renewal-notice lead time, the soonest due first, read from `CaseServic
   EAD's figure (`abd.renewal_notice_days`, the same 30 days as LTSS's own `ltss.renewal_notice_days`
   — both cite the IHCC cycle, 210-RICR-40-00-2 sections 2.8.2.3, 2.9); which citation actually
   applies to a given case is resolved per case from its live segment's `eligibility_group`.
-- **SNAP is not here.** It keeps its own recertification clock, and its notice window has no
-  single cited figure yet (218-RICR-20-00-1 section 1.7(C)(1) gives no exact day;
-  [docs/research/03-snap.md](../research/03-snap.md) section 4.4).
+- **SNAP** is listed once the window of its notice of expiration opens, from the first day of the
+  next-to-last month of the period (`snap.certification.expiration_notice`, 7 CFR 273.14(b)(1)(i)),
+  with `renewal_due_date` the period's last day and `expiration_notice_given_on` the last day that
+  notice was given. Its row links to the notice, not the decide page: the household applies again
+  itself ([snap-recertification.md](snap-recertification.md)).
 - **MAGI's `kind` is always `null`:** no worker's page shows a MAGI application yet (#42); the
   renewal is still listed, with its `program` so a worker can tell what it is.
 - **`application_id`** is the one to redecide, ex parte, from `CaseService.latest_application`:

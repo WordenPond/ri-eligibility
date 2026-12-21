@@ -13,11 +13,15 @@ import { Deliveries } from '../determination/Deliveries';
 import { SUPPORTED_LANGUAGES } from '../i18n';
 import { ApiError } from '../lib/api';
 import {
+  getExpirationDeliveries,
+  getExpirationNotice,
   getNotice,
   getNoticeDeliveries,
+  recordExpirationGiven,
   recordNoticeGiven,
   type DeliveryMethod,
   type Notice,
+  type NoticeDelivery,
 } from '../lib/determinations';
 import { longDate } from '../lib/format';
 
@@ -73,12 +77,25 @@ function NoticeText({ notice }: { notice: Notice }) {
   );
 }
 
+/** Where a notice comes from and goes: a decision's own, or the notice that a SNAP household's
+ * certification period ends (#45), which is the application's. */
+interface NoticeSource {
+  key: string;
+  back: { to: string; label: string };
+  notice: (language: string, token: string) => Promise<Notice>;
+  deliveries: (token: string) => Promise<NoticeDelivery[]>;
+  record: (body: { language: string; method: DeliveryMethod }, token: string) => Promise<unknown>;
+  /** What a 422 on recording means: too late for a decision's notice, outside the window for
+   * the notice of expiration. */
+  refused: string;
+}
+
 /** Why a notice could not be recorded as given: the key of the words that say so. */
-function problemOf(error: unknown): string {
+function problemOf(error: unknown, refused: string): string {
   if (!(error instanceof ApiError)) return 'error';
   if (error.status === 401) return 'signedOut';
   if (error.status === 403) return 'forbidden';
-  if (error.status === 422) return 'tooLate';
+  if (error.status === 422) return refused;
   if (error.status !== 409) return 'error';
   const type = error.issues[0]?.type;
   return type === 'decided_again' || type === 'already_being_decided' ? type : 'noNotice';
@@ -86,11 +103,11 @@ function problemOf(error: unknown): string {
 
 /** Records that the notice on screen was given, in the language being read, and how. */
 function RecordGiven({
-  id,
+  source,
   language,
   onRecorded,
 }: {
-  id: string;
+  source: NoticeSource;
   language: string;
   onRecorded: () => void;
 }) {
@@ -104,10 +121,10 @@ function RecordGiven({
     setSaving(true);
     setProblem(null);
     try {
-      await recordNoticeGiven(id, { language, method }, user?.access_token as string);
+      await source.record({ language, method }, user?.access_token as string);
       onRecorded();
     } catch (error) {
-      setProblem(problemOf(error));
+      setProblem(problemOf(error, source.refused));
     } finally {
       setSaving(false);
     }
@@ -140,14 +157,14 @@ function RecordGiven({
   );
 }
 
-function ReadNotice({ id, canRecord }: { id: string; canRecord: boolean }) {
+function ReadNotice({ source, canRecord }: { source: NoticeSource; canRecord: boolean }) {
   const { t, i18n } = useTranslation();
   const [language, setLanguage] = useState(i18n.language);
-  const notice = usePrivateQuery(['notice', id, language], (token) =>
-    getNotice(id, language, token),
+  const notice = usePrivateQuery(['notice', source.key, language], (token) =>
+    source.notice(language, token),
   );
-  const deliveries = usePrivateQuery(['noticeGiven', id], (token) =>
-    getNoticeDeliveries(id, token),
+  const deliveries = usePrivateQuery(['noticeGiven', source.key], (token) =>
+    source.deliveries(token),
   );
   const problem = (status: number, type?: string) => {
     if (status === 409) return t([`notice.problem.${type}`, 'notice.problem.other']);
@@ -156,8 +173,8 @@ function ReadNotice({ id, canRecord }: { id: string; canRecord: boolean }) {
   return (
     <>
       <p className="mb-4">
-        <Link to={`/determinations/${id}`} className="underline">
-          {t('notice.back')}
+        <Link to={source.back.to} className="underline">
+          {source.back.label}
         </Link>
       </p>
       <label className="mb-4 flex flex-wrap items-center gap-2">
@@ -187,7 +204,7 @@ function ReadNotice({ id, canRecord }: { id: string; canRecord: boolean }) {
             )}
             {canRecord && (
               <RecordGiven
-                id={id}
+                source={source}
                 language={loaded.language}
                 onRecorded={() => void deliveries.refetch()}
               />
@@ -209,20 +226,49 @@ function ReadNotice({ id, canRecord }: { id: string; canRecord: boolean }) {
   );
 }
 
-export function NoticePage() {
+function NoticeFrom({ title, source }: { title: string; source: NoticeSource }) {
   const { t } = useTranslation();
-  const { determinationId = '' } = useParams();
   return (
-    <Page title={t('notice.title')}>
+    <Page title={title}>
       <Guard
         signedOut={t('result.signedOut')}
         permission="determination:read"
         noPermission={t('result.noPermission')}
       >
         {(me) => (
-          <ReadNotice id={determinationId} canRecord={me.permissions.includes('notice:record')} />
+          <ReadNotice source={source} canRecord={me.permissions.includes('notice:record')} />
         )}
       </Guard>
     </Page>
   );
+}
+
+/** The notice of a decision. */
+export function NoticePage() {
+  const { t } = useTranslation();
+  const { determinationId: id = '' } = useParams();
+  const source: NoticeSource = {
+    key: `determination-${id}`,
+    back: { to: `/determinations/${id}`, label: t('notice.back') },
+    notice: (language, token) => getNotice(id, language, token),
+    deliveries: (token) => getNoticeDeliveries(id, token),
+    record: (body, token) => recordNoticeGiven(id, body, token),
+    refused: 'tooLate',
+  };
+  return <NoticeFrom title={t('notice.title')} source={source} />;
+}
+
+/** The notice that a SNAP household's certification period ends (#45; 7 CFR 273.14(b)(1)). */
+export function ExpirationNoticePage() {
+  const { t } = useTranslation();
+  const { applicationId: id = '' } = useParams();
+  const source: NoticeSource = {
+    key: `expiration-${id}`,
+    back: { to: `/snap/applications/${id}`, label: t('notice.expiration.back') },
+    notice: (language, token) => getExpirationNotice(id, language, token),
+    deliveries: (token) => getExpirationDeliveries(id, token),
+    record: (body, token) => recordExpirationGiven(id, body, token),
+    refused: 'outsideWindow',
+  };
+  return <NoticeFrom title={t('notice.expiration.title')} source={source} />;
 }

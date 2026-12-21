@@ -51,6 +51,8 @@ export interface RenewalTask {
   family_name: string | null;
   renewal_due_date: string;
   application_id: string | null;
+  /** SNAP only: the last day the notice that the period ends was given, if it was (#45). */
+  expiration_notice_given_on?: string | null;
 }
 
 export interface Tasks {

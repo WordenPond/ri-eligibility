@@ -168,7 +168,15 @@ export const listDeterminations = (
   );
 
 /** An approval or a denial, or what a later decision on the application changes. */
-export type NoticeKind = 'approval' | 'denial' | 'reduction' | 'termination' | 'change' | 'pending';
+export type NoticeKind =
+  | 'approval'
+  | 'denial'
+  | 'reduction'
+  | 'termination'
+  | 'change'
+  | 'pending'
+  | 'renewal'
+  | 'expiration';
 
 export interface Notice {
   kind: NoticeKind;
@@ -233,3 +241,37 @@ export const recordNoticeGiven = (
 
 export const getNoticeDeliveries = (id: string, token: string): Promise<NoticeDelivery[]> =>
   apiGet(`/v1/determinations/${encodeURIComponent(id)}/notice/given`, undefined, token);
+
+/** The notice that a SNAP household's certification period ends (#45), dated today. */
+export const getExpirationNotice = (
+  applicationId: string,
+  language: string,
+  token: string,
+): Promise<Notice> =>
+  apiGet(
+    `/v1/snap/applications/${encodeURIComponent(applicationId)}/expiration-notice?language=${language}`,
+    undefined,
+    token,
+  );
+
+/** Records that the household was given that notice: only within its window (273.14(b)(1)(i)). */
+export const recordExpirationGiven = (
+  applicationId: string,
+  body: { language: string; method: DeliveryMethod; given_on?: string },
+  token: string,
+): Promise<NoticeDelivery> =>
+  apiPost(
+    `/v1/snap/applications/${encodeURIComponent(applicationId)}/expiration-notice/given`,
+    body,
+    token,
+  );
+
+export const getExpirationDeliveries = (
+  applicationId: string,
+  token: string,
+): Promise<NoticeDelivery[]> =>
+  apiGet(
+    `/v1/snap/applications/${encodeURIComponent(applicationId)}/expiration-notice/given`,
+    undefined,
+    token,
+  );

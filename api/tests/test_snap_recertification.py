@@ -19,6 +19,7 @@ from app.notices.snap_expiration import window
 from app.params import ParameterSet
 from app.services import notices
 from app.services.cases import CaseService
+from app.services.snap_clock import SnapClock
 from tests.figures import reviewed_figures
 from tests.test_notice_delivery_api import _given, _record
 from tests.test_snap_changes import _refused
@@ -253,3 +254,36 @@ def test_a_household_certified_for_a_month_or_two_was_told_with_its_approval(
     assert during.value.code == "given_with_approval"
     family.session.rollback()
     assert _problem(_expiration(family)) == "not_certified"  # and it is over now
+
+
+# -- the renewals queue ------------------------------------------------------------------------
+
+
+def _renewals(family: Family) -> list[Body]:
+    response = family.api.get("/v1/tasks", headers=family.worker)
+    assert response.status_code == 200, response.text
+    return response.json()["renewals"]  # type: ignore[no-any-return]
+
+
+def test_a_snap_period_shows_once_its_notice_of_expiration_can_be_given(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """From the first day of the next-to-last month (273.14(b)(1)(i)), with the day the notice
+    was given once it was."""
+    family.file().complete().determine()
+    assert _renewals(family) == []  # real today: the period ends in October 2027
+    monkeypatch.setattr(SnapClock, "today", lambda self: date(2027, 8, 31))
+    assert _renewals(family) == []  # its window opens in September
+    monkeypatch.setattr(SnapClock, "today", lambda self: date(2027, 9, 1))
+    [renewal] = _renewals(family)
+    assert (renewal["kind"], renewal["program"]) == ("snap", "snap")
+    assert (renewal["renewal_due_date"], renewal["application_id"]) == (
+        ENDS.isoformat(),
+        family.application,
+    )
+    assert renewal["expiration_notice_given_on"] is None
+    today = datetime.now(RHODE_ISLAND).date()
+    monkeypatch.setattr(notices, "window", lambda *_: (today.replace(day=1), today))
+    assert _give_expiration(family).status_code == 201
+    [renewal] = _renewals(family)
+    assert renewal["expiration_notice_given_on"] == today.isoformat()

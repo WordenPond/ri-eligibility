@@ -1310,8 +1310,13 @@
         "decided_again": "Se volvió a decidir sobre la solicitud después de esto. Entregue al hogar el aviso de la última decisión.",
         "already_being_decided": "Alguien está decidiendo sobre esta solicitud en este momento. Inténtelo de nuevo en un momento.",
         "tooLate": "Es demasiado tarde para entregar este aviso: el hogar no tendría suficientes días antes de que cambien sus beneficios. Decida de nuevo sobre la solicitud para obtener un aviso con una fecha posterior.",
-        "error": "No se pudo registrar. Inténtelo de nuevo."
+        "error": "No se pudo registrar. Inténtelo de nuevo.",
+        "outsideWindow": "Este aviso solo puede darse en el mes anterior al último mes del período de certificación (7 CFR 273.14(b)(1)(i))."
       }
+    },
+    "expiration": {
+      "title": "Aviso de que el período de certificación termina",
+      "back": "Volver a la solicitud"
     }
   },
   "explain": {
@@ -2704,10 +2709,12 @@
     },
     "renewals": {
       "title": "Renovaciones pendientes",
-      "intro": "Cobertura que debe renovarse dentro del plazo en que debe enviarse su propio aviso de renovación. SNAP mantiene su propio reloj de recertificación y todavía no está aquí.",
+      "intro": "Cobertura cuya renovación vence dentro del tiempo en que debe enviarse su propio aviso de renovación, y períodos de certificación de SNAP cuyo aviso de vencimiento ya puede darse.",
       "none": "Ninguna renovación está pendiente dentro de su plazo de aviso.",
       "due": "Renovación pendiente",
-      "decide": "Decidir la renovación"
+      "decide": "Decidir la renovación",
+      "expiration": "Aviso de vencimiento",
+      "expirationGiven": "(aviso dado el {{date}})"
     }
   }
 }

@@ -1310,8 +1310,13 @@
         "decided_again": "The application was decided again after this. Give the household the notice of the latest decision.",
         "already_being_decided": "Someone is deciding this application right now. Try again in a moment.",
         "tooLate": "It is too late to give this notice: the household would not have enough days before its benefits change. Decide the application again for a notice with a later date.",
-        "error": "It could not be recorded. Please try again."
+        "error": "It could not be recorded. Please try again.",
+        "outsideWindow": "This notice can be given only in the month before the last month of the certification period (7 CFR 273.14(b)(1)(i))."
       }
+    },
+    "expiration": {
+      "title": "Notice that the certification period ends",
+      "back": "Back to the application"
     }
   },
   "explain": {
@@ -2704,10 +2709,12 @@
     },
     "renewals": {
       "title": "Renewals due",
-      "intro": "Coverage due for renewal within the time its own renewal notice must go out. SNAP keeps its own recertification clock and isn't here yet.",
+      "intro": "Coverage due for renewal within the time its own renewal notice must go out, and SNAP certification periods whose notice of expiration can be given.",
       "none": "No renewal is due within its notice lead time.",
       "due": "Renewal due",
-      "decide": "Decide the renewal"
+      "decide": "Decide the renewal",
+      "expiration": "Notice of expiration",
+      "expirationGiven": "(notice given {{date}})"
     }
   }
 }

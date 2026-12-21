@@ -107,6 +107,6 @@ ex parte or with a renewal form, and what happens when it isn't answered, is in
 ## Not built yet
 
 - A worker's screen for a case or its renewal date (#48).
-- SNAP's own clock stays entirely separate (`certification_end`, re-read from a determination's
-  `values` every time): nothing here changes 273.14's recertification process, which is a later
-  part of #45.
+- SNAP's renewal date stays `certification_end`, re-read from a determination's `values` every
+  time. Its recertification, the month it decides and the notice of expiration, is in
+  [snap-recertification.md](snap-recertification.md) (#45).
