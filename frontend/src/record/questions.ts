@@ -239,14 +239,16 @@ export const QUESTIONS: Record<RequestName, Question[]> = {
   ],
   'energy-assistance': [{ kind: 'yesNo', name: 'received', facts: ['energy_assistance_received'] }],
   'heating-or-cooling': [{ kind: 'yesNo', name: 'billed', facts: ['heating_or_cooling_billed'] }],
-  // Each interview of the application, held or missed (#45; 7 CFR 273.2(e)).
+  // Each interview of the application, held or missed, or the household getting in touch after
+  // missing one, which says nothing of how (#45; 7 CFR 273.2(e)(3), (g)(3)).
   interview: [
-    choice('outcome', ['held', 'missed'], 'record.interviewOutcomes', ['interview'], {
+    choice('outcome', ['held', 'missed', 'contacted'], 'record.interviewOutcomes', ['interview'], {
       needed: 'always',
     }),
     { kind: 'date', name: 'on', facts: ['interview'], needed: 'always' },
     choice('method', ['telephone', 'in_person', 'home'], 'record.interviewMethods', ['interview'], {
       needed: 'always',
+      when: (a) => a.outcome !== 'contacted',
     }),
   ],
   relationships: [

@@ -33,6 +33,7 @@ from app.rules import ACCEPTED, REGISTRY, EvaluationDates, Outcome, Program, Rec
 from app.rules.programs.snap.eligibility import (
     Circumstances,
     Interview,
+    InterviewMissed,
     NotGiven,
     ReportedConditions,
     ReportedEnrollment,
@@ -57,7 +58,6 @@ from app.rules.programs.snap.reported import (
     ReportedResource,
     RiWorksCoverage,
 )
-from app.schemas.snap_answers import RecordKind
 from app.services.cases import CaseService
 from app.services.determinations import DeterminationService, conclusions
 from app.services.facts import PersonFactService, current_attributes
@@ -66,8 +66,9 @@ from app.services.snap_applications import EvidenceReader, SnapApplicationServic
 from app.services.snap_changes import NoChangeError, SnapChanges
 from app.services.snap_clock import SnapClock
 from app.services.snap_delay import late_on_day_30
+from app.services.snap_interviews import interviews, last_held, missed
 from app.services.snap_joined import people_on
-from app.services.snap_records import FACT_TYPES, proofs
+from app.services.snap_records import proofs
 from app.services.snap_resource_use import resource_use
 
 log = get_logger(__name__)
@@ -109,7 +110,6 @@ class CannotDecideError(Exception):
 
 
 # The registered fact of an interview (#45).
-INTERVIEW = FACT_TYPES[RecordKind.INTERVIEW]
 
 
 def _recorded(row: EvidenceBase) -> dict[str, Any]:
@@ -182,6 +182,7 @@ class SnapDeterminationService:
         leave_out_unverified: bool = False,
         month: date | None = None,
         not_given: Sequence[NotGiven] = (),
+        interview_missed: InterviewMissed | None = None,
     ) -> Determination:
         """Decide the application, record the determination, and make each member who can take
         part eligible for the certification period if it passed. When the application was approved
@@ -194,7 +195,9 @@ class SnapDeterminationService:
         273.12(c); 218-RICR-20-00-1 section 1.13.1(D)). Without it, the month of application, or
         for a recertification the first month of the new certification period (#45).
         ``not_given``: what the household was asked for and did not give, once a worker confirmed
-        that it caused the delay (``deny_for_missing_proof``).
+        that it caused the delay (``deny_for_missing_proof``). ``interview_missed``: the interview
+        it missed, once a worker confirmed that it did not get in touch after
+        (``deny_for_missed_interview``).
 
         Raises ``ApplicationNotFoundError``, or ``CannotDecideError`` when the rules or their
         figures cannot be used yet, a person's record was merged into another, someone else is
@@ -226,6 +229,8 @@ class SnapDeterminationService:
             application, people, known_at, on, leave_out_unverified=leave_out_unverified
         )
         update: dict[str, Any] = {"not_given": list(not_given)} if not_given else {}
+        if interview_missed is not None:
+            update["interview_missed"] = interview_missed
         if renews:
             update["recertifies"] = renews
         try:
@@ -316,6 +321,40 @@ class SnapDeterminationService:
             for f in clock.still_missing
         ]
         return self.determine(application_id, leave_out_unverified=True, not_given=not_given)
+
+    def deny_for_missed_interview(self, application_id: uuid.UUID) -> Determination:
+        """A worker confirms that the household missed its interview and did not get in touch
+        after, and the application is denied for it (#45; 7 CFR 273.2(g)(3); 218-RICR-20-00-1
+        section 1.3.7(B)): only once the clock says that this is the household's delay, because it
+        was given the notice of missed interview, and the day has come. If it would be denied
+        anyway, it is denied for that.
+
+        Raises ``CannotDecideError`` with ``already_decided``, ``no_missed_interview``,
+        ``waits_on_agency`` (no notice of missed interview given, or the household got in touch)
+        or ``too_early``, and whatever ``determine`` raises."""
+        application, _ = self.applications.get(application_id)
+        clock = SnapClock(self.session).clock(application)
+        if clock.decided:
+            raise CannotDecideError("already_decided", "The application was decided already")
+        gone = clock.missed_interview
+        if gone is None:
+            raise CannotDecideError(
+                "no_missed_interview",
+                "No interview was missed since the last one held, or none is needed",
+            )
+        if gone.may_deny_from is None or gone.notice_given_on is None:
+            raise CannotDecideError(
+                "waits_on_agency",
+                "The household was not given the notice of missed interview, or got in touch "
+                "after missing it: a second interview is the agency's to schedule",
+            )
+        if clock.today < gone.may_deny_from:
+            raise CannotDecideError(
+                "too_early",
+                f"The application can't be denied for this before {gone.may_deny_from}",
+            )
+        missed = InterviewMissed(missed_on=gone.missed_on, notice_given_on=gone.notice_given_on)
+        return self.determine(application_id, interview_missed=missed)
 
     def _check_decidable(self, people: list[uuid.UUID], benefit_month: date) -> None:
         try:
@@ -441,29 +480,14 @@ class SnapDeterminationService:
         latest held, and the latest missed after it. When it applies again before its period
         ends, whether that period was ESAP's: then it was told that no interview would be needed
         (218-RICR-20-00-1 section 1.24.4(A))."""
-        rows = self.session.scalars(
-            select(PersonFact).where(
-                PersonFact.fact_type_code == INTERVIEW,
-                PersonFact.attributes["application_id"].astext == str(application.id),
-                PersonFact.recorded_period.contains(known_at),
-            )
-        ).all()
-        said = sorted(
-            ((date.fromisoformat(current_attributes(r)["on"]), r) for r in rows),
-            key=lambda pair: (pair[0], pair[1].recorded_period.lower),
-        )
-        held = [(on, r) for on, r in said if current_attributes(r)["outcome"] == "held"]
-        last = held[-1] if held else None
-        missed = [
-            on
-            for on, r in said
-            if current_attributes(r)["outcome"] == "missed" and (last is None or on > last[0])
-        ]
+        said = interviews(self.session, application.id, known_at)
+        last = last_held(said)
+        gone = missed(said)
         renewed = self.recertifies(application, known_at)
         return Interview(
-            held_on=last[0] if last else None,
-            held=Recorded(**_recorded(last[1])) if last else Recorded(),
-            missed_on=missed[-1] if missed else None,
+            held_on=last.on if last else None,
+            held=Recorded(**_recorded(last.row)) if last else Recorded(),
+            missed_on=gone.on if gone else None,
             esap_renewed=renewed is not None and self._was_esap(renewed[0], known_at),
         )
 

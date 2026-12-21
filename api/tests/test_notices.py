@@ -20,6 +20,7 @@ from app.models.financial import ExpenseType, ResourceType
 from app.notices import Language, Text, Wording, WordingError, in_force, versions
 from app.notices.snap import KINDS, Change, SnapNotice
 from app.notices.snap_expiration import SnapExpirationNotice
+from app.notices.snap_missed_interview import SnapMissedInterviewNotice
 from app.notices.snap_nac import SnapNacNotice
 from app.notices.snap_restoration import SnapRestorationNotice
 from app.params import Provenance
@@ -34,6 +35,7 @@ from tests.notice_samples import (
     EXPIRATIONS,
     MEDICAID_CHANGES,
     MEDICAID_SAMPLES,
+    MISSED_INTERVIEWS,
     NAC_CONTACTS,
     NAC_MATCHES,
     PARAMS,
@@ -128,7 +130,7 @@ def _denied(*people: Raw, applied: date = date(2026, 12, 1), **kw: Any) -> Notic
 def test_every_reason_fact_bill_and_resource_is_worded_in_both_languages(wording: Wording) -> None:
     load_rules()
     codes = {c for r in REGISTRY.all() if r.program is Program.SNAP for c in r.reasons}
-    assert len(codes) == 20
+    assert len(codes) == 21
     assert set(wording.reasons) == codes
     assert set(wording.facts) == set(FACTS)
     assert set(wording.bills) == set(ExpenseType)
@@ -295,6 +297,21 @@ def test_every_text_is_used_in_a_sample() -> None:
             row, names, PARAMS, recording, EN, end=end, dated=dated, address=address
         )
         expiration.out(CONTACTS)
+    for missing in MISSED_INTERVIEWS.values():
+        row, missed_on, dated, due, deny_on, day_30 = missing()
+        names = dict.fromkeys((p["id"] for p in row.input_snapshot["people"]), "A")
+        SnapMissedInterviewNotice(
+            row,
+            names,
+            PARAMS,
+            recording,
+            EN,
+            missed_on=missed_on,
+            dated=dated,
+            due=due,
+            deny_on=deny_on,
+            day_30=day_30,
+        ).out(CONTACTS)
     for make in RESTORATIONS.values():
         written_restoration = SnapRestorationNotice(
             make(), recording.month(EN, date(2026, 11, 1)), "A", recording, EN

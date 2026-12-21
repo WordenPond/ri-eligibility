@@ -118,7 +118,7 @@ Each kind of answer has its own typed request. There is no request that sets any
 | `/household` | `tanf_funded_service`, `farmworker`, `destitute`, `average_expenses` |
 | `/energy-assistance` | `received` |
 | `/heating-or-cooling` | `billed` |
-| `/interview` | `outcome` (`held`, `missed`), `on`, `method` (`telephone`, `in_person`, `home`). One record for each interview of the application; `version` corrects one. The worker's own record, so `source` stays `self_attested` and `verified` false: it is recorded as the caseworker's, verified ([snap-determination.md](snap-determination.md#the-interview), #45) |
+| `/interview` | `outcome` (`held`, `missed`, or `contacted`: the household got in touch after missing one), `on`, `method` (`telephone`, `in_person`, `home`; none for `contacted`). One record for each interview of the application; `version` corrects one. The worker's own record, so `source` stays `self_attested` and `verified` false: it is recorded as the caseworker's, verified ([snap-determination.md](snap-determination.md#the-interview), #45) |
 | `/relationships` | `a`, `b`, `kind`: `spouse`, `parent` (a is the parent of b), `parental_control` (a has it of b) or `none` |
 | `/income/{record_id}` | `type`, `amount`, `frequency`, `hours_per_week`, `business_expenses`, `for_person_id` |
 | `/expenses/{record_id}` | `type`, `amount`, `frequency`, `for_person_id` |

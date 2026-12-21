@@ -33,7 +33,7 @@ from app.params import ParameterError, ParameterSet
 from app.rules import Outcome, Program
 from app.rules.programs.snap.certification import add_months
 from app.rules.programs.snap.eligibility import snap_eligibility
-from app.schemas.notice import EXPIRATION
+from app.schemas.notice import NOT_A_DECISIONS
 from app.schemas.person_case import ApplicationKind
 from app.schemas.task_queues import (
     ChangeTaskOut,
@@ -198,7 +198,7 @@ class TaskQueues:
                     person_id=application.applicant_person_id,
                     waiting_on=timed.waiting_on if timed else None,
                     decide_by=timed.decide_by if timed else None,
-                    may_deny_from=timed.may_deny_from if timed else None,
+                    may_deny_from=timed.first_denial if timed else None,
                     still_missing=len(timed.still_missing) if timed else None,
                 )
             )
@@ -256,7 +256,7 @@ class TaskQueues:
                 select(NoticeDelivery.determination_id).where(
                     NoticeDelivery.determination_id.in_([r.id for r in latest.values()]),
                     # Not the decision's own notice: the notice that its period ends (#45).
-                    NoticeDelivery.kind != EXPIRATION,
+                    NoticeDelivery.kind.not_in(NOT_A_DECISIONS),
                 )
             )
         )

@@ -1094,7 +1094,8 @@
     },
     "interviewOutcomes": {
       "held": "Se hizo",
-      "missed": "No se hizo: el hogar no vino o no se le pudo contactar"
+      "missed": "No se hizo: el hogar no vino o no se le pudo contactar",
+      "contacted": "El hogar se comunicó para fijar otra hora"
     },
     "interviewMethods": {
       "telephone": "Por teléfono",
@@ -1404,11 +1405,16 @@
         "already_being_decided": "Alguien está decidiendo sobre esta solicitud en este momento. Inténtelo de nuevo en un momento.",
         "tooLate": "Es demasiado tarde para entregar este aviso: el hogar no tendría suficientes días antes de que cambien sus beneficios. Decida de nuevo sobre la solicitud para obtener un aviso con una fecha posterior.",
         "error": "No se pudo registrar. Inténtelo de nuevo.",
-        "outsideWindow": "Este aviso solo puede darse en el mes anterior al último mes del período de certificación (7 CFR 273.14(b)(1)(i))."
+        "outsideWindow": "Este aviso solo puede darse en el mes anterior al último mes del período de certificación (7 CFR 273.14(b)(1)(i)).",
+        "beforeMissed": "Este aviso se da el día de la entrevista a la que faltó el hogar o después (7 CFR 273.2(e)(3))."
       }
     },
     "expiration": {
       "title": "Aviso de que el período de certificación termina",
+      "back": "Volver a la solicitud"
+    },
+    "missedInterview": {
+      "title": "Aviso de entrevista perdida",
       "back": "Volver a la solicitud"
     },
     "copies": {
@@ -1714,7 +1720,9 @@
       "a_renewal_form_with_this_decision": "Un formulario de renovación, con esta decisión",
       "within_days_to_respond": "Dentro de los días para enviar el formulario de renovación",
       "interview": "Entrevista",
-      "interview_before_the_household_is_certified_in_full": "Entrevista, antes de certificar al hogar por todo el período"
+      "interview_before_the_household_is_certified_in_full": "Entrevista, antes de certificar al hogar por todo el período",
+      "snap_eligibility_and_the_interview_the_household_missed": "Elegibilidad para SNAP, y la entrevista a la que faltó el hogar",
+      "the_household_came_to_its_interview_or_got_in_touch_after_missing_it": "El hogar vino a su entrevista, o se comunicó después de faltar a ella"
     },
     "names": {
       "answer": "Respuesta",
@@ -1957,7 +1965,11 @@
       "renewal_form_given_on": "Fecha del último formulario de renovación",
       "renewal_respond_by": "Formulario de renovación a más tardar",
       "decision_date": "Fecha de la decisión",
-      "recertifies_period_ending": "Fin del período de certificación que renueva"
+      "recertifies_period_ending": "Fin del período de certificación que renueva",
+      "household_came_or_got_in_touch": "Vino a la entrevista o se comunicó",
+      "interview_missed": "Entrevista perdida, hogar avisado",
+      "missed_on": "Perdida el",
+      "notice_given_on": "Aviso de entrevista perdida dado el"
     },
     "choices": {
       "none": "No",
@@ -2270,7 +2282,8 @@
       "LTSS-NOT-THIS-MONTH": "Un mes anterior a la solicitud que no se pidió o que está fuera de alcance",
       "ABD-RESOURCES-NOT-COMPATIBLE": "Los recursos declarados y las cuentas que informaron los bancos son demasiado diferentes",
       "ABD-INCOME-NOT-COMPATIBLE": "Los ingresos declarados y los ingresos encontrados son demasiado diferentes",
-      "MEDICAID-RENEWAL-NOT-ANSWERED": "El formulario de renovación o lo que pedía no llegó dentro de los días dados"
+      "MEDICAID-RENEWAL-NOT-ANSWERED": "El formulario de renovación o lo que pedía no llegó dentro de los días dados",
+      "SNAP-INTERVIEW-MISSED": "El hogar faltó a su entrevista y no se comunicó después"
     }
   },
   "clock": {
@@ -2287,7 +2300,8 @@
     "waitingOn": {
       "title": "En espera de",
       "agency": "Nosotros. Nada de lo que se le pidió por escrito al hogar está vencido, así que la demora es nuestra y no se puede denegar la solicitud por ella. Decida lo antes posible, o envíe un aviso de lo que falta.",
-      "household": "El hogar. Se le pidió por escrito algo de lo que figura más abajo, con una oferta de ayuda, y no lo entregó a más tardar el día en que vencía el plazo."
+      "household": "El hogar. Se le pidió por escrito algo de lo que figura más abajo, con una oferta de ayuda, y no lo entregó a más tardar el día en que vencía el plazo.",
+      "householdInterview": "El hogar. Faltó a su entrevista, se le dijo que le corresponde fijar otra hora y no se ha comunicado desde entonces."
     },
     "asked": {
       "title": "Lo que se le pidió al hogar",
@@ -2306,7 +2320,23 @@
       "confirm": "Primero marque la casilla, para confirmar que la demora es del hogar.",
       "already_decided": "No se decidió nada. Esta solicitud ya se decidió.",
       "waits_on_agency": "No se decidió nada. Nada de lo que se le pidió por escrito al hogar está vencido, así que la demora es nuestra.",
-      "too_early": "No se decidió nada. Es demasiado pronto: el hogar todavía tiene tiempo para entregar lo que se le pidió."
+      "too_early": "No se decidió nada. Es demasiado pronto: el hogar todavía tiene tiempo para entregar lo que se le pidió.",
+      "no_missed_interview": "No se decidió nada. No se faltó a ninguna entrevista desde la última que se hizo, o no se necesita ninguna."
+    },
+    "interview": {
+      "title": "La entrevista a la que faltó el hogar",
+      "missed": "Perdida el {{date}}. No se ha hecho ninguna entrevista desde entonces.",
+      "told": "Se dio al hogar el aviso de entrevista perdida el {{date}}, para comunicarse a más tardar el {{due}}.",
+      "notTold": "Todavía no se ha dado al hogar el aviso de entrevista perdida. Hasta entonces, la demora es nuestra.",
+      "notice": "Dar el aviso de entrevista perdida",
+      "contacted": "El hogar se comunicó el {{date}}: fije una segunda entrevista. La demora es nuestra a menos que también falte a esa."
+    },
+    "denyInterview": {
+      "title": "Negar por la entrevista perdida",
+      "what": "La solicitud se niega porque el hogar faltó a su entrevista y no se comunicó después. Tiene que presentar otra solicitud. El hogar recibe un aviso de negación que lo dice y explica cómo pedir una audiencia.",
+      "confirm": "Verifiqué que el hogar no se ha comunicado desde que faltó a su entrevista, por teléfono, en persona o por escrito, y que nada de lo que envió está pendiente de registrarse.",
+      "submit": "Negar por la entrevista perdida",
+      "notYet": "Si el hogar no se comunica, la solicitud puede negarse por la entrevista perdida a partir del {{date}}, no antes."
     }
   },
   "ssi": {

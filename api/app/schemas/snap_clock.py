@@ -31,6 +31,18 @@ class AskedOut(_Model):
     facts: list[OpenFactOut]
 
 
+class MissedInterviewOut(_Model):
+    """The interview the household missed, while one is still needed (#45): whether it was given
+    the notice of missed interview, whether it got in touch since, and from when the application
+    may be denied for it (only when the delay is the household's)."""
+
+    missed_on: date
+    notice_given_on: date | None
+    contacted_on: date | None
+    due_on: date | None
+    may_deny_from: date | None
+
+
 class SnapClockOut(_Model):
     application_id: uuid.UUID
     filed_on: date
@@ -45,3 +57,4 @@ class SnapClockOut(_Model):
     waiting_on: Literal["household", "agency"] | None
     still_missing: list[OpenFactOut]
     may_deny_from: date | None
+    missed_interview: MissedInterviewOut | None = None
