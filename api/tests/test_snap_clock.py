@@ -199,11 +199,13 @@ def test_nor_before_day_60_and_the_day_it_was_due_are_over(
     family: Family, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Filed today, so the 15 days to answer are over well before day 60.
-    _give(family, family.file(application_date=_today().isoformat()).determine())
-    _days_later(monkeypatch, 16)
+    given = _give(family, family.file(application_date=_today().isoformat()).determine())
+    due = date.fromisoformat(given["given_on"]) + timedelta(days=15)
+    after = max(_today() + timedelta(days=60), due) + timedelta(days=1)
+    monkeypatch.setattr(SnapClock, "today", lambda self: after - timedelta(days=1))
     clock = _clock(family)
     assert clock["waiting_on"] == "household"
-    assert _today() + timedelta(days=16) < date.fromisoformat(clock["may_deny_from"])
+    assert clock["may_deny_from"] == after.isoformat()
     assert _refused(family) == "too_early"
 
 

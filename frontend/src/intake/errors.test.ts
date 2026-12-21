@@ -227,3 +227,116 @@ describe('the questions of version 2', () => {
     expect(at('body', 'household', 'elsewhere')).toMatchObject({ step: null });
   });
 });
+
+describe('authorized representatives (#42)', () => {
+  const blank: Omit<Rows['representatives'], 'id'> = {
+    person: '',
+    program: '',
+    name: '',
+    organization: '',
+    basis: '',
+    signed_on: '',
+    line1: '',
+    city: '',
+    state: '',
+    zip5: '',
+    sign_application: '',
+    renewals: '',
+    notices: '',
+    all_matters: '',
+    provider_or_staff: '',
+    confidentiality_affirmed: '',
+    for_application: '',
+    for_benefits: '',
+    agency_employee_or_retailer: '',
+    written_approval: '',
+    disqualified_for_fraud: '',
+  };
+  const withRep = (rep: Partial<Rows['representatives']>, draft: Draft = twoPeople()): Draft => ({
+    ...draft,
+    form: 'one',
+    application_date: '2026-11-04',
+    programs: { ...draft.programs, snap: 'no', people: { p1: ['msp'] } },
+    representatives: [{ id: 'x1', ...blank, ...rep }],
+  });
+  const codes = (draft: Draft) =>
+    summary(validateStep(draft, 'representatives', AGES)).map(([id, code]) => [
+      (id as string).replace('representatives-x1-', ''),
+      code,
+    ]);
+  const complete = {
+    person: 'p1',
+    program: 'medicaid' as const,
+    name: 'Rowan Example',
+    basis: 'designation' as const,
+    signed_on: '2026-10-01',
+    notices: 'yes' as const,
+  };
+
+  it('asks who, for what, by whom and when', () => {
+    expect(codes(withRep({}))).toEqual([
+      ['person', 'required'],
+      ['program', 'required'],
+      ['name', 'required'],
+      ['basis', 'required'],
+      ['signed_on', 'date'],
+    ]);
+    expect(codes(withRep(complete))).toEqual([]);
+  });
+
+  it('refuses one signed after the application, or for someone not applying', () => {
+    expect(codes(withRep({ ...complete, signed_on: '2026-11-05' }))).toEqual([
+      ['signed_on', 'afterApplication'],
+    ]);
+    expect(codes(withRep({ ...complete, person: 'p2' }))).toEqual([['program', 'notApplying']]);
+    const snap = {
+      ...complete,
+      program: 'snap' as const,
+      notices: '' as const,
+      for_benefits: 'yes' as const,
+    };
+    expect(codes(withRep(snap))).toEqual([['program', 'notApplying']]); // SNAP isn't asked
+    const asked = withRep(snap);
+    asked.programs.snap = 'yes';
+    expect(codes(asked)).toEqual([]);
+    expect(codes({ ...asked, applicant: 'p2' })).toEqual([['program', 'notApplying']]);
+  });
+
+  it('checks what the law does not allow', () => {
+    expect(codes(withRep({ ...complete, notices: '', provider_or_staff: 'yes' }))).toEqual([
+      ['sign_application', 'noPower'],
+      ['confidentiality_affirmed', 'affirmNeeded'],
+    ]);
+    const snap = withRep({
+      ...complete,
+      program: 'snap',
+      notices: '',
+      for_application: 'yes',
+      agency_employee_or_retailer: 'yes',
+      disqualified_for_fraud: 'yes',
+    });
+    snap.programs.snap = 'yes';
+    expect(codes(snap)).toEqual([
+      ['written_approval', 'approvalNeeded'],
+      ['disqualified_for_fraud', 'disqualified'],
+    ]);
+  });
+
+  it('asks the whole address or none of it', () => {
+    expect(codes(withRep({ ...complete, city: 'Providence', state: 'R1', zip5: '029' }))).toEqual([
+      ['line1', 'required'],
+      ['state', 'state'],
+      ['zip5', 'zip'],
+    ]);
+  });
+
+  it('puts what the API refuses at its field, the address part included', () => {
+    const draft = withRep(complete);
+    const at = (...loc: (string | number)[]) =>
+      fromIssue(draft, { type: 'x', loc: ['body', 'representatives', 0, ...loc], msg: 'm' }, AGES)
+        .id;
+    expect(at('confidentiality_affirmed')).toBe('representatives-x1-confidentiality_affirmed');
+    expect(at('address', 'zip5')).toBe('representatives-x1-zip5');
+    expect(at('anything')).toBe('representatives-x1-person');
+  });
+});

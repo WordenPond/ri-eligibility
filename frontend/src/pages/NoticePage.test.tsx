@@ -387,3 +387,82 @@ describe('the notice of missed interview (#45)', () => {
     );
   });
 });
+
+describe('copies for authorized representatives (#42)', () => {
+  const REP = '00000000-0000-4000-8000-000000000421';
+  const copies = [
+    { representative: REP, name: 'Rowan Example', organization: 'Synthetic Legal Aid' },
+  ];
+  const waiting = (language: string, addressee = 'Ana Prueba') => ({
+    ...notice(language),
+    kind: 'termination' as const,
+    waits: true,
+    effective_on: '2027-01-01',
+    addressee,
+    copies,
+  });
+
+  it('shows whose copy is on screen, what is still owed, and records a copy as given', async () => {
+    const { posts } = stubApi({
+      permissions: WORKER,
+      post: () => respond(201, { ...delivery('by_mail'), representative: REP }),
+      get: {
+        [`/v1${PATH}?language=en`]: () => respond(200, waiting('en')),
+        [`/v1${PATH}?language=en&representative=${REP}`]: () =>
+          respond(200, waiting('en', 'Rowan Example, Synthetic Legal Aid')),
+        [GIVEN]: () => respond(200, [delivery('in_person')]),
+      },
+    });
+    const { container } = renderApp(PATH);
+    await screen.findByRole('article');
+    expect(
+      screen.getByText('An authorized representative gets a copy of this notice.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /A change waits until each of them .*: Rowan Example, Synthetic Legal Aid\./,
+      ),
+    ).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Whose notice to show'), REP);
+    expect(
+      await screen.findByText('Rowan Example, Synthetic Legal Aid', { selector: 'article p' }),
+    ).toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Record this copy as given' }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]?.body).toEqual({ language: 'en', method: 'in_person', representative: REP });
+  });
+
+  it('lists a copy given, by whom it was for', async () => {
+    stubApi({
+      permissions: WORKER,
+      get: {
+        [`/v1${PATH}?language=en`]: () => respond(200, waiting('en')),
+        [GIVEN]: () =>
+          respond(200, [
+            delivery('by_mail'),
+            { ...delivery('by_mail'), id: 'g2', representative: REP },
+            { ...delivery('by_mail'), id: 'g3', representative: 'someone-no-longer-listed' },
+          ]),
+      },
+    });
+    renderApp(PATH);
+    expect(await screen.findByText(/— copy for Rowan Example/)).toBeInTheDocument();
+    expect(screen.getByText(/— copy for a representative/)).toBeInTheDocument();
+    // Every copy was given: nothing more is owed.
+    expect(screen.queryByText(/A change waits until each of them/)).toBeNull();
+  });
+
+  it('says when nobody gets that copy', async () => {
+    stubApi({
+      permissions: WORKER,
+      get: {
+        [`/v1${PATH}?language=en`]: () =>
+          respond(409, { detail: [{ type: 'not_a_representative', loc: [], msg: 'x' }] }),
+        [GIVEN]: () => respond(200, []),
+      },
+    });
+    renderApp(PATH);
+    expect(await screen.findByText(/Nobody with this designation gets a copy/)).toBeInTheDocument();
+  });
+});

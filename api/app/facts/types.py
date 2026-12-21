@@ -952,3 +952,101 @@ class CommunityEngagementExclusionV1(BaseModel):
     treatment_program: bool | None = classified(DataClass.PHI, default=None)
     postpartum: bool | None = classified(DataClass.PHI, default=None)
     seasonal_worker: bool | None = classified(DataClass.PII, default=None)
+
+
+# Why a designation is refused: a code, the fields that show it, and a message without values.
+Refusal = tuple[str, tuple[str, ...], str]
+
+
+class RepresentativeAddressV1(BaseModel):
+    """Where a representative's copies of notices are mailed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    line1: str = Field(min_length=1, max_length=100)
+    line2: str | None = Field(default=None, max_length=100)
+    city: str = Field(min_length=1, max_length=60)
+    state: str = Field(pattern=r"^[A-Z]{2}$")
+    zip5: str = Field(pattern=r"^\d{5}$")
+
+
+@REGISTRY.fact_type(
+    "authorized_representative",
+    1,
+    "Someone the person, or for SNAP the household, named to act for them (#42); a designation, "
+    "never a person on record, and never in a program household. Medicaid (42 CFR 435.923; "
+    "210-RICR-10-00-3 sections 3.5, 3.7): an individual or organization designated with the "
+    "applicant's signature, in any form 435.923(f) accepts, or holding legal authority such as "
+    "guardianship or a power of attorney (a)(2); it may sign the application, complete renewals, "
+    "receive copies of notices, or act in all other matters, as chosen (b); a provider, staff "
+    "member or volunteer affirms confidentiality (e); it lasts until ended (c). SNAP (7 CFR "
+    "273.2(n); 218-RICR-20-00-1 section 1.2.11): an adult aware of the household's circumstances "
+    "named in writing by the head of household or spouse, for the application (n)(1) or to "
+    "obtain benefits (n)(2), recorded about the applicant.",
+)
+class AuthorizedRepresentativeV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    program: Literal["medicaid", "snap"] = classified(DataClass.PII)
+    name: str = classified(DataClass.PII, min_length=1, max_length=200)
+    organization: str | None = classified(DataClass.PII, default=None, max_length=200)
+    address: RepresentativeAddressV1 | None = classified(DataClass.PII, default=None)
+    basis: Literal["designation", "guardianship", "power_of_attorney", "other_legal_authority"] = (
+        classified(DataClass.PII)
+    )
+    # The day it was signed, or the legal authority shown.
+    signed_on: date = classified(DataClass.PII)
+    # Medicaid: what it may do (435.923(b)(1)-(4)); "all matters" includes the others.
+    sign_application: bool = classified(DataClass.PII, default=False)
+    renewals: bool = classified(DataClass.PII, default=False)
+    notices: bool = classified(DataClass.PII, default=False)
+    all_matters: bool = classified(DataClass.PII, default=False)
+    # Medicaid: a provider, staff member or volunteer, and their affirmation (435.923(e)).
+    provider_or_staff: bool = classified(DataClass.PII, default=False)
+    confidentiality_affirmed: bool = classified(DataClass.PII, default=False)
+    # SNAP: for which purposes (273.2(n)(1), (2)).
+    for_application: bool = classified(DataClass.PII, default=False)
+    for_benefits: bool = classified(DataClass.PII, default=False)
+    # SNAP: an agency employee in certification or issuance, or an authorized retailer, and the
+    # designated official's written approval that no one else is available (273.2(n)(4)(i)(A);
+    # 218-RICR-20-00-1 section 1.2.11(D)(1)).
+    agency_employee_or_retailer: bool = classified(DataClass.PII, default=False)
+    written_approval: bool = classified(DataClass.PII, default=False)
+
+    @model_validator(mode="after")
+    def _one_program(self) -> Self:
+        medicaid = (self.sign_application, self.renewals, self.notices, self.all_matters)
+        medicaid_only = (*medicaid, self.provider_or_staff, self.confidentiality_affirmed)
+        snap = (self.for_application, self.for_benefits)
+        snap_only = (*snap, self.agency_employee_or_retailer, self.written_approval)
+        if self.program == "medicaid" and (any(snap_only) or not any(medicaid)):
+            raise ValueError("a Medicaid representative may do one thing at least, and no SNAP")
+        if self.program == "snap" and (any(medicaid_only) or not any(snap)):
+            raise ValueError("a SNAP representative acts for one purpose at least, and no Medicaid")
+        return self
+
+    def refusals(self, disqualified: bool, today: date) -> list["Refusal"]:
+        """What the law doesn't allow, by the field that shows it; nothing about who is named.
+        ``disqualified``: the representative is disqualified for fraud, which isn't kept."""
+        found: list[Refusal] = []
+        if self.signed_on > today:
+            found.append(("future_date", ("signed_on",), "Not signed yet"))
+        if self.provider_or_staff and not self.confidentiality_affirmed:
+            # 42 CFR 435.923(e).
+            message = "A provider, staff member or volunteer affirms confidentiality first"
+            found.append(("confidentiality_not_affirmed", ("confidentiality_affirmed",), message))
+        if self.agency_employee_or_retailer and not self.written_approval:
+            # 7 CFR 273.2(n)(4)(i)(A); 218-RICR-20-00-1 section 1.2.11(D)(1).
+            message = "Only with an official's written approval that no one else is available"
+            found.append(("written_approval_needed", ("written_approval",), message))
+        if disqualified and self.program == "snap":
+            # 218-RICR-20-00-1 section 1.2.11(D)(2): during the disqualification, without the
+            # exception 7 CFR 273.2(n)(4)(i)(B) leaves to the State.
+            message = "Disqualified for fraud: cannot act as a representative while it lasts"
+            found.append(("representative_disqualified", ("disqualified_for_fraud",), message))
+        return found
+
+    @property
+    def gets_notices(self) -> bool:
+        """Receives copies of the person's notices (435.923(b)(3), and (b)(4) includes it)."""
+        return self.program == "medicaid" and (self.notices or self.all_matters)

@@ -24,8 +24,10 @@ import {
   recordNoticeGiven,
   type DeliveryMethod,
   type Notice,
+  type NoticeCopy,
   type NoticeDelivery,
 } from '../lib/determinations';
+import { SelectField } from '../components/fields';
 import { longDate } from '../lib/format';
 
 function NoticeText({ notice }: { notice: Notice }) {
@@ -85,9 +87,13 @@ function NoticeText({ notice }: { notice: Notice }) {
 interface NoticeSource {
   key: string;
   back: { to: string; label: string };
-  notice: (language: string, token: string) => Promise<Notice>;
+  /** `copyFor`: the authorized representative whose copy it is (#42); none for the household's. */
+  notice: (language: string, token: string, copyFor?: string) => Promise<Notice>;
   deliveries: (token: string) => Promise<NoticeDelivery[]>;
-  record: (body: { language: string; method: DeliveryMethod }, token: string) => Promise<unknown>;
+  record: (
+    body: { language: string; method: DeliveryMethod; representative?: string },
+    token: string,
+  ) => Promise<unknown>;
   /** What a 422 on recording means: too late for a decision's notice, outside the window for
    * the notice of expiration. */
   refused: string;
@@ -108,10 +114,12 @@ function problemOf(error: unknown, refused: string): string {
 function RecordGiven({
   source,
   language,
+  copyFor,
   onRecorded,
 }: {
   source: NoticeSource;
   language: string;
+  copyFor: string;
   onRecorded: () => void;
 }) {
   const { t } = useTranslation();
@@ -124,7 +132,8 @@ function RecordGiven({
     setSaving(true);
     setProblem(null);
     try {
-      await source.record({ language, method }, user?.access_token as string);
+      const whom = copyFor ? { representative: copyFor } : {};
+      await source.record({ language, method, ...whom }, user?.access_token as string);
       onRecorded();
     } catch (error) {
       setProblem(problemOf(error, source.refused));
@@ -148,7 +157,7 @@ function RecordGiven({
           </select>
         </label>
         <Button primary busy={saving} onClick={() => void record()}>
-          {t('notice.given.record')}
+          {t(copyFor ? 'notice.copies.record' : 'notice.given.record')}
         </Button>
       </div>
       {problem && (
@@ -160,11 +169,53 @@ function RecordGiven({
   );
 }
 
+/** Whose notice is on screen: the household's own, or the copy for one of the authorized
+ * representatives who get one (#42). A change waits for every one of them. */
+function Copies({
+  copies,
+  copyFor,
+  onChange,
+  deliveries,
+  waits,
+}: {
+  copies: NoticeCopy[];
+  copyFor: string;
+  onChange: (representative: string) => void;
+  deliveries: NoticeDelivery[];
+  waits: boolean;
+}) {
+  const { t } = useTranslation();
+  if (copies.length === 0) return null;
+  const named = (c: NoticeCopy) => [c.name, c.organization].filter(Boolean).join(', ');
+  const given = new Set(deliveries.map((d) => d.representative ?? ''));
+  const owed = copies.filter((c) => !given.has(c.representative));
+  return (
+    <div className="mb-4">
+      <p className="mb-2">{t('notice.copies.intro', { count: copies.length })}</p>
+      <SelectField
+        id="notice-copy-for"
+        label={t('notice.copies.label')}
+        value={copyFor}
+        onChange={onChange}
+        blank={t('notice.copies.household')}
+        required={false}
+        options={copies.map((c) => ({ value: c.representative, label: named(c) }))}
+      />
+      {waits && owed.length > 0 && (
+        <p className="border-l-8 border-amber-700 bg-amber-50 p-4">
+          {t('notice.copies.owed', { names: owed.map(named).join('; ') })}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function ReadNotice({ source, canRecord }: { source: NoticeSource; canRecord: boolean }) {
   const { t, i18n } = useTranslation();
   const [language, setLanguage] = useState(i18n.language);
-  const notice = usePrivateQuery(['notice', source.key, language], (token) =>
-    source.notice(language, token),
+  const [copyFor, setCopyFor] = useState('');
+  const notice = usePrivateQuery(['notice', source.key, language, copyFor], (token) =>
+    source.notice(language, token, copyFor || undefined),
   );
   const deliveries = usePrivateQuery(['noticeGiven', source.key], (token) =>
     source.deliveries(token),
@@ -197,6 +248,13 @@ function ReadNotice({ source, canRecord }: { source: NoticeSource; canRecord: bo
       <Loaded query={notice} loading={t('notice.loading')} problem={problem}>
         {(loaded) => (
           <>
+            <Copies
+              copies={loaded.copies ?? []}
+              copyFor={copyFor}
+              onChange={setCopyFor}
+              deliveries={deliveries.data ?? []}
+              waits={loaded.waits}
+            />
             <NoticeText notice={loaded} />
             {loaded.waits && deliveries.data?.length === 0 && (
               <p className="mt-4 border-l-8 border-amber-700 bg-amber-50 p-4">
@@ -209,6 +267,7 @@ function ReadNotice({ source, canRecord }: { source: NoticeSource; canRecord: bo
               <RecordGiven
                 source={source}
                 language={loaded.language}
+                copyFor={copyFor}
                 onRecorded={() => void deliveries.refetch()}
               />
             )}
@@ -222,7 +281,7 @@ function ReadNotice({ source, canRecord }: { source: NoticeSource; canRecord: bo
           loading={t('notice.given.loading')}
           problem={() => t('notice.given.loadError')}
         >
-          {(list) => <Deliveries deliveries={list} />}
+          {(list) => <Deliveries deliveries={list} copies={notice.data?.copies ?? []} />}
         </Loaded>
       </section>
     </>
@@ -253,7 +312,7 @@ export function NoticePage() {
   const source: NoticeSource = {
     key: `determination-${id}`,
     back: { to: `/determinations/${id}`, label: t('notice.back') },
-    notice: (language, token) => getNotice(id, language, token),
+    notice: (language, token, copyFor) => getNotice(id, language, token, copyFor),
     deliveries: (token) => getNoticeDeliveries(id, token),
     record: (body, token) => recordNoticeGiven(id, body, token),
     refused: 'tooLate',

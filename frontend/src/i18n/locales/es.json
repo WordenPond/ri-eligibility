@@ -87,7 +87,8 @@
       "household": "Vivienda y ayuda recibida",
       "about": "Sobre cada persona",
       "review": "Revisar y enviar",
-      "programs": "Programas"
+      "programs": "Programas",
+      "representatives": "Representantes autorizados"
     },
     "intro": {
       "people": "Agregue al solicitante y a todas las personas que viven o comen con él o ella, aunque no pidan SNAP. Responda todas las preguntas.",
@@ -116,20 +117,23 @@
       "relationships": "Parentesco {{n}}",
       "income": "Ingreso {{n}}",
       "expenses": "Gasto {{n}}",
-      "resources": "Recurso {{n}}"
+      "resources": "Recurso {{n}}",
+      "representatives": "Representante {{n}}"
     },
     "add": {
       "people": "Agregar otra persona",
       "relationships": "Agregar un parentesco",
       "income": "Agregar un ingreso",
       "expenses": "Agregar un gasto",
-      "resources": "Agregar un recurso"
+      "resources": "Agregar un recurso",
+      "representatives": "Agregar un representante"
     },
     "none": {
       "relationships": "No se ingresó ningún parentesco.",
       "income": "No se ingresó ningún ingreso.",
       "expenses": "No se ingresó ningún gasto.",
-      "resources": "No se ingresó ningún recurso."
+      "resources": "No se ingresó ningún recurso.",
+      "representatives": "No se ingresaron representantes."
     },
     "fields": {
       "application_date": "Fecha de la solicitud",
@@ -168,6 +172,29 @@
         "licensed": "¿Tiene licencia?",
         "owner2": "¿A quién más pertenece?",
         "owed": "¿Cuánto se debe todavía por él?"
+      },
+      "representatives": {
+        "person": "¿Por quién actúa?",
+        "program": "¿Para qué programa?",
+        "name": "Nombre del representante",
+        "organization": "Organización, si la hay",
+        "basis": "Por qué puede actuar",
+        "signed_on": "Fecha en que se firmó o se mostró",
+        "line1": "Dirección",
+        "city": "Ciudad",
+        "state": "Estado",
+        "zip5": "Código postal",
+        "sign_application": "Firmar la solicitud",
+        "renewals": "Completar renovaciones",
+        "notices": "Recibir copias de los avisos",
+        "all_matters": "Actuar en todos los demás asuntos",
+        "provider_or_staff": "Es un proveedor, o personal o voluntario de una organización",
+        "confidentiality_affirmed": "Afirmó que mantendrá la información confidencial",
+        "for_application": "Solicitar por el hogar",
+        "for_benefits": "Recibir los beneficios por el hogar",
+        "agency_employee_or_retailer": "Trabaja para la agencia en certificación o emisión, o es una tienda que acepta SNAP",
+        "written_approval": "Un funcionario lo aprobó por escrito porque no hay nadie más disponible",
+        "disqualified_for_fraud": "Está descalificado de SNAP por fraude en este momento"
       }
     },
     "roles": {
@@ -301,7 +328,13 @@
       "ssn": "Ingrese los nueve dígitos o déjelo en blanco.",
       "noProgram": "Elija SNAP, o al menos un tipo de Medicaid para alguien.",
       "notAsked": "Ningún programa elegido aquí pregunta por esta persona. Elija uno para ella, indique que está casada y vive con alguien que solicita, o quítela de la solicitud.",
-      "statusNeeded": "Quien pide Medicaid tiene que decir su ciudadanía o estatus. Si prefiere no hacerlo, puede seguir en la solicitud sin pedir Medicaid, y los demás pueden solicitarlo igual."
+      "statusNeeded": "Quien pide Medicaid tiene que decir su ciudadanía o estatus. Si prefiere no hacerlo, puede seguir en la solicitud sin pedir Medicaid, y los demás pueden solicitarlo igual.",
+      "afterApplication": "Ingrese una fecha igual o anterior a la fecha de solicitud. Un representante nombrado después se registra en la página de la persona.",
+      "noPower": "Elija al menos una cosa que puede hacer.",
+      "affirmNeeded": "Un proveedor, empleado o voluntario tiene que afirmar que mantendrá la información confidencial (42 CFR 435.923(e)).",
+      "approvalNeeded": "El personal de la agencia o una tienda solo puede actuar con la aprobación por escrito de un funcionario de que no hay nadie más disponible (7 CFR 273.2(n)(4)(i)(A)).",
+      "disqualified": "Una persona descalificada de SNAP por fraude no puede ser representante mientras dure (218-RICR-20-00-1 sección 1.2.11(D)(2)).",
+      "notApplying": "Para Medicaid, elija a alguien que lo solicita. Para SNAP, el representante del hogar se nombra para el solicitante, y hay que solicitar SNAP."
     },
     "failure": {
       "signedOut": "Su sesión venció y la solicitud no se registró. Si inicia sesión de nuevo, se borra lo que ingresó aquí.",
@@ -426,6 +459,16 @@
       "signedOut": "Se cerró su sesión, así que no se guardó. Vuelva a iniciar sesión; lo que escribió sigue aquí.",
       "forbidden": "Su cuenta no puede guardar solicitudes.",
       "unknown": "Puede que no se haya guardado: no hubo respuesta. Lo que escribió sigue aquí. Inténtelo de nuevo."
+    },
+    "representativePrograms": {
+      "medicaid": "Medicaid",
+      "snap": "SNAP"
+    },
+    "representativeBases": {
+      "designation": "Nombrado en una designación firmada",
+      "guardianship": "Tutor nombrado por un tribunal",
+      "power_of_attorney": "Poder legal",
+      "other_legal_authority": "Otra autoridad legal"
     }
   },
   "record": {
@@ -1335,7 +1378,8 @@
       "parameters_not_reviewed": "No hay aviso, porque nadie había revisado una de las cifras que necesita. Cuando se revise, decida de nuevo.",
       "parameters_missing": "No hay aviso, porque una de las cifras que necesita no estaba registrada. Cuando lo esté, decida de nuevo.",
       "would_end_coverage": "Todavía no hay aviso: esta decisión terminaría o reduciría una cobertura que ya se otorgó, y eso espera a los avisos de Medicaid sobre ese tipo de cambio.",
-      "other": "No hay aviso de esta decisión."
+      "other": "No hay aviso de esta decisión.",
+      "not_a_representative": "Nadie con esta designación recibe una copia de este aviso."
     },
     "waits": {
       "reduction": "Los beneficios siguen igual hasta que registre aquí que se entregó este aviso al hogar. Entonces bajan el {{date}}.",
@@ -1372,6 +1416,16 @@
     "missedInterview": {
       "title": "Aviso de entrevista perdida",
       "back": "Volver a la solicitud"
+    },
+    "copies": {
+      "intro_one": "Un representante autorizado recibe una copia de este aviso.",
+      "intro_other": "{{count}} representantes autorizados reciben una copia de este aviso.",
+      "label": "De quién es el aviso que se muestra",
+      "household": "El del hogar",
+      "owed": "Un cambio espera hasta que cada uno de ellos haya recibido también su copia: {{names}}.",
+      "record": "Registrar esta copia como entregada",
+      "given": "— copia para {{name}}",
+      "someone": "un representante"
     }
   },
   "explain": {
@@ -2743,6 +2797,39 @@
         "bhddh": "BHDDH"
       },
       "transferOn": "Un bien regalado o vendido el {{date}}"
+    },
+    "representatives": {
+      "title": "Representantes autorizados",
+      "intro": "Quién puede actuar por esta persona y qué puede hacer. Quien recibe copias de los avisos recibe también cada aviso de Medicaid.",
+      "loading": "Cargando…",
+      "error": "No se pudieron cargar los representantes.",
+      "none": "No hay nadie registrado que actúe por esta persona.",
+      "line": "{{name}}, para {{program}} ({{basis}}).",
+      "open": "Desde el {{from}}.",
+      "period": "Desde el {{from}} hasta el {{to}}.",
+      "add": "Agregar un representante",
+      "save": "Registrar al representante",
+      "source": "¿Cómo lo sabe?",
+      "sources": {
+        "document": "De un documento firmado",
+        "self_attested": "La persona lo dijo",
+        "caseworker": "Lo encontró un trabajador"
+      },
+      "endedOn": "Primer día en que {{name}} ya no actúa por esta persona",
+      "endedOnHint": "Terminado por la persona, por el representante o porque cambió la autoridad legal.",
+      "end": "Registrar que termina",
+      "problem": {
+        "incomplete": "Responda cada pregunta que no esté marcada como opcional.",
+        "confidentiality_not_affirmed": "Un proveedor, empleado o voluntario tiene que afirmar que mantendrá la información confidencial (42 CFR 435.923(e)).",
+        "written_approval_needed": "El personal de la agencia o una tienda solo puede actuar con la aprobación por escrito de un funcionario de que no hay nadie más disponible (7 CFR 273.2(n)(4)(i)(A)).",
+        "representative_disqualified": "Una persona descalificada de SNAP por fraude no puede ser representante mientras dure (218-RICR-20-00-1 sección 1.2.11(D)(2)).",
+        "future_date": "Ingrese una fecha que no sea futura.",
+        "invalid": "Revise las respuestas: elija al menos una cosa que puede hacer, y dé toda la dirección o nada.",
+        "notFound": "No se encontró. Puede que ya haya terminado.",
+        "signedOut": "Su sesión terminó. Inicie sesión e intente de nuevo.",
+        "forbidden": "No tiene permiso para registrar esto.",
+        "error": "No se pudo registrar. Intente de nuevo."
+      }
     }
   },
   "tasks": {
@@ -2887,7 +2974,8 @@
       "pregnant": "Con un embarazo.",
       "numberGiven": "Se dio",
       "business": "Gastos del negocio: {{amount}}",
-      "owed": "Se debe todavía: {{amount}}"
+      "owed": "Se debe todavía: {{amount}}",
+      "representative": "{{name}} actúa por {{person}} ({{program}}): {{basis}}, desde el {{date}}"
     },
     "submitted": {
       "title": "Solicitudes registradas",
@@ -2901,6 +2989,16 @@
       },
       "open": "Abrir esta solicitud: {{program}}",
       "noPage": "Todavía no hay una página para decidir esta. Guarde su número."
+    },
+    "representatives": {
+      "intro": "Opcional. Alguien que la persona nombra para actuar por ella, o un tutor o alguien con poder legal. Deje este paso vacío si no hay nadie.",
+      "personHint": "Para SNAP, el representante es del hogar: elija al solicitante.",
+      "signedHint": "El día en que se firmó la designación o se mostró la autoridad legal.",
+      "powers": {
+        "medicaid": "¿Qué puede hacer?",
+        "snap": "¿Para qué actúa?"
+      },
+      "address": "Dónde enviar sus copias por correo (opcional)"
     }
   },
   "unfinished": {

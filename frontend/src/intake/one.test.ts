@@ -53,11 +53,17 @@ const errors = (draft: Draft, step: Parameters<typeof validateStep>[1]) =>
 describe('the steps', () => {
   it('are only those some program asks for', () => {
     const base = ['people', 'programs', 'relationships', 'living', 'income'];
-    expect(stepsOf(one({ p1: ['magi'] }))).toEqual([...base, 'about', 'review']);
-    expect(stepsOf(one({ p1: ['msp'] }))).toEqual([...base, 'resources', 'about', 'review']);
+    expect(stepsOf(one({ p1: ['magi'] }))).toEqual([...base, 'about', 'representatives', 'review']);
+    expect(stepsOf(one({ p1: ['msp'] }))).toEqual([
+      ...base,
+      'resources',
+      'about',
+      'representatives',
+      'review',
+    ]);
     expect(stepsOf(one({}, {}, 'yes'))).toEqual([
       ...base,
-      ...['expenses', 'resources', 'household', 'about', 'review'],
+      ...['expenses', 'resources', 'household', 'about', 'representatives', 'review'],
     ]);
     expect(stepsOf(twoPeople())).not.toContain('programs');
   });

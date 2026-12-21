@@ -712,10 +712,11 @@ def medicaid_notice(
     language: Language,
     change: Change | None = None,
     renewed: Determination | None = None,
+    representative: str | None = None,
 ) -> NoticeOut:
     wording = in_force(MEDICAID_WORDING, decided_on(row))
     names = {str(ANN): "Ann Synthetic"}
-    written = MedicaidNotice(row, names, PARAMS, wording, language, change, renewed=renewed)
+    written = MedicaidNotice(row, names, PARAMS, wording, language, change, renewed, representative)
     return written.out(CONTACTS)
 
 
@@ -1216,6 +1217,11 @@ MEDICAID_CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
 MEDICAID_RENEWALS: dict[str, Callable[[], tuple[Determination, Determination]]] = {
     "medicaid-msp-renewal-form": _msp_renewal_form,
 }
+# The copy an authorized representative gets (#42; 42 CFR 435.923(b)(3)), made-up names.
+REPRESENTATIVE = "Rowan Example, Synthetic Legal Aid"
+MEDICAID_COPIES: dict[str, Callable[[], tuple[Determination, Change]]] = {
+    "medicaid-msp-termination-representative-copy": _msp_ended,
+}
 SAMPLES = {
     "approval-before-proof-one-month": _one_month_before_proof,
     "approval-before-proof-two-months": _two_months_before_proof,
@@ -1283,6 +1289,9 @@ def written(sample: str, language: Language) -> str:
     if sample in MEDICAID_RENEWALS:
         row, renewed = MEDICAID_RENEWALS[sample]()
         return as_text(medicaid_notice(row, language, renewed=renewed))
+    if sample in MEDICAID_COPIES:
+        row, change = MEDICAID_COPIES[sample]()
+        return as_text(medicaid_notice(row, language, change, representative=REPRESENTATIVE))
     if sample in SAMPLES:
         return as_text(notice(SAMPLES[sample](), language))
     if sample in EXPIRATIONS:
@@ -1312,6 +1321,7 @@ if __name__ == "__main__":  # pragma: no cover
         *MEDICAID_SAMPLES,
         *MEDICAID_CHANGES,
         *MEDICAID_RENEWALS,
+        *MEDICAID_COPIES,
         *NAC_MATCHES,
     ):
         for language in Language:

@@ -216,11 +216,28 @@ export interface Notice {
     }[];
   }[];
   contacts: { label: string; name: string | null; phone: string }[];
+  /** The authorized representatives who get a copy (#42; 42 CFR 435.923(b)(3)). */
+  copies?: NoticeCopy[];
 }
 
-export const getNotice = (id: string, language: string, token: string): Promise<Notice> =>
+/** An authorized representative who gets a copy of a notice, by their designation. */
+export interface NoticeCopy {
+  representative: string;
+  name: string;
+  organization: string | null;
+}
+
+/** The notice of a decision, or with `representative` the copy for that representative. */
+export const getNotice = (
+  id: string,
+  language: string,
+  token: string,
+  representative?: string,
+): Promise<Notice> =>
   apiGet(
-    `/v1/determinations/${encodeURIComponent(id)}/notice?language=${language}`,
+    `/v1/determinations/${encodeURIComponent(id)}/notice?language=${language}${
+      representative ? `&representative=${encodeURIComponent(representative)}` : ''
+    }`,
     undefined,
     token,
   );
@@ -242,12 +259,14 @@ export interface NoticeDelivery {
   recorded_at: string;
   /** The id of whoever recorded it, never a name. */
   recorded_by: string;
+  /** Given as the copy for this authorized representative (#42); null for the household's. */
+  representative?: string | null;
 }
 
 /** Records that the household was given this notice, in this language, today, and how. */
 export const recordNoticeGiven = (
   id: string,
-  body: { language: string; method: DeliveryMethod; given_on?: string },
+  body: { language: string; method: DeliveryMethod; given_on?: string; representative?: string },
   token: string,
 ): Promise<NoticeDelivery> =>
   apiPost(`/v1/determinations/${encodeURIComponent(id)}/notice/given`, body, token);

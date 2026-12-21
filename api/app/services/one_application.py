@@ -43,6 +43,7 @@ from app.services.filing import file_application
 from app.services.magi_applications import MagiApplicationService
 from app.services.msp_applications import MspApplicationService
 from app.services.person import DemographicsIn, NameIn
+from app.services.representatives import Representatives
 from app.services.snap_applications import (
     DECLINED,
     LANGUAGE_NOT_ASKED,
@@ -131,6 +132,11 @@ class OneApplicationService:
         self.session.flush()
         audit_rows(self.session, AuditAction.CREATE, [filing])
         close_filed(self.session, body.submission_key)  # a draft saved to finish later
+        representatives = Representatives(self.session)
+        for rep in body.representatives:  # checked with the rest of the application
+            attributes = rep.model_dump(mode="json", exclude={"person", "disqualified_for_fraud"})
+            source = EvidenceSource.SELF_ATTESTED
+            representatives.record(ids[rep.person], attributes, source, False, on)
         for part in body.parts:
             self._own_answers(body, part, ids, said)
             application, _ = file_application(

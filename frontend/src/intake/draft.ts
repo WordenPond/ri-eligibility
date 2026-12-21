@@ -9,6 +9,7 @@ import type {
   ResourceType,
 } from '../lib/snapApplications';
 import type { MedicaidKind, OneRelationshipKind } from '../lib/oneApplication';
+import type { RepresentativeBasis, RepresentativeProgram } from '../lib/representatives';
 
 /** The SNAP application, or one application for several programs (#42). */
 export type FormKind = 'snap' | 'one';
@@ -23,6 +24,7 @@ export const STEPS = [
   'resources',
   'household',
   'about',
+  'representatives',
   'review',
 ] as const;
 export type Step = (typeof STEPS)[number];
@@ -73,8 +75,35 @@ export interface Rows {
     owner2: PersonRef;
     owed: string;
   };
+  /** Someone who acts for a person, or for the SNAP household (#42). Checked boxes are "yes";
+   * a box that doesn't go with the program chosen is not sent. */
+  representatives: {
+    id: string;
+    person: PersonRef;
+    program: RepresentativeProgram | '';
+    name: string;
+    organization: string;
+    basis: RepresentativeBasis | '';
+    signed_on: string;
+    line1: string;
+    city: string;
+    state: string;
+    zip5: string;
+    sign_application: Checked;
+    renewals: Checked;
+    notices: Checked;
+    all_matters: Checked;
+    provider_or_staff: Checked;
+    confidentiality_affirmed: Checked;
+    for_application: Checked;
+    for_benefits: Checked;
+    agency_employee_or_retailer: Checked;
+    written_approval: Checked;
+    disqualified_for_fraud: Checked;
+  };
 }
 export type RowSection = keyof Rows;
+export type Checked = '' | 'yes';
 
 /** Who lives (or eats) together: everyone, or groups numbered from "1", by person. */
 export interface Grouping {
@@ -125,6 +154,29 @@ const BLANK: { [S in RowSection]: Omit<Rows[S], 'id'> } = {
   },
   expenses: { type: '', amount: '', frequency: '', paid_by: '' },
   resources: { type: '', value: '', owner: '', owner2: '', owed: '', use: '', licensed: '' },
+  representatives: {
+    person: '',
+    program: '',
+    name: '',
+    organization: '',
+    basis: '',
+    signed_on: '',
+    line1: '',
+    city: '',
+    state: '',
+    zip5: '',
+    sign_application: '',
+    renewals: '',
+    notices: '',
+    all_matters: '',
+    provider_or_staff: '',
+    confidentiality_affirmed: '',
+    for_application: '',
+    for_benefits: '',
+    agency_employee_or_retailer: '',
+    written_approval: '',
+    disqualified_for_fraud: '',
+  },
 };
 
 /** The fields of a section's rows, in the order they are shown. */
@@ -160,6 +212,7 @@ export function emptyDraft(form: FormKind = 'snap'): Draft {
     income: [],
     expenses: [],
     resources: [],
+    representatives: [],
   };
 }
 
@@ -229,6 +282,7 @@ export function removeRow(draft: Draft, section: RowSection, id: string): Draft 
       .map((r) => (r.owner === id && r.owner2 ? { ...r, owner: r.owner2, owner2: '' } : r))
       .map((r) => (r.owner2 === id ? { ...r, owner2: '' } : r))
       .filter((r) => r.owner !== id),
+    representatives: draft.representatives.filter((r) => r.person !== id),
   };
 }
 
@@ -291,7 +345,7 @@ export const asksResources = (draft: Draft): boolean =>
 /** The steps of this form: only what some program applied for asks about. */
 export const stepsOf = (draft: Draft): Step[] =>
   STEPS.filter((step) => {
-    if (step === 'programs') return draft.form === 'one';
+    if (step === 'programs' || step === 'representatives') return draft.form === 'one';
     if (step === 'expenses' || step === 'household') return asksSnap(draft);
     return step !== 'resources' || asksResources(draft);
   });

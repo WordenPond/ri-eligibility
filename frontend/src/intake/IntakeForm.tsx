@@ -15,6 +15,7 @@ import {
   LivingStep,
   PeopleStep,
   RelationshipsStep,
+  RepresentativesStep,
   ResourcesStep,
 } from './steps';
 import { useFocusRequest } from '../components/useFocusRequest';
@@ -140,6 +141,7 @@ export function IntakeForm() {
         {step === 'income' && <IncomeStep focus={focus} />}
         {step === 'expenses' && <ExpensesStep focus={focus} />}
         {step === 'resources' && <ResourcesStep focus={focus} />}
+        {step === 'representatives' && <RepresentativesStep focus={focus} />}
         {step === 'household' && <HouseholdStep />}
         {step === 'about' && <AboutStep />}
         {step === 'review' && <ReviewStep onChange={move} />}

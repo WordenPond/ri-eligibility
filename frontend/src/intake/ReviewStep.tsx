@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { longDate, money } from '../lib/format';
+import { POWERS } from '../lib/representatives';
 import { asksSnap, groupingsOf, groupsOf, isPregnant, parseMoney, stepsOf } from './draft';
 import type { Answers, Step } from './draft';
 import { asksBusiness } from './request';
@@ -202,6 +203,29 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
             {answered(personQuestions(draft, id, ages), draft.about[id])}
           </div>
         )),
+      )}
+      {section(
+        'representatives',
+        list(
+          draft.representatives.map((r) => ({
+            key: r.id,
+            text: [
+              t('apply.review.representative', {
+                person: name(r.person),
+                name: [r.name.trim(), r.organization.trim()].filter(Boolean).join(', '),
+                program: t(`intake.representativePrograms.${r.program}`),
+                basis: t(`intake.representativeBases.${r.basis}`),
+                date: date(r.signed_on),
+              }),
+              ...(r.program
+                ? POWERS[r.program]
+                    .filter((power) => r[power])
+                    .map((power) => t(`intake.fields.representatives.${power}`))
+                : []),
+            ].join('. '),
+          })),
+          t('intake.none.representatives'),
+        ),
       )}
       <p className="mb-4">{t('intake.review.beforeSubmit')}</p>
     </>

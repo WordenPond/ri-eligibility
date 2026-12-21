@@ -167,6 +167,7 @@ function show(found: Case = CASE, permissions = WORKER) {
     get: {
       [`/v1/people/${ROSA}`]: () => respond(200, found),
       [`/v1/people/${ROSA}/history`]: () => respond(200, { records: RECORDS }),
+      [`/v1/people/${ROSA}/representatives`]: () => respond(200, { representatives: [] }),
     },
   });
   return renderApp(`/people/${ROSA}`);

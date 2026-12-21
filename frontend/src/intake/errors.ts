@@ -21,6 +21,7 @@ import {
   type Step,
 } from './draft';
 import { householdQuestions, personQuestions, type Question } from './questions';
+import { POWERS, type RepresentativeProgram } from '../lib/representatives';
 
 export type ErrorCode =
   | 'required'
@@ -39,6 +40,12 @@ export type ErrorCode =
   | 'noProgram'
   | 'notAsked'
   | 'statusNeeded'
+  | 'afterApplication'
+  | 'noPower'
+  | 'affirmNeeded'
+  | 'approvalNeeded'
+  | 'disqualified'
+  | 'notApplying'
   | 'server';
 
 export interface FieldError {
@@ -54,7 +61,14 @@ export interface FieldError {
   detail?: string;
 }
 
-const ROW_SECTIONS: RowSection[] = ['people', 'relationships', 'income', 'expenses', 'resources'];
+const ROW_SECTIONS: RowSection[] = [
+  'people',
+  'relationships',
+  'income',
+  'expenses',
+  'resources',
+  'representatives',
+];
 const OLDEST_YEARS = 130; // the oldest age the SNAP rules accept
 
 /** Label key of a row's field. The two people in a relationship are named by their part in it, and
@@ -78,12 +92,62 @@ function dateError(value: string): ErrorCode | null {
   return Number(value.slice(0, 4)) < Number(now.slice(0, 4)) - OLDEST_YEARS ? 'year' : null;
 }
 
+const ADDRESS = ['line1', 'city', 'state', 'zip5'];
+
+/** What is wrong with a representative's answer: what the law doesn't allow, by the box that
+ * shows it (42 CFR 435.923(e); 7 CFR 273.2(n)(4)(i); 218-RICR-20-00-1 section 1.2.11(D)). */
+function representativeError(
+  draft: Draft,
+  row: Draft['representatives'][number],
+  name: string,
+): ErrorCode | null {
+  const value = (row[name as keyof typeof row] as string).trim();
+  const program = row.program as RepresentativeProgram | '';
+  if (name === 'organization') return null;
+  if (ADDRESS.includes(name)) {
+    if (!ADDRESS.some((n) => (row[n as keyof typeof row] as string).trim())) return null;
+    if (!value) return 'required';
+    if (name === 'state') return /^[A-Za-z]{2}$/.test(value) ? null : 'state';
+    return name === 'zip5' && !/^\d{5}$/.test(value) ? 'zip' : null;
+  }
+  if (name === 'signed_on') {
+    const code = dateError(value);
+    if (code) return code;
+    return value > draft.application_date ? 'afterApplication' : null;
+  }
+  if (name === 'program') {
+    if (!value) return 'required';
+    if (program === 'snap')
+      return asksSnap(draft) && row.person === draft.applicant ? null : 'notApplying';
+    return draft.programs.people[row.person]?.length ? null : 'notApplying';
+  }
+  if (!program) return ['person', 'name', 'basis'].includes(name) && !value ? 'required' : null;
+  const powers: readonly string[] = POWERS[program];
+  if (name === powers[0]) return powers.some((p) => row[p as keyof typeof row]) ? null : 'noPower';
+  if (program === 'medicaid' && name === 'confidentiality_affirmed') {
+    return row.provider_or_staff && !value ? 'affirmNeeded' : null;
+  }
+  if (program === 'snap' && name === 'written_approval') {
+    return row.agency_employee_or_retailer && !value ? 'approvalNeeded' : null;
+  }
+  if (program === 'snap' && name === 'disqualified_for_fraud') return value ? 'disqualified' : null;
+  if (['person', 'name', 'basis'].includes(name)) return value ? null : 'required';
+  return null;
+}
+
 function rowErrorCode(
   draft: Draft,
   section: RowSection,
   index: number,
   name: string,
 ): ErrorCode | null {
+  if (section === 'representatives') {
+    return representativeError(
+      draft,
+      draft.representatives[index] as Draft['representatives'][number],
+      name,
+    );
+  }
   if (name === 'use' || name === 'licensed') return null; // may stay open (#183)
   const row = draft[section][index] as unknown as Record<string, string>;
   const value = (row[name] as string).trim();
@@ -293,8 +357,8 @@ export function fromIssue(draft: Draft, issue: ApiIssue, ages: SnapIntakeAges | 
   if (rows && row) {
     const names = fieldNames(rows);
     const owner = loc[4] === 1 ? 'owner2' : 'owner';
-    const field =
-      names.find((n) => n === (name === 'owners' ? owner : name)) ?? (names[0] as string);
+    const named = name === 'owners' ? owner : name === 'address' ? loc[4] : name;
+    const field = names.find((n) => n === named) ?? (names[0] as string);
     return { ...rowError(draft, rows, row.id, field, 'server'), ...server };
   }
   return { ...server, step: null, id: null, label: null };

@@ -145,7 +145,9 @@ class MedicaidNotice(Writer):
         language: Language,
         change: Change | None = None,
         renewed: Determination | None = None,
+        representative: str | None = None,
     ) -> None:
+        self.representative = representative
         self.row, self.names, self.params = row, names, params
         self.wording, self.language = wording, language
         self.change, self.renewed = change, renewed
@@ -161,7 +163,8 @@ class MedicaidNotice(Writer):
     def out(self, contacts: Contacts) -> NoticeOut:
         """The whole notice. Raises ``ParameterError`` if a policy figure for what comes after
         the decision was not on record."""
-        sections = [s for s in self._sections() if s.passages]
+        copy = [self.copy()] if self.representative else []
+        sections = [s for s in (*copy, *self._sections()) if s.passages]
         demo = self.row.demo or bool(self.params.drafts_used)
         assert self.row.application_id is not None  # noqa: S101 (only applications have one)
         return NoticeOut(
@@ -175,7 +178,7 @@ class MedicaidNotice(Writer):
             draft=self.wording.draft,
             demo=demo,
             dated=self.decided,
-            addressee=self.name,
+            addressee=self.representative or self.name,
             title=self.say(f"title.{self.kind}"),
             disclaimers=[
                 *([self.say("demo")] if demo else []),
@@ -545,6 +548,11 @@ class MedicaidNotice(Writer):
             self.passage("hearing.representative"),
             self.passage("hearing.legal_help"),
         )
+
+    def copy(self) -> SectionOut:
+        """Whose notice this is, for the representative who gets a copy (435.923(b)(3))."""
+        whom = self.representative or ""
+        return self.section("copy", self.passage("copy", person=self.name, representative=whom))
 
     def help(self) -> SectionOut:
         return self.section("help", self.passage("help.call"))

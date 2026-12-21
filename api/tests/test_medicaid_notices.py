@@ -16,6 +16,7 @@ from tests.notice_samples import (
     ANN,
     CONTACTS,
     MEDICAID_CHANGES,
+    MEDICAID_COPIES,
     MEDICAID_RENEWALS,
     MEDICAID_SAMPLES,
     MEDICAID_WORDING,
@@ -101,6 +102,10 @@ def test_every_text_is_used_in_a_sample() -> None:
     for make_renewal in MEDICAID_RENEWALS.values():
         row, renewed = make_renewal()
         MedicaidNotice(row, {str(ANN): "A"}, PARAMS, recording, EN, renewed=renewed).out(CONTACTS)
+    for make_change in MEDICAID_COPIES.values():
+        row, change = make_change()
+        copy = MedicaidNotice(row, {str(ANN): "A"}, PARAMS, recording, EN, change, None, "R")
+        copy.out(CONTACTS)
     assert set(wording.texts) - texts.keys_read == NOT_YET
     assert set(wording.reasons) - reasons.keys_read == REASONS_NOT_IN_SAMPLES
 

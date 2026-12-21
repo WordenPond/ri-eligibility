@@ -102,6 +102,18 @@ texts:
     en: Questions
     es: Preguntas
 
+  heading.copy:
+    en: A copy for an authorized representative
+    es: Una copia para un representante autorizado
+  copy:
+    en: >-
+      {person} asked that {representative} receive copies of their notices, as their authorized
+      representative. This is that copy.
+    es: >-
+      {person} pidió que {representative} reciba copias de sus avisos, como su representante
+      autorizado. Esta es esa copia.
+    cite: ["42 CFR 435.923(b)(3)"]
+
   # -- the decision ----------------------------------------------------------------------------
   decision.approval:
     en: "{name} qualifies for {program} from {start} through {last}."
