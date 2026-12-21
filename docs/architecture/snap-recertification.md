@@ -24,7 +24,8 @@ A recertification is decided:
   (`before_new_period`, 409): it belongs to the period being renewed.
 - **in full**: that month is not an initial month (RICR 1.7(A)(1)(b)(2)), so nothing is prorated,
   there is no `initial_month_allotment`, and the approval says the benefits go on without a break
-  (`decision.recertified`).
+  (`decision.recertified`); unless the household did what it was asked only after the period
+  ended ([below](#required-action-after-the-period)).
 - **with the new period starting then**: `snap.certification` takes `renews_until`, the last day
   of the period renewed, and starts the day after it. Eligibility is granted from that day
   (`starts_on`), so the period renewed stays as it was.
@@ -34,6 +35,28 @@ A recertification is decided:
 
 The input is `SnapEligibilityFacts.recertifies`. Decisions made before #45 don't have it, decide
 as before and replay the same.
+
+## Required action after the period
+
+A household that applied in time but had not done what it was asked by the end of the period
+loses its right to benefits without a break (273.14(e)(2); RICR 1.7(A)(1), (D)(3)). Done before
+the period ends, the first month is paid in full (RICR 1.7(D)(3)(b)); done in the 30 days after,
+benefits are paid from the day it was done (RICR 1.7(D)(3)(c)). A delay that was the agency's
+leaves the first month whole (273.14(e)(1)).
+
+Whose delay it was is decided as for day 30 of a first application
+([snap-clock.md](snap-clock.md)), with the period's last day in place of day 30
+(`late_after_period` in `app/services/snap_delay.py`): what the household was asked for in
+writing, with its days to answer over by then, or an interview it missed after being told that
+rescheduling was its to do, and not done by then. Anything unclear is the agency's delay. When
+deciding the new period's first month, `snap.allotment` is given that list; the day of the
+required action is the latest day any of it came, and the month is paid from that day
+(`initial_month_allotment`, which 273.14(e)(2) calls the initial month of the new period). The
+period itself still starts the day after the old one ended.
+
+The approval says so (`decision.recertified_late`, `benefits.partial_from`,
+`benefits.after_period`, or `benefits.after_period_none` when it was done only in the next month;
+samples `approval-recertification-late`, `approval-recertification-late-next-month`).
 
 ## The notice of expiration
 
@@ -79,15 +102,23 @@ approved, which moves its renewal date.
 | When is the notice of expiration given? | From the first day of the next-to-last month until the last month begins | 273.14(b)(1)(i); RICR 1.7(C)(1) says only "prior to the start of the last month" |
 | Where to apply | One address, from the deployment | 273.14(b)(1)(ii)(F) |
 
+## Decided (2026-12-21)
+
+The user decided these readings of a required action taken after the period (#45), each the one
+that favors the household:
+
+| Question | Decision | Sources |
+|---|---|---|
+| The first month after a late required action: an initial month? | No (RICR 1.7(A)(1)(b)(2)): the minimum benefit applies and an amount under $10 is still paid | 273.14(e)(2) says only "retroactive to the date"; (e)(3), for a filing after the period, prorates "in accordance with § 273.10(a)" |
+| Done in the month after the first one (possible only when the first is February) | Nothing for the first month; the next is paid in full, without prorating its first day or two | 273.14(e)(2) |
+| Done more than 30 days after the period ended | Still decided as a recertification, paid from that day | 273.14(e)(2) gives the household 30 days "to have its application be treated as an application for recertification"; it doesn't say what happens after |
+
 ## Not built yet
 
 - **A missed interview at recertification** follows the same path as at application
   ([snap-clock.md](snap-clock.md#a-missed-interview)): the notice of missed interview, then a
   denial once day 60 after the filing is over (273.14(b)(3)(iii), (e)(2)). The month after the
   period is never at stake there, so the notice doesn't speak of it.
-- **Required action after the period** (RICR 1.7(D)(3)(c); 273.14(e)(2)): a household that
-  applied in time but completes the interview or the proof within 30 days after the period ends
-  gets benefits from that day. A recertification decided then pays the first month in full.
 - **Restored benefits for an agency delay** (273.14(e)(3); RICR 1.7(D)(3)(d)): [snap-restoration]
   covers lost benefits in general; nothing works this case out.
 - **ESAP's combined notice** (RICR 1.7(C)(4), within 60 days before the due date) and the

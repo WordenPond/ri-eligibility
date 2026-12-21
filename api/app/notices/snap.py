@@ -340,7 +340,7 @@ class SnapNotice(Writer):
         months = self.found["certification_months"]
         return self.section(
             "decision",
-            self.passage("decision.recertified", applied=self.applied, ended=self.renews)
+            self._recertified()
             if self.renews
             else self.passage("decision.approval", applied=self.applied),
             self.passage("decision.one_month", start=self.start, end=self.end)
@@ -360,8 +360,14 @@ class SnapNotice(Writer):
         late = self.facts.get("late_on_day_30", [])
         if late:  # the period starts with the next month, in full (#132)
             first, whole = monthly, True
+        # A recertification whose first month is paid from the day the household did what it
+        # was asked to do (273.14(e)(2); #45).
+        after = self._done_after_period()
+        done, ended = after if after else (None, None)
         lines = []
-        if first != monthly:
+        if done and first and first != monthly:
+            lines.append(self.line("benefits.partial_from", money(first), month=month, day=done))
+        elif first != monthly:
             key = "benefits.one_month" if whole else "benefits.partial_month"
             lines.append(self.line(key, money(first), month=month))
         following = add_months(self.start, len(lines))
@@ -382,6 +388,9 @@ class SnapNotice(Writer):
         passages = [self.passage("benefits.amounts", lines=lines)]
         if late:
             passages += self._not_paid(late)
+        elif done and ended and first != monthly:
+            key = "benefits.after_period" if first else "benefits.after_period_none"
+            passages.append(self.passage(key, month=month, done=done, ended=ended))
         elif not first:
             minimum = money(self.figures["snap.allotment.minimum_initial_issuance"])
             passages.append(self.passage("benefits.too_small", month=month, minimum=minimum))
@@ -393,6 +402,27 @@ class SnapNotice(Writer):
             *self._first_payment(first, monthly),
             *([] if self.postponed else [self.passage("benefits.can_change")]),
         )
+
+    def _recertified(self) -> PassageOut:
+        """A recertification: its benefits go on without a break, unless the household did what
+        it was asked only after its period ended (273.14(e)(2); #45)."""
+        after = self._done_after_period()
+        if after:
+            done, ended = after
+            return self.passage(
+                "decision.recertified_late", applied=self.applied, ended=ended, done=done
+            )
+        assert self.renews is not None  # noqa: S101 (only called for a recertification)
+        return self.passage("decision.recertified", applied=self.applied, ended=self.renews)
+
+    def _done_after_period(self) -> tuple[date, date] | None:
+        """The day the household did the last of what it had not done by the end of the period
+        it renews, and that end, if that is why its new period's first month is paid from then
+        (#45)."""
+        days = [n["given_on"] for n in self.facts.get("late_after_period", []) if n["given_on"]]
+        if not days or self.renews is None:
+            return None
+        return max(date.fromisoformat(d) for d in days), self.renews
 
     def _not_paid(self, late: list[dict[str, Any]]) -> list[PassageOut]:
         """Why the month of application is not paid: the interview the household missed and did
