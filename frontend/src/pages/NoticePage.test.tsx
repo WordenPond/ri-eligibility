@@ -337,6 +337,57 @@ describe('the notice that a SNAP certification period ends (#45)', () => {
   });
 });
 
+describe('the notice of missed interview (#45)', () => {
+  const APPLICATION = '00000000-0000-4000-8000-000000001102';
+  const MISSED = `/snap/applications/${APPLICATION}/missed-interview-notice`;
+  const missedPaths = (given: () => Promise<unknown>) => ({
+    ...Object.fromEntries(
+      ['en', 'es'].map((language) => [
+        `/v1${MISSED}?language=${language}`,
+        () => respond(200, { ...notice(language), kind: 'missed_interview' }),
+      ]),
+    ),
+    [`/v1${MISSED}/given`]: given,
+  });
+
+  it('is read and recorded as the application’s, back to the application', async () => {
+    const { posts } = stubApi({
+      permissions: WORKER,
+      post: () => respond(201, { ...delivery('by_mail'), kind: 'missed_interview' }),
+      get: missedPaths(() => respond(200, [])),
+    });
+    const { container } = renderApp(MISSED);
+    await screen.findByRole('article');
+    expect(screen.getByRole('heading', { name: 'Notice of missed interview' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the application' })).toHaveAttribute(
+      'href',
+      `/snap/applications/${APPLICATION}`,
+    );
+    await userEvent.selectOptions(screen.getByLabelText('How it was given'), 'by_mail');
+    await userEvent.click(screen.getByRole('button', { name: 'Record as given' }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]).toMatchObject({
+      url: `/api/v1${MISSED}/given`,
+      body: { language: 'en', method: 'by_mail' },
+    });
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('explains that it is given on or after the interview missed', async () => {
+    stubApi({
+      permissions: WORKER,
+      post: () => respond(422, { detail: [{ type: 'invalid_date', loc: [], msg: 'English' }] }),
+      get: missedPaths(() => respond(200, [])),
+    });
+    renderApp(MISSED);
+    await screen.findByRole('article');
+    await userEvent.click(screen.getByRole('button', { name: 'Record as given' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'on or after the day of the interview',
+    );
+  });
+});
+
 describe('copies for authorized representatives (#42)', () => {
   const REP = '00000000-0000-4000-8000-000000000421';
   const copies = [

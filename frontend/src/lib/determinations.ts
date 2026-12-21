@@ -146,6 +146,18 @@ export const denyForMissingProof = (applicationId: string, token: string): Promi
     token,
   );
 
+/** A worker confirms that the household missed its interview and did not get in touch after (#45;
+ * 7 CFR 273.2(g)(3)). Denied for it. */
+export const denyForMissedInterview = (
+  applicationId: string,
+  token: string,
+): Promise<Determination> =>
+  apiPost(
+    `/v1/snap/applications/${encodeURIComponent(applicationId)}/deny-for-missed-interview`,
+    {},
+    token,
+  );
+
 export const getDetermination = (id: string, token: string): Promise<Determination> =>
   apiGet(`/v1/determinations/${encodeURIComponent(id)}`, undefined, token);
 
@@ -176,7 +188,8 @@ export type NoticeKind =
   | 'change'
   | 'pending'
   | 'renewal'
-  | 'expiration';
+  | 'expiration'
+  | 'missed_interview';
 
 export interface Notice {
   kind: NoticeKind;
@@ -291,6 +304,40 @@ export const getExpirationDeliveries = (
 ): Promise<NoticeDelivery[]> =>
   apiGet(
     `/v1/snap/applications/${encodeURIComponent(applicationId)}/expiration-notice/given`,
+    undefined,
+    token,
+  );
+
+/** The notice of missed interview (#45; 7 CFR 273.2(e)(3)), dated today. */
+export const getMissedInterviewNotice = (
+  applicationId: string,
+  language: string,
+  token: string,
+): Promise<Notice> =>
+  apiGet(
+    `/v1/snap/applications/${encodeURIComponent(applicationId)}/missed-interview-notice?language=${language}`,
+    undefined,
+    token,
+  );
+
+/** Records that the household was given that notice: on or after the interview it missed. */
+export const recordMissedInterviewGiven = (
+  applicationId: string,
+  body: { language: string; method: DeliveryMethod; given_on?: string },
+  token: string,
+): Promise<NoticeDelivery> =>
+  apiPost(
+    `/v1/snap/applications/${encodeURIComponent(applicationId)}/missed-interview-notice/given`,
+    body,
+    token,
+  );
+
+export const getMissedInterviewDeliveries = (
+  applicationId: string,
+  token: string,
+): Promise<NoticeDelivery[]> =>
+  apiGet(
+    `/v1/snap/applications/${encodeURIComponent(applicationId)}/missed-interview-notice/given`,
     undefined,
     token,
   );

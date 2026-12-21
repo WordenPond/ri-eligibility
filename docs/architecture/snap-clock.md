@@ -85,6 +85,49 @@ application could be denied, and lists what is missing by person (`SNAP-PROOF-NO
 it adds that the household can bring what was asked for if it applies again (`next.bring_it`). See
 the sample `tests/fixtures/notices/denial-proof-not-given.en.txt`.
 
+## A missed interview
+
+An interview is never asked for in writing, so the notice of what is missing never makes a missed
+one the household's delay, nor can `deny-for-missing-proof` deny for it. It has a path of its own
+(#45):
+
+- **The household is told.** A household that misses its interview is told that it missed it and
+  that setting a new time is its to do: the notice of missed interview (7 CFR 273.2(e)(3),
+  273.14(b)(3)(iii); RICR §1.3.4(A)(1)). `GET /v1/snap/applications/{id}/missed-interview-notice`
+  writes it from the application's latest decision, dated today; `POST .../given`
+  (`notice:record`) records it, on or after the interview it missed, against that decision; `GET
+  .../given` lists them. It is never the decision's own notice. 409 `already_decided` or
+  `no_missed_interview` when there is none to give.
+- **The clock** (`missed_interview`): while the latest decision waits for an interview, the
+  latest one missed with none held since (`snap_interview`, `outcome` `missed`), when the household
+  was given the notice, and when it got in touch after (`outcome` `contacted`, recorded at
+  `/interview`). The household has as many days to get in touch as to answer a request in writing
+  (`respond_within`, 15; RICR §1.3.8(B)(1)(c)(2)): `due_on`, which the notice gives as the day to
+  call by. The delay is the household's once those days are over and it has not got in touch
+  (273.2(h)(1)(i)(D); RICR §1.3.8(B)(1)(d)): `waiting_on` is then `household`. If it got in
+  touch, a second interview is the agency's to schedule (273.2(e)(3)), and missing that one is
+  the household's again.
+- **From when it may be denied** (`may_deny_from`): once both day 60 and its days to get in touch
+  are over, the same as for what it was asked for in writing. 273.2(g)(3) ("the State agency shall
+  send the household a notice of denial on the 30th day") and RICR §1.3.7(B) deny on day 30, but
+  §1.3.8(A)(1)(b) and (C)(1)(c) give a household whose delay it is until day 60 to act on the same
+  application, and a missed interview is such a delay (§1.3.8(B)(1)(d)). That reading favors the
+  household, and the notice says it can still call until then.
+- **Denying for it.** `POST /v1/snap/applications/{id}/deny-for-missed-interview`
+  (`determination:create`): a worker confirms that the household has not got in touch. Refused
+  with 409 `already_decided`, `no_missed_interview`, `waits_on_agency` (not told, or got in touch)
+  or `too_early`. Otherwise `snap.eligibility` is given `interview_missed` (the day it was missed
+  and the day the household was told, source `caseworker`) and denies with `SNAP-INTERVIEW-MISSED`
+  while it still waits for the interview. A household that would be denied anyway is denied for
+  that. The notice says when it missed it and was told, and that it has to apply again (sample
+  `denial-interview-missed`).
+- **The month of application.** Not interviewed by day 30, after missing an interview, being told
+  with its days to get in touch over before day 30, and not getting in touch by then: the
+  household's delay, as for a request in writing due before day 30, and the month it applied in is
+  not paid (273.2(h)(2)(ii); RICR §1.3.8(C)(1)(b), (d)). `late_on_day_30` lists `interview`
+  with `missed_on`, and the notice says why (`benefits.not_paid_interview`, sample
+  `approval-after-missed-interview`).
+
 ## The worker's view
 
 - **Applications list** (`/snap/applications`): day 30 and day 60 for each application that is not
@@ -103,6 +146,11 @@ the sample `tests/fixtures/notices/denial-proof-not-given.en.txt`.
   not ask for more time or for help it didn't get, and gave nothing that is still waiting to be
   recorded. The page then goes to the decision. A refusal from the API is shown with its reason,
   and nothing is recorded.
+
+- **The interview the household missed**: the day it was missed; a link to the notice of missed
+  interview (`/snap/applications/{id}/missed-interview-notice`) until it is given; the day the
+  household got in touch, if it did; and, once the delay is the household's, **Deny for the missed
+  interview**, behind a box that confirms the household has not got in touch since.
 
 The words are under `clock` in `frontend/src/i18n/locales/{en,es}.json`.
 
@@ -155,10 +203,16 @@ same result.
   filing go on with the same application. A denial here comes only after day 60, so that time is
   over by then. Until then, whatever the household brings is used in the same application. After
   a denial it applies again, as the notice says.
-- **Missed interviews and work registration** (§1.3.8(B)(1)(a), (b), (d)) are never the
-  household's delay here. An interview is recorded, held or missed
-  ([snap-determination.md](snap-determination.md#the-interview), #45), but the clock doesn't read it
-  yet; work registration isn't recorded.
+- **Work registration** (§1.3.8(B)(1)(a), (b)) is not recorded, so it is never the household's
+  delay here.
+- **A second interview set after day 20** (273.2(h)(1)(i)(D); §1.3.8(B)(1)(d)(2), (3)): whether
+  the household asked to put it off is not recorded. If it got in touch by day 30, the delay is
+  the agency's, which favors the household.
+- **15 days to get in touch, and day 60** (#45). Neither 273.2(e)(3) nor §1.3.4(A)(1) says how
+  long a household has after the notice of missed interview. It gets the 15 days it has to answer
+  a request in writing (§1.3.8(B)(1)(c)(2)), and the month it applied in is at stake only if they
+  end before day 30. It is denied only once day 60 is over, not on day 30 as 273.2(g)(3) and
+  §1.3.7(B) say, because §1.3.8(C)(1)(c) gives it until then. Both readings favor the household.
 
 ## Not yet
 

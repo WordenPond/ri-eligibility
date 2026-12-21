@@ -36,7 +36,7 @@ from app.schemas.snap_application import (
     SnapDeterminationSummary,
 )
 from app.schemas.snap_application_v2 import SnapApplicationV2In
-from app.schemas.snap_clock import AskedOut, OpenFactOut, SnapClockOut
+from app.schemas.snap_clock import AskedOut, MissedInterviewOut, OpenFactOut, SnapClockOut
 from app.services.audit import default_audit_log
 from app.services.notices import DeliveryError, NoNoticeError, NoticeService
 from app.services.snap_applications import (
@@ -240,6 +240,41 @@ async def deny_for_missing_proof(
     return await run_in_threadpool(run)
 
 
+@router.post("/{application_id}/deny-for-missed-interview", status_code=status.HTTP_201_CREATED)
+async def deny_for_missed_interview(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_CREATE))],
+    session: Annotated[Session, Depends(get_db)],
+) -> DeterminationOut:
+    """A worker confirms that the household missed its interview and did not get in touch after
+    (#45). The application is denied for it, on day 30 at the earliest (7 CFR 273.2(g)(3);
+    218-RICR-20-00-1 section 1.3.7(B)). 409 ``already_decided``, ``no_missed_interview``,
+    ``waits_on_agency`` or ``too_early`` (see the clock), or as for ``determine``; then nothing
+    is recorded."""
+
+    def run() -> DeterminationOut:
+        try:
+            row = SnapDeterminationService(session).deny_for_missed_interview(application_id)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        except CannotDecideError as exc:
+            problem = {"type": exc.code, "loc": ["path", "application_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        except ParameterError as exc:
+            code = (
+                "parameters_not_reviewed"
+                if isinstance(exc, UnreviewedParameterError)
+                else "parameters_missing"
+            )
+            problem = {"type": code, "loc": ["path", "application_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        shown = disclose(session, row)
+        session.commit()
+        return shown
+
+    return await run_in_threadpool(run)
+
+
 @router.get("/{application_id}/determinations")
 async def list_determinations(
     application_id: uuid.UUID,
@@ -294,9 +329,13 @@ async def application_clock(
             default_audit_log().record_disclosure(
                 session, determinations, fields=["outcome", "created_at", "trace"]
             )
-        given = [r for r in clock.rows if r.__tablename__ != "determination"]
+        given = [r for r in clock.rows if r.__tablename__ == "notice_delivery"]
         if given:
             default_audit_log().record_disclosure(session, given, fields=["kind", "given_on"])
+        interviews = [r for r in clock.rows if r.__tablename__ == "person_fact"]
+        if interviews:
+            default_audit_log().record_disclosure(session, interviews, fields=["attributes"])
+        missed = clock.missed_interview
         return SnapClockOut(
             application_id=clock.application_id,
             filed_on=clock.filed_on,
@@ -319,6 +358,7 @@ async def application_clock(
             waiting_on=clock.waiting_on,
             still_missing=[OpenFactOut(**f) for f in clock.still_missing],
             may_deny_from=clock.may_deny_from,
+            missed_interview=MissedInterviewOut(**vars(missed)) if missed else None,
         )
 
     return await run_in_threadpool(run)
@@ -327,7 +367,7 @@ async def application_clock(
 # -- the notice that the certification period ends (#45) -------------------------------------
 
 
-def _no_expiration(exc: NoNoticeError) -> HTTPException:
+def _no_notice(exc: NoNoticeError) -> HTTPException:
     problem = {"type": exc.code, "loc": ["path", "application_id"], "msg": str(exc)}
     return HTTPException(status.HTTP_409_CONFLICT, detail=[problem])
 
@@ -350,7 +390,7 @@ async def read_expiration_notice(
         except ApplicationNotFoundError:
             raise HTTPException(status_code=404, detail="application not found") from None
         except NoNoticeError as exc:
-            raise _no_expiration(exc) from None
+            raise _no_notice(exc) from None
         log = default_audit_log()
         log.record_disclosure(session, [found.row], fields=NOTICE_DISCLOSED_FIELDS)
         log.record_disclosure(session, found.notice.names, fields=DISCLOSED_NAME_FIELDS)
@@ -379,7 +419,7 @@ async def record_expiration_given(
         except ApplicationNotFoundError:
             raise HTTPException(status_code=404, detail="application not found") from None
         except NoNoticeError as exc:
-            raise _no_expiration(exc) from None
+            raise _no_notice(exc) from None
         except DeliveryError as exc:
             problem = {"type": "invalid_date", "loc": ["body", "given_on"], "msg": str(exc)}
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=[problem]) from None
@@ -406,6 +446,91 @@ async def list_expiration_given(
         except ApplicationNotFoundError:
             raise HTTPException(status_code=404, detail="application not found") from None
         records = NoticeService(session).expirations_given(application_id)
+        if records:
+            default_audit_log().record_disclosure(
+                session, records, fields=DISCLOSED_DELIVERY_FIELDS
+            )
+        return [DeliveryOut.of(r) for r in records]
+
+    return await run_in_threadpool(run)
+
+
+# -- the notice of missed interview (#45) ------------------------------------------------------
+
+
+@router.get("/{application_id}/missed-interview-notice")
+async def read_missed_interview_notice(
+    application_id: uuid.UUID,
+    language: Language,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_READ))],
+    session: Annotated[Session, Depends(get_db)],
+) -> NoticeOut:
+    """The notice that the household missed its interview and that setting a new time is its to
+    do, dated today, in English or Spanish (7 CFR 273.2(e)(3), 273.14(b)(3)(iii); RICR
+    1.3.4(A)(1)). 404 if the application is unknown; 409 ``already_decided``,
+    ``no_missed_interview``, or when the figures it needs are not on record or reviewed."""
+
+    def run() -> NoticeOut:
+        try:
+            found = NoticeService(session).missed_interview(application_id, language)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        except NoNoticeError as exc:
+            raise _no_notice(exc) from None
+        log = default_audit_log()
+        log.record_disclosure(session, [found.row], fields=NOTICE_DISCLOSED_FIELDS)
+        log.record_disclosure(session, found.notice.names, fields=DISCLOSED_NAME_FIELDS)
+        return found.notice.out
+
+    return await run_in_threadpool(run)
+
+
+@router.post("/{application_id}/missed-interview-notice/given", status_code=status.HTTP_201_CREATED)
+async def record_missed_interview_given(
+    application_id: uuid.UUID,
+    body: RecordDeliveryIn,
+    _: Annotated[Principal, Depends(authorize(Permission.NOTICE_RECORD))],
+    session: Annotated[Session, Depends(get_db)],
+) -> DeliveryOut:
+    """Record that the household was given the notice of missed interview, in which language,
+    when and how: on or after the interview it missed. 422 otherwise, or for a day in the future.
+    404 and 409 as for reading it."""
+
+    def run() -> DeliveryOut:
+        try:
+            record = NoticeService(session).record_missed_interview_given(
+                application_id, body.language, body.method, body.given_on
+            )
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        except NoNoticeError as exc:
+            raise _no_notice(exc) from None
+        except DeliveryError as exc:
+            problem = {"type": "invalid_date", "loc": ["body", "given_on"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=[problem]) from None
+        shown = DeliveryOut.of(record)
+        default_audit_log().record_disclosure(session, [record], fields=DISCLOSED_DELIVERY_FIELDS)
+        session.commit()
+        return shown
+
+    return await run_in_threadpool(run)
+
+
+@router.get("/{application_id}/missed-interview-notice/given")
+async def list_missed_interview_given(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_READ))],
+    session: Annotated[Session, Depends(get_db)],
+) -> list[DeliveryOut]:
+    """Every record of the notice of missed interview being given for this application, earliest
+    first. 404 if the application is unknown."""
+
+    def run() -> list[DeliveryOut]:
+        try:
+            SnapApplicationService(session).get(application_id)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        records = NoticeService(session).missed_interviews_given(application_id)
         if records:
             default_audit_log().record_disclosure(
                 session, records, fields=DISCLOSED_DELIVERY_FIELDS

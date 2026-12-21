@@ -22,7 +22,7 @@ from app.notices.writing import Writer
 from app.params import ParameterSet, Unit, format_value
 from app.rules import Outcome
 from app.rules.programs.snap.certification import add_months
-from app.rules.programs.snap.eligibility import PROOF_NOT_GIVEN
+from app.rules.programs.snap.eligibility import INTERVIEW_MISSED, PROOF_NOT_GIVEN
 from app.schemas.notice import (
     ContactOut,
     LineOut,
@@ -381,7 +381,7 @@ class SnapNotice(Writer):
             )
         passages = [self.passage("benefits.amounts", lines=lines)]
         if late:
-            passages.append(self._not_paid(late))
+            passages += self._not_paid(late)
         elif not first:
             minimum = money(self.figures["snap.allotment.minimum_initial_issuance"])
             passages.append(self.passage("benefits.too_small", month=month, minimum=minimum))
@@ -394,21 +394,38 @@ class SnapNotice(Writer):
             *([] if self.postponed else [self.passage("benefits.can_change")]),
         )
 
-    def _not_paid(self, late: list[dict[str, Any]]) -> PassageOut:
-        """Why the month of application is not paid: what the household was asked for and did
-        not give by day 30 (#132)."""
-        things = self._things()
-        items = dict.fromkeys(self._to_prove(fact, things) for fact in late)
-        asked = min(date.fromisoformat(n["asked_on"]) for n in late)
-        due = max(date.fromisoformat(n["due_on"]) for n in late)
+    def _not_paid(self, late: list[dict[str, Any]]) -> list[PassageOut]:
+        """Why the month of application is not paid: the interview the household missed and did
+        not make up by day 30 (#45), and what it was asked for and did not give by then (#132)."""
         within = int(self.after("snap.application.days", "decide_within"))
-        details: dict[str, str | date] = {
-            "month": self.month(self.applied.replace(day=1)),
-            "asked": asked,
-            "due": due,
-            "day_30": self.applied + timedelta(days=within),
-        }
-        return self._passage(self.wording.texts["benefits.not_paid"], details, items=list(items))
+        month, day_30 = (
+            self.month(self.applied.replace(day=1)),
+            self.applied + timedelta(days=within),
+        )
+        passages = []
+        for missed in (n for n in late if n.get("missed_on")):
+            details: dict[str, str | date] = {
+                "month": month,
+                "missed": date.fromisoformat(missed["missed_on"]),
+                "told": date.fromisoformat(missed["asked_on"]),
+                "day_30": day_30,
+            }
+            passages.append(
+                self._passage(self.wording.texts["benefits.not_paid_interview"], details)
+            )
+        asked_for = [n for n in late if not n.get("missed_on")]
+        if asked_for:
+            things = self._things()
+            items = dict.fromkeys(self._to_prove(fact, things) for fact in asked_for)
+            details = {
+                "month": month,
+                "asked": min(date.fromisoformat(n["asked_on"]) for n in asked_for),
+                "due": max(date.fromisoformat(n["due_on"]) for n in asked_for),
+                "day_30": day_30,
+            }
+            text = self.wording.texts["benefits.not_paid"]
+            passages.append(self._passage(text, details, items=list(items)))
+        return passages
 
     def _first_payment(self, first: Decimal, monthly: Decimal) -> Iterator[PassageOut]:
         """That the first payment is for several months: those up to the decision, and the
@@ -430,8 +447,9 @@ class SnapNotice(Writer):
     def proof(self) -> SectionOut:
         """What the household reported that was left out until it is verified. Not a possible
         disqualification: the State has to verify that, and everyone in the household reads this.
-        Nothing when it was denied for what it did not give: the reason lists that."""
-        if PROOF_NOT_GIVEN in self.reason_codes:
+        Nothing when it was denied for what it did not give, since the reason lists that, nor
+        for the interview it missed: then it has to apply again."""
+        if {PROOF_NOT_GIVEN, INTERVIEW_MISSED} & set(self.reason_codes):
             return self.section("proof")
         if self.postponed:
             return self._postponed_proof()
@@ -691,6 +709,8 @@ class SnapNotice(Writer):
         passages = [
             self._not_given()
             if code == PROOF_NOT_GIVEN
+            else self._interview_missed()
+            if code == INTERVIEW_MISSED
             else self.reason(code, **self._household_figures(code))
             for code in self.reason_codes
         ]
@@ -719,6 +739,17 @@ class SnapNotice(Writer):
             details,
             items=list(items),
             reason_code=PROOF_NOT_GIVEN,
+        )
+
+    def _interview_missed(self) -> PassageOut:
+        """The interview the household missed, and when it was told to set a new time (#45)."""
+        said = self.facts["interview_missed"]
+        details = {
+            "missed": date.fromisoformat(said["missed_on"]),
+            "told": date.fromisoformat(said["notice_given_on"]),
+        }
+        return self._passage(
+            self.wording.reasons[INTERVIEW_MISSED], details, reason_code=INTERVIEW_MISSED
         )
 
     def _household_figures(self, code: str) -> dict[str, str]:

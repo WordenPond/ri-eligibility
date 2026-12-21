@@ -38,7 +38,12 @@ class LateOnDay30(BaseModel):
     """Something the household was asked for in writing, with an offer of help, that was due
     before day 30 and that it had not given by then (#132). Named by the fact and the person id,
     as the determination that asked for it listed it. ``given_on``: the day it came after all,
-    if it did."""
+    if it did.
+
+    Or the household's interview (#45): ``missed_on`` the interview it missed, ``asked_on`` the
+    day it was told that rescheduling was its to do, ``due_on`` day 30, ``given_on`` the day it
+    was interviewed after all (7 CFR 273.2(h)(1)(i)(D); 218-RICR-20-00-1 section
+    1.3.8(B)(1)(d))."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -48,6 +53,7 @@ class LateOnDay30(BaseModel):
     asked_on: date
     due_on: date
     given_on: date | None = None
+    missed_on: date | None = None
 
 
 class SnapBenefitFacts(BaseModel):

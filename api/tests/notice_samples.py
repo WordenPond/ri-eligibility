@@ -18,6 +18,7 @@ from app.notices import Language, in_force, versions
 from app.notices.medicaid import MedicaidNotice
 from app.notices.snap import Change, Contacts, SnapNotice, decided_on
 from app.notices.snap_expiration import SnapExpirationNotice
+from app.notices.snap_missed_interview import SnapMissedInterviewNotice
 from app.notices.snap_nac import NacContacts, SnapNacNotice
 from app.notices.snap_restoration import RestorationContacts, SnapRestorationNotice
 from app.params import ParameterSet
@@ -585,6 +586,83 @@ def _denied_proof_not_given() -> Determination:
     return decided(facts, APPLIED, datetime(2027, 1, 5, 15, tzinfo=UTC))
 
 
+HELD = {"source": "caseworker", "verification": "verified"}
+
+
+def _denied_interview_missed() -> Determination:
+    """Ana missed her interview on November 5 and was told the next day that setting a new time
+    was hers to do. She did not get in touch, and once day 60 was over a worker confirmed it
+    (#45)."""
+    facts = _case(
+        _person("ana"),
+        income=[_income("ana", "wages", 900)],
+        energy_assistance={"received": False} | VERIFIED,
+        interview={"missed_on": "2026-11-05"},
+        interview_missed={"missed_on": "2026-11-05", "notice_given_on": "2026-11-06"},
+    )
+    return decided(facts, APPLIED, datetime(2027, 1, 4, 15, tzinfo=UTC))
+
+
+def _approved_after_a_missed_interview() -> Determination:
+    """Ana missed her interview on November 5, was told the next day, and was interviewed only on
+    December 7, after day 30. She is approved from December, and nothing is paid for November."""
+    facts = _case(
+        _person("ana"),
+        income=[_income("ana", "wages", 900)],
+        energy_assistance={"received": False} | VERIFIED,
+        interview={"held_on": "2026-12-07", "held": HELD},
+        late_on_day_30=[
+            {
+                "fact": "interview",
+                "person": "ana",
+                "asked_on": "2026-11-06",
+                "due_on": "2026-11-21",
+                "given_on": "2026-12-07",
+                "missed_on": "2026-11-05",
+            }
+        ],
+    )
+    return decided(facts, APPLIED, datetime(2026, 12, 8, 15, tzinfo=UTC))
+
+
+# The decision a notice of missed interview is written from, the interview missed, the day it is
+# written, the day to get in touch by, from when the application can be denied, and day 30 if the
+# month of application is at stake (#45).
+Missing = tuple[Determination, date, date, date, date, date | None]
+
+
+def _missed_ana() -> Missing:
+    """Ana applied on November 2, missed her interview on November 5 and is told the next day."""
+    facts = _case(
+        _person("ana"),
+        income=[_income("ana", "wages", 900)],
+        energy_assistance={"received": False} | VERIFIED,
+        interview={"missed_on": "2026-11-05"},
+    )
+    row = decided(facts, APPLIED, datetime(2026, 11, 5, 20, tzinfo=UTC))
+    # 15 days to get in touch, then day 60 (January 1) is over too.
+    told, due, deny_on = date(2026, 11, 6), date(2026, 11, 21), date(2027, 1, 2)
+    return row, date(2026, 11, 5), told, due, deny_on, date(2026, 12, 2)
+
+
+def missed_interview_notice(sample: Missing, language: Language) -> NoticeOut:
+    row, missed_on, dated, due, deny_on, day_30 = sample
+    names = {p["id"]: f"{p['id'].title()} Synthetic" for p in row.input_snapshot["people"]}
+    written = SnapMissedInterviewNotice(
+        row,
+        names,
+        PARAMS,
+        in_force(WORDING, dated),
+        language,
+        missed_on=missed_on,
+        dated=dated,
+        due=due,
+        deny_on=deny_on,
+        day_30=day_30,
+    )
+    return written.out(CONTACTS)
+
+
 # -- Medicaid: MSP, EAD and LTSS (#44) ------------------------------------------------------
 ANN = uuid.UUID(int=4)
 MEDICAID_RULES: dict[str, Any] = {
@@ -1128,6 +1206,7 @@ CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "termination-family": _ended,
 }
 EXPIRATIONS: dict[str, Callable[[], Expiring]] = {"expiration-family": _expiring_family}
+MISSED_INTERVIEWS: dict[str, Callable[[], Missing]] = {"missed-interview": _missed_ana}
 MEDICAID_CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "medicaid-msp-reduction": _msp_reduced,
     "medicaid-msp-termination": _msp_ended,
@@ -1159,6 +1238,8 @@ SAMPLES = {
     "denial-bill-not-counted": _denied_whatever_is_proved,
     "denial-nobody-eligible": _nobody_can_take_part,
     "denial-proof-not-given": _denied_proof_not_given,
+    "denial-interview-missed": _denied_interview_missed,
+    "approval-after-missed-interview": _approved_after_a_missed_interview,
     "pending-answers-and-proof": _pending_answers_and_proof,
     "pending-on-us": _pending_on_us,
 }
@@ -1215,6 +1296,8 @@ def written(sample: str, language: Language) -> str:
         return as_text(notice(SAMPLES[sample](), language))
     if sample in EXPIRATIONS:
         return as_text(expiration_notice(EXPIRATIONS[sample](), language))
+    if sample in MISSED_INTERVIEWS:
+        return as_text(missed_interview_notice(MISSED_INTERVIEWS[sample](), language))
     if sample in RESTORATIONS:
         return as_text(restoration_notice(RESTORATIONS[sample](), language))
     if sample in NAC_MATCHES:
@@ -1233,6 +1316,7 @@ if __name__ == "__main__":  # pragma: no cover
         *SAMPLES,
         *CHANGES,
         *EXPIRATIONS,
+        *MISSED_INTERVIEWS,
         *RESTORATIONS,
         *MEDICAID_SAMPLES,
         *MEDICAID_CHANGES,

@@ -118,6 +118,7 @@ NO_SSN = "SNAP-SSN-REFUSED"
 ELSEWHERE = "SNAP-IN-ANOTHER-HOUSEHOLD"
 NOT_VERIFIED = "SNAP-NOT-VERIFIED"
 PROOF_NOT_GIVEN = "SNAP-PROOF-NOT-GIVEN"
+INTERVIEW_MISSED = "SNAP-INTERVIEW-MISSED"
 OTHER_INFORMATION = "Another source has different information"
 
 
@@ -502,6 +503,17 @@ class NotGiven(BaseModel):
     due_on: date
 
 
+class InterviewMissed(BaseModel):
+    """The household missed its interview, was given the notice of missed interview, and did
+    not get in touch after (#45): a worker confirmed it, on or after day 30 (7 CFR 273.2(g)(3);
+    218-RICR-20-00-1 section 1.3.7(B))."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    missed_on: date
+    notice_given_on: date
+
+
 class Interview(BaseModel):
     """The household's interview for this application, from the records of it (#45)."""
 
@@ -558,6 +570,9 @@ class SnapEligibilityFacts(BaseModel):
     # A worker confirmed that the household caused the delay: what it was asked for and did not
     # give (218-RICR-20-00-1 section 1.3.8(A)(1)(b), (B)(1)(c); 7 CFR 273.2(h)(1), (2)).
     not_given: list[NotGiven] = Field(default_factory=list)
+    # A worker confirmed that the household missed its interview and did not get in touch after
+    # (7 CFR 273.2(g)(3); RICR 1.3.7(B); #45). None: not considered.
+    interview_missed: InterviewMissed | None = None
     # Why it could not be decided by day 30, when that was the household's doing: then the month
     # of application is not paid (RICR 1.3.8(C)(1)(b), (d); 7 CFR 273.2(h)(2)(ii); #132).
     late_on_day_30: list[LateOnDay30] = Field(default_factory=list)
@@ -2353,6 +2368,7 @@ def _on_its_word(facts: SnapEligibilityFacts) -> SnapEligibilityFacts:
     relevant_date=RelevantDate.BENEFIT_MONTH,
     reasons={
         PROOF_NOT_GIVEN: "The household did not give what it was asked for in writing in time",
+        INTERVIEW_MISSED: "The household missed its interview and did not get in touch after",
     },
 )
 def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion:
@@ -2436,6 +2452,7 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
         result = ctx.all_of("SNAP eligibility", *steps, *beside, interview)
     elif interview is not None:
         result = ctx.resting_on("SNAP eligibility", [interview], *steps, *beside, interview)
+        result = _unless_interview_missed(ctx, facts, result)
 
     for name, value in concluded.items():
         ctx.derive(name, lambda value=value: value)
@@ -2486,6 +2503,31 @@ def _interview(
         return None
     held = read(ctx, f"interview[{facts.applicant}]", asked.held_on, asked.held)
     return ctx.establish("Interview", held)
+
+
+def _unless_interview_missed(
+    ctx: RuleContext, facts: SnapEligibilityFacts, result: Criterion
+) -> Criterion:
+    """A denial for the interview the household missed, while it still waits for one: the
+    household was told that it missed it and that rescheduling is its to do, and did not get in
+    touch after (7 CFR 273.2(e)(3), (g)(3); 218-RICR-20-00-1 sections 1.3.4(A)(1), 1.3.7(B))."""
+    if facts.interview_missed is None:
+        return result
+    said = ctx.input(
+        "interview_missed",
+        facts.interview_missed.model_dump(mode="json"),
+        EvidenceSource.CASEWORKER,
+    )
+    came = ctx.derive("household_came_or_got_in_touch", lambda _: False, said)
+    return ctx.all_of(
+        "SNAP eligibility, and the interview the household missed",
+        result,
+        ctx.is_true(
+            came,
+            label="The household came to its interview, or got in touch after missing it",
+            reason_fail=INTERVIEW_MISSED,
+        ),
+    )
 
 
 def _unless_not_given(
