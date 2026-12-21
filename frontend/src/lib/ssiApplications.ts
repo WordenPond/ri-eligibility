@@ -44,8 +44,9 @@ export type MspGroup = (typeof MSP_GROUPS)[number];
 /** What a decision that passes makes someone eligible for. */
 export type EligibilityGroup = MspGroup | 'ead' | 'ltss';
 
-/** Every reason code a decision of each kind can give, with the resource test both apply. Each
- * has words under `explain.reasons` in both languages. */
+/** Every reason code a decision of each kind can give, with the resource test they all apply and
+ * the renewal form they all ask for (#45). Each has words under `explain.reasons` in both
+ * languages. */
 export const REASONS: Record<SsiKind, readonly string[]> = {
   msp: [
     'MSP-NO-MEDICARE',
@@ -54,6 +55,7 @@ export const REASONS: Record<SsiKind, readonly string[]> = {
     'MSP-QI-CLOSED',
     'MSP-NOT-THIS-MONTH',
     'ABD-RES-OVER',
+    'MEDICAID-RENEWAL-NOT-ANSWERED',
   ],
   ead: [
     'EAD-NOT-AGED-BLIND-DISABLED',
@@ -61,6 +63,7 @@ export const REASONS: Record<SsiKind, readonly string[]> = {
     'EAD-INCOME-OVER',
     'EAD-NOT-THIS-MONTH',
     'ABD-RES-OVER',
+    'MEDICAID-RENEWAL-NOT-ANSWERED',
   ],
   ltss: [
     'LTSS-NO-LEVEL-OF-CARE',
@@ -70,6 +73,7 @@ export const REASONS: Record<SsiKind, readonly string[]> = {
     'LTSS-IN-PENALTY',
     'LTSS-NOT-THIS-MONTH',
     'ABD-RES-OVER',
+    'MEDICAID-RENEWAL-NOT-ANSWERED',
   ],
 };
 

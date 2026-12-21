@@ -1601,7 +1601,10 @@
       "reasonable_compatibility_of_resources_before_proof": "Recursos declarados comparados con las cuentas que informaron los bancos, antes de las pruebas",
       "the_difference_doesn_t_change_eligibility": "La diferencia no cambia la elegibilidad",
       "reasonable_compatibility_of_income": "Ingresos declarados comparados con lo que informaron los registros de salarios y el Seguro Social",
-      "reasonable_compatibility_of_income_before_proof": "Ingresos declarados comparados con lo que informaron los registros de salarios y el Seguro Social, antes de las pruebas"
+      "reasonable_compatibility_of_income_before_proof": "Ingresos declarados comparados con lo que informaron los registros de salarios y el Seguro Social, antes de las pruebas",
+      "renewal_form": "Formulario de renovación",
+      "a_renewal_form_with_this_decision": "Un formulario de renovación, con esta decisión",
+      "within_days_to_respond": "Dentro de los días para enviar el formulario de renovación"
     },
     "names": {
       "answer": "Respuesta",
@@ -1839,7 +1842,11 @@
       "eligible_as_reported": "Elegible con los recursos declarados",
       "eligible_on_data": "Elegible con las cuentas que informaron los bancos",
       "group_as_reported": "Grupo con lo declarado",
-      "group_on_data": "Grupo con lo encontrado"
+      "group_on_data": "Grupo con lo encontrado",
+      "renewal_form_asked": "Formulario de renovación pedido",
+      "renewal_form_given_on": "Fecha del último formulario de renovación",
+      "renewal_respond_by": "Formulario de renovación a más tardar",
+      "decision_date": "Fecha de la decisión"
     },
     "choices": {
       "none": "No",
@@ -2044,7 +2051,8 @@
       "msp_qi_enrollment_open": "Si el Estado está inscribiendo personas en QI",
       "msp_renewal_months": "Meses hasta la renovación",
       "msp_resource_limits": "Límites de recursos de los Programas de Ahorros de Medicare",
-      "msp_retroactive_months": "Meses antes de la solicitud que la cobertura puede alcanzar"
+      "msp_retroactive_months": "Meses antes de la solicitud que la cobertura puede alcanzar",
+      "medicaid_renewal_response_days": "Días para enviar el formulario de renovación"
     },
     "facts": {
       "birth_date": "Fecha de nacimiento",
@@ -2149,7 +2157,8 @@
       "LTSS-IN-PENALTY": "El mes está dentro del período de penalización por bienes transferidos",
       "LTSS-NOT-THIS-MONTH": "Un mes anterior a la solicitud que no se pidió o que está fuera de alcance",
       "ABD-RESOURCES-NOT-COMPATIBLE": "Los recursos declarados y las cuentas que informaron los bancos son demasiado diferentes",
-      "ABD-INCOME-NOT-COMPATIBLE": "Los ingresos declarados y los ingresos encontrados son demasiado diferentes"
+      "ABD-INCOME-NOT-COMPATIBLE": "Los ingresos declarados y los ingresos encontrados son demasiado diferentes",
+      "MEDICAID-RENEWAL-NOT-ANSWERED": "El formulario de renovación o lo que pedía no llegó dentro de los días dados"
     }
   },
   "clock": {
