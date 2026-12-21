@@ -16,6 +16,7 @@ from app.rules.programs.abd.reported import application_problem, month_income, r
 from app.rules.programs.abd.resources import SsiResource
 from app.rules.programs.abd.verification import AssetData, IncomeData, check_assets, check_income
 from app.rules.programs.magi.household import Ref
+from app.rules.programs.medicaid.renewal import RenewalFacts, renewing, without_renewal
 from app.rules.programs.msp.coverage import RICR, MspFacts, MspMonthFacts, msp_coverage_month
 from app.rules.programs.snap.reported import ReportedIncome
 
@@ -60,6 +61,8 @@ class MspApplicationFacts(BaseModel):
     asset_data: AssetData | None = None
     # What wage data and SSA found (#43): see abd.income_compatibility.
     income_data: IncomeData | None = None
+    # The renewal of each person whose month renews a period (#45): see medicaid.renewal_response.
+    renewal: dict[Ref, RenewalFacts] | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -104,15 +107,33 @@ def msp_application(ctx: RuleContext, facts: MspApplicationFacts) -> Criterion:
     An application SSA sent as an Extra Help lead without income or resources, because the
     person stopped at question 3 or didn't give SSA what it asked for, isn't decided until they
     are reported.
+
+    A month that renews a period, which what is on record leaves undecided, asks for a renewal
+    form (``medicaid.renewal_response``).
     """
+    renewal = (facts.renewal or {}).get(facts.applicant)
+    return renewing(ctx, LABEL, _msp(ctx, facts), renewal)
+
+
+def _msp(ctx: RuleContext, facts: MspApplicationFacts) -> Criterion:
     counted = [*facts.applying, *([facts.spouse_at_home] if facts.spouse_at_home else [])]
     if facts.income_data is not None:
         return check_income(
-            ctx, lambda f: ctx.apply(msp_application, f), facts, counted, LABEL, "msp_group"
+            ctx,
+            without_renewal(ctx, msp_application),
+            facts,
+            counted,
+            LABEL,
+            "msp_group",
         )
     if facts.asset_data is not None:
         return check_assets(
-            ctx, lambda f: ctx.apply(msp_application, f), facts, counted, LABEL, "msp_group"
+            ctx,
+            without_renewal(ctx, msp_application),
+            facts,
+            counted,
+            LABEL,
+            "msp_group",
         )
     by_person = {p.person: p for p in facts.people}
     who = by_person[facts.applicant]

@@ -33,6 +33,7 @@ const paid = (
   frequency,
   hours_per_week: '',
   for_person: '',
+  business_expenses: '',
 });
 const TIME_LIMIT = [
   'unpaid_hours',

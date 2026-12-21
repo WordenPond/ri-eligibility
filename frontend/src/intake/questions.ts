@@ -4,36 +4,19 @@
  * a difference. "I don't know" is an answer here, and is sent as no answer: it never counts as a no.
  */
 import type { SnapIntakeAges } from '../lib/snapApplications';
-import { groupsOf, type Draft, type GroupingName } from './draft';
+import {
+  anyoneApplies,
+  asksSnap,
+  groupsOf,
+  isPregnant,
+  type Draft,
+  type GroupingName,
+} from './draft';
+import { medicaidQuestions, numberQuestion } from './medicaid';
+import { ageOn, HAS_NUMBER, UNKNOWN, yesNo, type Question } from './question';
 
-export const UNKNOWN = 'unknown';
-/** They have a number. Only a worker can record it, so this is not sent. */
-export const HAS_NUMBER = 'has_number';
+export { ageOn, HAS_NUMBER, UNKNOWN, type Question };
 
-export interface Question {
-  name: string;
-  kind: 'yesNo' | 'choice' | 'hours' | 'text' | 'state' | 'zip5';
-  /** Translation keys. */
-  label: string;
-  hint?: string;
-  /** The choices, and where the locale files have them. */
-  values?: readonly string[];
-  words?: string;
-  /** Where it goes in the request: under `household`, or under the person. */
-  path: string[];
-  /** Whether it can be left empty. */
-  optional?: boolean;
-  /** Whether "I don't know" is one of the choices. */
-  knowable?: boolean;
-}
-
-const yesNo = (path: string[], label: string, hint?: string): Question => ({
-  name: path.at(-1) as string,
-  kind: 'yesNo',
-  label,
-  hint,
-  path,
-});
 const work = (name: string, hinted = false): Question =>
   yesNo(
     ['work', name],
@@ -99,12 +82,6 @@ const LEVEL: Question = {
   knowable: false, // how much someone studies can't be recorded without it
 };
 
-/** Age on a day, both as YYYY-MM-DD. */
-export function ageOn(birth: string, on: string): number {
-  const years = Number(on.slice(0, 4)) - Number(birth.slice(0, 4));
-  return on.slice(5) < birth.slice(5) ? years - 1 : years;
-}
-
 /** The last day of a day's month. Turning 60 by then counts already (7 CFR 271.2). */
 const endOfMonth = (on: string) => `${on.slice(0, 8)}31`;
 
@@ -115,6 +92,7 @@ const pays = (draft: Draft, type: string) => draft.expenses.some((e) => e.type =
 
 /** What to ask about the household as a whole. */
 export function householdQuestions(draft: Draft, ages: SnapIntakeAges | null): Question[] {
+  if (!asksSnap(draft)) return [];
   const monthEnd = endOfMonth(draft.application_date);
   const elderlyOrDisabled = draft.people.some(
     (p) => !ages || p.disabled === 'yes' || ageOn(p.birth_date, monthEnd) >= ages.elderly_from,
@@ -149,12 +127,9 @@ const sameHousehold = (draft: Draft, a: string, b: string) =>
     groupsOf(draft, name).some((group) => group.includes(a) && group.includes(b)),
   );
 
-/** What to ask about one person. Without the ages of the rules, everyone is asked everything. */
-export function personQuestions(
-  draft: Draft,
-  ref: string,
-  ages: SnapIntakeAges | null,
-): Question[] {
+/** What SNAP asks about one person, and their schooling, which Medicaid asks too. Without the ages of the rules, everyone is asked everything. */
+function snapQuestions(draft: Draft, ref: string, ages: SnapIntakeAges | null): Question[] {
+  const snap = asksSnap(draft);
   const answers = draft.about[ref] ?? {};
   const age = (id: string) => {
     const birth = draft.people.find((p) => p.id === id)?.birth_date ?? '';
@@ -168,14 +143,19 @@ export function personQuestions(
     (i) => i.person === ref && ['wages', 'tips', 'self_employment'].includes(i.type),
   );
   const timeLimit =
-    !ages ||
-    (within(ages.time_limit) &&
-      !others.some((p) => age(p.id) < ages.no_time_limit_with_child_under));
+    snap &&
+    (!ages ||
+      (within(ages.time_limit) &&
+        !others.some((p) => age(p.id) < ages.no_time_limit_with_child_under)));
   const studentAge = !ages || within(ages.student);
   const earnsAsChild = !!ages && earns.length > 0 && age(ref) < ages.student_earnings_under;
-  const asksSchool = timeLimit || studentAge || earnsAsChild;
+  // School decides whether someone of 18 is still a child for Medicaid (210-RICR-30-00-1 §1.3).
+  const someonesChild = draft.relationships.some((r) => r.kind === 'parent' && r.b === ref);
+  const forMedicaid = anyoneApplies(draft, 'magi') && someonesChild && studentAge;
+  const asksSchool = snap ? timeLimit || studentAge || earnsAsChild : forMedicaid;
   const enrolled = !!answers.enrollment && !['not_enrolled', UNKNOWN].includes(answers.enrollment);
   const higher =
+    snap &&
     studentAge &&
     ['half_time', 'full_time'].includes(answers.enrollment ?? '') &&
     answers.level === 'post_secondary';
@@ -185,10 +165,11 @@ export function personQuestions(
       r.a === ref &&
       (!ages || within(ages.child_care, r.b)),
   );
-  const grant = receives(draft, 'tanf') || draft.household.ri_works === 'yes';
+  const grant = snap && (receives(draft, 'tanf') || draft.household.ri_works === 'yes');
 
   return [
-    SSN,
+    ...(snap ? [draft.form === 'one' ? { ...SSN, hint: 'apply.ask.ssnHint' } : SSN] : []),
+    ...(draft.form === 'one' ? numberQuestion(draft, ref) : []),
     ...(grant
       ? [
           yesNo(
@@ -216,7 +197,7 @@ export function personQuestions(
     ...(timeLimit || higher ? [work('unfit')] : []),
     ...(timeLimit
       ? [
-          work('pregnant'),
+          ...(isPregnant(draft, ref) ? [] : [work('pregnant')]),
           work('cares_for_incapacitated'),
           ...(grant && answers.receives_ri_works === 'yes'
             ? [work('complying_with_ri_works')]
@@ -226,5 +207,22 @@ export function personQuestions(
           work('indian'),
         ]
       : []),
+  ];
+}
+
+/** What to ask about one person, for every program that asks about them. The application for
+ * several programs calls SNAP's `student` `school`. */
+export function personQuestions(
+  draft: Draft,
+  ref: string,
+  ages: SnapIntakeAges | null,
+): Question[] {
+  const asked = snapQuestions(draft, ref, ages);
+  if (draft.form === 'snap') return asked;
+  return [
+    ...asked.map((q) =>
+      q.path[0] === 'student' ? { ...q, path: ['school', ...q.path.slice(1)] } : q,
+    ),
+    ...medicaidQuestions(draft, ref, ages),
   ];
 }

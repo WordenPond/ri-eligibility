@@ -43,6 +43,15 @@ The first slice is deliberately narrow. Confirmed with the maintainer on 2026-12
   An LTSS application reads the decision on the adult group from here
   ([ltss-application.md](ltss-application.md#the-magi-adult-group-first)).
 
+## Community engagement
+
+From January 1, 2027 `magi.application` is version 2: someone placed in the adult group also has
+to show community engagement, or be excluded from it (Social Security Act 1902(xx); 42 CFR
+435.550 to 435.560). An application waits while the person has their 30 days to answer the notice
+of noncompliance; a renewal passes and coverage continues meanwhile. Nothing is decided against
+anyone for it through June 30, 2027. Everything is in
+[community-engagement.md](community-engagement.md).
+
 ## Notices
 
 A decision that passed or failed has a notice, as for MSP, EAD and LTSS
@@ -65,6 +74,7 @@ yet, since there are no worker's screens for MAGI (#48).
 | `POST /v1/magi/applications/{id}/income-proof` | `evidence:record` | `204`: `{"person_id"}`'s income is proved by documents. `404` if the person isn't on the application; `409 nothing_to_prove` if none of their income waits for proof |
 | `POST /v1/magi/applications/{id}/status-check` | `evidence:record` | `{"asked", "confirmed", "without_ssn"}`: counts only ([below](#electronic-status-checks)). `409 refused` if the sources won't be asked |
 | `POST /v1/magi/applications/{id}/status-proof` | `evidence:record` | `204`: `{"person_id"}`'s status is proved by documents. `404` if the person isn't on the application; `409 nothing_to_prove` if it is verified already |
+| `POST /v1/magi/applications/{id}/community-engagement` | `evidence:record` | `204`: a person's community engagement for each month, and what excludes them ([community-engagement.md](community-engagement.md)). `404` if the person isn't on the application |
 | `POST /v1/magi/applications/{id}/determine` | `determination:create` | `201`, `{"determinations": [...], "granted": [...]}`: one determination of `magi.application` for each person applying, the applicant first, and the eligibility they granted |
 
 Each read is recorded in the audit log, one event per table with the columns it showed and never
@@ -87,7 +97,7 @@ decide; without it, the month of application. It answers 409, and records nothin
 |---|---|---|
 | Name, birth date, citizenship, disability | `PersonService`, `StatusEvidence` | the age on the day read |
 | `ssn`, if given (never required; only someone applying would have to, 435.907(e)) | `PersonService.add_identifier`: encrypted, with a blind index. A number already on someone's record stays theirs | asked about by `income-check`, never read by the rules |
-| `status_since`, `prior_status`, `military_connection`: only for someone who is not a citizen (else `422 answers_conflict`) | `StatusEvidence.record_immigration_status`, with `citizenship_status` | `magi.immigration_status` ([magi.md](magi.md#citizenship-and-immigration-status-43)) |
+| `status_since`, `prior_status`, `military_connection`: only for someone who is not a citizen, and `prior_status` only for a permanent resident (else `422 answers_conflict`) | `StatusEvidence.record_immigration_status`, with `citizenship_status` | `magi.immigration_status` ([magi.md](magi.md#citizenship-and-immigration-status-43)) |
 | `applying`, `caretaker_relative`, `required_to_file`, `indian_health_eligible` | the registered fact `magi_answers` | as said; one left out stays open |
 | `medicare`: Part A premium-free, bought or none; Part B | `MedicareEntitlement` for each part held; no Part A and no Part B is `without_medicare` in `magi_answers` | `true` with either part, `false` without both, otherwise open |
 | `pregnancy`: due date and children expected | the registered fact `pregnancy` | `expected_children` |

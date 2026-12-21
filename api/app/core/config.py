@@ -76,6 +76,10 @@ class Settings(BaseSettings):
     notice_office_phone: str = Field(default="401-555-0100", min_length=1)
     notice_legal_aid_name: str = Field(default="Example Legal Aid (fictional)", min_length=1)
     notice_legal_aid_phone: str = Field(default="401-555-0101", min_length=1)
+    # Where applications are taken, for the notice of expiration (7 CFR 273.14(b)(1)(ii)(F)).
+    notice_office_address: str = Field(
+        default="1 Example Way, Providence, RI 02900 (fictional)", min_length=1
+    )
 
     @field_validator("pii_keys")
     @classmethod
@@ -110,11 +114,16 @@ class Settings(BaseSettings):
                 raise ValueError(f"{name.upper()} must be an http(s) URL")
             if self.is_production and not url.startswith("https://"):
                 raise ValueError(f"{name.upper()} must use https in production")
-        contacts = {"notice_office_phone", "notice_legal_aid_name", "notice_legal_aid_phone"}
+        contacts = {
+            "notice_office_phone",
+            "notice_office_address",
+            "notice_legal_aid_name",
+            "notice_legal_aid_phone",
+        }
         if self.is_production and not contacts <= self.model_fields_set:
             raise ValueError(
-                "NOTICE_OFFICE_PHONE, NOTICE_LEGAL_AID_NAME and NOTICE_LEGAL_AID_PHONE must be set "
-                "in production: the ones built in are made up"
+                "NOTICE_OFFICE_PHONE, NOTICE_OFFICE_ADDRESS, NOTICE_LEGAL_AID_NAME and "
+                "NOTICE_LEGAL_AID_PHONE must be set in production: the ones built in are made up"
             )
         if self.is_production and (
             self.migration_database_url is None

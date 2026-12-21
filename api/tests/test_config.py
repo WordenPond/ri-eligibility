@@ -54,7 +54,12 @@ def test_bad_key_settings_fail_closed(
 
 # Whom a notice names. Production has to say it.
 CONTACTS = dict.fromkeys(
-    ("notice_office_phone", "notice_legal_aid_name", "notice_legal_aid_phone"),
+    (
+        "notice_office_phone",
+        "notice_office_address",
+        "notice_legal_aid_name",
+        "notice_legal_aid_phone",
+    ),
     "from the deployment",
 )
 

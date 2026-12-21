@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models.determinations import Determination
 from app.models.notices import NoticeDelivery
-from app.notices.snap import Change, applied_on, decided_on, postponed
+from app.notices.snap import Change, decided_on, postponed, starts_on
 from app.params import ParameterSet
 from app.rules import Outcome
 from app.rules.programs.snap.certification import add_months
@@ -68,7 +68,9 @@ def month_of(row: Determination) -> date:
 
 
 def about_later(row: Determination) -> bool:
-    return month_of(row) > applied_on(row)
+    """Whether a decision is about a month after its application's first one: the month of
+    application, or a recertification's first month (#45)."""
+    return month_of(row) > starts_on(row)
 
 
 def granted(row: Determination, *, first_month: bool = True) -> list[Any]:
@@ -232,7 +234,7 @@ class SnapChanges:
         standing = self._standing(row)
         if not standing:
             if row.outcome is Outcome.PASS:
-                self.take_effect(row, applied_on(row), last_day(row))
+                self.take_effect(row, starts_on(row), last_day(row))
             return
         last = standing[-1]
         if _same(_with(last, row, last.start), last):
@@ -270,14 +272,18 @@ class SnapChanges:
         )
         return self.session.scalars(earlier.limit(1)).first() is not None
 
-    def any_later(self, row: Determination) -> bool:
-        """Whether the application was decided again after ``row``, whatever the outcome."""
+    def any_later(self, row: Determination, *, same_person: bool = False) -> bool:
+        """Whether the application was decided again after ``row``, whatever the outcome; with
+        ``same_person``, for the person ``row`` decides (a Medicaid application decides each
+        person applying in a determination of their own)."""
         later = select(Determination.id).where(
             Determination.application_id == row.application_id,
             Determination.rule_id == row.rule_id,
             (func.cardinality(Determination.draft_parameters) > 0).is_(row.demo),
             Determination.params_as_of > row.params_as_of,
         )
+        if same_person:
+            later = later.where(Determination.person_id == row.person_id)
         return self.session.scalars(later.limit(1)).first() is not None
 
     def is_latest(self, row: Determination) -> bool:
@@ -344,7 +350,7 @@ class SnapChanges:
         for past in earlier:
             if not standing:
                 if past.outcome is Outcome.PASS:
-                    standing = [Standing(applied_on(past), past, last_day(past), first=True)]
+                    standing = [Standing(starts_on(past), past, last_day(past), first=True)]
                 continue
             last = standing[-1]
             if _same(_with(last, past, last.start), last):

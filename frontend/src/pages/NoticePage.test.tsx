@@ -283,3 +283,56 @@ describe('recording that the notice was given', () => {
     expect(screen.getByText('Not yet recorded as given.')).toBeInTheDocument();
   });
 });
+
+describe('the notice that a SNAP certification period ends (#45)', () => {
+  const APPLICATION = '00000000-0000-4000-8000-000000001101';
+  const EXPIRATION = `/snap/applications/${APPLICATION}/expiration-notice`;
+  const expirationPaths = (given: () => Promise<unknown>) => ({
+    ...Object.fromEntries(
+      ['en', 'es'].map((language) => [
+        `/v1${EXPIRATION}?language=${language}`,
+        () => respond(200, { ...notice(language), kind: 'expiration' }),
+      ]),
+    ),
+    [`/v1${EXPIRATION}/given`]: given,
+  });
+
+  it('is read and recorded as the application’s, back to the application', async () => {
+    const { posts } = stubApi({
+      permissions: WORKER,
+      post: () => respond(201, { ...delivery('by_mail'), kind: 'expiration' }),
+      get: expirationPaths(() => respond(200, [])),
+    });
+    const { container } = renderApp(EXPIRATION);
+    await screen.findByRole('article');
+    expect(
+      screen.getByRole('heading', { name: 'Notice that the certification period ends' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the application' })).toHaveAttribute(
+      'href',
+      `/snap/applications/${APPLICATION}`,
+    );
+    await userEvent.selectOptions(screen.getByLabelText('How it was given'), 'by_mail');
+    await userEvent.click(screen.getByRole('button', { name: 'Record as given' }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]).toMatchObject({
+      url: `/api/v1${EXPIRATION}/given`,
+      body: { language: 'en', method: 'by_mail' },
+    });
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('explains that it is given only in its window', async () => {
+    stubApi({
+      permissions: WORKER,
+      post: () => respond(422, { detail: [{ type: 'invalid_date', loc: [], msg: 'English' }] }),
+      get: expirationPaths(() => respond(200, [])),
+    });
+    renderApp(EXPIRATION);
+    await screen.findByRole('article');
+    await userEvent.click(screen.getByRole('button', { name: 'Record as given' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'only in the month before the last month',
+    );
+  });
+});

@@ -15,6 +15,7 @@ from app.core.auth import Permission, Principal
 from app.db.session import get_db
 from app.routes.determinations import disclose
 from app.routes.security import authorize
+from app.routes.snap_applications import submission_changed
 from app.schemas.determination import DeterminationOut
 from app.schemas.msp_application import (
     DataCheckOut,
@@ -120,12 +121,7 @@ async def file(
         try:
             application, listed, replayed = service.submit(body)
         except SubmissionConflictError:
-            problem = {
-                "type": "submission_changed",
-                "loc": ["body", "submission_key"],
-                "msg": "This submission was already recorded with different answers",
-            }
-            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+            raise submission_changed() from None
         if replayed:
             response.status_code = status.HTTP_200_OK
         default_audit_log().record_disclosure(

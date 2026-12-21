@@ -243,6 +243,7 @@ def test_someone_still_certified_in_another_household_does_not_take_part_here(
     other.answer("snap_disqualification", {"disqualifications": []})
     other.answer("student_status", {"enrollment": "not_enrolled"}, "ana", "ben")
     other.answer("snap_household", {"farmworker": False}, "ana")
+    other.interviewed()
     other.verify()
     approved = other.determine()
     assert approved["outcome"] == "pass", approved["facts_needed"]

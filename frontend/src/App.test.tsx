@@ -9,9 +9,9 @@ import {
   INCOME_FREQUENCIES,
   INCOME_TYPES,
   INTAKE_CITIZENSHIP,
-  RELATIONSHIP_KINDS,
   RESOURCE_TYPES,
 } from './lib/snapApplications';
+import { ONE_RELATIONSHIP_KINDS } from './lib/oneApplication';
 import { DECISION_ID } from './test/decisions';
 import { fakeManager } from './test/fakeAuth';
 import { APPLICATION_ID, renderApp, stubApi } from './test/intake';
@@ -164,7 +164,7 @@ describe('locales', () => {
 
   it.each([
     ['citizenship', INTAKE_CITIZENSHIP],
-    ['relationshipKinds', RELATIONSHIP_KINDS],
+    ['relationshipKinds', ONE_RELATIONSHIP_KINDS],
     ['incomeTypes', INCOME_TYPES],
     ['expenseTypes', EXPENSE_TYPES],
     ['resourceTypes', RESOURCE_TYPES],

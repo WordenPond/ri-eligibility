@@ -1,0 +1,71 @@
+# What follows when community engagement was not shown (42 CFR 435.558; CMS SMD #26-006): a notice
+# of noncompliance, received 5 days after it is given, and 30 days from receipt to answer it. No
+# such denial for an application received, or a renewal begun 60 days before it is due, through
+# June 30, 2027. All dates are invented.
+rule: magi.community_engagement_noncompliance
+x-shared:
+  ifr: &ifr {kind: regulation, reference: "42 CFR 435.558(a)(2): 30 calendar days from the date of receipt; (c)(4): received 5 days after the date on the notice", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+  smd: &smd {kind: policy_manual, reference: "CMS SMD #26-006: no community-engagement-based adverse action for applications received and renewals initiated through June 30, 2027; Rhode Island opted in December 10, 2026", url: "https://staycovered.ri.gov/updates-news/medicaid-updates/work-requirements/ri-requests-delay-medicaid-work-requirements"}
+cases:
+  - name: An application received during the hold-harmless period is not denied for it
+    dates: {benefit_month: 2027-06-01, application_date: 2027-06-30, decision_date: 2027-09-01}
+    input: {kind: application, months: [2027-05-01]}
+    expect: {outcome: pass, values: {community_engagement: held_harmless}}
+    source: *smd
+    provenance: llm-draft
+
+  - name: A renewal due August 1 began June 2, so is held harmless
+    dates: {benefit_month: 2027-08-01, application_date: 2027-02-10, decision_date: 2027-07-20}
+    input: {kind: renewal, months: [2027-02-01], period_end: 2027-08-01}
+    expect: {outcome: pass, values: {renewal_begun_on: 2027-06-02, community_engagement: held_harmless}}
+    source: &begun {kind: worked_example, reference: "A renewal begins with its notice, 60 days before it is due (210-RICR-30-00-3 section 3.2; magi.renewal.notice_days): August 1 - 60 days = June 2; September 1 - 60 days = July 3. CMS SMD #26-006 covers renewals initiated through June 30, 2027", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-3"}
+    provenance: llm-draft
+
+  - name: One due September 1 began July 3, so is not
+    dates: {benefit_month: 2027-09-01, application_date: 2027-02-10, decision_date: 2027-08-20}
+    input: {kind: renewal, months: [2027-03-01], period_end: 2027-09-01}
+    expect: {outcome: unknown, values: {renewal_begun_on: 2027-07-03, community_engagement_asked: true}}
+    source: *begun
+    provenance: llm-draft
+
+  - name: Received July 1, it waits for a notice of noncompliance
+    dates: {benefit_month: 2027-07-01, application_date: 2027-07-01, decision_date: 2027-07-10}
+    input: {kind: application, months: [2027-06-01]}
+    expect: {outcome: unknown, values: {community_engagement_asked: true}}
+    source: {kind: regulation, reference: "42 CFR 435.558(a)(1): the agency must provide the individual with notice of noncompliance", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: On the 35th day after the notice it still waits
+    dates: {benefit_month: 2027-07-01, application_date: 2027-07-01, decision_date: 2027-08-14}
+    input: {kind: application, months: [2027-06-01], notices: [{months: [2027-06-01], given_on: 2027-07-10}]}
+    expect: {outcome: unknown, values: {community_engagement_due: 2027-08-14}}
+    source: {kind: worked_example, reference: "Given July 10, received July 15 (5 days), answered by August 14 (30 days); 42 CFR 435.558(a)(2), (c)(4)", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: The day after, nothing shown denies
+    dates: {benefit_month: 2027-07-01, application_date: 2027-07-01, decision_date: 2027-08-15}
+    input: {kind: application, months: [2027-06-01], notices: [{months: [2027-06-01], given_on: 2027-07-10}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN]}
+    source: {kind: regulation, reference: "42 CFR 435.558(d)(2)(i): deny the application", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: A later notice doesn't restart the days
+    dates: {benefit_month: 2027-07-01, application_date: 2027-07-01, decision_date: 2027-08-15}
+    input: {kind: application, months: [2027-06-01], notices: [{months: [2027-06-01], given_on: 2027-07-20}, {months: [2027-06-01], given_on: 2027-07-10}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN]}
+    source: *ifr
+    provenance: llm-draft
+
+  - name: A notice about other months starts no days for these
+    dates: {benefit_month: 2027-07-01, application_date: 2027-07-01, decision_date: 2027-08-15}
+    input: {kind: application, months: [2027-06-01], notices: [{months: [2027-03-01], given_on: 2027-04-10}]}
+    expect: {outcome: unknown, values: {community_engagement_asked: true}}
+    source: *ifr
+    provenance: llm-draft
+
+  - name: A change decided during the hold-harmless period is held harmless
+    dates: {benefit_month: 2027-05-01, application_date: 2027-01-10, decision_date: 2027-04-20}
+    input: {kind: change, months: [2027-02-01, 2027-03-01, 2027-04-01]}
+    expect: {outcome: pass, values: {community_engagement: held_harmless}}
+    source: {kind: policy_manual, reference: "CMS SMD #26-006 names applications and renewals; a change decided in the same period held harmless too, the reading that favors the applicant", url: "https://staycovered.ri.gov/updates-news/medicaid-updates/work-requirements/ri-requests-delay-medicaid-work-requirements"}
+    provenance: llm-draft

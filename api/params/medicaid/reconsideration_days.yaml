@@ -1,0 +1,18 @@
+description: >-
+  How many days after Medicaid ends because the renewal form or what it asked for was not sent
+  someone can still send it and have their eligibility decided again, without a new application.
+  42 CFR 435.916(a)(3)(iii): "within 90 days after the date of termination, or a longer period
+  elected by the State". Rhode Island's rules for MAGI and for the other groups both give 90 days
+  (210-RICR-30-00-3 section 3.2; 210-RICR-40-00-2 section 2.9). Counted here from the day coverage
+  ends: the first day without it.
+unit: days
+values:
+  - effective: 2014-01-01
+    value: 90
+    citation:
+      source: >-
+        42 CFR 435.916(a)(3)(iii), as restored by CMS-2454-IFC, 91 FR 33348 (June 3, 2026);
+        210-RICR-30-00-3 section 3.2; 210-RICR-40-00-2 section 2.9
+      url: https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm
+    provenance: llm-draft
+    change_ref: "#45"

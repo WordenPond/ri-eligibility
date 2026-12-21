@@ -82,6 +82,20 @@ def applied_on(row: Determination) -> date:
     return date.fromisoformat(row.dates["application_date"])
 
 
+def renews(row: Determination) -> date | None:
+    """The last day of the certification period that a decision on a recertification renews
+    (#45), or None for an application of its own."""
+    found = row.input_snapshot.get("recertifies")
+    return date.fromisoformat(found) if found else None
+
+
+def starts_on(row: Determination) -> date:
+    """The first day that a decision on its application can give benefits: the application date,
+    or for a recertification the first day of the new certification period (RICR 1.7(B))."""
+    end = renews(row)
+    return end + timedelta(days=1) if end else applied_on(row)
+
+
 def decided_on(row: Determination) -> date:
     """The day of the decision, which is the date of its notice."""
     return row.created_at.astimezone(RHODE_ISLAND).date()
@@ -108,6 +122,8 @@ class Contacts:
     office_phone: str
     legal_aid_name: str
     legal_aid_phone: str
+    # Where the SNAP office takes applications: said in the notice of expiration (#45).
+    office_address: str = ""
 
 
 @dataclass(frozen=True)
@@ -190,6 +206,8 @@ class SnapNotice(Writer):
         self.reason_codes = row.reason_codes
         self.facts = row.input_snapshot
         self.applied = applied_on(row)
+        self.renews = renews(row)  # the period a recertification renews (#45)
+        self.first_day = starts_on(row)
         self.decided = decided_on(row)
         self.found = conclusions(row)
         self.amounts, self.figures = worked_out(row)
@@ -322,7 +340,9 @@ class SnapNotice(Writer):
         months = self.found["certification_months"]
         return self.section(
             "decision",
-            self.passage("decision.approval", applied=self.applied),
+            self.passage("decision.recertified", applied=self.applied, ended=self.renews)
+            if self.renews
+            else self.passage("decision.approval", applied=self.applied),
             self.passage("decision.one_month", start=self.start, end=self.end)
             if months == 1
             else self.passage(
@@ -332,9 +352,11 @@ class SnapNotice(Writer):
         )
 
     def benefits(self) -> SectionOut:
-        first = Decimal(self.found["initial_month_allotment"])
         monthly = Decimal(self.found["monthly_allotment"])
-        month, whole = self.month(self.start), self.applied == self.start
+        # A recertification's first month is no initial month: paid like any other (#45).
+        first = Decimal(self.found.get("initial_month_allotment", monthly))
+        # Whole unless it starts after the first day: a recertification's always does (#45).
+        month, whole = self.month(self.start), self.first_day == self.start
         late = self.facts.get("late_on_day_30", [])
         if late:  # the period starts with the next month, in full (#132)
             first, whole = monthly, True
@@ -392,7 +414,7 @@ class SnapNotice(Writer):
         """That the first payment is for several months: those up to the decision, and the
         second one if the household applied late in the first (273.10(g)(1)(i)(A))."""
         last = self.decided.replace(day=1)
-        if self.found["issued_with_next_month"]:
+        if self.found.get("issued_with_next_month"):  # an initial month's only (#45)
             last = max(last, add_months(self.start, 1))
         period = (add_months(self.start, n) for n in range(self.found["certification_months"]))
         months = [month for month in period if month <= last]
@@ -855,4 +877,14 @@ class SnapNotice(Writer):
         return [decision, missing, hearing, self.help()]
 
 
-__all__ = ["KINDS", "Change", "Contacts", "SnapNotice", "applied_on", "decided_on", "postponed"]
+__all__ = [
+    "KINDS",
+    "Change",
+    "Contacts",
+    "SnapNotice",
+    "applied_on",
+    "decided_on",
+    "postponed",
+    "renews",
+    "starts_on",
+]

@@ -46,18 +46,22 @@ export function stubApi({
   permissions = ['profile:read', 'person:read', 'person:write'],
   meStatus = 200,
   post = () => reply(201, CREATED),
+  put = () => reply(500, {}),
   get = {},
   ages = () => reply(200, { ages: AGES }),
 }: {
   demo?: boolean;
   permissions?: string[];
   meStatus?: number;
-  post?: () => Promise<unknown>;
+  post?: (url: string) => Promise<unknown>;
+  /** Saves to finish later (#42). */
+  put?: (url: string) => Promise<unknown>;
   get?: Record<string, () => Promise<unknown>>;
   ages?: () => Promise<unknown>;
 } = {}) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
-    if (init?.method === 'POST') return post();
+    if (init?.method === 'POST') return post(url);
+    if (init?.method === 'PUT') return put(url);
     if (url.endsWith('/v1/me')) {
       const me = { subject: 'user-0001', username: 'worker1', roles: [], purposes: [] };
       return reply(meStatus, { ...me, permissions });
@@ -77,15 +81,24 @@ export function stubApi({
         headers: init?.headers as Record<string, string>,
         body: JSON.parse(init?.body as string) as Record<string, unknown>,
       }));
+  const puts = () =>
+    fetchMock.mock.calls
+      .filter(([, init]) => init?.method === 'PUT')
+      .map(([url, init]) => ({
+        url,
+        body: JSON.parse(init?.body as string) as Record<string, unknown>,
+      }));
   /** The paths read, without `/v1/me`, `/healthz` and the ages, which hold nothing about a
    * household. */
   const reads = () =>
     fetchMock.mock.calls
       .filter(
-        ([url, init]) => init?.method !== 'POST' && !/\/(me|healthz|intake-ages\?on=.*)$/.test(url),
+        ([url, init]) =>
+          !['POST', 'PUT'].includes(init?.method ?? 'GET') &&
+          !/\/(me|healthz|intake-ages\?on=.*)$/.test(url),
       )
       .map(([url]) => url);
-  return { fetchMock, asked, posts, reads };
+  return { fetchMock, asked, posts, puts, reads };
 }
 export const respond = reply;
 

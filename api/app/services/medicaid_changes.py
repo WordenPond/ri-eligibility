@@ -19,6 +19,13 @@ decision is worse only when it fails where a pass stood: moving between MAGI gro
 nothing, and is not an action (42 CFR 431.201). This reads the group and the outcome a
 determination already recorded -- it derives no new eligibility rule of its own.
 
+**A renewal is a decision on the month a period ends** (42 CFR 435.916): nothing granted covers
+that month, so the coverage a renewal takes away is the period that ends as the month begins, from
+the same application or another on the same case (``Baseline.renewal``). Failing, or passing in a
+group that gives less, it is a termination or a reduction from that month, or, when its notice
+cannot be given in time, from the first month the notice period allows; until then the period
+goes on (``DeterminationService.continue_until``).
+
 **The 8 exceptions to advance notice (42 CFR 431.213) and the fraud-shortened notice (431.214)**
 are not detected by anything in this system: every notice states the general rule. A future PR
 that can detect one of their triggers (for example, a signed statement that someone has moved out
@@ -44,6 +51,7 @@ from app.notices.snap import Change, decided_on
 from app.params import ParameterSet
 from app.rules import Outcome, Program
 from app.rules.programs.snap.certification import add_months
+from app.services.cases import CaseService
 from app.services.determinations import DeterminationService, conclusions
 from app.services.parameters import parameter_set
 from app.services.ssi_eligibility import SsiEligibility, rank
@@ -101,6 +109,7 @@ class Baseline:
     segment: EligibilitySegment
     determination: Determination
     group: str | None
+    renewal: bool = False  # the period that ends as the month decided begins (a renewal)
 
 
 class MedicaidChanges:
@@ -136,6 +145,21 @@ class MedicaidChanges:
             determination = self.determinations.get(segment.determination_id)
             if determination.application_id == row.application_id and determination.id != row.id:
                 return Baseline(segment, determination, segment.eligibility_group)
+        return self._renewed(row, month)
+
+    def _renewed(self, row: Determination, month: date) -> Baseline | None:
+        """The period a decision of ``month`` renews: one that ends with its term as the month
+        begins, granted on the same application or on another of the same case. None if there is
+        none. As ``medicaid_renewals.RenewalReader.renewed``, but as it stood when ``row`` was
+        decided."""
+        assert row.application_id is not None  # noqa: S101 (baseline checks it)
+        linked = CaseService(self.session).applications(row.application_id, row.person_id)
+        for segment in self.determinations.segments(row.person_id, row.program, row.created_at):
+            if segment.period.upper != month or segment.ended_by_determination_id is not None:
+                continue  # a period cut short by a decision isn't renewed
+            determination = self.determinations.get(segment.determination_id)
+            if determination.application_id in linked and determination.id != row.id:
+                return Baseline(segment, determination, segment.eligibility_group, renewal=True)
         return None
 
     def change(self, row: Determination, params: ParameterSet | None = None) -> Change | None:
@@ -148,6 +172,8 @@ class MedicaidChanges:
 
         Raises ``NoChangeError`` when what was granted ends on its own before the notice period
         could run out: there is nothing more to tell the household."""
+        if row.outcome not in (Outcome.PASS, Outcome.FAIL):
+            return None  # not decided: it takes nothing away
         base = self.baseline(row)
         if base is None:
             return None
@@ -158,15 +184,17 @@ class MedicaidChanges:
         start = month_after(told)
         end = base.segment.period.upper
         assert end is not None  # noqa: S101 (ssi_eligibility.grant always sets a renewal date)
+        kind: Literal["reduction", "termination"] = (
+            "termination" if new_group is None else "reduction"
+        )
+        if base.renewal:  # from the month renewed, or once the household can have been told
+            return Change(kind, base.determination, max(end, start), end, end, waits=True)
         if start >= end:
             raise NoChangeError(
                 "period_over",
                 "What was granted ends on its own before the notice period would run out. "
                 "Nothing more to tell the household here.",
             )
-        kind: Literal["reduction", "termination"] = (
-            "termination" if new_group is None else "reduction"
-        )
         return Change(kind, base.determination, start, end, end, waits=True)
 
     def take_effect(self, row: Determination, change: Change) -> None:
@@ -175,6 +203,19 @@ class MedicaidChanges:
         this opens (``ssi_eligibility.SsiEligibility.grant``, the same way a first approval is
         granted). Nothing in DEMO MODE."""
         if row.demo:
+            return
+        base = self.baseline(row)
+        if base is not None and base.renewal:
+            # What the renewal gives, if anything, was granted when it was decided: the period
+            # renewed goes on only while its notice could not yet take effect.
+            if change.effective > change.end:
+                renewed = [
+                    s
+                    for s in self.determinations.segments(row.person_id, row.program)
+                    if s.determination_id == base.determination.id and s.period.upper == change.end
+                ]
+                for segment in renewed:  # as on record now, if nothing changed it since
+                    self.determinations.continue_until(segment, change.effective, ended_by=row)
             return
         self.determinations.end(row, change.effective, person_id=row.person_id)
         SsiEligibility(self.determinations).grant(row, group_of(row))

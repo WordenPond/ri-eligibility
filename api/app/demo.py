@@ -200,6 +200,16 @@ def _answer(
             )
 
 
+def _interviewed(
+    session: Session, application_id: uuid.UUID, applicant: uuid.UUID, on: date
+) -> None:
+    """The worker interviewed the household by phone on the day it applied (7 CFR 273.2(e))."""
+    held = {"application_id": str(application_id), "outcome": "held", "on": on.isoformat()}
+    worker = Provenance(EvidenceSource.CASEWORKER, VerificationStatus.VERIFIED, reported_on=on)
+    attributes = held | {"method": "telephone"}
+    PersonFactService(session).record(applicant, "snap_interview", attributes, worker, on)
+
+
 def _verify(session: Session, ids: dict[str, uuid.UUID], on: date) -> None:
     """A worker has seen proof of every income, bill and resource."""
     money, who = SnapApplicationService(session).finances, list(ids.values())
@@ -219,6 +229,7 @@ def decide(session: Session, example: Example, home: Household, on: date) -> Det
     ids = {p.ref: p.person_id for p in listed}
     if example.answered:
         _answer(session, example, home, ids, on)
+        _interviewed(session, application.id, application.applicant_person_id, on)
     if example.verified:
         _verify(session, ids, on)
     session.commit()

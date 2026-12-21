@@ -23,6 +23,25 @@ class ApplicationStatus(StrEnum):
     SUBMITTED = "submitted"
 
 
+class ApplicationFiling(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """One filing that opened applications for several programs (#42): who filed it and when. The
+    household's facts were recorded once, in the same transaction as its applications."""
+
+    __tablename__ = "application_filing"
+    __table_args__ = (
+        UniqueConstraint("submission_key", name="uq_application_filing_submission_key"),
+    )
+
+    application_date: Mapped[date] = mapped_column(Date)
+    applicant_person_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("person.id"), index=True
+    )
+    created_by: Mapped[str] = mapped_column(String(200))  # actor id, never a name
+    # As for an application: the key of one draft, and a hash of what it submitted.
+    submission_key: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    content_hash: Mapped[str | None] = mapped_column(String(64))
+
+
 class Application(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     """``created_at`` is the recorded time of every fact reported on the application."""
 
@@ -45,6 +64,10 @@ class Application(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     # about anyone; neither it nor the body is ever logged.
     submission_key: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     content_hash: Mapped[str | None] = mapped_column(String(64))
+    # The filing for several programs that opened it (#42); none when filed on its own.
+    filing_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("application_filing.id"), index=True
+    )
 
 
 class ApplicationPerson(UUIDPrimaryKeyMixin, Base):

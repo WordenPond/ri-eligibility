@@ -540,6 +540,14 @@ def with_elderly_member(fact: str) -> Setup:
     return setup
 
 
+def not_interviewed(worker: Worker) -> None:
+    """Everything else on record and verified, but nobody has interviewed the household yet."""
+    worker.file().complete(interviewed=False)
+
+
+INTERVIEWED = {"outcome": "held", "on": "2026-11-20", "method": "telephone"}
+CASES += [("interview", not_interviewed, "interview", INTERVIEWED)]
+
 CASES += [
     (fact, with_elderly_member(fact), request, answers)
     for fact, request, answers in (
@@ -586,7 +594,8 @@ def test_each_fact_is_settled_by_the_request_named_for_it(
         if answers.get("for_person_id"):
             answers = {"for_person_id": str(worker.ids[answers["for_person_id"]])}
         about = record["record_id"] if way in ("income", "expenses", "resources") else None
-        worker.say(way, about or named["person_id"], answers, PROOF, **more)
+        how = SAID if way == "interview" else PROOF  # the worker's own record, without proof
+        worker.say(way, about or named["person_id"], answers, how, **more)
     again = _open(worker, worker.determine(), fact)
     assert (fact, entry["person"]) not in {(f["fact"], f["person"]) for f in again}
 

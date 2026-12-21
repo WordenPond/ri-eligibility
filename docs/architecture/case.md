@@ -93,20 +93,20 @@ expires, the next filing is a new *initial* application, not a recertification. 
 the same formula as any other initial application, and opens a case of its own — nothing links it
 to the one before it.
 
+## Renewal
+
+Every program opens or continues a case, and every program's own rule sets how long a period lasts
+before renewal is due (`abd.period_end` for MSP/EAD/LTSS since #231, with `renewal_months`
+parameters citing 210-RICR-40-00-2 §2.9.2(A)(1) and 50-00-4 §4.11(A); `magi.eligibility_period`
+for MAGI since #42/#269, citing 42 CFR 435.916(a)(1) and, from 2027-01-01, SSA §1902(e)(14)(L)).
+`CaseService.due_for_renewal` feeds the renewals queue ([task-queues.md](task-queues.md)), and
+`CaseService.latest_application` and `applications` find the filings of a case. The renewal itself,
+ex parte or with a renewal form, and what happens when it isn't answered, is in
+[renewal.md](renewal.md) (#45).
+
 ## Not built yet
 
-Every program now opens or continues a case, and every program's own rule already sets how long
-a period lasts before renewal is due (`abd.period_end` for MSP/EAD/LTSS since #231, with
-`renewal_months` parameters citing 210-RICR-40-00-2 §2.9.2(A)(1) and 50-00-4 §4.11(A);
-`magi.eligibility_period` for MAGI since #42/#269, citing 42 CFR 435.916(a)(1) and, from
-2027-01-01, SSA §1902(e)(14)(L)). What #45 still needs is the renewal *process* itself:
-
-- A worker's screen for a case or its renewal date (#45, #48).
-- `CaseService.due_for_renewal` exists (open cases of a program due on or before a date) but has
-  no caller yet; it is for #48's task queue.
-- Nothing yet turns a case whose renewal is due into a new filing: no ex parte renewal (deciding
-  from evidence already on record, without asking the household to refile), no prepopulated
-  renewal form, and no notice telling a household its renewal is due or that coverage ended
-  because it wasn't completed (#44).
-- SNAP's own clock stays entirely separate (`certification_end`, re-read from a determination's
-  `values` every time): nothing here changes 273.14's recertification process.
+- A worker's screen for a case or its renewal date (#48).
+- SNAP's renewal date stays `certification_end`, re-read from a determination's `values` every
+  time. Its recertification, the month it decides and the notice of expiration, is in
+  [snap-recertification.md](snap-recertification.md) (#45).

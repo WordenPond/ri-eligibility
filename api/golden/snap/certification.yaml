@@ -97,3 +97,21 @@ cases:
     expect: {outcome: unknown}
     source: *ricr
     provenance: llm-draft
+
+  - name: A recertification starts the month after the period it renews
+    dates: {application_date: 2027-10-08, benefit_month: 2027-11-01}
+    input:
+      financial:
+        household: *family
+        income: [{person: pat, kind: wages, monthly_amount: 1800}]
+      renews_until: 2027-10-31
+    expect:
+      outcome: pass
+      values:
+        certification_type: simplified
+        certification_months: 12
+        certification_start: 2027-11-01
+        certification_end: 2028-10-31
+        interim_report_month: 2028-04-01
+    source: {kind: regulation, reference: "7 CFR 273.14(a); 218-RICR-20-00-1 section 1.7(B): eligibility at recertification is for the new certification period starting with the month after the current one expires", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft

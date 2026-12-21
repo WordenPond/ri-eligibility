@@ -38,6 +38,16 @@ DISCLOSED = DISCLOSED_FIELDS | {
 }
 
 
+def address_refused(*where: str) -> HTTPException:
+    """422: the address at ``where`` in the body can't be recorded."""
+    problem = {
+        "type": "address_not_usable",
+        "loc": ["body", *where],
+        "msg": "Enter the address with its street and city",
+    }
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=[problem])
+
+
 @router.post("/applications", status_code=status.HTTP_201_CREATED)
 async def submit_application(
     body: SnapApplicationV2In,
@@ -52,12 +62,7 @@ async def submit_application(
         try:
             return file_application(body, response, session)
         except AddressNotUsableError:
-            problem = {
-                "type": "address_not_usable",
-                "loc": ["body", "household", "home", "address"],
-                "msg": "Enter the address with its street and city",
-            }
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=[problem]) from None
+            raise address_refused("household", "home", "address") from None
 
     return await run_in_threadpool(run)
 

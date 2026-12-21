@@ -60,6 +60,72 @@ class SchoolIn(_Model):
     level: Literal["secondary", "post_secondary"] | None = None
 
 
+Hours = Decimal
+
+
+class EngagementMonthIn(_Model):
+    """What someone did toward community engagement in one month, given by its first day (#46,
+    42 CFR 435.552): hours of work, community service and a work program; whether they were in
+    school, and for less than half time its credit hours or, without them, hours in class; and
+    the short-term hardships they had in it (435.555(d)). Left out: not asked."""
+
+    month: IsoDate
+    work_hours: Hours | None = Field(default=None, ge=0, le=744, decimal_places=2)
+    community_service_hours: Hours | None = Field(default=None, ge=0, le=744, decimal_places=2)
+    work_program_hours: Hours | None = Field(default=None, ge=0, le=744, decimal_places=2)
+    education: Literal["not_enrolled", "less_than_half_time", "half_time", "full_time"] | None = (
+        None
+    )
+    credit_hours: Hours | None = Field(default=None, ge=0, le=60, decimal_places=2)
+    class_hours: Hours | None = Field(default=None, ge=0, le=744, decimal_places=2)
+    hardship: list[Literal["inpatient", "disaster", "high_unemployment", "medical_travel"]] = Field(
+        default=[], max_length=4
+    )
+
+    @model_validator(mode="after")
+    def _a_month(self) -> Self:
+        if self.month.day != 1:
+            raise PydanticCustomError("not_a_month", "Give a month by its first day")
+        if self.education != "less_than_half_time" and (
+            self.credit_hours is not None or self.class_hours is not None
+        ):
+            raise PydanticCustomError(
+                "not_asked", "Credit and class hours count only for school less than half time"
+            )
+        if len(set(self.hardship)) != len(self.hardship):
+            raise PydanticCustomError("repeated", "Each hardship once")
+        return self
+
+
+class EngagementExclusionsIn(_Model):
+    """Whether someone is excluded from community engagement for a reason no other record says
+    (42 CFR 435.554(c)), and whether they work seasonally (435.552(g)). Left out: not asked."""
+
+    former_foster_youth: StrictBool | None = None
+    caregiver: StrictBool | None = None
+    disabled_veteran: StrictBool | None = None
+    medically_frail: StrictBool | None = None
+    tanf_compliant: StrictBool | None = None
+    treatment_program: StrictBool | None = None
+    postpartum: StrictBool | None = None
+    seasonal_worker: StrictBool | None = None
+
+
+class CommunityEngagementIn(_Model):
+    """Community engagement (#46): what someone did in each month asked about, at most 12, each
+    once, and what excludes them."""
+
+    months: list[EngagementMonthIn] = Field(default=[], max_length=12)
+    exclusions: EngagementExclusionsIn = EngagementExclusionsIn()
+
+    @model_validator(mode="after")
+    def _each_month_once(self) -> Self:
+        months = [m.month for m in self.months]
+        if len(set(months)) != len(months):
+            raise PydanticCustomError("repeated", "Each month once")
+        return self
+
+
 class MagiPersonIn(ApplyingPersonIn):
     """Someone in the household. ``medicare``: the parts they have; ``school``: whether they are
     enrolled, which decides whether an 18-year-old is a dependent child (210-RICR-30-00-1
@@ -88,6 +154,7 @@ class MagiPersonIn(ApplyingPersonIn):
     claimed_by: Ref | None = None
     required_to_file: StrictBool | None = None
     indian_health_eligible: StrictBool | None = None
+    community_engagement: CommunityEngagementIn | None = None
 
 
 class MagiRelationship(_Model):
@@ -161,7 +228,12 @@ class MagiApplicationIn(ApplicationIn):
             if person.status_since is not None and person.status_since > self.application_date:
                 where = ("people", i, "status_since")
                 yield "date_after_application", where, "After the application date"
-            if person.prior_status in CITIZEN_STATUSES:
+            resident = ImmigrationStatus.LAWFUL_PERMANENT_RESIDENT
+            if person.prior_status in {*CITIZEN_STATUSES, resident} or (
+                # A citizen's is refused above.
+                person.prior_status is not None
+                and person.citizenship_status not in {*CITIZEN_STATUSES, resident}
+            ):
                 where = ("people", i, "prior_status")
                 yield "answers_conflict", where, "A status held before being a permanent resident"
             if person.pregnancy is not None and person.pregnancy.due_date < self.application_date:
@@ -295,3 +367,12 @@ class StatusProofIn(_Model):
     (42 CFR 435.407; 210-RICR-10-00-3 section 3.7(G)(1))."""
 
     person_id: uuid.UUID
+
+
+class CommunityEngagementAnswerIn(CommunityEngagementIn):
+    """Community engagement of ``person_id`` recorded after filing (#46, 42 CFR 435.557(b)(4)):
+    what they said (``self_attested``), what a document shows (``document``), or what the worker
+    found in another record (``caseworker``)."""
+
+    person_id: uuid.UUID
+    source: Literal["self_attested", "document", "caseworker"]

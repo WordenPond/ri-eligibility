@@ -15,10 +15,17 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import Permission, Principal
 from app.db.session import get_db
+from app.notices import Language
 from app.params import ParameterError, UnreviewedParameterError
-from app.routes.determinations import disclose
+from app.routes.determinations import (
+    DISCLOSED_DELIVERY_FIELDS,
+    DISCLOSED_NAME_FIELDS,
+    disclose,
+)
+from app.routes.determinations import DISCLOSED_FIELDS as NOTICE_DISCLOSED_FIELDS
 from app.routes.security import authorize
 from app.schemas.determination import DeterminationOut, DetermineIn
+from app.schemas.notice import DeliveryOut, NoticeOut, RecordDeliveryIn
 from app.schemas.snap_application import (
     PersonRefOut,
     SnapApplicationCreated,
@@ -31,6 +38,7 @@ from app.schemas.snap_application import (
 from app.schemas.snap_application_v2 import SnapApplicationV2In
 from app.schemas.snap_clock import AskedOut, OpenFactOut, SnapClockOut
 from app.services.audit import default_audit_log
+from app.services.notices import DeliveryError, NoNoticeError, NoticeService
 from app.services.snap_applications import (
     ApplicationNotFoundError,
     ResourceUseError,
@@ -66,6 +74,28 @@ LIST_DISCLOSED_FIELDS = {
 }
 
 
+def submission_changed() -> HTTPException:
+    """409: the key was already used for different answers, and nothing was recorded (#127)."""
+    problem = {
+        "type": "submission_changed",
+        "loc": ["body", "submission_key"],
+        "msg": "This submission was already recorded with different answers",
+    }
+    return HTTPException(status.HTTP_409_CONFLICT, detail=[problem])
+
+
+def resource_use_refused(error: ResourceUseError) -> HTTPException:
+    """422: a use this kind of resource can't have (#183)."""
+    mismatch: dict[str, object] = {
+        "type": "answers_conflict",
+        "loc": ["body", "resources", error.index, error.name],
+        "msg": "Only a vehicle is licensed"
+        if error.name == "licensed"
+        else "That is not a use this kind of resource can have",
+    }
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=[mismatch])
+
+
 def file_application(
     body: SnapApplicationIn | SnapApplicationV2In, response: Response, session: Session
 ) -> SnapApplicationCreated:
@@ -73,21 +103,9 @@ def file_application(
     try:
         application, listed, replayed = SnapApplicationService(session).submit(body)
     except SubmissionConflictError:
-        problem = {
-            "type": "submission_changed",
-            "loc": ["body", "submission_key"],
-            "msg": "This submission was already recorded with different answers",
-        }
-        raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        raise submission_changed() from None
     except ResourceUseError as error:
-        mismatch: dict[str, object] = {
-            "type": "answers_conflict",
-            "loc": ["body", "resources", error.index, error.name],
-            "msg": "Only a vehicle is licensed"
-            if error.name == "licensed"
-            else "That is not a use this kind of resource can have",
-        }
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=[mismatch]) from None
+        raise resource_use_refused(error) from None
     if replayed:
         response.status_code = status.HTTP_200_OK
     # The ids are about to leave the server. Recorded before the commit: if it cannot be
@@ -302,5 +320,96 @@ async def application_clock(
             still_missing=[OpenFactOut(**f) for f in clock.still_missing],
             may_deny_from=clock.may_deny_from,
         )
+
+    return await run_in_threadpool(run)
+
+
+# -- the notice that the certification period ends (#45) -------------------------------------
+
+
+def _no_expiration(exc: NoNoticeError) -> HTTPException:
+    problem = {"type": exc.code, "loc": ["path", "application_id"], "msg": str(exc)}
+    return HTTPException(status.HTTP_409_CONFLICT, detail=[problem])
+
+
+@router.get("/{application_id}/expiration-notice")
+async def read_expiration_notice(
+    application_id: uuid.UUID,
+    language: Language,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_READ))],
+    session: Annotated[Session, Depends(get_db)],
+) -> NoticeOut:
+    """The notice that the household's certification period ends, dated today, in English or
+    Spanish (7 CFR 273.14(b)(1); RICR 1.7(C)). 404 if the application is unknown; 409 when the
+    household is not certified today, or was certified for one or two months (its approval told
+    it), or the figures it needs are not on record or reviewed."""
+
+    def run() -> NoticeOut:
+        try:
+            found = NoticeService(session).expiration(application_id, language)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        except NoNoticeError as exc:
+            raise _no_expiration(exc) from None
+        log = default_audit_log()
+        log.record_disclosure(session, [found.row], fields=NOTICE_DISCLOSED_FIELDS)
+        log.record_disclosure(session, found.notice.names, fields=DISCLOSED_NAME_FIELDS)
+        return found.notice.out
+
+    return await run_in_threadpool(run)
+
+
+@router.post("/{application_id}/expiration-notice/given", status_code=status.HTTP_201_CREATED)
+async def record_expiration_given(
+    application_id: uuid.UUID,
+    body: RecordDeliveryIn,
+    _: Annotated[Principal, Depends(authorize(Permission.NOTICE_RECORD))],
+    session: Annotated[Session, Depends(get_db)],
+) -> DeliveryOut:
+    """Record that the household was given the notice that its certification period ends, in
+    which language, when and how. Only from the first day of the next-to-last month of the period
+    until its last month begins (273.14(b)(1)(i)): 422 otherwise, or for a day in the future. 404
+    and 409 as for reading it."""
+
+    def run() -> DeliveryOut:
+        try:
+            record = NoticeService(session).record_expiration_given(
+                application_id, body.language, body.method, body.given_on
+            )
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        except NoNoticeError as exc:
+            raise _no_expiration(exc) from None
+        except DeliveryError as exc:
+            problem = {"type": "invalid_date", "loc": ["body", "given_on"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=[problem]) from None
+        shown = DeliveryOut.of(record)
+        default_audit_log().record_disclosure(session, [record], fields=DISCLOSED_DELIVERY_FIELDS)
+        session.commit()
+        return shown
+
+    return await run_in_threadpool(run)
+
+
+@router.get("/{application_id}/expiration-notice/given")
+async def list_expiration_given(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_READ))],
+    session: Annotated[Session, Depends(get_db)],
+) -> list[DeliveryOut]:
+    """Every record of the notice that a certification period ends being given for this
+    application, earliest first. 404 if the application is unknown."""
+
+    def run() -> list[DeliveryOut]:
+        try:
+            SnapApplicationService(session).get(application_id)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        records = NoticeService(session).expirations_given(application_id)
+        if records:
+            default_audit_log().record_disclosure(
+                session, records, fields=DISCLOSED_DELIVERY_FIELDS
+            )
+        return [DeliveryOut.of(r) for r in records]
 
     return await run_in_threadpool(run)

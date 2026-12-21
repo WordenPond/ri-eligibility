@@ -1,6 +1,6 @@
 # Task queues
 
-Part of #48. One page, `/tasks` ("Work waiting"), shows what is waiting on a worker in four
+Part of #48. One page, `/tasks` ("Work waiting"), shows what is waiting on a worker in five
 queues, the longest waiting first. Code: `app/services/task_queues.py`, `app/routes/tasks.py`,
 `frontend/src/pages/TasksPage.tsx`.
 
@@ -63,9 +63,11 @@ program's renewal-notice lead time, the soonest due first, read from `CaseServic
   EAD's figure (`abd.renewal_notice_days`, the same 30 days as LTSS's own `ltss.renewal_notice_days`
   — both cite the IHCC cycle, 210-RICR-40-00-2 sections 2.8.2.3, 2.9); which citation actually
   applies to a given case is resolved per case from its live segment's `eligibility_group`.
-- **SNAP is not here.** It keeps its own recertification clock, and its notice window has no
-  single cited figure yet (218-RICR-20-00-1 section 1.7(C)(1) gives no exact day;
-  [docs/research/03-snap.md](../research/03-snap.md) section 4.4).
+- **SNAP** is listed once the window of its notice of expiration opens, from the first day of the
+  next-to-last month of the period (`snap.certification.expiration_notice`, 7 CFR 273.14(b)(1)(i)),
+  with `renewal_due_date` the period's last day and `expiration_notice_given_on` the last day that
+  notice was given. Its row links to the notice, not the decide page: the household applies again
+  itself ([snap-recertification.md](snap-recertification.md)).
 - **MAGI's `kind` is always `null`:** no worker's page shows a MAGI application yet (#42); the
   renewal is still listed, with its `program` so a worker can tell what it is.
 - **`application_id`** is the one to redecide, ex parte, from `CaseService.latest_application`:
@@ -81,12 +83,22 @@ program's renewal-notice lead time, the soonest due first, read from `CaseServic
 A lead-time figure not on record, or not reviewed outside [DEMO MODE](demo-mode.md), says nothing
 of that program's renewals rather than failing the whole read.
 
+### Unfinished applications (`unfinished`)
+
+Applications saved to finish later and not filed or thrown away yet (#42,
+[application-drafts.md](application-drafts.md)): the form, the application date typed (the
+household's days run from it), and when it was last saved, the oldest application date first, then
+those without one. No name is shown here, and nothing is decrypted: the list of unfinished
+applications (`/apply/unfinished`, `person:write`) shows the names to those who may finish one,
+and the page links there.
+
 ## Audit
 
 Every read records one disclosure per table:
 - applications, determinations and names, by the columns shown;
 - each changed record by `recorded_period` only, since the queue shows when it changed and nothing
   of what it says.
+- each unfinished application by `form`, `application_date` and `saved_at`.
 
 No value is in any event.
 

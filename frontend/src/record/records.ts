@@ -15,8 +15,10 @@ import { asksAbout, QUESTIONS } from './questions';
 const REQUESTS: readonly string[] = [...PERSON_REQUESTS, ...HOUSEHOLD_REQUESTS, ...RECORD_REQUESTS];
 export const isRequest = (kind: string): kind is RequestName => REQUESTS.includes(kind);
 
+/** Requests meant only by a record's id: there can be several, and without one they add one. An
+ * application can have several interviews, held or missed (#45). */
 const isOnRecordOnly = (request: RequestName) =>
-  (RECORD_REQUESTS as readonly string[]).includes(request);
+  (RECORD_REQUESTS as readonly string[]).includes(request) || request === 'interview';
 
 /** The record that a request would correct, as it is now. */
 export function recordFor(

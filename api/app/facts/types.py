@@ -419,6 +419,24 @@ class IdentityV1(BaseModel):
 
 
 @REGISTRY.fact_type(
+    "snap_interview",
+    1,
+    "A SNAP household's interview for an application, held or missed, recorded about the "
+    "applicant (#45). An interview is needed before certification and at least every 12 months "
+    "(7 CFR 273.2(e)(1), 273.14(b)(3); 218-RICR-20-00-1 sections 1.3.4(A), 1.7(D)(1)); it is by "
+    "telephone unless the household asks to come in (1.3.4(A)(4)(a)(1)). A missed one is the "
+    "household's to reschedule (273.2(e)(3); 1.3.4(A)(1)). Never what was said in it.",
+)
+class SnapInterviewV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    application_id: uuid.UUID = classified(DataClass.PUBLIC)
+    outcome: Literal["held", "missed"] = classified(DataClass.PII)
+    on: date = classified(DataClass.PII)
+    method: Literal["telephone", "in_person", "home"] = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
     "snap_household",
     1,
     "Answers about a SNAP household as a whole, recorded about the applicant: a TANF-funded "
@@ -860,3 +878,55 @@ class StateBenefitDataV1(BaseModel):
     benefit: Literal["unemployment", "tanf"] = classified(DataClass.PII)
     amount: Decimal = classified(DataClass.PII, ge=0, max_digits=12, decimal_places=2)
     asked_on: date = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
+    "community_engagement",
+    1,
+    "What a person in the Medicaid adult group did in one month toward community engagement "
+    "(Social Security Act 1902(xx)(2); 42 CFR 435.552), recorded for that month: hours of work, "
+    "of community service and of a work program; whether and how much they were in school "
+    "(credit hours, or hours in class for a program without them, count only less than half "
+    "time); and the short-term hardships they had in it (435.555(d)). A field left out was not "
+    "asked. Income comes from the income records, never from here (#46).",
+)
+class CommunityEngagementV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    work_hours: Decimal | None = classified(DataClass.PII, default=None, ge=0, le=744)
+    community_service_hours: Decimal | None = classified(DataClass.PII, default=None, ge=0, le=744)
+    work_program_hours: Decimal | None = classified(DataClass.PII, default=None, ge=0, le=744)
+    education: Literal["not_enrolled", "less_than_half_time", "half_time", "full_time"] | None = (
+        classified(DataClass.PII, default=None)
+    )
+    credit_hours: Decimal | None = classified(DataClass.PII, default=None, ge=0, le=60)
+    class_hours: Decimal | None = classified(DataClass.PII, default=None, ge=0, le=744)
+    # Inpatient care and travel for medical care say something about health.
+    hardship: list[Literal["inpatient", "disaster", "high_unemployment", "medical_travel"]] = (
+        classified(DataClass.PHI, default_factory=list)
+    )
+
+
+@REGISTRY.fact_type(
+    "community_engagement_exclusion",
+    1,
+    "Whether a person is a specified excluded individual, who need not show community engagement "
+    "(42 CFR 435.554(c)), for the exclusions no other record says: a former foster youth (c)(1); "
+    "a parent, guardian, caretaker relative or family caregiver of a child 13 or under or of a "
+    "disabled person, as 435.554(a) defines each (c)(3); a veteran with a disability rated as "
+    "total (c)(4); medically frail (c)(5); complying with RI Works work requirements (c)(6); in a "
+    "drug or alcohol treatment and rehabilitation program (c)(8); postpartum (c)(10). And whether "
+    "they are a seasonal worker (26 U.S.C. 45R(d)(5)(B)), whose income is averaged (435.552(g)). "
+    "A field left out was not asked (#46).",
+)
+class CommunityEngagementExclusionV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    former_foster_youth: bool | None = classified(DataClass.PII, default=None)
+    caregiver: bool | None = classified(DataClass.PII, default=None)
+    disabled_veteran: bool | None = classified(DataClass.PHI, default=None)
+    medically_frail: bool | None = classified(DataClass.PHI, default=None)
+    tanf_compliant: bool | None = classified(DataClass.PII, default=None)
+    treatment_program: bool | None = classified(DataClass.PHI, default=None)
+    postpartum: bool | None = classified(DataClass.PHI, default=None)
+    seasonal_worker: bool | None = classified(DataClass.PII, default=None)

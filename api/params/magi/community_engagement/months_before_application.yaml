@@ -1,0 +1,18 @@
+description: >-
+  How many consecutive months immediately before the month of application someone applying has
+  to show community engagement for: at least one and at most three, as the State plan says (42
+  CFR 435.556(a)(1)). Rhode Island looks at the month before the application. The State plan
+  amendment itself was not read; the figure is from the State's published design, for the State
+  to confirm.
+unit: months
+values:
+  - effective: 2026-07-31
+    value: 1
+    citation:
+      source: >-
+        42 CFR 435.556(a)(1); Rhode Island Executive Office of Health and Human Services, "Work
+        Requirements" (staycovered.ri.gov, updated 10/19/2026): "at application, the month before
+        applying"
+      url: https://staycovered.ri.gov/updates-news/medicaid-updates/work-requirements
+    provenance: llm-draft
+    change_ref: "#46"

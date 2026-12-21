@@ -19,6 +19,7 @@ from app.models.determinations import Determination
 from app.models.financial import ExpenseType, ResourceType
 from app.notices import Language, Text, Wording, WordingError, in_force, versions
 from app.notices.snap import KINDS, Change, SnapNotice
+from app.notices.snap_expiration import SnapExpirationNotice
 from app.notices.snap_nac import SnapNacNotice
 from app.notices.snap_restoration import SnapRestorationNotice
 from app.params import Provenance
@@ -30,6 +31,7 @@ from app.services.determinations import conclusions
 from tests.notice_samples import (
     CHANGES,
     CONTACTS,
+    EXPIRATIONS,
     MEDICAID_CHANGES,
     MEDICAID_SAMPLES,
     NAC_CONTACTS,
@@ -285,6 +287,14 @@ def test_every_text_is_used_in_a_sample() -> None:
     for row, change in (*unchanged, *(make() for make in CHANGES.values())):
         names = dict.fromkeys((p["id"] for p in row.input_snapshot["people"]), "A")
         SnapNotice(row, names, PARAMS, recording, EN, change).out(CONTACTS)
+    for expiring in EXPIRATIONS.values():
+        row, end, dated = expiring()
+        names = dict.fromkeys((p["id"] for p in row.input_snapshot["people"]), "A")
+        address = CONTACTS.office_address
+        expiration = SnapExpirationNotice(
+            row, names, PARAMS, recording, EN, end=end, dated=dated, address=address
+        )
+        expiration.out(CONTACTS)
     for make in RESTORATIONS.values():
         written_restoration = SnapRestorationNotice(
             make(), recording.month(EN, date(2026, 11, 1)), "A", recording, EN
@@ -487,7 +497,9 @@ def test_every_decision_has_a_complete_notice_that_is_the_same_in_both_languages
 def test_so_does_every_golden_case_that_is_decided(case: GoldenCase) -> None:
     applied = case.dates.application_date
     assert applied is not None
-    row = decided(case.input, applied, _noon(applied))
+    month = case.dates.benefit_month  # a later month only when the case is decided for one
+    later = month if month is not None and month > applied.replace(day=1) else None
+    row = decided(case.input, applied, _noon(applied), month=later)
     assert (row.outcome, row.reason_codes) == (case.expect.outcome, case.expect.reason_codes)
     _check(row)
 
@@ -548,7 +560,9 @@ def _check(row: Determination) -> None:
     first, *rest = [_amounts(value) for _, value in _lines(en, "benefits")]
     # After the household's delay, the period starts with the next month, in full (#132).
     late = bool(row.input_snapshot.get("late_on_day_30"))
-    assert first == (monthly if late else Decimal(found["initial_month_allotment"]))
+    # A later month, or a recertification's first, is not an initial month: it is paid in full.
+    initial = Decimal(found.get("initial_month_allotment", monthly))
+    assert first == (monthly if late else initial)
     assert ("There is no payment for" in _says(en, "benefits")) is (late or not first)
     only_one = first == monthly or found["certification_months"] == 1
     assert rest in ([monthly], [] if only_one else [monthly])

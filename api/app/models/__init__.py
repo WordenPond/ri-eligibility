@@ -1,6 +1,13 @@
 """ORM models. Import every model module here so Alembic sees the full metadata."""
 
-from app.models.application import Application, ApplicationPerson, ApplicationStatus, SnapJoined
+from app.models.application import (
+    Application,
+    ApplicationFiling,
+    ApplicationPerson,
+    ApplicationStatus,
+    SnapJoined,
+)
+from app.models.application_draft import ApplicationDraft
 from app.models.audit import AuditEvent
 from app.models.case import ApplicationCase, Case, CaseStatus
 from app.models.determinations import Determination, EligibilitySegment
@@ -64,6 +71,8 @@ __all__ = [
     "Address",
     "Application",
     "ApplicationCase",
+    "ApplicationDraft",
+    "ApplicationFiling",
     "ApplicationPerson",
     "ApplicationStatus",
     "AuditEvent",

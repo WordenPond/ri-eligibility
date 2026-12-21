@@ -55,7 +55,19 @@ texts:
   title.termination:
     en: Your Medicaid is ending
     es: Su Medicaid está terminando
+  title.pending:
+    en: We need information about your Medicaid application
+    es: Necesitamos información sobre su solicitud de Medicaid
 
+  title.renewal:
+    en: It is time to renew your Medicaid
+    es: Es hora de renovar su Medicaid
+  heading.renewal_form:
+    en: Your renewal form
+    es: Su formulario de renovación
+  heading.community_engagement:
+    en: Work and community engagement
+    es: Trabajo y participación comunitaria
   heading.decision:
     en: Our decision
     es: Nuestra decisión
@@ -449,6 +461,243 @@ texts:
       Es posible que pueda obtener otro seguro médico a través de HealthSource RI, el mercado de
       seguros médicos de Rhode Island, en www.HealthSourceRI.com.
     cite: ["210-RICR-30-00-3 section 3.1.8(A)", "42 CFR 435.1200(e)(1)"]
+  decision.ce_pending:
+    en: >-
+      Before we can decide whether {name} qualifies for {program} from {month}, we need to know
+      about their work or other activities, or why this requirement does not apply to them.
+    es: >-
+      Antes de decidir si {name} cumple los requisitos para {program} a partir de {month},
+      necesitamos saber sobre su trabajo u otras actividades, o por qué este requisito no se le
+      aplica.
+    cite: ["42 CFR 435.558(a)(1), (c)", "Social Security Act 1902(xx)(5)"]
+  ce.excluded:
+    en: >-
+      {name} does not have to show work or community engagement for this Medicaid: our records
+      show a reason the requirement does not apply to them.
+    es: >-
+      {name} no tiene que demostrar trabajo ni participación comunitaria para este Medicaid:
+      nuestros registros muestran una razón por la que el requisito no se le aplica.
+    cite: ["42 CFR 435.554(c)", "42 CFR 435.556(c), (d)"]
+  ce.shown:
+    en: "{name} showed work or community engagement for:"
+    es: "{name} demostró trabajo o participación comunitaria en:"
+    cite: ["42 CFR 435.552", "42 CFR 435.553", "42 CFR 435.556(d)"]
+  ce.not_assessed:
+    en: >-
+      {name} showed work or community engagement when this coverage began. We will ask about it
+      again at the next renewal.
+    es: >-
+      {name} demostró trabajo o participación comunitaria cuando comenzó esta cobertura. Volveremos
+      a preguntar al respecto en la próxima renovación.
+    cite: ["42 CFR 435.556(a)(2)", "42 CFR 435.559(c)"]
+  ce.held_harmless:
+    en: >-
+      Our records do not show work or community engagement for the months below. Until {date},
+      nobody is denied Medicaid or loses it for this reason, so it did not change our decision.
+      At the next renewal, {name} will need to show it, or why it does not apply.
+    es: >-
+      Nuestros registros no muestran trabajo ni participación comunitaria en los meses que se
+      indican abajo. Hasta el {date}, a nadie se le niega ni se le quita Medicaid por esta razón,
+      así que no cambió nuestra decisión. En la próxima renovación, {name} tendrá que demostrarlo,
+      o demostrar por qué no se le aplica.
+    cite: ["42 CFR 435.556(d)", "42 CFR 435.559(a)"]
+  ce.asked:
+    en: >-
+      Our records do not show that {name} met the work or community engagement requirement in the
+      months below, or that it does not apply to them. Send us information by {date}.
+    es: >-
+      Nuestros registros no muestran que {name} haya cumplido el requisito de trabajo o
+      participación comunitaria en los meses que se indican abajo, ni que no se le aplique.
+      Envíenos información a más tardar el {date}.
+    cite: ["42 CFR 435.558(a)(2), (c)(1)(i)(A), (c)(1)(iii), (c)(4)"]
+  ce.covered:
+    en: Your Medicaid continues while you do this.
+    es: Su Medicaid continúa mientras tanto.
+    cite: ["42 CFR 435.558(a)(3)"]
+  ce.not_shown:
+    en: "We looked at these months:"
+    es: "Revisamos estos meses:"
+    cite: ["42 CFR 435.558(d)(2)(iii)"]
+  ce.how:
+    en: >-
+      A month counts if, in it, the person worked, did community service or took part in a work
+      program for at least {hours} hours, or a mix of these together with school taken less than
+      half time; went to school at least half time; or had income of at least {income}. Someone
+      who works seasonally can use their average income over the {seasonal} months before.
+    es: >-
+      Un mes cuenta si en él la persona trabajó, hizo servicio comunitario o participó en un
+      programa de trabajo durante al menos {hours} horas, o una combinación de estas actividades
+      junto con estudios de menos de medio tiempo; estudió al menos medio tiempo; o tuvo ingresos
+      de al menos {income}. Quien trabaja por temporadas puede usar su ingreso promedio de los
+      {seasonal} meses anteriores.
+    cite: ["42 CFR 435.552", "Social Security Act 1902(xx)(2)"]
+  ce.deemed:
+    en: >-
+      A month also counts if, for any part of it, the person was under 19, had Medicare or was in
+      jail or prison, or if they were in jail or prison in the 3 months before it, or had one of
+      these short-term hardships:
+    es: >-
+      Un mes también cuenta si, durante parte de él, la persona tenía menos de 19 años, tenía
+      Medicare o estaba en la cárcel o prisión, o si estuvo en la cárcel o prisión en los 3 meses
+      anteriores, o tuvo una de estas dificultades de corto plazo:
+    cite: ["42 CFR 435.553", "42 CFR 435.555(c), (d)", "42 CFR 435.558(c)(1)(i)(C), (c)(1)(vii)"]
+  ce.hardship.inpatient:
+    en: a stay in a hospital, nursing facility or similar care
+    es: una estadía en un hospital, centro de enfermería o atención similar
+  ce.hardship.disaster:
+    en: living in a county under a declared disaster or emergency
+    es: vivir en un condado con una declaración de desastre o emergencia
+  ce.hardship.high_unemployment:
+    en: living in a county with high unemployment
+    es: vivir en un condado con alto desempleo
+  ce.hardship.medical_travel:
+    en: travel far from home for serious medical care, for themselves or a dependent
+    es: viajar lejos de casa para recibir atención médica seria, para sí o para un dependiente
+  ce.exclusions:
+    en: >-
+      The requirement does not apply to former foster youth; American Indians and Alaska Natives;
+      parents, guardians, caretaker relatives and family caregivers of a child {age} or younger or
+      of a person with a disability; veterans with a disability rated as total; people who are
+      medically frail, such as people who are blind or have a disability, a substance use
+      disorder, a serious mental illness or a serious or complex medical condition; people who
+      meet RI Works work rules, or who get SNAP and meet its work rules; people in a drug or
+      alcohol treatment program; people in jail or prison; and people who are pregnant or had a
+      baby recently.
+    es: >-
+      El requisito no se aplica a jóvenes que estuvieron en cuidado de crianza; indígenas
+      americanos y nativos de Alaska; padres, tutores, familiares a cargo y cuidadores de un menor
+      de {age} años o menos o de una persona con discapacidad; veteranos con una discapacidad
+      calificada como total; personas médicamente frágiles, como quienes son ciegos o tienen una
+      discapacidad, un trastorno por consumo de sustancias, una enfermedad mental grave o una
+      condición médica grave o compleja; personas que cumplen las reglas de trabajo de RI Works, o
+      que reciben SNAP y cumplen sus reglas de trabajo; personas en un programa de tratamiento por
+      drogas o alcohol; personas en la cárcel o prisión; y personas embarazadas o que tuvieron un
+      bebé recientemente.
+    cite: ["42 CFR 435.554", "42 CFR 435.558(c)(1)(ii)"]
+  ce.submit:
+    en: >-
+      Send us pay stubs, a letter from an employer, school or program, or other proof, or tell us
+      why the requirement does not apply. You can do this online, by phone, by mail or in person
+      at the Medicaid office; the number is at the end of this notice.
+    es: >-
+      Envíenos talones de pago, una carta de un empleador, escuela o programa, u otra prueba, o
+      díganos por qué el requisito no se aplica. Puede hacerlo en línea, por teléfono, por correo o
+      en persona en la oficina de Medicaid; el número aparece al final de este aviso.
+    cite: ["42 CFR 435.558(c)(1)(iv)", "42 CFR 435.907(a)", "42 CFR 435.557(b)(4)"]
+  ce.consequence_application:
+    en: >-
+      If we do not get it by then, we will first check whether {name} qualifies for Medicaid in
+      another way, and if not, deny this coverage.
+    es: >-
+      Si no la recibimos para entonces, primero revisaremos si {name} cumple los requisitos para
+      Medicaid de otra forma y, si no, denegaremos esta cobertura.
+    cite: ["42 CFR 435.558(c)(1)(v), (d)(1), (d)(2)(i)"]
+  ce.consequence_enrolled:
+    en: >-
+      If we do not get it by then, we will first check whether {name} qualifies for Medicaid in
+      another way, and if not, end this coverage. We will tell you in writing before it ends.
+    es: >-
+      Si no la recibimos para entonces, primero revisaremos si {name} cumple los requisitos para
+      Medicaid de otra forma y, si no, terminaremos esta cobertura. Le avisaremos por escrito antes
+      de que termine.
+    cite: ["42 CFR 435.558(c)(1)(v), (d)(1), (d)(2)(ii)"]
+  ce.tax_credit:
+    en: >-
+      Medicaid denied or ended because this requirement was not met also means no premium tax
+      credits to help pay for a HealthSource RI plan for those months.
+    es: >-
+      Si se niega o termina Medicaid porque no se cumplió este requisito, tampoco habrá créditos
+      fiscales para la prima que ayuden a pagar un plan de HealthSource RI durante esos meses.
+    cite:
+      - "Social Security Act 1902(xx)(7)(B)"
+      - "26 U.S.C. 36B(c)(2)(B)"
+      - "42 CFR 435.558(c)(1)(v)"
+  # -- a renewal that what is on record doesn't decide (#45) -------------------------------------
+  decision.renewal:
+    en: >-
+      It is time to renew {program} for {name}. It runs through {last}. We could not renew it with
+      the information we have, so we need you to fill in this renewal form.
+    es: >-
+      Es hora de renovar {program} para {name}. Dura hasta {last}. No pudimos renovarlo con la
+      información que tenemos, así que necesitamos que llene este formulario de renovación.
+    cite: ["42 CFR 435.916(a)(2), (a)(3)(i)(A)", "42 CFR 435.916(b)"]
+  renewal.on_record:
+    en: >-
+      This is what we used the last time we decided. Tell us what has changed, and send proof of
+      anything that did.
+    es: >-
+      Esto es lo que usamos la última vez que decidimos. Díganos qué ha cambiado y envíe pruebas
+      de lo que haya cambiado.
+    cite: ["42 CFR 435.916(a)(3)(i)(A)"]
+  renewal.needed:
+    en: "We also need to know about:"
+    es: "También necesitamos saber sobre:"
+    cite: ["42 CFR 435.916(a)(3)(i)(A)", "42 CFR 435.916(e)"]
+  renewal.needed.income:
+    en: Income, and proof of it
+    es: Ingresos, y pruebas de ellos
+  renewal.needed.resources:
+    en: Bank accounts and other resources, and proof of them
+    es: Cuentas bancarias y otros recursos, y pruebas de ellos
+  renewal.needed.medicare:
+    en: Medicare
+    es: Medicare
+  renewal.needed.status:
+    en: Citizenship or immigration status
+    es: Ciudadanía o estatus migratorio
+  renewal.needed.disability:
+    en: A disability or the care needed
+    es: Una discapacidad o la atención que se necesita
+  renewal.needed.household:
+    en: Who lives in the household, their ages and how they are related
+    es: Quiénes viven en el hogar, sus edades y su parentesco
+  renewal.needed.other:
+    en: Other information; call us and we will tell you what
+    es: Otra información; llámenos y le diremos cuál
+  renewal.respond_by:
+    en: >-
+      Send the form, signed, and what it asks for by {date}. That is {days} days from the date of
+      this form.
+    es: >-
+      Envíe el formulario, firmado, y lo que pide a más tardar el {date}. Son {days} días desde la
+      fecha de este formulario.
+    cite: ["42 CFR 435.916(a)(3)(i)(B)", "42 CFR 435.907(f)"]
+  renewal.how:
+    en: >-
+      You can send it online, by mail, by phone or in person at the Medicaid office; the number
+      is at the end of this notice. Nobody has to come in for an interview.
+    es: >-
+      Puede enviarlo en línea, por correo, por teléfono o en persona en la oficina de Medicaid; el
+      número está al final de este aviso. Nadie tiene que venir a una entrevista.
+    cite: ["42 CFR 435.907(a)", "42 CFR 435.916(a)(3)(iv)"]
+  renewal.if_not:
+    en: >-
+      If we do not get it by then, {program} will end. We will send you a notice before it ends,
+      and you can ask for a fair hearing.
+    es: >-
+      Si no lo recibimos para entonces, {program} terminará. Le enviaremos un aviso antes de que
+      termine, y puede pedir una audiencia imparcial.
+    cite: ["42 CFR 435.916(a)(3)(i)(C)", "42 CFR 431.211"]
+  renewal.reconsideration:
+    en: >-
+      Even then, if you send the form within {days} days after {program} ends, we will decide again
+      without a new application.
+    es: >-
+      Aun así, si envía el formulario dentro de los {days} días después de que termine {program},
+      volveremos a decidir sin una nueva solicitud.
+    cite: ["42 CFR 435.916(a)(3)(iii)"]
+  next.reconsideration:
+    en: >-
+      If you send the renewal form and what it asks for by {date}, {days} days after your
+      coverage ends, we will decide again without a new application.
+    es: >-
+      Si envía el formulario de renovación y lo que pide a más tardar el {date}, {days} días
+      después de que termine su cobertura, volveremos a decidir sin una nueva solicitud.
+    cite: ["42 CFR 435.916(a)(3)(iii)"]
+  ce.reapply:
+    en: You can apply again at any time.
+    es: Puede volver a solicitar en cualquier momento.
+    cite: ["42 CFR 435.558(c)(1)(vi), (e)"]
   contact.office:
     en: Medicaid office
     es: Oficina de Medicaid
@@ -647,3 +896,19 @@ reasons:
       No recibimos pruebas de la ciudadanía o del estatus migratorio dentro del plazo que se dio
       para probarlo.
     cite: ["42 CFR 435.956(b)", "210-RICR-10-00-3 section 3.7.1(A)(2)"]
+  MEDICAID-RENEWAL-NOT-ANSWERED:
+    en: >-
+      We could not renew your coverage with the information we have, and we did not get the
+      renewal form or what it asked for within the days we gave.
+    es: >-
+      No pudimos renovar su cobertura con la información que tenemos, y no recibimos el formulario
+      de renovación ni lo que pedía dentro de los días que dimos.
+    cite: ["42 CFR 435.916(a)(3)", "42 CFR 435.916(b)"]
+  MAGI-CE-NOT-SHOWN:
+    en: >-
+      We did not get information showing work or community engagement for the months we looked
+      at, or showing that this requirement does not apply, within the days we gave.
+    es: >-
+      No recibimos información que demostrara trabajo o participación comunitaria en los meses que
+      revisamos, ni que este requisito no se aplica, dentro de los días que dimos.
+    cite: ["42 CFR 435.558(d)", "Social Security Act 1902(xx)"]

@@ -26,8 +26,14 @@ export function Layout({ children }: { children: ReactNode }) {
             <Link to="/tasks" className="underline">
               {t('nav.tasks')}
             </Link>
+            <Link to="/apply" className="underline">
+              {t('nav.applyAll')}
+            </Link>
             <Link to="/snap/apply" className="underline">
               {t('nav.apply')}
+            </Link>
+            <Link to="/apply/unfinished" className="underline">
+              {t('nav.unfinished')}
             </Link>
             <Link to="/snap/applications" className="underline">
               {t('nav.decide')}

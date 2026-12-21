@@ -1,0 +1,15 @@
+description: >-
+  Whether, when someone's monthly income is less than the minimum wage times the hours a month
+  and no record says how many hours they worked, their hours of work are their monthly income
+  divided by the federal minimum wage (a State option, 42 CFR 435.552(e)(2)(i), (ii)). Which way
+  Rhode Island elected is not published; the option is taken because it only ever adds hours, the
+  reading that favors the applicant. For the State to confirm.
+unit: boolean
+values:
+  - effective: 2026-07-31
+    value: true
+    citation:
+      source: 42 CFR 435.552(e)(2)(i), (ii) (CMS-2454-IFC, 91 FR 33348, June 3, 2026)
+      url: https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm
+    provenance: llm-draft
+    change_ref: "#46"

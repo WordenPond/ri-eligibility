@@ -1,0 +1,17 @@
+description: >-
+  How hours of school are counted for someone enrolled less than half time, to be added to their
+  other hours: each credit hour is 3 hours a week, and a month is 4.33 weeks (42 CFR
+  435.552(d)(1)). The same 4.33 weeks make weekly hours of work, as other records give them,
+  monthly. A program without credit hours counts the hours spent in class and its activities
+  (435.552(d)(2)).
+unit: count
+values:
+  - effective: 2026-07-31
+    value:
+      weekly_hours_per_credit_hour: 3
+      weeks_per_month: 4.33
+    citation:
+      source: 42 CFR 435.552(d)(1)(i), (ii) (CMS-2454-IFC, 91 FR 33348, June 3, 2026)
+      url: https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm
+    provenance: llm-draft
+    change_ref: "#46"

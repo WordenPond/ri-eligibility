@@ -113,7 +113,8 @@ gets a new one without it. Sensitive reasons are told as they are on record ("ou
 So a later correction of a name, a fact, a figure or a text changes the next determination's notice,
 and never this one's.
 
-The contacts come from `NOTICE_OFFICE_PHONE`, `NOTICE_LEGAL_AID_NAME` and
+The contacts come from `NOTICE_OFFICE_PHONE`, `NOTICE_OFFICE_ADDRESS` (said only in the notice of
+expiration, [snap-recertification.md](snap-recertification.md)), `NOTICE_LEGAL_AID_NAME` and
 `NOTICE_LEGAL_AID_PHONE`. Unless they are set, they are fictional, and production doesn't start
 without them.
 
@@ -223,8 +224,9 @@ for, when and by when. See [snap-clock.md](snap-clock.md#denying-for-what-the-ho
 
 ## Not covered yet
 
-- **Other notices:** a match in the disqualification records (273.2(f)(11)(ii)), the end of a
-  certification period (273.14(b)), and the consolidated work notice (273.7(c)(1)).
+- **Other notices:** a match in the disqualification records (273.2(f)(11)(ii)) and the
+  consolidated work notice (273.7(c)(1)). The end of a certification period (273.14(b)) has its
+  notice of expiration: [snap-recertification.md](snap-recertification.md).
 - **Sending them** (#44): mailing to the household's address in its language. The texts mention an
   Interim Report form and a reminder to apply again. Nothing here sends those; a giving is recorded
   by hand (#130).

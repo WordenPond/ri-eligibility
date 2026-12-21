@@ -62,6 +62,10 @@ class SnapCertificationFacts(BaseModel):
     destitute_migrant: bool | None = False
     # Not entitled to the month of application, because the household caused the delay (#132).
     starts_next_month: bool = False
+    # The last day of the certification period that this application renews, when it was filed
+    # by then: the new period starts the day after (7 CFR 273.14; RICR 1.7(B), #45). None for a
+    # first application, or one filed after the period ended (RICR 1.7(A)(2)).
+    renews_until: date | None = None
 
 
 @rule(
@@ -88,7 +92,8 @@ def snap_certification(ctx: RuleContext, facts: SnapCertificationFacts) -> Crite
 
     The period starts with the month of application, or with the next month when the household
     is not entitled to the month of application because it caused the delay: it starts with the
-    first month the household is eligible to take part in.
+    first month the household is eligible to take part in. A recertification, applied for before
+    the household's certification period ends, starts the month after that period.
     """
     income = ctx.apply(snap_net_income, facts.financial)
     earned_used = income.find("earned_income")
@@ -122,7 +127,12 @@ def snap_certification(ctx: RuleContext, facts: SnapCertificationFacts) -> Crite
         return ctx.all_of("SNAP certification", income, esap)
     start = ctx.date(RelevantDate.APPLICATION_DATE).replace(day=1)
     later = None
-    if facts.starts_next_month:  # the first month it may take part in (273.10(f))
+    if facts.renews_until is not None:  # a recertification (273.14(a); RICR 1.7(B))
+        later = ctx.input(
+            "recertifies_period_ending", facts.renews_until, EvidenceSource.CASEWORKER
+        )
+        start = facts.renews_until + timedelta(days=1)
+    elif facts.starts_next_month:  # the first month it may take part in (273.10(f))
         later = ctx.input("starts_next_month", True, EvidenceSource.CASEWORKER)
         start = add_months(start, 1)
     if esap.outcome is not Outcome.FAIL:

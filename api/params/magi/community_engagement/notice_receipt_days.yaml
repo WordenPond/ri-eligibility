@@ -1,0 +1,13 @@
+description: >-
+  A notice of noncompliance is taken to be received this many days after the date on it, unless
+  the person shows they did not receive it in that time (42 CFR 435.558(c)(4)). The days to
+  answer are counted from then.
+unit: days
+values:
+  - effective: 2026-07-31
+    value: 5
+    citation:
+      source: 42 CFR 435.558(c)(4) (CMS-2454-IFC, 91 FR 33348, June 3, 2026)
+      url: https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm
+    provenance: llm-draft
+    change_ref: "#46"

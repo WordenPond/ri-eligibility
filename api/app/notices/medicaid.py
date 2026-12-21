@@ -34,11 +34,14 @@ from app.notices import Language, Wording
 from app.notices.snap import Change, Contacts, applied_on, count, decided_on, money
 from app.notices.writing import Writer
 from app.params import ParameterSet, Unit, format_value
-from app.rules import Outcome
+from app.rules import ACCEPTED, Outcome
 from app.rules.programs.abd.ead_application import ead_application
 from app.rules.programs.ltss.eligibility import ltss_application
 from app.rules.programs.magi.application import magi_application
+from app.rules.programs.magi.community_engagement import ASKED, DUE, MONTHS, RESULT
 from app.rules.programs.magi.coverage import INCOME_OVER
+from app.rules.programs.medicaid.renewal import ASKED as RENEWAL_ASKED
+from app.rules.programs.medicaid.renewal import NOT_ANSWERED
 from app.rules.programs.msp.application import msp_application
 from app.rules.programs.snap.certification import add_months
 from app.schemas.notice import ContactOut, LineOut, NoticeKind, NoticeOut, PassageOut, SectionOut
@@ -57,6 +60,18 @@ FIGURES = ("countable_income", "ead_income_limit", "penalty_end")
 # What a MAGI coverage group was tested on, read from the trace: the household's, or the tax
 # family's once its income decided instead (42 CFR 435.603(i)). Name in the trace, then the figure.
 MAGI_FIGURES = (("household_income", "magi_income"), ("family_size", "magi_size"))
+# What a renewal form asks about, by the open facts of the decision: the first part of a fact's
+# name that says what it is about. Anything else is "other information".
+NEEDED = (
+    ("income", ("income", "wage", "earn", "pay", "amount", "cola", "benefit", "business")),
+    ("resources", ("resource", "account", "asset", "savings", "vehicle", "property")),
+    ("medicare", ("part_a", "part_b", "medicare")),
+    ("status", ("immigration", "citizen", "status", "ssn", "qualified", "sponsor")),
+    ("disability", ("disab", "blind", "level_of_care", "frail")),
+    ("household", ("birth", "age", "relationship", "tax", "family", "pregnan", "spouse", "living")),
+)
+# Open facts that are about the renewal form itself, not what it asks for.
+NOT_ASKED = ("renewal_form_",)
 TAX_FAMILY_FIGURES = (
     ("tax_household_income", "magi_tax_income"),
     ("tax_family_size", "magi_tax_size"),
@@ -82,11 +97,44 @@ def magi_group(row: Determination) -> str:
     return f"magi_{found}" if found else "magi"
 
 
+def _open_facts(trace: Mapping[str, Any], *, unknown: bool) -> list[str]:
+    """The facts a stored decision still waits on, read from its trace as ``facts_to_verify``
+    reads a live one: what is not verified yet, and, when the decision is unknown, what nobody
+    answered. Only undecided steps are followed."""
+    accepted = {status.value for status in ACCEPTED}
+    names: list[str] = []
+
+    def visit(node: Mapping[str, Any]) -> None:
+        if node["outcome"] not in (Outcome.UNKNOWN.value, Outcome.PENDING_VERIFICATION.value):
+            return
+        for used in node["inputs"]:
+            if used["derived_from"]:
+                continue
+            if used["value"] is None:
+                if unknown and node["outcome"] == Outcome.UNKNOWN.value:
+                    names.append(str(used["name"]))
+            elif used["verify"] and used["verification"] not in accepted:
+                names.append(str(used["name"]))
+        for child in node["children"]:
+            visit(child)
+
+    visit(trace)
+    return names
+
+
+def _needed(fact: str) -> str:
+    """What a renewal form asks about for an open fact: the first of ``NEEDED`` its name is
+    about, or other information."""
+    name = fact.lower()
+    return next((what for what, parts in NEEDED if any(p in name for p in parts)), "other")
+
+
 class MedicaidNotice(Writer):
     """One decision while its notice is being written. ``names``: what to call each person on the
     application, by person id. ``params``: the policy figures as they were held when it was
     decided. ``change``: what it reduces or ends from a person's coverage on the same application,
-    from ``app.services.medicaid_changes``, when it does."""
+    from ``app.services.medicaid_changes``, when it does. ``renewed``: the decision that granted
+    the period this one renews, for a renewal form (#45)."""
 
     def __init__(
         self,
@@ -96,13 +144,15 @@ class MedicaidNotice(Writer):
         wording: Wording,
         language: Language,
         change: Change | None = None,
+        renewed: Determination | None = None,
     ) -> None:
         self.row, self.names, self.params = row, names, params
         self.wording, self.language = wording, language
-        self.change = change
-        self.kind: NoticeKind = change.kind if change else KINDS[row.outcome]
+        self.change, self.renewed = change, renewed
         self.program = PROGRAMS[row.rule_id]
         self.found: dict[str, Any] = conclusions(row)
+        undecided: NoticeKind = "renewal" if self.found.get(RENEWAL_ASKED) else "pending"
+        self.kind: NoticeKind = change.kind if change else KINDS.get(row.outcome, undecided)
         self.applied = applied_on(row)
         self.decided = decided_on(row)
         self.month_decided = date.fromisoformat(row.dates["benefit_month"])
@@ -144,12 +194,17 @@ class MedicaidNotice(Writer):
         )
 
     def _sections(self) -> list[SectionOut]:
+        if self.kind == "pending":
+            return [self.decision(), self.community_engagement(), self.help()]
+        if self.kind == "renewal":
+            return [self.decision(), self.renewal_form(), self.help()]
         if self.kind in ("approval", "reduction"):
             return [
                 self.decision(),
                 self.coverage(),
                 self.share(),
                 self.figures(),
+                self.community_engagement(),
                 self.reporting(),
                 self.renewal(),
                 self.other_bases(),
@@ -159,6 +214,7 @@ class MedicaidNotice(Writer):
         return [
             self.decision(),
             self.section("reasons", *(self.reason(c) for c in self.row.reason_codes)),
+            self.community_engagement(),
             self.figures(),
             self.other_bases(),
             self.next(),
@@ -193,6 +249,20 @@ class MedicaidNotice(Writer):
     def decision(self) -> SectionOut:
         program = self.say(f"program.{self.group}")
         month = self.month_decided
+        if self.kind == "renewal":
+            renewed = self._program_of(self.renewed) if self.renewed else program
+            said = self.passage(
+                "decision.renewal",
+                name=self.name,
+                program=renewed,
+                last=self.month(add_months(month, -1)),
+            )
+            return self.section("decision", said)
+        if self.kind == "pending":
+            waits = self.passage(
+                "decision.ce_pending", name=self.name, program=program, month=self.month(month)
+            )
+            return self.section("decision", waits)
         change = self.change
         if change is not None:
             said = self.passage(
@@ -296,6 +366,123 @@ class MedicaidNotice(Writer):
             return self.section("figures")
         return self.section("figures", self.passage("figures.intro", lines=lines))
 
+    def community_engagement(self) -> SectionOut:
+        """What a MAGI decision found about community engagement (42 CFR 435.556(d)) and, when it
+        asks for it, everything a notice of noncompliance says (435.558(c)): the months, the
+        day to answer by, how to show it or that it does not apply, how to send it, what follows
+        for Medicaid and for premium tax credits, and how to apply again."""
+        result = self.found.get(RESULT)
+        if self.program != "magi" or result is None:
+            return self.section("community_engagement")
+        months = [
+            LineOut(label=self.month(date.fromisoformat(m)), value="")
+            for m in self.found.get(MONTHS) or []
+        ]
+        if result == "excluded":
+            return self.section("community_engagement", self.passage("ce.excluded", name=self.name))
+        if result == "shown":
+            shown = self.passage("ce.shown", name=self.name, lines=months)
+            return self.section("community_engagement", shown)
+        if result == "not_assessed":
+            return self.section(
+                "community_engagement", self.passage("ce.not_assessed", name=self.name)
+            )
+        on = self.month_decided
+        if result == "held_harmless":
+            through = self.params.get("magi.community_engagement.hold_harmless_through", on)
+            held = self.passage(
+                "ce.held_harmless",
+                name=self.name,
+                date=date.fromisoformat(through.text()),
+                lines=months,
+            )
+            return self.section("community_engagement", held, *self._how_to_show(on))
+        if not self.found.get(ASKED):  # decided: denied or ended for it
+            return self.section(
+                "community_engagement",
+                self.passage("ce.not_shown", lines=months),
+                self.passage("ce.tax_credit"),
+                self.passage("ce.reapply"),
+            )
+        due = self.found.get(DUE)
+        if due is None:  # this notice is the first: its days run from its date
+            receipt = self.params.get("magi.community_engagement.notice_receipt_days", on)
+            days = self.params.get("magi.community_engagement.noncompliance_days", on)
+            answer_by = self.decided + timedelta(days=int(receipt.number()) + int(days.number()))
+        else:
+            answer_by = date.fromisoformat(due)
+        enrolled = self.kind != "pending"
+        asked = [self.passage("ce.asked", name=self.name, date=answer_by, lines=months)]
+        if enrolled:
+            asked.append(self.passage("ce.covered"))
+        consequence = "ce.consequence_enrolled" if enrolled else "ce.consequence_application"
+        return self.section(
+            "community_engagement",
+            *asked,
+            *self._how_to_show(on),
+            self.passage("ce.submit"),
+            self.passage(consequence, name=self.name),
+            self.passage("ce.tax_credit"),
+            self.passage("ce.reapply"),
+        )
+
+    def _how_to_show(self, on: date) -> list[PassageOut]:
+        """How a month is shown or deemed shown, and who is excluded, with the figures and the
+        hardships held when it was decided."""
+        hours = self.params.get("magi.community_engagement.hours", on).number()
+        wage = self.params.get("snap.federal_minimum_wage", on).number()
+        seasonal = self.params.get("magi.community_engagement.seasonal_months", on).number()
+        age = self.params.get("magi.community_engagement.dependent_child_age", on).number()
+        elected = self.params.get("magi.community_engagement.hardship_events", on)
+        offered = [
+            self.line(f"ce.hardship.{h}", "")
+            for h in ("inpatient", "disaster", "high_unemployment", "medical_travel")
+            if elected.flag(h)
+        ]
+        return [
+            self.passage(
+                "ce.how", hours=count(hours), income=money(hours * wage), seasonal=count(seasonal)
+            ),
+            self.passage("ce.deemed", lines=offered),
+            self.passage("ce.exclusions", age=count(age)),
+        ]
+
+    def renewal_form(self) -> SectionOut:
+        """The renewal form (42 CFR 435.916(a)(3)): what was used the last time, what is needed,
+        by when and how to send it, and what follows if it isn't (435.916(a)(3)(i)-(iv))."""
+        passages: list[PassageOut] = []
+        if self.renewed is not None:
+            before = MedicaidNotice(
+                self.renewed, self.names, self.params, self.wording, self.language
+            )
+            lines = [line for p in before.figures().passages for line in p.lines]
+            counted = traced(self.renewed, "countable_income")
+            if not lines and counted is not None:  # the SSI method's, from its trace
+                lines = [self.line("figure.countable_income", money(counted))]
+            if lines:
+                passages.append(self.passage("renewal.on_record", lines=lines))
+        found = _open_facts(self.row.trace, unknown=self.row.outcome is Outcome.UNKNOWN)
+        needed = list(dict.fromkeys(_needed(f) for f in found if not f.startswith(NOT_ASKED)))
+        if needed:
+            items = [self.say(f"renewal.needed.{n}") for n in needed]
+            passages.append(self.passage("renewal.needed", items=items))
+        days = self.params.get("medicaid.renewal_response_days", self.decided).number()
+        program = self.say(f"program.{self.group}")
+        if self.renewed is not None:
+            program = self._program_of(self.renewed)
+        again = self.params.get("medicaid.reconsideration_days", self.decided).number()
+        passages += [
+            self.passage(
+                "renewal.respond_by",
+                date=self.decided + timedelta(days=int(days)),
+                days=count(days),
+            ),
+            self.passage("renewal.how"),
+            self.passage("renewal.if_not", program=program),
+            self.passage("renewal.reconsideration", days=count(again), program=program),
+        ]
+        return self.section("renewal_form", *passages)
+
     def reporting(self) -> SectionOut:
         if self.program == "magi":
             days = self.params.get("magi.report_within_days", self.decided).number()
@@ -323,10 +510,19 @@ class MedicaidNotice(Writer):
         )
 
     def next(self) -> SectionOut:
+        passages: list[PassageOut] = []
+        if NOT_ANSWERED in self.row.reason_codes and self.change is not None:
+            # 42 CFR 435.916(a)(3)(iii): counted from the first day without coverage.
+            days = self.params.get("medicaid.reconsideration_days", self.decided).number()
+            by = self.change.effective + timedelta(days=int(days))
+            passages.append(self.passage("next.reconsideration", date=by, days=count(days)))
         if self.program != "magi":
-            return self.section("next", self.passage("next.apply_again"))
+            return self.section("next", *passages, self.passage("next.apply_again"))
         return self.section(
-            "next", self.passage("next.magi_apply_again"), self.passage("next.marketplace")
+            "next",
+            *passages,
+            self.passage("next.magi_apply_again"),
+            self.passage("next.marketplace"),
         )
 
     def hearing(self) -> SectionOut:

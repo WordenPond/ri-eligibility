@@ -401,3 +401,40 @@ cases:
   expect: {outcome: pending_verification}
   source: {kind: regulation, reference: "42 CFR 435.948(a): wage data and SSA say nothing about a pension", url: "https://www.ecfr.gov/current/title-42/section-435.948"}
   provenance: llm-draft
+
+# A renewal (#45): the month a period ends, with what is on record not enough to decide it.
+- name: A renewal the evidence doesn't decide asks for a renewal form, and coverage waits for it
+  dates: {benefit_month: 2027-07-01, application_date: 2026-07-10, decision_date: 2027-05-14}
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true}]
+    income: [{person: ann, type: wages, amount: 3100, frequency: monthly, verification: unverified}]
+    renewal: {ann: {period_end: 2027-07-01}}
+  expect: {outcome: pending_verification, values: {renewal_form_asked: true}}
+  source: &renewal {kind: regulation, reference: "42 CFR 435.916(a)(3)(i), (b) as restored by CMS-2454-IFC; 210-RICR-40-00-2 section 2.9: a renewal form, and at least 30 days from its date to respond", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+  provenance: llm-draft
+
+- name: A renewal form not sent back within its 30 days ends the renewal
+  dates: {benefit_month: 2027-07-01, application_date: 2026-07-10, decision_date: 2027-06-20}
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true}]
+    income: [{person: ann, type: wages, amount: 3100, frequency: monthly, verification: unverified}]
+    renewal: {ann: {period_end: 2027-07-01, forms: [2027-05-14]}}
+  expect: {outcome: fail, reason_codes: [MEDICAID-RENEWAL-NOT-ANSWERED], values: {renewal_respond_by: 2027-06-13}}
+  source: *renewal
+  provenance: llm-draft
+
+- name: A renewal the evidence decides needs no renewal form
+  dates: {benefit_month: 2027-07-01, application_date: 2026-07-10, decision_date: 2027-05-14}
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, part_a: true}]
+    income: [{person: ann, type: wages, amount: 3100, frequency: monthly, verification: verified}]
+    renewal: {ann: {period_end: 2027-07-01}}
+  expect: {outcome: pass, values: {msp_group: qmb}}
+  source: {kind: regulation, reference: "42 CFR 435.916(a)(2): renewed on the information available, with no form", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+  provenance: llm-draft

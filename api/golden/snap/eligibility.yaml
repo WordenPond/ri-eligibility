@@ -71,7 +71,7 @@ x-shared:
 cases:
   - name: "Worked example A: a working single parent of two who rents and pays for heat"
     dates: {benefit_month: 2026-11-01, application_date: 2026-11-18}
-    input:
+    input: &example_a
       applicant: ana
       people:
         - *ana
@@ -2030,6 +2030,133 @@ cases:
       outcome: pending_verification
       values: {certified_until: 2026-11-30, certification_period_over: false}
     source: {kind: regulation, reference: "7 CFR 273.2(i)(4)(iv); 218-RICR-20-00-1 section 1.3.9(B)(1)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
+    provenance: llm-draft
+
+  - name: A recertification is decided for the month after the period, in full
+    dates: {benefit_month: 2026-12-01, application_date: 2026-11-10}
+    input:
+      <<: *example_b
+      certified_until: 2026-11-30
+      recertifies: 2026-11-30
+    expect:
+      outcome: pass
+      values:
+        monthly_allotment: 306                # December in full: no initial month to prorate
+        certification_type: esap
+        certification_start: 2026-12-01
+        certification_end: 2029-11-30
+        facts_needed: []
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.7(A)(1)(b)(2), (B): applied for before the period ends, the first month after it is not an initial month, and eligibility is for the new period", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: An approval waits for the household's interview
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-18}
+    input:
+      <<: *example_a
+      interview: {missed_on: 2026-11-20}
+    expect:
+      outcome: unknown
+      values:
+        monthly_allotment: 713               # what it would get, once interviewed
+        facts_needed: [{fact: interview, person: ana, fact_id: null}]
+    source: {kind: regulation, reference: "7 CFR 273.2(e)(1); 218-RICR-20-00-1 section 1.3.4(A): households must have an interview prior to initial certification and subsequent recertification", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Once interviewed, the household is approved
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-18}
+    input:
+      <<: *example_a
+      interview: {held_on: 2026-11-24, held: {source: caseworker, verification: verified}}
+    expect:
+      outcome: pass
+      values: {monthly_allotment: 713, initial_month_allotment: 308, facts_needed: []}
+    source: {kind: regulation, reference: "7 CFR 273.2(e)(1); 218-RICR-20-00-1 section 1.3.4(A): households must have an interview prior to initial certification and subsequent recertification", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A household that is over the limit is denied without waiting for an interview
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-18}
+    input:
+      <<: *example_a
+      income: [{person: ana, type: wages, amount: 9000, frequency: monthly, verification: verified}]
+      interview: {}
+    expect:
+      outcome: fail
+      values: {facts_needed: []}
+      reason_codes: [SNAP-GROSS-OVER, SNAP-NET-OVER]
+    source: {kind: regulation, reference: "7 CFR 273.2(e)(1); 218-RICR-20-00-1 section 1.3.4(A): the interview is required before certification, not before a denial on what is on record", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: A later month of a period the household is certified for needs no new interview
+    dates: {benefit_month: 2026-12-01, application_date: 2026-11-18}
+    input:
+      <<: *example_a
+      interview: {}
+    expect:
+      outcome: pass
+      values: {monthly_allotment: 713, facts_needed: []}
+    source: {kind: regulation, reference: "7 CFR 273.2(e)(1); 218-RICR-20-00-1 section 1.3.4(A): households must have an interview prior to initial certification and subsequent recertification", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Expedited service does not wait for the interview
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-10}
+    input:
+      applicant: ana
+      people: [*ana]
+      relationships: []
+      living_together: [[ana]]
+      purchase_and_prepare_together: [[ana]]
+      income: [{person: ana, type: wages, amount: 100, frequency: monthly, verification: unverified}]
+      expenses: []
+      resources: [{type: cash, value: 40, owners: [{person: ana}], verification: unverified}]
+      circumstances: *no_farmwork
+      identity: {source: document, verification: verified}
+      interview: {}
+    expect:
+      outcome: pass
+      values: {expedited: true, certification_months: 1, facts_needed: [{fact: interview, person: ana, fact_id: null}]}
+    source: {kind: regulation, reference: "7 CFR 273.2(i)(3)(iii): the interview is conducted within the expedited service standards unless the household cannot be reached; 218-RICR-20-00-1 section 1.3.9(C)(1): the agency must attempt it by the sixth day", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: An elderly household that applies again is recertified without an interview
+    dates: {benefit_month: 2026-12-01, application_date: 2026-11-10}
+    input:
+      <<: *example_b
+      certified_until: 2026-11-30
+      recertifies: 2026-11-30
+      interview: {esap_renewed: true}
+    expect:
+      outcome: pass
+      values: {monthly_allotment: 306, certification_type: esap, facts_needed: []}
+    source: {kind: regulation, reference: "218-RICR-20-00-1 sections 1.7(D)(1), 1.24.4(A): ESAP households may have a waived recertification interview", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: An elderly household that would be denied when it applies again waits for an interview first
+    dates: {benefit_month: 2026-12-01, application_date: 2026-11-10}
+    input:
+      <<: *example_b
+      income: [{person: ruth, type: social_security, amount: 5000, frequency: monthly, verification: verified}]
+      certified_until: 2026-11-30
+      recertifies: 2026-11-30
+      interview: {esap_renewed: true}
+    expect:
+      outcome: unknown
+      values: {facts_needed: [{fact: interview, person: ruth, fact_id: null}]}
+      reason_codes: []
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.24.4(A)(3)(a): the worker will not deny an ESAP recertification application without first attempting to schedule a recertification interview", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Once an interview was tried, an elderly household that applies again can be denied
+    dates: {benefit_month: 2026-12-01, application_date: 2026-11-10}
+    input:
+      <<: *example_b
+      income: [{person: ruth, type: social_security, amount: 5000, frequency: monthly, verification: verified}]
+      certified_until: 2026-11-30
+      recertifies: 2026-11-30
+      interview: {missed_on: 2026-11-20, esap_renewed: true}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-NET-OVER]
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.24.4(A)(3)(a): the worker will not deny an ESAP recertification application without first attempting to schedule a recertification interview", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
   - name: On the day after its certification period ends, a household can get expedited service again

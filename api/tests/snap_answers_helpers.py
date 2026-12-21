@@ -19,7 +19,13 @@ class Worker(Family):
 
     def path(self, request: str, about: str | None = None) -> str:
         """``about``: a ref, the id of a person or record, or nothing for the household."""
-        if request in ("household", "energy-assistance", "heating-or-cooling", "relationships"):
+        if request in (
+            "household",
+            "energy-assistance",
+            "heating-or-cooling",
+            "relationships",
+            "interview",
+        ):
             return f"/{request}"
         if request in ("income", "expenses", "resources"):
             return f"/{request}/{about}"
@@ -87,6 +93,9 @@ class Worker(Family):
             self.say("ssn", ref, {"number": person["ssn"]})
             self.say("disqualifications", ref, {"disqualifications": []})
         self.say("household", None, {"farmworker": False})
+        on = max(self.applied.isoformat(), LATER)
+        interviewed = {"outcome": "held", "on": on, "method": "telephone"}
+        self.say("interview", None, interviewed)  # the worker's own record (#45)
 
     def settle_proof(self, shown: Body) -> None:
         """Verify each open fact with the request that the decision itself names for it."""

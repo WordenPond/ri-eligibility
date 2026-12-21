@@ -7,7 +7,7 @@ from datetime import date
 import pytest
 
 from app.notices import Language, Text
-from app.notices.medicaid import PROGRAMS, MedicaidNotice
+from app.notices.medicaid import PROGRAMS, MedicaidNotice, _needed
 from app.params import Provenance
 from app.rules import REGISTRY, Program, load_rules
 from app.services.determinations import conclusions
@@ -16,6 +16,7 @@ from tests.notice_samples import (
     ANN,
     CONTACTS,
     MEDICAID_CHANGES,
+    MEDICAID_RENEWALS,
     MEDICAID_SAMPLES,
     MEDICAID_WORDING,
     PARAMS,
@@ -23,11 +24,25 @@ from tests.notice_samples import (
 )
 
 EN, ES = Language.EN, Language.ES
-APPROVALS = [s for s in MEDICAID_SAMPLES if "denied" not in s and "penalty" not in s]
+# A notice of noncompliance decides nothing yet (42 CFR 435.558(a)(1)).
+PENDING = ["medicaid-magi-ce-noncompliance"]
+APPROVALS = [
+    s for s in MEDICAID_SAMPLES if "denied" not in s and "penalty" not in s and s not in PENDING
+]
 DENIALS = [s for s in MEDICAID_SAMPLES if "denied" in s or "penalty" in s]
 # QI and QDWI can't be decided from an application yet: whether someone could get full Medicaid
 # is left unknown (msp-application.md). Their words wait for that, as do these reasons.
-NOT_YET = {"program.qi", "program.qdwi", "coverage.qi", "coverage.qdwi"}
+NOT_YET = {"program.qi", "program.qdwi", "coverage.qi", "coverage.qdwi"} | {
+    # Rhode Island doesn't offer the high-unemployment hardship (#46): its words wait for it.
+    "ce.hardship.high_unemployment",
+    # What a renewal form asks about is said only for what the renewal waits on; the sample waits
+    # on income and resources, and test_a_renewal_form_asks_about_what_it_waits_on the rest.
+    "renewal.needed.medicare",
+    "renewal.needed.status",
+    "renewal.needed.disability",
+    "renewal.needed.household",
+    "renewal.needed.other",
+}
 REASONS_NOT_IN_SAMPLES = {
     "EAD-RECEIVES-SSI",
     "EAD-INCOME-OVER",
@@ -53,12 +68,13 @@ REASONS_NOT_IN_SAMPLES = {
     "ABD-RESOURCES-NOT-COMPATIBLE",
     "ABD-INCOME-NOT-COMPATIBLE",
 }
-MAGI = [s for s in MEDICAID_SAMPLES if "magi" in s]
+MAGI = [s for s in MEDICAID_SAMPLES if "magi" in s and s not in PENDING]
 
 
 def test_every_reason_these_rules_can_give_has_words_and_no_more() -> None:
     load_rules()
-    families = {rule_id.split(".")[0] for rule_id in PROGRAMS}  # msp, abd, ltss, magi
+    # msp, abd, ltss, magi, and what they all share (medicaid.renewal_response, #45)
+    families = {rule_id.split(".")[0] for rule_id in PROGRAMS} | {"medicaid"}
     codes = {code for r in REGISTRY.all() if r.id.split(".")[0] in families for code in r.reasons}
     assert set(MEDICAID_WORDING[-1].reasons) == codes
 
@@ -82,6 +98,9 @@ def test_every_text_is_used_in_a_sample() -> None:
     for make_change in MEDICAID_CHANGES.values():
         row, change = make_change()
         MedicaidNotice(row, {str(ANN): "A"}, PARAMS, recording, EN, change).out(CONTACTS)
+    for make_renewal in MEDICAID_RENEWALS.values():
+        row, renewed = make_renewal()
+        MedicaidNotice(row, {str(ANN): "A"}, PARAMS, recording, EN, renewed=renewed).out(CONTACTS)
     assert set(wording.texts) - texts.keys_read == NOT_YET
     assert set(wording.reasons) - reasons.keys_read == REASONS_NOT_IN_SAMPLES
 
@@ -331,3 +350,121 @@ def test_moving_between_magi_groups_takes_nothing_away() -> None:
         for new in [*groups, "expansion_adult"]:
             assert not is_worse(Program.MAGI_MEDICAID, new, old)
         assert is_worse(Program.MAGI_MEDICAID, None, old)
+
+
+# -- Community engagement (#46) -------------------------------------------------------------
+
+
+def _section(sample: str, language: Language = EN) -> list[str]:
+    out = medicaid_notice(MEDICAID_SAMPLES[sample](), language)
+    found = [s for s in out.sections if s.id == "community_engagement"]
+    return [p.text for s in found for p in s.passages]
+
+
+def test_a_notice_of_noncompliance_says_what_the_regulation_asks_for() -> None:
+    """42 CFR 435.558(c)(1): the months; how to show it, a deemed exception or an exclusion; the
+    deadline, 5 days for receipt and 30 to answer; how to send it; what follows for Medicaid and
+    premium tax credits; how to apply again; the hardships the State offers."""
+    out = medicaid_notice(MEDICAID_SAMPLES["medicaid-magi-ce-noncompliance"](), EN)
+    assert out.kind == "pending"
+    assert [s.id for s in out.sections] == ["decision", "community_engagement", "help"]
+    [engagement] = [s for s in out.sections if s.id == "community_engagement"]
+    text = " ".join(p.text for p in engagement.passages)
+    assert "by August 16, 2027" in text  # given July 12: received July 17, 30 days to answer
+    assert [line.label for line in engagement.passages[0].lines] == ["June 2027"]
+    for said in ("80 hours", "$580", "under 19", "does not apply to", "13 or younger"):
+        assert said in text
+    hardships = [line.label for p in engagement.passages for line in p.lines][1:]
+    assert len(hardships) == 3  # inpatient, disaster, medical travel; not high unemployment
+    sources = {s.source for p in engagement.passages for s in p.sources}
+    assert {"42 CFR 435.907(a)", "Social Security Act 1902(xx)(7)(B)"} <= sources
+    assert "deny this coverage" in text and "premium tax credits" in text
+    assert "Medicaid continues" not in text
+
+
+def test_a_renewal_asks_while_coverage_continues() -> None:
+    """42 CFR 435.558(a)(3): an enrolled beneficiary stays covered while they answer."""
+    text = " ".join(_section("medicaid-magi-ce-renewal"))
+    assert "Your Medicaid continues while you do this." in text
+    assert "end this coverage" in text and "deny" not in text
+
+
+def test_a_denial_for_it_gives_the_months_and_no_deadline() -> None:
+    out = medicaid_notice(MEDICAID_SAMPLES["medicaid-magi-ce-denied"](), EN)
+    assert out.kind == "denial"
+    text = " ".join(_section("medicaid-magi-ce-denied"))
+    assert "Send us information by" not in text
+    assert "premium tax credits" in text and "apply again" in text
+
+
+@pytest.mark.parametrize(
+    ("sample", "said"),
+    [
+        ("medicaid-magi-ce-shown", "showed work or community engagement"),
+        ("medicaid-magi-ce-excluded", "does not have to show"),
+        ("medicaid-magi-ce-held-harmless", "Until June 30, 2027"),
+    ],
+)
+def test_an_approval_says_how_community_engagement_was_decided(sample: str, said: str) -> None:
+    """42 CFR 435.556(d): excluded, or shown or deemed for which months."""
+    assert said in _section(sample)[0]
+    assert _section(sample, ES)
+
+
+def test_a_decision_before_2027_says_nothing_about_it() -> None:
+    assert _section("medicaid-magi-adult") == []
+
+
+def test_a_renewal_form_says_what_was_used_what_is_needed_and_by_when() -> None:
+    """42 CFR 435.916(a)(3)(i): what the agency has, at least 30 days from the date of the form,
+    any way of sending it, no interview, and the 90 days after coverage ends (iii)."""
+    row, renewed = MEDICAID_RENEWALS["medicaid-msp-renewal-form"]()
+    out = medicaid_notice(row, EN, renewed=renewed)
+    assert (out.kind, out.waits, out.effective_on) == ("renewal", False, None)
+    assert [s.id for s in out.sections] == ["decision", "renewal_form", "help"]
+    form = out.sections[1].passages
+    assert form[0].lines[0].value == "$1,507.50"  # from the decision that granted the period
+    assert form[1].items == [
+        "Income, and proof of it",
+        "Bank accounts and other resources, and proof of them",
+    ]
+    assert "by October 15, 2027. That is 30 days" in form[2].text
+    cited = {source.source for p in form for source in p.sources}
+    assert {"42 CFR 435.916(a)(3)(i)(B)", "42 CFR 435.916(a)(3)(iii)"} <= cited
+
+
+def test_a_renewal_form_without_the_period_renewed_still_asks() -> None:
+    row, _ = MEDICAID_RENEWALS["medicaid-msp-renewal-form"]()
+    out = medicaid_notice(row, EN)
+    assert out.kind == "renewal"
+    assert "Income we counted" not in str(out)  # nothing on record to show
+    assert out.sections[0].passages[0].text.startswith("It is time to renew the Qualified")
+
+
+@pytest.mark.parametrize(
+    ("fact", "asked"),
+    [
+        ("income[0]", "income"),
+        ("income_1_wages", "income"),
+        ("title_ii_cola", "income"),
+        ("resources[0]", "resources"),
+        ("part_a", "medicare"),
+        ("immigration_status", "status"),
+        ("disabled", "disability"),
+        ("level_of_care", "disability"),
+        ("birth_date", "household"),
+        ("relationship[ann]", "household"),
+        ("not_otherwise_eligible_for_medicaid", "other"),
+    ],
+)
+def test_a_renewal_form_asks_about_what_it_waits_on(fact: str, asked: str) -> None:
+    assert _needed(fact) == asked
+
+
+def test_a_renewal_not_answered_says_how_long_the_form_can_still_be_sent() -> None:
+    row, change = MEDICAID_CHANGES["medicaid-msp-renewal-not-answered"]()
+    assert row.reason_codes == ["MEDICAID-RENEWAL-NOT-ANSWERED"]
+    out = medicaid_notice(row, EN, change)
+    assert (out.kind, out.effective_on) == ("termination", date(2027, 11, 1))
+    after = next(s for s in out.sections if s.id == "next")
+    assert "by January 30, 2028, 90 days after your coverage ends" in after.passages[0].text

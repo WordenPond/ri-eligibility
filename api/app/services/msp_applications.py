@@ -13,7 +13,8 @@ from app.models.determinations import Determination
 from app.models.status import DisabilityFact, DisabilityType, MedicareEntitlement, MedicarePart
 from app.rules import Program
 from app.rules.programs.msp.application import MspApplicationFacts, MspPerson, msp_application
-from app.schemas.msp_application import MspApplicationIn, MspPersonIn
+from app.schemas.magi_application import MagiMedicareIn
+from app.schemas.msp_application import MedicareIn, MspApplicationIn, MspPersonIn
 from app.services.determinations import conclusions
 from app.services.evidence import Provenance
 from app.services.ssi_applications import Read, SsiApplicationService, age_on
@@ -47,22 +48,36 @@ class MspApplicationService(SsiApplicationService[MspApplicationIn, MspApplicati
     ) -> dict[str, object]:
         assert isinstance(person, MspPersonIn)  # noqa: S101 (typed by the schema)
         on = body.application_date
-        medicare = person.medicare
+        self.record_parts(person.medicare, who, said, on)
+        mine = person.ref == body.applicant
+        return self.own_answers(
+            person.medicare,
+            body.extra_help_filed_on if mine else None,
+            body.objected_to_msp_application if mine else None,
+        )
+
+    def record_parts(
+        self, medicare: MedicareIn | MagiMedicareIn, who: uuid.UUID, said: Provenance, on: date
+    ) -> None:
+        """The parts of Medicare a person has."""
         if medicare.part_a in ("premium_free", "bought"):
             free = medicare.part_a == "premium_free"
             self.status.record_medicare(who, MedicarePart.A, said, on, premium_free=free)
         if medicare.part_b:
             self.status.record_medicare(who, MedicarePart.B, said, on)
-        answers: dict[str, object] = {
+
+    def own_answers(
+        self, medicare: MedicareIn, filed: date | None, objected: bool | None
+    ) -> dict[str, object]:
+        """What only this application asks (``msp_answers``): ``filed``, when the person applied
+        for Extra Help, and ``objected`` to its being an application here."""
+        return {
             "without_part_a": True if medicare.part_a == "none" else None,
             "may_buy_part_a_after_work": medicare.may_buy_part_a_after_work,
             "part_b_immunosuppressive_only": medicare.part_b_immunosuppressive_only,
+            "extra_help_filed_on": filed.isoformat() if filed else None,
+            "objected_to_msp_application": objected,
         }
-        if person.ref == body.applicant:
-            filed = body.extra_help_filed_on
-            answers["extra_help_filed_on"] = filed.isoformat() if filed else None
-            answers["objected_to_msp_application"] = body.objected_to_msp_application
-        return answers
 
     def rule_input(self, read: Read, month: date) -> MspApplicationFacts:
         facts = read.reader

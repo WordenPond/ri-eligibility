@@ -99,6 +99,29 @@ const TASKS: Tasks = {
       renewal_due_date: '2027-02-01',
       application_id: null,
     },
+    {
+      case_id: uuid(1303),
+      program: 'snap',
+      kind: 'snap',
+      ...named(ANA, 'Ana'),
+      renewal_due_date: '2027-03-31',
+      application_id: uuid(1101),
+      expiration_notice_given_on: '2027-02-10',
+    },
+  ],
+  unfinished: [
+    {
+      submission_key: uuid(1401),
+      form: 'one',
+      application_date: '2026-11-20',
+      saved_at: '2026-12-01T15:30:00Z',
+    },
+    {
+      submission_key: uuid(1402),
+      form: 'snap',
+      application_date: null,
+      saved_at: '2026-12-02T15:00:00Z',
+    },
   ],
 };
 
@@ -159,7 +182,11 @@ describe('the work waiting', () => {
     );
 
     const renewals = queue(/^Renewals due/);
-    const [ltss, magi] = renewals.getAllByRole('row').slice(1) as [HTMLElement, HTMLElement];
+    const [ltss, magi, snap] = renewals.getAllByRole('row').slice(1) as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
     expect(ltss).toHaveTextContent('Rosa Prueba');
     expect(ltss).toHaveTextContent('Medicaid long-term services and supports');
     expect(ltss).toHaveTextContent('January 1, 2027');
@@ -176,17 +203,34 @@ describe('the work waiting', () => {
     expect(
       within(magi).queryByRole('link', { name: 'Decide the renewal' }),
     ).not.toBeInTheDocument();
+    // SNAP: the household applies again itself; the worker gives the notice that its period ends.
+    expect(snap).toHaveTextContent('March 31, 2027 (notice given February 10, 2027)');
+    expect(within(snap).getByRole('link', { name: 'Notice of expiration' })).toHaveAttribute(
+      'href',
+      `/snap/applications/${uuid(1101)}/expiration-notice`,
+    );
+
+    // Saved to finish later: no names here, and a way to where they are finished.
+    const unfinished = queue(/^Unfinished applications \(2\)$/);
+    const [first, second] = unfinished.getAllByRole('row').slice(1);
+    expect(first).toHaveTextContent(/^Several programsNovember 20, 2026December 1, 2026 at 10:30/);
+    expect(second).toHaveTextContent(/^SNAPNot entered yet/);
+    expect(
+      unfinished.getByRole('link', { name: 'Open the unfinished applications' }),
+    ).toHaveAttribute('href', '/apply/unfinished');
 
     expect(screen.getByRole('link', { name: 'Work waiting' })).toHaveAttribute('href', '/tasks');
     expect(await axeViolations(container)).toEqual([]);
   });
 
   it('says when nothing is waiting', async () => {
-    show({ to_decide: [], notices: [], changes: [], renewals: [] });
+    show({ to_decide: [], notices: [], changes: [], renewals: [], unfinished: [] });
     expect(await screen.findByText('Every application is decided.')).toBeInTheDocument();
     expect(screen.getByText('Every notice is recorded as given.')).toBeInTheDocument();
     expect(screen.getByText('Nothing has changed since the latest decisions.')).toBeInTheDocument();
     expect(screen.getByText('No renewal is due within its notice lead time.')).toBeInTheDocument();
+    expect(screen.getByText('No application is waiting to be finished.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open the unfinished applications' })).toBeNull();
   });
 
   it('is in Spanish too', async () => {

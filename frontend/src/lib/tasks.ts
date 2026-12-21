@@ -51,6 +51,17 @@ export interface RenewalTask {
   family_name: string | null;
   renewal_due_date: string;
   application_id: string | null;
+  /** SNAP only: the last day the notice that the period ends was given, if it was (#45). */
+  expiration_notice_given_on?: string | null;
+}
+
+/** An application saved to finish later and not filed yet (#42). No names: the list of
+ * unfinished applications shows them. */
+export interface UnfinishedTask {
+  submission_key: string;
+  form: 'snap' | 'one';
+  application_date: string | null;
+  saved_at: string;
 }
 
 export interface Tasks {
@@ -58,6 +69,7 @@ export interface Tasks {
   notices: NoticeTask[];
   changes: ChangeTask[];
   renewals: RenewalTask[];
+  unfinished: UnfinishedTask[];
 }
 
 export const getTasks = (token: string): Promise<Tasks> => apiGet('/v1/tasks', undefined, token);

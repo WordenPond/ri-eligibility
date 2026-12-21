@@ -13,11 +13,14 @@ import {
   RESOURCE_TYPES,
   usesFor,
 } from '../lib/snapApplications';
+import { ONE_RELATIONSHIP_KINDS } from '../lib/oneApplication';
+import { asksBusiness } from './request';
 import {
   addRow,
+  asksSnap,
   fieldId,
   fieldNames,
-  GROUPINGS,
+  groupingsOf,
   groupsOf,
   removeRow,
   rowsOf,
@@ -108,6 +111,7 @@ function RowList<S extends RowSection>({
 
 export function PeopleStep({ focus }: StepProps) {
   const { t, draft, setDraft, people, choices, field } = useSection('people');
+  const one = draft.form === 'one';
   return (
     <>
       <TextField
@@ -125,7 +129,7 @@ export function PeopleStep({ focus }: StepProps) {
             <TextField {...field(p, 'birth_date')} type="date" />
             <SelectField
               {...field(p, 'citizenship_status')}
-              hint={t('intake.people.citizenshipHint')}
+              hint={t(one ? 'apply.people.citizenshipHint' : 'intake.people.citizenshipHint')}
               options={choices('citizenship', INTAKE_CITIZENSHIP)}
             />
             <YesNoField {...field(p, 'disabled')} hint={t('intake.people.disabledHint')} />
@@ -145,7 +149,7 @@ export function PeopleStep({ focus }: StepProps) {
 
 /** True when the dates of birth suggest that the two people were entered the wrong way round. */
 function looksReversed(people: Rows['people'][], { kind, a, b }: Rows['relationships']): boolean {
-  if (kind === 'spouse') return false;
+  if (kind === 'spouse' || kind === 'sibling') return false;
   const born = (ref: string) => people.find((p) => p.id === ref)?.birth_date;
   const [first, second] = [born(a), born(b)];
   return !!first && !!second && a !== b && first >= second;
@@ -153,6 +157,7 @@ function looksReversed(people: Rows['people'][], { kind, a, b }: Rows['relations
 
 export function RelationshipsStep({ focus }: StepProps) {
   const { t, draft, setDraft, people, choices, field } = useSection('relationships');
+  const one = draft.form === 'one';
   if (draft.people.length === 1) return <p className="mb-4">{t('intake.onePerson')}</p>;
   return (
     <RowList section="relationships" focus={focus}>
@@ -160,8 +165,11 @@ export function RelationshipsStep({ focus }: StepProps) {
         <>
           <SelectField
             {...field(r, 'kind')}
-            hint={t('intake.relationships.kindHint')}
-            options={choices('relationshipKinds', RELATIONSHIP_KINDS)}
+            hint={t(one ? 'apply.relationships.kindHint' : 'intake.relationships.kindHint')}
+            options={choices(
+              'relationshipKinds',
+              one ? ONE_RELATIONSHIP_KINDS : RELATIONSHIP_KINDS,
+            )}
           />
           {r.kind && (
             <>
@@ -251,11 +259,11 @@ export function LivingStep() {
   const { t } = useTranslation();
   const { draft } = useIntake();
   if (draft.people.length === 1) return <p className="mb-4">{t('intake.onePerson')}</p>;
-  return GROUPINGS.map((g) => <GroupingQuestion key={g} name={g} />);
+  return groupingsOf(draft).map((g) => <GroupingQuestion key={g} name={g} />);
 }
 
 export function IncomeStep({ focus }: StepProps) {
-  const { t, people, choices, field } = useSection('income');
+  const { t, draft, people, choices, field } = useSection('income');
   return (
     <RowList section="income" focus={focus}>
       {(r) => (
@@ -282,6 +290,14 @@ export function IncomeStep({ focus }: StepProps) {
             <TextField
               {...field(r, 'hours_per_week')}
               hint={t('intake.income.hoursHint')}
+              inputMode="decimal"
+            />
+          )}
+          {draft.form === 'one' && asksBusiness(r) && (
+            <TextField
+              {...field(r, 'business_expenses')}
+              hint={t('ssi.apply.income.businessHint')}
+              required={false}
               inputMode="decimal"
             />
           )}
@@ -312,13 +328,14 @@ export function ExpensesStep({ focus }: StepProps) {
 }
 
 export function ResourcesStep({ focus }: StepProps) {
-  const { t, people, choices, field } = useSection('resources');
+  const { t, draft, people, choices, field } = useSection('resources');
+  const one = draft.form === 'one';
   return (
     <RowList section="resources" focus={focus}>
       {(r) => (
         <>
           <SelectField {...field(r, 'type')} options={choices('resourceTypes', RESOURCE_TYPES)} />
-          {usesFor(r.type).length > 0 && (
+          {asksSnap(draft) && usesFor(r.type).length > 0 && (
             <SelectField
               {...field(r, 'use')}
               value={fitsUse(r.type, r.use) ? r.use : ''}
@@ -330,7 +347,7 @@ export function ResourcesStep({ focus }: StepProps) {
               }))}
             />
           )}
-          {r.type === 'vehicle' && (
+          {asksSnap(draft) && r.type === 'vehicle' && (
             <SelectField
               {...field(r, 'licensed')}
               hint={t('intake.resources.licensedHint')}
@@ -343,11 +360,28 @@ export function ResourcesStep({ focus }: StepProps) {
             hint={t('intake.resources.valueHint')}
             inputMode="decimal"
           />
+          {one && (
+            <TextField
+              {...field(r, 'owed')}
+              hint={t('apply.resources.owedHint')}
+              required={false}
+              inputMode="decimal"
+            />
+          )}
           <SelectField
             {...field(r, 'owner')}
-            hint={t('intake.resources.ownerHint')}
+            hint={one ? undefined : t('intake.resources.ownerHint')}
             options={people}
           />
+          {one && people.length > 1 && (
+            <SelectField
+              {...field(r, 'owner2')}
+              hint={t('apply.resources.owner2Hint')}
+              required={false}
+              blank={t('apply.resources.nobodyElse')}
+              options={people.filter((p) => p.value !== r.owner)}
+            />
+          )}
         </>
       )}
     </RowList>

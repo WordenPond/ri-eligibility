@@ -250,6 +250,7 @@ const onlyTakesBack = (request: AnswerWith['request'], draft: Draft): boolean =>
 /** Whether a form asks if there is proof. Some know without asking. */
 export const asksForProof = (request: AnswerWith['request'], draft: Draft): boolean =>
   request !== 'disqualifications' &&
+  request !== 'interview' && // the worker's own record (#45)
   !(request === 'ssn' && draft.number !== 'no') &&
   !onlyTakesBack(request, draft);
 
@@ -288,6 +289,7 @@ export const NO_CHANGES: AnswerWith['request'][] = [
   'disqualifications',
   'relationships',
   'resources',
+  'interview',
 ];
 
 export const emptyDraft = (): Draft => ({ reported_on: today() });

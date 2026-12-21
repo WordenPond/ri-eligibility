@@ -66,14 +66,16 @@
     "msp": "Medicare Savings Programs",
     "ead": "Medicaid for elders and adults with disabilities",
     "ltss": "Medicaid long-term services and supports",
-    "tasks": "Work waiting"
+    "tasks": "Work waiting",
+    "applyAll": "New application for several programs",
+    "unfinished": "Unfinished applications"
   },
   "intake": {
     "title": "SNAP application",
     "signedOut": "Sign in to enter a SNAP application. This page is for staff and assisters.",
     "noPermission": "Your account cannot enter applications. Only staff and assisters who may record people's information can use this page.",
     "unofficial": "This is an independent test project, not a State service. Entering an application here does not apply for benefits. Use made-up people only.",
-    "notSaved": "Nothing is saved until you submit. Closing or reloading this page, signing out, or 15 minutes without activity erases what you entered.",
+    "notSaved": "Nothing is kept until you submit or save it to finish later. Closing or reloading this page, signing out, or 15 minutes without activity erases what isn't saved.",
     "stepOf": "Step {{n}} of {{total}}: {{title}}",
     "steps": {
       "people": "People",
@@ -84,7 +86,8 @@
       "resources": "Resources",
       "household": "Home and help received",
       "about": "About each person",
-      "review": "Review and submit"
+      "review": "Review and submit",
+      "programs": "Programs"
     },
     "intro": {
       "people": "Add the applicant and everyone who lives or eats with them, even if they are not asking for SNAP. Answer every question.",
@@ -148,7 +151,8 @@
         "hourly_rate": "Pay for one hour, before taxes",
         "frequency": "How often is it received?",
         "hours_per_week": "Paid hours a week",
-        "for_person": "Whom is it for?"
+        "for_person": "Whom is it for?",
+        "business_expenses": "Business expenses for the same period"
       },
       "expenses": {
         "type": "Type of expense",
@@ -161,7 +165,9 @@
         "value": "Value today",
         "owner": "Who owns it?",
         "use": "What is it used for?",
-        "licensed": "Is it licensed?"
+        "licensed": "Is it licensed?",
+        "owner2": "Who else owns it?",
+        "owed": "What is still owed on it?"
       }
     },
     "roles": {
@@ -173,6 +179,10 @@
         "a": "Who is the parent?",
         "b": "Who is the child?"
       },
+      "sibling": {
+        "a": "First brother or sister",
+        "b": "Second brother or sister"
+      },
       "parental_control": {
         "a": "Who is the adult with parental control?",
         "b": "Who is the child under that adult's control?"
@@ -181,11 +191,13 @@
     "relationshipKinds": {
       "spouse": "Married to each other",
       "parent": "Parent and child",
+      "sibling": "Brothers or sisters",
       "parental_control": "Adult with parental control of a child"
     },
     "sentence": {
       "spouse": "{{a}} and {{b}} are married to each other.",
       "parent": "{{a}} is the parent of {{b}}.",
+      "sibling": "{{a}} and {{b}} are brothers or sisters.",
       "parental_control": "{{a}} has parental control of {{b}}."
     },
     "relationships": {
@@ -284,7 +296,12 @@
       "samePerson": "Choose two different people.",
       "duplicatePair": "These two people already have a relationship above.",
       "sameGroup": "Everyone is in the same group. Answer Yes, or change a group below.",
-      "server": "The system did not accept this answer."
+      "server": "The system did not accept this answer.",
+      "pastDate": "Enter a date on or after the date of application.",
+      "ssn": "Enter all nine digits, or leave it empty.",
+      "noProgram": "Choose SNAP, or at least one kind of Medicaid for someone.",
+      "notAsked": "No program chosen here asks about this person. Choose one for them, say that they are married to and live with someone who applies, or remove them from the application.",
+      "statusNeeded": "Someone who asks for Medicaid needs to say their citizenship or status. If they would rather not, they can stay on the application without asking for Medicaid, and the others can still apply."
     },
     "failure": {
       "signedOut": "Your sign-in expired, so the application was not recorded. Signing in again erases what you entered here.",
@@ -296,7 +313,7 @@
     "submitted": {
       "title": "Application recorded",
       "number": "Application number:",
-      "next": "Write down this number: it is not shown again. No eligibility decision has been made, and nothing was sent to the State.",
+      "next": "Write down this number. It stays on this page only until you enter another application, sign out or reload the page. No eligibility decision has been made, and nothing was sent to the State.",
       "decide": "Decide this application",
       "another": "Enter another application"
     },
@@ -393,6 +410,22 @@
       "annuity": "Annuity",
       "trust": "Trust",
       "other": "Other resource"
+    },
+    "saveLater": {
+      "button": "Save to finish later",
+      "saving": "Saving…",
+      "saved": "Saved {{when}}. Anyone who enters applications can finish it.",
+      "changed": "Saved {{when}}, and changed since. Save again to keep the changes.",
+      "list": "Unfinished applications",
+      "over": "Save mine in its place",
+      "reopen": "Open the saved one instead"
+    },
+    "saveFailure": {
+      "stale": "Someone else saved this application after you opened it. You can save yours in its place, or open what they saved; what you typed since opening it would then be lost.",
+      "gone": "This application was filed or thrown away since it was saved, so it can't be saved again. What you typed is still here.",
+      "signedOut": "You were signed out, so it was not saved. Sign in again; what you typed is still here.",
+      "forbidden": "Your account cannot save applications.",
+      "unknown": "It may not have been saved: there was no answer. What you typed is still here. Try again."
     }
   },
   "record": {
@@ -658,7 +691,8 @@
       "identity": "Identity",
       "medicare": "Medicare",
       "level-of-care": "Level of care",
-      "asset-transfer": "An asset given away or sold"
+      "asset-transfer": "An asset given away or sold",
+      "interview": "Interview"
     },
     "intro": {
       "ssn": "Someone without a number may have applied for one or have a good reason. Ask, and offer help with applying.",
@@ -671,7 +705,8 @@
       "disqualifications": "Enter what the records show about this person. Anything new is recorded as a lead, not as a fact.",
       "income": "Fill in only what is different from what is on record. If it turned out not to exist, enter 0 as the amount.",
       "expenses": "Fill in only what is different from what is on record. If it turned out not to exist, enter 0 as the amount.",
-      "resources": "Fill in only what is different from what is on record. To count as proved, it needs its value, what is owed on it and who owns it."
+      "resources": "Fill in only what is different from what is on record. To count as proved, it needs its value, what is owed on it and who owns it.",
+      "interview": "Record each interview of this application, held or missed. A missed one is the household’s to reschedule (7 CFR 273.2(e)(3))."
     },
     "ask": {
       "birth-date": {
@@ -790,6 +825,11 @@
       },
       "identity": {
         "confirmed": "Is this person who they say they are?"
+      },
+      "interview": {
+        "outcome": "Was the interview held?",
+        "on": "Day of the interview",
+        "method": "How it was held, or was to be held"
       }
     },
     "ofApplicant": {
@@ -1008,6 +1048,15 @@
       "not_accessible": "The household can't get at its value, such as a security deposit",
       "business_lien": "A business loan bars selling it",
       "none": "None of these"
+    },
+    "interviewOutcomes": {
+      "held": "Held",
+      "missed": "Missed: the household did not come or could not be reached"
+    },
+    "interviewMethods": {
+      "telephone": "By phone",
+      "in_person": "At the office",
+      "home": "At home"
     }
   },
   "decide": {
@@ -1257,7 +1306,7 @@
     },
     "notChecked": {
       "title": "What these rules do not check",
-      "text": "State residency, identity (except for benefits before everything is verified), the interview, members on strike, the income and resources of a permanent resident's sponsor, penalties from other programs, and resources given away before applying. Someone has to check these before benefits are approved."
+      "text": "State residency, identity (except for benefits before everything is verified), members on strike, the income and resources of a permanent resident's sponsor, penalties from other programs, and resources given away before applying. Someone has to check these before benefits are approved."
     },
     "next": {
       "title": "Next",
@@ -1310,8 +1359,13 @@
         "decided_again": "The application was decided again after this. Give the household the notice of the latest decision.",
         "already_being_decided": "Someone is deciding this application right now. Try again in a moment.",
         "tooLate": "It is too late to give this notice: the household would not have enough days before its benefits change. Decide the application again for a notice with a later date.",
-        "error": "It could not be recorded. Please try again."
+        "error": "It could not be recorded. Please try again.",
+        "outsideWindow": "This notice can be given only in the month before the last month of the certification period (7 CFR 273.14(b)(1)(i))."
       }
+    },
+    "expiration": {
+      "title": "Notice that the certification period ends",
+      "back": "Back to the application"
     }
   },
   "explain": {
@@ -1601,7 +1655,12 @@
       "reasonable_compatibility_of_resources_before_proof": "Resources reported compared with the accounts banks reported, before proof",
       "the_difference_doesn_t_change_eligibility": "The difference doesn't change eligibility",
       "reasonable_compatibility_of_income": "Income reported compared with what wage records and Social Security reported",
-      "reasonable_compatibility_of_income_before_proof": "Income reported compared with what wage records and Social Security reported, before proof"
+      "reasonable_compatibility_of_income_before_proof": "Income reported compared with what wage records and Social Security reported, before proof",
+      "renewal_form": "Renewal form",
+      "a_renewal_form_with_this_decision": "A renewal form, with this decision",
+      "within_days_to_respond": "Within the days to send the renewal form",
+      "interview": "Interview",
+      "interview_before_the_household_is_certified_in_full": "Interview, before the household is certified in full"
     },
     "names": {
       "answer": "Answer",
@@ -1839,7 +1898,12 @@
       "eligible_as_reported": "Eligible on the resources reported",
       "eligible_on_data": "Eligible on the accounts banks reported",
       "group_as_reported": "Group on what was reported",
-      "group_on_data": "Group on what was found"
+      "group_on_data": "Group on what was found",
+      "renewal_form_asked": "Renewal form asked for",
+      "renewal_form_given_on": "Date of the last renewal form",
+      "renewal_respond_by": "Renewal form due by",
+      "decision_date": "Date of the decision",
+      "recertifies_period_ending": "End of the certification period it renews"
     },
     "choices": {
       "none": "No",
@@ -2044,7 +2108,8 @@
       "msp_qi_enrollment_open": "Whether the State is enrolling people in QI",
       "msp_renewal_months": "Months until renewal",
       "msp_resource_limits": "Resource limits of the Medicare Savings Programs",
-      "msp_retroactive_months": "Months before the application that coverage can reach"
+      "msp_retroactive_months": "Months before the application that coverage can reach",
+      "medicaid_renewal_response_days": "Days to send the renewal form"
     },
     "facts": {
       "birth_date": "Date of birth",
@@ -2109,7 +2174,8 @@
       "resource_use": "What a property, trust or other resource is used for or allows",
       "resource_ownership": "What share of a resource is theirs, and whether they can get at it",
       "identity": "Proof of who they are",
-      "income_and_resources_reported": "Whether the income and resources are reported (an Extra Help lead that stopped at question 3, or was denied for not giving Social Security what it asked for, has none)"
+      "income_and_resources_reported": "Whether the income and resources are reported (an Extra Help lead that stopped at question 3, or was denied for not giving Social Security what it asked for, has none)",
+      "interview": "An interview with the household"
     },
     "reasons": {
       "SNAP-GROSS-OVER": "Monthly income before deductions is over the limit",
@@ -2149,7 +2215,8 @@
       "LTSS-IN-PENALTY": "The month is in the penalty period for transferred assets",
       "LTSS-NOT-THIS-MONTH": "A month before the application that wasn't asked for or is out of reach",
       "ABD-RESOURCES-NOT-COMPATIBLE": "The resources reported and the accounts banks reported differ too much",
-      "ABD-INCOME-NOT-COMPATIBLE": "The income reported and the income found differ too much"
+      "ABD-INCOME-NOT-COMPATIBLE": "The income reported and the income found differ too much",
+      "MEDICAID-RENEWAL-NOT-ANSWERED": "The renewal form or what it asked for did not come within the days given"
     }
   },
   "clock": {
@@ -2694,10 +2761,159 @@
     },
     "renewals": {
       "title": "Renewals due",
-      "intro": "Coverage due for renewal within the time its own renewal notice must go out. SNAP keeps its own recertification clock and isn't here yet.",
+      "intro": "Coverage due for renewal within the time its own renewal notice must go out, and SNAP certification periods whose notice of expiration can be given.",
       "none": "No renewal is due within its notice lead time.",
       "due": "Renewal due",
-      "decide": "Decide the renewal"
+      "decide": "Decide the renewal",
+      "expiration": "Notice of expiration",
+      "expirationGiven": "(notice given {{date}})"
+    },
+    "unfinished": {
+      "title": "Unfinished applications",
+      "intro": "Applications saved to finish later and not filed yet. The household's days run from the application date.",
+      "none": "No application is waiting to be finished.",
+      "form": "Application",
+      "date": "Application date",
+      "saved": "Last saved",
+      "open": "Open the unfinished applications"
+    }
+  },
+  "apply": {
+    "title": "One application for several programs",
+    "signedOut": "Sign in to enter an application for several programs. This page is for staff and assisters.",
+    "kinds": {
+      "snap": "SNAP",
+      "magi": "Medicaid for children, parents, pregnant people and adults (MAGI)",
+      "ead": "Medicaid for elders and adults with disabilities (EAD)",
+      "msp": "Medicare Savings Programs (MSP)"
+    },
+    "intro": {
+      "people": "Add the applicant and everyone who lives or eats with them, even if they are not asking for anything. Each question is asked only once, for every program. Answer every question.",
+      "programs": "Choose what the household asks for. Anyone may ask for any program, and for more than one: asking never counts against them.",
+      "relationships": "Add each married couple, each parent and child, brothers and sisters, and each adult who has parental control of a child who is not their own. Leave out other relationships, such as roommates.",
+      "living": "Tell us who lives with whom.",
+      "income": "Add all money that anyone receives, one entry for each source, even if you are not sure that it counts. If a program cannot count something yet, its application is still filed and keeps its date. If no one has income, continue."
+    },
+    "programs": {
+      "snap": "Does the household ask for SNAP?",
+      "snapHint": "Help to buy food. The household asks for it together.",
+      "medicaid": "Who asks for Medicaid, or for help with Medicare costs?",
+      "about": {
+        "magi": "Health coverage based on income, without a limit on what people own.",
+        "ead": "Health coverage for older adults, and for people who are blind or disabled. It looks at income and at what they own.",
+        "msp": "Pays Medicare premiums, and sometimes other Medicare costs, for people who have Medicare."
+      },
+      "ltss": "Long-term care, at home or in a nursing home, has its own application: use the page “Medicaid long-term services and supports”.",
+      "asksFor": "{{name}} asks for",
+      "who": "What this person asks for",
+      "pregnant": "Is anyone pregnant?",
+      "pregnantHint": "A pregnancy can help someone qualify. Leave this empty if nobody is, if nobody knows, or if someone prefers not to say."
+    },
+    "people": {
+      "citizenshipHint": "Choose what the person tells you, and never guess. Nobody has to say: if they would rather not, choose “Does not want to say”. That person cannot get SNAP or Medicaid then, but everyone else can still apply."
+    },
+    "relationships": {
+      "kindHint": "“Parent and child” covers birth, adoptive and step-parents, and children of any age. “Parental control” is for a child who lives under the care of an adult who is not their parent."
+    },
+    "resources": {
+      "owedHint": "For example, what is left to pay on a car loan. Leave it empty if nothing is owed.",
+      "owner2Hint": "If two people own it together, half is counted for each of them.",
+      "nobodyElse": "Nobody else"
+    },
+    "taxes": {
+      "single": "Yes, as single",
+      "married_filing_jointly": "Yes, jointly with their spouse",
+      "married_filing_separately": "Yes, married but separately",
+      "head_of_household": "Yes, as head of household",
+      "qualifying_surviving_spouse": "Yes, as a qualifying surviving spouse",
+      "not_filing": "No"
+    },
+    "ask": {
+      "openHint": "Leave this open if nobody knows.",
+      "ssnHint": "Help with applying for one is free. Someone who can't apply for a good reason can still get SNAP for now.",
+      "numberHint": "Nine digits. It helps to check answers without asking for papers. Leave it empty if they don't have it at hand, or would rather not give it: the application is filed all the same. Someone who asks for nothing never has to give it.",
+      "military_connection": "Are they a veteran or on active duty, or the spouse or child of someone who is?",
+      "military_connectionHint": "A yes can help them get coverage sooner.",
+      "due_date": "When is the baby due?",
+      "expected": "How many babies are expected?",
+      "taxes": "Do they expect to file a tax return for this year?",
+      "taxesHint": "Medicaid uses this to see whom to count together. Nobody has to file taxes to get Medicaid.",
+      "files_jointly_with": "Whom do they file with?",
+      "files_jointly_withHint": "Their husband or wife. If nobody is listed here, add the marriage under “Relationships” first.",
+      "claimed_by": "Does someone on this application expect to claim them as a dependent?",
+      "claimed_byHint": "On that person's tax return for this year.",
+      "nobodyHere": "Nobody here",
+      "required_to_file": "Do they expect to have to file a tax return?",
+      "required_to_fileHint": "If a child or a dependent doesn't have to file, their income often doesn't count.",
+      "caretaker_relative": "Do they live with and take care of a child who is their relative?",
+      "caretaker_relativeHint": "Such as their own child, a grandchild, a brother or sister, or a niece or nephew.",
+      "indian_health_eligible": "Are they an American Indian or Alaska Native who can get care from the Indian Health Service, a tribe or an urban Indian organization?",
+      "extra_help": "Have they applied for Extra Help?",
+      "objected": "Did they object to that counting as an application for the Medicare Savings Programs?"
+    },
+    "review": {
+      "asksFor": "{{name}}: {{programs}}.",
+      "noMedicaid": "does not ask for Medicaid",
+      "pregnant": "Pregnant.",
+      "numberGiven": "Given",
+      "business": "Business expenses: {{amount}}",
+      "owed": "Still owed: {{amount}}"
+    },
+    "submitted": {
+      "title": "Applications recorded",
+      "next": "Write down these numbers. They stay on this page only until you enter another application, sign out or reload the page. Each program decides its own application. No eligibility decision has been made, and nothing was sent to the State.",
+      "waiting": "This application is filed and keeps its date. It can't be decided until the program can count this:",
+      "why": {
+        "type": "the program can't count this kind yet.",
+        "frequency": "the program can't count money paid this often yet.",
+        "business_expenses": "the program can't count a loss yet.",
+        "owners": "the program can't count something owned with anyone but a husband or wife at home yet."
+      },
+      "open": "Open this application: {{program}}",
+      "noPage": "There is no page to decide this one yet. Keep its number."
+    }
+  },
+  "unfinished": {
+    "title": "Unfinished applications",
+    "signedOut": "Sign in to see the applications saved to finish later. This page is for staff and assisters.",
+    "intro": "Applications saved to finish later, the oldest application date first: the household's days run from that date. Anyone who enters applications can finish one or throw it away. Each stays here until it is filed or thrown away.",
+    "loading": "Loading the unfinished applications…",
+    "error": "The unfinished applications could not be loaded. Try again later.",
+    "none": "No application is waiting to be finished.",
+    "noName": "No name yet",
+    "noDate": "Not entered yet",
+    "savedByYou": "{{when}}, by you",
+    "savedByOther": "{{when}}, by someone else",
+    "forms": {
+      "one": "Several programs",
+      "snap": "SNAP"
+    },
+    "headings": {
+      "people": "People",
+      "form": "Application",
+      "date": "Application date",
+      "saved": "Last saved",
+      "actions": "What to do"
+    },
+    "finish": "Finish it",
+    "discard": "Throw it away",
+    "ask": {
+      "replace": "The {{form}} form has answers that are not saved. Opening this application puts it in their place.",
+      "discard": "Throw this application away? What was typed is erased, and nothing is filed."
+    },
+    "yes": {
+      "replace": "Open it anyway",
+      "discard": "Throw it away"
+    },
+    "no": {
+      "replace": "Keep my answers",
+      "discard": "Keep it"
+    },
+    "done": {
+      "discarded": "The application was thrown away.",
+      "gone": "That application was already filed or thrown away.",
+      "unreadable": "This version of the form can't open that saved application.",
+      "failed": "Something went wrong and nothing changed. Try again."
     }
   }
 }
