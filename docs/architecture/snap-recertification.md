@@ -101,9 +101,17 @@ approved, which moves its renewal date.
 | A filing long before the period ends: a recertification? | Yes, any filing before the end, decided for the month after it | 273.14(b)(2): "prior to the end of their current certification period" |
 | When is the notice of expiration given? | From the first day of the next-to-last month until the last month begins | 273.14(b)(1)(i); RICR 1.7(C)(1) says only "prior to the start of the last month" |
 | Where to apply | One address, from the deployment | 273.14(b)(1)(ii)(F) |
-| The first month after a late required action: an initial month? | No (RICR 1.7(A)(1)(b)(2)): the minimum benefit applies and an amount under $10 is still paid, which favors the household | 273.14(e)(2) says only "retroactive to the date"; (e)(3), for a filing after the period, prorates "in accordance with § 273.10(a)" |
-| Done in the month after the first one (possible only when the first is February) | Nothing for the first month; the next is paid in full, without prorating its first day or two, which favors the household | 273.14(e)(2) |
-| Done more than 30 days after the period ended | Still decided as a recertification, paid from that day, which favors the household | 273.14(e)(2) gives the household 30 days "to have its application be treated as an application for recertification"; it doesn't say what happens after |
+
+## Decided (2026-12-21)
+
+The user decided these readings of a required action taken after the period (#45), each the one
+that favors the household:
+
+| Question | Decision | Sources |
+|---|---|---|
+| The first month after a late required action: an initial month? | No (RICR 1.7(A)(1)(b)(2)): the minimum benefit applies and an amount under $10 is still paid | 273.14(e)(2) says only "retroactive to the date"; (e)(3), for a filing after the period, prorates "in accordance with § 273.10(a)" |
+| Done in the month after the first one (possible only when the first is February) | Nothing for the first month; the next is paid in full, without prorating its first day or two | 273.14(e)(2) |
+| Done more than 30 days after the period ended | Still decided as a recertification, paid from that day | 273.14(e)(2) gives the household 30 days "to have its application be treated as an application for recertification"; it doesn't say what happens after |
 
 ## Not built yet
 
