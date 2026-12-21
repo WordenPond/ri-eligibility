@@ -172,6 +172,8 @@ class MedicaidChanges:
 
         Raises ``NoChangeError`` when what was granted ends on its own before the notice period
         could run out: there is nothing more to tell the household."""
+        if row.outcome not in (Outcome.PASS, Outcome.FAIL):
+            return None  # not decided: it takes nothing away
         base = self.baseline(row)
         if base is None:
             return None

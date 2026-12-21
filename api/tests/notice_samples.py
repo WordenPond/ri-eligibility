@@ -568,7 +568,7 @@ def medicaid(
         application_date=applied,
         benefit_month=month,
         service_month=month if program == "ltss" else None,
-        decision_date=at.date() if program == "magi" else None,
+        decision_date=at.date(),
     )
     trace = Evaluator(params, dates).evaluate(rule_def, model.model_validate(facts))
     return Determination(
@@ -588,11 +588,15 @@ def medicaid(
 
 
 def medicaid_notice(
-    row: Determination, language: Language, change: Change | None = None
+    row: Determination,
+    language: Language,
+    change: Change | None = None,
+    renewed: Determination | None = None,
 ) -> NoticeOut:
     wording = in_force(MEDICAID_WORDING, decided_on(row))
     names = {str(ANN): "Ann Synthetic"}
-    return MedicaidNotice(row, names, PARAMS, wording, language, change).out(CONTACTS)
+    written = MedicaidNotice(row, names, PARAMS, wording, language, change, renewed=renewed)
+    return written.out(CONTACTS)
 
 
 def _msp(income: int | None = None, **person: Any) -> Raw:
@@ -777,6 +781,56 @@ def _msp_ended() -> tuple[Determination, Change]:
     return row, Change(
         "termination", before, date(2027, 1, 1), date(2027, 11, 1), date(2027, 11, 1), waits=True
     )
+
+
+RENEWAL_FILED, RENEWAL = date(2026, 11, 4), date(2027, 11, 1)
+
+
+def _msp_working(verification: str, **renewal: Any) -> Raw:
+    """Ann works, and has savings: SLMB in the month of application (#45's samples). Wages, not
+    Social Security, whose January increase a 2027 month would need (msp.coverage_group)."""
+    facts: Raw = {
+        "applicant": "ann",
+        "applying": ["ann"],
+        "people": [{"person": "ann", "part_a": True}],
+        "income": [
+            {
+                "person": "ann",
+                "type": "wages",
+                "amount": 3100,
+                "frequency": "monthly",
+                "verification": verification,
+            }
+        ],
+        "resources": [
+            {"owners": ["ann"], "kind": "savings", "value": 2400, "verification": verification}
+        ],
+    }
+    if renewal:
+        facts["renewal"] = {"ann": {"period_end": RENEWAL.isoformat()} | renewal}
+    return facts
+
+
+def _msp_period() -> Determination:
+    """The decision that granted the period being renewed: SLMB from November 2026."""
+    return medicaid("msp", _msp_working("verified"), RENEWAL_FILED, NOV, NOV_14)
+
+
+def _msp_renewal_form() -> tuple[Determination, Determination]:
+    """Ann's renewal, decided in September 2027: she reported her wages and savings changed, and
+    nothing proves it yet, so the decision asks for a renewal form (42 CFR 435.916(a)(3))."""
+    at = datetime(2027, 9, 15, 15, tzinfo=UTC)
+    row = medicaid("msp", _msp_working("unverified", forms=[]), RENEWAL_FILED, RENEWAL, at)
+    return row, _msp_period()
+
+
+def _msp_renewal_not_answered() -> tuple[Determination, Change]:
+    """Decided again on October 20, after the 30 days of the form given September 15 with the
+    proof still missing: the renewal fails, and SLMB ends with the period on November 1."""
+    at = datetime(2027, 10, 20, 15, tzinfo=UTC)
+    facts = _msp_working("unverified", forms=["2027-09-15"])
+    row = medicaid("msp", facts, RENEWAL_FILED, RENEWAL, at)
+    return row, Change("termination", _msp_period(), RENEWAL, RENEWAL, RENEWAL, waits=True)
 
 
 def _magi_adult(wages: int, age: int = 40, medicare: bool = False) -> Raw:
@@ -1034,6 +1088,11 @@ MEDICAID_CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "medicaid-msp-reduction": _msp_reduced,
     "medicaid-msp-termination": _msp_ended,
     "medicaid-magi-termination": _magi_ended,
+    "medicaid-msp-renewal-not-answered": _msp_renewal_not_answered,
+}
+# A renewal form, with the decision that granted the period it renews (#45).
+MEDICAID_RENEWALS: dict[str, Callable[[], tuple[Determination, Determination]]] = {
+    "medicaid-msp-renewal-form": _msp_renewal_form,
 }
 SAMPLES = {
     "approval-before-proof-one-month": _one_month_before_proof,
@@ -1096,6 +1155,9 @@ def written(sample: str, language: Language) -> str:
     if sample in MEDICAID_CHANGES:
         row, change = MEDICAID_CHANGES[sample]()
         return as_text(medicaid_notice(row, language, change))
+    if sample in MEDICAID_RENEWALS:
+        row, renewed = MEDICAID_RENEWALS[sample]()
+        return as_text(medicaid_notice(row, language, renewed=renewed))
     if sample in SAMPLES:
         return as_text(notice(SAMPLES[sample](), language))
     if sample in RESTORATIONS:
@@ -1118,6 +1180,7 @@ if __name__ == "__main__":  # pragma: no cover
         *RESTORATIONS,
         *MEDICAID_SAMPLES,
         *MEDICAID_CHANGES,
+        *MEDICAID_RENEWALS,
         *NAC_MATCHES,
     ):
         for language in Language:

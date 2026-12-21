@@ -4,7 +4,8 @@ A renewal is a decision on the month a period ends (42 CFR 435.916). One that ta
 away is a termination or a reduction with advance notice (42 CFR 431.211), and the period goes on
 while the notice could not yet take effect."""
 
-from datetime import date
+from datetime import date, timedelta
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -13,10 +14,15 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
+from app.db.temporal import EvidenceSource, VerificationStatus
 from app.models.determinations import Determination, EligibilitySegment
+from app.models.financial import Income
+from app.notices.snap import RHODE_ISLAND
 from app.rules import Outcome
 from app.services import medicaid_changes
 from app.services.determinations import DeterminationError, DeterminationService
+from app.services.evidence import EvidenceRepository, Provenance
+from app.services.medicaid_renewals import RenewalReader
 from tests.db_helpers import verify_all
 from tests.test_msp_applications import (
     _raise_income,
@@ -192,3 +198,109 @@ def test_only_a_shorter_segment_goes_on(db_session: Session) -> None:
             LATER,
             ended_by=Determination(outcome=Outcome.UNKNOWN, draft_parameters=[]),
         )
+
+
+def _report_income(session: Session, amount: str) -> None:
+    """Ann says her wages changed, and nothing proves it yet."""
+    income = session.scalars(select(Income).where(func.upper_inf(Income.recorded_period))).one()
+    said = Provenance(
+        source=EvidenceSource.SELF_ATTESTED, verification_status=VerificationStatus.UNVERIFIED
+    )
+    EvidenceRepository(session, Income).correct(income.fact_id, said, amount=Decimal(amount))
+    session.commit()
+
+
+def _today(session: Session) -> date:
+    now = session.scalar(select(func.now()))
+    assert now is not None
+    return now.astimezone(RHODE_ISLAND).date()
+
+
+def test_a_renewal_that_cannot_be_decided_asks_for_the_renewal_form(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    """42 CFR 435.916(a)(3)(i): what was used the last time, what is needed, and at least 30 days
+    from the date of the form; the coverage goes on meanwhile."""
+    application = _granted(api, worker, db_session)
+    _report_income(db_session, "3300.00")
+    [asked] = decide(api, worker, application, month=RENEWAL.isoformat())
+    assert asked["outcome"] == "pending_verification"
+    assert asked["values"]["renewal_form_asked"] is True
+    out = _notice(api, worker, asked)
+    assert out["kind"] == "renewal"
+    assert out["title"] == "It is time to renew your Medicaid"
+    assert [s["id"] for s in out["sections"]] == ["decision", "renewal_form", "help"]
+    [decision] = out["sections"][0]["passages"]
+    assert ". It runs through October 2027." in decision["text"]
+    on_record, needed, respond_by, how, if_not, again = out["sections"][1]["passages"]
+    assert [line["label"] for line in on_record["lines"]] == ["Income we counted, a month"]
+    assert needed["items"] == ["Income, and proof of it"]
+    by = _today(db_session) + timedelta(days=30)
+    assert f"by {by:%B} {by.day}, {by.year}. That is 30 days" in respond_by["text"]
+    assert "Nobody has to come in for an interview" in how["text"]
+    assert if_not["text"].startswith("If we do not get it by then, the Specified Low-Income")
+    assert "within 90 days after" in again["text"]
+    given = _give(api, worker, asked)
+    assert given["kind"] == "renewal"
+    # Recorded on a later day, it would not give the 30 days from its date.
+    url = f"/v1/determinations/{asked['determination_id']}/notice/given"
+    late = api.post(
+        url,
+        json={"language": "es", "method": "by_mail", "given_on": "2027-01-05"},
+        headers=worker,
+    )
+    assert late.status_code == 422
+    assert _segments(db_session) == [("slmb", FIRST, RENEWAL)]  # nothing changes meanwhile
+
+
+def test_a_renewal_form_not_sent_in_time_ends_coverage_and_can_still_be_sent(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """42 CFR 435.916(a)(3)(iii): decided after the 30 days with the proof still missing, the
+    renewal fails, and the coverage ends with advance notice. Sent within 90 days after it ends,
+    the renewal is decided again on the same application, and the coverage goes on from the end
+    of the period, with no gap."""
+    application = _granted(api, worker, db_session)
+    _report_income(db_session, "3300.00")
+    [asked] = decide(api, worker, application, month=RENEWAL.isoformat())
+    _give(api, worker, asked)
+    # As if the form had been given 31 days ago.
+    long_ago = _today(db_session) - timedelta(days=31)
+    monkeypatch.setattr(RenewalReader, "forms_given", lambda *_: [long_ago])
+    [failed] = decide(api, worker, application, month=RENEWAL.isoformat())
+    assert (failed["outcome"], failed["reason_codes"]) == (
+        "fail",
+        ["MEDICAID-RENEWAL-NOT-ANSWERED"],
+    )
+    out = _notice(api, worker, failed)
+    assert (out["kind"], out["effective_on"]) == ("termination", RENEWAL.isoformat())
+    reasons = next(s for s in out["sections"] if s["id"] == "reasons")
+    assert reasons["passages"][0]["reason_code"] == "MEDICAID-RENEWAL-NOT-ANSWERED"
+    after = next(s for s in out["sections"] if s["id"] == "next")
+    assert "by January 30, 2028, 90 days after" in after["passages"][0]["text"]  # Nov 1 + 90
+    _give(api, worker, failed)
+    assert _segments(db_session) == [("slmb", FIRST, RENEWAL)]
+    # The proof comes in: decided again on the same application, with no new one.
+    verify_all(db_session)
+    [renewed] = decide(api, worker, application, month=RENEWAL.isoformat())
+    assert renewed["outcome"] == "pass"
+    assert _segments(db_session) == [("qmb", RENEWAL, NEXT), ("slmb", FIRST, RENEWAL)]
+
+
+def test_another_month_left_undecided_asks_for_no_renewal_form(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    """Only the month a period ends renews it: a month in the middle of it isn't a renewal."""
+    application = _granted(api, worker, db_session)
+    _report_income(db_session, "3300.00")
+    [undecided] = decide(api, worker, application, month="2027-03-01")
+    assert undecided["outcome"] == "pending_verification"
+    assert "renewal_form_asked" not in undecided["values"]
+    response = api.get(
+        f"/v1/determinations/{undecided['determination_id']}/notice?language=en", headers=worker
+    )
+    assert response.status_code == 409
