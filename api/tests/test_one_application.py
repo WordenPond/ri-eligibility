@@ -22,7 +22,7 @@ from app.models.application import Application, ApplicationFiling, ApplicationPe
 from app.models.audit import AuditEvent
 from app.models.determinations import Determination
 from app.models.facts import PersonFact
-from app.models.financial import Expense, Income, ResourceOwnership
+from app.models.financial import Expense, Income, ResourceOwnership, ResourceValuation
 from app.models.household import MealGroupMember, TaxDependentClaim, TaxFilingIntent
 from app.models.person import Person
 from app.models.status import ImmigrationStatusFact
@@ -232,7 +232,8 @@ def test_the_filing_and_each_application_read_back(api: TestClient, worker: dict
     read = shown.json()
     assert read.pop("application_date") == FILED
     assert read.pop("submitted_at")
-    assert read == created
+    now = [{k: v for k, v in a.items() if k != "waiting"} for a in created["applications"]]
+    assert read == created | {"applications": now}
     snap = api.get(f"/v2/snap/applications/{number(created, 'snap')}", headers=worker).json()
     # Owned together: each has half, and the two halves are the whole, rounded to the cent.
     assert [(r["owner"], r["value"]) for r in snap["resources"]] == [
@@ -403,41 +404,6 @@ def test_nothing_is_kept_when_part_of_it_cannot_be_recorded(
     assert (count(db_session, Person), count(db_session, ApplicationPerson)) == (0, 0)
 
 
-def test_a_program_refuses_at_the_place_it_was_said(
-    api: TestClient, worker: dict[str, str]
-) -> None:
-    """What each program's own contract refuses, with this contract's names and places."""
-    body = household()
-    body["relationships"].insert(0, {"kind": "parental_control", "a": "gran", "b": "child"})
-    body["people"][0] |= {"taxes": "married_filing_jointly", "files_jointly_with": "gran"}
-    body["income"] += [
-        {"person": "gran", "type": "pension", "amount": "90.00", "frequency": "quarterly"},
-        {"person": "gramps", "type": "rental", "amount": "90.00", "frequency": "monthly"},
-        {"person": "parent", "type": "wages", "amount": "15.00", "frequency": "hourly"},
-    ]
-    body["snap"]["expenses"][0]["frequency"] = "hourly"
-    found = refusals(api, worker, body)
-    assert ("hourly_not_supported", ["snap", "expenses", 0, "frequency"]) in found
-    assert ("hours_required", ["income", 4, "hours_per_week"]) in found
-    assert ("not_taken_yet", ["income", 2, "frequency"]) in found  # MAGI
-    assert ("not_taken_yet", ["income", 3, "type"]) in found  # EAD and MSP
-    assert len(found) == len({json.dumps(f) for f in found}) + 1  # income 3: EAD, then MSP
-
-
-def test_what_a_program_does_not_take_names_the_program(
-    api: TestClient, worker: dict[str, str]
-) -> None:
-    body = household()
-    body["income"][0]["type"] = "pension"
-    response = api.post(URL, json=body, headers=worker)
-    (problem,) = response.json()["detail"]
-    assert problem["loc"] == ["body", "income", 0, "type"]
-    assert problem["msg"].startswith("MAGI Medicaid: ")
-    body["people"][0] = _person("parent", 0)
-    body["people"][1] = _person("child", 2)
-    assert file(api, worker, body)  # nobody asks for MAGI Medicaid, so a pension is fine
-
-
 @pytest.mark.parametrize(
     ("answers", "problem"),
     [
@@ -568,36 +534,6 @@ def test_what_they_own_is_asked_except_for_magi_alone(
     assert count(db_session, ResourceOwnership) == 0
 
 
-def test_what_this_form_cannot_take_yet(api: TestClient, worker: dict[str, str]) -> None:
-    body = household()
-    body["resources"][0]["owners"] = ["gran", "parent"]
-    response = api.post(URL, json=body, headers=worker)
-    assert [(e["type"], e["loc"]) for e in response.json()["detail"]] == [
-        ("not_taken_yet", ["body", "resources", 0, "owners"])
-    ] * 2
-    body = household()
-    body["relationships"][2] = {"kind": "spouse", "a": "gran", "b": "parent"}
-    found = refusals(api, worker, body)
-    assert ("several_spouses", ["people", 2, "applying_for"]) in found
-
-
-def test_whom_a_foster_payment_is_for_is_asked_for_snap(
-    api: TestClient, worker: dict[str, str], db_session: Session
-) -> None:
-    body = household()
-    for person in body["people"]:
-        person |= {"applying_for": [], "taxes": None, "claimed_by": None, "medicare": {}}
-    paid = {"person": "parent", "type": "foster_care", "amount": "90.00", "frequency": "monthly"}
-    body["income"] = [paid]
-    assert refusals(api, worker, body) == [("for_person_required", ["income", 0, "for_person"])]
-    body["income"] = [paid | {"for_person": "child"}]
-    created = file(api, worker, body)
-    child = next(p["person_id"] for p in created["people"] if p["ref"] == "child")
-    assert str(db_session.scalars(select(Income)).one().for_person_id) == child
-    alone_ = alone(applying_for=["ead"]) | {"income": [paid | {"for_person": "parent"}]}
-    assert refusals(api, worker, alone_) == [("not_asked", ["income", 0, "for_person"])]
-
-
 def test_business_expenses_count_for_every_program(
     api: TestClient, worker: dict[str, str], db_session: Session
 ) -> None:
@@ -624,3 +560,143 @@ def test_applications_filed_alone_have_no_filing(
     assert {a.program for a in db_session.scalars(select(Application))} == {
         *(Program.SNAP, Program.MAGI_MEDICAID, Program.NON_MAGI_MEDICAID, Program.MSP)
     }
+
+
+def waiting(created: Body) -> dict[str, list[list[Any]]]:
+    """What each application waits on, by kind: where it was said."""
+    found: dict[str, list[list[Any]]] = {}
+    for a in created["applications"]:
+        assert {w["type"] for w in a["waiting"]} <= {"not_taken_yet"}
+        found.setdefault(a["kind"], []).extend(w["loc"][1:] for w in a["waiting"])
+    return found
+
+
+def decide(api: TestClient, worker: dict[str, str], created: Body, kind: str) -> Any:
+    return api.post(f"/v1/{kind}/applications/{number(created, kind)}/determine", headers=worker)
+
+
+def test_a_program_refuses_at_the_place_it_was_said(
+    api: TestClient, worker: dict[str, str]
+) -> None:
+    """What each program's own contract refuses, with this contract's names and places, also
+    when something else on the list is only set aside."""
+    body = household()
+    body["relationships"].insert(0, {"kind": "parental_control", "a": "gran", "b": "child"})
+    body["people"][0] |= {"taxes": "married_filing_jointly", "files_jointly_with": "gran"}
+    body["income"].insert(0, body["income"][0] | {"type": "pension"})
+    body["snap"]["expenses"][0]["frequency"] = "hourly"
+    assert refusals(api, worker, body) == [
+        ("hourly_not_supported", ["snap", "expenses", 0, "frequency"]),
+        ("not_spouses", ["people", 0, "files_jointly_with"]),
+    ]
+
+
+def test_income_a_program_cannot_count_yet_does_not_hold_up_anyone(
+    api: TestClient, worker: dict[str, str], db_session: Session
+) -> None:
+    """Every application is filed and keeps its date; only the program concerned waits."""
+    body = household(submission_key=str(uuid.uuid4()))
+    pay = {"amount": "90.00", "frequency": "monthly"}
+    body["income"] += [
+        {"person": "parent", "type": "pension", **pay},
+        {"person": "gramps", "type": "rental", **pay},
+        {"person": "parent", "type": "wages", "amount": "90.00", "frequency": "quarterly"},
+        {"person": "gran", "type": "foster_care", "for_person": "child", **pay},
+        {"person": "parent", "type": "self_employment", "business_expenses": "95.00", **pay},
+    ]
+    created = file(api, worker, body)
+    for_magi = [["income", 4, "frequency"], ["income", 2, "type"], ["income", 3, "type"]]
+    for_magi += [["income", 5, "type"], ["income", 6, "business_expenses"]]
+    for_couple = [["income", 3, "type"], ["income", 5, "type"]]
+    assert waiting(created) == {
+        **{"snap": [], "magi": for_magi},
+        **{"ead": for_couple, "msp": for_couple},
+    }
+    again = api.post(URL, json=body, headers=worker)
+    assert (again.status_code, again.json()) == (200, created)
+    assert count(db_session, Income) == 7
+    filed = set(db_session.scalars(select(Application.application_date)))
+    assert {d.isoformat() for d in filed} == {FILED}
+    assert decide(api, worker, created, "snap").status_code == 201
+    for kind in ("magi", "ead", "msp"):
+        refused = decide(api, worker, created, kind)
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["detail"][0]["type"] == "income_not_taken"
+
+
+def test_something_owned_with_someone_else_waits_for_the_couple_only(
+    api: TestClient, worker: dict[str, str]
+) -> None:
+    body = household()
+    body["resources"].append({"owners": ["gran", "parent"], "type": "savings", "value": "50.00"})
+    created = file(api, worker, body)
+    both = [["resources", 1, "owners"]]
+    assert waiting(created) == {"snap": [], "magi": [], "ead": both, "msp": both}
+    assert decide(api, worker, created, "snap").status_code == 201
+    refused = decide(api, worker, created, "ead")
+    assert (refused.status_code, refused.json()["detail"][0]["type"]) == (409, "resource_not_taken")
+
+
+def test_several_spouses_at_home_are_refused(api: TestClient, worker: dict[str, str]) -> None:
+    body = household()
+    body["relationships"][2] = {"kind": "spouse", "a": "gran", "b": "parent"}
+    assert ("several_spouses", ["people", 2, "applying_for"]) in refusals(api, worker, body)
+
+
+def test_more_people_than_the_magi_form_takes(api: TestClient, worker: dict[str, str]) -> None:
+    body = alone(applying_for=["magi"], medicare=NO_MEDICARE)
+    body["people"] += [_person(f"p{n}", 2) for n in range(13)]
+    created = file(api, worker, body)
+    assert len(created["applications"][0]["people"]) == 14
+    decided = decide(api, worker, created, "magi")
+    assert decided.status_code == 201, decided.text
+
+
+def test_what_is_owed_on_something_is_recorded_with_it(
+    api: TestClient, worker: dict[str, str], db_session: Session
+) -> None:
+    """More may be owed than it is worth: that is no mistake."""
+    body = household()
+    body["resources"][0] |= {"owed": "1000.00"}
+    file(api, worker, body)
+    worth = db_session.scalars(select(ResourceValuation)).one()
+    assert (worth.fair_market_value, worth.encumbrance) == (Decimal("900.01"), Decimal("1000.00"))
+
+
+@pytest.mark.parametrize(
+    ("change", "code", "name"),
+    [
+        ({"frequency": "hourly"}, "hours_required", "hours_per_week"),
+        ({"hours_per_week": "20"}, "hours_not_hourly", "hours_per_week"),
+        ({"business_expenses": "5.00"}, "answers_conflict", "business_expenses"),
+        (
+            {"type": "self_employment", "business_expenses": "5.00"}
+            | {"frequency": "hourly", "hours_per_week": "20"},
+            "answers_conflict",
+            "business_expenses",
+        ),
+        ({"type": "foster_care"}, "for_person_required", "for_person"),
+        ({"for_person": "child"}, "for_person_not_foster_care", "for_person"),
+        ({"type": "foster_care", "for_person": "parent"}, "same_person", "for_person"),
+        ({"type": "foster_care", "for_person": "nobody"}, "unknown_ref", "for_person"),
+    ],
+)
+def test_an_income_that_contradicts_itself_is_refused(
+    api: TestClient, worker: dict[str, str], change: Body, code: str, name: str
+) -> None:
+    body = household()
+    body["income"][0] |= change
+    assert refusals(api, worker, body) == [(code, ["income", 0, name])]
+
+
+def test_whom_a_foster_payment_is_for_is_recorded(
+    api: TestClient, worker: dict[str, str], db_session: Session
+) -> None:
+    body = household()
+    body["income"] = [
+        {"person": "parent", "type": "foster_care", "amount": "90.00", "frequency": "monthly"}
+        | {"for_person": "child"}
+    ]
+    created = file(api, worker, body)
+    child = next(p["person_id"] for p in created["people"] if p["ref"] == "child")
+    assert str(db_session.scalars(select(Income)).one().for_person_id) == child

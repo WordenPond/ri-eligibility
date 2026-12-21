@@ -6,6 +6,8 @@ Issues #115 and #125. The browser side of the SNAP application API (#112): staff
 Code: `frontend/src/intake/` (draft, checks, steps, and `questions.ts` for steps 7 and 8), `frontend/src/lib/snapApplications.ts`
 (typed client) and `frontend/src/pages/SnapApplicationPage.tsx` (who may see the form).
 
+The same steps, with one more, are the form for [several programs at once](one-application.md#the-form).
+
 ## Steps
 
 1. **People**: application date, each person, and who the applicant is. A status the household

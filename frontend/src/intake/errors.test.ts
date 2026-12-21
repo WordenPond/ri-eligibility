@@ -82,7 +82,18 @@ describe('validation', () => {
   it('checks amounts', () => {
     const draft: Draft = {
       ...twoPeople(),
-      resources: [{ id: 'r1', type: 'cash', value: '12,50', owner: 'p1', use: '', licensed: '' }],
+      resources: [
+        {
+          id: 'r1',
+          type: 'cash',
+          value: '12,50',
+          owner: 'p1',
+          use: '',
+          licensed: '',
+          owner2: '',
+          owed: '',
+        },
+      ],
     };
     expect(summary(validateAll(draft, AGES))).toEqual([['resources-r1-value', 'amount']]);
   });
@@ -101,6 +112,7 @@ describe('validation', () => {
               frequency,
               hours_per_week,
               for_person: '',
+              business_expenses: '',
             },
           ],
         },
@@ -130,6 +142,7 @@ describe('validation', () => {
                 frequency: 'monthly',
                 hours_per_week: '',
                 for_person,
+                business_expenses: '',
               },
             ],
           },

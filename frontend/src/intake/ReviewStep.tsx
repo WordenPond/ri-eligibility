@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { longDate, money } from '../lib/format';
-import { GROUPINGS, groupsOf, parseMoney, type Answers, type Step } from './draft';
+import { asksSnap, groupingsOf, groupsOf, isPregnant, parseMoney, stepsOf } from './draft';
+import type { Answers, Step } from './draft';
+import { asksBusiness } from './request';
 import { groupSentence, personLabel, relationshipSentence } from './labels';
 import { householdQuestions, personQuestions, UNKNOWN, type Question } from './questions';
 import { useIntake } from './useIntake';
@@ -15,19 +17,21 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
   const amount = (text: string) => money(parseMoney(text) as string);
   const date = (iso: string) => longDate(iso, i18n.language);
 
-  const section = (step: Step, body: ReactNode) => (
-    <section aria-labelledby={`review-${step}`} className="mb-6 border-t border-slate-300 pt-4">
-      <div className="mb-2 flex items-baseline justify-between gap-4">
-        <h3 id={`review-${step}`} className="text-lg font-semibold">
-          {t(`intake.steps.${step}`)}
-        </h3>
-        <button type="button" className="underline" onClick={() => onChange(step)}>
-          {t('intake.review.change', { section: t(`intake.steps.${step}`) })}
-        </button>
-      </div>
-      {body}
-    </section>
-  );
+  const steps = stepsOf(draft);
+  const section = (step: Step, body: ReactNode) =>
+    steps.includes(step) && (
+      <section aria-labelledby={`review-${step}`} className="mb-6 border-t border-slate-300 pt-4">
+        <div className="mb-2 flex items-baseline justify-between gap-4">
+          <h3 id={`review-${step}`} className="text-lg font-semibold">
+            {t(`intake.steps.${step}`)}
+          </h3>
+          <button type="button" className="underline" onClick={() => onChange(step)}>
+            {t('intake.review.change', { section: t(`intake.steps.${step}`) })}
+          </button>
+        </div>
+        {body}
+      </section>
+    );
   const list = (items: { key: string; text: string }[], none: string) =>
     items.length ? (
       <ul className="list-disc pl-6">
@@ -39,11 +43,15 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
       <p>{none}</p>
     );
 
-  const answer = ({ name, kind, words }: Question, answers: Answers) => {
-    const given = (answers[name] ?? '').trim();
+  const answer = ({ name: field, kind, words, empty }: Question, answers: Answers) => {
+    const given = (answers[field] ?? '').trim();
+    if (!given && empty) return t(empty);
     if (!given || given === UNKNOWN) return t('intake.review.open');
     if (kind === 'yesNo') return t(`intake.${given}`);
     if (kind === 'choice') return t(`${words}.${given}`);
+    if (kind === 'person') return name(given);
+    if (kind === 'date' || kind === 'dueDate') return date(given);
+    if (kind === 'ssn') return t('apply.review.numberGiven'); // never shown again
     return kind === 'state' ? given.toUpperCase() : given;
   };
   // An address without an apartment is complete: that isn't something nobody knows.
@@ -82,6 +90,29 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
         </>,
       )}
       {section(
+        'programs',
+        <>
+          <p>
+            {t('apply.programs.snap')} <strong>{t(`intake.${draft.programs.snap || 'no'}`)}</strong>
+          </p>
+          {list(
+            draft.people.map(({ id }) => {
+              const kinds = draft.programs.people[id] ?? [];
+              const asked = kinds.map((kind) => t(`apply.kinds.${kind}`)).join('; ');
+              const line = t('apply.review.asksFor', {
+                name: name(id),
+                programs: asked || t('apply.review.noMedicaid'),
+              });
+              return {
+                key: id,
+                text: isPregnant(draft, id) ? `${line} ${t('apply.review.pregnant')}` : line,
+              };
+            }),
+            '',
+          )}
+        </>,
+      )}
+      {section(
         'relationships',
         list(
           draft.relationships.map((r) => ({ key: r.id, text: relationshipSentence(draft, r, t) })),
@@ -91,7 +122,7 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
       {section(
         'living',
         list(
-          GROUPINGS.flatMap((g) =>
+          groupingsOf(draft).flatMap((g) =>
             groupsOf(draft, g).map((group) => ({
               key: `${g}-${group.join()}`,
               text: groupSentence(draft, g, group, t),
@@ -105,16 +136,21 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
         list(
           draft.income.map((r) => ({
             key: r.id,
-            text: t(`intake.review.${r.frequency === 'hourly' ? 'hourlyIncome' : 'income'}`, {
-              person: name(r.person),
-              type:
-                r.type === 'foster_care'
-                  ? t('intake.review.fosterCare', { person: name(r.for_person) })
-                  : t(`intake.incomeTypes.${r.type}`),
-              amount: amount(r.amount),
-              frequency: t(`intake.frequencies.${r.frequency}`),
-              hours: r.hours_per_week.trim(),
-            }),
+            text: [
+              t(`intake.review.${r.frequency === 'hourly' ? 'hourlyIncome' : 'income'}`, {
+                person: name(r.person),
+                type:
+                  r.type === 'foster_care'
+                    ? t('intake.review.fosterCare', { person: name(r.for_person) })
+                    : t(`intake.incomeTypes.${r.type}`),
+                amount: amount(r.amount),
+                frequency: t(`intake.frequencies.${r.frequency}`),
+                hours: r.hours_per_week.trim(),
+              }),
+              ...(asksBusiness(r) && r.business_expenses.trim()
+                ? [t('apply.review.business', { amount: amount(r.business_expenses) })]
+                : []),
+            ].join('. '),
           })),
           t('intake.none.income'),
         ),
@@ -141,12 +177,15 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
             key: r.id,
             text: [
               t('intake.review.resource', {
-                person: name(r.owner),
+                person: [r.owner, r.owner2].filter(Boolean).map(name).join(', '),
                 type: t(`intake.resourceTypes.${r.type}`),
                 value: amount(r.value),
               }),
-              ...(r.use && fitsUse(r.type, r.use) ? [t(`record.uses.${r.use}`)] : []),
-              ...(r.licensed && r.type === 'vehicle'
+              ...(r.owed.trim() ? [t('apply.review.owed', { amount: amount(r.owed) })] : []),
+              ...(asksSnap(draft) && r.use && fitsUse(r.type, r.use)
+                ? [t(`record.uses.${r.use}`)]
+                : []),
+              ...(asksSnap(draft) && r.licensed && r.type === 'vehicle'
                 ? [t(`intake.resources.licensed.${r.licensed}`)]
                 : []),
             ].join('. '),

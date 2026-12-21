@@ -19,8 +19,8 @@ The evidence is shared, so income proved for one program is proved for all of th
 
 | Endpoint | Permission | Returns |
 |---|---|---|
-| `POST /v1/applications` | `person:write` | `201`, `{"filing_id", "people": [{"ref", "person_id"}], "applications": [{"kind", "application_id", "applicant", "people"}]}`. A retry with the same `submission_key` returns the same, with `200`; the same key with other answers is `409 submission_changed` |
-| `GET /v1/applications/{filing_id}` | `person:read` | The same, with `application_date` and `submitted_at`. `404` if unknown |
+| `POST /v1/applications` | `person:write` | `201`, `{"filing_id", "people": [{"ref", "person_id"}], "applications": [{"kind", "application_id", "applicant", "people", "waiting"}]}`. `waiting`: [what never holds up a filing](#what-never-holds-up-a-filing). A retry with the same `submission_key` returns the same, with `200`; the same key with other answers is `409 submission_changed` |
+| `GET /v1/applications/{filing_id}` | `person:read` | The same without `waiting`, with `application_date` and `submitted_at`. `404` if unknown |
 
 `kind` says where to go next: `/v1/{kind}/applications/{application_id}`.
 
@@ -29,7 +29,7 @@ The evidence is shared, so income proved for one program is proved for all of th
 | `kind` | Asked for with | Who is on it |
 |---|---|---|
 | `snap` | `snap`: what only SNAP asks (who buys and cooks together, the expenses, the household's answers) | Everyone. The applicant is the one who files |
-| `magi` | `"magi"` in a person's `applying_for` | Everyone, up to 12; those who ask are `applying` |
+| `magi` | `"magi"` in a person's `applying_for` | Everyone; those who ask are `applying` |
 | `ead`, `msp` | `"ead"` or `"msp"` in `applying_for` | One application for each person asking, with the spouse who lives with them. A couple who both ask share one |
 
 - **The applicant of a Medicaid application** is the one who files, if they ask for it; otherwise
@@ -49,7 +49,8 @@ The fields are those of the programs' own contracts
 - **`pregnancy`** answers SNAP's question too; `work.pregnant: false` beside it is refused.
 - **`income`** has SNAP's `for_person` and the others' `business_expenses`. SNAP's own contract
   doesn't ask for business expenses, but its rules count them when they are on record.
-- **`resources`** has one or two `owners`, in equal shares. SNAP's read shows each owner's share.
+- **`resources`** has one or two `owners`, in equal shares, and what is `owed` on it: `value` is
+  before subtracting that. SNAP's read shows each owner's share.
   It is required, unless only MAGI Medicaid is asked for, which has no resource test
   (42 CFR 435.603(g)).
 - **`citizenship_status: declined`** is taken from anyone who doesn't ask for Medicaid, and is
@@ -61,7 +62,8 @@ The fields are those of the programs' own contracts
 ## What it refuses
 
 Each program's application is made from the household and checked by that program's own contract
-before anything is recorded. An error has the place in *this* request, such as
+before anything is recorded. A contradiction or a missing answer is refused; what a program can't
+count yet is [not](#what-never-holds-up-a-filing). An error has the place in *this* request, such as
 `["body", "snap", "expenses", 0, "frequency"]`. If one program refuses, **nothing** is recorded.
 
 Beyond what those contracts refuse:
@@ -74,11 +76,55 @@ Beyond what those contracts refuse:
 | `several_spouses` | Someone asking for EAD or MSP lives with more than one spouse |
 | `duplicate_ssn` | Two people with one Social Security number |
 | `duplicate_kind` | A program named twice for one person |
-| `not_taken_yet` | The message names the program. For EAD and MSP also something owned together with anyone but a spouse at home, since their rules would count all of it |
 
-**To know when using it:** a kind of income that MAGI doesn't take yet, such as a pension, stops
-the whole filing while anyone asks for MAGI. File the other programs without it, so that their
-date of application isn't lost.
+## What never holds up a filing
+
+Something a program can't count **yet** is no mistake of the household. It never stops the filing,
+of that program or of any other: every application asked for is filed on the same day, so its
+date of application is kept (42 CFR 435.907, 435.915; 7 CFR 273.2(c)(1)), and everything said is on record. The response
+lists it under `waiting` of the application concerned, shaped like an error:
+`{"type": "not_taken_yet", "loc": ["body", "income", 0, "type"], "msg"}`.
+
+| What | Waits |
+|---|---|
+| A kind of income MAGI doesn't take yet (a pension, alimony, "other", ...), pay less often than monthly, or a self-employment loss | `magi` |
+| Rent received, a lump sum or a foster care payment, and daily or one-time pay, of the couple | `ead`, `msp` |
+| Something the couple owns together with anyone else, since their rules would count all of it | `ead`, `msp` |
+
+`waiting` is for the person filing, so it is in the answer to `POST` (and to a retry) and not in
+`GET`. Nothing is stored: **deciding** such an application reads the evidence and is a `409`,
+`income_not_taken` or `resource_not_taken`, until the program takes it or the record is corrected.
+It is never guessed at, and never a denial. The 12 people MAGI's own form takes are no limit here.
+
+## The form
+
+Staff and assisters with `person:write` enter it at `/apply`. It is the
+[SNAP intake form](snap-intake-form.md) with one more step and more questions; what that document
+says about errors, retries and entered data staying in memory holds here too. The two forms keep
+separate drafts.
+
+Code: `frontend/src/intake/` (`ProgramsStep.tsx`, `medicaid.ts` for what Medicaid asks about each
+person, `toOneRequest` in `request.ts`), `frontend/src/lib/oneApplication.ts` and
+`frontend/src/pages/OneApplicationPage.tsx`.
+
+- **Programs** is the second step: SNAP for the household, and each kind of Medicaid for each
+  person. It says what each program is and suggests none. Steps that no program chosen needs
+  (expenses, resources, home) are left out, so the number of steps follows the choice.
+- **About each person** asks only what some program chosen needs, and only when it can make a
+  difference. The ages are those SNAP's figures give; without them everyone is asked everything.
+- **"I don't know" is an answer**, sent as none. Pregnancy is a list of who is, so leaving someone
+  out says nothing about them.
+- **A Social Security number** can be typed here, since MAGI, EAD and MSP have no page to add one
+  later. It is optional, with a hint that says so (42 CFR 435.907(e)), and the review only says
+  that it was given.
+- **Community engagement** (#46) is not asked here yet. Left out, it stays open: a MAGI adult-group
+  application waits for the answer and coverage someone has continues, and a worker records it
+  with `POST /v1/magi/applications/{id}/community-engagement`
+  ([community-engagement.md](community-engagement.md)). The API takes it on the filing.
+- **Someone who declines to give a status** can't ask for Medicaid, and the form says that they can
+  stay on the application and that the others can still apply.
+- **Afterwards** it lists every application opened, with its number, a link to decide it, and, in
+  gentle words, what its program can't count yet. Nothing about who is who stays on the page.
 
 ## How it is stored
 
@@ -93,5 +139,5 @@ application ids only.
 
 ## Not built yet
 
-The form for it, saving an unfinished application and resuming it, and authorized
-representatives are the rest of #42.
+Saving an unfinished application and resuming it, and authorized representatives, are the rest of
+#42. MAGI applications have no page to decide them yet (#48), so the form gives their number.

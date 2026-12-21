@@ -6,12 +6,16 @@ import type {
   IncomeType,
   IntakeCitizenship,
   PersonRef,
-  RelationshipKind,
   ResourceType,
 } from '../lib/snapApplications';
+import type { MedicaidKind, OneRelationshipKind } from '../lib/oneApplication';
+
+/** The SNAP application, or one application for several programs (#42). */
+export type FormKind = 'snap' | 'one';
 
 export const STEPS = [
   'people',
+  'programs',
   'relationships',
   'living',
   'income',
@@ -36,7 +40,7 @@ export interface Rows {
     citizenship_status: IntakeCitizenship | '';
     disabled: YesNo;
   };
-  relationships: { id: string; kind: RelationshipKind | ''; a: PersonRef; b: PersonRef };
+  relationships: { id: string; kind: OneRelationshipKind | ''; a: PersonRef; b: PersonRef };
   income: {
     id: string;
     person: PersonRef;
@@ -47,6 +51,8 @@ export interface Rows {
     hours_per_week: string;
     /** Asked only for a foster care or guardianship payment: whom it is for. */
     for_person: PersonRef;
+    /** Of self-employment, in the application for several programs only. */
+    business_expenses: string;
   };
   expenses: {
     id: string;
@@ -63,6 +69,9 @@ export interface Rows {
     /** What it is used for, and whether a vehicle is licensed (#183). '' leaves it open. */
     use: string;
     licensed: YesNo;
+    /** A second owner, and what is owed on it: the application for several programs only. */
+    owner2: PersonRef;
+    owed: string;
   };
 }
 export type RowSection = keyof Rows;
@@ -78,8 +87,18 @@ export type GroupingName = (typeof GROUPINGS)[number];
 /** Answers to the questions of `questions.ts`, by name. One that is no longer asked is not sent. */
 export type Answers = Record<string, string>;
 
+/** What is applied for: SNAP by the household, and Medicaid by each person. */
+export interface Programs {
+  snap: YesNo;
+  people: Record<PersonRef, MedicaidKind[]>;
+  /** Who is pregnant, as far as anyone says. Nobody here never counts as a "no". */
+  pregnant: PersonRef[];
+}
+
 type RowLists = { [S in RowSection]: Rows[S][] };
 export type Draft = {
+  form: FormKind;
+  programs: Programs;
   nextPerson: number;
   nextRow: number;
   application_date: string;
@@ -95,9 +114,17 @@ export type Draft = {
 const BLANK: { [S in RowSection]: Omit<Rows[S], 'id'> } = {
   people: { given_name: '', family_name: '', birth_date: '', citizenship_status: '', disabled: '' },
   relationships: { kind: '', a: '', b: '' },
-  income: { person: '', type: '', amount: '', frequency: '', hours_per_week: '', for_person: '' },
+  income: {
+    person: '',
+    type: '',
+    amount: '',
+    frequency: '',
+    hours_per_week: '',
+    for_person: '',
+    business_expenses: '',
+  },
   expenses: { type: '', amount: '', frequency: '', paid_by: '' },
-  resources: { type: '', value: '', owner: '', use: '', licensed: '' },
+  resources: { type: '', value: '', owner: '', owner2: '', owed: '', use: '', licensed: '' },
 };
 
 /** The fields of a section's rows, in the order they are shown. */
@@ -115,13 +142,15 @@ export function today(now = new Date()): string {
 
 const unanswered = (): Grouping => ({ everyone: '', groups: {} });
 
-export function emptyDraft(submissionKey: string = crypto.randomUUID()): Draft {
+export function emptyDraft(form: FormKind = 'snap'): Draft {
   return {
+    form,
+    programs: { snap: form === 'snap' ? 'yes' : '', people: {}, pregnant: [] },
     nextPerson: 2,
     nextRow: 1,
     application_date: today(),
     applicant: 'p1',
-    submission_key: submissionKey,
+    submission_key: crypto.randomUUID(),
     household: {},
     about: {},
     people: [{ id: 'p1', ...BLANK.people }],
@@ -179,6 +208,13 @@ export function removeRow(draft: Draft, section: RowSection, id: string): Draft 
   return {
     ...draft,
     applicant: draft.applicant === id ? '' : draft.applicant,
+    programs: {
+      ...draft.programs,
+      people: Object.fromEntries(
+        Object.entries(draft.programs.people).filter(([ref]) => ref !== id),
+      ),
+      pregnant: draft.programs.pregnant.filter((ref) => ref !== id),
+    },
     people: draft.people.filter((p) => p.id !== id),
     about: Object.fromEntries(Object.entries(draft.about).filter(([ref]) => ref !== id)),
     relationships: draft.relationships.filter((r) => r.a !== id && r.b !== id),
@@ -188,7 +224,11 @@ export function removeRow(draft: Draft, section: RowSection, id: string): Draft 
       .filter((r) => r.person !== id)
       .map((r) => (r.for_person === id ? { ...r, for_person: '' } : r)),
     expenses: draft.expenses.filter((r) => r.paid_by !== id),
-    resources: draft.resources.filter((r) => r.owner !== id),
+    // What they owned with someone else is still the other owner's.
+    resources: draft.resources
+      .map((r) => (r.owner === id && r.owner2 ? { ...r, owner: r.owner2, owner2: '' } : r))
+      .map((r) => (r.owner2 === id ? { ...r, owner2: '' } : r))
+      .filter((r) => r.owner !== id),
   };
 }
 
@@ -217,3 +257,41 @@ export function parseMoney(text: string): string | null {
 export function parseHours(text: string): string | null {
   return /^\d{1,3}(\.\d{1,2})?$/.test(text) && Number(text) <= 168 ? text : null;
 }
+
+export const asksSnap = (draft: Draft): boolean => draft.programs.snap === 'yes';
+export const applies = (draft: Draft, ref: PersonRef, kind: MedicaidKind): boolean =>
+  (draft.programs.people[ref] ?? []).includes(kind);
+export const anyoneApplies = (draft: Draft, kind: MedicaidKind): boolean =>
+  draft.people.some((p) => applies(draft, p.id, kind));
+
+/** Whether someone is on an application of this program: they apply, or the spouse who lives
+ * with them does. */
+export function isOn(draft: Draft, ref: PersonRef, kind: 'ead' | 'msp'): boolean {
+  const home = groupsOf(draft, 'living_together').find((group) => group.includes(ref)) ?? [];
+  const spouses = draft.relationships
+    .filter((r) => r.kind === 'spouse' && (r.a === ref || r.b === ref))
+    .map((r) => (r.a === ref ? r.b : r.a));
+  return (
+    applies(draft, ref, kind) || spouses.some((s) => home.includes(s) && applies(draft, s, kind))
+  );
+}
+
+/** Asked with MAGI Medicaid, so it counts only while someone asks for that. */
+export const isPregnant = (draft: Draft, ref: PersonRef): boolean =>
+  anyoneApplies(draft, 'magi') && draft.programs.pregnant.includes(ref);
+
+/** Who lives together, and for SNAP also who shares food. */
+export const groupingsOf = (draft: Draft): GroupingName[] =>
+  GROUPINGS.filter((g) => g === 'living_together' || asksSnap(draft));
+
+/** Medicaid by the MAGI method has no resource test, so alone it asks for none. */
+export const asksResources = (draft: Draft): boolean =>
+  asksSnap(draft) || anyoneApplies(draft, 'ead') || anyoneApplies(draft, 'msp');
+
+/** The steps of this form: only what some program applied for asks about. */
+export const stepsOf = (draft: Draft): Step[] =>
+  STEPS.filter((step) => {
+    if (step === 'programs') return draft.form === 'one';
+    if (step === 'expenses' || step === 'household') return asksSnap(draft);
+    return step !== 'resources' || asksResources(draft);
+  });

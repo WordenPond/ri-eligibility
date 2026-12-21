@@ -15,6 +15,7 @@ import { DeterminationPage } from './pages/DeterminationPage';
 import { NacPage } from './pages/NacPage';
 import { ExpirationNoticePage, NoticePage } from './pages/NoticePage';
 import { OpenApplicationPage } from './pages/OpenApplicationPage';
+import { OneApplicationPage } from './pages/OneApplicationPage';
 import { PersonPage } from './pages/PersonPage';
 import { SnapApplicationPage } from './pages/SnapApplicationPage';
 import { StatusPage } from './pages/StatusPage';
@@ -38,6 +39,7 @@ export function AppRoutes() {
         <Routes>
           <Route path="/" element={<StatusPage />} />
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/apply" element={<OneApplicationPage />} />
           <Route path="/snap/apply" element={<SnapApplicationPage />} />
           <Route path="/snap/applications" element={<OpenApplicationPage />} />
           <Route path="/snap/applications/:applicationId" element={<DecidePage />} />
