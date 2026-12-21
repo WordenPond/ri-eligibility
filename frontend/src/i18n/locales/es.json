@@ -312,7 +312,7 @@
     "submitted": {
       "title": "Solicitud registrada",
       "number": "Número de solicitud:",
-      "next": "Anote este número: no se volverá a mostrar. No se ha tomado ninguna decisión de elegibilidad y no se envió nada al Estado.",
+      "next": "Anote este número. Solo se muestra en esta página hasta que ingrese otra solicitud, cierre la sesión o vuelva a cargar la página. No se ha tomado ninguna decisión de elegibilidad y no se envió nada al Estado.",
       "decide": "Decidir esta solicitud",
       "another": "Ingresar otra solicitud"
     },
@@ -2808,7 +2808,7 @@
     },
     "submitted": {
       "title": "Solicitudes registradas",
-      "next": "Anote estos números: no se volverán a mostrar. Cada programa decide su propia solicitud. No se ha tomado ninguna decisión de elegibilidad y no se envió nada al Estado.",
+      "next": "Anote estos números. Solo se muestran en esta página hasta que ingrese otra solicitud, cierre la sesión o vuelva a cargar la página. Cada programa decide su propia solicitud. No se ha tomado ninguna decisión de elegibilidad y no se envió nada al Estado.",
       "waiting": "Esta solicitud está presentada y conserva su fecha. No se puede decidir hasta que el programa pueda contar esto:",
       "why": {
         "type": "el programa todavía no puede contar este tipo.",

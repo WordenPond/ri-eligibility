@@ -255,6 +255,14 @@ describe('one application for several programs', () => {
     // An assister files, and decides nothing.
     expect(screen.queryByRole('link', { name: /^Open this application/ })).toBeNull();
     expect(screen.queryByText(/no page to decide/)).toBeNull();
+    // What the page says is true: the numbers are still here after going elsewhere and back.
+    expect(screen.getByRole('main')).toHaveTextContent(/stay on this page only until you enter/);
+    await userEvent.click(screen.getByRole('link', { name: 'New SNAP application' }));
+    await userEvent.click(
+      screen.getByRole('link', { name: 'New application for several programs' }),
+    );
+    await step('Applications recorded');
+    expect(screen.getByRole('main')).toHaveTextContent(id(2));
   }, 60_000);
 
   it('puts what the API refuses at its field, and keeps the answers', async () => {

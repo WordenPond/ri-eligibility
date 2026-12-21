@@ -312,7 +312,7 @@
     "submitted": {
       "title": "Application recorded",
       "number": "Application number:",
-      "next": "Write down this number: it is not shown again. No eligibility decision has been made, and nothing was sent to the State.",
+      "next": "Write down this number. It stays on this page only until you enter another application, sign out or reload the page. No eligibility decision has been made, and nothing was sent to the State.",
       "decide": "Decide this application",
       "another": "Enter another application"
     },
@@ -2808,7 +2808,7 @@
     },
     "submitted": {
       "title": "Applications recorded",
-      "next": "Write down these numbers: they are not shown again. Each program decides its own application. No eligibility decision has been made, and nothing was sent to the State.",
+      "next": "Write down these numbers. They stay on this page only until you enter another application, sign out or reload the page. Each program decides its own application. No eligibility decision has been made, and nothing was sent to the State.",
       "waiting": "This application is filed and keeps its date. It can't be decided until the program can count this:",
       "why": {
         "type": "the program can't count this kind yet.",
