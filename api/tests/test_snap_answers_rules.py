@@ -99,8 +99,9 @@ def test_only_those_who_decide_may_record(filed: Worker, mint: Mint, role: str) 
     someone = bearer(mint(sub="someone-0001", roles=(role,)))
     requests = _every_request(filed)
     # With who joined and incomes, bills and resources added or ended (#182), restoration (#171),
-    # the National Accuracy Clearinghouse (#37), and asking electronic sources (#43).
-    assert len(requests) == 45
+    # the National Accuracy Clearinghouse (#37), asking electronic sources (#43), and the notice
+    # of expiration (#45).
+    assert len(requests) == 48
     for method, path in requests:
         response = filed.api.request(method, path, json={}, headers=someone)
         assert (response.status_code, response.json()) == (403, {"detail": "Forbidden"}), path
