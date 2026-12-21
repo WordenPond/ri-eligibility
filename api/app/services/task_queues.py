@@ -28,9 +28,11 @@ from app.models.household import Relationship
 from app.models.notices import NoticeDelivery
 from app.models.person import NameUse, PersonName
 from app.notices.medicaid import PROGRAMS
-from app.params import ParameterError
+from app.params import ParameterError, ParameterSet
 from app.rules import Outcome, Program
+from app.rules.programs.snap.certification import add_months
 from app.rules.programs.snap.eligibility import snap_eligibility
+from app.schemas.notice import EXPIRATION
 from app.schemas.person_case import ApplicationKind
 from app.schemas.task_queues import (
     ChangeTaskOut,
@@ -44,6 +46,7 @@ from app.services.determinations import DeterminationService
 from app.services.ead_applications import EadApplicationService
 from app.services.ltss_applications import LtssApplicationService
 from app.services.msp_applications import MspApplicationService
+from app.services.notices import NoticeService
 from app.services.parameters import parameter_set
 from app.services.person import PersonService
 from app.services.snap_changes import SnapChanges
@@ -61,9 +64,9 @@ RULES: dict[str, ApplicationKind] = {
 NOT_A_CHANGE = frozenset({"nac_query"})
 # How many days ahead of renewal_due_date each program's own renewal notice must go out
 # (docs/research/01-ri-medicaid-medicare.md section 4.3): shown this far ahead of time, so a
-# worker sees it before the notice is due. SNAP keeps its own clock (snap-clock.md) and isn't
-# here: its recertification notice window has no single cited figure yet (218-RICR-20-00-1
-# section 1.7(C)(1) gives no exact day). EAD and LTSS share one case (Program.NON_MAGI_MEDICAID)
+# worker sees it before the notice is due. SNAP is shown once the window of its notice of
+# expiration opens instead (snap.certification.expiration_notice, 7 CFR 273.14(b)(1)(i); #45).
+# EAD and LTSS share one case (Program.NON_MAGI_MEDICAID)
 # and the same 30-day IHCC figure, cited by whichever of their own parameter files applies; the
 # cutoff is queried once with EAD's (abd.renewal_notice_days, the lower program-level id), and
 # which citation actually applies to a given case is resolved per case in ``_renewal_kind``.
@@ -226,7 +229,9 @@ class TaskQueues:
         given = set(
             self.session.scalars(
                 select(NoticeDelivery.determination_id).where(
-                    NoticeDelivery.determination_id.in_([r.id for r in latest.values()])
+                    NoticeDelivery.determination_id.in_([r.id for r in latest.values()]),
+                    # Not the decision's own notice: the notice that its period ends (#45).
+                    NoticeDelivery.kind != EXPIRATION,
                 )
             )
         )
@@ -330,8 +335,8 @@ class TaskQueues:
 
     def _renewals(self, read: _Read) -> list[RenewalTaskOut]:
         """Open cases whose renewal is due within their program's own renewal-notice lead time
-        (#45, ADR 0008), the soonest due first. SNAP keeps its own clock and isn't here: its
-        recertification notice window has no single cited figure yet (snap-clock.md)."""
+        (#45, ADR 0008), and SNAP cases whose notice of expiration can be given or is overdue, the
+        soonest due first."""
         today = SnapClock(self.session).today()
         cases = CaseService(self.session)
         params = parameter_set(self.session, allow_drafts=get_settings().demo_mode)
@@ -355,8 +360,43 @@ class TaskQueues:
                         application_id=application_id,
                     )
                 )
+        found.extend(self._recertifications(read, cases, params, today))
         read.people.update(t.person_id for t in found)
         return sorted(found, key=lambda t: (t.renewal_due_date, str(t.case_id)))
+
+    def _recertifications(
+        self, read: _Read, cases: CaseService, params: ParameterSet, today: date
+    ) -> list[RenewalTaskOut]:
+        """SNAP cases whose certification period ends soon enough for the notice of expiration
+        to be given, from the first day of the next-to-last month on (273.14(b)(1)(i)), with the
+        day it was given if it was. ``renewal_due_date`` is the period's last day."""
+        try:
+            figure = params.get("snap.certification.expiration_notice", today)
+        except ParameterError:
+            return []  # not on record, or not reviewed outside DEMO MODE
+        ahead = int(figure.number("months_before_last_month"))
+        # Window open by today: the period's last month begins at most ``ahead`` months from now.
+        until = add_months(today.replace(day=1), ahead + 1) - timedelta(days=1)
+        notices = NoticeService(self.session)
+        found = []
+        for case in cases.due_for_renewal(Program.SNAP, until):
+            due = cast(date, case.renewal_due_date)
+            application_id = cases.latest_application(case.id, case.case_head_person_id)
+            given = notices.expirations_given(application_id) if application_id else []
+            read.rows.append(case)
+            read.rows.extend(given)
+            found.append(
+                RenewalTaskOut(
+                    case_id=case.id,
+                    program=case.program,
+                    kind="snap",
+                    person_id=case.case_head_person_id,
+                    renewal_due_date=due,
+                    application_id=application_id,
+                    expiration_notice_given_on=max((g.given_on for g in given), default=None),
+                )
+            )
+        return found
 
     def _renewal_kind(self, case: Case) -> ApplicationKind | None:
         """Which worker's page shows it: ``None`` for MAGI (no page yet, #42). EAD and LTSS share

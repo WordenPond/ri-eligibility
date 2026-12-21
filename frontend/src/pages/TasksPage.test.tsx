@@ -99,6 +99,15 @@ const TASKS: Tasks = {
       renewal_due_date: '2027-02-01',
       application_id: null,
     },
+    {
+      case_id: uuid(1303),
+      program: 'snap',
+      kind: 'snap',
+      ...named(ANA, 'Ana'),
+      renewal_due_date: '2027-03-31',
+      application_id: uuid(1101),
+      expiration_notice_given_on: '2027-02-10',
+    },
   ],
 };
 
@@ -159,7 +168,11 @@ describe('the work waiting', () => {
     );
 
     const renewals = queue(/^Renewals due/);
-    const [ltss, magi] = renewals.getAllByRole('row').slice(1) as [HTMLElement, HTMLElement];
+    const [ltss, magi, snap] = renewals.getAllByRole('row').slice(1) as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
     expect(ltss).toHaveTextContent('Rosa Prueba');
     expect(ltss).toHaveTextContent('Medicaid long-term services and supports');
     expect(ltss).toHaveTextContent('January 1, 2027');
@@ -176,6 +189,12 @@ describe('the work waiting', () => {
     expect(
       within(magi).queryByRole('link', { name: 'Decide the renewal' }),
     ).not.toBeInTheDocument();
+    // SNAP: the household applies again itself; the worker gives the notice that its period ends.
+    expect(snap).toHaveTextContent('March 31, 2027 (notice given February 10, 2027)');
+    expect(within(snap).getByRole('link', { name: 'Notice of expiration' })).toHaveAttribute(
+      'href',
+      `/snap/applications/${uuid(1101)}/expiration-notice`,
+    );
 
     expect(screen.getByRole('link', { name: 'Work waiting' })).toHaveAttribute('href', '/tasks');
     expect(await axeViolations(container)).toEqual([]);

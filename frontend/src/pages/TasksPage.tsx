@@ -183,11 +183,13 @@ function Changes({ tasks }: { tasks: ChangeTask[] }) {
 }
 
 /** The page to redecide this renewal, ex parte, with its month pre-selected if the page offers
- * it — null when no worker's page shows the program yet (MAGI, #42). */
-const renewalPath = (task: RenewalTask) =>
-  task.kind && task.application_id
-    ? `${applicationPath(task.kind, task.application_id)}?month=${task.renewal_due_date}`
-    : null;
+ * it — null when no worker's page shows the program yet (MAGI, #42). For SNAP, the notice that
+ * the certification period ends, to give: the household applies again itself (#45). */
+const renewalPath = (task: RenewalTask) => {
+  if (!task.kind || !task.application_id) return null;
+  if (task.kind === 'snap') return `/snap/applications/${task.application_id}/expiration-notice`;
+  return `${applicationPath(task.kind, task.application_id)}?month=${task.renewal_due_date}`;
+};
 
 function Renewals({ tasks }: { tasks: RenewalTask[] }) {
   const { t, i18n } = useTranslation();
@@ -213,11 +215,21 @@ function Renewals({ tasks }: { tasks: RenewalTask[] }) {
             </td>
             <td className="py-2 pr-4">
               {date(task.renewal_due_date)}
+              {task.expiration_notice_given_on && (
+                <>
+                  {' '}
+                  {t('tasks.renewals.expirationGiven', {
+                    date: date(task.expiration_notice_given_on),
+                  })}
+                </>
+              )}
               {path && (
                 <>
                   {' '}
                   <Link to={path} className="underline">
-                    {t('tasks.renewals.decide')}
+                    {t(
+                      task.kind === 'snap' ? 'tasks.renewals.expiration' : 'tasks.renewals.decide',
+                    )}
                   </Link>
                 </>
               )}

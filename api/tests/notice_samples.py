@@ -17,6 +17,7 @@ from app.models.restoration import RestorationRecord
 from app.notices import Language, in_force, versions
 from app.notices.medicaid import MedicaidNotice
 from app.notices.snap import Change, Contacts, SnapNotice, decided_on
+from app.notices.snap_expiration import SnapExpirationNotice
 from app.notices.snap_nac import NacContacts, SnapNacNotice
 from app.notices.snap_restoration import RestorationContacts, SnapRestorationNotice
 from app.params import ParameterSet
@@ -48,7 +49,12 @@ FOLDER = Path(__file__).resolve().parent / "fixtures/notices"
 PARAMS = ParameterSet(reviewed_figures())
 WORDING = versions("snap")
 MEDICAID_WORDING = versions("medicaid")
-CONTACTS = Contacts("401-555-0100", "Example Legal Aid (fictional)", "401-555-0101")
+CONTACTS = Contacts(
+    "401-555-0100",
+    "Example Legal Aid (fictional)",
+    "401-555-0101",
+    "1 Example Way, Providence, RI 02900 (fictional)",
+)
 RESTORATION_CONTACTS = RestorationContacts("401-555-0100")
 NAC_CONTACTS = NacContacts("401-555-0100")
 
@@ -60,10 +66,16 @@ def bill(type: str, amount: object, number: int, **kw: Any) -> Raw:
 
 
 def decided(
-    facts: Raw, applied: date, at: datetime, params: ParameterSet = PARAMS
+    facts: Raw,
+    applied: date,
+    at: datetime,
+    params: ParameterSet = PARAMS,
+    month: date | None = None,
 ) -> Determination:
-    """The determination of these facts, made ``at`` this moment (and never stored)."""
-    dates = EvaluationDates(application_date=applied, benefit_month=applied.replace(day=1))
+    """The determination of these facts, made ``at`` this moment (and never stored), for the
+    month of application or ``month``."""
+    month = month or applied.replace(day=1)
+    dates = EvaluationDates(application_date=applied, benefit_month=month)
     subject = SnapEligibilityFacts.model_validate(facts)
     trace = Evaluator(params, dates).evaluate(snap_eligibility, subject)
     return Determination(
@@ -71,7 +83,7 @@ def decided(
         application_id=uuid.UUID(int=2),
         dates={
             "application_date": applied.isoformat(),
-            "benefit_month": applied.replace(day=1).isoformat(),
+            "benefit_month": month.isoformat(),
         },
         input_snapshot=subject.model_dump(mode="json"),
         outcome=trace.outcome,
@@ -220,6 +232,36 @@ def _family_approved() -> Determination:
         leave_out_unverified=True,
     )
     return decided(facts, date(2026, 11, 20), datetime(2026, 12, 14, 2, tzinfo=UTC))
+
+
+def _recertified() -> Determination:
+    """A family of three certified through October 31, 2027 applies again on October 8 (#45):
+    approved from November, in full, for another twelve months."""
+    facts = _household_of_three(wages=1500) | {"recertifies": "2027-10-31"}
+    at = datetime(2027, 10, 20, 15, tzinfo=UTC)
+    return decided(facts, date(2027, 10, 8), at, month=date(2027, 11, 1))
+
+
+Expiring = tuple[Determination, date, date]  # the decision, the end of its period, the day told
+
+
+def _expiring_family() -> Expiring:
+    """The family of three approved from November 2026 is told on September 1, 2027 that its
+    certification period ends October 31 (#45)."""
+    approved = decided(
+        _household_of_three(wages=1500), date(2026, 11, 4), datetime(2026, 11, 20, 15, tzinfo=UTC)
+    )
+    return approved, date(2027, 10, 31), date(2027, 9, 1)
+
+
+def expiration_notice(sample: Expiring, language: Language) -> NoticeOut:
+    row, end, dated = sample
+    names = {p["id"]: f"{p['id'].title()} Synthetic" for p in row.input_snapshot["people"]}
+    wording = in_force(WORDING, dated)
+    written = SnapExpirationNotice(
+        row, names, PARAMS, wording, language, end=end, dated=dated, address=CONTACTS.office_address
+    )
+    return written.out(CONTACTS)
 
 
 def _couple_approved() -> Determination:
@@ -1084,6 +1126,7 @@ CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "termination-after-early-approval": lambda: _early_then(6200),
     "termination-family": _ended,
 }
+EXPIRATIONS: dict[str, Callable[[], Expiring]] = {"expiration-family": _expiring_family}
 MEDICAID_CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "medicaid-msp-reduction": _msp_reduced,
     "medicaid-msp-termination": _msp_ended,
@@ -1099,6 +1142,7 @@ SAMPLES = {
     "approval-before-proof-two-months": _two_months_before_proof,
     "approval-demo-mode": _minimum_in_demo_mode,
     "approval-family": _family_approved,
+    "approval-recertification": _recertified,
     "approval-homeless": _homeless,
     "approval-in-another-household": _in_another_household,
     "approval-month-not-paid": _approved_after_a_late_answer,
@@ -1160,6 +1204,8 @@ def written(sample: str, language: Language) -> str:
         return as_text(medicaid_notice(row, language, renewed=renewed))
     if sample in SAMPLES:
         return as_text(notice(SAMPLES[sample](), language))
+    if sample in EXPIRATIONS:
+        return as_text(expiration_notice(EXPIRATIONS[sample](), language))
     if sample in RESTORATIONS:
         return as_text(restoration_notice(RESTORATIONS[sample](), language))
     if sample in NAC_MATCHES:
@@ -1177,6 +1223,7 @@ if __name__ == "__main__":  # pragma: no cover
     for sample in (
         *SAMPLES,
         *CHANGES,
+        *EXPIRATIONS,
         *RESTORATIONS,
         *MEDICAID_SAMPLES,
         *MEDICAID_CHANGES,

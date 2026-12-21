@@ -68,6 +68,8 @@ class RenewalTaskOut(BaseModel):
     given_name: str | None = None
     family_name: str | None = None
     renewal_due_date: date
+    # SNAP only (#45): the last day a notice of expiration was given for the period, if one was.
+    expiration_notice_given_on: date | None = None
     application_id: uuid.UUID | None
 
 

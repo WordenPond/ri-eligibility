@@ -19,6 +19,7 @@ from app.models.determinations import Determination
 from app.models.financial import ExpenseType, ResourceType
 from app.notices import Language, Text, Wording, WordingError, in_force, versions
 from app.notices.snap import KINDS, Change, SnapNotice
+from app.notices.snap_expiration import SnapExpirationNotice
 from app.notices.snap_nac import SnapNacNotice
 from app.notices.snap_restoration import SnapRestorationNotice
 from app.params import Provenance
@@ -30,6 +31,7 @@ from app.services.determinations import conclusions
 from tests.notice_samples import (
     CHANGES,
     CONTACTS,
+    EXPIRATIONS,
     MEDICAID_CHANGES,
     MEDICAID_SAMPLES,
     NAC_CONTACTS,
@@ -285,6 +287,14 @@ def test_every_text_is_used_in_a_sample() -> None:
     for row, change in (*unchanged, *(make() for make in CHANGES.values())):
         names = dict.fromkeys((p["id"] for p in row.input_snapshot["people"]), "A")
         SnapNotice(row, names, PARAMS, recording, EN, change).out(CONTACTS)
+    for expiring in EXPIRATIONS.values():
+        row, end, dated = expiring()
+        names = dict.fromkeys((p["id"] for p in row.input_snapshot["people"]), "A")
+        address = CONTACTS.office_address
+        expiration = SnapExpirationNotice(
+            row, names, PARAMS, recording, EN, end=end, dated=dated, address=address
+        )
+        expiration.out(CONTACTS)
     for make in RESTORATIONS.values():
         written_restoration = SnapRestorationNotice(
             make(), recording.month(EN, date(2026, 11, 1)), "A", recording, EN

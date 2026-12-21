@@ -87,6 +87,16 @@ texts:
       Aprobamos su solicitud de beneficios para alimentos de SNAP, el Programa de Asistencia
       Nutricional Suplementaria. Usted la presentó el {applied}.
     cite: ["7 CFR 273.10(g)(1)(i)(A)", "218-RICR-20-00-1 section 1.3.6(A)"]
+  decision.recertified:
+    en: >-
+      We approved your household again for food benefits from SNAP, the Supplemental Nutrition
+      Assistance Program. You applied on {applied}, before your certification period ended on
+      {ended}, so your benefits go on without a break.
+    es: >-
+      Aprobamos de nuevo a su hogar para beneficios de alimentos de SNAP, el Programa de Asistencia
+      Nutricional Suplementaria. Usted presentó la solicitud el {applied}, antes de que terminara su
+      período de certificación el {ended}, así que sus beneficios continúan sin interrupción.
+    cite: ["7 CFR 273.14(a), (d)(2)", "218-RICR-20-00-1 section 1.7(A), (B)"]
   decision.period:
     en: >-
       Your certification period is {months} months long. It begins on {start} and ends on {end}.
@@ -687,6 +697,92 @@ texts:
     cite: ["7 CFR 273.12(b)(3)", "218-RICR-20-00-1 section 1.13.1(A)(1)(c)"]
 
   # -- keeping benefits ----------------------------------------------------------------------
+  # The notice of expiration (#45): everything 7 CFR 273.14(b)(1)(ii)(A)-(J) asks of it.
+  title.expiration:
+    en: Your SNAP benefits end soon. Apply again to keep them.
+    es: Sus beneficios de SNAP terminan pronto. Presente otra solicitud para mantenerlos.
+  heading.expiration:
+    en: Your certification period ends
+    es: Su período de certificación termina
+  expiration.ends:
+    en: >-
+      Your household's certification period for SNAP food benefits ends on {end}. Your benefits stop
+      after that unless you apply again and are approved.
+    es: >-
+      El período de certificación de su hogar para los beneficios de alimentos de SNAP termina el
+      {end}. Sus beneficios terminan después de esa fecha, a menos que presente otra solicitud y se
+      apruebe.
+    cite: ["7 CFR 273.14(a), (b)(1)(ii)(A)", "218-RICR-20-00-1 section 1.7(A)(1)(d), (C)(1)"]
+  expiration.apply_by:
+    en: >-
+      Apply again by {date} so that your benefits can go on without a break. If you apply by then,
+      do the interview and give us the proof we ask for, we will decide before {end} and you get your
+      next benefits on your usual day.
+    es: >-
+      Presente otra solicitud a más tardar el {date} para que sus beneficios puedan continuar sin
+      interrupción. Si la presenta para esa fecha, hace la entrevista y nos da las pruebas que le
+      pidamos, decidiremos antes del {end} y recibirá sus próximos beneficios en su día de siempre.
+    cite: ["7 CFR 273.14(b)(1)(ii)(B), (c)(2), (d)(2)", "218-RICR-20-00-1 section 1.7(A)(3)(c), (E)"]
+  expiration.late:
+    en: >-
+      If you apply after {date} but by {end}, we will still decide, but your next benefits may come
+      later. If you apply after {end}, it is a new application: your benefits for its first month are
+      counted only from the day you apply.
+    es: >-
+      Si presenta la solicitud después del {date} pero a más tardar el {end}, igual decidiremos, pero
+      sus próximos beneficios pueden llegar más tarde. Si la presenta después del {end}, es una
+      solicitud nueva: sus beneficios del primer mes se cuentan solo desde el día en que la presente.
+    cite: ["7 CFR 273.14(b)(1)(ii)(C)", "218-RICR-20-00-1 section 1.7(A)(1)(b), (A)(2)"]
+  heading.expiration_how:
+    en: How to apply again
+    es: Cómo presentar otra solicitud
+  expiration.form:
+    en: >-
+      Ask us for an application form at any time. We accept it as soon as it has your name, your
+      address and your signature, and you can give us the rest later.
+    es: >-
+      Pídanos un formulario de solicitud en cualquier momento. Lo aceptamos en cuanto tenga su nombre,
+      su dirección y su firma, y puede darnos lo demás más tarde.
+    cite: ["7 CFR 273.14(b)(1)(ii)(D), 273.2(c)(1)"]
+  expiration.where:
+    en: >-
+      Send it online, by mail or by fax, or bring it to the SNAP office at {address}. If you cannot
+      come to the office and nobody can come for you, call us: we can take your application by
+      phone or by mail.
+    es: >-
+      Envíela en línea, por correo o por fax, o tráigala a la oficina de SNAP en {address}. Si no
+      puede venir a la oficina y nadie puede venir por usted, llámenos: podemos recibir su solicitud
+      por teléfono o por correo.
+    cite: ["7 CFR 273.14(b)(1)(ii)(E), (F)"]
+  expiration.ssi:
+    en: >-
+      If everyone in your household gets SSI or has applied for it, you can also apply again at a
+      Social Security office.
+    es: >-
+      Si todas las personas de su hogar reciben SSI o la han solicitado, también puede presentar otra
+      solicitud en una oficina del Seguro Social.
+    cite: ["7 CFR 273.14(b)(1)(ii)(H), (c)(4)", "218-RICR-20-00-1 section 1.7.1(A)(1)"]
+  heading.expiration_interview:
+    en: Your interview and your proof
+    es: Su entrevista y sus pruebas
+  expiration.interview:
+    en: >-
+      We will interview you, by phone unless you ask to come in. If you miss the interview, your
+      benefits may be late or denied. It is up to you to call us to set a new time, and to give us
+      the proof we ask for by the day we tell you.
+    es: >-
+      Le haremos una entrevista, por teléfono a menos que pida venir en persona. Si falta a la
+      entrevista, sus beneficios pueden llegar tarde o ser negados. Le corresponde a usted llamarnos
+      para fijar otra hora y darnos las pruebas que le pidamos para la fecha que le digamos.
+    cite: ["7 CFR 273.14(b)(1)(ii)(I), (J), (b)(3)", "218-RICR-20-00-1 section 1.7(D)(1)"]
+  expiration.hearing:
+    en: >-
+      If we deny your application, or you disagree with the benefits we give you, you can ask for a
+      fair hearing. The notice of our decision will tell you how.
+    es: >-
+      Si negamos su solicitud, o no está de acuerdo con los beneficios que le damos, puede pedir una
+      audiencia imparcial. El aviso de nuestra decisión le dirá cómo.
+    cite: ["7 CFR 273.14(b)(1)(ii)(G), 273.15"]
   heading.apply_again:
     en: When your certification period ends
     es: Cuando termine su período de certificación

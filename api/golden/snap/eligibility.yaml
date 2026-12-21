@@ -2032,6 +2032,23 @@ cases:
     source: {kind: regulation, reference: "7 CFR 273.2(i)(4)(iv); 218-RICR-20-00-1 section 1.3.9(B)(1)", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-A/section-273.2"}
     provenance: llm-draft
 
+  - name: A recertification is decided for the month after the period, in full
+    dates: {benefit_month: 2026-12-01, application_date: 2026-11-10}
+    input:
+      <<: *example_b
+      certified_until: 2026-11-30
+      recertifies: 2026-11-30
+    expect:
+      outcome: pass
+      values:
+        monthly_allotment: 306                # December in full: no initial month to prorate
+        certification_type: esap
+        certification_start: 2026-12-01
+        certification_end: 2029-11-30
+        facts_needed: []
+    source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.7(A)(1)(b)(2), (B): applied for before the period ends, the first month after it is not an initial month, and eligibility is for the new period", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
   - name: On the day after its certification period ends, a household can get expedited service again
     dates: {benefit_month: 2026-11-01, application_date: 2026-11-10}
     input:

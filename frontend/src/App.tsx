@@ -13,7 +13,7 @@ import { ApplicationAnswersPage, DecisionAnswersPage } from './pages/AnswersPage
 import { DecidePage } from './pages/DecidePage';
 import { DeterminationPage } from './pages/DeterminationPage';
 import { NacPage } from './pages/NacPage';
-import { NoticePage } from './pages/NoticePage';
+import { ExpirationNoticePage, NoticePage } from './pages/NoticePage';
 import { OpenApplicationPage } from './pages/OpenApplicationPage';
 import { OneApplicationPage } from './pages/OneApplicationPage';
 import { PersonPage } from './pages/PersonPage';
@@ -65,6 +65,10 @@ export function AppRoutes() {
             />,
           ])}
           <Route path="/snap/applications/:applicationId/nac" element={<NacPage />} />
+          <Route
+            path="/snap/applications/:applicationId/expiration-notice"
+            element={<ExpirationNoticePage />}
+          />
           <Route
             path="/determinations/:determinationId/answers/:item?"
             element={<DecisionAnswersPage />}

@@ -515,11 +515,11 @@ confirm each one ([instructions](../review/README.md)).
 - **Expedited service before everything is verified** leaves out four things: the longer time that
   migrants have for proof from outside the State (RICR §1.3.9(F)(3)), the applicant's work
   registration (RICR §1.3.9(E)) and the identity of an authorized representative (273.2(f)(1)(vii)).
-- **A recertification** gets no expedited service (#186), but is otherwise decided as a new
-  application. If it is filed while the household is still certified, it continues the same
-  case and its `renewal_due_date`; filed after the period has expired, RI treats it as a new
-  initial application with no link to the one before it (218-RICR-20-00-1 §1.7(A)(2), #45,
-  [case.md](case.md)).
+- **A recertification**, filed while the household is still certified, gets no expedited service
+  (#186), is decided for the month after the period, in full, and continues the same case
+  ([snap-recertification.md](snap-recertification.md), #45). Filed after the period has expired,
+  RI treats it as a new initial application with no link to the one before it
+  (218-RICR-20-00-1 §1.7(A)(2), [case.md](case.md)).
 - **What something is used for** is one answer for each resource. A use the rules don't name, such
   as a vehicle out of use during a time without work (RICR §1.5.5(D)(1)(d)(1)(BB)(v)), or the costs
   of selling something, is left to the worker to judge as "none" or as the closest use.

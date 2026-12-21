@@ -18,18 +18,20 @@ from app.notices import Language, in_force, versions
 from app.notices.medicaid import KINDS as MEDICAID_KINDS
 from app.notices.medicaid import PROGRAMS, MedicaidNotice
 from app.notices.snap import KINDS, RHODE_ISLAND, Change, Contacts, SnapNotice, decided_on
+from app.notices.snap_expiration import SnapExpirationNotice, window
 from app.params import ParameterError, ParameterSet, UnreviewedParameterError
+from app.rules import Outcome
 from app.rules.programs.magi.community_engagement import ASKED
 from app.rules.programs.medicaid.renewal import ASKED as RENEWAL_ASKED
 from app.rules.programs.snap.eligibility import snap_eligibility
-from app.schemas.notice import NoticeOut
+from app.schemas.notice import EXPIRATION, NoticeOut
 from app.services.audit import audit_rows
 from app.services.determinations import conclusions
 from app.services.medicaid_changes import MedicaidChanges
 from app.services.medicaid_changes import NoChangeError as MedicaidNoChangeError
 from app.services.parameters import parameter_set
 from app.services.person import PersonService
-from app.services.snap_applications import EvidenceReader
+from app.services.snap_applications import EvidenceReader, SnapApplicationService
 from app.services.snap_changes import NoChangeError as SnapNoChangeError
 from app.services.snap_changes import SnapChanges
 
@@ -55,6 +57,16 @@ class Notice:
     out: NoticeOut
     names: list[PersonName]  # the records that the names in it come from
     change: Change | None  # what it changes, when the application was approved before
+
+
+@dataclass(frozen=True)
+class Expiration:
+    """The notice that a SNAP certification period ends, and what it rests on (#45)."""
+
+    notice: Notice
+    row: Determination  # the decision that stands for the period
+    end: date  # the last day of the period
+    window: tuple[date, date]  # from when, and until when, it may be given (273.14(b)(1)(i))
 
 
 class NoticeService:
@@ -119,9 +131,10 @@ class NoticeService:
         self,
         row: Determination,
         write: Callable[[dict[str, str], ParameterSet, Contacts], tuple[NoticeOut, Change | None]],
+        params: ParameterSet | None = None,
     ) -> Notice:
         """A notice that ``write`` writes with everyone's name, the figures held when the
-        decision was made, and whom to call now."""
+        decision was made (or ``params``), and whom to call now."""
         settings = get_settings()
         if row.demo and not settings.demo_mode:
             raise NoNoticeError(
@@ -129,13 +142,14 @@ class NoticeService:
                 "This was decided in DEMO MODE, with policy figures that nobody had reviewed",
             )
         names = self._names(row)
-        params = parameter_set(
+        params = params or parameter_set(
             self.session, as_of=row.params_as_of, allow_drafts=settings.demo_mode
         )
         contacts = Contacts(
             office_phone=settings.notice_office_phone,
             legal_aid_name=settings.notice_legal_aid_name,
             legal_aid_phone=settings.notice_legal_aid_phone,
+            office_address=settings.notice_office_address,
         )
         try:
             out, change = write({str(n.person_id): _full(n) for n in names}, params, contacts)
@@ -240,12 +254,133 @@ class NoticeService:
                 self.changes.take_effect(row, change.effective, change.end)
         return record
 
-    def deliveries(self, determination_id: uuid.UUID) -> list[NoticeDelivery]:
-        """Every record of this determination's notice being given, earliest first."""
+    # -- the notice that a SNAP certification period ends (#45) -------------------------------
+
+    def expiration(
+        self, application_id: uuid.UUID, language: Language, on: date | None = None
+    ) -> Expiration:
+        """The notice of expiration of the certification period that the decisions on a SNAP
+        application give the household ``on`` (today in Rhode Island by default), dated that day
+        (7 CFR 273.14(b)(1); RICR 1.7(C)). Raises ``ApplicationNotFoundError``, or
+        ``NoNoticeError`` when the household is not certified that day, or was certified for one
+        or two months: then its approval was the notice (273.14(b)(1)(i))."""
+        SnapApplicationService(self.session).get(application_id)
+        now = self.session.scalar(select(func.now()))
+        assert now is not None  # noqa: S101 (the database clock is never null)
+        on = on or now.astimezone(RHODE_ISLAND).date()
+        settings = get_settings()
+        standing = None
+        for demo in (False, True) if settings.demo_mode else (False,):
+            found = self.changes.standing_on(application_id, snap_eligibility.id, demo, on, now)
+            if found and found.row.outcome is Outcome.PASS and on <= found.end:
+                standing = found
+                break
+        if standing is None:
+            raise NoNoticeError(
+                "not_certified", "The household is not certified on that day: no period ends"
+            )
+        row, end = standing.row, standing.end
+        if int(conclusions(row).get("certification_months", 0)) <= 2:
+            raise NoNoticeError(
+                "given_with_approval",
+                "A household certified for one or two months was told when its period ends with "
+                "its approval",
+            )
+        params = parameter_set(self.session, allow_drafts=settings.demo_mode)
+
+        def snap(names: dict[str, str], params: ParameterSet, contacts: Contacts) -> Any:
+            wording = in_force(SNAP_WORDING, on)
+            written = SnapExpirationNotice(
+                row,
+                names,
+                params,
+                wording,
+                language,
+                end=end,
+                dated=on,
+                address=contacts.office_address,
+            )
+            return written.out(contacts), None
+
+        notice = self._written(row, snap, params)
+        try:
+            given = window(params, end, on)
+        except ParameterError as exc:
+            raise NoNoticeError(
+                "parameters_missing", "When this notice may be given is not on record"
+            ) from exc
+        return Expiration(notice, row, end, given)
+
+    def record_expiration_given(
+        self,
+        application_id: uuid.UUID,
+        language: Language,
+        method: DeliveryMethod,
+        given_on: date | None = None,
+    ) -> NoticeDelivery:
+        """Record that the household was given the notice that its certification period ends,
+        on ``given_on`` (today in Rhode Island by default): only within the days 273.14(b)(1)(i)
+        allows, from the first day of the next-to-last month of the period until its last month
+        begins. Append-only, and recorded against the decision that sets the period."""
+        if not self.changes.lock(application_id):
+            raise NoNoticeError(
+                "already_being_decided", "The application is being decided right now. Try again."
+            )
+        now = self.session.scalar(select(func.now()))
+        assert now is not None  # noqa: S101 (the database clock is never null)
+        today = now.astimezone(RHODE_ISLAND).date()
+        given = given_on or today
+        if given > today:
+            raise DeliveryError("a notice cannot be recorded as given in the future")
+        found = self.expiration(application_id, language, given)
+        first, last = found.window
+        if not first <= given <= last:
+            raise DeliveryError(
+                f"the notice that the certification period ends on {found.end:%B %-d, %Y} is "
+                f"given from {first:%B %-d, %Y} through {last:%B %-d, %Y} (7 CFR 273.14(b)(1)(i))"
+            )
+        out, row = found.notice.out, found.row
+        record = NoticeDelivery(
+            determination_id=row.id,
+            person_id=row.person_id,
+            other_person_ids=list(row.other_person_ids),
+            language=language.value,
+            wording_version=out.wording_version,
+            kind=EXPIRATION,
+            method=method,
+            given_on=given,
+            effective_on=None,
+            created_by=current_context().actor_id,
+        )
+        self.session.add(record)
+        self.session.flush()
+        audit_rows(self.session, AuditAction.CREATE, [record])
+        return record
+
+    def expirations_given(self, application_id: uuid.UUID) -> list[NoticeDelivery]:
+        """Every record of a notice of expiration given for this application, earliest first."""
         return list(
             self.session.scalars(
                 select(NoticeDelivery)
-                .where(NoticeDelivery.determination_id == determination_id)
+                .join(Determination, Determination.id == NoticeDelivery.determination_id)
+                .where(
+                    Determination.application_id == application_id,
+                    NoticeDelivery.kind == EXPIRATION,
+                )
+                .order_by(NoticeDelivery.given_on, NoticeDelivery.created_at)
+            )
+        )
+
+    def deliveries(self, determination_id: uuid.UUID) -> list[NoticeDelivery]:
+        """Every record of this determination's notice being given, earliest first. Not the
+        notice that its certification period ends (``expirations_given``)."""
+        return list(
+            self.session.scalars(
+                select(NoticeDelivery)
+                .where(
+                    NoticeDelivery.determination_id == determination_id,
+                    NoticeDelivery.kind != EXPIRATION,
+                )
                 .order_by(NoticeDelivery.given_on, NoticeDelivery.created_at)
             )
         )

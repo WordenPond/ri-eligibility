@@ -1,0 +1,95 @@
+# SNAP recertification
+
+Issue #45. Code: `api/app/services/snap_determinations.py` (which month a recertification
+decides), `api/app/rules/programs/snap/certification.py` (`renews_until`),
+`api/app/notices/snap.py` (`starts_on`, the approval), `api/app/notices/snap_expiration.py` and
+`api/app/services/notices.py` (the notice of expiration), and `api/app/services/task_queues.py`
+(the renewals queue). Medicaid's renewal is in [renewal.md](renewal.md).
+
+Sources: 7 CFR 273.14, read from eCFR as of 2026-12-01; 218-RICR-20-00-1 §1.7 (version effective
+10/25/2026). Research: [03-snap.md §4.4](../research/03-snap.md).
+
+## A recertification is a filing made before the period ends
+
+A household that applies again **before its certification period ends** is recertified
+(273.14(b)(2); RICR 1.7(A)). The filing is linked to the case it continues
+([case.md](case.md)); `SnapDeterminationService.recertifies` finds the period, under the
+applicant's merged records. Filed after the period, it is a new initial application, with no
+grace period (RICR 1.7(A)(2)); nothing links it.
+
+A recertification is decided:
+
+- **for the month after the period**, on the circumstances expected then (RICR 1.7(B)). That is
+  the default month of `POST /v1/snap/applications/{id}/determine`; a month before it is refused
+  (`before_new_period`, 409): it belongs to the period being renewed.
+- **in full**: that month is not an initial month (RICR 1.7(A)(1)(b)(2)), so nothing is prorated,
+  there is no `initial_month_allotment`, and the approval says the benefits go on without a break
+  (`decision.recertified`).
+- **with the new period starting then**: `snap.certification` takes `renews_until`, the last day
+  of the period renewed, and starts the day after it. Eligibility is granted from that day
+  (`starts_on`), so the period renewed stays as it was.
+- **without expedited service** (273.14(f); 273.2(i)(4)(iv)).
+- **without the day-30 rule of a first application** (`late_on_day_30`): that rule is about the
+  month of application, which a recertification never pays.
+
+The input is `SnapEligibilityFacts.recertifies`. Decisions made before #45 don't have it, decide
+as before and replay the same.
+
+## The notice of expiration
+
+`GET /v1/snap/applications/{id}/expiration-notice?language=en|es` (`determination:read`) writes
+the notice that the household's certification period ends, from the decision that stands today,
+dated today. The page is `/snap/applications/:applicationId/expiration-notice`, linked from the
+renewals queue. It says everything 273.14(b)(1)(ii) asks:
+
+| | What | Passage |
+|---|---|---|
+| (A) | when the period ends | `expiration.ends` |
+| (B) | the day to apply by for benefits without a break: the 15th of the last month (`snap.certification.deadlines`, RICR 1.7(A)(3)(c), 273.14(c)(2)) | `expiration.apply_by` |
+| (C) | what follows from applying late: later benefits, or after the period a new application prorated from its day | `expiration.late` |
+| (D) | the right to a form, accepted with a name, an address and a signature | `expiration.form` |
+| (E), (F) | other ways to apply, and the office's address (`NOTICE_OFFICE_ADDRESS`) | `expiration.where` |
+| (G) | a fair hearing | `expiration.hearing` |
+| (H) | SSI households may apply at Social Security | `expiration.ssi` |
+| (I), (J) | a missed interview, and that the household reschedules it and gives the proof | `expiration.interview` |
+
+`POST …/expiration-notice/given` (`notice:record`) records it as given, in `notice_delivery` with
+kind `expiration`, against the decision that sets the period. It may be given only from the first
+day of the next-to-last month of the period until its last month begins (273.14(b)(1)(i);
+`snap.certification.expiration_notice`); otherwise 422. It is never that decision's own notice:
+`NoticeService.deliveries`, the notices-to-give queue and the changes that wait for a notice leave
+it out. `GET …/expiration-notice/given` lists them.
+
+A household certified for one or two months (an approval before proof) gets no separate notice
+(409 `given_with_approval`): it is told with its approval (273.14(b)(1)(i)), whose
+`apply_again` section says when the period ends.
+
+## The renewals queue
+
+`GET /v1/tasks` lists SNAP cases once the window of their notice of expiration has opened, the
+overdue ones included, with the last day it was given (`expiration_notice_given_on`).
+`renewal_due_date` is the period's last day. A case leaves the list when a recertification is
+approved, which moves its renewal date.
+
+## Interpretations to confirm
+
+| Question | What is built | Sources |
+|---|---|---|
+| A filing long before the period ends: a recertification? | Yes, any filing before the end, decided for the month after it | 273.14(b)(2): "prior to the end of their current certification period" |
+| When is the notice of expiration given? | From the first day of the next-to-last month until the last month begins | 273.14(b)(1)(i); RICR 1.7(C)(1) says only "prior to the start of the last month" |
+| Where to apply | One address, from the deployment | 273.14(b)(1)(ii)(F) |
+
+## Not built yet
+
+- **An interview.** Nothing records one, at application or at recertification
+  (273.14(b)(3), RICR 1.7(D)); the notice of expiration says one will be held.
+- **Required action after the period** (RICR 1.7(D)(3)(c); 273.14(e)(2)): a household that
+  applied in time but completes the interview or the proof within 30 days after the period ends
+  gets benefits from that day. A recertification decided then pays the first month in full.
+- **Restored benefits for an agency delay** (273.14(e)(3); RICR 1.7(D)(3)(d)): [snap-restoration]
+  covers lost benefits in general; nothing works this case out.
+- **ESAP's combined notice** (RICR 1.7(C)(4), within 60 days before the due date) and the
+  migrant farmworker reminder (1.7(C)(3)). ESAP households get the general notice in its window.
+- **Employment and training services** at recertification (273.14(b)(5)).
+
+[snap-restoration]: snap-restoration.md

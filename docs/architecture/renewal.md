@@ -3,8 +3,8 @@
 Issue #45. Code: `api/app/rules/programs/medicaid/renewal.py` (`medicaid.renewal_response`,
 `renewing`), `api/app/services/medicaid_renewals.py` (`RenewalReader`),
 `api/app/services/medicaid_changes.py` (a renewal's baseline and its effective date) and
-`api/app/notices/medicaid.py` (the renewal form). SNAP's recertification (7 CFR 273.14) is not
-part of it: SNAP keeps its own clock.
+`api/app/notices/medicaid.py` (the renewal form). SNAP's recertification (7 CFR 273.14) is in
+[snap-recertification.md](snap-recertification.md).
 
 ## What a renewal is
 
@@ -101,4 +101,3 @@ no gap. The termination notice gives the day.
   decision of the same application yet.
 - **MAGI's final notice 15 days before the period ends** (30-00-3 §3.2) beyond the renewal form
   itself.
-- **SNAP recertification** (7 CFR 273.14): a later part of #45.
