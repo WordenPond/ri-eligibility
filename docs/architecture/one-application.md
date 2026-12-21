@@ -117,6 +117,10 @@ person, `toOneRequest` in `request.ts`), `frontend/src/lib/oneApplication.ts` an
 - **A Social Security number** can be typed here, since MAGI, EAD and MSP have no page to add one
   later. It is optional, with a hint that says so (42 CFR 435.907(e)), and the review only says
   that it was given.
+- **Community engagement** (#46) is not asked here yet. Left out, it stays open: a MAGI adult-group
+  application waits for the answer and coverage someone has continues, and a worker records it
+  with `POST /v1/magi/applications/{id}/community-engagement`
+  ([community-engagement.md](community-engagement.md)). The API takes it on the filing.
 - **Someone who declines to give a status** can't ask for Medicaid, and the form says that they can
   stay on the application and that the others can still apply.
 - **Afterwards** it lists every application opened, with its number, a link to decide it, and, in
