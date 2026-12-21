@@ -97,6 +97,18 @@ texts:
       Nutricional Suplementaria. Usted presentó la solicitud el {applied}, antes de que terminara su
       período de certificación el {ended}, así que sus beneficios continúan sin interrupción.
     cite: ["7 CFR 273.14(a), (d)(2)", "218-RICR-20-00-1 section 1.7(A), (B)"]
+  decision.recertified_late:
+    en: >-
+      We approved your household again for food benefits from SNAP, the Supplemental Nutrition
+      Assistance Program. You applied on {applied}, before your certification period ended on
+      {ended}, so this is a renewal of your benefits. They start again from {done}, as explained
+      below.
+    es: >-
+      Aprobamos de nuevo a su hogar para beneficios de alimentos de SNAP, el Programa de Asistencia
+      Nutricional Suplementaria. Usted presentó la solicitud el {applied}, antes de que terminara su
+      período de certificación el {ended}, así que se trata de una renovación de sus beneficios.
+      Estos vuelven a empezar a partir del {done}, como se explica más abajo.
+    cite: ["7 CFR 273.14(e)(2)", "218-RICR-20-00-1 section 1.7(D)(3)(c)"]
   decision.period:
     en: >-
       Your certification period is {months} months long. It begins on {start} and ends on {end}.
@@ -169,6 +181,9 @@ texts:
   benefits.partial_month:
     en: "{month}, from the day you applied"
     es: "En {month}, desde el día en que presentó la solicitud"
+  benefits.partial_from:
+    en: "{month}, from {day}"
+    es: "En {month}, desde el {day}"
   benefits.each_month:
     en: "Each month from {first} to {last}"
     es: "Cada mes, de {first} a {last}"
@@ -180,6 +195,26 @@ texts:
       En {month} recibe solo una parte de los beneficios del mes: la de los días desde el {applied},
       cuando presentó la solicitud, hasta el final del mes.
     cite: ["7 CFR 273.10(a)(1)(ii)", "218-RICR-20-00-1 section 1.15.1(A)(1), (C)"]
+  benefits.after_period:
+    en: >-
+      For {month} you get only part of a month's benefits: the days from {done} to the end of the
+      month. You asked to renew your benefits in time, but your certification period ended on
+      {ended}, and what we asked you to do was not done until {done}.
+    es: >-
+      En {month} recibe solo una parte de los beneficios del mes: la de los días desde el {done}
+      hasta el final del mes. Usted pidió renovar sus beneficios a tiempo, pero su período de
+      certificación terminó el {ended}, y lo que le pedimos no se hizo hasta el {done}.
+    cite: ["7 CFR 273.14(e)(2)", "218-RICR-20-00-1 section 1.7(D)(3)(c)"]
+  benefits.after_period_none:
+    en: >-
+      There is no payment for {month}. You asked to renew your benefits in time, but your
+      certification period ended on {ended}, and what we asked you to do was not done until {done}.
+      Your benefits start from that day.
+    es: >-
+      No hay pago para {month}. Usted pidió renovar sus beneficios a tiempo, pero su período de
+      certificación terminó el {ended}, y lo que le pedimos no se hizo hasta el {done}. Sus
+      beneficios empiezan a partir de ese día.
+    cite: ["7 CFR 273.14(e)(2)", "218-RICR-20-00-1 section 1.7(D)(3)(c)"]
   benefits.too_small:
     en: >-
       There is no payment for {month}. The amount for that month came to less than {minimum}, and

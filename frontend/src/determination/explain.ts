@@ -53,6 +53,7 @@ const HIDDEN = [
   'facts_without_effect',
   'not_given', // what was asked for and not given (#159): the notice lists it
   'late_on_day_30', // what was late on day 30 (#132): the notice lists it
+  'late_after_period', // what was late at the end of a period renewed (#45): the notice lists it
 ];
 
 /** Notes the SSI-method rules write in English, with people and amounts in them. The page shows them

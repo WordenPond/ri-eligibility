@@ -65,7 +65,7 @@ from app.services.nac_queries import left_out_by_matches
 from app.services.snap_applications import EvidenceReader, SnapApplicationService
 from app.services.snap_changes import NoChangeError, SnapChanges
 from app.services.snap_clock import SnapClock
-from app.services.snap_delay import late_on_day_30
+from app.services.snap_delay import late_after_period, late_on_day_30
 from app.services.snap_interviews import interviews, last_held, missed
 from app.services.snap_joined import people_on
 from app.services.snap_records import proofs
@@ -236,10 +236,19 @@ class SnapDeterminationService:
         try:
             # Not for a recertification: its first month is never the month of application.
             late = [] if renews else late_on_day_30(self.session, application, people)
+            # For one, whether the household's delay cost it part of its new period's first
+            # month (7 CFR 273.14(e)(2); RICR 1.7(D)(3)(c); #45).
+            after = (
+                late_after_period(self.session, application, people, renews)
+                if renews and month == first
+                else []
+            )
         except ParameterError:
-            late = []  # without the days, nobody can say that the household was late
+            late = after = []  # without the days, nobody can say that the household was late
         if late:
             update["late_on_day_30"] = late
+        if after:
+            update["late_after_period"] = after
         if update:
             facts = facts.model_copy(update=update)
         try:

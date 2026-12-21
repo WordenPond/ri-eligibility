@@ -10,6 +10,10 @@ for had not come by day 30. Anything unclear counts as the agency's delay.
 So is an interview the household missed and did not make up by day 30, once it was told before
 day 30 that rescheduling was its to do and did not get in touch by then (7 CFR 273.2(h)(1)(i)(D);
 RICR 1.3.8(B)(1)(d); #45). If it got in touch, a second interview was the agency's to schedule.
+
+A recertification is tested the same way, with the last day of the period it renews in place of
+day 30 (#45): what the household had not done by then is why its new period's first month is paid
+only from the day it did it (7 CFR 273.14(e)(1), (2); RICR 1.7(D)(3)(b), (c)).
 """
 
 import uuid
@@ -27,7 +31,7 @@ from app.notices.snap import RHODE_ISLAND
 from app.rules.programs.snap.benefit import LateOnDay30
 from app.schemas.notice import MISSED_INTERVIEW
 from app.services.determinations import conclusions
-from app.services.snap_clock import DECIDED, INTERVIEW, Asked, SnapClock, key, missing
+from app.services.snap_clock import DECIDED, INTERVIEW, Asked, Clock, SnapClock, key, missing
 from app.services.snap_interviews import interviews, last_held, missed
 from app.services.snap_open_facts import ABOUT_HOUSEHOLD, REQUESTS
 from app.services.snap_records import Record, SnapRecords
@@ -45,7 +49,31 @@ def late_on_day_30(
     what the records show came after day 30, or has not come: where that is not clear, such
     as for something another source contradicts, the delay is the agency's too."""
     clock = SnapClock(session).clock(application)
-    day_30 = clock.decide_by
+    return _late_by(session, application, people, clock, clock.decide_by)
+
+
+def late_after_period(
+    session: Session, application: Application, people: list[uuid.UUID], ends: date
+) -> list[LateOnDay30]:
+    """For a recertification filed in time, the required actions the household had not taken by
+    ``ends``, the last day of the period it renews, when that is why it was not decided by
+    then (#45). The household's delay is found as for day 30: asked in writing with its days
+    to answer over by then, or told of an interview it missed, and nothing unclear. Then its
+    new period's first month is paid from the day it took them (7 CFR 273.14(e)(2); RICR
+    1.7(D)(3)(c)); otherwise it is the agency's delay and paid in full (273.14(e)(1))."""
+    clock = SnapClock(session).clock(application)
+    return _late_by(session, application, people, clock, ends)
+
+
+def _late_by(
+    session: Session,
+    application: Application,
+    people: list[uuid.UUID],
+    clock: Clock,
+    day_30: date,
+) -> list[LateOnDay30]:
+    """What was asked for, due before ``day_30``, and not given by then, when that was the
+    household's delay: ``late_on_day_30`` and ``late_after_period``."""
     if clock.today <= day_30:
         return []
     by_then = [r for r in clock.rows if isinstance(r, Determination) and _day(r) <= day_30]
@@ -161,4 +189,4 @@ def _came(fact: dict[str, Any], records: list[Record]) -> tuple[date | None, boo
     return (None, True) if None in days else (min(d for d in days if d), True)
 
 
-__all__ = ["late_on_day_30"]
+__all__ = ["late_after_period", "late_on_day_30"]

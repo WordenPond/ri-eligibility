@@ -6,6 +6,7 @@ docs/architecture/snap-recertification.md
 
 import uuid
 from datetime import date, datetime, timedelta
+from decimal import ROUND_DOWN, Decimal
 from typing import Any
 
 import pytest
@@ -23,6 +24,8 @@ from app.services.snap_clock import SnapClock
 from tests.figures import reviewed_figures
 from tests.test_notice_delivery_api import _given, _record
 from tests.test_snap_changes import _refused
+from tests.test_snap_clock import _today
+from tests.test_snap_delay import _asked, _input, _on, _wages_proved
 from tests.test_snap_determinations import (
     URL,
     Body,
@@ -34,7 +37,7 @@ from tests.test_snap_determinations import (
     registered,
     reviewed,
 )
-from tests.test_snap_notice_api import _notice, _section
+from tests.test_snap_notice_api import _notice, _says, _section
 
 __all__ = ["family", "registered", "reviewed"]  # the fixtures
 
@@ -287,3 +290,66 @@ def test_a_snap_period_shows_once_its_notice_of_expiration_can_be_given(
     assert _give_expiration(family).status_code == 201
     [renewal] = _renewals(family)
     assert renewal["expiration_notice_given_on"] == today.isoformat()
+
+
+def _asked_again(family: Family) -> Body:
+    """Ana is approved until October 31, 2027, applies again on December 2, and is asked in
+    writing today for proof of her wages."""
+    first = family.file().complete().determine()
+    assert first["values"]["certification_end"] == ENDS.isoformat()
+    _again(family, AGAIN)
+    return _asked(family)
+
+
+def test_proof_given_after_the_period_pays_its_first_month_from_that_day(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """7 CFR 273.14(e)(2); RICR 1.7(D)(3)(c): applied in time, asked in writing, and the proof
+    came on November 10, after the period ended: November is paid from that day (#45)."""
+    _asked_again(family)
+    came = ENDS + timedelta(days=10)
+    _wages_proved(family, AGAIN, came)
+    _on(monkeypatch, came + timedelta(days=2))
+    shown = family.determine()
+    assert shown["outcome"] == "pass"
+    values = shown["values"]
+    assert values["certification_start"] == NEW.isoformat()  # the period is not moved
+    monthly = Decimal(values["monthly_allotment"])
+    share = (monthly * 21 / 30).quantize(Decimal(1), rounding=ROUND_DOWN)  # November 10 to 30
+    assert Decimal(values["initial_month_allotment"]) == share
+    (late,) = _input(shown["trace"], "late_after_period")
+    assert (late["fact"], late["given_on"]) == ("income", came.isoformat())
+    assert late["asked_on"] == _today().isoformat()
+    said = _notice(family, shown)
+    assert "They start again from November 10, 2027" in _says(said, "decision")
+    assert "what we asked you to do was not done until" in _says(said, "benefits")
+
+
+def test_proof_given_by_the_end_of_the_period_keeps_the_first_month_whole(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RICR 1.7(D)(3)(b): what was asked for came before the period ended, even if it was
+    recorded after: a full month."""
+    _asked_again(family)
+    _wages_proved(family, AGAIN, ENDS - timedelta(days=5))
+    _on(monkeypatch, ENDS + timedelta(days=12))
+    shown = family.determine()
+    assert shown["outcome"] == "pass"
+    assert "initial_month_allotment" not in shown["values"]
+    assert _input(shown["trace"], "late_after_period") is None
+
+
+def test_without_a_request_in_writing_the_delay_is_the_agencys(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """273.14(e)(1): never asked in writing, the household did not cause the delay, so the
+    first month is paid in full however late the proof came."""
+    first = family.file().complete().determine()
+    assert first["outcome"] == "pass"
+    _again(family, AGAIN)
+    assert family.determine()["outcome"] == "pending_verification"  # nobody told the household
+    _wages_proved(family, AGAIN, ENDS + timedelta(days=10))
+    _on(monkeypatch, ENDS + timedelta(days=12))
+    shown = family.determine()
+    assert shown["outcome"] == "pass"
+    assert "initial_month_allotment" not in shown["values"]

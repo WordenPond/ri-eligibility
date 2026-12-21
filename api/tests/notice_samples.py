@@ -7,7 +7,7 @@ read exactly like them. After changing a notice on purpose, run
 
 import uuid
 from collections.abc import Callable, Iterator
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
@@ -241,6 +241,30 @@ def _recertified() -> Determination:
     facts = _household_of_three(wages=1500) | {"recertifies": "2027-10-31"}
     at = datetime(2027, 10, 20, 15, tzinfo=UTC)
     return decided(facts, date(2027, 10, 8), at, month=date(2027, 11, 1))
+
+
+def _recertified_late(ends: date, proved: date) -> Determination:
+    """The same family applied again on the 8th of the last month of its period, ``ends``, and
+    was asked in writing the next day for proof of its wages, due 15 days later. The proof came
+    on ``proved``, after the period ended: the new period's first month is paid from that day
+    (7 CFR 273.14(e)(2); RICR 1.7(D)(3)(c); #45)."""
+    asked = ends.replace(day=9)
+    late = {
+        "fact": "income",
+        "person": _person("ana")["id"],
+        "fact_id": None,
+        "asked_on": asked.isoformat(),
+        "due_on": (asked + timedelta(days=15)).isoformat(),
+        "given_on": proved.isoformat(),
+        "missed_on": None,
+    }
+    facts = _household_of_three(wages=1500) | {
+        "recertifies": ends.isoformat(),
+        "late_after_period": [late],
+    }
+    at = datetime.combine(proved + timedelta(days=2), datetime.min.time(), UTC)
+    first = ends + timedelta(days=1)
+    return decided(facts, ends.replace(day=8), at + timedelta(hours=15), month=first)
 
 
 Expiring = tuple[Determination, date, date]  # the decision, the end of its period, the day told
@@ -1228,6 +1252,13 @@ SAMPLES = {
     "approval-demo-mode": _minimum_in_demo_mode,
     "approval-family": _family_approved,
     "approval-recertification": _recertified,
+    "approval-recertification-late": lambda: _recertified_late(
+        date(2027, 10, 31), date(2027, 11, 10)
+    ),
+    # February has 28 days: 30 days after January 31 is March 2, so the proof can come after it.
+    "approval-recertification-late-next-month": lambda: _recertified_late(
+        date(2027, 1, 31), date(2027, 3, 1)
+    ),
     "approval-homeless": _homeless,
     "approval-in-another-household": _in_another_household,
     "approval-month-not-paid": _approved_after_a_late_answer,

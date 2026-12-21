@@ -63,6 +63,7 @@ HIDDEN = frozenset(
         "facts_without_effect",
         "not_given",  # what was asked for and not given: the notice lists it (#159)
         "late_on_day_30",  # what was late on day 30: the notice lists it (#132)
+        "late_after_period",  # what was late at the end of a period renewed (#45)
     }
 )
 # Notes the SSI-method rules write in English, one line each with people and amounts in it (keep
