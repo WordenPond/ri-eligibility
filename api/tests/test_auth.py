@@ -174,6 +174,24 @@ def test_only_supervisors_see_workers_activity() -> None:
     } == {Role.SUPERVISOR}
 
 
+def test_only_a_hearing_officer_decides_a_hearing() -> None:
+    """42 CFR 431.10(b): the hearing officer is never the worker whose decision is appealed
+    (#47)."""
+    for role in (Role.ELIGIBILITY_WORKER, Role.SUPERVISOR):
+        assert Permission.HEARING_DECIDE not in ROLE_PERMISSIONS[role]
+    assert Permission.HEARING_DECIDE in ROLE_PERMISSIONS[Role.HEARING_OFFICER]
+    assert Permission.HEARING_RECORD not in ROLE_PERMISSIONS[Role.HEARING_OFFICER]
+    for role in (Role.ELIGIBILITY_WORKER, Role.SUPERVISOR):
+        assert Permission.HEARING_RECORD in ROLE_PERMISSIONS[role]
+
+
+def test_a_hearing_officer_alone_has_a_default_purpose() -> None:
+    """Every role must appear in ROLE_PRIORITY, or holding only that role leaves
+    Principal.purposes empty and authorize()'s default-purpose fallback crashes."""
+    p = Principal("x", None, frozenset({Role.HEARING_OFFICER}))
+    assert p.purposes == (Purpose.APPEAL,)
+
+
 def test_purposes_union_in_priority_order() -> None:
     p = Principal("x", None, frozenset({Role.AUDITOR, Role.ELIGIBILITY_WORKER}))
     assert p.purposes[0] is Purpose.CASE_MANAGEMENT

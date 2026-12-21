@@ -1436,6 +1436,76 @@
       "back": "Back to the application"
     }
   },
+  "hearing": {
+    "request": {
+      "title": "Ask for a fair hearing",
+      "channelLabel": "How the household asked",
+      "channel": {
+        "phone": "By phone",
+        "in_person": "In person",
+        "by_mail": "By mail",
+        "online": "Online"
+      },
+      "reasonLabel": "Why (optional)",
+      "submit": "Record the request",
+      "recorded": "The hearing request was recorded.",
+      "problem": {
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "There is no such decision to appeal.",
+        "not_an_application": "A hearing can only be asked on a decision about an application.",
+        "not_about_person": "The decision is not about this person.",
+        "future_date": "The request date cannot be in the future.",
+        "error": "This could not be recorded. Please try again."
+      }
+    },
+    "officer": {
+      "title": "Fair hearing",
+      "signedOut": "Sign in to see this hearing. This page is for hearing officers.",
+      "noPermission": "Your account cannot decide hearings.",
+      "loading": "Loading the hearing…",
+      "notFound": "There is no hearing with this number.",
+      "error": "The hearing could not be loaded.",
+      "back": "Back to the decision",
+      "program": "Program",
+      "requestedOn": "Requested on",
+      "channel": "How it was asked",
+      "reason": "Reason given",
+      "continuedBenefits": "Continued benefits",
+      "continuedBenefitsYes": "Elected: benefits continue while the hearing is pending.",
+      "continuedBenefitsNo": "Declined: benefits do not continue while the hearing is pending.",
+      "decided": "Decided {{outcome}} on {{date}}.",
+      "replay": {
+        "title": "Does today's system reproduce the decision?",
+        "identical": "Yes. Replaying the decision today gives exactly the same trace.",
+        "different": "No. Replaying the decision today gives a different trace.",
+        "codeChanged": "The rules or the release have changed since this was decided."
+      },
+      "decide": {
+        "title": "Decide this hearing",
+        "outcomeLabel": "Outcome",
+        "outcome": {
+          "upheld": "Upheld",
+          "reversed": "Reversed",
+          "modified": "Modified",
+          "withdrawn": "Withdrawn",
+          "dismissed": "Dismissed"
+        },
+        "redecideMonthLabel": "Month to redecide",
+        "rationaleLabel": "Rationale (optional)",
+        "submit": "Record the decision",
+        "problem": {
+          "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+          "forbidden": "Your account is not allowed to decide this.",
+          "notFound": "There is no such hearing.",
+          "alreadyDecided": "This hearing has already been decided.",
+          "redecide_month_required": "A reversal or modification needs the month to redecide.",
+          "redecide_month_not_allowed": "Only a reversal or modification redecides the application.",
+          "error": "This could not be recorded. Please try again."
+        }
+      }
+    }
+  },
   "explain": {
     "title": "How it was decided",
     "intro": "Each step is one test or one amount the rules worked out, with the facts and the law behind it. Open a step to see what is inside. Links to the law open in a new tab and are in English.",

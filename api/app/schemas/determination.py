@@ -97,6 +97,17 @@ class DeterminationOut(BaseModel):
         )
 
 
+class ReplayOut(BaseModel):
+    """Whether today's system reproduces a stored determination exactly (#23)."""
+
+    determination_id: uuid.UUID
+    identical: bool
+    outcome: Outcome
+    original_outcome: Outcome
+    code_changed: bool  # a different release or rule declarations than when recorded
+    differences: list[str]  # paths in the explanation trace, never values
+
+
 def _where_to_settle(row: Determination, facts: list[dict[str, Any]]) -> list[OpenFactOut]:
     """The open facts, each with the requests that settle it if they are about SNAP."""
     if row.rule_id != snap_eligibility.id:

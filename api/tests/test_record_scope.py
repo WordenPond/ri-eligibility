@@ -89,6 +89,7 @@ def test_each_role_has_its_scope() -> None:
         Role.SUPERVISOR: {RecordScope.ALL},
         Role.POLICY_ADMIN: frozenset(),
         Role.AUDITOR: {RecordScope.ALL},
+        Role.HEARING_OFFICER: {RecordScope.ALL},
     } == ROLE_SCOPES
     both = Principal("u", None, frozenset({Role.ASSISTER, Role.ELIGIBILITY_WORKER}))
     assert both.scope == {RecordScope.ALL, RecordScope.FILED}
