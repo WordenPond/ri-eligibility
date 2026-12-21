@@ -31,6 +31,7 @@ from app.notices.medicaid import PROGRAMS
 from app.params import ParameterError
 from app.rules import Outcome, Program
 from app.rules.programs.snap.eligibility import snap_eligibility
+from app.schemas.notice import EXPIRATION
 from app.schemas.person_case import ApplicationKind
 from app.schemas.task_queues import (
     ChangeTaskOut,
@@ -226,7 +227,9 @@ class TaskQueues:
         given = set(
             self.session.scalars(
                 select(NoticeDelivery.determination_id).where(
-                    NoticeDelivery.determination_id.in_([r.id for r in latest.values()])
+                    NoticeDelivery.determination_id.in_([r.id for r in latest.values()]),
+                    # Not the decision's own notice: the notice that its period ends (#45).
+                    NoticeDelivery.kind != EXPIRATION,
                 )
             )
         )

@@ -122,6 +122,8 @@ class Contacts:
     office_phone: str
     legal_aid_name: str
     legal_aid_phone: str
+    # Where the SNAP office takes applications: said in the notice of expiration (#45).
+    office_address: str = ""
 
 
 @dataclass(frozen=True)

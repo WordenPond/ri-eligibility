@@ -470,6 +470,7 @@ Reviewed by: ____________  Date: __________
 | `expedited.days` | 2020-07-14 | matches | 273.2(i)(3)(i); RICR 1.3.9(B)(2) | 7 days. Link corrected (subpart A) | [ ] |
 | `expedited.limits` | 2020-07-14 | matches | 273.2(i)(1); RICR 1.3.9(A) | $150 and $100. Link corrected (subpart A) | [ ] |
 | `certification.deadlines` | 2026-10-25 | matches | RICR 1.7(A)(3)(c), 1.13.2(B)(2), (3); 273.14(c)(2) | Form in month 5, report by the 5th, new application by the 15th | [ ] |
+| `certification.expiration_notice` | 2026-10-25 | matches | 273.14(b)(1)(i); RICR 1.7(C)(1) | The notice of expiration from the first day of the next-to-last month, before the last month (#45). RICR names no window of its own | [ ] |
 | `expedited.liquid_resources` | 2026-10-25 | matches | 273.2(i)(1)(i); RICR 1.3.9(A)(1) | Stocks and bonds are liquid in 273.8(c)(1), but not in this list. The list also has lump sums, which the form doesn't ask about as a resource | [ ] |
 | `expedited.postponed_months` | 2026-10-25 | new | 273.2(i)(4)(iii); RICR 1.3.9(F)(4) | 1 month, or 2 after the 15th. The regulation also allows a normal period in which benefits stop until the proof is in | [ ] |
 | `expedited.postponed_proof_days` | 2026-10-25 | new | RICR 1.3.9(D)(5)(a); 273.2(i)(4)(iii) | 30 days from the application | [ ] |
