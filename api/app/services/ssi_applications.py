@@ -14,7 +14,7 @@ import uuid
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, ClassVar, cast
 
@@ -24,6 +24,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.crypto import FieldCipher
 from app.core.logging import get_logger
 from app.db.base import Base
@@ -65,6 +66,7 @@ from app.services.filing import file_application
 from app.services.financial import FinancialEvidence
 from app.services.household import HouseholdGraph
 from app.services.medicaid_renewals import RenewalReader
+from app.services.parameters import parameter_set
 from app.services.person import DemographicsIn, NameIn, PersonService
 from app.services.snap_applications import (
     LANGUAGE_NOT_ASKED,
@@ -431,13 +433,15 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
         )
 
     def determine(
-        self, application_id: uuid.UUID, month: date | None = None
+        self, application_id: uuid.UUID, month: date | None = None, received_on: date | None = None
     ) -> tuple[list[Determination], list[Granted]]:
         """Decide the month (by default the month of application) for each person applying,
         the applicant first, record each determination, and grant what those that passed give
         (``ssi_eligibility``). Raises ``ApplicationNotFoundError``, or ``CannotDecideError`` when
         the rules or their figures can't be used yet, a person's record was merged into another,
-        or someone else is deciding the same application."""
+        someone else is deciding the same application, or a renewal is decided again after the
+        90 days to send its form were over (``received_on``: the day it was received, if a worker
+        knows it; #45)."""
         # Two at once would both try to grant the same people's eligibility.
         key = func.hashtextextended(str(application_id), 0)
         if not self.session.scalar(select(func.pg_try_advisory_xact_lock(key))):
@@ -461,10 +465,12 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
             )
         known_at = self.session.scalars(select(func.now())).one()
         applying, facts = self.decision_input(application, people, known_at, month)
+        reader = RenewalReader(self.session)
+        today = known_at.astimezone(RHODE_ISLAND).date()
+        for person in applying:
+            self._may_reconsider(reader, application.id, person, month, today, received_on)
         # A month that renews someone's period asks for a renewal form when undecided (#45).
-        renewal = RenewalReader(self.session).facts(
-            application.id, list(applying), self.RULE.program, month
-        )
+        renewal = reader.facts(application.id, list(applying), self.RULE.program, month)
         rows = []
         for applicant in applying:
             try:
@@ -487,6 +493,47 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
         eligibility = SsiEligibility(self.determinations)
         granted = [g for row in rows for g in eligibility.grant(row, self.group(row))]
         return rows, granted
+
+    def _may_reconsider(
+        self,
+        reader: RenewalReader,
+        application_id: uuid.UUID,
+        person: uuid.UUID,
+        month: date,
+        today: date,
+        received_on: date | None,
+    ) -> None:
+        """Refuse to decide again a renewal that failed for want of its form once the days to
+        send it after the coverage ended are over (42 CFR 435.916(a)(3)(iii); 210-RICR-30-00-3
+        section 3.2; 210-RICR-40-00-2 section 2.9): a new application is needed then. What
+        counts is when the form came, not when it is decided: the day a worker says it was
+        received, or without one, anything about the person recorded in those days (the reading
+        that favors the person; decision of 2026-12-21)."""
+        ended = reader.ended_unanswered(application_id, person, month)
+        if ended is None:
+            return
+        params = parameter_set(self.session, allow_drafts=get_settings().demo_mode)
+        try:
+            days = int(params.get("medicaid.reconsideration_days", ended).number())
+        except UnreviewedParameterError as exc:
+            raise CannotDecideError(
+                "parameters_not_reviewed",
+                "A person has to review the policy figures before anything can be decided",
+            ) from exc
+        send_by = ended + timedelta(days=days)
+        if today <= send_by:
+            return
+        if received_on is not None and received_on <= send_by:
+            return
+        people = list(self.people.records_of(person))
+        if received_on is None and reader.recorded_between(people, ended, send_by):
+            return
+        raise CannotDecideError(
+            "reconsideration_over",
+            f"The coverage ended on {ended:%B %-d, %Y}, and the renewal form could be sent until "
+            f"{send_by:%B %-d, %Y}. A new application is needed. If it came by then, give the "
+            "day it was received.",
+        )
 
 
 class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ApplicationService[B, F]):

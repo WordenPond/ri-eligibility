@@ -143,6 +143,7 @@ function Decide({ kind, application }: { kind: SsiKind; application: SsiApplicat
   // still decided from the application page, just not pre-filled — see TasksPage.tsx).
   const offered = asked && monthsAround(application.application_date).includes(asked) ? asked : '';
   const [month, setMonth] = useState(offered);
+  const [receivedOn, setReceivedOn] = useState('');
   const [deciding, setDeciding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [decided, setDecided] = useState<SsiDecided | null>(null);
@@ -170,7 +171,13 @@ function Decide({ kind, application }: { kind: SsiKind; application: SsiApplicat
     setProblem(null);
     setDecided(null);
     try {
-      const made = await decideApplication(kind, id, month || null, user?.access_token as string);
+      const made = await decideApplication(
+        kind,
+        id,
+        month || null,
+        user?.access_token as string,
+        receivedOn || null,
+      );
       if (!open.current) return;
       setDecided(made);
       const key = ['private', user?.profile.sub, ...decisionsKey(kind, id)];
@@ -238,6 +245,22 @@ function Decide({ kind, application }: { kind: SsiKind; application: SsiApplicat
         </select>
         <p id="month-hint" className="mt-1 text-sm text-slate-700">
           {t(`${kind}.decide.month.hint`)}
+        </p>
+      </div>
+      <div className="mb-6">
+        <label htmlFor="received-on" className="font-semibold">
+          {t('ssi.decide.received.label')}
+        </label>
+        <input
+          id="received-on"
+          type="date"
+          className="mt-1 block rounded border border-slate-500 bg-white p-2"
+          value={receivedOn}
+          onChange={(e) => setReceivedOn(e.target.value)}
+          aria-describedby="received-on-hint"
+        />
+        <p id="received-on-hint" className="mt-1 text-sm text-slate-700">
+          {t('ssi.decide.received.hint')}
         </p>
       </div>
       {problem && (

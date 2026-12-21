@@ -4,6 +4,7 @@ A renewal is a decision on the month a period ends (42 CFR 435.916). One that ta
 away is a termination or a reduction with advance notice (42 CFR 431.211), and the period goes on
 while the notice could not yet take effect."""
 
+import uuid
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
@@ -25,6 +26,7 @@ from app.services.evidence import EvidenceRepository, Provenance
 from app.services.medicaid_renewals import RenewalReader
 from tests.db_helpers import verify_all
 from tests.test_msp_applications import (
+    FILED,
     _raise_income,
     body,
     decide,
@@ -304,3 +306,76 @@ def test_another_month_left_undecided_asks_for_no_renewal_form(
         f"/v1/determinations/{undecided['determination_id']}/notice?language=en", headers=worker
     )
     assert response.status_code == 409
+
+
+def _failed(
+    api: TestClient, worker: dict[str, str], db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> str:
+    """Ann's renewal failed because the form was not sent, and she was given the notice."""
+    application = _granted(api, worker, db_session)
+    _report_income(db_session, "3300.00")
+    [asked] = decide(api, worker, application, month=RENEWAL.isoformat())
+    _give(api, worker, asked)
+    long_ago = _today(db_session) - timedelta(days=31)
+    monkeypatch.setattr(RenewalReader, "forms_given", lambda *_: [long_ago])
+    [failed] = decide(api, worker, application, month=RENEWAL.isoformat())
+    assert failed["reason_codes"] == ["MEDICAID-RENEWAL-NOT-ANSWERED"]
+    reader = RenewalReader(db_session)
+    row = db_session.get(Determination, uuid.UUID(failed["determination_id"]))
+    assert row is not None
+    ann = row.person_id
+    assert reader.ended_unanswered(uuid.UUID(application), ann, RENEWAL) is None  # not given yet
+    _give(api, worker, failed)
+    assert reader.ended_unanswered(uuid.UUID(application), ann, RENEWAL) == RENEWAL
+    verify_all(db_session)  # the proof comes in
+    return application
+
+
+def _decide_again(api: TestClient, worker: dict[str, str], application: str, **how: Any) -> Any:
+    url = f"/v1/msp/applications/{application}/determine"
+    return api.post(url, json={"month": RENEWAL.isoformat(), **how}, headers=worker)
+
+
+def test_after_the_90_days_a_renewal_is_decided_again_only_if_the_form_came_in_them(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """42 CFR 435.916(a)(3)(iii): the form can be sent within 90 days after the coverage ends.
+    What counts is the day it was received, not the day it is decided (#45)."""
+    application = _failed(api, worker, db_session, monkeypatch)
+    ended = _today(db_session) - timedelta(days=400)  # long before anything on record
+    monkeypatch.setattr(RenewalReader, "ended_unanswered", lambda *_: ended)
+    send_by = ended + timedelta(days=90)
+    refused = _decide_again(api, worker, application)
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["detail"][0]["type"] == "reconsideration_over"
+    late = _decide_again(api, worker, application, received_on=str(send_by + timedelta(days=1)))
+    assert late.status_code == 409
+    tomorrow = _today(db_session) + timedelta(days=1)
+    ahead = _decide_again(api, worker, application, received_on=str(tomorrow))
+    assert ahead.status_code == 422
+    in_time = _decide_again(api, worker, application, received_on=str(send_by))
+    assert in_time.status_code == 201, in_time.text
+    assert in_time.json()["determinations"][0]["outcome"] == "pass"
+
+
+def test_without_the_day_it_came_anything_recorded_in_the_90_days_will_do(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The reading that favors the person (decision of 2026-12-21): with no day given, it is
+    refused only if nothing about them was recorded in the 90 days. Here what Ann reported on
+    the day she applied falls in them."""
+    application = _failed(api, worker, db_session, monkeypatch)
+    ended = FILED - timedelta(days=85)  # the 90 days end 5 days after she applied
+    assert ended + timedelta(days=90) < _today(db_session)
+    monkeypatch.setattr(RenewalReader, "ended_unanswered", lambda *_: ended)
+    decided = _decide_again(api, worker, application)
+    assert decided.status_code == 201, decided.text
+    assert decided.json()["determinations"][0]["outcome"] == "pass"
