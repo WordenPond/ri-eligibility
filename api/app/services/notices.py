@@ -2,7 +2,7 @@
 
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import AuditAction, current_context
 from app.core.config import get_settings
 from app.models.determinations import Determination
+from app.models.facts import PersonFact
 from app.models.notices import DeliveryMethod, NoticeDelivery
 from app.models.person import NameUse, PersonName
 from app.notices import Language, in_force, versions
@@ -24,13 +25,14 @@ from app.rules import Outcome
 from app.rules.programs.magi.community_engagement import ASKED
 from app.rules.programs.medicaid.renewal import ASKED as RENEWAL_ASKED
 from app.rules.programs.snap.eligibility import snap_eligibility
-from app.schemas.notice import EXPIRATION, NoticeOut
+from app.schemas.notice import EXPIRATION, CopyOut, NoticeOut
 from app.services.audit import audit_rows
 from app.services.determinations import conclusions
 from app.services.medicaid_changes import MedicaidChanges
 from app.services.medicaid_changes import NoChangeError as MedicaidNoChangeError
 from app.services.parameters import parameter_set
 from app.services.person import PersonService
+from app.services.representatives import Designation, Representatives
 from app.services.snap_applications import EvidenceReader, SnapApplicationService
 from app.services.snap_changes import NoChangeError as SnapNoChangeError
 from app.services.snap_changes import SnapChanges
@@ -57,6 +59,8 @@ class Notice:
     out: NoticeOut
     names: list[PersonName]  # the records that the names in it come from
     change: Change | None  # what it changes, when the application was approved before
+    # The designations of authorized representatives it names, for the audit log (#42).
+    designations: list[PersonFact] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -76,9 +80,53 @@ class NoticeService:
         self.changes = SnapChanges(session)
         self.medicaid_changes = MedicaidChanges(session)
 
-    def notice(self, row: Determination, language: Language) -> Notice:
+    def copies_due(self, row: Determination) -> list[Designation]:
+        """The authorized representatives who get a copy of this decision's notice: those of the
+        person it is about, for Medicaid, who may receive notices, on the day it is dated
+        (42 CFR 435.923(b)(3), (4)). SNAP's rule gives its representatives none (7 CFR 273.2(n)).
+        Designations recorded later than the household's notice was first given don't count."""
+        if row.rule_id not in PROGRAMS:
+            return []
+        # As on record when the household was first given its notice, once it was: who has to
+        # have it before a change takes effect is then settled, so it happens once.
+        first = self.session.scalar(
+            select(func.min(NoticeDelivery.created_at)).where(
+                NoticeDelivery.determination_id == row.id,
+                NoticeDelivery.representative_lineage_id.is_(None),
+                NoticeDelivery.kind != EXPIRATION,
+            )
+        )
+        found = Representatives(self.session).in_force({row.person_id}, decided_on(row), first)
+        return [d for d in found if d.value.gets_notices]
+
+    def notice(
+        self, row: Determination, language: Language, representative: uuid.UUID | None = None
+    ) -> Notice:
         """The notice of a determination, the same each time it is asked for, and whom to call
-        now. Raises ``NoNoticeError`` when there is none to give."""
+        now; or, with ``representative``, the copy for that authorized representative. Raises
+        ``NoNoticeError`` when there is none to give."""
+        due = self.copies_due(row)
+        copy_for = next((d for d in due if d.row.lineage_id == representative), None)
+        if representative is not None and copy_for is None:
+            raise NoNoticeError(
+                "not_a_representative",
+                "Nobody with this designation gets a copy of this notice",
+            )
+        written = self._notice(row, language, copy_for)
+        copies = [
+            CopyOut(
+                representative=d.row.lineage_id,
+                name=d.value.name,
+                organization=d.value.organization,
+            )
+            for d in due
+        ]
+        out = written.out.model_copy(update={"copies": copies})
+        return Notice(out, written.names, written.change, [d.row for d in due])
+
+    def _notice(
+        self, row: Determination, language: Language, copy_for: Designation | None
+    ) -> Notice:
         if row.fti:  # a printed notice must not repeat federal tax information (IRS Pub 1075)
             raise NoNoticeError(
                 "uses_federal_tax_information",
@@ -99,7 +147,14 @@ class NoticeService:
                 base = self.medicaid_changes.baseline(row)
                 renewed = base.determination if base is not None and base.renewal else None
                 written = MedicaidNotice(
-                    row, names, params, wording, language, change, renewed=renewed
+                    row,
+                    names,
+                    params,
+                    wording,
+                    language,
+                    change,
+                    renewed=renewed,
+                    representative=_representative(copy_for) if copy_for else None,
                 )
                 return written.out(contacts), change
 
@@ -173,21 +228,25 @@ class NoticeService:
         language: Language,
         method: DeliveryMethod,
         given_on: date | None = None,
+        representative: uuid.UUID | None = None,
     ) -> NoticeDelivery:
         """Record that the household was given this notice, in this language, on ``given_on``
-        (today in Rhode Island by default), and how. Rendering it first makes sure there is a
+        (today in Rhode Island by default), and how; or, with ``representative``, that the copy
+        for that authorized representative was (#42). Rendering it first makes sure there is a
         notice to give (otherwise ``NoNoticeError``) and pins the wording version that went out,
         so what was given stays reproducible even after the words change. The whole household is
         named in the audit log. Append-only: a giving is never changed or undone.
 
         A decision that reduces or ends benefits takes effect with this, on the day the notice
-        names. So the household has to get it early enough, and it has to be about the latest
-        decision on the application."""
+        names, once the household and every representative who gets a copy were given it: a copy
+        is part of the notice (42 CFR 435.923(b)(3)), so the change waits for the last of them,
+        and each has to come early enough. It has to be about the latest decision on the
+        application."""
         if row.application_id is not None and not self.changes.lock(row.application_id):
             raise NoNoticeError(
                 "already_being_decided", "The application is being decided right now. Try again."
             )
-        written = self.notice(row, language)
+        written = self.notice(row, language, representative)
         out = written.out
         now = self.session.scalar(select(func.now()))
         assert now is not None  # noqa: S101 (the database clock is never null)
@@ -212,8 +271,13 @@ class NoticeService:
                     "The application was decided again after this. Give the notice of the latest "
                     "decision.",
                 )
-        # Giving it once more, or in the other language, changes nothing.
-        change = written.change if out.waits and not self.deliveries(row.id) else None
+        # Giving it once more, or in the other language, changes nothing; nor does the household's
+        # or a representative's before every one of them has it.
+        due = {None, *(c.representative for c in out.copies)}
+        given_to = {d.representative_lineage_id for d in self.deliveries(row.id)}
+        complete_before = due <= given_to
+        complete_now = due <= given_to | {representative}
+        change = written.change if out.waits and not complete_before else None
         if change:
             changes: MedicaidChanges | SnapChanges = (
                 self.medicaid_changes if medicaid else self.changes
@@ -243,11 +307,12 @@ class NoticeService:
             given_on=given,
             effective_on=out.effective_on,
             created_by=current_context().actor_id,
+            representative_lineage_id=representative,
         )
         self.session.add(record)
         self.session.flush()
         audit_rows(self.session, AuditAction.CREATE, [record])
-        if change:
+        if change and complete_now:
             if medicaid:
                 self.medicaid_changes.take_effect(row, change)
             else:
@@ -402,3 +467,9 @@ def _full(name: PersonName) -> str:
 
 
 __all__ = ["DeliveryError", "NoNoticeError", "Notice", "NoticeService"]
+
+
+def _representative(designation: Designation) -> str:
+    """How a copy names whom it is for: the representative, and their organization if any."""
+    value = designation.value
+    return ", ".join(filter(None, [value.name, value.organization]))

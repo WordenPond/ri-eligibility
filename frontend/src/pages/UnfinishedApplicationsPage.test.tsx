@@ -90,7 +90,7 @@ describe('saving an application to finish later', () => {
       put: (url) => (versions.shift() ?? saved(9))(url),
     });
     renderApp('/apply');
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 8: People');
     await fillPerson(1, { given: 'Ana', born: '1950-01-02' });
     await click('Save to finish later');
 
@@ -202,7 +202,7 @@ describe('the unfinished applications', () => {
     expect(await axeViolations(container)).toEqual([]);
 
     await userEvent.click(row(/^Ana/).getByRole('button', { name: 'Finish it' }));
-    expect(await step('Step 1 of 7: People')).toBeInTheDocument();
+    expect(await step('Step 1 of 8: People')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Luis')).toBeInTheDocument();
     expect(reads()).toEqual([`/api${LIST}`, `/api${LIST}/${key(1)}`]);
 
@@ -240,12 +240,12 @@ describe('the unfinished applications', () => {
 
     // Open it, come back, and open it again: the form already holds it.
     await userEvent.click(row(/^Ana/).getByRole('button', { name: 'Finish it' }));
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 8: People');
     await userEvent.type(screen.getAllByLabelText('First name')[0] as HTMLElement, 'y');
     await toTheList();
     await screen.findByRole('rowheader', { name: /^Ana/ });
     await userEvent.click(row(/^Ana/).getByRole('button', { name: 'Finish it' }));
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 8: People');
     expect(screen.getByDisplayValue('Anay')).toBeInTheDocument();
   });
 
@@ -255,7 +255,7 @@ describe('the unfinished applications', () => {
       get: { [LIST]: lists([ANA]), [`${LIST}/${key(1)}`]: () => respond(200, anaOpened()) },
     });
     renderApp('/apply');
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 8: People');
     await fillPerson(1, { given: 'Rosa', born: '1960-01-02' });
     await toTheList();
     await screen.findByRole('table');
@@ -267,7 +267,7 @@ describe('the unfinished applications', () => {
     expect(row(/^Ana/).queryByRole('group')).toBeNull();
     await userEvent.click(row(/^Ana/).getByRole('button', { name: 'Finish it' }));
     await userEvent.click(row(/^Ana/).getByRole('button', { name: 'Open it anyway' }));
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 8: People');
     expect(screen.getByDisplayValue('Luis')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('Rosa')).toBeNull();
   });

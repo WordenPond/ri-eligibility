@@ -700,3 +700,75 @@ def test_whom_a_foster_payment_is_for_is_recorded(
     created = file(api, worker, body)
     child = next(p["person_id"] for p in created["people"] if p["ref"] == "child")
     assert str(db_session.scalars(select(Income)).one().for_person_id) == child
+
+
+# -- authorized representatives (#42) -------------------------------------------------------
+
+REPRESENTATIVE: Body = {
+    "program": "medicaid",
+    "person": "gran",
+    "name": "Rowan Example",
+    "basis": "power_of_attorney",
+    "signed_on": "2026-10-01",
+    "all_matters": True,
+}
+
+
+def test_representatives_said_on_the_application_are_recorded(
+    api: TestClient, worker: dict[str, str], db_session: Session
+) -> None:
+    household_rep = {
+        "program": "snap",
+        "person": "parent",
+        "name": "Sky Example",
+        "basis": "designation",
+        "signed_on": FILED,
+        "for_benefits": True,
+    }
+    created = file(api, worker, household(representatives=[REPRESENTATIVE, household_rep]))
+    filing = db_session.get(ApplicationFiling, uuid.UUID(created["filing_id"]))
+    assert filing is not None
+    designations = db_session.scalars(
+        select(PersonFact).where(PersonFact.fact_type_code == "authorized_representative")
+    ).all()
+    found = {current_attributes(f)["program"]: f for f in designations}
+    assert found["snap"].person_id == filing.applicant_person_id
+    assert current_attributes(found["medicaid"])["all_matters"] is True
+    assert str(found["medicaid"].valid_period.lower) == "2026-10-01"
+    assert {f.source.value for f in designations} == {"self_attested"}
+    listed = api.get(
+        f"/v1/people/{found['medicaid'].person_id}/representatives", headers=worker
+    ).json()["representatives"]
+    assert [r["name"] for r in listed] == ["Rowan Example"]
+
+
+@pytest.mark.parametrize(
+    ("change", "code", "where"),
+    [
+        ({"person": "nobody"}, "unknown_ref", ["representatives", 0, "person"]),
+        (
+            {"person": "gramps", "program": "snap", "all_matters": False, "for_application": True},
+            "not_applying",
+            ["representatives", 0, "person"],
+        ),
+        ({"signed_on": "2099-01-01"}, "after_application", ["representatives", 0, "signed_on"]),
+        (
+            {"provider_or_staff": True},
+            "confidentiality_not_affirmed",
+            ["representatives", 0, "confidentiality_affirmed"],
+        ),
+    ],
+)
+def test_a_representative_the_law_does_not_allow_is_refused(
+    api: TestClient, worker: dict[str, str], change: Body, code: str, where: list[Any]
+) -> None:
+    said = household(representatives=[REPRESENTATIVE | change])
+    assert (code, where) in refusals(api, worker, said)
+
+
+def test_a_medicaid_representative_for_someone_not_applying(
+    api: TestClient, worker: dict[str, str]
+) -> None:
+    said = alone(applying_for=[]) | {"snap": SNAP}
+    said["representatives"] = [REPRESENTATIVE | {"person": "parent"}]
+    assert ("not_applying", ["representatives", 0, "person"]) in refusals(api, worker, said)

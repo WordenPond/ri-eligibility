@@ -27,7 +27,10 @@ router = APIRouter(prefix="/v1/determinations", tags=["determinations"])
 DISCLOSED_FIELDS = ("application_id", "dates", "outcome", "reason_codes", "trace", "created_at")
 DISCLOSED_NAME_FIELDS = ("given_name", "middle_name", "family_name", "suffix")  # in a notice
 # A record that a notice was given (no applicant values, only how and when).
+# Whom a copy of a notice goes to (#42): the representative's name and organization.
+DISCLOSED_COPY_FIELDS = ("attributes.name", "attributes.organization")
 DISCLOSED_DELIVERY_FIELDS = (
+    "representative_lineage_id",
     "language",
     "wording_version",
     "kind",
@@ -83,21 +86,26 @@ async def read_notice(
     language: Language,
     _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_READ))],
     session: Annotated[Session, Depends(get_db)],
+    representative: uuid.UUID | None = None,
 ) -> NoticeOut:
     """The notice of a SNAP decision, in English or Spanish: an approval, a denial, or a change of
-    what was approved before. 409 when there is none to give. The reason has the form of a
-    validation error."""
+    what was approved before. With ``representative``, the copy for that authorized
+    representative (#42); ``copies`` names everyone who gets one. 409 when there is none to give
+    (``not_a_representative`` for a copy nobody gets). The reason has the form of a validation
+    error."""
 
     def run() -> NoticeOut:
         row = _find(session, determination_id)
         try:
-            notice = NoticeService(session).notice(row, language)
+            notice = NoticeService(session).notice(row, language, representative)
         except NoNoticeError as exc:
             problem = {"type": exc.code, "loc": ["path", "determination_id"], "msg": str(exc)}
             raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
         log = default_audit_log()
         log.record_disclosure(session, [row], fields=DISCLOSED_FIELDS)
         log.record_disclosure(session, notice.names, fields=DISCLOSED_NAME_FIELDS)
+        if notice.designations:
+            log.record_disclosure(session, notice.designations, fields=DISCLOSED_COPY_FIELDS)
         return notice.out
 
     return await run_in_threadpool(run)
@@ -110,7 +118,8 @@ async def record_notice_given(
     _: Annotated[Principal, Depends(authorize(Permission.NOTICE_RECORD))],
     session: Annotated[Session, Depends(get_db)],
 ) -> DeliveryOut:
-    """Record that the household was given this SNAP notice, in which language, when and how.
+    """Record that the household was given this SNAP notice, in which language, when and how; or,
+    with ``representative``, the copy for that authorized representative (#42).
     409 when there is no such notice to give (same reasons as reading it); 422 when the date is
     in the future or before the decision. A notice that benefits are reduced or ended makes that
     take effect, on the day it names. So it is refused when a later decision was made (409), or
@@ -120,7 +129,7 @@ async def record_notice_given(
         row = _find(session, determination_id)
         try:
             record = NoticeService(session).record_given(
-                row, body.language, body.method, body.given_on
+                row, body.language, body.method, body.given_on, body.representative
             )
         except NoNoticeError as exc:
             problem = {"type": exc.code, "loc": ["path", "determination_id"], "msg": str(exc)}

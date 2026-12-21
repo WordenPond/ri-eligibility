@@ -200,6 +200,7 @@ def test_recording_is_audited_naming_the_household_without_what_it_says(family: 
         assert event.data_classes == ["pii", "phi"]
     disclosure = next(e for e in events if e.action == AuditAction.READ)
     assert set(disclosure.fields) == {
+        "representative_lineage_id",
         "language",
         "wording_version",
         "kind",
