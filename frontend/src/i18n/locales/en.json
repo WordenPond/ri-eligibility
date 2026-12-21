@@ -2974,7 +2974,7 @@
   "unfinished": {
     "title": "Unfinished applications",
     "signedOut": "Sign in to see the applications saved to finish later. This page is for staff and assisters.",
-    "intro": "Applications saved to finish later, the oldest application date first: the household's days run from that date. Anyone who enters applications can finish one or throw it away. Each stays here until it is filed or thrown away.",
+    "intro": "Applications saved to finish later, the oldest application date first: the household's days run from that date. Staff see all of them; an assister sees the ones they saved, and one whose link a colleague gave them. Whoever sees one can finish it or throw it away. Each stays here until it is filed or thrown away.",
     "loading": "Loading the unfinished applications…",
     "error": "The unfinished applications could not be loaded. Try again later.",
     "none": "No application is waiting to be finished.",
@@ -2995,6 +2995,7 @@
     },
     "finish": "Finish it",
     "discard": "Throw it away",
+    "copy": "Copy its link",
     "ask": {
       "replace": "The {{form}} form has answers that are not saved. Opening this application puts it in their place.",
       "discard": "Throw this application away? What was typed is erased, and nothing is filed."
@@ -3011,7 +3012,8 @@
       "discarded": "The application was thrown away.",
       "gone": "That application was already filed or thrown away.",
       "unreadable": "This version of the form can't open that saved application.",
-      "failed": "Something went wrong and nothing changed. Try again."
+      "failed": "Something went wrong and nothing changed. Try again.",
+      "copied": "The link is copied. Give it only to a colleague who will finish this application: with it, they can open it."
     }
   }
 }

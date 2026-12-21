@@ -42,6 +42,7 @@ export function AppRoutes() {
           <Route path="/account" element={<AccountPage />} />
           <Route path="/apply" element={<OneApplicationPage />} />
           <Route path="/apply/unfinished" element={<UnfinishedApplicationsPage />} />
+          <Route path="/apply/unfinished/:key" element={<UnfinishedApplicationsPage />} />
           <Route path="/snap/apply" element={<SnapApplicationPage />} />
           <Route path="/snap/applications" element={<OpenApplicationPage />} />
           <Route path="/snap/applications/:applicationId" element={<DecidePage />} />

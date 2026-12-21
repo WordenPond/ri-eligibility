@@ -5,9 +5,11 @@ Before each statement, the current context is applied as transaction-local setti
 
 - ``rie.actor``: who is acting (empty when no context is bound, which RLS denies);
 - ``rie.purpose``: the purpose of use;
-- ``rie.fti``: ``on`` only when the context may read federal tax information.
+- ``rie.fti``: ``on`` only when the context may read federal tax information;
+- ``rie.scope``: whose records it may see, comma-separated (``RecordScope``; empty: nobody's).
 
-Policies (migration 0010) read them through ``rie_has_context()`` and ``rie_fti_allowed()``.
+Policies (migrations 0010 and 0031) read them through ``rie_has_context()``,
+``rie_fti_allowed()`` and ``rie_sees_person(...)``.
 The settings are re-applied only when the context differs from what this transaction last
 saw, so switching context mid-transaction (``acting_as``) takes effect at the next statement,
 and leaving it revokes access just as promptly. The cache is cleared when a transaction begins
@@ -27,7 +29,8 @@ from app.core.audit import context_or_none
 SET_CONTEXT = (
     "SELECT set_config('rie.actor', %(actor)s, true), "
     "set_config('rie.purpose', %(purpose)s, true), "
-    "set_config('rie.fti', %(fti)s, true)"
+    "set_config('rie.fti', %(fti)s, true), "
+    "set_config('rie.scope', %(scope)s, true)"
 )
 _APPLIED = "rie_context_applied"
 
@@ -35,11 +38,12 @@ _APPLIED = "rie_context_applied"
 def context_settings() -> dict[str, str]:
     ctx = context_or_none()
     if ctx is None:
-        return {"actor": "", "purpose": "", "fti": "off"}
+        return {"actor": "", "purpose": "", "fti": "off", "scope": ""}
     return {
         "actor": ctx.actor_id,
         "purpose": ctx.purpose.value,
         "fti": "on" if ctx.fti_access else "off",
+        "scope": ",".join(sorted(ctx.scope)),
     }
 
 

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import NoReturn
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -235,11 +235,27 @@ class HouseholdGraph:
         """Find or create the canonical address (addresses are shared and immutable)."""
         norm = normalize_address(raw)
         key = address_key(norm)
-        existing = self.session.scalars(
-            select(Address).where(Address.normalized_key == key)
-        ).one_or_none()
-        if existing is not None:
-            return existing
+        # Asked with the owner's rights: an address is shared, and one already on record for
+        # people the caller may not see is still the same address (#20). Only its id is learned.
+        found = self.session.scalar(select(func.rie_address_id(key)))
+        if found is not None:
+            existing = self.session.get(Address, found)
+            if existing is not None:
+                return existing
+            # Not theirs to read yet: what they said, under the id it is recorded with. It is
+            # theirs to read once someone they may see lives there.
+            return Address(
+                id=found,
+                line1=norm.line1,
+                line2=norm.line2,
+                city=norm.city,
+                state=norm.state,
+                zip5=norm.zip5,
+                zip4=norm.zip4,
+                county_fips=norm.county_fips,
+                usps_validated=norm.usps_validated,
+                normalized_key=key,
+            )
         row = Address(
             line1=norm.line1,
             line2=norm.line2,

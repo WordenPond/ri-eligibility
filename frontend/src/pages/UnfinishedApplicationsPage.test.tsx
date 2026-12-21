@@ -297,6 +297,78 @@ describe('the unfinished applications', () => {
     }
   });
 
+  it('copies the link that hands one over to a colleague', async () => {
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    stubApi({ permissions: WORKER, get: { [LIST]: lists([ANA]) } });
+    renderApp('/apply/unfinished');
+    await screen.findByRole('table');
+    await userEvent.click(row(/^Ana/).getByRole('button', { name: 'Copy its link' }));
+    expect(
+      await screen.findByText(
+        'The link is copied. Give it only to a colleague who will finish this application: with it, they can open it.',
+      ),
+    ).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/apply/unfinished/${key(1)}`);
+    await userEvent.click(row(/^Ana/).getByRole('button', { name: 'Copy its link' }));
+    expect(
+      await screen.findByText('Something went wrong and nothing changed. Try again.'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the one a colleague handed over by its link, first', async () => {
+    const { reads } = stubApi({
+      permissions: WORKER,
+      get: {
+        [LIST]: lists([BLANK], [BLANK]),
+        [`${LIST}/${key(1)}`]: () => respond(200, anaOpened()),
+      },
+    });
+    const { container } = renderApp(`/apply/unfinished/${key(1)}`);
+    await screen.findByRole('rowheader', { name: /^Ana/ });
+    const [, ana, blank] = screen.getAllByRole('row');
+    expect(ana).toHaveTextContent(/^Ana Prueba, Luis PruebaSeveral programs/);
+    expect(blank).toHaveTextContent(/^No name yet/);
+    expect(await axeViolations(container)).toEqual([]);
+    expect(reads()).toContain(`/api${LIST}/${key(1)}`);
+    await userEvent.click(row(/^Ana/).getByRole('button', { name: 'Finish it' }));
+    expect(await step('Step 1 of 8: People')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Luis')).toBeInTheDocument();
+  });
+
+  it('lists it once when the one handed over is already on the list', async () => {
+    stubApi({
+      permissions: WORKER,
+      get: { [LIST]: lists([ANA]), [`${LIST}/${key(1)}`]: () => respond(200, anaOpened()) },
+    });
+    renderApp(`/apply/unfinished/${key(1)}`);
+    await screen.findByRole('rowheader', { name: /^Ana/ });
+    expect(screen.getAllByRole('row')).toHaveLength(2);
+  });
+
+  it('says when the one handed over is gone, and lists the rest', async () => {
+    stubApi({
+      permissions: WORKER,
+      get: {
+        [LIST]: lists([BLANK]),
+        [`${LIST}/${key(1)}`]: () => respond(410, { detail: 'draft filed' }),
+      },
+    });
+    renderApp(`/apply/unfinished/${key(1)}`);
+    expect(
+      await screen.findByText('That application was already filed or thrown away.'),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('row')).toHaveLength(2);
+    cleanup();
+    stubApi({
+      permissions: WORKER,
+      get: { [LIST]: lists([BLANK]), [`${LIST}/${key(1)}`]: () => respond(500, {}) },
+    });
+    renderApp(`/apply/unfinished/${key(1)}`);
+    await screen.findByRole('rowheader', { name: 'No name yet' });
+    expect(screen.getAllByRole('row')).toHaveLength(2);
+  });
+
   it('says when there are none, or they cannot be read', async () => {
     stubApi({ permissions: WORKER, get: { [LIST]: lists([]) } });
     renderApp('/apply/unfinished');

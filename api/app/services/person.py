@@ -256,6 +256,34 @@ class PersonService:
         )
         return [self.get(r.person_id) for r in rows]
 
+    def identifier_taken(
+        self, id_type: IdentifierType, raw_value: str, on: date | None = None
+    ) -> bool:
+        """Is the identifier on anyone's record, whether or not the caller may see whose? Says
+        no more than that, so it is safe for a scoped caller, such as an assister filing an
+        application: an identifier stays its one owner's (#20)."""
+        canonical = normalize(id_type, raw_value, allow_synthetic=self.allow_synthetic)
+        taken = bool(
+            self.session.scalar(
+                select(
+                    func.rie_identifier_taken(
+                        id_type.value,
+                        self.cipher.blind_index(canonical, id_type.value),
+                        on or date.today(),
+                    )
+                )
+            )
+        )
+        # Asking is a search, audited even when nothing matches; it names nobody.
+        default_audit_log().record(
+            AuditAction.SEARCH,
+            "person_identifier",
+            [],
+            data_classes=["pii"],
+            fields=[f"value:{id_type.value}"],
+        )
+        return taken
+
     def reveal_identifier(self, row: PersonIdentifier) -> str:
         """Decrypt an identifier: the only path to plaintext, and always audited."""
         audit_rows(self.session, AuditAction.REVEAL, [row], fields=["value"])

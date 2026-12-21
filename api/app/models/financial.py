@@ -27,7 +27,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql.schema import SchemaItem
 
-from app.db.base import Base, CreatedAtMixin, UUIDPrimaryKeyMixin
+from app.db.base import Base, CreatedAtMixin, CreatedByMixin, UUIDPrimaryKeyMixin
 from app.db.temporal import FTI_SCHEMA, EvidenceBase, EvidenceSource
 from app.db.types import str_enum
 
@@ -290,7 +290,7 @@ class Expense(AttributesMixin, EvidenceBase):
         )
 
 
-class Resource(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+class Resource(UUIDPrimaryKeyMixin, CreatedAtMixin, CreatedByMixin, Base):
     """Anchor for an asset. Its value over time and its owners are evidence rows."""
 
     __tablename__ = "resource"

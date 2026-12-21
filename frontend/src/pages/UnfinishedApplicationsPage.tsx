@@ -1,8 +1,9 @@
-/** Applications saved to finish later (#42): docs/architecture/application-drafts.md. Anyone who
- * enters applications may finish or throw away anyone's. */
+/** Applications saved to finish later (#42): docs/architecture/application-drafts.md. Staff see
+ * everyone's; an assister sees those they saved (#20), and one whose link a colleague gave them
+ * (`/apply/unfinished/:key`), which they may finish or throw away. */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
 import { useAuth } from '../auth/useAuth';
@@ -17,6 +18,7 @@ import {
   openDraft,
   type DraftForm,
   type DraftSummary,
+  type OpenedDraft,
 } from '../lib/applicationDrafts';
 import { longDate, moment } from '../lib/format';
 import { useIntakeOf } from '../intake/useIntake';
@@ -24,7 +26,7 @@ import { useIntakeOf } from '../intake/useIntake';
 const FORM_PATH: Record<DraftForm, string> = { one: '/apply', snap: '/snap/apply' };
 
 /** What is said after an action, as a key under `unfinished.done`. */
-type Done = 'discarded' | 'gone' | 'unreadable' | 'failed';
+type Done = 'discarded' | 'gone' | 'unreadable' | 'failed' | 'copied';
 /** A row waiting for a yes: opening over unsaved answers, or throwing it away. */
 type Asking = { key: string; what: 'replace' | 'discard' };
 
@@ -75,6 +77,16 @@ function Row({
       failed(error);
     }
     setBusy(false);
+  }
+
+  async function copy() {
+    const link = `${window.location.origin}/apply/unfinished/${draft.submission_key}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      onDone('copied');
+    } catch {
+      onDone('failed');
+    }
   }
 
   async function discard() {
@@ -131,6 +143,9 @@ function Row({
             <Button busy={busy} onClick={() => onAsk('discard')}>
               {t('unfinished.discard')}
             </Button>
+            <Button busy={busy} onClick={() => void copy()}>
+              {t('unfinished.copy')}
+            </Button>
           </div>
         )}
       </td>
@@ -138,20 +153,43 @@ function Row({
   );
 }
 
+/** The one a colleague handed over by its link: what the list shows of it, without the content. */
+function useHanded(key: string | undefined) {
+  return usePrivateQuery(['application-draft', key ?? ''], async (token) => {
+    if (!key) return null;
+    try {
+      const opened: Partial<OpenedDraft> = await openDraft(key, token);
+      delete opened.content; // what was typed stays in the form, never in this cache
+      return opened as DraftSummary;
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 404 || error.status === 410)) return null;
+      throw error;
+    }
+  });
+}
+
 function List() {
   const { t } = useTranslation();
+  const { key } = useParams();
   const query = usePrivateQuery(['application-drafts'], listDrafts);
+  const handed = useHanded(key);
+  const gone = key !== undefined && handed.isSuccess && handed.data === null;
   const [asking, setAsking] = useState<Asking | null>(null);
   const [done, setDone] = useState<Done | null>(null);
 
   return (
     <>
       <p role="status" className="mb-4">
-        {done && t(`unfinished.done.${done}`)}
+        {done ? t(`unfinished.done.${done}`) : gone && t('unfinished.done.gone')}
       </p>
       <Loaded query={query} loading={t('unfinished.loading')} problem={() => t('unfinished.error')}>
-        {({ drafts }) =>
-          drafts.length === 0 ? (
+        {({ drafts: listed }) => {
+          const extra = handed.data;
+          const drafts =
+            extra && !listed.some((d) => d.submission_key === extra.submission_key)
+              ? [extra, ...listed]
+              : listed;
+          return drafts.length === 0 ? (
             <p>{t('unfinished.none')}</p>
           ) : (
             <table className="w-full border-collapse text-left">
@@ -174,14 +212,16 @@ function List() {
                     onDone={(result) => {
                       setAsking(null);
                       setDone(result);
-                      if (result !== 'unreadable') void query.refetch();
+                      if (result === 'unreadable' || result === 'copied') return;
+                      void query.refetch();
+                      if (key) void handed.refetch();
                     }}
                   />
                 ))}
               </tbody>
             </table>
-          )
-        }
+          );
+        }}
       </Loaded>
     </>
   );

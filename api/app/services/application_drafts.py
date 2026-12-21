@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import nulls_last, select
+from sqlalchemy import func, nulls_last, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import AuditAction, current_context
@@ -65,11 +65,19 @@ def _erase(row: ApplicationDraft, closed_as: DraftClosed) -> None:
     row.closed_as = closed_as
 
 
+def hold_key(session: Session, key: uuid.UUID) -> None:
+    """Whoever has a draft's key may open it (#20): row-level security lets an assister see the
+    drafts they saved, and the one whose key they give, which a colleague handed to them. The key
+    is random and never logged; it is held for this transaction only."""
+    session.execute(select(func.set_config("rie.draft_key", str(key), True)))
+
+
 def close_filed(session: Session, key: uuid.UUID | None) -> None:
     """The application typed into the draft with this key was filed: erase what was typed. Called
     in the filing's own transaction, so a draft never outlives its application."""
     if key is None:
         return
+    hold_key(session, key)
     row = session.get(ApplicationDraft, key, with_for_update=True)
     if row is None or row.closed_at is not None:
         return
@@ -97,6 +105,7 @@ class ApplicationDrafts:
         was lost, changes nothing and is no conflict."""
         text = _canonical(content)
         digest = self.cipher.blind_index(text, _content_context(key))
+        hold_key(self.session, key)
         row = self.session.get(ApplicationDraft, key, with_for_update=True)
         if row is not None and row.form != form:
             raise DraftNotFoundError
@@ -130,8 +139,8 @@ class ApplicationDrafts:
         return Opened(row, self._names(row), content)
 
     def listed(self) -> list[Opened]:
-        """Every draft still open, the oldest application date first: the household's days run
-        from it."""
+        """Every draft still open that the caller may see, the oldest application date first: the
+        household's days run from it. Staff see everyone's; an assister, those they saved (#20)."""
         rows = self.session.scalars(
             select(ApplicationDraft)
             .where(ApplicationDraft.closed_at.is_(None))
@@ -151,6 +160,7 @@ class ApplicationDrafts:
         return row
 
     def _open_row(self, key: uuid.UUID, *, lock: bool = False) -> ApplicationDraft:
+        hold_key(self.session, key)
         row = self.session.get(ApplicationDraft, key, with_for_update=lock)
         if row is None:
             raise DraftNotFoundError

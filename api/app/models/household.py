@@ -11,7 +11,7 @@ from sqlalchemy import Boolean, ForeignKey, SmallInteger, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.base import Base, CreatedAtMixin, UUIDPrimaryKeyMixin
+from app.db.base import Base, CreatedAtMixin, CreatedByMixin, UUIDPrimaryKeyMixin
 from app.db.temporal import EvidenceBase
 from app.db.types import str_enum
 
@@ -117,7 +117,7 @@ class Relationship(EvidenceBase):
 # -- addresses and residence ---------------------------------------------------------------
 
 
-class Address(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+class Address(UUIDPrimaryKeyMixin, CreatedAtMixin, CreatedByMixin, Base):
     """A normalized physical/mailing address, shared by everyone at it. Immutable."""
 
     __tablename__ = "address"
@@ -168,7 +168,7 @@ class Residence(EvidenceBase):
 # -- living and meal groups ----------------------------------------------------------------
 
 
-class LivingGroup(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+class LivingGroup(UUIDPrimaryKeyMixin, CreatedAtMixin, CreatedByMixin, Base):
     """People who live together, recorded explicitly because addresses are messy."""
 
     __tablename__ = "living_group"
@@ -183,7 +183,7 @@ class LivingGroupMember(EvidenceBase):
     person_id: Mapped[uuid.UUID] = _person_fk()
 
 
-class MealGroup(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+class MealGroup(UUIDPrimaryKeyMixin, CreatedAtMixin, CreatedByMixin, Base):
     """People who customarily purchase food and prepare meals together (7 CFR 273.1(a))."""
 
     __tablename__ = "meal_group"
