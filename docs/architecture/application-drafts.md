@@ -1,0 +1,77 @@
+# Applications saved to finish later
+
+Part of #42. A worker or assister can save an application they are entering, in either intake form
+(SNAP, or [several programs](one-application.md)), and anyone who enters applications can finish it
+later. Code: `app/models/application_draft.py`, `app/services/application_drafts.py`,
+`app/routes/application_drafts.py`; `frontend/src/intake/saved.ts`, `SaveLater.tsx`,
+`frontend/src/pages/UnfinishedApplicationsPage.tsx` (`/apply/unfinished`).
+
+## Decisions
+
+Made by the project owner on 2026-12-21:
+
+- **Anyone who may enter applications (`person:write`) may finish or throw away anyone's**, not
+  only the person who saved it: staff and assisters alike. A hand-off between colleagues needs no
+  supervisor.
+- **A saved application is kept until it is filed or thrown away**, with no time limit. No law or
+  Rhode Island rule we found gives one, and every figure here has to be cited. So that none is
+  forgotten while the household's days run, each is listed on Work waiting
+  ([task-queues.md](task-queues.md)) as well as on its own page.
+
+## What a draft is
+
+A draft is not evidence and records no fact about anyone: it is what was typed into the form, kept
+so it can be typed no further. Nothing in it counts for anything until the application is filed,
+when the form sends it to the program's own contract like any other filing.
+
+- **Its id is the form's `submission_key`** (#127). Filing the application with that key closes
+  the draft in the same transaction (`close_filed`, called by `file_application` and by the filing
+  for several programs), so a draft never outlives its application. A copy still open somewhere,
+  filed again, is the same application: the key records it once.
+- **What was typed is encrypted** with the PII key (`FieldCipher`, AES-GCM), bound to the draft, in
+  two parts: the people's names, which the list shows, and everything else, which only opening the
+  draft decrypts. The form's own JSON is stored as it is; the API never reads it.
+- **Closing erases it.** A draft filed or thrown away keeps its dates and actors for the audit
+  trail, and nothing that was typed; the database refuses a closed row with any of it, or an open
+  one without it. The API may update the columns a save or a close changes; it can't delete.
+- **The application date** is kept apart, as typed, when it is a date: the list and Work waiting
+  put the oldest first, since a household's days run from it. Filing later keeps that date.
+- **Two people at once:** each save says the `version` it was opened at. A save over a later one
+  is refused as `stale`, and the worker chooses: save theirs in its place, or open what was saved
+  and lose what they typed since. A save resent after its answer was lost (the same content, by an
+  HMAC kept with the draft) is no conflict.
+
+## The API
+
+| Endpoint | Permission | Returns |
+|---|---|---|
+| `GET /v1/application-drafts` | `person:write` | `{"drafts": [{"submission_key", "form", "version", "application_date", "names", "created_at", "saved_at", "saved_by_you"}]}`, open drafts, the oldest application date first, then those without one |
+| `GET /v1/application-drafts/{key}` | `person:write` | The same for one, with `content`. `404` if unknown; `410` once filed or thrown away |
+| `PUT /v1/application-drafts/{key}` | `person:write` | `{"form", "version", "application_date", "names": [{"given_name", "family_name"}], "content"}` saved: `201` the first time (`version` 0), then `200`, with `{"submission_key", "version", "saved_at"}`. `409 stale` over a later save; `404` for a version it never had, or a draft of the other form; `410` once closed; `422 too_large` past 512 KiB of JSON |
+| `POST /v1/application-drafts/{key}/discard` | `person:write` | `204`: thrown away, what was typed erased. `404`, `410` as above |
+
+Who saved it is an actor id, never a name, and is never shown: `saved_by_you` says only whether the
+latest save was the caller's own. Every save is audited as a create or an update, and every list
+and opening as a disclosure (names only for the list; the content too for an opening), with data
+classes `pii` and `phi`, since what was typed may say who is disabled or pregnant. Nothing about a
+draft is logged.
+
+## The form
+
+- **"Save to finish later"** is beside Back and Next on every step. Nothing has to be complete to
+  save. The line under the buttons says when it was saved, or that it changed since, and links to
+  the list. Leaving the page warns only about what isn't saved.
+- **The list** (`/apply/unfinished`, also in the menu) shows the names typed, the form, the
+  application date and when it was last saved and whether by you. **Finish it** opens the draft in
+  its own form, at the step where it was left; if that form holds answers not saved, it asks
+  first. **Throw it away** asks first.
+- What the form reads back is checked (`restore`): the other form's draft, or a shape it doesn't
+  know (`format`), is not opened. Anything a later form asks that the save doesn't have starts
+  empty, as in a new application, and a step no longer asked starts it from the beginning.
+- What was opened lives in the form's state as before ([snap-intake-form.md](snap-intake-form.md)):
+  never in web storage, and the list is read with `gcTime: 0`.
+
+## Not built yet
+
+Authorized representatives, the rest of #42. An applicant who saves their own application needs the
+applicant portal (`own_record:read`, #20).

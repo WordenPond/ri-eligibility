@@ -139,5 +139,5 @@ application ids only.
 
 ## Not built yet
 
-Saving an unfinished application and resuming it, and authorized representatives, are the rest of
-#42. MAGI applications have no page to decide them yet (#48), so the form gives their number.
+Authorized representatives are the rest of #42. Saving an unfinished application and finishing it
+later is [application-drafts.md](application-drafts.md). MAGI applications have no page to decide them yet (#48), so the form gives their number.

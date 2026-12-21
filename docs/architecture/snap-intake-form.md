@@ -63,7 +63,11 @@ A question is asked only when its answer can make a difference:
   store or send what is typed.
 - The provider sits above the routes, so the browser's Back button doesn't lose the draft. It is
   keyed by user, so signing out and the 15-minute idle lock erase it. Reloading erases it too, and
-  the browser warns first. Save and resume is #42.
+  the browser warns first.
+- **Save to finish later** (#42) is the one way it leaves the browser before it is filed: to the
+  API, encrypted, until it is filed or thrown away, and anyone who enters applications may finish
+  it ([application-drafts.md](application-drafts.md)). The warning on leaving is then only about
+  what changed since.
 - `useMe` is keyed by user, not by access token. The token is renewed every few minutes, and a new
   key would unmount the form and lose the draft.
 

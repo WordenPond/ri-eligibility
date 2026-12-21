@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, cast
 
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, func, nulls_last, or_, select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,7 @@ from app.core.config import get_settings
 from app.db.base import Base
 from app.db.temporal import EvidenceBase
 from app.models.application import Application, ApplicationPerson, SnapJoined
+from app.models.application_draft import ApplicationDraft
 from app.models.case import Case
 from app.models.determinations import Determination
 from app.models.facts import PersonFact
@@ -40,6 +41,7 @@ from app.schemas.task_queues import (
     NoticeTaskOut,
     RenewalTaskOut,
     TasksOut,
+    UnfinishedTaskOut,
 )
 from app.services.cases import CaseService
 from app.services.determinations import DeterminationService
@@ -124,6 +126,7 @@ class TaskQueues:
         notices = self._notices(read)
         changes = self._changes(read)
         renewals = self._renewals(read)
+        unfinished = self._unfinished(read)
         names = self._names(read.people)
         read.rows.extend(names.values())
 
@@ -140,8 +143,30 @@ class TaskQueues:
             notices=named(notices),
             changes=named(changes),
             renewals=named(renewals),
+            unfinished=unfinished,
         )
         return Shown(out, read.rows)
+
+    # -- applications saved to finish later (#42) -----------------------------------------------
+
+    def _unfinished(self, read: _Read) -> list[UnfinishedTaskOut]:
+        rows = self.session.scalars(
+            select(ApplicationDraft)
+            .where(ApplicationDraft.closed_at.is_(None))
+            .order_by(
+                nulls_last(ApplicationDraft.application_date.asc()), ApplicationDraft.saved_at
+            )
+        ).all()
+        read.rows.extend(rows)
+        return [
+            UnfinishedTaskOut(
+                submission_key=r.submission_key,
+                form=r.form,
+                application_date=r.application_date,
+                saved_at=r.saved_at,
+            )
+            for r in rows
+        ]
 
     # -- applications to decide ----------------------------------------------------------------
 

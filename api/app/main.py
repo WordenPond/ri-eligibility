@@ -8,6 +8,7 @@ from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestContextMiddleware
 from app.routes import (
+    application_drafts,
     audit,
     determinations,
     ead_applications,
@@ -68,6 +69,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.include_router(health.router)
     app.include_router(me.router)
+    app.include_router(application_drafts.router)
     app.include_router(audit.router)
     app.include_router(determinations.router)
     app.include_router(ead_applications.router)

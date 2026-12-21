@@ -55,11 +55,21 @@ export interface RenewalTask {
   expiration_notice_given_on?: string | null;
 }
 
+/** An application saved to finish later and not filed yet (#42). No names: the list of
+ * unfinished applications shows them. */
+export interface UnfinishedTask {
+  submission_key: string;
+  form: 'snap' | 'one';
+  application_date: string | null;
+  saved_at: string;
+}
+
 export interface Tasks {
   to_decide: DecideTask[];
   notices: NoticeTask[];
   changes: ChangeTask[];
   renewals: RenewalTask[];
+  unfinished: UnfinishedTask[];
 }
 
 export const getTasks = (token: string): Promise<Tasks> => apiGet('/v1/tasks', undefined, token);

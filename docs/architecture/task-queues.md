@@ -1,6 +1,6 @@
 # Task queues
 
-Part of #48. One page, `/tasks` ("Work waiting"), shows what is waiting on a worker in four
+Part of #48. One page, `/tasks` ("Work waiting"), shows what is waiting on a worker in five
 queues, the longest waiting first. Code: `app/services/task_queues.py`, `app/routes/tasks.py`,
 `frontend/src/pages/TasksPage.tsx`.
 
@@ -83,12 +83,22 @@ program's renewal-notice lead time, the soonest due first, read from `CaseServic
 A lead-time figure not on record, or not reviewed outside [DEMO MODE](demo-mode.md), says nothing
 of that program's renewals rather than failing the whole read.
 
+### Unfinished applications (`unfinished`)
+
+Applications saved to finish later and not filed or thrown away yet (#42,
+[application-drafts.md](application-drafts.md)): the form, the application date typed (the
+household's days run from it), and when it was last saved, the oldest application date first, then
+those without one. No name is shown here, and nothing is decrypted: the list of unfinished
+applications (`/apply/unfinished`, `person:write`) shows the names to those who may finish one,
+and the page links there.
+
 ## Audit
 
 Every read records one disclosure per table:
 - applications, determinations and names, by the columns shown;
 - each changed record by `recorded_period` only, since the queue shows when it changed and nothing
   of what it says.
+- each unfinished application by `form`, `application_date` and `saved_at`.
 
 No value is in any event.
 

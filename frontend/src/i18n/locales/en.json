@@ -67,14 +67,15 @@
     "ead": "Medicaid for elders and adults with disabilities",
     "ltss": "Medicaid long-term services and supports",
     "tasks": "Work waiting",
-    "applyAll": "New application for several programs"
+    "applyAll": "New application for several programs",
+    "unfinished": "Unfinished applications"
   },
   "intake": {
     "title": "SNAP application",
     "signedOut": "Sign in to enter a SNAP application. This page is for staff and assisters.",
     "noPermission": "Your account cannot enter applications. Only staff and assisters who may record people's information can use this page.",
     "unofficial": "This is an independent test project, not a State service. Entering an application here does not apply for benefits. Use made-up people only.",
-    "notSaved": "Nothing is saved until you submit. Closing or reloading this page, signing out, or 15 minutes without activity erases what you entered.",
+    "notSaved": "Nothing is kept until you submit or save it to finish later. Closing or reloading this page, signing out, or 15 minutes without activity erases what isn't saved.",
     "stepOf": "Step {{n}} of {{total}}: {{title}}",
     "steps": {
       "people": "People",
@@ -409,6 +410,22 @@
       "annuity": "Annuity",
       "trust": "Trust",
       "other": "Other resource"
+    },
+    "saveLater": {
+      "button": "Save to finish later",
+      "saving": "Saving…",
+      "saved": "Saved {{when}}. Anyone who enters applications can finish it.",
+      "changed": "Saved {{when}}, and changed since. Save again to keep the changes.",
+      "list": "Unfinished applications",
+      "over": "Save mine in its place",
+      "reopen": "Open the saved one instead"
+    },
+    "saveFailure": {
+      "stale": "Someone else saved this application after you opened it. You can save yours in its place, or open what they saved; what you typed since opening it would then be lost.",
+      "gone": "This application was filed or thrown away since it was saved, so it can't be saved again. What you typed is still here.",
+      "signedOut": "You were signed out, so it was not saved. Sign in again; what you typed is still here.",
+      "forbidden": "Your account cannot save applications.",
+      "unknown": "It may not have been saved: there was no answer. What you typed is still here. Try again."
     }
   },
   "record": {
@@ -2780,6 +2797,15 @@
       "decide": "Decide the renewal",
       "expiration": "Notice of expiration",
       "expirationGiven": "(notice given {{date}})"
+    },
+    "unfinished": {
+      "title": "Unfinished applications",
+      "intro": "Applications saved to finish later and not filed yet. The household's days run from the application date.",
+      "none": "No application is waiting to be finished.",
+      "form": "Application",
+      "date": "Application date",
+      "saved": "Last saved",
+      "open": "Open the unfinished applications"
     }
   },
   "apply": {
@@ -2875,6 +2901,49 @@
       },
       "open": "Open this application: {{program}}",
       "noPage": "There is no page to decide this one yet. Keep its number."
+    }
+  },
+  "unfinished": {
+    "title": "Unfinished applications",
+    "signedOut": "Sign in to see the applications saved to finish later. This page is for staff and assisters.",
+    "intro": "Applications saved to finish later, the oldest application date first: the household's days run from that date. Anyone who enters applications can finish one or throw it away. Each stays here until it is filed or thrown away.",
+    "loading": "Loading the unfinished applications…",
+    "error": "The unfinished applications could not be loaded. Try again later.",
+    "none": "No application is waiting to be finished.",
+    "noName": "No name yet",
+    "noDate": "Not entered yet",
+    "savedByYou": "{{when}}, by you",
+    "savedByOther": "{{when}}, by someone else",
+    "forms": {
+      "one": "Several programs",
+      "snap": "SNAP"
+    },
+    "headings": {
+      "people": "People",
+      "form": "Application",
+      "date": "Application date",
+      "saved": "Last saved",
+      "actions": "What to do"
+    },
+    "finish": "Finish it",
+    "discard": "Throw it away",
+    "ask": {
+      "replace": "The {{form}} form has answers that are not saved. Opening this application puts it in their place.",
+      "discard": "Throw this application away? What was typed is erased, and nothing is filed."
+    },
+    "yes": {
+      "replace": "Open it anyway",
+      "discard": "Throw it away"
+    },
+    "no": {
+      "replace": "Keep my answers",
+      "discard": "Keep it"
+    },
+    "done": {
+      "discarded": "The application was thrown away.",
+      "gone": "That application was already filed or thrown away.",
+      "unreadable": "This version of the form can't open that saved application.",
+      "failed": "Something went wrong and nothing changed. Try again."
     }
   }
 }
