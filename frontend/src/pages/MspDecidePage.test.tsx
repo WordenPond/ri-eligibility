@@ -148,6 +148,18 @@ describe('deciding a Medicare Savings Program application', () => {
     expect(posts()[0]?.body).toEqual({ month: '2027-11-01' });
   });
 
+  it('sends the day a renewal form was received, when one is given (#45)', async () => {
+    const { posts } = stub({ post: () => respond(201, { ...DECIDED, granted: [] }) });
+    renderApp(`${PATH}?month=2027-11-01`);
+    await shown('Rosa Prueba (applicant)');
+    await userEvent.type(
+      screen.getByLabelText('Renewal form received on (optional)'),
+      '2028-01-20',
+    );
+    await decide();
+    expect(posts()[0]?.body).toEqual({ month: '2027-11-01', received_on: '2028-01-20' });
+  });
+
   it('ignores a month from the URL the dropdown does not offer', async () => {
     const { posts } = stub({ post: () => respond(201, { ...DECIDED, granted: [] }) });
     renderApp(`${PATH}?month=2099-01-01`);
@@ -173,6 +185,7 @@ describe('deciding a Medicare Savings Program application', () => {
     ],
     ['rules_not_in_force', 'no Medicare Savings Program rules for the date of this application'],
     ['already_being_decided', 'Someone else is deciding this application right now.'],
+    ['reconsideration_over', 'within 90 days after the coverage ended'],
   ])('says why nothing was decided: %s', async (type, text) => {
     stub({ post: () => respond(409, { detail: [{ type, loc: [], msg: '' }] }) });
     renderApp(PATH);
