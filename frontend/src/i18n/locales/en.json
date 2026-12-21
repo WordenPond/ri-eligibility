@@ -2272,7 +2272,7 @@
     "interview": {
       "title": "The interview the household missed",
       "missed": "Missed on {{date}}. No interview was held since.",
-      "told": "The household was given the notice of missed interview on {{date}}.",
+      "told": "The household was given the notice of missed interview on {{date}}, to get in touch by {{due}}.",
       "notTold": "The household has not been given the notice of missed interview yet. Until it is, the delay is ours.",
       "notice": "Give the notice of missed interview",
       "contacted": "The household got in touch on {{date}}: schedule a second interview. The delay is ours until it misses that one too."

@@ -2272,7 +2272,7 @@
     "interview": {
       "title": "La entrevista a la que faltó el hogar",
       "missed": "Perdida el {{date}}. No se ha hecho ninguna entrevista desde entonces.",
-      "told": "Se dio al hogar el aviso de entrevista perdida el {{date}}.",
+      "told": "Se dio al hogar el aviso de entrevista perdida el {{date}}, para comunicarse a más tardar el {{due}}.",
       "notTold": "Todavía no se ha dado al hogar el aviso de entrevista perdida. Hasta entonces, la demora es nuestra.",
       "notice": "Dar el aviso de entrevista perdida",
       "contacted": "El hogar se comunicó el {{date}}: fije una segunda entrevista. La demora es nuestra a menos que también falte a esa."

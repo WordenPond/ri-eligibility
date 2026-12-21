@@ -237,7 +237,7 @@ describe('the deadlines of an application (#159)', () => {
 
   it('shows a missed interview, links to its notice, and denies for it once confirmed (#45)', async () => {
     const missed = { missed_on: '2026-11-10', contacted_on: null };
-    const untold = { ...missed, notice_given_on: null, may_deny_from: null };
+    const untold = { ...missed, notice_given_on: null, due_on: null, may_deny_from: null };
     stub(undefined, [], { ...CLOCK, missed_interview: untold });
     const first = renderApp(PATH);
     let clock = await clockLoaded();
@@ -249,10 +249,15 @@ describe('the deadlines of an application (#159)', () => {
     first.unmount();
 
     const denied = { ...APPROVED, outcome: 'fail', reason_codes: ['SNAP-INTERVIEW-MISSED'] };
-    const told = { ...missed, notice_given_on: '2026-11-11', may_deny_from: '2026-12-04' };
+    const told = {
+      ...missed,
+      notice_given_on: '2026-11-11',
+      due_on: '2026-11-26',
+      may_deny_from: '2027-01-04',
+    };
     const household = {
       ...CLOCK,
-      today: '2026-12-04',
+      today: '2027-01-04',
       waiting_on: 'household',
       missed_interview: told,
     };
@@ -260,7 +265,9 @@ describe('the deadlines of an application (#159)', () => {
     const { container } = renderApp(PATH);
     clock = await clockLoaded();
     expect(clock).toHaveTextContent('Waiting onThe household. It missed its interview');
-    expect(clock).toHaveTextContent('given the notice of missed interview on November 11, 2026');
+    expect(clock).toHaveTextContent(
+      'given the notice of missed interview on November 11, 2026, to get in touch by November 26, 2026',
+    );
     expect(await axeViolations(container)).toEqual([]);
     const button = within(clock).getByRole('button', { name: 'Deny for the missed interview' });
     expect(within(clock).queryByRole('button', { name: 'Deny for missing proof' })).toBeNull();
@@ -279,6 +286,7 @@ describe('the deadlines of an application (#159)', () => {
       missed_on: '2026-11-10',
       notice_given_on: '2026-11-11',
       contacted_on: '2026-11-12',
+      due_on: '2026-11-26',
       may_deny_from: null,
     };
     stub(undefined, [], { ...CLOCK, missed_interview: contacted });

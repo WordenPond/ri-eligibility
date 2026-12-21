@@ -298,7 +298,7 @@ def test_every_text_is_used_in_a_sample() -> None:
         )
         expiration.out(CONTACTS)
     for missing in MISSED_INTERVIEWS.values():
-        row, missed_on, dated, deny_on, day_30 = missing()
+        row, missed_on, dated, due, deny_on, day_30 = missing()
         names = dict.fromkeys((p["id"] for p in row.input_snapshot["people"]), "A")
         SnapMissedInterviewNotice(
             row,
@@ -308,6 +308,7 @@ def test_every_text_is_used_in_a_sample() -> None:
             EN,
             missed_on=missed_on,
             dated=dated,
+            due=due,
             deny_on=deny_on,
             day_30=day_30,
         ).out(CONTACTS)

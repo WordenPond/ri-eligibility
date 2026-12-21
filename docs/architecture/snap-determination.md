@@ -437,7 +437,7 @@ applicant, is among `facts_needed`, and `answer_with` names the request `intervi
   interview was tried, held or missed (§1.24.4(A)(3)(a)).
 - **A missed interview** ([snap-clock.md](snap-clock.md#a-missed-interview)): the notice of
   missed interview, the household's delay once it was told and did not get in touch (recorded as
-  `outcome` `contacted`), the denial on day 30 (`interview_missed`, `SNAP-INTERVIEW-MISSED`), and the
+  `outcome` `contacted`), the denial once day 60 is over (`interview_missed`, `SNAP-INTERVIEW-MISSED`), and the
   month of application it costs (`late_on_day_30`).
 - **For the worker to judge:** §1.24.4(A)(1), (2) and (4) (an ESAP household that asks for an
   interview, information that is questionable, RI Works).

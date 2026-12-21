@@ -398,7 +398,7 @@ class NoticeService:
         clocks = SnapClock(self.session)
         try:
             clock = clocks.clock(application)
-            _, _, deny_after = clocks.days(application.application_date)
+            _, within, deny_after = clocks.days(application.application_date)
         except ParameterError as exc:
             raise NoNoticeError(
                 "parameters_missing", "The days to decide the application are not on record"
@@ -413,9 +413,11 @@ class NoticeService:
             )
         on = on or clock.today
         day_60 = application.application_date + timedelta(days=deny_after)
-        deny_on = deny_for_interview_from(on, clock.decide_by, day_60)
+        due = on + timedelta(days=within)
+        deny_on = deny_for_interview_from(due, day_60)
         applying_again = row.input_snapshot.get("recertifies") is not None
-        day_30 = clock.decide_by if on < clock.decide_by and not applying_again else None
+        # The month of application is at stake only if its days end before day 30.
+        day_30 = clock.decide_by if due < clock.decide_by and not applying_again else None
         params = parameter_set(self.session, allow_drafts=get_settings().demo_mode)
 
         def snap(names: dict[str, str], params: ParameterSet, contacts: Contacts) -> Any:
@@ -427,6 +429,7 @@ class NoticeService:
                 language,
                 missed_on=gone.missed_on,
                 dated=on,
+                due=due,
                 deny_on=deny_on,
                 day_30=day_30,
             )

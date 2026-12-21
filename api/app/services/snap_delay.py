@@ -13,7 +13,7 @@ RICR 1.3.8(B)(1)(d); #45). If it got in touch, a second interview was the agency
 """
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -51,7 +51,8 @@ def late_on_day_30(
     by_then = [r for r in clock.rows if isinstance(r, Determination) and _day(r) <= day_30]
     if not by_then or by_then[-1].outcome in DECIDED:
         return []
-    late = _interview(session, application, by_then, day_30)
+    _, within, _ = SnapClock(session).days(application.application_date)
+    late = _interview(session, application, by_then, day_30, within)
     if _without_it(by_then[-1]):
         return late
     open_then = {key(f) for f in missing(by_then[-1])}
@@ -83,11 +84,16 @@ def late_on_day_30(
 
 
 def _interview(
-    session: Session, application: Application, by_then: list[Determination], day_30: date
+    session: Session,
+    application: Application,
+    by_then: list[Determination],
+    day_30: date,
+    within: int,
 ) -> list[LateOnDay30]:
     """The interview the household missed and had not made up by day 30, when that was its delay
-    (#45): it was told before day 30 that it missed it and that rescheduling was its to do, and it
-    did not get in touch by day 30 (273.2(h)(1)(i)(D); RICR 1.3.8(B)(1)(d))."""
+    (#45): it was told that it missed it and that rescheduling was its to do, the ``within`` days
+    it had to get in touch were over before day 30, as for a request in writing, and it did not
+    get in touch by day 30 (273.2(h)(1)(i)(D); RICR 1.3.8(B)(1)(c)(2), (d))."""
     owed = [f for f in conclusions(by_then[-1]).get("facts_needed", []) if f["fact"] == INTERVIEW]
     if not owed:
         return []
@@ -101,7 +107,7 @@ def _interview(
             NoticeDelivery.determination_id.in_([r.id for r in by_then]),
             NoticeDelivery.kind == MISSED_INTERVIEW,
             NoticeDelivery.given_on >= gone.on,
-            NoticeDelivery.given_on < day_30,
+            NoticeDelivery.given_on < day_30 - timedelta(days=within),
         )
         .order_by(NoticeDelivery.given_on)
     ).first()
@@ -113,7 +119,7 @@ def _interview(
             fact=INTERVIEW,
             person=owed[0]["person"],
             asked_on=told,
-            due_on=day_30,
+            due_on=told + timedelta(days=within),
             given_on=after[0] if after else None,
             missed_on=gone.on,
         )

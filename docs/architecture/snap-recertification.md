@@ -83,8 +83,8 @@ approved, which moves its renewal date.
 
 - **A missed interview at recertification** follows the same path as at application
   ([snap-clock.md](snap-clock.md#a-missed-interview)): the notice of missed interview, then a
-  denial from day 30 after the filing (273.14(b)(3)(iii), (e)(2)). The month after the period is
-  never at stake there, so the notice doesn't speak of it.
+  denial once day 60 after the filing is over (273.14(b)(3)(iii), (e)(2)). The month after the
+  period is never at stake there, so the notice doesn't speak of it.
 - **Required action after the period** (RICR 1.7(D)(3)(c); 273.14(e)(2)): a household that
   applied in time but completes the interview or the proof within 30 days after the period ends
   gets benefits from that day. A recertification decided then pays the first month in full.

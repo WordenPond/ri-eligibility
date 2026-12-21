@@ -17,10 +17,10 @@ from app.schemas.notice import SectionOut
 
 class SnapMissedInterviewNotice(SnapNotice):
     """``row``: the application's latest decision. ``missed_on``: the day of the interview it
-    missed. ``dated``: the day the notice is written. ``deny_on``: from when the application can
-    be denied if the household does not get in touch. ``day_30``: the 30th day after it applied,
-    if that is still ahead and the month of application is at stake (not when it applied again
-    before its period ended)."""
+    missed. ``dated``: the day the notice is written. ``due``: the day to get in touch by.
+    ``deny_on``: from when the application can be denied if the household does not. ``day_30``:
+    the 30th day after it applied, when the month of application is at stake because ``due``
+    comes before it (not when it applied again before its period ended)."""
 
     def __init__(
         self,
@@ -32,18 +32,20 @@ class SnapMissedInterviewNotice(SnapNotice):
         *,
         missed_on: date,
         dated: date,
+        due: date,
         deny_on: date,
         day_30: date | None,
     ) -> None:
         super().__init__(row, names, params, wording, language)
         self.kind = "missed_interview"
         self.missed_on, self.denied_from, self.day_30 = missed_on, deny_on, day_30
+        self.call_by = due
         self.decided = dated  # the date of this notice, and of the figures it uses
 
     def _sections(self) -> list[SectionOut]:
         passages = [
             self.passage("missed_interview.missed", date=self.missed_on),
-            self.passage("missed_interview.reschedule"),
+            self.passage("missed_interview.reschedule", date=self.call_by),
         ]
         if self.day_30 is not None:
             month = self.month(self.applied.replace(day=1))

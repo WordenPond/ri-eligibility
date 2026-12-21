@@ -9,9 +9,11 @@ Anything else is the agency's delay, and the application may not be denied for i
 (RICR 1.3.8(C)(2)).
 
 A missed interview is never asked for in writing. It is the household's delay once it was told
-that it missed it and that rescheduling is its to do (the notice of missed interview), and as
-long as it did not get in touch after that (7 CFR 273.2(e)(3), (h)(1)(i)(D); RICR
-1.3.8(B)(1)(d)). Then the application may be denied on day 30 (273.2(g)(3); RICR 1.3.7(B)).
+that it missed it and that rescheduling is its to do (the notice of missed interview), had the
+same days to get in touch as to answer a request, and did not (7 CFR 273.2(e)(3), (h)(1)(i)(D);
+RICR 1.3.8(B)(1)(c)(2), (d)). Then it may be denied once day 60 is over too: 273.2(g)(3) and RICR
+1.3.7(B) deny on day 30, but RICR 1.3.8(C)(1)(c) lets a household whose delay it is act within 60
+days on the same application, and that reading favors it, as for proof not given.
 
 Nothing here decides or denies anything. It reads the determinations and the record of notices.
 """
@@ -60,12 +62,13 @@ class Asked:
 class MissedInterview:
     """The household missed its interview and none was held after it (#45). ``notice_given_on``:
     the day it was given the notice of missed interview, if it was; ``contacted_on``: the day it
-    got in touch after missing it, if it did. ``may_deny_from``: from when the application may be
-    denied for it, only when that is the household's delay."""
+    got in touch after missing it, if it did. ``due_on``: the last of the days it was given to get
+    in touch. ``may_deny_from``: from when the application may be denied for it, if it does not."""
 
     missed_on: date
     notice_given_on: date | None
     contacted_on: date | None
+    due_on: date | None
     may_deny_from: date | None
 
 
@@ -101,12 +104,12 @@ def missing(row: Determination) -> list[dict[str, Any]]:
     return [f for f in listed if f["fact"] not in NOT_IN_WRITING]
 
 
-def deny_for_interview_from(told: date, day_30: date, day_60: date) -> date:
+def deny_for_interview_from(due: date, day_60: date) -> date:
     """From when an application may be denied for a missed interview, if the household was given
-    the notice of missed interview on ``told`` and did not get in touch: on day 30 if it was told
-    before then (7 CFR 273.2(g)(3); RICR 1.3.7(B)), otherwise once day 60 is over and it has had a
-    day after the notice (RICR 1.3.8(C)(1)(c))."""
-    return day_30 if told < day_30 else max(day_60, told) + timedelta(days=1)
+    until ``due`` to get in touch and did not: once day 60 and its days are both over, as for what
+    it was asked for in writing (RICR 1.3.8(A)(1)(b), (C)(1)(c); 7 CFR 273.2(g)(3) and RICR
+    1.3.7(B) would deny on day 30)."""
+    return max(day_60, due) + timedelta(days=1)
 
 
 def needs_interview(row: Determination) -> bool:
@@ -193,11 +196,12 @@ class SnapClock:
         decide_by = filed + timedelta(days=decide_within)
         interview = None
         if not decided and latest is not None and needs_interview(latest):
-            interview = self._missed_interview(
-                application, [r.id for r in rows], decide_by, deny_from
-            )
+            ids = [r.id for r in rows]
+            interview = self._missed_interview(application, ids, respond_within, deny_from)
         if not decided:
-            theirs = still_missing or (interview and interview.may_deny_from)
+            # Told, and its days to get in touch are over.
+            late = interview and interview.due_on and interview.due_on < today
+            theirs = still_missing or (late and interview and interview.may_deny_from)
             waiting_on = "household" if theirs else "agency"
         return Clock(
             application_id=application.id,
@@ -217,13 +221,12 @@ class SnapClock:
         )
 
     def _missed_interview(
-        self, application: Application, decisions: list[uuid.UUID], day_30: date, day_60: date
+        self, application: Application, decisions: list[uuid.UUID], within: int, day_60: date
     ) -> MissedInterview | None:
-        """The interview the household missed, if it did and none was held since. Its delay once
-        it was given the notice of missed interview and did not get in touch after missing it:
-        then denied on day 30 (273.2(g)(3); RICR 1.3.7(B)), if it was told before day 30 and so
-        had the days to reschedule that 273.2(e)(3) gives it; otherwise once day 60 is over, as
-        for any delay of the household's (RICR 1.3.8(C)(1)(c))."""
+        """The interview the household missed, if it did and none was held since: when it was
+        given the notice of missed interview, and until when it had to get in touch (``within``
+        days, as for a request in writing: RICR 1.3.8(B)(1)(c)(2)). If it did not, the application
+        may be denied once day 60 is over too (``deny_for_interview_from``)."""
         said = interviews(self.session, application.id)
         self._read.extend(s.row for s in said)
         gone = missed(said)
@@ -240,10 +243,11 @@ class SnapClock:
         ).first()
         self._read.extend([told] if told else [])
         given_on = told.given_on if told else None
+        due = given_on + timedelta(days=within) if given_on else None
         may_deny_from = None
-        if given_on is not None and gone.contacted is None:
-            may_deny_from = deny_for_interview_from(given_on, day_30, day_60)
-        return MissedInterview(gone.on, given_on, gone.contacted, may_deny_from)
+        if due is not None and gone.contacted is None:
+            may_deny_from = deny_for_interview_from(due, day_60)
+        return MissedInterview(gone.on, given_on, gone.contacted, due, may_deny_from)
 
 
 __all__ = [

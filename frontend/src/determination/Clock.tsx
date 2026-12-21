@@ -125,7 +125,12 @@ function Missed({ clock }: { clock: SnapClock }) {
       <h3 className="mb-2 text-lg font-bold">{t('clock.interview.title')}</h3>
       <p className="mb-2">{t('clock.interview.missed', { date: date(missed.missed_on) })}</p>
       {missed.notice_given_on ? (
-        <p className="mb-2">{t('clock.interview.told', { date: date(missed.notice_given_on) })}</p>
+        <p className="mb-2">
+          {t('clock.interview.told', {
+            date: date(missed.notice_given_on),
+            due: missed.due_on ? date(missed.due_on) : '',
+          })}
+        </p>
       ) : (
         <p className="mb-2">
           {t('clock.interview.notTold')}{' '}

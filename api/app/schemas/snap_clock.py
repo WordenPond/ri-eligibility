@@ -39,6 +39,7 @@ class MissedInterviewOut(_Model):
     missed_on: date
     notice_given_on: date | None
     contacted_on: date | None
+    due_on: date | None
     may_deny_from: date | None
 
 

@@ -591,7 +591,8 @@ HELD = {"source": "caseworker", "verification": "verified"}
 
 def _denied_interview_missed() -> Determination:
     """Ana missed her interview on November 5 and was told the next day that setting a new time
-    was hers to do. She did not get in touch, and on day 30 a worker confirmed it (#45)."""
+    was hers to do. She did not get in touch, and once day 60 was over a worker confirmed it
+    (#45)."""
     facts = _case(
         _person("ana"),
         income=[_income("ana", "wages", 900)],
@@ -599,7 +600,7 @@ def _denied_interview_missed() -> Determination:
         interview={"missed_on": "2026-11-05"},
         interview_missed={"missed_on": "2026-11-05", "notice_given_on": "2026-11-06"},
     )
-    return decided(facts, APPLIED, datetime(2026, 12, 2, 15, tzinfo=UTC))
+    return decided(facts, APPLIED, datetime(2027, 1, 4, 15, tzinfo=UTC))
 
 
 def _approved_after_a_missed_interview() -> Determination:
@@ -615,7 +616,7 @@ def _approved_after_a_missed_interview() -> Determination:
                 "fact": "interview",
                 "person": "ana",
                 "asked_on": "2026-11-06",
-                "due_on": "2026-12-02",
+                "due_on": "2026-11-21",
                 "given_on": "2026-12-07",
                 "missed_on": "2026-11-05",
             }
@@ -625,8 +626,9 @@ def _approved_after_a_missed_interview() -> Determination:
 
 
 # The decision a notice of missed interview is written from, the interview missed, the day it is
-# written, from when the application can be denied, and day 30 if still ahead (#45).
-Missing = tuple[Determination, date, date, date, date | None]
+# written, the day to get in touch by, from when the application can be denied, and day 30 if the
+# month of application is at stake (#45).
+Missing = tuple[Determination, date, date, date, date, date | None]
 
 
 def _missed_ana() -> Missing:
@@ -638,12 +640,13 @@ def _missed_ana() -> Missing:
         interview={"missed_on": "2026-11-05"},
     )
     row = decided(facts, APPLIED, datetime(2026, 11, 5, 20, tzinfo=UTC))
-    day_30 = date(2026, 12, 2)
-    return row, date(2026, 11, 5), date(2026, 11, 6), day_30, day_30
+    # 15 days to get in touch, then day 60 (January 1) is over too.
+    told, due, deny_on = date(2026, 11, 6), date(2026, 11, 21), date(2027, 1, 2)
+    return row, date(2026, 11, 5), told, due, deny_on, date(2026, 12, 2)
 
 
 def missed_interview_notice(sample: Missing, language: Language) -> NoticeOut:
-    row, missed_on, dated, deny_on, day_30 = sample
+    row, missed_on, dated, due, deny_on, day_30 = sample
     names = {p["id"]: f"{p['id'].title()} Synthetic" for p in row.input_snapshot["people"]}
     written = SnapMissedInterviewNotice(
         row,
@@ -653,6 +656,7 @@ def missed_interview_notice(sample: Missing, language: Language) -> NoticeOut:
         language,
         missed_on=missed_on,
         dated=dated,
+        due=due,
         deny_on=deny_on,
         day_30=day_30,
     )

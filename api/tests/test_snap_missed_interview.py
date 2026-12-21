@@ -104,6 +104,7 @@ def test_a_missed_interview_is_the_agencys_delay_until_the_household_is_told(
         "missed_on": (filed + timedelta(days=1)).isoformat(),
         "notice_given_on": None,
         "contacted_on": None,
+        "due_on": None,
         "may_deny_from": None,
     }
     assert clock["waiting_on"] == "agency"
@@ -111,8 +112,10 @@ def test_a_missed_interview_is_the_agencys_delay_until_the_household_is_told(
 
 
 def test_the_notice_of_missed_interview_says_what_to_do_and_from_when_it_can_be_denied(
-    family: Family,
+    family: Family, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """15 days to get in touch, as for a request in writing (RICR 1.3.8(B)(1)(c)(2)); denied only
+    once day 60 is over too (1.3.8(C)(1)(c)), which favors the household."""
     filed = _recent(family)
     response = _notice(family)
     assert response.status_code == 200, response.text
@@ -120,7 +123,8 @@ def test_the_notice_of_missed_interview_says_what_to_do_and_from_when_it_can_be_
     assert notice["kind"] == "missed_interview"
     said = _text(notice, "missed_interview")
     missed, day_30 = filed + timedelta(days=1), filed + timedelta(days=30)
-    for day in (missed, day_30):
+    due, deny = _today() + timedelta(days=15), filed + timedelta(days=61)
+    for day in (missed, day_30, due, deny):
         assert f"{day:%B} {day.day}, {day.year}" in said
     assert "It is up to you to call us" in said
     assert f"there is no payment for {filed:%B %Y}" in said
@@ -134,8 +138,11 @@ def test_the_notice_of_missed_interview_says_what_to_do_and_from_when_it_can_be_
     assert [g["given_on"] for g in listed] == [_today().isoformat()]
     clock = _clock(family)
     assert clock["missed_interview"]["notice_given_on"] == _today().isoformat()
-    assert clock["missed_interview"]["may_deny_from"] == day_30.isoformat()
-    assert clock["waiting_on"] == "household"
+    assert clock["missed_interview"]["due_on"] == due.isoformat()
+    assert clock["missed_interview"]["may_deny_from"] == deny.isoformat()
+    assert clock["waiting_on"] == "agency"  # while its days to get in touch run
+    _days_later(monkeypatch, 16)
+    assert _clock(family)["waiting_on"] == "household"
     # Not the decision's own notice: that is still to be given.
     own = f"/v1/determinations/{clock['latest_determination_id']}/notice/given"
     assert family.api.get(own, headers=family.worker).json() == []
@@ -154,13 +161,15 @@ def test_there_is_no_such_notice_without_a_missed_interview(family: Family) -> N
     assert _problem(_notice(family)) == (409, "no_missed_interview")
 
 
-def test_without_contact_it_is_denied_on_day_30_once_a_worker_confirms_it(
+def test_without_contact_it_is_denied_once_day_60_is_over_and_a_worker_confirms_it(
     family: Family, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     filed = _recent(family)
     _told(family)
     assert _problem(_deny(family)) == (409, "too_early")
-    _days_later(monkeypatch, 25)  # day 30
+    _days_later(monkeypatch, 25)  # day 30: not yet
+    assert _problem(_deny(family)) == (409, "too_early")
+    _days_later(monkeypatch, 56)  # day 61
     response = _deny(family)
     assert response.status_code == 201, response.text
     denied = response.json()
@@ -213,13 +222,13 @@ def test_only_an_interview_says_how_it_was_held(family: Family, answers: Body, l
     assert response.json()["detail"][0]["loc"][:2] == ["body", loc]
 
 
-def test_told_on_or_after_day_30_it_is_denied_only_once_day_60_is_over(family: Family) -> None:
-    """Filed November 4, so day 30 is over: the household is told today."""
+def test_told_late_it_still_has_its_days_and_day_60(family: Family) -> None:
+    """Filed November 4, so day 30 is over: the household is told today, and has its 15 days."""
     family.file().determine()
     assert _say(family, "missed", FILED + timedelta(days=1)).status_code == 200
     _told(family)
     day_60 = FILED + timedelta(days=60)
-    expected = max(day_60, _today()) + timedelta(days=1)
+    expected = max(day_60, _today() + timedelta(days=15)) + timedelta(days=1)
     assert _clock(family)["missed_interview"]["may_deny_from"] == expected.isoformat()
     notice = _notice(family).json()
     said = _text(notice, "missed_interview")

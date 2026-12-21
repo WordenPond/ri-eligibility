@@ -364,6 +364,8 @@ export interface MissedInterview {
   missed_on: string;
   notice_given_on: string | null;
   contacted_on: string | null;
+  /** The last of the days it was given to get in touch. */
+  due_on: string | null;
   may_deny_from: string | null;
 }
 

@@ -814,14 +814,15 @@ texts:
     cite: ["7 CFR 273.2(e)(1), (e)(3), 273.14(b)(3)", "218-RICR-20-00-1 section 1.3.4(A), (A)(1)"]
   missed_interview.reschedule:
     en: >-
-      It is up to you to call us to set a new time. When you call, we will set a second interview,
-      by phone unless you ask to come in.
+      It is up to you to call us to set a new time. Please call us by {date}. When you call, we will
+      set a second interview, by phone unless you ask to come in.
     es: >-
-      Le corresponde a usted llamarnos para fijar otra hora. Cuando llame, fijaremos una segunda
-      entrevista, por teléfono a menos que pida venir en persona.
+      Le corresponde a usted llamarnos para fijar otra hora. Por favor, llámenos a más tardar el
+      {date}. Cuando llame, fijaremos una segunda entrevista, por teléfono a menos que pida venir en
+      persona.
     cite:
       - "7 CFR 273.2(e)(3), 273.14(b)(3)(iii)"
-      - "218-RICR-20-00-1 section 1.3.4(A)(1), (A)(4), 1.3.8(B)(1)(d)(1)"
+      - "218-RICR-20-00-1 section 1.3.4(A)(1), (A)(4), 1.3.8(B)(1)(c)(2), (d)(1)"
   missed_interview.late:
     en: >-
       If we cannot interview you by {date}, 30 days after you applied, because you did not set a new
@@ -835,12 +836,12 @@ texts:
       - "218-RICR-20-00-1 section 1.3.8(B)(1)(d), (C)(1)(b), (d)"
   missed_interview.denial:
     en: >-
-      If you do not get in touch with us, we will deny your application on {date} or later, and you
-      will have to apply again.
+      If you have not got in touch with us by then, we can deny your application from {date}. Until
+      that day, you can still call us and go on with this application.
     es: >-
-      Si no se comunica con nosotros, negaremos su solicitud el {date} o después, y tendrá que
-      presentar otra solicitud.
-    cite: ["7 CFR 273.2(g)(3), (h)(2)(i)(A)", "218-RICR-20-00-1 sections 1.3.7(B), 1.3.8(C)(1)(c)"]
+      Si no se ha comunicado con nosotros para entonces, podemos negar su solicitud a partir del
+      {date}. Hasta ese día, todavía puede llamarnos y seguir con esta solicitud.
+    cite: ["7 CFR 273.2(g)(3), (h)(2)(i)(A)", "218-RICR-20-00-1 sections 1.3.7(B), 1.3.8(A)(1)(b), (C)(1)(c)"]
   heading.apply_again:
     en: When your certification period ends
     es: Cuando termine su período de certificación
