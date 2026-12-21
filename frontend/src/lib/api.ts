@@ -39,6 +39,8 @@ async function request<T>(
     const message = `${method} ${path} failed with ${resp.status}`;
     throw new ApiError(resp.status, message, await readIssues(resp));
   }
+  // 204: nothing to read.
+  if (resp.status === 204) return undefined as T;
   return (await resp.json()) as T;
 }
 
@@ -51,6 +53,18 @@ export const apiPost = <T>(path: string, body: unknown, token: string): Promise<
     path,
     {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+    token,
+  );
+
+export const apiPut = <T>(path: string, body: unknown, token: string): Promise<T> =>
+  request<T>(
+    'PUT',
+    path,
+    {
+      method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     },
