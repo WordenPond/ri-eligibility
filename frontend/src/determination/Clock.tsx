@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { useAuth } from '../auth/useAuth';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
 import { Loaded } from '../components/Loaded';
-import { denyForMissingProof } from '../lib/determinations';
+import {
+  denyForMissedInterview,
+  denyForMissingProof,
+  type Determination,
+} from '../lib/determinations';
 import { longDate } from '../lib/format';
 import { getSnapClock, type ClockFact, type SnapClock } from '../lib/snapApplications';
 import { problemOf } from './problem';
@@ -31,8 +35,19 @@ function Facts({ facts, words }: { facts: ClockFact[]; words: Words }) {
   );
 }
 
-/** A worker confirms that the household caused the delay, once the clock allows it. */
-function Deny({ clock, applicationId }: { clock: SnapClock; applicationId: string }) {
+/** A worker confirms that the household caused the delay, once the clock allows it: for proof it
+ * did not give (`deny`), or for the interview it missed (`denyInterview`). */
+function Deny({
+  today,
+  from,
+  kind,
+  act,
+}: {
+  today: string;
+  from: string;
+  kind: 'deny' | 'denyInterview';
+  act: (token: string) => Promise<Determination>;
+}) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -47,23 +62,22 @@ function Deny({ clock, applicationId }: { clock: SnapClock; applicationId: strin
     };
   }, []);
 
-  const from = clock.may_deny_from;
-  if (clock.waiting_on !== 'household' || !from) return null;
-  if (clock.today < from)
+  const confirm = `confirm-${kind}`;
+  if (today < from)
     return (
-      <p className="mb-4">{t('clock.deny.notYet', { date: longDate(from, i18n.language) })}</p>
+      <p className="mb-4">{t(`clock.${kind}.notYet`, { date: longDate(from, i18n.language) })}</p>
     );
 
   async function deny() {
     if (!checked) {
       setProblem('confirm');
-      document.getElementById('confirm-delay')?.focus();
+      document.getElementById(confirm)?.focus();
       return;
     }
     setDenying(true);
     setProblem(null);
     try {
-      const made = await denyForMissingProof(applicationId, user?.access_token as string);
+      const made = await act(user?.access_token as string);
       if (open.current) await navigate(`/determinations/${made.determination_id}`);
     } catch (error) {
       setProblem(problemOf(error));
@@ -73,18 +87,18 @@ function Deny({ clock, applicationId }: { clock: SnapClock; applicationId: strin
 
   return (
     <div className="mb-4 border-l-8 border-slate-500 bg-slate-50 p-4">
-      <h3 className="mb-2 text-lg font-bold">{t('clock.deny.title')}</h3>
-      <p className="mb-2">{t('clock.deny.what')}</p>
+      <h3 className="mb-2 text-lg font-bold">{t(`clock.${kind}.title`)}</h3>
+      <p className="mb-2">{t(`clock.${kind}.what`)}</p>
       <div className="mb-4 flex items-start gap-3">
         <input
-          id="confirm-delay"
+          id={confirm}
           type="checkbox"
           className="mt-1 size-5 shrink-0"
           checked={checked}
           onChange={(e) => setChecked(e.target.checked)}
           aria-invalid={problem === 'confirm'}
         />
-        <label htmlFor="confirm-delay">{t('clock.deny.confirm')}</label>
+        <label htmlFor={confirm}>{t(`clock.${kind}.confirm`)}</label>
       </div>
       {problem && (
         <p role="alert" className="mb-4 border-l-8 border-red-800 bg-red-50 p-4">
@@ -92,8 +106,47 @@ function Deny({ clock, applicationId }: { clock: SnapClock; applicationId: strin
         </p>
       )}
       <Button busy={denying} onClick={() => void deny()}>
-        {t(denying ? 'clock.deny.submitting' : 'clock.deny.submit')}
+        {t(denying ? 'clock.deny.submitting' : `clock.${kind}.submit`)}
       </Button>
+    </div>
+  );
+}
+
+/** The interview the household missed (#45): whether it was told and got in touch since, and the
+ * denial for it once that is the household's delay (7 CFR 273.2(e)(3), (g)(3)). */
+function Missed({ clock }: { clock: SnapClock }) {
+  const { t, i18n } = useTranslation();
+  const missed = clock.missed_interview;
+  if (clock.decided || !missed) return null;
+  const date = (iso: string) => longDate(iso, i18n.language);
+  const id = clock.application_id;
+  return (
+    <div className="mb-4">
+      <h3 className="mb-2 text-lg font-bold">{t('clock.interview.title')}</h3>
+      <p className="mb-2">{t('clock.interview.missed', { date: date(missed.missed_on) })}</p>
+      {missed.notice_given_on ? (
+        <p className="mb-2">{t('clock.interview.told', { date: date(missed.notice_given_on) })}</p>
+      ) : (
+        <p className="mb-2">
+          {t('clock.interview.notTold')}{' '}
+          <Link className="underline" to={`/snap/applications/${id}/missed-interview-notice`}>
+            {t('clock.interview.notice')}
+          </Link>
+        </p>
+      )}
+      {missed.contacted_on && (
+        <p className="mb-2">
+          {t('clock.interview.contacted', { date: date(missed.contacted_on) })}
+        </p>
+      )}
+      {missed.may_deny_from && (
+        <Deny
+          today={clock.today}
+          from={missed.may_deny_from}
+          kind="denyInterview"
+          act={(token) => denyForMissedInterview(id, token)}
+        />
+      )}
     </div>
   );
 }
@@ -119,7 +172,13 @@ function Shown({ clock, words }: { clock: SnapClock; words: Words }) {
         {!clock.decided && clock.waiting_on && (
           <>
             <dt className="font-semibold">{t('clock.waitingOn.title')}</dt>
-            <dd className="mb-2">{t(`clock.waitingOn.${clock.waiting_on}`)}</dd>
+            <dd className="mb-2">
+              {t(
+                clock.waiting_on === 'household' && clock.still_missing.length === 0
+                  ? 'clock.waitingOn.householdInterview'
+                  : `clock.waitingOn.${clock.waiting_on}`,
+              )}
+            </dd>
           </>
         )}
       </dl>
@@ -145,7 +204,15 @@ function Shown({ clock, words }: { clock: SnapClock; words: Words }) {
           </div>
         </>
       )}
-      {!clock.decided && <Deny clock={clock} applicationId={clock.application_id} />}
+      <Missed clock={clock} />
+      {!clock.decided && clock.waiting_on === 'household' && clock.may_deny_from && (
+        <Deny
+          today={clock.today}
+          from={clock.may_deny_from}
+          kind="deny"
+          act={(token) => denyForMissingProof(clock.application_id, token)}
+        />
+      )}
     </>
   );
 }

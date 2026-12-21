@@ -354,6 +354,17 @@ export interface SnapClock {
   /** What it was asked for in writing and has not given by the day it was due. */
   still_missing: ClockFact[];
   may_deny_from: string | null;
+  /** The interview the household missed while one is still needed (#45). */
+  missed_interview?: MissedInterview | null;
+}
+
+/** An interview the household missed: whether it was told, whether it got in touch since, and from
+ * when the application may be denied for it (only when that is the household's delay). */
+export interface MissedInterview {
+  missed_on: string;
+  notice_given_on: string | null;
+  contacted_on: string | null;
+  may_deny_from: string | null;
 }
 
 export const getSnapClock = (id: string, token: string): Promise<SnapClock> =>

@@ -11,11 +11,23 @@ from app.notices import Language
 
 # An approval or a denial of the application, or what a later decision on it changes.
 NoticeKind = Literal[
-    "approval", "denial", "reduction", "termination", "change", "pending", "renewal", "expiration"
+    "approval",
+    "denial",
+    "reduction",
+    "termination",
+    "change",
+    "pending",
+    "renewal",
+    "expiration",
+    "missed_interview",
 ]
 # The notice that a SNAP certification period ends (#45): recorded against the decision that sets
 # the period, but never that decision's own notice.
 EXPIRATION = "expiration"
+# The notice of missed interview (7 CFR 273.2(e)(3), 273.14(b)(3)(iii); #45).
+MISSED_INTERVIEW = "missed_interview"
+# Notices that are not a decision's own, though recorded against one.
+NOT_A_DECISIONS = (EXPIRATION, MISSED_INTERVIEW)
 
 
 class SourceOut(BaseModel):

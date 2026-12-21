@@ -437,6 +437,28 @@ class SnapInterviewV1(BaseModel):
 
 
 @REGISTRY.fact_type(
+    "snap_interview",
+    2,
+    "A SNAP household's interview for an application, held or missed, or the household getting "
+    "in touch after missing one, recorded about the applicant (#45). A household that misses its "
+    "interview is told so, and that rescheduling is its to do; if it gets in touch within the 30 "
+    "days, a second interview is scheduled, and an application is denied on day 30 for a missed "
+    "interview only without such contact (7 CFR 273.2(e)(3), (g)(3), (h)(1)(i)(D); "
+    "218-RICR-20-00-1 sections 1.3.4(A)(1), 1.3.7(B), 1.3.8(B)(1)(d)). ``method`` is how an "
+    "interview was held or was to be held, and none for a contact. Never what was said.",
+)
+class SnapInterviewV2(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    application_id: uuid.UUID = classified(DataClass.PUBLIC)
+    outcome: Literal["held", "missed", "contacted"] = classified(DataClass.PII)
+    on: date = classified(DataClass.PII)
+    method: Literal["telephone", "in_person", "home"] | None = classified(
+        DataClass.PII, default=None
+    )
+
+
+@REGISTRY.fact_type(
     "snap_household",
     1,
     "Answers about a SNAP household as a whole, recorded about the applicant: a TANF-funded "

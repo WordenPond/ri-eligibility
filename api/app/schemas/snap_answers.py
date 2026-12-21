@@ -329,12 +329,20 @@ class EnergyAssistanceAnswer(_Model):
 
 
 class InterviewAnswer(_Model):
-    """The household's interview for the application, held or missed, and how it was to be held
-    (7 CFR 273.2(e); 218-RICR-20-00-1 section 1.3.4). Each one is a record of its own."""
+    """The household's interview for the application, held or missed, and how it was to be held;
+    or the household getting in touch after missing one, which takes no ``method``
+    (7 CFR 273.2(e)(3), (g)(3); 218-RICR-20-00-1 sections 1.3.4, 1.3.7(B)). Each one is a record
+    of its own."""
 
-    outcome: Literal["held", "missed"]
+    outcome: Literal["held", "missed", "contacted"]
     on: PastDate
-    method: Literal["telephone", "in_person", "home"]
+    method: Literal["telephone", "in_person", "home"] | None = None
+
+    @model_validator(mode="after")
+    def _method(self) -> "InterviewAnswer":
+        if (self.method is None) is (self.outcome != "contacted"):
+            raise ValueError("An interview says how it was held; getting in touch does not")
+        return self
 
 
 class HeatingOrCoolingAnswer(_Model):

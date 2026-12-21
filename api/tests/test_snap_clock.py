@@ -75,7 +75,9 @@ def test_once_asked_it_still_waits_on_the_agency_while_the_days_to_answer_run(
     due = date.fromisoformat(given["given_on"]) + timedelta(days=15)
     assert asked["due_on"] == due.isoformat()
     open_facts = [*shown["facts_needed"], *shown["facts_to_verify"]]
-    assert asked["facts"] == _keyed([f for f in open_facts if f["fact"] != "disqualifications"])
+    # The State checks disqualifications; an interview has its own notice (#45).
+    not_asked = {"disqualifications", "interview"}
+    assert asked["facts"] == _keyed([f for f in open_facts if f["fact"] not in not_asked])
     assert _clock(family)["waiting_on"] == "agency"
 
 

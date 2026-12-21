@@ -8,6 +8,11 @@ missing (``kind`` ``pending``) does all three, so a record of it being given is 
 Anything else is the agency's delay, and the application may not be denied for it
 (RICR 1.3.8(C)(2)).
 
+A missed interview is never asked for in writing. It is the household's delay once it was told
+that it missed it and that rescheduling is its to do (the notice of missed interview), and as
+long as it did not get in touch after that (7 CFR 273.2(e)(3), (h)(1)(i)(D); RICR
+1.3.8(B)(1)(d)). Then the application may be denied on day 30 (273.2(g)(3); RICR 1.3.7(B)).
+
 Nothing here decides or denies anything. It reads the determinations and the record of notices.
 """
 
@@ -26,13 +31,18 @@ from app.models.notices import NoticeDelivery
 from app.notices.snap import RHODE_ISLAND
 from app.rules import Outcome
 from app.rules.programs.snap.eligibility import snap_eligibility
+from app.schemas.notice import MISSED_INTERVIEW
 from app.services.determinations import conclusions
 from app.services.parameters import parameter_set
+from app.services.snap_interviews import interviews, missed
 
 DAYS = "snap.application.days"
 DECIDED = (Outcome.PASS, Outcome.FAIL)
 # Facts the State has to verify itself, so never the household's delay.
 THE_STATES = frozenset({"disqualifications"})
+# Never asked for in writing: a missed interview has a notice of its own (#45).
+INTERVIEW = "interview"
+NOT_IN_WRITING = THE_STATES | {INTERVIEW}
 WaitingOn = Literal["household", "agency"]
 
 
@@ -44,6 +54,19 @@ class Asked:
     given_on: date
     due_on: date
     facts: list[dict[str, Any]]  # each {"fact", "person", "fact_id"}, as the determination has it
+
+
+@dataclass(frozen=True)
+class MissedInterview:
+    """The household missed its interview and none was held after it (#45). ``notice_given_on``:
+    the day it was given the notice of missed interview, if it was; ``contacted_on``: the day it
+    got in touch after missing it, if it did. ``may_deny_from``: from when the application may be
+    denied for it, only when that is the household's delay."""
+
+    missed_on: date
+    notice_given_on: date | None
+    contacted_on: date | None
+    may_deny_from: date | None
 
 
 @dataclass(frozen=True)
@@ -59,15 +82,36 @@ class Clock:
     asked: list[Asked]
     waiting_on: WaitingOn | None  # None once it is decided
     still_missing: list[dict[str, Any]]  # what the household owes and was asked for in writing
-    may_deny_from: date | None  # only when it waits on the household
+    may_deny_from: date | None  # only when it waits on the household for what it was asked
+    missed_interview: MissedInterview | None  # while the interview it missed is still needed
     rows: list[Any]  # what was read, for the audit log
+
+    @property
+    def first_denial(self) -> date | None:
+        """The first day it may be denied for the household's delay, for whichever reason."""
+        missed = self.missed_interview
+        days = [d for d in (self.may_deny_from, missed and missed.may_deny_from) if d]
+        return min(days) if days else None
 
 
 def missing(row: Determination) -> list[dict[str, Any]]:
     """What the household has to give for this determination: answers and proof."""
     found = conclusions(row)
     listed = [*found.get("facts_needed", []), *found.get("facts_to_verify", [])]
-    return [f for f in listed if f["fact"] not in THE_STATES]
+    return [f for f in listed if f["fact"] not in NOT_IN_WRITING]
+
+
+def deny_for_interview_from(told: date, day_30: date, day_60: date) -> date:
+    """From when an application may be denied for a missed interview, if the household was given
+    the notice of missed interview on ``told`` and did not get in touch: on day 30 if it was told
+    before then (7 CFR 273.2(g)(3); RICR 1.3.7(B)), otherwise once day 60 is over and it has had a
+    day after the notice (RICR 1.3.8(C)(1)(c))."""
+    return day_30 if told < day_30 else max(day_60, told) + timedelta(days=1)
+
+
+def needs_interview(row: Determination) -> bool:
+    """Whether this determination waits for the household's interview."""
+    return any(f["fact"] == INTERVIEW for f in conclusions(row).get("facts_needed", []))
 
 
 def key(fact: dict[str, Any]) -> tuple[str, str | None]:
@@ -77,6 +121,7 @@ def key(fact: dict[str, Any]) -> tuple[str, str | None]:
 class SnapClock:
     def __init__(self, session: Session) -> None:
         self.session = session
+        self._read: list[Any] = []  # interview records and notices, for the audit log
 
     def today(self) -> date:
         now: datetime | None = self.session.scalar(select(func.now()))
@@ -93,6 +138,7 @@ class SnapClock:
         )
 
     def clock(self, application: Application) -> Clock:
+        self._read = []
         today = self.today()
         filed = application.application_date
         decide_within, respond_within, deny_after = self.days(filed)
@@ -141,16 +187,24 @@ class SnapClock:
                 for k in dict.fromkeys(key(f) for a in overdue for f in a.facts)
                 if k in owed
             ]
-            waiting_on = "household" if still_missing else "agency"
             if still_missing:
                 last_due = max(a.due_on for a in overdue)
                 may_deny_from = max(deny_from, last_due) + timedelta(days=1)
+        decide_by = filed + timedelta(days=decide_within)
+        interview = None
+        if not decided and latest is not None and needs_interview(latest):
+            interview = self._missed_interview(
+                application, [r.id for r in rows], decide_by, deny_from
+            )
+        if not decided:
+            theirs = still_missing or (interview and interview.may_deny_from)
+            waiting_on = "household" if theirs else "agency"
         return Clock(
             application_id=application.id,
             filed_on=filed,
             today=today,
             days_since_filing=(today - filed).days,
-            decide_by=filed + timedelta(days=decide_within),
+            decide_by=decide_by,
             deny_after=deny_from,
             decided=decided,
             latest=latest,
@@ -158,8 +212,49 @@ class SnapClock:
             waiting_on=waiting_on,
             still_missing=still_missing,
             may_deny_from=may_deny_from,
-            rows=[*rows, *(d for d, _ in given)],
+            missed_interview=interview,
+            rows=[*rows, *(d for d, _ in given), *self._read],
         )
 
+    def _missed_interview(
+        self, application: Application, decisions: list[uuid.UUID], day_30: date, day_60: date
+    ) -> MissedInterview | None:
+        """The interview the household missed, if it did and none was held since. Its delay once
+        it was given the notice of missed interview and did not get in touch after missing it:
+        then denied on day 30 (273.2(g)(3); RICR 1.3.7(B)), if it was told before day 30 and so
+        had the days to reschedule that 273.2(e)(3) gives it; otherwise once day 60 is over, as
+        for any delay of the household's (RICR 1.3.8(C)(1)(c))."""
+        said = interviews(self.session, application.id)
+        self._read.extend(s.row for s in said)
+        gone = missed(said)
+        if gone is None:
+            return None
+        told = self.session.scalars(
+            select(NoticeDelivery)
+            .where(
+                NoticeDelivery.determination_id.in_(decisions),
+                NoticeDelivery.kind == MISSED_INTERVIEW,
+                NoticeDelivery.given_on >= gone.on,
+            )
+            .order_by(NoticeDelivery.given_on, NoticeDelivery.created_at)
+        ).first()
+        self._read.extend([told] if told else [])
+        given_on = told.given_on if told else None
+        may_deny_from = None
+        if given_on is not None and gone.contacted is None:
+            may_deny_from = deny_for_interview_from(given_on, day_30, day_60)
+        return MissedInterview(gone.on, given_on, gone.contacted, may_deny_from)
 
-__all__ = ["DECIDED", "Asked", "Clock", "SnapClock", "key", "missing"]
+
+__all__ = [
+    "DECIDED",
+    "INTERVIEW",
+    "Asked",
+    "Clock",
+    "MissedInterview",
+    "SnapClock",
+    "deny_for_interview_from",
+    "key",
+    "missing",
+    "needs_interview",
+]

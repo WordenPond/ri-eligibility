@@ -6,6 +6,10 @@ Then it is not entitled to the month of application, and benefits start with the
 household's only if the agency asked in writing for what is missing, offered help, and gave it
 at least 15 days, and these were over before day 30 (RICR 1.3.8(B)(1)(c)), and what it was asked
 for had not come by day 30. Anything unclear counts as the agency's delay.
+
+So is an interview the household missed and did not make up by day 30, once it was told before
+day 30 that rescheduling was its to do and did not get in touch by then (7 CFR 273.2(h)(1)(i)(D);
+RICR 1.3.8(B)(1)(d); #45). If it got in touch, a second interview was the agency's to schedule.
 """
 
 import uuid
@@ -13,14 +17,18 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.application import Application
 from app.models.determinations import Determination
+from app.models.notices import NoticeDelivery
 from app.notices.snap import RHODE_ISLAND
 from app.rules.programs.snap.benefit import LateOnDay30
+from app.schemas.notice import MISSED_INTERVIEW
 from app.services.determinations import conclusions
-from app.services.snap_clock import DECIDED, Asked, SnapClock, key, missing
+from app.services.snap_clock import DECIDED, INTERVIEW, Asked, SnapClock, key, missing
+from app.services.snap_interviews import interviews, last_held, missed
 from app.services.snap_open_facts import ABOUT_HOUSEHOLD, REQUESTS
 from app.services.snap_records import Record, SnapRecords
 
@@ -41,8 +49,11 @@ def late_on_day_30(
     if clock.today <= day_30:
         return []
     by_then = [r for r in clock.rows if isinstance(r, Determination) and _day(r) <= day_30]
-    if not by_then or by_then[-1].outcome in DECIDED or _without_it(by_then[-1]):
+    if not by_then or by_then[-1].outcome in DECIDED:
         return []
+    late = _interview(session, application, by_then, day_30)
+    if _without_it(by_then[-1]):
+        return late
     open_then = {key(f) for f in missing(by_then[-1])}
     asked = [a for a in clock.asked if a.due_on < day_30]
     firsts: dict[tuple[str, str | None], tuple[Asked, dict[str, Any]]] = {}
@@ -51,9 +62,8 @@ def late_on_day_30(
             if key(f) in open_then:
                 firsts.setdefault(key(f), (a, f))
     if not firsts:
-        return []
+        return late
     records = SnapRecords(session, application, people).on()
-    late = []
     for a, f in firsts.values():
         came, settled = _came(f, records)
         if settled and (came is None or came <= day_30):
@@ -70,6 +80,44 @@ def late_on_day_30(
             )
         )
     return late
+
+
+def _interview(
+    session: Session, application: Application, by_then: list[Determination], day_30: date
+) -> list[LateOnDay30]:
+    """The interview the household missed and had not made up by day 30, when that was its delay
+    (#45): it was told before day 30 that it missed it and that rescheduling was its to do, and it
+    did not get in touch by day 30 (273.2(h)(1)(i)(D); RICR 1.3.8(B)(1)(d))."""
+    owed = [f for f in conclusions(by_then[-1]).get("facts_needed", []) if f["fact"] == INTERVIEW]
+    if not owed:
+        return []
+    said = interviews(session, application.id)
+    gone = missed(said, by=day_30)
+    if last_held(said, by=day_30) is not None or gone is None or gone.contacted is not None:
+        return []
+    told = session.scalars(
+        select(NoticeDelivery.given_on)
+        .where(
+            NoticeDelivery.determination_id.in_([r.id for r in by_then]),
+            NoticeDelivery.kind == MISSED_INTERVIEW,
+            NoticeDelivery.given_on >= gone.on,
+            NoticeDelivery.given_on < day_30,
+        )
+        .order_by(NoticeDelivery.given_on)
+    ).first()
+    if told is None:
+        return []
+    after = [s.on for s in said if s.outcome == "held" and s.on > day_30]
+    return [
+        LateOnDay30(
+            fact=INTERVIEW,
+            person=owed[0]["person"],
+            asked_on=told,
+            due_on=day_30,
+            given_on=after[0] if after else None,
+            missed_on=gone.on,
+        )
+    ]
 
 
 def _day(row: Determination) -> date:

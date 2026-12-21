@@ -2062,6 +2062,45 @@ cases:
     source: {kind: regulation, reference: "7 CFR 273.2(e)(1); 218-RICR-20-00-1 section 1.3.4(A): households must have an interview prior to initial certification and subsequent recertification", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
+  - name: A household that missed its interview and did not get in touch after is denied on day 30
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-18}
+    input:
+      <<: *example_a
+      interview: {missed_on: 2026-11-20}
+      interview_missed: {missed_on: 2026-11-20, notice_given_on: 2026-11-20}
+    expect:
+      outcome: fail
+      reason_codes: [SNAP-INTERVIEW-MISSED]
+    source: {kind: regulation, reference: "7 CFR 273.2(g)(3); 218-RICR-20-00-1 section 1.3.7(B): a household that failed to avail itself for a scheduled interview and made no subsequent contact with the agency is denied on the thirtieth (30th) day following the date of application", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: An interview the household missed and made up only after day 30 costs it the month it applied in
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-18}
+    input:
+      <<: *example_a
+      interview: {held_on: 2026-12-22, held: {source: caseworker, verification: verified}}
+      late_on_day_30: [{fact: interview, person: ana, asked_on: 2026-11-20, due_on: 2026-12-18, given_on: 2026-12-22, missed_on: 2026-11-20}]
+    expect:
+      outcome: pass
+      values:
+        monthly_allotment: 713
+        initial_month_allotment: 0           # not 308: the household's delay (273.2(h)(2)(ii))
+        certification_start: 2026-12-01
+    source: {kind: regulation, reference: "7 CFR 273.2(h)(1)(i)(D), (h)(2)(ii); 218-RICR-20-00-1 section 1.3.8(B)(1)(d), (C)(1)(b), (d)", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Once interviewed after all, a household is not denied for the interview it missed
+    dates: {benefit_month: 2026-11-01, application_date: 2026-11-18}
+    input:
+      <<: *example_a
+      interview: {held_on: 2026-12-10, held: {source: caseworker, verification: verified}}
+      interview_missed: {missed_on: 2026-11-20, notice_given_on: 2026-11-20}
+    expect:
+      outcome: pass
+      values: {monthly_allotment: 713, facts_needed: []}
+    source: {kind: regulation, reference: "7 CFR 273.2(e)(1), (g)(3): the denial is for a household that missed its interview; one that was interviewed is decided on what is on record", url: "https://www.law.cornell.edu/cfr/text/7/273.2"}
+    provenance: llm-draft
+
   - name: Once interviewed, the household is approved
     dates: {benefit_month: 2026-11-01, application_date: 2026-11-18}
     input:

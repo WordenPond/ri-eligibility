@@ -15,9 +15,12 @@ import { ApiError } from '../lib/api';
 import {
   getExpirationDeliveries,
   getExpirationNotice,
+  getMissedInterviewDeliveries,
+  getMissedInterviewNotice,
   getNotice,
   getNoticeDeliveries,
   recordExpirationGiven,
+  recordMissedInterviewGiven,
   recordNoticeGiven,
   type DeliveryMethod,
   type Notice,
@@ -271,4 +274,19 @@ export function ExpirationNoticePage() {
     refused: 'outsideWindow',
   };
   return <NoticeFrom title={t('notice.expiration.title')} source={source} />;
+}
+
+/** The notice of missed interview (#45; 7 CFR 273.2(e)(3), 273.14(b)(3)(iii)). */
+export function MissedInterviewNoticePage() {
+  const { t } = useTranslation();
+  const { applicationId: id = '' } = useParams();
+  const source: NoticeSource = {
+    key: `missed-interview-${id}`,
+    back: { to: `/snap/applications/${id}`, label: t('notice.missedInterview.back') },
+    notice: (language, token) => getMissedInterviewNotice(id, language, token),
+    deliveries: (token) => getMissedInterviewDeliveries(id, token),
+    record: (body, token) => recordMissedInterviewGiven(id, body, token),
+    refused: 'beforeMissed',
+  };
+  return <NoticeFrom title={t('notice.missedInterview.title')} source={source} />;
 }

@@ -235,6 +235,61 @@ describe('the deadlines of an application (#159)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('the delay is ours');
   });
 
+  it('shows a missed interview, links to its notice, and denies for it once confirmed (#45)', async () => {
+    const missed = { missed_on: '2026-11-10', contacted_on: null };
+    const untold = { ...missed, notice_given_on: null, may_deny_from: null };
+    stub(undefined, [], { ...CLOCK, missed_interview: untold });
+    const first = renderApp(PATH);
+    let clock = await clockLoaded();
+    expect(clock).toHaveTextContent('Missed on November 10, 2026.');
+    expect(
+      within(clock).getByRole('link', { name: 'Give the notice of missed interview' }),
+    ).toHaveAttribute('href', `${PATH}/missed-interview-notice`);
+    expect(within(clock).queryByRole('button')).toBeNull();
+    first.unmount();
+
+    const denied = { ...APPROVED, outcome: 'fail', reason_codes: ['SNAP-INTERVIEW-MISSED'] };
+    const told = { ...missed, notice_given_on: '2026-11-11', may_deny_from: '2026-12-04' };
+    const household = {
+      ...CLOCK,
+      today: '2026-12-04',
+      waiting_on: 'household',
+      missed_interview: told,
+    };
+    const { posts } = stub(() => respond(201, denied), [], household);
+    const { container } = renderApp(PATH);
+    clock = await clockLoaded();
+    expect(clock).toHaveTextContent('Waiting onThe household. It missed its interview');
+    expect(clock).toHaveTextContent('given the notice of missed interview on November 11, 2026');
+    expect(await axeViolations(container)).toEqual([]);
+    const button = within(clock).getByRole('button', { name: 'Deny for the missed interview' });
+    expect(within(clock).queryByRole('button', { name: 'Deny for missing proof' })).toBeNull();
+    await userEvent.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Check the box first');
+    await userEvent.click(screen.getByRole('checkbox', { name: /has not got in touch since/ }));
+    await userEvent.click(button);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'SNAP decision' }),
+    ).toBeInTheDocument();
+    expect(posts()).toMatchObject([{ url: `/api/v1${PATH}/deny-for-missed-interview`, body: {} }]);
+  });
+
+  it('says the second interview is ours once the household got in touch (#45)', async () => {
+    const contacted = {
+      missed_on: '2026-11-10',
+      notice_given_on: '2026-11-11',
+      contacted_on: '2026-11-12',
+      may_deny_from: null,
+    };
+    stub(undefined, [], { ...CLOCK, missed_interview: contacted });
+    renderApp(PATH);
+    const clock = await clockLoaded();
+    expect(clock).toHaveTextContent(
+      'got in touch on November 12, 2026: schedule a second interview',
+    );
+    expect(within(clock).queryByRole('button')).toBeNull();
+  });
+
   it('says that a decided application was decided, and offers no denial', async () => {
     stub(undefined, [], { ...OVERDUE_CLOCK, decided: true, waiting_on: null, may_deny_from: null });
     renderApp(PATH);

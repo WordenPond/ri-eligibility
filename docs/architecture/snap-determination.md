@@ -435,10 +435,12 @@ applicant, is among `facts_needed`, and `answer_with` names the request `intervi
 - **ESAP.** A household whose last certification period was ESAP's is recertified without an
   interview (RICR §1.24.4(A)), unless it would be denied: then the decision waits until an
   interview was tried, held or missed (§1.24.4(A)(3)(a)).
-- **Not yet:** a missed interview is recorded but is not yet the household's delay on the
-  [clock](snap-clock.md), and nothing sends the notice of missed interview (273.2(e)(3),
-  273.14(b)(3)(iii)). §1.24.4(A)(1), (2) and (4) (an ESAP household that asks for an interview,
-  information that is questionable, RI Works) are for the worker to judge.
+- **A missed interview** ([snap-clock.md](snap-clock.md#a-missed-interview)): the notice of
+  missed interview, the household's delay once it was told and did not get in touch (recorded as
+  `outcome` `contacted`), the denial on day 30 (`interview_missed`, `SNAP-INTERVIEW-MISSED`), and the
+  month of application it costs (`late_on_day_30`).
+- **For the worker to judge:** §1.24.4(A)(1), (2) and (4) (an ESAP household that asks for an
+  interview, information that is questionable, RI Works).
 
 ## Expedited service before everything is verified
 

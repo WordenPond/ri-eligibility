@@ -19,12 +19,13 @@ from app.notices.medicaid import KINDS as MEDICAID_KINDS
 from app.notices.medicaid import PROGRAMS, MedicaidNotice
 from app.notices.snap import KINDS, RHODE_ISLAND, Change, Contacts, SnapNotice, decided_on
 from app.notices.snap_expiration import SnapExpirationNotice, window
+from app.notices.snap_missed_interview import SnapMissedInterviewNotice
 from app.params import ParameterError, ParameterSet, UnreviewedParameterError
 from app.rules import Outcome
 from app.rules.programs.magi.community_engagement import ASKED
 from app.rules.programs.medicaid.renewal import ASKED as RENEWAL_ASKED
 from app.rules.programs.snap.eligibility import snap_eligibility
-from app.schemas.notice import EXPIRATION, NoticeOut
+from app.schemas.notice import EXPIRATION, MISSED_INTERVIEW, NOT_A_DECISIONS, NoticeOut
 from app.services.audit import audit_rows
 from app.services.determinations import conclusions
 from app.services.medicaid_changes import MedicaidChanges
@@ -34,6 +35,7 @@ from app.services.person import PersonService
 from app.services.snap_applications import EvidenceReader, SnapApplicationService
 from app.services.snap_changes import NoChangeError as SnapNoChangeError
 from app.services.snap_changes import SnapChanges
+from app.services.snap_clock import SnapClock, deny_for_interview_from
 
 # Read at startup, so that a broken or missing file stops the deployment and not a notice.
 SNAP_WORDING = versions("snap")
@@ -67,6 +69,15 @@ class Expiration:
     row: Determination  # the decision that stands for the period
     end: date  # the last day of the period
     window: tuple[date, date]  # from when, and until when, it may be given (273.14(b)(1)(i))
+
+
+@dataclass(frozen=True)
+class MissedInterviewNotice:
+    """The notice of missed interview, and what it rests on (#45)."""
+
+    notice: Notice
+    row: Determination  # the application's latest decision, which waits for the interview
+    missed_on: date  # the interview the household missed
 
 
 class NoticeService:
@@ -371,6 +382,118 @@ class NoticeService:
             )
         )
 
+    # -- the notice of missed interview (#45) ------------------------------------------------------
+
+    def missed_interview(
+        self, application_id: uuid.UUID, language: Language, on: date | None = None
+    ) -> MissedInterviewNotice:
+        """The notice that the household missed its interview and that setting a new time is its
+        to do, dated ``on`` (today in Rhode Island by default; 7 CFR 273.2(e)(3), 273.14(b)(3)(iii);
+        RICR 1.3.4(A)(1)). It says from when the application can be denied if the household does
+        not get in touch, as the clock would have it once the notice is given that day. Raises
+        ``ApplicationNotFoundError``, or ``NoNoticeError`` with ``already_decided``,
+        ``no_missed_interview`` (none missed since the last one held, or none needed) or
+        ``parameters_missing``."""
+        application, _ = SnapApplicationService(self.session).get(application_id)
+        clocks = SnapClock(self.session)
+        try:
+            clock = clocks.clock(application)
+            _, _, deny_after = clocks.days(application.application_date)
+        except ParameterError as exc:
+            raise NoNoticeError(
+                "parameters_missing", "The days to decide the application are not on record"
+            ) from exc
+        if clock.decided:
+            raise NoNoticeError("already_decided", "The application was decided already")
+        gone, row = clock.missed_interview, clock.latest
+        if gone is None or row is None:
+            raise NoNoticeError(
+                "no_missed_interview",
+                "No interview was missed since the last one held, or none is needed",
+            )
+        on = on or clock.today
+        day_60 = application.application_date + timedelta(days=deny_after)
+        deny_on = deny_for_interview_from(on, clock.decide_by, day_60)
+        applying_again = row.input_snapshot.get("recertifies") is not None
+        day_30 = clock.decide_by if on < clock.decide_by and not applying_again else None
+        params = parameter_set(self.session, allow_drafts=get_settings().demo_mode)
+
+        def snap(names: dict[str, str], params: ParameterSet, contacts: Contacts) -> Any:
+            written = SnapMissedInterviewNotice(
+                row,
+                names,
+                params,
+                in_force(SNAP_WORDING, on),
+                language,
+                missed_on=gone.missed_on,
+                dated=on,
+                deny_on=deny_on,
+                day_30=day_30,
+            )
+            return written.out(contacts), None
+
+        return MissedInterviewNotice(self._written(row, snap, params), row, gone.missed_on)
+
+    def record_missed_interview_given(
+        self,
+        application_id: uuid.UUID,
+        language: Language,
+        method: DeliveryMethod,
+        given_on: date | None = None,
+    ) -> NoticeDelivery:
+        """Record that the household was given the notice of missed interview, on ``given_on``
+        (today in Rhode Island by default): on or after the day of the interview it missed, never
+        in the future. Append-only, and recorded against the application's latest decision; the
+        clock reads it (``SnapClock``)."""
+        if not self.changes.lock(application_id):
+            raise NoNoticeError(
+                "already_being_decided", "The application is being decided right now. Try again."
+            )
+        now = self.session.scalar(select(func.now()))
+        assert now is not None  # noqa: S101 (the database clock is never null)
+        today = now.astimezone(RHODE_ISLAND).date()
+        given = given_on or today
+        if given > today:
+            raise DeliveryError("a notice cannot be recorded as given in the future")
+        found = self.missed_interview(application_id, language, given)
+        if given < found.missed_on:
+            raise DeliveryError(
+                f"the notice of missed interview is given on or after the interview missed on "
+                f"{found.missed_on:%B %-d, %Y}"
+            )
+        out, row = found.notice.out, found.row
+        record = NoticeDelivery(
+            determination_id=row.id,
+            person_id=row.person_id,
+            other_person_ids=list(row.other_person_ids),
+            language=language.value,
+            wording_version=out.wording_version,
+            kind=MISSED_INTERVIEW,
+            method=method,
+            given_on=given,
+            effective_on=None,
+            created_by=current_context().actor_id,
+        )
+        self.session.add(record)
+        self.session.flush()
+        audit_rows(self.session, AuditAction.CREATE, [record])
+        return record
+
+    def missed_interviews_given(self, application_id: uuid.UUID) -> list[NoticeDelivery]:
+        """Every record of a notice of missed interview given for this application, earliest
+        first."""
+        return list(
+            self.session.scalars(
+                select(NoticeDelivery)
+                .join(Determination, Determination.id == NoticeDelivery.determination_id)
+                .where(
+                    Determination.application_id == application_id,
+                    NoticeDelivery.kind == MISSED_INTERVIEW,
+                )
+                .order_by(NoticeDelivery.given_on, NoticeDelivery.created_at)
+            )
+        )
+
     def deliveries(self, determination_id: uuid.UUID) -> list[NoticeDelivery]:
         """Every record of this determination's notice being given, earliest first. Not the
         notice that its certification period ends (``expirations_given``)."""
@@ -379,7 +502,7 @@ class NoticeService:
                 select(NoticeDelivery)
                 .where(
                     NoticeDelivery.determination_id == determination_id,
-                    NoticeDelivery.kind != EXPIRATION,
+                    NoticeDelivery.kind.not_in(NOT_A_DECISIONS),
                 )
                 .order_by(NoticeDelivery.given_on, NoticeDelivery.created_at)
             )

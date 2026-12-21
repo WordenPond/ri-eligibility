@@ -51,7 +51,7 @@ says which open fact each one answers.
 | `snap_work_status` | Answers for work registration and the time limit | Each person |
 | `ri_works_coverage` | Whether the family's RI Works grant covers the person | Each person |
 | `identity` | That someone is who they say they are. Not how it was shown | The applicant, for SNAP |
-| `snap_interview` | One interview of a SNAP application, held or missed: its day and how. Never what was said in it (#45) | The applicant |
+| `snap_interview` | One interview of a SNAP application, held or missed: its day and how. Version 2 adds `contacted`, the household getting in touch after missing one, with no `method` (#45). Never what was said in it | The applicant |
 | `energy_assistance` | Whether the household received energy assistance | The applicant |
 | `heating_or_cooling` | Whether it is billed for heat or air conditioning, when no bill shows that | The applicant |
 | `snap_household` | Answers about the household as a whole | The applicant |
