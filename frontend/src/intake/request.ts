@@ -143,7 +143,11 @@ export function toOneRequest(draft: Draft, ages: SnapIntakeAges | null): OneAppl
 }
 
 const MEDICAID_ONLY = ['provider_or_staff', 'confidentiality_affirmed'] as const;
-const SNAP_ONLY = ['agency_employee_or_retailer', 'written_approval', 'disqualified_for_fraud'] as const;
+const SNAP_ONLY = [
+  'agency_employee_or_retailer',
+  'written_approval',
+  'disqualified_for_fraud',
+] as const;
 
 /** A representative as the contract takes them: only the boxes of the program chosen. */
 export function toRepresentative(row: Draft['representatives'][number]) {

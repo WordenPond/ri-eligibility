@@ -457,9 +457,7 @@ export function RepresentativesStep({ focus }: StepProps) {
               </>
             )}
             <fieldset className="mb-4">
-              <legend className="mb-1 font-semibold">
-                {t('apply.representatives.address')}
-              </legend>
+              <legend className="mb-1 font-semibold">{t('apply.representatives.address')}</legend>
               <TextField {...field(r, 'line1')} maxLength={100} required={false} />
               <TextField {...field(r, 'city')} maxLength={60} required={false} />
               <TextField {...field(r, 'state')} maxLength={2} required={false} />

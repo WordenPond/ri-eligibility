@@ -64,7 +64,7 @@ describe('one application for several programs', () => {
     const { container } = renderApp('/apply');
     const accessible = async () => expect(await axeViolations(container)).toEqual([]);
 
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 8: People');
     fireEvent.change(screen.getByLabelText('Date of application'), {
       target: { value: '2026-11-03' },
     });
@@ -73,7 +73,7 @@ describe('one application for several programs', () => {
     await fillPerson(2, { given: 'Luis', born: '1990-03-04', status: 'refugee' });
     await click('Next');
 
-    await step('Step 2 of 7: Programs');
+    await step('Step 2 of 8: Programs');
     await accessible();
     await click('Next');
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -94,7 +94,7 @@ describe('one application for several programs', () => {
     await accessible();
     await click('Next');
 
-    await step('Step 3 of 8: Relationships');
+    await step('Step 3 of 9: Relationships');
     await click('Add a relationship');
     let g = group('Relationship 1');
     await select('What is the relationship?', 'Brothers or sisters', g);
@@ -104,12 +104,12 @@ describe('one application for several programs', () => {
     await select('What is the relationship?', 'Married to each other', g);
     await click('Next');
 
-    await step('Step 4 of 8: Living and eating together');
+    await step('Step 4 of 9: Living and eating together');
     expect(screen.queryByText(/buy food/)).toBeNull(); // only SNAP asks
     await answer(/live in the same home/, 'Yes');
     await click('Next');
 
-    await step('Step 5 of 8: Income');
+    await step('Step 5 of 9: Income');
     expect(screen.getByText(/still filed and keeps its date/)).toBeInTheDocument();
     await click('Add income');
     g = group('Income 1');
@@ -121,7 +121,7 @@ describe('one application for several programs', () => {
     await accessible();
     await click('Next');
 
-    await step('Step 6 of 8: Resources');
+    await step('Step 6 of 9: Resources');
     await click('Add a resource');
     g = group('Resource 1');
     await select('Type of resource', 'Vehicle', g);
@@ -133,7 +133,7 @@ describe('one application for several programs', () => {
     await accessible();
     await click('Next');
 
-    await step('Step 7 of 8: About each person');
+    await step('Step 7 of 9: About each person');
     const [ana, partner] = [group('Ana Prueba'), group('Luis Prueba')];
     await userEvent.type(ana.getByLabelText('Social Security number'), '900-12-3456');
     await select(/expect to file a tax return/, 'Yes, jointly with their spouse', ana);
@@ -153,7 +153,11 @@ describe('one application for several programs', () => {
     await accessible();
     await click('Next');
 
-    await step('Step 8 of 8: Review and submit');
+    await step('Step 8 of 9: Authorized representatives');
+    expect(screen.getByText('No representatives entered.')).toBeInTheDocument();
+    await click('Next');
+
+    await step('Step 9 of 9: Review and submit');
     const main = screen.getByRole('main');
     for (const text of [
       'Does the household ask for SNAP? No',
@@ -197,7 +201,7 @@ describe('one application for several programs', () => {
     await accessible();
 
     await click('Enter another application');
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 8: People');
     expect(screen.getByLabelText('First name')).toHaveValue('');
   }, 120_000);
 
@@ -207,17 +211,17 @@ describe('one application for several programs', () => {
       post: () => FILED(filed('snap', 1), filed('magi', 2)),
     });
     renderApp('/apply');
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 8: People');
     await fillPerson(1, { given: 'Ana', born: '1990-01-02' });
     await click('Next');
     await answer(/ask for SNAP/, 'Yes');
     await userEvent.click(group('Ana Prueba asks for').getByLabelText(/\(MAGI\)/));
     await click('Next');
     for (const name of ['Relationships', 'Living and eating together', 'Income', 'Expenses']) {
-      await screen.findByRole('heading', { level: 2, name: new RegExp(`of 10: ${name}$`) });
+      await screen.findByRole('heading', { level: 2, name: new RegExp(`of 11: ${name}$`) });
       await click('Next');
     }
-    await step('Step 7 of 10: Resources');
+    await step('Step 7 of 11: Resources');
     await click('Add a resource');
     const car = group('Resource 1');
     await select('Type of resource', 'Vehicle', car);
@@ -227,10 +231,10 @@ describe('one application for several programs', () => {
     await select('Who owns it?', 'Ana Prueba', car);
     expect(car.queryByLabelText('Who else owns it?')).toBeNull(); // there is nobody else
     await click('Next');
-    await step('Step 8 of 10: Home and help received');
+    await step('Step 8 of 11: Home and help received');
     await nobodyKnows();
     await click('Next');
-    await step('Step 9 of 10: About each person');
+    await step('Step 9 of 11: About each person');
     await nobodyKnows();
     const ana = group('Ana Prueba');
     expect(ana.queryByLabelText('Social Security number')).toBeNull();
@@ -242,7 +246,9 @@ describe('one application for several programs', () => {
     );
     await userEvent.clear(ana.getByLabelText('Social Security number'));
     await click('Next');
-    await step('Step 10 of 10: Review and submit');
+    await step('Step 10 of 11: Authorized representatives');
+    await click('Next');
+    await step('Step 11 of 11: Review and submit');
     expect(screen.getByRole('main')).toHaveTextContent('Social Security number Not known yet');
     await click('Submit application');
     await step('Applications recorded');
@@ -269,27 +275,119 @@ describe('one application for several programs', () => {
     const refused = { type: 'several_spouses', loc: ['body', 'people', 0, 'applying_for'] };
     stubApi({ post: () => respond(422, { detail: [{ ...refused, msg: 'Only one spouse' }] }) });
     renderApp('/apply');
-    await step('Step 1 of 7: People');
+    await step('Step 1 of 8: People');
+    await fillPerson(1, { given: 'Ana', born: '1950-01-02' });
+    await click('Next');
+    await answer(/ask for SNAP/, 'No');
+    await userEvent.click(group('Ana Prueba asks for').getByLabelText(/\(EAD\)/));
+    for (let i = 0; i < 7; i += 1) await click('Next');
+    await step('Step 9 of 9: Review and submit');
+    await click('Submit application');
+    const link = await screen.findByRole('link', { name: /Person 1, What this person asks for/ });
+    await userEvent.click(link);
+    await step('Step 2 of 9: Programs');
+    expect(group('Ana Prueba asks for').getByLabelText(/\(MAGI\)/)).toHaveFocus();
+    // In the summary, and at the field.
+    expect(screen.getAllByText('Only one spouse')).toHaveLength(2);
+  });
+
+  it('names an authorized representative, within what the law allows', async () => {
+    const { posts } = stubApi({ permissions: WORKER, post: () => FILED(filed('ead', 1)) });
+    const { container } = renderApp('/apply');
+    await step('Step 1 of 8: People');
     await fillPerson(1, { given: 'Ana', born: '1950-01-02' });
     await click('Next');
     await answer(/ask for SNAP/, 'No');
     await userEvent.click(group('Ana Prueba asks for').getByLabelText(/\(EAD\)/));
     for (let i = 0; i < 6; i += 1) await click('Next');
-    await step('Step 8 of 8: Review and submit');
+    await step('Step 8 of 9: Authorized representatives');
+    await click('Add a representative');
+    const rep = group('Representative 1');
+    await select('Whom do they act for?', 'Ana Prueba', rep);
+    await select('For which program?', 'Medicaid', rep);
+    await userEvent.type(rep.getByLabelText("Representative's name"), 'Rowan Example');
+    await select('Why they may act', 'Power of attorney', rep);
+    await userEvent.type(rep.getByLabelText('Date signed or shown'), '2025-06-01');
+    await userEvent.click(rep.getByLabelText(/They are a provider/));
+    await userEvent.type(rep.getByLabelText('ZIP code'), '029');
+    await click('Next');
+    const alert = screen.getByRole('alert');
+    for (const text of [
+      'Choose at least one thing they may do.',
+      /has to affirm they will keep information confidential/,
+      'Enter the five digits of the ZIP code.',
+    ]) {
+      expect(within(alert).getAllByText(text, { exact: false }).length).toBeGreaterThan(0);
+    }
+    await userEvent.click(rep.getByLabelText('Get copies of notices'));
+    await userEvent.click(rep.getByLabelText(/affirmed they will keep information/));
+    await userEvent.clear(rep.getByLabelText('ZIP code'));
+    expect(await axeViolations(container)).toEqual([]);
+    await click('Next');
+    await step('Step 9 of 9: Review and submit');
+    expect(screen.getByRole('main')).toHaveTextContent(
+      'Rowan Example acts for Ana Prueba (Medicaid): Power of attorney, from June 1, 2025. Get copies of notices',
+    );
     await click('Submit application');
-    const link = await screen.findByRole('link', { name: /Person 1, What this person asks for/ });
-    await userEvent.click(link);
-    await step('Step 2 of 8: Programs');
-    expect(group('Ana Prueba asks for').getByLabelText(/\(MAGI\)/)).toHaveFocus();
-    // In the summary, and at the field.
-    expect(screen.getAllByText('Only one spouse')).toHaveLength(2);
+    await step('Applications recorded');
+    const [post] = posts();
+    expect(post?.body.representatives).toEqual([
+      {
+        person: 'p1',
+        program: 'medicaid',
+        name: 'Rowan Example',
+        basis: 'power_of_attorney',
+        signed_on: '2025-06-01',
+        sign_application: false,
+        renewals: false,
+        notices: true,
+        all_matters: false,
+        provider_or_staff: true,
+        confidentiality_affirmed: true,
+      },
+    ]);
+  });
+
+  it('keeps a SNAP representative for the applicant only, and refuses one disqualified', async () => {
+    stubApi({ permissions: WORKER });
+    renderApp('/apply');
+    await step('Step 1 of 8: People');
+    await fillPerson(1, { given: 'Ana', born: '1990-01-02' });
+    await click('Next');
+    await answer(/ask for SNAP/, 'Yes');
+    await click('Next');
+    for (const name of ['Relationships', 'Living and eating together', 'Income', 'Expenses']) {
+      await screen.findByRole('heading', { level: 2, name: new RegExp(`of 11: ${name}$`) });
+      await click('Next');
+    }
+    await click('Next');
+    await nobodyKnows();
+    await click('Next');
+    await nobodyKnows();
+    await click('Next');
+    await step('Step 10 of 11: Authorized representatives');
+    await click('Add a representative');
+    const rep = group('Representative 1');
+    expect(within(rep.getByLabelText('For which program?')).queryByText('Medicaid')).toBeNull();
+    await select('Whom do they act for?', 'Ana Prueba', rep);
+    await select('For which program?', 'SNAP', rep);
+    await userEvent.type(rep.getByLabelText("Representative's name"), 'Sky Example');
+    await select('Why they may act', 'Named in a signed designation', rep);
+    await userEvent.type(rep.getByLabelText('Date signed or shown'), '2025-06-01');
+    await userEvent.click(rep.getByLabelText('Get benefits for the household'));
+    await userEvent.click(rep.getByLabelText(/work for the agency/));
+    await userEvent.click(rep.getByLabelText(/disqualified from SNAP for fraud/));
+    await click('Next');
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/written approval/);
+    expect(alert).toHaveTextContent(/can't be a representative while it lasts/);
   });
 
   it('keeps its draft apart from the SNAP form, and is in Spanish', async () => {
     stubApi();
     await i18n.changeLanguage('es');
     const { container } = renderApp('/apply');
-    await step('Paso 1 de 7: Personas');
+    await step('Paso 1 de 8: Personas');
     await userEvent.type(screen.getByLabelText('Nombre'), 'Ana');
     await userEvent.click(screen.getByRole('link', { name: 'Nueva solicitud de SNAP' }));
     await step('Paso 1 de 9: Personas');

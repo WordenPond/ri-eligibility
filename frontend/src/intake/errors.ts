@@ -117,7 +117,8 @@ function representativeError(
   }
   if (name === 'program') {
     if (!value) return 'required';
-    if (program === 'snap') return asksSnap(draft) && row.person === draft.applicant ? null : 'notApplying';
+    if (program === 'snap')
+      return asksSnap(draft) && row.person === draft.applicant ? null : 'notApplying';
     return draft.programs.people[row.person]?.length ? null : 'notApplying';
   }
   if (!program) return ['person', 'name', 'basis'].includes(name) && !value ? 'required' : null;
@@ -141,7 +142,11 @@ function rowErrorCode(
   name: string,
 ): ErrorCode | null {
   if (section === 'representatives') {
-    return representativeError(draft, draft.representatives[index] as Draft['representatives'][number], name);
+    return representativeError(
+      draft,
+      draft.representatives[index] as Draft['representatives'][number],
+      name,
+    );
   }
   if (name === 'use' || name === 'licensed') return null; // may stay open (#183)
   const row = draft[section][index] as unknown as Record<string, string>;

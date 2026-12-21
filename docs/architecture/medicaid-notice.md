@@ -63,6 +63,11 @@ time, `MedicaidChanges.take_effect` ends what an earlier decision on the applica
 day (`DeterminationService.end`) and, for a reduction, grants the lesser group into the gap this
 opens (`ssi_eligibility.SsiEligibility.grant`, the same way a first approval is granted).
 
+**Copies for authorized representatives** (#42): a representative who may receive notices gets a
+copy of each one, addressed to them, given and recorded on its own; the change waits until the
+household and every such copy were given it in time
+([authorized-representatives.md](authorized-representatives.md#copies-of-notices)).
+
 **The notice of one decision never changes.** `MedicaidChanges.baseline` reads what stood for the
 person, program and month as of the moment the new decision was made (bitemporally, by
 `created_at`), never today's live segments: a later decision's own notice may since have taken

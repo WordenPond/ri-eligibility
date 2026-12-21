@@ -28,7 +28,8 @@ const BOXES = {
   medicaid: ['provider_or_staff', 'confidentiality_affirmed'],
   snap: ['agency_employee_or_retailer', 'written_approval', 'disqualified_for_fraud'],
 } as const;
-type Box = (typeof POWERS)[RepresentativeProgram][number] | (typeof BOXES)['medicaid' | 'snap'][number];
+type Box =
+  (typeof POWERS)[RepresentativeProgram][number] | (typeof BOXES)['medicaid' | 'snap'][number];
 
 /** Why something could not be recorded: the key of the words that say so. */
 function problemsOf(error: unknown): string[] {
@@ -221,7 +222,12 @@ function EndForm({
     setSaving(true);
     setProblems([]);
     try {
-      await endRepresentative(personId, representative.lineage_id, on, user?.access_token as string);
+      await endRepresentative(
+        personId,
+        representative.lineage_id,
+        on,
+        user?.access_token as string,
+      );
       onDone();
     } catch (error) {
       setProblems(problemsOf(error));
@@ -247,13 +253,7 @@ function EndForm({
   );
 }
 
-export function Representatives({
-  personId,
-  canRecord,
-}: {
-  personId: string;
-  canRecord: boolean;
-}) {
+export function Representatives({ personId, canRecord }: { personId: string; canRecord: boolean }) {
   const { t, i18n } = useTranslation();
   const [adding, setAdding] = useState(false);
   const query = usePrivateQuery(['representatives', personId], (token) =>
