@@ -1,0 +1,123 @@
+# magi.application from January 1, 2027 (version 2): someone placed in the adult group also has to
+# show community engagement or be excluded from it (Social Security Act 1902(xx); 42 CFR
+# 435.551-435.559). An application waits on a notice of noncompliance and its 30 days; coverage
+# someone already has continues while they answer (435.558(a)(3)). The hold-harmless period of CMS
+# SMD #26-006 runs through June 30, 2027. All people, amounts and dates are invented.
+rule: magi.application
+x-families:
+  single: &single
+    income:
+      household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+      income: [{person: pat, kind: wages, monthly_amount: 900}]
+  parent: &parent
+    income:
+      household:
+        applicant: pat
+        people: [{id: pat, age: 40, expects_to_file: true}, {id: kid, age: 15, expects_to_file: false, expects_to_be_claimed_by: pat}]
+        relationships: [{kind: parent, a: pat, b: kid}]
+        living_together: [[pat, kid]]
+      income: [{person: pat, kind: wages, monthly_amount: 900}]
+  july: &july {benefit_month: 2027-07-01, application_date: 2027-07-06, decision_date: 2027-07-12}
+  ifr: &ifr {kind: regulation, reference: "42 CFR 435.551, 435.552(a), 435.558(a), 435.559(a)", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+  smd: &smd {kind: policy_manual, reference: "CMS SMD #26-006: applications received through June 30, 2027 are not denied for community engagement", url: "https://staycovered.ri.gov/updates-news/medicaid-updates/work-requirements/ri-requests-delay-medicaid-work-requirements"}
+cases:
+  - name: An adult who worked 80 hours in the month before applying is eligible
+    dates: *july
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      renewal_exempt: {pat: false}
+      engagement: {pat: {person: pat, months: [{month: 2027-06-01, work_hours: 80}]}}
+      <<: *single
+    expect:
+      outcome: pass
+      values: {coverage_group: expansion_adult, community_engagement: shown, period_end: 2028-01-01}
+    source: *ifr
+    provenance: llm-draft
+
+  - name: Without it, the application waits for a notice of noncompliance
+    dates: *july
+    input: {applicant: pat, medicare: {pat: false}, renewal_exempt: {pat: false}, <<: *single}
+    expect:
+      outcome: unknown
+      values: {coverage_group: expansion_adult, community_engagement: not_shown, community_engagement_asked: true}
+    source: *ifr
+    provenance: llm-draft
+
+  - name: Decided after the days to answer, it is denied
+    dates: {benefit_month: 2027-07-01, application_date: 2027-07-06, decision_date: 2027-08-20}
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      renewal_exempt: {pat: false}
+      engagement: {pat: {person: pat, notices: [{months: [2027-06-01], given_on: 2027-07-12}]}}
+      <<: *single
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-CE-NOT-SHOWN]
+    source: {kind: worked_example, reference: "Given July 12, received July 17, answered by August 16; decided August 20 (42 CFR 435.558(a)(2), (c)(4), (d)(2)(i))", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: Received in June 2027, it is approved and held harmless
+    dates: {benefit_month: 2027-06-01, application_date: 2027-06-15, decision_date: 2027-07-12}
+    input: {applicant: pat, medicare: {pat: false}, renewal_exempt: {pat: false}, <<: *single}
+    expect:
+      outcome: pass
+      values: {community_engagement: held_harmless}
+    source: *smd
+    provenance: llm-draft
+
+  - name: An excluded adult is eligible with nothing shown
+    dates: *july
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      renewal_exempt: {pat: false}
+      engagement: {pat: {person: pat, exclusions: {former_foster_youth: {value: true}}}}
+      <<: *single
+    expect:
+      outcome: pass
+      values: {community_engagement: excluded}
+    source: {kind: regulation, reference: "42 CFR 435.554(c)(1), 435.556(c)", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: A parent living with a 15-year-old is in a parent group, which has no requirement
+    dates: *july
+    input: {applicant: pat, medicare: {pat: false}, renewal_exempt: {pat: false}, <<: *parent}
+    expect:
+      outcome: pass
+      values: {coverage_group: parent_caretaker_1931}
+    source: {kind: regulation, reference: "42 CFR 435.551(a)(1): an applicable individual is in the group described in 435.119 (the adult group) only", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: At renewal, coverage continues while the notice is answered
+    dates: {benefit_month: 2028-01-01, application_date: 2027-07-06, decision_date: 2027-12-01}
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      renewal_exempt: {pat: false}
+      engagement: {pat: {person: pat, enrollment: {start: 2027-07-01, end: 2028-01-01, group: expansion_adult}}}
+      <<: *single
+    expect:
+      outcome: pass
+      values: {community_engagement: not_shown, community_engagement_asked: true, community_engagement_assessment: renewal}
+    source: {kind: regulation, reference: "42 CFR 435.558(a)(3): continue to furnish medical assistance to an enrolled individual ... until found ineligible", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: At renewal, after the days to answer, it fails
+    dates: {benefit_month: 2028-01-01, application_date: 2027-07-06, decision_date: 2028-01-20}
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      renewal_exempt: {pat: false}
+      engagement:
+        pat:
+          person: pat
+          enrollment: {start: 2027-07-01, end: 2028-01-01, group: expansion_adult}
+          notices: [{months: [2027-07-01, 2027-08-01, 2027-09-01, 2027-10-01, 2027-11-01, 2027-12-01], given_on: 2027-12-01}]
+      <<: *single
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-CE-NOT-SHOWN]
+    source: {kind: regulation, reference: "42 CFR 435.558(d)(2)(ii): disenroll, with advance notice", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft

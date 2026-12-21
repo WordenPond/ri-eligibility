@@ -22,7 +22,7 @@ from pydantic import Field, SecretStr, StrictBool, ValidationError, field_valida
 from app.models.household import FilingStatus
 from app.models.status import CITIZEN_STATUSES, DisabilitySource, ImmigrationStatus
 from app.schemas.ead_application import EadApplicationIn, FindingIn
-from app.schemas.magi_application import MagiApplicationIn, PregnancyIn
+from app.schemas.magi_application import CommunityEngagementIn, MagiApplicationIn, PregnancyIn
 from app.schemas.msp_application import (
     ApplicationIn,
     ApplyingPersonIn,
@@ -73,6 +73,7 @@ MAGI_ONLY = (
     "claimed_by",
     "required_to_file",
     "indian_health_eligible",
+    "community_engagement",
 )
 SNAP_ONLY = ("ssn_status", "receives_ri_works", "work")
 MSP_ONLY = ("extra_help_filed_on", "objected_to_msp_application")
@@ -105,6 +106,7 @@ class OnePersonIn(_Model):
     claimed_by: Ref | None = None
     required_to_file: StrictBool | None = None
     indian_health_eligible: StrictBool | None = None
+    community_engagement: CommunityEngagementIn | None = None
     ssn_status: Literal["applied", "good_cause", "refused"] | None = None
     receives_ri_works: StrictBool | None = None
     work: WorkIn | None = None

@@ -1,0 +1,16 @@
+description: >-
+  The last day on which what a person says about their community engagement is accepted without
+  documentation (42 CFR 435.557(b)(2)(i), 435.952(c)). From the day after, when no reliable data
+  shows it, documentation is required whenever it is reasonably available (435.557(b)(2)(ii)):
+  hours, school and hardships a person only said leave the month waiting for proof, and the
+  notice of noncompliance asks for it. Accepting their word until then is the reading that favors
+  the applicant; whether Rhode Island does is for the State to confirm.
+unit: text
+values:
+  - effective: 2026-07-31
+    value: "2027-12-31"
+    citation:
+      source: 42 CFR 435.557(b)(2)(i), (ii) (CMS-2454-IFC, 91 FR 33348, June 3, 2026)
+      url: https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm
+    provenance: llm-draft
+    change_ref: "#46"

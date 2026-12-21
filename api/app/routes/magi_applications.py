@@ -20,6 +20,7 @@ from app.routes.msp_applications import (
 )
 from app.routes.security import authorize
 from app.schemas.magi_application import (
+    CommunityEngagementAnswerIn,
     IncomeCheckOut,
     IncomeExplanationIn,
     IncomeProofIn,
@@ -36,6 +37,7 @@ from app.schemas.msp_application import (
 )
 from app.schemas.snap_application import SnapApplicationCreated
 from app.services.application_proof import NothingToProveError, NotOnApplicationError
+from app.services.community_engagement import CommunityEngagementService
 from app.services.income_data import (
     IncomeDataClient,
     IncomeDataRefusedError,
@@ -154,6 +156,29 @@ async def explain_income(
         service = MagiVerificationService(session, get_income_data_client())
         try:
             service.explain(application_id, body.person_id, body.explanation)
+        except (ApplicationNotFoundError, NotOnApplicationError):
+            raise HTTPException(status_code=404, detail="not found") from None
+        session.commit()
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    return await run_in_threadpool(run)
+
+
+@router.post("/{application_id}/community-engagement", status_code=status.HTTP_204_NO_CONTENT)
+async def record_community_engagement(
+    application_id: uuid.UUID,
+    body: CommunityEngagementAnswerIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> Response:
+    """Record a person's community engagement after filing (#46, 42 CFR 435.557(b)(4)): what
+    they did in each month, and what excludes them, as said, documented or found by the worker.
+    404 if the application is unknown or the person isn't on it."""
+
+    def run() -> Response:
+        service = CommunityEngagementService(session, MagiApplicationService(session))
+        try:
+            service.record(application_id, body)
         except (ApplicationNotFoundError, NotOnApplicationError):
             raise HTTPException(status_code=404, detail="not found") from None
         session.commit()

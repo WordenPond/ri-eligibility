@@ -282,8 +282,8 @@ class ParameterValue:
             raise ParameterError(f"{self.parameter_id} is not text")
         return found
 
-    def flag(self) -> bool:
-        found = self._scalar(None)
+    def flag(self, key: str | None = None) -> bool:
+        found = self._scalar(key)
         if not isinstance(found, bool):
             raise ParameterError(f"{self.parameter_id} is not yes or no")
         return found

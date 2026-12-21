@@ -270,14 +270,18 @@ class SnapChanges:
         )
         return self.session.scalars(earlier.limit(1)).first() is not None
 
-    def any_later(self, row: Determination) -> bool:
-        """Whether the application was decided again after ``row``, whatever the outcome."""
+    def any_later(self, row: Determination, *, same_person: bool = False) -> bool:
+        """Whether the application was decided again after ``row``, whatever the outcome; with
+        ``same_person``, for the person ``row`` decides (a Medicaid application decides each
+        person applying in a determination of their own)."""
         later = select(Determination.id).where(
             Determination.application_id == row.application_id,
             Determination.rule_id == row.rule_id,
             (func.cardinality(Determination.draft_parameters) > 0).is_(row.demo),
             Determination.params_as_of > row.params_as_of,
         )
+        if same_person:
+            later = later.where(Determination.person_id == row.person_id)
         return self.session.scalars(later.limit(1)).first() is not None
 
     def is_latest(self, row: Determination) -> bool:

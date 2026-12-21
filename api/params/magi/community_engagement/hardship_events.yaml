@@ -1,0 +1,25 @@
+description: >-
+  The short-term hardship events the State elects (42 CFR 435.555): someone who has one for all
+  or part of a month is deemed to have shown community engagement for it. 'inpatient': inpatient
+  hospital, nursing facility or similar care (435.555(d)(1)); 'disaster': living in a county
+  under a declared emergency or disaster (d)(2); 'high_unemployment': a county with high
+  unemployment, as CMS approves (d)(3); 'medical_travel': travel away from home for serious
+  medical care, for oneself or a dependent (d)(4). Rhode Island offers the first, second and
+  fourth, and says the high-unemployment exception "currently does not apply". The State plan
+  amendment itself was not read; for the State to confirm.
+unit: boolean
+values:
+  - effective: 2026-07-31
+    value:
+      inpatient: true
+      disaster: true
+      high_unemployment: false
+      medical_travel: true
+    citation:
+      source: >-
+        42 CFR 435.555(a), (d) (CMS-2454-IFC, 91 FR 33348, June 3, 2026); Rhode Island Executive
+        Office of Health and Human Services, "Work Requirements" (staycovered.ri.gov, updated
+        10/19/2026)
+      url: https://staycovered.ri.gov/updates-news/medicaid-updates/work-requirements
+    provenance: llm-draft
+    change_ref: "#46"

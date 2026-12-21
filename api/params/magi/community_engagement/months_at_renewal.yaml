@@ -1,0 +1,18 @@
+description: >-
+  How many of the months between the start of someone's eligibility period and the month their
+  renewal is due they have to show community engagement for, at renewal, whether or not
+  consecutive (42 CFR 435.556(a)(2)(i), (b)). Rhode Island asks for any one month since the
+  last eligibility decision. The State plan amendment itself was not read; for the State to
+  confirm.
+unit: months
+values:
+  - effective: 2026-07-31
+    value: 1
+    citation:
+      source: >-
+        42 CFR 435.556(a)(2), (b); Rhode Island Executive Office of Health and Human Services,
+        "Work Requirements" (staycovered.ri.gov, updated 10/19/2026): "meeting the requirement in
+        any one month since the last eligibility decision"
+      url: https://staycovered.ri.gov/updates-news/medicaid-updates/work-requirements
+    provenance: llm-draft
+    change_ref: "#46"

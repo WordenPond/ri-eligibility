@@ -29,6 +29,7 @@ PUBLISHED = {
     r"(\d+) CFR (\d+\.\d+)": "https://www.ecfr.gov/current/title-{}/section-{}",
     r"(\d+)-RICR-(\d+)-(\d+)-(\d+)": "https://rules.sos.ri.gov/regulations/part/{}-{}-{}-{}",
     r"Social Security Act (19\d\d)": "https://www.ssa.gov/OP_Home/ssact/title19/{}.htm",
+    r"(\d+) U\.S\.C\. (\d+[A-Z]*)": "https://www.law.cornell.edu/uscode/text/{}/{}",
 }
 
 
