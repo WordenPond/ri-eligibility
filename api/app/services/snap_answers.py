@@ -62,6 +62,7 @@ from app.schemas.snap_answers import (
     HouseholdAnswers,
     ImmigrationStatusAnswer,
     IncomeAnswer,
+    InterviewAnswer,
     LivingSituation,
     NewExpense,
     NewIncome,
@@ -81,7 +82,7 @@ from app.schemas.snap_application import MAX_AGE
 from app.services.audit import default_audit_log
 from app.services.determinations import conclusions
 from app.services.evidence import EvidenceRepository, Provenance, SameTransactionError
-from app.services.facts import current_attributes
+from app.services.facts import PersonFactService, current_attributes
 from app.services.financial import FinancialError
 from app.services.household import AddressIn, GraphError
 from app.services.identifiers import IdentifierValidationError
@@ -506,6 +507,44 @@ class SnapAnswerService:
             if field.is_required() and name not in attributes:
                 message = "This has to be answered too before anything here can be recorded"
                 raise AnswerError("answer_needed", _answer(name), message)
+
+    def interview(self, body: AnswerIn[InterviewAnswer]) -> Touched:
+        """An interview of the household for this application, held or missed (#45). Each one is
+        a record of its own about the applicant, belonging to the application from the day it was
+        filed; ``on`` is its own day. ``version`` corrects one recorded wrong. It is the worker's
+        own record, so it takes no proof (7 CFR 273.2(e); 218-RICR-20-00-1 section 1.3.4)."""
+        if body.verified or body.source != "self_attested":
+            message = "An interview is the worker's own record, so it takes no proof"
+            raise AnswerError("answers_conflict", ("body", "source"), message)
+        held = body.answers
+        if held.on < self.applied:
+            message = "An interview for this application is held on or after the day it was filed"
+            raise AnswerError("invalid_date", _answer("on"), message)
+        attributes = {
+            "application_id": str(self.application.id),
+            "outcome": held.outcome,
+            "on": held.on.isoformat(),
+            "method": held.method,
+        }
+        provenance = Provenance(
+            EvidenceSource.CASEWORKER,
+            VerificationStatus.VERIFIED,
+            reported_on=body.reported_on,
+        )
+        records = PersonFactService(self.session)
+        if body.version is None:
+            code = FACT_TYPES[K.INTERVIEW]
+            row = records.record(self.applicant, code, attributes, provenance, self.applied)
+            return self._touched(row)
+        found = self.session.get(PersonFact, body.version)
+        if found is None or found.recorded_period.upper is not None:
+            raise _record_changed()
+        if found.fact_type_code != FACT_TYPES[K.INTERVIEW]:
+            raise _record_changed()
+        if found.attributes["application_id"] != str(self.application.id):
+            raise _record_changed()
+        row = records.correct(found.fact_id, attributes, provenance)
+        return self._touched(row)
 
     def disability_benefit(self, person: uuid.UUID, body: AnswerIn[DisabilityBenefits]) -> Touched:
         """Someone can receive several, each with a record of its own."""

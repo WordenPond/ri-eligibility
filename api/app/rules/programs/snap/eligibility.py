@@ -9,7 +9,7 @@ Its input holds facts as evidence recorded them. ``None`` means nobody has answe
 never read as a "no". Everything those facts mean for SNAP is worked out here, so that it is in
 the trace and a replay repeats it.
 
-Not decided here: State residency, the applicant's identity and the interview. See
+Not decided here: State residency and the applicant's identity. See
 docs/architecture/snap-determination.md.
 """
 
@@ -502,6 +502,21 @@ class NotGiven(BaseModel):
     due_on: date
 
 
+class Interview(BaseModel):
+    """The household's interview for this application, from the records of it (#45)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    # The day one was held, if one was, and the record of it.
+    held_on: date | None = None
+    held: Recorded = Recorded()
+    # The day of the latest one missed since, if one was.
+    missed_on: date | None = None
+    # Its certification period was for the Elderly Simplified Application Project: it was told
+    # then that no interview would be needed when it applied again (RICR 1.24.4(A)).
+    esap_renewed: bool = False
+
+
 class SnapEligibilityFacts(BaseModel):
     """Everything on record that SNAP eligibility turns on, for one application."""
 
@@ -537,6 +552,9 @@ class SnapEligibilityFacts(BaseModel):
     # new period starting then (7 CFR 273.14; RICR 1.7(A)(1)(b)(2), (B); #45). None: decided as
     # an application of its own, as decisions made before #45 were.
     recertifies: date | None = None
+    # The interview, needed before certification (273.2(e)(1), 273.14(b)(3); RICR 1.3.4(A),
+    # 1.7(D)(1); #45). None: not considered, as for decisions made before it was recorded.
+    interview: Interview | None = None
     # A worker confirmed that the household caused the delay: what it was asked for and did not
     # give (218-RICR-20-00-1 section 1.3.8(A)(1)(b), (B)(1)(c); 7 CFR 273.2(h)(1), (2)).
     not_given: list[NotGiven] = Field(default_factory=list)
@@ -2379,6 +2397,12 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
     more is paid until that is verified, and it cannot be postponed again in a later application
     before it is complete.
 
+    A household is certified only once it has been interviewed, when it applies and when it
+    applies again. Until then a decision that would approve it waits for the interview. Expedited
+    service does not. A household of the Elderly Simplified Application Project is not
+    interviewed when it applies again, unless it would be denied: that waits for an interview
+    to be tried.
+
     A household that was approved can be decided again for a later month of its certification
     period, on the facts and ages of the first day of that month. Expedited service and the amount
     for the first month are only worked out for the month of application.
@@ -2403,6 +2427,15 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
         found, beside = sooner, [step for step in others if step.label != WITHOUT]
     steps, waiting, concluded = found.steps, found.waiting, found.decision.concluded
     result = ctx.all_of("SNAP eligibility", *steps, *beside)
+    interview = _interview(ctx, facts, result)
+    if interview is not None and sooner is not None:
+        # Expedited service doesn't wait for it, but the full period does (273.2(i)(3)(iii)).
+        later = ctx.alongside("Interview, before the household is certified in full", interview)
+        result = ctx.all_of("SNAP eligibility", *steps, *beside, later)
+    elif interview is not None and interview.outcome is Outcome.PASS:
+        result = ctx.all_of("SNAP eligibility", *steps, *beside, interview)
+    elif interview is not None:
+        result = ctx.resting_on("SNAP eligibility", [interview], *steps, *beside, interview)
 
     for name, value in concluded.items():
         ctx.derive(name, lambda value=value: value)
@@ -2413,6 +2446,8 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
             screened = screening.find(name)
             if screened is not None and not screened.missing:
                 ctx.derive(name, lambda value=screened.value: value)
+    if interview is not None:
+        needed = [*needed, *(f for f in facts_needed(interview) if f not in needed)]
     ctx.derive("facts_needed", lambda: [f.to_dict() for f in needed])
     ctx.derive("facts_to_verify", lambda: [f.to_dict() for f in waiting])
     without_effect = [f for f in found.decision.without_effect if f not in waiting]
@@ -2420,6 +2455,37 @@ def snap_eligibility(ctx: RuleContext, facts: SnapEligibilityFacts) -> Criterion
     if without_effect and "household_choices" not in concluded:
         ctx.derive("facts_without_effect", lambda: [f.to_dict() for f in without_effect])
     return _unless_not_given(ctx, facts, result, [*needed, *waiting])
+
+
+def _interview(
+    ctx: RuleContext, facts: SnapEligibilityFacts, result: Criterion
+) -> Criterion | None:
+    """The household's interview, when the decision needs one: before it is certified, at
+    application and when it applies again (7 CFR 273.2(e)(1), 273.14(b)(3); 218-RICR-20-00-1
+    sections 1.3.4(A), 1.7(D)(1)). None when it doesn't.
+
+    Not for a later month of a period it was certified for, nor for a denial: what is on record
+    decides that. Expedited service doesn't wait for it, when the household cannot be reached
+    (273.2(i)(3)(iii); RICR 1.3.9(C)), but it stays owed. A household of the Elderly
+    Simplified Application Project is not interviewed when it applies again, unless it would be
+    denied: then an interview is tried first (RICR 1.24.4(A)(3)(a))."""
+    asked = facts.interview
+    if asked is None:
+        return None
+    month = ctx.date(RelevantDate.BENEFIT_MONTH)
+    applied = ctx.date(RelevantDate.APPLICATION_DATE)
+    renews = facts.recertifies
+    first = renews + timedelta(days=1) if renews is not None else applied.replace(day=1)
+    if month > first:
+        return None
+    waived = asked.esap_renewed and renews is not None
+    if result.outcome is Outcome.FAIL:
+        if not waived or asked.held_on is not None or asked.missed_on is not None:
+            return None
+    elif waived:
+        return None
+    held = read(ctx, f"interview[{facts.applicant}]", asked.held_on, asked.held)
+    return ctx.establish("Interview", held)
 
 
 def _unless_not_given(

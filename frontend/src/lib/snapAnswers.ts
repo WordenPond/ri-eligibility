@@ -26,6 +26,7 @@ export const HOUSEHOLD_REQUESTS = [
   'energy-assistance',
   'heating-or-cooling',
   'relationships',
+  'interview',
 ] as const;
 /** Requests about one income, bill or resource. Without a record, they add one (#182). */
 export const RECORD_REQUESTS = ['income', 'expenses', 'resources'] as const;

@@ -118,6 +118,7 @@ Each kind of answer has its own typed request. There is no request that sets any
 | `/household` | `tanf_funded_service`, `farmworker`, `destitute`, `average_expenses` |
 | `/energy-assistance` | `received` |
 | `/heating-or-cooling` | `billed` |
+| `/interview` | `outcome` (`held`, `missed`), `on`, `method` (`telephone`, `in_person`, `home`). One record for each interview of the application; `version` corrects one. The worker's own record, so `source` stays `self_attested` and `verified` false: it is recorded as the caseworker's, verified ([snap-determination.md](snap-determination.md#the-interview), #45) |
 | `/relationships` | `a`, `b`, `kind`: `spouse`, `parent` (a is the parent of b), `parental_control` (a has it of b) or `none` |
 | `/income/{record_id}` | `type`, `amount`, `frequency`, `hours_per_week`, `business_expenses`, `for_person_id` |
 | `/expenses/{record_id}` | `type`, `amount`, `frequency`, `for_person_id` |
@@ -504,6 +505,7 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
 | Fact | `answer` | `verify` | `contradict` |
 |---|---|---|---|
 | `identity` | `identity`, for the applicant | Yes | Yes |
+| `interview` | `interview`, a new one each time | No | No |
 | `birth_date` | `birth-date` | Yes | Yes |
 | `homeless` | `home`, for the applicant | Yes | Yes |
 | `living_arrangement` | `home` or `living-situation`. A contradicted home: `home`. A contradicted stay: none, so `answer_with` is empty and `verify` or `rule-out` settles it | Yes | Yes |

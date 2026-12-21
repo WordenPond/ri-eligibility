@@ -74,6 +74,7 @@ class RecordKind(StrEnum):
     RI_WORKS_COVERAGE = "ri-works-coverage"
     HOUSEHOLD = "household"
     ENERGY_ASSISTANCE = "energy-assistance"
+    INTERVIEW = "interview"
     HEATING_OR_COOLING = "heating-or-cooling"
     RELATIONSHIPS = "relationships"
     INCOME = "income"
@@ -325,6 +326,15 @@ class HouseholdAnswers(_Model):
 
 class EnergyAssistanceAnswer(_Model):
     received: StrictBool
+
+
+class InterviewAnswer(_Model):
+    """The household's interview for the application, held or missed, and how it was to be held
+    (7 CFR 273.2(e); 218-RICR-20-00-1 section 1.3.4). Each one is a record of its own."""
+
+    outcome: Literal["held", "missed"]
+    on: PastDate
+    method: Literal["telephone", "in_person", "home"]
 
 
 class HeatingOrCoolingAnswer(_Model):

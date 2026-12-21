@@ -674,7 +674,8 @@
       "identity": "Identidad",
       "medicare": "Medicare",
       "level-of-care": "Nivel de atención",
-      "asset-transfer": "Un bien regalado o vendido"
+      "asset-transfer": "Un bien regalado o vendido",
+      "interview": "Entrevista"
     },
     "intro": {
       "ssn": "Quien no tiene número puede haberlo solicitado o tener un buen motivo. Pregunte y ofrezca ayuda para solicitarlo.",
@@ -687,7 +688,8 @@
       "disqualifications": "Ingrese lo que muestran los registros sobre esta persona. Lo nuevo se registra como una pista, no como un hecho.",
       "income": "Llene solo lo que sea diferente de lo registrado. Si resultó que no existe, ingrese 0 como cantidad.",
       "expenses": "Llene solo lo que sea diferente de lo registrado. Si resultó que no existe, ingrese 0 como cantidad.",
-      "resources": "Llene solo lo que sea diferente de lo registrado. Para contar como comprobado, necesita su valor, lo que se debe por él y de quién es."
+      "resources": "Llene solo lo que sea diferente de lo registrado. Para contar como comprobado, necesita su valor, lo que se debe por él y de quién es.",
+      "interview": "Anote cada entrevista de esta solicitud, hecha o no. Si no se hizo, le toca al hogar fijar otra (7 CFR 273.2(e)(3))."
     },
     "ask": {
       "birth-date": {
@@ -806,6 +808,11 @@
       },
       "identity": {
         "confirmed": "¿Es esta persona quien dice ser?"
+      },
+      "interview": {
+        "outcome": "¿Se hizo la entrevista?",
+        "on": "Día de la entrevista",
+        "method": "Cómo se hizo, o cómo debía hacerse"
       }
     },
     "ofApplicant": {
@@ -1024,6 +1031,15 @@
       "not_accessible": "El hogar no puede disponer de su valor, como un depósito de garantía",
       "business_lien": "Un préstamo de negocio impide venderlo",
       "none": "Ninguna de estas"
+    },
+    "interviewOutcomes": {
+      "held": "Se hizo",
+      "missed": "No se hizo: el hogar no vino o no se le pudo contactar"
+    },
+    "interviewMethods": {
+      "telephone": "Por teléfono",
+      "in_person": "En la oficina",
+      "home": "En la casa"
     }
   },
   "decide": {
@@ -1273,7 +1289,7 @@
     },
     "notChecked": {
       "title": "Lo que estas reglas no revisan",
-      "text": "La residencia en el estado, la identidad (salvo para los beneficios antes de verificar todo), la entrevista, los miembros en huelga, los ingresos y recursos del patrocinador de un residente permanente, las sanciones de otros programas y los recursos regalados antes de presentar la solicitud. Alguien tiene que revisar todo esto antes de aprobar los beneficios."
+      "text": "La residencia en el estado, la identidad (salvo para los beneficios antes de verificar todo), los miembros en huelga, los ingresos y recursos del patrocinador de un residente permanente, las sanciones de otros programas y los recursos regalados antes de presentar la solicitud. Alguien tiene que revisar todo esto antes de aprobar los beneficios."
     },
     "next": {
       "title": "Qué sigue",
@@ -1625,7 +1641,9 @@
       "reasonable_compatibility_of_income_before_proof": "Ingresos declarados comparados con lo que informaron los registros de salarios y el Seguro Social, antes de las pruebas",
       "renewal_form": "Formulario de renovación",
       "a_renewal_form_with_this_decision": "Un formulario de renovación, con esta decisión",
-      "within_days_to_respond": "Dentro de los días para enviar el formulario de renovación"
+      "within_days_to_respond": "Dentro de los días para enviar el formulario de renovación",
+      "interview": "Entrevista",
+      "interview_before_the_household_is_certified_in_full": "Entrevista, antes de certificar al hogar por todo el período"
     },
     "names": {
       "answer": "Respuesta",
@@ -2139,7 +2157,8 @@
       "resource_use": "Para qué se usa una propiedad, un fideicomiso u otro recurso, o qué permite",
       "resource_ownership": "Qué parte de un recurso le pertenece y si puede disponer de ella",
       "identity": "Una prueba de su identidad",
-      "income_and_resources_reported": "Si se informaron los ingresos y los recursos (una solicitud de Ayuda Adicional que se detuvo en la pregunta 3, o que se negó por no dar al Seguro Social lo que pidió, no los tiene)"
+      "income_and_resources_reported": "Si se informaron los ingresos y los recursos (una solicitud de Ayuda Adicional que se detuvo en la pregunta 3, o que se negó por no dar al Seguro Social lo que pidió, no los tiene)",
+      "interview": "Una entrevista con el hogar"
     },
     "reasons": {
       "SNAP-GROSS-OVER": "El ingreso mensual antes de las deducciones pasa del límite",

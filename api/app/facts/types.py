@@ -419,6 +419,24 @@ class IdentityV1(BaseModel):
 
 
 @REGISTRY.fact_type(
+    "snap_interview",
+    1,
+    "A SNAP household's interview for an application, held or missed, recorded about the "
+    "applicant (#45). An interview is needed before certification and at least every 12 months "
+    "(7 CFR 273.2(e)(1), 273.14(b)(3); 218-RICR-20-00-1 sections 1.3.4(A), 1.7(D)(1)); it is by "
+    "telephone unless the household asks to come in (1.3.4(A)(4)(a)(1)). A missed one is the "
+    "household's to reschedule (273.2(e)(3); 1.3.4(A)(1)). Never what was said in it.",
+)
+class SnapInterviewV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    application_id: uuid.UUID = classified(DataClass.PUBLIC)
+    outcome: Literal["held", "missed"] = classified(DataClass.PII)
+    on: date = classified(DataClass.PII)
+    method: Literal["telephone", "in_person", "home"] = classified(DataClass.PII)
+
+
+@REGISTRY.fact_type(
     "snap_household",
     1,
     "Answers about a SNAP household as a whole, recorded about the applicant: a TANF-funded "

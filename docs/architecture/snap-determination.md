@@ -15,7 +15,6 @@ request records a new determination, and none is ever changed.
 - State residency (7 CFR 273.3, RICR §1.4.1);
 - the applicant's identity (273.2(f)(1)(vii), RICR §1.6.7(A)), except
   [before everything is verified](#expedited-service-before-everything-is-verified);
-- the interview (273.2(e), RICR §1.3.4);
 - members on strike (273.1(e), RICR §1.4.4);
 - the income and resources of a permanent resident's sponsor (273.4(c), RICR §1.5.8);
 - benefits cut by a sanction in another program, such as RI Works (273.11(j), RICR §1.5.9);
@@ -373,6 +372,7 @@ provenance.
 | `weekly_work_hours`, `hours_per_week` | Hours on the income or its job, or `snap_work_status.weekly_hours`. To verify them, verify the row they are on |
 | `unfit`, `pregnant`, `indian`, `waived_area`, `workfare`, `unpaid_work_hours`, `work_program_hours`, `complying_with_tanf_work`, `cares_for_incapacitated`, `unemployment_compensation`, `treatment_program`, `countable_months_used`, `worked_80_hours_in_30_days`, `lost_regaining_work` | `snap_work_status`. `pregnancy` counts too. Lost work comes with `extension_months`, an empty list for none |
 | `identity` | `identity`, about the applicant. Asked only of a household entitled to expedited service |
+| `interview` | `snap_interview`, about the applicant, one record for each interview of this application. See [The interview](#the-interview) |
 | `receives_tanf` | `ri_works_coverage`, for each person. The grant itself is an income of the person it is paid to, which doesn't say whom it covers |
 | `tanf_funded_service`, `migrant_or_seasonal_farmworker`, `destitute_migrant`, `average_expenses` | `snap_household`, about the applicant |
 | `energy_assistance_received` | `energy_assistance`, about the applicant |
@@ -409,6 +409,36 @@ When someone is staying in such a place, the determination asks about it without
 joined by the month decided ([snap-changes.md](snap-changes.md#someone-who-joins-or-leaves)), with the classes
 `pii` and `phi`. Both endpoints record a disclosure. `determine` does so before its commit, so
 nothing is saved if that fails. The log has only the application and determination ids.
+
+## The interview
+
+A household is certified only once it has been interviewed, when it applies and when it applies
+again (7 CFR 273.2(e)(1), 273.14(b)(3); RICR §1.3.4(A), §1.7(D)(1); #45). A decision that would
+approve it, or would wait only for proof, waits for the interview too: `interview`, about the
+applicant, is among `facts_needed`, and `answer_with` names the request `interview`
+([snap-answers.md](snap-answers.md)).
+
+- **Recorded by the worker.** `POST /v1/snap/applications/{id}/interview` (`evidence:record`)
+  records one interview: `outcome` `held` or `missed`, its day `on` (on or after the day of
+  application, never later than today) and `method`: `telephone` (RI's default, §1.3.4(A)(4)),
+  `in_person` or `home`. Each is a record of its own, `snap_interview` about the applicant, kept
+  with the application from the day it was filed; `version` corrects one recorded wrong. It is the
+  worker's own record, verified, so it takes no proof (`answers_conflict` with any).
+- **What the rule reads.** `SnapEligibilityFacts.interview`: the day of the latest one held, the
+  latest one missed since, and whether the period a recertification renews was ESAP's. Decisions
+  made before #45 have no `interview` and decide as before, so they replay the same.
+- **Only before certification.** A later month of a period the household is certified for doesn't
+  wait for one, nor does a denial on what is on record.
+- **Expedited service doesn't wait for it** (273.2(i)(3)(iii): "unless the household cannot be
+  reached"; RICR §1.3.9(C)). The interview stays in `facts_needed`, shown beside the decision, for
+  the full period.
+- **ESAP.** A household whose last certification period was ESAP's is recertified without an
+  interview (RICR §1.24.4(A)), unless it would be denied: then the decision waits until an
+  interview was tried, held or missed (§1.24.4(A)(3)(a)).
+- **Not yet:** a missed interview is recorded but is not yet the household's delay on the
+  [clock](snap-clock.md), and nothing sends the notice of missed interview (273.2(e)(3),
+  273.14(b)(3)(iii)). §1.24.4(A)(1), (2) and (4) (an ESAP household that asks for an interview,
+  information that is questionable, RI Works) are for the worker to judge.
 
 ## Expedited service before everything is verified
 

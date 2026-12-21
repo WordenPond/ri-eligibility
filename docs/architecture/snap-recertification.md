@@ -81,8 +81,10 @@ approved, which moves its renewal date.
 
 ## Not built yet
 
-- **An interview.** Nothing records one, at application or at recertification
-  (273.14(b)(3), RICR 1.7(D)); the notice of expiration says one will be held.
+- **A missed interview as the household's delay.** The interview is recorded and decisions wait
+  for it ([snap-determination.md](snap-determination.md#the-interview)), but a missed one doesn't
+  count against the household on the clock yet, and no notice of missed interview is sent
+  (273.14(b)(3)(iii)).
 - **Required action after the period** (RICR 1.7(D)(3)(c); 273.14(e)(2)): a household that
   applied in time but completes the interview or the proof within 30 days after the period ends
   gets benefits from that day. A recertification decided then pays the first month in full.
