@@ -1846,7 +1846,8 @@
       "renewal_form_asked": "Formulario de renovación pedido",
       "renewal_form_given_on": "Fecha del último formulario de renovación",
       "renewal_respond_by": "Formulario de renovación a más tardar",
-      "decision_date": "Fecha de la decisión"
+      "decision_date": "Fecha de la decisión",
+      "recertifies_period_ending": "Fin del período de certificación que renueva"
     },
     "choices": {
       "none": "No",

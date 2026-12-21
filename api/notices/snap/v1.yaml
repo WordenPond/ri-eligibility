@@ -87,6 +87,16 @@ texts:
       Aprobamos su solicitud de beneficios para alimentos de SNAP, el Programa de Asistencia
       Nutricional Suplementaria. Usted la presentó el {applied}.
     cite: ["7 CFR 273.10(g)(1)(i)(A)", "218-RICR-20-00-1 section 1.3.6(A)"]
+  decision.recertified:
+    en: >-
+      We approved your household again for food benefits from SNAP, the Supplemental Nutrition
+      Assistance Program. You applied on {applied}, before your certification period ended on
+      {ended}, so your benefits go on without a break.
+    es: >-
+      Aprobamos de nuevo a su hogar para beneficios de alimentos de SNAP, el Programa de Asistencia
+      Nutricional Suplementaria. Usted presentó la solicitud el {applied}, antes de que terminara su
+      período de certificación el {ended}, así que sus beneficios continúan sin interrupción.
+    cite: ["7 CFR 273.14(a), (d)(2)", "218-RICR-20-00-1 section 1.7(A), (B)"]
   decision.period:
     en: >-
       Your certification period is {months} months long. It begins on {start} and ends on {end}.

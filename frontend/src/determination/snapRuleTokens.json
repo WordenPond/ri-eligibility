@@ -221,6 +221,7 @@
     "rating",
     "receives_ssi",
     "receives_tanf",
+    "recertifies_period_ending",
     "relationship",
     "rent_or_mortgage",
     "report_income_over",

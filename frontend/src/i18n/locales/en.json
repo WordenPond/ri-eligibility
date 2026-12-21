@@ -1846,7 +1846,8 @@
       "renewal_form_asked": "Renewal form asked for",
       "renewal_form_given_on": "Date of the last renewal form",
       "renewal_respond_by": "Renewal form due by",
-      "decision_date": "Date of the decision"
+      "decision_date": "Date of the decision",
+      "recertifies_period_ending": "End of the certification period it renews"
     },
     "choices": {
       "none": "No",

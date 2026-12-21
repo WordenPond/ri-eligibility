@@ -11,7 +11,7 @@ client chose for them.
 
 import uuid
 from collections.abc import Iterable, Sequence
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -185,7 +185,8 @@ class SnapDeterminationService:
         ``leave_out_unverified``: go on without what still has to be verified, now that the
         household was told that it can be or had its 30 days. ``month``: the first day of a later
         month of the certification period to decide for, when something changes by then (7 CFR
-        273.12(c); 218-RICR-20-00-1 section 1.13.1(D)). Without it, the month of application.
+        273.12(c); 218-RICR-20-00-1 section 1.13.1(D)). Without it, the month of application, or
+        for a recertification the first month of the new certification period (#45).
         ``not_given``: what the household was asked for and did not give, once a worker confirmed
         that it caused the delay (``deny_for_missing_proof``).
 
@@ -199,18 +200,31 @@ class SnapDeterminationService:
             )
         application, listed = self.applications.get(application_id)
         applied = application.application_date
-        month = month or applied.replace(day=1)
+        known_at = self.session.scalars(select(func.now())).one()
+        # Applied for before the household's certification period ends, it is a recertification:
+        # decided for the month after that period, on what is expected then (RICR 1.7(B), #45).
+        renews = self.certified_until(application, known_at)
+        first = renews + timedelta(days=1) if renews else applied.replace(day=1)
+        month = month or first
+        if month < first:
+            raise CannotDecideError(
+                "before_new_period",
+                f"This application recertifies a period that ends {renews:%B %-d, %Y}. Decide "
+                f"{first:%B %Y} or a later month.",
+            )
         on = max(applied, month)
         # Who joined later counts from the month after they joined (#182): ``on`` is its first day.
         people = people_on(self.session, application, listed, on)
         self._check_decidable(people, month)
-        known_at = self.session.scalars(select(func.now())).one()
         facts = self.facts(
             application, people, known_at, on, leave_out_unverified=leave_out_unverified
         )
         update: dict[str, Any] = {"not_given": list(not_given)} if not_given else {}
+        if renews:
+            update["recertifies"] = renews
         try:
-            late = late_on_day_30(self.session, application, people)
+            # Not for a recertification: its first month is never the month of application.
+            late = [] if renews else late_on_day_30(self.session, application, people)
         except ParameterError:
             late = []  # without the days, nobody can say that the household was late
         if late:

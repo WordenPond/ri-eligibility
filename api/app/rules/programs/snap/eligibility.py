@@ -532,6 +532,11 @@ class SnapEligibilityFacts(BaseModel):
     # The last day of a certification period the household is in when it applies: then this is
     # a recertification, with no expedited service (273.2(i)(4)(iv); RICR 1.3.9(B)(1)).
     certified_until: date | None = None
+    # The last day of the certification period this application renews, when it is decided as a
+    # recertification: for the month after that period, which is not an initial month, with the
+    # new period starting then (7 CFR 273.14; RICR 1.7(A)(1)(b)(2), (B); #45). None: decided as
+    # an application of its own, as decisions made before #45 were.
+    recertifies: date | None = None
     # A worker confirmed that the household caused the delay: what it was asked for and did not
     # give (218-RICR-20-00-1 section 1.3.8(A)(1)(b), (B)(1)(c); 7 CFR 273.2(h)(1), (2)).
     not_given: list[NotGiven] = Field(default_factory=list)
@@ -1523,6 +1528,7 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
         liquid_resources=liquid.value,
         destitute_migrant=False if farmworker is False else facts.circumstances.destitute,
         starts_next_month=bool(facts.late_on_day_30),
+        renews_until=facts.recertifies,
     )
     steps = [benefit]
     if benefit.outcome is not Outcome.FAIL:
