@@ -18,6 +18,7 @@ from app.rules.programs.abd.reported import application_problem, month_income, r
 from app.rules.programs.abd.resources import SsiResource
 from app.rules.programs.abd.verification import AssetData, IncomeData, check_assets, check_income
 from app.rules.programs.magi.household import Ref
+from app.rules.programs.medicaid.renewal import RenewalFacts, renewing, without_renewal
 from app.rules.programs.snap.reported import ReportedIncome
 
 CONCLUSIONS = ("countable_income", "ead_income_limit", "months_before_application")
@@ -56,6 +57,8 @@ class EadApplicationFacts(BaseModel):
     asset_data: AssetData | None = None
     # What wage data and SSA found (#43): see abd.income_compatibility.
     income_data: IncomeData | None = None
+    # The renewal of each person whose month renews a period (#45): see medicaid.renewal_response.
+    renewal: dict[Ref, RenewalFacts] | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -94,12 +97,32 @@ def ead_application(ctx: RuleContext, facts: EadApplicationFacts) -> Criterion:
     over the months between. Business expenses are taken off self-employment income. Resources
     reported are compared with what an asset verification system found, if it was asked
     (``abd.resource_compatibility``).
+
+    A month that renews a period, which what is on record leaves undecided, asks for a renewal
+    form (``medicaid.renewal_response``).
     """
+    renewal = (facts.renewal or {}).get(facts.applicant)
+    return renewing(ctx, LABEL, _ead(ctx, facts), renewal)
+
+
+def _ead(ctx: RuleContext, facts: EadApplicationFacts) -> Criterion:
     counted = [*facts.applying, *([facts.spouse_at_home] if facts.spouse_at_home else [])]
     if facts.income_data is not None:
-        return check_income(ctx, lambda f: ctx.apply(ead_application, f), facts, counted, LABEL)
+        return check_income(
+            ctx,
+            without_renewal(ctx, ead_application),
+            facts,
+            counted,
+            LABEL,
+        )
     if facts.asset_data is not None:
-        return check_assets(ctx, lambda f: ctx.apply(ead_application, f), facts, counted, LABEL)
+        return check_assets(
+            ctx,
+            without_renewal(ctx, ead_application),
+            facts,
+            counted,
+            LABEL,
+        )
     used, items = month_income(ctx, facts.income)
     who = next(p for p in facts.people if p.person == facts.applicant)
     decided = ctx.apply(

@@ -20,6 +20,7 @@ from app.notices.medicaid import PROGRAMS, MedicaidNotice
 from app.notices.snap import KINDS, RHODE_ISLAND, Change, Contacts, SnapNotice, decided_on
 from app.params import ParameterError, ParameterSet, UnreviewedParameterError
 from app.rules.programs.magi.community_engagement import ASKED
+from app.rules.programs.medicaid.renewal import ASKED as RENEWAL_ASKED
 from app.rules.programs.snap.eligibility import snap_eligibility
 from app.schemas.notice import NoticeOut
 from app.services.audit import audit_rows
@@ -72,16 +73,22 @@ class NoticeService:
                 "This decision used federal tax information, which a notice may not repeat",
             )
         if row.rule_id in PROGRAMS and row.application_id is not None:
-            # Not decided, a MAGI application has a notice only when it waits on community
-            # engagement: the notice of noncompliance (42 CFR 435.558(a)(1)).
-            waits = bool(conclusions(row).get(ASKED))
+            # Not decided, a decision has a notice only when it asks for something: the notice of
+            # noncompliance with community engagement (42 CFR 435.558(a)(1)), or a renewal form
+            # (435.916(a)(3), #45).
+            found = conclusions(row)
+            waits = bool(found.get(ASKED)) or bool(found.get(RENEWAL_ASKED))
             if row.outcome not in MEDICAID_KINDS and not waits:
                 raise NoNoticeError("not_decided", "The application is not decided yet")
 
             def medicaid(names: dict[str, str], params: ParameterSet, contacts: Contacts) -> Any:
                 wording = in_force(MEDICAID_WORDING, decided_on(row))
                 change = self.medicaid_changes.change(row, params)
-                written = MedicaidNotice(row, names, params, wording, language, change)
+                base = self.medicaid_changes.baseline(row)
+                renewed = base.determination if base is not None and base.renewal else None
+                written = MedicaidNotice(
+                    row, names, params, wording, language, change, renewed=renewed
+                )
                 return written.out(contacts), change
 
             return self._written(row, medicaid)
@@ -177,9 +184,9 @@ class NoticeService:
         if given < decided_on(row):
             raise DeliveryError("a notice cannot be given before the decision was made")
         medicaid = row.rule_id in PROGRAMS
-        if out.kind == "pending":
+        if out.kind in ("pending", "renewal"):
             # It gives the household its days from the day it is dated, and asks for what is
-            # missing now (RICR 1.3.8(B)(1)(c)).
+            # missing now (RICR 1.3.8(B)(1)(c); a renewal form, 42 CFR 435.916(a)(3)(i)(B)).
             if given > decided_on(row):
                 raise DeliveryError(
                     "this notice gives the household its time to answer from the day it is "

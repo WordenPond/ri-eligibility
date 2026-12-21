@@ -30,8 +30,7 @@ from app.models.household import (
 )
 from app.models.person import SexAtBirth
 from app.models.status import DisabilitySource, DisabilityType, MedicareEntitlement, MedicarePart
-from app.notices.snap import RHODE_ISLAND
-from app.rules import EvaluationDates, Program
+from app.rules import Program
 from app.rules.programs.magi.application import MagiApplicationFacts, magi_application
 from app.rules.programs.magi.community_engagement import magi_community_engagement
 from app.rules.programs.magi.household import HouseholdFacts, Person
@@ -98,11 +97,6 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
         """The coverage group the person was placed in."""
         found = conclusions(row).get("coverage_group")
         return str(found) if found is not None else None
-
-    def dates(self, applied: date, month: date, known_at: datetime) -> EvaluationDates:
-        """With the day of the decision, in Rhode Island: it sets how long a period lasts."""
-        decided = known_at.astimezone(RHODE_ISLAND).date()
-        return EvaluationDates(application_date=applied, benefit_month=month, decision_date=decided)
 
     def logged_recorded(self, application_id: uuid.UUID) -> None:
         log.info("magi_application_recorded", application_id=str(application_id))

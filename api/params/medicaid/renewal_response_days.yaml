@@ -1,0 +1,19 @@
+description: >-
+  How many days someone whose Medicaid can't be renewed from what is on record has to send the
+  renewal form and what it asks for, counted from the date of the form. 42 CFR 435.916(a)(3)(i)(B)
+  sets "at least 30 days from the date of the renewal form" for MAGI groups; 435.916(b) lets a
+  State use the same procedure for the others, and Rhode Island does (210-RICR-40-00-2 section
+  2.9). The text in force is the one CMS-2454-IFC restored on July 31, 2026, the same as before
+  the 2024 rule, whose changes P.L. 119-21 section 71102 suspends. No Rhode Island source was
+  found giving more than 30 days, so this is the federal floor.
+unit: days
+values:
+  - effective: 2014-01-01
+    value: 30
+    citation:
+      source: >-
+        42 CFR 435.916(a)(3)(i)(B), (b), as restored by CMS-2454-IFC, 91 FR 33348 (June 3,
+        2026); 210-RICR-40-00-2 section 2.9
+      url: https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm
+    provenance: llm-draft
+    change_ref: "#45"

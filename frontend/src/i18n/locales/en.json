@@ -1601,7 +1601,10 @@
       "reasonable_compatibility_of_resources_before_proof": "Resources reported compared with the accounts banks reported, before proof",
       "the_difference_doesn_t_change_eligibility": "The difference doesn't change eligibility",
       "reasonable_compatibility_of_income": "Income reported compared with what wage records and Social Security reported",
-      "reasonable_compatibility_of_income_before_proof": "Income reported compared with what wage records and Social Security reported, before proof"
+      "reasonable_compatibility_of_income_before_proof": "Income reported compared with what wage records and Social Security reported, before proof",
+      "renewal_form": "Renewal form",
+      "a_renewal_form_with_this_decision": "A renewal form, with this decision",
+      "within_days_to_respond": "Within the days to send the renewal form"
     },
     "names": {
       "answer": "Answer",
@@ -1839,7 +1842,11 @@
       "eligible_as_reported": "Eligible on the resources reported",
       "eligible_on_data": "Eligible on the accounts banks reported",
       "group_as_reported": "Group on what was reported",
-      "group_on_data": "Group on what was found"
+      "group_on_data": "Group on what was found",
+      "renewal_form_asked": "Renewal form asked for",
+      "renewal_form_given_on": "Date of the last renewal form",
+      "renewal_respond_by": "Renewal form due by",
+      "decision_date": "Date of the decision"
     },
     "choices": {
       "none": "No",
@@ -2044,7 +2051,8 @@
       "msp_qi_enrollment_open": "Whether the State is enrolling people in QI",
       "msp_renewal_months": "Months until renewal",
       "msp_resource_limits": "Resource limits of the Medicare Savings Programs",
-      "msp_retroactive_months": "Months before the application that coverage can reach"
+      "msp_retroactive_months": "Months before the application that coverage can reach",
+      "medicaid_renewal_response_days": "Days to send the renewal form"
     },
     "facts": {
       "birth_date": "Date of birth",
@@ -2149,7 +2157,8 @@
       "LTSS-IN-PENALTY": "The month is in the penalty period for transferred assets",
       "LTSS-NOT-THIS-MONTH": "A month before the application that wasn't asked for or is out of reach",
       "ABD-RESOURCES-NOT-COMPATIBLE": "The resources reported and the accounts banks reported differ too much",
-      "ABD-INCOME-NOT-COMPATIBLE": "The income reported and the income found differ too much"
+      "ABD-INCOME-NOT-COMPATIBLE": "The income reported and the income found differ too much",
+      "MEDICAID-RENEWAL-NOT-ANSWERED": "The renewal form or what it asked for did not come within the days given"
     }
   },
   "clock": {

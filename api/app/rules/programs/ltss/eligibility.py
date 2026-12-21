@@ -65,6 +65,7 @@ from app.rules.programs.ltss.transfers import (
 )
 from app.rules.programs.magi.household import Ref
 from app.rules.programs.magi.retroactive import months_before
+from app.rules.programs.medicaid.renewal import RenewalFacts, renewing, without_renewal
 from app.rules.programs.snap.reported import ReportedIncome
 
 RICR = "https://rules.sos.ri.gov/regulations/part/210-50-00-1"
@@ -270,6 +271,8 @@ class LtssApplicationFacts(BaseModel):
     asset_data: AssetData | None = None
     # What wage data and SSA found (#43): see abd.income_compatibility.
     income_data: IncomeData | None = None
+    # The renewal of each person whose month renews a period (#45): see medicaid.renewal_response.
+    renewal: dict[Ref, RenewalFacts] | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -425,16 +428,32 @@ def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion
     changing it, with any medical expenses carried forward since the month of application.
     Resources reported are compared with what an asset verification system found, if it was
     asked (``abd.resource_compatibility``).
+
+    A month that renews a period, which what is on record leaves undecided, asks for a renewal
+    form (``medicaid.renewal_response``).
     """
+    renewal = (facts.renewal or {}).get(facts.applicant)
+    return renewing(ctx, LTSS_LABEL, _ltss(ctx, facts), renewal)
+
+
+def _ltss(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion:
     if facts.income_data is not None:
         # Only the applicant's income decides; the spouse's is for the patient share.
         return check_income(
-            ctx, lambda f: ctx.apply(ltss_application, f), facts, [facts.applicant], LTSS_LABEL
+            ctx,
+            without_renewal(ctx, ltss_application),
+            facts,
+            [facts.applicant],
+            LTSS_LABEL,
         )
     if facts.asset_data is not None:
         counted = [facts.applicant, *([facts.community_spouse] if facts.community_spouse else [])]
         return check_assets(
-            ctx, lambda f: ctx.apply(ltss_application, f), facts, counted, LTSS_LABEL
+            ctx,
+            without_renewal(ctx, ltss_application),
+            facts,
+            counted,
+            LTSS_LABEL,
         )
     month = ctx.date(RelevantDate.BENEFIT_MONTH)
     used, items = month_income(ctx, facts.income)

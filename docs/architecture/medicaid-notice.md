@@ -22,7 +22,8 @@ the determination each time, and always comes out the same.
 
 As for SNAP (`parameters_not_reviewed`, `parameters_missing`, `name_missing`), `not_decided`
 (the outcome is `unknown` or `pending_verification`, unless it is a MAGI decision that asks for
-community engagement, below), and `decided_again` (a later decision on the
+community engagement, below, or a renewal that asks for a renewal form, [renewal.md](renewal.md)),
+and `decided_again` (a later decision on the
 application was made after this one; give its notice instead).
 
 ## A decision that reduces or ends coverage
@@ -156,6 +157,15 @@ exclusion, how to send it, what follows for Medicaid and premium tax credits (So
 `pending`, given on the day it is dated as SNAP's is; for someone covered, part of their renewal's
 approval, with "Your Medicaid continues". A denial or termination for `MAGI-CE-NOT-SHOWN` lists the
 months looked at. Recording the notice as given starts the days to answer.
+
+### Renewal
+
+A decision on the month a period ends that what is on record doesn't decide has a notice of kind
+`renewal`: the renewal form (42 CFR 435.916(a)(3)(i)), with what was used the last time, what is
+needed, and 30 days from its date (`medicaid.renewal_response_days`). Decided after them with what
+it asked for still missing, the renewal fails for `MEDICAID-RENEWAL-NOT-ANSWERED`; its termination
+notice gives the day, 90 days after the coverage ends (`medicaid.reconsideration_days`), by which
+the form can still be sent without a new application. See [renewal.md](renewal.md).
 
 ## Interpretations to confirm
 

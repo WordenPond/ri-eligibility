@@ -284,6 +284,39 @@ class DeterminationService:
         if kept:
             audit_rows(self.session, AuditAction.CREATE, kept)
 
+    def continue_until(
+        self, segment: EligibilitySegment, until: date, *, ended_by: Determination
+    ) -> None:
+        """Record that ``segment``, which ends before ``until``, goes on until then instead,
+        because ``ended_by`` (a decision at renewal that gives less) could not take effect
+        sooner: its notice of adverse action came too late (42 CFR 431.211). Anything granted
+        since in the months between, such as the lesser group ``ended_by`` gives, starts at
+        ``until`` instead. Nothing on record is changed: every segment is recorded again."""
+        if ended_by.outcome not in (Outcome.PASS, Outcome.FAIL):
+            raise DeterminationError("only a decision can end eligibility")
+        if ended_by.demo:
+            raise DeterminationError("a determination made in DEMO MODE ends no eligibility")
+        lower, upper = segment.period.lower, segment.period.upper
+        if lower is None or upper is None or upper >= until:
+            raise DeterminationError("only a segment that ends before then can go on until then")
+        between = Range(upper, until, bounds="[)")
+        since = [
+            s
+            for s in self.current(segment.person_id, segment.program, between)
+            if s.id != segment.id
+        ]
+        self._close([segment, *since])
+        created = [self._segment(segment, lower, until, ended_by=ended_by.id)]
+        for old in since:
+            old_lower: date = old.period.lower  # type: ignore[assignment]
+            if old_lower < upper:
+                created.append(self._segment(old, old_lower, upper))
+            if old.period.upper is None or old.period.upper > until:
+                created.append(self._segment(old, until, old.period.upper))
+        self.session.add_all(created)
+        self.session.flush()
+        audit_rows(self.session, AuditAction.CREATE, created)
+
     def current(
         self, person_id: uuid.UUID, program: Program, period: Range[date]
     ) -> list[EligibilitySegment]:

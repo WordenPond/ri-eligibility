@@ -1,0 +1,48 @@
+# A renewal that what is on record doesn't decide (42 CFR 435.916(a)(3)): a renewal form, at least
+# 30 days from its date to send it, and then, with what it asked for still missing, the renewal
+# fails. The forms are read from the notices recorded as given. All dates are invented.
+rule: medicaid.renewal_response
+x-shared:
+  form: &form {kind: regulation, reference: "42 CFR 435.916(a)(3)(i)(A)-(B): a renewal form, and at least 30 days from the date of the renewal form to respond; (b): the same for the groups not decided by MAGI, as Rhode Island does (210-RICR-40-00-2 section 2.9)", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+cases:
+  - name: Nothing given yet, the decision asks for a renewal form
+    dates: {benefit_month: 2027-11-01, application_date: 2026-11-04, decision_date: 2027-09-15}
+    input: {period_end: 2027-11-01}
+    expect: {outcome: unknown, values: {renewal_form_asked: true}}
+    source: *form
+    provenance: llm-draft
+
+  - name: Within the 30 days of the form, it waits for it
+    dates: {benefit_month: 2027-11-01, application_date: 2026-11-04, decision_date: 2027-09-20}
+    input: {period_end: 2027-11-01, forms: [2027-09-15]}
+    expect: {outcome: unknown, values: {renewal_form_asked: true, renewal_respond_by: 2027-10-15}}
+    source: *form
+    provenance: llm-draft
+
+  - name: On the 30th day, it still waits
+    dates: {benefit_month: 2027-11-01, application_date: 2026-11-04, decision_date: 2027-10-15}
+    input: {period_end: 2027-11-01, forms: [2027-09-15]}
+    expect: {outcome: unknown, values: {renewal_form_asked: true, renewal_respond_by: 2027-10-15}}
+    source: *form
+    provenance: llm-draft
+
+  - name: The day after, with what it asked for still missing, the renewal fails
+    dates: {benefit_month: 2027-11-01, application_date: 2026-11-04, decision_date: 2027-10-16}
+    input: {period_end: 2027-11-01, forms: [2027-09-15]}
+    expect: {outcome: fail, reason_codes: [MEDICAID-RENEWAL-NOT-ANSWERED], values: {renewal_respond_by: 2027-10-15}}
+    source: *form
+    provenance: llm-draft
+
+  - name: A form given again gives 30 days from it
+    dates: {benefit_month: 2027-11-01, application_date: 2026-11-04, decision_date: 2027-10-20}
+    input: {period_end: 2027-11-01, forms: [2027-10-01, 2027-09-15]}
+    expect: {outcome: unknown, values: {renewal_form_asked: true, renewal_respond_by: 2027-10-31}}
+    source: &again {kind: worked_example, reference: "435.916(a)(3)(i)(B) counts from the date of the renewal form, and a form given again is one: October 1 + 30 days = October 31. The reading that favors the person; counting from the first would end on October 15", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: And after those, it fails
+    dates: {benefit_month: 2027-11-01, application_date: 2026-11-04, decision_date: 2027-11-01}
+    input: {period_end: 2027-11-01, forms: [2027-10-01, 2027-09-15]}
+    expect: {outcome: fail, reason_codes: [MEDICAID-RENEWAL-NOT-ANSWERED], values: {renewal_respond_by: 2027-10-31}}
+    source: *again
+    provenance: llm-draft

@@ -117,6 +117,20 @@ class CaseService:
             ).all()
         )
 
+    def applications(self, application_id: uuid.UUID, person_id: uuid.UUID) -> set[uuid.UUID]:
+        """``application_id`` and every application on the same case for this person: the
+        filings whose coverage a decision on it continues at renewal."""
+        case = self.of_application(application_id, person_id)
+        if case is None:
+            return {application_id}
+        linked = self.session.scalars(
+            select(ApplicationCase.application_id).where(
+                ApplicationCase.case_id == case.id,
+                ApplicationCase.person_id.in_(self.people.records_of(person_id)),
+            )
+        )
+        return {application_id, *linked}
+
     def latest_application(self, case_id: uuid.UUID, person_id: uuid.UUID) -> uuid.UUID | None:
         """The most recently linked application for this person on this case (#45): the one to
         redecide for a renewal, ex parte, from whatever evidence is on record now — nothing about

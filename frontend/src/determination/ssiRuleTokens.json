@@ -50,6 +50,7 @@
     "ltss_retroactive_months",
     "ltss_special_income_limit_fbr",
     "ltss_transfer_penalty_divisor",
+    "medicaid_renewal_response_days",
     "msp_income_disregard_fpl",
     "msp_income_standards",
     "msp_qi_enrollment_open",
@@ -71,6 +72,7 @@
     "countable_resources",
     "countable_unearned",
     "days_of_care",
+    "decision_date",
     "deemed_income",
     "deemed_monthly_fpl",
     "deemors",
@@ -146,6 +148,9 @@
     "received_ssi_month_before_65",
     "receives_ssi",
     "regularly_attending_school",
+    "renewal_form_asked",
+    "renewal_form_given_on",
+    "renewal_respond_by",
     "resources",
     "resources_explained",
     "same_calendar_year",
@@ -186,6 +191,7 @@
     "LTSS-NO-LEVEL-OF-CARE",
     "LTSS-NOT-THIS-MONTH",
     "LTSS-TRANSFER-PENALTY",
+    "MEDICAID-RENEWAL-NOT-ANSWERED",
     "MSP-INCOME-OVER",
     "MSP-NO-MEDICARE",
     "MSP-NOT-THIS-MONTH",
@@ -198,6 +204,7 @@
     "a_group_can_cover_the_month",
     "a_month_before_the_application_that_was_asked_for_within_reach",
     "a_month_s_income",
+    "a_renewal_form_with_this_decision",
     "application_for_long_term_services_and_supports",
     "application_for_medicaid_for_elders_and_adults_with_disabilities",
     "blind_as_ssa_or_mart_found",
@@ -257,6 +264,7 @@
     "reasonable_compatibility_of_resources",
     "reasonable_compatibility_of_resources_before_proof",
     "receives_ssi",
+    "renewal_form",
     "resource_test_ssi_method",
     "resource_test_under_the_ssi_method",
     "special_income_or_medically_needy",
@@ -269,6 +277,7 @@
     "the_state_is_enrolling_people_in_qi",
     "transfers_of_assets",
     "uncompensated_value_less_than_a_day_s_cost_of_care",
-    "under_65_without_medicare"
+    "under_65_without_medicare",
+    "within_days_to_respond"
   ]
 }

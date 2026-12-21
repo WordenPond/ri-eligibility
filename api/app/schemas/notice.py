@@ -10,7 +10,9 @@ from app.models.notices import DeliveryMethod, NoticeDelivery
 from app.notices import Language
 
 # An approval or a denial of the application, or what a later decision on it changes.
-NoticeKind = Literal["approval", "denial", "reduction", "termination", "change", "pending"]
+NoticeKind = Literal[
+    "approval", "denial", "reduction", "termination", "change", "pending", "renewal"
+]
 
 
 class SourceOut(BaseModel):
