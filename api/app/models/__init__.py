@@ -7,6 +7,7 @@ from app.models.application import (
     ApplicationStatus,
     SnapJoined,
 )
+from app.models.application_draft import ApplicationDraft
 from app.models.audit import AuditEvent
 from app.models.case import ApplicationCase, Case, CaseStatus
 from app.models.determinations import Determination, EligibilitySegment
@@ -70,6 +71,7 @@ __all__ = [
     "Address",
     "Application",
     "ApplicationCase",
+    "ApplicationDraft",
     "ApplicationFiling",
     "ApplicationPerson",
     "ApplicationStatus",

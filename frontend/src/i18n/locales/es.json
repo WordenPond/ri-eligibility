@@ -67,14 +67,15 @@
     "ead": "Medicaid para personas mayores y adultos con discapacidades",
     "ltss": "Medicaid de servicios y apoyos a largo plazo",
     "tasks": "Trabajo pendiente",
-    "applyAll": "Nueva solicitud para varios programas"
+    "applyAll": "Nueva solicitud para varios programas",
+    "unfinished": "Solicitudes sin terminar"
   },
   "intake": {
     "title": "Solicitud de SNAP",
     "signedOut": "Inicie sesión para ingresar una solicitud de SNAP. Esta página es para el personal y los asistentes.",
     "noPermission": "Su cuenta no puede ingresar solicitudes. Solo el personal y los asistentes autorizados a registrar información de personas pueden usar esta página.",
     "unofficial": "Este es un proyecto de prueba independiente, no un servicio del Estado. Ingresar una solicitud aquí no equivale a pedir beneficios. Use solo personas ficticias.",
-    "notSaved": "Nada se guarda hasta que envíe la solicitud. Si cierra o recarga esta página, cierra la sesión o pasa 15 minutos sin actividad, se borra lo que ingresó.",
+    "notSaved": "No se guarda nada hasta que envíe la solicitud o la guarde para terminarla después. Si cierra o recarga esta página, cierra la sesión o pasa 15 minutos sin actividad, se borra lo que no se haya guardado.",
     "stepOf": "Paso {{n}} de {{total}}: {{title}}",
     "steps": {
       "people": "Personas",
@@ -409,6 +410,22 @@
       "annuity": "Anualidad",
       "trust": "Fideicomiso",
       "other": "Otro recurso"
+    },
+    "saveLater": {
+      "button": "Guardar para terminar después",
+      "saving": "Guardando…",
+      "saved": "Se guardó el {{when}}. Cualquier persona que ingrese solicitudes puede terminarla.",
+      "changed": "Se guardó el {{when}} y cambió después. Guárdela otra vez para conservar los cambios.",
+      "list": "Solicitudes sin terminar",
+      "over": "Guardar la mía en su lugar",
+      "reopen": "Abrir la que está guardada"
+    },
+    "saveFailure": {
+      "stale": "Otra persona guardó esta solicitud después de que usted la abrió. Puede guardar la suya en su lugar o abrir lo que esa persona guardó; en ese caso se perdería lo que escribió desde que la abrió.",
+      "gone": "Esta solicitud se presentó o se descartó después de guardarse, así que no se puede guardar otra vez. Lo que escribió sigue aquí.",
+      "signedOut": "Se cerró su sesión, así que no se guardó. Vuelva a iniciar sesión; lo que escribió sigue aquí.",
+      "forbidden": "Su cuenta no puede guardar solicitudes.",
+      "unknown": "Puede que no se haya guardado: no hubo respuesta. Lo que escribió sigue aquí. Inténtelo de nuevo."
     }
   },
   "record": {
@@ -2750,6 +2767,15 @@
       "decide": "Decidir la renovación",
       "expiration": "Aviso de vencimiento",
       "expirationGiven": "(aviso dado el {{date}})"
+    },
+    "unfinished": {
+      "title": "Solicitudes sin terminar",
+      "intro": "Solicitudes guardadas para terminar después que todavía no se presentaron. Los plazos del hogar corren desde la fecha de solicitud.",
+      "none": "No hay ninguna solicitud esperando a que se termine.",
+      "form": "Solicitud",
+      "date": "Fecha de solicitud",
+      "saved": "Guardada por última vez",
+      "open": "Abrir las solicitudes sin terminar"
     }
   },
   "apply": {
@@ -2845,6 +2871,49 @@
       },
       "open": "Abrir esta solicitud: {{program}}",
       "noPage": "Todavía no hay una página para decidir esta. Guarde su número."
+    }
+  },
+  "unfinished": {
+    "title": "Solicitudes sin terminar",
+    "signedOut": "Inicie sesión para ver las solicitudes guardadas para terminar después. Esta página es para el personal y los asistentes.",
+    "intro": "Solicitudes guardadas para terminar después, primero la de fecha de solicitud más antigua: los plazos del hogar corren desde esa fecha. Cualquier persona que ingrese solicitudes puede terminar una o descartarla. Cada una queda aquí hasta que se presente o se descarte.",
+    "loading": "Cargando las solicitudes sin terminar…",
+    "error": "No se pudieron cargar las solicitudes sin terminar. Inténtelo más tarde.",
+    "none": "No hay ninguna solicitud esperando a que se termine.",
+    "noName": "Sin nombre todavía",
+    "noDate": "Todavía no se ingresó",
+    "savedByYou": "{{when}}, por usted",
+    "savedByOther": "{{when}}, por otra persona",
+    "forms": {
+      "one": "Varios programas",
+      "snap": "SNAP"
+    },
+    "headings": {
+      "people": "Personas",
+      "form": "Solicitud",
+      "date": "Fecha de solicitud",
+      "saved": "Guardada por última vez",
+      "actions": "Qué hacer"
+    },
+    "finish": "Terminarla",
+    "discard": "Descartarla",
+    "ask": {
+      "replace": "El formulario de {{form}} tiene respuestas que no se guardaron. Si abre esta solicitud, la reemplaza.",
+      "discard": "¿Descartar esta solicitud? Se borra lo que se escribió y no se presenta nada."
+    },
+    "yes": {
+      "replace": "Abrirla de todos modos",
+      "discard": "Descartarla"
+    },
+    "no": {
+      "replace": "Conservar mis respuestas",
+      "discard": "Conservarla"
+    },
+    "done": {
+      "discarded": "Se descartó la solicitud.",
+      "gone": "Esa solicitud ya se había presentado o descartado.",
+      "unreadable": "Esta versión del formulario no puede abrir esa solicitud guardada.",
+      "failed": "Algo salió mal y no cambió nada. Inténtelo de nuevo."
     }
   }
 }

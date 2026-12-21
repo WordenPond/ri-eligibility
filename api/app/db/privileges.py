@@ -68,6 +68,21 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     "application_person": APP_APPEND,
     # One filing that opened applications for several programs (#42): insert-only.
     "application_filing": APP_APPEND,
+    # An application saved to finish later (#42): saved again, then closed and erased.
+    "application_draft": TableGrant(
+        insert=True,
+        update_columns=(
+            "application_date",
+            "content_ciphertext",
+            "names_ciphertext",
+            "content_digest",
+            "version",
+            "saved_by",
+            "saved_at",
+            "closed_at",
+            "closed_as",
+        ),
+    ),
     # Which case a filing continues, one row per person (#45, ADR 0008): insert-only.
     "application_case": APP_APPEND,
     "snap_joined": APP_APPEND,

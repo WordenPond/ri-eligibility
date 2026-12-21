@@ -35,6 +35,7 @@ from app.schemas.one_application import (
     share_of,
 )
 from app.schemas.snap_application import PersonRefOut
+from app.services.application_drafts import close_filed
 from app.services.audit import audit_rows
 from app.services.ead_applications import KINDS, EadApplicationService
 from app.services.evidence import Provenance
@@ -129,6 +130,7 @@ class OneApplicationService:
         self.session.add(filing)
         self.session.flush()
         audit_rows(self.session, AuditAction.CREATE, [filing])
+        close_filed(self.session, body.submission_key)  # a draft saved to finish later
         for part in body.parts:
             self._own_answers(body, part, ids, said)
             application, _ = file_application(

@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from app.models.application_draft import DraftForm
 from app.rules import Outcome, Program
 from app.schemas.person_case import ApplicationKind
 
@@ -73,6 +74,19 @@ class RenewalTaskOut(BaseModel):
     application_id: uuid.UUID | None
 
 
+class UnfinishedTaskOut(BaseModel):
+    """An application saved to finish later and not filed yet (#42). Its days run from the
+    application date typed, if one was. Nobody's name is shown here; the list of drafts shows
+    them to those who may finish one."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    submission_key: uuid.UUID
+    form: DraftForm
+    application_date: date | None
+    saved_at: datetime
+
+
 class TasksOut(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -80,3 +94,4 @@ class TasksOut(BaseModel):
     notices: list[NoticeTaskOut]  # the longest waiting first
     changes: list[ChangeTaskOut]  # the longest waiting first
     renewals: list[RenewalTaskOut]  # the soonest due first
+    unfinished: list[UnfinishedTaskOut]  # the oldest application date first, then undated

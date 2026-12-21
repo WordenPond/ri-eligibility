@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 
 import { useAuth } from '../auth/useAuth';
 import { ApiError } from '../lib/api';
+import { openDraft, saveDraft, type OpenedDraft } from '../lib/applicationDrafts';
 import { createOneApplication, type FiledApplication } from '../lib/oneApplication';
 import { createSnapApplication, getIntakeAges } from '../lib/snapApplications';
 import type { SnapIntakeAges } from '../lib/snapApplications';
@@ -10,8 +11,9 @@ import { useBeforeUnload } from '../record/useBeforeUnload';
 import type { Draft, FormKind } from './draft';
 import { fromIssue, validateStep } from './errors';
 import { toOneRequest, toRequest } from './request';
+import { restore, toSave } from './saved';
 import { initialState, IntakeContext } from './useIntake';
-import type { Failure, Filed, Intake, IntakeState } from './useIntake';
+import type { Failure, Filed, Intake, IntakeState, SaveFailure } from './useIntake';
 
 function failureOf(error: unknown): Failure {
   const status = error instanceof ApiError ? error.status : 0;
@@ -22,6 +24,16 @@ function failureOf(error: unknown): Failure {
   // Any other 4xx was refused. No answer, or a 5xx from a server or proxy, proves nothing — but a
   // retry sends the same key, so it cannot record a second application.
   return status >= 400 && status < 500 ? 'rejected' : 'unknown';
+}
+
+function saveFailureOf(error: unknown): SaveFailure {
+  const status = error instanceof ApiError ? error.status : 0;
+  if (status === 401) return 'signedOut';
+  if (status === 403) return 'forbidden';
+  if (status === 409) return 'stale';
+  // Filed or thrown away since; or, for a version it never had, no longer there.
+  if (status === 410 || status === 404) return 'gone';
+  return 'unknown';
 }
 
 /** What an application waits on, in words that are still there once the draft is gone. */
@@ -61,7 +73,8 @@ export function IntakeProvider({ children }: { children: ReactNode }) {
 function useForm(form: FormKind): Intake {
   const { user } = useAuth();
   const [state, setState] = useState<IntakeState>(() => initialState(form));
-  const { draft, dirty, submitting } = state;
+  const { draft, dirty, submitting, saving, step, reviewed } = state;
+  const token = user?.access_token ?? '';
 
   const on = draft.application_date;
   const dateIsRight = !validateStep(draft, 'people', null).some((e) => e.id === 'application_date');
@@ -77,10 +90,10 @@ function useForm(form: FormKind): Intake {
   useBeforeUnload(dirty);
 
   async function submit() {
-    if (submitting) return;
+    if (submitting || saving) return;
     setState((s) => ({ ...s, submitting: true, errors: [], failure: null }));
     try {
-      const filed = await file(draft, ages, user?.access_token ?? '');
+      const filed = await file(draft, ages, token);
       setState({ ...initialState(form), filed });
     } catch (error) {
       const issues = error instanceof ApiError ? error.issues : [];
@@ -93,9 +106,51 @@ function useForm(form: FormKind): Intake {
     }
   }
 
+  /** The form's state taken up from a save, as it was when saved. */
+  function resume(opened: OpenedDraft): boolean {
+    const restored = restore(form, opened);
+    if (!restored) return false;
+    const saved = { version: opened.version, savedAt: opened.saved_at };
+    setState({ ...initialState(form), ...restored, saved });
+    return true;
+  }
+
+  async function save(over = false) {
+    if (saving || submitting) return;
+    setState((s) => ({ ...s, saving: true, saveFailure: null }));
+    try {
+      const key = draft.submission_key;
+      const at = over ? (await openDraft(key, token)).version : (state.saved?.version ?? 0);
+      const done = await saveDraft(key, toSave(draft, step, reviewed, at), token);
+      setState((s) => ({
+        ...s,
+        saving: false,
+        // Still unsaved if something was typed while it was being saved.
+        dirty: s.draft === draft ? false : s.dirty,
+        saved: { version: done.version, savedAt: done.saved_at },
+      }));
+    } catch (error) {
+      setState((s) => ({ ...s, saving: false, saveFailure: saveFailureOf(error) }));
+    }
+  }
+
+  async function reopen() {
+    if (saving || submitting) return;
+    setState((s) => ({ ...s, saving: true, saveFailure: null }));
+    try {
+      const opened = await openDraft(draft.submission_key, token);
+      if (!resume(opened)) setState((s) => ({ ...s, saving: false, saveFailure: 'unknown' }));
+    } catch (error) {
+      setState((s) => ({ ...s, saving: false, saveFailure: saveFailureOf(error) }));
+    }
+  }
+
   return {
     ...state,
     ages,
+    save,
+    resume,
+    reopen,
     setDraft: (next) => setState((s) => ({ ...s, draft: next, dirty: true })),
     goTo: (step, errors = []) =>
       setState((s) => ({

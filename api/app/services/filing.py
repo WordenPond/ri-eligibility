@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import AuditAction, current_context
 from app.models.application import Application, ApplicationPerson, ApplicationStatus
 from app.rules import Program
+from app.services.application_drafts import close_filed
 from app.services.audit import audit_rows
 
 
@@ -46,4 +47,6 @@ def file_application(
     session.add_all(listed)
     session.flush()
     audit_rows(session, AuditAction.CREATE, [application, *listed])
+    # A draft saved with this key to finish later is finished now (#42).
+    close_filed(session, submission_key)
     return application, listed

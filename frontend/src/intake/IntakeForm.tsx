@@ -8,6 +8,7 @@ import { validateAll, validateStep, type FieldError } from './errors';
 import { AboutStep, HouseholdStep } from './QuestionSteps';
 import { ProgramsStep } from './ProgramsStep';
 import { ReviewStep } from './ReviewStep';
+import { SaveButton, SaveFailureAlert, SaveNote } from './SaveLater';
 import {
   ExpensesStep,
   IncomeStep,
@@ -155,9 +156,11 @@ export function IntakeForm() {
         {reviewed && step !== 'review' && step !== 'about' && (
           <Button onClick={() => void advance('review')}>{t('intake.toReview')}</Button>
         )}
+        <SaveButton />
       </div>
+      <SaveFailureAlert />
       <p role="status" className="mt-4">
-        {submitting && t('intake.submitting')}
+        {submitting ? t('intake.submitting') : <SaveNote />}
       </p>
     </form>
   );

@@ -1,5 +1,5 @@
-/** What is waiting on a worker (#48): applications to decide, notices to give, changes to decide
- * and renewals due, the longest waiting first. docs/architecture/task-queues.md */
+/** What is waiting on a worker (#48): applications to decide, notices to give, changes to decide,
+ * renewals due and applications saved to finish later, the longest waiting first. docs/architecture/task-queues.md */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -19,6 +19,7 @@ import {
   type NoticeTask,
   type RenewalTask,
   type Tasks,
+  type UnfinishedTask,
 } from '../lib/tasks';
 
 const applicationPath = (kind: ApplicationKind, id: string) =>
@@ -38,12 +39,15 @@ function Queue({
   none,
   headings,
   rows,
+  after,
 }: {
   title: string;
   intro: string;
   none: string;
   headings: string[];
   rows: ReactNode[];
+  /** Shown below the table, such as a link to where the work is done. */
+  after?: ReactNode;
 }) {
   return (
     <section className="mb-8">
@@ -67,6 +71,7 @@ function Queue({
           <tbody>{rows}</tbody>
         </table>
       )}
+      {after && <p className="mt-2">{after}</p>}
     </section>
   );
 }
@@ -241,6 +246,42 @@ function Renewals({ tasks }: { tasks: RenewalTask[] }) {
   );
 }
 
+/** Applications saved to finish later (#42), without names: those are on the list of
+ * unfinished applications, for those who may finish one. */
+function Unfinished({ tasks }: { tasks: UnfinishedTask[] }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <Queue
+      title={t('tasks.unfinished.title')}
+      intro={t('tasks.unfinished.intro')}
+      none={t('tasks.unfinished.none')}
+      headings={[
+        t('tasks.unfinished.form'),
+        t('tasks.unfinished.date'),
+        t('tasks.unfinished.saved'),
+      ]}
+      rows={tasks.map((task) => (
+        <tr key={task.submission_key} className="border-b border-slate-200">
+          <td className="py-2 pr-4">{t(`unfinished.forms.${task.form}`)}</td>
+          <td className="py-2 pr-4">
+            {task.application_date
+              ? longDate(task.application_date, i18n.language)
+              : t('unfinished.noDate')}
+          </td>
+          <td className="py-2 pr-4">{moment(task.saved_at, i18n.language)}</td>
+        </tr>
+      ))}
+      after={
+        tasks.length > 0 && (
+          <Link to="/apply/unfinished" className="underline">
+            {t('tasks.unfinished.open')}
+          </Link>
+        )
+      }
+    />
+  );
+}
+
 function Queues({ tasks }: { tasks: Tasks }) {
   const { t } = useTranslation();
   return (
@@ -250,6 +291,7 @@ function Queues({ tasks }: { tasks: Tasks }) {
       <Notices tasks={tasks.notices} />
       <Changes tasks={tasks.changes} />
       <Renewals tasks={tasks.renewals} />
+      <Unfinished tasks={tasks.unfinished} />
     </>
   );
 }
