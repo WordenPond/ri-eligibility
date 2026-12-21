@@ -148,13 +148,15 @@ class MedicaidChanges:
         return self._renewed(row, month)
 
     def _renewed(self, row: Determination, month: date) -> Baseline | None:
-        """The period a decision of ``month`` renews: one that ends as the month begins, granted
-        on the same application or on another of the same case. None if there is none."""
+        """The period a decision of ``month`` renews: one that ends with its term as the month
+        begins, granted on the same application or on another of the same case. None if there is
+        none. As ``medicaid_renewals.RenewalReader.renewed``, but as it stood when ``row`` was
+        decided."""
         assert row.application_id is not None  # noqa: S101 (baseline checks it)
         linked = CaseService(self.session).applications(row.application_id, row.person_id)
         for segment in self.determinations.segments(row.person_id, row.program, row.created_at):
-            if segment.period.upper != month or segment.period.lower is None:
-                continue
+            if segment.period.upper != month or segment.ended_by_determination_id is not None:
+                continue  # a period cut short by a decision isn't renewed
             determination = self.determinations.get(segment.determination_id)
             if determination.application_id in linked and determination.id != row.id:
                 return Baseline(segment, determination, segment.eligibility_group, renewal=True)

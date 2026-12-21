@@ -46,6 +46,7 @@ from app.rules.programs.magi.verification import (
     income_compatibility,
     income_reconciliation,
 )
+from app.rules.programs.medicaid.renewal import RenewalFacts, renewing
 from app.rules.programs.snap.certification import add_months
 
 SMD = "https://www.medicaid.gov/federal-policy-guidance/downloads/smd26001.pdf"
@@ -87,6 +88,8 @@ class MagiApplicationFacts(BaseModel):
     # Community engagement for each person applying (#46), read from version 2 on. Left out, or
     # a person missing from it, nothing about it is on record.
     engagement: dict[Ref, EngagementFacts] | None = None
+    # The renewal of each person whose month renews a period (#45): see medicaid.renewal_response.
+    renewal: dict[Ref, RenewalFacts] | None = None
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
 
@@ -151,7 +154,15 @@ def magi_application(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion
 
     Decides one person applying for a month: the MAGI coverage group they are placed in, on the
     household as recorded, and, when they are in one, how long the period it begins lasts.
+
+    A month that renews a period, which what is on record leaves undecided, asks for a renewal
+    form (``medicaid.renewal_response``).
     """
+    renewal = (facts.renewal or {}).get(facts.applicant)
+    return renewing(ctx, "MAGI application", _magi_v1(ctx, facts), renewal)
+
+
+def _magi_v1(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion:
     steps, group = _placed(ctx, facts)
     if group is None:
         return ctx.all_of("MAGI application", *steps)
@@ -179,7 +190,15 @@ def magi_application_v2(ctx: RuleContext, facts: MagiApplicationFacts) -> Criter
     of noncompliance and 30 days to answer it: an application waits meanwhile, and coverage
     someone already has continues. Nothing is decided against anyone for it during the
     hold-harmless period.
+
+    A month that renews a period, which what is on record leaves undecided, asks for a renewal
+    form (``medicaid.renewal_response``).
     """
+    renewal = (facts.renewal or {}).get(facts.applicant)
+    return renewing(ctx, "MAGI application", _magi_v2(ctx, facts), renewal)
+
+
+def _magi_v2(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion:
     steps, group = _placed(ctx, facts)
     if group is None:
         return ctx.all_of("MAGI application", *steps)

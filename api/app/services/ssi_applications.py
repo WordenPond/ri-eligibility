@@ -35,6 +35,7 @@ from app.models.financial import Income, ResourceOwnership, ResourceValuation
 from app.models.household import Relationship, RelationshipType
 from app.models.person import IdentifierType, NameUse, PersonDemographic, PersonName, SexAtBirth
 from app.models.status import DisabilitySource, DisabilityType
+from app.notices.snap import RHODE_ISLAND
 from app.params import UnreviewedParameterError
 from app.rules import REGISTRY, EvaluationDates, Outcome, Program, RuleDef, RuleError
 from app.rules.programs.abd.resources import SsiResource, SsiResourceKind
@@ -62,6 +63,7 @@ from app.services.facts import PersonFactService, current_attributes
 from app.services.filing import file_application
 from app.services.financial import FinancialEvidence
 from app.services.household import HouseholdGraph
+from app.services.medicaid_renewals import RenewalReader
 from app.services.person import DemographicsIn, NameIn, PersonService
 from app.services.snap_applications import (
     LANGUAGE_NOT_ASKED,
@@ -156,9 +158,10 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
         """The eligibility group a determination that passed grants."""
 
     def dates(self, applied: date, month: date, known_at: datetime) -> EvaluationDates:
-        """The dates a determination is about: the application date and the month decided.
-        ``known_at``: when it is decided."""
-        return EvaluationDates(application_date=applied, benefit_month=month)
+        """The dates a determination is about: the application date, the month decided, and the
+        day of the decision in Rhode Island (``known_at``: when it is decided)."""
+        decided = known_at.astimezone(RHODE_ISLAND).date()
+        return EvaluationDates(application_date=applied, benefit_month=month, decision_date=decided)
 
     @abstractmethod
     def logged_recorded(self, application_id: uuid.UUID) -> None:
@@ -457,12 +460,16 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
             )
         known_at = self.session.scalars(select(func.now())).one()
         applying, facts = self.decision_input(application, people, known_at, month)
+        # A month that renews someone's period asks for a renewal form when undecided (#45).
+        renewal = RenewalReader(self.session).facts(
+            application.id, list(applying), self.RULE.program, month
+        )
         rows = []
         for applicant in applying:
             try:
                 row = self.determinations.determine(
                     self.RULE,
-                    facts.model_copy(update={"applicant": str(applicant)}),
+                    facts.model_copy(update={"applicant": str(applicant), "renewal": renewal}),
                     person_id=applicant,
                     dates=self.dates(applied, month, known_at),
                     evidence_as_of=known_at,
