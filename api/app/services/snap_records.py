@@ -56,11 +56,13 @@ FACT_TYPES: dict[RecordKind, str] = {
     K.HOUSEHOLD: "snap_household",
     K.ENERGY_ASSISTANCE: "energy_assistance",
     K.HEATING_OR_COOLING: "heating_or_cooling",
+    K.INTERVIEW: "snap_interview",
 }
 KINDS = {code: kind for kind, code in FACT_TYPES.items()}
 # What a registered fact holds when nobody was asked, other than null.
 NOT_ASKED: dict[str, Any] = {"extension_months": []}
-NOT_SHOWN = frozenset({"school_name"})  # kept, but no answer the rules ask for
+# Kept, but no answer the rules ask for: an interview's application is the one it is listed in.
+NOT_SHOWN = frozenset({"school_name", "application_id"})
 _VERSIONS = uuid.UUID("5d0f3a52-9a53-4a0e-9f0e-0f7a3b1c7a11")  # namespace for a resource's version
 
 # Which source says otherwise, or ruled something out, and when: the only words kept with it.
@@ -416,7 +418,10 @@ class SnapRecords:
                 continue  # facts about the household count if recorded about the applicant
             if record.kind is K.SSN and row.person_id in numbered:
                 continue  # why there was no number does not matter any more
-            if record.kind is K.DISABILITY_BENEFITS:
+            if record.kind is K.INTERVIEW:
+                if row.attributes["application_id"] == str(self.application.id):
+                    yield record  # each of this application's interviews counts
+            elif record.kind is K.DISABILITY_BENEFITS:
                 yield record  # each of them counts
             else:
                 latest[row.person_id, record.kind] = record  # only the latest does

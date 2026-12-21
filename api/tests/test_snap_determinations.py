@@ -107,6 +107,7 @@ class Family:
         self.status = StatusEvidence(session)
         self.facts = PersonFactService(session)
         self.application = ""
+        self.applied = FILED
         self.ids: dict[str, uuid.UUID] = {}
 
     def body(self) -> Body:
@@ -144,8 +145,10 @@ class Family:
         }
 
     def file(self, **changes: Any) -> "Family":
-        response = self.api.post(URL, json=self.body() | changes, headers=self.worker)
+        sent = self.body() | changes
+        response = self.api.post(URL, json=sent, headers=self.worker)
         assert response.status_code == 201, response.text
+        self.applied = date.fromisoformat(sent["application_date"])
         created = response.json()
         self.application = created["application_id"]
         self.ids = {p["ref"]: uuid.UUID(p["person_id"]) for p in created["people"]}
@@ -197,15 +200,33 @@ class Family:
                     repository.correct(row.fact_id, PROVED)  # type: ignore[attr-defined]
         self.session.commit()
 
-    def complete(self, *verified: str, numbers: tuple[str, ...] = ()) -> "Family":
+    def complete(
+        self, *verified: str, numbers: tuple[str, ...] = (), interviewed: bool = True
+    ) -> "Family":
         """Everything the rules ask of this household, on record and verified (or only these
-        kinds of income, bills and resources). ``numbers``: who has one, if not everyone."""
+        kinds of income, bills and resources). ``numbers``: who has one, if not everyone.
+        ``interviewed``: whether the household was interviewed too (#45)."""
         self.at_home()
         self.numbers(*numbers)
         self.answer("snap_disqualification", {"disqualifications": []})
         self.answer("student_status", NOT_ENROLLED, "ana", "ben")
         self.answer("snap_household", {"farmworker": False}, "ana")
+        if interviewed:
+            self.interviewed()
         self.verify(*verified)
+        return self
+
+    def interviewed(self, outcome: str = "held", on: date | None = None) -> "Family":
+        """The household's interview for this application, recorded about the applicant (#45):
+        on the day it applied, unless ``on`` says otherwise."""
+        on = on or self.applied
+        attributes = {
+            "application_id": self.application,
+            "outcome": outcome,
+            "on": on.isoformat(),
+            "method": "telephone",
+        }
+        self.answer("snap_interview", attributes, "ana", valid_from=self.applied)
         return self
 
     # -- what the API answers -------------------------------------------------------------
@@ -361,6 +382,7 @@ def test_an_application_by_itself_says_what_is_needed(
         *(("ssn", p) for p in everyone),
         *(("enrolled_half_time", p) for p in ("ana", "ben")),
         ("migrant_or_seasonal_farmworker", None),
+        ("interview", "ana"),  # before it is certified (#45)
     }
     assert {f["fact"] for f in first["facts_needed"]} <= set(FACTS)
     # No figure is given that could turn out wrong. Expedited service rests on the answers given.
@@ -377,6 +399,7 @@ def test_an_application_by_itself_says_what_is_needed(
         *(("disqualifications", p) for p in everyone),
         *(("enrolled_half_time", p) for p in ("ana", "ben")),
         ("ssn", "leo"),
+        ("interview", "ana"),
     }
     assert family.eligible() == {}
     replays(second)
@@ -384,6 +407,8 @@ def test_an_application_by_itself_says_what_is_needed(
     family.answer("ssn_status", {"status": "good_cause"}, "leo")
     family.answer("snap_disqualification", {"disqualifications": []})
     family.answer("student_status", NOT_ENROLLED, "ana", "ben")
+    assert family.needed(family.determine()) == {("interview", "ana")}
+    family.interviewed()
     third = family.determine()
     assert (third["outcome"], third["facts_needed"]) == ("pending_verification", [])
     # What they own isn't among them: with the TANF-funded service every household has, no
@@ -1252,6 +1277,7 @@ def _urgent(
     family.answer("student_status", NOT_ENROLLED, "ana", "ben", valid_from=day)
     family.answer("snap_household", {"farmworker": False}, "ana", valid_from=day)
     family.answer("identity", {"confirmed": True}, "ana", valid_from=day)
+    family.interviewed()  # on the day it applied (#45)
     return family
 
 

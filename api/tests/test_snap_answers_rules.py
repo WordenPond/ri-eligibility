@@ -100,8 +100,8 @@ def test_only_those_who_decide_may_record(filed: Worker, mint: Mint, role: str) 
     requests = _every_request(filed)
     # With who joined and incomes, bills and resources added or ended (#182), restoration (#171),
     # the National Accuracy Clearinghouse (#37), asking electronic sources (#43), and the notice
-    # of expiration (#45).
-    assert len(requests) == 48
+    # of expiration and the interview (#45).
+    assert len(requests) == 49
     for method, path in requests:
         response = filed.api.request(method, path, json={}, headers=someone)
         assert (response.status_code, response.json()) == (403, {"detail": "Forbidden"}), path
@@ -265,6 +265,7 @@ BY_ITSELF: list[tuple[str, Body]] = [
     ("ri-works-coverage", {"covered": False}),
     ("energy-assistance", {"received": False}),
     ("heating-or-cooling", {"billed": False}),
+    ("interview", {"outcome": "held", "on": "2026-11-20", "method": "telephone"}),
     *(
         ("household", {name: False})
         for name in ("tanf_funded_service", "farmworker", "destitute", "average_expenses")
@@ -298,6 +299,9 @@ def test_what_nobody_was_asked_is_not_shown_as_an_answer(
     filed: Worker, kind: str, answers: Body, how: Body
 ) -> None:
     """One answer at a time. Whatever else the record shows was on the form."""
+    if kind == "interview" and how is PROOF:  # the worker's own record (#45)
+        assert filed.refused(kind, None, answers, how) == ("answers_conflict", ["body", "source"])
+        return
     before: Body = {}
     if kind == "relationships":
         filed.file(relationships=[])

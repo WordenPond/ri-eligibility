@@ -32,6 +32,7 @@ from app.params import ParameterError, UnreviewedParameterError
 from app.rules import ACCEPTED, REGISTRY, EvaluationDates, Outcome, Program, Recorded, RuleError
 from app.rules.programs.snap.eligibility import (
     Circumstances,
+    Interview,
     NotGiven,
     ReportedConditions,
     ReportedEnrollment,
@@ -56,6 +57,7 @@ from app.rules.programs.snap.reported import (
     ReportedResource,
     RiWorksCoverage,
 )
+from app.schemas.snap_answers import RecordKind
 from app.services.cases import CaseService
 from app.services.determinations import DeterminationService, conclusions
 from app.services.facts import PersonFactService, current_attributes
@@ -65,7 +67,7 @@ from app.services.snap_changes import NoChangeError, SnapChanges
 from app.services.snap_clock import SnapClock
 from app.services.snap_delay import late_on_day_30
 from app.services.snap_joined import people_on
-from app.services.snap_records import proofs
+from app.services.snap_records import FACT_TYPES, proofs
 from app.services.snap_resource_use import resource_use
 
 log = get_logger(__name__)
@@ -104,6 +106,10 @@ class CannotDecideError(Exception):
     def __init__(self, code: str, message: str) -> None:
         self.code = code
         super().__init__(message)
+
+
+# The registered fact of an interview (#45).
+INTERVIEW = FACT_TYPES[RecordKind.INTERVIEW]
 
 
 def _recorded(row: EvidenceBase) -> dict[str, Any]:
@@ -381,6 +387,7 @@ class SnapDeterminationService:
             energy_assistance=answers.latest(applicant, "energy_assistance"),
             leave_out_unverified=leave_out_unverified,
             identity=answers.record(applicant, "identity"),
+            interview=self._interview(application, known_at),
             owes_postponed_proof=self._owes_postponed_proof(application, known_at),
             number_postponed=self._got_expedited(application, known_at),
             certified_until=self.certified_until(application, known_at),
@@ -428,6 +435,55 @@ class SnapDeterminationService:
             )
         ]
         return max(found, key=lambda pair: pair[1], default=None)
+
+    def _interview(self, application: Application, known_at: datetime) -> Interview:
+        """The household's interviews for this application, as known at ``known_at`` (#45): the
+        latest held, and the latest missed after it. When it applies again before its period
+        ends, whether that period was ESAP's: then it was told that no interview would be needed
+        (218-RICR-20-00-1 section 1.24.4(A))."""
+        rows = self.session.scalars(
+            select(PersonFact).where(
+                PersonFact.fact_type_code == INTERVIEW,
+                PersonFact.attributes["application_id"].astext == str(application.id),
+                PersonFact.recorded_period.contains(known_at),
+            )
+        ).all()
+        said = sorted(
+            ((date.fromisoformat(current_attributes(r)["on"]), r) for r in rows),
+            key=lambda pair: (pair[0], pair[1].recorded_period.lower),
+        )
+        held = [(on, r) for on, r in said if current_attributes(r)["outcome"] == "held"]
+        last = held[-1] if held else None
+        missed = [
+            on
+            for on, r in said
+            if current_attributes(r)["outcome"] == "missed" and (last is None or on > last[0])
+        ]
+        renewed = self.recertifies(application, known_at)
+        return Interview(
+            held_on=last[0] if last else None,
+            held=Recorded(**_recorded(last[1])) if last else Recorded(),
+            missed_on=missed[-1] if missed else None,
+            esap_renewed=renewed is not None and self._was_esap(renewed[0], known_at),
+        )
+
+    def _was_esap(self, application_id: uuid.UUID, known_at: datetime) -> bool:
+        """Whether the latest approval of an application certified the household for the Elderly
+        Simplified Application Project."""
+        shown = (False, True) if get_settings().demo_mode else (False,)
+        approvals = self.session.scalars(
+            select(Determination)
+            .where(
+                Determination.program == Program.SNAP,
+                Determination.application_id == application_id,
+                Determination.rule_id == snap_eligibility.id,
+                Determination.outcome == Outcome.PASS,
+                Determination.created_at <= known_at,
+            )
+            .order_by(Determination.created_at.desc(), Determination.id)
+        )
+        latest = next((row for row in approvals if row.demo in shown), None)
+        return latest is not None and conclusions(latest).get("certification_type") == "esap"
 
     def _got_expedited(self, application: Application, known_at: datetime) -> bool:
         """Whether this application got expedited service before everything was verified: then

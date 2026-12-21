@@ -37,6 +37,7 @@ from app.schemas.snap_answers import (
     ImmigrationHistory,
     ImmigrationStatusAnswer,
     IncomeAnswer,
+    InterviewAnswer,
     JoinedIdOut,
     JoinedIn,
     JoinedListOut,
@@ -381,6 +382,14 @@ async def record_energy_assistance(
     application_id: uuid.UUID, body: ChangeIn[EnergyAssistanceAnswer], session: Db
 ) -> RecordsOut:
     return await _record(session, application_id, lambda s: s.fact(K.ENERGY_ASSISTANCE, None, body))
+
+
+@router.post("/interview")
+async def record_interview(
+    application_id: uuid.UUID, body: AnswerIn[InterviewAnswer], session: Db
+) -> RecordsOut:
+    """An interview of the household for this application, held or missed (#45)."""
+    return await _record(session, application_id, lambda s: s.interview(body))
 
 
 @router.post("/heating-or-cooling")

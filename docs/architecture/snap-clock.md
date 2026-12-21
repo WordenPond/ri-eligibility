@@ -155,8 +155,10 @@ same result.
   filing go on with the same application. A denial here comes only after day 60, so that time is
   over by then. Until then, whatever the household brings is used in the same application. After
   a denial it applies again, as the notice says.
-- **Missed interviews and work registration** (§1.3.8(B)(1)(a), (b), (d)) are not recorded here, so
-  they are never the household's delay.
+- **Missed interviews and work registration** (§1.3.8(B)(1)(a), (b), (d)) are never the
+  household's delay here. An interview is recorded, held or missed
+  ([snap-determination.md](snap-determination.md#the-interview), #45), but the clock doesn't read it
+  yet; work registration isn't recorded.
 
 ## Not yet
 

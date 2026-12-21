@@ -1272,6 +1272,9 @@ facts:
       o está en crianza temporal
   pays_reasonable_board: {en: how much they pay for meals, es: cuánto paga por las comidas}
   identity: {en: proof of who they are, es: una prueba de su identidad}
+  interview:
+    en: an interview with you, by phone unless you ask to come in. If you missed it, call us to set a new time
+    es: una entrevista con usted, por teléfono a menos que pida venir a la oficina. Si no pudo hacerla, llámenos para fijar otra hora
   joins_household:
     en: whether you want to include them in your SNAP household
     es: si usted quiere incluir a esta persona en su hogar de SNAP

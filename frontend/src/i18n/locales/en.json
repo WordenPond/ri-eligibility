@@ -674,7 +674,8 @@
       "identity": "Identity",
       "medicare": "Medicare",
       "level-of-care": "Level of care",
-      "asset-transfer": "An asset given away or sold"
+      "asset-transfer": "An asset given away or sold",
+      "interview": "Interview"
     },
     "intro": {
       "ssn": "Someone without a number may have applied for one or have a good reason. Ask, and offer help with applying.",
@@ -687,7 +688,8 @@
       "disqualifications": "Enter what the records show about this person. Anything new is recorded as a lead, not as a fact.",
       "income": "Fill in only what is different from what is on record. If it turned out not to exist, enter 0 as the amount.",
       "expenses": "Fill in only what is different from what is on record. If it turned out not to exist, enter 0 as the amount.",
-      "resources": "Fill in only what is different from what is on record. To count as proved, it needs its value, what is owed on it and who owns it."
+      "resources": "Fill in only what is different from what is on record. To count as proved, it needs its value, what is owed on it and who owns it.",
+      "interview": "Record each interview of this application, held or missed. A missed one is the household’s to reschedule (7 CFR 273.2(e)(3))."
     },
     "ask": {
       "birth-date": {
@@ -806,6 +808,11 @@
       },
       "identity": {
         "confirmed": "Is this person who they say they are?"
+      },
+      "interview": {
+        "outcome": "Was the interview held?",
+        "on": "Day of the interview",
+        "method": "How it was held, or was to be held"
       }
     },
     "ofApplicant": {
@@ -1024,6 +1031,15 @@
       "not_accessible": "The household can't get at its value, such as a security deposit",
       "business_lien": "A business loan bars selling it",
       "none": "None of these"
+    },
+    "interviewOutcomes": {
+      "held": "Held",
+      "missed": "Missed: the household did not come or could not be reached"
+    },
+    "interviewMethods": {
+      "telephone": "By phone",
+      "in_person": "At the office",
+      "home": "At home"
     }
   },
   "decide": {
@@ -1273,7 +1289,7 @@
     },
     "notChecked": {
       "title": "What these rules do not check",
-      "text": "State residency, identity (except for benefits before everything is verified), the interview, members on strike, the income and resources of a permanent resident's sponsor, penalties from other programs, and resources given away before applying. Someone has to check these before benefits are approved."
+      "text": "State residency, identity (except for benefits before everything is verified), members on strike, the income and resources of a permanent resident's sponsor, penalties from other programs, and resources given away before applying. Someone has to check these before benefits are approved."
     },
     "next": {
       "title": "Next",
@@ -1625,7 +1641,9 @@
       "reasonable_compatibility_of_income_before_proof": "Income reported compared with what wage records and Social Security reported, before proof",
       "renewal_form": "Renewal form",
       "a_renewal_form_with_this_decision": "A renewal form, with this decision",
-      "within_days_to_respond": "Within the days to send the renewal form"
+      "within_days_to_respond": "Within the days to send the renewal form",
+      "interview": "Interview",
+      "interview_before_the_household_is_certified_in_full": "Interview, before the household is certified in full"
     },
     "names": {
       "answer": "Answer",
@@ -2139,7 +2157,8 @@
       "resource_use": "What a property, trust or other resource is used for or allows",
       "resource_ownership": "What share of a resource is theirs, and whether they can get at it",
       "identity": "Proof of who they are",
-      "income_and_resources_reported": "Whether the income and resources are reported (an Extra Help lead that stopped at question 3, or was denied for not giving Social Security what it asked for, has none)"
+      "income_and_resources_reported": "Whether the income and resources are reported (an Extra Help lead that stopped at question 3, or was denied for not giving Social Security what it asked for, has none)",
+      "interview": "An interview with the household"
     },
     "reasons": {
       "SNAP-GROSS-OVER": "Monthly income before deductions is over the limit",

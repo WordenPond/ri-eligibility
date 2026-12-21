@@ -21,6 +21,7 @@ FACTS: dict[str, str] = {
     "migrant_or_seasonal_farmworker": "Whether anyone does migrant or seasonal farm work",
     "destitute_migrant": "Whether a farmworker household is destitute",
     "receives_tanf": "Whether the household's RI Works grant covers them",
+    "interview": "An interview with the household",
     # Who can take part
     "identity": "Proof of who they are",
     "disqualifications": "A check of the disqualification records",

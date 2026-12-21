@@ -94,9 +94,10 @@ REQUESTS: dict[str, tuple[RecordKind, ...]] = {
     **dict.fromkeys(("expense", "medical_expense_is_for", "utility_kind"), (K.EXPENSES,)),
     "heating_or_cooling_billed": (K.HEATING_OR_COOLING,),
     "energy_assistance_received": (K.ENERGY_ASSISTANCE,),
+    "interview": (K.INTERVIEW,),
     **dict.fromkeys(("resource", "resource_ownership", "resource_use"), (K.RESOURCES,)),
 }
-ABOUT_HOUSEHOLD = frozenset({K.HOUSEHOLD, K.ENERGY_ASSISTANCE, K.HEATING_OR_COOLING})
+ABOUT_HOUSEHOLD = frozenset({K.HOUSEHOLD, K.ENERGY_ASSISTANCE, K.HEATING_OR_COOLING, K.INTERVIEW})
 NO_REQUEST = frozenset(
     {K.STAY, K.DISABILITY_FINDING, K.PREGNANCY, K.JOB, K.RESOURCE_OWNERSHIP}
 )  # of their own
@@ -174,6 +175,7 @@ def records_in(snapshot: Mapping[str, Any]) -> dict[str, tuple[RecordKind, Mappi
         yield K.HOUSEHOLD, snapshot["circumstances"]
         yield K.HEATING_OR_COOLING, snapshot.get("heating_or_cooling")
         yield K.ENERGY_ASSISTANCE, snapshot.get("energy_assistance")
+        yield K.INTERVIEW, (snapshot.get("interview") or {}).get("held")
 
     return {r["fact_id"]: (kind, r) for kind, r in each() if r and r.get("fact_id")}
 
