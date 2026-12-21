@@ -76,6 +76,20 @@ Under the rules as they stand a renewal never actually reduces: QI is decided by
 groups are never ranked one below another and EAD and LTSS have one group each. The code handles a
 reduction anyway, and a test records a segment directly to show it.
 
+## Coverage while a renewal is not decided
+
+The agency must "continue to furnish Medicaid regularly to all eligible individuals until they
+are found to be ineligible" (42 CFR 435.930(b)). A period on record that ended by its own term
+goes on while its renewal is not decided, whether or not anyone has started it
+(`RenewalReader.goes_on`). It is decided once a later period is granted from the day it ended,
+or a decision of that month on the same case fails and the household was given its notice
+(42 CFR 431.211). A failure whose notice was not given yet leaves it going on.
+
+Nothing is stored for it: it is worked out on each read (ADR 0008; never a "waiting" flag), and
+the segment on record keeps its end. The case view shows it (`coverage[].goes_on`, "the coverage
+goes on until its renewal is decided"), and the renewals queue lists the case until it is
+decided.
+
 ## Reconsideration
 
 Sent within 90 days after the coverage ends (`medicaid.reconsideration_days`, 435.916(a)(3)(iii),
@@ -113,11 +127,9 @@ A failure whose notice was not given ended nothing (42 CFR 431.211), so it is ne
 |---|---|---|
 | Within the 90 days: by what day? | The day the form or what it asked for was received, which a worker gives; not the day it is decided | 435.916(a)(3)(iii) "if the individual subsequently submits the renewal form within 90 days" |
 | Without a day given | Decided again if anything about the person was recorded, or said to be reported, in the 90 days; refused only when nothing was. That reading favors the person | 435.916(a)(3)(iii) |
+| Coverage while a renewal is overdue | Goes on until the renewal is decided, worked out on read, even for a renewal nobody has started. That reading favors the person | 435.930(b) |
 
 ## Not built yet
 
-- **Coverage while a renewal is overdue and not decided.** If nobody decides the renewal month, the
-  coverage on record ends with the period: 42 CFR 435.930(b) (furnish Medicaid until found
-  ineligible) is not enforced. The renewals queue lists the case until it is decided.
 - **MAGI's final notice 15 days before the period ends** (30-00-3 §3.2) beyond the renewal form
   itself.

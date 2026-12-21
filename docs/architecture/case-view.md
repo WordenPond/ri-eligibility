@@ -25,6 +25,9 @@ person who isn't on record.
   offered;
 - **coverage**: the eligibility segments on record now, latest first. A period runs from `start`
   until the day before `end`; `ended_by_determination_id` is a later decision that cut it short;
+  `goes_on`: Medicaid whose period is over goes on while its renewal is not decided (42 CFR
+  435.930(b), [renewal.md](renewal.md#coverage-while-a-renewal-is-not-decided)), worked out on each
+  read;
 - **determinations** about them (`about_them`) or with facts about them in the snapshot
   (`about_them: false`, for example a spouse whose income counted). Newest first. One that used
   federal tax information is listed by its public columns only; opening it still needs FTI access.

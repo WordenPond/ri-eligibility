@@ -26,6 +26,8 @@ export interface Coverage {
   determination_id: string;
   /** A later decision that cut it short. */
   ended_by_determination_id: string | null;
+  /** Medicaid whose period is over goes on while its renewal is not decided (42 CFR 435.930(b)). */
+  goes_on: boolean;
 }
 
 export interface CaseDetermination {

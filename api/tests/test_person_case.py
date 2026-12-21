@@ -94,6 +94,7 @@ def test_coverage_is_what_a_decision_granted(
         "end": granted["end"],
         "determination_id": granted["determination_id"],
         "ended_by_determination_id": None,
+        "goes_on": False,  # its period has not ended
     }
 
 
