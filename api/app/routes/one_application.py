@@ -14,7 +14,13 @@ from app.routes.msp_applications import disclosed
 from app.routes.security import authorize
 from app.routes.snap_applications import resource_use_refused, submission_changed
 from app.routes.snap_applications_v2 import address_refused
-from app.schemas.one_application import FilingCreated, FilingOut, OneApplicationIn
+from app.schemas.one_application import (
+    FiledNowOut,
+    FilingCreated,
+    FilingOut,
+    OneApplicationIn,
+    WaitingOut,
+)
 from app.services.one_application import OneApplicationService
 from app.services.snap_applications import (
     AddressNotUsableError,
@@ -57,10 +63,21 @@ async def submit_application(
         # Recorded before the commit: if it can't be, nothing is saved.
         disclosed(session, filed.rows, DISCLOSED_FIELDS)
         session.commit()
+        ids = {p.ref: p.person_id for p in filed.out.people}
+        waiting = {(part.kind, ids[part.applicant]): part.waiting for part in body.parts}
         return FilingCreated(
             filing_id=filed.out.filing_id,
             people=filed.out.people,
-            applications=filed.out.applications,
+            applications=[
+                FiledNowOut(
+                    **a.model_dump(),
+                    waiting=[
+                        WaitingOut(type=code, loc=["body", *loc], msg=message)
+                        for code, loc, message in waiting[a.kind, a.applicant]
+                    ],
+                )
+                for a in filed.out.applications
+            ],
         )
 
     return await run_in_threadpool(run)

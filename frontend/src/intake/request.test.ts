@@ -8,7 +8,12 @@ it('toRequest sends the weekly hours only with hourly pay', () => {
   const pay = { id: 'r1', person: 'p1', type: 'wages', amount: '18.50' } as const;
   const sent = (frequency: 'hourly' | 'weekly') =>
     toRequest(
-      { ...twoPeople(), income: [{ ...pay, frequency, hours_per_week: ' 22.5 ', for_person: '' }] },
+      {
+        ...twoPeople(),
+        income: [
+          { ...pay, frequency, hours_per_week: ' 22.5 ', for_person: '', business_expenses: '' },
+        ],
+      },
       AGES,
     ).income;
   const { id, ...rest } = pay;
@@ -21,7 +26,10 @@ it('toRequest says whom a foster care payment is for, and of no other income', (
   const pay = { id: 'r1', person: 'p1', amount: '900', frequency: 'monthly' } as const;
   const sent = (type: 'foster_care' | 'wages') =>
     toRequest(
-      { ...twoPeople(), income: [{ ...pay, type, hours_per_week: '', for_person: 'p2' }] },
+      {
+        ...twoPeople(),
+        income: [{ ...pay, type, hours_per_week: '', for_person: 'p2', business_expenses: '' }],
+      },
       AGES,
     ).income;
   const { id, ...rest } = pay;
@@ -36,9 +44,18 @@ it('toRequest sends what a resource is used for only when it fits its kind (#183
     type: 'vehicle' | 'other_real_property',
     use: string,
     licensed: '' | 'yes' | 'no',
-  ) => toRequest({ ...twoPeople(), resources: [{ ...row, type, use, licensed }] }, AGES).resources;
+  ) => {
+    const resource = { ...row, type, use, licensed, owner2: '', owed: '' };
+    return toRequest({ ...twoPeople(), resources: [resource] }, AGES).resources;
+  };
   expect(sent('vehicle', 'work_travel', 'yes')).toEqual([
-    { owner: 'p1', value: '9000', type: 'vehicle', use: 'work_travel', licensed: true },
+    {
+      owner: 'p1',
+      value: '9000',
+      type: 'vehicle',
+      use: 'work_travel',
+      licensed: true,
+    },
   ]);
   expect(sent('vehicle', '', 'no')).toEqual([
     { owner: 'p1', value: '9000', type: 'vehicle', licensed: false },

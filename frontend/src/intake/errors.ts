@@ -4,11 +4,15 @@ import type { SnapIntakeAges } from '../lib/snapApplications';
 import {
   fieldId,
   fieldNames,
+  groupingsOf,
   GROUPINGS,
   groupsOf,
+  anyoneApplies,
+  asksSnap,
+  isOn,
   parseHours,
   parseMoney,
-  STEPS,
+  stepsOf,
   today,
   type Answers,
   type Draft,
@@ -30,6 +34,11 @@ export type ErrorCode =
   | 'samePerson'
   | 'duplicatePair'
   | 'sameGroup'
+  | 'pastDate'
+  | 'ssn'
+  | 'noProgram'
+  | 'notAsked'
+  | 'statusNeeded'
   | 'server';
 
 export interface FieldError {
@@ -78,6 +87,10 @@ function rowErrorCode(
   if (name === 'use' || name === 'licensed') return null; // may stay open (#183)
   const row = draft[section][index] as unknown as Record<string, string>;
   const value = (row[name] as string).trim();
+  if (name === 'owed' || name === 'business_expenses') {
+    return value && parseMoney(value) === null ? 'amount' : null;
+  }
+  if (name === 'owner2') return value && value === row.owner ? 'samePerson' : null;
   if (name === 'birth_date') return dateError(value);
   if (name === 'amount' || name === 'value') return parseMoney(value) === null ? 'amount' : null;
   if (name === 'hours_per_week') {
@@ -144,8 +157,11 @@ function groupingErrors(draft: Draft, name: GroupingName): FieldError[] {
 export const questionId = (name: string, person?: string): string =>
   person ? `about-${person}-${name}` : `household-${name}`;
 
-function answerError({ kind, optional }: Question, text: string): ErrorCode | null {
+function answerError(draft: Draft, { kind, optional }: Question, text: string): ErrorCode | null {
   if (!text) return optional ? null : 'required';
+  if (kind === 'date') return dateError(text);
+  if (kind === 'dueDate') return text < draft.application_date ? 'pastDate' : null;
+  if (kind === 'ssn') return /^\d{3}[\s-]?\d{2}[\s-]?\d{4}$/.test(text) ? null : 'ssn';
   if (kind === 'hours') return parseHours(text) === null ? 'hours' : null;
   if (kind === 'state') return /^[A-Za-z]{2}$/.test(text) ? null : 'state';
   if (kind === 'zip5') return /^\d{5}$/.test(text) ? null : 'zip';
@@ -166,9 +182,44 @@ function answerErrors(
   person?: string,
 ): FieldError[] {
   return questions.flatMap((question) => {
-    const code = answerError(question, (answers[question.name] ?? '').trim());
+    const code = answerError(draft, question, (answers[question.name] ?? '').trim());
     return code ? [{ code, ...questionError(draft, question, person) }] : [];
   });
+}
+
+/** The DOM id of a program someone can ask for, or of whether they are pregnant. */
+export const programId = (ref: string, name: string): string => `programs-${ref}-${name}`;
+export const SNAP_ID = 'programs-snap';
+
+function programErrors(draft: Draft): FieldError[] {
+  const snap = (code: ErrorCode): FieldError[] => [
+    { code, step: 'programs', id: SNAP_ID, label: 'apply.programs.snap' },
+  ];
+  if (!draft.programs.snap) return snap('required');
+  const asking = draft.people.filter((p) => draft.programs.people[p.id]?.length);
+  if (!asksSnap(draft) && !asking.length) return snap('noProgram');
+  // Whoever asks for Medicaid gives a status (42 CFR 435.406). Nobody else has to.
+  return asking
+    .filter((p) => p.citizenship_status === 'declined')
+    .map((p) => rowError(draft, 'people', p.id, 'citizenship_status', 'statusNeeded'));
+}
+
+/** People nobody's application asks about: known only once it is said who lives with whom. */
+function needlessPeople(draft: Draft): FieldError[] {
+  if (draft.form === 'snap' || asksSnap(draft) || anyoneApplies(draft, 'magi')) return [];
+  return draft.people.flatMap(({ id }, n) =>
+    isOn(draft, id, 'ead') || isOn(draft, id, 'msp')
+      ? []
+      : [
+          {
+            code: 'notAsked' as const,
+            step: 'programs' as const,
+            id: programId(id, 'magi'),
+            label: 'apply.programs.who',
+            row: { section: 'people' as const, number: n + 1 },
+          },
+        ],
+  );
 }
 
 export function validateStep(draft: Draft, step: Step, ages: SnapIntakeAges | null): FieldError[] {
@@ -181,7 +232,11 @@ export function validateStep(draft: Draft, step: Step, ages: SnapIntakeAges | nu
       answerErrors(draft, personQuestions(draft, id, ages), draft.about[id], id),
     );
   }
-  if (step === 'living') return GROUPINGS.flatMap((g) => groupingErrors(draft, g));
+  if (step === 'programs') return programErrors(draft);
+  if (step === 'living') {
+    const unsaid = groupingsOf(draft).flatMap((g) => groupingErrors(draft, g));
+    return unsaid.length ? unsaid : needlessPeople(draft);
+  }
   if (step !== 'people') return rowErrors(draft, step);
   const top = (id: 'application_date' | 'applicant', code: ErrorCode | null): FieldError[] =>
     code ? [{ code, step: 'people', id, label: `intake.fields.${id}` }] : [];
@@ -193,25 +248,35 @@ export function validateStep(draft: Draft, step: Step, ages: SnapIntakeAges | nu
 }
 
 export const validateAll = (draft: Draft, ages: SnapIntakeAges | null): FieldError[] =>
-  STEPS.flatMap((s) => validateStep(draft, s, ages));
+  stepsOf(draft).flatMap((s) => validateStep(draft, s, ages));
 
 /** Ties a FastAPI validation error to the field it is about, through its `loc`. */
-export function fromIssue(
-  draft: Draft,
-  { loc, msg }: ApiIssue,
-  ages: SnapIntakeAges | null,
-): FieldError {
+export function fromIssue(draft: Draft, issue: ApiIssue, ages: SnapIntakeAges | null): FieldError {
+  const { msg } = issue;
+  // What only SNAP asks is under `snap` in the application for several programs.
+  const loc = issue.loc[1] === 'snap' ? ['body', ...issue.loc.slice(2)] : issue.loc;
   const [, section, index, name] = loc; // loc[0] is "body"
   const server = { code: 'server', detail: msg } as const;
   // The first question at that place, such as the street when the address can't be used.
+  // A finding is sent as a list, so its place says only that it is one.
   const among = (questions: Question[], path: (string | number)[]) =>
-    path.length > 0 && questions.find((q) => path.every((step, i) => q.path[i] === step));
+    path.length > 0 &&
+    questions.find((q) =>
+      path[0] === 'findings'
+        ? q.path[0] === 'findings'
+        : path.every((step, i) => q.path[i] === step),
+    );
   if (section === 'household') {
     const question = among(householdQuestions(draft, ages), loc.slice(2));
     if (question) return { ...server, ...questionError(draft, question) };
   }
   const person = section === 'people' && typeof index === 'number' && draft.people[index]?.id;
   if (person) {
+    if (name === 'applying_for') {
+      const row = { section: 'people' as const, number: (index as number) + 1 };
+      const id = programId(person, 'magi');
+      return { ...server, step: 'programs', id, label: 'apply.programs.who', row };
+    }
     const question = among(personQuestions(draft, person, ages), loc.slice(3));
     if (question) return { ...server, ...questionError(draft, question, person) };
   }
@@ -227,7 +292,9 @@ export function fromIssue(
   const row = rows && typeof index === 'number' ? draft[rows][index] : undefined;
   if (rows && row) {
     const names = fieldNames(rows);
-    const field = names.find((n) => n === name) ?? (names[0] as string);
+    const owner = loc[4] === 1 ? 'owner2' : 'owner';
+    const field =
+      names.find((n) => n === (name === 'owners' ? owner : name)) ?? (names[0] as string);
     return { ...rowError(draft, rows, row.id, field, 'server'), ...server };
   }
   return { ...server, step: null, id: null, label: null };

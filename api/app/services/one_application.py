@@ -215,7 +215,7 @@ class OneApplicationService:
             )
         for n, r in enumerate(body.resources or []):
             owners = {ids[o]: share_of(r.owners) for o in r.owners}
-            self.snap.record_resource(n, r, owners, said, on)
+            self.snap.record_resource(n, r, owners, said, on, Decimal(r.owed or 0))
 
     def _own_answers(
         self, body: OneApplicationIn, part: Part, ids: dict[str, uuid.UUID], said: Provenance

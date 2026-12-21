@@ -1,0 +1,333 @@
+/** The application for several programs (#42): what it asks whom, checks and sends. */
+import { describe, expect, it } from 'vitest';
+
+import { AGES, twoPeople } from '../test/intake';
+import { removeRow, stepsOf, type Draft, type Rows } from './draft';
+import { fromIssue, validateAll, validateStep } from './errors';
+import { personQuestions } from './questions';
+import { toOneRequest } from './request';
+
+const income = (more: Partial<Rows['income']>): Rows['income'] => ({
+  id: 'r1',
+  person: 'p1',
+  type: 'wages',
+  amount: '100',
+  frequency: 'monthly',
+  hours_per_week: '',
+  for_person: '',
+  business_expenses: '',
+  ...more,
+});
+const resource = (more: Partial<Rows['resources']>): Rows['resources'] => ({
+  id: 'r1',
+  type: 'savings',
+  value: '100',
+  owner: 'p1',
+  use: '',
+  licensed: '',
+  owner2: '',
+  owed: '',
+  ...more,
+});
+type Asked = Draft['programs']['people'];
+/** Ana, 36, and Luis, 11, on 2026-11-04. */
+const one = (people: Asked, more: Partial<Draft> = {}, snap: 'yes' | 'no' = 'no'): Draft => ({
+  ...twoPeople(),
+  form: 'one',
+  application_date: '2026-11-04',
+  programs: { snap, people, pregnant: [] },
+  about: {},
+  ...more,
+});
+const married: Partial<Draft> = {
+  relationships: [{ id: 'r1', kind: 'spouse', a: 'p1', b: 'p2' }],
+};
+const child: Partial<Draft> = {
+  relationships: [{ id: 'r1', kind: 'parent', a: 'p1', b: 'p2' }],
+};
+const asked = (draft: Draft, ref = 'p1', ages: typeof AGES | null = AGES) =>
+  personQuestions(draft, ref, ages).map((q) => q.name);
+const errors = (draft: Draft, step: Parameters<typeof validateStep>[1]) =>
+  validateStep(draft, step, AGES).map((e) => [e.step, e.id, e.code]);
+
+describe('the steps', () => {
+  it('are only those some program asks for', () => {
+    const base = ['people', 'programs', 'relationships', 'living', 'income'];
+    expect(stepsOf(one({ p1: ['magi'] }))).toEqual([...base, 'about', 'review']);
+    expect(stepsOf(one({ p1: ['msp'] }))).toEqual([...base, 'resources', 'about', 'review']);
+    expect(stepsOf(one({}, {}, 'yes'))).toEqual([
+      ...base,
+      ...['expenses', 'resources', 'household', 'about', 'review'],
+    ]);
+    expect(stepsOf(twoPeople())).not.toContain('programs');
+  });
+});
+
+describe('whom it asks what', () => {
+  it('asks MAGI questions of an adult, and few of a child', () => {
+    const draft = one({ p1: ['magi'], p2: ['magi'] }, child);
+    expect(asked(draft)).toEqual([
+      ...['ssn', 'taxes', 'claimed_by', 'caretaker_relative', 'indian_health_eligible'],
+      ...['part_a', 'part_b'],
+    ]);
+    expect(asked(draft, 'p2')).toEqual(['ssn', 'claimed_by', 'indian_health_eligible']);
+  });
+
+  it('asks about taxes of a child with income, and whether they have to file', () => {
+    const draft = one({ p1: ['magi'] }, { ...child, income: [income({ person: 'p2' })] });
+    expect(asked(draft, 'p2')).toEqual(['ssn', 'taxes', 'claimed_by', 'required_to_file']);
+  });
+
+  it('asks whom a joint return is filed with, among the spouses', () => {
+    const draft = one(
+      { p1: ['magi'] },
+      { ...married, about: { p1: { taxes: 'married_filing_jointly' } } },
+    );
+    const joint = (ref: string, d = draft) =>
+      personQuestions(d, ref, AGES).find((q) => q.name === 'files_jointly_with')?.values;
+    expect(joint('p1')).toEqual(['p2']);
+    const other = { ...draft, about: { p2: { taxes: 'married_filing_jointly' } } };
+    expect(joint('p2', { ...other, income: [income({ person: 'p2' })] })).toEqual(['p1']);
+  });
+
+  it('asks about a status, and what a permanent resident held before', () => {
+    const [ana, luis] = twoPeople().people as [Rows['people'], Rows['people']];
+    const of = (citizenship_status: Rows['people']['citizenship_status'], people: Asked) =>
+      asked(one(people, { people: [{ ...ana, citizenship_status }, luis] }));
+    const status = ['status_since', 'prior_status', 'military_connection'];
+    expect(of('lawful_permanent_resident', { p1: ['magi'] })).toEqual(
+      expect.arrayContaining(status),
+    );
+    expect(of('refugee', { p1: ['magi'] })).not.toContain('prior_status');
+    expect(of('refugee', { p2: ['magi'] })).not.toContain('status_since');
+  });
+
+  it('asks about Medicare, Extra Help and findings for the programs that use them', () => {
+    const about = { p1: { part_a: 'none', part_b: 'yes', extra_help: 'yes' } };
+    const draft = one({ p1: ['ead', 'msp'] }, { ...married, about });
+    expect(asked(draft)).toEqual([
+      ...['ssn', 'part_a', 'may_buy_part_a_after_work', 'part_b'],
+      ...['part_b_immunosuppressive_only', 'disabled_by', 'blind_by'],
+      ...['extra_help', 'extra_help_filed_on', 'objected_to_msp_application'],
+    ]);
+    // The spouse at home is on the Medicare Savings Program application too.
+    expect(asked(draft, 'p2')).toEqual(['ssn', 'part_a', 'part_b']);
+  });
+
+  it('asks about a pregnancy once, for every program', () => {
+    const draft = one({ p1: ['magi'] }, {}, 'yes');
+    const [ana] = draft.people as [Rows['people']];
+    const alone = { ...draft, people: [ana] };
+    expect(asked(alone)).toContain('pregnant');
+    const expecting = { ...alone, programs: { ...alone.programs, pregnant: ['p1'] } };
+    expect(asked(expecting)).not.toContain('pregnant');
+    expect(asked(expecting)).toEqual(expect.arrayContaining(['due_date', 'expected']));
+  });
+
+  it('asks about the number only of someone who may have one', () => {
+    const says = (ssn_status: string) => asked(one({}, { about: { p1: { ssn_status } } }, 'yes'));
+    expect(says('has_number')).toContain('ssn');
+    expect(says('applied')).not.toContain('ssn');
+  });
+
+  it('asks MAGI schooling of a child of 18, and everyone everything without the ages', () => {
+    const [ana, luis] = twoPeople().people as [Rows['people'], Rows['people']];
+    const people = [ana, { ...luis, birth_date: '2008-05-05' }];
+    const draft = one({ p2: ['magi'] }, { ...child, people });
+    expect(asked(draft, 'p2')).toContain('enrollment');
+    expect(asked(draft, 'p1')).not.toContain('enrollment');
+    expect(asked(one({ p2: ['magi'] }, child), 'p2', null)).toEqual(
+      expect.arrayContaining(['enrollment', 'taxes', 'caretaker_relative', 'part_a']),
+    );
+  });
+});
+
+describe('what it checks', () => {
+  it('needs something to be applied for', () => {
+    const nothing = one({});
+    const unsaid = { ...nothing, programs: { ...nothing.programs, snap: '' as const } };
+    expect(errors(unsaid, 'programs')).toEqual([['programs', 'programs-snap', 'required']]);
+    expect(errors(nothing, 'programs')).toEqual([['programs', 'programs-snap', 'noProgram']]);
+    expect(errors(one({}, {}, 'yes'), 'programs')).toEqual([]);
+  });
+
+  it('asks a status only of someone asking for Medicaid', () => {
+    const people = twoPeople().people.map((p) => ({
+      ...p,
+      citizenship_status: 'declined' as const,
+    }));
+    expect(errors(one({ p1: ['magi'] }, { people }), 'programs')).toEqual([
+      ['people', 'people-p1-citizenship_status', 'statusNeeded'],
+    ]);
+  });
+
+  it('says whom no program asks about, once it is known who lives with whom', () => {
+    const needless = [['programs', 'programs-p2-magi', 'notAsked']];
+    expect(errors(one({ p1: ['ead'] }), 'living')).toEqual(needless);
+    expect(errors(one({ p1: ['ead'] }, married), 'living')).toEqual([]);
+    expect(errors(one({ p1: ['magi'] }), 'living')).toEqual([]);
+    const unsaid = one({ p1: ['ead'] }, { living_together: { everyone: '', groups: {} } });
+    expect(errors(unsaid, 'living')).toEqual([['living', 'living_together', 'required']]);
+  });
+
+  it('checks a number, dates, costs, debts and a second owner', () => {
+    const about = (answers: Record<string, string>, pregnant: string[] = []) => {
+      const draft = one({ p1: ['magi', 'msp'] }, { about: { p1: answers } });
+      const all = { ...draft, programs: { ...draft.programs, pregnant } };
+      return validateStep(all, 'about', AGES).flatMap((e) =>
+        e.code === 'required' ? [] : [[e.id, e.code]],
+      );
+    };
+    expect(about({ ssn: '900-12' })).toEqual([['about-p1-ssn', 'ssn']]);
+    expect(about({ ssn: '900-12-3456' })).toEqual([]);
+    expect(about({ due_date: '2026-11-03' }, ['p1'])).toEqual([['about-p1-due_date', 'pastDate']]);
+    expect(about({ due_date: '2026-11-04' }, ['p1'])).toEqual([]);
+    expect(about({ extra_help: 'yes', extra_help_filed_on: '2999-01-01' })).toEqual([
+      ['about-p1-extra_help_filed_on', 'futureDate'],
+    ]);
+    const rows = one(
+      { p1: ['msp'] },
+      {
+        income: [income({ type: 'self_employment', business_expenses: 'x' })],
+        resources: [resource({ owner2: 'p1', owed: 'x' })],
+      },
+    );
+    expect(errors(rows, 'income')).toEqual([['income', 'income-r1-business_expenses', 'amount']]);
+    expect(errors(rows, 'resources')).toEqual([
+      ['resources', 'resources-r1-owner2', 'samePerson'],
+      ['resources', 'resources-r1-owed', 'amount'],
+    ]);
+  });
+
+  it.each([
+    [['people', 0, 'applying_for'], 'programs', 'programs-p1-magi'],
+    [['people', 0, 'findings', 0, 'type'], 'about', 'about-p1-disabled_by'],
+    [['people', 0, 'ssn'], 'about', 'about-p1-ssn'],
+    [['resources', 0, 'owners', 1], 'resources', 'resources-r1-owner2'],
+    [['resources', 0, 'owners', 0], 'resources', 'resources-r1-owner'],
+    [['snap', 'expenses', 0, 'amount'], 'expenses', 'expenses-r1-amount'],
+    [['snap', 'household', 'farmworker'], 'household', 'household-farmworker'],
+    [['snap', 'purchase_and_prepare_together'], 'living', 'purchase_and_prepare_together'],
+  ])('finds the field of an error at %j', (loc, step, id) => {
+    const expense = { id: 'r1', type: 'rent', amount: '1', frequency: 'monthly', paid_by: 'p1' };
+    const draft = one(
+      { p1: ['ead'] },
+      {
+        resources: [resource({})],
+        expenses: [expense as Rows['expenses']],
+        about: { p1: { ssn_status: 'has_number' } },
+      },
+      'yes',
+    );
+    const issue = { type: 'x', loc: ['body', ...loc], msg: 'No' };
+    expect(fromIssue(draft, issue, AGES)).toMatchObject({ code: 'server', step, id });
+  });
+});
+
+describe('what it sends', () => {
+  it('sends only what some program asks for', () => {
+    const draft = one(
+      { p1: ['magi'] },
+      {
+        ...child,
+        resources: [resource({})],
+        about: { p1: { taxes: 'single', part_a: 'unknown', ssn: '900-12-3456' } },
+      },
+    );
+    const body = toOneRequest(draft, AGES);
+    expect(body).not.toHaveProperty('snap');
+    expect(body).not.toHaveProperty('resources');
+    expect(body.people[0]).toEqual({
+      ...{ ref: 'p1', given_name: 'Ana', family_name: 'Prueba', birth_date: '1990-01-02' },
+      ...{ citizenship_status: 'us_citizen', disabled: false, applying_for: ['magi'] },
+      ...{ taxes: 'single', ssn: '900123456' },
+    });
+    expect(body.people[1]?.applying_for).toEqual([]);
+  });
+
+  it('sends findings, Extra Help, costs, debts and both owners', () => {
+    const answers = { disabled_by: 'ssa', extra_help: 'yes', extra_help_filed_on: '2026-11-01' };
+    const body = toOneRequest(
+      one(
+        { p1: ['ead', 'msp'] },
+        {
+          ...married,
+          about: { p1: answers },
+          income: [
+            income({ type: 'self_employment', business_expenses: '$20' }),
+            // Costs typed before the kind changed are not sent.
+            income({ id: 'r2', business_expenses: '20' }),
+          ],
+          resources: [
+            resource({ owner2: 'p2', owed: '30', use: 'none', licensed: 'yes', type: 'vehicle' }),
+            resource({ id: 'r2' }),
+          ],
+        },
+      ),
+      AGES,
+    );
+    expect(body.people[0]).toMatchObject({
+      findings: [{ type: 'disabled', found_by: 'ssa' }],
+      extra_help_filed_on: '2026-11-01',
+    });
+    expect(body.people[0]).not.toHaveProperty('extra_help');
+    const pay = { person: 'p1', amount: '100', frequency: 'monthly' };
+    expect(body.income).toEqual([
+      { ...pay, type: 'self_employment', business_expenses: '20' },
+      { ...pay, type: 'wages' },
+    ]);
+    expect(body.resources).toEqual([
+      { type: 'vehicle', value: '100', owners: ['p1', 'p2'], owed: '30' },
+      { type: 'savings', value: '100', owners: ['p1'] },
+    ]);
+  });
+
+  it('sends what only SNAP asks under snap, and a pregnancy', () => {
+    const draft = one(
+      { p1: ['magi'] },
+      {
+        household: { farmworker: 'no', ri_works: 'no' },
+        about: { p1: { enrollment: 'not_enrolled', due_date: '2027-01-02', expected: '2' } },
+      },
+      'yes',
+    );
+    const body = toOneRequest(
+      { ...draft, programs: { ...draft.programs, pregnant: ['p1'] } },
+      AGES,
+    );
+    expect(body.snap).toEqual({
+      purchase_and_prepare_together: [['p1', 'p2']],
+      expenses: [],
+      household: { farmworker: false },
+    });
+    expect(body.people[0]).toMatchObject({
+      school: { enrollment: 'not_enrolled' },
+      pregnancy: { due_date: '2027-01-02', expected: 2 },
+      receives_ri_works: false,
+    });
+  });
+});
+
+it('removing someone keeps what they owned with someone else', () => {
+  const draft = one(
+    { p1: ['ead'], p2: ['magi'] },
+    {
+      resources: [
+        resource({ owner: 'p2', owner2: 'p1' }),
+        resource({ id: 'r2', owner2: 'p2' }),
+        resource({ id: 'r3', owner: 'p2' }),
+      ],
+    },
+  );
+  const left = removeRow(
+    { ...draft, programs: { ...draft.programs, pregnant: ['p2'] } },
+    'people',
+    'p2',
+  );
+  expect(left.resources.map((r) => [r.id, r.owner, r.owner2])).toEqual([
+    ['r1', 'p1', ''],
+    ['r2', 'p1', ''],
+  ]);
+  expect(left.programs).toEqual({ snap: 'no', people: { p1: ['ead'] }, pregnant: [] });
+  expect(validateAll(left, AGES).map((e) => e.code)).toEqual([]);
+});

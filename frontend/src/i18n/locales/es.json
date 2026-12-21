@@ -66,7 +66,8 @@
     "msp": "Programas de Ahorros de Medicare",
     "ead": "Medicaid para personas mayores y adultos con discapacidades",
     "ltss": "Medicaid de servicios y apoyos a largo plazo",
-    "tasks": "Trabajo pendiente"
+    "tasks": "Trabajo pendiente",
+    "applyAll": "Nueva solicitud para varios programas"
   },
   "intake": {
     "title": "Solicitud de SNAP",
@@ -84,7 +85,8 @@
       "resources": "Recursos",
       "household": "Vivienda y ayuda recibida",
       "about": "Sobre cada persona",
-      "review": "Revisar y enviar"
+      "review": "Revisar y enviar",
+      "programs": "Programas"
     },
     "intro": {
       "people": "Agregue al solicitante y a todas las personas que viven o comen con él o ella, aunque no pidan SNAP. Responda todas las preguntas.",
@@ -148,7 +150,8 @@
         "hourly_rate": "Paga por una hora, antes de impuestos",
         "frequency": "¿Con qué frecuencia se recibe?",
         "hours_per_week": "Horas pagadas por semana",
-        "for_person": "¿Para quién es?"
+        "for_person": "¿Para quién es?",
+        "business_expenses": "Gastos del negocio en el mismo período"
       },
       "expenses": {
         "type": "Tipo de gasto",
@@ -161,7 +164,9 @@
         "value": "Valor actual",
         "owner": "¿A quién pertenece?",
         "use": "¿Para qué se usa?",
-        "licensed": "¿Tiene licencia?"
+        "licensed": "¿Tiene licencia?",
+        "owner2": "¿A quién más pertenece?",
+        "owed": "¿Cuánto se debe todavía por él?"
       }
     },
     "roles": {
@@ -173,6 +178,10 @@
         "a": "¿Quién es la madre o el padre?",
         "b": "¿Quién es la hija o el hijo?"
       },
+      "sibling": {
+        "a": "Primer hermano o hermana",
+        "b": "Segundo hermano o hermana"
+      },
       "parental_control": {
         "a": "¿Quién es el adulto que tiene la autoridad?",
         "b": "¿Quién es el menor bajo la autoridad de ese adulto?"
@@ -181,11 +190,13 @@
     "relationshipKinds": {
       "spouse": "Casados entre sí",
       "parent": "Madre o padre con hija o hijo",
+      "sibling": "Hermanos o hermanas",
       "parental_control": "Adulto con autoridad sobre un menor"
     },
     "sentence": {
       "spouse": "{{a}} y {{b}} están casados entre sí.",
       "parent": "{{a}} es la madre o el padre de {{b}}.",
+      "sibling": "{{a}} y {{b}} son hermanos o hermanas.",
       "parental_control": "{{a}} tiene autoridad de madre o padre sobre {{b}}."
     },
     "relationships": {
@@ -284,7 +295,12 @@
       "samePerson": "Elija dos personas diferentes.",
       "duplicatePair": "Estas dos personas ya tienen un parentesco ingresado arriba.",
       "sameGroup": "Todos están en el mismo grupo. Responda Sí o cambie un grupo abajo.",
-      "server": "El sistema no aceptó esta respuesta."
+      "server": "El sistema no aceptó esta respuesta.",
+      "pastDate": "Ingrese una fecha igual o posterior a la de la solicitud.",
+      "ssn": "Ingrese los nueve dígitos o déjelo en blanco.",
+      "noProgram": "Elija SNAP, o al menos un tipo de Medicaid para alguien.",
+      "notAsked": "Ningún programa elegido aquí pregunta por esta persona. Elija uno para ella, indique que está casada y vive con alguien que solicita, o quítela de la solicitud.",
+      "statusNeeded": "Quien pide Medicaid tiene que decir su ciudadanía o estatus. Si prefiere no hacerlo, puede seguir en la solicitud sin pedir Medicaid, y los demás pueden solicitarlo igual."
     },
     "failure": {
       "signedOut": "Su sesión venció y la solicitud no se registró. Si inicia sesión de nuevo, se borra lo que ingresó aquí.",
@@ -296,7 +312,7 @@
     "submitted": {
       "title": "Solicitud registrada",
       "number": "Número de solicitud:",
-      "next": "Anote este número: no se volverá a mostrar. No se ha tomado ninguna decisión de elegibilidad y no se envió nada al Estado.",
+      "next": "Anote este número. Solo se muestra en esta página hasta que ingrese otra solicitud, cierre la sesión o vuelva a cargar la página. No se ha tomado ninguna decisión de elegibilidad y no se envió nada al Estado.",
       "decide": "Decidir esta solicitud",
       "another": "Ingresar otra solicitud"
     },
@@ -2707,6 +2723,101 @@
       "none": "Ninguna renovación está pendiente dentro de su plazo de aviso.",
       "due": "Renovación pendiente",
       "decide": "Decidir la renovación"
+    }
+  },
+  "apply": {
+    "title": "Una sola solicitud para varios programas",
+    "signedOut": "Inicie sesión para ingresar una solicitud para varios programas. Esta página es para el personal y los asistentes.",
+    "kinds": {
+      "snap": "SNAP",
+      "magi": "Medicaid para menores, padres, personas embarazadas y adultos (MAGI)",
+      "ead": "Medicaid para personas mayores y adultos con discapacidades (EAD)",
+      "msp": "Programas de Ahorros de Medicare (MSP)"
+    },
+    "intro": {
+      "people": "Agregue al solicitante y a todas las personas que viven o comen con él o ella, aunque no pidan nada. Cada pregunta se hace una sola vez para todos los programas. Responda todas las preguntas.",
+      "programs": "Elija lo que pide el hogar. Cualquiera puede pedir cualquier programa, y más de uno: pedirlo nunca le perjudica.",
+      "relationships": "Agregue cada matrimonio, cada madre o padre con su hija o hijo, los hermanos y hermanas, y cada adulto que tiene autoridad de madre o padre sobre un menor que no es su hijo. No incluya otras relaciones, como compañeros de vivienda.",
+      "living": "Indique quién vive con quién.",
+      "income": "Agregue todo el dinero que recibe cada persona, una entrada por cada fuente, aunque no sepa si cuenta. Si un programa todavía no puede contar algo, su solicitud se presenta igual y conserva su fecha. Si nadie tiene ingresos, continúe."
+    },
+    "programs": {
+      "snap": "¿Pide el hogar SNAP?",
+      "snapHint": "Ayuda para comprar comida. El hogar la pide en conjunto.",
+      "medicaid": "¿Quién pide Medicaid o ayuda con los costos de Medicare?",
+      "about": {
+        "magi": "Cobertura médica según los ingresos, sin límite de lo que las personas poseen.",
+        "ead": "Cobertura médica para personas mayores, ciegas o con una discapacidad. Considera los ingresos y lo que poseen.",
+        "msp": "Paga las primas de Medicare, y a veces otros costos de Medicare, de quienes tienen Medicare."
+      },
+      "ltss": "Los cuidados a largo plazo, en casa o en un hogar de ancianos, tienen su propia solicitud: use la página «Medicaid de servicios y apoyos a largo plazo».",
+      "asksFor": "{{name}} pide",
+      "who": "Lo que pide esta persona",
+      "pregnant": "¿Hay alguien con un embarazo?",
+      "pregnantHint": "Un embarazo puede ayudar a cumplir los requisitos. Déjelo en blanco si no hay ninguno, si nadie lo sabe o si alguien prefiere no decirlo."
+    },
+    "people": {
+      "citizenshipHint": "Elija lo que la persona le diga, y nunca adivine. Nadie tiene que decirlo: si prefiere no hacerlo, elija «No quiere decirlo». Esa persona no podrá recibir SNAP ni Medicaid, pero los demás pueden solicitarlos igual."
+    },
+    "relationships": {
+      "kindHint": "«Madre o padre con hija o hijo» incluye padres biológicos, adoptivos y padrastros o madrastras, e hijos de cualquier edad. «Adulto con autoridad sobre un menor» es para un menor que está a cargo de un adulto que no es su madre ni su padre."
+    },
+    "resources": {
+      "owedHint": "Por ejemplo, lo que falta pagar del préstamo de un auto. Déjelo en blanco si no se debe nada.",
+      "owner2Hint": "Si pertenece a dos personas, se cuenta la mitad para cada una.",
+      "nobodyElse": "A nadie más"
+    },
+    "taxes": {
+      "single": "Sí, como soltero o soltera",
+      "married_filing_jointly": "Sí, en conjunto con su cónyuge",
+      "married_filing_separately": "Sí, casado o casada pero por separado",
+      "head_of_household": "Sí, como cabeza de familia",
+      "qualifying_surviving_spouse": "Sí, como cónyuge sobreviviente que reúne los requisitos",
+      "not_filing": "No"
+    },
+    "ask": {
+      "openHint": "Déjelo sin responder si nadie lo sabe.",
+      "ssnHint": "La ayuda para solicitar uno es gratis. Quien no puede solicitarlo por un buen motivo puede recibir SNAP por ahora.",
+      "numberHint": "Nueve dígitos. Ayuda a verificar las respuestas sin pedir papeles. Déjelo en blanco si no lo tiene a mano o prefiere no darlo: la solicitud se presenta igual. Quien no pide nada nunca tiene que darlo.",
+      "military_connection": "¿Es veterano o está en servicio activo, o es cónyuge o hijo de alguien que lo es?",
+      "military_connectionHint": "Un “sí” puede ayudarle a tener cobertura antes.",
+      "due_date": "¿Para cuándo se espera el bebé?",
+      "expected": "¿Cuántos bebés se esperan?",
+      "taxes": "¿Piensa presentar una declaración de impuestos por este año?",
+      "taxesHint": "Medicaid lo usa para saber a quiénes contar juntos. Nadie tiene que declarar impuestos para recibir Medicaid.",
+      "files_jointly_with": "¿Con quién la presenta?",
+      "files_jointly_withHint": "Con su esposo o esposa. Si no aparece nadie, agregue primero el matrimonio en «Parentescos».",
+      "claimed_by": "¿Alguien de esta solicitud piensa declararle como dependiente?",
+      "claimed_byHint": "En la declaración de impuestos de esa persona por este año.",
+      "nobodyHere": "Nadie de aquí",
+      "required_to_file": "¿Cree que tendrá que presentar una declaración de impuestos?",
+      "required_to_fileHint": "Si un menor o un dependiente no tiene que declarar, muchas veces sus ingresos no cuentan.",
+      "caretaker_relative": "¿Vive con un menor de su familia y lo cuida?",
+      "caretaker_relativeHint": "Como su propia hija o hijo, un nieto, un hermano o hermana, o un sobrino o sobrina.",
+      "indian_health_eligible": "¿Es una persona indígena estadounidense o nativa de Alaska que puede recibir atención del Servicio de Salud Indígena, de una tribu o de una organización indígena urbana?",
+      "extra_help": "¿Ha solicitado la Ayuda Adicional?",
+      "objected": "¿Se opuso a que eso cuente como solicitud para los Programas de Ahorros de Medicare?"
+    },
+    "review": {
+      "asksFor": "{{name}}: {{programs}}.",
+      "noMedicaid": "no pide Medicaid",
+      "pregnant": "Con un embarazo.",
+      "numberGiven": "Se dio",
+      "business": "Gastos del negocio: {{amount}}",
+      "owed": "Se debe todavía: {{amount}}"
+    },
+    "submitted": {
+      "title": "Solicitudes registradas",
+      "next": "Anote estos números. Solo se muestran en esta página hasta que ingrese otra solicitud, cierre la sesión o vuelva a cargar la página. Cada programa decide su propia solicitud. No se ha tomado ninguna decisión de elegibilidad y no se envió nada al Estado.",
+      "waiting": "Esta solicitud está presentada y conserva su fecha. No se puede decidir hasta que el programa pueda contar esto:",
+      "why": {
+        "type": "el programa todavía no puede contar este tipo.",
+        "frequency": "el programa todavía no puede contar dinero que se paga con esta frecuencia.",
+        "business_expenses": "el programa todavía no puede contar una pérdida.",
+        "owners": "el programa todavía no puede contar algo que se comparte con alguien que no sea el cónyuge en casa."
+      },
+      "open": "Abrir esta solicitud: {{program}}",
+      "noPage": "Todavía no hay una página para decidir esta. Guarde su número."
     }
   }
 }
