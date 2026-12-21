@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime
 from typing import Literal, Self
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.models.notices import DeliveryMethod, NoticeDelivery
 from app.notices import Language
@@ -54,6 +54,15 @@ class ContactOut(BaseModel):
     phone: str
 
 
+class CopyOut(BaseModel):
+    """An authorized representative who gets a copy of the notice (#42): the designation, by its
+    lineage, and whom it names."""
+
+    representative: uuid.UUID
+    name: str
+    organization: str | None = None
+
+
 class NoticeOut(BaseModel):
     """``contacts`` is whom to call today. Everything else follows from the determination, and
     stays the same."""
@@ -73,6 +82,8 @@ class NoticeOut(BaseModel):
     disclaimers: list[str]  # always shown with the notice
     sections: list[SectionOut]
     contacts: list[ContactOut]
+    # Who gets a copy (42 CFR 435.923(b)(3)); the same on every copy.
+    copies: list[CopyOut] = Field(default_factory=list)
 
 
 class RecordDeliveryIn(BaseModel):
@@ -82,6 +93,8 @@ class RecordDeliveryIn(BaseModel):
     language: Language
     method: DeliveryMethod
     given_on: date | None = None
+    # The copy for this authorized representative (#42), by the designation's lineage.
+    representative: uuid.UUID | None = None
 
 
 class DeliveryOut(BaseModel):
@@ -97,6 +110,7 @@ class DeliveryOut(BaseModel):
     effective_on: date | None = None  # from when the notice says that benefits change
     recorded_at: datetime
     recorded_by: str  # the actor who recorded it, never a name
+    representative: uuid.UUID | None = None  # given as the copy for this representative
 
     @classmethod
     def of(cls, row: NoticeDelivery) -> Self:
@@ -111,4 +125,5 @@ class DeliveryOut(BaseModel):
             effective_on=row.effective_on,
             recorded_at=row.created_at,
             recorded_by=row.created_by,
+            representative=row.representative_lineage_id,
         )

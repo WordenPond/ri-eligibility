@@ -20,6 +20,7 @@ from typing import Any, Literal, Self
 
 from pydantic import Field, SecretStr, StrictBool, ValidationError, field_validator, model_validator
 
+from app.facts.types import AuthorizedRepresentativeV1
 from app.models.financial import Frequency, IncomeType
 from app.models.household import FilingStatus
 from app.models.status import CITIZEN_STATUSES, DisabilitySource, ImmigrationStatus
@@ -224,6 +225,17 @@ class Part:
         return (*self.renamed.get(str(name), (name,)), *rest)
 
 
+class OneRepresentativeIn(AuthorizedRepresentativeV1):
+    """Someone who acts for ``person`` (#42), as the fact type ``authorized_representative``
+    holds it. For SNAP, the household's: recorded about the applicant, who names them with the
+    spouse (7 CFR 273.2(n)(1); 218-RICR-20-00-1 section 1.2.11(A)(1)). For Medicaid, the
+    person's own, who applies for it (42 CFR 435.923(a)). ``disqualified_for_fraud`` is not kept:
+    it only refuses a SNAP designation (section 1.2.11(D)(2))."""
+
+    person: Ref
+    disqualified_for_fraud: bool = False
+
+
 class OneApplicationIn(ApplicationIn):
     """``resources``: required unless only MAGI Medicaid, which has no resource test, is asked
     for. ``living_together``: who lives with whom; someone in no group lives alone."""
@@ -235,6 +247,7 @@ class OneApplicationIn(ApplicationIn):
     income: list[OneIncomeItem] = Field(max_length=MAX_ITEMS)
     resources: list[OneResourceItem] | None = Field(default=None, max_length=MAX_ITEMS)
     snap: SnapPartIn | None = None
+    representatives: list[OneRepresentativeIn] = Field(default_factory=list, max_length=MAX_PEOPLE)
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -426,6 +439,7 @@ class OneApplicationIn(ApplicationIn):
         yield from self._refs()
         yield from self._people()
         yield from self._asked()
+        yield from self._representatives()
         if self.resources is None and (
             self.snap is not None or any({"ead", "msp"} & {*p.applying_for} for p in self.people)
         ):
@@ -455,6 +469,26 @@ class OneApplicationIn(ApplicationIn):
                 elif hourly:
                     message = "Business expenses are for a pay period, not an hour"
                     yield "answers_conflict", at, message
+
+    def _representatives(self) -> Iterator[_Problem]:
+        """Whom each representative acts for, and what the law doesn't allow (``refusals``). One
+        signed after the application date is not part of it: a worker records it later."""
+        people = self._by_ref()
+        for n, rep in enumerate(self.representatives):
+            at: Loc = ("representatives", n)
+            whom = people.get(rep.person)
+            if whom is None:
+                yield "unknown_ref", (*at, "person"), "Choose someone on the application"
+            elif rep.program == "snap" and (self.snap is None or rep.person != self.applicant):
+                message = "A SNAP representative is the household's, named by the applicant"
+                yield "not_applying", (*at, "person"), message
+            elif rep.program == "medicaid" and not whom.applying_for:
+                yield "not_applying", (*at, "person"), "They don't apply for Medicaid"
+            for code, fields, message in rep.refusals(
+                rep.disqualified_for_fraud, self.application_date
+            ):
+                code = "after_application" if code == "future_date" else code
+                yield code, (*at, *fields), message
 
     def _refs(self) -> Iterator[_Problem]:
         seen: set[str] = set()

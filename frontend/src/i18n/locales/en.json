@@ -87,7 +87,8 @@
       "household": "Home and help received",
       "about": "About each person",
       "review": "Review and submit",
-      "programs": "Programs"
+      "programs": "Programs",
+      "representatives": "Authorized representatives"
     },
     "intro": {
       "people": "Add the applicant and everyone who lives or eats with them, even if they are not asking for SNAP. Answer every question.",
@@ -116,20 +117,23 @@
       "relationships": "Relationship {{n}}",
       "income": "Income {{n}}",
       "expenses": "Expense {{n}}",
-      "resources": "Resource {{n}}"
+      "resources": "Resource {{n}}",
+      "representatives": "Representative {{n}}"
     },
     "add": {
       "people": "Add another person",
       "relationships": "Add a relationship",
       "income": "Add income",
       "expenses": "Add an expense",
-      "resources": "Add a resource"
+      "resources": "Add a resource",
+      "representatives": "Add a representative"
     },
     "none": {
       "relationships": "No relationships entered.",
       "income": "No income entered.",
       "expenses": "No expenses entered.",
-      "resources": "No resources entered."
+      "resources": "No resources entered.",
+      "representatives": "No representatives entered."
     },
     "fields": {
       "application_date": "Date of application",
@@ -168,6 +172,29 @@
         "licensed": "Is it licensed?",
         "owner2": "Who else owns it?",
         "owed": "What is still owed on it?"
+      },
+      "representatives": {
+        "person": "Whom do they act for?",
+        "program": "For which program?",
+        "name": "Representative's name",
+        "organization": "Organization, if any",
+        "basis": "Why they may act",
+        "signed_on": "Date signed or shown",
+        "line1": "Street address",
+        "city": "City",
+        "state": "State",
+        "zip5": "ZIP code",
+        "sign_application": "Sign the application",
+        "renewals": "Complete renewals",
+        "notices": "Get copies of notices",
+        "all_matters": "Act in all other matters",
+        "provider_or_staff": "They are a provider, or staff or a volunteer of an organization",
+        "confidentiality_affirmed": "They affirmed they will keep information confidential",
+        "for_application": "Apply for the household",
+        "for_benefits": "Get benefits for the household",
+        "agency_employee_or_retailer": "They work for the agency in certification or issuance, or are a store that takes SNAP",
+        "written_approval": "An official approved in writing because no one else is available",
+        "disqualified_for_fraud": "They are disqualified from SNAP for fraud right now"
       }
     },
     "roles": {
@@ -301,7 +328,13 @@
       "ssn": "Enter all nine digits, or leave it empty.",
       "noProgram": "Choose SNAP, or at least one kind of Medicaid for someone.",
       "notAsked": "No program chosen here asks about this person. Choose one for them, say that they are married to and live with someone who applies, or remove them from the application.",
-      "statusNeeded": "Someone who asks for Medicaid needs to say their citizenship or status. If they would rather not, they can stay on the application without asking for Medicaid, and the others can still apply."
+      "statusNeeded": "Someone who asks for Medicaid needs to say their citizenship or status. If they would rather not, they can stay on the application without asking for Medicaid, and the others can still apply.",
+      "afterApplication": "Enter a date on or before the date of application. A representative named later is recorded on the person's page.",
+      "noPower": "Choose at least one thing they may do.",
+      "affirmNeeded": "A provider, staff member or volunteer has to affirm they will keep information confidential (42 CFR 435.923(e)).",
+      "approvalNeeded": "Agency staff or a store can act only with an official's written approval that no one else is available (7 CFR 273.2(n)(4)(i)(A)).",
+      "disqualified": "Someone disqualified from SNAP for fraud can't be a representative while it lasts (218-RICR-20-00-1 section 1.2.11(D)(2)).",
+      "notApplying": "For Medicaid, choose someone who applies for it. For SNAP, the household's representative is named for the applicant, and SNAP must be applied for."
     },
     "failure": {
       "signedOut": "Your sign-in expired, so the application was not recorded. Signing in again erases what you entered here.",
@@ -426,6 +459,16 @@
       "signedOut": "You were signed out, so it was not saved. Sign in again; what you typed is still here.",
       "forbidden": "Your account cannot save applications.",
       "unknown": "It may not have been saved: there was no answer. What you typed is still here. Try again."
+    },
+    "representativePrograms": {
+      "medicaid": "Medicaid",
+      "snap": "SNAP"
+    },
+    "representativeBases": {
+      "designation": "Named in a signed designation",
+      "guardianship": "Guardian appointed by a court",
+      "power_of_attorney": "Power of attorney",
+      "other_legal_authority": "Other legal authority"
     }
   },
   "record": {
@@ -1334,7 +1377,8 @@
       "parameters_not_reviewed": "There is no notice, because nobody had reviewed one of the figures it needs. Once it is reviewed, decide again.",
       "parameters_missing": "There is no notice, because one of the figures it needs was not on record. Once it is, decide again.",
       "would_end_coverage": "There is no notice yet: this decision would end or reduce coverage that was granted, and that waits for Medicaid notices of such a change.",
-      "other": "There is no notice of this decision."
+      "other": "There is no notice of this decision.",
+      "not_a_representative": "Nobody with this designation gets a copy of this notice."
     },
     "waits": {
       "reduction": "The benefits stay as they are until you record here that the household was given this notice. Then they go down on {{date}}.",
@@ -1366,6 +1410,16 @@
     "expiration": {
       "title": "Notice that the certification period ends",
       "back": "Back to the application"
+    },
+    "copies": {
+      "intro_one": "An authorized representative gets a copy of this notice.",
+      "intro_other": "{{count}} authorized representatives get a copy of this notice.",
+      "label": "Whose notice to show",
+      "household": "The household's own",
+      "owed": "A change waits until each of them has been given their copy too: {{names}}.",
+      "record": "Record this copy as given",
+      "given": "— copy for {{name}}",
+      "someone": "a representative"
     }
   },
   "explain": {
@@ -2713,6 +2767,39 @@
         "bhddh": "BHDDH"
       },
       "transferOn": "An asset given away or sold on {{date}}"
+    },
+    "representatives": {
+      "title": "Authorized representatives",
+      "intro": "Who may act for this person, and what they may do. Someone who gets copies of notices gets each Medicaid notice too.",
+      "loading": "Loading…",
+      "error": "The representatives could not be loaded.",
+      "none": "Nobody is recorded as acting for them.",
+      "line": "{{name}}, for {{program}} ({{basis}}).",
+      "open": "From {{from}}.",
+      "period": "From {{from}} through {{to}}.",
+      "add": "Add a representative",
+      "save": "Record the representative",
+      "source": "How do you know?",
+      "sources": {
+        "document": "From a signed document",
+        "self_attested": "The person said so",
+        "caseworker": "Found by a worker"
+      },
+      "endedOn": "First day {{name}} no longer acts for them",
+      "endedOnHint": "Ended by the person, by the representative, or because the legal authority changed.",
+      "end": "Record that it ends",
+      "problem": {
+        "incomplete": "Answer each question that isn't marked optional.",
+        "confidentiality_not_affirmed": "A provider, staff member or volunteer has to affirm they will keep information confidential (42 CFR 435.923(e)).",
+        "written_approval_needed": "Agency staff or a store can act only with an official's written approval that no one else is available (7 CFR 273.2(n)(4)(i)(A)).",
+        "representative_disqualified": "Someone disqualified from SNAP for fraud can't be a representative while it lasts (218-RICR-20-00-1 section 1.2.11(D)(2)).",
+        "future_date": "Enter a date that is not in the future.",
+        "invalid": "Check the answers: choose at least one thing they may do, and give the whole address or none of it.",
+        "notFound": "It was not found. It may have ended already.",
+        "signedOut": "Your session has ended. Sign in and try again.",
+        "forbidden": "You do not have permission to record this.",
+        "error": "It could not be recorded. Please try again."
+      }
     }
   },
   "tasks": {
@@ -2857,7 +2944,8 @@
       "pregnant": "Pregnant.",
       "numberGiven": "Given",
       "business": "Business expenses: {{amount}}",
-      "owed": "Still owed: {{amount}}"
+      "owed": "Still owed: {{amount}}",
+      "representative": "{{name}} acts for {{person}} ({{program}}): {{basis}}, from {{date}}"
     },
     "submitted": {
       "title": "Applications recorded",
@@ -2871,6 +2959,16 @@
       },
       "open": "Open this application: {{program}}",
       "noPage": "There is no page to decide this one yet. Keep its number."
+    },
+    "representatives": {
+      "intro": "Optional. Someone the person names to act for them, or a guardian or someone with power of attorney. Leave this step empty if there is nobody.",
+      "personHint": "For SNAP, the representative is the household's: choose the applicant.",
+      "signedHint": "The day the designation was signed, or the legal authority was shown.",
+      "powers": {
+        "medicaid": "What may they do?",
+        "snap": "What do they act for?"
+      },
+      "address": "Where to mail their copies (optional)"
     }
   },
   "unfinished": {

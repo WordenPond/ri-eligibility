@@ -56,6 +56,9 @@ class NoticeDelivery(UUIDPrimaryKeyMixin, Base):
     effective_on: Mapped[date | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     created_by: Mapped[str] = mapped_column(String(200))  # actor id, never a name
+    # Given to this authorized representative, as their copy (#42): the designation's lineage.
+    # None when given to the household itself.
+    representative_lineage_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
 
 
 __all__ = ["DeliveryMethod", "NoticeDelivery"]

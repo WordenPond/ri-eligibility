@@ -1,5 +1,6 @@
 import { fitsUse, type SnapApplicationRequest, type SnapIntakeAges } from '../lib/snapApplications';
 import type { OneApplicationRequest } from '../lib/oneApplication';
+import { POWERS, type RepresentativeProgram } from '../lib/representatives';
 import { asksResources, asksSnap, groupsOf, parseHours, parseMoney } from './draft';
 import type { Answers, Draft } from './draft';
 import {
@@ -134,6 +135,37 @@ export function toOneRequest(draft: Draft, ages: SnapIntakeAges | null): OneAppl
         household,
       },
     }),
+    ...(draft.representatives.length > 0 && {
+      representatives: draft.representatives.map(toRepresentative),
+    }),
   };
   return body as unknown as OneApplicationRequest; // validation has ruled out the empty choices
+}
+
+const MEDICAID_ONLY = ['provider_or_staff', 'confidentiality_affirmed'] as const;
+const SNAP_ONLY = ['agency_employee_or_retailer', 'written_approval', 'disqualified_for_fraud'] as const;
+
+/** A representative as the contract takes them: only the boxes of the program chosen. */
+export function toRepresentative(row: Draft['representatives'][number]) {
+  const program = row.program as RepresentativeProgram;
+  const boxes = [...POWERS[program], ...(program === 'medicaid' ? MEDICAID_ONLY : SNAP_ONLY)];
+  const organization = row.organization.trim();
+  const line1 = row.line1.trim();
+  return {
+    person: row.person,
+    program,
+    name: row.name.trim(),
+    ...(organization && { organization }),
+    ...(line1 && {
+      address: {
+        line1,
+        city: row.city.trim(),
+        state: row.state.trim().toUpperCase(),
+        zip5: row.zip5.trim(),
+      },
+    }),
+    basis: row.basis,
+    signed_on: row.signed_on,
+    ...Object.fromEntries(boxes.map((box) => [box, row[box] === 'yes'])),
+  };
 }

@@ -6,6 +6,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Guard } from '../auth/Guard';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { RecordHistoryList } from '../case/RecordHistory';
+import { Representatives } from '../case/Representatives';
 import { DemoTag } from '../components/Demo';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
@@ -166,7 +167,7 @@ function Records({ found }: { found: Case }) {
   );
 }
 
-function CaseView({ found }: { found: Case }) {
+function CaseView({ found, permissions }: { found: Case; permissions: string[] }) {
   const { t } = useTranslation();
   const name = [found.given_name, found.family_name].filter(Boolean).join(' ');
   return (
@@ -182,6 +183,16 @@ function CaseView({ found }: { found: Case }) {
         <h2 className="mb-2 text-xl font-bold">{t('person.coverage.title')}</h2>
         <CoverageList coverage={found.coverage} />
       </section>
+      {permissions.includes('person:read') && (
+        <section className="mb-6">
+          <h2 className="mb-2 text-xl font-bold">{t('person.representatives.title')}</h2>
+          <p className="mb-2">{t('person.representatives.intro')}</p>
+          <Representatives
+            personId={found.person_id}
+            canRecord={permissions.includes('evidence:record')}
+          />
+        </section>
+      )}
       <section className="mb-6">
         <h2 className="mb-2 text-xl font-bold">{t('person.applications.title')}</h2>
         <Applications applications={found.applications} />
@@ -199,7 +210,7 @@ function CaseView({ found }: { found: Case }) {
   );
 }
 
-function Person({ id }: { id: string }) {
+function Person({ id, permissions }: { id: string; permissions: string[] }) {
   const { t } = useTranslation();
   const query = usePrivateQuery(['person-case', id], (token) => getCase(id, token));
   return (
@@ -208,7 +219,7 @@ function Person({ id }: { id: string }) {
       loading={t('person.loading')}
       problem={(status) => t(status === 404 || status === 422 ? 'person.notFound' : 'person.error')}
     >
-      {(found) => <CaseView found={found} />}
+      {(found) => <CaseView found={found} permissions={permissions} />}
     </Loaded>
   );
 }
@@ -223,7 +234,7 @@ export function PersonPage() {
         permission="determination:read"
         noPermission={t('person.noPermission')}
       >
-        {() => <Person id={personId} />}
+        {(me) => <Person id={personId} permissions={me.permissions} />}
       </Guard>
     </Page>
   );

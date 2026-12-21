@@ -31,7 +31,8 @@ import {
   type RowSection,
 } from './draft';
 import { labelKey } from './errors';
-import { SelectField, TextField, YesNoField } from '../components/fields';
+import { CheckField, SelectField, TextField, YesNoField } from '../components/fields';
+import { POWERS, REPRESENTATIVE_BASES } from '../lib/representatives';
 import { groupSentence, personLabel, relationshipSentence } from './labels';
 import { useIntake } from './useIntake';
 
@@ -385,5 +386,88 @@ export function ResourcesStep({ focus }: StepProps) {
         </>
       )}
     </RowList>
+  );
+}
+
+/** Who acts for someone (#42; 42 CFR 435.923, 7 CFR 273.2(n)). Optional: a worker can also
+ * record one on the person's page later. */
+export function RepresentativesStep({ focus }: StepProps) {
+  const { t, draft, people, choices, field } = useSection('representatives');
+  const box = (r: Rows['representatives'], name: Exclude<keyof Rows['representatives'], 'id'>) => {
+    const { id, label, value, onChange } = field(r, name);
+    return (
+      <CheckField
+        key={name}
+        id={id}
+        label={label}
+        checked={value === 'yes'}
+        onChange={(checked) => onChange(checked ? 'yes' : '')}
+      />
+    );
+  };
+  const programs = [
+    ...(draft.people.some((p) => draft.programs.people[p.id]?.length) ? ['medicaid'] : []),
+    ...(asksSnap(draft) ? ['snap'] : []),
+  ];
+  return (
+    <>
+      <p className="mb-4">{t('apply.representatives.intro')}</p>
+      <RowList section="representatives" focus={focus}>
+        {(r) => (
+          <>
+            <SelectField
+              {...field(r, 'person')}
+              hint={t('apply.representatives.personHint')}
+              options={people}
+            />
+            <SelectField
+              {...field(r, 'program')}
+              options={choices('representativePrograms', programs)}
+            />
+            <TextField {...field(r, 'name')} maxLength={200} />
+            <TextField {...field(r, 'organization')} maxLength={200} required={false} />
+            <SelectField
+              {...field(r, 'basis')}
+              options={choices('representativeBases', REPRESENTATIVE_BASES)}
+            />
+            <TextField
+              {...field(r, 'signed_on')}
+              type="date"
+              hint={t('apply.representatives.signedHint')}
+            />
+            {r.program && (
+              <fieldset className="mb-4">
+                <legend className="mb-1 font-semibold">
+                  {t(`apply.representatives.powers.${r.program}`)}
+                </legend>
+                {POWERS[r.program].map((power) => box(r, power))}
+              </fieldset>
+            )}
+            {r.program === 'medicaid' && (
+              <>
+                {box(r, 'provider_or_staff')}
+                {r.provider_or_staff && box(r, 'confidentiality_affirmed')}
+              </>
+            )}
+            {r.program === 'snap' && (
+              <>
+                {box(r, 'agency_employee_or_retailer')}
+                {r.agency_employee_or_retailer && box(r, 'written_approval')}
+                {box(r, 'disqualified_for_fraud')}
+              </>
+            )}
+            <fieldset className="mb-4">
+              <legend className="mb-1 font-semibold">
+                {t('apply.representatives.address')}
+              </legend>
+              <TextField {...field(r, 'line1')} maxLength={100} required={false} />
+              <TextField {...field(r, 'city')} maxLength={60} required={false} />
+              <TextField {...field(r, 'state')} maxLength={2} required={false} />
+              <TextField {...field(r, 'zip5')} maxLength={5} required={false} inputMode="numeric" />
+            </fieldset>
+          </>
+        )}
+      </RowList>
+    </>
   );
 }
