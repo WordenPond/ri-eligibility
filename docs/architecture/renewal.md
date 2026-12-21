@@ -1,0 +1,104 @@
+# Medicaid renewal (MSP, EAD, LTSS, MAGI)
+
+Issue #45. Code: `api/app/rules/programs/medicaid/renewal.py` (`medicaid.renewal_response`,
+`renewing`), `api/app/services/medicaid_renewals.py` (`RenewalReader`),
+`api/app/services/medicaid_changes.py` (a renewal's baseline and its effective date) and
+`api/app/notices/medicaid.py` (the renewal form). SNAP's recertification (7 CFR 273.14) is not
+part of it: SNAP keeps its own clock.
+
+## What a renewal is
+
+A renewal is a **decision on the month a period ends**, on the application that granted the period
+or on any filing linked to the same case ([case.md](case.md)). Nothing is filed for it: the
+renewals queue ([task-queues.md](task-queues.md)) links to that application's decide page with the
+month chosen, and the decision reads whatever evidence is on record that day. That is the ex parte
+renewal of 42 CFR 435.916(a)(2): renewed on the information available, with no form, when it is
+enough.
+
+A month is a renewal for a person when one of their current segments of the same program ends as
+the month begins (`upper` is the month), was not cut short by a later decision
+(`ended_by_determination_id` is empty), and was granted on an application of the same case. A
+month in the middle of a period is decided as before.
+
+## When what is on record doesn't decide it
+
+A decision on a renewal month that would be `unknown` or `pending_verification` asks for a
+**renewal form** (435.916(a)(3)(i); for the groups not decided by MAGI, (b) lets a State do the
+same, and Rhode Island does, 210-RICR-40-00-2 §2.9). Each application rule ends with `renewing`,
+which adds `medicaid.renewal_response` beside what it decided:
+
+| On record | Outcome | Values |
+|---|---|---|
+| No renewal form given for the month yet | unknown | `renewal_form_asked` |
+| A form given, its days not over | unknown (or the rule's own `pending_verification`) | `renewal_form_asked`, `renewal_respond_by` |
+| A form given, its days over | fail, `MEDICAID-RENEWAL-NOT-ANSWERED` | `renewal_respond_by` |
+
+The days are `medicaid.renewal_response_days` (30, the floor of 435.916(a)(3)(i)(B)), counted from
+the date of the **latest** form given for the month. The forms are the notices of kind `renewal`
+recorded as given for that application, person and month (`notice_delivery`); nothing else is
+stored. A decision that is decided either way (pass or fail on its own terms) never asks for a
+form, and the decision made after the days doesn't change while the evidence says what it said.
+
+`income_check`, `asset_check` and the other reasonable-compatibility steps decide their own
+question without `renewing` (`without_renewal`), so a renewal form never stands in for a
+compatibility result.
+
+## The renewal form
+
+The notice of a decision that asks for one (`GET /v1/determinations/{id}/notice`, kind `renewal`)
+is the form. It has, in English and Spanish (`api/notices/medicaid/v1.yaml`):
+
+- the program and the last month of the period renewed (`decision.renewal`);
+- what was used the last time, the figures of the decision that granted the period
+  (435.916(a)(3)(i)(A));
+- what is needed, by category, from the facts the decision waits on: income, resources, Medicare,
+  immigration status, disability or level of care, household, other;
+- the day to send it by, 30 days from its date (435.916(a)(3)(i)(B)), the ways to send it, and that
+  nobody has to come in for an interview ((a)(3)(iv));
+- that the coverage ends if it doesn't come, with notice and a fair hearing, and that it can still
+  be sent within 90 days after the coverage ends ((a)(3)(iii)).
+
+As for a SNAP notice of what is missing, it can be recorded as given only on the day it is dated,
+and not once a later decision was made for the same person: give that one's notice instead. The
+day recorded starts the 30 days.
+
+## When the renewal takes coverage away
+
+A renewal that fails, or places someone in a lesser group, is a termination or reduction like any
+other (#44): it takes effect only once its notice is recorded as given, `medicaid.adverse_action_days`
+(15) ahead (42 CFR 431.211). At renewal the baseline is the segment that ends with the period, and
+the effective date is the period's end, or the first of the month after the notice's days if that
+is later. When it is later, the coverage on record goes on until then: the segment is extended
+(`DeterminationService.continue_until`), with the renewal decision as what ended it. Whatever was
+granted from the same month by a later decision starts when the late notice allows.
+
+Under the rules as they stand a renewal never actually reduces: QI is decided by calendar year, MAGI
+groups are never ranked one below another and EAD and LTSS have one group each. The code handles a
+reduction anyway, and a test records a segment directly to show it.
+
+## Reconsideration
+
+Sent within 90 days after the coverage ends (`medicaid.reconsideration_days`, 435.916(a)(3)(iii),
+210-RICR-30-00-3 §3.2, 40-00-2 §2.9), the form and what it asks for are decided on the same
+application: a decision for the renewal month that passes grants from the end of the period, with
+no gap. The termination notice gives the day.
+
+## Interpretations to confirm
+
+| Question | What is built | Sources |
+|---|---|---|
+| A form given again: from which form do the 30 days run? | From the latest, the reading that favors the person | 435.916(a)(3)(i)(B) counts "from the date of the renewal form" |
+| How many days to answer? | 30, the federal floor, for every program | 435.916(a)(3)(i)(B); 40-00-2 §2.9 (30 days); 30-00-3 §3.2 sends MAGI's 60 days ahead, a notice lead time, not days to answer |
+| From when are the 90 days counted? | The first day without coverage | 435.916(a)(3)(iii) "after the date of termination" |
+| What the form asks about | Categories of the facts the decision waits on, never values | 435.916(a)(3)(i)(A) |
+
+## Not built yet
+
+- **Coverage while a renewal is overdue and not decided.** If nobody decides the renewal month, the
+  coverage on record ends with the period: 42 CFR 435.930(b) (furnish Medicaid until found
+  ineligible) is not enforced. The renewals queue lists the case until it is decided.
+- **The end of the 90 days.** After them a new application is needed; nothing refuses a later
+  decision of the same application yet.
+- **MAGI's final notice 15 days before the period ends** (30-00-3 §3.2) beyond the renewal form
+  itself.
+- **SNAP recertification** (7 CFR 273.14): a later part of #45.
