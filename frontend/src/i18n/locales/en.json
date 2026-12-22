@@ -3199,6 +3199,28 @@
         "tooMany": "Too many codes were tried today. Please try again tomorrow, or ask your worker for help.",
         "failed": "Something went wrong and nothing changed. Try again."
       }
+    },
+    "notices": {
+      "title": "Notices",
+      "none": "No notices were given yet. A notice is listed here once it was given or mailed to you.",
+      "item": "{{kind}} about {{program}}, given {{date}}",
+      "copy": "(the copy for the representative)",
+      "open": "Read it",
+      "back": "Back to the records",
+      "loading": "Loading the notice…",
+      "error": "This notice could not be loaded. Try again later.",
+      "notYours": "This notice is not available to you.",
+      "cannotShow": "This notice can’t be shown here exactly as it was given. Ask your worker for a copy.",
+      "given": "Given {{date}}, {{method}}.",
+      "kinds": {
+        "approval": "Approval",
+        "denial": "Denial",
+        "reduction": "Reduction",
+        "termination": "End of benefits",
+        "change": "Change",
+        "pending": "What we still need",
+        "renewal": "Renewal"
+      }
     }
   }
 }

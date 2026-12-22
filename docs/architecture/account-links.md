@@ -61,9 +61,31 @@ A record merged into the linked one, or the one it was merged into, counts as th
 | `POST /v1/me/account-links` | `own_record:link` (applicants, representatives) | `{code}`. `201` with whom it links; `404 code_not_usable`; `429 too_many_tries` |
 | `GET /v1/me/people` | `own_record:read` | Whom this sign-in is linked to |
 | `GET /v1/me/people/{id}` | `own_record:read` | The case view ([case-view.md](case-view.md)) of someone this sign-in may see; `404` for anyone else |
+| `GET /v1/me/people/{id}/notices` | `own_record:read` | The [notices](#notices) given about them, the latest first; `404` for anyone else |
+| `GET /v1/me/people/{id}/notices/{notice}` | `own_record:read` | One of them, as it was given; `404` for one not given about them; `409` when it can't be written again as given |
 
 Issuing, claiming, ending and every wrong code are audited, without the code. Reading the case is
 recorded as a disclosure, as on the worker's page.
+
+## Notices
+
+Someone signed in reads the notices of decisions about the people they may see (#42).
+
+- **Only once given.** A notice is listed once a worker recorded it as given
+  (`notice_delivery`; [snap-notice.md](snap-notice.md), [medicaid-notice.md](medicaid-notice.md)),
+  never before. A reduction or an end waits for its notice, so nobody learns of it online first.
+- **As it was given.** Each is written again from its decision, in the language it was given in,
+  and the copy a representative was given is that copy. It is shown only if its words are the
+  version given (`wording_version`); otherwise `409 wording_changed`, never other words.
+- **Whose.** The notices recorded about the person (and any record merged into theirs), as for
+  the case view: row-level security decides. A notice that names someone this sign-in may not see
+  (a SNAP household's, read by the representative of one of them) is `409 name_missing`: they ask
+  their worker for a copy.
+- **Audited.** Listing records a read of each giving; reading one also records the decision, the
+  names in it and any representative it names, as on the worker's page.
+- **Not yet:** the notice that a SNAP period ends and the notice of missed interview. They are
+  dated the day they are given and written from the application as it stands then, so they can't
+  be written again exactly as given. Nor the notices of NAC matches and restored benefits.
 
 ## Pages
 
@@ -71,12 +93,15 @@ recorded as a disclosure, as on the worker's page.
   stands, and has a button to give the person a code, and one for each representative whose
   designation holds.
 - **My records** (`/my-records`). The person types the code, sees whom they are linked to, and
-  sees each one's coverage, applications and decisions. Nothing there leads to a worker's page.
+  sees each one's coverage, applications and decisions, and the notices given about them.
+  Nothing there leads to a worker's page.
+- **A notice** (`/my-records/{person}/notices/{notice}`): when and how it was given, then its
+  words, as on the worker's notice page, with the DEMO label when decided in DEMO MODE.
 
 ## Not covered yet
 
-- Applying, reporting a change or uploading proof online. The applicant sees their records, and
-  nothing more.
+- Applying, reporting a change or uploading proof online. The applicant sees their records and
+  notices, and nothing more.
 - Identity proofing (IA-12) by the State's identity provider. A worker checks identity before
   issuing a code.
 - Who accessed my record (`rie_access_history`) for the signed-in person.

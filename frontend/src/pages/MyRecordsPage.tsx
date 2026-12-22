@@ -13,7 +13,16 @@ import { DemoTag } from '../components/Demo';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
 import { ApiError } from '../lib/api';
-import { claimLink, myCase, myPeople, type MyPerson } from '../lib/accountLinks';
+import {
+  claimLink,
+  myCase,
+  myNotice,
+  myNotices,
+  myPeople,
+  type MyNotice,
+  type MyPerson,
+} from '../lib/accountLinks';
+import { NoticeText } from './NoticePage';
 import { dayBefore, longDate, monthOf } from '../lib/format';
 import type { Case } from '../lib/people';
 
@@ -183,8 +192,116 @@ function Selected({ id }: { id: string }) {
         t(status === 404 || status === 422 ? 'myRecords.notYours' : 'myRecords.error')
       }
     >
-      {(found) => <Records found={found} />}
+      {(found) => (
+        <>
+          <Records found={found} />
+          <Notices personId={id} />
+        </>
+      )}
     </Loaded>
+  );
+}
+
+/** The notices given about them (#42): listed once given, never before. */
+function Notices({ personId }: { personId: string }) {
+  const { t, i18n } = useTranslation();
+  const query = usePrivateQuery(['my-notices', personId], (token) => myNotices(personId, token));
+  return (
+    <section className="mb-6">
+      <h3 className="mb-2 text-lg font-bold">{t('myRecords.notices.title')}</h3>
+      <Loaded query={query} loading={t('myRecords.loading')} problem={() => t('myRecords.error')}>
+        {({ notices }) =>
+          notices.length === 0 ? (
+            <p>{t('myRecords.notices.none')}</p>
+          ) : (
+            <ul className="list-disc pl-6">
+              {notices.map((n) => (
+                <li key={n.notice_id}>
+                  {n.demo && <DemoTag />}
+                  {t('myRecords.notices.item', {
+                    kind: t(`myRecords.notices.kinds.${n.kind}`),
+                    program: t(`person.programs.${n.program}`),
+                    date: longDate(n.given_on, i18n.language),
+                  })}{' '}
+                  {n.copy_for_representative && <>{t('myRecords.notices.copy')} </>}
+                  <Link
+                    to={`/my-records/${encodeURIComponent(personId)}/notices/${encodeURIComponent(n.notice_id)}`}
+                    className="underline"
+                  >
+                    {t('myRecords.notices.open')}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </Loaded>
+    </section>
+  );
+}
+
+function Given({ given }: { given: MyNotice }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <p className="mb-4">
+      {t('myRecords.notices.given', {
+        date: longDate(given.given_on, i18n.language),
+        method: t(`notice.given.method.${given.method}`),
+      })}
+    </p>
+  );
+}
+
+function ReadNotice({ personId, noticeId }: { personId: string; noticeId: string }) {
+  const { t } = useTranslation();
+  const query = usePrivateQuery(['my-notice', personId, noticeId], (token) =>
+    myNotice(personId, noticeId, token),
+  );
+  return (
+    <>
+      <p className="mb-4">
+        <Link to={`/my-records/${encodeURIComponent(personId)}`} className="underline">
+          {t('myRecords.notices.back')}
+        </Link>
+      </p>
+      <Loaded
+        query={query}
+        loading={t('myRecords.notices.loading')}
+        problem={(status) =>
+          t(
+            status === 409
+              ? 'myRecords.notices.cannotShow'
+              : status === 404 || status === 422
+                ? 'myRecords.notices.notYours'
+                : 'myRecords.notices.error',
+          )
+        }
+      >
+        {({ given, notice }) => (
+          <>
+            <Given given={given} />
+            <NoticeText notice={notice} />
+          </>
+        )}
+      </Loaded>
+    </>
+  );
+}
+
+/** One notice as it was given: its words, in its language. */
+export function MyNoticePage() {
+  const { t } = useTranslation();
+  const { personId = '', noticeId = '' } = useParams();
+  return (
+    <Page title={t('myRecords.notices.title')}>
+      <Guard
+        signedOut={t('myRecords.signedOut')}
+        permission="own_record:read"
+        noPermission={t('myRecords.noPermission')}
+      >
+        {() => <ReadNotice personId={personId} noticeId={noticeId} />}
+      </Guard>
+    </Page>
   );
 }
 
