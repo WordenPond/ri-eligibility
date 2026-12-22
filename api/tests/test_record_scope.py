@@ -105,6 +105,12 @@ def test_the_scope_reaches_postgres_as_a_setting(db_session: Session) -> None:
         assert db_session.scalar(text("SELECT current_setting('rie.scope', true)")) == "all"
 
 
+OWN_WRITES = {
+    "audit_event": "rie_has_context()",
+    "staff_member": "(rie_has_context() AND ((actor_id)::text = rie_actor()))",
+}
+
+
 def test_every_table_about_people_is_scoped(db_session: Session) -> None:
     for table in TABLE_PRIVILEGES:
         schema, _, name = table.rpartition(".")
@@ -118,8 +124,9 @@ def test_every_table_about_people_is_scoped(db_session: Session) -> None:
             assert using == check == "rie_has_context()", table
             continue
         assert "rie_scope('all'" in using or "rie_sees_" in using, table
-        # Writing is scoped as reading is, except one's own audit events.
-        assert check == ("rie_has_context()" if table == "audit_event" else using), table
+        # Writing is scoped as reading is, except one's own audit events, and one's own row of
+        # who the staff are (ADR 0011).
+        assert check == OWN_WRITES.get(table, using), table
 
 
 # -- assisters: the people they filed for ----------------------------------------------

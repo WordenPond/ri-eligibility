@@ -59,6 +59,7 @@ from app.models.person import (
     SexAtBirth,
 )
 from app.models.restoration import RestorationRecord
+from app.models.staff import StaffMember
 from app.models.status import (
     DisabilityFact,
     ImmigrationStatusFact,
@@ -129,6 +130,7 @@ __all__ = [
     "RestorationRecord",
     "SexAtBirth",
     "SnapJoined",
+    "StaffMember",
     "TaxDependentClaim",
     "TaxFilingIntent",
 ]

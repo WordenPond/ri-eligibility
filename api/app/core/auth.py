@@ -133,6 +133,10 @@ ROLE_SCOPES: dict[Role, frozenset[RecordScope]] = {
     Role.AUDITOR: EVERYONE,
 }
 
+# Staff whose work the supervisor's dashboard shows (ADR 0011): those who do casework. Assisters,
+# applicants and representatives are not staff; auditors and policy administrators do no casework.
+STAFF_ROLES = frozenset({Role.ELIGIBILITY_WORKER, Role.SUPERVISOR})
+
 # When a user holds several roles, the default purpose comes from the first of these they hold.
 ROLE_PRIORITY = (
     Role.ELIGIBILITY_WORKER,
