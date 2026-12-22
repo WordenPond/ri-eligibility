@@ -195,7 +195,14 @@ def test_each_worker_s_counts(
 
     # Statewide, what is waiting: the second application, and nothing assigned to anyone.
     waiting = {q["queue"]: q for q in found["waiting"]}
-    assert list(waiting) == ["to_decide", "notices", "changes", "renewals", "unfinished"]
+    assert list(waiting) == [
+        "to_decide",
+        "notices",
+        "changes",
+        "renewals",
+        "restorations",
+        "unfinished",
+    ]
     assert waiting["to_decide"] == {"queue": "to_decide", "count": 1, "oldest": FILED.isoformat()}
     assert waiting["unfinished"] == {"queue": "unfinished", "count": 0, "oldest": None}
 

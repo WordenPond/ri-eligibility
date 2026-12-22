@@ -31,12 +31,13 @@ class WorkerOut(_Out):
     days_to_decide_longest: int | None
 
 
-QueueName = Literal["to_decide", "notices", "changes", "renewals", "unfinished"]
+QueueName = Literal["to_decide", "notices", "changes", "renewals", "restorations", "unfinished"]
 
 
 class QueueOut(_Out):
     """A queue of the task page (task-queues.md), statewide: nothing is assigned to a worker.
-    ``oldest``: the day its first item sorts by (filed, decided, changed, due, or saved)."""
+    ``oldest``: the day its first item sorts by (filed, decided, changed, due, decided owing a
+    month, or saved)."""
 
     queue: QueueName
     count: int

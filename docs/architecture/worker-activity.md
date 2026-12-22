@@ -57,8 +57,8 @@ Rules for the counts:
 - **Everyone on `staff_member` is listed**, including those who did nothing in the period.
 
 `waiting` lists each queue of the task page ([task-queues.md](task-queues.md)), statewide: its
-count, and the day its first item sorts by. That day is when it was filed, decided, changed, due
-or saved. Nothing is assigned to a worker, so there is no queue per worker.
+count, and the day its first item sorts by. That day is when it was filed, decided, changed, due,
+decided owing a month (restorations), or saved. Nothing is assigned to a worker, so there is no queue per worker.
 
 Nothing is stored for this: every figure is worked out from the audit log and the records on each
 read.
