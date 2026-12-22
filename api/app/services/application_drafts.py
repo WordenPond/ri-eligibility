@@ -21,7 +21,7 @@ from app.models.application_draft import ApplicationDraft, DraftClosed, DraftFor
 from app.services.audit import audit_rows
 
 SAVED_FIELDS = ("application_date", "content", "names", "version", "saved_by", "saved_at")
-CLOSED_FIELDS = ("content", "names", "closed_at", "closed_as")
+CLOSED_FIELDS = ("content", "names", "closed_at", "closed_as", "closed_by")
 
 
 class DraftNotFoundError(Exception):
@@ -63,6 +63,9 @@ def _erase(row: ApplicationDraft, closed_as: DraftClosed) -> None:
     row.content_digest = None
     row.closed_at = datetime.now(UTC)
     row.closed_as = closed_as
+    # Whoever completes it is on the row as well as on its audit event (current_context fails
+    # closed, so there is always one).
+    row.closed_by = current_context().actor_id
 
 
 def hold_key(session: Session, key: uuid.UUID) -> None:

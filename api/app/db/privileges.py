@@ -81,6 +81,7 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
             "saved_at",
             "closed_at",
             "closed_as",
+            "closed_by",
         ),
     ),
     # Which case a filing continues, one row per person (#45, ADR 0008): insert-only.

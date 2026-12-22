@@ -39,6 +39,13 @@ when the form sends it to the program's own contract like any other filing.
 - **Closing erases it.** A draft filed or thrown away keeps its dates and actors for the audit
   trail, and nothing that was typed; the database refuses a closed row with any of it, or an open
   one without it. The API may update the columns a save or a close changes; it can't delete.
+- **Who completed it is recorded.** Since anyone may finish anyone's draft, the row keeps three
+  actor ids, never names: `created_by`, `saved_by` (the last save) and `closed_by`, whoever filed
+  the application or threw the draft away. The closing audit event (an `update` whose fields
+  include `closed_at` and `closed_by`) has the same actor, with the purpose, request id and time.
+  The database refuses a closed draft without `closed_by`, or an open one with it. Filing again
+  from a copy still open changes nothing: the draft keeps the first to file it. Drafts closed
+  before `closed_by` existed took it from their closing audit event (migration 0033).
 - **The application date** is kept apart, as typed, when it is a date: the list and Work waiting
   put the oldest first, since a household's days run from it. Filing later keeps that date.
 - **Two people at once:** each save says the `version` it was opened at. A save over a later one
