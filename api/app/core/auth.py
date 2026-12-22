@@ -5,8 +5,8 @@ real deployment. Tokens must be signed (RS256/ES256), unexpired, from the config
 and for this API's audience. Roles come from the token's ``roles`` claim.
 
 What each role may do (``ROLE_PERMISSIONS``) and why it may look (``ROLE_PURPOSES``) live here,
-reviewed like any other code and covered by tests. Row-level scoping (which people a worker
-may see) is #20.
+reviewed like any other code and covered by tests. Whose records each role may see
+(``ROLE_SCOPES``) is enforced by row-level security (#20, docs/architecture/record-scope.md).
 """
 
 from collections.abc import Callable
@@ -16,7 +16,7 @@ from typing import Any
 
 import jwt
 
-from app.core.audit import Purpose
+from app.core.audit import EVERYONE, Purpose, RecordScope
 
 
 class Role(StrEnum):
@@ -109,6 +109,20 @@ ROLE_PURPOSES: dict[Role, tuple[Purpose, ...]] = {
     Role.AUDITOR: (Purpose.AUDIT_REVIEW, Purpose.QUALITY_CONTROL, Purpose.PROGRAM_INTEGRITY),
 }
 
+# Whose records each role may see (#20). A user's scope is the union over their roles. Applicants
+# and representatives see nobody's until their sign-in is linked to the person they are or act
+# for; policy administrators manage rules, never people.
+ROLE_SCOPES: dict[Role, frozenset[RecordScope]] = {
+    Role.APPLICANT: frozenset(),
+    Role.AUTHORIZED_REPRESENTATIVE: frozenset(),
+    # The people on the applications they filed, and nobody else (research 04 §6.5).
+    Role.ASSISTER: frozenset({RecordScope.FILED}),
+    Role.ELIGIBILITY_WORKER: EVERYONE,
+    Role.SUPERVISOR: EVERYONE,
+    Role.POLICY_ADMIN: frozenset(),
+    Role.AUDITOR: EVERYONE,
+}
+
 # When a user holds several roles, the default purpose comes from the first of these they hold.
 ROLE_PRIORITY = (
     Role.ELIGIBILITY_WORKER,
@@ -147,6 +161,10 @@ class Principal:
             if role in self.roles:
                 allowed.update(dict.fromkeys(ROLE_PURPOSES[role]))
         return tuple(allowed)
+
+    @property
+    def scope(self) -> frozenset[RecordScope]:
+        return frozenset().union(*(ROLE_SCOPES[r] for r in self.roles))
 
     def can(self, permission: Permission) -> bool:
         return permission in self.permissions

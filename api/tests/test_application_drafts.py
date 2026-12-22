@@ -75,20 +75,26 @@ def test_saved_then_finished_by_someone_else(
     later, undated = uuid.uuid4(), uuid.uuid4()
     assert save(api, colleague, later, application_date="2026-12-15").status_code == 201
     assert save(api, colleague, undated, application_date=None).status_code == 201
-    listed = api.get(URL, headers=colleague).json()["drafts"]
+    listed = api.get(URL, headers=worker).json()["drafts"]
     assert [d["submission_key"] for d in listed] == [str(key), str(later), str(undated)]
-    mine = listed[0]
+    mine = listed[1]
     assert mine["names"] == NAMES
-    assert (mine["form"], mine["version"], mine["application_date"]) == ("one", 1, "2026-12-01")
+    assert (mine["form"], mine["version"], mine["application_date"]) == ("one", 1, "2026-12-15")
     assert mine["saved_by_you"] is False
     assert "content" not in mine
-    assert api.get(URL, headers=worker).json()["drafts"][0]["saved_by_you"] is True
+    assert listed[0]["saved_by_you"] is True
+    # Staff see everyone's; an assister, only those they saved (#20)...
+    theirs = api.get(URL, headers=colleague).json()["drafts"]
+    assert [d["submission_key"] for d in theirs] == [str(later), str(undated)]
 
+    # ...and the one a colleague handed them, by its key.
     opened = api.get(f"{URL}/{key}", headers=colleague).json()
     assert opened["content"] == TYPED
     again = save(api, colleague, key, version=1, content=TYPED | {"step": "review"})
     assert again.status_code == 200, again.text
     assert again.json()["version"] == 2
+    theirs = api.get(URL, headers=colleague).json()["drafts"]
+    assert [d["submission_key"] for d in theirs] == [str(key), str(later), str(undated)]
     assert api.get(f"{URL}/{key}", headers=worker).json()["content"]["step"] == "review"
     assert api.get(f"{URL}/{uuid.uuid4()}", headers=worker).status_code == 404
 
@@ -97,6 +103,22 @@ def test_saved_then_finished_by_someone_else(
     stored = " ".join(str(v) for v in (row.content_ciphertext, row.names_ciphertext))
     assert "Ana" not in stored and "Prueba" not in stored and "income" not in stored
     assert (row.created_by, row.saved_by) == ("worker-0042", "assister-0007")
+
+
+def test_an_assister_lists_only_their_own_but_opens_one_by_its_key(
+    api: TestClient, mint: Mint, worker: dict[str, str], colleague: dict[str, str]
+) -> None:
+    other = bearer(mint(sub="assister-0008", roles=("assister",)))
+    handed, kept = uuid.uuid4(), uuid.uuid4()
+    assert save(api, worker, handed).status_code == 201
+    assert save(api, colleague, kept).status_code == 201
+    assert api.get(URL, headers=other).json() == {"drafts": []}
+    # Nothing to open without the key; a key is random, so having it is being handed the draft.
+    assert api.get(f"{URL}/{uuid.uuid4()}", headers=other).status_code == 404
+    assert api.get(f"{URL}/{handed}", headers=other).json()["content"] == TYPED
+    assert api.get(URL, headers=other).json() == {"drafts": []}
+    assert api.post(f"{URL}/{kept}/discard", headers=other).status_code == 204
+    assert api.get(f"{URL}/{kept}", headers=colleague).status_code == 410
 
 
 def test_a_save_over_someone_elses_is_refused(

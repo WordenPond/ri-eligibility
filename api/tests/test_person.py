@@ -91,8 +91,10 @@ def test_create_person_records_names_and_demographics_as_evidence(svc: PersonSer
 
 
 def test_person_row_holds_no_personal_data(svc: PersonService) -> None:
+    # created_by is the actor's id, never anything about the person (#20).
     assert sorted(c.name for c in Person.__table__.columns) == [
         "created_at",
+        "created_by",
         "id",
         "merged_into_person_id",
         "status",

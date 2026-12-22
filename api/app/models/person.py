@@ -12,7 +12,7 @@ from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Numeric, Stri
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.base import Base, CreatedAtMixin, UUIDPrimaryKeyMixin
+from app.db.base import Base, CreatedAtMixin, CreatedByMixin, UUIDPrimaryKeyMixin
 from app.db.temporal import EvidenceBase
 from app.db.types import str_enum
 
@@ -51,8 +51,9 @@ class MatchMethod(StrEnum):
     MANUAL = "manual"
 
 
-class Person(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+class Person(UUIDPrimaryKeyMixin, CreatedAtMixin, CreatedByMixin, Base):
     __tablename__ = "person"
+    __table_args__ = (Index("ix_person_created_by", "created_by"),)
 
     status: Mapped[PersonStatus] = mapped_column(
         str_enum(PersonStatus), default=PersonStatus.ACTIVE

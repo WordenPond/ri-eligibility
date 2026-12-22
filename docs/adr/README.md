@@ -13,3 +13,4 @@ We use lightweight ADRs ([Michael Nygard format](https://cognitect.com/blog/2011
 | 0007 | [Identity and authorization (OIDC, roles as code, Keycloak locally)](0007-identity-and-authorization.md) | Accepted |
 | 0008 | [A thin Case for continuity across renewals, not a re-hosting of determinations](0008-case-continuity.md) | Proposed |
 | 0009 | [Look and feel after the RI.gov portal, without State marks](0009-ri-gov-look-and-feel.md) | Proposed |
+| 0010 | [Whose records a user may see, decided by the database](0010-record-scope.md) | Proposed |

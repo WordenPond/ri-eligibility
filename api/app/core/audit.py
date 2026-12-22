@@ -55,6 +55,17 @@ class Purpose(StrEnum):
 FTI_PURPOSES = frozenset({Purpose.ELIGIBILITY_DETERMINATION, Purpose.APPEAL})
 
 
+class RecordScope(StrEnum):
+    """Whose records an actor may see, enforced by row-level security (#20,
+    docs/architecture/record-scope.md). An actor may hold several; none means nobody's."""
+
+    ALL = "all"  # every record: staff, auditors, this system's own jobs
+    FILED = "filed"  # the people on applications the actor filed, and what they created
+
+
+EVERYONE = frozenset({RecordScope.ALL})
+
+
 class Outcome(StrEnum):
     SUCCESS = "success"
     DENIED = "denied"
@@ -75,6 +86,8 @@ class AuditContext:
     # May this actor read federal tax information (the fti schema)? Granted by authorization
     # for permitted roles and purposes; enforced by row-level security in the database.
     fti_access: bool = False
+    # Whose records it may see. Users get theirs from their roles (app.core.auth.ROLE_SCOPES).
+    scope: frozenset[RecordScope] = EVERYONE
 
     def __post_init__(self) -> None:
         if not self.actor_id.strip():

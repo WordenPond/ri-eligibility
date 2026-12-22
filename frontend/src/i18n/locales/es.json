@@ -3011,7 +3011,7 @@
   "unfinished": {
     "title": "Solicitudes sin terminar",
     "signedOut": "Inicie sesión para ver las solicitudes guardadas para terminar después. Esta página es para el personal y los asistentes.",
-    "intro": "Solicitudes guardadas para terminar después, primero la de fecha de solicitud más antigua: los plazos del hogar corren desde esa fecha. Cualquier persona que ingrese solicitudes puede terminar una o descartarla. Cada una queda aquí hasta que se presente o se descarte.",
+    "intro": "Solicitudes guardadas para terminar después, primero la de fecha de solicitud más antigua: los plazos del hogar corren desde esa fecha. El personal las ve todas; un asistente ve las que guardó y aquella cuyo enlace le dio un colega. Quien ve una puede terminarla o descartarla. Cada una queda aquí hasta que se presente o se descarte.",
     "loading": "Cargando las solicitudes sin terminar…",
     "error": "No se pudieron cargar las solicitudes sin terminar. Inténtelo más tarde.",
     "none": "No hay ninguna solicitud esperando a que se termine.",
@@ -3032,6 +3032,7 @@
     },
     "finish": "Terminarla",
     "discard": "Descartarla",
+    "copy": "Copiar su enlace",
     "ask": {
       "replace": "El formulario de {{form}} tiene respuestas que no se guardaron. Si abre esta solicitud, la reemplaza.",
       "discard": "¿Descartar esta solicitud? Se borra lo que se escribió y no se presenta nada."
@@ -3048,7 +3049,8 @@
       "discarded": "Se descartó la solicitud.",
       "gone": "Esa solicitud ya se había presentado o descartado.",
       "unreadable": "Esta versión del formulario no puede abrir esa solicitud guardada.",
-      "failed": "Algo salió mal y no cambió nada. Inténtelo de nuevo."
+      "failed": "Algo salió mal y no cambió nada. Inténtelo de nuevo.",
+      "copied": "Se copió el enlace. Déselo solo a un colega que vaya a terminar esta solicitud: con él, puede abrirla."
     }
   }
 }

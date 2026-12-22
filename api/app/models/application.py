@@ -59,7 +59,8 @@ class Application(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
         UUID(as_uuid=True), ForeignKey("person.id"), index=True
     )
     status: Mapped[ApplicationStatus] = mapped_column(str_enum(ApplicationStatus))
-    created_by: Mapped[str] = mapped_column(String(200))  # actor id, never a name
+    # Actor id, never a name. Indexed: an assister sees the people on what they filed (#20).
+    created_by: Mapped[str] = mapped_column(String(200), index=True)
     # The client's random key for one draft, and a hash of what it submitted. The key says nothing
     # about anyone; neither it nor the body is ever logged.
     submission_key: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))

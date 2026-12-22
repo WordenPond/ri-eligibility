@@ -182,7 +182,7 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
         if ssn is None:
             return
         number = ssn.get_secret_value()
-        if not self.people.find_people_by_identifier(IdentifierType.SSN, number, on=on):
+        if not self.people.identifier_taken(IdentifierType.SSN, number, on=on):
             self.people.add_identifier(who, IdentifierType.SSN, number, said, on)
 
     def submit(self, body: B) -> tuple[Application, list[ApplicationPerson], bool]:

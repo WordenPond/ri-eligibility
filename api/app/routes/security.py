@@ -5,7 +5,8 @@ The dependency:
 2. resolves the purpose of use from ``X-Purpose-Of-Use`` (default: the role's usual purpose)
    and, for break-the-glass, the reason from ``X-Access-Reason``;
 3. checks the permission. A refusal (403) is itself an audit event;
-4. binds the audit context, so everything the endpoint does is recorded as this user.
+4. binds the audit context, so everything the endpoint does is recorded as this user, and sees
+   only the records of the people in their scope (``Principal.scope``, #20).
 
 It is ``async`` on purpose: the context it binds must reach the endpoint, and a sync dependency
 would run in a worker thread whose context is discarded.
@@ -92,7 +93,9 @@ def authorize(permission: Permission) -> Callable[..., Awaitable[Principal]]:
 
         if not principal.roles:
             # Signed in, but this system has granted them nothing (e.g. account not set up).
-            ctx = AuditContext(principal.subject, ActorType.USER, Purpose.CLIENT_REQUEST)
+            ctx = AuditContext(
+                principal.subject, ActorType.USER, Purpose.CLIENT_REQUEST, scope=frozenset()
+            )
             raise await _deny(ctx, request, permission)
         raw_purpose = request.headers.get(PURPOSE_HEADER)
         try:
@@ -109,6 +112,8 @@ def authorize(permission: Permission) -> Callable[..., Awaitable[Principal]]:
                 reason=request.headers.get(REASON_HEADER),
                 # FTI is visible only to permitted roles, and only for permitted purposes.
                 fti_access=principal.can(Permission.FTI_READ) and purpose in FTI_PURPOSES,
+                # Whose records it may see, enforced by row-level security (#20).
+                scope=principal.scope,
             )
         except AuditContextError as exc:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

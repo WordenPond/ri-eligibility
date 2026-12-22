@@ -91,8 +91,9 @@ The context reaches Postgres through `app/db/context.py`.
 - **Resets:** the cached value is cleared at each transaction start and after a savepoint
   rollback, because both discard the settings.
 
-Office and case scoping (workers see their caseload, applicants their own household) waits for
-the case-management model. It will become further policies on these same settings.
+Whose records each user may see (assisters the people they filed for, policy administrators
+nobody) is a further setting, `rie.scope`, read by every policy on a table about people:
+[record-scope.md](record-scope.md) (#20).
 
 ## Federal tax information (FTI)
 

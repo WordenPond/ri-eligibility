@@ -1,8 +1,8 @@
 # Applications saved to finish later
 
 Part of #42. A worker or assister can save an application they are entering, in either intake form
-(SNAP, or [several programs](one-application.md)), and anyone who enters applications can finish it
-later. Code: `app/models/application_draft.py`, `app/services/application_drafts.py`,
+(SNAP, or [several programs](one-application.md)), and anyone who enters applications and sees it
+can finish it later. Code: `app/models/application_draft.py`, `app/services/application_drafts.py`,
 `app/routes/application_drafts.py`; `frontend/src/intake/saved.ts`, `SaveLater.tsx`,
 `frontend/src/pages/UnfinishedApplicationsPage.tsx` (`/apply/unfinished`).
 
@@ -13,6 +13,11 @@ Made by the project owner on 2026-12-21:
 - **Anyone who may enter applications (`person:write`) may finish or throw away anyone's**, not
   only the person who saved it: staff and assisters alike. A hand-off between colleagues needs no
   supervisor.
+- **Who sees which** (#20, [record-scope.md](record-scope.md), decided the same day): staff see
+  every draft. An assister sees the drafts they saved, and one a colleague handed over by its
+  link (`/apply/unfinished/<key>`, "Copy its link" on the list). The key is random, so having it
+  is being handed the draft. Row-level security enforces it, through the key the API holds for
+  the transaction (`rie.draft_key`, `hold_key`). Once the assister saves it, it is on their list.
 - **A saved application is kept until it is filed or thrown away**, with no time limit. No law or
   Rhode Island rule we found gives one, and every figure here has to be cited. So that none is
   forgotten while the household's days run, each is listed on Work waiting
