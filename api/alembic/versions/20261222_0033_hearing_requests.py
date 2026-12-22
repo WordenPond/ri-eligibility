@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql as pg
 
 from alembic import op
-from app.db.privileges import APP_APPEND, APP_ROLE, CONTEXT_POLICY, grant_ddl, revoke_ddl
+from app.db.privileges import APP_APPEND, APP_ROLE, grant_ddl, revoke_ddl
 from app.db.temporal_ddl import immutable_ddl
 
 revision: str = "0033"
@@ -26,6 +26,20 @@ depends_on: str | Sequence[str] | None = None
 REQUEST = "hearing_request"
 SCHEDULE = "hearing_schedule"
 DECISION = "hearing_decision"
+
+POLICY = "rie_context"
+
+# Scoped like determination/notice_delivery (#20, record-scope.md): a request names the person
+# directly; schedule and decision are events on a request, so they join through it.
+_THROUGH_REQUEST = (
+    f"EXISTS (SELECT 1 FROM {REQUEST} r WHERE r.id = hearing_request_id "  # noqa: S608
+    "AND rie_sees_person(r.person_id))"
+)
+_SCOPE = {
+    REQUEST: "rie_sees_person(person_id)",
+    SCHEDULE: _THROUGH_REQUEST,
+    DECISION: _THROUGH_REQUEST,
+}
 
 
 def upgrade() -> None:
@@ -129,15 +143,16 @@ def upgrade() -> None:
         for statement in grant_ddl(table, APP_APPEND):
             op.execute(statement)
         op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
+        scoped = f"rie_has_context() AND (rie_scope('all') OR {_SCOPE[table]})"
         op.execute(
-            f"CREATE POLICY {CONTEXT_POLICY} ON {table} TO {APP_ROLE} "
-            "USING (rie_has_context()) WITH CHECK (rie_has_context())"
+            f"CREATE POLICY {POLICY} ON {table} TO {APP_ROLE} "
+            f"USING ({scoped}) WITH CHECK ({scoped})"
         )
 
 
 def downgrade() -> None:
     for table in (DECISION, SCHEDULE, REQUEST):
-        op.execute(f"DROP POLICY {CONTEXT_POLICY} ON {table}")
+        op.execute(f"DROP POLICY {POLICY} ON {table}")
         op.execute(revoke_ddl(table))
         for statement in immutable_ddl(table, drop=True):
             op.execute(statement)
