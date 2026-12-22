@@ -7,7 +7,8 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.audit import AuditAction
@@ -48,6 +49,21 @@ def worker(mint: Mint) -> dict[str, str]:
 @pytest.fixture
 def colleague(mint: Mint) -> dict[str, str]:
     return bearer(mint(sub="assister-0007", roles=("assister",)))
+
+
+@pytest.fixture
+def finisher(mint: Mint) -> dict[str, str]:
+    return bearer(mint(sub="supervisor-0003", roles=("supervisor",)))
+
+
+def closing_event(db_session: Session, key: uuid.UUID) -> AuditEvent:
+    """The audit event that filed or discarded the draft: the update that wrote ``closed_at``."""
+    return db_session.scalars(
+        select(AuditEvent)
+        .where(AuditEvent.resource_type == "application_draft")
+        .where(AuditEvent.resource_ids.any(key))
+        .where(AuditEvent.fields.any("closed_at"))
+    ).one()
 
 
 def save(
@@ -172,32 +188,51 @@ def test_discarded_is_erased(
     row = db_session.get_one(ApplicationDraft, key)
     assert row.closed_as is DraftClosed.DISCARDED and row.closed_at is not None
     assert (row.content_ciphertext, row.names_ciphertext, row.content_digest) == (None,) * 3
+    # Who threw it away is recorded, on the row and on its audit event, not only who saved it.
+    assert (row.saved_by, row.closed_by) == ("worker-0042", "assister-0007")
+    closed = closing_event(db_session, key)
+    assert (closed.actor_id, closed.action) == ("assister-0007", AuditAction.UPDATE)
+    assert "closed_by" in closed.fields
 
 
 def test_filing_finishes_the_draft(
     api: TestClient,
     worker: dict[str, str],
+    finisher: dict[str, str],
     db_session: Session,
     snap_body: Body,  # noqa: F811 (the fixture imported above)
 ) -> None:
     key = uuid.uuid4()
     assert save(api, worker, key).status_code == 201
     body = test_one_application.household(submission_key=str(key))
-    filed = api.post(test_one_application.URL, json=body, headers=worker)
+    # Saved by one person, completed by another: the one who files it is who completed it.
+    filed = api.post(test_one_application.URL, json=body, headers=finisher)
     assert filed.status_code == 201, filed.text
     assert api.get(f"{URL}/{key}", headers=worker).status_code == 410
     row = db_session.get_one(ApplicationDraft, key)
     assert row.closed_as is DraftClosed.FILED and row.content_ciphertext is None
-    # Filed again from a copy still open somewhere: the same application, recorded once.
+    assert (row.created_by, row.saved_by, row.closed_by) == (
+        "worker-0042",
+        "worker-0042",
+        "supervisor-0003",
+    )
+    closed = closing_event(db_session, key)
+    assert closed.actor_id == "supervisor-0003" and "closed_by" in closed.fields
+    # Filed again from a copy still open somewhere: the same application, recorded once, and the
+    # draft still names the first to file it.
     again = api.post(test_one_application.URL, json=body, headers=worker)
     assert again.status_code == 200
     assert again.json()["filing_id"] == filed.json()["filing_id"]
+    db_session.refresh(row)
+    assert row.closed_by == "supervisor-0003"
+    assert closing_event(db_session, key).actor_id == "supervisor-0003"
 
     snap = uuid.uuid4()
     assert save(api, worker, snap, form="snap").status_code == 201
     one = snap_body | {"submission_key": str(snap)}
-    assert api.post(V2, json=one, headers=worker).status_code == 201
+    assert api.post(V2, json=one, headers=finisher).status_code == 201
     assert api.get(f"{URL}/{snap}", headers=worker).status_code == 410
+    assert db_session.get_one(ApplicationDraft, snap).closed_by == "supervisor-0003"
     # A filing with no key, or one never saved as a draft, has no draft to finish.
     assert api.get(URL, headers=worker).json() == {"drafts": []}
 
@@ -249,3 +284,33 @@ def test_only_those_who_enter_applications(api: TestClient, mint: Mint) -> None:
         made = save(api, who, uuid.uuid4() if allowed else key)
         assert (made.status_code, api.get(URL, headers=who).status_code) == expect
     assert api.get(URL).status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("closed_by", "close"),
+    [(None, True), ("worker-0042", False)],
+    ids=["closed-without-who", "open-with-who"],
+)
+def test_the_database_requires_who_completed_it(
+    api: TestClient,
+    worker: dict[str, str],
+    owner_session: Session,
+    closed_by: str | None,
+    close: bool,
+) -> None:
+    """Even the owner can't leave a completed draft without who completed it, or name someone on
+    one still open."""
+    key = uuid.uuid4()
+    assert save(api, worker, key).status_code == 201
+    erase = (
+        ", content_ciphertext = NULL, names_ciphertext = NULL, content_digest = NULL,"
+        " closed_at = now(), closed_as = 'discarded'"
+        if close
+        else ""
+    )
+    with pytest.raises(IntegrityError, match="open_or_erased"):
+        owner_session.execute(
+            text(f"UPDATE application_draft SET closed_by = :by{erase} WHERE submission_key = :k"),
+            {"by": closed_by, "k": key},
+        )
+    owner_session.rollback()
