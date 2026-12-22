@@ -24,6 +24,9 @@ class RequestHearingIn(BaseModel):
     reason: str | None = None
     continued_benefits_elected: bool = True
     expedited: bool = False
+    # Who is asking: the determination's own person by default, but any household member named
+    # on it (``other_person_ids``) may ask for their own hearing (7 CFR 273.15(a); #47).
+    person_id: uuid.UUID | None = None
 
 
 class HearingRequestOut(BaseModel):

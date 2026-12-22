@@ -78,7 +78,7 @@ async def request_hearing(
         try:
             row = HearingService(session).request(
                 determination,
-                person_id=determination.person_id,
+                person_id=body.person_id or determination.person_id,
                 requested_on=body.requested_on,
                 channel=body.channel,
                 reason=body.reason,

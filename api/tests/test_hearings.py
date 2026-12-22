@@ -89,7 +89,8 @@ class Case:
         self.determinations = DeterminationService(session, _registry())
         self.hearings = HearingService(session)
         self.person = Person()
-        session.add(self.person)
+        self.spouse = Person()
+        session.add_all([self.person, self.spouse])
         session.flush()
 
     def application(self, program: Program = Program.MSP) -> uuid.UUID:
@@ -104,11 +105,14 @@ class Case:
         self.determinations.session.flush()
         return row.id
 
-    def decide(self, program: Program = Program.MSP, *, passes: bool = True) -> Determination:
+    def decide(
+        self, program: Program = Program.MSP, *, passes: bool = True, with_spouse: bool = False
+    ) -> Determination:
         return self.determinations.determine(
             self.determinations.registry.select(f"toy.{program.value}", APPLIED),
             Toy(passes=passes),
             person_id=self.person.id,
+            other_person_ids=[self.spouse.id] if with_spouse else (),
             dates=EvaluationDates(application_date=APPLIED, benefit_month=NOV),
             evidence_as_of=NOW,
             application_id=self.application(program),
@@ -256,6 +260,22 @@ def test_pending_continuation_finds_a_timely_elected_request(case: Case) -> None
     found = case.hearings.pending_continuation(app_id(row), case.person.id, Program.MSP)
     assert found is not None
     assert found.id == hearing.id
+
+
+def test_pending_continuation_finds_a_spouses_own_request_but_not_the_applicants(
+    case: Case,
+) -> None:
+    """7 CFR 273.15(a): a household member besides the applicant may ask for their own hearing.
+    ``pending_continuation`` must find it for the person who actually asked, not for the
+    determination's own ``person_id`` -- and must not treat the applicant as covered by it."""
+    row = case.decide(Program.MSP, with_spouse=True)
+    hearing = case.hearings.request(
+        row, person_id=case.spouse.id, requested_on=_today(), channel=HearingChannel.ONLINE
+    )
+    found = case.hearings.pending_continuation(app_id(row), case.spouse.id, Program.MSP)
+    assert found is not None
+    assert found.id == hearing.id
+    assert case.hearings.pending_continuation(app_id(row), case.person.id, Program.MSP) is None
 
 
 def test_pending_continuation_is_none_without_a_request(case: Case) -> None:

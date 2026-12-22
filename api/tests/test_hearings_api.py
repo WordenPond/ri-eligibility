@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from app.core.audit import Purpose
 from tests.auth_helpers import bearer
-from tests.test_msp_applications import Mint, body, decide, file, registered, reviewed
+from tests.test_msp_applications import Mint, body, couple, decide, file, registered, reviewed
 
 pytestmark = pytest.mark.db
 
@@ -74,6 +74,21 @@ def test_requesting_a_hearing(
     assert hearing["application_id"] == decided["application_id"]
     assert hearing["continued_benefits_elected"] is True
     assert hearing["channel"] == "phone"
+
+
+def test_a_household_member_who_is_not_the_applicant_can_request_their_own_hearing(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Any
+) -> None:
+    """7 CFR 273.15(a): any household member may ask for a hearing, not only the applicant whose
+    name the determination is filed under. The request names the real person asking, so a later
+    per-person continuation check (``HearingService.pending_continuation``) can find it for them
+    and not for the applicant."""
+    created = file(api, worker, couple())
+    ids = {p["ref"]: p["person_id"] for p in created["people"]}
+    ann_determination, _ = decide(api, worker, created["application_id"])
+    hearing = _hearing(api, worker, ann_determination["determination_id"], person_id=ids["bo"])
+    assert hearing["person_id"] == ids["bo"]
+    assert hearing["determination_id"] == ann_determination["determination_id"]
 
 
 def test_requesting_a_hearing_on_an_unknown_determination_is_404(
