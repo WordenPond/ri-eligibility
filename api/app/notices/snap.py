@@ -394,6 +394,12 @@ class SnapNotice(Writer):
         elif not first:
             minimum = money(self.figures["snap.allotment.minimum_initial_issuance"])
             passages.append(self.passage("benefits.too_small", month=month, minimum=minimum))
+        elif restored := self.facts.get("restored_from"):
+            # Filed after its period ended, delayed by the agency's fault (273.14(e)(3); #45).
+            ended = date.fromisoformat(restored) - timedelta(days=1)
+            passages.append(
+                self.passage("benefits.restored", month=month, applied=self.applied, ended=ended)
+            )
         elif not whole:
             passages.append(self.passage("benefits.prorated", month=month, applied=self.applied))
         return self.section(

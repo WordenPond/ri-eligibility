@@ -102,6 +102,34 @@ approved, which moves its renewal date.
 | When is the notice of expiration given? | From the first day of the next-to-last month until the last month begins | 273.14(b)(1)(i); RICR 1.7(C)(1) says only "prior to the start of the last month" |
 | Where to apply | One address, from the deployment | 273.14(b)(1)(ii)(F) |
 
+## A missed interview at recertification
+
+It follows the same path as at application ([snap-clock.md](snap-clock.md#a-missed-interview),
+#317): the notice of missed interview, then a denial once day 60 after the filing is over
+(273.14(b)(3)(iii), (e)(2)). The month after the period is never at stake there, so the notice
+doesn't speak of it.
+
+## Filed after the period, delayed by the agency
+
+A filing after the period ended is a new application, prorated from its day (RICR 1.7(A)(2)).
+When the agency's fault delayed it, the household is owed benefits back to the day its new period
+should have begun (7 CFR 273.14(e)(3); RICR 1.7(D)(3)(d)).
+`SnapDeterminationService.restored_from` finds that case: the household was in a period of
+another of its applications `snap.certification.late_filing_days` (30) before it filed, that
+period ended before the filing, it was certified for more than two months (otherwise its approval
+was the notice), and no notice of expiration was recorded as given in its window. The month of
+application is then paid from that day (`restored_from`, `snap.allotment`), which is all of it,
+and the approval says why (`benefits.restored`, sample `approval-filed-late-untold`). A notice
+given in its window makes the late filing the household's own, prorated as usual.
+
+Only a missing notice of expiration is read as the agency's fault here.
+
+Not handled: when the day the new period should have begun is in the month before the month of
+application. That can happen only for a filing on March 1 or 2 after a period ending January 31.
+This application pays March in full, but nothing pays February: a decision covers its own
+application's months, and a restoration ([snap-restoration.md](snap-restoration.md)) needs a
+decision that stood for the month.
+
 ## Decided (2026-12-21)
 
 The user decided these readings of a required action taken after the period (#45), each the one
@@ -115,14 +143,7 @@ that favors the household:
 
 ## Not built yet
 
-- **A missed interview at recertification** follows the same path as at application
-  ([snap-clock.md](snap-clock.md#a-missed-interview)): the notice of missed interview, then a
-  denial once day 60 after the filing is over (273.14(b)(3)(iii), (e)(2)). The month after the
-  period is never at stake there, so the notice doesn't speak of it.
-- **Restored benefits for an agency delay** (273.14(e)(3); RICR 1.7(D)(3)(d)): [snap-restoration]
-  covers lost benefits in general; nothing works this case out.
 - **ESAP's combined notice** (RICR 1.7(C)(4), within 60 days before the due date) and the
   migrant farmworker reminder (1.7(C)(3)). ESAP households get the general notice in its window.
 - **Employment and training services** at recertification (273.14(b)(5)).
 
-[snap-restoration]: snap-restoration.md

@@ -580,6 +580,11 @@ class SnapEligibilityFacts(BaseModel):
     # done by the end of the period it renews, when that was its doing. That month is then paid
     # from the day it did it (7 CFR 273.14(e)(2); RICR 1.7(D)(3)(c); #45).
     late_after_period: list[LateOnDay30] = Field(default_factory=list)
+    # Filed after the household's certification period ended, the application delayed by the
+    # agency's fault: the day the new period should have begun, from which the month of
+    # application is paid (7 CFR 273.14(e)(3); RICR 1.7(D)(3)(d); #45). None: from the day it
+    # applied.
+    restored_from: date | None = None
 
     @model_validator(mode="after")
     def _known_people(self) -> Self:
@@ -1533,6 +1538,7 @@ def snap_assessment(ctx: RuleContext, given: SnapAssessmentFacts) -> Criterion:
             initial_month=initial,
             late_on_day_30=case.facts.late_on_day_30 if initial else [],
             late_after_period=case.facts.late_after_period,
+            restored_from=case.facts.restored_from if initial else None,
         )
         return ctx.apply(snap_allotment, terms)
 

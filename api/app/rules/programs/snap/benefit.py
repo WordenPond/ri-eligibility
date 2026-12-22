@@ -67,6 +67,9 @@ class SnapBenefitFacts(BaseModel):
     # For the first month of a recertification's new period: what the household had not done
     # by the end of the period it renews, if that was its doing (#45).
     late_after_period: list[LateOnDay30] = Field(default_factory=list)
+    # The day an application delayed by the agency's fault after the period ended is paid from,
+    # instead of the day it was filed (#45).
+    restored_from: date | None = None
 
 
 def prorated(allotment: Decimal, applied: date, month_days: int) -> Decimal:
@@ -111,6 +114,11 @@ def snap_allotment(ctx: RuleContext, facts: SnapBenefitFacts) -> Criterion:
     section 1.7(D)(3)(c)). That month is no initial month, so the minimum benefit applies and
     a small amount is still paid (section 1.7(A)(1)(b)(2)). A delay that was the agency's
     leaves the month whole (273.14(e)(1)).
+
+    A household that applied after its period ended is prorated from the day it applied, unless
+    the agency's fault delayed the application, such as when it was never given the notice of
+    expiration: then it is paid from the day its new period should have begun (7 CFR
+    273.14(e)(3); 218-RICR-20-00-1 section 1.7(D)(3)(d)).
     """
     tests = ctx.apply(snap_income_and_resource_tests, facts.financial)
     if tests.outcome in (Outcome.FAIL, Outcome.UNKNOWN):
@@ -136,13 +144,17 @@ def snap_allotment(ctx: RuleContext, facts: SnapBenefitFacts) -> Criterion:
         "minimum_benefit": minimum,
         "monthly_allotment": monthly,
     }
-    late = None
+    late = restored = None
     if facts.initial_month:
         applied = ctx.date(RelevantDate.APPLICATION_DATE)
         in_month = (applied.year, applied.month) == (month.year, month.month)
         days = int(counts.number("standard_month_days"))
         # The minimum benefit does not apply in an initial month (273.10(e)(2)(ii)(C)).
-        issued = prorated(computed, applied, days) if in_month else computed
+        start = applied
+        if facts.restored_from is not None and facts.restored_from < applied:
+            restored = ctx.input("restored_from", facts.restored_from, EvidenceSource.CASEWORKER)
+            start = max(facts.restored_from, month)  # never before the month decided
+        issued = prorated(computed, start, days) if in_month else computed
         if issued < ctx.parameter("snap.allotment.minimum_initial_issuance").number():
             issued = Decimal(0)
         lost = bool(facts.late_on_day_30)
@@ -165,7 +177,7 @@ def snap_allotment(ctx: RuleContext, facts: SnapBenefitFacts) -> Criterion:
         elif done is not None and done > month:
             issued = Decimal(0)  # done in a later month: nothing for this one
         values["initial_month_allotment"] = issued
-    used = (net_used, size_used, initial, *([late] if late else []))
+    used = (net_used, size_used, initial, *(i for i in (late, restored) if i))
     derived = [ctx.derive(k, lambda *_, v=v: v, *used) for k, v in values.items()]
     entitled = ctx.compare(
         ctx.derive("monthly_allotment_amount", lambda _: monthly, net_used),

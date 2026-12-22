@@ -14,7 +14,7 @@ from collections.abc import Iterable, Sequence
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -25,9 +25,11 @@ from app.models.determinations import Determination, EligibilitySegment
 from app.models.facts import PersonFact
 from app.models.financial import Employment, Expense, Income, ResourceOwnership, ResourceValuation
 from app.models.household import LivingArrangement, ResidenceType
+from app.models.notices import NoticeDelivery
 from app.models.person import IdentifierType
 from app.models.status import DisabilityFact, FacilityType, ImmigrationStatusFact
 from app.notices.snap import postponed
+from app.notices.snap_expiration import window
 from app.params import ParameterError, UnreviewedParameterError
 from app.rules import ACCEPTED, REGISTRY, EvaluationDates, Outcome, Program, Recorded, RuleError
 from app.rules.programs.snap.eligibility import (
@@ -58,10 +60,12 @@ from app.rules.programs.snap.reported import (
     ReportedResource,
     RiWorksCoverage,
 )
+from app.schemas.notice import EXPIRATION
 from app.services.cases import CaseService
 from app.services.determinations import DeterminationService, conclusions
 from app.services.facts import PersonFactService, current_attributes
 from app.services.nac_queries import left_out_by_matches
+from app.services.parameters import parameter_set
 from app.services.snap_applications import EvidenceReader, SnapApplicationService
 from app.services.snap_changes import NoChangeError, SnapChanges
 from app.services.snap_clock import SnapClock
@@ -243,12 +247,20 @@ class SnapDeterminationService:
                 if renews and month == first
                 else []
             )
+            # Filed after its period ended, delayed by the agency's fault: owed benefits back to
+            # the day its new period should have begun (273.14(e)(3); RICR 1.7(D)(3)(d); #45).
+            restored = (
+                None if renews or month != first else self.restored_from(application, known_at)
+            )
         except ParameterError:
             late = after = []  # without the days, nobody can say that the household was late
+            restored = None
         if late:
             update["late_on_day_30"] = late
         if after:
             update["late_after_period"] = after
+        if restored:
+            update["restored_from"] = restored
         if update:
             facts = facts.model_copy(update=update)
         try:
@@ -456,6 +468,52 @@ class SnapDeterminationService:
         existing case). Found like ``_owes_postponed_proof``: under records merged into the
         applicant's, and with what DEMO MODE decided only in that mode. When more than one prior
         application still certifies the household, the one with the later end wins."""
+        found = self._periods(application, known_at, application.application_date)
+        best = max(found, key=lambda each: each[1], default=None)
+        return (best[0], best[1]) if best else None
+
+    def restored_from(self, application: Application, known_at: datetime) -> date | None:
+        """For an application filed after the household's certification period ended, within
+        ``snap.certification.late_filing_days``: the day its new period should have begun, when
+        the agency's fault delayed the application. That is so when the household was never
+        given the notice of expiration in its window (273.14(b)(1)(i)): then benefits are owed
+        back to that day (7 CFR 273.14(e)(3); 218-RICR-20-00-1 section 1.7(D)(3)(d); #45). Not for
+        a household certified for one or two months: it was told with its approval. None
+        otherwise. Raises ``ParameterError`` when the figures can't be used."""
+        applied = application.application_date
+        params = parameter_set(self.session, allow_drafts=get_settings().demo_mode)
+        days = int(params.get("snap.certification.late_filing_days", applied).number())
+        ended = [
+            each
+            for each in self._periods(application, known_at, applied - timedelta(days=days))
+            if each[1] < applied
+        ]
+        if not ended:
+            return None
+        other, end, demo = max(ended, key=lambda each: each[1])
+        standing = self.changes.standing_on(other, snap_eligibility.id, demo, end, known_at)
+        if standing is None or int(conclusions(standing.row).get("certification_months", 0)) <= 2:
+            return None
+        first, last = window(params, end, end)
+        told = self.session.scalar(
+            select(
+                exists().where(
+                    NoticeDelivery.determination_id == Determination.id,
+                    Determination.application_id == other,
+                    NoticeDelivery.kind == EXPIRATION,
+                    NoticeDelivery.given_on.between(first, last),
+                    NoticeDelivery.created_at <= known_at,
+                )
+            )
+        )
+        return None if told else end + timedelta(days=1)
+
+    def _periods(
+        self, application: Application, known_at: datetime, day: date
+    ) -> list[tuple[uuid.UUID, date, bool]]:
+        """The certification periods the applicant's household was in on ``day`` by another of
+        its applications filed no later than this one: that application, the last day of the
+        period, and whether it was decided in DEMO MODE."""
         applied_before = self.applications.people.records_of(application.applicant_person_id)
         earlier = self.session.scalars(
             select(Determination.application_id)
@@ -471,18 +529,13 @@ class SnapDeterminationService:
             .distinct()
         ).all()
         kinds = (False, True) if get_settings().demo_mode else (False,)
-        found = [
-            (other, end)
+        return [
+            (other, end, demo)
             for other in earlier
             if other is not None
             for demo in kinds
-            if (
-                end := self.changes.certified(
-                    other, snap_eligibility.id, demo, application.application_date, known_at
-                )
-            )
+            if (end := self.changes.certified(other, snap_eligibility.id, demo, day, known_at))
         ]
-        return max(found, key=lambda pair: pair[1], default=None)
 
     def _interview(self, application: Application, known_at: datetime) -> Interview:
         """The household's interviews for this application, as known at ``known_at`` (#45): the

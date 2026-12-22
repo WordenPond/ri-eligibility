@@ -1,0 +1,18 @@
+description: >-
+  How many days after its certification period ended a household can file and still be owed
+  benefits back to the day its new period should have begun, when the agency's fault delayed the
+  application. 7 CFR 273.14(e)(3): an application filed within 30 days after the end of the
+  certification period is one for recertification, prorated; if it was delayed beyond the first
+  of the month of what would have been the new period through the fault of the State agency,
+  benefits are restored back to that day. Rhode Island treats a filing after the period as an
+  initial application, prorated (218-RICR-20-00-1 section 1.7(A)(2)), and restores the same way
+  (section 1.7(D)(3)(d)), naming no number of days; the federal 30 is used.
+unit: days
+values:
+  - effective: 2026-10-25
+    value: 30
+    citation:
+      source: "7 CFR 273.14(e)(3); 218-RICR-20-00-1 section 1.7(A)(2), (D)(3)(d) (version effective 10/25/2026)"
+      url: https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.14
+    provenance: llm-draft
+    change_ref: "#45"
