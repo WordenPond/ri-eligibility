@@ -59,14 +59,28 @@ Issues #336–#339 build the dashboard; this ADR settles what they share.
     It also can't tell a worker's events from an applicant's.
   - So the API keeps one row per staff sign-in: the id, the username from the sign-in, the staff
     roles held at the latest sign-in, and when it was first and last seen.
-  - The row is written when a user with a staff role reads their own profile (`GET /v1/me`).
-    Every page does that on load.
+  - The row is written when a user with a staff role reads their own profile (`GET /v1/me`),
+    which the app does when a page is opened or reloaded. It is written only when the username
+    or roles changed, or it was last seen more than a day ago, so an ordinary page load writes
+    nothing.
   - It is about staff, never about anyone applying. Nothing in it is logged, and the username
-    never goes into an audit event.
+    never goes into an audit event. Writing it is not an audit event either, since it holds
+    nothing about anyone applying.
+  - It is not evidence. The username, roles and last seen are updated in place; a row is never
+    deleted, so the audit log's actor ids keep a name as long as the log is kept.
+  - Access follows the database rules ([database-roles.md](../architecture/database-roles.md)):
+    - a `TABLE_PRIVILEGES` entry: insert, and update of the username, roles and last-seen
+      columns only, never DELETE;
+    - RLS with a `rie_context` policy: read with scope `all`; insert and update only one's own
+      row (`actor_id = rie_actor()`).
   - It is the only state the dashboard keeps. Anyone who has never signed in since it exists is
     not on it.
 - **What the workload view shows (#337).** It covers a period of up to 92 days; the default is
-  the last 30.
+  the last 30. Those limits, and the 200 events a page below, are design choices to keep each
+  read small; they are not policy figures.
+  - **Who counts as a worker:** a user actor on `staff_member`. The system's own jobs and
+    batch commands (`acting_as`, `actor_type` `system` or `service`) are not anyone's work, and
+    neither are applicants, representatives or assisters.
   - **Per worker:** counts of applications filed, decisions made, notices recorded as given,
     records changed, and distinct people whose records they opened.
   - **Per worker, waiting time:** the average and the longest number of days from filing to first
