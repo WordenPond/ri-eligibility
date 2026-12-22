@@ -25,10 +25,11 @@ from app.core.auth import (
     Permission,
     Principal,
     Role,
+    SecondFactorRequiredError,
     TokenVerifier,
     jwks_resolver,
 )
-from app.core.config import Settings
+from app.core.config import SECOND_FACTORS, Settings, get_settings
 from app.main import create_app
 from app.models.audit import AuditEvent
 from app.routes.security import api_routes, authorize, permission_of
@@ -99,7 +100,7 @@ def test_es256_tokens_are_accepted() -> None:
     v = TokenVerifier(ISSUER, AUDIENCE, lambda _t: ec_key.public_key())
     now = int(time.time())
     token = jwt.encode(
-        {"iss": ISSUER, "aud": AUDIENCE, "sub": "x", "iat": now, "exp": now + 60},
+        {"iss": ISSUER, "aud": AUDIENCE, "sub": "x", "iat": now, "exp": now + 60, "amr": ["otp"]},
         ec_key,
         algorithm="ES256",
     )
@@ -137,6 +138,7 @@ def test_keys_come_from_the_jwks_endpoint(jwks_server: str, key: rsa.RSAPrivateK
             "sub": "x",
             "iat": now,
             "exp": now + 60,
+            "amr": ["pwd", "hwk"],
             "roles": ["auditor"],
         },
         key,
@@ -391,3 +393,55 @@ def test_oidc_settings_fail_closed() -> None:
         )
     ok = _settings(environment="production", allow_synthetic_identifiers=False, **CONTACTS)
     assert ok.oidc_issuer.startswith("https://") and ok.oidc_audience == AUDIENCE
+
+
+# -- a second factor, every time (IA-2(1)(2); QA finding S4) -----------------------------------
+
+
+@pytest.mark.parametrize(
+    "amr",
+    [None, [], ["pwd"], ["pwd", "kba"], "otp", {"otp": True}, ["OTP"]],
+    ids=["none", "empty", "password", "password-and-questions", "not-a-list", "object", "case"],
+)
+def test_a_token_without_a_second_factor_is_refused(
+    verifier: TokenVerifier, mint: Callable[..., str], amr: Any
+) -> None:
+    with pytest.raises(SecondFactorRequiredError):
+        verifier.verify(mint(amr=amr))
+
+
+@pytest.mark.parametrize("method", sorted(SECOND_FACTORS))
+def test_each_second_factor_of_rfc_8176_counts(
+    verifier: TokenVerifier, mint: Callable[..., str], method: str
+) -> None:
+    assert verifier.verify(mint(amr=["pwd", method])).subject == "user-0001"
+
+
+def test_a_provider_that_names_its_factors_differently(
+    key: rsa.RSAPrivateKey, mint: Callable[..., str]
+) -> None:
+    named = "https://idp.test.invalid/methods/piv"
+    v = TokenVerifier(ISSUER, AUDIENCE, lambda _t: key.public_key(), [named])
+    assert v.verify(mint(amr=[named])).subject == "user-0001"
+    with pytest.raises(SecondFactorRequiredError):
+        v.verify(mint(amr=["otp"]))
+
+
+def test_the_check_cannot_be_switched_off(key: rsa.RSAPrivateKey) -> None:
+    with pytest.raises(ValueError, match="second factor"):
+        TokenVerifier(ISSUER, AUDIENCE, lambda _t: key.public_key(), [])
+    with pytest.raises(ValidationError):
+        _settings(oidc_second_factor_methods=[])
+    assert set(get_settings().oidc_second_factor_methods) == SECOND_FACTORS
+
+
+def test_the_api_asks_for_a_second_factor_by_rfc_9470(
+    api: TestClient, mint: Callable[..., str]
+) -> None:
+    refused = api.get("/v1/me", headers=_bearer(mint(amr=["pwd"])))
+    assert refused.status_code == 401
+    challenge = refused.headers["WWW-Authenticate"]
+    assert challenge.startswith('Bearer error="insufficient_user_authentication"')
+    assert api.get("/v1/me", headers=_bearer(mint())).status_code == 200
+    # Any other bad token is still plain "not authenticated".
+    assert api.get("/v1/me", headers=_bearer("x.y.z")).headers["WWW-Authenticate"] == "Bearer"

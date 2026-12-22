@@ -70,7 +70,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ],
         )
     app.state.token_verifier = TokenVerifier(
-        settings.oidc_issuer, settings.oidc_audience, jwks_resolver(settings.oidc_jwks_url)
+        settings.oidc_issuer,
+        settings.oidc_audience,
+        jwks_resolver(settings.oidc_jwks_url),
+        settings.oidc_second_factor_methods,
     )
     app.include_router(health.router)
     app.include_router(me.router)

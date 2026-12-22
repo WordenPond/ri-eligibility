@@ -12,6 +12,11 @@ from typing import Self
 from pydantic import Field, PostgresDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# The authentication methods of RFC 8176 that are a factor beyond a password: a one-time code
+# (otp), a hardware or software key such as a passkey (hwk, swk), a smart card such as PIV (sc),
+# or the provider's own "more than one factor" (mfa). IA-2(1)(2).
+SECOND_FACTORS = frozenset({"hwk", "mfa", "otp", "sc", "swk"})
+
 KEY_BYTES = 32
 
 
@@ -82,6 +87,12 @@ class Settings(BaseSettings):
     oidc_issuer: str
     oidc_jwks_url: str
     oidc_audience: str = "ri-eligibility-api"
+    # Which ``amr`` values in a token show a second factor (RFC 8176). Every request needs one
+    # (IA-2(1)(2)); a provider that names them differently is configured here, never switched
+    # off: an empty list is refused.
+    oidc_second_factor_methods: list[str] = Field(
+        default_factory=lambda: sorted(SECOND_FACTORS), min_length=1
+    )
 
     # Whom a notice says to call (see app.services.notices). These are made up, so that a notice
     # from a test system never sends anyone to a real office. Production has to name the real ones.

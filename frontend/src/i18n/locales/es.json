@@ -25,7 +25,8 @@
     "signedInAs": "Sesión iniciada como {{name}}",
     "signingIn": "Iniciando sesión…",
     "idleSignedOut": "Se cerró su sesión después de 15 minutos sin actividad. Inicie sesión de nuevo para continuar.",
-    "failed": "No se completó el inicio de sesión. Inténtelo de nuevo."
+    "failed": "No se completó el inicio de sesión. Inténtelo de nuevo.",
+    "secondFactor": "Este sistema necesita un segundo paso al iniciar sesión: una llave de acceso o un código de su aplicación de autenticación. Inicie sesión de nuevo y úselo. Si no se le pide, comuníquese con su administrador."
   },
   "account": {
     "title": "Mi cuenta",

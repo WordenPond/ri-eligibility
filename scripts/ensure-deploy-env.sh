@@ -20,3 +20,5 @@ add DEPLOY_BLIND_INDEX_KEY "$(openssl rand -base64 32)"
 add DEPLOY_KC_ADMIN_PASSWORD "$(openssl rand -hex 16)"
 # Shared password of the synthetic test users (worker1, auditor1, ...) in local Keycloak.
 add DEPLOY_TEST_USER_PASSWORD "$(openssl rand -hex 12)"
+# Their shared authenticator secret: every sign-in needs a second factor (scripts/totp.py).
+add DEPLOY_TEST_OTP_SECRET "$(openssl rand -hex 20)"

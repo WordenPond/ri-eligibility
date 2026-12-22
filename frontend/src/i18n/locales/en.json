@@ -25,7 +25,8 @@
     "signedInAs": "Signed in as {{name}}",
     "signingIn": "Signing you in…",
     "idleSignedOut": "You were signed out after 15 minutes without activity. Sign in again to continue.",
-    "failed": "Sign-in did not complete. Please try again."
+    "failed": "Sign-in did not complete. Please try again.",
+    "secondFactor": "This system needs a second step when you sign in: a passkey or a code from your authenticator app. Sign in again and use it. If you aren't asked for one, contact your administrator."
   },
   "account": {
     "title": "My account",

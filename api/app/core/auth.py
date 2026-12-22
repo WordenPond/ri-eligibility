@@ -9,7 +9,7 @@ reviewed like any other code and covered by tests. Whose records each role may s
 (``ROLE_SCOPES``) is enforced by row-level security (#20, docs/architecture/record-scope.md).
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -17,6 +17,7 @@ from typing import Any
 import jwt
 
 from app.core.audit import EVERYONE, Purpose, RecordScope
+from app.core.config import SECOND_FACTORS
 
 
 class Role(StrEnum):
@@ -187,6 +188,10 @@ class AuthError(Exception):
     """The request is not authenticated (missing, malformed, expired or untrusted token)."""
 
 
+class SecondFactorRequiredError(AuthError):
+    """Signed in without a second factor: the token's ``amr`` names none (RFC 9470)."""
+
+
 class AuthUnavailableError(Exception):
     """The identity provider's signing keys could not be fetched."""
 
@@ -235,10 +240,23 @@ def jwks_resolver(jwks_url: str) -> KeyResolver:
 
 
 class TokenVerifier:
-    def __init__(self, issuer: str, audience: str, keys: KeyResolver) -> None:
+    """Checks a token's signature, issuer, audience and times, and that whoever it names signed
+    in with a second factor: its ``amr`` names one of ``second_factors`` (SECOND_FACTORS unless
+    the provider names them differently). Never empty: there is no way to switch this off."""
+
+    def __init__(
+        self,
+        issuer: str,
+        audience: str,
+        keys: KeyResolver,
+        second_factors: Iterable[str] = SECOND_FACTORS,
+    ) -> None:
         self.issuer = issuer
         self.audience = audience
         self.keys = keys
+        self.second_factors = frozenset(second_factors)
+        if not self.second_factors:
+            raise ValueError("a token must show a second factor: name at least one method")
 
     def verify(self, token: str) -> Principal:
         try:
@@ -253,6 +271,9 @@ class TokenVerifier:
             )
         except jwt.PyJWTError as exc:
             raise AuthError("invalid token") from exc
+        methods = claims.get("amr")
+        if not isinstance(methods, list) or self.second_factors.isdisjoint(map(str, methods)):
+            raise SecondFactorRequiredError("signed in without a second factor")
         raw_roles = claims.get("roles", [])
         if not isinstance(raw_roles, list):
             raise AuthError("invalid token")
