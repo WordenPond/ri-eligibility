@@ -2916,6 +2916,21 @@
       "expiration": "Aviso de vencimiento",
       "expirationGiven": "(aviso dado el {{date}})"
     },
+    "restorations": {
+      "title": "Meses por restituir",
+      "intro": "Hogares de SNAP que presentaron la solicitud después de que terminara su período de certificación, sin haber recibido a tiempo el aviso de que terminaba: su nuevo período debió empezar el mes anterior a la solicitud, y se les debe ese mes.",
+      "none": "No hay ningún mes por restituir.",
+      "owed": "Mes que se debe",
+      "month": "{{month}}, el mes en que debió empezar el nuevo período.",
+      "restore": "Restituir {{month}}",
+      "restored": "{{month}}: se restituyeron {{amount}}.",
+      "notRestored": "{{month}}: no se restituyó nada ({{reason}}).",
+      "reasons": {
+        "no_difference": "el hogar recibió lo que se le debía",
+        "outside_lookback": "hace demasiado tiempo para restituirlo",
+        "other": "vea el registro de la restitución"
+      }
+    },
     "unfinished": {
       "title": "Solicitudes sin terminar",
       "intro": "Solicitudes guardadas para terminar después que todavía no se presentaron. Los plazos del hogar corren desde la fecha de solicitud.",

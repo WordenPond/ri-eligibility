@@ -1,6 +1,6 @@
 # Task queues
 
-Part of #48. One page, `/tasks` ("Work waiting"), shows what is waiting on a worker in five
+Part of #48. One page, `/tasks` ("Work waiting"), shows what is waiting on a worker in six
 queues, the longest waiting first. Code: `app/services/task_queues.py`, `app/routes/tasks.py`,
 `frontend/src/pages/TasksPage.tsx`.
 
@@ -82,6 +82,17 @@ program's renewal-notice lead time, the soonest due first, read from `CaseServic
 
 A lead-time figure not on record, or not reviewed outside [DEMO MODE](demo-mode.md), says nothing
 of that program's renewals rather than failing the whole read.
+
+### Months to restore (`restorations`)
+
+A SNAP application filed after the household's certification period ended, delayed by the
+agency's fault, can owe the month before its month of application: the month the new period
+should have begun (`restored_from`, 7 CFR 273.14(e)(3); [snap-recertification.md](snap-recertification.md#filed-after-the-period-delayed-by-the-agency)).
+Its approval tells the household so. The month is listed, with the earliest approval that owes
+it, until a restoration check is recorded for that application and month, whatever the check
+found ([snap-restoration.md](snap-restoration.md)). A worker with `determination:create` runs the
+check from the row ("Restore February 2027"), and the page says what was restored, or why
+nothing was.
 
 ### Unfinished applications (`unfinished`)
 

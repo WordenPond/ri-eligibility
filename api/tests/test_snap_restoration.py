@@ -100,6 +100,17 @@ def test_benefits_lost_to_the_agencys_own_error_are_restored(family: Family) -> 
     assert row.person_id == family.ids["ana"]
 
 
+def test_a_month_before_the_application_is_never_restored(family: Family) -> None:
+    """An application covers its month of application and the months after it. Nobody decided
+    an earlier month on it, which once read as the agency's error and restored it (#45)."""
+    first = family.file().complete().determine()
+    assert first["outcome"] == "pass"
+    before = add_months(FILED.replace(day=1), -1)
+    response = _check_rejected(family, before)
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"][0]["type"] == "before_application"
+
+
 def test_a_month_the_household_was_never_eligible_for_restores_nothing(family: Family) -> None:
     """Correcting a bill downward doesn't help a household that was already approved for the
     most it could get: there is nothing more to restore."""

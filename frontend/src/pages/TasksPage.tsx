@@ -1,15 +1,20 @@
 /** What is waiting on a worker (#48): applications to decide, notices to give, changes to decide,
- * renewals due and applications saved to finish later, the longest waiting first. docs/architecture/task-queues.md */
-import type { ReactNode } from 'react';
+ * renewals due, months owed to restore and applications saved to finish later, the longest waiting first. docs/architecture/task-queues.md */
+import { useQueryClient } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
+import { useAuth } from '../auth/useAuth';
+import { useMe } from '../auth/useMe';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
+import { Button } from '../components/Button';
 import { DemoTag } from '../components/Demo';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
-import { longDate, moment, monthOf } from '../lib/format';
+import { problemOf } from '../determination/problem';
+import { longDate, moment, money, monthOf } from '../lib/format';
 import type { ApplicationKind } from '../lib/people';
 import { PROGRAMS } from '../lib/ssiApplications';
 import {
@@ -18,6 +23,8 @@ import {
   type DecideTask,
   type NoticeTask,
   type RenewalTask,
+  type RestoreTask,
+  restoreMonth,
   type Tasks,
   type UnfinishedTask,
 } from '../lib/tasks';
@@ -246,6 +253,80 @@ function Renewals({ tasks }: { tasks: RenewalTask[] }) {
   );
 }
 
+/** Months a SNAP approval owes before its month of application (#45): a worker restores each
+ * one here, with the restoration check (docs/architecture/snap-restoration.md). */
+function Restorations({ tasks }: { tasks: RestoreTask[] }) {
+  const { t, i18n } = useTranslation();
+  const { name, program } = useNames();
+  const { user } = useAuth();
+  const me = useMe();
+  const client = useQueryClient();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const may = me.data?.permissions.includes('determination:create');
+  const month = (iso: string) => monthOf(iso, i18n.language);
+
+  async function restore(task: RestoreTask) {
+    setBusy(task.determination_id);
+    setSaid(null);
+    try {
+      const found = await restoreMonth(
+        task.application_id,
+        task.month,
+        user?.access_token as string,
+      );
+      setSaid(
+        found.restorable
+          ? t('tasks.restorations.restored', {
+              month: month(found.benefit_month),
+              amount: money(found.restored_amount),
+            })
+          : t('tasks.restorations.notRestored', {
+              month: month(found.benefit_month),
+              reason: t([
+                `tasks.restorations.reasons.${found.reason}`,
+                'tasks.restorations.reasons.other',
+              ]),
+            }),
+      );
+      await client.invalidateQueries({ queryKey: ['tasks'] });
+    } catch (error) {
+      setSaid(t([`decide.problem.${problemOf(error)}`, 'decide.problem.refused']));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Queue
+      title={t('tasks.restorations.title')}
+      intro={t('tasks.restorations.intro')}
+      none={t('tasks.restorations.none')}
+      headings={[t('tasks.applicant'), t('tasks.program'), t('tasks.restorations.owed')]}
+      rows={tasks.map((task) => (
+        <tr key={`${task.application_id}-${task.month}`} className="border-b border-slate-200">
+          <td className="py-2 pr-4">
+            <Link to={`/people/${task.person_id}`} className="underline">
+              {name(task)}
+            </Link>
+          </td>
+          <td className="py-2 pr-4">{program(task.kind)}</td>
+          <td className="py-2 pr-4">
+            {task.demo && <DemoTag />}
+            {t('tasks.restorations.month', { month: month(task.month) })}{' '}
+            {may && (
+              <Button busy={busy === task.determination_id} onClick={() => void restore(task)}>
+                {t('tasks.restorations.restore', { month: month(task.month) })}
+              </Button>
+            )}
+          </td>
+        </tr>
+      ))}
+      after={said && <span role="status">{said}</span>}
+    />
+  );
+}
+
 /** Applications saved to finish later (#42), without names: those are on the list of
  * unfinished applications, for those who may finish one. */
 function Unfinished({ tasks }: { tasks: UnfinishedTask[] }) {
@@ -291,6 +372,7 @@ function Queues({ tasks }: { tasks: Tasks }) {
       <Notices tasks={tasks.notices} />
       <Changes tasks={tasks.changes} />
       <Renewals tasks={tasks.renewals} />
+      <Restorations tasks={tasks.restorations} />
       <Unfinished tasks={tasks.unfinished} />
     </>
   );

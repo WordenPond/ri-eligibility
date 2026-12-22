@@ -15,6 +15,7 @@ from app.models.financial import Income
 from app.models.status import MedicareEntitlement, MedicarePart
 from app.services.evidence import EvidenceRepository, Provenance
 from app.services.snap_clock import SnapClock
+from app.services.snap_determinations import SnapDeterminationService
 from tests.auth_helpers import bearer
 from tests.db_helpers import verify_all
 from tests.test_ltss_applications import URL, Mint, body, file, reviewed, worker
@@ -29,7 +30,7 @@ from tests.test_msp_applications import file as msp_file
 from tests.test_msp_applications import registered  # msp_reviewed's and magi_reviewed's own
 from tests.test_msp_applications import reviewed as msp_reviewed
 from tests.test_msp_applications import worker as msp_worker
-from tests.test_snap_determinations import FILED, Family
+from tests.test_snap_determinations import FILED, Family, _again, _prove_income
 from tests.test_snap_determinations import registered as snap_registered
 
 pytestmark = pytest.mark.db
@@ -91,6 +92,38 @@ def test_a_snap_application_waits_to_be_decided_then_for_its_notice(family: Fami
     )
     assert recorded.status_code == 201, recorded.text
     assert _tasks(family.api, family.worker)["notices"] == []
+
+
+def test_a_month_owed_before_the_application_waits_to_be_restored(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Filed after the household's period ended, delayed by the agency's fault, the new period
+    should have begun in the month before the month of application (273.14(e)(3); #45): that
+    month waits to be restored until a worker checks it. As in test_snap_recertification, Ana
+    applies again on December 2 as if her period had ended October 31."""
+    again = date(2026, 12, 2)
+    assert family.file().complete().determine()["outcome"] == "pass"
+    assert _tasks(family.api, family.worker)["restorations"] == []
+    monkeypatch.setattr(SnapDeterminationService, "_periods", lambda *_: [])
+    monkeypatch.setattr(SnapDeterminationService, "restored_from", lambda *_: date(2026, 11, 1))
+    _again(family, again)
+    _prove_income(family, again)
+    shown = family.determine()
+    assert shown["outcome"] == "pass"
+
+    [owed] = _tasks(family.api, family.worker)["restorations"]
+    assert (owed["application_id"], owed["kind"], owed["month"]) == (
+        family.application,
+        "snap",
+        "2026-11-01",
+    )
+    assert owed["determination_id"] == shown["determination_id"]
+    assert owed["person_id"] == str(family.ids["ana"]) and owed["given_name"]
+
+    url = f"/v1/snap/applications/{family.application}/restoration"
+    checked = family.api.post(url, json={"benefit_month": "2026-11-01"}, headers=family.worker)
+    assert checked.status_code == 201, checked.text
+    assert _tasks(family.api, family.worker)["restorations"] == []
 
 
 def test_a_notice_of_what_is_missing_is_a_notice_to_give(family: Family) -> None:

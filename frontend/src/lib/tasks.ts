@@ -1,5 +1,5 @@
 /** What is waiting on a worker (#48): docs/architecture/task-queues.md. */
-import { apiGet } from './api';
+import { apiGet, apiPost } from './api';
 import type { Outcome } from './determinations';
 import type { ApplicationKind } from './people';
 
@@ -38,6 +38,26 @@ export interface ChangeTask extends Task {
   changes: number;
 }
 
+/** A SNAP approval that owes a month before its month of application: filed after the household's
+ * period ended, delayed by the agency, the new period should have begun then (#45). Shown until a
+ * restoration check is recorded for that month. */
+export interface RestoreTask extends Task {
+  determination_id: string;
+  month: string;
+  decided_at: string;
+  demo: boolean;
+}
+
+/** What a restoration check found for one month (docs/architecture/snap-restoration.md). */
+export interface Restoration {
+  restoration_id: string;
+  benefit_month: string;
+  restorable: boolean;
+  restored_amount: string;
+  reason: string;
+  demo: boolean;
+}
+
 /** A case whose renewal is due within its program's own renewal-notice lead time (#45). `kind`
  * is null for MAGI (no page yet) or when EAD/LTSS can't be told apart; `program` always names it.
  * `application_id` is the one to redecide for the renewal, ex parte — the case's most recently
@@ -69,7 +89,16 @@ export interface Tasks {
   notices: NoticeTask[];
   changes: ChangeTask[];
   renewals: RenewalTask[];
+  restorations: RestoreTask[];
   unfinished: UnfinishedTask[];
 }
+
+/** Checks one month of a SNAP application for benefits owed, and records what was found. */
+export const restoreMonth = (
+  applicationId: string,
+  month: string,
+  token: string,
+): Promise<Restoration> =>
+  apiPost(`/v1/snap/applications/${applicationId}/restoration`, { benefit_month: month }, token);
 
 export const getTasks = (token: string): Promise<Tasks> => apiGet('/v1/tasks', undefined, token);

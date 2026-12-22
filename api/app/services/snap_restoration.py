@@ -186,8 +186,9 @@ class RestorationService:
             ),
             None,
         )
+        begun = self._owed_before(application, benefit_month, known_at)
         on = max(application.application_date, benefit_month)
-        correct = self._correct(application, people, benefit_month, known_at)
+        correct = self._correct(application, people, benefit_month, known_at, begun)
         actual_amount = _amount(standing.row if standing else None)
         correct_amount = _amount(correct)
 
@@ -238,12 +239,35 @@ class RestorationService:
 
     # -- what should have been paid ----------------------------------------------------------
 
+    def _owed_before(
+        self, application: Application, benefit_month: date, known_at: datetime
+    ) -> date | None:
+        """Check that an application can owe ``benefit_month``: not a month before its first one
+        (the month of application, or a recertification's first month), which it never covered.
+        Except, for an application filed after the household's period ended and delayed by the
+        agency's fault, the months from the day its new period should have begun (7 CFR
+        273.14(e)(3); 218-RICR-20-00-1 section 1.7(D)(3)(d); #45): that day, returned. Raises
+        ``RestorationError`` with ``before_application`` otherwise."""
+        renews = self.determined.certified_until(application, known_at)
+        first = (
+            renews + timedelta(days=1) if renews else application.application_date.replace(day=1)
+        )
+        restored = None if renews else self.determined.restored_from(application, known_at)
+        if benefit_month < first and (restored is None or benefit_month < restored):
+            raise RestorationError(
+                "before_application",
+                f"This application covers {first:%B %Y} and the months after it, not an earlier "
+                "one.",
+            )
+        return restored
+
     def _correct(
         self,
         application: Application,
         people: list[uuid.UUID],
         benefit_month: date,
         known_at: datetime,
+        restored: date | None = None,
     ) -> Determination:
         """``snap.eligibility`` run again for ``benefit_month`` with every fact on record now,
         as its own determination: not a decision on the application (nothing here calls
@@ -256,6 +280,8 @@ class RestorationService:
         applied = application.application_date
         on = max(applied, benefit_month)
         facts = self.determined.facts(application, people, known_at, on)
+        if restored is not None:  # paid from that day, as ``determine`` pays the first month
+            facts = facts.model_copy(update={"restored_from": restored})
         return self.determinations.determine(
             snap_eligibility,
             facts,
