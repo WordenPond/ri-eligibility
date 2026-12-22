@@ -56,6 +56,7 @@ and that there are no console or CSP errors. These checks run locally in Docker,
 | supervisor | Worker's permissions plus the audit log, and every worker's activity, statewide (`worker_activity:read`, [ADR 0011](../adr/0011-supervisor-dashboard.md)) | Worker's purposes plus quality control and audit review |
 | policy_admin | Rules and parameters; **no** people's data | system_maintenance |
 | auditor | The audit log; replay determinations (outcomes only, never input values); **no** other people's data | audit review, quality control, program integrity |
+| account_admin | Organizations and who belongs to them ([organizations.md](organizations.md)); **no** case data | system_maintenance |
 
 The mapping is `ROLE_PERMISSIONS` / `ROLE_PURPOSES`; tests pin the least-privilege
 properties (for example, no people's data for policy admins and auditors).
@@ -83,13 +84,17 @@ properties (for example, no people's data for policy admins and auditors).
 |---|---|---|
 | Keycloak | http://localhost:8081 | `<public url>/auth` (same origin as the app) |
 | Issuer | `http://localhost:8081/realms/ri-eligibility` | `$DEPLOY_PUBLIC_URL/auth/realms/ri-eligibility` |
-| Test users | `worker1`, `supervisor1`, `auditor1`, `policy1`, `assister1`, `rep1`, `applicant1` | same |
+| Test users | `worker1`, `supervisor1`, `auditor1`, `policy1`, `assister1`, `assister2`, `assister3`, `admin1`, `rep1`, `applicant1` | same |
 | Password | `synthetic-dev-only-password` | random, `DEPLOY_TEST_USER_PASSWORD` in `.env.deploy` |
 
 - All accounts are synthetic, and the realm file holds no secrets: passwords come from
   environment placeholders.
 - For testers on your network: `make deploy-local DEPLOY_BIND=0.0.0.0
   DEPLOY_PUBLIC_URL=http://<your-ip>:8080`.
+- `admin1` is an account admin: they put assisters in organizations at `/admin/organizations`
+  ([organizations.md](organizations.md)). An assister has to sign in once before they can be
+  added. Keycloak imports the realm only when it doesn't exist yet, so a local install from
+  before `admin1` and `assister2`/`assister3` needs `make reset-local` to get them.
 - `scripts/oidc_login.py` signs in like a browser and prints a token for manual API calls. The
   smoke tests use it.
 
@@ -109,6 +114,8 @@ before any real data (research 05 §B3):
   accounts after 15 months (v1.03, known only from a vendor's summary). Sessions lock after 15
   minutes idle (AC-11/AC-12, v1.02).
 - **Provisioning** via SCIM. The `roles` claim is mapped from groups, and roles that grant FTI
-  access require current training and background attestations (PS-3, AT-2/3).
+  access require current training and background attestations (PS-3, AT-2/3). Which
+  organization an assister works for is kept in this system, not the identity provider
+  ([organizations.md](organizations.md)).
 - **TLS everywhere;** `OIDC_ISSUER` and `OIDC_JWKS_URL` must be https in production (enforced
   at startup).

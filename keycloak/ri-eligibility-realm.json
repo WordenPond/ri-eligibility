@@ -47,6 +47,10 @@
       {
         "name": "auditor",
         "description": "Reads the audit log; no access to people's data"
+      },
+      {
+        "name": "account_admin",
+        "description": "Manages organizations and their members; sees no case data"
       }
     ]
   },
@@ -155,6 +159,42 @@
       ]
     },
     {
+      "username": "assister2",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "assister2@example.invalid",
+      "firstName": "Synthetic",
+      "lastName": "Assister",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${RIE_TEST_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "assister"
+      ]
+    },
+    {
+      "username": "assister3",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "assister3@example.invalid",
+      "firstName": "Synthetic",
+      "lastName": "Assister",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${RIE_TEST_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "assister"
+      ]
+    },
+    {
       "username": "worker1",
       "enabled": true,
       "emailVerified": true,
@@ -206,6 +246,24 @@
       ],
       "realmRoles": [
         "policy_admin"
+      ]
+    },
+    {
+      "username": "admin1",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin1@example.invalid",
+      "firstName": "Synthetic",
+      "lastName": "Account Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${RIE_TEST_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "account_admin"
       ]
     },
     {
