@@ -966,6 +966,24 @@ def test_a_user_may_give_only_so_many_numbers(
     filed.say("ssn", "ana", {"number": ana})
 
 
+def test_one_number_at_a_time_from_each_user(
+    filed: Worker, owner_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two numbers from the same user at the same moment are counted one after the other."""
+    monkeypatch.setattr(snap_answers, "TRIES", 2)
+    lock = func.hashtextextended("ssn-answer:worker-0001", 0)
+    owner_session.execute(select(func.pg_advisory_xact_lock(lock)))
+    number = filed.home["people"][0]["ssn"]
+    error = filed.refused("ssn", "ana", {"number": number}, status=409)
+    assert error == ("being_changed", ["path", "application_id"])
+    counted = select(func.count()).where(AuditEvent.fields.contains(SSN_ANSWERED))
+    assert filed.session.scalar(counted) == 0
+    owner_session.rollback()
+    filed.say("ssn", "ana", {"number": number})
+    assert filed.session.scalar(counted) == 1
+    filed.session.commit()
+
+
 @pytest.mark.parametrize(
     ("answers", "error"),
     [
