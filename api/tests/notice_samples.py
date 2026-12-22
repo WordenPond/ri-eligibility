@@ -295,6 +295,13 @@ def _expiring_family() -> Expiring:
     return approved, date(2027, 10, 31), date(2027, 9, 1)
 
 
+def _expiring_esap() -> Expiring:
+    """The older couple, approved for 36 months from December 2026 in the Elderly Simplified
+    Application Project, get the combined notice of expiration and renewal form on October 1,
+    2029, sixty days before their period ends on November 30 (RICR 1.24.9(A); #45)."""
+    return _couple_approved(), date(2029, 11, 30), date(2029, 10, 1)
+
+
 def expiration_notice(sample: Expiring, language: Language) -> NoticeOut:
     row, end, dated = sample
     names = {p["id"]: f"{p['id'].title()} Synthetic" for p in row.input_snapshot["people"]}
@@ -1245,7 +1252,10 @@ CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "termination-after-early-approval": lambda: _early_then(6200),
     "termination-family": _ended,
 }
-EXPIRATIONS: dict[str, Callable[[], Expiring]] = {"expiration-family": _expiring_family}
+EXPIRATIONS: dict[str, Callable[[], Expiring]] = {
+    "expiration-family": _expiring_family,
+    "expiration-esap": _expiring_esap,
+}
 MISSED_INTERVIEWS: dict[str, Callable[[], Missing]] = {"missed-interview": _missed_ana}
 MEDICAID_CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "medicaid-msp-reduction": _msp_reduced,

@@ -850,6 +850,62 @@ texts:
       Si negamos su solicitud, o no está de acuerdo con los beneficios que le damos, puede pedir una
       audiencia imparcial. El aviso de nuestra decisión le dirá cómo.
     cite: ["7 CFR 273.14(b)(1)(ii)(G), 273.15"]
+  # The combined notice of expiration and renewal form of an ESAP household (#45):
+  # 218-RICR-20-00-1 sections 1.7(C)(4), 1.24.4(A), 1.24.5, 1.24.7, 1.24.9(A).
+  title.expiration_esap:
+    en: Your SNAP benefits end soon. Fill in the renewal form to keep them.
+    es: Sus beneficios de SNAP terminan pronto. Llene el formulario de renovación para mantenerlos.
+  expiration.esap_form:
+    en: >-
+      With this notice is your renewal form. Fill it in, sign it and send it back to us by {date} so
+      that your benefits can go on without a break. If we get it by then and you give us any proof
+      we ask for, we will decide before {end} and you get your next benefits on your usual day.
+    es: >-
+      Con este aviso va su formulario de renovación. Llénelo, fírmelo y envíenoslo a más tardar el
+      {date} para que sus beneficios puedan continuar sin interrupción. Si lo recibimos para esa
+      fecha y nos da las pruebas que le pidamos, decidiremos antes del {end} y recibirá sus próximos
+      beneficios en su día de siempre.
+    cite: ["7 CFR 273.14(b)(1)(ii)(B), (c)(2)", "218-RICR-20-00-1 section 1.7(A)(3)(c), 1.24.9(A), (B)"]
+  expiration.esap_ends:
+    en: >-
+      Your household's certification period for SNAP food benefits ends on {end}. Your benefits stop
+      after that unless you send back the renewal form and are approved.
+    es: >-
+      El período de certificación de su hogar para los beneficios de alimentos de SNAP termina el
+      {end}. Sus beneficios terminan después de esa fecha, a menos que nos devuelva el formulario de
+      renovación y se apruebe.
+    cite: ["7 CFR 273.14(a), (b)(1)(ii)(A)", "218-RICR-20-00-1 section 1.7(A)(1)(d), 1.24.9(A)"]
+  expiration.esap_interview:
+    en: >-
+      You do not need an interview this time. We will set one up with you before we decide only if
+      you ask for one, if what you tell us is unclear, incomplete or does not match what we know, or
+      if it looks like you can no longer get SNAP. We will not deny your benefits without first
+      trying to set up an interview. If you also get RI Works, you need an interview for RI Works.
+    es: >-
+      Esta vez no necesita una entrevista. Fijaremos una con usted antes de decidir solo si la pide,
+      si lo que nos dice no está claro, está incompleto o no coincide con lo que sabemos, o si
+      parece que ya no puede recibir SNAP. No negaremos sus beneficios sin antes intentar fijar una
+      entrevista. Si también recibe RI Works, necesita una entrevista para RI Works.
+    cite: ["218-RICR-20-00-1 section 1.24.4(A), 1.24.6(B), 1.24.9(A)"]
+  expiration.esap_proof:
+    en: >-
+      We check what we can with electronic records. We will ask you for proof only of what we cannot
+      check that way, or of what is unclear.
+    es: >-
+      Revisamos lo que podemos con registros electrónicos. Solo le pediremos pruebas de lo que no
+      podamos revisar así, o de lo que no esté claro.
+    cite: ["218-RICR-20-00-1 section 1.24.5(A)"]
+  heading.expiration_changes:
+    en: Until then
+    es: Mientras tanto
+  expiration.esap_changes:
+    en: >-
+      Keep telling us about changes in your household, its income and its costs within {days} days
+      of learning of them.
+    es: >-
+      Siga avisándonos de los cambios en su hogar, sus ingresos y sus gastos dentro de los {days}
+      días después de enterarse.
+    cite: ["7 CFR 273.12(a)(2)", "218-RICR-20-00-1 section 1.13.1(A)(1), 1.24.7(A)"]
   # The notice of missed interview (#45): 7 CFR 273.2(e)(3), 273.14(b)(3)(iii).
   title.missed_interview:
     en: You missed your SNAP interview. Call us to set a new time.

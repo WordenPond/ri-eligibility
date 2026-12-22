@@ -19,7 +19,7 @@ from app.notices import Language, in_force, versions
 from app.notices.medicaid import KINDS as MEDICAID_KINDS
 from app.notices.medicaid import PROGRAMS, MedicaidNotice
 from app.notices.snap import KINDS, RHODE_ISLAND, Change, Contacts, SnapNotice, decided_on
-from app.notices.snap_expiration import SnapExpirationNotice, window
+from app.notices.snap_expiration import SnapExpirationNotice, esap, window
 from app.notices.snap_missed_interview import SnapMissedInterviewNotice
 from app.params import ParameterError, ParameterSet, UnreviewedParameterError
 from app.rules import Outcome
@@ -386,7 +386,7 @@ class NoticeService:
 
         notice = self._written(row, snap, params)
         try:
-            given = window(params, end, on)
+            given = window(params, end, on, esap=esap(row))
         except ParameterError as exc:
             raise NoNoticeError(
                 "parameters_missing", "When this notice may be given is not on record"

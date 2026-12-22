@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.notices import NoticeDelivery
-from app.notices import Language
+from app.notices import Language, snap_expiration
 from app.notices.snap import RHODE_ISLAND
 from app.notices.snap_expiration import window
 from app.params import ParameterSet
@@ -164,7 +164,7 @@ def _problem(response: Response) -> str:
 def open_window(monkeypatch: pytest.MonkeyPatch) -> date:
     """As if the period ended at the end of next month: its notice can be given today."""
     today = datetime.now(RHODE_ISLAND).date()
-    monkeypatch.setattr(notices, "window", lambda *_: (today.replace(day=1), today))
+    monkeypatch.setattr(notices, "window", lambda *_, **__: (today.replace(day=1), today))
     return today
 
 
@@ -174,6 +174,64 @@ def test_the_window_is_the_next_to_last_month() -> None:
     params = ParameterSet(reviewed_figures())
     assert window(params, ENDS, ENDS) == (date(2027, 9, 1), date(2027, 9, 30))
     assert window(params, date(2028, 2, 29), ENDS) == (date(2028, 1, 1), date(2028, 1, 31))
+
+
+def test_an_esap_window_opens_no_earlier_than_sixty_days_before_the_end() -> None:
+    """RICR 1.24.9(A): sixty days before the end, and still in 273.14(b)(1)(i)'s window: a notice
+    counts as in time only where both allow it."""
+    params = ParameterSet(reviewed_figures())
+    assert window(params, ENDS, ENDS, esap=True) == (date(2027, 9, 1), date(2027, 9, 30))
+    jan = date(2028, 1, 31)  # sixty days before is December 2
+    assert window(params, jan, ENDS, esap=True) == (date(2027, 12, 2), date(2027, 12, 31))
+    assert window(params, jan, ENDS) == (date(2027, 12, 1), date(2027, 12, 31))
+    leap = date(2028, 2, 29)  # sixty days before is December 31: January 1 is later
+    assert window(params, leap, ENDS, esap=True) == (date(2028, 1, 1), date(2028, 1, 31))
+
+
+def test_an_esap_household_gets_the_combined_notice_and_renewal_form(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RICR 1.7(C)(4), 1.24.9(A): the renewal form, the benefits ending without it, no interview
+    unless one of 1.24.4(A)'s reasons applies, and changes reported meanwhile (1.24.7)."""
+    family.file().complete().determine()
+    monkeypatch.setattr(snap_expiration, "esap", lambda _: True)
+    response = _expiration(family)
+    assert response.status_code == 200, response.text
+    out = response.json()
+    assert out["kind"] == "expiration"
+    assert out["title"] == "Your SNAP benefits end soon. Fill in the renewal form to keep them."
+    assert [s["id"] for s in out["sections"]] == [
+        "expiration",
+        "expiration_how",
+        "expiration_interview",
+        "expiration_changes",
+        "hearing",
+        "help",
+    ]
+    said = " ".join(p["text"] for s in out["sections"] for p in s["passages"])
+    assert "unless you send back the renewal form" in said
+    assert "send it back to us by October 15, 2027" in said
+    assert "You do not need an interview this time" in said
+    assert "If you miss the interview" not in said
+    assert "within 10 days of learning of them" in said
+
+
+def test_an_esap_notice_is_not_given_before_its_sixty_days(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its window is passed on: given before it opens, the notice is refused."""
+    family.file().complete().determine()
+    asked: list[bool] = []
+
+    def spy(params: ParameterSet, end: date, on: date, *, esap: bool = False) -> Any:
+        asked.append(esap)
+        return window(params, end, on, esap=esap)
+
+    monkeypatch.setattr(notices, "esap", lambda _: True)
+    monkeypatch.setattr(notices, "window", spy)
+    response = _give_expiration(family)
+    assert response.status_code == 422, response.text
+    assert asked == [True]
 
 
 def test_the_notice_says_everything_273_14_asks(family: Family) -> None:
@@ -288,7 +346,7 @@ def test_a_snap_period_shows_once_its_notice_of_expiration_can_be_given(
     )
     assert renewal["expiration_notice_given_on"] is None
     today = datetime.now(RHODE_ISLAND).date()
-    monkeypatch.setattr(notices, "window", lambda *_: (today.replace(day=1), today))
+    monkeypatch.setattr(notices, "window", lambda *_, **__: (today.replace(day=1), today))
     assert _give_expiration(family).status_code == 201
     [renewal] = _renewals(family)
     assert renewal["expiration_notice_given_on"] == today.isoformat()

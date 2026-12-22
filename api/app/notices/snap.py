@@ -201,6 +201,7 @@ class SnapNotice(Writer):
         self.id, self.application_id = row.id, row.application_id
         self.change = change
         self.kind: NoticeKind = change.kind if change else KINDS.get(row.outcome, "pending")
+        self.title_key: str | None = None  # another title than the kind's
         self.approved = row.outcome is Outcome.PASS
         self.decided_in_demo = row.demo
         self.reason_codes = row.reason_codes
@@ -234,7 +235,7 @@ class SnapNotice(Writer):
             demo=demo,
             dated=self.decided,
             addressee=self.names[self.facts["applicant"]],
-            title=self.say(f"title.{self.kind}"),
+            title=self.say(self.title_key or f"title.{self.kind}"),
             disclaimers=[
                 *([self.say("demo")] if demo else []),
                 self.say("disclaimer"),
