@@ -234,6 +234,7 @@
     "reporting",
     "resource",
     "resource_ownership",
+    "restored_from",
     "self_employed",
     "share",
     "shares_counted",

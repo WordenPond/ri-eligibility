@@ -215,6 +215,16 @@ texts:
       certificación terminó el {ended}, y lo que le pedimos no se hizo hasta el {done}. Sus
       beneficios empiezan a partir de ese día.
     cite: ["7 CFR 273.14(e)(2)", "218-RICR-20-00-1 section 1.7(D)(3)(c)"]
+  benefits.restored:
+    en: >-
+      You applied on {applied}, after your certification period ended on {ended}. We did not give
+      you the notice that it was ending in time, so you get the benefits for all of {month}, not
+      only from the day you applied.
+    es: >-
+      Usted presentó la solicitud el {applied}, después de que terminara su período de
+      certificación el {ended}. No le dimos a tiempo el aviso de que terminaba, así que recibe los
+      beneficios de todo {month}, no solo desde el día en que presentó la solicitud.
+    cite: ["7 CFR 273.14(b)(1)(i), (e)(3)", "218-RICR-20-00-1 section 1.7(C)(1), (D)(3)(d)"]
   benefits.too_small:
     en: >-
       There is no payment for {month}. The amount for that month came to less than {minimum}, and

@@ -1972,7 +1972,8 @@
       "household_came_or_got_in_touch": "Vino a la entrevista o se comunicó",
       "interview_missed": "Entrevista perdida, hogar avisado",
       "missed_on": "Perdida el",
-      "notice_given_on": "Aviso de entrevista perdida dado el"
+      "notice_given_on": "Aviso de entrevista perdida dado el",
+      "restored_from": "Se paga desde: el día en que debió empezar el nuevo período"
     },
     "choices": {
       "none": "No",

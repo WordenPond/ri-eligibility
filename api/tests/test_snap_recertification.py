@@ -14,6 +14,7 @@ from httpx import Response
 from sqlalchemy import func, select
 
 from app.models.determinations import Determination, EligibilitySegment
+from app.models.notices import NoticeDelivery
 from app.notices import Language
 from app.notices.snap import RHODE_ISLAND
 from app.notices.snap_expiration import window
@@ -21,6 +22,7 @@ from app.params import ParameterSet
 from app.services import notices
 from app.services.cases import CaseService
 from app.services.snap_clock import SnapClock
+from app.services.snap_determinations import SnapDeterminationService
 from tests.figures import reviewed_figures
 from tests.test_notice_delivery_api import _given, _record
 from tests.test_snap_changes import _refused
@@ -353,3 +355,84 @@ def test_without_a_request_in_writing_the_delay_is_the_agencys(
     shown = family.determine()
     assert shown["outcome"] == "pass"
     assert "initial_month_allotment" not in shown["values"]
+
+
+def _ended_before(
+    family: Family, monkeypatch: pytest.MonkeyPatch, days: int = 3
+) -> tuple[str, date]:
+    """Ana's household was certified for twelve months by its first application, and applies
+    again on December 2. As if that period had ended ``days`` before: SNAP's rules start in
+    October 2026, so no real period has ended yet."""
+    first = family.file().complete().determine()
+    assert first["values"]["certification_months"] == 12
+    end = AGAIN - timedelta(days=days)
+
+    def periods(
+        self: SnapDeterminationService, application: Any, known_at: Any, day: date
+    ) -> list[tuple[uuid.UUID, date, bool]]:
+        before = day < application.application_date
+        return [(uuid.UUID(first["application_id"]), end, False)] if before else []
+
+    monkeypatch.setattr(SnapDeterminationService, "_periods", periods)
+    _again(family, AGAIN)
+    _prove_income(family, AGAIN)
+    return str(first["determination_id"]), end
+
+
+def test_filed_late_without_the_notice_of_expiration_the_month_is_paid_in_full(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """7 CFR 273.14(e)(3); RICR 1.7(D)(3)(d): filed after the period ended, it is an initial
+    application (RICR 1.7(A)(2)), but the household was never given the notice of expiration,
+    so the delay was the agency's and it is paid back to the day its new period should have
+    begun: all of December, not from December 2 (#45)."""
+    _, end = _ended_before(family, monkeypatch)
+    shown = family.determine()
+    assert shown["outcome"] == "pass"
+    values = shown["values"]
+    assert "recertified" not in values and shown["dates"]["benefit_month"] == "2026-12-01"
+    assert values["initial_month_allotment"] == values["monthly_allotment"]
+    assert _input(shown["trace"], "restored_from") == (end + timedelta(days=1)).isoformat()
+    said = _says(_notice(family, shown), "benefits")
+    assert "We did not give you the notice that it was ending in time" in said
+
+
+def test_filed_late_after_the_notice_of_expiration_it_is_prorated(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Told in the notice's window, the household's late filing is its own: prorated from the
+    day it applied (RICR 1.7(A)(2))."""
+    decision, end = _ended_before(family, monkeypatch)
+    first, _ = window(ParameterSet(reviewed_figures()), end, end)
+    row = family.session.get(Determination, uuid.UUID(decision))
+    assert row is not None
+    family.session.add(
+        NoticeDelivery(
+            determination_id=row.id,
+            person_id=row.person_id,
+            other_person_ids=list(row.other_person_ids),
+            language="en",
+            wording_version=1,
+            kind="expiration",
+            method="by_mail",
+            given_on=first,
+            effective_on=None,
+            created_by="test",
+        )
+    )
+    family.session.commit()
+    shown = family.determine()
+    assert shown["outcome"] == "pass"
+    assert Decimal(shown["values"]["initial_month_allotment"]) < Decimal(
+        shown["values"]["monthly_allotment"]
+    )
+    assert _input(shown["trace"], "restored_from") is None
+
+
+def test_filed_more_than_30_days_late_it_is_prorated(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """273.14(e)(3) is for an application filed within 30 days after the period ended."""
+    _ended_before(family, monkeypatch, days=31)
+    shown = family.determine()
+    assert _input(shown["trace"], "restored_from") is None

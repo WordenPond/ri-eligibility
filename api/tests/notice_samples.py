@@ -267,6 +267,14 @@ def _recertified_late(ends: date, proved: date) -> Determination:
     return decided(facts, ends.replace(day=8), at + timedelta(hours=15), month=first)
 
 
+def _filed_late_untold() -> Determination:
+    """The family of three's period ended on October 31, 2027 without its notice of expiration.
+    It applies again on November 12: a new application, but paid for all of November, back to
+    the day its new period should have begun (7 CFR 273.14(e)(3); RICR 1.7(D)(3)(d); #45)."""
+    facts = _household_of_three(wages=1500) | {"restored_from": "2027-11-01"}
+    return decided(facts, date(2027, 11, 12), datetime(2027, 11, 20, 15, tzinfo=UTC))
+
+
 Expiring = tuple[Determination, date, date]  # the decision, the end of its period, the day told
 
 
@@ -1252,6 +1260,7 @@ SAMPLES = {
     "approval-demo-mode": _minimum_in_demo_mode,
     "approval-family": _family_approved,
     "approval-recertification": _recertified,
+    "approval-filed-late-untold": _filed_late_untold,
     "approval-recertification-late": lambda: _recertified_late(
         date(2027, 10, 31), date(2027, 11, 10)
     ),

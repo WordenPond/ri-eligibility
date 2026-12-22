@@ -1972,7 +1972,8 @@
       "household_came_or_got_in_touch": "Came to the interview or got in touch",
       "interview_missed": "Interview missed, household told",
       "missed_on": "Missed on",
-      "notice_given_on": "Notice of missed interview given on"
+      "notice_given_on": "Notice of missed interview given on",
+      "restored_from": "Paid from: the day the new period should have begun"
     },
     "choices": {
       "none": "No",
