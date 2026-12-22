@@ -29,7 +29,7 @@ from app.models.notices import NoticeDelivery
 from app.models.person import IdentifierType
 from app.models.status import DisabilityFact, FacilityType, ImmigrationStatusFact
 from app.notices.snap import postponed
-from app.notices.snap_expiration import window
+from app.notices.snap_expiration import esap, window
 from app.params import ParameterError, UnreviewedParameterError
 from app.rules import ACCEPTED, REGISTRY, EvaluationDates, Outcome, Program, Recorded, RuleError
 from app.rules.programs.snap.eligibility import (
@@ -494,7 +494,7 @@ class SnapDeterminationService:
         standing = self.changes.standing_on(other, snap_eligibility.id, demo, end, known_at)
         if standing is None or int(conclusions(standing.row).get("certification_months", 0)) <= 2:
             return None
-        first, last = window(params, end, end)
+        first, last = window(params, end, end, esap=esap(standing.row))
         told = self.session.scalar(
             select(
                 exists().where(

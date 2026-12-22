@@ -1,0 +1,16 @@
+description: >-
+  When an Elderly Simplified Application Project household gets its combined notice of expiration
+  and renewal form: no earlier than this many days before its certification period ends. Rhode
+  Island mails it sixty days before the redetermination due date (218-RICR-20-00-1 sections
+  1.7(C)(4), 1.24.6(B), 1.24.9(A)). It is still given before the last month of the period begins
+  (7 CFR 273.14(b)(1)(i)): the notice is in its window only where both allow it, so a notice never
+  counts as given in time when either rule would say it was early.
+unit: days
+values:
+  - effective: 2026-10-25
+    value: {days_before_end: 60}
+    citation:
+      source: "218-RICR-20-00-1 sections 1.7(C)(4), 1.24.6(B), 1.24.9(A) (version effective 10/25/2026); 7 CFR 273.14(b)(1)(i)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#45"
