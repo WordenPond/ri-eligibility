@@ -2765,7 +2765,8 @@
       "period": "{{program}}: from {{from}} to {{to}}.",
       "open": "{{program}}: from {{from}}.",
       "decision": "The decision that granted it",
-      "endedBy": "The later decision that ended it early"
+      "endedBy": "The later decision that ended it early",
+      "goesOn": "{{program}}: from {{from}}. The period ended on {{to}}, and the coverage goes on until its renewal is decided."
     },
     "applications": {
       "title": "Applications",

@@ -10,6 +10,9 @@ of that month on the application.
 A renewal that failed for want of the form ends the coverage, and the form can still be sent
 within 90 days after (42 CFR 435.916(a)(3)(iii)): deciding the month again then is a
 reconsideration (``ended_unanswered``, ``recorded_between``).
+
+Until the renewal is decided, the coverage goes on (42 CFR 435.930(b), ``goes_on``): worked out
+whenever it is read, never stored (decision of 2026-12-21).
 """
 
 import uuid
@@ -64,6 +67,44 @@ class RenewalReader:
             if self.renewed(application_id, person, program, month) is not None
         }
         return found or None
+
+    def goes_on(self, segment: EligibilitySegment, today: date) -> bool:
+        """Whether Medicaid coverage on record that ended by its own term, on or before
+        ``today``, goes on because its renewal is not decided: the agency must "continue to
+        furnish Medicaid regularly to all eligible individuals until they are found to be
+        ineligible" (42 CFR 435.930(b)). Decided means a later period granted from the day it
+        ended, or a decision of that month on the same case that fails and whose notice the
+        household was given (42 CFR 431.211). A renewal nobody has started goes on too, the
+        reading that favors the person (decision of 2026-12-21)."""
+        end = segment.period.upper
+        if segment.program in (Program.SNAP, Program.COMMON) or end is None or end > today:
+            return False
+        if segment.ended_by_determination_id is not None:
+            return False  # a decision cut it short, with its own notice
+        people = self.cases.people.records_of(segment.person_id)
+        on = Range(end, end + timedelta(days=1), bounds="[)")
+        if any(self.determinations.current(p, segment.program, on) for p in people):
+            return False  # granted again from that day
+        application = self.determinations.get(segment.determination_id).application_id
+        if application is None:
+            return True
+        linked = self.cases.applications(application, segment.person_id)
+        failed = self.session.scalar(
+            select(
+                exists().where(
+                    Determination.application_id.in_(linked),
+                    Determination.person_id.in_(people),
+                    Determination.program == segment.program,
+                    Determination.outcome == Outcome.FAIL,
+                    Determination.dates["benefit_month"].astext == end.isoformat(),
+                    exists().where(
+                        NoticeDelivery.determination_id == Determination.id,
+                        NoticeDelivery.representative_lineage_id.is_(None),
+                    ),
+                )
+            )
+        )
+        return not failed
 
     def ended_unanswered(
         self, application_id: uuid.UUID, person_id: uuid.UUID, month: date

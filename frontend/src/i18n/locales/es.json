@@ -2765,7 +2765,8 @@
       "period": "{{program}}: del {{from}} al {{to}}.",
       "open": "{{program}}: desde el {{from}}.",
       "decision": "La decisión que la otorgó",
-      "endedBy": "La decisión posterior que la terminó antes"
+      "endedBy": "La decisión posterior que la terminó antes",
+      "goesOn": "{{program}}: desde el {{from}}. El período terminó el {{to}}, y la cobertura continúa hasta que se decida su renovación."
     },
     "applications": {
       "title": "Solicitudes",

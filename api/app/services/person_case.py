@@ -20,6 +20,7 @@ from app.models.facts import PersonFact
 from app.models.household import ParentalControl, Relationship
 from app.models.person import NameUse, Person, PersonName
 from app.models.status import MedicareEntitlement
+from app.notices.snap import RHODE_ISLAND
 from app.rules import Program
 from app.schemas.person_case import (
     ApplicationKind,
@@ -29,6 +30,7 @@ from app.schemas.person_case import (
     CoverageOut,
 )
 from app.schemas.snap_answers import RecordKind
+from app.services.medicaid_renewals import RenewalReader
 from app.services.person import PersonService
 from app.services.snap_applications import as_said
 from app.services.snap_history import SnapHistory
@@ -103,6 +105,8 @@ class PersonCase:
         applications = self._applications()
         segments = self._coverage()
         determinations = self._determinations()
+        renewals = RenewalReader(self.session)
+        today = datetime.now(RHODE_ISLAND).date()
         out = CaseOut(
             person_id=self.person_id,
             given_name=name.given_name if name else None,
@@ -126,6 +130,7 @@ class PersonCase:
                     end=s.period.upper,
                     determination_id=s.determination_id,
                     ended_by_determination_id=s.ended_by_determination_id,
+                    goes_on=renewals.goes_on(s, today),
                 )
                 for s in segments
             ],

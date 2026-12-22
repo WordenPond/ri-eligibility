@@ -379,3 +379,71 @@ def test_without_the_day_it_came_anything_recorded_in_the_90_days_will_do(
     decided = _decide_again(api, worker, application)
     assert decided.status_code == 201, decided.text
     assert decided.json()["determinations"][0]["outcome"] == "pass"
+
+
+def _period(db_session: Session) -> EligibilitySegment:
+    """Ann's SLMB, from November 2026 until the renewal."""
+    return db_session.scalars(
+        select(EligibilitySegment).where(
+            func.upper_inf(EligibilitySegment.recorded_period),
+            EligibilitySegment.period.contains(FIRST),
+        )
+    ).one()
+
+
+def test_coverage_goes_on_until_the_renewal_is_decided(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """42 CFR 435.930(b): Medicaid goes on "until they are found to be ineligible": once its
+    period is over, while nobody has decided the renewal, while it waits for the form, and while
+    the notice of a failure was not given yet (#45, decision of 2026-12-21)."""
+    application = _granted(api, worker, db_session)
+    reader = RenewalReader(db_session)
+    before, after = RENEWAL - timedelta(days=1), RENEWAL + timedelta(days=40)
+    assert not reader.goes_on(_period(db_session), before)  # not over yet
+    assert reader.goes_on(_period(db_session), after)  # nobody has started the renewal
+    _report_income(db_session, "3300.00")
+    [asked] = decide(api, worker, application, month=RENEWAL.isoformat())
+    _give(api, worker, asked)
+    assert reader.goes_on(_period(db_session), after)  # waiting for the form
+    monkeypatch.setattr(
+        RenewalReader, "forms_given", lambda *_: [_today(db_session) - timedelta(days=31)]
+    )
+    [failed] = decide(api, worker, application, month=RENEWAL.isoformat())
+    assert failed["outcome"] == "fail"
+    assert reader.goes_on(_period(db_session), after)  # the household has not been told
+    _give(api, worker, failed)
+    assert not reader.goes_on(_period(db_session), after)  # found ineligible, with notice
+
+
+def test_coverage_granted_again_from_the_end_does_not_go_on_twice(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    """A renewal that passes grants the next period from the day the last one ended."""
+    application = _granted(api, worker, db_session)
+    [renewed] = decide(api, worker, application, month=RENEWAL.isoformat())
+    assert renewed["outcome"] == "pass"
+    reader = RenewalReader(db_session)
+    assert not reader.goes_on(_period(db_session), RENEWAL + timedelta(days=40))
+
+
+def test_the_case_view_shows_coverage_that_goes_on(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """GET /v1/people/{id} works it out on each read: nothing is stored."""
+    _granted(api, worker, db_session)
+    ann = _period(db_session).person_id
+    monkeypatch.setattr(RenewalReader, "goes_on", lambda self, s, today: True)
+    response = api.get(f"/v1/people/{ann}", headers=worker)
+    assert response.status_code == 200, response.text
+    [coverage] = response.json()["coverage"]
+    assert coverage["goes_on"] is True
+    assert coverage["end"] == RENEWAL.isoformat()  # what is on record does not change

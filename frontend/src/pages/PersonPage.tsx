@@ -45,11 +45,18 @@ function CoverageList({ coverage }: { coverage: Coverage[] }) {
     <ul className="list-disc pl-6">
       {coverage.map((c) => (
         <li key={`${c.determination_id} ${c.start}`}>
-          {t(c.end ? 'person.coverage.period' : 'person.coverage.open', {
-            program: program(c.program, c.eligibility_group),
-            from: date(c.start),
-            to: c.end ? date(dayBefore(c.end)) : '',
-          })}{' '}
+          {t(
+            c.goes_on
+              ? 'person.coverage.goesOn'
+              : c.end
+                ? 'person.coverage.period'
+                : 'person.coverage.open',
+            {
+              program: program(c.program, c.eligibility_group),
+              from: date(c.start),
+              to: c.end ? date(dayBefore(c.end)) : '',
+            },
+          )}{' '}
           <Link to={`/determinations/${c.determination_id}`} className="underline">
             {t('person.coverage.decision')}
           </Link>
