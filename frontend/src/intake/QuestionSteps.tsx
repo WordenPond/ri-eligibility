@@ -2,12 +2,12 @@ import { useTranslation } from 'react-i18next';
 
 import { RadioField, SelectField, TextField } from '../components/fields';
 import type { Answers } from './draft';
-import { questionId } from './errors';
+import { isMaskedSsn, questionId } from './errors';
 import { personLabel } from './labels';
 import { householdQuestions, personQuestions, UNKNOWN, type Question } from './questions';
 import { useIntake } from './useIntake';
 
-function QuestionFields({
+export function QuestionFields({
   questions,
   answers,
   person,
@@ -24,7 +24,10 @@ function QuestionFields({
     const field = {
       id: questionId(q.name, person),
       label: t(q.label),
-      hint: q.hint && t(q.hint),
+      hint:
+        q.kind === 'ssn' && isMaskedSsn(answers[q.name] ?? '')
+          ? t('intake.ssnKept')
+          : q.hint && t(q.hint),
       value: answers[q.name] ?? '',
       onChange: (value: string) => onChange({ ...answers, [q.name]: value }),
       required: !q.optional,

@@ -18,6 +18,27 @@ Made by the project owner on 2026-12-21:
   link (`/apply/unfinished/<key>`, "Copy its link" on the list). The key is random, so having it
   is being handed the draft. Row-level security enforces it, through the key the API holds for
   the transaction (`rie.draft_key`, `hold_key`). Once the assister saves it, it is on their list.
+- **Shared within the organization that started it** (decided 2026-12-22): a draft keeps the
+  organization of whoever started it (`organization_id`), and everyone who belongs to that
+  organization now sees it on their list. Organizations and their members are kept in the
+  database by an account admin ([organizations.md](organizations.md)). The database stamps the
+  organization on each new draft from the starter's membership (a trigger calling `rie_org()`),
+  whatever the insert says, and the API can't change it. Someone who belongs to none shares with
+  nobody this way; staff belong to none and see every draft anyway. When a membership ends or
+  the organization is deactivated, that person stops seeing its drafts at once. Drafts started
+  before this have none, so they stay as they were.
+- **Social Security numbers are masked** (decided 2026-12-22) for anyone who may not reveal
+  identifiers (`identifier:reveal`), including whoever typed the number: an opened draft shows
+  `•••-••-1234` (or no digit of a number typed only in part). Staff who may reveal see it whole,
+  and the audit event of that read lists `content.ssn`. The mask never replaces the number:
+  - **Saving** a mask back unchanged keeps the number on record (`unmask`). A mask that isn't the
+    mask of the number at that place is refused, 422 `masked`; typing all nine digits replaces it.
+  - **Filing** the multi-program form with a mask files the number in the draft it comes from
+    (the same `submission_key`, the same person `ref`), so an assister can finish what a colleague
+    typed without seeing it. A mask with no such draft or number is refused, 422 `ssn_invalid` on
+    that person's number, and the form asks for it again. Once filed, the draft is erased, so a
+    retry must send the number itself. SNAP's form takes no number at filing.
+  - The form accepts a mask as an answer and says, under the field, that the number is kept.
 - **A saved application is kept until it is filed or thrown away**, with no time limit. No law or
   Rhode Island rule we found gives one, and every figure here has to be cited. So that none is
   forgotten while the household's days run, each is listed on Work waiting

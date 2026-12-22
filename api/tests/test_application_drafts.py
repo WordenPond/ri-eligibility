@@ -7,10 +7,11 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session
 
-from app.core.audit import AuditAction
+from app.core.audit import ActorType, AuditAction, AuditContext, Purpose, acting_as
 from app.facts import REGISTRY as FACT_TYPES
 from app.models.application_draft import ApplicationDraft, DraftClosed
 from app.models.audit import AuditEvent
@@ -249,3 +250,201 @@ def test_only_those_who_enter_applications(api: TestClient, mint: Mint) -> None:
         made = save(api, who, uuid.uuid4() if allowed else key)
         assert (made.status_code, api.get(URL, headers=who).status_code) == expect
     assert api.get(URL).status_code == 401
+
+
+# -- shared within the organization that started it, numbers masked -----------------------
+
+NUMBER = "900-01-0001"  # synthetic: area 9xx, group 01-49, never a real ITIN
+WITH_NUMBER = TYPED | {"about": {"parent": {"ssn": NUMBER, "ssn_status": "has_number"}}}
+SHOWN = "\u2022\u2022\u2022-\u2022\u2022-0001"
+
+
+def navigator(mint: Mint, sub: str) -> dict[str, str]:
+    return bearer(mint(sub=sub, roles=("assister",)))
+
+
+def organization(api: TestClient, mint: Mint, code: str, *members: str) -> str:
+    """An organization whose members are these assisters, set up as an account admin would:
+    each signs in first, so they can be found."""
+    admin = bearer(mint(sub="account-admin-0001", roles=("account_admin",)))
+    made = api.post("/v1/organizations", json={"code": code, "name": code.title()}, headers=admin)
+    assert made.status_code == 201, made.text
+    org = made.json()["id"]
+    for sub in members:
+        assert api.get("/v1/me", headers=navigator(mint, sub)).status_code == 200
+        added = api.post(f"/v1/organizations/{org}/members", json={"subject": sub}, headers=admin)
+        assert added.status_code == 201, added.text
+    return str(org)
+
+
+def listed_keys(api: TestClient, who: dict[str, str]) -> set[str]:
+    return {d["submission_key"] for d in api.get(URL, headers=who).json()["drafts"]}
+
+
+def test_an_organization_shares_the_drafts_it_starts(
+    api: TestClient, mint: Mint, worker: dict[str, str], db_session: Session
+) -> None:
+    org_a = organization(api, mint, "navigators-a", "assister-0101", "assister-0102")
+    organization(api, mint, "navigators-b", "assister-0201")
+    started, colleague = navigator(mint, "assister-0101"), navigator(mint, "assister-0102")
+    elsewhere, alone = navigator(mint, "assister-0201"), navigator(mint, "assister-0401")
+    key, staff = uuid.uuid4(), uuid.uuid4()
+    assert save(api, started, key).status_code == 201
+    assert save(api, worker, staff).status_code == 201
+    # The database stamps whose it is, from the starter's membership; staff belong to none.
+    assert str(db_session.get_one(ApplicationDraft, key).organization_id) == org_a
+    assert db_session.get_one(ApplicationDraft, staff).organization_id is None
+
+    # Colleagues list it, open it and finish it; staff see everyone's.
+    assert listed_keys(api, colleague) == {str(key)}
+    assert listed_keys(api, worker) == {str(key), str(staff)}
+    assert api.get(f"{URL}/{key}", headers=colleague).json()["content"] == TYPED
+    assert (
+        save(api, colleague, key, version=1, content=TYPED | {"step": "about"}).status_code == 200
+    )
+    # It stays the organization's that started it, whoever saves it next.
+    assert save(api, worker, key, version=2).status_code == 200
+    assert listed_keys(api, colleague) == {str(key)}
+
+    # Another organization, or none: not listed. Handed the key, anyone who enters applications
+    # can still open it (#20).
+    for outsider in (elsewhere, alone):
+        assert listed_keys(api, outsider) == set()
+    assert api.get(f"{URL}/{key}", headers=elsewhere).status_code == 200
+
+
+def test_sharing_stops_when_a_membership_ends_or_the_organization_is_deactivated(
+    api: TestClient, mint: Mint
+) -> None:
+    admin = bearer(mint(sub="account-admin-0001", roles=("account_admin",)))
+    org = organization(api, mint, "navigators-a", "assister-0101", "assister-0102", "assister-0103")
+    key = uuid.uuid4()
+    assert save(api, navigator(mint, "assister-0101"), key).status_code == 201
+    members = api.get(f"/v1/organizations/{org}/members", headers=admin).json()["members"]
+    leaving = next(m["id"] for m in members if m["subject"] == "assister-0102")
+    ended = api.post(f"/v1/organizations/{org}/members/{leaving}/end", headers=admin)
+    assert ended.status_code == 200
+    assert listed_keys(api, navigator(mint, "assister-0102")) == set()
+    assert listed_keys(api, navigator(mint, "assister-0103")) == {str(key)}
+    assert api.post(f"/v1/organizations/{org}/deactivate", headers=admin).status_code == 200
+    assert listed_keys(api, navigator(mint, "assister-0103")) == set()
+    # Whoever started it still has it.
+    assert listed_keys(api, navigator(mint, "assister-0101")) == {str(key)}
+
+
+def test_the_api_cannot_choose_or_change_a_drafts_organization(
+    api: TestClient, mint: Mint, db_session: Session
+) -> None:
+    org = organization(api, mint, "navigators-a", "assister-0101")
+    key = uuid.uuid4()
+    assert save(api, navigator(mint, "assister-0101"), key).status_code == 201
+    with pytest.raises(ProgrammingError, match="permission denied"):
+        db_session.execute(
+            text("UPDATE application_draft SET organization_id = NULL WHERE submission_key = :k"),
+            {"k": key},
+        )
+    db_session.rollback()
+    # An insert that names an organization gets the inserter's instead: here, none.
+    other = uuid.uuid4()
+    with acting_as(AuditContext("assister-0401", ActorType.USER, Purpose.CASE_MANAGEMENT)):
+        db_session.execute(
+            text(
+                "INSERT INTO application_draft (submission_key, form, version, created_by, "
+                "saved_by, saved_at, content_ciphertext, names_ciphertext, content_digest, "
+                "organization_id) VALUES (:k, 'one', 1, 'assister-0401', 'assister-0401', now(), "
+                "'x', 'x', 'x', :org)"
+            ),
+            {"k": other, "org": org},
+        )
+        db_session.commit()
+        assert db_session.get_one(ApplicationDraft, other).organization_id is None
+
+
+def test_numbers_are_shown_whole_only_to_those_who_may_reveal_them(
+    api: TestClient, mint: Mint, worker: dict[str, str], db_session: Session
+) -> None:
+    assister = navigator(mint, "assister-0101")
+    key = uuid.uuid4()
+    partial = WITH_NUMBER | {"about": {"parent": {"ssn": NUMBER}, "child": {"ssn": "90"}}}
+    assert save(api, assister, key, content=partial).status_code == 201
+    shown = api.get(f"{URL}/{key}", headers=assister).json()["content"]["about"]
+    # Even to whoever typed it; a number typed only in part shows no digit.
+    assert shown == {
+        "parent": {"ssn": SHOWN},
+        "child": {"ssn": "\u2022\u2022\u2022-\u2022\u2022-\u2022\u2022\u2022\u2022"},
+    }
+    whole = api.get(f"{URL}/{key}", headers=worker).json()["content"]["about"]
+    assert whole["parent"]["ssn"] == NUMBER
+    # The audit log says when the numbers were shown whole.
+    opened = db_session.scalars(
+        select(AuditEvent)
+        .where(AuditEvent.resource_type == "application_draft")
+        .where(AuditEvent.action == AuditAction.READ)
+        .order_by(AuditEvent.seq)
+    ).all()[-2:]
+    assert ["content.ssn" in e.fields for e in opened] == [False, True]
+
+
+def test_a_number_sent_back_masked_keeps_the_one_on_record(
+    api: TestClient, mint: Mint, worker: dict[str, str]
+) -> None:
+    assister = navigator(mint, "assister-0101")
+    key = uuid.uuid4()
+    assert save(api, worker, key, content=WITH_NUMBER).status_code == 201
+    shown = api.get(f"{URL}/{key}", headers=assister).json()["content"]
+    # Saved back as it was shown, with another answer changed: the number is kept.
+    kept = save(api, assister, key, version=1, content=shown | {"step": "review"})
+    assert kept.status_code == 200, kept.text
+    back = api.get(f"{URL}/{key}", headers=worker).json()["content"]
+    assert (back["about"]["parent"]["ssn"], back["step"]) == (NUMBER, "review")
+
+    # A mask that isn't this number's, or one where no number was, is refused and stores nothing.
+    for content in (
+        {"about": {"parent": {"ssn": SHOWN.replace("0001", "9999")}}},
+        {"about": {"child": {"ssn": SHOWN}}},
+    ):
+        refused = save(api, assister, key, version=2, content=content)
+        assert refused.status_code == 422
+        [problem] = refused.json()["detail"]
+        assert problem["type"] == "masked"
+        assert problem["loc"][:3] == ["body", "content", "about"]
+    assert (
+        save(api, assister, uuid.uuid4(), content={"about": {"x": {"ssn": SHOWN}}}).status_code
+        == 422
+    )
+    assert api.get(f"{URL}/{key}", headers=worker).json()["version"] == 2
+
+    # The whole number typed again replaces it.
+    retyped = {"about": {"parent": {"ssn": "900-01-0002"}}}
+    assert save(api, assister, key, version=2, content=retyped).status_code == 200
+    assert api.get(f"{URL}/{key}", headers=worker).json()["content"] == retyped
+
+
+def test_filing_a_masked_number_files_the_one_in_the_draft(
+    api: TestClient, mint: Mint, worker: dict[str, str]
+) -> None:
+    assister = navigator(mint, "assister-0101")
+    key = uuid.uuid4()
+    assert save(api, worker, key, content=WITH_NUMBER).status_code == 201
+    body = test_one_application.household(submission_key=str(key))
+
+    # Not this person's number, or no draft to take it from: refused, and nothing is filed.
+    body["people"][0]["ssn"] = SHOWN.replace("0001", "9999").replace("-", "")
+    wrong = api.post(test_one_application.URL, json=body, headers=assister)
+    assert wrong.status_code == 422
+    assert [(p["type"], p["loc"]) for p in wrong.json()["detail"]] == [
+        ("ssn_invalid", ["body", "people", 0, "ssn"])
+    ]
+    body["people"][0]["ssn"] = SHOWN.replace("-", "")  # as the form sends it
+    keyless = {k: v for k, v in body.items() if k != "submission_key"}
+    assert api.post(test_one_application.URL, json=keyless, headers=assister).status_code == 422
+    assert api.get(f"{URL}/{key}", headers=worker).status_code == 200
+
+    filed = api.post(test_one_application.URL, json=body, headers=assister)
+    assert filed.status_code == 201, filed.text
+    # What was filed is the number itself: sent whole, it is the same filing.
+    whole = body | {"people": [body["people"][0] | {"ssn": NUMBER}, *body["people"][1:]]}
+    again = api.post(test_one_application.URL, json=whole, headers=worker)
+    assert (again.status_code, again.json()["filing_id"]) == (200, filed.json()["filing_id"])
+    # The draft is gone with what was typed, so a mask can no longer be filled in from it.
+    assert api.post(test_one_application.URL, json=body, headers=assister).status_code == 422

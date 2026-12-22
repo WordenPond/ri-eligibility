@@ -27,6 +27,8 @@ class Role(StrEnum):
     SUPERVISOR = "supervisor"
     POLICY_ADMIN = "policy_admin"
     AUDITOR = "auditor"
+    # Manages organizations and who belongs to them (docs/architecture/organizations.md).
+    ACCOUNT_ADMIN = "account_admin"
 
 
 class Permission(StrEnum):
@@ -49,6 +51,8 @@ class Permission(StrEnum):
     # Record answers and proof after an application is filed, and what another source contradicts.
     EVIDENCE_RECORD = "evidence:record"
     POLICY_MANAGE = "policy:manage"  # rules and parameters, never people's data
+    # Organizations (navigator and counselor agencies) and their members; never case data.
+    ACCOUNT_MANAGE = "account:manage"
 
 
 _WORKER = frozenset(
@@ -84,6 +88,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.AUDITOR: frozenset(
         {Permission.PROFILE_READ, Permission.AUDIT_READ, Permission.DETERMINATION_REPLAY}
     ),
+    # Separation of duties (AC-5): whoever decides who shares what sees no case data.
+    Role.ACCOUNT_ADMIN: frozenset({Permission.PROFILE_READ, Permission.ACCOUNT_MANAGE}),
 }
 
 # Purposes of use each role may claim; the first is its default.
@@ -107,6 +113,7 @@ ROLE_PURPOSES: dict[Role, tuple[Purpose, ...]] = {
     ),
     Role.POLICY_ADMIN: (Purpose.SYSTEM_MAINTENANCE,),
     Role.AUDITOR: (Purpose.AUDIT_REVIEW, Purpose.QUALITY_CONTROL, Purpose.PROGRAM_INTEGRITY),
+    Role.ACCOUNT_ADMIN: (Purpose.SYSTEM_MAINTENANCE,),
 }
 
 # Whose records each role may see (#20). A user's scope is the union over their roles. Applicants
@@ -121,6 +128,7 @@ ROLE_SCOPES: dict[Role, frozenset[RecordScope]] = {
     Role.SUPERVISOR: EVERYONE,
     Role.POLICY_ADMIN: frozenset(),
     Role.AUDITOR: EVERYONE,
+    Role.ACCOUNT_ADMIN: frozenset(),
 }
 
 # When a user holds several roles, the default purpose comes from the first of these they hold.
@@ -130,6 +138,7 @@ ROLE_PRIORITY = (
     Role.ASSISTER,
     Role.AUDITOR,
     Role.POLICY_ADMIN,
+    Role.ACCOUNT_ADMIN,
     Role.AUTHORIZED_REPRESENTATIVE,
     Role.APPLICANT,
 )

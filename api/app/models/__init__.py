@@ -44,6 +44,7 @@ from app.models.household import (
     TaxFilingIntent,
 )
 from app.models.notices import DeliveryMethod, NoticeDelivery
+from app.models.organization import AppUser, Organization, OrganizationMembership
 from app.models.parameters import ParameterLoad, ParameterValueRecord
 from app.models.person import (
     IdentifierType,
@@ -69,6 +70,7 @@ from app.models.status import (
 __all__ = [
     "INVERSE",
     "Address",
+    "AppUser",
     "Application",
     "ApplicationCase",
     "ApplicationDraft",
@@ -104,6 +106,8 @@ __all__ = [
     "MedicareEntitlement",
     "NameUse",
     "NoticeDelivery",
+    "Organization",
+    "OrganizationMembership",
     "OtherCoverage",
     "ParameterLoad",
     "ParameterValueRecord",

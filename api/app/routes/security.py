@@ -19,6 +19,7 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
 
 from app.core.audit import (
     FTI_PURPOSES,
@@ -33,7 +34,9 @@ from app.core.audit import (
 )
 from app.core.auth import AuthError, AuthUnavailableError, Permission, Principal, TokenVerifier
 from app.core.logging import get_logger
+from app.db.session import get_engine
 from app.services.audit import default_audit_log
+from app.services.organizations import record_sign_in
 
 log = get_logger(__name__)
 bearer = HTTPBearer(auto_error=False)
@@ -70,6 +73,11 @@ async def _deny(ctx: AuditContext, request: Request, permission: Permission) -> 
     await run_in_threadpool(record)
     log.warning("access_denied", actor_id=ctx.actor_id, permission=permission.value)
     return HTTPException(status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
+
+def _seen(principal: Principal) -> None:
+    with Session(get_engine()) as session:
+        record_sign_in(session, principal.subject, principal.username)
 
 
 def authorize(permission: Permission) -> Callable[..., Awaitable[Principal]]:
@@ -120,6 +128,8 @@ def authorize(permission: Permission) -> Callable[..., Awaitable[Principal]]:
         if purpose not in principal.purposes or not principal.can(permission):
             raise await _deny(ctx, request, permission)
         bind_context(ctx)
+        # So an account admin can find them to add them to an organization (#20).
+        await run_in_threadpool(_seen, principal)
         return principal
 
     setattr(dependency, PERMISSION_MARKER, permission)

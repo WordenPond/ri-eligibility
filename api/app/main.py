@@ -18,6 +18,7 @@ from app.routes import (
     me,
     msp_applications,
     one_application,
+    organizations,
     people,
     representatives,
     snap_answers,
@@ -78,6 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(magi_applications.router)
     app.include_router(msp_applications.router)
     app.include_router(one_application.router)
+    app.include_router(organizations.router)
     app.include_router(people.router)
     app.include_router(representatives.router)
     app.include_router(snap_applications.router)

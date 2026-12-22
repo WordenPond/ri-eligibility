@@ -43,7 +43,15 @@ SAID = Provenance(source=EvidenceSource.SELF_ATTESTED)
 Mint = Callable[..., str]
 
 # Tables whose rows are about nobody: the rules' own figures and fact types.
-ABOUT_NOBODY = {"fact_type", "parameter_load", "parameter_value"}
+ABOUT_NOBODY = {
+    "fact_type",
+    "parameter_load",
+    "parameter_value",
+    # Organizations and who works for them: no case data, scoped by permission (#20).
+    "app_user",
+    "organization",
+    "organization_membership",
+}
 
 
 def assister(name: str) -> AuditContext:
@@ -89,6 +97,7 @@ def test_each_role_has_its_scope() -> None:
         Role.SUPERVISOR: {RecordScope.ALL},
         Role.POLICY_ADMIN: frozenset(),
         Role.AUDITOR: {RecordScope.ALL},
+        Role.ACCOUNT_ADMIN: frozenset(),
     } == ROLE_SCOPES
     both = Principal("u", None, frozenset({Role.ASSISTER, Role.ELIGIBILITY_WORKER}))
     assert both.scope == {RecordScope.ALL, RecordScope.FILED}

@@ -158,8 +158,21 @@ def test_unreachable_jwks_is_unavailable_not_unauthenticated(mint: Callable[...,
 
 def test_least_privilege_policy() -> None:
     people_data = {Permission.PERSON_READ, Permission.PERSON_WRITE, Permission.IDENTIFIER_REVEAL}
-    for role in (Role.POLICY_ADMIN, Role.AUDITOR, Role.APPLICANT, Role.AUTHORIZED_REPRESENTATIVE):
+    for role in (
+        Role.POLICY_ADMIN,
+        Role.AUDITOR,
+        Role.APPLICANT,
+        Role.AUTHORIZED_REPRESENTATIVE,
+        Role.ACCOUNT_ADMIN,
+    ):
         assert not ROLE_PERMISSIONS[role] & people_data, role
+    # Separation of duties: only the account admin manages organizations, and only that.
+    managers = {r for r, perms in ROLE_PERMISSIONS.items() if Permission.ACCOUNT_MANAGE in perms}
+    assert managers == {Role.ACCOUNT_ADMIN}
+    assert ROLE_PERMISSIONS[Role.ACCOUNT_ADMIN] == {
+        Permission.PROFILE_READ,
+        Permission.ACCOUNT_MANAGE,
+    }
     assert Permission.IDENTIFIER_REVEAL not in ROLE_PERMISSIONS[Role.ASSISTER]
     assert Permission.AUDIT_READ not in ROLE_PERMISSIONS[Role.ELIGIBILITY_WORKER]
     assert all(Permission.PROFILE_READ in perms for perms in ROLE_PERMISSIONS.values())
