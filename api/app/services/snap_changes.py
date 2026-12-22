@@ -38,6 +38,7 @@ from app.params import ParameterSet
 from app.rules import Outcome
 from app.rules.programs.snap.certification import add_months
 from app.services.determinations import DeterminationService, conclusions
+from app.services.hearings import HearingService
 from app.services.parameters import parameter_set
 
 # What an approval tells a household it gets, for whom, and what it has to report.
@@ -249,12 +250,20 @@ class SnapChanges:
 
     def take_effect(self, row: Determination, start: date, end: date) -> None:
         """Make the members eligible from ``start`` to ``end``, as ``row`` decided, and end from
-        then on what an earlier decision on the application gave anyone. Nothing in DEMO MODE."""
+        then on what an earlier decision on the application gave anyone. Nothing in DEMO MODE, and
+        nothing for a person whose timely hearing request keeps their benefits going
+        (``HearingService.pending_continuation``, 7 CFR 273.15(k), #47): the notice is still
+        recorded as given, but the change itself waits for that person's hearing to be decided or
+        withdrawn. Other household members a hearing wasn't asked for are unaffected."""
         if row.demo:
             return
+        assert row.application_id is not None  # noqa: S101 (a notice is always about one)
+        hearings = HearingService(self.session)
         found = conclusions(row)
         roles = found.get("member_roles", {}) if row.outcome is Outcome.PASS else {}
         for person in dict.fromkeys((row.person_id, *row.other_person_ids)):
+            if hearings.pending_continuation(row.application_id, person, row.program):
+                continue
             self.determinations.end(row, start, person_id=person)
             if roles.get(str(person)) != "member":
                 continue

@@ -1436,6 +1436,76 @@
       "back": "Volver a la solicitud"
     }
   },
+  "hearing": {
+    "request": {
+      "title": "Pedir una audiencia imparcial",
+      "channelLabel": "Cómo lo pidió el hogar",
+      "channel": {
+        "phone": "Por teléfono",
+        "in_person": "En persona",
+        "by_mail": "Por correo",
+        "online": "En línea"
+      },
+      "reasonLabel": "Motivo (opcional)",
+      "submit": "Registrar la solicitud",
+      "recorded": "Se registró la solicitud de audiencia.",
+      "problem": {
+        "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "notFound": "No existe esa decisión para apelar.",
+        "not_an_application": "Solo se puede pedir una audiencia sobre una decisión acerca de una solicitud.",
+        "not_about_person": "La decisión no es acerca de esta persona.",
+        "future_date": "La fecha de la solicitud no puede ser en el futuro.",
+        "error": "No se pudo registrar. Inténtelo de nuevo."
+      }
+    },
+    "officer": {
+      "title": "Audiencia imparcial",
+      "signedOut": "Inicie sesión para ver esta audiencia. Esta página es para los oficiales de audiencias.",
+      "noPermission": "Su cuenta no puede decidir audiencias.",
+      "loading": "Cargando la audiencia…",
+      "notFound": "No hay audiencia con este número.",
+      "error": "No se pudo cargar la audiencia.",
+      "back": "Volver a la decisión",
+      "program": "Programa",
+      "requestedOn": "Solicitada el",
+      "channel": "Cómo se pidió",
+      "reason": "Motivo dado",
+      "continuedBenefits": "Beneficios continuados",
+      "continuedBenefitsYes": "Elegido: los beneficios continúan mientras la audiencia está pendiente.",
+      "continuedBenefitsNo": "Rechazado: los beneficios no continúan mientras la audiencia está pendiente.",
+      "decided": "Decidido {{outcome}} el {{date}}.",
+      "replay": {
+        "title": "¿El sistema de hoy reproduce la decisión?",
+        "identical": "Sí. Al repetir la decisión hoy se obtiene exactamente la misma explicación.",
+        "different": "No. Al repetir la decisión hoy se obtiene una explicación diferente.",
+        "codeChanged": "Las reglas o la versión han cambiado desde que se decidió esto."
+      },
+      "decide": {
+        "title": "Decidir esta audiencia",
+        "outcomeLabel": "Resultado",
+        "outcome": {
+          "upheld": "Confirmado",
+          "reversed": "Revocado",
+          "modified": "Modificado",
+          "withdrawn": "Retirado",
+          "dismissed": "Desestimado"
+        },
+        "redecideMonthLabel": "Mes para volver a decidir",
+        "rationaleLabel": "Motivo (opcional)",
+        "submit": "Registrar la decisión",
+        "problem": {
+          "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
+          "forbidden": "Su cuenta no tiene permiso para decidir esto.",
+          "notFound": "No existe esa audiencia.",
+          "alreadyDecided": "Esta audiencia ya fue decidida.",
+          "redecide_month_required": "Una revocación o modificación necesita el mes para volver a decidir.",
+          "redecide_month_not_allowed": "Solo una revocación o modificación vuelve a decidir la solicitud.",
+          "error": "No se pudo registrar. Inténtelo de nuevo."
+        }
+      }
+    }
+  },
   "explain": {
     "title": "Cómo se decidió",
     "intro": "Cada paso es una prueba o una cantidad que calcularon las reglas, con los datos y la ley en que se basa. Abra un paso para ver lo que contiene. Los enlaces a la ley se abren en una pestaña nueva y están en inglés.",

@@ -17,11 +17,13 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.models.determinations import Determination, EligibilitySegment
+from app.models.hearings import HearingChannel
 from app.models.notices import NoticeDelivery
 from app.rules import Program
 from app.rules.programs.snap.certification import add_months
 from app.services import snap_changes
 from app.services.determinations import DeterminationError, DeterminationService
+from app.services.hearings import HearingService
 from app.services.parameters import load_parameters
 from app.services.snap_changes import SnapChanges, month_after
 from tests.db_helpers import DemoMode
@@ -104,6 +106,36 @@ def test_benefits_go_on_until_the_household_was_told_that_they_end(family: Famil
     assert given.json()["kind"] == "termination"
     assert given.json()["effective_on"] == AFTER_NOTICE.isoformat()
     assert _periods(family, first=first) == _everyone(family, FILED, AFTER_NOTICE, "first")
+
+
+def test_a_timely_hearing_request_keeps_the_termination_from_taking_effect(
+    family: Family,
+) -> None:
+    """7 CFR 273.15(k): benefits continue past the notice if a hearing is asked for within the
+    notice period. Recording the notice as given still succeeds, but take_effect does nothing for
+    that person while the hearing is pending (#47); other members a hearing wasn't asked for are
+    unaffected and are still ended on schedule."""
+    first = family.file().complete().determine()
+    _earns(family, "9000.00")
+    ended = family.determine()
+
+    row = family.session.get(Determination, _id(ended))
+    assert row is not None
+    HearingService(family.session).request(
+        row,
+        person_id=family.ids["ana"],
+        requested_on=TODAY,
+        channel=HearingChannel.IN_PERSON,
+        reason="disagree with the income used",
+    )
+    family.session.commit()
+
+    given = _record(family, ended)
+    assert given.status_code == 201, given.text  # the notice is still recorded as given
+    assert _periods(family, first=first) == {
+        ("ana", FILED, END, "first"),  # Ana's hearing is pending: nothing taken away from her yet
+        *((ref, FILED, AFTER_NOTICE, "first") for ref in family.ids if ref != "ana"),
+    }
 
 
 def test_a_smaller_amount_starts_on_the_day_the_notice_names(family: Family) -> None:

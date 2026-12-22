@@ -90,8 +90,9 @@ compares traces. A demo is replayed with the drafts it used, whatever the settin
   first if the held parameter values no longer match their recorded snapshot.
 
 `POST /v1/determinations/{id}/replay` needs `determination:replay`. Eligibility workers and
-supervisors (appeals) and auditors (quality control) hold it. It returns only outcomes and paths,
-and records the disclosure of the outcome.
+supervisors, auditors (quality control) and hearing officers (`GET /v1/hearings/{id}/officer-view`,
+[appeals.md](appeals.md), #47) hold it. It returns only outcomes and paths, and records the
+disclosure of the outcome.
 
 ## Eligibility segments
 

@@ -129,3 +129,7 @@ need `evidence:record`. Ex parte redetermination (deciding from evidence already
 new filing) links straight to the existing decide page; a prepopulated form for when that fails,
 SNAP's own renewal reminder, and the notice when coverage lapses unrenewed, are what #45 still
 needs.
+
+There is no fifth queue for hearings pending, though [appeals.md](appeals.md) (#47) built the
+mechanism: a worker opens a hearing record directly (`GET /v1/hearings?application_id=`), not from
+this page yet.

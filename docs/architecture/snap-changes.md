@@ -188,7 +188,8 @@ the other language, changes nothing more.
   applies to them). Benefits too low in a past month are restored where 273.17 and RICR §1.19
   apply, through a worker's own request, not automatically: [snap-restoration.md](snap-restoration.md)
   (#171). The notice of an increase still names only the general right to ask for this.
-- **Continued benefits during a hearing** (273.15(k)). The notice says how to ask for them, but a
-  hearing request can't be recorded yet (#47).
+- **The hearing decision notice to the household** (7 CFR 273.15(q)). Continued benefits during a
+  hearing are now enforced in `take_effect` ([appeals.md](appeals.md), #47); only the written
+  notice of the hearing officer's own decision is not built yet.
 - **Changes for everyone at once,** such as the new figures each October (273.12(e)).
 - **Sending the notice** (#44). A worker gives it and records that.

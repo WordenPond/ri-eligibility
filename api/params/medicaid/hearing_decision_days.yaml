@@ -1,0 +1,17 @@
+description: >-
+  How long a hearing officer has to decide a Medicaid fair hearing (MSP, EAD, LTSS, MAGI) once
+  requested: ninety days ordinarily, or seven working days for an eligibility hearing a worker has
+  flagged as expedited. The regulation counts the expedited track in working days; everything else
+  in this system counts in calendar days, so expedited due dates need their own, separate
+  computation (business days, skipping Saturdays and Sundays; federal holidays are not modeled).
+  Nothing in the sources found defines when a hearing must be treated as expedited: a worker sets
+  the flag by hand.
+unit: days
+values:
+  - effective: 2026-12-11
+    value: {ordinary: 90, expedited: 7}
+    citation:
+      source: 42 CFR 431.244(f)(1)-(2)
+      url: https://www.ecfr.gov/current/title-42/section-431.244
+    provenance: llm-draft
+    change_ref: "#47"

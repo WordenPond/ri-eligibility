@@ -27,6 +27,9 @@ class Role(StrEnum):
     SUPERVISOR = "supervisor"
     POLICY_ADMIN = "policy_admin"
     AUDITOR = "auditor"
+    # Decides a fair hearing (#47): reads and replays determinations, but is never the worker
+    # whose decision is under appeal (42 CFR 431.10(b)), so HEARING_DECIDE stays off _WORKER.
+    HEARING_OFFICER = "hearing_officer"
 
 
 class Permission(StrEnum):
@@ -56,6 +59,10 @@ class Permission(StrEnum):
     # Record answers and proof after an application is filed, and what another source contradicts.
     EVIDENCE_RECORD = "evidence:record"
     POLICY_MANAGE = "policy:manage"  # rules and parameters, never people's data
+    # A fair hearing (#47): ask for one and schedule it (a worker or supervisor's authority) vs.
+    # decide it (a hearing officer's, kept separate: 42 CFR 431.10(b)).
+    HEARING_RECORD = "hearing:record"
+    HEARING_DECIDE = "hearing:decide"
 
 
 _WORKER = frozenset(
@@ -71,6 +78,7 @@ _WORKER = frozenset(
         Permission.NOTICE_RECORD,
         Permission.EVIDENCE_RECORD,
         Permission.ACCOUNT_LINK,
+        Permission.HEARING_RECORD,
     }
 )
 
@@ -93,6 +101,16 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.POLICY_ADMIN: frozenset({Permission.PROFILE_READ, Permission.POLICY_MANAGE}),
     Role.AUDITOR: frozenset(
         {Permission.PROFILE_READ, Permission.AUDIT_READ, Permission.DETERMINATION_REPLAY}
+    ),
+    # Reads and replays the determination under appeal, and decides the hearing; never records
+    # one (that's the worker's or supervisor's act) and never the broader worker bundle.
+    Role.HEARING_OFFICER: frozenset(
+        {
+            Permission.PROFILE_READ,
+            Permission.DETERMINATION_READ,
+            Permission.DETERMINATION_REPLAY,
+            Permission.HEARING_DECIDE,
+        }
     ),
 }
 
@@ -117,6 +135,7 @@ ROLE_PURPOSES: dict[Role, tuple[Purpose, ...]] = {
     ),
     Role.POLICY_ADMIN: (Purpose.SYSTEM_MAINTENANCE,),
     Role.AUDITOR: (Purpose.AUDIT_REVIEW, Purpose.QUALITY_CONTROL, Purpose.PROGRAM_INTEGRITY),
+    Role.HEARING_OFFICER: (Purpose.APPEAL,),
 }
 
 # Whose records each role may see (#20). A user's scope is the union over their roles. Applicants
@@ -131,6 +150,10 @@ ROLE_SCOPES: dict[Role, frozenset[RecordScope]] = {
     Role.SUPERVISOR: EVERYONE,
     Role.POLICY_ADMIN: frozenset(),
     Role.AUDITOR: EVERYONE,
+    # Decides a hearing on any program's determination, for whoever appealed (42 CFR 431.10(b));
+    # never the worker's narrower scope, since the hearing officer has no prior relationship to
+    # the person under appeal.
+    Role.HEARING_OFFICER: EVERYONE,
 }
 
 # Staff whose work the supervisor's dashboard shows (ADR 0011): those who do casework. Assisters,
@@ -141,6 +164,7 @@ STAFF_ROLES = frozenset({Role.ELIGIBILITY_WORKER, Role.SUPERVISOR})
 ROLE_PRIORITY = (
     Role.ELIGIBILITY_WORKER,
     Role.SUPERVISOR,
+    Role.HEARING_OFFICER,
     Role.ASSISTER,
     Role.AUDITOR,
     Role.POLICY_ADMIN,
