@@ -255,3 +255,35 @@ def test_safe_traceback_of_an_exception_never_raised() -> None:
     assert safe_traceback(ValueError(QUOTED[1])) == (
         f"Traceback (most recent call last):\nbuiltins.ValueError {LEFT_OUT}"
     )
+
+
+def test_an_exception_raised_while_handling_another_shows_both_kinds() -> None:
+    ssn, given, *_ = QUOTED
+    try:
+        try:
+            raise KeyError(ssn)
+        except KeyError:
+            raise ValueError(given)  # noqa: B904 (the implicit context is what is shown)
+    except ValueError as error:
+        text = safe_traceback(error)
+    assert "another exception occurred" in text
+    assert text.index("builtins.KeyError") < text.index("builtins.ValueError")
+    _never_quoted(text)
+
+
+def test_a_chain_that_loops_is_shown_once() -> None:
+    first, second = ValueError(QUOTED[1]), KeyError(QUOTED[0])
+    first.__context__, second.__context__ = second, first
+    text = safe_traceback(first)
+    assert text.count("builtins.ValueError") == 1 and text.count("builtins.KeyError") == 1
+
+
+def test_requests_the_api_makes_elsewhere_are_not_logged_one_by_one(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    configure_logging("INFO", json=True)
+    logging.getLogger("httpx").info("HTTP Request: GET http://example.invalid/?q=x")
+    logging.getLogger("httpx").warning("retrying")
+    assert [json.loads(line)["event"] for line in capsys.readouterr().out.splitlines()] == [
+        "retrying"
+    ]
