@@ -76,6 +76,26 @@ Under the rules as they stand a renewal never actually reduces: QI is decided by
 groups are never ranked one below another and EAD and LTSS have one group each. The code handles a
 reduction anyway, and a test records a segment directly to show it.
 
+## MAGI's renewal notices
+
+210-RICR-30-00-3 §3.2.2(A)(3) (version effective 2025-08-28) asks for two notices, and both are
+the notices of decisions already described here:
+
+- **(a), at least 60 days before the renewal date:** the result of the review, with what it was
+  based on. Either nothing more is needed (passive renewal: the decision of the renewal month on
+  the evidence on record), or the notice asks for documents (modified passive renewal: the
+  renewal form, `kind` `renewal`). The renewals queue shows a MAGI case from
+  `magi.renewal.notice_days` (60) ahead.
+- **(b), "a formal notice … with the State's final renewal decision if eligibility is
+  discontinued", "at least fifteen (15) days prior to the eligibility continuation or termination
+  date":** the termination notice of the renewal that fails. It takes effect only once given, at
+  least `medicaid.adverse_action_days` (15) ahead, and the coverage goes on until then
+  ([above](#when-the-renewal-takes-coverage-away)). The same paragraph gives at least 30 days to
+  answer, which `medicaid.renewal_response_days` is.
+
+§3.2.2(A)(3)(c) allows reinstatement without a new application within 90 days after eligibility
+is terminated: the reconsideration below.
+
 ## Coverage while a renewal is not decided
 
 The agency must "continue to furnish Medicaid regularly to all eligible individuals until they
@@ -117,7 +137,7 @@ A failure whose notice was not given ended nothing (42 CFR 431.211), so it is ne
 | Question | What is built | Sources |
 |---|---|---|
 | A form given again: from which form do the 30 days run? | From the latest, the reading that favors the person | 435.916(a)(3)(i)(B) counts "from the date of the renewal form" |
-| How many days to answer? | 30, the federal floor, for every program | 435.916(a)(3)(i)(B); 40-00-2 §2.9 (30 days); 30-00-3 §3.2 sends MAGI's 60 days ahead, a notice lead time, not days to answer |
+| How many days to answer? | 30, the federal floor, for every program | 435.916(a)(3)(i)(B); 40-00-2 §2.9 (30 days); 30-00-3 §3.2.2(A)(3)(b) ("at least thirty (30) days from the date of the renewal notice"); MAGI's 60 days in §3.2.2(A)(3)(a) are a notice lead time, not days to answer |
 | From when are the 90 days counted? | The first day without coverage | 435.916(a)(3)(iii) "after the date of termination" |
 | What the form asks about | Categories of the facts the decision waits on, never values | 435.916(a)(3)(i)(A) |
 
@@ -131,5 +151,3 @@ A failure whose notice was not given ended nothing (42 CFR 431.211), so it is ne
 
 ## Not built yet
 
-- **MAGI's final notice 15 days before the period ends** (30-00-3 §3.2) beyond the renewal form
-  itself.
