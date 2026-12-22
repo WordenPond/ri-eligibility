@@ -166,6 +166,14 @@ def test_least_privilege_policy() -> None:
     assert set(ROLE_PERMISSIONS) == set(Role)
 
 
+def test_only_supervisors_see_workers_activity() -> None:
+    """Separation of duties (ADR 0011): workers can't see each other's activity, and auditors'
+    audit:read is about people's records, not staff."""
+    assert {
+        role for role, perms in ROLE_PERMISSIONS.items() if Permission.WORKER_ACTIVITY_READ in perms
+    } == {Role.SUPERVISOR}
+
+
 def test_purposes_union_in_priority_order() -> None:
     p = Principal("x", None, frozenset({Role.AUDITOR, Role.ELIGIBILITY_WORKER}))
     assert p.purposes[0] is Purpose.CASE_MANAGEMENT

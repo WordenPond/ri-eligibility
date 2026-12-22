@@ -53,7 +53,7 @@ and that there are no console or CSP errors. These checks run locally in Docker,
 | applicant, authorized_representative | Own profile; own household's record (scoped in #20) | client_request |
 | assister | Read and write people's data; **not** reveal identifiers, record proof or see decisions | case_management |
 | eligibility_worker | Read and write people's data; reveal identifiers; decide applications, and read and replay determinations | case management, determination, appeal, break-the-glass |
-| supervisor | Worker's permissions plus the audit log | Worker's purposes plus quality control and audit review |
+| supervisor | Worker's permissions plus the audit log, and every worker's activity, statewide (`worker_activity:read`, [ADR 0011](../adr/0011-supervisor-dashboard.md)) | Worker's purposes plus quality control and audit review |
 | policy_admin | Rules and parameters; **no** people's data | system_maintenance |
 | auditor | The audit log; replay determinations (outcomes only, never input values); **no** other people's data | audit review, quality control, program integrity |
 

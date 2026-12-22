@@ -43,6 +43,9 @@ class Permission(StrEnum):
     # require current disclosure-awareness training and a background check (PS-3, AT-2/3).
     FTI_READ = "fti:read"
     AUDIT_READ = "audit:read"
+    # See every worker's activity, statewide: workload counts and, audited, what they did on which
+    # records (ADR 0011). Not audit:read, which is about people's records.
+    WORKER_ACTIVITY_READ = "worker_activity:read"
     # Decide an application, and see a determination: everyone's facts and how they were used.
     DETERMINATION_CREATE = "determination:create"
     DETERMINATION_READ = "determination:read"
@@ -84,8 +87,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
         {Permission.PROFILE_READ, Permission.PERSON_READ, Permission.PERSON_WRITE}
     ),
     Role.ELIGIBILITY_WORKER: _WORKER,
-    # Supervisors review their staff's access (research 05 §B5).
-    Role.SUPERVISOR: _WORKER | {Permission.AUDIT_READ},
+    # Supervisors review their staff's access (research 05 §B5) and their workload (ADR 0011).
+    Role.SUPERVISOR: _WORKER | {Permission.AUDIT_READ, Permission.WORKER_ACTIVITY_READ},
     # Least privilege: policy admins manage rules, not people; auditors read the audit log.
     Role.POLICY_ADMIN: frozenset({Permission.PROFILE_READ, Permission.POLICY_MANAGE}),
     Role.AUDITOR: frozenset(
