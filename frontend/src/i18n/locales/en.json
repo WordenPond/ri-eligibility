@@ -2916,6 +2916,21 @@
       "expiration": "Notice of expiration",
       "expirationGiven": "(notice given {{date}})"
     },
+    "restorations": {
+      "title": "Months to restore",
+      "intro": "SNAP households that applied after their certification period ended, never given the notice that it was ending in time: their new period should have begun the month before they applied, and that month is owed.",
+      "none": "No month is waiting to be restored.",
+      "owed": "Month owed",
+      "month": "{{month}}, the month the new period should have begun.",
+      "restore": "Restore {{month}}",
+      "restored": "{{month}}: {{amount}} restored.",
+      "notRestored": "{{month}}: nothing restored ({{reason}}).",
+      "reasons": {
+        "no_difference": "the household got what it was owed",
+        "outside_lookback": "too long ago to restore",
+        "other": "see the restoration record"
+      }
+    },
     "unfinished": {
       "title": "Unfinished applications",
       "intro": "Applications saved to finish later and not filed yet. The household's days run from the application date.",

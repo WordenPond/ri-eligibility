@@ -28,6 +28,7 @@ from app.models.financial import ResourceOwnership, ResourceValuation
 from app.models.household import Relationship
 from app.models.notices import NoticeDelivery
 from app.models.person import NameUse, PersonName
+from app.models.restoration import RestorationRecord
 from app.notices.medicaid import PROGRAMS
 from app.params import ParameterError, ParameterSet
 from app.rules import Outcome, Program
@@ -40,6 +41,7 @@ from app.schemas.task_queues import (
     DecideTaskOut,
     NoticeTaskOut,
     RenewalTaskOut,
+    RestoreTaskOut,
     TasksOut,
     UnfinishedTaskOut,
 )
@@ -126,6 +128,7 @@ class TaskQueues:
         notices = self._notices(read)
         changes = self._changes(read)
         renewals = self._renewals(read)
+        restorations = self._restorations(read)
         unfinished = self._unfinished(read)
         names = self._names(read.people)
         read.rows.extend(names.values())
@@ -143,6 +146,7 @@ class TaskQueues:
             notices=named(notices),
             changes=named(changes),
             renewals=named(renewals),
+            restorations=named(restorations),
             unfinished=unfinished,
         )
         return Shown(out, read.rows)
@@ -284,6 +288,60 @@ class TaskQueues:
             )
         read.people.update(t.person_id for t in found)
         return sorted(found, key=lambda t: (t.decided_at, str(t.determination_id)))
+
+    # -- months owed before an application (#45) ------------------------------------------------
+
+    def _restorations(self, read: _Read) -> list[RestoreTaskOut]:
+        """SNAP approvals that say the household's new period should have begun before the month
+        of application (``restored_from``, 273.14(e)(3)), for each application and month owed
+        the earliest such approval, while no restoration check is recorded for that month."""
+        rows = self.session.scalars(
+            select(Determination)
+            .where(
+                Determination.rule_id == snap_eligibility.id,
+                Determination.application_id.is_not(None),
+                Determination.outcome == Outcome.PASS,
+                Determination.public_input["restored_from"].astext.is_not(None),
+            )
+            .order_by(Determination.created_at, Determination.id)
+        ).all()
+        owed: dict[tuple[uuid.UUID, date], Determination] = {}
+        for row in rows:
+            begun = date.fromisoformat(row.input_snapshot["restored_from"])
+            applied = date.fromisoformat(row.dates["application_date"])
+            if begun < applied.replace(day=1):
+                key = (cast(uuid.UUID, row.application_id), begun.replace(day=1))
+                owed.setdefault(key, row)
+        if not owed:
+            return []
+        checked = {
+            (r.application_id, r.benefit_month)
+            for r in self.session.scalars(
+                select(RestorationRecord).where(
+                    RestorationRecord.application_id.in_([a for a, _ in owed])
+                )
+            )
+        }
+        found: list[RestoreTaskOut] = []
+        for (application_id, month), row in owed.items():
+            if (application_id, month) in checked:
+                continue
+            application = self.session.get(Application, application_id)
+            assert application is not None  # noqa: S101 (a determination names one on record)
+            read.rows.extend([application, row])
+            found.append(
+                RestoreTaskOut(
+                    application_id=application_id,
+                    kind="snap",
+                    person_id=application.applicant_person_id,
+                    determination_id=row.id,
+                    month=month,
+                    decided_at=row.created_at,
+                    demo=row.demo,
+                )
+            )
+        read.people.update(t.person_id for t in found)
+        return found
 
     # -- changes to decide ---------------------------------------------------------------------
 

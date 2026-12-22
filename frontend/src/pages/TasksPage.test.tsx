@@ -1,5 +1,6 @@
 /** What is waiting on a worker (#48). Synthetic people only. */
 import { cleanup, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../i18n';
@@ -107,6 +108,17 @@ const TASKS: Tasks = {
       renewal_due_date: '2027-03-31',
       application_id: uuid(1101),
       expiration_notice_given_on: '2027-02-10',
+    },
+  ],
+  restorations: [
+    {
+      application_id: uuid(1501),
+      kind: 'snap',
+      ...named(ANA, 'Ana'),
+      determination_id: uuid(1502),
+      month: '2027-02-01',
+      decided_at: '2027-03-09T15:00:00Z',
+      demo: false,
     },
   ],
   unfinished: [
@@ -224,11 +236,19 @@ describe('the work waiting', () => {
   });
 
   it('says when nothing is waiting', async () => {
-    show({ to_decide: [], notices: [], changes: [], renewals: [], unfinished: [] });
+    show({
+      to_decide: [],
+      notices: [],
+      changes: [],
+      renewals: [],
+      restorations: [],
+      unfinished: [],
+    });
     expect(await screen.findByText('Every application is decided.')).toBeInTheDocument();
     expect(screen.getByText('Every notice is recorded as given.')).toBeInTheDocument();
     expect(screen.getByText('Nothing has changed since the latest decisions.')).toBeInTheDocument();
     expect(screen.getByText('No renewal is due within its notice lead time.')).toBeInTheDocument();
+    expect(screen.getByText('No month is waiting to be restored.')).toBeInTheDocument();
     expect(screen.getByText('No application is waiting to be finished.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open the unfinished applications' })).toBeNull();
   });
@@ -242,6 +262,65 @@ describe('the work waiting', () => {
     expect(
       screen.getByText(/El hogar: se le pidieron 2 cosas por escrito/, { exact: false }),
     ).toBeInTheDocument();
+  });
+
+  it('restores a month owed before an application, and says what was found', async () => {
+    const restored = {
+      restoration_id: uuid(1503),
+      benefit_month: '2027-02-01',
+      restorable: true,
+      restored_amount: '306.00',
+      reason: 'agency_error',
+      demo: false,
+    };
+    const { posts } = stubApi({
+      permissions: WORKER,
+      get: { '/v1/tasks': () => respond(200, TASKS) },
+      post: () => respond(201, restored),
+    });
+    const { container } = renderApp('/tasks');
+    await screen.findByRole('heading', { level: 2, name: 'Months to restore (1)' });
+    const owed = queue(/^Months to restore/);
+    const [row] = owed.getAllByRole('row').slice(1) as [HTMLElement];
+    expect(row).toHaveTextContent('Ana Prueba');
+    expect(row).toHaveTextContent('February 2027, the month the new period should have begun.');
+    expect(await axeViolations(container)).toEqual([]);
+
+    await userEvent.click(within(row).getByRole('button', { name: 'Restore February 2027' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('February 2027: $306 restored.');
+    expect(posts()).toEqual([
+      expect.objectContaining({
+        url: `/api/v1/snap/applications/${uuid(1501)}/restoration`,
+        body: { benefit_month: '2027-02-01' },
+      }),
+    ]);
+  });
+
+  it('says why nothing was restored', async () => {
+    stubApi({
+      permissions: WORKER,
+      get: { '/v1/tasks': () => respond(200, TASKS) },
+      post: () =>
+        respond(201, {
+          restoration_id: uuid(1503),
+          benefit_month: '2027-02-01',
+          restorable: false,
+          restored_amount: '0.00',
+          reason: 'no_difference',
+          demo: false,
+        }),
+    });
+    renderApp('/tasks');
+    await userEvent.click(await screen.findByRole('button', { name: 'Restore February 2027' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'February 2027: nothing restored (the household got what it was owed).',
+    );
+  });
+
+  it('offers to restore only to those who may decide', async () => {
+    show(TASKS, ['determination:read']);
+    await screen.findByRole('heading', { level: 2, name: 'Months to restore (1)' });
+    expect(screen.queryByRole('button', { name: /^Restore/ })).not.toBeInTheDocument();
   });
 
   it('says when it cannot be loaded', async () => {

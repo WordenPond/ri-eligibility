@@ -53,6 +53,18 @@ class ChangeTaskOut(_Task):
     changes: int  # how many records
 
 
+class RestoreTaskOut(_Task):
+    """A SNAP approval that owes a month before its month of application: filed after the
+    household's period ended, delayed by the agency's fault, the new period should have begun
+    then (7 CFR 273.14(e)(3); 218-RICR-20-00-1 section 1.7(D)(3)(d); #45). Shown until a
+    restoration check is recorded for that month."""
+
+    determination_id: uuid.UUID  # the approval that says so
+    month: date  # the month owed
+    decided_at: datetime
+    demo: bool
+
+
 class RenewalTaskOut(BaseModel):
     """A case whose renewal is due within its program's notice lead time (#45, ADR 0008).
     ``kind``: ``None`` for MAGI (no page yet, #42) or when EAD/LTSS can't be told apart; ``program``
@@ -94,4 +106,5 @@ class TasksOut(BaseModel):
     notices: list[NoticeTaskOut]  # the longest waiting first
     changes: list[ChangeTaskOut]  # the longest waiting first
     renewals: list[RenewalTaskOut]  # the soonest due first
+    restorations: list[RestoreTaskOut]  # the longest waiting first
     unfinished: list[UnfinishedTaskOut]  # the oldest application date first, then undated
