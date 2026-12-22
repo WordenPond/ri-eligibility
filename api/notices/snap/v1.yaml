@@ -906,6 +906,24 @@ texts:
       Siga avisándonos de los cambios en su hogar, sus ingresos y sus gastos dentro de los {days}
       días después de enterarse.
     cite: ["7 CFR 273.12(a)(2)", "218-RICR-20-00-1 section 1.13.1(A)(1), 1.24.7(A)"]
+  # The mid-certification reminder letter of a migrant or seasonal farmworker household (#45):
+  # 218-RICR-20-00-1 sections 1.7(C)(3), 1.13.1(A)(1)(e).
+  title.migrant_reminder:
+    en: A reminder from SNAP to tell us about changes
+    es: Un recordatorio de SNAP para avisarnos de los cambios
+  heading.migrant_reminder:
+    en: Halfway through your certification period
+    es: A mitad de su período de certificación
+  migrant_reminder.midway:
+    en: >-
+      Your household is halfway through its certification period for SNAP food benefits, which ends
+      on {end}. This letter reminds you that you have to tell us about changes. Telling us in time
+      helps you get the right amount of benefits.
+    es: >-
+      Su hogar está a mitad de su período de certificación para los beneficios de alimentos de
+      SNAP, que termina el {end}. Esta carta le recuerda que debe avisarnos de los cambios. Avisarnos
+      a tiempo le ayuda a recibir la cantidad correcta de beneficios.
+    cite: ["218-RICR-20-00-1 section 1.7(C)(3), 1.13.1(A)(1)(e)"]
   # The notice of missed interview (#45): 7 CFR 273.2(e)(3), 273.14(b)(3)(iii).
   title.missed_interview:
     en: You missed your SNAP interview. Call us to set a new time.

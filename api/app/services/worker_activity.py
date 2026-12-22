@@ -251,6 +251,7 @@ class WorkerActivity:
             queue("changes", [t.changed_at for t in tasks.changes]),
             queue("renewals", [t.renewal_due_date for t in tasks.renewals]),
             queue("restorations", [t.decided_at for t in tasks.restorations]),
+            queue("reminders", [t.due for t in tasks.reminders]),
             queue(
                 "unfinished",
                 [t.application_date or t.saved_at for t in tasks.unfinished],

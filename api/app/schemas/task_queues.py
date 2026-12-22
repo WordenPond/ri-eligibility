@@ -65,6 +65,15 @@ class RestoreTaskOut(_Task):
     demo: bool
 
 
+class ReminderTaskOut(_Task):
+    """A household certified as migrant or seasonal farmworkers in the month its
+    mid-certification reminder letter is sent, while no letter is recorded as given for it
+    (218-RICR-20-00-1 sections 1.7(C)(3), 1.13.1(A)(1)(e); #45)."""
+
+    case_id: uuid.UUID
+    due: date  # the day it is sent on or about
+
+
 class RenewalTaskOut(BaseModel):
     """A case whose renewal is due within its program's notice lead time (#45, ADR 0008).
     ``kind``: ``None`` for MAGI (no page yet, #42) or when EAD/LTSS can't be told apart; ``program``
@@ -107,4 +116,5 @@ class TasksOut(BaseModel):
     changes: list[ChangeTaskOut]  # the longest waiting first
     renewals: list[RenewalTaskOut]  # the soonest due first
     restorations: list[RestoreTaskOut]  # the longest waiting first
+    reminders: list[ReminderTaskOut]  # the soonest due first
     unfinished: list[UnfinishedTaskOut]  # the oldest application date first, then undated

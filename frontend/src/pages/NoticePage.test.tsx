@@ -466,3 +466,56 @@ describe('copies for authorized representatives (#42)', () => {
     expect(await screen.findByText(/Nobody with this designation gets a copy/)).toBeInTheDocument();
   });
 });
+
+describe('the reminder letter of migrant and seasonal farmworkers (#45)', () => {
+  const APPLICATION = '00000000-0000-4000-8000-000000001103';
+  const REMINDER = `/snap/applications/${APPLICATION}/migrant-reminder`;
+  const reminderPaths = (given: () => Promise<unknown>) => ({
+    ...Object.fromEntries(
+      ['en', 'es'].map((language) => [
+        `/v1${REMINDER}?language=${language}`,
+        () => respond(200, { ...notice(language), kind: 'migrant_reminder' }),
+      ]),
+    ),
+    [`/v1${REMINDER}/given`]: given,
+  });
+
+  it('is read and recorded as the application’s, back to the application', async () => {
+    const { posts } = stubApi({
+      permissions: WORKER,
+      post: () => respond(201, { ...delivery('by_mail'), kind: 'migrant_reminder' }),
+      get: reminderPaths(() => respond(200, [])),
+    });
+    const { container } = renderApp(REMINDER);
+    await screen.findByRole('article');
+    expect(
+      screen.getByRole('heading', { name: 'Reminder letter to report changes' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the application' })).toHaveAttribute(
+      'href',
+      `/snap/applications/${APPLICATION}`,
+    );
+    await userEvent.selectOptions(screen.getByLabelText('How it was given'), 'by_mail');
+    await userEvent.click(screen.getByRole('button', { name: 'Record as given' }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]).toMatchObject({
+      url: `/api/v1${REMINDER}/given`,
+      body: { language: 'en', method: 'by_mail' },
+    });
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('explains that it is given only in the 12th month', async () => {
+    stubApi({
+      permissions: WORKER,
+      post: () => respond(422, { detail: [{ type: 'invalid_date', loc: [], msg: 'English' }] }),
+      get: reminderPaths(() => respond(200, [])),
+    });
+    renderApp(REMINDER);
+    await screen.findByRole('article');
+    await userEvent.click(screen.getByRole('button', { name: 'Record as given' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'only in the 12th month of the certification period',
+    );
+  });
+});

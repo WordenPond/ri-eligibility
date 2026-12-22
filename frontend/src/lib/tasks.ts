@@ -58,6 +58,14 @@ export interface Restoration {
   demo: boolean;
 }
 
+/** A household certified as migrant or seasonal farmworkers in the month its reminder letter
+ * is sent, while none is recorded as given (#45; RICR 1.13.1(A)(1)(e)). */
+export interface ReminderTask extends Task {
+  case_id: string;
+  /** The day it is sent on or about. */
+  due: string;
+}
+
 /** A case whose renewal is due within its program's own renewal-notice lead time (#45). `kind`
  * is null for MAGI (no page yet) or when EAD/LTSS can't be told apart; `program` always names it.
  * `application_id` is the one to redecide for the renewal, ex parte — the case's most recently
@@ -90,6 +98,7 @@ export interface Tasks {
   changes: ChangeTask[];
   renewals: RenewalTask[];
   restorations: RestoreTask[];
+  reminders: ReminderTask[];
   unfinished: UnfinishedTask[];
 }
 

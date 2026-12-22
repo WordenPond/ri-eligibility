@@ -58,7 +58,7 @@ Rules for the counts:
 
 `waiting` lists each queue of the task page ([task-queues.md](task-queues.md)), statewide: its
 count, and the day its first item sorts by. That day is when it was filed, decided, changed, due,
-decided owing a month (restorations), or saved. Nothing is assigned to a worker, so there is no queue per worker.
+decided owing a month (restorations), when its reminder letter is due (reminders), or saved. Nothing is assigned to a worker, so there is no queue per worker.
 
 Nothing is stored for this: every figure is worked out from the audit log and the records on each
 read.

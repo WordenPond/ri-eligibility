@@ -201,6 +201,7 @@ def test_each_worker_s_counts(
         "changes",
         "renewals",
         "restorations",
+        "reminders",
         "unfinished",
     ]
     assert waiting["to_decide"] == {"queue": "to_decide", "count": 1, "oldest": FILED.isoformat()}

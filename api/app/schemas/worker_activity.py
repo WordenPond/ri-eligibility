@@ -31,7 +31,9 @@ class WorkerOut(_Out):
     days_to_decide_longest: int | None
 
 
-QueueName = Literal["to_decide", "notices", "changes", "renewals", "restorations", "unfinished"]
+QueueName = Literal[
+    "to_decide", "notices", "changes", "renewals", "restorations", "reminders", "unfinished"
+]
 
 
 class QueueOut(_Out):

@@ -121,6 +121,15 @@ const TASKS: Tasks = {
       demo: false,
     },
   ],
+  reminders: [
+    {
+      application_id: uuid(1601),
+      kind: 'snap',
+      ...named(LEO, 'Leo'),
+      case_id: uuid(1602),
+      due: '2027-10-15',
+    },
+  ],
   unfinished: [
     {
       submission_key: uuid(1401),
@@ -222,6 +231,17 @@ describe('the work waiting', () => {
       `/snap/applications/${uuid(1101)}/expiration-notice`,
     );
 
+    // Migrant and seasonal farmworkers halfway through their period: the letter to send (#45).
+    const [reminder] = queue(/^Reminder letters to send \(1\)$/)
+      .getAllByRole('row')
+      .slice(1) as [HTMLElement];
+    expect(reminder).toHaveTextContent('Leo Prueba');
+    expect(reminder).toHaveTextContent('October 15, 2027');
+    expect(within(reminder).getByRole('link', { name: 'Reminder letter' })).toHaveAttribute(
+      'href',
+      `/snap/applications/${uuid(1601)}/migrant-reminder`,
+    );
+
     // Saved to finish later: no names here, and a way to where they are finished.
     const unfinished = queue(/^Unfinished applications \(2\)$/);
     const [first, second] = unfinished.getAllByRole('row').slice(1);
@@ -242,6 +262,7 @@ describe('the work waiting', () => {
       changes: [],
       renewals: [],
       restorations: [],
+      reminders: [],
       unfinished: [],
     });
     expect(await screen.findByText('Every application is decided.')).toBeInTheDocument();
@@ -249,6 +270,7 @@ describe('the work waiting', () => {
     expect(screen.getByText('Nothing has changed since the latest decisions.')).toBeInTheDocument();
     expect(screen.getByText('No renewal is due within its notice lead time.')).toBeInTheDocument();
     expect(screen.getByText('No month is waiting to be restored.')).toBeInTheDocument();
+    expect(screen.getByText('No reminder letter is due this month.')).toBeInTheDocument();
     expect(screen.getByText('No application is waiting to be finished.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open the unfinished applications' })).toBeNull();
   });

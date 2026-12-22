@@ -40,6 +40,7 @@ from app.schemas.task_queues import (
     ChangeTaskOut,
     DecideTaskOut,
     NoticeTaskOut,
+    ReminderTaskOut,
     RenewalTaskOut,
     RestoreTaskOut,
     TasksOut,
@@ -50,7 +51,7 @@ from app.services.determinations import DeterminationService
 from app.services.ead_applications import EadApplicationService
 from app.services.ltss_applications import LtssApplicationService
 from app.services.msp_applications import MspApplicationService
-from app.services.notices import NoticeService
+from app.services.notices import NoNoticeError, NoticeService
 from app.services.parameters import parameter_set
 from app.services.person import PersonService
 from app.services.snap_changes import SnapChanges
@@ -129,6 +130,7 @@ class TaskQueues:
         changes = self._changes(read)
         renewals = self._renewals(read)
         restorations = self._restorations(read)
+        reminders = self._reminders(read)
         unfinished = self._unfinished(read)
         names = self._names(read.people)
         read.rows.extend(names.values())
@@ -147,6 +149,7 @@ class TaskQueues:
             changes=named(changes),
             renewals=named(renewals),
             restorations=named(restorations),
+            reminders=named(reminders),
             unfinished=unfinished,
         )
         return Shown(out, read.rows)
@@ -480,6 +483,39 @@ class TaskQueues:
                 )
             )
         return found
+
+    def _reminders(self, read: _Read) -> list[ReminderTaskOut]:
+        """Open SNAP cases certified as migrant or seasonal farmworkers whose reminder letter is
+        sent this month (RICR 1.13.1(A)(1)(e)), while none is recorded as given for the period."""
+        today = SnapClock(self.session).today()
+        cases = CaseService(self.session)
+        notices = NoticeService(self.session)
+        found: list[ReminderTaskOut] = []
+        for case in cases.due_for_renewal(Program.SNAP, date.max):
+            application_id = cases.latest_application(case.id, case.case_head_person_id)
+            if application_id is None:
+                continue
+            try:
+                _, row, _, (first, last), due = notices.reminder_due(application_id, today)
+            except NoNoticeError:
+                continue  # not certified today, not as farmworkers, or no figures on record
+            if not first <= today <= last:
+                continue
+            given = notices.migrant_reminders_given(application_id)
+            if any(first <= g.given_on <= last for g in given):
+                continue
+            read.rows.extend([case, row])
+            found.append(
+                ReminderTaskOut(
+                    application_id=application_id,
+                    kind="snap",
+                    person_id=case.case_head_person_id,
+                    case_id=case.id,
+                    due=due,
+                )
+            )
+        read.people.update(t.person_id for t in found)
+        return sorted(found, key=lambda t: (t.due, str(t.case_id)))
 
     def _renewal_kind(self, case: Case) -> ApplicationKind | None:
         """Which worker's page shows it: ``None`` for MAGI (no page yet, #42). EAD and LTSS share
