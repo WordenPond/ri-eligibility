@@ -1,5 +1,6 @@
 """ORM models. Import every model module here so Alembic sees the full metadata."""
 
+from app.models.account_link import AccountLink, LinkKind
 from app.models.application import (
     Application,
     ApplicationFiling,
@@ -68,6 +69,7 @@ from app.models.status import (
 
 __all__ = [
     "INVERSE",
+    "AccountLink",
     "Address",
     "Application",
     "ApplicationCase",
@@ -95,6 +97,7 @@ __all__ = [
     "Income",
     "IncomeType",
     "InstitutionalStay",
+    "LinkKind",
     "LivingArrangement",
     "LivingGroup",
     "LivingGroupMember",

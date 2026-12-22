@@ -65,6 +65,12 @@ class Settings(BaseSettings):
     # docs/architecture/demo-mode.md.
     demo_mode: bool = False
 
+    # A code that links a sign-in to a person (#20, docs/architecture/account-links.md): how many
+    # days it can be used, and how many wrong codes one sign-in may try in a day. Security
+    # settings, not policy; a deployment sets its own.
+    account_link_code_days: int = 14
+    account_link_tries_per_day: int = 5
+
     # OpenID Connect (see app.core.auth). The issuer must match tokens' ``iss`` exactly; the
     # JWKS URL may be an internal address for the same provider (e.g. inside Docker).
     oidc_issuer: str

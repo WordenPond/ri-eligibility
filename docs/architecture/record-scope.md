@@ -17,15 +17,19 @@ transaction-local setting `rie.scope`, beside `rie.actor` and `rie.purpose`.
 | Auditor | `all` | Everyone, through the routes their permissions allow (audit log, replay). |
 | Assister | `filed` | The people on the applications they filed, the records they created, and nobody else (research 04 §6.5: "assisters see only applications they are linked to"). |
 | Policy administrator | none | Nobody: they manage rules and figures, never people. |
-| Applicant, authorized representative | none, for now | Nobody until their sign-in is linked to the person they are or act for. |
+| Applicant, authorized representative | `own` | The person their sign-in is linked to, with a worker's code ([account-links.md](account-links.md)): themself and the people on applications they made, or the person they represent while the designation holds. Nobody until then. |
 
 This system's own jobs (`acting_as(...)` with a `SYSTEM` or `SERVICE` actor) keep `all`.
 
 ## How the database decides
 
-- **`rie_sees_person(person)`** is true when the scope is `all`, or when it is `filed` and the
-  person was created by this user or is on an application this user filed (`application`,
-  `snap_joined`).
+- **`rie_sees_person(person)`** is true in three cases:
+  - the scope is `all`;
+  - the scope is `filed`, and the person was created by this user or is on an application this
+    user filed (`application`, `snap_joined`);
+  - the scope is `own`, and the person is the one a link of this user names (or merged with it),
+    or is on an application that person made. For a representative, it is only the person they
+    act for, while the designation is in force.
 - **Each table's `rie_context` policy** asks it about the person the row is about:
   `person_id` for evidence, determinations, segments, notices and cases; either person for a
   relationship, parental control or a dependent claim. Reading and writing are scoped alike, so
@@ -75,7 +79,6 @@ no more than they must:
 
 ## Not covered yet
 
-- **Applicants and representatives** see nothing until a sign-in is linked to a person.
 - **Offices.** Workers are statewide. DHS assigns each household a home office by town
   ([office locator](https://dhs.ri.gov/office-locator-tool)), but only for scheduling
   interviews. People may apply at any office ("No Wrong Door"; 218-RICR-20-00-1 §1.3.2(A)(2);

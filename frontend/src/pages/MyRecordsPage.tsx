@@ -1,0 +1,220 @@
+/** My records (#20): docs/architecture/account-links.md. Someone signed in types the code a worker
+ * gave them, and then sees their coverage, applications and decisions, and those of the people on
+ * the applications they made, or of the person they represent. Nobody else's. */
+import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useParams } from 'react-router-dom';
+
+import { Guard } from '../auth/Guard';
+import { useAuth } from '../auth/useAuth';
+import { usePrivateQuery } from '../auth/usePrivateQuery';
+import { Button } from '../components/Button';
+import { DemoTag } from '../components/Demo';
+import { Loaded } from '../components/Loaded';
+import { Page } from '../components/Page';
+import { ApiError } from '../lib/api';
+import { claimLink, myCase, myPeople, type MyPerson } from '../lib/accountLinks';
+import { dayBefore, longDate, monthOf } from '../lib/format';
+import type { Case } from '../lib/people';
+
+const nameOf = (p: { given_name: string | null; family_name: string | null }) =>
+  [p.given_name, p.family_name].filter(Boolean).join(' ');
+
+function Claim({ onLinked }: { onLinked: () => void }) {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<{ key: string; alert: boolean } | null>(null);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    if (!code.trim()) return setSaid({ key: 'empty', alert: true });
+    setBusy(true);
+    try {
+      const linked = await claimLink(code, user?.access_token ?? '');
+      setCode('');
+      setSaid({ key: linked.kind === 'self' ? 'linkedSelf' : 'linkedOther', alert: false });
+      onLinked();
+    } catch (error) {
+      const status = error instanceof ApiError ? error.status : 0;
+      const key = status === 404 ? 'notUsable' : status === 429 ? 'tooMany' : 'failed';
+      setSaid({ key, alert: true });
+    }
+    setBusy(false);
+  }
+
+  return (
+    <form onSubmit={(e) => void submit(e)} className="mb-6" noValidate>
+      <label htmlFor="link-code" className="mb-1 block font-semibold">
+        {t('myRecords.claim.label')}
+      </label>
+      <p id="link-code-hint" className="mb-2">
+        {t('myRecords.claim.hint')}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <input
+          id="link-code"
+          aria-describedby="link-code-hint"
+          autoComplete="one-time-code"
+          className="rounded border border-slate-500 px-2 py-1 font-mono uppercase"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+        />
+        <Button primary busy={busy} type="submit">
+          {t('myRecords.claim.submit')}
+        </Button>
+      </div>
+      <div role={said?.alert ? 'alert' : 'status'} className="mt-2">
+        {said && t(`myRecords.claim.said.${said.key}`)}
+      </div>
+    </form>
+  );
+}
+
+function People({ people, current }: { people: MyPerson[]; current: string | undefined }) {
+  const { t } = useTranslation();
+  if (people.length === 0) return <p className="mb-6">{t('myRecords.none')}</p>;
+  return (
+    <ul className="mb-6 list-disc pl-6">
+      {people.map((p) => (
+        <li key={p.person_id}>
+          <Link
+            to={`/my-records/${p.person_id}`}
+            className="underline"
+            aria-current={p.person_id === current ? 'page' : undefined}
+          >
+            {nameOf(p) || t('person.noName')}
+          </Link>{' '}
+          ({t(p.kind === 'self' ? 'myRecords.you' : 'myRecords.youActFor')})
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Records({ found }: { found: Case }) {
+  const { t, i18n } = useTranslation();
+  const date = (iso: string) => longDate(iso, i18n.language);
+  const program = (p: string, group?: string | null) =>
+    t(group ? [`ssi.groups.${group}`, `person.programs.${p}`] : `person.programs.${p}`);
+  return (
+    <>
+      <h2 className="mb-2 text-xl font-bold">
+        {t('myRecords.about', { name: nameOf(found) || t('person.noName') })}
+      </h2>
+      <section className="mb-6">
+        <h3 className="mb-2 text-lg font-bold">{t('person.coverage.title')}</h3>
+        {found.coverage.length === 0 ? (
+          <p>{t('person.coverage.none')}</p>
+        ) : (
+          <ul className="list-disc pl-6">
+            {found.coverage.map((c) => (
+              <li key={`${c.determination_id} ${c.start}`}>
+                {t(
+                  c.goes_on
+                    ? 'person.coverage.goesOn'
+                    : c.end
+                      ? 'person.coverage.period'
+                      : 'person.coverage.open',
+                  {
+                    program: program(c.program, c.eligibility_group),
+                    from: date(c.start),
+                    to: c.end ? date(dayBefore(c.end)) : '',
+                  },
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section className="mb-6">
+        <h3 className="mb-2 text-lg font-bold">{t('person.applications.title')}</h3>
+        {found.applications.length === 0 ? (
+          <p>{t('person.applications.none')}</p>
+        ) : (
+          <ul className="list-disc pl-6">
+            {found.applications.map((a) => (
+              <li key={a.application_id}>
+                {t('myRecords.application', {
+                  program: program(a.program),
+                  date: date(a.application_date),
+                  role: t(
+                    a.applicant ? 'person.applications.applicant' : 'person.applications.onIt',
+                  ),
+                })}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section className="mb-6">
+        <h3 className="mb-2 text-lg font-bold">{t('person.decisions.title')}</h3>
+        {found.determinations.length === 0 ? (
+          <p>{t('person.decisions.none')}</p>
+        ) : (
+          <ul className="list-disc pl-6">
+            {found.determinations.map((d) => (
+              <li key={d.determination_id}>
+                {d.demo && <DemoTag />}
+                {t(d.month ? 'person.decisions.item' : 'person.decisions.itemNoMonth', {
+                  program: program(d.program),
+                  month: d.month ? monthOf(d.month, i18n.language) : '',
+                  outcome: t(`result.outcome.${d.outcome}.title`),
+                })}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}
+
+function Selected({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const query = usePrivateQuery(['my-case', id], (token) => myCase(id, token));
+  return (
+    <Loaded
+      query={query}
+      loading={t('myRecords.loading')}
+      problem={(status) =>
+        t(status === 404 || status === 422 ? 'myRecords.notYours' : 'myRecords.error')
+      }
+    >
+      {(found) => <Records found={found} />}
+    </Loaded>
+  );
+}
+
+function Mine({ canLink }: { canLink: boolean }) {
+  const { t } = useTranslation();
+  const { personId } = useParams();
+  const people = usePrivateQuery(['my-people'], myPeople);
+  return (
+    <>
+      <p className="mb-4">{t('myRecords.intro')}</p>
+      {canLink && <Claim onLinked={() => void people.refetch()} />}
+      <Loaded query={people} loading={t('myRecords.loading')} problem={() => t('myRecords.error')}>
+        {({ people: found }) => <People people={found} current={personId} />}
+      </Loaded>
+      {personId && <Selected id={personId} />}
+    </>
+  );
+}
+
+export function MyRecordsPage() {
+  const { t } = useTranslation();
+  return (
+    <Page title={t('myRecords.title')}>
+      <Guard
+        signedOut={t('myRecords.signedOut')}
+        permission="own_record:read"
+        noPermission={t('myRecords.noPermission')}
+      >
+        {(me) => <Mine canLink={me.permissions.includes('own_record:link')} />}
+      </Guard>
+    </Page>
+  );
+}
