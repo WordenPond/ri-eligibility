@@ -124,11 +124,14 @@ given in its window makes the late filing the household's own, prorated as usual
 
 Only a missing notice of expiration is read as the agency's fault here.
 
-Not handled: when the day the new period should have begun is in the month before the month of
-application. That can happen only for a filing on March 1 or 2 after a period ending January 31.
-This application pays March in full, but nothing pays February: a decision covers its own
-application's months, and a restoration ([snap-restoration.md](snap-restoration.md)) needs a
-decision that stood for the month.
+The day the new period should have begun can be in the month before the month of application:
+within the 30 days, only for a filing on March 1 or 2 after a period ending January 31. March is
+then paid in full by the decision, and February is owed as restored benefits, as 273.14(e)(3)
+says. The approval tells the household so (`benefits.restored_earlier`, sample
+`approval-filed-late-untold-earlier`), and a worker restores February with
+`POST /v1/snap/applications/{id}/restoration`, which finds it the agency's error
+([snap-restoration.md](snap-restoration.md)). The certification period starts with the month of
+application, as for any new application (RICR 1.7(A)(2)).
 
 ## Decided (2026-12-21)
 

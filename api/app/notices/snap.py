@@ -396,10 +396,16 @@ class SnapNotice(Writer):
             passages.append(self.passage("benefits.too_small", month=month, minimum=minimum))
         elif restored := self.facts.get("restored_from"):
             # Filed after its period ended, delayed by the agency's fault (273.14(e)(3); #45).
-            ended = date.fromisoformat(restored) - timedelta(days=1)
+            begun = date.fromisoformat(restored)
+            ended = begun - timedelta(days=1)
             passages.append(
                 self.passage("benefits.restored", month=month, applied=self.applied, ended=ended)
             )
+            # Within the 30 days, at most the month before the month of application (#45).
+            if begun < self.applied.replace(day=1):
+                passages.append(
+                    self.passage("benefits.restored_earlier", earlier=self.month(begun))
+                )
         elif not whole:
             passages.append(self.passage("benefits.prorated", month=month, applied=self.applied))
         return self.section(

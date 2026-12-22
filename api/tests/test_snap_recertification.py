@@ -358,24 +358,25 @@ def test_without_a_request_in_writing_the_delay_is_the_agencys(
 
 
 def _ended_before(
-    family: Family, monkeypatch: pytest.MonkeyPatch, days: int = 3
+    family: Family, monkeypatch: pytest.MonkeyPatch, days: int = 3, again: date = AGAIN
 ) -> tuple[str, date]:
     """Ana's household was certified for twelve months by its first application, and applies
-    again on December 2. As if that period had ended ``days`` before: SNAP's rules start in
+    again on ``again``. As if that period had ended ``days`` before: SNAP's rules start in
     October 2026, so no real period has ended yet."""
     first = family.file().complete().determine()
     assert first["values"]["certification_months"] == 12
-    end = AGAIN - timedelta(days=days)
+    end = again - timedelta(days=days)
 
     def periods(
         self: SnapDeterminationService, application: Any, known_at: Any, day: date
     ) -> list[tuple[uuid.UUID, date, bool]]:
-        before = day < application.application_date
-        return [(uuid.UUID(first["application_id"]), end, False)] if before else []
+        if day <= end and day < application.application_date:  # in the period on that day
+            return [(uuid.UUID(first["application_id"]), end, False)]
+        return []
 
     monkeypatch.setattr(SnapDeterminationService, "_periods", periods)
-    _again(family, AGAIN)
-    _prove_income(family, AGAIN)
+    _again(family, again)
+    _prove_income(family, again)
     return str(first["determination_id"]), end
 
 
@@ -436,3 +437,36 @@ def test_filed_more_than_30_days_late_it_is_prorated(
     _ended_before(family, monkeypatch, days=31)
     shown = family.determine()
     assert _input(shown["trace"], "restored_from") is None
+
+
+def test_filed_late_without_the_notice_a_month_before_it_is_restored(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A period ending January 31 and a filing on March 2, within the 30 days, without the notice
+    of expiration: the new period should have begun a month before the month of application.
+    That month is paid in full, the notice says the month before is owed too, and a restoration
+    restores that month as the agency's error, while the one before it stays outside the
+    application (7 CFR 273.14(e)(3); RICR 1.7(D)(3)(d); #45). Here, as if Ana's household's
+    period had ended October 31, 2026 and she applied on December 2: an application can't be
+    dated ahead of today, and SNAP's rules start in October 2026."""
+    assert family.file().complete().determine()["outcome"] == "pass"
+    monkeypatch.setattr(SnapDeterminationService, "_periods", lambda *_: [])
+    monkeypatch.setattr(SnapDeterminationService, "restored_from", lambda *_: date(2026, 11, 1))
+    _again(family, AGAIN)
+    _prove_income(family, AGAIN)
+    shown = family.determine()
+    assert shown["outcome"] == "pass" and shown["dates"]["benefit_month"] == "2026-12-01"
+    values = shown["values"]
+    assert values["initial_month_allotment"] == values["monthly_allotment"]
+    said = _says(_notice(family, shown), "benefits")
+    assert "should have begun in November 2026, so we also owe you the benefits" in said
+
+    url = f"/v1/snap/applications/{family.application}/restoration"
+    restored = family.api.post(url, json={"benefit_month": "2026-11-01"}, headers=family.worker)
+    assert restored.status_code == 201, restored.text
+    body = restored.json()
+    assert body["reason"] == "agency_error" and body["restorable"] is True
+    assert Decimal(body["correct_amount"]) == Decimal(values["monthly_allotment"])
+    earlier = family.api.post(url, json={"benefit_month": "2026-10-01"}, headers=family.worker)
+    assert earlier.status_code == 409, earlier.text
+    assert earlier.json()["detail"][0]["type"] == "before_application"

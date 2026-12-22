@@ -275,6 +275,14 @@ def _filed_late_untold() -> Determination:
     return decided(facts, date(2027, 11, 12), datetime(2027, 11, 20, 15, tzinfo=UTC))
 
 
+def _filed_late_untold_earlier() -> Determination:
+    """The period ended on January 31, 2028 without its notice of expiration, and the household
+    applies again on March 2, within the 30 days: March is paid in full, and February, a month
+    before the month of application, is owed as restored benefits (273.14(e)(3); #45)."""
+    facts = _household_of_three(wages=1500) | {"restored_from": "2028-02-01"}
+    return decided(facts, date(2028, 3, 2), datetime(2028, 3, 9, 15, tzinfo=UTC))
+
+
 Expiring = tuple[Determination, date, date]  # the decision, the end of its period, the day told
 
 
@@ -1261,6 +1269,7 @@ SAMPLES = {
     "approval-family": _family_approved,
     "approval-recertification": _recertified,
     "approval-filed-late-untold": _filed_late_untold,
+    "approval-filed-late-untold-earlier": _filed_late_untold_earlier,
     "approval-recertification-late": lambda: _recertified_late(
         date(2027, 10, 31), date(2027, 11, 10)
     ),

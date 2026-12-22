@@ -85,6 +85,15 @@ actual amount is 0, and every input in the correct run counts as new, so there i
 compare to a decision date — the month is agency error if restorable at all, never the household's
 fault for a month nobody ever decided.
 
+That month has to be one the application covers: its month of application or a later one, or for
+a recertification the first month of its new period or a later one. An earlier month is refused
+(`before_application`), since no application ever owed it there. The one exception is an
+application filed after the household's period ended, delayed by the agency's fault
+(`SnapDeterminationService.restored_from`, [snap-recertification.md](snap-recertification.md#filed-after-the-period-delayed-by-the-agency)):
+it owes the months from the day its new period should have begun, which can be the month before
+the month of application (7 CFR 273.14(e)(3); 218-RICR-20-00-1 section 1.7(D)(3)(d); #45). That
+month is worked out with `restored_from`, so it is paid in full.
+
 ## The record
 
 `RestorationRecord` (table `restoration`) is the accounting system 273.17(h) and §1.19(J) ask for:
@@ -113,7 +122,7 @@ defaults to today. `benefit_month` must be the first of a month, refused with 42
 a reason to suspect a past underpayment (a later decision that raised the benefit, a household's
 complaint, or a late-acted-on report). 409s follow the same shape as `determine`'s:
 `already_being_decided` (the same advisory lock `determine` takes, so the two can't race over what
-stood), `parameters_not_reviewed`, `parameters_missing`.
+stood), `before_application`, `parameters_not_reviewed`, `parameters_missing`.
 
 ## The notice
 
