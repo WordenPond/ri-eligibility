@@ -253,9 +253,13 @@ def test_reading_it_is_audited_and_discloses_nobody(
     file(api, worker, body())
     _read(api, supervisor)
     with acting_as(AuditContext("auditor-x", ActorType.USER, Purpose.AUDIT_REVIEW)):
-        [event] = db_session.scalars(
-            select(AuditEvent).where(AuditEvent.resource_type == "worker_activity")
-        ).all()
+        # The latest: the audit log is append-only, and other tests' reads stay in it.
+        event = db_session.scalars(
+            select(AuditEvent)
+            .where(AuditEvent.resource_type == "worker_activity")
+            .order_by(AuditEvent.seq.desc())
+            .limit(1)
+        ).one()
         staff = set(db_session.scalars(select(StaffMember.id)))
     assert (event.actor_id, event.action) == ("supervisor-0001", AuditAction.READ)
     assert set(event.resource_ids) == staff and len(staff) == 2
