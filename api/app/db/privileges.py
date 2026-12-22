@@ -88,6 +88,8 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     # A sign-in linked to a person (#20): issued, then ended; claimed only through
     # rie_link_account(), with the owner's rights.
     "account_link": TableGrant(insert=True, update_columns=("ended_at", "ended_by")),
+    # Who the staff are (ADR 0011): kept up to date at sign-in, never deleted.
+    "staff_member": TableGrant(insert=True, update_columns=("username", "roles", "last_seen_at")),
     "snap_joined": APP_APPEND,
     "audit_event": APP_APPEND,
     "living_group": APP_APPEND,
