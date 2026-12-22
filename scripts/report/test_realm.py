@@ -120,7 +120,8 @@ def test_codes_are_rfc_6238(at: int, expected: str) -> None:
 
 def test_an_app_gets_the_secret_in_base32() -> None:
     assert totp.uri("12345678901234567890", "worker1") == (
-        "otpauth://totp/ri-eligibility:worker1?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+        "otpauth://totp/ri-eligibility:worker1"
+        "?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"  # gitleaks:allow (RFC 6238's test key)
         "&issuer=ri-eligibility&digits=6&period=30"
     )
 
