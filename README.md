@@ -56,7 +56,7 @@ make down
 Builds the **production** images and runs them as a production-like stack: nginx serving the built frontend and proxying `/api` to FastAPI, plus Postgres. It runs separately from the dev stack, so both can run at once. **Synthetic data only.**
 
 ```bash
-make deploy-local                      # build images, migrate, start, run 22 smoke checks
+make deploy-local                      # build images, migrate, start, run 24 smoke checks
 open http://localhost:8080             # the app as a tester sees it
 make demo                              # example SNAP decisions, with a link to each
 open http://localhost:8080/api/docs    # interactive API docs
