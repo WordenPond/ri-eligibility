@@ -92,7 +92,9 @@ copy of every Medicaid notice about the person (MSP, EAD, LTSS and MAGI) dated w
 ## Not covered yet
 
 - Changing what a representative may do is ending one designation and recording another.
-- A representative's own sign-in (`rep1`, role `authorized_representative`) still sees only their
-  profile; acting through the portal waits for applicant accounts (#20).
+- A representative's own sign-in (`rep1`, role `authorized_representative`) sees the person they
+  act for once a worker gives them a code, while the designation holds
+  ([account-links.md](account-links.md), #20). Acting for them online (signing, renewing) is not
+  built yet.
 - Signing the application or a renewal on the person's behalf is recorded as permitted, but
   neither form asks who signed yet.

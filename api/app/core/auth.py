@@ -32,6 +32,10 @@ class Role(StrEnum):
 class Permission(StrEnum):
     PROFILE_READ = "profile:read"  # one's own sign-in identity
     OWN_RECORD_READ = "own_record:read"  # an applicant's own household (scoped in #20)
+    # Link one's sign-in to a person with the code a worker gave (#20).
+    OWN_RECORD_LINK = "own_record:link"
+    # Give someone a code that links their sign-in to a person, and end such a link (#20).
+    ACCOUNT_LINK = "account:link"
     PERSON_READ = "person:read"
     PERSON_WRITE = "person:write"
     IDENTIFIER_REVEAL = "identifier:reveal"  # decrypt SSNs, account and document numbers
@@ -63,13 +67,16 @@ _WORKER = frozenset(
         Permission.DETERMINATION_REPLAY,
         Permission.NOTICE_RECORD,
         Permission.EVIDENCE_RECORD,
+        Permission.ACCOUNT_LINK,
     }
 )
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
-    Role.APPLICANT: frozenset({Permission.PROFILE_READ, Permission.OWN_RECORD_READ}),
+    Role.APPLICANT: frozenset(
+        {Permission.PROFILE_READ, Permission.OWN_RECORD_READ, Permission.OWN_RECORD_LINK}
+    ),
     Role.AUTHORIZED_REPRESENTATIVE: frozenset(
-        {Permission.PROFILE_READ, Permission.OWN_RECORD_READ}
+        {Permission.PROFILE_READ, Permission.OWN_RECORD_READ, Permission.OWN_RECORD_LINK}
     ),
     # Assisters help people apply; they never see decrypted identifiers or determinations, and
     # never vouch for the proof of those they help.
@@ -110,11 +117,11 @@ ROLE_PURPOSES: dict[Role, tuple[Purpose, ...]] = {
 }
 
 # Whose records each role may see (#20). A user's scope is the union over their roles. Applicants
-# and representatives see nobody's until their sign-in is linked to the person they are or act
-# for; policy administrators manage rules, never people.
+# and representatives see the person their sign-in is linked to (none until it is); policy
+# administrators manage rules, never people.
 ROLE_SCOPES: dict[Role, frozenset[RecordScope]] = {
-    Role.APPLICANT: frozenset(),
-    Role.AUTHORIZED_REPRESENTATIVE: frozenset(),
+    Role.APPLICANT: frozenset({RecordScope.OWN}),
+    Role.AUTHORIZED_REPRESENTATIVE: frozenset({RecordScope.OWN}),
     # The people on the applications they filed, and nobody else (research 04 §6.5).
     Role.ASSISTER: frozenset({RecordScope.FILED}),
     Role.ELIGIBILITY_WORKER: EVERYONE,

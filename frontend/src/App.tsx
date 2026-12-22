@@ -16,6 +16,7 @@ import { NacPage } from './pages/NacPage';
 import { ExpirationNoticePage, MissedInterviewNoticePage, NoticePage } from './pages/NoticePage';
 import { OpenApplicationPage } from './pages/OpenApplicationPage';
 import { OneApplicationPage } from './pages/OneApplicationPage';
+import { MyRecordsPage } from './pages/MyRecordsPage';
 import { UnfinishedApplicationsPage } from './pages/UnfinishedApplicationsPage';
 import { PersonPage } from './pages/PersonPage';
 import { SnapApplicationPage } from './pages/SnapApplicationPage';
@@ -42,6 +43,8 @@ export function AppRoutes() {
           <Route path="/account" element={<AccountPage />} />
           <Route path="/apply" element={<OneApplicationPage />} />
           <Route path="/apply/unfinished" element={<UnfinishedApplicationsPage />} />
+          <Route path="/my-records" element={<MyRecordsPage />} />
+          <Route path="/my-records/:personId" element={<MyRecordsPage />} />
           <Route path="/apply/unfinished/:key" element={<UnfinishedApplicationsPage />} />
           <Route path="/snap/apply" element={<SnapApplicationPage />} />
           <Route path="/snap/applications" element={<OpenApplicationPage />} />

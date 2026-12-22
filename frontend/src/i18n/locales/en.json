@@ -68,7 +68,8 @@
     "ltss": "Medicaid long-term services and supports",
     "tasks": "Work waiting",
     "applyAll": "New application for several programs",
-    "unfinished": "Unfinished applications"
+    "unfinished": "Unfinished applications",
+    "myRecords": "My records"
   },
   "intake": {
     "title": "SNAP application",
@@ -2837,6 +2838,28 @@
         "forbidden": "You do not have permission to record this.",
         "error": "It could not be recorded. Please try again."
       }
+    },
+    "access": {
+      "title": "Online access",
+      "intro": "Once you have checked who they are, give them a one-time code. After they sign in and type it, they can see their own coverage, applications and decisions online, and those of the people on the applications they made. A representative sees only the person they act for, while their designation holds.",
+      "loading": "Loading online access…",
+      "error": "Online access could not be loaded. Try again later.",
+      "none": "Nobody has been given a code yet.",
+      "failed": "Something went wrong and nothing changed. Try again.",
+      "forThem": "For them",
+      "forRepresentative": "For their representative, {{name}}",
+      "aRepresentative": "a representative",
+      "waiting": "not used yet; the code works until {{when}}",
+      "linked": "in use since {{when}}",
+      "ended": "ended {{when}}",
+      "end": "End this access",
+      "give": "Give them a code",
+      "giveRepresentative": "Give {{name}} a code",
+      "issued": {
+        "code": "Their code is below. Give it only to the person it is for. It will not be shown again.",
+        "until": "It works once, until {{when}}.",
+        "done": "I gave it to them"
+      }
     }
   },
   "tasks": {
@@ -3051,6 +3074,33 @@
       "unreadable": "This version of the form can't open that saved application.",
       "failed": "Something went wrong and nothing changed. Try again.",
       "copied": "The link is copied. Give it only to a colleague who will finish this application: with it, they can open it."
+    }
+  },
+  "myRecords": {
+    "title": "My records",
+    "signedOut": "Sign in to see your records.",
+    "noPermission": "This page is for people who applied and their representatives.",
+    "intro": "Here you can see your coverage, your applications and the decisions about them. You see only your own records, those of the people on the applications you made, or those of the person you act for.",
+    "loading": "Loading your records…",
+    "error": "Your records could not be loaded. Try again later.",
+    "notYours": "These records are not available to you.",
+    "none": "Your sign-in is not connected to any records yet. Ask your worker for a code, then type it above.",
+    "you": "you",
+    "youActFor": "you act for them",
+    "about": "Records of {{name}}",
+    "application": "{{program}}, applied {{date}} ({{role}})",
+    "claim": {
+      "label": "Code from your worker",
+      "hint": "Your worker gives you this code after checking who you are. Capital or small letters, spaces and dashes don’t matter.",
+      "submit": "Connect my records",
+      "said": {
+        "empty": "Type the code your worker gave you.",
+        "linkedSelf": "Done. Your records are connected.",
+        "linkedOther": "Done. The records of the person you act for are connected.",
+        "notUsable": "That code can’t be used. It may have a typo, or it was already used, or it expired. Your worker can give you a new one.",
+        "tooMany": "Too many codes were tried today. Please try again tomorrow, or ask your worker for help.",
+        "failed": "Something went wrong and nothing changed. Try again."
+      }
     }
   }
 }

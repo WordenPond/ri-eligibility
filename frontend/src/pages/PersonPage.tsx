@@ -6,6 +6,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Guard } from '../auth/Guard';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { RecordHistoryList } from '../case/RecordHistory';
+import { AccountLinks } from '../case/AccountLinks';
 import { Representatives } from '../case/Representatives';
 import { DemoTag } from '../components/Demo';
 import { Loaded } from '../components/Loaded';
@@ -198,6 +199,12 @@ function CaseView({ found, permissions }: { found: Case; permissions: string[] }
             personId={found.person_id}
             canRecord={permissions.includes('evidence:record')}
           />
+        </section>
+      )}
+      {permissions.includes('account:link') && (
+        <section className="mb-6">
+          <h2 className="mb-2 text-xl font-bold">{t('person.access.title')}</h2>
+          <AccountLinks personId={found.person_id} />
         </section>
       )}
       <section className="mb-6">

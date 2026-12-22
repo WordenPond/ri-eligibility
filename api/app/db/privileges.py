@@ -85,6 +85,9 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     ),
     # Which case a filing continues, one row per person (#45, ADR 0008): insert-only.
     "application_case": APP_APPEND,
+    # A sign-in linked to a person (#20): issued, then ended; claimed only through
+    # rie_link_account(), with the owner's rights.
+    "account_link": TableGrant(insert=True, update_columns=("ended_at", "ended_by")),
     "snap_joined": APP_APPEND,
     "audit_event": APP_APPEND,
     "living_group": APP_APPEND,

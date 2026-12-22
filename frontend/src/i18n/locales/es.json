@@ -68,7 +68,8 @@
     "ltss": "Medicaid de servicios y apoyos a largo plazo",
     "tasks": "Trabajo pendiente",
     "applyAll": "Nueva solicitud para varios programas",
-    "unfinished": "Solicitudes sin terminar"
+    "unfinished": "Solicitudes sin terminar",
+    "myRecords": "Mis registros"
   },
   "intake": {
     "title": "Solicitud de SNAP",
@@ -2837,6 +2838,28 @@
         "forbidden": "No tiene permiso para registrar esto.",
         "error": "No se pudo registrar. Intente de nuevo."
       }
+    },
+    "access": {
+      "title": "Acceso en línea",
+      "intro": "Una vez que haya comprobado quién es, dele un código de un solo uso. Después de iniciar sesión y escribirlo, puede ver en línea su propia cobertura, sus solicitudes y decisiones, y las de las personas que están en las solicitudes que presentó. Un representante ve solo a la persona por la que actúa, mientras su designación esté vigente.",
+      "loading": "Cargando el acceso en línea…",
+      "error": "No se pudo cargar el acceso en línea. Inténtelo más tarde.",
+      "none": "Todavía no se le dio un código a nadie.",
+      "failed": "Algo salió mal y no cambió nada. Inténtelo de nuevo.",
+      "forThem": "Para la persona",
+      "forRepresentative": "Para su representante, {{name}}",
+      "aRepresentative": "un representante",
+      "waiting": "todavía sin usar; el código sirve hasta el {{when}}",
+      "linked": "en uso desde el {{when}}",
+      "ended": "terminó el {{when}}",
+      "end": "Terminar este acceso",
+      "give": "Darle un código",
+      "giveRepresentative": "Darle un código a {{name}}",
+      "issued": {
+        "code": "Su código está abajo. Déselo solo a la persona para quien es. No se volverá a mostrar.",
+        "until": "Sirve una sola vez, hasta el {{when}}.",
+        "done": "Ya se lo di"
+      }
     }
   },
   "tasks": {
@@ -3051,6 +3074,33 @@
       "unreadable": "Esta versión del formulario no puede abrir esa solicitud guardada.",
       "failed": "Algo salió mal y no cambió nada. Inténtelo de nuevo.",
       "copied": "Se copió el enlace. Déselo solo a un colega que vaya a terminar esta solicitud: con él, puede abrirla."
+    }
+  },
+  "myRecords": {
+    "title": "Mis registros",
+    "signedOut": "Inicie sesión para ver sus registros.",
+    "noPermission": "Esta página es para las personas que presentaron una solicitud y sus representantes.",
+    "intro": "Aquí puede ver su cobertura, sus solicitudes y las decisiones sobre ellas. Solo ve sus propios registros, los de las personas que están en las solicitudes que presentó, o los de la persona por la que actúa.",
+    "loading": "Cargando sus registros…",
+    "error": "No se pudieron cargar sus registros. Inténtelo más tarde.",
+    "notYours": "Estos registros no están disponibles para usted.",
+    "none": "Su cuenta todavía no está conectada a ningún registro. Pídale un código a su trabajador y escríbalo arriba.",
+    "you": "usted",
+    "youActFor": "usted actúa por esta persona",
+    "about": "Registros de {{name}}",
+    "application": "{{program}}, solicitado el {{date}} ({{role}})",
+    "claim": {
+      "label": "Código de su trabajador",
+      "hint": "Su trabajador le da este código después de comprobar quién es usted. No importan las mayúsculas, minúsculas, espacios ni guiones.",
+      "submit": "Conectar mis registros",
+      "said": {
+        "empty": "Escriba el código que le dio su trabajador.",
+        "linkedSelf": "Listo. Sus registros están conectados.",
+        "linkedOther": "Listo. Los registros de la persona por la que actúa están conectados.",
+        "notUsable": "Ese código no se puede usar. Puede tener un error, o ya se usó, o venció. Su trabajador le puede dar uno nuevo.",
+        "tooMany": "Hoy se probaron demasiados códigos. Inténtelo de nuevo mañana, o pídale ayuda a su trabajador.",
+        "failed": "Algo salió mal y no cambió nada. Inténtelo de nuevo."
+      }
     }
   }
 }

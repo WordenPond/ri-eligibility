@@ -22,8 +22,9 @@ Rhode Island DHS gives each household a "home office" by town, for scheduling in
 - **A scope per role, as code** (`ROLE_SCOPES`). A user's scope is the union over their roles:
   - staff and auditors: `all`;
   - assisters: `filed`;
+  - applicants and representatives: `own`, the person their sign-in is linked to by a one-time
+    code a worker issues after checking who they are ([account-links.md](../architecture/account-links.md));
   - policy administrators: none.
-  - Applicants and representatives also get none until a sign-in is linked to a person.
 - **Postgres enforces it.** The scope travels as `rie.scope` beside `rie.actor`. Each table
   about people has a `rie_context` policy that asks `rie_sees_person(...)` about the person the
   row is about, for reading and writing alike.
@@ -42,5 +43,6 @@ Rhode Island DHS gives each household a "home office" by town, for scheduling in
 - Every new table about people must call `rie_sees_person` in its policy, and a test enforces it.
 - The per-row policy costs a function call. For `all` it returns at once; for `filed` it uses
   the indexes on `application.created_by` and `person.created_by`.
-- Applicant and representative sign-ins need a vetted link from login to person before they see
-  anything.
+- Applicant and representative sign-ins see nothing until a worker links them. The link is only as
+  strong as the worker's identity check, until the State's identity provider proofs people
+  (IA-12).

@@ -61,6 +61,7 @@ class RecordScope(StrEnum):
 
     ALL = "all"  # every record: staff, auditors, this system's own jobs
     FILED = "filed"  # the people on applications the actor filed, and what they created
+    OWN = "own"  # the person their sign-in is linked to, or acts for (account_link)
 
 
 EVERYONE = frozenset({RecordScope.ALL})

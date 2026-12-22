@@ -82,8 +82,8 @@ def _names(session: Session) -> set[str]:
 
 def test_each_role_has_its_scope() -> None:
     assert {
-        Role.APPLICANT: frozenset(),
-        Role.AUTHORIZED_REPRESENTATIVE: frozenset(),
+        Role.APPLICANT: {RecordScope.OWN},
+        Role.AUTHORIZED_REPRESENTATIVE: {RecordScope.OWN},
         Role.ASSISTER: {RecordScope.FILED},
         Role.ELIGIBILITY_WORKER: {RecordScope.ALL},
         Role.SUPERVISOR: {RecordScope.ALL},
