@@ -64,6 +64,9 @@ class SnapBenefitFacts(BaseModel):
     initial_month: bool = False
     # Why the application could not be decided by day 30, if that was the household's doing.
     late_on_day_30: list[LateOnDay30] = Field(default_factory=list)
+    # For the first month of a recertification's new period: what the household had not done
+    # by the end of the period it renews, if that was its doing (#45).
+    late_after_period: list[LateOnDay30] = Field(default_factory=list)
 
 
 def prorated(allotment: Decimal, applied: date, month_days: int) -> Decimal:
@@ -101,6 +104,13 @@ def snap_allotment(ctx: RuleContext, facts: SnapBenefitFacts) -> Criterion:
     of application. That is so only if it was asked in writing for what was missing, offered
     help, and given at least 15 days, and still had not given it by day 30. Benefits then start
     with the next month, in full.
+
+    A household that applied to be recertified in time, but by the end of its period had not
+    done what it was asked to do, in the same way, is paid for the first month of its new
+    period only from the day it did the last of it (7 CFR 273.14(e)(2); 218-RICR-20-00-1
+    section 1.7(D)(3)(c)). That month is no initial month, so the minimum benefit applies and
+    a small amount is still paid (section 1.7(A)(1)(b)(2)). A delay that was the agency's
+    leaves the month whole (273.14(e)(1)).
     """
     tests = ctx.apply(snap_income_and_resource_tests, facts.financial)
     if tests.outcome in (Outcome.FAIL, Outcome.UNKNOWN):
@@ -144,6 +154,17 @@ def snap_allotment(ctx: RuleContext, facts: SnapBenefitFacts) -> Criterion:
         values["issued_with_next_month"] = (
             not lost and in_month and applied.day > counts.number("combine_after_day")
         )
+    elif facts.late_after_period:  # the household's delay at recertification (#45)
+        listed = [n.model_dump(mode="json") for n in facts.late_after_period]
+        late = ctx.input("late_after_period", listed, EvidenceSource.CASEWORKER)
+        days = int(counts.number("standard_month_days"))
+        done = max((n.given_on for n in facts.late_after_period if n.given_on), default=None)
+        issued = monthly
+        if done is not None and (done.year, done.month) == (month.year, month.month):
+            issued = prorated(monthly, done, days)
+        elif done is not None and done > month:
+            issued = Decimal(0)  # done in a later month: nothing for this one
+        values["initial_month_allotment"] = issued
     used = (net_used, size_used, initial, *([late] if late else []))
     derived = [ctx.derive(k, lambda *_, v=v: v, *used) for k, v in values.items()]
     entitled = ctx.compare(

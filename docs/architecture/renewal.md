@@ -76,12 +76,41 @@ Under the rules as they stand a renewal never actually reduces: QI is decided by
 groups are never ranked one below another and EAD and LTSS have one group each. The code handles a
 reduction anyway, and a test records a segment directly to show it.
 
+## Coverage while a renewal is not decided
+
+The agency must "continue to furnish Medicaid regularly to all eligible individuals until they
+are found to be ineligible" (42 CFR 435.930(b)). A period on record that ended by its own term
+goes on while its renewal is not decided, whether or not anyone has started it
+(`RenewalReader.goes_on`). It is decided once a later period is granted from the day it ended,
+or a decision of that month on the same case fails and the household was given its notice
+(42 CFR 431.211). A failure whose notice was not given yet leaves it going on.
+
+Nothing is stored for it: it is worked out on each read (ADR 0008; never a "waiting" flag), and
+the segment on record keeps its end. The case view shows it (`coverage[].goes_on`, "the coverage
+goes on until its renewal is decided"), and the renewals queue lists the case until it is
+decided.
+
 ## Reconsideration
 
 Sent within 90 days after the coverage ends (`medicaid.reconsideration_days`, 435.916(a)(3)(iii),
 210-RICR-30-00-3 §3.2, 40-00-2 §2.9), the form and what it asks for are decided on the same
 application: a decision for the renewal month that passes grants from the end of the period, with
 no gap. The termination notice gives the day.
+
+After those days a new application is needed. The month is refused (409 `reconsideration_over`)
+when its latest decision for the person is a failure with `MEDICAID-RENEWAL-NOT-ANSWERED` whose
+notice was given, the days counted from the day it took effect (the first day without coverage,
+`RenewalReader.ended_unanswered`) are over, and nothing shows that the form came by then. What
+counts is when it came, not when it is decided:
+
+- `/determine` takes `received_on`, the day a worker says the form or what it asked for was
+  received (422 if still ahead). Within the days, it is decided again; after them, refused. The
+  decide page asks for it.
+- Without it, anything about the person, under any record merged into theirs, recorded or said to
+  have been reported within the days (`RenewalReader.recorded_between`, every evidence table with
+  a person; never FTI) lets it be decided again.
+
+A failure whose notice was not given ended nothing (42 CFR 431.211), so it is never refused.
 
 ## Interpretations to confirm
 
@@ -92,12 +121,15 @@ no gap. The termination notice gives the day.
 | From when are the 90 days counted? | The first day without coverage | 435.916(a)(3)(iii) "after the date of termination" |
 | What the form asks about | Categories of the facts the decision waits on, never values | 435.916(a)(3)(i)(A) |
 
+## Decided (2026-12-21)
+
+| Question | Decision | Sources |
+|---|---|---|
+| Within the 90 days: by what day? | The day the form or what it asked for was received, which a worker gives; not the day it is decided | 435.916(a)(3)(iii) "if the individual subsequently submits the renewal form within 90 days" |
+| Without a day given | Decided again if anything about the person was recorded, or said to be reported, in the 90 days; refused only when nothing was. That reading favors the person | 435.916(a)(3)(iii) |
+| Coverage while a renewal is overdue | Goes on until the renewal is decided, worked out on read, even for a renewal nobody has started. That reading favors the person | 435.930(b) |
+
 ## Not built yet
 
-- **Coverage while a renewal is overdue and not decided.** If nobody decides the renewal month, the
-  coverage on record ends with the period: 42 CFR 435.930(b) (furnish Medicaid until found
-  ineligible) is not enforced. The renewals queue lists the case until it is decided.
-- **The end of the 90 days.** After them a new application is needed; nothing refuses a later
-  decision of the same application yet.
 - **MAGI's final notice 15 days before the period ends** (30-00-3 §3.2) beyond the renewal form
   itself.

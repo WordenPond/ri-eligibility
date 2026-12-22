@@ -197,13 +197,20 @@ export interface SsiDecided {
 }
 
 /** Decides a month (the first day of it; null is the month of application) for each person
- * applying, and records the result. */
+ * applying, and records the result. `receivedOn`: deciding again a renewal that ended because
+ * its form was not sent, the day the form came (#45). */
 export const decideApplication = (
   kind: SsiKind,
   id: string,
   month: string | null,
   token: string,
-): Promise<SsiDecided> => apiPost(`${one(kind, id)}/determine`, month ? { month } : {}, token);
+  receivedOn: string | null = null,
+): Promise<SsiDecided> =>
+  apiPost(
+    `${one(kind, id)}/determine`,
+    { ...(month ? { month } : {}), ...(receivedOn ? { received_on: receivedOn } : {}) },
+    token,
+  );
 
 /** How many months either side of the application can be picked. The rules say which of them a
  * group can cover (MSP-NOT-THIS-MONTH, EAD-NOT-THIS-MONTH), so this only keeps the list short. */

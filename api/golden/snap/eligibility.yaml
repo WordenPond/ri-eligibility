@@ -2049,6 +2049,38 @@ cases:
     source: {kind: regulation, reference: "218-RICR-20-00-1 section 1.7(A)(1)(b)(2), (B): applied for before the period ends, the first month after it is not an initial month, and eligibility is for the new period", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
     provenance: llm-draft
 
+  - name: A household that applied again in time but gave what was asked only after its period ended is paid from that day
+    dates: {benefit_month: 2026-12-01, application_date: 2026-11-10}
+    input:
+      <<: *example_b
+      certified_until: 2026-11-30
+      recertifies: 2026-11-30
+      late_after_period: [{fact: income, person: ruth, asked_on: 2026-11-11, due_on: 2026-11-26, given_on: 2026-12-10, missed_on: null}]
+    expect:
+      outcome: pass
+      values:
+        monthly_allotment: 306
+        initial_month_allotment: 214          # 306 x 21/30, December 10 to 30, rounded down
+        certification_start: 2026-12-01       # the period is not moved
+    source: {kind: regulation, reference: "7 CFR 273.14(e)(2); 218-RICR-20-00-1 section 1.7(D)(3)(c): action taken within 30 days after the period ends is paid retroactive to the day it was taken", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
+  - name: Done only in the month after the first one, a recertification pays nothing for the first
+    dates: {benefit_month: 2027-02-01, application_date: 2027-01-10}
+    input:
+      <<: *example_b
+      certified_until: 2027-01-31
+      recertifies: 2027-01-31
+      late_after_period: [{fact: income, person: ruth, asked_on: 2027-01-11, due_on: 2027-01-26, given_on: 2027-03-01, missed_on: null}]
+    expect:
+      outcome: pass
+      values:
+        monthly_allotment: 306
+        initial_month_allotment: 0            # February had ended: March 1 is 29 days after January 31
+        certification_start: 2027-02-01
+    source: {kind: regulation, reference: "7 CFR 273.14(e)(2); 218-RICR-20-00-1 section 1.7(D)(3)(c): benefits retroactive to the day the household takes the required action, which was after February", url: "https://rules.sos.ri.gov/regulations/part/218-20-00-1"}
+    provenance: llm-draft
+
   - name: An approval waits for the household's interview
     dates: {benefit_month: 2026-11-01, application_date: 2026-11-18}
     input:

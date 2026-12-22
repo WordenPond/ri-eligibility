@@ -37,6 +37,9 @@ class CoverageOut(_Model):
     end: date | None
     determination_id: uuid.UUID
     ended_by_determination_id: uuid.UUID | None  # a later decision cut it short
+    # Medicaid that ended by its own term goes on while its renewal is not decided
+    # (42 CFR 435.930(b); #45): worked out on each read, never stored.
+    goes_on: bool = False
 
 
 class CaseDeterminationOut(_Model):

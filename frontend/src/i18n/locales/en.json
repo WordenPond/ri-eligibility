@@ -1179,7 +1179,9 @@
       "signedOut": "Your sign-in expired, so nothing was decided. Sign in again and try once more.",
       "forbidden": "Your account is not allowed to decide this application. Nothing was decided.",
       "refused": "Nothing was decided. The system did not accept this request.",
-      "unknown": "We could not confirm that the decision was recorded. You can decide again: every decision is recorded separately."
+      "unknown": "We could not confirm that the decision was recorded. You can decide again: every decision is recorded separately.",
+      "reconsideration_over": "Nothing was decided. The renewal form could be sent only within 90 days after the coverage ended, and nothing shows it came by then. A new application is needed. If it did come in time, give the day it was received.",
+      "invalid_date": "Nothing was decided. The day the renewal form was received cannot be after today."
     },
     "leaveOutRecords": "This leaves out whole records, also the answers on them that are proved. If one answer still waits for its proof and the others are proved, take that answer back first."
   },
@@ -2355,6 +2357,10 @@
         "title": "Just decided",
         "granted": "{{name}}: {{group}}, from {{from}} through {{to}}",
         "none": "Nobody was made eligible for more than is already on record."
+      },
+      "received": {
+        "label": "Renewal form received on (optional)",
+        "hint": "Only to decide again a renewal that ended because the renewal form or what it asked for was not sent: the day it came. It can be decided again if that was within 90 days after the coverage ended."
       }
     },
     "result": {
@@ -2759,7 +2765,8 @@
       "period": "{{program}}: from {{from}} to {{to}}.",
       "open": "{{program}}: from {{from}}.",
       "decision": "The decision that granted it",
-      "endedBy": "The later decision that ended it early"
+      "endedBy": "The later decision that ended it early",
+      "goesOn": "{{program}}: from {{from}}. The period ended on {{to}}, and the coverage goes on until its renewal is decided."
     },
     "applications": {
       "title": "Applications",

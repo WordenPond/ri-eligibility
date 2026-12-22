@@ -6,23 +6,33 @@ on the application decided or on another of the same case, and ended with its te
 decision that cut it short. For such a month the rule (``medicaid.renewal_response``) is told when
 the renewal form for it was given: the notices of kind ``renewal`` recorded as given for decisions
 of that month on the application.
+
+A renewal that failed for want of the form ends the coverage, and the form can still be sent
+within 90 days after (42 CFR 435.916(a)(3)(iii)): deciding the month again then is a
+reconsideration (``ended_unanswered``, ``recorded_between``).
+
+Until the renewal is decided, the coverage goes on (42 CFR 435.930(b), ``goes_on``): worked out
+whenever it is read, never stored (decision of 2026-12-21).
 """
 
 import uuid
 from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import exists, func, select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
+from app.db.base import Base
+from app.db.temporal import EvidenceBase
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.notices import NoticeDelivery
-from app.rules import Program
-from app.rules.programs.medicaid.renewal import RenewalFacts
+from app.rules import Outcome, Program
+from app.rules.programs.medicaid.renewal import NOT_ANSWERED, RenewalFacts
 from app.services.cases import CaseService
 from app.services.determinations import DeterminationService
 
 RENEWAL = "renewal"  # the kind of notice that is the renewal form
+RHODE_ISLAND_TZ = "America/New_York"
 
 
 class RenewalReader:
@@ -57,6 +67,101 @@ class RenewalReader:
             if self.renewed(application_id, person, program, month) is not None
         }
         return found or None
+
+    def goes_on(self, segment: EligibilitySegment, today: date) -> bool:
+        """Whether Medicaid coverage on record that ended by its own term, on or before
+        ``today``, goes on because its renewal is not decided: the agency must "continue to
+        furnish Medicaid regularly to all eligible individuals until they are found to be
+        ineligible" (42 CFR 435.930(b)). Decided means a later period granted from the day it
+        ended, or a decision of that month on the same case that fails and whose notice the
+        household was given (42 CFR 431.211). A renewal nobody has started goes on too, the
+        reading that favors the person (decision of 2026-12-21)."""
+        end = segment.period.upper
+        if segment.program in (Program.SNAP, Program.COMMON) or end is None or end > today:
+            return False
+        if segment.ended_by_determination_id is not None:
+            return False  # a decision cut it short, with its own notice
+        people = self.cases.people.records_of(segment.person_id)
+        on = Range(end, end + timedelta(days=1), bounds="[)")
+        if any(self.determinations.current(p, segment.program, on) for p in people):
+            return False  # granted again from that day
+        application = self.determinations.get(segment.determination_id).application_id
+        if application is None:
+            return True
+        linked = self.cases.applications(application, segment.person_id)
+        failed = self.session.scalar(
+            select(
+                exists().where(
+                    Determination.application_id.in_(linked),
+                    Determination.person_id.in_(people),
+                    Determination.program == segment.program,
+                    Determination.outcome == Outcome.FAIL,
+                    Determination.dates["benefit_month"].astext == end.isoformat(),
+                    exists().where(
+                        NoticeDelivery.determination_id == Determination.id,
+                        NoticeDelivery.representative_lineage_id.is_(None),
+                    ),
+                )
+            )
+        )
+        return not failed
+
+    def ended_unanswered(
+        self, application_id: uuid.UUID, person_id: uuid.UUID, month: date
+    ) -> date | None:
+        """The first day without coverage, when the renewal of ``month`` failed for the person on
+        this application because the form or what it asked for was not sent, that is still its
+        latest decision of the month, and the household was given its notice: the day the notice
+        took effect. None otherwise: a termination whose notice was not given has ended nothing
+        (42 CFR 431.211)."""
+        latest = self.session.scalars(
+            select(Determination)
+            .where(
+                Determination.application_id == application_id,
+                Determination.person_id == person_id,
+                Determination.dates["benefit_month"].astext == month.isoformat(),
+            )
+            .order_by(Determination.created_at.desc(), Determination.id.desc())
+            .limit(1)
+        ).first()
+        if latest is None or latest.outcome is not Outcome.FAIL:
+            return None
+        if NOT_ANSWERED not in latest.reason_codes:
+            return None
+        ended = self.session.scalars(
+            select(NoticeDelivery.effective_on)
+            .where(
+                NoticeDelivery.determination_id == latest.id,
+                NoticeDelivery.representative_lineage_id.is_(None),
+                NoticeDelivery.effective_on.is_not(None),
+            )
+            .order_by(NoticeDelivery.given_on)
+            .limit(1)
+        ).first()
+        return ended
+
+    def recorded_between(self, people: list[uuid.UUID], first: date, last: date) -> bool:
+        """Whether anything about any of ``people`` was recorded, or said to have been reported,
+        from ``first`` to ``last``, days in Rhode Island: a sign that what a renewal form asks
+        for came by then. Federal tax information is left out: it is never something sent."""
+        for mapper in Base.registry.mappers:
+            model = mapper.class_
+            if not issubclass(model, EvidenceBase) or "person_id" not in mapper.columns:
+                continue
+            if model.__table__.schema == "fti":
+                continue
+            columns = mapper.columns
+            recorded = func.lower(columns["recorded_period"])
+            day = func.date(func.timezone(RHODE_ISLAND_TZ, recorded))
+            found = select(
+                exists().where(
+                    columns["person_id"].in_(people),
+                    day.between(first, last) | columns["reported_on"].between(first, last),
+                )
+            )
+            if self.session.scalar(found):
+                return True
+        return False
 
     def forms_given(
         self, application_id: uuid.UUID, person_id: uuid.UUID, month: date

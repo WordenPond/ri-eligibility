@@ -248,9 +248,14 @@ class DataCheckOut(_Model):
 
 
 class DecideMspIn(_Model):
-    """``month``: the first day of the month to decide. Without it, the month of application."""
+    """``month``: the first day of the month to decide. Without it, the month of application.
+
+    ``received_on``: deciding again a renewal that failed because its form was not sent, the day
+    the form or what it asked for was received. It may be decided again if that was within the
+    days after the coverage ended (42 CFR 435.916(a)(3)(iii), #45)."""
 
     month: IsoDate | None = None
+    received_on: IsoDate | None = None
 
     @model_validator(mode="after")
     def _first_day(self) -> Self:

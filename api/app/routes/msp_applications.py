@@ -2,7 +2,7 @@
 of both endpoints is shared with the other applications decided by the SSI method."""
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 from itertools import groupby
 from typing import Annotated, Any
 
@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import Permission, Principal
 from app.db.session import get_db
+from app.notices.snap import RHODE_ISLAND
 from app.routes.determinations import disclose
 from app.routes.security import authorize
 from app.routes.snap_applications import submission_changed
@@ -192,11 +193,14 @@ async def decide(
     session: Session,
 ) -> SsiDeterminationsOut:
     """Decide a month for each person applying; 409, with nothing recorded, when nothing can be
-    decided yet."""
+    decided yet. 422 for a ``received_on`` that is still ahead."""
+    if how.received_on is not None and how.received_on > datetime.now(RHODE_ISLAND).date():
+        problem = {"type": "invalid_date", "loc": ["body", "received_on"], "msg": "Still ahead"}
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=[problem])
 
     def run() -> SsiDeterminationsOut:
         try:
-            rows, granted = service.determine(application_id, how.month)
+            rows, granted = service.determine(application_id, how.month, how.received_on)
         except ApplicationNotFoundError:
             raise HTTPException(status_code=404, detail="application not found") from None
         except CannotDecideError as exc:

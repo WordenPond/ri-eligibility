@@ -57,6 +57,7 @@ const CASE: Case = {
       end: '2027-12-01',
       determination_id: MSP_DECISION,
       ended_by_determination_id: null,
+      goes_on: false,
     },
   ],
   determinations: [
@@ -217,6 +218,16 @@ describe("a person's case", () => {
 
     await screen.findByText('Medicare Part A');
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('says when coverage goes on while its renewal is decided (#45)', async () => {
+    show({ ...CASE, coverage: CASE.coverage.map((c) => ({ ...c, goes_on: true })) });
+    expect(await screen.findByText('Rosa Prueba')).toBeInTheDocument();
+    expect(
+      section('Coverage').getByText(
+        /QMB \(Qualified Medicare Beneficiary\): from December 1, 2026\. The period ended on November 30, 2027, and the coverage goes on until its renewal is decided\./,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('shows every version of every record', async () => {

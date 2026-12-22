@@ -1179,7 +1179,9 @@
       "signedOut": "Su sesión venció y no se decidió nada. Inicie sesión de nuevo y vuelva a intentarlo.",
       "forbidden": "Su cuenta no tiene permiso para decidir esta solicitud. No se decidió nada.",
       "refused": "No se decidió nada. El sistema no aceptó este pedido.",
-      "unknown": "No pudimos confirmar que la decisión se registró. Puede decidir de nuevo: cada decisión se registra por separado."
+      "unknown": "No pudimos confirmar que la decisión se registró. Puede decidir de nuevo: cada decisión se registra por separado.",
+      "reconsideration_over": "No se decidió nada. El formulario de renovación solo se podía enviar dentro de los 90 días después de que terminó la cobertura, y nada indica que llegó para entonces. Hace falta una nueva solicitud. Si llegó a tiempo, indique el día en que se recibió.",
+      "invalid_date": "No se decidió nada. El día en que se recibió el formulario de renovación no puede ser posterior a hoy."
     },
     "leaveOutRecords": "Esto deja fuera registros completos, también las respuestas que ya están comprobadas en ellos. Si a una respuesta le falta su comprobante y las demás están comprobadas, primero retire esa respuesta."
   },
@@ -2355,6 +2357,10 @@
         "title": "Recién decidido",
         "granted": "{{name}}: {{group}}, del {{from}} al {{to}}",
         "none": "Nadie quedó elegible para más de lo que ya consta en el expediente."
+      },
+      "received": {
+        "label": "Formulario de renovación recibido el (opcional)",
+        "hint": "Solo para decidir de nuevo una renovación que terminó porque no se envió el formulario de renovación o lo que pedía: el día en que llegó. Se puede decidir de nuevo si fue dentro de los 90 días después de que terminó la cobertura."
       }
     },
     "result": {
@@ -2759,7 +2765,8 @@
       "period": "{{program}}: del {{from}} al {{to}}.",
       "open": "{{program}}: desde el {{from}}.",
       "decision": "La decisión que la otorgó",
-      "endedBy": "La decisión posterior que la terminó antes"
+      "endedBy": "La decisión posterior que la terminó antes",
+      "goesOn": "{{program}}: desde el {{from}}. El período terminó el {{to}}, y la cobertura continúa hasta que se decida su renovación."
     },
     "applications": {
       "title": "Solicitudes",
