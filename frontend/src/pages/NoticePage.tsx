@@ -16,10 +16,13 @@ import {
   getExpirationDeliveries,
   getExpirationNotice,
   getMissedInterviewDeliveries,
+  getMigrantReminder,
+  getMigrantReminderDeliveries,
   getMissedInterviewNotice,
   getNotice,
   getNoticeDeliveries,
   recordExpirationGiven,
+  recordMigrantReminderGiven,
   recordMissedInterviewGiven,
   recordNoticeGiven,
   type DeliveryMethod,
@@ -348,4 +351,19 @@ export function MissedInterviewNoticePage() {
     refused: 'beforeMissed',
   };
   return <NoticeFrom title={t('notice.missedInterview.title')} source={source} />;
+}
+
+/** The reminder letter of a migrant or seasonal farmworker household (#45; RICR 1.13.1(A)(1)(e)). */
+export function MigrantReminderPage() {
+  const { t } = useTranslation();
+  const { applicationId: id = '' } = useParams();
+  const source: NoticeSource = {
+    key: `migrant-reminder-${id}`,
+    back: { to: `/snap/applications/${id}`, label: t('notice.migrantReminder.back') },
+    notice: (language, token) => getMigrantReminder(id, language, token),
+    deliveries: (token) => getMigrantReminderDeliveries(id, token),
+    record: (body, token) => recordMigrantReminderGiven(id, body, token),
+    refused: 'outsideReminderMonth',
+  };
+  return <NoticeFrom title={t('notice.migrantReminder.title')} source={source} />;
 }

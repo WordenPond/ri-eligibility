@@ -1,5 +1,5 @@
 /** What is waiting on a worker (#48): applications to decide, notices to give, changes to decide,
- * renewals due, months owed to restore and applications saved to finish later, the longest waiting first. docs/architecture/task-queues.md */
+ * renewals due, months owed to restore, reminder letters due and applications saved to finish later, the longest waiting first. docs/architecture/task-queues.md */
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,6 +22,7 @@ import {
   type ChangeTask,
   type DecideTask,
   type NoticeTask,
+  type ReminderTask,
   type RenewalTask,
   type RestoreTask,
   restoreMonth,
@@ -327,6 +328,39 @@ function Restorations({ tasks }: { tasks: RestoreTask[] }) {
   );
 }
 
+/** Reminder letters of migrant and seasonal farmworker households, due this month (#45). */
+function Reminders({ tasks }: { tasks: ReminderTask[] }) {
+  const { t, i18n } = useTranslation();
+  const { name, program } = useNames();
+  return (
+    <Queue
+      title={t('tasks.reminders.title')}
+      intro={t('tasks.reminders.intro')}
+      none={t('tasks.reminders.none')}
+      headings={[t('tasks.applicant'), t('tasks.program'), t('tasks.reminders.due')]}
+      rows={tasks.map((task) => (
+        <tr key={task.case_id} className="border-b border-slate-200">
+          <td className="py-2 pr-4">
+            <Link to={`/people/${task.person_id}`} className="underline">
+              {name(task)}
+            </Link>
+          </td>
+          <td className="py-2 pr-4">{program(task.kind)}</td>
+          <td className="py-2 pr-4">
+            {longDate(task.due, i18n.language)}{' '}
+            <Link
+              to={`/snap/applications/${task.application_id}/migrant-reminder`}
+              className="underline"
+            >
+              {t('tasks.reminders.open')}
+            </Link>
+          </td>
+        </tr>
+      ))}
+    />
+  );
+}
+
 /** Applications saved to finish later (#42), without names: those are on the list of
  * unfinished applications, for those who may finish one. */
 function Unfinished({ tasks }: { tasks: UnfinishedTask[] }) {
@@ -373,6 +407,7 @@ function Queues({ tasks }: { tasks: Tasks }) {
       <Changes tasks={tasks.changes} />
       <Renewals tasks={tasks.renewals} />
       <Restorations tasks={tasks.restorations} />
+      <Reminders tasks={tasks.reminders} />
       <Unfinished tasks={tasks.unfinished} />
     </>
   );

@@ -1409,7 +1409,8 @@
         "tooLate": "Es demasiado tarde para entregar este aviso: el hogar no tendría suficientes días antes de que cambien sus beneficios. Decida de nuevo sobre la solicitud para obtener un aviso con una fecha posterior.",
         "error": "No se pudo registrar. Inténtelo de nuevo.",
         "outsideWindow": "Este aviso solo puede darse en el mes anterior al último mes del período de certificación (7 CFR 273.14(b)(1)(i)).",
-        "beforeMissed": "Este aviso se da el día de la entrevista a la que faltó el hogar o después (7 CFR 273.2(e)(3))."
+        "beforeMissed": "Este aviso se da el día de la entrevista a la que faltó el hogar o después (7 CFR 273.2(e)(3)).",
+        "outsideReminderMonth": "Esta carta se entrega solo en el 12.º mes del período de certificación (218-RICR-20-00-1, sección 1.13.1(A)(1)(e))."
       }
     },
     "expiration": {
@@ -1429,6 +1430,10 @@
       "record": "Registrar esta copia como entregada",
       "given": "— copia para {{name}}",
       "someone": "un representante"
+    },
+    "migrantReminder": {
+      "title": "Carta de recordatorio para avisar de los cambios",
+      "back": "Volver a la solicitud"
     }
   },
   "explain": {
@@ -2930,6 +2935,13 @@
         "outside_lookback": "hace demasiado tiempo para restituirlo",
         "other": "vea el registro de la restitución"
       }
+    },
+    "reminders": {
+      "title": "Cartas de recordatorio por enviar",
+      "intro": "Hogares de SNAP de trabajadores agrícolas migrantes o de temporada a mitad de su período de certificación: este mes se envía su carta que les recuerda avisar de los cambios.",
+      "none": "Este mes no corresponde enviar ninguna carta de recordatorio.",
+      "due": "Enviar alrededor del",
+      "open": "Carta de recordatorio"
     },
     "unfinished": {
       "title": "Solicitudes sin terminar",

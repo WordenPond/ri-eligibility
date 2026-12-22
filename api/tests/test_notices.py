@@ -22,6 +22,7 @@ from app.notices.snap import KINDS, Change, SnapNotice
 from app.notices.snap_expiration import SnapExpirationNotice
 from app.notices.snap_missed_interview import SnapMissedInterviewNotice
 from app.notices.snap_nac import SnapNacNotice
+from app.notices.snap_reminder import SnapReminderNotice
 from app.notices.snap_restoration import SnapRestorationNotice
 from app.params import Provenance
 from app.rules import REGISTRY, Outcome, Program, load_rules
@@ -39,6 +40,7 @@ from tests.notice_samples import (
     NAC_CONTACTS,
     NAC_MATCHES,
     PARAMS,
+    REMINDERS,
     RESTORATION_CONTACTS,
     RESTORATIONS,
     SAMPLES,
@@ -297,6 +299,10 @@ def test_every_text_is_used_in_a_sample() -> None:
             row, names, PARAMS, recording, EN, end=end, dated=dated, address=address
         )
         expiration.out(CONTACTS)
+    for reminding in REMINDERS.values():
+        row, end, dated = reminding()
+        names = dict.fromkeys((p["id"] for p in row.input_snapshot["people"]), "A")
+        SnapReminderNotice(row, names, PARAMS, recording, EN, end=end, dated=dated).out(CONTACTS)
     for missing in MISSED_INTERVIEWS.values():
         row, missed_on, dated, due, deny_on, day_30 = missing()
         names = dict.fromkeys((p["id"] for p in row.input_snapshot["people"]), "A")

@@ -3,7 +3,7 @@
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -21,13 +21,16 @@ from app.notices.medicaid import PROGRAMS, MedicaidNotice
 from app.notices.snap import KINDS, RHODE_ISLAND, Change, Contacts, SnapNotice, decided_on
 from app.notices.snap_expiration import SnapExpirationNotice, esap, window
 from app.notices.snap_missed_interview import SnapMissedInterviewNotice
+from app.notices.snap_reminder import SnapReminderNotice
 from app.params import ParameterError, ParameterSet, UnreviewedParameterError
 from app.rules import Outcome
 from app.rules.programs.magi.community_engagement import ASKED
 from app.rules.programs.medicaid.renewal import ASKED as RENEWAL_ASKED
+from app.rules.programs.snap.certification import add_months
 from app.rules.programs.snap.eligibility import snap_eligibility
 from app.schemas.notice import (
     EXPIRATION,
+    MIGRANT_REMINDER,
     MISSED_INTERVIEW,
     NOT_A_DECISIONS,
     CopyOut,
@@ -79,6 +82,18 @@ class Expiration:
     row: Determination  # the decision that stands for the period
     end: date  # the last day of the period
     window: tuple[date, date]  # from when, and until when, it may be given (273.14(b)(1)(i))
+
+
+@dataclass(frozen=True)
+class MigrantReminder:
+    """The mid-certification reminder letter of a migrant or seasonal farmworker household, and
+    what it rests on (#45)."""
+
+    notice: Notice
+    row: Determination  # the decision that stands for the period
+    end: date  # the last day of the period
+    window: tuple[date, date]  # the month it is given in (RICR 1.13.1(A)(1)(e))
+    due: date  # the day it is sent on or about
 
 
 @dataclass(frozen=True)
@@ -346,22 +361,8 @@ class NoticeService:
         (7 CFR 273.14(b)(1); RICR 1.7(C)). Raises ``ApplicationNotFoundError``, or
         ``NoNoticeError`` when the household is not certified that day, or was certified for one
         or two months: then its approval was the notice (273.14(b)(1)(i))."""
-        SnapApplicationService(self.session).get(application_id)
-        now = self.session.scalar(select(func.now()))
-        assert now is not None  # noqa: S101 (the database clock is never null)
-        on = on or now.astimezone(RHODE_ISLAND).date()
+        on, row, end = self._certified(application_id, on)
         settings = get_settings()
-        standing = None
-        for demo in (False, True) if settings.demo_mode else (False,):
-            found = self.changes.standing_on(application_id, snap_eligibility.id, demo, on, now)
-            if found and found.row.outcome is Outcome.PASS and on <= found.end:
-                standing = found
-                break
-        if standing is None:
-            raise NoNoticeError(
-                "not_certified", "The household is not certified on that day: no period ends"
-            )
-        row, end = standing.row, standing.end
         if int(conclusions(row).get("certification_months", 0)) <= 2:
             raise NoNoticeError(
                 "given_with_approval",
@@ -392,6 +393,143 @@ class NoticeService:
                 "parameters_missing", "When this notice may be given is not on record"
             ) from exc
         return Expiration(notice, row, end, given)
+
+    def _certified(self, application_id: uuid.UUID, on: date | None) -> tuple[date, Any, date]:
+        """The day (today in Rhode Island by default), and the approval that stands for a SNAP
+        application that day with the last day of its period. Raises
+        ``ApplicationNotFoundError``, or ``NoNoticeError`` with ``not_certified``."""
+        SnapApplicationService(self.session).get(application_id)
+        now = self.session.scalar(select(func.now()))
+        assert now is not None  # noqa: S101 (the database clock is never null)
+        on = on or now.astimezone(RHODE_ISLAND).date()
+        for demo in (False, True) if get_settings().demo_mode else (False,):
+            found = self.changes.standing_on(application_id, snap_eligibility.id, demo, on, now)
+            if found and found.row.outcome is Outcome.PASS and on <= found.end:
+                return on, found.row, found.end
+        raise NoNoticeError(
+            "not_certified", "The household is not certified on that day: no period ends"
+        )
+
+    # -- the migrant reminder letter (#45) -------------------------------------------------------
+
+    def migrant_reminder(
+        self, application_id: uuid.UUID, language: Language, on: date | None = None
+    ) -> MigrantReminder:
+        """The mid-certification reminder letter of a household certified as migrant or seasonal
+        farmworkers, dated ``on`` (today in Rhode Island by default; RICR 1.7(C)(3),
+        1.13.1(A)(1)(e)): it reminds the household to report changes. Raises
+        ``ApplicationNotFoundError``, or ``NoNoticeError`` with ``not_certified``,
+        ``not_migrant`` or ``parameters_missing``."""
+        on, row, end, sent_in, due = self.reminder_due(application_id, on)
+        params = parameter_set(self.session, allow_drafts=get_settings().demo_mode)
+
+        def snap(names: dict[str, str], params: ParameterSet, contacts: Contacts) -> Any:
+            written = SnapReminderNotice(
+                row, names, params, in_force(SNAP_WORDING, on), language, end=end, dated=on
+            )
+            return written.out(contacts), None
+
+        notice = self._written(row, snap, params)
+        return MigrantReminder(notice, row, end, sent_in, due)
+
+    def reminder_due(
+        self, application_id: uuid.UUID, on: date | None = None
+    ) -> tuple[date, Determination, date, tuple[date, date], date]:
+        """When a migrant or seasonal farmworker household's reminder letter is sent, as known
+        ``on`` (today by default): that day, the decision that stands for the period, its last
+        day, the month the letter is given in and the day it is sent on or about. Raises as
+        ``migrant_reminder`` does."""
+        on, row, end = self._certified(application_id, on)
+        found = conclusions(row)
+        if found.get("certification_type") != "migrant":
+            raise NoNoticeError(
+                "not_migrant",
+                "Only a household certified as migrant or seasonal farmworkers gets the reminder",
+            )
+        params = parameter_set(self.session, allow_drafts=get_settings().demo_mode)
+        try:
+            figure = params.get("snap.certification.migrant_reminder", on)
+        except ParameterError as exc:
+            raise NoNoticeError(
+                "parameters_missing", "When the reminder letter is sent is not on record"
+            ) from exc
+        start = date.fromisoformat(found["certification_start"])
+        month = add_months(start, int(figure.number("certification_month")) - 1)
+        sent_in = (month, add_months(month, 1) - timedelta(days=1))
+        due = month.replace(day=int(figure.number("day")))
+
+        return on, row, end, sent_in, due
+
+    def record_migrant_reminder_given(
+        self,
+        application_id: uuid.UUID,
+        language: Language,
+        method: DeliveryMethod,
+        given_on: date | None = None,
+    ) -> NoticeDelivery:
+        """Record that the household was given its reminder letter on ``given_on`` (today in
+        Rhode Island by default): only in the month it is sent in, never in the future.
+        Append-only, and recorded against the decision that sets the period."""
+        today = self._today()
+        given = given_on or today
+        if given > today:
+            raise DeliveryError("a notice cannot be recorded as given in the future")
+        found = self.migrant_reminder(application_id, language, given)
+        first, last = found.window
+        if not first <= given <= last:
+            raise DeliveryError(
+                f"the reminder letter is given from {first:%B %-d, %Y} through {last:%B %-d, %Y} "
+                "(218-RICR-20-00-1 section 1.13.1(A)(1)(e))"
+            )
+        return self._given(found.row, found.notice.out, language, method, given, MIGRANT_REMINDER)
+
+    def migrant_reminders_given(self, application_id: uuid.UUID) -> list[NoticeDelivery]:
+        """Every record of a reminder letter given for this application, earliest first."""
+        return self._kind_given(application_id, MIGRANT_REMINDER)
+
+    def _today(self) -> date:
+        now: datetime | None = self.session.scalar(select(func.now()))
+        assert now is not None  # noqa: S101 (the database clock is never null)
+        return now.astimezone(RHODE_ISLAND).date()
+
+    def _given(
+        self,
+        row: Determination,
+        out: Any,
+        language: Language,
+        method: DeliveryMethod,
+        given: date,
+        kind: str,
+    ) -> NoticeDelivery:
+        record = NoticeDelivery(
+            determination_id=row.id,
+            person_id=row.person_id,
+            other_person_ids=list(row.other_person_ids),
+            language=language.value,
+            wording_version=out.wording_version,
+            kind=kind,
+            method=method,
+            given_on=given,
+            effective_on=None,
+            created_by=current_context().actor_id,
+        )
+        self.session.add(record)
+        self.session.flush()
+        audit_rows(self.session, AuditAction.CREATE, [record])
+        return record
+
+    def _kind_given(self, application_id: uuid.UUID, kind: str) -> list[NoticeDelivery]:
+        return list(
+            self.session.scalars(
+                select(NoticeDelivery)
+                .join(Determination, Determination.id == NoticeDelivery.determination_id)
+                .where(
+                    Determination.application_id == application_id,
+                    NoticeDelivery.kind == kind,
+                )
+                .order_by(NoticeDelivery.given_on, NoticeDelivery.created_at)
+            )
+        )
 
     def record_expiration_given(
         self,

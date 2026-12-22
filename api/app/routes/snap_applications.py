@@ -538,3 +538,89 @@ async def list_missed_interview_given(
         return [DeliveryOut.of(r) for r in records]
 
     return await run_in_threadpool(run)
+
+
+# -- the migrant reminder letter (#45) ---------------------------------------------------------
+
+
+@router.get("/{application_id}/migrant-reminder")
+async def read_migrant_reminder(
+    application_id: uuid.UUID,
+    language: Language,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_READ))],
+    session: Annotated[Session, Depends(get_db)],
+) -> NoticeOut:
+    """The mid-certification reminder letter of a household certified as migrant or seasonal
+    farmworkers, dated today, in English or Spanish (218-RICR-20-00-1 sections 1.7(C)(3),
+    1.13.1(A)(1)(e)). 404 if the application is unknown; 409 when the household is not certified
+    today, is not certified as migrant or seasonal farmworkers, or the figures it needs are not on
+    record or reviewed."""
+
+    def run() -> NoticeOut:
+        try:
+            found = NoticeService(session).migrant_reminder(application_id, language)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        except NoNoticeError as exc:
+            raise _no_notice(exc) from None
+        log = default_audit_log()
+        log.record_disclosure(session, [found.row], fields=NOTICE_DISCLOSED_FIELDS)
+        log.record_disclosure(session, found.notice.names, fields=DISCLOSED_NAME_FIELDS)
+        return found.notice.out
+
+    return await run_in_threadpool(run)
+
+
+@router.post("/{application_id}/migrant-reminder/given", status_code=status.HTTP_201_CREATED)
+async def record_migrant_reminder_given(
+    application_id: uuid.UUID,
+    body: RecordDeliveryIn,
+    _: Annotated[Principal, Depends(authorize(Permission.NOTICE_RECORD))],
+    session: Annotated[Session, Depends(get_db)],
+) -> DeliveryOut:
+    """Record that the household was given its reminder letter, in which language, when and how.
+    Only in the month it is sent in (the 12th of the period): 422 otherwise, or for a day in the
+    future. 404 and 409 as for reading it."""
+
+    def run() -> DeliveryOut:
+        try:
+            record = NoticeService(session).record_migrant_reminder_given(
+                application_id, body.language, body.method, body.given_on
+            )
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        except NoNoticeError as exc:
+            raise _no_notice(exc) from None
+        except DeliveryError as exc:
+            problem = {"type": "invalid_date", "loc": ["body", "given_on"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=[problem]) from None
+        shown = DeliveryOut.of(record)
+        default_audit_log().record_disclosure(session, [record], fields=DISCLOSED_DELIVERY_FIELDS)
+        session.commit()
+        return shown
+
+    return await run_in_threadpool(run)
+
+
+@router.get("/{application_id}/migrant-reminder/given")
+async def list_migrant_reminder_given(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_READ))],
+    session: Annotated[Session, Depends(get_db)],
+) -> list[DeliveryOut]:
+    """Every record of the reminder letter being given for this application, earliest first.
+    404 if the application is unknown."""
+
+    def run() -> list[DeliveryOut]:
+        try:
+            SnapApplicationService(session).get(application_id)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        records = NoticeService(session).migrant_reminders_given(application_id)
+        if records:
+            default_audit_log().record_disclosure(
+                session, records, fields=DISCLOSED_DELIVERY_FIELDS
+            )
+        return [DeliveryOut.of(r) for r in records]
+
+    return await run_in_threadpool(run)

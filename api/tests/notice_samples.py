@@ -20,6 +20,7 @@ from app.notices.snap import Change, Contacts, SnapNotice, decided_on
 from app.notices.snap_expiration import SnapExpirationNotice
 from app.notices.snap_missed_interview import SnapMissedInterviewNotice
 from app.notices.snap_nac import NacContacts, SnapNacNotice
+from app.notices.snap_reminder import SnapReminderNotice
 from app.notices.snap_restoration import RestorationContacts, SnapRestorationNotice
 from app.params import ParameterSet
 from app.rules import EvaluationDates, Evaluator, Outcome
@@ -692,6 +693,22 @@ def _missed_ana() -> Missing:
     return row, date(2026, 11, 5), told, due, deny_on, date(2026, 12, 2)
 
 
+def _reminding_farmworker() -> Expiring:
+    """The farmworker approved from November 2026 for 24 months gets the reminder letter on
+    October 15, 2027, in the 12th month of the period that ends October 31, 2028 (RICR
+    1.13.1(A)(1)(e); #45)."""
+    return _farmworker_time_limit(), date(2028, 10, 31), date(2027, 10, 15)
+
+
+def reminder_notice(sample: Expiring, language: Language) -> NoticeOut:
+    row, end, dated = sample
+    names = {p["id"]: f"{p['id'].title()} Synthetic" for p in row.input_snapshot["people"]}
+    written = SnapReminderNotice(
+        row, names, PARAMS, in_force(WORDING, dated), language, end=end, dated=dated
+    )
+    return written.out(CONTACTS)
+
+
 def missed_interview_notice(sample: Missing, language: Language) -> NoticeOut:
     row, missed_on, dated, due, deny_on, day_30 = sample
     names = {p["id"]: f"{p['id'].title()} Synthetic" for p in row.input_snapshot["people"]}
@@ -1257,6 +1274,7 @@ EXPIRATIONS: dict[str, Callable[[], Expiring]] = {
     "expiration-esap": _expiring_esap,
 }
 MISSED_INTERVIEWS: dict[str, Callable[[], Missing]] = {"missed-interview": _missed_ana}
+REMINDERS: dict[str, Callable[[], Expiring]] = {"migrant-reminder": _reminding_farmworker}
 MEDICAID_CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "medicaid-msp-reduction": _msp_reduced,
     "medicaid-msp-termination": _msp_ended,
@@ -1357,6 +1375,8 @@ def written(sample: str, language: Language) -> str:
         return as_text(expiration_notice(EXPIRATIONS[sample](), language))
     if sample in MISSED_INTERVIEWS:
         return as_text(missed_interview_notice(MISSED_INTERVIEWS[sample](), language))
+    if sample in REMINDERS:
+        return as_text(reminder_notice(REMINDERS[sample](), language))
     if sample in RESTORATIONS:
         return as_text(restoration_notice(RESTORATIONS[sample](), language))
     if sample in NAC_MATCHES:
@@ -1376,6 +1396,7 @@ if __name__ == "__main__":  # pragma: no cover
         *CHANGES,
         *EXPIRATIONS,
         *MISSED_INTERVIEWS,
+        *REMINDERS,
         *RESTORATIONS,
         *MEDICAID_SAMPLES,
         *MEDICAID_CHANGES,

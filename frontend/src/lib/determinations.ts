@@ -189,7 +189,8 @@ export type NoticeKind =
   | 'pending'
   | 'renewal'
   | 'expiration'
-  | 'missed_interview';
+  | 'missed_interview'
+  | 'migrant_reminder';
 
 export interface Notice {
   kind: NoticeKind;
@@ -338,6 +339,41 @@ export const getMissedInterviewDeliveries = (
 ): Promise<NoticeDelivery[]> =>
   apiGet(
     `/v1/snap/applications/${encodeURIComponent(applicationId)}/missed-interview-notice/given`,
+    undefined,
+    token,
+  );
+
+/** The mid-certification reminder letter of a household certified as migrant or seasonal
+ * farmworkers (#45; 218-RICR-20-00-1 section 1.13.1(A)(1)(e)), dated today. */
+export const getMigrantReminder = (
+  applicationId: string,
+  language: string,
+  token: string,
+): Promise<Notice> =>
+  apiGet(
+    `/v1/snap/applications/${encodeURIComponent(applicationId)}/migrant-reminder?language=${language}`,
+    undefined,
+    token,
+  );
+
+/** Records that the household was given that letter: only in the 12th month of its period. */
+export const recordMigrantReminderGiven = (
+  applicationId: string,
+  body: { language: string; method: DeliveryMethod; given_on?: string },
+  token: string,
+): Promise<NoticeDelivery> =>
+  apiPost(
+    `/v1/snap/applications/${encodeURIComponent(applicationId)}/migrant-reminder/given`,
+    body,
+    token,
+  );
+
+export const getMigrantReminderDeliveries = (
+  applicationId: string,
+  token: string,
+): Promise<NoticeDelivery[]> =>
+  apiGet(
+    `/v1/snap/applications/${encodeURIComponent(applicationId)}/migrant-reminder/given`,
     undefined,
     token,
   );

@@ -1409,7 +1409,8 @@
         "tooLate": "It is too late to give this notice: the household would not have enough days before its benefits change. Decide the application again for a notice with a later date.",
         "error": "It could not be recorded. Please try again.",
         "outsideWindow": "This notice can be given only in the month before the last month of the certification period (7 CFR 273.14(b)(1)(i)).",
-        "beforeMissed": "This notice is given on or after the day of the interview the household missed (7 CFR 273.2(e)(3))."
+        "beforeMissed": "This notice is given on or after the day of the interview the household missed (7 CFR 273.2(e)(3)).",
+        "outsideReminderMonth": "This letter is given only in the 12th month of the certification period (218-RICR-20-00-1 section 1.13.1(A)(1)(e))."
       }
     },
     "expiration": {
@@ -1429,6 +1430,10 @@
       "record": "Record this copy as given",
       "given": "— copy for {{name}}",
       "someone": "a representative"
+    },
+    "migrantReminder": {
+      "title": "Reminder letter to report changes",
+      "back": "Back to the application"
     }
   },
   "explain": {
@@ -2930,6 +2935,13 @@
         "outside_lookback": "too long ago to restore",
         "other": "see the restoration record"
       }
+    },
+    "reminders": {
+      "title": "Reminder letters to send",
+      "intro": "SNAP households of migrant or seasonal farmworkers halfway through their certification period: their letter reminding them to report changes is sent this month.",
+      "none": "No reminder letter is due this month.",
+      "due": "Send on or about",
+      "open": "Reminder letter"
     },
     "unfinished": {
       "title": "Unfinished applications",

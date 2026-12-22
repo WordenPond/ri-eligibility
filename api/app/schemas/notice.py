@@ -20,14 +20,18 @@ NoticeKind = Literal[
     "renewal",
     "expiration",
     "missed_interview",
+    "migrant_reminder",
 ]
 # The notice that a SNAP certification period ends (#45): recorded against the decision that sets
 # the period, but never that decision's own notice.
 EXPIRATION = "expiration"
 # The notice of missed interview (7 CFR 273.2(e)(3), 273.14(b)(3)(iii); #45).
 MISSED_INTERVIEW = "missed_interview"
+# The mid-certification reminder letter of a migrant or seasonal farmworker household (RICR
+# 1.7(C)(3), 1.13.1(A)(1)(e); #45).
+MIGRANT_REMINDER = "migrant_reminder"
 # Notices that are not a decision's own, though recorded against one.
-NOT_A_DECISIONS = (EXPIRATION, MISSED_INTERVIEW)
+NOT_A_DECISIONS = (EXPIRATION, MISSED_INTERVIEW, MIGRANT_REMINDER)
 
 
 class SourceOut(BaseModel):

@@ -1,6 +1,6 @@
 # Task queues
 
-Part of #48. One page, `/tasks` ("Work waiting"), shows what is waiting on a worker in six
+Part of #48. One page, `/tasks` ("Work waiting"), shows what is waiting on a worker in seven
 queues, the longest waiting first. Code: `app/services/task_queues.py`, `app/routes/tasks.py`,
 `frontend/src/pages/TasksPage.tsx`.
 
@@ -93,6 +93,13 @@ it, until a restoration check is recorded for that application and month, whatev
 found ([snap-restoration.md](snap-restoration.md)). A worker with `determination:create` runs the
 check from the row ("Restore February 2027"), and the page says what was restored, or why
 nothing was.
+
+### Reminder letters to send (`reminders`)
+
+Open SNAP cases certified as migrant or seasonal farmworkers, during the month their
+mid-certification reminder letter is sent (the 12th of the period; RICR 1.13.1(A)(1)(e)), until a
+letter is recorded as given in that month, the soonest due first, with the day it is sent on or
+about. The row links to the letter ([snap-recertification.md](snap-recertification.md#the-migrant-reminder-letter)).
 
 ### Unfinished applications (`unfinished`)
 

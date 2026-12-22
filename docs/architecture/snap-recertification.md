@@ -113,6 +113,25 @@ A household certified for one or two months (an approval before proof) gets no s
 (409 `given_with_approval`): it is told with its approval (273.14(b)(1)(i)), whose
 `apply_again` section says when the period ends.
 
+## The migrant reminder letter
+
+A household certified as migrant or seasonal farmworkers (`certification_type` `migrant`, 24
+months, change reporting) gets a mid-certification reminder letter on or about the 15th day of the
+12th month of its period, reminding it to report changes within ten days (218-RICR-20-00-1
+sections 1.7(C)(3), 1.13.1(A)(1)(e); `snap.certification.migrant_reminder`).
+`GET /v1/snap/applications/{id}/migrant-reminder?language=en|es` writes it from the decision that
+stands today (kind `migrant_reminder`; sample `migrant-reminder`): the period's end
+(`migrant_reminder.midway`), then the decision notice's own list of changes to report. 409
+`not_migrant` for any other household, `not_certified` when no period stands.
+`POST …/migrant-reminder/given` (`notice:record`) records it as given, any day of that 12th
+month (422 otherwise); like the notice of expiration it is never the decision's own notice. The
+page is `/snap/applications/:applicationId/migrant-reminder`. `GET /v1/tasks` lists the household
+under `reminders` during that month until a letter is recorded as given in it.
+
+RICR says "households with members who are" farmworkers in 1.7(C)(3) and "households comprised
+entirely of" them in 1.13.1(A)(1)(e). The letter goes to every household certified as
+farmworkers, the wider reading: a reminder costs the household nothing.
+
 ## The renewals queue
 
 `GET /v1/tasks` lists SNAP cases once the window of their notice of expiration has opened, the
@@ -127,6 +146,7 @@ approved, which moves its renewal date.
 | A filing long before the period ends: a recertification? | Yes, any filing before the end, decided for the month after it | 273.14(b)(2): "prior to the end of their current certification period" |
 | When is the notice of expiration given? | From the first day of the next-to-last month until the last month begins | 273.14(b)(1)(i); RICR 1.7(C)(1) says only "prior to the start of the last month" |
 | Where to apply | One address, from the deployment | 273.14(b)(1)(ii)(F) |
+| Which farmworker households get the reminder letter? | Every household certified as farmworkers | RICR 1.7(C)(3) "with members who are"; 1.13.1(A)(1)(e) "comprised entirely of" |
 | When is ESAP's combined notice given? | No earlier than sixty days before the end, and within the federal window | RICR 1.7(C)(4) "within sixty (60) days prior", 1.24.9(A); 273.14(b)(1)(i). Whether the demonstration waives the federal window is not on record |
 
 ## A missed interview at recertification
@@ -174,6 +194,5 @@ that favors the household:
 
 ## Not built yet
 
-- **The migrant farmworker reminder** (RICR 1.7(C)(3), 1.13.1(A)(1)(e)).
 - **Employment and training services** at recertification (273.14(b)(5)).
 

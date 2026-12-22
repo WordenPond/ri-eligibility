@@ -1,0 +1,13 @@
+description: >-
+  When a household certified as migrant or seasonal farmworkers gets its mid-certification
+  reminder letter, which reminds it to report changes: on or about this day of this month of its
+  certification period. It is recorded as given any day of that month.
+unit: count
+values:
+  - effective: 2026-10-25
+    value: {certification_month: 12, day: 15}
+    citation:
+      source: "218-RICR-20-00-1 sections 1.7(C)(3), 1.13.1(A)(1)(e) (version effective 10/25/2026)"
+      url: https://rules.sos.ri.gov/regulations/part/218-20-00-1
+    provenance: llm-draft
+    change_ref: "#45"
