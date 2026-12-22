@@ -981,6 +981,7 @@
       "being_changed": "Otra persona está trabajando en esta solicitud en este momento. Inténtelo de nuevo en un momento.",
       "not_for_this_record": "Esto ya no se puede hacer con este registro. Vuelva para ver qué se puede hacer.",
       "ssn_in_use": "Este número está registrado para otra persona. Revise los dígitos. También podría ser la misma persona registrada dos veces, así que consulte a un supervisor.",
+      "too_many_numbers": "Usted ha dado muchos números de Seguro Social recientemente, así que por ahora no se pueden registrar más. Inténtelo de nuevo más tarde o consulte a un supervisor.",
       "person_merged": "El registro de una persona de esta solicitud se unió a otro.",
       "ended_before_it_began": "Terminó antes de empezar aquí. Si nunca fue así, elija «Resultó que no es así».",
       "born_after_joining": "Nadie llega antes de nacer.",

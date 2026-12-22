@@ -4,9 +4,9 @@ import json
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,8 +14,9 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.audit import AuditAction
+from app.core.audit import AuditAction, Outcome
 from app.core.auth import ROLE_PERMISSIONS, Permission
+from app.core.config import get_settings
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.facts import REGISTRY
 from app.models.application import Application
@@ -28,6 +29,7 @@ from app.schemas.snap_answers import MEDICAID_ONLY, RecordKind, WorkStatus
 from app.services import snap_answers
 from app.services.evidence import Provenance, SameTransactionError
 from app.services.person import DemographicsIn, NameIn
+from app.services.snap_answers import SSN_ANSWERED
 from app.services.snap_open_facts import NO_REQUEST
 from app.services.snap_records import FACT_TYPES, NOT_ASKED, Proof, SnapRecords
 from tests.auth_helpers import bearer
@@ -909,11 +911,59 @@ def test_a_number_that_is_on_record_for_someone_else(filed: Worker) -> None:
     filed.say("ssn", "ana", {"number": number})
     error = filed.refused("ssn", "ben", {"number": number}, status=409)
     assert error == ("ssn_in_use", _place("number"))
-    search = filed.session.scalars(
-        select(AuditEvent).where(AuditEvent.action == AuditAction.SEARCH)
-    ).one()
-    assert search.subject_person_ids == [filed.ids["ben"]]  # and not whose number it is
+    # Each number given is a search; the one refused is about Ben, not whose number it is.
+    searches = filed.session.scalars(
+        select(AuditEvent).where(AuditEvent.action == AuditAction.SEARCH).order_by(AuditEvent.seq)
+    ).all()
+    assert [e.subject_person_ids for e in searches] == [[filed.ids["ana"]], [filed.ids["ben"]]]
     filed.session.commit()
+
+
+def test_a_user_may_give_only_so_many_numbers(
+    filed: Worker, mint: Mint, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whether a number is on record is not for guessing (S5): a user may give only so many
+    in a window, and once they have, every number is refused alike, on record or not."""
+    monkeypatch.setattr(get_settings(), "ssn_answer_limit", 3)
+    monkeypatch.setattr(get_settings(), "ssn_answer_window_minutes", 60)
+    ana, ben = (p["ssn"] for p in filed.home["people"][:2])
+    filed.say("ssn", "ana", {"number": ana})
+    assert filed.refused("ssn", "ben", {"number": ana}, status=409)[0] == "ssn_in_use"
+    filed.refused("ssn", "ben", {"number": "000-00-0000"})  # not a number: still counted
+    filed.say("ssn", "ben", {"status": "applied"})  # no number, nothing compared: not counted
+
+    before = filed.on_record()
+    for number in (ana, ben, "900-02-0003"):  # on someone else's record, or on nobody's
+        url = f"{URL}/{filed.application}{filed.path('ssn', 'ben')}"
+        refused = filed.api.post(
+            url, json={"answers": {"number": number}} | SAID, headers=filed.worker
+        )
+        assert refused.status_code == 429
+        assert [(p["type"], p["loc"]) for p in refused.json()["detail"]] == [
+            ("too_many_numbers", _place("number"))
+        ]
+        assert 1 <= int(refused.headers["Retry-After"]) <= 3601
+    assert filed.on_record() == before
+    events = filed.session.scalars(
+        select(AuditEvent.outcome)
+        .where(AuditEvent.action == AuditAction.SEARCH)
+        .where(AuditEvent.fields.contains(SSN_ANSWERED))
+        .order_by(AuditEvent.seq)
+    ).all()
+    assert events == [Outcome.SUCCESS] * 3 + [Outcome.DENIED] * 3
+    filed.session.commit()
+
+    # Someone else may still; and so may this user once the window has passed.
+    other = bearer(mint(sub="worker-0002"))
+    filed.post(filed.path("ssn", "ben"), {"answers": {"number": ben}} | SAID, **other)
+
+    class Later(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> "Later":
+            return cast(Later, datetime.now(tz) + timedelta(minutes=61))
+
+    monkeypatch.setattr(snap_answers, "datetime", Later)
+    filed.say("ssn", "ana", {"number": ana})
 
 
 @pytest.mark.parametrize(

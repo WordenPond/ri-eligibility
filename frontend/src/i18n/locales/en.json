@@ -981,6 +981,7 @@
       "being_changed": "Someone else is working on this application right now. Try again in a moment.",
       "not_for_this_record": "This can no longer be done with this record. Go back to see what can.",
       "ssn_in_use": "This number is on record for someone else. Check the digits. It could also be the same person, recorded twice, so ask a supervisor.",
+      "too_many_numbers": "You have given many Social Security numbers lately, so for now no more can be recorded. Try again later, or ask a supervisor.",
       "person_merged": "The record of someone on this application was merged into another one.",
       "ended_before_it_began": "It ended before it began here. If it was never so, choose “It is not so after all” instead.",
       "born_after_joining": "Nobody joins before they are born.",
