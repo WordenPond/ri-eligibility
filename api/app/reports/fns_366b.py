@@ -1,9 +1,9 @@
-"""FNS-366B, Program Activity Statement: the certification lines, 3 to 6b (#332).
+"""FNS-366B, Program Activity Statement: certification, lines 3 to 6b (#332), and fair hearings,
+line 7 (#333).
 docs/architecture/reports.md.
 
 Source: the form (10/22) and its instructions (08/25/2022); 7 CFR 272.2(a)(2). An application
-counts once, in the quarter of its first approval or denial. Line 7 (hearings) is #333's; lines 8
-to 10 are other systems'.
+counts once, in the quarter of its first approval or denial. Lines 8 to 10 are other systems'.
 """
 
 from collections.abc import Callable
@@ -12,7 +12,9 @@ from datetime import date, datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.models.hearings import HearingOutcome
 from app.params import ParameterError, ParameterSet
+from app.reports import limits
 from app.reports.figures import Lines, header
 from app.reports.reasons import procedural
 from app.reports.records import Decision, Records, within
@@ -44,10 +46,26 @@ TITLES = {
     f"{row}({column})": f"{ROWS[row]}: {COLUMNS[column]}"
     for row in ROWS
     for column in (COLUMNS if row in ("3", "4", "5") else ("a", *BANDS))
+} | {
+    "7(a)": "Fair hearings: requested",
+    "7(b)": "Fair hearings: held",
+    "7(c)": "Fair hearings: decisions upheld",
+    "7(d)": "Fair hearings: decisions reversed",
+    "7(e)": "Fair hearings: decisions overdue",
+    "7(f)": "Fair hearings: withdrawn requests",
 }
 NO_STANDARD, ONLY_INELIGIBLE = "no_standard", "only_ineligible"
 NOT_ISSUED, NO_LATE_RECERTIFICATION = "issuance_not_recorded", "no_late_recertification"
+HELD, MODIFIED, NO_SHOWS, POSTPONED = "held", "modified", "no_shows", "postponed"
 TEXTS = {
+    HELD: "Hearings with a decision on the merits, on the day last scheduled, or the day decided "
+    "when none was recorded. An adjustment conference is no hearing.",
+    MODIFIED: "The form has no line for a decision that only modified the agency's action: it is "
+    "in 7(b), and in neither 7(c) nor 7(d).",
+    NO_SHOWS: "Requests recorded as withdrawn. A household that did not appear is recorded as "
+    "dismissed, which can't be told from other dismissals, so it is missing here.",
+    POSTPONED: "A postponement the household asked for extends the limit (7 CFR 273.15(c)(4)). Who "
+    "asked for one is not recorded, so such a decision can be counted as overdue.",
     NO_STANDARD: "The time limit to compare with is not on record for the day of an application, "
     "or no person has reviewed it.",
     ONLY_INELIGIBLE: "As the instructions say, only denials due to ineligibility. Denials only for "
@@ -78,8 +96,17 @@ def fns_366b(session: Session, since: date, until: date, as_of: datetime) -> For
         if d.passed and records.concluded([d]).get(d.id, {}).get("expedited") is True
     ]
     lines = Lines(TITLES, TEXTS)
-    first = _row(lines, "3", initial, lambda d: _decide_by(params, d))
-    second = _row(lines, "4", renewals, lambda d: _recertify_by(params, d))
+    first = _row(
+        lines, "3", initial, lambda d: limits.snap_decision(params, d.application.filed_on)
+    )
+    second = _row(
+        lines,
+        "4",
+        renewals,
+        lambda d: limits.snap_recertification(
+            params, d.application.filed_on, d.recertifies or d.application.filed_on
+        ),
+    )
     for column in COLUMNS:
         one, other = first[column], second[column]
         if one is None or other is None:
@@ -87,9 +114,12 @@ def fns_366b(session: Session, since: date, until: date, as_of: datetime) -> For
         else:
             lines.put(f"5({column})", one + other, ONLY_INELIGIBLE if column in "bc" else None)
     lines.put("6a(a)", len(expedited), NOT_ISSUED)
-    _overdue(lines, "6a", expedited, lambda d: _expedite_by(params, d))
+    _overdue(
+        lines, "6a", expedited, lambda d: limits.snap_expedited(params, d.application.filed_on)
+    )
     for column in ("a", *BANDS):
         lines.put(f"6b({column})", 0, NO_LATE_RECERTIFICATION)
+    _hearings(lines, records, params, since, until)
     return FormOut(
         **header("fns_366b", records, since, until),
         edition="FNS-366B (10/22), instructions of 08/25/2022",
@@ -133,25 +163,27 @@ def _overdue(
     return counts
 
 
-def _decide_by(params: ParameterSet, d: Decision) -> date:
-    """30 days from filing (7 CFR 273.2(g)(1)), expedited or not: line 6a has its own standard,
-    and each line is "determined independent of the other line item entries"."""
-    filed = d.application.filed_on
-    days = params.get("snap.application.days", filed).number("decide_within")
-    return filed + timedelta(days=int(days))
-
-
-def _expedite_by(params: ParameterSet, d: Decision) -> date:
-    """The seventh calendar day after filing (7 CFR 273.2(i)(3)(i))."""
-    filed = d.application.filed_on
-    return filed + timedelta(days=int(params.get("snap.expedited.days", filed).number()))
-
-
-def _recertify_by(params: ParameterSet, d: Decision) -> date:
-    """The end of the certification period, for a household that applied by the 15th of its last
-    month (7 CFR 273.14(c)(2), (d)(2)); 30 days from filing for one that applied later in it
-    (273.14(e)(1))."""
-    assert d.recertifies is not None  # noqa: S101 (only recertifications are asked)
-    filed, end = d.application.filed_on, d.recertifies
-    by = int(params.get("snap.certification.deadlines", filed).number("apply_again_by_day"))
-    return end if filed <= end.replace(day=by) else _decide_by(params, d)
+def _hearings(
+    lines: Lines, records: Records, params: ParameterSet, since: date, until: date
+) -> None:
+    """7: fair hearings on SNAP decisions. Upheld and reversed are of those held in the quarter;
+    overdue, of the decisions made in it."""
+    ours = [h for h in records.hearings if h.kind == "snap"]
+    held = [h for h in ours if h.held_on is not None and since <= h.held_on <= until]
+    decided = [h for h in ours if h.decided_on is not None and since <= h.decided_on <= until]
+    lines.put("7(a)", sum(since <= h.requested_on <= until for h in ours))
+    lines.put("7(b)", len(held), HELD)
+    lines.put("7(c)", sum(h.outcome is HearingOutcome.UPHELD for h in held))
+    lines.put("7(d)", sum(h.outcome is HearingOutcome.REVERSED for h in held), MODIFIED)
+    withdrawn = [h for h in decided if h.outcome is HearingOutcome.WITHDRAWN]
+    lines.put("7(f)", len(withdrawn), NO_SHOWS)
+    try:
+        late = sum(
+            h.decided_on > limits.snap_hearing(params, h.requested_on)
+            for h in decided
+            if h.decided_on is not None and h.outcome is not HearingOutcome.WITHDRAWN
+        )
+    except ParameterError:
+        lines.blank(NO_STANDARD, "7(e)")
+    else:
+        lines.put("7(e)", late, POSTPONED)

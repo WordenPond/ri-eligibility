@@ -1,20 +1,22 @@
 # Reports and metrics
 
-#332, after [ADR 0012](../adr/0012-reporting-package.md) and
+#332 and #333, after [ADR 0012](../adr/0012-reporting-package.md) and
 [research 07](../research/07-reporting-requirements.md). Totals for supervisors, counted live from
 the records. Nothing is stored or sent, and no report is a State or federal filing.
 
 | Endpoint | What it gives |
 |---|---|
 | `GET /v1/reports/caseload?since&until&as_of` | Volume, processing time, approvals and denials, notices and renewals, by program. Our own plain measures |
-| `GET /v1/reports/fns-366b?fiscal_year&quarter&as_of` | Lines 3 to 6b of FNS-366B, for a quarter of a federal fiscal year (which begins October 1) |
+| `GET /v1/reports/fns-366b?fiscal_year&quarter&as_of` | Lines 3 to 7 of FNS-366B, for a quarter of a federal fiscal year (which begins October 1) |
 | `GET /v1/reports/performance-indicators?year&month&as_of` | CMS Performance Indicators 5 and 7 to 12, for a calendar month |
+| `GET /v1/reports/compliance?since&until&as_of` | How the time limits in the law were kept, by program. Our own measures |
+| `GET /v1/reports/eligibility-processing?year&month&as_of` | CMS Eligibility Processing Data, the monthly report, metrics 1 to 13 |
 
 Code: `app/reports/` (`records.py` is shared; one module for each report), `app/schemas/reports.py`,
 `app/routes/reports.py`.
 
-Not here: appeals, deadlines and FNS-366B line 7 (#333); worksheets to submit from and a record of
-what was submitted (#334).
+Not here: worksheets to submit from, a record of what was submitted, and CMS's later update of the
+renewals still pending (#334).
 
 ## Which decisions count
 
@@ -57,7 +59,7 @@ this in so many words. A line that departs from the form's definition has a `not
 - **A decision that used federal tax information** is counted, but a report may not read its trace.
   The lines that need the trace (9n to 9p) are then blank.
 
-## FNS-366B, lines 3 to 6b
+## FNS-366B, lines 3 to 7
 
 Definitions: the form (10/22) and its instructions (08/25/2022).
 
@@ -69,6 +71,11 @@ Definitions: the form (10/22) and its instructions (08/25/2022).
 | 5 | 3 plus 4; blank when either is |
 | 6a | Approvals entitled to expedited service, late after 7 days (273.2(i)(3)(i)). Whether the benefits were received isn't recorded, and the line says so |
 | 6b | 0: in Rhode Island an application after the period ended is a new initial one (218-RICR-20-00-1 section 1.7(A)(2)), so it is in 6a |
+| 7(a) | Requests for a hearing made in the quarter. All of line 7 is SNAP only, and never about a demo decision |
+| 7(b) | Hearings held in the quarter: those decided on the merits (upheld, reversed or modified), on the day last scheduled, or the day decided when none was recorded. An adjustment conference is no hearing |
+| 7(c), (d) | Of 7(b), upheld and reversed. The form has no line for *modified*; the note says so |
+| 7(e) | Decisions made in the quarter more than 60 days after the request (273.15(c)(1)). A postponement the household asked for extends that (273.15(c)(4)), but isn't recorded, so it can count as overdue. Withdrawn requests don't |
+| 7(f) | Withdrawn requests. The form adds no-shows, which are recorded only as dismissed, so they are missing |
 
 ## CMS Performance Indicators
 
@@ -87,6 +94,65 @@ Definitions: the Data Dictionary (effective June 2026) and CMS's questions and a
 CHIP lines are blank: no decision records whether title XXI funds the coverage. The Medicaid lines
 that include such people say so.
 
+## CMS Eligibility Processing Data
+
+Definitions: the Data Report Specifications, version 5 (June 2026). Everything is as of the last day
+of the month, whatever happened since.
+
+| Metric | How it is counted here |
+|---|---|
+| 1 to 3 | Blank: only for applications from before the State's unwinding period |
+| 4, 6, 7 | Blank: when a renewal was begun isn't recorded |
+| 5 | Beneficiaries whose period ends in the month, each once, MSP included |
+| 5a | Renewed by the end of the month, or found to have another kind of Medicaid. 5a(2) when a renewal form was given before the decision; otherwise 5a(1), ex parte |
+| 5b | Decided as not eligible for an *established* reason ([which decisions count](#which-decisions-count)) |
+| 5c | Coverage ended for want of what was asked: only once the notice was given and the end takes effect with the period. Until then the renewal is pending (5d), as when a form comes back in time |
+| 5d | The rest. It includes renewals nobody has started, which CMS leaves out; the note says so |
+| 8 | Medicaid hearings not decided 90 days after the request, expedited ones too: the form's own count, not the legal limit |
+| 9 to 11 | From January 2027, how people renewed in the adult group met community engagement, as for 9n to 9p above |
+| 12, 13 | 0 until someone's coverage ends for not showing community engagement; then blank, because nothing records whether they were found not to meet it or didn't answer |
+
+Someone with two kinds of Medicaid due is one beneficiary: retained if either is renewed, otherwise
+pending while either is.
+
+## How the time limits were kept
+
+`app/reports/compliance.py`. Each measure is a list of things that had to be done by a day. One
+counts **in the period its last day falls in**: in time, late, or not done yet. Something still open
+on its last day isn't counted until that day is over.
+
+| Measure | From, and by when | Law | Figure |
+|---|---|---|---|
+| `snap_application` | Filing to decision, 30 days | 7 CFR 273.2(g)(1), (3) | `snap.application.days` |
+| `snap_expedited` | Filing to approval, 7 days | 273.2(i)(3)(i) | `snap.expedited.days` |
+| `snap_recertification` | The period's end when filed by the 15th of its last month, otherwise 30 days | 273.14(c)(2), (d)(2), (e)(1) | `snap.certification.deadlines`, `snap.application.days` |
+| `snap_interview` | Filing to the interview held, 30 days | 273.2(e)(3) | `snap.application.days` |
+| `snap_missed_interview_notice` | Given or not: the rule sets no number of days, so nothing is in time or late | 273.2(e)(3) | None |
+| `snap_expiration_notice` | Before the last month of the period begins. Not for periods of one or two months, told with the approval | 273.14(b)(1)(i) | `snap.certification.expiration_notice`, `snap.certification.esap_expiration_notice` |
+| `medicaid_application` | Filing to the **notice** of the decision, for each person: 45 days, or 90 on the basis of disability | 42 CFR 435.912(c)(1), (3) | `medicaid.application_days` |
+| `medicaid_renewal_form` | 60 days (MAGI) or 30 days before the renewal, when a form was needed | 210-RICR-30-00-3 §3.2; 210-RICR-40-00-2 §2.9 | `magi.renewal.notice_days`, `abd.`, `ltss.` and `msp.renewal_notice_days` |
+| `snap_adverse_action`, `medicaid_adverse_action` | 10 or 15 days before a reduction or an end, for the last copy due | 7 CFR 273.13(a)(1); 42 CFR 431.211 | `snap.adverse_action.days`, `medicaid.adverse_action_days` |
+| `snap_hearing`, `medicaid_hearing` | Request to decision: 60 days; 90 days, or 7 working days when expedited | 7 CFR 273.15(c)(1); 42 CFR 431.244(f)(1)(ii), (f)(3)(i) | `snap.hearing.days`, `medicaid.hearing_decision_days` |
+
+How it reads what is on record:
+- **A delay of the person's own counts as late.** The law allows for some (42 CFR 435.912(e),
+  431.244(f)(4); 7 CFR 273.15(c)(4)), but why something was late isn't recorded. Each measure's
+  `note` says what it can't tell.
+- **The basis of disability** is anyone under 65 on the day they apply for EAD or LTSS: they can be
+  in those groups for nothing else. Without a birth date the limit isn't known, and the measure is
+  blank.
+- **Rhode Island's own 30 days for Medicaid** (210-RICR-30-00-3 §3.1.4, 210-RICR-40-00-2 §2.6) run
+  from a *complete* application. The day it became complete isn't recorded, so only the federal
+  limits are measured.
+- **Adverse action notices** should always be in time: the services refuse one given too late. This
+  measure checks that from the records.
+- **A decision that used federal tax information** never gets a notice (#88), so it stays not done
+  under `medicaid_application`.
+- **A SNAP recertification** is known as one from its first decision on. Until then it counts as an
+  initial application.
+- **When a limit isn't on record or nobody reviewed it**, the measure is blank for every period in
+  which something could have been due.
+
 ## Who may read them
 
 `report:run`, which only supervisors hold, statewide. A read:
@@ -100,13 +166,13 @@ from them protects nobody. A copy that leaves the agency has to hide counts of 1
 that is part of #334, which makes such copies. Until then, don't publish these figures as they are.
 
 Refused with `422`: a form for a period that isn't over (`period_not_over`), an `as_of` without an
-offset (`as_of_needs_offset`) or in the future (`as_of_in_future`), and a caseload period over 92
-days (`period_too_long`) or that ends before it starts (`since_after_until`).
+offset (`as_of_needs_offset`) or in the future (`as_of_in_future`), and a caseload or compliance
+period over 92 days (`period_too_long`) or that ends before it starts (`since_after_until`).
 
 ## Adding a line or a report
 
 - Start from `Records`; never query determinations in a report.
 - Give it its own definitions, with the citation and a `version`. A changed definition is a new
   version.
-- Legal limits come from `api/params/`. A form's own bands belong to its module.
+- Legal limits come from `api/params/`, through `app/reports/limits.py`. A form's own bands belong to its module.
 - Add it to `test_no_report_counts_a_demo_decision`.

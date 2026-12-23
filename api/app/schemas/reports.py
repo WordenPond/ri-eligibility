@@ -85,3 +85,28 @@ class FormOut(ReportOut):
     version: int  # of these definitions
     figures: list[FigureOut]
     explanations: dict[str, str]
+
+
+class MeasureOut(_Out):
+    """How one time limit was kept, for one program: what was due in the period, whether done in
+    time, late, or not yet (as of the report). All null, with ``blank``, when the limit can't be
+    told. ``in_time``, ``late`` and the rate alone are null when the rule sets no number of days."""
+
+    measure: str
+    title: str
+    program: ReportedProgram
+    source: str  # the law that sets the limit
+    parameters: list[str]  # the dated figures it is measured against
+    due: int | None
+    in_time: int | None
+    late: int | None
+    not_done: int | None
+    in_time_rate: float | None  # of those due; null when none was
+    longest_late_days: int | None
+    blank: str | None = None  # keys of the report's ``explanations``, as is ``note``
+    note: str | None = None
+
+
+class ComplianceOut(ReportOut):
+    measures: list[MeasureOut]
+    explanations: dict[str, str]

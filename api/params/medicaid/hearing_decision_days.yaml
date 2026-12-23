@@ -11,7 +11,7 @@ values:
   - effective: 2026-12-11
     value: {ordinary: 90, expedited: 7}
     citation:
-      source: 42 CFR 431.244(f)(1)-(2)
+      source: 42 CFR 431.244(f)(1)(ii), (f)(3)(i)
       url: https://www.ecfr.gov/current/title-42/section-431.244
     provenance: llm-draft
     change_ref: "#47"

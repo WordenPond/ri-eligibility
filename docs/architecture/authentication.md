@@ -70,7 +70,7 @@ properties (for example, no people's data for policy admins and auditors).
 | `GET /v1/audit/people/{person_id}/access-history` | audit:read (this read is itself audited) |
 | `GET /v1/supervisor/worker-activity` | worker_activity:read (counts only; audited against the staff shown, see [worker-activity.md](worker-activity.md)) |
 | `GET /v1/supervisor/worker-activity/{staff_id}/events` | worker_activity:read (one worker's actions; a disclosure about the people in them) |
-| `GET /v1/reports/caseload`, `…/fns-366b`, `…/performance-indicators` | report:run (totals only; each read is one audit event with nobody in it, for the purpose `reporting`; see [reports.md](reports.md)) |
+| `GET /v1/reports/caseload`, `…/compliance`, `…/fns-366b`, `…/performance-indicators`, `…/eligibility-processing` | report:run (totals only; each read is one audit event with nobody in it, for the purpose `reporting`; see [reports.md](reports.md)) |
 | `POST /v1/snap/applications` | person:write (see [snap-application.md](snap-application.md)) |
 | `GET /v1/snap/applications/{id}` | person:read (every row shown is audited) |
 | `POST /v1/snap/applications/{id}/determine` | determination:create (see [snap-determination.md](snap-determination.md)) |
