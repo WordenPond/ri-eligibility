@@ -26,6 +26,7 @@ from app.rules import (
     rule,
 )
 from app.services.audit import default_audit_log
+from app.services.deaths import Deaths
 from app.services.determinations import DeterminationService
 from app.services.dual_status import DualStatus, Institutional, dual_status
 from app.services.evidence import EvidenceRepository, Provenance
@@ -385,6 +386,51 @@ def test_a_daily_file_with_nothing_changed_is_empty(service: DeterminationServic
     done = MmaFiles(session, cms).daily(since, SENT_ON)
     assert done.records == 0
     assert cms.files[0].lines()[-1].rstrip() == "TRL00000000RI032026"
+
+
+def _die(session: Session, person: uuid.UUID, on: date) -> None:
+    Deaths(session).record(person, on, "vital_records", EvidenceSource.DOCUMENT, SENT_ON)
+    session.commit()
+
+
+def test_nobody_is_dual_after_the_month_they_died_in(service: DeterminationService) -> None:
+    session = service.session
+    died_in_march = _person(session, "Ray", "900-11-0018")
+    died_in_february = _person(session, "Sam", "900-11-0019")
+    for person in (died_in_march, died_in_february):
+        _grant(service, person, Program.MSP, "qmb", date(2026, 1, 1), None)
+    _die(session, died_in_march, date(2026, 3, 2))
+    _die(session, died_in_february, date(2026, 2, 28))
+    cms = SyntheticCms()
+    MmaFiles(session, cms).monthly(SENT_ON)
+    assert [r.person_id for r in cms.files[0].records] == [died_in_march]
+
+
+def test_a_death_recorded_since_the_last_file_ends_the_months_after_it(
+    service: DeterminationService,
+) -> None:
+    """And a death retracted as reported in error brings them back."""
+    session = service.session
+    person = _person(session, "Tess", "900-11-0020")
+    _grant(service, person, Program.MSP, "slmb", date(2026, 1, 1), None)
+    since = _last_run(session)
+    _die(session, person, date(2026, 1, 20))
+
+    cms = SyntheticCms()
+    MmaFiles(session, cms).daily(since, SENT_ON)
+    assert [(r.month, r.eligible, r.status) for r in cms.files[0].records] == [
+        (date(2026, 2, 1), False, DualStatus.SLMB_ONLY),
+        (MARCH, False, DualStatus.SLMB_ONLY),
+    ]
+
+    since = _last_run(session)
+    Deaths(session).retract(person, EvidenceSource.SSA_SVES, SENT_ON)
+    session.commit()
+    MmaFiles(session, cms).daily(since, SENT_ON)
+    assert [(r.month, r.eligible) for r in cms.files[1].records] == [
+        (date(2026, 2, 1), True),
+        (MARCH, True),
+    ]
 
 
 # -- the synthetic CMS and the command ----------------------------------------------------

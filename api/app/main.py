@@ -11,6 +11,7 @@ from app.routes import (
     account_links,
     application_drafts,
     audit,
+    death,
     determinations,
     ead_applications,
     health,
@@ -91,6 +92,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(organizations.router)
     app.include_router(people.router)
     app.include_router(representatives.router)
+    app.include_router(death.router)
     app.include_router(snap_applications.router)
     app.include_router(snap_applications_v2.router)
     app.include_router(snap_answers.router)

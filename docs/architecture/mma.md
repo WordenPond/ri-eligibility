@@ -38,6 +38,7 @@ Instructions to Utilize CMS Data on Dually Enrolled Beneficiaries" (10/03/2024):
   full Medicaid: EAD or LTSS (`non_magi_medicaid`), and every MAGI group. Rhode Island's CHIP is
   an expansion of Medicaid, so a CHIP-funded child has full Medicaid (T-MSIS code 10 is for a
   separate CHIP only). Two MSP groups in one month: the better one counts (`ssi_eligibility.rank`).
+- **Death:** nobody is dual after the month they died in. The fact type `death` records the death ([death.md](death.md)).
 - **Medicare:** nobody is dual without Part A or Part B entitlement on record in the month. "Full
   benefit dual eligible individual" is someone with Medicaid who has Part A or B (42 CFR 423.772).
 - **QI or QDWI with full Medicaid:** the law excludes it (SSA 1902(a)(10)(E)(iv), 1905(s)(4)), so
@@ -78,8 +79,8 @@ python -m app.mma daily SINCE [YYYY-MM-DD]
 - **36 months:** "CMS can automatically process records up to 36 months of retroactivity from the
   current reporting month". Earlier months need the MMCO's approval in advance, so they are not
   sent (§5.2, p. 85).
-- **Who changed:** anyone with a segment, or Medicare Part A or B, recorded or closed after
-  `SINCE`. A change of name or number alone isn't a change of status, and is not sent.
+- **Who changed:** anyone with a segment, Medicare Part A or B, or a death recorded or closed
+  after `SINCE`. A change of name or number alone isn't a change of status, and is not sent.
 - **When:** the deployment's scheduler runs it. This repository schedules nothing.
 - **What it prints and logs:** the counts of records, of `N` records and of people left out. It
   logs one event, `mma_file_sent`, with the count (`added`). It runs as the system actor

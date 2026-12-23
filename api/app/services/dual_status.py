@@ -18,7 +18,8 @@ CMS's codes (MAPD State User Guide v13.0, 11/19/2025, §5.7 and Table 7-3 item 1
 record, never stored: an MSP segment (``qmb``, ``slmb``, ``qi``, ``qdwi``), any segment of full
 Medicaid (``non_magi_medicaid``: EAD or LTSS; ``magi_medicaid``: every MAGI group, CHIP-funded
 children included, since Rhode Island's CHIP is an expansion of Medicaid), and Medicare Part A or
-B entitlement in the month. Without Medicare nobody is dual (42 CFR 423.772 "full-benefit dual
+B entitlement in the month. Nobody is dual after the month they died in (fact type ``death``,
+docs/architecture/death.md). Without Medicare nobody is dual (42 CFR 423.772 "full-benefit dual
 eligible individual"; SSA 1905(p)(1)(A)). The MMA file (``app/services/mma.py``) and later the
 buy-in and T-MSIS files read the same status, so they always agree (research 02 §6.5).
 
@@ -29,7 +30,7 @@ the last file was made with what is on record now. See docs/architecture/mma.md.
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from enum import StrEnum
 from typing import Any
@@ -39,10 +40,12 @@ from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
 from app.models.determinations import Determination, EligibilitySegment
+from app.models.facts import PersonFact
 from app.models.status import MedicareEntitlement, MedicarePart
 from app.rules import Program
 from app.rules.programs.ltss.transfers import INSTITUTIONS, CareSetting
 from app.rules.programs.snap.certification import add_months
+from app.services.deaths import CODE as DEATH
 from app.services.person import PersonService
 from app.services.ssi_eligibility import rank
 
@@ -108,7 +111,10 @@ class DualMonth:
 
 
 def _known(recorded: Range[Any], at: datetime | None) -> bool:
-    """Whether a row was what was on record at ``at`` (None: now)."""
+    """Whether a row was what was on record at ``at`` (None: now). A retraction's closing
+    version has an empty recorded period: it was never on record."""
+    if recorded.isempty:
+        return False
     if at is None:
         return recorded.upper is None
     lower = recorded.lower
@@ -134,11 +140,24 @@ class Timeline:
     segments: dict[uuid.UUID, list[EligibilitySegment]]
     medicare: dict[uuid.UUID, list[MedicareEntitlement]]
     settings: dict[uuid.UUID, CareSetting | None]  # each LTSS determination's setting
+    deaths: dict[uuid.UUID, list[PersonFact]] = field(default_factory=dict)
+
+    def died_before(self, person: uuid.UUID, month: date, known_at: datetime | None) -> bool:
+        """Whether, as on record at ``known_at``, the person died before ``month``: they are
+        eligible through the month they died in, and nothing after (fact type ``death``)."""
+        return any(
+            _known(d.recorded_period, known_at)
+            and d.valid_period.lower is not None
+            and d.valid_period.lower < month
+            for d in self.deaths.get(person, [])
+        )
 
     def of(
         self, person: uuid.UUID, month: date, known_at: datetime | None = None
     ) -> DualMonth | None:
         """``person``'s status for ``month`` as on record at ``known_at`` (None: now)."""
+        if self.died_before(person, month, known_at):
+            return None
         segments = [
             s
             for s in self.segments.get(person, [])
@@ -191,8 +210,8 @@ class DualStatuses:
         return self._survivors(self.session.scalars(found))
 
     def changed_since(self, since: datetime) -> set[uuid.UUID]:
-        """Everyone whose segments or Medicare Part A or B were recorded or closed after
-        ``since``: whose status may have changed for some month (surviving records)."""
+        """Everyone whose segments, Medicare Part A or B, or death were recorded or closed
+        after ``since``: whose status may have changed for some month (surviving records)."""
 
         def after(recorded: Any) -> ColumnElement[bool]:
             return or_(func.lower(recorded) > since, func.upper(recorded) > since)
@@ -204,7 +223,16 @@ class DualStatuses:
             MedicareEntitlement.part.in_((MedicarePart.A, MedicarePart.B)),
             after(MedicareEntitlement.recorded_period),
         )
-        return self._survivors([*self.session.scalars(segments), *self.session.scalars(medicare)])
+        deaths = select(PersonFact.person_id).where(
+            PersonFact.fact_type_code == DEATH, after(PersonFact.recorded_period)
+        )
+        return self._survivors(
+            [
+                *self.session.scalars(segments),
+                *self.session.scalars(medicare),
+                *self.session.scalars(deaths),
+            ]
+        )
 
     def timeline(self, survivors: Iterable[uuid.UUID], first: date, end: date) -> Timeline:
         """Every recorded version of what decides the status of ``survivors`` (and the records
@@ -238,7 +266,14 @@ class DualStatuses:
             for s in segments
             if s.program is Program.NON_MAGI_MEDICAID and s.eligibility_group == LTSS
         }
-        return Timeline(dict(by_segment), dict(by_medicare), self._settings(ltss))
+        by_death: dict[uuid.UUID, list[PersonFact]] = defaultdict(list)
+        for d in self.session.scalars(
+            select(PersonFact).where(
+                PersonFact.person_id.in_(owner), PersonFact.fact_type_code == DEATH
+            )
+        ):
+            by_death[owner[d.person_id]].append(d)
+        return Timeline(dict(by_segment), dict(by_medicare), self._settings(ltss), dict(by_death))
 
     def _settings(self, determinations: set[uuid.UUID]) -> dict[uuid.UUID, CareSetting | None]:
         """Where each LTSS decision's services are given: the setting it was decided on."""
