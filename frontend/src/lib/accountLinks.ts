@@ -2,6 +2,7 @@
  * signed in, the person types it and sees their own records. What comes back holds names: read it
  * with usePrivateQuery. */
 import { apiGet, apiPost } from './api';
+import type { DeliveryMethod, Notice, NoticeKind } from './determinations';
 import type { Case } from './people';
 
 export type LinkKind = 'self' | 'representative';
@@ -54,3 +55,31 @@ export const myPeople = (token: string): Promise<{ people: MyPerson[] }> =>
 
 export const myCase = (personId: string, token: string): Promise<Case> =>
   apiGet(`/v1/me/people/${encodeURIComponent(personId)}`, undefined, token);
+
+/** A notice given about someone (#42): only notices recorded as given are listed. */
+export interface MyNotice {
+  notice_id: string;
+  determination_id: string;
+  program: string;
+  kind: NoticeKind;
+  language: string;
+  method: DeliveryMethod;
+  given_on: string;
+  effective_on: string | null;
+  /** The copy given to an authorized representative. */
+  copy_for_representative: boolean;
+  demo: boolean;
+}
+
+const mine = (personId: string) => `/v1/me/people/${encodeURIComponent(personId)}/notices`;
+
+export const myNotices = (personId: string, token: string): Promise<{ notices: MyNotice[] }> =>
+  apiGet(mine(personId), undefined, token);
+
+/** The notice in the words and language it was given in. */
+export const myNotice = (
+  personId: string,
+  noticeId: string,
+  token: string,
+): Promise<{ given: MyNotice; notice: Notice }> =>
+  apiGet(`${mine(personId)}/${encodeURIComponent(noticeId)}`, undefined, token);
