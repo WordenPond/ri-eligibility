@@ -96,6 +96,8 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     # rie_link_account(), with the owner's rights.
     "account_link": TableGrant(insert=True, update_columns=("ended_at", "ended_by")),
     # Who the staff are (ADR 0011): kept up to date at sign-in, never deleted.
+    "msis_case": APP_APPEND,
+    "msis_id": APP_APPEND,
     "staff_member": TableGrant(insert=True, update_columns=("username", "roles", "last_seen_at")),
     "snap_joined": APP_APPEND,
     "audit_event": APP_APPEND,
@@ -138,7 +140,7 @@ FTI_TABLES = frozenset({"fti.fti_income", "fti.fti_determination"})
 OWNER_ONLY_TABLES = frozenset({"alembic_version"})
 
 # Sequences the API's inserts advance (the audit chain trigger runs as the inserting role).
-APP_SEQUENCES = ("audit_event_seq",)
+APP_SEQUENCES = ("audit_event_seq", "msis_number_seq", "msis_case_number_seq")
 
 
 def grant_ddl(table: str, spec: TableGrant) -> list[str]:
