@@ -916,6 +916,24 @@ reasons:
       No pudimos renovar su cobertura con la información que tenemos, y no recibimos el formulario
       de renovación ni lo que pedía dentro de los días que dimos.
     cite: ["42 CFR 435.916(a)(3)", "42 CFR 435.916(b)"]
+  MAGI-CE-NOT-MET:
+    en: >-
+      What we have for each of the months we looked at does not show enough work or community
+      engagement, and does not show that this requirement does not apply.
+    es: >-
+      Lo que tenemos de cada uno de los meses que revisamos no demuestra suficiente trabajo o
+      participación comunitaria, ni que este requisito no se aplica.
+    cite: ["42 CFR 435.558(d)", "42 CFR 435.552", "Social Security Act 1902(xx)"]
+  MAGI-CE-NOT-ANSWERED:
+    en: >-
+      We did not get everything we asked for about work or community engagement for the months we
+      looked at, or anything showing that this requirement does not apply, within the days we
+      gave.
+    es: >-
+      No recibimos todo lo que pedimos sobre trabajo o participación comunitaria en los meses que
+      revisamos, ni nada que demostrara que este requisito no se aplica, dentro de los días que
+      dimos.
+    cite: ["42 CFR 435.558(d)", "Social Security Act 1902(xx)"]
   MAGI-CE-NOT-SHOWN:
     en: >-
       We did not get information showing work or community engagement for the months we looked

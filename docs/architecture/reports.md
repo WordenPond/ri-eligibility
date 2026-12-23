@@ -87,7 +87,7 @@ Definitions: the Data Dictionary (effective June 2026) and CMS's questions and a
 | 7 | Individuals whose period ends in the month, whatever was decided, MSP included |
 | 8 | Individuals covered on the last day, each once, non-MAGI first. MSP is a limited benefit, so it is left out. Coverage that goes on while its renewal isn't decided counts (42 CFR 435.930(b)) |
 | 9, 10 | Every final determination of the month: at application, at renewal, or other. Ineligible only when no other kind of Medicaid was found or is on record |
-| 9n to 9p, 10m to 10o | From January 2027, when community engagement begins. When someone was denied for not showing it, 10m and 10n are blank: nothing records whether they were found not to meet it or didn't answer |
+| 9n to 9p, 10m to 10o | From January 2027, when community engagement begins. 10m counts `MAGI-CE-NOT-MET`; 10n counts `MAGI-CE-NOT-ANSWERED` when no established reason stands beside it (then it is 10o). Both are blank when a decision to count has `MAGI-CE-NOT-SHOWN`, for a month before July 2027: which of the two it was isn't recorded ([community-engagement.md](community-engagement.md#not-met-or-not-answered)) |
 | 11 | Applications and renewals waiting at the end of the month: type `A`, a mix of applications and individuals |
 | 12 | Days from receipt to the determination at application. A non-MAGI one after a MAGI one on the same filing is timed from that one. Day 30 is in 12k ("within 30 days"). Hours aren't recorded, so the same day is 12f |
 
@@ -110,7 +110,7 @@ of the month, whatever happened since.
 | 5d | The rest. It includes renewals nobody has started, which CMS leaves out; the note says so |
 | 8 | Medicaid hearings not decided 90 days after the request, expedited ones too: the form's own count, not the legal limit |
 | 9 to 11 | From January 2027, how people renewed in the adult group met community engagement, as for 9n to 9p above |
-| 12, 13 | 0 until someone's coverage ends for not showing community engagement; then blank, because nothing records whether they were found not to meet it or didn't answer |
+| 12, 13 | Of 5b, those with `MAGI-CE-NOT-MET`; of 5c, those with `MAGI-CE-NOT-ANSWERED`. Blank, as 10m and 10n are, when one to count has `MAGI-CE-NOT-SHOWN` |
 
 Someone with two kinds of Medicaid due is one beneficiary: retained if either is renewed, otherwise
 pending while either is.

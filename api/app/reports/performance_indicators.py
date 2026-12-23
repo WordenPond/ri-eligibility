@@ -20,13 +20,13 @@ from app.reports.figures import Lines, header, middle
 from app.reports.reasons import procedural
 from app.reports.records import KINDS, Decision, Records, within
 from app.rules import Program
-from app.rules.programs.magi.community_engagement import NOT_SHOWN
+from app.rules.programs.magi.community_engagement import NOT_ANSWERED, NOT_MET, NOT_SHOWN
 from app.rules.programs.snap.certification import add_months
 from app.schemas.reports import FormOut
 from app.services.parameters import parameter_set
 from app.services.ssi_applications import age_on
 
-VERSION = 1
+VERSION = 2  # 2: 10m and 10n are counted (#364)
 SOURCE = "https://www.medicaid.gov/medicaid/downloads/performance-indicators-datadictionary.pdf"
 MEDICAID_KINDS = tuple(kind for kind in KINDS if kind != "snap")
 # The dictionary's bands of days from receipt, both ends included. Someone decided on day 30 is
@@ -145,8 +145,8 @@ TEXTS = {
     MIXED: "Applications pending are counted by application, renewals by individual.",
     CE_NOT_YET: "The community engagement requirement is not in effect in this month.",
     CE_FTI: "A decision to count used federal tax information, and a report may not read why.",
-    CE_WHY: "Why community engagement was not shown is not recorded: whether the person was found "
-    "not to meet it, or did not answer.",
+    CE_WHY: "A decision to count is for a month before July 2027, from which it is recorded why "
+    "community engagement was not shown: the person was found not to meet it, or did not answer.",
 }
 CHIP_LINES = ("7d", "8h", *(f"9{x}" for x in "jklm"), *(f"10{x}" for x in "ghijkl"))
 
@@ -320,11 +320,18 @@ def _community_engagement(lines: Lines, records: Records, counted: _Counted, sin
     if not_shown:
         lines.blank(CE_WHY, "10m", "10n")
     else:
-        lines.put("10m", 0)
-        lines.put("10n", 0)
+        lines.put("10m", sum(NOT_MET in d.reason_codes for d in denied))
+        # Not answered beside a reason that is established is 10o: that one decided it.
+        lines.put(
+            "10n",
+            sum(NOT_ANSWERED in d.reason_codes and procedural(d.reason_codes) for d in denied),
+        )
     lines.put(
         "10o",
-        sum(NOT_SHOWN not in d.reason_codes and not procedural(d.reason_codes) for d in denied),
+        sum(
+            not {NOT_MET, NOT_SHOWN} & set(d.reason_codes) and not procedural(d.reason_codes)
+            for d in denied
+        ),
     )
 
 

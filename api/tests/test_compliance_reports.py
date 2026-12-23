@@ -415,15 +415,20 @@ def test_community_engagement_at_renewal(office: Office) -> None:
     renew("MAGI-INCOME-OVER")
     names = ("9", "10", "11", "12", "13")
     assert lines(office.ep(JANUARY), *names) == [1, 2, 1, 0, 0]
+    renew("MAGI-CE-NOT-MET")
+    late = renew("MAGI-CE-NOT-ANSWERED")
+    assert lines(office.ep(JANUARY), *names) == [1, 2, 1, 1, 0]  # not answered: still pending
+    office.notify(late, date(2027, 1, 13), "termination", effective=february)
+    assert lines(office.ep(JANUARY), "5b", "5c", *names) == [2, 1, 1, 2, 1, 1, 1]
     row = renew("MAGI-CE-NOT-SHOWN")
-    assert lines(office.ep(JANUARY), *names) == [1, 2, 1, 0, 0]  # still pending: coverage goes on
+    assert lines(office.ep(JANUARY), *names) == [1, 2, 1, 1, 1]  # still pending: coverage goes on
     office.notify(row, date(2027, 1, 13), "termination", effective=february)
     form = office.ep(JANUARY)
     assert lines(form, *names) == [1, 2, 1, None, None]
     assert blanks(form)["12"] == "ce_reason_not_recorded"
     renew(fti=True)
     form = office.ep(JANUARY)
-    assert lines(form, "5", "5a", *names) == [7, 5, *(None,) * 5]
+    assert lines(form, "5", "5a", *names) == [9, 5, *(None,) * 5]
     assert blanks(form)["9"] == "ce_not_readable"
 
 

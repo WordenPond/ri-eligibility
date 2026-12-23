@@ -229,7 +229,7 @@ cases:
   - name: At renewal, no month shown is noncompliance
     dates: {benefit_month: 2027-09-01, application_date: 2027-02-10, decision_date: 2027-08-10}
     input: {person: a, enrollment: {start: 2027-03-01, end: 2027-09-01, group: expansion_adult}}
-    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN], values: {community_engagement_assessment: renewal}}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-ANSWERED], values: {community_engagement_assessment: renewal, community_engagement_answered: false}}
     source: *ri
     provenance: llm-draft
 
@@ -260,7 +260,7 @@ cases:
   - name: From 2028 they wait for proof, and show nothing until then
     dates: {benefit_month: 2028-01-01, application_date: 2028-01-03, decision_date: 2028-01-05}
     input: {person: a, months: [{month: 2027-12-01, work_hours: 80}]}
-    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-ANSWERED], values: {community_engagement_answered: false}}
     source: *attested
     provenance: llm-draft
 
@@ -283,4 +283,68 @@ cases:
     input: {person: a, months: [{month: 2027-01-01, excluded: [treatment_program]}]}
     expect: {outcome: pass}
     source: {kind: regulation, reference: "42 CFR 435.553(a)(4): a specified excluded individual for part or all of the month", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  # From benefit month July 2027 (version 2): not met, or not answered (#364).
+  - name: From July 2027, an answer that falls short is not met
+    dates: &july {benefit_month: 2027-07-01, application_date: 2027-07-06, decision_date: 2027-07-12}
+    input: {person: a, months: [{month: 2027-06-01, work_hours: 20}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-MET], values: {community_engagement_answered: true}}
+    source: &apart {kind: policy_manual, reference: "CMS Eligibility Processing Data Report Specifications, version 5 (June 2026), metrics 12 (not meeting the requirement) and 13 (procedural reasons); 42 CFR 435.562(d). An answer in part is procedural, and an answer given before the notice counts: the user's decision of 2026-12-23", url: "https://www.medicaid.gov/resources-for-states/downloads/ep-data-specs-v5.pdf"}
+    provenance: llm-draft
+
+  - name: Nobody said anything about the month, so it is not answered
+    dates: *july
+    input: {person: a}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-ANSWERED], values: {community_engagement_answered: false}}
+    source: *apart
+    provenance: llm-draft
+
+  - name: Pay on record that falls short is no answer of theirs
+    dates: *july
+    input: {person: a, months: [{month: 2027-06-01, income: [{person: a, kind: wages, monthly_amount: 300}]}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-ANSWERED], values: {community_engagement_answered: false}}
+    source: *apart
+    provenance: llm-draft
+
+  - name: School less than half time without its hours is an answer in part
+    dates: *july
+    input: {person: a, months: [{month: 2027-06-01, work_hours: 20, education: less_than_half_time}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-ANSWERED], values: {community_engagement_answered: false}}
+    source: *apart
+    provenance: llm-draft
+
+  - name: With its hours it is whole, and not enough
+    dates: *july
+    input: {person: a, months: [{month: 2027-06-01, work_hours: 20, education: less_than_half_time, class_hours: 10}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-MET], values: {community_engagement_answered: true}}
+    source: *apart
+    provenance: llm-draft
+
+  - name: A hardship Rhode Island does not offer is an answer, and not enough
+    dates: *july
+    input: {person: a, months: [{month: 2027-06-01, hardship: [high_unemployment]}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-MET], values: {community_engagement_answered: true}}
+    source: *apart
+    provenance: llm-draft
+
+  - name: At renewal, one month of three answered is an answer in part
+    dates: &renewing {benefit_month: 2028-01-01, application_date: 2027-07-06, decision_date: 2027-12-01}
+    input: {person: a, enrollment: {start: 2027-10-01, end: 2028-01-01, group: expansion_adult}, months: [{month: 2027-10-01, work_hours: 20}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-ANSWERED], values: {community_engagement_answered: false}}
+    source: *apart
+    provenance: llm-draft
+
+  - name: At renewal, every month answered and none enough is not met
+    dates: *renewing
+    input: {person: a, enrollment: {start: 2027-10-01, end: 2028-01-01, group: expansion_adult}, months: [{month: 2027-10-01, work_hours: 20}, {month: 2027-11-01, education: not_enrolled}, {month: 2027-12-01, community_service_hours: 79}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-MET], values: {community_engagement_answered: true}}
+    source: *apart
+    provenance: llm-draft
+
+  - name: From 2028, hours a document shows that fall short are not met
+    dates: {benefit_month: 2028-01-01, application_date: 2028-01-03, decision_date: 2028-01-05}
+    input: {person: a, months: [{month: 2027-12-01, work_hours: 20, source: document}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-MET], values: {community_engagement_answered: true}}
+    source: *apart
     provenance: llm-draft

@@ -978,6 +978,22 @@ def test_community_engagement_from_2027(office: Office) -> None:
     assert blanks(form)["10m"] == "ce_reason_not_recorded"
 
 
+def test_community_engagement_not_met_and_not_answered_at_application(office: Office) -> None:
+    """10m, 10n and 10o (#364). Beside an established reason, not answered is not the reason."""
+    for codes in (
+        ["MAGI-CE-NOT-MET"],
+        ["MAGI-CE-NOT-ANSWERED"],
+        ["MAGI-CE-NOT-ANSWERED"],
+        ["MAGI-CE-NOT-ANSWERED", "MAGI-IMMIGRATION-STATUS"],
+        ["MAGI-INCOME-NOT-VERIFIED"],
+    ):
+        office.decide(office.file("magi", JAN), date(2027, 1, 9), *codes)
+    form = office.pi(JANUARY)
+    assert lines(form, "10m", "10n", "10o") == [1, 2, 1]
+    assert lines(form, "10b", "10c") == [2, 3]
+    assert not {"10m", "10n"} & {k for k, why in blanks(form).items() if why}
+
+
 def test_a_report_never_reads_a_trace_with_federal_tax_information(office: Office) -> None:
     """One such decision leaves the lines that need it blank; the others still count it."""
     office.decide(office.file("magi", JAN), date(2027, 1, 9), fti=True)
