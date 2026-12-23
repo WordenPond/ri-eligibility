@@ -199,6 +199,12 @@
           "type": "password",
           "value": "${RIE_TEST_USER_PASSWORD}",
           "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Synthetic test authenticator",
+          "secretData": "{\"value\": \"${RIE_TEST_OTP_SECRET}\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
         }
       ],
       "realmRoles": [
@@ -217,6 +223,12 @@
           "type": "password",
           "value": "${RIE_TEST_USER_PASSWORD}",
           "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Synthetic test authenticator",
+          "secretData": "{\"value\": \"${RIE_TEST_OTP_SECRET}\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
         }
       ],
       "realmRoles": [
@@ -307,6 +319,12 @@
           "type": "password",
           "value": "${RIE_TEST_USER_PASSWORD}",
           "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Synthetic test authenticator",
+          "secretData": "{\"value\": \"${RIE_TEST_OTP_SECRET}\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
         }
       ],
       "realmRoles": [
