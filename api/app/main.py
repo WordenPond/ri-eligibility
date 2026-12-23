@@ -23,6 +23,7 @@ from app.routes import (
     online_applications,
     organizations,
     people,
+    reports,
     representatives,
     snap_answers,
     snap_applications,
@@ -101,6 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(snap_restoration.router)
     app.include_router(tasks.router)
     app.include_router(worker_activity.router)
+    app.include_router(reports.router)
     add_error_handlers(app)
     get_logger(__name__).info(
         "app_started", environment=settings.environment.value, demo_mode=settings.demo_mode

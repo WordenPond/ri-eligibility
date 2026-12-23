@@ -18,7 +18,9 @@ enough.
 A month is a renewal for a person when one of their current segments of the same program ends as
 the month begins (`upper` is the month), was not cut short by a later decision
 (`ended_by_determination_id` is empty), and was granted on an application of the same case. A
-month in the middle of a period is decided as before.
+month in the middle of a period is decided as before. So is the month of application after an
+earlier month was approved: a month before the application is a period of its own, which nothing
+renews, and its coverage doesn't go on (`renews`, #332).
 
 ## When what is on record doesn't decide it
 
