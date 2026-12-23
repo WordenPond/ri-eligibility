@@ -73,6 +73,23 @@ says which open fact each one answers.
 | `ead_answers` | Whether the person applies | Each person on an EAD application |
 | `msp_answers` | Whether the person applies, that they have no Part A, may buy it after work, have Part B for immunosuppressive drugs only, and when the applicant applied for Extra Help and whether they objected. Version 2: whether an Extra Help lead reported no income or resources (`figures_not_reported`, #215) | Each person on an MSP application |
 
+## Facts the T-MSIS Eligible file reports (#50)
+
+Recorded by a worker at `/v1/people/{id}/facts/{code}` or, for the first three, on the one
+application. Each is reported in its own segment ([tmsis.md](tmsis.md#what-a-worker-records)).
+
+| Code | What | About |
+|---|---|---|
+| `phone` | A telephone number and its kind | Each person |
+| `race_ethnicity` | Ethnicity and race in the categories of the HHS standards under ACA section 4302, and whether the person is an Indian as 42 CFR 447.50 defines it. Voluntary; a new answer replaces the one before it | Each person |
+| `functional_disability` | The standards' six disability questions, each yes, no or not answered. Voluntary; a new answer replaces the one before it | Each person |
+| `managed_care_enrollment` | A managed care plan's number and kind (42 CFR 438.2) | Each enrollee |
+| `health_home` | A health home: its State plan amendment, its name, its provider number, and the chronic conditions that qualify the person (SSA 1945) | Each enrollee |
+| `pharmacy_lock_in` | The provider someone is locked in to, its CMS provider type, and the services (42 CFR 431.54(e)) | Each person locked in |
+| `money_follows_the_person` | A Money Follows the Person transition: where from, where to, with family or not, and, once it ends, why (DRA 2005 section 6071) | Each participant |
+| `demonstration_1115a` | A CMS Innovation Center model the person is in (SSA 1115A) | Each participant |
+| `hcbs_condition` | The target groups of home and community-based services outside a health home (SSA 1915(c), (i), (j), (k)) | Each participant |
+
 ## When to use a typed table instead
 
 Promote a fact type to its own table if any of these apply:

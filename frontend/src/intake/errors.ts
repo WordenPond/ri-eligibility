@@ -20,6 +20,7 @@ import {
   type RowSection,
   type Step,
 } from './draft';
+import { chosen } from './question';
 import { householdQuestions, personQuestions, type Question } from './questions';
 import { POWERS, type RepresentativeProgram } from '../lib/representatives';
 
@@ -44,6 +45,9 @@ export type ErrorCode =
   | 'noPower'
   | 'affirmNeeded'
   | 'approvalNeeded'
+  | 'phone'
+  | 'chooseAlone'
+  | 'tooLong'
   | 'disqualified'
   | 'notApplying'
   | 'server';
@@ -225,8 +229,18 @@ export const isMaskedSsn = (text: string): boolean => /^\u2022{3}-?\u2022{2}-?\d
 export const questionId = (name: string, person?: string): string =>
   person ? `about-${person}-${name}` : `household-${name}`;
 
-function answerError(draft: Draft, { kind, optional }: Question, text: string): ErrorCode | null {
+function answerError(
+  draft: Draft,
+  { kind, optional, alone, limit }: Question,
+  text: string,
+): ErrorCode | null {
   if (!text) return optional ? null : 'required';
+  // Ten digits, a North American number without the 1 in front.
+  if (kind === 'phone')
+    return /^[2-9]\d{2}[2-9]\d{6}$/.test(text.replace(/\D/g, '')) ? null : 'phone';
+  if (kind === 'many')
+    return alone && chosen(text).includes(alone) && chosen(text).length > 1 ? 'chooseAlone' : null;
+  if (kind === 'text' && limit && text.length > limit) return 'tooLong';
   if (kind === 'date') return dateError(text);
   if (kind === 'dueDate') return text < draft.application_date ? 'pastDate' : null;
   if (kind === 'ssn')

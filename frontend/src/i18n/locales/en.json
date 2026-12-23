@@ -339,7 +339,11 @@
       "affirmNeeded": "A provider, staff member or volunteer has to affirm they will keep information confidential (42 CFR 435.923(e)).",
       "approvalNeeded": "Agency staff or a store can act only with an official's written approval that no one else is available (7 CFR 273.2(n)(4)(i)(A)).",
       "disqualified": "Someone disqualified from SNAP for fraud can't be a representative while it lasts (218-RICR-20-00-1 section 1.2.11(D)(2)).",
-      "notApplying": "For Medicaid, choose someone who applies for it. For SNAP, the household's representative is named for the applicant, and SNAP must be applied for."
+      "notApplying": "For Medicaid, choose someone who applies for it. For SNAP, the household's representative is named for the applicant, and SNAP must be applied for.",
+      "phone": "Enter ten digits, such as 401 555 0123, or leave it empty.",
+      "chooseAlone": "Choose “not Hispanic” alone, or only the origins that apply.",
+      "tooLong": "Use 25 characters or fewer.",
+      "npi": "Enter the ten digits of the NPI, or leave it empty."
     },
     "failure": {
       "signedOut": "Your sign-in expired, so the application was not recorded. Signing in again erases what you entered here.",
@@ -2817,7 +2821,9 @@
         },
         "return_certified": "Has a doctor certified the applicant is likely to return home within six months?",
         "someone_at_home": "Did a spouse or dependent live in the home when the applicant was admitted?",
-        "has_spouse": "Does the applicant have a husband or wife?"
+        "has_spouse": "Does the applicant have a husband or wife?",
+        "facility_npi": "The facility's NPI (optional)",
+        "facility_npiHint": "Its National Provider Identifier: ten digits. Leave it empty if you don't have it."
       }
     }
   },
@@ -2940,6 +2946,257 @@
         "code": "Their code is below. Give it only to the person it is for. It will not be shown again.",
         "until": "It works once, until {{when}}.",
         "done": "I gave it to them"
+      }
+    },
+    "tmsis": {
+      "title": "Reported to CMS",
+      "intro": "What the State reports to the federal Medicaid agency about this person, beyond their eligibility. Each answer is optional unless marked otherwise.",
+      "loading": "Loading…",
+      "error": "This could not be loaded.",
+      "none": "Nothing is recorded.",
+      "open": "From {{from}}.",
+      "period": "From {{from}} through {{to}}.",
+      "from": "First day",
+      "to": "Last day, if it has ended or will end (optional)",
+      "toHint": "The day after which it no longer holds.",
+      "endedOn": "First day it no longer holds",
+      "end": "Record that it ends",
+      "save": "Record it",
+      "source": "How do you know?",
+      "sources": {
+        "document": "From a document",
+        "self_attested": "The person said so",
+        "caseworker": "From the State's records"
+      },
+      "codesHint": "Three digits each, separated by spaces or commas.",
+      "enrollment": "Programs the State runs outside eligibility",
+      "enrollmentIntro": "Recorded from the State's own records, such as the managed care plan file.",
+      "medicare": {
+        "title": "Medicare number",
+        "intro": "The Medicare Beneficiary Identifier, needed to report someone who has Medicare. Once recorded it is never shown again.",
+        "number": "Medicare number",
+        "hint": "11 letters and numbers, as on the Medicare card.",
+        "save": "Record the Medicare number",
+        "recorded": "The Medicare number is recorded.",
+        "unchanged": "That number was already recorded. Nothing changed.",
+        "verified": "It counts as checked.",
+        "unverified": "It counts as what the person said, until checked.",
+        "sources": {
+          "document": "From the Medicare card or a letter from CMS or Social Security",
+          "cms_mma": "From the State's data exchange with CMS",
+          "self_attested": "The person said so"
+        }
+      },
+      "residences": {
+        "title": "Addresses",
+        "none": "No address is recorded.",
+        "noAddress": "no address",
+        "add": "Add an address",
+        "save": "Record the address",
+        "kind": "Kind of address",
+        "kinds": {
+          "home": "Home",
+          "temporary": "Temporary place",
+          "mailing": "Mailing address"
+        },
+        "living": "Where they live",
+        "livings": {
+          "private_residence": "A home",
+          "nursing_facility": "A nursing facility",
+          "icf_iid": "An intermediate care facility",
+          "assisted_living": "Assisted living",
+          "group_home": "A group home",
+          "hospital": "A hospital",
+          "shelter": "A shelter",
+          "homeless": "No home",
+          "incarcerated": "Jail or prison",
+          "other": "Somewhere else"
+        },
+        "lines": {
+          "line1": "Street address",
+          "line2": "Apartment or unit (optional)",
+          "city": "City or town",
+          "state": "State (two letters)",
+          "zip5": "ZIP code",
+          "zip4": "ZIP+4 (optional)"
+        }
+      },
+      "kinds": {
+        "phone": {
+          "title": "Telephone numbers",
+          "add": "Add a telephone number"
+        },
+        "race_ethnicity": {
+          "title": "Ethnicity and race",
+          "add": "Record their answer about ethnicity and race"
+        },
+        "functional_disability": {
+          "title": "Difficulties with daily activities",
+          "add": "Record their answers about difficulties"
+        },
+        "managed_care_enrollment": {
+          "title": "Managed care plans",
+          "add": "Add a plan"
+        },
+        "health_home": {
+          "title": "Health homes",
+          "add": "Add a health home"
+        },
+        "pharmacy_lock_in": {
+          "title": "Lock-in to one provider",
+          "add": "Add a lock-in"
+        },
+        "money_follows_the_person": {
+          "title": "Money Follows the Person",
+          "add": "Add participation"
+        },
+        "demonstration_1115a": {
+          "title": "Innovation Center models",
+          "add": "Add a model"
+        },
+        "hcbs_condition": {
+          "title": "Home and community-based services groups",
+          "add": "Add groups"
+        }
+      },
+      "fields": {
+        "phone": {
+          "number": "Telephone number",
+          "kind": "Kind of number"
+        },
+        "race_ethnicity": {
+          "ethnicity": "Hispanic, Latino or Spanish origin:",
+          "ethnicity_other": "Which origin:",
+          "race": "Race:",
+          "race_other": "Which race:",
+          "american_indian_alaska_native_definition": "Member of a federally recognized tribe, or can get Indian Health Service care:"
+        },
+        "managed_care_enrollment": {
+          "plan_id": "The State's plan number",
+          "plan_type": "Kind of plan"
+        },
+        "health_home": {
+          "spa_name": "Health home program (State plan amendment)",
+          "entity_name": "Health home serving them",
+          "provider_number": "Its provider number (optional)",
+          "conditions": "Conditions that qualify them",
+          "other_condition": "Which other condition"
+        },
+        "pharmacy_lock_in": {
+          "provider_number": "Provider's number",
+          "provider_type": "CMS provider type (two digits)",
+          "services": "CMS types of service (optional)"
+        },
+        "money_follows_the_person": {
+          "lives_with_family": "Do they live with family?",
+          "institution": "Institution they moved from",
+          "residence": "Where they moved to",
+          "ended_reason": "Why it ended",
+          "reinstitutionalized_reason": "Why they went back (optional)"
+        },
+        "demonstration_1115a": {
+          "model_name": "Name of the model"
+        },
+        "hcbs_condition": {
+          "conditions": "Groups they get services through"
+        }
+      },
+      "problem": {
+        "incomplete": "Answer each question that isn't marked optional.",
+        "invalid": "Check the answers: something was not accepted.",
+        "not_a_cms_code": "A code is not on CMS's list for that day. CMS stopped using types of service after September 30, 2026: leave the services empty for a lock-in that starts later.",
+        "dates_out_of_order": "The last day has to come after the first.",
+        "ends_with_its_end": "Why it ended is given when it ends.",
+        "why_it_ended": "Say why it ended.",
+        "address_invalid": "Check the address: the state is two letters and the ZIP code five digits. Only a home of someone without one may have no address.",
+        "conflict": "One of this kind is already recorded from a later day.",
+        "notFound": "It was not found. It may have ended already.",
+        "signedOut": "Your session has ended. Sign in and try again.",
+        "forbidden": "You do not have permission to record this.",
+        "error": "It could not be recorded. Please try again.",
+        "medicare_number_invalid": "That is not a Medicare number. It has 11 letters and numbers, as on the red, white and blue card.",
+        "medicare_number_in_use": "That Medicare number is recorded for someone else. Check it, or ask a supervisor."
+      },
+      "values": {
+        "plan_type": {
+          "comprehensive_mco": "Comprehensive managed care organization",
+          "traditional_pccm": "Primary care case manager",
+          "pccm_entity": "Primary care case management entity",
+          "health_insuring_organization": "Health insuring organization",
+          "medical_pihp": "Medical prepaid inpatient health plan",
+          "medical_pahp": "Medical prepaid ambulatory health plan",
+          "long_term_care_pihp": "Long-term care prepaid inpatient health plan",
+          "mental_health_pihp": "Mental health prepaid inpatient health plan",
+          "mental_health_pahp": "Mental health prepaid ambulatory health plan",
+          "substance_use_pihp": "Substance use prepaid inpatient health plan",
+          "substance_use_pahp": "Substance use prepaid ambulatory health plan",
+          "mental_health_substance_use_pihp": "Mental health and substance use prepaid inpatient health plan",
+          "mental_health_substance_use_pahp": "Mental health and substance use prepaid ambulatory health plan",
+          "dental_pahp": "Dental plan",
+          "transportation_pahp": "Transportation plan",
+          "disease_management_pahp": "Disease management plan",
+          "pace": "PACE",
+          "pharmacy_pahp": "Pharmacy plan",
+          "ltss_mental_health_pihp": "Long-term care and mental health prepaid inpatient health plan",
+          "other": "Another kind of plan",
+          "accountable_care_organization": "Accountable care organization",
+          "integrated_care_for_dual_eligibles": "Integrated care for people with Medicare and Medicaid"
+        },
+        "chronic": {
+          "mental_health": "Mental health",
+          "substance_use": "Substance use",
+          "asthma": "Asthma",
+          "diabetes": "Diabetes",
+          "heart_disease": "Heart disease",
+          "overweight": "Overweight",
+          "hiv_aids": "HIV/AIDS",
+          "other": "Another condition"
+        },
+        "hcbs": {
+          "aged": "Older adults",
+          "physical_disability": "Physical disabilities",
+          "intellectual_disability": "Intellectual disabilities",
+          "autism": "Autism",
+          "developmental_disability": "Developmental disabilities",
+          "mental_illness": "Mental illness or serious emotional disturbance",
+          "brain_injury": "Brain injury",
+          "hiv_aids": "HIV/AIDS",
+          "medically_fragile": "Technology dependent or medically fragile",
+          "other_disability": "Other disabilities"
+        },
+        "institution": {
+          "nursing_facility": "Nursing facility",
+          "icf_iid": "Intermediate care facility for people with intellectual disabilities",
+          "imd": "Institution for mental diseases",
+          "hospital": "Hospital",
+          "other": "Other"
+        },
+        "residence": {
+          "home_owned_by_participant": "A home they own",
+          "home_owned_by_family": "A home a family member owns",
+          "apartment": "An apartment they rent (not assisted living)",
+          "assisted_living_apartment": "An assisted living apartment they rent",
+          "group_home": "A group home of no more than 4 people"
+        },
+        "ended_reason": {
+          "completed_365_days": "Completed 365 days",
+          "suspended_eligibility": "Eligibility suspended",
+          "reinstitutionalized": "Went back to an institution",
+          "died": "Died",
+          "moved": "Moved",
+          "no_longer_needed": "No longer needed the services",
+          "other": "Other"
+        },
+        "reinstitutionalized_reason": {
+          "hospitalization_then_rehabilitation": "A hospital stay, then long rehabilitation",
+          "cognitive_decline": "Thinking or memory got worse",
+          "health_decline": "Health got worse",
+          "mental_health_decline": "Mental health got worse",
+          "lost_housing": "Lost their housing",
+          "lost_caregiver": "Lost their personal caregiver",
+          "requested": "They or their guardian asked",
+          "lacked_community_services": "Not enough services in the community"
+        }
       }
     }
   },
@@ -3132,6 +3389,55 @@
         "snap": "What do they act for?"
       },
       "address": "Where to mail their copies (optional)"
+    },
+    "voluntary": {
+      "hint": "You don't have to answer. Your answer won't change what anyone can get.",
+      "phone": "Telephone number",
+      "phoneHint": "Ten digits, such as 401 555 0123. You don't have to give one.",
+      "phone_kind": "What kind of number is it?",
+      "phoneKinds": {
+        "home": "Home",
+        "cell": "Cell",
+        "work": "Work",
+        "other": "Other"
+      },
+      "ethnicity": "Are they of Hispanic, Latino or Spanish origin? Choose all that apply.",
+      "ethnicities": {
+        "not_hispanic": "Not Hispanic, Latino or of Spanish origin",
+        "mexican": "Mexican, Mexican American or Chicano",
+        "puerto_rican": "Puerto Rican",
+        "cuban": "Cuban",
+        "other_hispanic": "Another Hispanic, Latino or Spanish origin"
+      },
+      "ethnicity_other": "Which Hispanic, Latino or Spanish origin?",
+      "race": "What is their race? Choose all that apply.",
+      "races": {
+        "white": "White",
+        "black": "Black or African American",
+        "american_indian_alaska_native": "American Indian or Alaska Native",
+        "asian_indian": "Asian Indian",
+        "chinese": "Chinese",
+        "filipino": "Filipino",
+        "japanese": "Japanese",
+        "korean": "Korean",
+        "vietnamese": "Vietnamese",
+        "other_asian": "Other Asian",
+        "native_hawaiian": "Native Hawaiian",
+        "guamanian_chamorro": "Guamanian or Chamorro",
+        "samoan": "Samoan",
+        "other_pacific_islander": "Other Pacific Islander",
+        "other": "Another race"
+      },
+      "race_other": "Which race?",
+      "indian": "Are they a member of a federally recognized tribe, or able to get care from the Indian Health Service?",
+      "difficulties": {
+        "hearing": "Are they deaf, or do they have serious difficulty hearing?",
+        "seeing": "Are they blind, or do they have serious difficulty seeing, even with glasses?",
+        "cognitive": "Because of a physical, mental or emotional condition, do they have serious difficulty concentrating, remembering or making decisions?",
+        "walking": "Do they have serious difficulty walking or climbing stairs?",
+        "self_care": "Do they have difficulty dressing or bathing?",
+        "errands": "Because of a physical, mental or emotional condition, do they have difficulty doing errands alone, such as visiting a doctor or shopping?"
+      }
     }
   },
   "unfinished": {

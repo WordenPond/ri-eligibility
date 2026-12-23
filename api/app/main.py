@@ -23,7 +23,9 @@ from app.routes import (
     one_application,
     organizations,
     people,
+    person_facts,
     representatives,
+    residences,
     snap_answers,
     snap_applications,
     snap_applications_v2,
@@ -93,6 +95,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(people.router)
     app.include_router(representatives.router)
     app.include_router(medicare_number.router)
+    app.include_router(person_facts.router)
+    app.include_router(residences.router)
     app.include_router(snap_applications.router)
     app.include_router(snap_applications_v2.router)
     app.include_router(snap_answers.router)
