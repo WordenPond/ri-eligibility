@@ -5,6 +5,8 @@ export interface ApiIssue {
   type: string;
   loc: (string | number)[];
   msg: string;
+  /** Where someone already belongs, when adding them to an organization is refused. */
+  organization?: { id: string; name: string };
 }
 
 export class ApiError extends Error {
@@ -20,7 +22,9 @@ export class ApiError extends Error {
 async function readIssues(resp: Response): Promise<ApiIssue[]> {
   const body = (await resp.json().catch(() => null)) as { detail?: unknown } | null;
   if (!Array.isArray(body?.detail)) return [];
-  return (body.detail as ApiIssue[]).map(({ type, loc, msg }) => ({ type, loc, msg }));
+  return (body.detail as ApiIssue[]).map(({ type, loc, msg, organization }) =>
+    organization ? { type, loc, msg, organization } : { type, loc, msg },
+  );
 }
 
 async function request<T>(
@@ -65,6 +69,18 @@ export const apiPut = <T>(path: string, body: unknown, token: string): Promise<T
     path,
     {
       method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+    token,
+  );
+
+export const apiPatch = <T>(path: string, body: unknown, token: string): Promise<T> =>
+  request<T>(
+    'PATCH',
+    path,
+    {
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     },

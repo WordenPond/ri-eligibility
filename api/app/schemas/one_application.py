@@ -10,6 +10,7 @@ As in the other contracts, an empty list is an answer, and an answer that may be
 open when it is, and is never taken for a "no".
 """
 
+import re
 import uuid
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
@@ -83,6 +84,10 @@ MSP_ONLY = ("extra_help_filed_on", "objected_to_msp_application")
 Loc = tuple[int | str, ...]
 
 
+# A number shown masked from a saved draft, sent back as it was shown (the form drops the dashes).
+MASKED_SSN = re.compile("\u2022{3}-?\u2022{2}-?[0-9\u2022]{4}")
+
+
 class OnePersonIn(_Model):
     """Someone in the household. ``applying_for``: the kinds of Medicaid they ask for, if any
     (SNAP is asked for by the household together). The rest is as in each program's contract."""
@@ -116,7 +121,14 @@ class OnePersonIn(_Model):
     extra_help_filed_on: IsoDate | None = None
     objected_to_msp_application: StrictBool | None = None
 
-    _ssn = field_validator("ssn")(ApplyingPersonIn._a_social_security_number.__func__)  # type: ignore[attr-defined]
+    @field_validator("ssn")
+    @classmethod
+    def _a_social_security_number(cls, ssn: SecretStr | None) -> SecretStr | None:
+        """As each program refuses one, except the mask of a number in the saved draft this is
+        filed from (``•••-••-1234``), which the route replaces with that number."""
+        if ssn is not None and MASKED_SSN.fullmatch(ssn.get_secret_value()):
+            return ssn
+        return ApplyingPersonIn._a_social_security_number.__func__(cls, ssn)  # type: ignore[attr-defined,no-any-return]
 
 
 class OneRelationship(_Model):

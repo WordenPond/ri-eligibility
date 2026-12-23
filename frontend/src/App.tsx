@@ -23,6 +23,7 @@ import {
 import { OpenApplicationPage } from './pages/OpenApplicationPage';
 import { OneApplicationPage } from './pages/OneApplicationPage';
 import { MyNoticePage, MyRecordsPage } from './pages/MyRecordsPage';
+import { OrganizationPage, OrganizationsPage } from './pages/OrganizationsPage';
 import { UnfinishedApplicationsPage } from './pages/UnfinishedApplicationsPage';
 import { PersonPage } from './pages/PersonPage';
 import { SnapApplicationPage } from './pages/SnapApplicationPage';
@@ -98,6 +99,8 @@ export function AppRoutes() {
           <Route path="/hearings/:hearingId" element={<HearingPage />} />
           <Route path="/people/:personId" element={<PersonPage />} />
           <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/admin/organizations" element={<OrganizationsPage />} />
+          <Route path="/admin/organizations/:id" element={<OrganizationPage />} />
           <Route path="/determinations/:determinationId/notice" element={<NoticePage />} />
           <Route path={CALLBACK_PATH} element={<SigningIn />} />
         </Routes>

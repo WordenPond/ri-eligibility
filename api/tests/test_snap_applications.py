@@ -117,8 +117,9 @@ def _without_ids(shown: Body) -> Body:
 
 
 def _written(session: Session) -> dict[str, int]:
-    """Rows in every table except the audit log (attempts stay recorded) and deployed data."""
-    skip = {"audit_event", "fact_type", "parameter_load", "parameter_value"}
+    """Rows in every table except the audit log (attempts stay recorded), deployed data and who
+    has signed in (recorded on any authorized request, saved or not)."""
+    skip = {"audit_event", "fact_type", "parameter_load", "parameter_value", "app_user"}
     counts = {
         t.fullname: session.scalar(select(func.count()).select_from(t)) or 0
         for t in Base.metadata.sorted_tables

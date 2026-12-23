@@ -137,7 +137,7 @@ deploy-local: build  ## Build, migrate, start and smoke-test at http://localhost
 	$(SMOKE)
 	@echo ""
 	@echo "Deployed $(IMAGE_TAG): $(DEPLOY_PUBLIC_URL)  (API docs: /api/docs)"
-	@echo "Sign in as worker1, supervisor1, auditor1, policy1, assister1, rep1 or applicant1;"
+	@echo "Sign in as worker1, supervisor1, auditor1, policy1, assister1-3, admin1, rep1 or applicant1;"
 	@echo "the shared synthetic password is DEPLOY_TEST_USER_PASSWORD in $(DEPLOY_ENV)."
 	@echo "Synthetic data only. Expose to your LAN with: make deploy-local DEPLOY_BIND=0.0.0.0"
 	@echo "Example SNAP decisions to look at, in DEMO MODE: make demo"
