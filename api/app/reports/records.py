@@ -1,0 +1,499 @@
+"""The plain facts every report counts from, as known at a moment (ADR 0012).
+
+``Records`` is the one place that says which decisions count:
+
+- **never a demo**: what was decided in DEMO MODE was never real (demo-mode.md). An application
+  with only demo decisions counts as not decided;
+- **only what was recorded by ``as_of``**, so that a past report can be counted again;
+- **people through merges**: two records of one person are one person.
+
+It reads ids, dates, outcomes and reason codes, never a name or an amount, and holds nothing from
+the ``fti`` schema.
+"""
+
+import uuid
+from collections import defaultdict
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from functools import cached_property
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models.application import Application, ApplicationPerson
+from app.models.determinations import Determination, EligibilitySegment
+from app.models.facts import PersonFact
+from app.models.notices import NoticeDelivery
+from app.models.person import Person, PersonDemographic
+from app.notices.snap import RHODE_ISLAND
+from app.rules import Outcome, Program
+from app.rules.programs.abd.ead_application import ead_application
+from app.rules.programs.ltss.eligibility import ltss_application
+from app.rules.programs.magi.application import magi_application
+from app.rules.programs.msp.application import msp_application
+from app.rules.programs.snap.eligibility import snap_eligibility
+from app.schemas.notice import NOT_A_DECISIONS
+from app.schemas.reports import ReportedProgram
+from app.services.determinations import conclusions
+
+# The rule that decides each kind of application. No other determination is counted.
+RULES: dict[str, ReportedProgram] = {
+    snap_eligibility.id: "snap",
+    msp_application.id: "msp",
+    ead_application.id: "ead",
+    ltss_application.id: "ltss",
+    magi_application.id: "magi",
+}
+KINDS: tuple[ReportedProgram, ...] = ("snap", "magi", "ead", "ltss", "msp")
+PROGRAM_KIND: dict[Program, ReportedProgram] = {
+    Program.SNAP: "snap",
+    Program.MAGI_MEDICAID: "magi",
+    Program.MSP: "msp",
+}
+MEDICAID = (Program.MAGI_MEDICAID, Program.NON_MAGI_MEDICAID, Program.MSP)
+LTSS_ANSWERS = "ltss_answers"
+ONE_DAY = timedelta(days=1)
+
+
+def day_of(moment: datetime) -> date:
+    """The day in Rhode Island."""
+    return moment.astimezone(RHODE_ISLAND).date()
+
+
+def end_of(day: date) -> datetime:
+    """The moment a day in Rhode Island is over."""
+    return datetime.combine(day + ONE_DAY, time(), RHODE_ISLAND)
+
+
+@dataclass(frozen=True)
+class Filed:
+    """An application. ``filing``: the same for applications filed together (#42)."""
+
+    id: uuid.UUID
+    filing: uuid.UUID
+    kind: ReportedProgram
+    filed_on: date
+    applicant: uuid.UUID
+
+
+@dataclass(frozen=True)
+class Decision:
+    """A real determination on an application. ``month``: what it decides. ``recertifies``: the
+    last day of the SNAP certification period it recertifies."""
+
+    id: uuid.UUID
+    application: Filed
+    person: uuid.UUID
+    program: Program
+    month: date
+    outcome: Outcome
+    reason_codes: tuple[str, ...]
+    decided_at: datetime
+    fti: bool
+    recertifies: date | None
+
+    @property
+    def decided_on(self) -> date:
+        return day_of(self.decided_at)
+
+    @property
+    def final(self) -> bool:
+        return self.outcome in (Outcome.PASS, Outcome.FAIL)
+
+    @property
+    def passed(self) -> bool:
+        return self.outcome is Outcome.PASS
+
+    @property
+    def days(self) -> int:
+        """From filing to this decision."""
+        return (self.decided_on - self.application.filed_on).days
+
+
+@dataclass(frozen=True)
+class Period:
+    """An eligibility segment as it was recorded: ``[start, end)``, on record from ``since``
+    until ``closed``. ``cut``: a later decision set its end, not its term."""
+
+    person: uuid.UUID
+    program: Program
+    start: date
+    end: date | None
+    determination: uuid.UUID
+    application: Filed | None
+    cut: bool
+    since: datetime
+    closed: datetime | None
+
+    def covers(self, day: date) -> bool:
+        return self.start <= day and (self.end is None or day < self.end)
+
+    def standing(self, at: datetime) -> bool:
+        """On record at that moment (one recorded by then)."""
+        return self.closed is None or self.closed > at
+
+
+@dataclass(frozen=True)
+class Due:
+    """A renewal: the period of ``person`` that ends as ``month`` begins, and the first final
+    decision on that month, if there is one."""
+
+    person: uuid.UUID
+    program: Program
+    kind: ReportedProgram
+    month: date
+    decision: Decision | None
+
+    @property
+    def last_day(self) -> date:
+        return self.month - ONE_DAY
+
+
+class Records:
+    def __init__(self, session: Session, as_of: datetime) -> None:
+        self.session = session
+        self.as_of = as_of
+
+    # -- what is read ---------------------------------------------------------------------------
+
+    @cached_property
+    def _merged(self) -> dict[uuid.UUID, uuid.UUID]:
+        rows = self.session.execute(
+            select(Person.id, Person.merged_into_person_id).where(
+                Person.merged_into_person_id.is_not(None)
+            )
+        )
+        return {duplicate: survivor for duplicate, survivor in rows if survivor is not None}
+
+    def person(self, record: uuid.UUID) -> uuid.UUID:
+        """The person a record is about, through merges (as they stand now: a merge changes the
+        record in place, so a past count can change with one)."""
+        while record in self._merged:
+            record = self._merged[record]
+        return record
+
+    @cached_property
+    def applications(self) -> dict[uuid.UUID, Filed]:
+        # EAD and LTSS are one program. LTSS answers recorded with an application, for someone on
+        # it, tell them apart: its ``created_at`` is the recorded time of what it reported.
+        ltss = (
+            select(ApplicationPerson.id)
+            .join(PersonFact, PersonFact.person_id == ApplicationPerson.person_id)
+            .where(
+                ApplicationPerson.application_id == Application.id,
+                PersonFact.fact_type_code == LTSS_ANSWERS,
+                func.lower(PersonFact.recorded_period) == Application.created_at,
+            )
+            .exists()
+        )
+        rows = self.session.execute(
+            select(
+                Application.id,
+                Application.filing_id,
+                Application.program,
+                Application.application_date,
+                Application.applicant_person_id,
+                ltss,
+            ).where(Application.created_at <= self.as_of)
+        ).all()
+        return {
+            i: Filed(
+                id=i,
+                filing=filing or i,
+                kind=PROGRAM_KIND.get(program) or ("ltss" if is_ltss else "ead"),
+                filed_on=filed_on,
+                applicant=self.person(applicant),
+            )
+            for i, filing, program, filed_on, applicant, is_ltss in rows
+        }
+
+    @cached_property
+    def decisions(self) -> list[Decision]:
+        """Every real determination on an application, final or not, oldest first."""
+        d = Determination
+        rows = self.session.execute(
+            select(
+                d.id,
+                d.application_id,
+                d.person_id,
+                d.program,
+                d.dates["benefit_month"].astext,
+                d.outcome,
+                d.reason_codes,
+                d.created_at,
+                d.fti,
+                d.public_input["recertifies"].astext,
+            )
+            .where(
+                d.rule_id.in_(list(RULES)),
+                d.application_id.is_not(None),
+                func.cardinality(d.draft_parameters) == 0,
+                d.created_at <= self.as_of,
+            )
+            .order_by(d.created_at, d.params_as_of, d.id)
+        ).all()
+        return [
+            Decision(
+                id=i,
+                application=self.applications[application],
+                person=self.person(person),
+                program=program,
+                month=date.fromisoformat(month),
+                outcome=outcome,
+                reason_codes=tuple(codes),
+                decided_at=made,
+                fti=fti,
+                recertifies=date.fromisoformat(renews) if renews else None,
+            )
+            for i, application, person, program, month, outcome, codes, made, fti, renews in rows
+        ]
+
+    @cached_property
+    def final(self) -> list[Decision]:
+        return [d for d in self.decisions if d.final]
+
+    @cached_property
+    def periods(self) -> list[Period]:
+        """Every version of every period of eligibility recorded by ``as_of``. DEMO MODE grants
+        none."""
+        s = EligibilitySegment
+        rows = self.session.execute(
+            select(
+                s.person_id,
+                s.program,
+                s.period,
+                s.determination_id,
+                Determination.application_id,
+                s.ended_by_determination_id,
+                s.recorded_period,
+            )
+            .join(Determination, Determination.id == s.determination_id)
+            .where(func.lower(s.recorded_period) <= self.as_of)
+        ).all()
+        return [
+            Period(
+                person=self.person(person),
+                program=program,
+                start=period.lower,
+                end=period.upper,
+                determination=determination,
+                application=self.applications.get(application) if application else None,
+                cut=ended_by is not None,
+                since=recorded.lower,
+                closed=recorded.upper,
+            )
+            for person, program, period, determination, application, ended_by, recorded in rows
+            if period.lower is not None and recorded.lower is not None
+        ]
+
+    @cached_property
+    def standing(self) -> list[Period]:
+        """The periods on record at ``as_of``."""
+        return [p for p in self.periods if p.standing(self.as_of)]
+
+    @cached_property
+    def notices(self) -> dict[uuid.UUID, date]:
+        """The day each decision's own notice was first given to the household, by decision.
+        Neither a representative's copy nor a notice of something else counts."""
+        n = NoticeDelivery
+        rows = self.session.execute(
+            select(n.determination_id, func.min(n.given_on))
+            .where(
+                n.created_at <= self.as_of,
+                n.representative_lineage_id.is_(None),
+                n.kind.not_in(NOT_A_DECISIONS),
+            )
+            .group_by(n.determination_id)
+        ).all()
+        return {decision: given_on for decision, given_on in rows}
+
+    def demos(self, since: date, until: date) -> int:
+        """How many decisions made in the period were left out because they were demos."""
+        found = self.session.scalar(
+            select(func.count()).where(
+                Determination.rule_id.in_(list(RULES)),
+                Determination.application_id.is_not(None),
+                func.cardinality(Determination.draft_parameters) > 0,
+                Determination.created_at >= end_of(since - ONE_DAY),
+                Determination.created_at < end_of(until),
+                Determination.created_at <= self.as_of,
+            )
+        )
+        return found or 0
+
+    def concluded(self, decisions: Iterable[Decision]) -> dict[uuid.UUID, dict[str, Any]]:
+        """What the rule concluded, by decision, and its trace under ``trace``. Never for one that
+        used federal tax information: a report may not read its trace."""
+        ids = [d.id for d in decisions if not d.fti]
+        rows = self.session.scalars(select(Determination).where(Determination.id.in_(ids)))
+        return {row.id: conclusions(row) | {"trace": row.trace} for row in rows}
+
+    def born(self, people: set[uuid.UUID]) -> dict[uuid.UUID, date]:
+        """Birth dates on record at ``as_of``, by person; the surviving record's own first."""
+        d = PersonDemographic
+        rows = self.session.execute(
+            select(d.person_id, d.date_of_birth).where(d.recorded_period.contains(self.as_of))
+        ).all()
+        found: dict[uuid.UUID, date] = {}
+        for record, birth in rows:
+            person = self.person(record)
+            if person in people and birth is not None and (person == record or person not in found):
+                found[person] = birth
+        return found
+
+    # -- what follows from it -------------------------------------------------------------------
+
+    @cached_property
+    def at_application(self) -> list[Decision]:
+        """The decision on each application, for each person applying: the first final one about
+        the month of application or later. A decision on an earlier month (retroactive coverage)
+        is part of it, and stands for it only while there is no other."""
+        first: dict[tuple[uuid.UUID, uuid.UUID], Decision] = {}
+        for d in self.final:
+            key = (d.application.id, d.person)
+            if key not in first or (_retroactive(first[key]) and not _retroactive(d)):
+                first[key] = d
+        return sorted(first.values(), key=lambda d: d.decided_at)
+
+    @cached_property
+    def dues(self) -> list[Due]:
+        """Every renewal that came due or will: a period that ends, or ended, with its term."""
+        found: dict[tuple[uuid.UUID, Program, date], ReportedProgram] = {}
+        for period in self.standing:
+            if period.program is Program.SNAP or period.application is None:
+                continue
+            for month in self._terms(period):
+                applied = period.application.filed_on.replace(day=1)
+                # A month before the application, or filling a gap up to coverage someone
+                # already had: nothing to renew.
+                if month > applied and not self._followed(period, month):
+                    key = (period.person, period.program, month)
+                    found.setdefault(key, period.application.kind)
+        decided: dict[tuple[uuid.UUID, Program, date], Decision] = {}
+        for d in self.final:
+            decided.setdefault((d.person, d.program, d.month), d)
+        medicaid = [
+            Due(person, program, kind, month, decided.get((person, program, month)))
+            for (person, program, month), kind in found.items()
+        ]
+        return medicaid + self._recertifications()
+
+    def _terms(self, period: Period) -> set[date]:
+        """The month after ``period``'s term: its own end, or, when a decision at renewal could
+        not take effect in time and it went on (``continue_until``), the end it had before."""
+        if period.end is None:
+            return set()
+        if not period.cut:
+            return {period.end}
+        return {
+            p.end
+            for p in self._by_decision[(period.person, period.determination)]
+            if not p.cut and p.end is not None and p.end < period.end
+        }
+
+    @cached_property
+    def _by_decision(self) -> dict[tuple[uuid.UUID, uuid.UUID], list[Period]]:
+        found: dict[tuple[uuid.UUID, uuid.UUID], list[Period]] = defaultdict(list)
+        for p in self.periods:
+            found[(p.person, p.determination)].append(p)
+        return found
+
+    @cached_property
+    def _by_person(self) -> dict[tuple[uuid.UUID, Program], list[Period]]:
+        found: dict[tuple[uuid.UUID, Program], list[Period]] = defaultdict(list)
+        for p in self.periods:
+            found[(p.person, p.program)].append(p)
+        return found
+
+    def _followed(self, period: Period, month: date) -> bool:
+        """Whether another decision already covered ``month`` when ``period`` was recorded."""
+        first = min(p.since for p in self._by_decision[(period.person, period.determination)])
+        return any(
+            p.covers(month)
+            and p.determination != period.determination
+            and p.since < first
+            and p.standing(first)
+            for p in self._by_person[(period.person, period.program)]
+        )
+
+    def _recertifications(self) -> list[Due]:
+        """The end of each household's SNAP certification period, one per application."""
+        ends: dict[uuid.UUID, Period] = {}
+        for p in self.standing:
+            if p.program is not Program.SNAP or p.application is None or p.end is None:
+                continue
+            last = ends.get(p.application.id)
+            # Members can end apart: the household's period ends with the last of them.
+            if last is None or (p.end, not p.cut) > (last.end, not last.cut):
+                ends[p.application.id] = p
+        decided: dict[tuple[uuid.UUID, date], Decision] = {}
+        for d in self.final:
+            if d.recertifies is not None:
+                decided.setdefault((d.person, d.recertifies + ONE_DAY), d)
+        return [
+            Due(who, Program.SNAP, "snap", p.end, decided.get((who, p.end)))
+            for p in ends.values()
+            if p.end is not None and p.application is not None and not p.cut
+            for who in [p.application.applicant]
+        ]
+
+    def covered(self, day: date) -> dict[Program, set[uuid.UUID]]:
+        """Who has Medicaid on ``day``, by program: a period on record covers it, or one that
+        ended goes on because its renewal is not decided (42 CFR 435.930(b); the same rule as
+        ``RenewalReader.goes_on``, as of any moment)."""
+        found: dict[Program, set[uuid.UUID]] = {program: set() for program in MEDICAID}
+        for p in self.standing:
+            if p.program in found and p.covers(day):
+                found[p.program].add(p.person)
+        for due in self.dues:
+            if due.program in found and due.month <= day and self._goes_on(due):
+                found[due.program].add(due.person)
+        return found
+
+    def granted_from(self, due: Due, on: date) -> bool:
+        """Whether a period recorded by the end of ``on`` covers the month a renewal is for."""
+        moment = min(end_of(on), self.as_of)
+        return any(
+            p.covers(due.month) and p.since <= moment and p.standing(moment)
+            for p in self._by_person[(due.person, due.program)]
+        )
+
+    def _goes_on(self, due: Due) -> bool:
+        if self.granted_from(due, day_of(self.as_of)):
+            return False  # renewed, or it went on until a later day on record
+        return (due.person, due.program, due.month) not in self._ended
+
+    @cached_property
+    def _ended(self) -> set[tuple[uuid.UUID, Program, date]]:
+        """The months a decision failed whose notice the household was given."""
+        return {
+            (d.person, d.program, d.month)
+            for d in self.final
+            if d.outcome is Outcome.FAIL and d.id in self.notices
+        }
+
+    def waiting(self, on: date) -> list[Filed]:
+        """The applications filed by the end of ``on`` that someone still waited on then: nobody
+        on it was decided, or someone looked at has no final decision."""
+        moment = end_of(on)
+        looked_at: dict[uuid.UUID, dict[uuid.UUID, bool]] = defaultdict(dict)
+        for d in self.decisions:
+            if d.decided_at < moment:
+                people = looked_at[d.application.id]
+                people[d.person] = people.get(d.person, False) or d.final
+        return [
+            a
+            for a in self.applications.values()
+            if a.filed_on <= on and not (looked_at[a.id] and all(looked_at[a.id].values()))
+        ]
+
+
+def _retroactive(d: Decision) -> bool:
+    return d.month < d.application.filed_on.replace(day=1)
+
+
+def within(decisions: Iterable[Decision], since: date, until: date) -> list[Decision]:
+    """The decisions made from ``since`` to ``until``, days in Rhode Island."""
+    return [d for d in decisions if since <= d.decided_on <= until]

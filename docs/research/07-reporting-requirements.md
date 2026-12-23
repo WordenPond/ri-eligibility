@@ -163,8 +163,9 @@ Sources, read 2026-12-23:
   requirement takes effect in the State. *Eligible:* 9n excluded; 9o showed it, or deemed by a
   mandatory exception; 9p deemed by a short-term hardship exception. *Ineligible:* 10m requirement
   not met; 10n procedural; 10o any other reason.
-- CMS's bands leave exactly 30 days unassigned for non-MAGI ("Less than 30", then "31–60"). Ask CMS
-  or record the choice made.
+- Exactly 30 days for non-MAGI belongs to the first band: its title says "less than 30 days", but
+  the data dictionary (June 2026) defines 12k as determinations made "within 30 days", and 12l starts
+  at 31.
 
 ### 3.2 Eligibility Processing Data
 

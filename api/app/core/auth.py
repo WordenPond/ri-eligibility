@@ -52,6 +52,8 @@ class Permission(StrEnum):
     # See every worker's activity, statewide: workload counts and, audited, what they did on which
     # records (ADR 0011). Not audit:read, which is about people's records.
     WORKER_ACTIVITY_READ = "worker_activity:read"
+    # Run the statewide reports and metrics (ADR 0012): totals only, never a person.
+    REPORT_RUN = "report:run"
     # Decide an application, and see a determination: everyone's facts and how they were used.
     DETERMINATION_CREATE = "determination:create"
     DETERMINATION_READ = "determination:read"
@@ -101,7 +103,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     ),
     Role.ELIGIBILITY_WORKER: _WORKER,
     # Supervisors review their staff's access (research 05 §B5) and their workload (ADR 0011).
-    Role.SUPERVISOR: _WORKER | {Permission.AUDIT_READ, Permission.WORKER_ACTIVITY_READ},
+    Role.SUPERVISOR: _WORKER
+    | {Permission.AUDIT_READ, Permission.WORKER_ACTIVITY_READ, Permission.REPORT_RUN},
     # Least privilege: policy admins manage rules, not people; auditors read the audit log.
     Role.POLICY_ADMIN: frozenset({Permission.PROFILE_READ, Permission.POLICY_MANAGE}),
     Role.AUDITOR: frozenset(
@@ -138,6 +141,7 @@ ROLE_PURPOSES: dict[Role, tuple[Purpose, ...]] = {
         Purpose.APPEAL,
         Purpose.QUALITY_CONTROL,
         Purpose.AUDIT_REVIEW,
+        Purpose.REPORTING,
         Purpose.BREAK_THE_GLASS,
     ),
     Role.POLICY_ADMIN: (Purpose.SYSTEM_MAINTENANCE,),
