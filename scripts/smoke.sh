@@ -40,6 +40,12 @@ rid="$(header /api/healthz x-request-id)"
 [[ "$(status /api/v1/me)" == 401 ]] && ok "API refuses requests without a token" || fail "unauthenticated request not 401"
 login() { python3 "$HERE/oidc_login.py" --issuer "$ISSUER" --redirect "$PUBLIC/" --user "$1" \
   --password "${DEPLOY_TEST_USER_PASSWORD:?set DEPLOY_TEST_USER_PASSWORD}"; }
+# Exits 3 when a second factor is asked for, 0 with a token (set -e: so read the code with ||).
+asked=0
+python3 "$HERE/oidc_login.py" --issuer "$ISSUER" --redirect "$PUBLIC/" --user applicant1 \
+  --password "$DEPLOY_TEST_USER_PASSWORD" --password-only >/dev/null 2>&1 || asked=$?
+[[ $asked == 3 ]] && ok "a password alone gets no token: a second factor is asked for" \
+  || fail "a password alone: expected a second factor to be asked for, got exit $asked"
 worker="$(login worker1)" || fail "worker1 could not sign in"
 auditor="$(login auditor1)" || fail "auditor1 could not sign in"
 authed() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 -H "Authorization: Bearer $1" "$BASE$2"; }

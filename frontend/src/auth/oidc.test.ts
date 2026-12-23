@@ -60,6 +60,8 @@ describe('OIDC client configuration', () => {
     await expect(manager.getUser()).resolves.toBe(user);
     await manager.signinRedirect('/account');
     expect(redirect).toHaveBeenCalledWith({ url_state: '/account' });
+    await manager.signinRedirect('/tasks', 'login');
+    expect(redirect).toHaveBeenLastCalledWith({ url_state: '/tasks', prompt: 'login' });
     await expect(manager.signinRedirectCallback()).resolves.toBe(user);
     await manager.signoutRedirect();
     await manager.removeUser();

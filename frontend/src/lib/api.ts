@@ -27,6 +27,25 @@ async function readIssues(resp: Response): Promise<ApiIssue[]> {
   );
 }
 
+/**
+ * RFC 9470: the API wants the user signed in with a second factor (a passkey or an
+ * authenticator code), which this token doesn't show. The auth provider listens and asks the
+ * identity provider for a fresh sign-in.
+ */
+let secondFactorListener: (() => void) | null = null;
+
+export function onSecondFactorRequired(listener: (() => void) | null): void {
+  secondFactorListener = listener;
+}
+
+export function asksForSecondFactor(resp: Response): boolean {
+  if (resp.status !== 401) return false;
+  // A real response always has headers; a stand-in in a test may not.
+  const headers = resp.headers as Headers | undefined;
+  const challenge = headers?.get('WWW-Authenticate') ?? '';
+  return challenge.includes('error="insufficient_user_authentication"');
+}
+
 async function request<T>(
   method: string,
   path: string,
@@ -40,6 +59,7 @@ async function request<T>(
     credentials: 'include',
   });
   if (!resp.ok) {
+    if (asksForSecondFactor(resp)) secondFactorListener?.();
     const message = `${method} ${path} failed with ${resp.status}`;
     throw new ApiError(resp.status, message, await readIssues(resp));
   }

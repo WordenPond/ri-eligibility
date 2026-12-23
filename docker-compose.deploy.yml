@@ -89,6 +89,7 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${DEPLOY_KC_ADMIN_PASSWORD:?run make deploy-local}
       RIE_TEST_USER_PASSWORD: ${DEPLOY_TEST_USER_PASSWORD:?run make deploy-local}
+      RIE_TEST_OTP_SECRET: ${DEPLOY_TEST_OTP_SECRET:?run make deploy-local}
       RIE_WEB_URL: ${DEPLOY_PUBLIC_URL:-http://localhost:8080}
     volumes:
       - deploy_kcdata:/opt/keycloak/data

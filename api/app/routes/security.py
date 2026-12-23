@@ -32,7 +32,14 @@ from app.core.audit import (
     acting_as,
     bind_context,
 )
-from app.core.auth import AuthError, AuthUnavailableError, Permission, Principal, TokenVerifier
+from app.core.auth import (
+    AuthError,
+    AuthUnavailableError,
+    Permission,
+    Principal,
+    SecondFactorRequiredError,
+    TokenVerifier,
+)
 from app.core.logging import get_logger
 from app.db.session import get_engine
 from app.services.audit import default_audit_log
@@ -50,6 +57,19 @@ def _unauthenticated() -> HTTPException:
         status.HTTP_401_UNAUTHORIZED,
         detail="Not authenticated",
         headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def _second_factor_required() -> HTTPException:
+    """RFC 9470: the client signs in again, and this time with a second factor."""
+    challenge = (
+        'Bearer error="insufficient_user_authentication", '
+        'error_description="Sign in with a second factor"'
+    )
+    return HTTPException(
+        status.HTTP_401_UNAUTHORIZED,
+        detail="Sign in with a second factor",
+        headers={"WWW-Authenticate": challenge},
     )
 
 
@@ -90,6 +110,9 @@ def authorize(permission: Permission) -> Callable[..., Awaitable[Principal]]:
         verifier: TokenVerifier = request.app.state.token_verifier
         try:
             principal = await run_in_threadpool(verifier.verify, credentials.credentials)
+        except SecondFactorRequiredError as exc:
+            log.info("authentication_without_second_factor")
+            raise _second_factor_required() from exc
         except AuthError as exc:
             log.info("authentication_failed")
             raise _unauthenticated() from exc

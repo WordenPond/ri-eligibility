@@ -34,13 +34,19 @@ export function AuthControls() {
   );
 }
 
+const NOTICES = {
+  idle: 'auth.idleSignedOut',
+  failed: 'auth.failed',
+  secondFactor: 'auth.secondFactor',
+} as const;
+
 export function AuthNotice() {
   const { t } = useTranslation();
   const { notice } = useAuth();
   if (!notice) return null;
   return (
     <p role="status" className="mb-4 rounded border border-amber-600 bg-amber-50 p-3">
-      {t(notice === 'idle' ? 'auth.idleSignedOut' : 'auth.failed')}
+      {t(NOTICES[notice])}
     </p>
   );
 }

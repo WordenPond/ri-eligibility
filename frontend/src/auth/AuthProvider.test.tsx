@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthControls, AuthNotice } from '../components/AuthControls';
 import { fakeManager, fakeUser, type FakeManager } from '../test/fakeAuth';
 import { renderWithProviders } from '../test/render';
-import { AuthProvider } from './AuthProvider';
+import { apiGet } from '../lib/api';
+import { AuthProvider, SECOND_FACTOR_ASKED } from './AuthProvider';
 import { useAuth } from './useAuth';
 
 function Where() {
@@ -185,5 +186,68 @@ describe('AuthProvider', () => {
   it('requires a provider', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() => render(<Probe />)).toThrow('useAuth must be used inside <AuthProvider>');
+  });
+});
+
+describe('when the API asks for a second factor', () => {
+  function asking() {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        headers: new Headers({
+          'WWW-Authenticate': 'Bearer error="insufficient_user_authentication"',
+        }),
+        json: () => Promise.resolve({}),
+      }),
+    );
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.sessionStorage.clear();
+  });
+
+  it('signs in afresh once, and then signs out and says why', async () => {
+    window.history.replaceState(null, '', '/tasks');
+    const manager = fakeManager({ user: fakeUser() });
+    renderWithProviders(<Shell />, { manager, path: '/tasks' });
+    await waitFor(() => expect(screen.getByTestId('auth')).toHaveTextContent('signedIn'));
+    asking();
+
+    await apiGet('/v1/me', {}, 't').catch(() => undefined);
+    expect(manager.signinRedirect).toHaveBeenCalledExactlyOnceWith('/tasks', 'login');
+    expect(window.sessionStorage.getItem(SECOND_FACTOR_ASKED)).toBe('1');
+    expect(screen.getByTestId('auth')).toHaveTextContent('signedIn');
+
+    // Back from that sign-in, and still without one: no second round trip, no loop.
+    await act(() => apiGet('/v1/me', {}, 't').catch(() => undefined));
+    expect(manager.signinRedirect).toHaveBeenCalledOnce();
+    expect(manager.removeUser).toHaveBeenCalledOnce();
+    expect(screen.getByTestId('auth')).toHaveTextContent('signedOut');
+    expect(screen.getByRole('status')).toHaveTextContent(/a passkey or a code/);
+    expect(window.sessionStorage.getItem(SECOND_FACTOR_ASKED)).toBeNull();
+  });
+
+  it('asks again after the user signs in or out themselves', async () => {
+    window.sessionStorage.setItem(SECOND_FACTOR_ASKED, '1');
+    const manager = fakeManager();
+    renderWithProviders(<Shell />, { manager });
+    await waitFor(() => expect(screen.getByTestId('auth')).toHaveTextContent('signedOut'));
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(window.sessionStorage.getItem(SECOND_FACTOR_ASKED)).toBeNull();
+  });
+
+  it('clears the flag on sign-out too, and stops listening when gone', async () => {
+    window.sessionStorage.setItem(SECOND_FACTOR_ASKED, '1');
+    const manager = fakeManager({ user: fakeUser() });
+    const { unmount } = renderWithProviders(<Shell />, { manager });
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(window.sessionStorage.getItem(SECOND_FACTOR_ASKED)).toBeNull();
+    unmount();
+    asking();
+    await apiGet('/v1/me', {}, 't').catch(() => undefined);
+    expect(manager.signinRedirect).not.toHaveBeenCalled();
   });
 });

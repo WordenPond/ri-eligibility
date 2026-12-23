@@ -1,6 +1,6 @@
 .PHONY: help up down logs migrate test lint typecheck check fe-check preflight land synthetic golden snap-words manual review-packet \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
-	report report-test words browser-check browser-check-dev demo demo-dev
+	report report-test words browser-check browser-check-dev demo demo-dev deploy-env
 
 COMPOSE := docker compose
 API := $(COMPOSE) exec -T api
@@ -125,8 +125,12 @@ report:    ## Build executive, state, federal and technical progress reports int
 	python3 scripts/report/report.py --out $(REPORT_DIR)
 	@echo "Reports written to $(REPORT_DIR)"
 
-deploy-local: build  ## Build, migrate, start and smoke-test at http://localhost:8080
-	scripts/ensure-deploy-env.sh $(DEPLOY_ENV)
+# Every target that runs the deployment's compose file needs every variable it names, including
+# ones added since .env.deploy was made (such as DEPLOY_TEST_OTP_SECRET): top it up first.
+deploy-env:
+	@scripts/ensure-deploy-env.sh $(DEPLOY_ENV)
+
+deploy-local: build deploy-env  ## Build, migrate, start and smoke-test at http://localhost:8080
 	DEPLOY_PORT=$(DEPLOY_PORT) $(DEPLOY) up -d --wait db
 	$(DEPLOY) run --rm migrate
 	DEPLOY_PORT=$(DEPLOY_PORT) $(DEPLOY) up -d --wait api keycloak web
@@ -138,31 +142,33 @@ deploy-local: build  ## Build, migrate, start and smoke-test at http://localhost
 	@echo ""
 	@echo "Deployed $(IMAGE_TAG): $(DEPLOY_PUBLIC_URL)  (API docs: /api/docs)"
 	@echo "Sign in as worker1, supervisor1, auditor1, policy1, assister1-3, admin1, rep1 or applicant1;"
-	@echo "the shared synthetic password is DEPLOY_TEST_USER_PASSWORD in $(DEPLOY_ENV)."
+	@echo "the shared synthetic password is DEPLOY_TEST_USER_PASSWORD in $(DEPLOY_ENV), and the"
+	@echo "second factor a code from: set -a; . ./$(DEPLOY_ENV); scripts/totp.py (--uri worker1 for an app)."
 	@echo "Synthetic data only. Expose to your LAN with: make deploy-local DEPLOY_BIND=0.0.0.0"
 	@echo "Example SNAP decisions to look at, in DEMO MODE: make demo"
 
-demo:      ## Example SNAP decisions in DEMO MODE on deploy-local, with a link to each
+demo:      deploy-env ## Example SNAP decisions in DEMO MODE on deploy-local, with a link to each
 	$(DEPLOY) exec -T api python -m app.demo $(DEPLOY_PUBLIC_URL)
 
-smoke:     ## Smoke-test the running local deployment
+smoke:     deploy-env ## Smoke-test the running local deployment
 	$(SMOKE)
 
 PLAYWRIGHT_IMAGE := mcr.microsoft.com/playwright/python:v1.55.0-noble
-PLAYWRIGHT := docker run --rm --network host -e TEST_USER_PASSWORD -e BASE -v $(CURDIR)/scripts:/scripts:ro $(PLAYWRIGHT_IMAGE) sh -c "pip install -q playwright==1.55.0 && python /scripts/browser_check.py"
+PLAYWRIGHT := docker run --rm --network host -e TEST_USER_PASSWORD -e TEST_OTP_SECRET -e BASE -v $(CURDIR)/scripts:/scripts:ro $(PLAYWRIGHT_IMAGE) sh -c "pip install -q playwright==1.55.0 && python /scripts/browser_check.py"
 DEV_TEST_PASSWORD := synthetic-dev-only-password  # gitleaks:allow (dev-only)
+DEV_TEST_OTP_SECRET := synthetic-dev-only-otp-secret  # gitleaks:allow (dev-only, as in docker-compose.yml)
 
-browser-check: ## Sign in through real Chromium and Firefox against deploy-local
-	@set -a && . ./$(DEPLOY_ENV) && set +a && export TEST_USER_PASSWORD="$$DEPLOY_TEST_USER_PASSWORD" BASE=$(DEPLOY_PUBLIC_URL) && $(PLAYWRIGHT)
+browser-check: deploy-env ## Sign in through real Chromium and Firefox against deploy-local
+	@set -a && . ./$(DEPLOY_ENV) && set +a && export TEST_USER_PASSWORD="$$DEPLOY_TEST_USER_PASSWORD" TEST_OTP_SECRET="$$DEPLOY_TEST_OTP_SECRET" BASE=$(DEPLOY_PUBLIC_URL) && $(PLAYWRIGHT)
 
 browser-check-dev: ## Same, against the dev stack (make up)
-	@TEST_USER_PASSWORD=$(DEV_TEST_PASSWORD) BASE=http://localhost:5173 $(PLAYWRIGHT)
+	@TEST_USER_PASSWORD=$(DEV_TEST_PASSWORD) TEST_OTP_SECRET=$(DEV_TEST_OTP_SECRET) BASE=http://localhost:5173 $(PLAYWRIGHT)
 
-deploy-logs: ## Follow logs of the local deployment
+deploy-logs: deploy-env ## Follow logs of the local deployment
 	$(DEPLOY) logs -f api keycloak web
 
-undeploy-local: ## Stop the local deployment (keeps its database)
+undeploy-local: deploy-env ## Stop the local deployment (keeps its database)
 	$(DEPLOY) down
 
-reset-local: ## Stop the local deployment and DELETE its database volume
+reset-local: deploy-env ## Stop the local deployment and DELETE its database volume
 	$(DEPLOY) down -v

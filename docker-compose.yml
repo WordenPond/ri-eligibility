@@ -70,6 +70,8 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: local-dev-admin-not-secret  # gitleaks:allow (dev-only)
       RIE_TEST_USER_PASSWORD: synthetic-dev-only-password  # gitleaks:allow (dev-only)
+      # The test users' authenticator secret (scripts/totp.py prints its codes).
+      RIE_TEST_OTP_SECRET: synthetic-dev-only-otp-secret  # gitleaks:allow (dev-only)
       RIE_WEB_URL: http://localhost:${FRONTEND_PORT:-5173}
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"
