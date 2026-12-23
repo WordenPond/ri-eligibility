@@ -1050,3 +1050,25 @@ class AuthorizedRepresentativeV1(BaseModel):
     def gets_notices(self) -> bool:
         """Receives copies of the person's notices (435.923(b)(3), and (b)(4) includes it)."""
         return self.program == "medicaid" and (self.notices or self.all_matters)
+
+
+@REGISTRY.fact_type(
+    "death",
+    1,
+    "That the person died, valid from the day of death and never ending; who reported it (#52). "
+    "Someone is eligible for nothing after the month they died in: the MMA file reports nobody "
+    "dual after it (MAPD State User Guide v13.0 sections 5.2, 7: one record a person and month), "
+    "and Medicare premium buy-in ends with the month of death, sent to CMS as a code 53 deletion "
+    "whose 'effective date ... must be the month and year of death' (CMS Pub. 100-24 ch. 2 "
+    "section 2.6.2.1; ch. 4 section 4.7.1). A report of death can be wrong, so it is retracted, "
+    "never written over, when the person turns out to be alive.",
+)
+class DeathV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Where the State learned of it: SSA's data, a death certificate from vital records, the
+    # facility the person lived in, family, or someone else. The source of the evidence (a
+    # document, a collateral contact, SSA) is its provenance.
+    reported_by: Literal["ssa", "vital_records", "facility", "family", "other"] = classified(
+        DataClass.PHI
+    )

@@ -1811,7 +1811,8 @@
       "interview": "Interview",
       "interview_before_the_household_is_certified_in_full": "Interview, before the household is certified in full",
       "snap_eligibility_and_the_interview_the_household_missed": "SNAP eligibility, and the interview the household missed",
-      "the_household_came_to_its_interview_or_got_in_touch_after_missing_it": "The household came to its interview, or got in touch after missing it"
+      "the_household_came_to_its_interview_or_got_in_touch_after_missing_it": "The household came to its interview, or got in touch after missing it",
+      "alive_in_the_month": "Alive in the month (covered through the month of death)"
     },
     "names": {
       "answer": "Answer",
@@ -2059,7 +2060,9 @@
       "interview_missed": "Interview missed, household told",
       "missed_on": "Missed on",
       "notice_given_on": "Notice of missed interview given on",
-      "restored_from": "Paid from: the day the new period should have begun"
+      "restored_from": "Paid from: the day the new period should have begun",
+      "benefit_month": "Month decided",
+      "died_on": "Date of death"
     },
     "choices": {
       "none": "No",
@@ -2373,7 +2376,8 @@
       "ABD-RESOURCES-NOT-COMPATIBLE": "The resources reported and the accounts banks reported differ too much",
       "ABD-INCOME-NOT-COMPATIBLE": "The income reported and the income found differ too much",
       "MEDICAID-RENEWAL-NOT-ANSWERED": "The renewal form or what it asked for did not come within the days given",
-      "SNAP-INTERVIEW-MISSED": "The household missed its interview and did not get in touch after"
+      "SNAP-INTERVIEW-MISSED": "The household missed its interview and did not get in touch after",
+      "MEDICAID-DECEASED": "Information confirms the person died before this month"
     }
   },
   "clock": {

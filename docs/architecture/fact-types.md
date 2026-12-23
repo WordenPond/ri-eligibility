@@ -73,6 +73,12 @@ says which open fact each one answers.
 | `ead_answers` | Whether the person applies | Each person on an EAD application |
 | `msp_answers` | Whether the person applies, that they have no Part A, may buy it after work, have Part B for immunosuppressive drugs only, and when the applicant applied for Extra Help and whether they objected. Version 2: whether an Extra Help lead reported no income or resources (`figures_not_reported`, #215) | Each person on an MSP application |
 
+## Facts every program reads
+
+| Code | Holds | About |
+|---|---|---|
+| `death` | That the person died, valid from the day of death and never ending, and who reported it. Retracted, never written over, when reported in error ([death.md](death.md), #52) | Each person |
+
 ## When to use a typed table instead
 
 Promote a fact type to its own table if any of these apply:
