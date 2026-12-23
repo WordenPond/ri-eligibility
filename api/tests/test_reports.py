@@ -20,12 +20,22 @@ from app.db.temporal import EvidenceSource
 from app.models.application import Application, ApplicationFiling, ApplicationStatus
 from app.models.audit import AuditEvent
 from app.models.determinations import Determination, EligibilitySegment, FtiDetermination
+from app.models.facts import PersonFact
+from app.models.hearings import (
+    HearingChannel,
+    HearingDecision,
+    HearingOutcome,
+    HearingRequest,
+    HearingSchedule,
+)
 from app.models.notices import DeliveryMethod, NoticeDelivery
 from app.models.online_application import ApplicationSignature, SignatureLanguage
 from app.models.person import Person, PersonDemographic, PersonStatus, SexAtBirth
 from app.notices.snap import RHODE_ISLAND
 from app.params import ParameterValue
 from app.reports.caseload import caseload
+from app.reports.compliance import compliance
+from app.reports.eligibility_processing import eligibility_processing
 from app.reports.fns_366b import TITLES as FNS_TITLES
 from app.reports.fns_366b import fns_366b, quarter
 from app.reports.performance_indicators import TITLES as PI_TITLES
@@ -33,7 +43,7 @@ from app.reports.performance_indicators import performance_indicators
 from app.reports.reasons import ESTABLISHED, PROCEDURAL, SUMMARY, procedural
 from app.reports.records import RULES
 from app.rules import REGISTRY, Outcome, Program
-from app.schemas.reports import FormOut, ProgramOut
+from app.schemas.reports import FormOut, MeasureOut, ProgramOut
 from app.services.parameters import load_parameters
 from tests import test_ead_applications as ead_applications
 from tests import test_ltss_applications as ltss_applications
@@ -68,6 +78,7 @@ NOVEMBER = (NOV, date(2026, 11, 30))
 FIRST_QUARTER = (date(2026, 10, 1), date(2026, 12, 31))
 LATER = datetime(2027, 6, 1, tzinfo=UTC)
 DAY = timedelta(days=1)
+APPLICATIONS = ("snap_application", "medicaid_application")
 
 
 def at(day: date, hour: int = 12) -> datetime:
@@ -205,6 +216,7 @@ class Office:
         on: date,
         kind: str = "approval",
         representative: uuid.UUID | None = None,
+        effective: date | None = None,
     ) -> None:
         self.session.add(
             NoticeDelivery(
@@ -215,9 +227,81 @@ class Office:
                 kind=kind,
                 method=DeliveryMethod.BY_MAIL,
                 given_on=on,
+                effective_on=effective,
                 created_at=at(on, 15),
                 created_by="test",
                 representative_lineage_id=representative,
+            )
+        )
+        self.session.commit()
+
+    def hearing(
+        self,
+        kind: str,
+        requested: date,
+        outcome: str | None = None,
+        decided: date | None = None,
+        *scheduled: date,
+        expedited: bool = False,
+        demo: bool = False,
+        conference: bool = False,
+    ) -> None:
+        """A request about a decision made the day before it."""
+        application = self.file(kind, requested - DAY)
+        row = self.decide(application, requested - DAY, "TEST", kind=kind, demo=demo)
+        request = HearingRequest(
+            program=row.program,
+            person_id=row.person_id,
+            other_person_ids=[],
+            application_id=application.id,
+            determination_id=row.id,
+            requested_on=requested,
+            channel=HearingChannel.PHONE,
+            expedited=expedited,
+            created_at=at(requested),
+            created_by="test",
+        )
+        self.session.add(request)
+        self.session.flush()
+        for hour, day in enumerate(scheduled, start=13):
+            self.session.add(
+                HearingSchedule(
+                    hearing_request_id=request.id,
+                    scheduled_for=at(day),
+                    adjustment_conference=conference,
+                    created_at=at(requested, hour),
+                    created_by="test",
+                )
+            )
+        if outcome is not None and decided is not None:
+            self.session.add(
+                HearingDecision(
+                    hearing_request_id=request.id,
+                    outcome=HearingOutcome(outcome),
+                    decided_on=decided,
+                    created_at=at(decided),
+                    created_by="test",
+                )
+            )
+        self.session.commit()
+
+    def interview(self, application: Application, outcome: str, on: date) -> None:
+        self.session.add(
+            PersonFact(
+                person_id=application.applicant_person_id,
+                fact_type_code="snap_interview",
+                fact_type_version=1,
+                attributes={
+                    "application_id": str(application.id),
+                    "outcome": outcome,
+                    "on": on.isoformat(),
+                    "method": "telephone",
+                },
+                source=EvidenceSource.CASEWORKER,
+                valid_period=Range(on, None),
+                fact_id=uuid.uuid4(),
+                lineage_id=uuid.uuid4(),
+                recorded_period=Range(at(on), None),
             )
         )
         self.session.commit()
@@ -235,6 +319,19 @@ class Office:
 
     def pi(self, period: tuple[date, date] = NOVEMBER, as_of: datetime = LATER) -> FormOut:
         return performance_indicators(self.session, *period, as_of)
+
+    def ep(self, period: tuple[date, date] = NOVEMBER, as_of: datetime = LATER) -> FormOut:
+        return eligibility_processing(self.session, *period, as_of)
+
+    def measure(
+        self,
+        name: str,
+        kind: str = "snap",
+        period: tuple[date, date] = NOVEMBER,
+        as_of: datetime = LATER,
+    ) -> MeasureOut:
+        found = compliance(self.session, *period, as_of).measures
+        return next(m for m in found if (m.measure, m.program) == (name, kind))
 
 
 def _trace(steps: list[dict[str, Any]] | None = None, **concluded: Any) -> dict[str, Any]:
@@ -277,8 +374,19 @@ def blanks(form: FormOut) -> dict[str, str | None]:
 def figures() -> list[ParameterValue]:
     """Only those the reports read, so that each test loads a few and not every one there is."""
     needed = {
+        "abd.renewal_notice_days",
+        "ltss.renewal_notice_days",
         "magi.coverage.ages",
+        "magi.renewal.notice_days",
+        "medicaid.adverse_action_days",
+        "medicaid.application_days",
+        "medicaid.hearing_decision_days",
+        "msp.renewal_notice_days",
+        "snap.adverse_action.days",
         "snap.application.days",
+        "snap.certification.esap_expiration_notice",
+        "snap.certification.expiration_notice",
+        "snap.hearing.days",
         "snap.certification.deadlines",
         "snap.expedited.days",
     }
@@ -304,6 +412,12 @@ def _nothing_counted(office: Office, period: tuple[date, date]) -> None:
             0,
         )
     assert not any(values(office.fns(period)).values())
+    assert not any(values(office.ep(period)).values())
+    for measure in compliance(office.session, *period, LATER).measures:
+        if measure.measure not in APPLICATIONS:  # filed all the same, so still to be decided
+            assert (measure.due, measure.not_done, measure.blank) == (0, 0, None), measure
+        assert not measure.in_time, measure
+        assert not measure.late, measure
     counted = values(office.pi(period))
     for line in ("7a", "8a", "9a", "10a"):
         assert counted[line] == 0, line
@@ -318,16 +432,21 @@ def test_no_report_counts_a_demo_decision(office: Office) -> None:
             application = office.file(kind, date(2026, 11, 4))
             row = office.decide(application, date(2026, 11, 20), *codes, kind=kind, demo=True)
             office.notify(row, date(2026, 11, 21))
+            office.notify(row, date(2026, 11, 21), "termination", effective=DEC)
+            office.notify(row, date(2026, 11, 21), "missed_interview")
+        for outcome in (None, "upheld", "withdrawn"):
+            office.hearing(kind, date(2026, 8, 20), outcome, date(2026, 11, 12), demo=True)
     _nothing_counted(office, NOVEMBER)
     found = caseload(office.session, *NOVEMBER, LATER)
     assert found.demo_decisions_left_out == 10
-    assert office.fns().demo_decisions_left_out == office.pi().demo_decisions_left_out == 10
-    # An application with only demo decisions is still to be decided.
+    for form in (office.pi(), office.ep()):
+        assert form.demo_decisions_left_out == 10
+    assert office.fns().demo_decisions_left_out == 10
     # An application with only demo decisions is still to be decided. (EAD and LTSS ones are told
     # apart by the answers recorded with them, which these have none of.)
     waiting = {p.program: p.applications_waiting for p in found.programs}
-    assert waiting == {"snap": 2, "magi": 2, "ead": 4, "ltss": 0, "msp": 2}
-    assert lines(office.pi(), "11a") == [8]
+    assert waiting == {"snap": 5, "magi": 5, "ead": 10, "ltss": 0, "msp": 5}
+    assert lines(office.pi(), "11a") == [20]
 
 
 def test_demo_decisions_left_out_are_those_of_the_period(office: Office) -> None:
@@ -904,6 +1023,8 @@ READS = (
     "/v1/reports/caseload",
     "/v1/reports/fns-366b?fiscal_year=2026&quarter=1",
     "/v1/reports/performance-indicators?year=2026&month=1",
+    "/v1/reports/compliance",
+    "/v1/reports/eligibility-processing?year=2026&month=1",
 )
 
 
@@ -937,7 +1058,13 @@ def test_a_read_is_recorded_for_reporting_with_nobody_in_it(
     events = db_session.scalars(
         select(AuditEvent).where(AuditEvent.resource_type == "report").order_by(AuditEvent.seq)
     ).all()
-    assert [e.fields for e in events] == [["caseload"], ["fns_366b"], ["performance_indicators"]]
+    assert [e.fields for e in events] == [
+        ["caseload"],
+        ["fns_366b"],
+        ["performance_indicators"],
+        ["compliance"],
+        ["eligibility_processing"],
+    ]
     for event in events:
         assert (event.actor_id, event.purpose) == ("supervisor-0001", Purpose.REPORTING)
         assert (event.subject_person_ids, event.resource_ids) == ([], [])

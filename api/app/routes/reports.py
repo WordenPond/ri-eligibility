@@ -1,4 +1,4 @@
-"""Reports and metrics for supervisors (ADR 0012, #332): docs/architecture/reports.md.
+"""Reports and metrics for supervisors (ADR 0012, #332, #333): docs/architecture/reports.md.
 
 Totals only. Each read is one audit event about the report, with no person in it, for the purpose
 of reporting, which never has access to federal tax information."""
@@ -17,11 +17,13 @@ from app.core.auth import Permission, Principal
 from app.db.session import get_db
 from app.notices.snap import RHODE_ISLAND
 from app.reports.caseload import caseload
+from app.reports.compliance import compliance
+from app.reports.eligibility_processing import eligibility_processing
 from app.reports.fns_366b import fns_366b, quarter
 from app.reports.performance_indicators import month_of, performance_indicators
 from app.reports.records import end_of
 from app.routes.security import authorize
-from app.schemas.reports import CaseloadOut, FormOut, ReportOut
+from app.schemas.reports import CaseloadOut, ComplianceOut, FormOut, ReportOut
 from app.services.audit import default_audit_log
 from app.services.worker_activity import PeriodError, period
 
@@ -49,6 +51,18 @@ def _over(until: date, as_of: datetime) -> None:
     """A form is about a whole month or quarter, so only once it is over."""
     if as_of < end_of(until):
         raise HTTPException(422, "period_not_over")
+
+
+def _days(since: date | None, until: date | None, as_of: datetime) -> tuple[date, date]:
+    """The days asked for, none after ``as_of``."""
+    today = as_of.astimezone(RHODE_ISLAND).date()
+    try:
+        first, last = period(since, until, today)
+    except PeriodError as refused:
+        raise HTTPException(422, str(refused)) from None
+    if last > today:
+        raise HTTPException(422, "period_not_over")
+    return first, last
 
 
 async def _run[R: ReportOut](
@@ -80,13 +94,21 @@ async def read_caseload(
     """Volume, processing time, approvals and denials, and renewals, by program, for a period of
     days in Rhode Island (by default the last 30, at most 92)."""
     moment = _moment(as_of)
-    try:
-        first, last = period(since, until, moment.astimezone(RHODE_ISLAND).date())
-    except PeriodError as refused:
-        raise HTTPException(422, str(refused)) from None
-    if last > moment.astimezone(RHODE_ISLAND).date():
-        raise HTTPException(422, "period_not_over")
-    return await _run(caseload, session, first, last, moment)
+    return await _run(caseload, session, *_days(since, until, moment), moment)
+
+
+@router.get("/compliance")
+async def read_compliance(
+    _: Supervisor,
+    session: Annotated[Session, Depends(get_db)],
+    since: Annotated[date | None, Query()] = None,
+    until: Annotated[date | None, Query()] = None,
+    as_of: AsOf = None,
+) -> ComplianceOut:
+    """How the time limits in the law were kept, by program, for what was due in a period of days
+    in Rhode Island (by default the last 30, at most 92)."""
+    moment = _moment(as_of)
+    return await _run(compliance, session, *_days(since, until, moment), moment)
 
 
 @router.get("/fns-366b")
@@ -97,7 +119,7 @@ async def read_fns_366b(
     quarter_number: Annotated[int, Query(alias="quarter", ge=1, le=4)],
     as_of: AsOf = None,
 ) -> FormOut:
-    """The certification lines of FNS-366B for a quarter of a federal fiscal year."""
+    """Certification and fair hearings of FNS-366B, for a quarter of a federal fiscal year."""
     moment = _moment(as_of)
     first, last = quarter(fiscal_year, quarter_number)
     _over(last, moment)
@@ -117,3 +139,19 @@ async def read_performance_indicators(
     first, last = month_of(date(year, month, 1))
     _over(last, moment)
     return await _run(performance_indicators, session, first, last, moment)
+
+
+@router.get("/eligibility-processing")
+async def read_eligibility_processing(
+    _: Supervisor,
+    session: Annotated[Session, Depends(get_db)],
+    year: Annotated[int, YEARS],
+    month: Annotated[int, Query(ge=1, le=12)],
+    as_of: AsOf = None,
+) -> FormOut:
+    """CMS Eligibility Processing Data, the monthly report: renewals due and what became of them,
+    and hearings pending, as of the last day of a calendar month."""
+    moment = _moment(as_of)
+    first, last = month_of(date(year, month, 1))
+    _over(last, moment)
+    return await _run(eligibility_processing, session, first, last, moment)

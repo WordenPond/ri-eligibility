@@ -9,24 +9,18 @@ zero value."
 """
 
 import uuid
-from collections.abc import Iterator
 from datetime import date, datetime, timedelta
-from typing import Any
 
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.params import ParameterError
+from app.reports.engagement import begins, engaged
 from app.reports.figures import Lines, header, middle
 from app.reports.reasons import procedural
 from app.reports.records import KINDS, Decision, Records, within
-from app.rules import REGISTRY, Program
-from app.rules.programs.magi.community_engagement import (
-    ADULT,
-    NOT_SHOWN,
-    RESULT,
-    magi_community_engagement,
-)
+from app.rules import Program
+from app.rules.programs.magi.community_engagement import NOT_SHOWN
 from app.rules.programs.snap.certification import add_months
 from app.schemas.reports import FormOut
 from app.services.parameters import parameter_set
@@ -310,8 +304,7 @@ def _ineligible(lines: Lines, counted: _Counted) -> None:
 def _community_engagement(lines: Lines, records: Records, counted: _Counted, since: date) -> None:
     """9n to 9p and 10m to 10o: determinations at application, from the month the requirement
     takes effect (42 CFR 435.559(a))."""
-    begins = REGISTRY.versions(magi_community_engagement.id)[0].effective
-    if since < begins:
+    if since < begins():
         lines.blank(CE_NOT_YET, "9n", "9o", "9p", "10m", "10n", "10o")
         return
     eligible = [d for d in counted.at_application(counted.eligible) if _magi(d.program)]
@@ -319,7 +312,7 @@ def _community_engagement(lines: Lines, records: Records, counted: _Counted, sin
         lines.blank(CE_FTI, "9n", "9o", "9p")
     else:
         found = records.concluded(eligible)
-        how = [_engaged(found[d.id]) for d in eligible]
+        how = [engaged(found[d.id]) for d in eligible]
         for line, way in (("9n", "excluded"), ("9o", "shown"), ("9p", "hardship")):
             lines.put(line, how.count(way))
     denied = counted.at_application(counted.ineligible)
@@ -333,28 +326,6 @@ def _community_engagement(lines: Lines, records: Records, counted: _Counted, sin
         "10o",
         sum(NOT_SHOWN not in d.reason_codes and not procedural(d.reason_codes) for d in denied),
     )
-
-
-def _engaged(found: dict[str, Any]) -> str | None:
-    """How someone placed in the adult group met community engagement: ``excluded``, ``shown``
-    (or deemed by a mandatory exception), or ``hardship`` when a month counts only by a short-term
-    hardship exception. None for anyone else, and for someone held harmless."""
-    if found.get("coverage_group") != ADULT or found.get(RESULT) not in ("excluded", "shown"):
-        return None
-    if found[RESULT] == "excluded":
-        return "excluded"
-    for node in _walk(found["trace"]):
-        if node["label"].startswith("Month ") and node["outcome"] == "pass":
-            ways = {c["label"] for c in node["children"] if c["outcome"] == "pass"}
-            if ways == {"hardship_offered"}:
-                return "hardship"
-    return "shown"
-
-
-def _walk(node: dict[str, Any]) -> Iterator[dict[str, Any]]:
-    yield node
-    for child in node["children"]:
-        yield from _walk(child)
 
 
 def _pending(lines: Lines, records: Records, last: date) -> None:

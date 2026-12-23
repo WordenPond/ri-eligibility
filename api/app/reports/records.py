@@ -14,7 +14,7 @@ the ``fti`` schema.
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from functools import cached_property
 from typing import Any
@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.models.application import Application, ApplicationPerson
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.facts import PersonFact
+from app.models.hearings import HearingDecision, HearingOutcome, HearingRequest, HearingSchedule
 from app.models.notices import NoticeDelivery
 from app.models.online_application import ApplicationSignature
 from app.models.person import Person, PersonDemographic
@@ -38,6 +39,8 @@ from app.rules.programs.snap.eligibility import snap_eligibility
 from app.schemas.notice import NOT_A_DECISIONS
 from app.schemas.reports import ReportedProgram
 from app.services.determinations import conclusions
+from app.services.medicaid_renewals import RENEWAL
+from app.services.snap_interviews import CODE as INTERVIEW
 
 # The rule that decides each kind of application. No other determination is counted.
 RULES: dict[str, ReportedProgram] = {
@@ -55,6 +58,7 @@ PROGRAM_KIND: dict[Program, ReportedProgram] = {
 }
 MEDICAID = (Program.MAGI_MEDICAID, Program.NON_MAGI_MEDICAID, Program.MSP)
 LTSS_ANSWERS = "ltss_answers"
+ON_THE_MERITS = (HearingOutcome.UPHELD, HearingOutcome.REVERSED, HearingOutcome.MODIFIED)
 ONE_DAY = timedelta(days=1)
 
 
@@ -139,15 +143,41 @@ class Period:
 
 
 @dataclass(frozen=True)
+class Delivery:
+    """A notice given about a real decision. ``representative``: a copy for one, not the
+    household's own. ``effective_on``: from when it says that benefits change."""
+
+    decision: Decision
+    kind: str
+    given_on: date
+    effective_on: date | None
+    representative: uuid.UUID | None
+
+
+@dataclass(frozen=True)
+class Hearing:
+    """A request for a fair hearing on a real decision. ``held_on``: for one decided on the
+    merits, the day it was last scheduled for, or the day decided when no day was recorded."""
+
+    kind: ReportedProgram
+    requested_on: date
+    expedited: bool
+    outcome: HearingOutcome | None
+    decided_on: date | None
+    held_on: date | None
+
+
+@dataclass(frozen=True)
 class Due:
-    """A renewal: the period of ``person`` that ends as ``month`` begins, and the first final
-    decision on that month, if there is one."""
+    """A renewal: the period of ``person`` that ends as ``month`` begins, which the determination
+    ``granted`` gave, and the first final decision on that month, if there is one."""
 
     person: uuid.UUID
     program: Program
     kind: ReportedProgram
     month: date
     decision: Decision | None
+    granted: uuid.UUID
 
     @property
     def last_day(self) -> date:
@@ -300,20 +330,102 @@ class Records:
         return [p for p in self.periods if p.standing(self.as_of)]
 
     @cached_property
+    def deliveries(self) -> list[Delivery]:
+        """Every notice given about a real decision, oldest first."""
+        n = NoticeDelivery
+        rows = self.session.execute(
+            select(
+                n.determination_id, n.kind, n.given_on, n.effective_on, n.representative_lineage_id
+            )
+            .where(n.created_at <= self.as_of)
+            .order_by(n.given_on, n.created_at)
+        ).all()
+        real = {d.id: d for d in self.decisions}
+        return [
+            Delivery(real[decision], kind, given_on, effective_on, representative)
+            for decision, kind, given_on, effective_on, representative in rows
+            if decision in real
+        ]
+
+    @cached_property
     def notices(self) -> dict[uuid.UUID, date]:
         """The day each decision's own notice was first given to the household, by decision.
         Neither a representative's copy nor a notice of something else counts."""
-        n = NoticeDelivery
-        rows = self.session.execute(
-            select(n.determination_id, func.min(n.given_on))
-            .where(
-                n.created_at <= self.as_of,
-                n.representative_lineage_id.is_(None),
-                n.kind.not_in(NOT_A_DECISIONS),
+        found: dict[uuid.UUID, date] = {}
+        for n in self.deliveries:
+            if n.representative is None and n.kind not in NOT_A_DECISIONS:
+                found.setdefault(n.decision.id, n.given_on)
+        return found
+
+    @cached_property
+    def ends(self) -> dict[uuid.UUID, tuple[date, date]]:
+        """By decision, the day the household was first given its notice of a reduction or an end,
+        and the day that takes effect."""
+        found: dict[uuid.UUID, tuple[date, date]] = {}
+        for n in self.deliveries:
+            if n.representative is None and n.effective_on is not None:
+                found.setdefault(n.decision.id, (n.given_on, n.effective_on))
+        return found
+
+    @cached_property
+    def hearings(self) -> list[Hearing]:
+        """Every request for a hearing on a real decision. One on a demo decision is as unreal."""
+        requests = self.session.execute(
+            select(
+                HearingRequest.id,
+                HearingRequest.determination_id,
+                HearingRequest.requested_on,
+                HearingRequest.expedited,
+                HearingDecision.outcome,
+                HearingDecision.decided_on,
             )
-            .group_by(n.determination_id)
+            .outerjoin(
+                HearingDecision,
+                (HearingDecision.hearing_request_id == HearingRequest.id)
+                & (HearingDecision.created_at <= self.as_of),
+            )
+            .where(HearingRequest.created_at <= self.as_of)
         ).all()
-        return {decision: given_on for decision, given_on in rows}
+        scheduled = {
+            request: day_of(moment)  # the latest row recorded wins: it reschedules the others
+            for request, moment in self.session.execute(
+                select(HearingSchedule.hearing_request_id, HearingSchedule.scheduled_for)
+                .where(
+                    HearingSchedule.adjustment_conference.is_(False),
+                    HearingSchedule.created_at <= self.as_of,
+                )
+                .order_by(HearingSchedule.created_at)
+            )
+        }
+        kinds = {d.id: d.application.kind for d in self.decisions}
+        return [
+            Hearing(
+                kind=kinds[about],
+                requested_on=requested_on,
+                expedited=expedited,
+                outcome=outcome,
+                decided_on=decided_on,
+                held_on=scheduled.get(request, decided_on) if outcome in ON_THE_MERITS else None,
+            )
+            for request, about, requested_on, expedited, outcome, decided_on in requests
+            if about in kinds
+        ]
+
+    @cached_property
+    def interviews(self) -> dict[uuid.UUID, list[tuple[date, str]]]:
+        """What is on record of each SNAP application's interviews, by application, in the order
+        of their days: ``held``, ``missed``, or ``contacted`` after one missed."""
+        said = PersonFact.attributes
+        rows = self.session.execute(
+            select(said["application_id"].astext, said["on"].astext, said["outcome"].astext).where(
+                PersonFact.fact_type_code == INTERVIEW,
+                PersonFact.recorded_period.contains(self.as_of),
+            )
+        ).all()
+        found: dict[uuid.UUID, list[tuple[date, str]]] = defaultdict(list)
+        for application, on, outcome in rows:
+            found[uuid.UUID(application)].append((date.fromisoformat(on), outcome))
+        return {application: sorted(each) for application, each in found.items()}
 
     def demos(self, since: date, until: date) -> int:
         """How many decisions made in the period were left out because they were demos."""
@@ -366,7 +478,7 @@ class Records:
     @cached_property
     def dues(self) -> list[Due]:
         """Every renewal that came due or will: a period that ends, or ended, with its term."""
-        found: dict[tuple[uuid.UUID, Program, date], ReportedProgram] = {}
+        found: dict[tuple[uuid.UUID, Program, date], tuple[ReportedProgram, uuid.UUID]] = {}
         for period in self.standing:
             if period.program is Program.SNAP or period.application is None:
                 continue
@@ -376,13 +488,13 @@ class Records:
                 # already had: nothing to renew.
                 if month > applied and not self._followed(period, month):
                     key = (period.person, period.program, month)
-                    found.setdefault(key, period.application.kind)
+                    found.setdefault(key, (period.application.kind, period.determination))
         decided: dict[tuple[uuid.UUID, Program, date], Decision] = {}
         for d in self.final:
             decided.setdefault((d.person, d.program, d.month), d)
         medicaid = [
-            Due(person, program, kind, month, decided.get((person, program, month)))
-            for (person, program, month), kind in found.items()
+            Due(person, program, kind, month, decided.get((person, program, month)), granted)
+            for (person, program, month), (kind, granted) in found.items()
         ]
         return medicaid + self._recertifications()
 
@@ -439,7 +551,7 @@ class Records:
             if d.recertifies is not None:
                 decided.setdefault((d.person, d.recertifies + ONE_DAY), d)
         return [
-            Due(who, Program.SNAP, "snap", p.end, decided.get((who, p.end)))
+            Due(who, Program.SNAP, "snap", p.end, decided.get((who, p.end)), p.determination)
             for p in ends.values()
             if p.end is not None and p.application is not None and not p.cut
             for who in [p.application.applicant]
@@ -465,6 +577,41 @@ class Records:
             p.covers(due.month) and p.since <= moment and p.standing(moment)
             for p in self._by_person[(due.person, due.program)]
         )
+
+    def latest(self, due: Due, on: date) -> Decision | None:
+        """The latest final decision of the month a renewal is for, made by the end of ``on``."""
+        made = [
+            d
+            for d in self._of_month.get((due.person, due.program, due.month), [])
+            if d.decided_on <= on
+        ]
+        return made[-1] if made else None
+
+    @cached_property
+    def _of_month(self) -> dict[tuple[uuid.UUID, Program, date], list[Decision]]:
+        found: dict[tuple[uuid.UUID, Program, date], list[Decision]] = defaultdict(list)
+        for d in self.final:
+            found[(d.person, d.program, d.month)].append(d)
+        return found
+
+    def elsewhere(self, due: Due, on: date) -> bool:
+        """Whether the person has another kind of Medicaid for the month a renewal is for, on
+        record by the end of ``on``."""
+        return any(
+            self.granted_from(replace(due, program=p), on) for p in MEDICAID if p != due.program
+        )
+
+    def forms(self, due: Due) -> list[date]:
+        """The days the household was given a renewal form for a renewal."""
+        return self._forms.get((due.person, due.program, due.month), [])
+
+    @cached_property
+    def _forms(self) -> dict[tuple[uuid.UUID, Program, date], list[date]]:
+        found: dict[tuple[uuid.UUID, Program, date], list[date]] = defaultdict(list)
+        for n in self.deliveries:
+            if n.kind == RENEWAL and n.representative is None:
+                found[(n.decision.person, n.decision.program, n.decision.month)].append(n.given_on)
+        return found
 
     def _goes_on(self, due: Due) -> bool:
         if self.granted_from(due, day_of(self.as_of)):
