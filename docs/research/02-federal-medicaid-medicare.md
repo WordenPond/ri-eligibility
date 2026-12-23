@@ -471,11 +471,20 @@ Medicare.gov's figures appear to include the $20 general income exclusion; AK an
 - States send accretion, deletion and change records to the CMS **Third Party System (TPS)**. TPS returns response files and a **monthly billing file**. TPS updates the CMS **Enrollment Database (EDB)** daily, and EDB/TPS exchange daily with SSA's **Master Beneficiary Record**.
 - Rules include "Part B before Part A" for QMB accretions, buy-in states vs. group-payer states, SSA-initiated SSI accretions (code 1167), and closed-period buy-in.
 - Sources: [State Buy-in Manual ch. 2](https://www.cms.gov/files/document/chapter-2-data-exchange-processes.pdf); [ch. 4 codes](https://www.cms.gov/files/document/chapter-4-code-descriptions.pdf).
-- The CMS Interoperability rule (CMS-9115-F) made **daily** buy-in exchange (from 4/1/2022) and **daily** MMA submission (from 4/1/2023) mandatory (§§406.26, 407.40, 423.910(d)) [unverified — cited from memory; check eCFR §423.910].
+- The CMS Interoperability rule (CMS-9115-F, [85 FR 25510](https://www.govinfo.gov/content/pkg/FR-2020-05-01/html/2020-05050.htm), effective 6/30/2020) made **daily** buy-in exchange and **daily** MMA updates mandatory, both from **4/1/2022**:
+  - The MMA date is in the rule text itself ([42 CFR 423.910(d)(2)(ii)](https://www.ecfr.gov/current/title-42/section-423.910)): "For the period beginning April 1, 2022, States must submit the file at least monthly and must submit updates to that file on a daily basis".
+  - For buy-in, [42 CFR 406.26(a)(1)(i)](https://www.ecfr.gov/current/title-42/section-406.26) and [407.40(c)(4)](https://www.ecfr.gov/current/title-42/section-407.40) carry no date. The date is in the preamble (85 FR 25513).
+  - "Daily" is "every business day", and a day with nothing to send needs no file (85 FR 25571-25572).
+  - Checked 2026-12-23 (#52). The earlier note that daily MMA began 4/1/2023 was wrong.
 - **MMA ("State Phase-Down") file:**
   - A monthly full file of all full and partial duals, plus daily change files and retro records.
   - Used for Part D auto-enrollment, LIS deeming, D-SNP eligibility and Clawback.
-  - Layout in the [MAPD State User Guide](https://www.cms.gov/files/document/mapd-state-user-guide.pdf).
+  - Layout in the [MAPD State User Guide](https://www.cms.gov/files/document/mapd-state-user-guide.pdf), v13.0 (11/19/2025), §7. It is public:
+    - Every record is 180 bytes: a header (`MMA`, the State's code, the month and year), a `DET`/`PRO`/`LIS` record for each person and month, and a trailer (`TRL`, the count).
+    - Each record is about one month. There is no start or end date: the end of dual status is an `N` record for the month.
+    - CMS takes retroactive records up to 36 months back without the MMCO's approval (§5.2).
+    - The response file is 4,000 bytes a record (§8).
+  - Built in #52: [mma.md](../architecture/mma.md).
   - Source: [CMS MMCO technical instructions (10/3/2024)](https://www.cms.gov/Medicare-Medicaid-Coordination/Medicare-and-Medicaid-Coordination/Medicare-Medicaid-Coordination-Office/Downloads/MMCO_DualEligibleDefinition.pdf).
 
 ### 6.5 Dual-eligible codes (MMA / T-MSIS `DUAL-ELIGIBLE-CODE`)
@@ -492,6 +501,8 @@ Medicare.gov's figures appear to include the $20 general income exclusion; AK an
 | 08 | Other full-benefit dual (e.g., medically needy, 300% special income) | Full |
 | 09 | Other (CMS approval only) | — |
 | 10 | Separate CHIP + Medicare | — |
+
+**On the MMA file only 01-06 and 08 are valid** (MAPD State User Guide v13.0 §5.7): "Dual status codes 09/99 (unknown) are not valid codes to submit on the MMA Request file … A record should always contain a valid dual-status code (01, 02, 03, 04, 05, 06, and 08)". The guide also lists the full-benefit codes: "02, 04, and 08", and the partial ones, "01, 03, 05, and 06". The 09 and 10 above are T-MSIS codes.
 
 Sources: [T-MSIS dual guidance](https://www.medicaid.gov/tmsis/dataguide/t-msis-coding-blog/cms-guidance-reporting-expectations-for-dual-eligible-beneficiaries-updated/); [MMCO definitions](https://www.cms.gov/Medicare-Medicaid-Coordination/Medicare-and-Medicaid-Coordination/Medicare-Medicaid-Coordination-Office/Downloads/MMCO_DualEligibleDefinition.pdf).
 
