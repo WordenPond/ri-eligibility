@@ -113,6 +113,8 @@ Everything else about an application stays under `/v1`.
      "work": {"weekly_hours": "22.5", "unfit": false, "pregnant": false}}
   ],
   "household": {
+    "ethnicity": "not_hispanic_or_latino",
+    "race": ["asian", "white"],
     "home": {"living_arrangement": "private_residence",
              "address": {"line1": "100 Synthetic St", "city": "Providence", "state": "RI", "zip5": "02903"}},
     "heating_or_cooling_billed": true,
@@ -140,8 +142,21 @@ Everything else about an application stays under `/v1`.
 - **`home`** is where the applicant lives. `homeless` covers shelters (7 CFR 271.2) and has no
   address. Never say what kind of facility someone stays in.
 
+- **`ethnicity` and `race`** are the applicant's own, and voluntary (7 CFR 272.6(g)). Nobody else is
+  asked: [FNS-101](https://fns-prod.azureedge.us/sites/default/files/resource-files/Form%20FNS-101.pdf)
+  counts one "household contact" per household, the person who applies or is interviewed. They are
+  two questions with that form's categories, and `race` can have several. `declined` means they
+  were asked and chose not to say; left out means nobody asked or answered. No rule reads either,
+  and neither is in a determination's inputs or trace.
+  - OMB's 2024 standard ([89 FR 22182](https://www.govinfo.gov/content/pkg/FR-2024-03-29/pdf/2024-06469.pdf))
+    has one combined question with a Middle Eastern or North African category. FNS-101 (12-08) is
+    the only edition we found and doesn't use it. FNS lets a State ask more categories only if each
+    maps to the form's ([88 FR 86563](https://www.govinfo.gov/content/pkg/FR-2023-12-14/pdf/2023-27351.pdf)).
+    When FNS changes the form, this changes with it.
+
 | Answer | Recorded as | About |
 |---|---|---|
+| `ethnicity`, `race` | `person_demographic` | The applicant |
 | `citizenship_status: declined` | `immigration_status_declined` | The person |
 | `ssn_status` | `ssn_status` | The person |
 | `receives_ri_works` | `ri_works_coverage` | The person |
@@ -213,7 +228,8 @@ cannot be empty and hold a placeholder. Rules must not read these as answers:
 |---|---|
 | `person_demographic.sex_at_birth` | `unknown` |
 | `person_demographic.preferred_language` | `und` (ISO 639-2 "undetermined") |
-| `person_demographic.race`, `ethnicity`, `needs_interpreter` | empty, empty, `false` |
+| `person_demographic.race`, `ethnicity` | empty, unless the applicant answered or declined (version 2) |
+| `person_demographic.needs_interpreter` | `false` |
 | `immigration_status.military_connection` | `false` |
 | `resource_valuation.encumbrance` | `0` |
 | `resource_ownership.can_access` | `true` |

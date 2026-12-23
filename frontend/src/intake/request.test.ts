@@ -126,6 +126,19 @@ describe('the answers of version 2', () => {
     expect(home('unknown')).toBeUndefined();
   });
 
+  it('sends the race and ethnicity the applicant gave, and nothing when they were not asked', () => {
+    const said = (household: Record<string, string>) => sent({ household }).household;
+    expect(said({ ethnicity: 'hispanic_or_latino', race: 'asian,white' })).toEqual({
+      ethnicity: 'hispanic_or_latino',
+      race: ['asian', 'white'],
+    });
+    expect(said({ ethnicity: 'declined', race: 'declined' })).toEqual({
+      ethnicity: 'declined',
+      race: ['declined'],
+    });
+    expect(said({ ethnicity: '', race: '' })).toEqual({});
+  });
+
   it('says for everyone that no RI Works grant covers them when there is none', () => {
     const covered = (ri_works: string, p1 = {}) =>
       sent({ household: { ri_works }, about: { p1 } }).people.map((p) => p.receives_ri_works);

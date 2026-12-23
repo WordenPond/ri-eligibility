@@ -50,6 +50,11 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
     if (!given || given === UNKNOWN) return t('intake.review.open');
     if (kind === 'yesNo') return t(`intake.${given}`);
     if (kind === 'choice') return t(`${words}.${given}`);
+    if (kind === 'several')
+      return given
+        .split(',')
+        .map((value) => t(`${words}.${value}`))
+        .join('; ');
     if (kind === 'person') return name(given);
     if (kind === 'date' || kind === 'dueDate') return date(given);
     if (kind === 'ssn') return t('apply.review.numberGiven'); // never shown again

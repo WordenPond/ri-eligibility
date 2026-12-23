@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { RadioField, SelectField, TextField } from '../components/fields';
+import { ChecksField, RadioField, SelectField, TextField } from '../components/fields';
 import type { Answers } from './draft';
 import { isMaskedSsn, questionId } from './errors';
 import { personLabel } from './labels';
@@ -49,6 +49,10 @@ export function QuestionFields({
       return (
         <SelectField key={q.name} {...field} options={choices} blank={q.empty && t(q.empty)} />
       );
+    }
+    if (q.kind === 'several') {
+      const options = (q.values ?? []).map((value) => ({ value, label: t(`${q.words}.${value}`) }));
+      return <ChecksField key={q.name} {...field} options={options} alone={q.alone} />;
     }
     if (q.kind === 'date' || q.kind === 'dueDate') {
       return <TextField key={q.name} {...field} type="date" />;

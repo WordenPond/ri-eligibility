@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from types import NoneType
-from typing import Any, get_args
+from typing import Any, cast, get_args
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.dialects.postgresql import distinct_on
@@ -37,7 +37,7 @@ from app.models.household import (
     RelationshipType,
     ResidenceType,
 )
-from app.models.person import NameUse, PersonName, SexAtBirth
+from app.models.person import NameUse, PersonDemographic, PersonName, SexAtBirth
 from app.models.status import DisabilitySource, DisabilityType
 from app.params import ParameterError
 from app.rules import Outcome, Program
@@ -124,6 +124,15 @@ def _content_hash(body: Submitted) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
+def race_and_ethnicity(household: HouseholdIn | None) -> dict[str, Any]:
+    """What the applicant said of their own race and ethnicity, as ``DemographicsIn`` takes it
+    (7 CFR 272.6(g)). Nothing when nobody answered: an empty column says it is open."""
+    if household is None:
+        return {}
+    ethnicity = [household.ethnicity] if household.ethnicity else []
+    return {"race": list(household.race or []), "ethnicity": list(ethnicity)}
+
+
 @dataclass(frozen=True)
 class RecordedApplication[T: SnapApplicationOut]:
     out: T
@@ -193,13 +202,17 @@ class SnapApplicationService:
         on = body.application_date
         reported = Provenance(source=EvidenceSource.SELF_ATTESTED, reported_on=on)
         ids: dict[str, uuid.UUID] = {}
+        household = body.household if isinstance(body, SnapApplicationV2In) else None
         for person in body.people:
             row = self.people.create_person(
                 reported,
                 on,
                 NameIn(person.given_name, person.family_name),
                 DemographicsIn(
-                    person.birth_date, SexAtBirth.UNKNOWN, preferred_language=LANGUAGE_NOT_ASKED
+                    person.birth_date,
+                    SexAtBirth.UNKNOWN,
+                    preferred_language=LANGUAGE_NOT_ASKED,
+                    **(race_and_ethnicity(household) if person.ref == body.applicant else {}),
                 ),
             )
             ids[person.ref] = row.id
@@ -533,7 +546,13 @@ class SnapApplicationService:
                 }
             )
         about_all = said.get("snap_household", {})
+        # Read already, for the birth dates, so it is disclosed once.
+        born = next(
+            r for r in facts.rows if isinstance(r, PersonDemographic) and r.person_id == applicant
+        )
         household = HouseholdIn(
+            ethnicity=cast(Any, born.ethnicity[0] if born.ethnicity else None),
+            race=cast(Any, born.race or None),
             home=home,
             heating_or_cooling_billed=said.get("heating_or_cooling", {}).get("billed"),
             energy_assistance_received=said.get("energy_assistance", {}).get("received"),

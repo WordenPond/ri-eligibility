@@ -43,6 +43,7 @@ A question is asked only when its answer can make a difference:
 | Hours of paid work | When pay that isn't by the hour doesn't show them |
 | Pregnancy, health, unpaid work and the other reasons | Anyone the time limit can apply to (273.24): not with a child under 14 in the household |
 | Heat or air conditioning | With an electric bill and no heating bill (273.9(d)(6)(iii)) |
+| Race and ethnicity | The applicant alone, always, and it can be left empty (7 CFR 272.6(g)). The form says that it is voluntary, that it changes neither eligibility nor benefits, and why it is asked, and that it is never answered from how someone looks. The words suit a worker and an applicant filling it in alike |
 | Energy assistance | When someone is elderly or disabled (RICR §1.5.7(C)(2)(c)(1)) |
 
 - **The ages come from the policy figures** in force on the application date (`GET

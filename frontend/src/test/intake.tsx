@@ -126,13 +126,13 @@ export async function fillPerson(
   await userEvent.click(g.getByRole('radio', { name: person.disabled ? 'Yes' : 'No' }));
 }
 
-/** "I don't know" to every question in view. */
+/** "I don't know" to every question in view that has it. One that can be left empty is. */
 export async function nobodyKnows() {
   for (const radio of screen.queryAllByRole('radio', { name: "I don't know" })) {
     await userEvent.click(radio);
   }
   for (const select of within(screen.getByRole('main')).getAllByRole('combobox')) {
-    await userEvent.selectOptions(select, "I don't know");
+    if (select.hasAttribute('required')) await userEvent.selectOptions(select, "I don't know");
   }
 }
 

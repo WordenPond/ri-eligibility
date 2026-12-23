@@ -11,12 +11,13 @@ import {
   type Question,
 } from './questions';
 
-type Sent = { [key: string]: string | number | boolean | null | Sent };
+type Sent = { [key: string]: string | number | boolean | null | string[] | Sent };
 
-function valueOf({ kind }: Question, text: string): string | number | boolean | null {
+function valueOf({ kind }: Question, text: string): string | number | boolean | null | string[] {
   if (kind === 'yesNo') return text === 'yes';
   if (kind === 'hours') return parseHours(text);
   if (kind === 'number') return Number(text);
+  if (kind === 'several') return text.split(',');
   if (kind === 'ssn') return text.replace(/[\s-]/g, '');
   return kind === 'state' ? text.toUpperCase() : text;
 }
