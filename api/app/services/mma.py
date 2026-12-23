@@ -23,7 +23,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from sqlalchemy.orm import Session
 
@@ -42,6 +42,9 @@ from app.services.audit import default_audit_log
 from app.services.dual_status import DualMonth, DualStatus, DualStatuses, Institutional, Timeline
 from app.services.identifiers import is_synthetic_ssn
 from app.services.person import PersonService
+
+if TYPE_CHECKING:
+    from app.services.buy_in import BuyInFile, BuyInRecord
 
 # The USPS code of the State sending the file (Table 7-2, 7-4).
 STATE = "RI"
@@ -143,19 +146,29 @@ class MmaClient(Protocol):
 
 @dataclass
 class SyntheticCms:
-    """A stand-in for CMS's MMA intake that keeps what it is sent in memory. Every record must
-    carry a synthetic Social Security number, so a real person can never be sent anywhere from
-    here, and it refuses to run in production."""
+    """A stand-in for CMS's MMA intake and buy-in exchange that keeps what it is sent in memory.
+    Every record must carry a synthetic Social Security number, so a real person can never be
+    sent anywhere from here, and it refuses to run in production."""
 
     files: list[MmaFile] = field(default_factory=list)
+    buy_in_files: list["BuyInFile"] = field(default_factory=list)
 
     def submit(self, file: MmaFile) -> MmaReceipt:
-        if get_settings().is_production:
-            raise MmaRefusedError("The synthetic CMS does not run in production")
-        if any(r.ssn is None or not is_synthetic_ssn(r.ssn) for r in file.records):
-            raise MmaRefusedError("The synthetic CMS takes only synthetic Social Security numbers")
+        self._refuse_real(file.records)
         self.files.append(file)
         return MmaReceipt(uuid.uuid4(), len(file.records))
+
+    def submit_buy_in(self, file: "BuyInFile") -> MmaReceipt:
+        """The State buy-in exchange's input file (``app/services/buy_in.py``)."""
+        self._refuse_real(file.records)
+        self.buy_in_files.append(file)
+        return MmaReceipt(uuid.uuid4(), len(file.records))
+
+    def _refuse_real(self, records: Sequence[MmaRecord] | Sequence["BuyInRecord"]) -> None:
+        if get_settings().is_production:
+            raise MmaRefusedError("The synthetic CMS does not run in production")
+        if any(r.ssn is None or not is_synthetic_ssn(r.ssn) for r in records):
+            raise MmaRefusedError("The synthetic CMS takes only synthetic Social Security numbers")
 
 
 @dataclass(frozen=True)
