@@ -45,6 +45,7 @@ TIME_LIMIT = "SNAP-ABAWD-TIME-LIMIT"
 WORK_SANCTION = "SNAP-DISQ-WORK"
 STATUTORY = "Exempt under 7 U.S.C. 2015(d)(2)"
 SHOWN_UNFIT = "Unfit, as disability benefits show"
+UNFIT = "Physically or mentally unfit"
 
 
 class SnapWorkFacts(BaseModel):
@@ -193,7 +194,7 @@ def snap_work_registration(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
             ctx.derive("exempt_by_age", age_exempt, age, head),
             label="Under 16, 60 or older, or 16 or 17 and not the head or in school",
         ),
-        flag("unfit", facts.unfit, "Physically or mentally unfit"),
+        flag("unfit", facts.unfit, UNFIT),
         flag("disabled", facts.disabled, SHOWN_UNFIT),
         flag(
             "ssi_joint_applicant", facts.ssi_joint_applicant, "Applying for SSI and SNAP together"
@@ -270,7 +271,7 @@ def snap_abawd_time_limit(ctx: RuleContext, facts: SnapWorkFacts) -> Criterion:
             ),
             label="Under 18 or 65 or older",
         ),
-        flag("unfit", facts.unfit, "Physically or mentally unfit", proof=True),
+        flag("unfit", facts.unfit, UNFIT, proof=True),
         flag("disabled", facts.disabled, SHOWN_UNFIT, proof=True),  # 273.24(c)(2)(i)
         ctx.is_true(
             ctx.derive(

@@ -906,6 +906,47 @@ texts:
       Siga avisándonos de los cambios en su hogar, sus ingresos y sus gastos dentro de los {days}
       días después de enterarse.
     cite: ["7 CFR 273.12(a)(2)", "218-RICR-20-00-1 section 1.13.1(A)(1), 1.24.7(A)"]
+  # Employment and training services, at recertification (#45): 7 CFR 273.14(b)(5);
+  # 218-RICR-20-00-1 section 1.11.3.
+  heading.employment_training:
+    en: Help finding work
+    es: Ayuda para encontrar trabajo
+  employment_training.who:
+    en: "SNAP Employment and Training can help these people in your household find and keep a job:"
+    es: "El programa de Empleo y Capacitación de SNAP puede ayudar a estas personas de su hogar a encontrar y mantener un trabajo:"
+    cite: ["7 CFR 273.14(b)(5)(i), (ii)", "218-RICR-20-00-1 section 1.11.3(A)"]
+  employment_training.offer:
+    en: "You choose whether to take part. It can include:"
+    es: "Usted decide si participa. Puede incluir:"
+    cite: ["7 CFR 273.14(b)(5)(i)", "218-RICR-20-00-1 sections 1.11(A)(1), 1.11.3(A)"]
+  employment_training.activity.case_management:
+    en: Someone to work with you on a plan for your job goals
+    es: Una persona que trabaje con usted en un plan para sus metas de trabajo
+    cite: ["218-RICR-20-00-1 section 1.11.3(A)(1)"]
+  employment_training.activity.job_search:
+    en: Help looking for a job, writing a resume and getting ready for interviews
+    es: Ayuda para buscar trabajo, escribir un currículum y prepararse para entrevistas
+    cite: ["218-RICR-20-00-1 section 1.11.3(A)(2)(a)"]
+  employment_training.activity.skills:
+    en: Training in the skills for a trade, in a class or on the job
+    es: Capacitación en las destrezas de un oficio, en una clase o en el trabajo
+    cite: ["218-RICR-20-00-1 section 1.11.3(A)(2)(b)"]
+  employment_training.activity.work_experience:
+    en: Work experience, such as an internship, an apprenticeship or a transitional job
+    es: Experiencia de trabajo, como una pasantía, un aprendizaje o un trabajo de transición
+    cite: ["218-RICR-20-00-1 section 1.11.3(A)(2)(c)"]
+  employment_training.activity.retention:
+    en: Help keeping a job once you have had it for 30 days
+    es: Ayuda para mantener un trabajo una vez que lo haya tenido por 30 días
+    cite: ["218-RICR-20-00-1 section 1.11.3(A)(2)(d)"]
+  employment_training.activity.education:
+    en: Classes to get ready for work, in reading and basic subjects, for a high school equivalency diploma (GED), or in English
+    es: Clases para prepararse para el trabajo, de lectura y materias básicas, para un diploma de equivalencia de la escuela secundaria (GED) o de inglés
+    cite: ["218-RICR-20-00-1 section 1.11.3(A)(2)(e)"]
+  employment_training.join:
+    en: To take part, or to ask about it, call us.
+    es: Para participar, o para preguntar sobre esto, llámenos.
+    cite: ["7 CFR 273.14(b)(5)(i)"]
   # The mid-certification reminder letter of a migrant or seasonal farmworker household (#45):
   # 218-RICR-20-00-1 sections 1.7(C)(3), 1.13.1(A)(1)(e).
   title.migrant_reminder:

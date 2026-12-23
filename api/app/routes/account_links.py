@@ -17,7 +17,14 @@ from app.core.auth import Permission, Principal
 from app.db.session import get_db
 from app.models.account_link import AccountLink
 from app.models.person import PersonName
+from app.notices import Language
 from app.notices.snap import RHODE_ISLAND
+from app.routes.determinations import (
+    DISCLOSED_COPY_FIELDS,
+    DISCLOSED_DELIVERY_FIELDS,
+    DISCLOSED_FIELDS,
+    DISCLOSED_NAME_FIELDS,
+)
 from app.routes.msp_applications import disclosed
 from app.routes.people import CASE_DISCLOSED_FIELDS
 from app.routes.security import authorize
@@ -27,6 +34,9 @@ from app.schemas.account_links import (
     LinkIssueIn,
     LinkOut,
     LinksOut,
+    MyNoticeOut,
+    MyNoticesOut,
+    MyNoticeTextOut,
     MyPeopleOut,
     MyPersonOut,
 )
@@ -39,6 +49,8 @@ from app.services.account_links import (
     TooManyTriesError,
 )
 from app.services.audit import default_audit_log
+from app.services.my_notices import Given, MyNoticeNotFoundError, MyNotices
+from app.services.notices import NoNoticeError
 from app.services.person import PersonNotFoundError
 from app.services.person_case import PersonCase
 from app.services.person_case import PersonNotFoundError as CaseNotFoundError
@@ -46,6 +58,8 @@ from app.services.person_case import PersonNotFoundError as CaseNotFoundError
 staff = APIRouter(prefix="/v1/people/{person_id}/account-links", tags=["people"])
 mine = APIRouter(prefix="/v1/me", tags=["identity"])
 Db = Annotated[Session, Depends(get_db)]
+# What a list of notices shows of each decision: which program and whether it is a demo.
+LISTED_FIELDS = ("program", "demo")
 
 
 def _today() -> datetime:
@@ -216,5 +230,78 @@ async def my_case(
             raise _not_found() from None
         disclosed(session, found.rows, CASE_DISCLOSED_FIELDS)
         return found.out
+
+    return await run_in_threadpool(run)
+
+
+def _given(found: Given) -> MyNoticeOut:
+    d = found.delivery
+    return MyNoticeOut(
+        notice_id=d.id,
+        determination_id=d.determination_id,
+        program=found.decision.program,
+        kind=d.kind,  # recorded from a NoticeOut's kind, so one of them
+        language=Language(d.language),
+        method=d.method,
+        given_on=d.given_on,
+        effective_on=d.effective_on,
+        copy_for_representative=d.representative_lineage_id is not None,
+        demo=found.decision.demo,
+    )
+
+
+@mine.get("/people/{person_id}/notices")
+async def my_notices(
+    person_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.OWN_RECORD_READ))],
+    session: Db,
+) -> MyNoticesOut:
+    """The notices of decisions given about someone this sign-in may see, the latest first: only
+    those recorded as given. 404 for anyone else, as for nobody."""
+
+    def run() -> MyNoticesOut:
+        try:
+            given = MyNotices(session, person_id).given()
+        except CaseNotFoundError:
+            raise _not_found() from None
+        if given:
+            log = default_audit_log()
+            log.record_disclosure(
+                session, [g.delivery for g in given], fields=DISCLOSED_DELIVERY_FIELDS
+            )
+            log.record_disclosure(session, [g.decision for g in given], fields=LISTED_FIELDS)
+        return MyNoticesOut(notices=[_given(g) for g in given])
+
+    return await run_in_threadpool(run)
+
+
+@mine.get("/people/{person_id}/notices/{notice_id}")
+async def my_notice(
+    person_id: uuid.UUID,
+    notice_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.OWN_RECORD_READ))],
+    session: Db,
+) -> MyNoticeTextOut:
+    """A notice given about someone this sign-in may see, in the words and language it was given
+    in. 404 for a notice not given about them; 409 when it can't be written again as it was
+    given (``wording_changed``, or ``name_missing`` when it names someone this sign-in may not
+    see): the person asks their worker for a copy."""
+
+    def run() -> MyNoticeTextOut:
+        try:
+            written = MyNotices(session, person_id).written(notice_id)
+        except (CaseNotFoundError, MyNoticeNotFoundError):
+            raise _not_found("notice not found") from None
+        except NoNoticeError as exc:
+            problem = {"type": exc.code, "loc": ["path", "notice_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        given, notice = written.given, written.notice
+        log = default_audit_log()
+        log.record_disclosure(session, [given.delivery], fields=DISCLOSED_DELIVERY_FIELDS)
+        log.record_disclosure(session, [given.decision], fields=DISCLOSED_FIELDS)
+        log.record_disclosure(session, notice.names, fields=DISCLOSED_NAME_FIELDS)
+        if notice.designations:
+            log.record_disclosure(session, notice.designations, fields=DISCLOSED_COPY_FIELDS)
+        return MyNoticeTextOut(given=_given(given), notice=notice.out)
 
     return await run_in_threadpool(run)

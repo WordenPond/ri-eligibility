@@ -39,6 +39,7 @@ from tests.notice_samples import (
     MISSED_INTERVIEWS,
     NAC_CONTACTS,
     NAC_MATCHES,
+    NO_WORK_EXEMPTION,
     PARAMS,
     REMINDERS,
     RESTORATION_CONTACTS,
@@ -49,7 +50,9 @@ from tests.notice_samples import (
     bill,
     decided,
     notice,
+    parent_without_work,
     path,
+    recertified_on,
     written,
 )
 from tests.test_snap_eligibility import (
@@ -938,3 +941,51 @@ def test_only_the_decision_shapes_a_notice() -> None:
     assert [step["label"] for step in beside] == ["What was reported, if it is verified"]
     row.trace = row.trace | {"children": [eligibility | {"children": [decision]}]}
     assert notice(row, EN) == said
+
+
+def _helped_to_work(facts: Raw) -> list[str] | None:
+    """Who an approval tells of employment and training services; None when it tells nobody."""
+    out = notice(recertified_on(facts), EN)
+    found = [s for s in out.sections if s.heading == "Help finding work"]
+    return found[0].passages[0].items if found else None
+
+
+def test_a_recertified_household_with_someone_to_register_for_work_is_told_of_e_and_t() -> None:
+    # 7 CFR 273.14(b)(5): a member subject to 273.7(a), an adult, nobody elderly or disabled
+    # and no earned income, as the household last reported.
+    assert _helped_to_work(parent_without_work()) == ["Leo Synthetic"]
+
+
+@pytest.mark.parametrize(
+    ("facts", "why"),
+    [
+        (
+            parent_without_work(cares_for_incapacitated=True),
+            "exempt from work registration under 7 U.S.C. 2015(d)(2)",
+        ),
+        (parent_without_work(unfit=True), "unfit to work"),
+        (
+            parent_without_work(
+                _person("tom", birth_date="2010-06-01", work=NO_WORK_EXEMPTION | VERIFIED),
+                cares_for_incapacitated=True,
+            ),
+            "16 or 17, not the head and not in school: exempt by age (273.7(b)(1)(ii))",
+        ),
+        (
+            parent_without_work(_person("ida", birth_date="1955-02-02")),
+            "an elderly member (273.14(b)(5)(ii)(C))",
+        ),
+        (
+            parent_without_work(income=[_income("leo", "wages", 900)]),
+            "earned income (273.14(b)(5)(ii)(D))",
+        ),
+    ],
+)
+def test_no_e_and_t_when_the_household_does_not_qualify(facts: Raw, why: str) -> None:
+    assert _helped_to_work(facts) is None, why
+
+
+def test_e_and_t_is_told_only_at_recertification() -> None:
+    first = parent_without_work()
+    first.pop("recertifies")
+    assert _helped_to_work(first) is None

@@ -3205,6 +3205,28 @@
         "failed": "Algo salió mal y no cambió nada. Inténtelo de nuevo."
       }
     },
+    "notices": {
+      "title": "Avisos",
+      "none": "Todavía no se ha dado ningún aviso. Un aviso aparece aquí una vez que se le entregó o se le envió por correo.",
+      "item": "{{kind}} sobre {{program}}, entregado el {{date}}",
+      "copy": "(la copia para el representante)",
+      "open": "Leerlo",
+      "back": "Volver a los registros",
+      "loading": "Cargando el aviso…",
+      "error": "No se pudo cargar este aviso. Inténtelo de nuevo más tarde.",
+      "notYours": "Este aviso no está disponible para usted.",
+      "cannotShow": "Este aviso no se puede mostrar aquí exactamente como se entregó. Pida una copia a su trabajador.",
+      "given": "Entregado el {{date}}, {{method}}.",
+      "kinds": {
+        "approval": "Aprobación",
+        "denial": "Denegación",
+        "reduction": "Reducción",
+        "termination": "Fin de los beneficios",
+        "change": "Cambio",
+        "pending": "Lo que todavía necesitamos",
+        "renewal": "Renovación"
+      }
+    },
     "apply": "Solicitar SNAP o Medicaid"
   },
   "applyOnline": {

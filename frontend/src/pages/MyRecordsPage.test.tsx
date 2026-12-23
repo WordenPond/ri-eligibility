@@ -5,9 +5,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../i18n';
-import type { MyPerson } from '../lib/accountLinks';
+import type { MyNotice, MyPerson } from '../lib/accountLinks';
 import type { Case } from '../lib/people';
-import { uuid } from '../test/decisions';
+import { notice, uuid } from '../test/decisions';
 import { renderApp, respond, stubApi } from '../test/intake';
 import { axeViolations } from '../test/render';
 import { silentConsole } from '../test/silentConsole';
@@ -73,11 +73,27 @@ const CASE: Case = {
   ],
 };
 
+const GIVEN: MyNotice = {
+  notice_id: uuid(881),
+  determination_id: uuid(871),
+  program: 'snap',
+  kind: 'approval',
+  language: 'es',
+  method: 'by_mail',
+  given_on: '2026-11-21',
+  effective_on: null,
+  copy_for_representative: false,
+  demo: true,
+};
+const COPY: MyNotice = { ...GIVEN, notice_id: uuid(882), copy_for_representative: true };
+const NOTICES = [COPY, GIVEN];
+
 function show(
   path = '/my-records',
   people: MyPerson[][] = [[]],
   post: () => Promise<unknown> = () => respond(404, { detail: 'code_not_usable' }),
   permissions = APPLICANT,
+  extra: Record<string, () => Promise<unknown>> = {},
 ) {
   const answers = [...people];
   const tools = stubApi({
@@ -88,6 +104,8 @@ function show(
         respond(200, { people: answers.length > 1 ? answers.shift() : answers[0] }),
       [`/v1/me/people/${ANA}`]: () => respond(200, CASE),
       [`/v1/me/people/${LUIS}`]: () => respond(404, {}),
+      [`/v1/me/people/${ANA}/notices`]: () => respond(200, { notices: NOTICES }),
+      ...extra,
     },
   });
   return { ...tools, ...renderApp(path) };
@@ -200,5 +218,84 @@ describe('my records', () => {
     expect(
       await screen.findByRole('textbox', { name: 'Código de su trabajador' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('their notices', () => {
+  const reading = `/v1/me/people/${ANA}/notices/${GIVEN.notice_id}`;
+
+  it('lists those given, and nothing before', async () => {
+    const { container } = show(`/my-records/${ANA}`, [[ME]]);
+    expect(await screen.findByRole('heading', { level: 3, name: 'Notices' })).toBeInTheDocument();
+    const items = screen.getAllByText(/^Approval about SNAP, given November 21, 2026/);
+    expect(items).toHaveLength(2);
+    expect(screen.getByText(/the copy for the representative/)).toBeInTheDocument();
+    const links = screen.getAllByRole('link', { name: 'Read it' });
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      `/my-records/${ANA}/notices/${COPY.notice_id}`,
+      `/my-records/${ANA}/notices/${GIVEN.notice_id}`,
+    ]);
+    // A decision in DEMO MODE says so wherever it shows.
+    // One decision and both notices were decided in DEMO MODE.
+    expect(screen.getAllByText('DEMO MODE')).toHaveLength(3);
+    expect(await axeViolations(container)).toEqual([]);
+    cleanup();
+    show(`/my-records/${ANA}`, [[ME]], undefined, APPLICANT, {
+      [`/v1/me/people/${ANA}/notices`]: () => respond(200, { notices: [] }),
+    });
+    expect(await screen.findByText(/^No notices were given yet\./)).toBeInTheDocument();
+  });
+
+  it('shows one as it was given: its words, in its language', async () => {
+    const { container } = show(
+      `/my-records/${ANA}/notices/${GIVEN.notice_id}`,
+      [[ME]],
+      undefined,
+      APPLICANT,
+      {
+        [reading]: () => respond(200, { given: GIVEN, notice: notice('es', true) }),
+      },
+    );
+    expect(await screen.findByText('Given November 21, 2026, By mail.')).toBeInTheDocument();
+    const article = screen.getByRole('article');
+    expect(article).toHaveAttribute('lang', 'es');
+    expect(article).toHaveTextContent('Title (es)');
+    expect(article).toHaveTextContent('Not official (es)');
+    expect(screen.getByRole('link', { name: 'Back to the records' })).toHaveAttribute(
+      'href',
+      `/my-records/${ANA}`,
+    );
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it.each([
+    [409, 'This notice can’t be shown here exactly as it was given. Ask your worker for a copy.'],
+    [404, 'This notice is not available to you.'],
+    [422, 'This notice is not available to you.'],
+    [500, 'This notice could not be loaded. Try again later.'],
+  ])('says why one can’t be shown (%i)', async (status, said) => {
+    show(`/my-records/${ANA}/notices/${GIVEN.notice_id}`, [[ME]], undefined, APPLICANT, {
+      [reading]: () => respond(status, {}),
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(said);
+  });
+
+  it('is for people who applied and their representatives', async () => {
+    show(`/my-records/${ANA}/notices/${GIVEN.notice_id}`, [[]], undefined, [
+      'profile:read',
+      'person:read',
+    ]);
+    expect(
+      await screen.findByText('This page is for people who applied and their representatives.'),
+    ).toBeInTheDocument();
+  });
+
+  it('is in Spanish too', async () => {
+    await i18n.changeLanguage('es');
+    show(`/my-records/${ANA}`, [[ME]]);
+    expect(await screen.findByRole('heading', { level: 3, name: 'Avisos' })).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/^Aprobación sobre SNAP, entregado el 21 de noviembre de 2026/),
+    ).toHaveLength(2);
   });
 });
