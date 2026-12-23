@@ -27,6 +27,7 @@ import { UnfinishedApplicationsPage } from './pages/UnfinishedApplicationsPage';
 import { PersonPage } from './pages/PersonPage';
 import { SnapApplicationPage } from './pages/SnapApplicationPage';
 import { StatusPage } from './pages/StatusPage';
+import { SupervisorPage, WorkerEventsPage } from './pages/SupervisorPage';
 import { TasksPage } from './pages/TasksPage';
 import { SsiApplicationPage } from './pages/SsiApplicationPage';
 import { SsiApplicationsPage } from './pages/SsiApplicationsPage';
@@ -97,6 +98,8 @@ export function AppRoutes() {
           <Route path="/hearings/:hearingId" element={<HearingPage />} />
           <Route path="/people/:personId" element={<PersonPage />} />
           <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/supervisor" element={<SupervisorPage />} />
+          <Route path="/supervisor/workers/:staffId" element={<WorkerEventsPage />} />
           <Route path="/determinations/:determinationId/notice" element={<NoticePage />} />
           <Route path={CALLBACK_PATH} element={<SigningIn />} />
         </Routes>
