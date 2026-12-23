@@ -70,7 +70,14 @@ from app.services.income_data import (
     IncomeDataRefusedError,
     get_income_data_client,
 )
-from app.services.snap_answers import AnswerError, NotFoundError, SnapAnswerService, Touched, alone
+from app.services.snap_answers import (
+    AnswerError,
+    NotFoundError,
+    SnapAnswerService,
+    TooManyNumbersError,
+    Touched,
+    alone,
+)
 from app.services.snap_applications import ApplicationNotFoundError
 from app.services.snap_income_check import SnapIncomeCheck
 from app.services.snap_joined import JoinError, SnapJoinService
@@ -146,8 +153,11 @@ def disclose(session: Session, rows: list[Base]) -> None:
 def _refused(exc: Exception) -> HTTPException:
     if not isinstance(exc, AnswerError):
         return HTTPException(status.HTTP_404_NOT_FOUND, detail="not found")
-    code = status.HTTP_409_CONFLICT if exc.conflict else status.HTTP_422_UNPROCESSABLE_CONTENT
     problem = {"type": exc.code, "loc": list(exc.where), "msg": str(exc)}
+    if isinstance(exc, TooManyNumbersError):
+        wait = {"Retry-After": str(exc.retry_after)}
+        return HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail=[problem], headers=wait)
+    code = status.HTTP_409_CONFLICT if exc.conflict else status.HTTP_422_UNPROCESSABLE_CONTENT
     return HTTPException(code, detail=[problem])
 
 

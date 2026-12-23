@@ -376,6 +376,68 @@ describe('the result', () => {
   });
 });
 
+describe('a hearing can be requested', () => {
+  const WITH_HEARING_RECORD = [...WORKER, 'hearing:record'];
+
+  it('is not shown without hearing:record', async () => {
+    stubApi({
+      demo: false,
+      permissions: WORKER,
+      get: {
+        [`/v1${PATH}`]: () => respond(200, APPROVED),
+        [`/v1/snap/applications/${APPLICATION_ID}`]: () => respond(200, APPLICATION),
+        [`/v1${PATH}/notice/given`]: () => respond(200, []),
+      },
+    });
+    renderApp(PATH);
+    await screen.findByText('Eligible');
+    expect(screen.queryByText('Ask for a fair hearing')).not.toBeInTheDocument();
+  });
+
+  it('records a request', async () => {
+    const { posts } = stubApi({
+      demo: false,
+      permissions: WITH_HEARING_RECORD,
+      get: {
+        [`/v1${PATH}`]: () => respond(200, APPROVED),
+        [`/v1/snap/applications/${APPLICATION_ID}`]: () => respond(200, APPLICATION),
+        [`/v1${PATH}/notice/given`]: () => respond(200, []),
+      },
+      post: () => respond(201, { id: 'h1' }),
+    });
+    renderApp(PATH);
+    await screen.findByText('Eligible');
+    await userEvent.type(screen.getByLabelText('Why (optional)'), 'disagree with the amount');
+    await userEvent.click(screen.getByRole('button', { name: 'Record the request' }));
+    expect(await screen.findByText('The hearing request was recorded.')).toBeInTheDocument();
+    const [request] = posts();
+    expect(request?.body).toMatchObject({
+      determination_id: DECISION_ID,
+      channel: 'phone',
+      reason: 'disagree with the amount',
+    });
+  });
+
+  it('explains a problem recording it', async () => {
+    stubApi({
+      demo: false,
+      permissions: WITH_HEARING_RECORD,
+      get: {
+        [`/v1${PATH}`]: () => respond(200, APPROVED),
+        [`/v1/snap/applications/${APPLICATION_ID}`]: () => respond(200, APPLICATION),
+        [`/v1${PATH}/notice/given`]: () => respond(200, []),
+      },
+      post: () => respond(422, { detail: [{ type: 'future_date' }] }),
+    });
+    renderApp(PATH);
+    await screen.findByText('Eligible');
+    await userEvent.click(screen.getByRole('button', { name: 'Record the request' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The request date cannot be in the future.',
+    );
+  });
+});
+
 describe('the explanation', () => {
   it('opens the way to what decided, with the law and the figures', async () => {
     await show(DENIED);

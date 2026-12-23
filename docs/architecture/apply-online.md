@@ -8,7 +8,7 @@ entered by a worker ([ltss-application.md](ltss-application.md)).
 
 Code:
 - backend: `app/models/online_application.py`, `app/schemas/online_application.py`,
-  `app/services/online_applications.py`, `app/routes/online_applications.py`, migration `0035`;
+  `app/services/online_applications.py`, `app/routes/online_applications.py`, migration `0036`;
 - frontend: `frontend/src/pages/ApplyOnlinePage.tsx` (`/my-records/apply`), the intake form in its
   `online` slot (`frontend/src/intake/`), `frontend/src/lib/onlineApplication.ts`.
 
@@ -63,7 +63,7 @@ give them a code. A new person record is made for every filing; a worker merges 
 ([person-identity.md](person-identity.md)).
 
 Row-level security holds the same line beneath the API: anyone but staff can add only a link of
-their own sign-in, as themself, to someone they recorded (migration `0035`).
+their own sign-in, as themself, to someone they recorded (migration `0036`).
 
 ### What the applicant sees
 

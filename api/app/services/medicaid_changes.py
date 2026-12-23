@@ -31,10 +31,12 @@ are not detected by anything in this system: every notice states the general rul
 that can detect one of their triggers (for example, a signed statement that someone has moved out
 of state) can shorten the notice period for that case specifically.
 
-**Continued coverage during a hearing** (431.230, 210-RICR-10-05-2 section 2.2.2(A)(1)) is stated
-in the notice, but is not enforced here: there is nowhere yet to record that a household asked
-for a hearing (#47). Once that exists, it can stop ``take_effect`` the same way a notice recorded
-late already does.
+**Continued coverage during a hearing** (431.230, 210-RICR-10-05-2 section 2.2.2(A)(1)) is
+enforced the same way a notice recorded too late already is: ``take_effect`` does nothing while
+``HearingService.pending_continuation`` finds a timely hearing request, with continuation elected
+and not yet decided against the household (``docs/architecture/appeals.md``, #47). The notice is
+still recorded as given -- that is a fact about what the household was told, not about whether the
+change may proceed -- only the reduction or termination itself is held up.
 """
 
 from dataclasses import dataclass
@@ -53,6 +55,7 @@ from app.rules import Outcome, Program
 from app.rules.programs.snap.certification import add_months
 from app.services.cases import CaseService
 from app.services.determinations import DeterminationService, conclusions
+from app.services.hearings import HearingService
 from app.services.parameters import parameter_set
 from app.services.ssi_eligibility import SsiEligibility, rank
 
@@ -201,8 +204,15 @@ class MedicaidChanges:
         """Make ``change`` happen: end what an earlier decision on the application gave from
         ``change.effective`` on, and grant the lesser group ``row`` gives, if any, into the gap
         this opens (``ssi_eligibility.SsiEligibility.grant``, the same way a first approval is
-        granted). Nothing in DEMO MODE."""
+        granted). Nothing in DEMO MODE, and nothing while a timely hearing request keeps benefits
+        going (``HearingService.pending_continuation``, #47): the notice is still recorded as
+        given, but the change itself waits for the hearing to be decided or withdrawn."""
         if row.demo:
+            return
+        assert row.application_id is not None  # noqa: S101 (a notice is always about one)
+        if HearingService(self.session).pending_continuation(
+            row.application_id, row.person_id, row.program
+        ):
             return
         base = self.baseline(row)
         if base is not None and base.renewal:

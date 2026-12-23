@@ -14,6 +14,7 @@ from app.routes import (
     determinations,
     ead_applications,
     health,
+    hearings,
     ltss_applications,
     magi_applications,
     me,
@@ -79,6 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(audit.router)
     app.include_router(determinations.router)
     app.include_router(ead_applications.router)
+    app.include_router(hearings.router)
     app.include_router(ltss_applications.router)
     app.include_router(magi_applications.router)
     app.include_router(msp_applications.router)

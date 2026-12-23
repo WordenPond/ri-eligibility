@@ -59,6 +59,9 @@ class ApplicationDraft(CreatedAtMixin, Base):
     saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closed_as: Mapped[DraftClosed | None] = mapped_column(str_enum(DraftClosed, 10))
+    # Who filed it or threw it away: an actor id, never a name. Kept for the audit trail after
+    # what was typed is erased; the last to save it may be someone else.
+    closed_by: Mapped[str | None] = mapped_column(String(200))
 
     @property
     def id(self) -> uuid.UUID:

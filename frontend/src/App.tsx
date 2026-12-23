@@ -12,6 +12,7 @@ import { AccountPage } from './pages/AccountPage';
 import { ApplicationAnswersPage, DecisionAnswersPage } from './pages/AnswersPage';
 import { DecidePage } from './pages/DecidePage';
 import { DeterminationPage } from './pages/DeterminationPage';
+import { HearingPage } from './pages/HearingPage';
 import { NacPage } from './pages/NacPage';
 import {
   ExpirationNoticePage,
@@ -95,6 +96,7 @@ export function AppRoutes() {
             element={<DecisionAnswersPage />}
           />
           <Route path="/determinations/:determinationId" element={<DeterminationPage />} />
+          <Route path="/hearings/:hearingId" element={<HearingPage />} />
           <Route path="/people/:personId" element={<PersonPage />} />
           <Route path="/tasks" element={<TasksPage />} />
           <Route path="/determinations/:determinationId/notice" element={<NoticePage />} />

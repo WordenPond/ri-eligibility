@@ -26,6 +26,13 @@ from app.models.financial import (
     ResourceType,
     ResourceValuation,
 )
+from app.models.hearings import (
+    HearingChannel,
+    HearingDecision,
+    HearingOutcome,
+    HearingRequest,
+    HearingSchedule,
+)
 from app.models.household import (
     INVERSE,
     Address,
@@ -98,6 +105,11 @@ __all__ = [
     "FilingStatus",
     "Frequency",
     "FtiIncome",
+    "HearingChannel",
+    "HearingDecision",
+    "HearingOutcome",
+    "HearingRequest",
+    "HearingSchedule",
     "IdentifierType",
     "IdentityLink",
     "ImmigrationStatusFact",

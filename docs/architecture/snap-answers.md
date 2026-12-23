@@ -470,6 +470,7 @@ repeat what was sent. Nothing is saved. `msg` is in English and neutral; transla
 | 409 | `not_for_this_record` | The record doesn't allow this action. See `actions` |
 | 409 | `ssn_in_use` | The number is on record for someone else, who may be the same person |
 | 409 | `person_merged` | The record of someone on the application was merged into another |
+| 429 | `too_many_numbers` | This user gave too many Social Security numbers lately ([how many](#how-many-numbers)). `Retry-After` says in how many seconds one may be given again |
 
 Other 422 types are Pydantic's, such as `missing` and `extra_forbidden`.
 
@@ -489,13 +490,32 @@ So recording has a permission of its own instead of `person:write`. A refusal is
   classes.
 - **Every response** is a disclosure of the records in it, with the column names. It is recorded
   before the commit, so nothing is saved if that fails.
-- **An SSN that turns out to be someone else's** is audited as a search, since it shows that the
-  number is on record.
+- **Every SSN given** is audited as a search (fields `value:ssn` and `answer`), before it is
+  compared, since a refusal would show that the number is on record. When it turns out to be
+  someone else's, the event is about the person answered for, never whose number it is.
 - **No value gets into the audit log or the application log,** nor which source contradicts something.
   Logs have the application and record ids only.
 - **How it is stored:** a contradicted record keeps the household as its source. Which source
   contradicts it, and since when, is in the record's `change_reason` in a fixed form. No free text is
   accepted anywhere.
+
+### How many numbers
+
+A number given as an answer is compared with every record, and `ssn_in_use` says whether it is
+on someone's. So one user may give at most `SSN_ANSWER_LIMIT` numbers (20) in any
+`SSN_ANSWER_WINDOW_MINUTES` (60). Without this limit, the route could be used to find out which
+numbers are on record (QA finding S5, 2026-12-22; NIST AC-7, SI-10; OWASP ASVS 2.2.1).
+
+- **Every number counts**, whether or not it is on record, valid or not. Once a user reaches the
+  limit, every number they give is refused alike with 429, on record or not. Refusing only some
+  would itself answer the question.
+- **What doesn't count:** answers that give no number, such as `status`.
+- **Counted from the audit log.** The count uses that user's search events marked `answer` with
+  outcome `success`, so it holds across API processes and needs nothing stored. A refused number
+  is audited too, with outcome `denied`, and isn't counted. A per-user advisory lock makes two
+  numbers given at the same moment count one after the other.
+- **A refusal is logged** as `snap.ssn_answer_limited`, with the application id only, so that
+  monitoring can alert on it.
 
 ## Every fact
 

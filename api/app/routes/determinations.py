@@ -6,7 +6,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.auth import Permission, Principal
@@ -14,8 +13,7 @@ from app.db.session import get_db
 from app.models.determinations import Determination, FtiNotVisibleError
 from app.notices import Language
 from app.routes.security import authorize
-from app.rules import Outcome
-from app.schemas.determination import DeterminationOut
+from app.schemas.determination import DeterminationOut, ReplayOut
 from app.schemas.notice import DeliveryOut, NoticeOut, RecordDeliveryIn
 from app.services.audit import default_audit_log
 from app.services.determinations import DeterminationService
@@ -163,15 +161,6 @@ async def list_notice_given(
         return [DeliveryOut.of(r) for r in records]
 
     return await run_in_threadpool(run)
-
-
-class ReplayOut(BaseModel):
-    determination_id: uuid.UUID
-    identical: bool
-    outcome: Outcome
-    original_outcome: Outcome
-    code_changed: bool
-    differences: list[str]  # paths in the explanation trace, never values
 
 
 @router.post("/{determination_id}/replay")

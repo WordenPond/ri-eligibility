@@ -29,6 +29,7 @@ const contract = {
     'not_for_this_record',
     'ssn_in_use',
     'person_merged',
+    'too_many_numbers',
   ],
 };
 

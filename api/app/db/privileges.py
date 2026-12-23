@@ -81,6 +81,7 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
             "saved_at",
             "closed_at",
             "closed_as",
+            "closed_by",
         ),
     ),
     # How an applicant signed what they filed online (#20, #42): insert-only.
@@ -122,6 +123,10 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     "eligibility_segment": EVIDENCE,
     # A record that a household was given a notice: insert-only.
     "notice_delivery": APP_APPEND,
+    # Fair hearings and appeals (#47): all three insert-only, like determination/notice_delivery.
+    "hearing_request": APP_APPEND,
+    "hearing_schedule": APP_APPEND,
+    "hearing_decision": APP_APPEND,
     # A record of whether a month's lost SNAP benefits are restored (#171): insert-only.
     "restoration": APP_APPEND,
     # Continuity across renewals (#45, ADR 0008): status and the renewal_due_date cache change.

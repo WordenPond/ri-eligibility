@@ -24,6 +24,7 @@ from app.facts import REGISTRY as FACT_TYPES
 from app.models.application import Application
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.financial import Income
+from app.models.hearings import HearingChannel
 from app.models.household import LivingGroupMember
 from app.models.status import MedicarePart
 from app.notices import Language
@@ -34,6 +35,7 @@ from app.services import medicaid_changes
 from app.services.determinations import DeterminationService
 from app.services.evidence import EvidenceRepository, Provenance
 from app.services.facts import sync_registry
+from app.services.hearings import HearingService
 from app.services.household import HouseholdGraph
 from app.services.msp_applications import MspApplicationService
 from app.services.notices import NoNoticeError, NoticeService
@@ -832,6 +834,48 @@ def test_a_termination_takes_effect_only_once_the_notice_is_given_in_time(
     assert segments[0].eligibility_group == "slmb"
     assert segments[0].period.upper == far
     assert segments[0].ended_by_determination_id == uuid.UUID(denied["determination_id"])
+
+
+def test_a_timely_hearing_request_keeps_the_termination_from_taking_effect(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """42 CFR 431.230: benefits continue past the notice if a hearing is asked for before the
+    date of action. Recording the notice as given still succeeds -- that is a fact about what the
+    household was told -- but ``take_effect`` does nothing while the hearing is pending (#47)."""
+    application = file(api, worker, body())["application_id"]
+    decide(api, worker, application)
+    verify_all(db_session)
+    decide(api, worker, application)
+    _raise_income(db_session, "5000.00")
+    [denied] = decide(api, worker, application)
+    determination_id = uuid.UUID(denied["determination_id"])
+    url = f"/v1/determinations/{denied['determination_id']}/notice"
+    api.get(f"{url}?language=en", headers=worker)
+    today = db_session.scalar(select(func.now())).astimezone(RHODE_ISLAND).date()
+    far = today + timedelta(days=30)
+    monkeypatch.setattr(medicaid_changes, "month_after", lambda _, far=far: far)
+
+    row = db_session.get(Determination, determination_id)
+    assert row is not None
+    HearingService(db_session).request(
+        row,
+        person_id=row.person_id,
+        requested_on=today,
+        channel=HearingChannel.PHONE,
+        reason="disagree with the income used",
+    )
+    db_session.commit()
+
+    given = api.post(f"{url}/given", json={"language": "en", "method": "by_mail"}, headers=worker)
+    assert given.status_code == 201, given.text  # the notice is still recorded as given
+    segments = db_session.scalars(
+        select(EligibilitySegment).where(func.upper_inf(EligibilitySegment.recorded_period))
+    ).all()
+    assert {s.eligibility_group for s in segments} == {"slmb"}  # nothing taken away yet
 
 
 def test_recording_the_termination_notice_twice_changes_nothing_more(

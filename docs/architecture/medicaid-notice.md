@@ -76,10 +76,10 @@ notice already said.
 
 **The last day to ask for a hearing and keep coverage until there is a decision**: 42 CFR
 431.206(b)(4), 431.210(e), 431.211 and 431.230; 210-RICR-10-05-2 sections 2.1.4(29), 2.2.2(A)(1).
-The notice states this right (`hearing.continue`), but **does not enforce it**: there is nowhere
-yet to record that a household asked for a hearing (#47). Once that exists, it can stop
-`take_effect` the same way a notice recorded too late already does. Until then, "coverage kept
-during a hearing" is a true statement in the notice, not an enforced mechanism.
+The notice states this right (`hearing.continue`), and it is now enforced the same way a notice
+recorded too late already is: `MedicaidChanges.take_effect` does nothing while
+`HearingService.pending_continuation` finds a timely hearing request, with continuation elected
+and not yet decided against the household ([appeals.md](appeals.md), #47).
 
 **Rhode Island's advance-notice period** (210-RICR-10-05-2 section 2.2.2(C), table row (f)) reads
 "10 days beginning on the fifth day after the date on the notice of intended action." The
@@ -202,7 +202,7 @@ no Medicaid counterpart of [snap-review.md](snap-review.md) yet. Until there is,
 - **MAGI's own notice of benefits** (435.917(b)(1)(iv)(A), (B)): how the alternative benefit plan
   of the adult group differs from the standard plan, and any premiums or cost sharing. The notice
   says to call to learn what is covered and what may have to be paid.
-- **Continued coverage during a hearing, enforced**: the notice states the right, but nothing
-  records that a household asked for one yet (#47). See above.
+- **The hearing decision notice to the household** (42 CFR 431.244(f)): only the internal record
+  of the decision exists ([appeals.md](appeals.md), #47).
 - **The 8 exceptions to advance notice and the fraud-shortened notice** (42 CFR 431.213, 431.214):
   nothing detects their triggers. See above.

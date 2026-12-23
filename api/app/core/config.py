@@ -75,6 +75,12 @@ class Settings(BaseSettings):
     # security setting, not policy.
     online_filings_per_day: int = Field(default=3, ge=1)
 
+    # A Social Security number given as an answer is compared with every record, and a refusal
+    # shows that it is on someone's (docs/architecture/snap-answers.md#how-many-numbers). So one
+    # user may give at most this many in any window of this many minutes (AC-7, SI-10).
+    ssn_answer_limit: int = Field(default=20, ge=1)
+    ssn_answer_window_minutes: int = Field(default=60, ge=1)
+
     # OpenID Connect (see app.core.auth). The issuer must match tokens' ``iss`` exactly; the
     # JWKS URL may be an internal address for the same provider (e.g. inside Docker).
     oidc_issuer: str
