@@ -84,6 +84,20 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
             "closed_by",
         ),
     ),
+    # How an applicant signed what they filed online (#20, #42): insert-only.
+    "application_signature": APP_APPEND,
+    # What an applicant saved to finish later, seen only by them: saved again, then erased.
+    "own_application_draft": TableGrant(
+        insert=True,
+        update_columns=(
+            "content_ciphertext",
+            "content_digest",
+            "version",
+            "saved_at",
+            "closed_at",
+            "closed_as",
+        ),
+    ),
     # Organizations and their members (#20): sign-ins recorded, ends and deactivations final.
     "app_user": TableGrant(insert=True, update_columns=("username", "last_seen_at")),
     "organization": TableGrant(

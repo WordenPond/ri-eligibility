@@ -91,11 +91,13 @@ of the notice to the earliest day a reduction or termination may take effect
 decision to use the longer reading, not a figure the regulation states outright**, and a reviewer
 should confirm it or find a source stating the total directly.
 
-**The 8 exceptions to advance notice (42 CFR 431.213) and the fraud-shortened notice (431.214)**
-are not detected by anything in this system: every reduction or termination notice states the
-general 15-day rule, even in a case the regulations would let be shortened. A future change that
-can detect one of their triggers (for example, a signed statement that someone has moved out of
-state) could shorten the notice period for that case specifically.
+**The exceptions to advance notice (42 CFR 431.213) and the fraud-shortened notice (431.214)**:
+only the first is detected, a confirmed death (431.213(a), [death.md](death.md)). A termination
+that fails for `MEDICAID-DECEASED` takes effect from the month decided, whenever its notice is
+given, and never refuses a notice as given too late. Its notice says neither when the change
+could start nor that coverage goes on during a hearing: 431.230(a) continues coverage only after
+an advance notice. Sample: `medicaid-msp-deceased`. Every other reduction or termination notice
+states the general 15-day rule, even in a case the regulations would let be shortened.
 
 ## What it says
 
@@ -204,5 +206,5 @@ no Medicaid counterpart of [snap-review.md](snap-review.md) yet. Until there is,
   says to call to learn what is covered and what may have to be paid.
 - **The hearing decision notice to the household** (42 CFR 431.244(f)): only the internal record
   of the decision exists ([appeals.md](appeals.md), #47).
-- **The 8 exceptions to advance notice and the fraud-shortened notice** (42 CFR 431.213, 431.214):
-  nothing detects their triggers. See above.
+- **The other exceptions to advance notice and the fraud-shortened notice** (42 CFR
+  431.213(b)-(h), 431.214): nothing detects their triggers. See above.

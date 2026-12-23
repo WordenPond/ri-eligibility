@@ -90,6 +90,12 @@ application. Each is reported in its own segment ([tmsis.md](tmsis.md#what-a-wor
 | `demonstration_1115a` | A CMS Innovation Center model the person is in (SSA 1115A) | Each participant |
 | `hcbs_condition` | The target groups of home and community-based services outside a health home (SSA 1915(c), (i), (j), (k)) | Each participant |
 
+## Facts every program reads
+
+| Code | Holds | About |
+|---|---|---|
+| `death` | That the person died, valid from the day of death and never ending, and who reported it. Retracted, never written over, when reported in error ([death.md](death.md), #52) | Each person |
+
 ## When to use a typed table instead
 
 Promote a fact type to its own table if any of these apply:

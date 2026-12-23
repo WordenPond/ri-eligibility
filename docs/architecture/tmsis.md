@@ -64,7 +64,7 @@ segment on record, from its first day, in every file.
 | Segment | What | Written |
 |---|---|---|
 | ELG00001 | File header | Once. TOT-REC-CNT counts every other record. |
-| ELG00002 | Primary demographics: legal name, sex at birth, birth date | Once a person, from their first reported day. |
+| ELG00002 | Primary demographics: legal name, sex at birth, birth date, and the date of death on record (#52; one retracted as reported in error is gone) | Once a person, from their first reported day. |
 | ELG00003 | Variable demographics: SSN, citizenship and status, household size, MBI, CHIP code, % FPL | Once a stretch (below). |
 | ELG00005 | Eligibility determinants: case number, group, dual code, restricted benefits, level of care | Once a segment a stretch. |
 | ELG00011 | State plan option: `06`, the Alternative Benefit Plan | For the adult group (72–75). The group's coding requirement asks for it. |
@@ -333,7 +333,6 @@ period.
 
 **Left blank.**
 
-- DATE-OF-DEATH: no death is recorded.
 - SSDI-IND: Social Security income doesn't say whether it is disability.
 - ENGL-PROF-CODE: not asked.
 - PREFERRED-LANGUAGE-CODE: CMS doesn't publish its list in the Data Guide.

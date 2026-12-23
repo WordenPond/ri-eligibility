@@ -4,8 +4,8 @@ One row per person (``msis_id``) and per case (``msis_case``), assigned the firs
 reported and never changed or deleted (insert-only). Read and written within the record scope:
 the person's, or the case's.
 
-Revision ID: 0037
-Revises: 0036
+Revision ID: 0038
+Revises: 0037
 """
 
 from collections.abc import Sequence
@@ -17,8 +17,8 @@ from alembic import op
 from app.db.privileges import APP_APPEND, APP_ROLE, grant_ddl, revoke_ddl
 from app.db.temporal_ddl import immutable_ddl
 
-revision: str = "0037"
-down_revision: str | None = "0036"
+revision: str = "0038"
+down_revision: str | None = "0037"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

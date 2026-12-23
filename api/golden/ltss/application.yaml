@@ -353,3 +353,49 @@ cases:
     expect: {outcome: pass}
     source: {kind: regulation, reference: "42 CFR 435.952(c)(1)", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
     provenance: llm-draft
+
+  - name: Nobody is eligible for a month after a confirmed death
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input:
+      applicant: ann
+      setting: nursing_facility
+      level_of_care: highest
+      born: 1946-05-01
+      medicare: true
+      income:
+      - {person: ann, type: pension, amount: 300, frequency: weekly, verification: verified}
+      resources:
+      - owners: [ann]
+        kind: savings
+        value: 3000
+        verification: verified
+      death:
+        ann: {died_on: 2026-11-30, source: document, verification: verified}
+    expect:
+      outcome: fail
+      reason_codes: [MEDICAID-DECEASED]
+    source: {kind: regulation, reference: '42 CFR 431.213(a): factual information confirming the death; 42 CFR 407.48(a): coverage ends on the last day of the month of death (medicaid.alive)', url: 'https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-431/subpart-E/section-431.213'}
+    provenance: llm-draft
+
+  - name: A death not yet confirmed decides nothing
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input:
+      applicant: ann
+      setting: nursing_facility
+      level_of_care: highest
+      born: 1946-05-01
+      medicare: true
+      income:
+      - {person: ann, type: pension, amount: 300, frequency: weekly, verification: verified}
+      resources:
+      - owners: [ann]
+        kind: savings
+        value: 3000
+        verification: verified
+      death:
+        ann: {died_on: 2026-11-30, source: collateral_contact, verification: unverified}
+    expect:
+      outcome: pass
+      values: {income_1_monthly: 1200, countable_income: 1180}
+    source: {kind: regulation, reference: '42 CFR 431.213(a) asks for factual information confirming the death: a report not yet confirmed decides nothing (medicaid.alive)', url: 'https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-431/subpart-E/section-431.213'}
+    provenance: llm-draft

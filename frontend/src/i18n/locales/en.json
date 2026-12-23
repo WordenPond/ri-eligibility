@@ -56,6 +56,7 @@
     "appeal": "Appeal",
     "program_integrity": "Program integrity",
     "audit_review": "Audit review",
+    "reporting": "Reporting",
     "system_maintenance": "System maintenance",
     "break_the_glass": "Emergency access (reason required)",
     "testing": "Testing"
@@ -72,6 +73,7 @@
     "applyAll": "New application for several programs",
     "unfinished": "Unfinished applications",
     "myRecords": "My records",
+    "supervisor": "Supervisor's dashboard",
     "organizations": "Organizations"
   },
   "intake": {
@@ -343,14 +345,17 @@
       "phone": "Enter ten digits, such as 401 555 0123, or leave it empty.",
       "chooseAlone": "Choose “not Hispanic” alone, or only the origins that apply.",
       "tooLong": "Use 25 characters or fewer.",
-      "npi": "Enter the ten digits of the NPI, or leave it empty."
+      "npi": "Enter the ten digits of the NPI, or leave it empty.",
+      "signatureNeeded": "Type your name to sign",
+      "attestNeeded": "Agree to the statement to sign"
     },
     "failure": {
       "signedOut": "Your sign-in expired, so the application was not recorded. Signing in again erases what you entered here.",
       "forbidden": "Your account is not allowed to submit this application. It was not recorded.",
       "rejected": "The application was not recorded because some answers were not accepted.",
       "conflict": "This application was already recorded. If you changed answers after submitting, look it up by its number instead of submitting again.",
-      "unknown": "We could not reach the server. Your answers are still here — try again. Submitting again is safe: it will not record the application twice."
+      "unknown": "We could not reach the server. Your answers are still here — try again. Submitting again is safe: it will not record the application twice.",
+      "tooMany": "This account has filed as many applications today as it may. Try again tomorrow, or ask a worker for help."
     },
     "submitted": {
       "title": "Application recorded",
@@ -467,7 +472,8 @@
       "gone": "This application was filed or thrown away since it was saved, so it can't be saved again. What you typed is still here.",
       "signedOut": "You were signed out, so it was not saved. Sign in again; what you typed is still here.",
       "forbidden": "Your account cannot save applications.",
-      "unknown": "It may not have been saved: there was no answer. What you typed is still here. Try again."
+      "unknown": "It may not have been saved: there was no answer. What you typed is still here. Try again.",
+      "another": "You already have another application saved to finish later. Open this page again to continue that one or throw it away."
     },
     "representativePrograms": {
       "medicaid": "Medicaid",
@@ -1809,7 +1815,8 @@
       "interview": "Interview",
       "interview_before_the_household_is_certified_in_full": "Interview, before the household is certified in full",
       "snap_eligibility_and_the_interview_the_household_missed": "SNAP eligibility, and the interview the household missed",
-      "the_household_came_to_its_interview_or_got_in_touch_after_missing_it": "The household came to its interview, or got in touch after missing it"
+      "the_household_came_to_its_interview_or_got_in_touch_after_missing_it": "The household came to its interview, or got in touch after missing it",
+      "alive_in_the_month": "Alive in the month (covered through the month of death)"
     },
     "names": {
       "answer": "Answer",
@@ -2057,7 +2064,9 @@
       "interview_missed": "Interview missed, household told",
       "missed_on": "Missed on",
       "notice_given_on": "Notice of missed interview given on",
-      "restored_from": "Paid from: the day the new period should have begun"
+      "restored_from": "Paid from: the day the new period should have begun",
+      "benefit_month": "Month decided",
+      "died_on": "Date of death"
     },
     "choices": {
       "none": "No",
@@ -2371,7 +2380,8 @@
       "ABD-RESOURCES-NOT-COMPATIBLE": "The resources reported and the accounts banks reported differ too much",
       "ABD-INCOME-NOT-COMPATIBLE": "The income reported and the income found differ too much",
       "MEDICAID-RENEWAL-NOT-ANSWERED": "The renewal form or what it asked for did not come within the days given",
-      "SNAP-INTERVIEW-MISSED": "The household missed its interview and did not get in touch after"
+      "SNAP-INTERVIEW-MISSED": "The household missed its interview and did not get in touch after",
+      "MEDICAID-DECEASED": "Information confirms the person died before this month"
     }
   },
   "clock": {
@@ -3532,6 +3542,54 @@
         "pending": "What we still need",
         "renewal": "Renewal"
       }
+    },
+    "apply": "Apply for SNAP or Medicaid"
+  },
+  "applyOnline": {
+    "title": "Apply for benefits",
+    "signedOut": "Sign in to apply for SNAP and Medicaid online.",
+    "noPermission": "Your account cannot apply online. A worker can help you apply.",
+    "intro": "Apply for SNAP, Medicaid, and help with Medicare costs, all at once. Long-term care at home or in a nursing home has its own application: ask a worker.",
+    "private": "You can save your answers to finish later. Only you can see what you save, and it is erased once you file it or throw it away.",
+    "saved": "Saved {{when}}. Only you can see it. Come back to this page to finish it.",
+    "submit": "Sign and submit",
+    "steps": {
+      "people": "Add yourself first: you are the applicant. Then add everyone who lives or eats with you, even if they are not asking for anything. Answer every question you can.",
+      "household": "These questions are about your household as a whole. If you don't know, choose “I don't know”. It never counts as a “no”: a worker can ask later.",
+      "about": "Answer what is shown for each person. If you don't know, or would rather not say, choose “I don't know”. It never counts as a “no”.",
+      "review": "Check your answers. You can change any of them before you sign."
+    },
+    "people": {
+      "citizenshipHint": "Choose what is true for each person. Nobody has to say: if someone would rather not, choose “Does not want to say”. That person cannot get SNAP or Medicaid then, but everyone else can still apply."
+    },
+    "review": {
+      "date": "Your application is dated the day we receive it."
+    },
+    "sign": {
+      "title": "Sign your application",
+      "attestation": "I am signing this application under penalty of perjury. To the best of my knowledge, everything I have said on it is true and complete. I understand that giving false or incomplete information on purpose may be a crime, and may mean paying back benefits or losing them. Typing my name below is my signature, and has the same effect as signing on paper.",
+      "notADecision": "Signing files your application. It does not decide whether anyone is eligible: a worker reviews it and lets you know.",
+      "agree": "I agree with the statement above",
+      "name": "Type your full name to sign",
+      "nameHint": "This is your signature."
+    },
+    "draft": {
+      "title": "You have an application saved to finish later",
+      "savedAt": "You saved it {{when}}. Only you can see it.",
+      "continue": "Continue it",
+      "discard": "Throw it away and start again",
+      "unreadable": "This saved application can't be opened by this version of the form. Throw it away to start again.",
+      "failed": "It could not be thrown away. Try again.",
+      "loading": "Looking for an application you saved…",
+      "error": "We could not check for an application you saved. Try again later."
+    },
+    "filed": {
+      "title": "Application received",
+      "next": "We received your application today: that is its date for every program you asked for. A worker will review it and contact you if anything else is needed.",
+      "item": "{{program}}: application number {{number}}",
+      "follow": "Follow your application in My records",
+      "notLinked": "To see your application online, ask a worker to check who you are. They will give you a code to type under My records.",
+      "another": "Start another application"
     }
   },
   "orgs": {
@@ -3613,6 +3671,105 @@
       "goThere": "Go to {{org}}",
       "already": "{{name}} is already in this organization.",
       "unknown": "This person hasn't signed in yet, so they can't be added."
+    }
+  },
+  "supervisor": {
+    "title": "Supervisor's dashboard",
+    "signedOut": "Sign in to see the supervisor's dashboard. This page is for supervisors.",
+    "noPermission": "Your account can't see the supervisor's dashboard. Only supervisors can see what workers did.",
+    "loading": "Loading the dashboard…",
+    "error": "The dashboard could not be loaded. Try again in a moment.",
+    "intro": "What each worker did, from the audit log, and what is waiting statewide. Counts only: this page names nobody whose records were worked on.",
+    "noUsername": "No user name on record",
+    "period": {
+      "label": "Which days",
+      "hint": "Days in Rhode Island, both included, at most 92. Without a choice, the last 30 days.",
+      "since": "First day",
+      "until": "Last day",
+      "show": "Show these days",
+      "shown": "From {{since}} through {{until}}.",
+      "refused": "Those days can't be shown: the first day has to come before the last, and the period can be at most 92 days."
+    },
+    "workers": {
+      "title": "What each worker did",
+      "intro": "Every eligibility worker and supervisor seen signing in, with what the audit log has for them in these days. Open a worker to see each action.",
+      "none": "No worker has signed in yet.",
+      "worker": "Worker",
+      "lastSeen": "Last seen {{at}}.",
+      "filed": "Applications filed",
+      "decided": "Decisions made",
+      "notices": "Notices given",
+      "changed": "Records changed",
+      "opened": "People whose records they opened",
+      "daysToDecide": "Days from filing to the first decision",
+      "noFirstDecision": "No first decision",
+      "days_one": "{{average}} days for {{count}} first decision",
+      "days_other": "{{average}} days on average for {{count}} first decisions, at most {{longest}}"
+    },
+    "waiting": {
+      "title": "What is waiting, statewide",
+      "intro": "The queues of the work waiting, for everyone: nothing is assigned to one worker.",
+      "open": "Open the work waiting",
+      "queue": "Queue",
+      "count": "How many",
+      "oldest": "Oldest",
+      "none": "Nothing waiting"
+    },
+    "queues": {
+      "to_decide": "Applications to decide (by the day filed)",
+      "notices": "Notices to give (by the day decided)",
+      "changes": "Changes to decide (by the day changed)",
+      "renewals": "Renewals due (by the day due)",
+      "restorations": "Months to restore (by the day decided)",
+      "reminders": "Reminder letters to send (by the day due)",
+      "unfinished": "Unfinished applications (by the day filed, or else saved)"
+    },
+    "events": {
+      "pageTitle": "A worker's actions",
+      "loading": "Loading the worker's actions…",
+      "notFound": "No worker with this id has signed in.",
+      "back": "Back to the dashboard",
+      "title": "What {{name}} did",
+      "intro": "Newest first, 200 at a time, by id: a person's record shows the rest. Viewing this page is recorded in the access history of each person in it.",
+      "none": "Nothing in these days.",
+      "when": "When",
+      "what": "What",
+      "why": "Why",
+      "outcome": "Result",
+      "about": "About whom",
+      "on_one": "{{count}} record of",
+      "on_other": "{{count}} records of",
+      "classesOf": "Kinds of data: {{classes}}.",
+      "reason": "Reason given: {{reason}}",
+      "nobody": "Nobody",
+      "person": "The record of person {{id}}",
+      "newest": "Newest actions",
+      "older": "Older actions",
+      "actions": {
+        "create": "Recorded",
+        "read": "Read",
+        "update": "Changed",
+        "delete": "Retracted",
+        "search": "Searched",
+        "reveal": "Revealed an identifier in",
+        "export": "Exported",
+        "print": "Printed",
+        "login": "Signed in to",
+        "disclose": "Sent outside the system"
+      },
+      "outcomes": {
+        "success": "Done",
+        "denied": "Refused",
+        "error": "Failed"
+      },
+      "classes": {
+        "public": "public",
+        "pii": "personally identifiable information",
+        "phi": "protected health information",
+        "ssa": "Social Security data",
+        "fti": "federal tax information",
+        "42cfr2": "substance use disorder records"
+      }
     }
   }
 }

@@ -26,10 +26,11 @@ group that gives less, it is a termination or a reduction from that month, or, w
 cannot be given in time, from the first month the notice period allows; until then the period
 goes on (``DeterminationService.continue_until``).
 
-**The 8 exceptions to advance notice (42 CFR 431.213) and the fraud-shortened notice (431.214)**
-are not detected by anything in this system: every notice states the general rule. A future PR
-that can detect one of their triggers (for example, a signed statement that someone has moved out
-of state) can shorten the notice period for that case specifically.
+**The exceptions to advance notice (42 CFR 431.213) and the fraud-shortened notice (431.214)**:
+only the first is detected, a confirmed death (431.213(a); ``medicaid.alive``, #52). A decision
+that fails for it ends the coverage from the month decided, without waiting for a notice period;
+its notice is still recorded as given before it takes effect. Every other notice states the
+general rule.
 
 **Continued coverage during a hearing** (431.230, 210-RICR-10-05-2 section 2.2.2(A)(1)) is
 enforced the same way a notice recorded too late already is: ``take_effect`` does nothing while
@@ -52,10 +53,12 @@ from app.notices.medicaid import PROGRAMS
 from app.notices.snap import Change, decided_on
 from app.params import ParameterSet
 from app.rules import Outcome, Program
+from app.rules.programs.medicaid.death import DECEASED
 from app.rules.programs.snap.certification import add_months
 from app.services.cases import CaseService
 from app.services.determinations import DeterminationService, conclusions
 from app.services.hearings import HearingService
+from app.services.medicaid_renewals import renews
 from app.services.parameters import parameter_set
 from app.services.ssi_eligibility import SsiEligibility, rank
 
@@ -161,7 +164,9 @@ class MedicaidChanges:
             if segment.period.upper != month or segment.ended_by_determination_id is not None:
                 continue  # a period cut short by a decision isn't renewed
             determination = self.determinations.get(segment.determination_id)
-            if determination.application_id in linked and determination.id != row.id:
+            if determination.id == row.id or not renews(determination, month):
+                continue  # itself, or a month before the application: nothing to renew
+            if determination.application_id in linked:
                 return Baseline(segment, determination, segment.eligibility_group, renewal=True)
         return None
 
@@ -183,8 +188,14 @@ class MedicaidChanges:
         new_group = group_of(row)
         if not is_worse(row.program, new_group, base.group):
             return None
-        told = decided_on(row) + timedelta(days=self.notice_days(row, params))
-        start = month_after(told)
+        month = date.fromisoformat(row.dates["benefit_month"])
+        if DECEASED in row.reason_codes:
+            # A confirmed death: the notice may be sent no later than the date of action
+            # (42 CFR 431.213(a)), so nothing waits for a notice period. The coverage ends from
+            # the month decided, the first after the death, however long ago that was.
+            start = month
+        else:
+            start = month_after(decided_on(row) + timedelta(days=self.notice_days(row, params)))
         end = base.segment.period.upper
         assert end is not None  # noqa: S101 (ssi_eligibility.grant always sets a renewal date)
         kind: Literal["reduction", "termination"] = (

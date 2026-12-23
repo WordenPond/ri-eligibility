@@ -570,3 +570,24 @@ def test_the_application_asks_the_voluntary_questions_and_records_only_answers(
     codes = [code for _, code in one.facts(db_session)]
     assert len(one.facts(db_session)) >= before
     assert codes.count("race_ethnicity") == 1 and codes.count("functional_disability") == 1
+
+
+def test_a_death_on_record_is_reported_once_and_a_retracted_one_never(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    """DATE-OF-DEATH (ELG00002) from the death on record (#52): one a person, from their
+    record or one merged into it, and gone again when it was reported in error."""
+    who = family(api, worker, db_session)
+    url = f"/v1/people/{who['dad']}/death"
+    died = {"died_on": "2026-11-12", "reported_by": "vital_records", "source": "document"}
+    assert api.post(url, json=died, headers=worker).status_code == 201
+    run = made(db_session)
+    msis = numbers(db_session)
+    deaths = {
+        r["MSIS-IDENTIFICATION-NUM"]: r["DATE-OF-DEATH"] for r in records(run.lines, "ELG00002")
+    }
+    assert deaths == {msis[who[p]]: ("20261112" if p == "dad" else "") for p in who}
+    retracted = api.post(f"{url}/retraction", json={"source": "document"}, headers=worker)
+    assert retracted.status_code in (200, 201, 204), retracted.text
+    again = made(db_session)
+    assert {r["DATE-OF-DEATH"] for r in records(again.lines, "ELG00002")} == {""}

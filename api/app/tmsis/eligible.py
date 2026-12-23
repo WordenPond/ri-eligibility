@@ -24,6 +24,7 @@ from app.core.config import get_settings
 from app.db.base import Base
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.models.determinations import Determination, EligibilitySegment
+from app.models.facts import PersonFact
 from app.models.person import (
     IdentifierType,
     NameUse,
@@ -43,6 +44,8 @@ from app.rules import Program
 from app.rules.programs.magi.immigration import ELIGIBLE_FROM_OCTOBER_2026, QUALIFIED
 from app.services.audit import default_audit_log
 from app.services.cases import CaseService
+from app.services.deaths import CODE as DEATH
+from app.services.evidence import EvidenceRepository
 from app.services.identifiers import is_synthetic_ssn
 from app.services.person import PersonService
 from app.tmsis.coding import ADULT_GROUP, MSP, Coded, Coding, LeftOutError
@@ -271,7 +274,8 @@ class EligibleFile:
                 adult.append(Span(start, end, ()))
             covered.append(Span(start, end, ()))
         legal, demographic = names[0], born[0]
-        self.disclosed += [legal, demographic, *statuses, *situational.disclosed]
+        died = self._death(records, demographic.date_of_birth, today)
+        self.disclosed += [legal, demographic, *statuses, *situational.disclosed, *died]
         self.disclosed += [r for r in (ssn, mbi) if r is not None]
         out: list[tuple[str, dict[str, Any]]] = [
             (
@@ -283,6 +287,7 @@ class EligibleFile:
                     "ELIGIBLE-MIDDLE-INIT": (legal.middle_name or "")[:1] or None,
                     "SEX": SEX[demographic.sex_at_birth],
                     "DATE-OF-BIRTH": demographic.date_of_birth,
+                    "DATE-OF-DEATH": died[0].valid_period.lower if died else None,
                     "PRIMARY-DEMOGRAPHIC-ELEMENT-EFF-DATE": stretches[0][0],
                     "PRIMARY-DEMOGRAPHIC-ELEMENT-END-DATE": FOREVER,
                 },
@@ -365,6 +370,18 @@ class EligibleFile:
         }
 
     # -- numbers ---------------------------------------------------------------------------
+
+    def _death(self, records: set[uuid.UUID], born: date | None, today: date) -> list[PersonFact]:
+        """The death on record (#52), once, on a day from birth to the day the file is made
+        (DATE-OF-DEATH requirements 3, 4 and 5). One retracted as reported in error is gone."""
+        rows = EvidenceRepository(self.session, PersonFact).as_of(
+            date.max, where=(PersonFact.person_id.in_(records),), fact_type_code=DEATH
+        )
+        days = sorted(
+            ((r.valid_period.lower, r) for r in rows if r.valid_period.lower is not None),
+            key=lambda pair: pair[0],
+        )
+        return [row for day, row in days[:1] if (born is None or born <= day) and day <= today]
 
     def _identifier(
         self, person: uuid.UUID, kind: IdentifierType, today: date

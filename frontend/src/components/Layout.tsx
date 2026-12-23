@@ -2,9 +2,21 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { useMe } from '../auth/useMe';
 import { SUPPORTED_LANGUAGES } from '../i18n';
 import { AuthControls, AuthNotice } from './AuthControls';
 import { DemoBanner } from './Demo';
+
+/** Only for those who may see it: the dashboard's page says why to anyone else. */
+function SupervisorLink() {
+  const { t } = useTranslation();
+  if (!useMe().data?.permissions.includes('worker_activity:read')) return null;
+  return (
+    <Link to="/supervisor" className="underline">
+      {t('nav.supervisor')}
+    </Link>
+  );
+}
 
 export function Layout({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
@@ -26,6 +38,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <Link to="/tasks" className="underline">
               {t('nav.tasks')}
             </Link>
+            <SupervisorLink />
             <Link to="/apply" className="underline">
               {t('nav.applyAll')}
             </Link>

@@ -59,6 +59,7 @@ from app.schemas.msp_application import (
     SsiDeterminationSummary,
     SsiPersonOut,
 )
+from app.services.deaths import Deaths
 from app.services.determinations import DeterminationService
 from app.services.evidence import Provenance
 from app.services.facts import PersonFactService, current_attributes
@@ -471,12 +472,16 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
             self._may_reconsider(reader, application.id, person, month, today, received_on)
         # A month that renews someone's period asks for a renewal form when undecided (#45).
         renewal = reader.facts(application.id, list(applying), self.RULE.program, month)
+        # Nobody is eligible after a confirmed death (#52: medicaid.alive).
+        death = Deaths(self.session, self.people).facts(applying, known_at)
         rows = []
         for applicant in applying:
             try:
                 row = self.determinations.determine(
                     self.RULE,
-                    facts.model_copy(update={"applicant": str(applicant), "renewal": renewal}),
+                    facts.model_copy(
+                        update={"applicant": str(applicant), "renewal": renewal, "death": death}
+                    ),
                     person_id=applicant,
                     dates=self.dates(applied, month, known_at),
                     evidence_as_of=known_at,
