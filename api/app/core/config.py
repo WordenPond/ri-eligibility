@@ -75,6 +75,10 @@ class Settings(BaseSettings):
     # settings, not policy; a deployment sets its own.
     account_link_code_days: int = 14
     account_link_tries_per_day: int = 5
+    # How many applications one sign-in may file online in a day (apply-online.md): enough for
+    # anyone applying, and a limit on learning from many filings whose numbers are on record. A
+    # security setting, not policy.
+    online_filings_per_day: int = Field(default=3, ge=1)
 
     # A Social Security number given as an answer is compared with every record, and a refusal
     # shows that it is on someone's (docs/architecture/snap-answers.md#how-many-numbers). So one
