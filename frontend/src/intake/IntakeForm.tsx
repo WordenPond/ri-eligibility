@@ -19,7 +19,7 @@ import {
   ResourcesStep,
 } from './steps';
 import { useFocusRequest } from '../components/useFocusRequest';
-import { useIntake } from './useIntake';
+import { useIntake, useOnline } from './useIntake';
 
 const HEADING = 'step-heading';
 const SUMMARY = 'error-summary';
@@ -74,6 +74,7 @@ function ErrorSummary({ onFix }: { onFix: (error: FieldError) => void }) {
 export function IntakeForm() {
   const { t } = useTranslation();
   const { draft, ages, step, reviewed, errors, submitting, goTo, submit } = useIntake();
+  const online = useOnline();
   const focus = useFocusRequest();
   const steps = stepsOf(draft);
   const index = steps.indexOf(step);
@@ -101,6 +102,14 @@ export function IntakeForm() {
     }
   }
 
+  /** The words for this step: the applicant's own when they apply online. */
+  function intro(): string[] {
+    const own = online ? [`applyOnline.steps.${step}`] : [];
+    return draft.form === 'one'
+      ? [...own, `apply.intro.${step}`, `intake.intro.${step}`]
+      : [`intake.intro.${step}`];
+  }
+
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     void advance(steps[index + 1]);
@@ -124,13 +133,7 @@ export function IntakeForm() {
         })}
       </h2>
       <ErrorSummary onFix={fix} />
-      <p className="mb-4">
-        {t(
-          draft.form === 'one'
-            ? [`apply.intro.${step}`, `intake.intro.${step}`]
-            : `intake.intro.${step}`,
-        )}
-      </p>
+      <p className="mb-4">{t(intro())}</p>
       <FieldErrors.Provider
         value={errors.map((e) => ({ ...e, text: t(`intake.errors.${e.code}`) }))}
       >
@@ -153,7 +156,7 @@ export function IntakeForm() {
           </Button>
         )}
         <Button primary type="submit" busy={submitting}>
-          {t(step === 'review' ? 'intake.submit' : 'intake.next')}
+          {t(step !== 'review' ? 'intake.next' : online ? 'applyOnline.submit' : 'intake.submit')}
         </Button>
         {reviewed && step !== 'review' && step !== 'about' && (
           <Button onClick={() => void advance('review')}>{t('intake.toReview')}</Button>

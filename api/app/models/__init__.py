@@ -45,6 +45,11 @@ from app.models.household import (
     TaxFilingIntent,
 )
 from app.models.notices import DeliveryMethod, NoticeDelivery
+from app.models.online_application import (
+    ApplicationSignature,
+    OwnApplicationDraft,
+    SignatureLanguage,
+)
 from app.models.parameters import ParameterLoad, ParameterValueRecord
 from app.models.person import (
     IdentifierType,
@@ -77,6 +82,7 @@ __all__ = [
     "ApplicationDraft",
     "ApplicationFiling",
     "ApplicationPerson",
+    "ApplicationSignature",
     "ApplicationStatus",
     "AuditEvent",
     "Case",
@@ -109,6 +115,7 @@ __all__ = [
     "NameUse",
     "NoticeDelivery",
     "OtherCoverage",
+    "OwnApplicationDraft",
     "ParameterLoad",
     "ParameterValueRecord",
     "ParentalControl",
@@ -129,6 +136,7 @@ __all__ = [
     "ResourceValuation",
     "RestorationRecord",
     "SexAtBirth",
+    "SignatureLanguage",
     "SnapJoined",
     "StaffMember",
     "TaxDependentClaim",

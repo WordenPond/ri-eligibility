@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import Outcome
 from app.models.account_link import AccountLink
 from app.models.audit import AuditEvent
+from app.notices.snap import RHODE_ISLAND
 from app.services.account_links import ALPHABET, LENGTH, new_code, normalized
 from tests.auth_helpers import bearer
 from tests.test_msp_applications import (  # noqa: F401 (fixtures)
@@ -223,7 +224,8 @@ def test_a_representative_sees_the_person_while_the_designation_holds(
 
     api.post(
         f"/v1/people/{bo}/representatives/{lineage}/end",
-        json={"ended_on": datetime.now(UTC).date().isoformat()},
+        # Ended today in Rhode Island, as row-level security reads it: never UTC's date.
+        json={"ended_on": datetime.now(RHODE_ISLAND).date().isoformat()},
         headers=worker,
     )
     assert _sees(api, rep, household) == set()

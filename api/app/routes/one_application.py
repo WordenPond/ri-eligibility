@@ -2,6 +2,8 @@
 application it opens is then read and decided at its own program's endpoints."""
 
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -21,7 +23,7 @@ from app.schemas.one_application import (
     OneApplicationIn,
     WaitingOut,
 )
-from app.services.one_application import OneApplicationService
+from app.services.one_application import Filed, OneApplicationService
 from app.services.snap_applications import (
     AddressNotUsableError,
     ApplicationNotFoundError,
@@ -36,6 +38,7 @@ DISCLOSED_FIELDS = {
     "application_filing": ("application_date", "created_at"),
     "application": ("program", "applicant_person_id"),
     "application_person": ("application_id", "person_id", "ref"),
+    "application_signature": ("signed_name", "attestation", "language", "signed_at"),
 }
 
 
@@ -50,37 +53,49 @@ async def submit_application(
     transaction. A retry with the same ``submission_key`` returns what it opened, with 200."""
 
     def run() -> FilingCreated:
-        try:
+        with refused():
             filed = OneApplicationService(session).submit(body)
-        except SubmissionConflictError:
-            raise submission_changed() from None
-        except ResourceUseError as error:
-            raise resource_use_refused(error) from None
-        except AddressNotUsableError:
-            raise address_refused("snap", "household", "home", "address") from None
         if filed.replayed:
             response.status_code = status.HTTP_200_OK
         # Recorded before the commit: if it can't be, nothing is saved.
         disclosed(session, filed.rows, DISCLOSED_FIELDS)
         session.commit()
-        ids = {p.ref: p.person_id for p in filed.out.people}
-        waiting = {(part.kind, ids[part.applicant]): part.waiting for part in body.parts}
-        return FilingCreated(
-            filing_id=filed.out.filing_id,
-            people=filed.out.people,
-            applications=[
-                FiledNowOut(
-                    **a.model_dump(),
-                    waiting=[
-                        WaitingOut(type=code, loc=["body", *loc], msg=message)
-                        for code, loc, message in waiting[a.kind, a.applicant]
-                    ],
-                )
-                for a in filed.out.applications
-            ],
-        )
+        return created(body, filed)
 
     return await run_in_threadpool(run)
+
+
+@contextmanager
+def refused() -> Iterator[None]:
+    """What filing can refuse, as the API says it."""
+    try:
+        yield
+    except SubmissionConflictError:
+        raise submission_changed() from None
+    except ResourceUseError as error:
+        raise resource_use_refused(error) from None
+    except AddressNotUsableError:
+        raise address_refused("snap", "household", "home", "address") from None
+
+
+def created(body: OneApplicationIn, filed: Filed) -> FilingCreated:
+    """What was filed, and what each application waits on."""
+    ids = {p.ref: p.person_id for p in filed.out.people}
+    waiting = {(part.kind, ids[part.applicant]): part.waiting for part in body.parts}
+    return FilingCreated(
+        filing_id=filed.out.filing_id,
+        people=filed.out.people,
+        applications=[
+            FiledNowOut(
+                **a.model_dump(),
+                waiting=[
+                    WaitingOut(type=code, loc=["body", *loc], msg=message)
+                    for code, loc, message in waiting[a.kind, a.applicant]
+                ],
+            )
+            for a in filed.out.applications
+        ],
+    )
 
 
 @router.get("/{filing_id}")

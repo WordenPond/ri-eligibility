@@ -6,6 +6,9 @@ can finish it later. Code: `app/models/application_draft.py`, `app/services/appl
 `app/routes/application_drafts.py`; `frontend/src/intake/saved.ts`, `SaveLater.tsx`,
 `frontend/src/pages/UnfinishedApplicationsPage.tsx` (`/apply/unfinished`).
 
+An applicant who applies online saves theirs apart, in `own_application_draft`, where nobody else
+sees it, staff included ([apply-online.md](apply-online.md#saved-to-finish-later)).
+
 ## Decisions
 
 Made by the project owner on 2026-12-21:

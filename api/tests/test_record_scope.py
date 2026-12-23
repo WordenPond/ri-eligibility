@@ -82,7 +82,7 @@ def _names(session: Session) -> set[str]:
 
 def test_each_role_has_its_scope() -> None:
     assert {
-        Role.APPLICANT: {RecordScope.OWN},
+        Role.APPLICANT: {RecordScope.OWN, RecordScope.FILED},
         Role.AUTHORIZED_REPRESENTATIVE: {RecordScope.OWN},
         Role.ASSISTER: {RecordScope.FILED},
         Role.ELIGIBILITY_WORKER: {RecordScope.ALL},
@@ -109,6 +109,10 @@ OWN_WRITES = {
     "audit_event": "rie_has_context()",
     "staff_member": "(rie_has_context() AND ((actor_id)::text = rie_actor()))",
 }
+# Seen by the sign-in that saved it and nobody else, staff included (apply-online.md).
+ONLY_ITS_OWN = {
+    "own_application_draft": "(rie_has_context() AND ((created_by)::text = rie_actor()))"
+}
 
 
 def test_every_table_about_people_is_scoped(db_session: Session) -> None:
@@ -122,6 +126,14 @@ def test_every_table_about_people_is_scoped(db_session: Session) -> None:
         ).one()
         if table in ABOUT_NOBODY:
             assert using == check == "rie_has_context()", table
+            continue
+        if table in ONLY_ITS_OWN:
+            assert using == check == ONLY_ITS_OWN[table], table
+            continue
+        if table == "account_link":
+            # Anyone but staff adds only a link of their own, as themself, to someone they
+            # recorded (an application they filed online).
+            assert "rie_actor()" in using and "p.created_by" in check, check
             continue
         assert "rie_scope('all'" in using or "rie_sees_" in using, table
         # Writing is scoped as reading is, except one's own audit events, and one's own row of

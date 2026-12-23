@@ -22,6 +22,7 @@ import {
 import { OpenApplicationPage } from './pages/OpenApplicationPage';
 import { OneApplicationPage } from './pages/OneApplicationPage';
 import { MyRecordsPage } from './pages/MyRecordsPage';
+import { APPLY_ONLINE_PATH, ApplyOnlinePage } from './pages/ApplyOnlinePage';
 import { UnfinishedApplicationsPage } from './pages/UnfinishedApplicationsPage';
 import { PersonPage } from './pages/PersonPage';
 import { SnapApplicationPage } from './pages/SnapApplicationPage';
@@ -49,6 +50,7 @@ export function AppRoutes() {
           <Route path="/apply" element={<OneApplicationPage />} />
           <Route path="/apply/unfinished" element={<UnfinishedApplicationsPage />} />
           <Route path="/my-records" element={<MyRecordsPage />} />
+          <Route path={APPLY_ONLINE_PATH} element={<ApplyOnlinePage />} />
           <Route path="/my-records/:personId" element={<MyRecordsPage />} />
           <Route path="/apply/unfinished/:key" element={<UnfinishedApplicationsPage />} />
           <Route path="/snap/apply" element={<SnapApplicationPage />} />

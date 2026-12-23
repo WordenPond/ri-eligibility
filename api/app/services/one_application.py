@@ -9,6 +9,7 @@ Callers own the transaction: everything is recorded, or nothing is.
 """
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -22,6 +23,7 @@ from app.db.base import Base
 from app.db.temporal import EvidenceSource
 from app.models.application import Application, ApplicationFiling, ApplicationPerson
 from app.models.household import RelationshipType
+from app.models.online_application import ApplicationSignature
 from app.models.person import SexAtBirth
 from app.models.status import DisabilitySource, DisabilityType, ImmigrationStatus
 from app.rules import Program
@@ -32,6 +34,7 @@ from app.schemas.one_application import (
     OneApplicationIn,
     OnePersonIn,
     Part,
+    SignatureOut,
     share_of,
 )
 from app.schemas.snap_application import PersonRefOut
@@ -74,8 +77,15 @@ class Filed:
 
 
 class OneApplicationService:
-    def __init__(self, session: Session) -> None:
+    def __init__(
+        self,
+        session: Session,
+        close_draft: Callable[[Session, uuid.UUID | None], None] = close_filed,
+    ) -> None:
+        """``close_draft``: what erases the draft saved with the filing's key, in its
+        transaction (a worker's by default; an applicant's own when they file online)."""
         self.session = session
+        self.close_draft = close_draft
         self.snap = SnapApplicationService(session)
         self.magi = MagiApplicationService(session)
         self.ead = EadApplicationService(session)
@@ -131,7 +141,7 @@ class OneApplicationService:
         self.session.add(filing)
         self.session.flush()
         audit_rows(self.session, AuditAction.CREATE, [filing])
-        close_filed(self.session, body.submission_key)  # a draft saved to finish later
+        self.close_draft(self.session, body.submission_key)  # a draft saved to finish later
         representatives = Representatives(self.session)
         for rep in body.representatives:  # checked with the rest of the application
             attributes = rep.model_dump(mode="json", exclude={"person", "disqualified_for_fraud"})
@@ -285,6 +295,7 @@ class OneApplicationService:
             key=lambda a: (order.index(a.program), on[a.id][0].ref, a.id),
         )
         refs = {p.person_id: p.ref for p in listed}
+        signed = self.session.get(ApplicationSignature, filing.id)
         out = FilingOut(
             filing_id=filing.id,
             application_date=filing.application_date,
@@ -299,5 +310,14 @@ class OneApplicationService:
                 )
                 for a in opened
             ],
+            signature=None
+            if signed is None
+            else SignatureOut(
+                name=signed.signed_name,
+                attestation=signed.attestation,
+                language=signed.language,
+                signed_at=signed.signed_at,
+            ),
         )
-        return Filed(out, [filing, *opened, *listed])
+        rows: list[Base] = [filing, *opened, *listed]
+        return Filed(out, rows + ([signed] if signed is not None else []))

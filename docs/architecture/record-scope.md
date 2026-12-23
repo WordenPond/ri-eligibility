@@ -17,7 +17,8 @@ transaction-local setting `rie.scope`, beside `rie.actor` and `rie.purpose`.
 | Auditor | `all` | Everyone, through the routes their permissions allow (audit log, replay). |
 | Assister | `filed` | The people on the applications they filed, the records they created, and nobody else (research 04 §6.5: "assisters see only applications they are linked to"). |
 | Policy administrator | none | Nobody: they manage rules and figures, never people. |
-| Applicant, authorized representative | `own` | The person their sign-in is linked to, with a worker's code ([account-links.md](account-links.md)): themself and the people on applications they made, or the person they represent while the designation holds. Nobody until then. |
+| Applicant | `own`, `filed` | The person their sign-in is linked to, with a worker's code ([account-links.md](account-links.md)) or by an application they filed online as someone new: themself and the people on applications they made. And, as an assister does, the people on the applications they filed online themself ([apply-online.md](apply-online.md)). Nobody until then. |
+| Authorized representative | `own` | The person they represent while the designation holds, once their sign-in is linked with a worker's code. Nobody until then. |
 
 This system's own jobs (`acting_as(...)` with a `SYSTEM` or `SERVICE` actor) keep `all`.
 

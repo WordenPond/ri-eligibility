@@ -6,12 +6,26 @@ import type { FiledApplication } from '../lib/oneApplication';
 import { emptyDraft, type Draft, type FormKind, type Step } from './draft';
 import type { FieldError } from './errors';
 
-/** Why a submission failed, as a key under `intake.failure`. */
-export type Failure = 'signedOut' | 'forbidden' | 'rejected' | 'conflict' | 'unknown';
+/** Why a submission failed, as a key under `intake.failure`. `tooMany`: this sign-in filed as many
+ * applications online as it may today. */
+export type Failure = 'signedOut' | 'forbidden' | 'rejected' | 'conflict' | 'tooMany' | 'unknown';
 
 /** Why saving to finish later failed (#42), as a key under `intake.saveFailure`. `stale`: someone
- * saved it since it was opened; `gone`: it was filed or thrown away since. */
-export type SaveFailure = 'stale' | 'gone' | 'signedOut' | 'forbidden' | 'unknown';
+ * saved it since it was opened; `gone`: it was filed or thrown away since; `another`: an applicant
+ * has another application saved, and may keep one at a time. */
+export type SaveFailure = 'stale' | 'gone' | 'another' | 'signedOut' | 'forbidden' | 'unknown';
+
+/** Which form's state: the SNAP application or the one for several programs, as staff enter
+ * them, or the one for several programs as an applicant fills it in and signs it themself. */
+export type Slot = FormKind | 'online';
+
+export const formOf = (slot: Slot): FormKind => (slot === 'online' ? 'one' : slot);
+
+/** How an applicant signs online: their name typed, and the attestation agreed to. */
+export interface Signing {
+  name: string;
+  attested: boolean;
+}
 
 /** An application that was opened, and what its program can't count yet: the translation keys of
  * what it is and why, with nothing about whose it is. */
@@ -38,10 +52,14 @@ export interface IntakeState {
   saved: { version: number; savedAt: string } | null;
   saving: boolean;
   saveFailure: SaveFailure | null;
+  /** Online only: the signature, never saved with the draft. */
+  signing: Signing;
+  /** Online only, once filed: whether My records now shows the applicant. */
+  linked: boolean | null;
 }
 
-export const initialState = (form: FormKind): IntakeState => ({
-  draft: emptyDraft(form),
+export const initialState = (slot: Slot): IntakeState => ({
+  draft: emptyDraft(formOf(slot)),
   dirty: false,
   step: 'people',
   reviewed: false,
@@ -52,6 +70,8 @@ export const initialState = (form: FormKind): IntakeState => ({
   saved: null,
   saving: false,
   saveFailure: null,
+  signing: { name: '', attested: false },
+  linked: null,
 });
 
 export interface Intake extends IntakeState {
@@ -59,6 +79,7 @@ export interface Intake extends IntakeState {
   ages: SnapIntakeAges | null;
   setDraft: (draft: Draft) => void;
   goTo: (step: Step, errors?: FieldError[]) => void;
+  setSigning: (signing: Signing) => void;
   submit: () => Promise<void>;
   reset: () => void;
   /** Save it to finish later; `over`: over whatever someone else saved since. */
@@ -69,12 +90,16 @@ export interface Intake extends IntakeState {
   reopen: () => Promise<void>;
 }
 
-export const IntakeContext = createContext<Record<FormKind, Intake> | null>(null);
-/** Which of the two forms the page is. */
-export const FormContext = createContext<FormKind>('snap');
+export const IntakeContext = createContext<Record<Slot, Intake> | null>(null);
+/** Which of the forms the page is. */
+export const FormContext = createContext<Slot>('snap');
 
-/** One of the two forms, from outside it: the list of unfinished applications resumes either. */
-export function useIntakeOf(form: FormKind): Intake {
+/** Whether the page is the applicant's own, filed online. */
+export const useOnline = (): boolean => useContext(FormContext) === 'online';
+
+/** One of the forms, from outside it: the list of unfinished applications resumes either of the
+ * staff's, and the applicant's page its own. */
+export function useIntakeOf(form: Slot): Intake {
   const ctx = useContext(IntakeContext);
   if (!ctx) throw new Error('useIntakeOf must be used inside <IntakeProvider>');
   return ctx[form];

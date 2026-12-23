@@ -16,6 +16,7 @@ import { ApiError } from '../lib/api';
 import { claimLink, myCase, myPeople, type MyPerson } from '../lib/accountLinks';
 import { dayBefore, longDate, monthOf } from '../lib/format';
 import type { Case } from '../lib/people';
+import { APPLY_ONLINE_PATH } from './ApplyOnlinePage';
 
 const nameOf = (p: { given_name: string | null; family_name: string | null }) =>
   [p.given_name, p.family_name].filter(Boolean).join(' ');
@@ -188,13 +189,20 @@ function Selected({ id }: { id: string }) {
   );
 }
 
-function Mine({ canLink }: { canLink: boolean }) {
+function Mine({ canLink, canApply }: { canLink: boolean; canApply: boolean }) {
   const { t } = useTranslation();
   const { personId } = useParams();
   const people = usePrivateQuery(['my-people'], myPeople);
   return (
     <>
       <p className="mb-4">{t('myRecords.intro')}</p>
+      {canApply && (
+        <p className="mb-4">
+          <Link to={APPLY_ONLINE_PATH} className="underline">
+            {t('myRecords.apply')}
+          </Link>
+        </p>
+      )}
       {canLink && <Claim onLinked={() => void people.refetch()} />}
       <Loaded query={people} loading={t('myRecords.loading')} problem={() => t('myRecords.error')}>
         {({ people: found }) => <People people={found} current={personId} />}
@@ -213,7 +221,12 @@ export function MyRecordsPage() {
         permission="own_record:read"
         noPermission={t('myRecords.noPermission')}
       >
-        {(me) => <Mine canLink={me.permissions.includes('own_record:link')} />}
+        {(me) => (
+          <Mine
+            canLink={me.permissions.includes('own_record:link')}
+            canApply={me.permissions.includes('own_application:file')}
+          />
+        )}
       </Guard>
     </Page>
   );
