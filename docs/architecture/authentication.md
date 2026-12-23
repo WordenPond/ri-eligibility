@@ -54,7 +54,7 @@ and that there are no console or CSP errors. These checks run locally in Docker,
 | authorized_representative | Own profile; the record of the person they represent (scoped in #20) | client_request |
 | assister | Read and write people's data; **not** reveal identifiers, record proof or see decisions | case_management |
 | eligibility_worker | Read and write people's data; reveal identifiers; decide applications, and read and replay determinations | case management, determination, appeal, break-the-glass |
-| supervisor | Worker's permissions plus the audit log, and every worker's activity, statewide (`worker_activity:read`, [ADR 0011](../adr/0011-supervisor-dashboard.md)) | Worker's purposes plus quality control and audit review |
+| supervisor | Worker's permissions plus the audit log, and every worker's activity, statewide (`worker_activity:read`, [ADR 0011](../adr/0011-supervisor-dashboard.md)), and the statewide reports (`report:run`, [ADR 0012](../adr/0012-reporting-package.md)) | Worker's purposes plus quality control, audit review and reporting |
 | policy_admin | Rules and parameters; **no** people's data | system_maintenance |
 | auditor | The audit log; replay determinations (outcomes only, never input values); **no** other people's data | audit review, quality control, program integrity |
 | account_admin | Organizations and who belongs to them ([organizations.md](organizations.md)); **no** case data | system_maintenance |
@@ -70,6 +70,7 @@ properties (for example, no people's data for policy admins and auditors).
 | `GET /v1/audit/people/{person_id}/access-history` | audit:read (this read is itself audited) |
 | `GET /v1/supervisor/worker-activity` | worker_activity:read (counts only; audited against the staff shown, see [worker-activity.md](worker-activity.md)) |
 | `GET /v1/supervisor/worker-activity/{staff_id}/events` | worker_activity:read (one worker's actions; a disclosure about the people in them) |
+| `GET /v1/reports/caseload`, `…/compliance`, `…/fns-366b`, `…/performance-indicators`, `…/eligibility-processing` | report:run (totals only; each read is one audit event with nobody in it, for the purpose `reporting`; see [reports.md](reports.md)) |
 | `POST /v1/snap/applications` | person:write (see [snap-application.md](snap-application.md)) |
 | `GET /v1/snap/applications/{id}` | person:read (every row shown is audited) |
 | `POST /v1/snap/applications/{id}/determine` | determination:create (see [snap-determination.md](snap-determination.md)) |

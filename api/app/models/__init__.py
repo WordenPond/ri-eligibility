@@ -80,6 +80,7 @@ from app.models.status import (
     MedicareEntitlement,
     OtherCoverage,
 )
+from app.models.tmsis import MsisCase, MsisId
 
 __all__ = [
     "INVERSE",
@@ -126,6 +127,8 @@ __all__ = [
     "MealGroup",
     "MealGroupMember",
     "MedicareEntitlement",
+    "MsisCase",
+    "MsisId",
     "NameUse",
     "NoticeDelivery",
     "Organization",

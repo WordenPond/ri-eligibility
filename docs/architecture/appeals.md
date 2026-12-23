@@ -148,12 +148,12 @@ reason can touch disability, income or other facts that led to the appeal.
 | Figure | Value | Citation | Enforced how |
 |---|---|---|---|
 | Medicaid request window | 30 days, from 5 days after mailing | `medicaid.hearing_days`; 210-RICR-10-05-2 §2.2.1(A)(9); 42 CFR 431.221(d) | Shown in the notice (already built); not refused here — a late request is still recorded |
-| SNAP request window | 90 days | `snap.hearing.days`; 7 CFR 273.15(c)(1) | Same |
-| Medicaid decision deadline | 90 days ordinary, 7 working days expedited | `medicaid.hearing_decision_days`; 42 CFR 431.244(f) | Not enforced as a system deadline — shown as a due date (`business_days_after` for the expedited track; working days, skipping weekends, federal holidays not modeled) |
-| SNAP decision deadline | 60 days | `snap.hearing.days`; 7 CFR 273.15(g) | Same |
+| SNAP request window | 90 days | `snap.hearing.days`; 7 CFR 273.15(g) | Same |
+| Medicaid decision deadline | 90 days ordinary, 7 working days expedited | `medicaid.hearing_decision_days`; 42 CFR 431.244(f)(1)(ii), (f)(3)(i) | Not enforced as a system deadline — shown as a due date (`business_days_after` for the expedited track; working days, skipping weekends, federal holidays not modeled) |
+| SNAP decision deadline | 60 days | `snap.hearing.days`; 7 CFR 273.15(c)(1) | Same |
 | Continuation window | On or before the date of action / within the notice period | 42 CFR 431.230; 7 CFR 273.15(k) | Enforced: gates `pending_continuation` |
 
-**What makes a Medicaid hearing "expedited"** (42 CFR 431.244(f)(2)'s 7-working-day track) has no
+**What makes a Medicaid hearing "expedited"** (42 CFR 431.244(f)(3)(i)'s 7-working-day track) has no
 found citation defining the trigger, unlike SNAP's expedited-service screening, which is fully
 cited and implemented. `expedited` is a flag a worker sets by hand; nothing here infers it.
 

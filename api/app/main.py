@@ -19,11 +19,13 @@ from app.routes import (
     ltss_applications,
     magi_applications,
     me,
+    medicare_number,
     msp_applications,
     one_application,
     online_applications,
     organizations,
     people,
+    reports,
     representatives,
     snap_answers,
     snap_applications,
@@ -95,6 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(people.router)
     app.include_router(representatives.router)
     app.include_router(death.router)
+    app.include_router(medicare_number.router)
     app.include_router(snap_applications.router)
     app.include_router(snap_applications_v2.router)
     app.include_router(snap_answers.router)
@@ -103,6 +106,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(snap_restoration.router)
     app.include_router(tasks.router)
     app.include_router(worker_activity.router)
+    app.include_router(reports.router)
     add_error_handlers(app)
     get_logger(__name__).info(
         "app_started", environment=settings.environment.value, demo_mode=settings.demo_mode

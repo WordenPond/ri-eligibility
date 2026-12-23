@@ -58,6 +58,7 @@ from app.rules.programs.snap.certification import add_months
 from app.services.cases import CaseService
 from app.services.determinations import DeterminationService, conclusions
 from app.services.hearings import HearingService
+from app.services.medicaid_renewals import renews
 from app.services.parameters import parameter_set
 from app.services.ssi_eligibility import SsiEligibility, rank
 
@@ -163,7 +164,9 @@ class MedicaidChanges:
             if segment.period.upper != month or segment.ended_by_determination_id is not None:
                 continue  # a period cut short by a decision isn't renewed
             determination = self.determinations.get(segment.determination_id)
-            if determination.application_id in linked and determination.id != row.id:
+            if determination.id == row.id or not renews(determination, month):
+                continue  # itself, or a month before the application: nothing to renew
+            if determination.application_id in linked:
                 return Baseline(segment, determination, segment.eligibility_group, renewal=True)
         return None
 
