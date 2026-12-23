@@ -72,6 +72,7 @@
     "applyAll": "Nueva solicitud para varios programas",
     "unfinished": "Solicitudes sin terminar",
     "myRecords": "Mis registros",
+    "supervisor": "Panel de supervisión",
     "organizations": "Organizaciones"
   },
   "intake": {
@@ -3359,6 +3360,105 @@
       "goThere": "Ir a {{org}}",
       "already": "{{name}} ya está en esta organización.",
       "unknown": "Esta persona todavía no ha iniciado sesión, así que no se puede agregar."
+    }
+  },
+  "supervisor": {
+    "title": "Panel de supervisión",
+    "signedOut": "Inicie sesión para ver el panel de supervisión. Esta página es para supervisores.",
+    "noPermission": "Su cuenta no puede ver el panel de supervisión. Solo los supervisores pueden ver lo que hicieron los trabajadores.",
+    "loading": "Cargando el panel…",
+    "error": "No se pudo cargar el panel. Inténtelo de nuevo en un momento.",
+    "intro": "Lo que hizo cada trabajador, según el registro de auditoría, y lo que está pendiente en todo el estado. Solo cifras: esta página no nombra a nadie cuyos registros se trabajaron.",
+    "noUsername": "Sin nombre de usuario registrado",
+    "period": {
+      "label": "Qué días",
+      "hint": "Días en Rhode Island, ambos incluidos, como máximo 92. Si no elige, los últimos 30 días.",
+      "since": "Primer día",
+      "until": "Último día",
+      "show": "Mostrar estos días",
+      "shown": "Del {{since}} al {{until}}.",
+      "refused": "No se pueden mostrar esos días: el primer día debe ser anterior al último, y el período puede ser de 92 días como máximo."
+    },
+    "workers": {
+      "title": "Lo que hizo cada trabajador",
+      "intro": "Cada trabajador de elegibilidad y supervisor que ha iniciado sesión, con lo que el registro de auditoría tiene de ellos en estos días. Abra un trabajador para ver cada acción.",
+      "none": "Ningún trabajador ha iniciado sesión todavía.",
+      "worker": "Trabajador",
+      "lastSeen": "Visto por última vez el {{at}}.",
+      "filed": "Solicitudes presentadas",
+      "decided": "Decisiones tomadas",
+      "notices": "Avisos entregados",
+      "changed": "Registros cambiados",
+      "opened": "Personas cuyos registros abrieron",
+      "daysToDecide": "Días desde la presentación hasta la primera decisión",
+      "noFirstDecision": "Ninguna primera decisión",
+      "days_one": "{{average}} días para {{count}} primera decisión",
+      "days_other": "{{average}} días en promedio para {{count}} primeras decisiones, como máximo {{longest}}"
+    },
+    "waiting": {
+      "title": "Lo que está pendiente en todo el estado",
+      "intro": "Las colas del trabajo pendiente, para todos: nada se asigna a un solo trabajador.",
+      "open": "Abrir el trabajo pendiente",
+      "queue": "Cola",
+      "count": "Cuántos",
+      "oldest": "Más antiguo",
+      "none": "Nada pendiente"
+    },
+    "queues": {
+      "to_decide": "Solicitudes por decidir (por el día de presentación)",
+      "notices": "Avisos por entregar (por el día de la decisión)",
+      "changes": "Cambios por decidir (por el día del cambio)",
+      "renewals": "Renovaciones pendientes (por la fecha de vencimiento)",
+      "restorations": "Meses por restituir (por el día de la decisión)",
+      "reminders": "Cartas de recordatorio por enviar (por la fecha de vencimiento)",
+      "unfinished": "Solicitudes sin terminar (por el día de presentación, o si no, de guardado)"
+    },
+    "events": {
+      "pageTitle": "Las acciones de un trabajador",
+      "loading": "Cargando las acciones del trabajador…",
+      "notFound": "Ningún trabajador con esta identificación ha iniciado sesión.",
+      "back": "Volver al panel",
+      "title": "Lo que hizo {{name}}",
+      "intro": "Lo más reciente primero, de 200 en 200, por identificación: el registro de una persona muestra el resto. Ver esta página queda anotado en el historial de acceso de cada persona que aparece en ella.",
+      "none": "Nada en estos días.",
+      "when": "Cuándo",
+      "what": "Qué",
+      "why": "Por qué",
+      "outcome": "Resultado",
+      "about": "Sobre quién",
+      "on_one": "{{count}} registro de",
+      "on_other": "{{count}} registros de",
+      "classesOf": "Tipos de datos: {{classes}}.",
+      "reason": "Motivo dado: {{reason}}",
+      "nobody": "Nadie",
+      "person": "El registro de la persona {{id}}",
+      "newest": "Acciones más recientes",
+      "older": "Acciones anteriores",
+      "actions": {
+        "create": "Registró",
+        "read": "Leyó",
+        "update": "Cambió",
+        "delete": "Retiró",
+        "search": "Buscó",
+        "reveal": "Reveló un identificador en",
+        "export": "Exportó",
+        "print": "Imprimió",
+        "login": "Inició sesión en",
+        "disclose": "Envió fuera del sistema"
+      },
+      "outcomes": {
+        "success": "Hecho",
+        "denied": "Rechazado",
+        "error": "Falló"
+      },
+      "classes": {
+        "public": "público",
+        "pii": "información de identificación personal",
+        "phi": "información de salud protegida",
+        "ssa": "datos del Seguro Social",
+        "fti": "información tributaria federal",
+        "42cfr2": "registros de trastornos por uso de sustancias"
+      }
     }
   }
 }

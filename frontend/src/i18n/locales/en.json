@@ -72,6 +72,7 @@
     "applyAll": "New application for several programs",
     "unfinished": "Unfinished applications",
     "myRecords": "My records",
+    "supervisor": "Supervisor's dashboard",
     "organizations": "Organizations"
   },
   "intake": {
@@ -3359,6 +3360,105 @@
       "goThere": "Go to {{org}}",
       "already": "{{name}} is already in this organization.",
       "unknown": "This person hasn't signed in yet, so they can't be added."
+    }
+  },
+  "supervisor": {
+    "title": "Supervisor's dashboard",
+    "signedOut": "Sign in to see the supervisor's dashboard. This page is for supervisors.",
+    "noPermission": "Your account can't see the supervisor's dashboard. Only supervisors can see what workers did.",
+    "loading": "Loading the dashboard…",
+    "error": "The dashboard could not be loaded. Try again in a moment.",
+    "intro": "What each worker did, from the audit log, and what is waiting statewide. Counts only: this page names nobody whose records were worked on.",
+    "noUsername": "No user name on record",
+    "period": {
+      "label": "Which days",
+      "hint": "Days in Rhode Island, both included, at most 92. Without a choice, the last 30 days.",
+      "since": "First day",
+      "until": "Last day",
+      "show": "Show these days",
+      "shown": "From {{since}} through {{until}}.",
+      "refused": "Those days can't be shown: the first day has to come before the last, and the period can be at most 92 days."
+    },
+    "workers": {
+      "title": "What each worker did",
+      "intro": "Every eligibility worker and supervisor seen signing in, with what the audit log has for them in these days. Open a worker to see each action.",
+      "none": "No worker has signed in yet.",
+      "worker": "Worker",
+      "lastSeen": "Last seen {{at}}.",
+      "filed": "Applications filed",
+      "decided": "Decisions made",
+      "notices": "Notices given",
+      "changed": "Records changed",
+      "opened": "People whose records they opened",
+      "daysToDecide": "Days from filing to the first decision",
+      "noFirstDecision": "No first decision",
+      "days_one": "{{average}} days for {{count}} first decision",
+      "days_other": "{{average}} days on average for {{count}} first decisions, at most {{longest}}"
+    },
+    "waiting": {
+      "title": "What is waiting, statewide",
+      "intro": "The queues of the work waiting, for everyone: nothing is assigned to one worker.",
+      "open": "Open the work waiting",
+      "queue": "Queue",
+      "count": "How many",
+      "oldest": "Oldest",
+      "none": "Nothing waiting"
+    },
+    "queues": {
+      "to_decide": "Applications to decide (by the day filed)",
+      "notices": "Notices to give (by the day decided)",
+      "changes": "Changes to decide (by the day changed)",
+      "renewals": "Renewals due (by the day due)",
+      "restorations": "Months to restore (by the day decided)",
+      "reminders": "Reminder letters to send (by the day due)",
+      "unfinished": "Unfinished applications (by the day filed, or else saved)"
+    },
+    "events": {
+      "pageTitle": "A worker's actions",
+      "loading": "Loading the worker's actions…",
+      "notFound": "No worker with this id has signed in.",
+      "back": "Back to the dashboard",
+      "title": "What {{name}} did",
+      "intro": "Newest first, 200 at a time, by id: a person's record shows the rest. Viewing this page is recorded in the access history of each person in it.",
+      "none": "Nothing in these days.",
+      "when": "When",
+      "what": "What",
+      "why": "Why",
+      "outcome": "Result",
+      "about": "About whom",
+      "on_one": "{{count}} record of",
+      "on_other": "{{count}} records of",
+      "classesOf": "Kinds of data: {{classes}}.",
+      "reason": "Reason given: {{reason}}",
+      "nobody": "Nobody",
+      "person": "The record of person {{id}}",
+      "newest": "Newest actions",
+      "older": "Older actions",
+      "actions": {
+        "create": "Recorded",
+        "read": "Read",
+        "update": "Changed",
+        "delete": "Retracted",
+        "search": "Searched",
+        "reveal": "Revealed an identifier in",
+        "export": "Exported",
+        "print": "Printed",
+        "login": "Signed in to",
+        "disclose": "Sent outside the system"
+      },
+      "outcomes": {
+        "success": "Done",
+        "denied": "Refused",
+        "error": "Failed"
+      },
+      "classes": {
+        "public": "public",
+        "pii": "personally identifiable information",
+        "phi": "protected health information",
+        "ssa": "Social Security data",
+        "fti": "federal tax information",
+        "42cfr2": "substance use disorder records"
+      }
     }
   }
 }
