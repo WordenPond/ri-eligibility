@@ -138,7 +138,7 @@ TEXTS = {
     OURS_ONLY: "Only applications this system received. Those the state-based marketplace received "
     "are missing.",
     MARKETPLACE: "The state-based marketplace's applications are not in this system.",
-    CHANNEL: "How an application arrived is not recorded.",
+    CHANNEL: "How an application that a worker or assister entered arrived is not recorded.",
     NO_CHIP_AGENCY: "Not applicable: there is no separate CHIP agency; CMS asks to leave it blank.",
     NOT_APPROVED: "Not applicable: only for states with CMS's approval for targeted enrollment.",
     NO_TRANSFERS: "Not applicable: a state with its own marketplace gets no transfers from the "
@@ -191,13 +191,14 @@ def _applications(lines: Lines, records: Records, since: date, until: date) -> N
     """5: applications, not people, when received. Programs asked for together are one
     application."""
     received = {
-        a.filing
+        a.filing: a.online
         for a in records.applications.values()
         if a.kind in MEDICAID_KINDS and since <= a.filed_on <= until
     }
     lines.put("5a", len(received), OURS_ONLY)
     lines.put("5b", len(received))
-    lines.blank(CHANNEL, *(f"5{x}" for x in "cdefg"))
+    lines.blank(CHANNEL, *(f"5{x}" for x in "defg"))
+    lines.put("5c", sum(received.values()), OURS_ONLY)
     lines.blank(NO_CHIP_AGENCY, *(f"5{x}" for x in "hijklm"))
     lines.blank(MARKETPLACE, "5n")
 

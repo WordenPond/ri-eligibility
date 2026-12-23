@@ -27,7 +27,10 @@ add() {
     on=""  # what it was built on has merged already, so it waits for nothing
   fi
   ensure_label
-  gh pr edit "$pr" --add-label "$label" >/dev/null
+  # Not `gh pr edit --add-label`: it fails on some gh versions against GitHub's GraphQL API
+  # over an unrelated deprecated field (Projects classic). The REST labels endpoint has no such
+  # field, so it always works.
+  gh api "repos/{owner}/{repo}/issues/$pr/labels" -f "labels[]=$label" >/dev/null
   local waits=""
   [[ -n "$on" ]] && waits=" ${stacked_marker}${on}: it lands after #${on}, then is brought up to date."
   gh pr comment "$pr" --body "**Queued for the merge agent** (\`$label\`): the full local suites passed, and the PR says what they printed.${waits} Only the merge agent merges (docs/merging.md)." >/dev/null

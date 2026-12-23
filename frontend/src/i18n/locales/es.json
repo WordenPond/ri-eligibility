@@ -73,6 +73,7 @@
     "applyAll": "Nueva solicitud para varios programas",
     "unfinished": "Solicitudes sin terminar",
     "myRecords": "Mis registros",
+    "supervisor": "Panel de supervisión",
     "organizations": "Organizaciones"
   },
   "intake": {
@@ -340,14 +341,17 @@
       "affirmNeeded": "Un proveedor, empleado o voluntario tiene que afirmar que mantendrá la información confidencial (42 CFR 435.923(e)).",
       "approvalNeeded": "El personal de la agencia o una tienda solo puede actuar con la aprobación por escrito de un funcionario de que no hay nadie más disponible (7 CFR 273.2(n)(4)(i)(A)).",
       "disqualified": "Una persona descalificada de SNAP por fraude no puede ser representante mientras dure (218-RICR-20-00-1 sección 1.2.11(D)(2)).",
-      "notApplying": "Para Medicaid, elija a alguien que lo solicita. Para SNAP, el representante del hogar se nombra para el solicitante, y hay que solicitar SNAP."
+      "notApplying": "Para Medicaid, elija a alguien que lo solicita. Para SNAP, el representante del hogar se nombra para el solicitante, y hay que solicitar SNAP.",
+      "signatureNeeded": "Escriba su nombre para firmar",
+      "attestNeeded": "Acepte la declaración para firmar"
     },
     "failure": {
       "signedOut": "Su sesión venció y la solicitud no se registró. Si inicia sesión de nuevo, se borra lo que ingresó aquí.",
       "forbidden": "Su cuenta no tiene permiso para enviar esta solicitud. No se registró.",
       "rejected": "La solicitud no se registró porque no se aceptaron algunas respuestas.",
       "conflict": "Esta solicitud ya se registró. Si cambió respuestas después de enviarla, búsquela por su número en vez de enviarla de nuevo.",
-      "unknown": "No pudimos conectar con el servidor. Sus respuestas siguen aquí; inténtelo de nuevo. Enviar otra vez es seguro: no registrará la solicitud dos veces."
+      "unknown": "No pudimos conectar con el servidor. Sus respuestas siguen aquí; inténtelo de nuevo. Enviar otra vez es seguro: no registrará la solicitud dos veces.",
+      "tooMany": "Esta cuenta ya presentó hoy todas las solicitudes que puede. Inténtelo mañana, o pida ayuda a un trabajador."
     },
     "submitted": {
       "title": "Solicitud registrada",
@@ -464,7 +468,8 @@
       "gone": "Esta solicitud se presentó o se descartó después de guardarse, así que no se puede guardar otra vez. Lo que escribió sigue aquí.",
       "signedOut": "Se cerró su sesión, así que no se guardó. Vuelva a iniciar sesión; lo que escribió sigue aquí.",
       "forbidden": "Su cuenta no puede guardar solicitudes.",
-      "unknown": "Puede que no se haya guardado: no hubo respuesta. Lo que escribió sigue aquí. Inténtelo de nuevo."
+      "unknown": "Puede que no se haya guardado: no hubo respuesta. Lo que escribió sigue aquí. Inténtelo de nuevo.",
+      "another": "Ya tiene otra solicitud guardada para terminar más tarde. Vuelva a abrir esta página para continuarla o descartarla."
     },
     "representativePrograms": {
       "medicaid": "Medicaid",
@@ -3227,6 +3232,54 @@
         "pending": "Lo que todavía necesitamos",
         "renewal": "Renovación"
       }
+    },
+    "apply": "Solicitar SNAP o Medicaid"
+  },
+  "applyOnline": {
+    "title": "Solicitar beneficios",
+    "signedOut": "Inicie sesión para solicitar SNAP y Medicaid en línea.",
+    "noPermission": "Su cuenta no puede presentar solicitudes en línea. Un trabajador puede ayudarle a solicitar.",
+    "intro": "Solicite SNAP, Medicaid y ayuda con los costos de Medicare, todo a la vez. El cuidado a largo plazo en el hogar o en un hogar de ancianos tiene su propia solicitud: pregunte a un trabajador.",
+    "private": "Puede guardar sus respuestas para terminar más tarde. Solo usted puede ver lo que guarda, y se borra cuando la presenta o la descarta.",
+    "saved": "Guardada {{when}}. Solo usted puede verla. Vuelva a esta página para terminarla.",
+    "submit": "Firmar y enviar",
+    "steps": {
+      "people": "Agréguese primero: usted es quien solicita. Luego agregue a todas las personas que viven o comen con usted, aunque no pidan nada. Conteste todas las preguntas que pueda.",
+      "household": "Estas preguntas son sobre su hogar en conjunto. Si no lo sabe, elija «No sé». Nunca cuenta como un «no»: un trabajador puede preguntar más tarde.",
+      "about": "Conteste lo que se muestra para cada persona. Si no lo sabe, o prefiere no decirlo, elija «No sé». Nunca cuenta como un «no».",
+      "review": "Revise sus respuestas. Puede cambiar cualquiera antes de firmar."
+    },
+    "people": {
+      "citizenshipHint": "Elija lo que es cierto para cada persona. Nadie está obligado a decirlo: si alguien prefiere no hacerlo, elija «No quiere decirlo». Esa persona no puede recibir SNAP ni Medicaid entonces, pero todos los demás pueden solicitar."
+    },
+    "review": {
+      "date": "Su solicitud tiene la fecha del día en que la recibimos."
+    },
+    "sign": {
+      "title": "Firme su solicitud",
+      "attestation": "Firmo esta solicitud bajo pena de perjurio. Según mi leal saber y entender, todo lo que he dicho en ella es verdadero y completo. Entiendo que dar información falsa o incompleta a propósito puede ser un delito, y puede significar devolver los beneficios o perderlos. Escribir mi nombre abajo es mi firma, y tiene el mismo efecto que firmar en papel.",
+      "notADecision": "Al firmar, se presenta su solicitud. No decide si alguien es elegible: un trabajador la revisa y le avisa.",
+      "agree": "Estoy de acuerdo con la declaración de arriba",
+      "name": "Escriba su nombre completo para firmar",
+      "nameHint": "Esta es su firma."
+    },
+    "draft": {
+      "title": "Tiene una solicitud guardada para terminar más tarde",
+      "savedAt": "La guardó {{when}}. Solo usted puede verla.",
+      "continue": "Continuarla",
+      "discard": "Descartarla y empezar de nuevo",
+      "unreadable": "Esta versión del formulario no puede abrir la solicitud guardada. Descártela para empezar de nuevo.",
+      "failed": "No se pudo descartar. Inténtelo de nuevo.",
+      "loading": "Buscando una solicitud que usted guardó…",
+      "error": "No pudimos buscar una solicitud que usted guardó. Inténtelo más tarde."
+    },
+    "filed": {
+      "title": "Solicitud recibida",
+      "next": "Recibimos su solicitud hoy: esa es su fecha para cada programa que pidió. Un trabajador la revisará y se comunicará con usted si se necesita algo más.",
+      "item": "{{program}}: número de solicitud {{number}}",
+      "follow": "Siga su solicitud en Mis registros",
+      "notLinked": "Para ver su solicitud en línea, pida a un trabajador que verifique quién es usted. Le dará un código para escribir en Mis registros.",
+      "another": "Empezar otra solicitud"
     }
   },
   "orgs": {
@@ -3308,6 +3361,105 @@
       "goThere": "Ir a {{org}}",
       "already": "{{name}} ya está en esta organización.",
       "unknown": "Esta persona todavía no ha iniciado sesión, así que no se puede agregar."
+    }
+  },
+  "supervisor": {
+    "title": "Panel de supervisión",
+    "signedOut": "Inicie sesión para ver el panel de supervisión. Esta página es para supervisores.",
+    "noPermission": "Su cuenta no puede ver el panel de supervisión. Solo los supervisores pueden ver lo que hicieron los trabajadores.",
+    "loading": "Cargando el panel…",
+    "error": "No se pudo cargar el panel. Inténtelo de nuevo en un momento.",
+    "intro": "Lo que hizo cada trabajador, según el registro de auditoría, y lo que está pendiente en todo el estado. Solo cifras: esta página no nombra a nadie cuyos registros se trabajaron.",
+    "noUsername": "Sin nombre de usuario registrado",
+    "period": {
+      "label": "Qué días",
+      "hint": "Días en Rhode Island, ambos incluidos, como máximo 92. Si no elige, los últimos 30 días.",
+      "since": "Primer día",
+      "until": "Último día",
+      "show": "Mostrar estos días",
+      "shown": "Del {{since}} al {{until}}.",
+      "refused": "No se pueden mostrar esos días: el primer día debe ser anterior al último, y el período puede ser de 92 días como máximo."
+    },
+    "workers": {
+      "title": "Lo que hizo cada trabajador",
+      "intro": "Cada trabajador de elegibilidad y supervisor que ha iniciado sesión, con lo que el registro de auditoría tiene de ellos en estos días. Abra un trabajador para ver cada acción.",
+      "none": "Ningún trabajador ha iniciado sesión todavía.",
+      "worker": "Trabajador",
+      "lastSeen": "Visto por última vez el {{at}}.",
+      "filed": "Solicitudes presentadas",
+      "decided": "Decisiones tomadas",
+      "notices": "Avisos entregados",
+      "changed": "Registros cambiados",
+      "opened": "Personas cuyos registros abrieron",
+      "daysToDecide": "Días desde la presentación hasta la primera decisión",
+      "noFirstDecision": "Ninguna primera decisión",
+      "days_one": "{{average}} días para {{count}} primera decisión",
+      "days_other": "{{average}} días en promedio para {{count}} primeras decisiones, como máximo {{longest}}"
+    },
+    "waiting": {
+      "title": "Lo que está pendiente en todo el estado",
+      "intro": "Las colas del trabajo pendiente, para todos: nada se asigna a un solo trabajador.",
+      "open": "Abrir el trabajo pendiente",
+      "queue": "Cola",
+      "count": "Cuántos",
+      "oldest": "Más antiguo",
+      "none": "Nada pendiente"
+    },
+    "queues": {
+      "to_decide": "Solicitudes por decidir (por el día de presentación)",
+      "notices": "Avisos por entregar (por el día de la decisión)",
+      "changes": "Cambios por decidir (por el día del cambio)",
+      "renewals": "Renovaciones pendientes (por la fecha de vencimiento)",
+      "restorations": "Meses por restituir (por el día de la decisión)",
+      "reminders": "Cartas de recordatorio por enviar (por la fecha de vencimiento)",
+      "unfinished": "Solicitudes sin terminar (por el día de presentación, o si no, de guardado)"
+    },
+    "events": {
+      "pageTitle": "Las acciones de un trabajador",
+      "loading": "Cargando las acciones del trabajador…",
+      "notFound": "Ningún trabajador con esta identificación ha iniciado sesión.",
+      "back": "Volver al panel",
+      "title": "Lo que hizo {{name}}",
+      "intro": "Lo más reciente primero, de 200 en 200, por identificación: el registro de una persona muestra el resto. Ver esta página queda anotado en el historial de acceso de cada persona que aparece en ella.",
+      "none": "Nada en estos días.",
+      "when": "Cuándo",
+      "what": "Qué",
+      "why": "Por qué",
+      "outcome": "Resultado",
+      "about": "Sobre quién",
+      "on_one": "{{count}} registro de",
+      "on_other": "{{count}} registros de",
+      "classesOf": "Tipos de datos: {{classes}}.",
+      "reason": "Motivo dado: {{reason}}",
+      "nobody": "Nadie",
+      "person": "El registro de la persona {{id}}",
+      "newest": "Acciones más recientes",
+      "older": "Acciones anteriores",
+      "actions": {
+        "create": "Registró",
+        "read": "Leyó",
+        "update": "Cambió",
+        "delete": "Retiró",
+        "search": "Buscó",
+        "reveal": "Reveló un identificador en",
+        "export": "Exportó",
+        "print": "Imprimió",
+        "login": "Inició sesión en",
+        "disclose": "Envió fuera del sistema"
+      },
+      "outcomes": {
+        "success": "Hecho",
+        "denied": "Rechazado",
+        "error": "Falló"
+      },
+      "classes": {
+        "public": "público",
+        "pii": "información de identificación personal",
+        "phi": "información de salud protegida",
+        "ssa": "datos del Seguro Social",
+        "fti": "información tributaria federal",
+        "42cfr2": "registros de trastornos por uso de sustancias"
+      }
     }
   }
 }

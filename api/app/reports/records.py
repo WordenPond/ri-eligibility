@@ -19,13 +19,14 @@ from datetime import date, datetime, time, timedelta
 from functools import cached_property
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
 from app.models.application import Application, ApplicationPerson
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.facts import PersonFact
 from app.models.notices import NoticeDelivery
+from app.models.online_application import ApplicationSignature
 from app.models.person import Person, PersonDemographic
 from app.notices.snap import RHODE_ISLAND
 from app.rules import Outcome, Program
@@ -69,13 +70,15 @@ def end_of(day: date) -> datetime:
 
 @dataclass(frozen=True)
 class Filed:
-    """An application. ``filing``: the same for applications filed together (#42)."""
+    """An application. ``filing``: the same for applications filed together (#42). ``online``: the
+    applicant filed it themself, and signed it, online."""
 
     id: uuid.UUID
     filing: uuid.UUID
     kind: ReportedProgram
     filed_on: date
     applicant: uuid.UUID
+    online: bool
 
 
 @dataclass(frozen=True)
@@ -188,6 +191,7 @@ class Records:
             )
             .exists()
         )
+        online = exists().where(ApplicationSignature.filing_id == Application.filing_id)
         rows = self.session.execute(
             select(
                 Application.id,
@@ -196,6 +200,7 @@ class Records:
                 Application.application_date,
                 Application.applicant_person_id,
                 ltss,
+                online,
             ).where(Application.created_at <= self.as_of)
         ).all()
         return {
@@ -205,8 +210,9 @@ class Records:
                 kind=PROGRAM_KIND.get(program) or ("ltss" if is_ltss else "ead"),
                 filed_on=filed_on,
                 applicant=self.person(applicant),
+                online=signed,
             )
-            for i, filing, program, filed_on, applicant, is_ltss in rows
+            for i, filing, program, filed_on, applicant, is_ltss, signed in rows
         }
 
     @cached_property

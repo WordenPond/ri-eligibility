@@ -21,6 +21,7 @@ from app.models.application import Application, ApplicationFiling, ApplicationSt
 from app.models.audit import AuditEvent
 from app.models.determinations import Determination, EligibilitySegment, FtiDetermination
 from app.models.notices import DeliveryMethod, NoticeDelivery
+from app.models.online_application import ApplicationSignature, SignatureLanguage
 from app.models.person import Person, PersonDemographic, PersonStatus, SexAtBirth
 from app.notices.snap import RHODE_ISLAND
 from app.params import ParameterValue
@@ -660,7 +661,19 @@ def test_applications_asked_for_together_are_one(office: Office) -> None:
     office.file("ead", date(2026, 11, 30))
     office.file("snap", date(2026, 11, 5))
     office.file("magi", DEC)
-    assert lines(office.pi(), "5a", "5b", "11a") == [2, 2, 2]
+    assert lines(office.pi(), "5a", "5b", "5c", "11a") == [2, 2, 0, 2]
+    office.session.add(
+        ApplicationSignature(
+            filing_id=together,
+            person_id=who,
+            signed_name="Test Signer",
+            attestation="1",
+            language=SignatureLanguage.EN,
+            signed_by="test",
+        )
+    )
+    office.session.commit()
+    assert lines(office.pi(), "5a", "5c") == [2, 1]
 
 
 def test_enrollment_counts_people_with_comprehensive_benefits_once(office: Office) -> None:
@@ -805,7 +818,7 @@ def test_what_cannot_be_measured_is_blank_with_its_reason(office: Office) -> Non
     form = office.pi()
     assert [f.line for f in form.figures] == list(PI_TITLES)
     empty = blanks(form)
-    for line in ("5c", "5n", "7d", "8h", "9h", "9m", "10g", "11c", "12e", "12v", "9n", "10o"):
+    for line in ("5d", "5n", "7d", "8h", "9h", "9m", "10g", "11c", "12e", "12v", "9n", "10o"):
         assert empty[line] in form.explanations, line
     assert set(empty) - {"12a", "12b", "12c", "12d"} == {k for k, why in empty.items() if why}
     used = {x for f in form.figures for x in (f.blank, f.note) if x}

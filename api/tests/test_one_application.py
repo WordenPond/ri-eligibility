@@ -232,6 +232,7 @@ def test_the_filing_and_each_application_read_back(api: TestClient, worker: dict
     read = shown.json()
     assert read.pop("application_date") == FILED
     assert read.pop("submitted_at")
+    assert read.pop("signature") is None  # filed by a worker, not online
     now = [{k: v for k, v in a.items() if k != "waiting"} for a in created["applications"]]
     assert read == created | {"applications": now}
     snap = api.get(f"/v2/snap/applications/{number(created, 'snap')}", headers=worker).json()

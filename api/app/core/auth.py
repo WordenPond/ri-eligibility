@@ -40,6 +40,8 @@ class Permission(StrEnum):
     OWN_RECORD_READ = "own_record:read"  # an applicant's own household (scoped in #20)
     # Link one's sign-in to a person with the code a worker gave (#20).
     OWN_RECORD_LINK = "own_record:link"
+    # File an application online, signed, and save one's own to finish later (#20, #42).
+    OWN_APPLICATION_FILE = "own_application:file"
     # Give someone a code that links their sign-in to a person, and end such a link (#20).
     ACCOUNT_LINK = "account:link"
     PERSON_READ = "person:read"
@@ -91,7 +93,12 @@ _WORKER = frozenset(
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.APPLICANT: frozenset(
-        {Permission.PROFILE_READ, Permission.OWN_RECORD_READ, Permission.OWN_RECORD_LINK}
+        {
+            Permission.PROFILE_READ,
+            Permission.OWN_RECORD_READ,
+            Permission.OWN_RECORD_LINK,
+            Permission.OWN_APPLICATION_FILE,
+        }
     ),
     Role.AUTHORIZED_REPRESENTATIVE: frozenset(
         {Permission.PROFILE_READ, Permission.OWN_RECORD_READ, Permission.OWN_RECORD_LINK}
@@ -154,7 +161,8 @@ ROLE_PURPOSES: dict[Role, tuple[Purpose, ...]] = {
 # and representatives see the person their sign-in is linked to (none until it is); policy
 # administrators manage rules, never people.
 ROLE_SCOPES: dict[Role, frozenset[RecordScope]] = {
-    Role.APPLICANT: frozenset({RecordScope.OWN}),
+    # Applicants also see what they filed themself online, as assisters do (apply-online.md).
+    Role.APPLICANT: frozenset({RecordScope.OWN, RecordScope.FILED}),
     Role.AUTHORIZED_REPRESENTATIVE: frozenset({RecordScope.OWN}),
     # The people on the applications they filed, and nobody else (research 04 §6.5).
     Role.ASSISTER: frozenset({RecordScope.FILED}),

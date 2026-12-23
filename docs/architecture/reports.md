@@ -76,7 +76,7 @@ Definitions: the Data Dictionary (effective June 2026) and CMS's questions and a
 
 | Indicator | How it is counted here |
 |---|---|
-| 5 | Applications when received; programs asked for together are one. How one arrived isn't recorded (5c to 5g blank), and the marketplace's are elsewhere (5n blank) |
+| 5 | Applications when received; programs asked for together are one. Those an applicant filed online themself are 5c. How the others arrived isn't recorded (5d to 5g blank), and the marketplace's are elsewhere (5n blank) |
 | 7 | Individuals whose period ends in the month, whatever was decided, MSP included |
 | 8 | Individuals covered on the last day, each once, non-MAGI first. MSP is a limited benefit, so it is left out. Coverage that goes on while its renewal isn't decided counts (42 CFR 435.930(b)) |
 | 9, 10 | Every final determination of the month: at application, at renewal, or other. Ineligible only when no other kind of Medicaid was found or is on record |
