@@ -50,7 +50,7 @@ list() {
       on=""
     fi
     gh pr view "$pr" --json number,title,mergeStateStatus,statusCheckRollup --jq \
-      "\"#\(.number) \(.mergeStateStatus) checks:\([.statusCheckRollup[] | (.conclusion // .state // .status)] | group_by(.) | map(\"\(.[0])×\(length)\") | join(\",\"))${on:+ waits for #$on} | \(.title)\""
+      "\"#\(.number) \(.mergeStateStatus) checks:\([.statusCheckRollup[] | (if (.conclusion // \"\") != \"\" then .conclusion else (.state // .status) end)] | group_by(.) | map(\"\(.[0])×\(length)\") | join(\",\"))${on:+ waits for #$on} | \(.title)\""
   done
 }
 
