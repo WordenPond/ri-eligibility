@@ -186,6 +186,14 @@ describe('what it checks', () => {
     };
     expect(about({ ssn: '900-12' })).toEqual([['about-p1-ssn', 'ssn']]);
     expect(about({ ssn: '900-12-3456' })).toEqual([]);
+    // Shown masked from a saved application: kept as it is; masked in full, it must be retyped.
+    expect(about({ ssn: '\u2022\u2022\u2022-\u2022\u2022-3456' })).toEqual([]);
+    expect(about({ ssn: '\u2022\u2022\u2022-\u2022\u2022-\u2022\u2022\u2022\u2022' })).toEqual([
+      ['about-p1-ssn', 'ssn'],
+    ]);
+    expect(about({ ssn: '\u2022\u2022\u2022-\u2022\u2022-34567' })).toEqual([
+      ['about-p1-ssn', 'ssn'],
+    ]);
     expect(about({ due_date: '2026-11-03' }, ['p1'])).toEqual([['about-p1-due_date', 'pastDate']]);
     expect(about({ due_date: '2026-11-04' }, ['p1'])).toEqual([]);
     expect(about({ extra_help: 'yes', extra_help_filed_on: '2999-01-01' })).toEqual([
@@ -249,6 +257,12 @@ describe('what it sends', () => {
       ...{ taxes: 'single', ssn: '900123456' },
     });
     expect(body.people[1]?.applying_for).toEqual([]);
+    // A masked number goes back as it was shown; the server files the one in the saved draft.
+    const kept = one(
+      { p1: ['magi'] },
+      { ...child, about: { p1: { ssn: '\u2022\u2022\u2022-\u2022\u2022-3456' } } },
+    );
+    expect(toOneRequest(kept, AGES).people[0]?.ssn).toBe('\u2022\u2022\u2022\u2022\u20223456');
   });
 
   it('sends findings, Extra Help, costs, debts and both owners', () => {

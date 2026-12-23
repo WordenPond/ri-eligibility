@@ -102,11 +102,10 @@ for MAGI since #42/#269, citing 42 CFR 435.916(a)(1) and, from 2027-01-01, SSA Â
 `CaseService.due_for_renewal` feeds the renewals queue ([task-queues.md](task-queues.md)), and
 `CaseService.latest_application` and `applications` find the filings of a case. The renewal itself,
 ex parte or with a renewal form, and what happens when it isn't answered, is in
-[renewal.md](renewal.md) (#45).
+[renewal.md](renewal.md) (#45). SNAP's renewal date is `certification_end`, re-read from a
+determination's `values` every time. Its recertification, the month it decides and the notice of
+expiration, is in [snap-recertification.md](snap-recertification.md) (#45).
 
 ## Not built yet
 
 - A worker's screen for a case or its renewal date (#48).
-- SNAP's renewal date stays `certification_end`, re-read from a determination's `values` every
-  time. Its recertification, the month it decides and the notice of expiration, is in
-  [snap-recertification.md](snap-recertification.md) (#45).

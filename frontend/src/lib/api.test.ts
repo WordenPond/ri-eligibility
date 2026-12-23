@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ApiError, apiGet, apiPost, getHealth, getMe } from './api';
+import { ApiError, apiGet, apiPost, getHealth, getMe, onSecondFactorRequired } from './api';
 
 function stubFetch(response: { ok: boolean; status: number; body?: unknown }) {
   const fetchMock = vi.fn().mockResolvedValue({
@@ -88,5 +88,45 @@ describe('apiPost', () => {
     const json = () => Promise.reject(new SyntaxError('not JSON'));
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 422, json }));
     await expect(apiPost('/x', {}, 'tok')).rejects.toMatchObject({ status: 422, issues: [] });
+  });
+});
+
+describe('a second factor (RFC 9470)', () => {
+  function refuse(challenge: string | null) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        headers: new Headers(challenge ? { 'WWW-Authenticate': challenge } : {}),
+        json: () => Promise.resolve({ detail: 'Sign in with a second factor' }),
+      }),
+    );
+  }
+
+  afterEach(() => onSecondFactorRequired(null));
+
+  it('tells the listener when the API asks for one, and still fails the call', async () => {
+    const listener = vi.fn();
+    onSecondFactorRequired(listener);
+    refuse('Bearer error="insufficient_user_authentication", error_description="x"');
+    await expect(apiGet('/v1/me', {}, 't')).rejects.toMatchObject({ status: 401 });
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
+  it.each([['Bearer'], [null], ['Bearer error="invalid_token"']])(
+    'leaves any other 401 alone (%s)',
+    async (challenge) => {
+      const listener = vi.fn();
+      onSecondFactorRequired(listener);
+      refuse(challenge);
+      await expect(apiGet('/v1/me', {}, 't')).rejects.toBeInstanceOf(ApiError);
+      expect(listener).not.toHaveBeenCalled();
+    },
+  );
+
+  it('asks nobody when nobody listens', async () => {
+    refuse('Bearer error="insufficient_user_authentication"');
+    await expect(apiGet('/v1/me', {}, 't')).rejects.toMatchObject({ status: 401 });
   });
 });

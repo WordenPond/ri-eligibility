@@ -132,6 +132,27 @@ RICR says "households with members who are" farmworkers in 1.7(C)(3) and "househ
 entirely of" them in 1.13.1(A)(1)(e). The letter goes to every household certified as
 farmworkers, the wider reading: a reminder costs the household nothing.
 
+## Employment and training services
+
+An approval that recertifies a household tells its members who are subject to the work
+requirements of employment and training services, with a list of them (7 CFR 273.14(b)(5)(i)),
+when the household has such a member, an adult (`snap.certification.periods` `adult_from`), no
+elderly or disabled member (`elderly_or_disabled_household`) and no earned income, as it last
+reported (273.14(b)(5)(ii)). The section is headed "Help finding work". It names who it is for
+and lists Rhode Island's activities: case management, supervised job search, vocational skills
+training, work experience, job retention, and remedial and basic education (RICR 1.11.3(A)),
+in which taking part is voluntary (RICR 1.11(A)(1)). An approval that changes an earlier one is
+no recertification and has no such section.
+
+Who is subject is read from the decision's trace, from each member's time limit step:
+`subject_to_work` in `app/notices/snap.py`. The decision does not keep the result of
+`snap.work_registration`, which runs only inside the time limit, and adding it to the trace
+would change every determination already made (replay compares traces). A member is subject
+unless their age exempts them (under 16 or 60 and older, `snap.work.registration`, or 16 or 17
+and not the applicant, who is the head of household), they are unfit, or an exemption under 7
+U.S.C. 2015(d)(2) passed. The trace does not show whether someone applies for SSI and SNAP
+together, so such a person counts as subject.
+
 ## The renewals queue
 
 `GET /v1/tasks` lists SNAP cases once the window of their notice of expiration has opened, the
@@ -147,6 +168,7 @@ approved, which moves its renewal date.
 | When is the notice of expiration given? | From the first day of the next-to-last month until the last month begins | 273.14(b)(1)(i); RICR 1.7(C)(1) says only "prior to the start of the last month" |
 | Where to apply | One address, from the deployment | 273.14(b)(1)(ii)(F) |
 | Which farmworker households get the reminder letter? | Every household certified as farmworkers | RICR 1.7(C)(3) "with members who are"; 1.13.1(A)(1)(e) "comprised entirely of" |
+| Who gets the employment and training section? | Everyone subject as the trace shows it, so a joint SSI applicant counts as subject | 273.14(b)(5); 273.7(b)(1)(v). Telling one household too many costs nobody; telling one too few breaks 273.14(b)(5)(i) |
 | When is ESAP's combined notice given? | No earlier than sixty days before the end, and within the federal window | RICR 1.7(C)(4) "within sixty (60) days prior", 1.24.9(A); 273.14(b)(1)(i). Whether the demonstration waives the federal window is not on record |
 
 ## A missed interview at recertification
@@ -191,8 +213,3 @@ that favors the household:
 | The first month after a late required action: an initial month? | No (RICR 1.7(A)(1)(b)(2)): the minimum benefit applies and an amount under $10 is still paid | 273.14(e)(2) says only "retroactive to the date"; (e)(3), for a filing after the period, prorates "in accordance with § 273.10(a)" |
 | Done in the month after the first one (possible only when the first is February) | Nothing for the first month; the next is paid in full, without prorating its first day or two | 273.14(e)(2) |
 | Done more than 30 days after the period ended | Still decided as a recertification, paid from that day | 273.14(e)(2) gives the household 30 days "to have its application be treated as an application for recertification"; it doesn't say what happens after |
-
-## Not built yet
-
-- **Employment and training services** at recertification (273.14(b)(5)).
-

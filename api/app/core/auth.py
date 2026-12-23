@@ -9,7 +9,7 @@ reviewed like any other code and covered by tests. Whose records each role may s
 (``ROLE_SCOPES``) is enforced by row-level security (#20, docs/architecture/record-scope.md).
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -17,6 +17,7 @@ from typing import Any
 import jwt
 
 from app.core.audit import EVERYONE, Purpose, RecordScope
+from app.core.config import SECOND_FACTORS
 
 
 class Role(StrEnum):
@@ -30,6 +31,8 @@ class Role(StrEnum):
     # Decides a fair hearing (#47): reads and replays determinations, but is never the worker
     # whose decision is under appeal (42 CFR 431.10(b)), so HEARING_DECIDE stays off _WORKER.
     HEARING_OFFICER = "hearing_officer"
+    # Manages organizations and who belongs to them (docs/architecture/organizations.md).
+    ACCOUNT_ADMIN = "account_admin"
 
 
 class Permission(StrEnum):
@@ -63,6 +66,8 @@ class Permission(StrEnum):
     # decide it (a hearing officer's, kept separate: 42 CFR 431.10(b)).
     HEARING_RECORD = "hearing:record"
     HEARING_DECIDE = "hearing:decide"
+    # Organizations (navigator and counselor agencies) and their members; never case data.
+    ACCOUNT_MANAGE = "account:manage"
 
 
 _WORKER = frozenset(
@@ -112,6 +117,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.HEARING_DECIDE,
         }
     ),
+    # Separation of duties (AC-5): whoever decides who shares what sees no case data.
+    Role.ACCOUNT_ADMIN: frozenset({Permission.PROFILE_READ, Permission.ACCOUNT_MANAGE}),
 }
 
 # Purposes of use each role may claim; the first is its default.
@@ -136,6 +143,7 @@ ROLE_PURPOSES: dict[Role, tuple[Purpose, ...]] = {
     Role.POLICY_ADMIN: (Purpose.SYSTEM_MAINTENANCE,),
     Role.AUDITOR: (Purpose.AUDIT_REVIEW, Purpose.QUALITY_CONTROL, Purpose.PROGRAM_INTEGRITY),
     Role.HEARING_OFFICER: (Purpose.APPEAL,),
+    Role.ACCOUNT_ADMIN: (Purpose.SYSTEM_MAINTENANCE,),
 }
 
 # Whose records each role may see (#20). A user's scope is the union over their roles. Applicants
@@ -154,6 +162,7 @@ ROLE_SCOPES: dict[Role, frozenset[RecordScope]] = {
     # never the worker's narrower scope, since the hearing officer has no prior relationship to
     # the person under appeal.
     Role.HEARING_OFFICER: EVERYONE,
+    Role.ACCOUNT_ADMIN: frozenset(),
 }
 
 # Staff whose work the supervisor's dashboard shows (ADR 0011): those who do casework. Assisters,
@@ -168,6 +177,7 @@ ROLE_PRIORITY = (
     Role.ASSISTER,
     Role.AUDITOR,
     Role.POLICY_ADMIN,
+    Role.ACCOUNT_ADMIN,
     Role.AUTHORIZED_REPRESENTATIVE,
     Role.APPLICANT,
 )
@@ -176,6 +186,10 @@ ALGORITHMS = ["RS256", "ES256"]
 
 class AuthError(Exception):
     """The request is not authenticated (missing, malformed, expired or untrusted token)."""
+
+
+class SecondFactorRequiredError(AuthError):
+    """Signed in without a second factor: the token's ``amr`` names none (RFC 9470)."""
 
 
 class AuthUnavailableError(Exception):
@@ -226,10 +240,23 @@ def jwks_resolver(jwks_url: str) -> KeyResolver:
 
 
 class TokenVerifier:
-    def __init__(self, issuer: str, audience: str, keys: KeyResolver) -> None:
+    """Checks a token's signature, issuer, audience and times, and that whoever it names signed
+    in with a second factor: its ``amr`` names one of ``second_factors`` (SECOND_FACTORS unless
+    the provider names them differently). Never empty: there is no way to switch this off."""
+
+    def __init__(
+        self,
+        issuer: str,
+        audience: str,
+        keys: KeyResolver,
+        second_factors: Iterable[str] = SECOND_FACTORS,
+    ) -> None:
         self.issuer = issuer
         self.audience = audience
         self.keys = keys
+        self.second_factors = frozenset(second_factors)
+        if not self.second_factors:
+            raise ValueError("a token must show a second factor: name at least one method")
 
     def verify(self, token: str) -> Principal:
         try:
@@ -244,6 +271,9 @@ class TokenVerifier:
             )
         except jwt.PyJWTError as exc:
             raise AuthError("invalid token") from exc
+        methods = claims.get("amr")
+        if not isinstance(methods, list) or self.second_factors.isdisjoint(map(str, methods)):
+            raise SecondFactorRequiredError("signed in without a second factor")
         raw_roles = claims.get("roles", [])
         if not isinstance(raw_roles, list):
             raise AuthError("invalid token")

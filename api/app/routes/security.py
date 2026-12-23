@@ -19,6 +19,7 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
 
 from app.core.audit import (
     FTI_PURPOSES,
@@ -31,9 +32,18 @@ from app.core.audit import (
     acting_as,
     bind_context,
 )
-from app.core.auth import AuthError, AuthUnavailableError, Permission, Principal, TokenVerifier
+from app.core.auth import (
+    AuthError,
+    AuthUnavailableError,
+    Permission,
+    Principal,
+    SecondFactorRequiredError,
+    TokenVerifier,
+)
 from app.core.logging import get_logger
+from app.db.session import get_engine
 from app.services.audit import default_audit_log
+from app.services.organizations import record_sign_in
 
 log = get_logger(__name__)
 bearer = HTTPBearer(auto_error=False)
@@ -47,6 +57,19 @@ def _unauthenticated() -> HTTPException:
         status.HTTP_401_UNAUTHORIZED,
         detail="Not authenticated",
         headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def _second_factor_required() -> HTTPException:
+    """RFC 9470: the client signs in again, and this time with a second factor."""
+    challenge = (
+        'Bearer error="insufficient_user_authentication", '
+        'error_description="Sign in with a second factor"'
+    )
+    return HTTPException(
+        status.HTTP_401_UNAUTHORIZED,
+        detail="Sign in with a second factor",
+        headers={"WWW-Authenticate": challenge},
     )
 
 
@@ -72,6 +95,11 @@ async def _deny(ctx: AuditContext, request: Request, permission: Permission) -> 
     return HTTPException(status.HTTP_403_FORBIDDEN, detail="Forbidden")
 
 
+def _seen(principal: Principal) -> None:
+    with Session(get_engine()) as session:
+        record_sign_in(session, principal.subject, principal.username)
+
+
 def authorize(permission: Permission) -> Callable[..., Awaitable[Principal]]:
     async def dependency(
         request: Request,
@@ -82,6 +110,9 @@ def authorize(permission: Permission) -> Callable[..., Awaitable[Principal]]:
         verifier: TokenVerifier = request.app.state.token_verifier
         try:
             principal = await run_in_threadpool(verifier.verify, credentials.credentials)
+        except SecondFactorRequiredError as exc:
+            log.info("authentication_without_second_factor")
+            raise _second_factor_required() from exc
         except AuthError as exc:
             log.info("authentication_failed")
             raise _unauthenticated() from exc
@@ -120,6 +151,8 @@ def authorize(permission: Permission) -> Callable[..., Awaitable[Principal]]:
         if purpose not in principal.purposes or not principal.can(permission):
             raise await _deny(ctx, request, permission)
         bind_context(ctx)
+        # So an account admin can find them to add them to an organization (#20).
+        await run_in_threadpool(_seen, principal)
         return principal
 
     setattr(dependency, PERMISSION_MARKER, permission)

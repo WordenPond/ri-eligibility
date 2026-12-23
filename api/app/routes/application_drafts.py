@@ -22,9 +22,11 @@ from app.schemas.application_drafts import (
 from app.services.application_drafts import (
     ApplicationDrafts,
     DraftClosedError,
+    DraftMaskedError,
     DraftNotFoundError,
     DraftStaleError,
     Opened,
+    masked,
 )
 from app.services.audit import default_audit_log
 
@@ -34,6 +36,8 @@ Writer = Annotated[Principal, Depends(authorize(Permission.PERSON_WRITE))]
 
 LISTED_FIELDS = ("form", "application_date", "names", "saved_by", "saved_at")
 OPENED_FIELDS = (*LISTED_FIELDS, "content")
+# Opened by someone who may reveal identifiers: the Social Security numbers in it were shown whole.
+REVEALED_FIELDS = (*OPENED_FIELDS, "content.ssn")
 
 
 def _conflict(kind: str, msg: str) -> HTTPException:
@@ -48,6 +52,15 @@ def _refused(error: Exception) -> HTTPException:
     if isinstance(error, DraftStaleError):
         return _conflict("stale", "Saved by someone else since it was opened")
     return HTTPException(status.HTTP_404_NOT_FOUND, detail="draft not found")
+
+
+def _masked(error: DraftMaskedError) -> HTTPException:
+    problem = {
+        "type": "masked",
+        "loc": ["body", "content", *error.loc],
+        "msg": "A hidden number can only be kept as it was; type the whole number to change it",
+    }
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=[problem])
 
 
 def _summary(found: Opened, me: Principal) -> DraftSummaryOut:
@@ -87,8 +100,13 @@ async def open_draft(submission_key: uuid.UUID, me: Writer, session: Db) -> Draf
             found = ApplicationDrafts(session).open(submission_key)
         except (DraftNotFoundError, DraftClosedError) as error:
             raise _refused(error) from None
-        default_audit_log().record_disclosure(session, [found.row], fields=OPENED_FIELDS)
-        return DraftOut(**_summary(found, me).model_dump(), content=found.content or {})
+        whole = me.can(Permission.IDENTIFIER_REVEAL)
+        fields = REVEALED_FIELDS if whole else OPENED_FIELDS
+        default_audit_log().record_disclosure(session, [found.row], fields=fields)
+        content = found.content or {}
+        return DraftOut(
+            **_summary(found, me).model_dump(), content=content if whole else masked(content)
+        )
 
     return await run_in_threadpool(run)
 
@@ -111,6 +129,8 @@ async def save_draft(
                 [n.model_dump() for n in body.names],
                 body.content,
             )
+        except DraftMaskedError as error:
+            raise _masked(error) from None
         except (DraftNotFoundError, DraftClosedError, DraftStaleError) as error:
             raise _refused(error) from None
         if changed and row.version == 1:

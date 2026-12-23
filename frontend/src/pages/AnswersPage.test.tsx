@@ -1465,6 +1465,19 @@ describe('when it is refused', () => {
     expect(number).toHaveAccessibleDescription(/is on record for someone else/);
   });
 
+  it('says when too many numbers were given lately, under the number', async () => {
+    show(`${PATH}/needed-2`, {
+      answers: [refuse(429, 'too_many_numbers', ['body', 'answers', 'number'])],
+    });
+    await screen.findByRole('form');
+    await choose(/have a Social Security number/, 'Yes');
+    const number = screen.getByLabelText('Social Security number');
+    await userEvent.type(number, '123456789');
+    await click('Record');
+    expect(await screen.findByText(/^The number is not kept on this page/)).toBeVisible();
+    expect(number).toHaveAccessibleDescription(/many Social Security numbers lately/);
+  });
+
   it('sends once, however often the button is pressed, and stays where the user goes', async () => {
     let answer: (value: unknown) => void = () => undefined;
     const { posts, reads } = show(`${PATH}/needed-3`, {

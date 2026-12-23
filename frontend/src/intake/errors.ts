@@ -217,6 +217,10 @@ function groupingErrors(draft: Draft, name: GroupingName): FieldError[] {
   return groupsOf(draft, name).length === 1 ? [error('sameGroup', name)] : [];
 }
 
+/** A number the server hid, but for its last four digits, from someone who may not see it whole.
+ * Sent back as it is, it keeps the number on record; one typed only in part has to be typed again. */
+export const isMaskedSsn = (text: string): boolean => /^\u2022{3}-?\u2022{2}-?\d{4}$/.test(text);
+
 /** The DOM id of a question's field. Like row ids, it holds no entered data. */
 export const questionId = (name: string, person?: string): string =>
   person ? `about-${person}-${name}` : `household-${name}`;
@@ -225,7 +229,8 @@ function answerError(draft: Draft, { kind, optional }: Question, text: string): 
   if (!text) return optional ? null : 'required';
   if (kind === 'date') return dateError(text);
   if (kind === 'dueDate') return text < draft.application_date ? 'pastDate' : null;
-  if (kind === 'ssn') return /^\d{3}[\s-]?\d{2}[\s-]?\d{4}$/.test(text) ? null : 'ssn';
+  if (kind === 'ssn')
+    return /^\d{3}[\s-]?\d{2}[\s-]?\d{4}$/.test(text) || isMaskedSsn(text) ? null : 'ssn';
   if (kind === 'hours') return parseHours(text) === null ? 'hours' : null;
   if (kind === 'state') return /^[A-Za-z]{2}$/.test(text) ? null : 'state';
   if (kind === 'zip5') return /^\d{5}$/.test(text) ? null : 'zip';

@@ -244,6 +244,44 @@ def _recertified() -> Determination:
     return decided(facts, date(2027, 10, 8), at, month=date(2027, 11, 1))
 
 
+NO_WORK_EXEMPTION = {
+    "unfit": False,
+    "complying_with_ri_works": False,
+    "cares_for_incapacitated": False,
+    "unemployment_claim": False,
+    "other_exemption": False,
+    "weekly_hours": 0,
+}
+
+
+def parent_without_work(*others: Raw, income: list[Raw] | None = None, **work: Any) -> Raw:
+    """Leo, who has no work and no reason not to register for it unless ``work`` gives one, and
+    his daughter Mia, 10: she excepts him from the time limit, but not from registering for
+    work. With ``others`` in the household too, and ``income``. Applying again before a period
+    that ends October 31, 2027."""
+    return _case(
+        _person("leo", work=NO_WORK_EXEMPTION | work | VERIFIED),
+        _person("mia", birth_date="2017-03-14"),
+        *others,
+        relationships=[_relation("parent", "leo", "mia")],
+        income=income or [],
+        expenses=[_rent(700, paid_by="leo")],
+        energy_assistance={"received": False} | VERIFIED,
+    ) | {"recertifies": "2027-10-31"}
+
+
+def recertified_on(facts: Raw) -> Determination:
+    """Applied again on October 8, 2027 and decided for November on the 20th."""
+    at = datetime(2027, 10, 20, 15, tzinfo=UTC)
+    return decided(facts, date(2027, 10, 8), at, month=date(2027, 11, 1))
+
+
+def _recertified_without_work() -> Determination:
+    """Leo and his daughter apply again before their period ends: their approval tells Leo of
+    the employment and training services there are (7 CFR 273.14(b)(5); #45)."""
+    return recertified_on(parent_without_work())
+
+
 def _recertified_late(ends: date, proved: date) -> Determination:
     """The same family applied again on the 8th of the last month of its period, ``ends``, and
     was asked in writing the next day for proof of its wages, due 15 days later. The proof came
@@ -1296,6 +1334,7 @@ SAMPLES = {
     "approval-demo-mode": _minimum_in_demo_mode,
     "approval-family": _family_approved,
     "approval-recertification": _recertified,
+    "approval-recertification-without-work": _recertified_without_work,
     "approval-filed-late-untold": _filed_late_untold,
     "approval-filed-late-untold-earlier": _filed_late_untold_earlier,
     "approval-recertification-late": lambda: _recertified_late(

@@ -20,6 +20,7 @@ from app.routes import (
     me,
     msp_applications,
     one_application,
+    organizations,
     people,
     representatives,
     snap_answers,
@@ -69,7 +70,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ],
         )
     app.state.token_verifier = TokenVerifier(
-        settings.oidc_issuer, settings.oidc_audience, jwks_resolver(settings.oidc_jwks_url)
+        settings.oidc_issuer,
+        settings.oidc_audience,
+        jwks_resolver(settings.oidc_jwks_url),
+        settings.oidc_second_factor_methods,
     )
     app.include_router(health.router)
     app.include_router(me.router)
@@ -84,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(magi_applications.router)
     app.include_router(msp_applications.router)
     app.include_router(one_application.router)
+    app.include_router(organizations.router)
     app.include_router(people.router)
     app.include_router(representatives.router)
     app.include_router(snap_applications.router)

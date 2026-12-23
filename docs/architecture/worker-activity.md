@@ -73,6 +73,27 @@ Every read records one `read` event:
 
 No person is disclosed: the response has counts and staff, and nobody's records.
 
+## `GET /v1/supervisor/worker-activity/{staff_id}/events`
+
+The drill-down (#338): what one worker did in a period, newest first. Same permission, and the
+same `since` and `until`. `404` when there is no such member of staff.
+- **Each event:**
+  - when, the action and the purpose of use;
+  - the break-the-glass reason, if they gave one;
+  - the outcome. Denials are shown too, since they are what a supervisor reviews.
+  - the table and row ids, the ids of the people the rows are about, and the data classes.
+- **Never a name or a value**, since the log holds none. A supervisor opens a person through the
+  case view, which records its own disclosure.
+- **Only their own actions as a user.** A batch job's are never anyone's.
+- **Paging:** at most 200 events a page (`PAGE`, a design choice). `next_before` is passed back as
+  `before` for the next page, and is null on the last one.
+
+Every page is a disclosure about the people in it, recorded as two `read` events:
+- one on `worker_activity`, naming the staff row;
+- one on `audit_event`, naming the events shown, with their people as subjects. Each person's
+  access history then shows that a supervisor looked at that worker's work on their record. A page
+  with no events records only the first.
+
 ## Limits
 
 - **Volume:** counting runs over every audit event in the period. That is fine for this project's
