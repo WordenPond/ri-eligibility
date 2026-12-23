@@ -7,8 +7,8 @@ work or landing code that was never tested with what merged before it.
 ## Who merges, and when
 
 - **Only the merge agent merges.** Every other agent finishes its work, runs the full local
-  suites, pushes its branch and opens the pull request with what the checks printed, and stops
-  there. It never runs `make land`, `gh pr merge` or anything else that merges into `main`, even
+  suites, pushes its branch, opens the pull request with what the checks printed, and queues it
+  (below). It never runs `make land`, `gh pr merge` or anything else that merges into `main`, even
   when its pull request is green.
 - **The merge agent decides the order and lands each one** with `make land PR=<n>` (it waits for
   the checks and squash-merges when they all pass, `scripts/land.sh`), when the project owner
@@ -16,6 +16,30 @@ work or landing code that was never tested with what merged before it.
   the next starts. The exception is a pull request that fixes something failing every other
   pull request's CI (a broken test on `main`): it goes first.
 - **When the project owner holds merges or pull requests,** nobody merges and nobody opens one.
+
+## The queue
+
+A build takes an hour or more (the full local suites, then CI), and pull requests land one at a
+time. So nobody waits for a merge: queue it and go on working.
+
+- **Queue a pull request** once its full local suites passed and it is open:
+  `make queue PR=<n>`. That puts the `merge-queue` label on it and says so on it. If it is built
+  on another pull request that hasn't merged yet, say which: `make queue PR=<n> STACKED_ON=<m>`.
+  Queuing merges nothing.
+- **The merge agent reads the queue** with `make queue-list`: the queued pull requests, oldest
+  first, each with how its checks stand, whether it is up to date with `main`, and the open pull
+  request it waits for, if any. It lands one only after the one it waits for.
+- **Take a pull request out** by removing the label (`gh pr edit <n> --remove-label
+  merge-queue`) and saying why on it.
+
+## Working off a branch
+
+When the next piece of work needs code that is queued but not merged yet, don't wait for it:
+branch off that pull request's branch (`git switch -c <yours> origin/<theirs>`), and open your pull
+request against `main` saying "Stacked on #<theirs>" at the top, and queue it with
+`STACKED_ON=<theirs>`. Its diff shows the other's commits too until that one lands. Then bring
+yours up to date as below: merge `main` into it, which takes the squashed commit in place of the
+other's, and run the full local suites again before pushing.
 
 ## Bringing a pull request up to date
 
@@ -45,13 +69,6 @@ The pull request is the only place every agent sees. Before touching someone els
   on it, ask on the pull request first.
 - **Push fast-forward only.** A push that would overwrite their commits is refused, and that is
   the point.
-- **Say what you did, on the pull request:** the order, that it is being merged, what you changed
-  (the merge commit, a renumbered migration and its new number, a conflict and how it was
-  resolved) and when it will be pushed. Ask its author not to push or merge it meanwhile.
-
-## Stacked pull requests
-
-A pull request built on another one that hasn't merged yet carries that one's commits. Once the
-one under it is squash-merged, bring it up to date as above. If nothing else merged in between,
-the rebased code is exactly the code an earlier run passed, and CI skips the backend jobs for it
-that day (see [the CI workflow](../.github/workflows/ci.yml)).
+- **Say what you did, on the pull request:** what you changed (the merge commit, a renumbered
+  migration and its new number, a conflict and how it was resolved), what the full local suites
+  printed, and when it will be pushed. Ask its author not to push to it meanwhile.
