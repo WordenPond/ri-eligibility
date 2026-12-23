@@ -17,7 +17,7 @@ One `audit_event` row per action. It records **what and whose, never a value**:
 | `data_classes` | PII, PHI, FTI and others: the table's class, plus FTI for IRS-sourced rows, plus the classes of typed attributes |
 | `fields` | For reveals and disclosures, which fields (`value:ssn`, `account_number`) |
 | `outcome` | success, denied or error |
-| `request_id`, `client_ip` | From the request middleware |
+| `request_id`, `client_ip` | From the request middleware. Behind the deployment's nginx neither comes from the client: nginx drops any `X-Request-ID` the client sent, so the API makes a fresh one, and overwrites `X-Forwarded-For` with the address it saw, which uvicorn takes as `client_ip`. `scripts/smoke.sh` checks both. A load balancer put in front of nginx would need nginx's `real_ip` set to trust only it (#10) |
 
 What triggers an event:
 

@@ -56,6 +56,9 @@ services:
     image: rie-api:${IMAGE_TAG:-local}
     environment: *api-env
     # root-path makes the OpenAPI docs work behind the /api prefix.
+    # Trusting X-Forwarded-For from any peer is safe only because the API publishes no port (only
+    # web reaches it) and web's nginx overwrites the header with the address it saw. Keep both
+    # true; smoke.sh checks a forged header never reaches the audit log.
     command:
       ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000",
        "--proxy-headers", "--forwarded-allow-ips", "*", "--root-path", "/api"]
