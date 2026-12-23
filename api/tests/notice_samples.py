@@ -1007,6 +1007,7 @@ def _msp_ended() -> tuple[Determination, Change]:
 
 
 RENEWAL_FILED, RENEWAL = date(2026, 11, 4), date(2027, 11, 1)
+JAN_2027 = date(2027, 1, 1)
 
 
 def _msp_working(verification: str, **renewal: Any) -> Raw:
@@ -1054,6 +1055,17 @@ def _msp_renewal_not_answered() -> tuple[Determination, Change]:
     facts = _msp_working("unverified", forms=["2027-09-15"])
     row = medicaid("msp", facts, RENEWAL_FILED, RENEWAL, at)
     return row, Change("termination", _msp_period(), RENEWAL, RENEWAL, RENEWAL, waits=True)
+
+
+def _msp_deceased() -> tuple[Determination, Change]:
+    """Ann's death on December 20, 2026, confirmed by a death certificate, is recorded on
+    January 5: January is decided at once, and SLMB ends from it, with no notice period
+    (42 CFR 431.213(a), #52)."""
+    at = datetime(2027, 1, 5, 15, tzinfo=UTC)
+    death = {"died_on": "2026-12-20", "source": "document", "verification": "verified"}
+    facts = _msp_working("verified") | {"death": {"ann": death}}
+    row = medicaid("msp", facts, RENEWAL_FILED, JAN_2027, at)
+    return row, Change("termination", _msp_period(), JAN_2027, RENEWAL, RENEWAL, waits=True)
 
 
 def _magi_adult(wages: int, age: int = 40, medicare: bool = False) -> Raw:
@@ -1318,6 +1330,7 @@ MEDICAID_CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "medicaid-msp-termination": _msp_ended,
     "medicaid-magi-termination": _magi_ended,
     "medicaid-msp-renewal-not-answered": _msp_renewal_not_answered,
+    "medicaid-msp-deceased": _msp_deceased,
 }
 # A renewal form, with the decision that granted the period it renews (#45).
 MEDICAID_RENEWALS: dict[str, Callable[[], tuple[Determination, Determination]]] = {

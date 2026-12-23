@@ -94,7 +94,9 @@ should confirm it or find a source stating the total directly.
 **The exceptions to advance notice (42 CFR 431.213) and the fraud-shortened notice (431.214)**:
 only the first is detected, a confirmed death (431.213(a), [death.md](death.md)). A termination
 that fails for `MEDICAID-DECEASED` takes effect from the month decided, whenever its notice is
-given, and never refuses a notice as given too late. Every other reduction or termination notice
+given, and never refuses a notice as given too late. Its notice says neither when the change
+could start nor that coverage goes on during a hearing: 431.230(a) continues coverage only after
+an advance notice. Sample: `medicaid-msp-deceased`. Every other reduction or termination notice
 states the general 15-day rule, even in a case the regulations would let be shortened.
 
 ## What it says
