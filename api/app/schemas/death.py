@@ -19,10 +19,27 @@ class DeathIn(BaseModel):
     source: Source
 
 
+class DecidedOut(BaseModel):
+    """One application decided for the month after the death, or why it couldn't be yet."""
+
+    application_id: uuid.UUID
+    month: date
+    determination_ids: list[uuid.UUID]
+    waiting: str | None
+
+
 class DeathOut(BaseModel):
-    """Only the record's id: nothing about the person is sent back."""
+    """The record's id, and each application decided because of it (a confirmed death only):
+    ids and codes, nothing about the person."""
 
     lineage_id: uuid.UUID
+    decided: list[DecidedOut]
+
+
+class RestoredOut(BaseModel):
+    """Each month that failed for the death, decided again."""
+
+    decided: list[DecidedOut]
 
 
 class DeathRetractionIn(BaseModel):

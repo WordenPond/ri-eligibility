@@ -908,6 +908,17 @@ reasons:
       No recibimos pruebas de la ciudadanía o del estatus migratorio dentro del plazo que se dio
       para probarlo.
     cite: ["42 CFR 435.956(b)", "210-RICR-10-00-3 section 3.7.1(A)(2)"]
+  MEDICAID-DECEASED:
+    en: >-
+      We have information confirming that the person this coverage is for has died. Coverage ends
+      after the month of death. If this is wrong, contact us right away: we will restore the
+      coverage from the day it ended.
+    es: >-
+      Tenemos información que confirma que la persona a quien corresponde esta cobertura ha
+      fallecido. La cobertura termina después del mes del fallecimiento. Si esto es un error,
+      comuníquese con nosotros de inmediato: restableceremos la cobertura desde el día en que
+      terminó.
+    cite: ["42 CFR 431.213(a)", "Social Security Act 1902(ww)(1)", "42 CFR 407.48(a)"]
   MEDICAID-RENEWAL-NOT-ANSWERED:
     en: >-
       We could not renew your coverage with the information we have, and we did not get the

@@ -438,3 +438,39 @@ cases:
   expect: {outcome: pass, values: {msp_group: qmb}}
   source: {kind: regulation, reference: "42 CFR 435.916(a)(2): renewed on the information available, with no form", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
   provenance: llm-draft
+
+- name: Nobody is eligible for a month after a confirmed death
+  dates: {benefit_month: 2026-08-01, application_date: 2026-07-10}
+  input:
+    applicant: ann
+    applying: [ann]
+    people:
+    - {person: ann, age: 67, part_a: true}
+    income:
+    - {person: ann, type: wages, amount: 300, frequency: weekly, verification: verified}
+    - {person: ann, type: social_security, amount: 900, frequency: monthly, verification: verified}
+    death:
+      ann: {died_on: 2026-07-31, source: document, verification: verified}
+  expect:
+    outcome: fail
+    reason_codes: [MEDICAID-DECEASED]
+  source: {kind: regulation, reference: '42 CFR 431.213(a): factual information confirming the death; 42 CFR 407.48(a): coverage ends on the last day of the month of death (medicaid.alive)', url: 'https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-431/subpart-E/section-431.213'}
+  provenance: llm-draft
+
+- name: A death not yet confirmed decides nothing
+  dates: {benefit_month: 2026-08-01, application_date: 2026-07-10}
+  input:
+    applicant: ann
+    applying: [ann]
+    people:
+    - {person: ann, age: 67, part_a: true}
+    income:
+    - {person: ann, type: wages, amount: 300, frequency: weekly, verification: verified}
+    - {person: ann, type: social_security, amount: 900, frequency: monthly, verification: verified}
+    death:
+      ann: {died_on: 2026-07-31, source: collateral_contact, verification: unverified}
+  expect:
+    outcome: pass
+    values: {income_1_monthly: 1200, income_2_monthly: 900, msp_group: qmb}
+  source: {kind: regulation, reference: '42 CFR 431.213(a) asks for factual information confirming the death: a report not yet confirmed decides nothing (medicaid.alive)', url: 'https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-431/subpart-E/section-431.213'}
+  provenance: llm-draft

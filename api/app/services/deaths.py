@@ -9,20 +9,25 @@ records.
 
 import uuid
 from collections.abc import Iterable
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.temporal import EvidenceSource
+from app.db.temporal import EvidenceSource, VerificationStatus
 from app.models.facts import PersonFact
 from app.models.person import PersonDemographic
+from app.rules.programs.medicaid.death import DeathFacts
 from app.services.evidence import EvidenceRepository, Provenance
 from app.services.facts import PersonFactService
 from app.services.person import PersonService
 
 CODE = "death"
+# What confirms a death (42 CFR 431.213(a): "factual information confirming the death"): a death
+# certificate or other document, or SSA's data. A report from a facility or family, or a worker's
+# own finding without either, is recorded but confirms nothing, and ends no coverage.
+CONFIRMING = frozenset({EvidenceSource.DOCUMENT, EvidenceSource.SSA_SVES})
 Refusal = Literal["future_date", "before_birth", "already_recorded"]
 
 
@@ -40,7 +45,7 @@ class Deaths:
     def __init__(self, session: Session, people: PersonService | None = None) -> None:
         self.session = session
         self.people = people or PersonService(session)
-        self.facts = PersonFactService(session)
+        self.person_facts = PersonFactService(session)
 
     def record(
         self,
@@ -64,8 +69,16 @@ class Deaths:
             raise DeathRefusedError("before_birth")
         if self._current(records):
             raise DeathRefusedError("already_recorded")
-        said = Provenance(source=source, reported_on=today)
-        return self.facts.record(person_id, CODE, {"reported_by": reported_by}, said, died_on)
+        said = Provenance(
+            source=source,
+            verification_status=VerificationStatus.VERIFIED
+            if source in CONFIRMING
+            else VerificationStatus.UNVERIFIED,
+            reported_on=today,
+        )
+        return self.person_facts.record(
+            person_id, CODE, {"reported_by": reported_by}, said, died_on
+        )
 
     def retract(self, person_id: uuid.UUID, source: EvidenceSource, today: date) -> None:
         """The death on record was reported in error: the person is alive. ``source`` is what
@@ -77,6 +90,29 @@ class Deaths:
         repository = EvidenceRepository(self.session, PersonFact)
         for row in rows:
             repository.retract(row.fact_id, Provenance(source=source, reported_on=today))
+
+    def facts(self, people: Iterable[uuid.UUID], known_at: datetime) -> dict[str, DeathFacts]:
+        """Each person's death on record at ``known_at``, on their record or one merged into it,
+        keyed by person id as the Medicaid rules name people: the input of ``medicaid.alive``."""
+        found: dict[str, DeathFacts] = {}
+        for person in people:
+            records = self.people.records_of(person)
+            rows = EvidenceRepository(self.session, PersonFact).as_of(
+                date.max,
+                known_at,
+                where=(PersonFact.person_id.in_(list(records)),),
+                fact_type_code=CODE,
+            )
+            for row in rows:
+                lower = row.valid_period.lower
+                if lower is not None:
+                    found[str(person)] = DeathFacts(
+                        died_on=lower,
+                        source=row.source,
+                        verification=row.verification_status,
+                        fact_id=row.fact_id,
+                    )
+        return found
 
     def _current(self, records: Iterable[uuid.UUID]) -> list[PersonFact]:
         return list(

@@ -1810,7 +1810,8 @@
       "interview": "Entrevista",
       "interview_before_the_household_is_certified_in_full": "Entrevista, antes de certificar al hogar por todo el período",
       "snap_eligibility_and_the_interview_the_household_missed": "Elegibilidad para SNAP, y la entrevista a la que faltó el hogar",
-      "the_household_came_to_its_interview_or_got_in_touch_after_missing_it": "El hogar vino a su entrevista, o se comunicó después de faltar a ella"
+      "the_household_came_to_its_interview_or_got_in_touch_after_missing_it": "El hogar vino a su entrevista, o se comunicó después de faltar a ella",
+      "alive_in_the_month": "Con vida en el mes (cubierto hasta el mes del fallecimiento)"
     },
     "names": {
       "answer": "Respuesta",
@@ -2058,7 +2059,9 @@
       "interview_missed": "Entrevista perdida, hogar avisado",
       "missed_on": "Perdida el",
       "notice_given_on": "Aviso de entrevista perdida dado el",
-      "restored_from": "Se paga desde: el día en que debió empezar el nuevo período"
+      "restored_from": "Se paga desde: el día en que debió empezar el nuevo período",
+      "benefit_month": "Mes decidido",
+      "died_on": "Fecha de fallecimiento"
     },
     "choices": {
       "none": "No",
@@ -2372,7 +2375,8 @@
       "ABD-RESOURCES-NOT-COMPATIBLE": "Los recursos declarados y las cuentas que informaron los bancos son demasiado diferentes",
       "ABD-INCOME-NOT-COMPATIBLE": "Los ingresos declarados y los ingresos encontrados son demasiado diferentes",
       "MEDICAID-RENEWAL-NOT-ANSWERED": "El formulario de renovación o lo que pedía no llegó dentro de los días dados",
-      "SNAP-INTERVIEW-MISSED": "El hogar faltó a su entrevista y no se comunicó después"
+      "SNAP-INTERVIEW-MISSED": "El hogar faltó a su entrevista y no se comunicó después",
+      "MEDICAID-DECEASED": "Hay información que confirma que la persona falleció antes de este mes"
     }
   },
   "clock": {

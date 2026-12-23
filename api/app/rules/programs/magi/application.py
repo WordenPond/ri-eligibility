@@ -46,6 +46,7 @@ from app.rules.programs.magi.verification import (
     income_compatibility,
     income_reconciliation,
 )
+from app.rules.programs.medicaid.death import DeathFacts, living
 from app.rules.programs.medicaid.renewal import RenewalFacts, renewing
 from app.rules.programs.snap.certification import add_months
 
@@ -90,6 +91,8 @@ class MagiApplicationFacts(BaseModel):
     engagement: dict[Ref, EngagementFacts] | None = None
     # The renewal of each person whose month renews a period (#45): see medicaid.renewal_response.
     renewal: dict[Ref, RenewalFacts] | None = None
+    # A person's death on record (#52): see medicaid.alive. None, or nobody in it: decides nothing.
+    death: dict[Ref, DeathFacts] | None = None
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
 
@@ -157,9 +160,13 @@ def magi_application(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion
 
     A month that renews a period, which what is on record leaves undecided, asks for a renewal
     form (``medicaid.renewal_response``).
+
+    Nobody is eligible for a month after a confirmed death (``medicaid.alive``).
     """
     renewal = (facts.renewal or {}).get(facts.applicant)
-    return renewing(ctx, "MAGI application", _magi_v1(ctx, facts), renewal)
+    death = (facts.death or {}).get(facts.applicant)
+    decided = renewing(ctx, "MAGI application", _magi_v1(ctx, facts), renewal)
+    return living(ctx, "MAGI application", decided, death)
 
 
 def _magi_v1(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion:
@@ -193,9 +200,13 @@ def magi_application_v2(ctx: RuleContext, facts: MagiApplicationFacts) -> Criter
 
     A month that renews a period, which what is on record leaves undecided, asks for a renewal
     form (``medicaid.renewal_response``).
+
+    Nobody is eligible for a month after a confirmed death (``medicaid.alive``).
     """
     renewal = (facts.renewal or {}).get(facts.applicant)
-    return renewing(ctx, "MAGI application", _magi_v2(ctx, facts), renewal)
+    death = (facts.death or {}).get(facts.applicant)
+    decided = renewing(ctx, "MAGI application", _magi_v2(ctx, facts), renewal)
+    return living(ctx, "MAGI application", decided, death)
 
 
 def _magi_v2(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion:

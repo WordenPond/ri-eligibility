@@ -70,7 +70,7 @@ def test_recorded_once_and_retracted_when_reported_in_error(
     recorded = api.post(_url(person), json=_said(), headers=worker)
     assert recorded.status_code == 201, recorded.text
     (row,) = _deaths(db_session)
-    assert recorded.json() == {"lineage_id": str(row.lineage_id)}
+    assert recorded.json() == {"lineage_id": str(row.lineage_id), "decided": []}
     assert (row.valid_period.lower, row.valid_period.upper) == (DIED, None)
     assert row.attributes == {"reported_by": "vital_records"}
     assert row.source is EvidenceSource.DOCUMENT
@@ -79,7 +79,7 @@ def test_recorded_once_and_retracted_when_reported_in_error(
     assert (again.status_code, again.json()["detail"]) == (409, "already_recorded")
 
     gone = api.post(_url(person, "/retraction"), json={"source": "ssa_sves"}, headers=worker)
-    assert gone.status_code == 204
+    assert (gone.status_code, gone.json()) == (200, {"decided": []})
     # Never written over: the death stays in history, believed from when it was recorded until
     # the retraction, which keeps what showed it was wrong.
     rows = _deaths(db_session)
@@ -132,7 +132,7 @@ def test_a_death_on_a_merged_record_is_the_persons(
     again = api.post(_url(kept), json=_said(), headers=worker)
     assert (again.status_code, again.json()["detail"]) == (409, "already_recorded")
     retraction = {"source": "caseworker"}
-    assert api.post(_url(kept, "/retraction"), json=retraction, headers=worker).status_code == 204
+    assert api.post(_url(kept, "/retraction"), json=retraction, headers=worker).status_code == 200
 
 
 def test_who_may_record(api: TestClient, mint: Mint, db_session: Session) -> None:
