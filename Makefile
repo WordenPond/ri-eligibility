@@ -1,4 +1,4 @@
-.PHONY: help up down logs migrate test lint typecheck check fe-check preflight land synthetic golden snap-words manual review-packet \
+.PHONY: help up down logs migrate test lint typecheck check fe-check preflight land queue queue-list synthetic golden snap-words manual review-packet \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
 	report report-test words browser-check browser-check-dev demo demo-dev deploy-env
 
@@ -75,8 +75,14 @@ check: lint typecheck test report-test fe-check  ## Everything CI runs
 preflight: ## Fast pre-push checks (single migration head, token digest, lint, mypy) + main-behind warning
 	scripts/preflight.sh
 
-land:      ## Wait for a PR's checks and squash-merge when green: make land PR=123
+land:      ## The merge agent only (docs/merging.md): wait for a PR's checks, squash-merge when green
 	scripts/land.sh $(PR)
+
+queue:     ## Ready for the merge agent: make queue PR=123 [STACKED_ON=120] (merges nothing)
+	scripts/queue.sh add $(PR) $(STACKED_ON)
+
+queue-list: ## The merge queue, oldest first, with each PR's state and what it waits for
+	scripts/queue.sh list
 
 audit:     ## Known-vulnerability audit of locked Python and npm dependencies
 	docker run --rm -v $(CURDIR)/api:/src:ro -w /src python:3.13-slim sh -c "pip install -q --root-user-action=ignore pip-audit && pip-audit --strict --disable-pip --no-deps -r requirements.lock && pip-audit --strict --disable-pip --no-deps -r requirements-dev.lock"
