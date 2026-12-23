@@ -22,7 +22,9 @@ The evidence is shared, so income proved for one program is proved for all of th
 | `POST /v1/applications` | `person:write` | `201`, `{"filing_id", "people": [{"ref", "person_id"}], "applications": [{"kind", "application_id", "applicant", "people", "waiting"}]}`. `waiting`: [what never holds up a filing](#what-never-holds-up-a-filing). A retry with the same `submission_key` returns the same, with `200`; the same key with other answers is `409 submission_changed` |
 | `GET /v1/applications/{filing_id}` | `person:read` | The same without `waiting`, with `application_date` and `submitted_at`. `404` if unknown |
 
-`kind` says where to go next: `/v1/{kind}/applications/{application_id}`.
+`kind` says where to go next: `/v1/{kind}/applications/{application_id}`. An applicant files the
+same application themself, signed, at `POST /v1/me/applications` ([apply-online.md](apply-online.md));
+`GET /v1/applications/{filing_id}` then shows its `signature`.
 
 ## Which applications it opens
 
