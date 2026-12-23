@@ -23,6 +23,7 @@ from app.params import ParameterSet, Unit, format_value
 from app.rules import Outcome
 from app.rules.programs.snap.certification import add_months
 from app.rules.programs.snap.eligibility import INTERVIEW_MISSED, PROOF_NOT_GIVEN
+from app.rules.programs.snap.work import SHOWN_UNFIT, STATUTORY, UNFIT
 from app.schemas.notice import (
     ContactOut,
     LineOut,
@@ -164,6 +165,47 @@ def time_limited(row: Determination) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+def subject_to_work(
+    row: Determination, params: ParameterSet, on: date
+) -> tuple[list[str], dict[str, Decimal]]:
+    """Who takes part and is subject to the work requirements of 7 CFR 273.7(a), by person id:
+    not exempt from work registration (273.7(b)). Read from each member's time limit step, which
+    shows their age, whether they are unfit and their exemptions under 7 U.S.C. 2015(d)(2). The
+    trace does not show whether someone 16 or 17 is in school otherwise than through those, nor
+    whether someone applies for SSI and SNAP together, so such a person counts as subject: this
+    errs toward telling a household of the employment and training services there are, which
+    harms nobody, and never away from it. ``params`` as held when it was decided, on ``on``.
+    With it, the age of each member whose step shows one."""
+    ages = params.get("snap.work.registration", on)
+    exempt_under, conditional_under, exempt_from = (
+        ages.number(k) for k in ("exempt_under", "conditional_under", "exempt_from")
+    )
+    (eligibility,) = row.trace["children"]
+    members = {
+        p for p, role in conclusions(row).get("member_roles", {}).items() if role == "member"
+    }
+    applicant = str(row.input_snapshot["applicant"])
+    found: list[str] = []
+    member_ages: dict[str, Decimal] = {}
+    for step in _steps(eligibility["children"][1 if postponed(row) else 0]):
+        if (step.get("rule") or {}).get("id") != "snap.abawd_time_limit":
+            continue
+        said = {i["name"]: i["value"] for i in step["inputs"]}
+        person = str(said["person"]) if said.get("person") is not None else None
+        if person is None or person not in members or said.get("age") is None:
+            continue
+        age = member_ages[person] = Decimal(said["age"])
+        if age < exempt_under or age >= exempt_from:
+            continue
+        if age < conditional_under and person != applicant:
+            continue  # 16 or 17 and not the head; one in school is exempt below as well
+        exempt = {s["label"] for s in _steps(step) if s["outcome"] == "pass" and s.get("label")}
+        if exempt & {STATUTORY, UNFIT, SHOWN_UNFIT}:
+            continue
+        found.append(person)
+    return list(dict.fromkeys(found)), member_ages
+
+
 def worked_out(row: Determination) -> tuple[dict[str, Any], dict[str, Any]]:
     """Each amount that was worked out and each policy figure that was used, from the first step
     that has it. The decision rests on the first assessment, or on the second if it
@@ -199,6 +241,7 @@ class SnapNotice(Writer):
     ) -> None:
         self.names, self.params, self.wording, self.language = names, params, wording, language
         self.id, self.application_id = row.id, row.application_id
+        self._row = row
         self.change = change
         self.kind: NoticeKind = change.kind if change else KINDS.get(row.outcome, "pending")
         self.title_key: str | None = None  # another title than the kind's
@@ -267,6 +310,7 @@ class SnapNotice(Writer):
                 self.proof(),
                 self.calculation(),
                 self.reporting(),
+                *self.employment_training(),
                 self.applying_again(),
                 self.hearing(),
                 self.help(),
@@ -415,6 +459,44 @@ class SnapNotice(Writer):
             *self._first_payment(first, monthly),
             *([] if self.postponed else [self.passage("benefits.can_change")]),
         )
+
+    def employment_training(self) -> list[SectionOut]:
+        """At recertification, the household's members subject to the work requirements are told
+        of the employment and training services there are, with a list of them (7 CFR
+        273.14(b)(5)(i); 218-RICR-20-00-1 section 1.11.3). Only for a household that, as it last
+        reported, has such a member and an adult, no elderly or disabled member and no earned
+        income (273.14(b)(5)(ii)). Not when the approval changes an earlier one: that is no
+        recertification."""
+        if self.renews is None or self.change is not None:
+            return []
+        adult = self.after("snap.certification.periods", "adult_from")
+        subject, ages = subject_to_work(self._row, self.params, self.decided)
+        if (
+            not subject
+            or not any(age >= adult for age in ages.values())
+            or self.amounts.get("elderly_or_disabled_household") is not False
+            or Decimal(self.amounts.get("earned_income", 0)) != 0
+        ):
+            return []
+        activities = [
+            self.say(f"employment_training.activity.{a}")
+            for a in (
+                "case_management",
+                "job_search",
+                "skills",
+                "work_experience",
+                "retention",
+                "education",
+            )
+        ]
+        return [
+            self.section(
+                "employment_training",
+                self.passage("employment_training.who", items=[self.names[p] for p in subject]),
+                self.passage("employment_training.offer", items=activities),
+                self.passage("employment_training.join"),
+            )
+        ]
 
     def _recertified(self) -> PassageOut:
         """A recertification: its benefits go on without a break, unless the household did what

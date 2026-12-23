@@ -148,6 +148,3 @@ A failure whose notice was not given ended nothing (42 CFR 431.211), so it is ne
 | Within the 90 days: by what day? | The day the form or what it asked for was received, which a worker gives; not the day it is decided | 435.916(a)(3)(iii) "if the individual subsequently submits the renewal form within 90 days" |
 | Without a day given | Decided again if anything about the person was recorded, or said to be reported, in the 90 days; refused only when nothing was. That reading favors the person | 435.916(a)(3)(iii) |
 | Coverage while a renewal is overdue | Goes on until the renewal is decided, worked out on read, even for a renewal nobody has started. That reading favors the person | 435.930(b) |
-
-## Not built yet
-
