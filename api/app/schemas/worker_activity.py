@@ -51,3 +51,33 @@ class WorkerActivityOut(_Out):
     until: date  # both days in Rhode Island, inclusive
     workers: list[WorkerOut]
     waiting: list[QueueOut]
+
+
+class EventOut(_Out):
+    """One thing a worker did, as the audit log has it: what, why, on which rows and about whom,
+    by id. Never a name or a value; a person's case view shows the rest, and records its own
+    disclosure."""
+
+    event_id: uuid.UUID
+    seq: int
+    occurred_at: datetime
+    action: str
+    purpose: str
+    reason: str | None  # break-the-glass: the reason they gave
+    outcome: str  # success, denied or error
+    resource_type: str
+    resource_ids: list[uuid.UUID]
+    subject_person_ids: list[uuid.UUID]
+    data_classes: list[str]
+
+
+class WorkerEventsOut(_Out):
+    """A page of one worker's actions, newest first (ADR 0011, #338). ``next_before``: pass it as
+    ``before`` for the next page; null on the last one."""
+
+    staff_id: uuid.UUID
+    username: str | None
+    since: date
+    until: date
+    events: list[EventOut]
+    next_before: int | None
