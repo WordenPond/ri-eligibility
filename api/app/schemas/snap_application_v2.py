@@ -8,7 +8,7 @@ names are those of the requests that record the same answers later (``snap_answe
 from collections.abc import Iterator
 from typing import Literal, Self
 
-from pydantic import Field, StrictBool, ValidationError, model_validator
+from pydantic import Field, StrictBool, ValidationError, field_validator, model_validator
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
 from app.models.financial import IncomeType
@@ -107,12 +107,43 @@ class HomeIn(_Model):
         return self
 
 
+# The races and ethnicities of FNS-101 (12-08), which says these are two questions. More could be
+# offered only if each maps to one of these (FNS Instruction 113-1, quoted in 88 FR 86563).
+# "declined": they were asked and chose not to say, which is not the same as nobody having asked.
+Race = Literal[
+    "american_indian_or_alaska_native",
+    "asian",
+    "black_or_african_american",
+    "native_hawaiian_or_other_pacific_islander",
+    "white",
+    "declined",
+]
+Ethnicity = Literal["hispanic_or_latino", "not_hispanic_or_latino", "declined"]
+
+
 class HouseholdIn(_Model):
+    """``ethnicity`` and ``race``: the applicant's, in their own words and only if they want to say
+    (7 CFR 272.6(g)). FNS-101 counts one person per household, the one who applies, so nobody else
+    is asked. No rule reads them."""
+
+    ethnicity: Ethnicity | None = None
+    race: list[Race] | None = Field(default=None, min_length=1, max_length=5)
     home: HomeIn | None = None
     heating_or_cooling_billed: StrictBool | None = None
     energy_assistance_received: StrictBool | None = None
     tanf_funded_service: StrictBool | None = None
     farmworker: StrictBool | None = None
+
+    @field_validator("race")
+    @classmethod
+    def _races(cls, race: list[Race] | None) -> list[Race] | None:
+        if race and len(set(race)) < len(race):
+            raise PydanticCustomError("answers_conflict", "Name each race once")
+        if race and "declined" in race and len(race) > 1:
+            raise PydanticCustomError(
+                "answers_conflict", "Someone who chose not to say has no race on record"
+            )
+        return race
 
 
 # "declined": the household chose not to give it, which it does not have to (7 CFR 273.4(b)(2)).

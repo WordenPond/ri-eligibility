@@ -290,13 +290,30 @@
       "ssn": "¿Tiene esta persona un número de Seguro Social?",
       "ssnHint": "No escriba el número en este formulario. Un trabajador lo registra después. La ayuda para solicitar uno es gratis. Quien no puede solicitarlo por un buen motivo puede recibir SNAP por ahora.",
       "hoursHint": "En una semana normal de este mes. Ingrese 0 si no hay ninguna. Déjelo en blanco si nadie lo sabe.",
-      "paidHoursHint": "Todo su trabajo pagado en conjunto, en una semana normal de este mes. Déjelo en blanco si nadie lo sabe."
+      "paidHoursHint": "Todo su trabajo pagado en conjunto, en una semana normal de este mes. Déjelo en blanco si nadie lo sabe.",
+      "ethnicity": "¿Es el solicitante hispano o latino?",
+      "ethnicityHint": "El solicitante responde por sí mismo esta pregunta y la siguiente, si lo desea. Responder es voluntario. No afectará si el hogar puede recibir SNAP ni cuánto recibe. Preguntamos para asegurar que los beneficios del programa se distribuyan sin distinción de raza, color u origen nacional. Nunca se responde según el aspecto, el nombre o el idioma de alguien: sin la respuesta del propio solicitante, se deja en blanco.",
+      "race": "¿Cuál es la raza del solicitante?",
+      "raceHint": "Elija una o más. También es voluntario y no afectará la elegibilidad ni los beneficios. Se puede dejar en blanco."
     },
     "ssn": {
       "has_number": "Sí",
       "applied": "No, pero solicitó uno",
       "good_cause": "No, y tiene un buen motivo para no haberlo solicitado",
       "refused": "Prefirió no darlo ni solicitarlo"
+    },
+    "ethnicities": {
+      "hispanic_or_latino": "Hispano o latino",
+      "not_hispanic_or_latino": "Ni hispano ni latino",
+      "declined": "Prefirió no decirlo"
+    },
+    "races": {
+      "american_indian_or_alaska_native": "Indígena americano o nativo de Alaska",
+      "asian": "Asiático",
+      "black_or_african_american": "Negro o afroamericano",
+      "native_hawaiian_or_other_pacific_islander": "Nativo de Hawái o de otra isla del Pacífico",
+      "white": "Blanco",
+      "declined": "Prefirió no decirlo"
     },
     "review": {
       "change": "Cambiar: {{section}}",

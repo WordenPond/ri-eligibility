@@ -3,7 +3,7 @@
  * sent and shown for review all follow from it. A question is asked only when its answer can make
  * a difference. "I don't know" is an answer here, and is sent as no answer: it never counts as a no.
  */
-import type { SnapIntakeAges } from '../lib/snapApplications';
+import { ETHNICITIES, RACES, type SnapIntakeAges } from '../lib/snapApplications';
 import {
   anyoneApplies,
   asksSnap,
@@ -59,6 +59,30 @@ const ADDRESS = [
   addressLine('state', 'state'),
   addressLine('zip5', 'zip5'),
 ];
+/** Of the applicant alone, whom FNS-101 counts for the household, and only if they want to say
+ * (7 CFR 272.6(g)). */
+const ETHNICITY: Question = {
+  name: 'ethnicity',
+  kind: 'choice',
+  label: 'intake.ask.ethnicity',
+  hint: 'intake.ask.ethnicityHint',
+  values: ETHNICITIES,
+  words: 'intake.ethnicities',
+  path: ['ethnicity'],
+  optional: true,
+  knowable: false, // they said it, chose not to, or were not asked
+};
+const RACE: Question = {
+  name: 'race',
+  kind: 'several',
+  label: 'intake.ask.race',
+  hint: 'intake.ask.raceHint',
+  values: RACES,
+  words: 'intake.races',
+  alone: 'declined',
+  path: ['race'],
+  optional: true,
+};
 const SSN: Question = {
   name: 'ssn_status',
   kind: 'choice',
@@ -118,6 +142,8 @@ export function householdQuestions(draft: Draft, ages: SnapIntakeAges | null): Q
       ? []
       : [yesNo(['ri_works'], 'intake.ask.riWorks', 'intake.ask.riWorksHint')]),
     yesNo(['farmworker'], 'record.ask.household.farmworker'),
+    ETHNICITY,
+    RACE,
   ];
 }
 

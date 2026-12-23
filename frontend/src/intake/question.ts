@@ -8,6 +8,8 @@ export interface Question {
   kind:
     | 'yesNo'
     | 'choice'
+    /** Any of the choices, kept as their names with commas between. `alone` stands by itself. */
+    | 'several'
     | 'hours'
     | 'text'
     | 'state'
@@ -24,6 +26,8 @@ export interface Question {
    * words: they are the numbers, and the people by ref. */
   values?: readonly string[];
   words?: string;
+  /** Of `several`: the choice that no other goes with. */
+  alone?: string;
   /** Where it goes in the request: under `household`, or under the person. */
   path: string[];
   /** Whether it can be left empty. */

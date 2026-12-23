@@ -190,6 +190,17 @@ export interface WorkAnswers {
 }
 
 /** Version 2 of the contract. Where an answer can be left out, that says nobody knows. */
+/** The races and ethnicities of FNS-101, and that someone chose not to say. */
+export const RACES = [
+  'american_indian_or_alaska_native',
+  'asian',
+  'black_or_african_american',
+  'native_hawaiian_or_other_pacific_islander',
+  'white',
+  'declined',
+] as const;
+export const ETHNICITIES = ['hispanic_or_latino', 'not_hispanic_or_latino', 'declined'] as const;
+
 export interface SnapApplicationRequest {
   /** A random key, the same on every attempt at one draft, so a retry is safe (#127). */
   submission_key: string;
@@ -208,6 +219,9 @@ export interface SnapApplicationRequest {
     work?: WorkAnswers;
   }[];
   household?: {
+    /** The applicant's own, if they want to say (7 CFR 272.6(g)). */
+    ethnicity?: (typeof ETHNICITIES)[number];
+    race?: (typeof RACES)[number][];
     home?: {
       living_arrangement: 'private_residence' | 'homeless';
       address?: { line1: string; line2?: string; city: string; state: string; zip5: string };

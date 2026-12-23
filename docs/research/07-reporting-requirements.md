@@ -24,9 +24,9 @@ filing, and no output of this system may be sent to an agency as one.
 3. **Community engagement reporting starts with the January 2027 report month** if Rhode Island
    implements on 2027-01-01 (42 CFR 435.562; §3.1, §3.2). It adds 6 Performance Indicators and
    5 Eligibility Processing metrics.
-4. **Some reported facts are never collected today:** race and ethnicity (7 CFR 272.6(g)
-   *requires* SNAP to ask; the columns exist, but no form or endpoint fills them), how an
-   application arrived, and when a renewal was started (§6).
+4. **Some reported facts are not collected today:** race and ethnicity outside SNAP or when a SNAP
+   applicant doesn't answer (7 CFR 272.6(g) requires another means then), how an application
+   arrived, and when a renewal was started (§6).
 5. **Two kinds of output need different safeguards.** Counts (FNS-366B, FNS-388, the CMS monthly
    reports) hold no person-level data. T-MSIS, the MMA file, buy-in, eDRS and quality control are
    files *about people*, and each is a disclosure to audit (#331).
@@ -45,7 +45,7 @@ filing, and no output of this system may be sent to an agency as one.
 | **SF-425** with FNS-778 | 7 CFR 277.11(c) | Program costs | Quarterly: Apr 30, Jul 30, Oct 30, Jan 30; final Dec 30 | Standard form | No (accounting) |
 | **FNS-583**, E&T Program Activity | 7 CFR 273.7(c)(9)–(11) | Monthly figures: new work registrants, ABAWDs and others in components, exemptions used. Yearly: registrants on October 1; components and participants | Quarterly, within 45 days after the quarter | FNS form | Work registration is decided by `snap.work_registration`. E&T participation is not recorded |
 | **ABAWD discretionary exemptions** | 7 CFR 273.24(i) | Exemptions used each month | Quarterly, as an addendum to FNS-583 | Addendum | No: use of these exemptions isn't recorded |
-| **Race and ethnicity** (FNS-101) | 7 CFR 272.6(g), (h) | Household contacts by race, and how many of them are Hispanic or Latino. A contact is the person who applies or is interviewed, one per household | Yearly, for July, due at the FNS regional office by September 19, per the [form of 12-08](https://fns-prod.azureedge.us/sites/default/files/resource-files/Form%20FNS-101.pdf), the latest edition found. Yearly was still so in December 2023 ([88 FR 86563](https://www.govinfo.gov/content/pkg/FR-2023-12-14/pdf/2023-27351.pdf)); whether there is a newer edition is `[unverified]` | FNS-101 | **No: never asked**, so the columns are empty (§6) |
+| **Race and ethnicity** (FNS-101) | 7 CFR 272.6(g), (h) | Household contacts by race, and how many of them are Hispanic or Latino. A contact is the person who applies or is interviewed, one per household | Yearly, for July, due at the FNS regional office by September 19, per the [form of 12-08](https://fns-prod.azureedge.us/sites/default/files/resource-files/Form%20FNS-101.pdf), the latest edition found. Yearly was still so in December 2023 ([88 FR 86563](https://www.govinfo.gov/content/pkg/FR-2023-12-14/pdf/2023-27351.pdf)); whether there is a newer edition is `[unverified]` | FNS-101 | The SNAP forms ask the applicant, from the day the question was added. Older applications have nothing, and there is no other means yet for someone who doesn't answer (§6) |
 | **FNS-209**, Status of Claims | 7 CFR 272.10(b); 273.18(m) | Claims established, collected, terminated | Balances reconcile quarterly (273.18(m)(5)); due date `[unverified]` | FNS form | No: overissuance claims aren't built |
 | **Disqualified recipients** (eDRS) | 7 CFR 273.16(i) | Name, SSN, date of birth, gender, disqualification number, dates, length and locality | Received within 30 days after the disqualification took effect | FNS procedures | No. **Identifies people** |
 | **Quality control cases**: FNS-380, 380-1, 245 | 7 CFR 275.21 | Findings on each sampled active and negative case | Each case within 115 days after the sample month; monthly status within 125 days | SNAPQCS (web) | Not the findings. The case record a reviewer needs: yes, from stored determinations. **Identifies people** |
@@ -273,7 +273,7 @@ measure against the limits; #332 and #334 should follow each report's definition
 
 | Missing fact | Needed by | Note |
 |---|---|---|
-| **Race and ethnicity** | 7 CFR 272.6(g), (h); 42 CFR 457.740; T-MSIS ELG00015–16 | The person's demographics have both columns (`app/models/person.py`), but no form, endpoint or program fills them. The SNAP application must ask, say that answering is voluntary, that it doesn't affect eligibility or benefits, and why it is asked. The State needs another way to get the data when someone doesn't answer, and it can't be by observation. A requirement of intake, not only of reporting |
+| **Race and ethnicity** | 7 CFR 272.6(g), (h); 42 CFR 457.740; T-MSIS ELG00015–16 | The SNAP forms ask the applicant and say what 272.6(g) requires ([snap-application.md](../architecture/snap-application.md)). Medicaid doesn't ask, nor is anyone but the applicant asked. The State needs another way to get the data when someone doesn't answer, and it can't be by observation. A requirement of intake, not only of reporting |
 | **How an application arrived** | PI 5c–5g; 7 CFR 272.15(b)(1)(iii), (xii) | Only hearing requests have a channel now |
 | **When a renewal was initiated** | EP 4, 6, 7 | The decision and its notice are recorded, not the start of the ex parte check |
 | **Withdrawn applications** | Left out of FNS-366B | An application's only status is `submitted`, so a withdrawal can't be told from one still waiting |

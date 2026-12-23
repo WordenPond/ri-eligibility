@@ -15,9 +15,11 @@ from app.core.audit import AuditAction
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.facts import REGISTRY as FACT_TYPES
 from app.models.audit import AuditEvent
+from app.models.determinations import Determination
 from app.models.facts import PersonFact
 from app.models.financial import Income
 from app.models.household import Residence
+from app.models.person import PersonDemographic
 from app.schemas.snap_application import SnapApplicationIn
 from app.schemas.snap_application_v2 import SnapApplicationV2In
 from app.services.facts import sync_registry
@@ -38,6 +40,8 @@ ADDRESS = {"line1": "100 SYNTHETIC ST", "city": "PROVIDENCE", "state": "RI", "zi
 STUDENT = {"enrollment": "half_time", "level": "post_secondary", "work_study": True}
 WORK = {"weekly_hours": "22.5", "unfit": False, "pregnant": False, "indian": False}
 HOUSEHOLD = {
+    "ethnicity": "not_hispanic_or_latino",
+    "race": ["asian", "white"],
     "home": {"living_arrangement": "private_residence", "address": ADDRESS},
     "heating_or_cooling_billed": True,
     "energy_assistance_received": False,
@@ -199,6 +203,11 @@ def test_the_decision_asks_for_what_stayed_open_and_not_for_what_was_answered(
         (("people", 0, "work"), {"unfit": "no"}, "bool_type", ["unfit"]),
         (("people", 0, "work"), {"countable_months": []}, "extra_forbidden", ["countable_months"]),
         (("people", 0, "ssn_status"), "provided", "literal_error", []),
+        (("household",), {"race": ["white", "declined"]}, "answers_conflict", ["race"]),
+        (("household",), {"race": ["asian", "asian"]}, "answers_conflict", ["race"]),
+        (("household",), {"race": []}, "too_short", ["race"]),
+        (("household",), {"race": ["other"]}, "literal_error", ["race", 0]),
+        (("household",), {"ethnicity": "asian"}, "literal_error", ["ethnicity"]),
         (
             ("household",),
             {"home": {"living_arrangement": "private_residence"}},
@@ -244,6 +253,61 @@ def test_an_answer_that_cannot_be_recorded_names_its_field_and_saves_nothing(
     assert (problem["type"], problem["loc"]) == (code, ["body", *where, *loc])
     assert set(problem) == {"type", "loc", "msg"}
     assert db_session.scalar(text("SELECT count(*) FROM application")) == 0
+
+
+def test_race_and_ethnicity_are_the_applicants_own_and_open_until_someone_says(
+    api: TestClient, body: Body, worker: dict[str, str], db_session: Session
+) -> None:
+    """7 CFR 272.6(g). FNS-101 counts whoever applies, so nobody else is said to have answered.
+    Choosing not to say is kept apart from never having been asked."""
+
+    def recorded(household: Body | None) -> list[tuple[list[str], list[str]]]:
+        number = _file(api, body | ({"household": household} if household else {}), worker)
+        shown = api.get(f"{V2}/{number}", headers=worker).json()
+        assert shown.get("household") == household
+        ids = [uuid.UUID(p["person_id"]) for p in shown["people"]]
+        rows = db_session.scalars(
+            select(PersonDemographic).where(PersonDemographic.person_id.in_(ids))
+        )
+        by_person = {r.person_id: r for r in rows}
+        return [(by_person[i].race, by_person[i].ethnicity) for i in ids]
+
+    nobody: tuple[list[str], list[str]] = ([], [])
+    assert recorded(None) == [nobody, nobody]
+    several = {"ethnicity": "hispanic_or_latino", "race": ["asian", "white"]}
+    assert recorded(several) == [(["asian", "white"], ["hispanic_or_latino"]), nobody]
+    declined = {"ethnicity": "declined", "race": ["declined"]}
+    assert recorded(declined) == [(["declined"], ["declined"]), nobody]
+    assert recorded({"race": ["white"]}) == [(["white"], []), nobody]
+
+
+def test_race_and_ethnicity_change_no_decision_and_are_in_none(
+    api: TestClient,
+    body: Body,
+    mint: Callable[..., str],
+    drafts: None,
+    demo_mode: DemoMode,
+    db_session: Session,
+) -> None:
+    """The form tells the applicant so (7 CFR 272.6(g))."""
+    worker = bearer(mint(sub="worker-0125", roles=["eligibility_worker"]))
+
+    def decided(more: Body) -> Body:
+        number = _file(api, body | {"household": HOUSEHOLD | more}, worker)
+        response = api.post(f"{V1}/{number}/determine", headers=worker)
+        assert response.status_code == 201, response.text
+        row = db_session.get_one(Determination, uuid.UUID(response.json()["determination_id"]))
+        kept = json.dumps([row.public_input, row.public_trace], default=str)
+        for word in ("race", "ethnicity", "asian", "hispanic_or_latino"):
+            assert f'"{word}"' not in kept
+        found: Body = response.json()
+        return {
+            "outcome": found["outcome"],
+            "needed": sorted(f["fact"] for f in found["facts_needed"]),
+        }
+
+    said = {"ethnicity": "hispanic_or_latino", "race": ["asian"]}
+    assert decided(said) == decided({"ethnicity": None, "race": None})
 
 
 def test_version_1_still_refuses_and_hides_the_new_answers(

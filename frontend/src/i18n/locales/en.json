@@ -290,13 +290,30 @@
       "ssn": "Does this person have a Social Security number?",
       "ssnHint": "Do not write the number on this form. A worker records it later. Help with applying for one is free. Someone who can't apply for a good reason can still get SNAP for now.",
       "hoursHint": "In a usual week this month. Enter 0 if there are none. Leave it empty if nobody knows.",
-      "paidHoursHint": "All their paid work together, in a usual week this month. Leave it empty if nobody knows."
+      "paidHoursHint": "All their paid work together, in a usual week this month. Leave it empty if nobody knows.",
+      "ethnicity": "Is the applicant Hispanic or Latino?",
+      "ethnicityHint": "The applicant answers this and the next question for themselves, if they want to. Answering is voluntary. It will not affect whether the household can get SNAP or how much it gets. We ask to make sure that program benefits are distributed without regard to race, color, or national origin. It is never answered from how someone looks, their name or their language: without the applicant's own answer, it is left open.",
+      "race": "What is the applicant's race?",
+      "raceHint": "Choose one or more. This is voluntary too, and will not affect eligibility or benefits. It can be left open."
     },
     "ssn": {
       "has_number": "Yes",
       "applied": "No, but has applied for one",
       "good_cause": "No, and has a good reason for not having applied",
       "refused": "Chose not to give one or apply"
+    },
+    "ethnicities": {
+      "hispanic_or_latino": "Hispanic or Latino",
+      "not_hispanic_or_latino": "Not Hispanic or Latino",
+      "declined": "Chose not to say"
+    },
+    "races": {
+      "american_indian_or_alaska_native": "American Indian or Alaska Native",
+      "asian": "Asian",
+      "black_or_african_american": "Black or African American",
+      "native_hawaiian_or_other_pacific_islander": "Native Hawaiian or Other Pacific Islander",
+      "white": "White",
+      "declined": "Chose not to say"
     },
     "review": {
       "change": "Change: {{section}}",

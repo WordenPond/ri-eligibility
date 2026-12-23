@@ -226,7 +226,9 @@ def test_proof_given_for_one_program_counts_for_the_others(
 
 
 def test_the_filing_and_each_application_read_back(api: TestClient, worker: dict[str, str]) -> None:
-    created = file(api, worker, household())
+    sent = household()
+    sent["snap"]["household"] |= {"ethnicity": "declined", "race": ["asian", "white"]}
+    created = file(api, worker, sent)
     shown = api.get(f"{URL}/{created['filing_id']}", headers=worker)
     assert shown.status_code == 200
     read = shown.json()
@@ -241,6 +243,8 @@ def test_the_filing_and_each_application_read_back(api: TestClient, worker: dict
         ("gramps", "450.00"),
     ]
     assert snap["household"]["heating_or_cooling_billed"] is True
+    assert snap["household"]["ethnicity"] == "declined"
+    assert snap["household"]["race"] == ["asian", "white"]
     magi = api.get(f"/v1/magi/applications/{number(created, 'magi')}", headers=worker).json()
     assert {p["ref"]: p["applying"] for p in magi["people"]} == {
         **{"parent": True, "child": True},

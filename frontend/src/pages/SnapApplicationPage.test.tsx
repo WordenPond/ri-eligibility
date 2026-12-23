@@ -205,6 +205,16 @@ describe('entering a household', () => {
     expect(alert).toHaveTextContent(/seasonal farm work\?: Answer this question\./);
     await userEvent.type(screen.getByLabelText('ZIP code'), '3');
     await answer(/seasonal farm work/, 'No');
+    // Of the applicant alone, with what 7 CFR 272.6(g) says the form has to tell them.
+    const ethnicity = screen.getByLabelText('Is the applicant Hispanic or Latino?');
+    expect(ethnicity).not.toBeRequired();
+    for (const told of [/voluntary/, /not affect whether/, /without regard to race, color, or/]) {
+      expect(ethnicity).toHaveAccessibleDescription(told);
+    }
+    await userEvent.selectOptions(ethnicity, 'Not Hispanic or Latino');
+    const races = group("What is the applicant's race?");
+    await userEvent.click(races.getByRole('checkbox', { name: 'White' }));
+    await userEvent.click(races.getByRole('checkbox', { name: 'Asian' }));
     await accessible();
     await click('Next');
 
@@ -251,6 +261,8 @@ describe('entering a household', () => {
       'Savings account, $1,234,567, owned by Ana Prueba',
       'Where does the applicant live? In a home',
       'State (two letters) RI',
+      'Is the applicant Hispanic or Latino? Not Hispanic or Latino',
+      "What is the applicant's race? Asian; White",
       'Are they in a work-study program? Yes',
       'Hours of paid work a week 30',
     ]) {
@@ -339,6 +351,8 @@ describe('entering a household', () => {
           expenses: [{ type: 'rent', amount: '900', frequency: 'monthly', paid_by: 'p3' }],
           resources: [{ owner: 'p1', type: 'savings', value: '1234567' }],
           household: {
+            ethnicity: 'not_hispanic_or_latino',
+            race: ['asian', 'white'],
             home: {
               living_arrangement: 'private_residence',
               address: {

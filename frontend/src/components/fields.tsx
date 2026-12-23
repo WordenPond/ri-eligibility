@@ -196,6 +196,60 @@ export function RadioField({
   );
 }
 
+/** Any of a few answers, kept in the order they are listed, with commas between. Choosing `alone`
+ * clears the others, and choosing another clears it. The first carries the field's id. */
+export function ChecksField({
+  id,
+  label,
+  hint,
+  value,
+  onChange,
+  options,
+  alone,
+}: FieldProps & { options: Option[]; alone?: string }) {
+  const { invalid, describedBy } = useDescription(id, hint);
+  const chosen = value ? value.split(',') : [];
+  const toggle = (picked: string, on: boolean) => {
+    const kept = chosen.filter((v) => v !== picked && (picked === alone) === (v === alone));
+    const now = on ? [...kept, picked] : chosen.filter((v) => v !== picked);
+    onChange(
+      options
+        .map((o) => o.value)
+        .filter((v) => now.includes(v))
+        .join(','),
+    );
+  };
+  return (
+    <div
+      className="mb-4"
+      role="group"
+      aria-labelledby={`${id}-label`}
+      aria-describedby={describedBy}
+    >
+      <p id={`${id}-label`} className="mb-1 font-semibold">
+        {label}
+      </p>
+      <FieldMessages id={id} hint={hint} />
+      {options.map((answer, i) => {
+        const answerId = i === 0 ? id : `${id}-${answer.value}`;
+        return (
+          <div key={answer.value} className="flex items-center gap-2 py-1">
+            <input
+              id={answerId}
+              type="checkbox"
+              className="size-5 shrink-0"
+              checked={chosen.includes(answer.value)}
+              onChange={(e) => toggle(answer.value, e.target.checked)}
+              aria-invalid={invalid}
+            />
+            <label htmlFor={answerId}>{answer.label}</label>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /** A yes/no question. */
 export function YesNoField({
   onChange,
