@@ -84,10 +84,11 @@ What the system already does, and what limits the choice:
   - The figure is CMS's
     ([cell size suppression policy](https://resdac.org/articles/cms-cell-size-suppression-policy),
     version of 2024-01-26). It binds researchers under a CMS data use agreement, not a State's own
-    reports. We take it for every program because no SNAP figure was found. It will be a cited
-    parameter.
-- **A new permission, `report:run`, for supervisors only**, to begin with. It isn't
-  `worker_activity:read`, which is about staff. Reports get their own purpose of use, `reporting`,
+    reports. We take it for every program, for now (decided by the project owner, 2026-12-23), because
+    no SNAP figure or State rule was found. It will be a cited parameter, so a State rule can
+    replace it.
+- **A new permission, `report:run`, for supervisors only** (decided by the project owner,
+  2026-12-23). It isn't `worker_activity:read`, which is about staff. Reports get their own purpose of use, `reporting`,
   without access to federal tax information. The purposes allowed by law are those of running the
   program (42 CFR 431.302; 7 CFR 272.1(c)(1)).
 - **Nothing is sent.** Performance Indicators and Eligibility Processing Data are typed into a CMS
@@ -113,8 +114,3 @@ What the system already does, and what limits the choice:
 - #332 assumes a `notice.created_at`. There is no such table: a notice is written from its
   determination, and `notice_delivery` records when it was given. Decision to notice given is
   measured from those two.
-
-## To confirm
-- Whether auditors should have `report:run` too, and whether a program lead who isn't a supervisor
-  needs a role.
-- Whether the State has its own rule on small numbers. If so, its figure replaces CMS's.
