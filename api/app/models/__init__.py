@@ -57,6 +57,7 @@ from app.models.online_application import (
     OwnApplicationDraft,
     SignatureLanguage,
 )
+from app.models.organization import AppUser, Organization, OrganizationMembership
 from app.models.parameters import ParameterLoad, ParameterValueRecord
 from app.models.person import (
     IdentifierType,
@@ -84,6 +85,7 @@ __all__ = [
     "INVERSE",
     "AccountLink",
     "Address",
+    "AppUser",
     "Application",
     "ApplicationCase",
     "ApplicationDraft",
@@ -126,6 +128,8 @@ __all__ = [
     "MedicareEntitlement",
     "NameUse",
     "NoticeDelivery",
+    "Organization",
+    "OrganizationMembership",
     "OtherCoverage",
     "OwnApplicationDraft",
     "ParameterLoad",

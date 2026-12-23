@@ -27,12 +27,20 @@ from app.models.determinations import Determination
 from app.models.staff import StaffMember
 from app.notices.snap import RHODE_ISLAND
 from app.rules import Outcome as Decided
-from app.schemas.worker_activity import QueueOut, WorkerActivityOut, WorkerOut
+from app.schemas.worker_activity import (
+    EventOut,
+    QueueOut,
+    WorkerActivityOut,
+    WorkerEventsOut,
+    WorkerOut,
+)
 from app.services.task_queues import TaskQueues
 
 # Design choices to keep each read small (ADR 0011), not policy figures.
 DEFAULT_DAYS = 30
 LONGEST_DAYS = 92
+# The events of one page of a worker's actions.
+PAGE = 200
 # A sign-in's row is written again only when something changed, or after this long.
 SEEN_AGAIN_AFTER = timedelta(days=1)
 
@@ -105,9 +113,64 @@ class _Counts:
     people_opened: int = 0
 
 
+class StaffNotFoundError(LookupError):
+    """No member of staff by that id."""
+
+
 class WorkerActivity:
     def __init__(self, session: Session) -> None:
         self.session = session
+
+    def events(
+        self, staff_id: uuid.UUID, since: date, until: date, before: int | None = None
+    ) -> tuple[WorkerEventsOut, list[AuditEvent]]:
+        """One worker's actions in the period, newest first, ``PAGE`` at a time: every outcome,
+        denials included, since that is what a supervisor reviews. Their own user actions only,
+        never a batch job's."""
+        staff = self.session.get(StaffMember, staff_id)
+        if staff is None:
+            raise StaffNotFoundError(staff_id)
+        start = datetime.combine(since, time(), RHODE_ISLAND)
+        end = datetime.combine(until + timedelta(days=1), time(), RHODE_ISLAND)
+        query = (
+            select(AuditEvent)
+            .where(
+                AuditEvent.actor_id == staff.actor_id,
+                AuditEvent.actor_type == ActorType.USER,
+                AuditEvent.occurred_at >= start,
+                AuditEvent.occurred_at < end,
+            )
+            .order_by(AuditEvent.seq.desc())
+            .limit(PAGE + 1)
+        )
+        if before is not None:
+            query = query.where(AuditEvent.seq < before)
+        rows = list(self.session.scalars(query))
+        shown, more = rows[:PAGE], len(rows) > PAGE
+        out = WorkerEventsOut(
+            staff_id=staff.id,
+            username=staff.username,
+            since=since,
+            until=until,
+            events=[
+                EventOut(
+                    event_id=e.event_id,
+                    seq=e.seq,
+                    occurred_at=e.occurred_at,
+                    action=e.action,
+                    purpose=e.purpose,
+                    reason=e.reason,
+                    outcome=e.outcome,
+                    resource_type=e.resource_type,
+                    resource_ids=e.resource_ids,
+                    subject_person_ids=e.subject_person_ids,
+                    data_classes=e.data_classes,
+                )
+                for e in shown
+            ],
+            next_before=shown[-1].seq if more else None,
+        )
+        return out, shown
 
     def read(self, since: date, until: date) -> tuple[WorkerActivityOut, list[uuid.UUID]]:
         """The workload view, and the ``staff_member`` ids it shows (for the audit event)."""

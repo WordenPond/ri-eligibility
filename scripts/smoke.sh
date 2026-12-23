@@ -40,6 +40,12 @@ rid="$(header /api/healthz x-request-id)"
 [[ "$(status /api/v1/me)" == 401 ]] && ok "API refuses requests without a token" || fail "unauthenticated request not 401"
 login() { python3 "$HERE/oidc_login.py" --issuer "$ISSUER" --redirect "$PUBLIC/" --user "$1" \
   --password "${DEPLOY_TEST_USER_PASSWORD:?set DEPLOY_TEST_USER_PASSWORD}"; }
+# Exits 3 when a second factor is asked for, 0 with a token (set -e: so read the code with ||).
+asked=0
+python3 "$HERE/oidc_login.py" --issuer "$ISSUER" --redirect "$PUBLIC/" --user applicant1 \
+  --password "$DEPLOY_TEST_USER_PASSWORD" --password-only >/dev/null 2>&1 || asked=$?
+[[ $asked == 3 ]] && ok "a password alone gets no token: a second factor is asked for" \
+  || fail "a password alone: expected a second factor to be asked for, got exit $asked"
 worker="$(login worker1)" || fail "worker1 could not sign in"
 auditor="$(login auditor1)" || fail "auditor1 could not sign in"
 authed() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 -H "Authorization: Bearer $1" "$BASE$2"; }
@@ -48,6 +54,25 @@ authed() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 -H "Authorizatio
 history="/api/v1/audit/people/00000000-0000-4000-8000-000000000001/access-history"
 [[ "$(authed "$worker" "$history")" == 403 ]] && ok "worker1 may not read the audit log" || fail "worker1 not denied"
 [[ "$(authed "$auditor" "$history")" == 200 ]] && ok "auditor1 may read the audit log" || fail "auditor1 denied"
+# Neither a forged X-Forwarded-For nor a forged X-Request-ID may reach the audit log: the refusal
+# above is itself an audit event, found by the request ID the API answered with. Needs the local
+# deploy's database (docker).
+forged_rid="$(python3 -c 'import uuid; print(uuid.uuid4())')"
+rid_seen="$(curl -sS -D - -o /dev/null --max-time 10 -H "Authorization: Bearer $worker" \
+  -H "X-Request-ID: $forged_rid" -H "X-Forwarded-For: 203.0.113.250" "$BASE$history" \
+  | tr -d '\r' | grep -i '^x-request-id:' | cut -d' ' -f2-)"
+[[ "$rid_seen" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ && "$rid_seen" != "$forged_rid" ]] \
+  && ok "the API makes its own request ID, never the client's" \
+  || fail "request ID taken from the client: '${rid_seen}'"
+audit_sql() {
+  docker compose -f "$HERE/../docker-compose.deploy.yml" --env-file "$HERE/../.env.deploy" \
+    exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -Atc \"$1\""
+}
+recorded_ip="$(audit_sql "SELECT host(client_ip) FROM audit_event WHERE request_id = '$rid_seen'")"
+forged_rows="$(audit_sql "SELECT count(*) FROM audit_event WHERE request_id = '$forged_rid'")"
+[[ -n "$recorded_ip" && "$recorded_ip" != *203.0.113.250* && "$forged_rows" == 0 ]] \
+  && ok "a forged X-Forwarded-For is not recorded as the audit client IP" \
+  || fail "audit client IP for a forged X-Forwarded-For: '${recorded_ip}', forged request ID rows: ${forged_rows}"
 replay="/api/v1/determinations/00000000-0000-4000-8000-000000000099/replay"
 posted() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X POST -H "Authorization: Bearer $1" "$BASE$2"; }
 [[ "$(posted "$worker" "$replay")" == 404 ]] \

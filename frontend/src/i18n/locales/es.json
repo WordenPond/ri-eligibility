@@ -25,7 +25,8 @@
     "signedInAs": "Sesión iniciada como {{name}}",
     "signingIn": "Iniciando sesión…",
     "idleSignedOut": "Se cerró su sesión después de 15 minutos sin actividad. Inicie sesión de nuevo para continuar.",
-    "failed": "No se completó el inicio de sesión. Inténtelo de nuevo."
+    "failed": "No se completó el inicio de sesión. Inténtelo de nuevo.",
+    "secondFactor": "Este sistema necesita un segundo paso al iniciar sesión: una llave de acceso o un código de su aplicación de autenticación. Inicie sesión de nuevo y úselo. Si no se le pide, comuníquese con su administrador."
   },
   "account": {
     "title": "Mi cuenta",
@@ -44,7 +45,8 @@
     "eligibility_worker": "Trabajador de elegibilidad",
     "supervisor": "Supervisor",
     "policy_admin": "Administrador de políticas",
-    "auditor": "Auditor"
+    "auditor": "Auditor",
+    "account_admin": "Administrador de cuentas"
   },
   "purposes": {
     "eligibility_determination": "Determinación de elegibilidad",
@@ -69,7 +71,8 @@
     "tasks": "Trabajo pendiente",
     "applyAll": "Nueva solicitud para varios programas",
     "unfinished": "Solicitudes sin terminar",
-    "myRecords": "Mis registros"
+    "myRecords": "Mis registros",
+    "organizations": "Organizaciones"
   },
   "intake": {
     "title": "Solicitud de SNAP",
@@ -106,6 +109,7 @@
     "yes": "Sí",
     "no": "No",
     "unknown": "No lo sé",
+    "ssnKept": "Se guarda como se escribió; solo se muestran los últimos cuatro dígitos. Escriba los nueve dígitos solo para cambiarlo.",
     "next": "Siguiente",
     "back": "Atrás",
     "toReview": "Volver a la revisión",
@@ -3274,6 +3278,87 @@
       "follow": "Siga su solicitud en Mis registros",
       "notLinked": "Para ver su solicitud en línea, pida a un trabajador que verifique quién es usted. Le dará un código para escribir en Mis registros.",
       "another": "Empezar otra solicitud"
+    }
+  },
+  "orgs": {
+    "title": "Organizaciones",
+    "intro": "Organizaciones de navegadores y consejeros. Las personas de una misma organización comparten las solicitudes que guardan para terminar después. El personal ve todas las solicitudes y no necesita organización.",
+    "signedOut": "Inicie sesión para administrar las organizaciones.",
+    "noPermission": "No tiene acceso para administrar organizaciones. Solo pueden hacerlo los administradores de cuentas.",
+    "loading": "Cargando las organizaciones…",
+    "error": "No se pudieron cargar las organizaciones. Inténtelo de nuevo.",
+    "none": "Todavía no hay organizaciones.",
+    "active": "Activa",
+    "deactivatedOn": "Desactivada el {{when}}",
+    "headings": {
+      "name": "Nombre",
+      "code": "Código",
+      "status": "Estado",
+      "members": "Personas"
+    },
+    "add": {
+      "title": "Agregar una organización",
+      "code": "Código",
+      "codeHint": "Letras minúsculas, números y guiones, como navigators-north. No se puede cambiar después.",
+      "name": "Nombre",
+      "submit": "Agregar organización",
+      "done": "Se agregó {{name}}."
+    },
+    "errors": {
+      "code": "Escriba un código de letras minúsculas, números y guiones, que empiece con una letra o un número.",
+      "name": "Escriba un nombre de 200 caracteres o menos.",
+      "codeTaken": "Otra organización ya tiene este código. Elija otro.",
+      "deactivated": "Esta organización está desactivada, así que no se puede cambiar.",
+      "ended": "Esa membresía ya terminó.",
+      "failed": "No funcionó. No se cambió nada. Inténtelo de nuevo."
+    },
+    "one": {
+      "title": "Organización",
+      "back": "Todas las organizaciones",
+      "notFound": "No hay ninguna organización en esta dirección.",
+      "rename": "Cambiar el nombre",
+      "save": "Guardar el nombre",
+      "renamed": "El nombre ahora es {{name}}.",
+      "deactivate": "Desactivar",
+      "deactivateHint": "Todas las personas que forman parte pierden de inmediato el acceso a sus solicitudes guardadas. Esto no se puede deshacer.",
+      "deactivateAsk": "¿Desactivar {{name}}? Todas las membresías terminan ahora y no se puede agregar a nadie más.",
+      "deactivateYes": "Sí, desactivar",
+      "deactivateNo": "No, mantenerla",
+      "deactivated": "{{name}} está desactivada. Todas sus membresías terminaron."
+    },
+    "members": {
+      "title": "Personas en esta organización",
+      "past": "Miembros anteriores",
+      "loading": "Cargando las personas de esta organización…",
+      "error": "No se pudieron cargar las personas de esta organización. Inténtelo de nuevo.",
+      "none": "Ahora no hay nadie en esta organización.",
+      "person": "Persona",
+      "since": "Desde",
+      "until": "Hasta",
+      "actions": "Acciones",
+      "noName": "Nombre no indicado",
+      "end": "Terminar membresía",
+      "endAsk": "¿Terminar la membresía de {{name}}? Pierde de inmediato el acceso a las solicitudes guardadas de esta organización.",
+      "endYes": "Sí, terminarla",
+      "endNo": "No, mantenerla",
+      "ended": "La membresía de {{name}} terminó."
+    },
+    "find": {
+      "title": "Agregar a una persona",
+      "label": "Nombre de usuario",
+      "hint": "Solo se puede encontrar a quien haya iniciado sesión al menos una vez. Déjelo en blanco para ver a todos.",
+      "search": "Buscar",
+      "results": "Personas encontradas",
+      "none": "Nadie que haya iniciado sesión coincide.",
+      "error": "La búsqueda no funcionó. Inténtelo de nuevo.",
+      "in": "En {{org}}",
+      "inNone": "En ninguna organización",
+      "add": "Agregar",
+      "added": "Se agregó a {{name}}.",
+      "elsewhere": "{{name}} ya forma parte de {{org}}. Primero termine esa membresía y luego agréguela aquí.",
+      "goThere": "Ir a {{org}}",
+      "already": "{{name}} ya está en esta organización.",
+      "unknown": "Esta persona todavía no ha iniciado sesión, así que no se puede agregar."
     }
   }
 }

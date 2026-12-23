@@ -10,8 +10,8 @@
   someone they recorded. The API adds one when an applicant's filing recorded them as a new
   person; claiming a code still goes through ``rie_link_account``.
 
-Revision ID: 0036
-Revises: 0035
+Revision ID: 0037
+Revises: 0036
 """
 
 from collections.abc import Sequence
@@ -22,8 +22,8 @@ from sqlalchemy.dialects import postgresql as pg
 from alembic import op
 from app.db.privileges import APP_ROLE, CONTEXT_POLICY, TableGrant, grant_ddl, revoke_ddl
 
-revision: str = "0036"
-down_revision: str | None = "0035"
+revision: str = "0037"
+down_revision: str | None = "0036"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

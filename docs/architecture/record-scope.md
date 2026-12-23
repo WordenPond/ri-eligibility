@@ -41,9 +41,11 @@ This system's own jobs (`acting_as(...)` with a `SYSTEM` or `SERVICE` actor) kee
   the database from `rie.actor`. A new row is visible to its creator before anything links it to
   them. Existing people got the actor of the audit event that created them.
 - **Applications** are visible to whoever filed them, and to whoever may see their applicant.
-- **Saved drafts** are visible to whoever created or last saved them, and to a caller holding the
-  draft's key ([application-drafts.md](application-drafts.md)): the API sets `rie.draft_key` for
-  the transaction when a request names one.
+- **Saved drafts** are visible to whoever created or last saved them, to colleagues in the
+  organization that started them, and to a caller holding the draft's key
+  ([application-drafts.md](application-drafts.md)). The API sets `rie.draft_key` for the
+  transaction when a request names one. `rie_org()` (migration 0034) is the actor's organization,
+  read by the database from their open membership ([organizations.md](organizations.md)).
 - **The audit log**: anyone may write their own events, and reads are scoped to one's own
   unless the scope is `all`.
 - **Federal tax information** needs FTI access *and* the person in scope.

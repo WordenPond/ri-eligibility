@@ -7,7 +7,7 @@ export interface AuthState {
   status: AuthStatus;
   user: User | null;
   /** Why the user is signed out, when it wasn't their choice. */
-  notice: 'idle' | 'failed' | null;
+  notice: 'idle' | 'failed' | 'secondFactor' | null;
   signIn: (returnTo?: string) => void;
   signOut: () => void;
 }

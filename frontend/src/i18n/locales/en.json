@@ -25,7 +25,8 @@
     "signedInAs": "Signed in as {{name}}",
     "signingIn": "Signing you in…",
     "idleSignedOut": "You were signed out after 15 minutes without activity. Sign in again to continue.",
-    "failed": "Sign-in did not complete. Please try again."
+    "failed": "Sign-in did not complete. Please try again.",
+    "secondFactor": "This system needs a second step when you sign in: a passkey or a code from your authenticator app. Sign in again and use it. If you aren't asked for one, contact your administrator."
   },
   "account": {
     "title": "My account",
@@ -44,7 +45,8 @@
     "eligibility_worker": "Eligibility worker",
     "supervisor": "Supervisor",
     "policy_admin": "Policy administrator",
-    "auditor": "Auditor"
+    "auditor": "Auditor",
+    "account_admin": "Account administrator"
   },
   "purposes": {
     "eligibility_determination": "Eligibility determination",
@@ -69,7 +71,8 @@
     "tasks": "Work waiting",
     "applyAll": "New application for several programs",
     "unfinished": "Unfinished applications",
-    "myRecords": "My records"
+    "myRecords": "My records",
+    "organizations": "Organizations"
   },
   "intake": {
     "title": "SNAP application",
@@ -106,6 +109,7 @@
     "yes": "Yes",
     "no": "No",
     "unknown": "I don't know",
+    "ssnKept": "Kept as it was typed; only its last four digits are shown. Type all nine digits only to change it.",
     "next": "Next",
     "back": "Back",
     "toReview": "Return to review",
@@ -3274,6 +3278,87 @@
       "follow": "Follow your application in My records",
       "notLinked": "To see your application online, ask a worker to check who you are. They will give you a code to type under My records.",
       "another": "Start another application"
+    }
+  },
+  "orgs": {
+    "title": "Organizations",
+    "intro": "Navigator and counselor organizations. People in the same organization share the applications they save to finish later. Staff see every application and need no organization.",
+    "signedOut": "Sign in to manage organizations.",
+    "noPermission": "You don't have access to manage organizations. Only account administrators can.",
+    "loading": "Loading organizations…",
+    "error": "The organizations could not be loaded. Try again.",
+    "none": "There are no organizations yet.",
+    "active": "Active",
+    "deactivatedOn": "Deactivated {{when}}",
+    "headings": {
+      "name": "Name",
+      "code": "Code",
+      "status": "Status",
+      "members": "People"
+    },
+    "add": {
+      "title": "Add an organization",
+      "code": "Code",
+      "codeHint": "Lower-case letters, numbers and hyphens, such as navigators-north. It can't be changed later.",
+      "name": "Name",
+      "submit": "Add organization",
+      "done": "Added {{name}}."
+    },
+    "errors": {
+      "code": "Enter a code of lower-case letters, numbers and hyphens, starting with a letter or number.",
+      "name": "Enter a name of 200 characters or fewer.",
+      "codeTaken": "Another organization already has this code. Choose another.",
+      "deactivated": "This organization is deactivated, so it can't be changed.",
+      "ended": "That membership has already ended.",
+      "failed": "That didn't work. Nothing was changed. Try again."
+    },
+    "one": {
+      "title": "Organization",
+      "back": "All organizations",
+      "notFound": "There is no organization at this address.",
+      "rename": "Rename",
+      "save": "Save the name",
+      "renamed": "Renamed to {{name}}.",
+      "deactivate": "Deactivate",
+      "deactivateHint": "Everyone in it loses access to its saved applications at once. This can't be undone.",
+      "deactivateAsk": "Deactivate {{name}}? Every membership ends now, and nobody can be added again.",
+      "deactivateYes": "Yes, deactivate",
+      "deactivateNo": "No, keep it",
+      "deactivated": "{{name}} is deactivated. Every membership in it has ended."
+    },
+    "members": {
+      "title": "People in this organization",
+      "past": "Past members",
+      "loading": "Loading the people in this organization…",
+      "error": "The people in this organization could not be loaded. Try again.",
+      "none": "Nobody is in this organization now.",
+      "person": "Person",
+      "since": "Since",
+      "until": "Until",
+      "actions": "Actions",
+      "noName": "Name not given",
+      "end": "End membership",
+      "endAsk": "End {{name}}'s membership? They lose access to this organization's saved applications at once.",
+      "endYes": "Yes, end it",
+      "endNo": "No, keep it",
+      "ended": "{{name}}'s membership has ended."
+    },
+    "find": {
+      "title": "Add a person",
+      "label": "Sign-in name",
+      "hint": "Only people who have signed in at least once can be found. Leave it empty to list everyone.",
+      "search": "Search",
+      "results": "People found",
+      "none": "Nobody who has signed in matches.",
+      "error": "The search didn't work. Try again.",
+      "in": "In {{org}}",
+      "inNone": "In no organization",
+      "add": "Add",
+      "added": "Added {{name}}.",
+      "elsewhere": "{{name}} already belongs to {{org}}. End that membership first, then add them here.",
+      "goThere": "Go to {{org}}",
+      "already": "{{name}} is already in this organization.",
+      "unknown": "This person hasn't signed in yet, so they can't be added."
     }
   }
 }

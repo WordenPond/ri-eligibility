@@ -2,8 +2,16 @@ import type { User } from 'oidc-client-ts';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { onSecondFactorRequired } from '../lib/api';
 import { CALLBACK_PATH, type AuthManager } from './oidc';
 import { AuthContext, type AuthState, type AuthStatus } from './useAuth';
+
+/**
+ * Set while this tab signs in afresh because the API wanted a second factor (RFC 9470), so that
+ * it asks only once: if the API still refuses, the user is signed out and told why. Only a flag:
+ * never a token.
+ */
+export const SECOND_FACTOR_ASKED = 'rie.second-factor-asked';
 
 /** Sign out after 15 minutes without interaction (ARC-AMPE AC-11/AC-12). */
 export const IDLE_MS = 15 * 60 * 1000;
@@ -73,6 +81,24 @@ export function AuthProvider({
     };
   }, [manager, navigate]);
 
+  // Someone who has just set up an authenticator signed in without using it, so the API asks
+  // for a sign-in that does; the identity provider asks for the password and then the code.
+  useEffect(() => {
+    onSecondFactorRequired(() => {
+      if (window.sessionStorage.getItem(SECOND_FACTOR_ASKED) === null) {
+        window.sessionStorage.setItem(SECOND_FACTOR_ASKED, '1');
+        void manager.signinRedirect(window.location.pathname, 'login');
+        return;
+      }
+      window.sessionStorage.removeItem(SECOND_FACTOR_ASKED);
+      void manager.removeUser();
+      setUser(null);
+      setStatus('signedOut');
+      setNotice('secondFactor');
+    });
+    return () => onSecondFactorRequired(null);
+  }, [manager]);
+
   useEffect(() => {
     if (status !== 'signedIn') return;
     let timer = window.setTimeout(expire, idleMs);
@@ -99,9 +125,11 @@ export function AuthProvider({
     notice,
     signIn: (returnTo = window.location.pathname) => {
       setNotice(null);
+      window.sessionStorage.removeItem(SECOND_FACTOR_ASKED);
       void manager.signinRedirect(returnTo);
     },
     signOut: () => {
+      window.sessionStorage.removeItem(SECOND_FACTOR_ASKED);
       void manager.signoutRedirect();
     },
   };

@@ -17,12 +17,14 @@ from app.routes.security import authorize
 from app.routes.snap_applications import resource_use_refused, submission_changed
 from app.routes.snap_applications_v2 import address_refused
 from app.schemas.one_application import (
+    MASKED_SSN,
     FiledNowOut,
     FilingCreated,
     FilingOut,
     OneApplicationIn,
     WaitingOut,
 )
+from app.services.application_drafts import ApplicationDrafts
 from app.services.one_application import Filed, OneApplicationService
 from app.services.snap_applications import (
     AddressNotUsableError,
@@ -42,6 +44,39 @@ DISCLOSED_FIELDS = {
 }
 
 
+def _unmasked(session: Session, body: OneApplicationIn) -> OneApplicationIn:
+    """``body`` with each Social Security number that came back masked replaced by the number in
+    the saved draft it is filed from: someone who may not see the number can still file what a
+    colleague typed (docs/architecture/application-drafts.md). 422 ``ssn_invalid`` if a mask is
+    not that of the number the draft has for that person, or there is no such draft."""
+    hidden = [
+        i
+        for i, p in enumerate(body.people)
+        if p.ssn is not None and MASKED_SSN.fullmatch(p.ssn.get_secret_value())
+    ]
+    if not hidden:
+        return body
+    drafts = ApplicationDrafts(session)
+    raw = body.model_dump()
+    for i in hidden:
+        person = body.people[i]
+        shown = person.ssn.get_secret_value() if person.ssn is not None else ""
+        number = (
+            drafts.number_on_draft(body.submission_key, ["about", person.ref, "ssn"], shown)
+            if body.submission_key is not None
+            else None
+        )
+        if number is None:
+            problem = {
+                "type": "ssn_invalid",
+                "loc": ["body", "people", i, "ssn"],
+                "msg": "Type the whole number: it isn't in the saved application any more",
+            }
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=[problem])
+        raw["people"][i]["ssn"] = number
+    return OneApplicationIn.model_validate(raw)
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def submit_application(
     body: OneApplicationIn,
@@ -53,14 +88,15 @@ async def submit_application(
     transaction. A retry with the same ``submission_key`` returns what it opened, with 200."""
 
     def run() -> FilingCreated:
+        filing = _unmasked(session, body)
         with refused():
-            filed = OneApplicationService(session).submit(body)
+            filed = OneApplicationService(session).submit(filing)
         if filed.replayed:
             response.status_code = status.HTTP_200_OK
         # Recorded before the commit: if it can't be, nothing is saved.
         disclosed(session, filed.rows, DISCLOSED_FIELDS)
         session.commit()
-        return created(body, filed)
+        return created(filing, filed)
 
     return await run_in_threadpool(run)
 

@@ -47,6 +47,10 @@
       {
         "name": "auditor",
         "description": "Reads the audit log; no access to people's data"
+      },
+      {
+        "name": "account_admin",
+        "description": "Manages organizations and their members; sees no case data"
       }
     ]
   },
@@ -95,6 +99,17 @@
             "id.token.claim": "true",
             "userinfo.token.claim": "true"
           }
+        },
+        {
+          "name": "authentication methods",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
         }
       ]
     }
@@ -112,6 +127,12 @@
           "type": "password",
           "value": "${RIE_TEST_USER_PASSWORD}",
           "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Synthetic test authenticator",
+          "secretData": "{\"value\": \"${RIE_TEST_OTP_SECRET}\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
         }
       ],
       "realmRoles": [
@@ -130,6 +151,12 @@
           "type": "password",
           "value": "${RIE_TEST_USER_PASSWORD}",
           "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Synthetic test authenticator",
+          "secretData": "{\"value\": \"${RIE_TEST_OTP_SECRET}\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
         }
       ],
       "realmRoles": [
@@ -148,6 +175,60 @@
           "type": "password",
           "value": "${RIE_TEST_USER_PASSWORD}",
           "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Synthetic test authenticator",
+          "secretData": "{\"value\": \"${RIE_TEST_OTP_SECRET}\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
+        }
+      ],
+      "realmRoles": [
+        "assister"
+      ]
+    },
+    {
+      "username": "assister2",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "assister2@example.invalid",
+      "firstName": "Synthetic",
+      "lastName": "Assister",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${RIE_TEST_USER_PASSWORD}",
+          "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Synthetic test authenticator",
+          "secretData": "{\"value\": \"${RIE_TEST_OTP_SECRET}\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
+        }
+      ],
+      "realmRoles": [
+        "assister"
+      ]
+    },
+    {
+      "username": "assister3",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "assister3@example.invalid",
+      "firstName": "Synthetic",
+      "lastName": "Assister",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${RIE_TEST_USER_PASSWORD}",
+          "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Synthetic test authenticator",
+          "secretData": "{\"value\": \"${RIE_TEST_OTP_SECRET}\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
         }
       ],
       "realmRoles": [
@@ -166,6 +247,12 @@
           "type": "password",
           "value": "${RIE_TEST_USER_PASSWORD}",
           "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Synthetic test authenticator",
+          "secretData": "{\"value\": \"${RIE_TEST_OTP_SECRET}\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
         }
       ],
       "realmRoles": [
@@ -184,6 +271,12 @@
           "type": "password",
           "value": "${RIE_TEST_USER_PASSWORD}",
           "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Synthetic test authenticator",
+          "secretData": "{\"value\": \"${RIE_TEST_OTP_SECRET}\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
         }
       ],
       "realmRoles": [
@@ -202,10 +295,40 @@
           "type": "password",
           "value": "${RIE_TEST_USER_PASSWORD}",
           "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Synthetic test authenticator",
+          "secretData": "{\"value\": \"${RIE_TEST_OTP_SECRET}\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
         }
       ],
       "realmRoles": [
         "policy_admin"
+      ]
+    },
+    {
+      "username": "admin1",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin1@example.invalid",
+      "firstName": "Synthetic",
+      "lastName": "Account Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${RIE_TEST_USER_PASSWORD}",
+          "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Synthetic test authenticator",
+          "secretData": "{\"value\": \"${RIE_TEST_OTP_SECRET}\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
+        }
+      ],
+      "realmRoles": [
+        "account_admin"
       ]
     },
     {
@@ -220,11 +343,186 @@
           "type": "password",
           "value": "${RIE_TEST_USER_PASSWORD}",
           "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Synthetic test authenticator",
+          "secretData": "{\"value\": \"${RIE_TEST_OTP_SECRET}\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
         }
       ],
       "realmRoles": [
         "auditor"
       ]
+    }
+  ],
+  "browserFlow": "browser with a second factor",
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyCodeReusable": false,
+  "otpSupportedApplications": [
+    "totpAppFreeOTPName",
+    "totpAppGoogleName",
+    "totpAppMicrosoftAuthenticatorName"
+  ],
+  "webAuthnPolicyRpEntityName": "ri-eligibility",
+  "webAuthnPolicyUserVerificationRequirement": "preferred",
+  "authenticationFlows": [
+    {
+      "alias": "browser with a second factor",
+      "description": "Everyone signs in with a password and then a passkey or an authenticator code (IA-2(1)(2))",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "auth-cookie"
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 30,
+          "userSetupAllowed": false,
+          "authenticatorFlow": true,
+          "flowAlias": "password and second factor"
+        }
+      ]
+    },
+    {
+      "alias": "password and second factor",
+      "description": "The password, then a second factor",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "auth-username-password-form",
+          "authenticatorConfig": "amr: password"
+        },
+        {
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": true,
+          "flowAlias": "second factor"
+        }
+      ]
+    },
+    {
+      "alias": "second factor",
+      "description": "A passkey or an authenticator code; whoever has neither sets up a code first",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "CONDITIONAL",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": true,
+          "flowAlias": "use a second factor"
+        },
+        {
+          "requirement": "CONDITIONAL",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": true,
+          "flowAlias": "set up a second factor"
+        }
+      ]
+    },
+    {
+      "alias": "use a second factor",
+      "description": "Someone with a passkey or an authenticator uses one of them",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "conditional-user-configured"
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "webauthn-authenticator",
+          "authenticatorConfig": "amr: passkey"
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 30,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "auth-otp-form",
+          "authenticatorConfig": "amr: code"
+        }
+      ]
+    },
+    {
+      "alias": "set up a second factor",
+      "description": "Someone with neither (new, or who removed theirs) sets up an authenticator before going on; a passkey can be added afterwards on the account page",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "conditional-sub-flow-executed",
+          "authenticatorConfig": "no second factor used"
+        },
+        {
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "auth-otp-form"
+        }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "no second factor used",
+      "config": {
+        "flow_to_check": "use a second factor",
+        "check_result": "not-executed"
+      }
+    },
+    {
+      "alias": "amr: password",
+      "config": {
+        "default.reference.value": "pwd"
+      }
+    },
+    {
+      "alias": "amr: passkey",
+      "config": {
+        "default.reference.value": "hwk"
+      }
+    },
+    {
+      "alias": "amr: code",
+      "config": {
+        "default.reference.value": "otp"
+      }
     }
   ]
 }
