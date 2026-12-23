@@ -581,7 +581,7 @@ Source: https://www.ecfr.gov/current/title-7/section-272.18
 | **FNS-388** | Statewide issuance and participation: estimates for the current and prior month, actuals for the second preceding month. March and September reports add a project-area breakdown (Jan, Jul). | Monthly | 7 CFR 274.4 https://www.law.cornell.edu/cfr/text/7/274.4 ; Fed. Reg. 2026-11918 https://public-inspection.federalregister.gov/2026-11918.pdf |
 | **FNS-388A** | Benefits and participation by project area (RI counties/offices) | Semi-annual | same |
 | **FNS-366A** | Budget Projection Statement: projected federal costs by major function | Annual (submitted with the State Plan) | same; 7 CFR 272.2(c) |
-| **FNS-366B** | Program Activity Statement: applications received, approved, denied, timeliness, recertifications, expedited, hearings, claims [field list unverified] | Quarterly | same ; https://www.fna.usda.gov/form/fns-366B |
+| **FNS-366B** | Program Activity Statement: applications and recertifications approved, denied and approved late; expedited service; hearings; fraud investigations, disqualifications and prosecutions. Not applications received, nor claims ([07 §2.1](07-reporting-requirements.md)) | Quarterly | same ; https://www.fna.usda.gov/form/fns-366B |
 | FNS-583 | E&T program activity, work registrants, ABAWDs | Quarterly (and Oct 1 count) | RI E&T plan |
 | FNS-209 | Status of claims against households [unverified current form number] | Annual/quarterly | 7 CFR 273.18(m) |
 | Annual State Report on Verification of SNAP Participation | eDRS, prisoner, and Death Master File match usage | Annual | Fed. Reg. 2026-11918 |

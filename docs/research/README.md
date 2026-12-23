@@ -11,5 +11,6 @@ Research into publicly available requirements, with sources cited inline. Items 
 | [04-data-model.md](04-data-model.md) | People-centric data model: standards, implementations, recommendation |
 | [05-rules-engine-and-compliance.md](05-rules-engine-and-compliance.md) | Rules engine options and security/compliance architecture |
 | [06-ssi-in-kind-and-deeming.md](06-ssi-in-kind-and-deeming.md) | SSI method: in-kind support and maintenance (after the 2024 federal changes) and deeming, federal vs Rhode Island |
+| [07-reporting-requirements.md](07-reporting-requirements.md) | Federal and state eligibility reports: citation, content, due date and format, and what this system can supply |
 
 Research is a snapshot as of its date. Thresholds change annually: FPL in January, and the SNAP cost-of-living adjustment on October 1.

@@ -100,8 +100,9 @@ Someone signed in reads the notices of decisions about the people they may see (
 
 ## Not covered yet
 
-- Applying, reporting a change or uploading proof online. The applicant sees their records and
-  notices, and nothing more.
+- Reporting a change or uploading proof online. Applying online is built
+  ([apply-online.md](apply-online.md)): a filing that records the applicant as someone new links
+  their sign-in to them without a code.
 - Identity proofing (IA-12) by the State's identity provider. A worker checks identity before
   issuing a code.
 - Who accessed my record (`rie_access_history`) for the signed-in person.
