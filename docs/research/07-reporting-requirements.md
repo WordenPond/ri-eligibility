@@ -45,7 +45,7 @@ filing, and no output of this system may be sent to an agency as one.
 | **SF-425** with FNS-778 | 7 CFR 277.11(c) | Program costs | Quarterly: Apr 30, Jul 30, Oct 30, Jan 30; final Dec 30 | Standard form | No (accounting) |
 | **FNS-583**, E&T Program Activity | 7 CFR 273.7(c)(9)–(11) | Monthly figures: new work registrants, ABAWDs and others in components, exemptions used. Yearly: registrants on October 1; components and participants | Quarterly, within 45 days after the quarter | FNS form | Work registration is decided by `snap.work_registration`. E&T participation is not recorded |
 | **ABAWD discretionary exemptions** | 7 CFR 273.24(i) | Exemptions used each month | Quarterly, as an addendum to FNS-583 | Addendum | No: use of these exemptions isn't recorded |
-| **Race and ethnicity** (FNS-101) | 7 CFR 272.6(g), (h) | Racial and ethnic data on participating households | "As required by FNS". Current form, month and frequency `[unverified]`: the versions found are from 2006–2008 and cover July | "Forms or formats provided by FNS" | **No: never asked**, so the columns are empty (§6) |
+| **Race and ethnicity** (FNS-101) | 7 CFR 272.6(g), (h) | Household contacts by race, and how many of them are Hispanic or Latino. A contact is the person who applies or is interviewed, one per household | Yearly, for July, due at the FNS regional office by September 19, per the [form of 12-08](https://fns-prod.azureedge.us/sites/default/files/resource-files/Form%20FNS-101.pdf), the latest edition found. Yearly was still so in December 2023 ([88 FR 86563](https://www.govinfo.gov/content/pkg/FR-2023-12-14/pdf/2023-27351.pdf)); whether there is a newer edition is `[unverified]` | FNS-101 | **No: never asked**, so the columns are empty (§6) |
 | **FNS-209**, Status of Claims | 7 CFR 272.10(b); 273.18(m) | Claims established, collected, terminated | Balances reconcile quarterly (273.18(m)(5)); due date `[unverified]` | FNS form | No: overissuance claims aren't built |
 | **Disqualified recipients** (eDRS) | 7 CFR 273.16(i) | Name, SSN, date of birth, gender, disqualification number, dates, length and locality | Received within 30 days after the disqualification took effect | FNS procedures | No. **Identifies people** |
 | **Quality control cases**: FNS-380, 380-1, 245 | 7 CFR 275.21 | Findings on each sampled active and negative case | Each case within 115 days after the sample month; monthly status within 125 days | SNAPQCS (web) | Not the findings. The case record a reviewer needs: yes, from stored determinations. **Identifies people** |
@@ -291,7 +291,7 @@ unreviewed, a correct report is therefore blank or zero
 | Question | Where to look |
 |---|---|
 | FNS-366B's due date after each quarter | FNA regional office or FPRS. Not in 7 CFR 272.2(e), the instructions or the revision guide |
-| Current race and ethnicity form, month and frequency | FNA civil rights guidance |
+| Whether an FNS-101 newer than 12-08 is in use, and when it will take the categories of OMB's 2024 standard | FNA civil rights guidance |
 | FNS-209 due date | FNS-209 instructions |
 | FNS-366B's OMB number: the form says 0584-0594, and the June 2026 notice lists it under 0584-0083 while saying it is submitted under 0594 | [2026-11918](https://public-inspection.federalregister.gov/2026-11918.pdf) |
 | How the yearly report under SSA §1902(a)(75) is submitted, or whether PI and T-MSIS satisfy it | CMS |
