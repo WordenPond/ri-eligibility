@@ -16,7 +16,7 @@ Thanks for helping build an open, auditable eligibility system.
 3. Make your change with tests. Enable the repo's git hooks once: `git config core.hooksPath .githooks`.
 4. Open a pull request using the template. CI must pass. Under **Testing**, paste the result lines your checks printed, say what didn't run, and for a fix show the new test failing without it: a reviewer can only trust what they can see.
 5. **At least one approving review** is required to merge into `main`. Direct pushes to `main` are blocked.
-6. Squash-merge, then delete the branch.
+6. Squash-merge, then delete the branch. Only the merge agent merges. When and in what order it does, and how a pull request is brought up to date with `main` without undoing another agent's work, is in [docs/merging.md](docs/merging.md).
 
 ## Reviewers / maintainers
 
