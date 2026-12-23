@@ -18,6 +18,7 @@ from app.routes import (
     ltss_applications,
     magi_applications,
     me,
+    medicare_number,
     msp_applications,
     one_application,
     online_applications,
@@ -94,6 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(organizations.router)
     app.include_router(people.router)
     app.include_router(representatives.router)
+    app.include_router(medicare_number.router)
     app.include_router(snap_applications.router)
     app.include_router(snap_applications_v2.router)
     app.include_router(snap_answers.router)

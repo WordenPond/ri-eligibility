@@ -208,17 +208,24 @@ def _magi_v2(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion:
     return ctx.all_of("MAGI application", *steps, _period(ctx, facts, group))
 
 
-def _placed(ctx: RuleContext, facts: MagiApplicationFacts) -> tuple[list[Criterion], str | None]:
-    """The coverage group, decided again on income found reasonably compatible, and status:
-    the steps, and the group the person was placed in, if any."""
+def coverage_facts(facts: MagiApplicationFacts) -> CoverageFacts:
+    """What the coverage group is decided on for the person applying, as reported."""
     who = facts.applicant
     household = facts.income.household.model_copy(update={"applicant": who})
-    coverage = CoverageFacts(
+    return CoverageFacts(
         income=facts.income.model_copy(update={"household": household}),
         medicare=facts.medicare.get(who),
         caretaker_relative=facts.caretaker_relative.get(who, False),
         source=facts.source,
     )
+
+
+def _placed(ctx: RuleContext, facts: MagiApplicationFacts) -> tuple[list[Criterion], str | None]:
+    """The coverage group, decided again on income found reasonably compatible, and status:
+    the steps, and the group the person was placed in, if any."""
+    who = facts.applicant
+    household = facts.income.household.model_copy(update={"applicant": who})
+    coverage = coverage_facts(facts)
     decided = ctx.apply(magi_coverage_group, coverage)
     checked = _compatibility(ctx, facts, coverage, decided)
     if checked is not None:
