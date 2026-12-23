@@ -26,6 +26,13 @@ from app.models.financial import (
     ResourceType,
     ResourceValuation,
 )
+from app.models.hearings import (
+    HearingChannel,
+    HearingDecision,
+    HearingOutcome,
+    HearingRequest,
+    HearingSchedule,
+)
 from app.models.household import (
     INVERSE,
     Address,
@@ -45,6 +52,7 @@ from app.models.household import (
     TaxFilingIntent,
 )
 from app.models.notices import DeliveryMethod, NoticeDelivery
+from app.models.organization import AppUser, Organization, OrganizationMembership
 from app.models.parameters import ParameterLoad, ParameterValueRecord
 from app.models.person import (
     IdentifierType,
@@ -72,6 +80,7 @@ __all__ = [
     "INVERSE",
     "AccountLink",
     "Address",
+    "AppUser",
     "Application",
     "ApplicationCase",
     "ApplicationDraft",
@@ -92,6 +101,11 @@ __all__ = [
     "FilingStatus",
     "Frequency",
     "FtiIncome",
+    "HearingChannel",
+    "HearingDecision",
+    "HearingOutcome",
+    "HearingRequest",
+    "HearingSchedule",
     "IdentifierType",
     "IdentityLink",
     "ImmigrationStatusFact",
@@ -108,6 +122,8 @@ __all__ = [
     "MedicareEntitlement",
     "NameUse",
     "NoticeDelivery",
+    "Organization",
+    "OrganizationMembership",
     "OtherCoverage",
     "ParameterLoad",
     "ParameterValueRecord",

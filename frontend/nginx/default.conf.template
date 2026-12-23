@@ -14,10 +14,14 @@ server {
   location /api/ {
     proxy_pass ${API_UPSTREAM}/;
     proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    # The address nginx saw, replacing anything the client sent: the API records it as the
+    # client IP of every audit event, so a forged X-Forwarded-For must never reach it.
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header X-Forwarded-Prefix /api;
-    proxy_set_header X-Request-ID $http_x_request_id;
+    # Never the client's: an empty value sends no header, so the API makes a fresh request ID,
+    # which every audit event of the request carries.
+    proxy_set_header X-Request-ID "";
   }
 
   # Sign-in (Keycloak) on the same origin, so the SPA needs no CORS and testers on the LAN
@@ -25,7 +29,8 @@ server {
   location /auth/ {
     proxy_pass ${AUTH_UPSTREAM}/auth/;
     proxy_set_header Host $http_host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    # Likewise for Keycloak's sign-in events (KC_PROXY_HEADERS=xforwarded trusts this header).
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header X-Forwarded-Host $http_host;
     proxy_buffer_size 16k;

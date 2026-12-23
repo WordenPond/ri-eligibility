@@ -81,8 +81,15 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
             "saved_at",
             "closed_at",
             "closed_as",
+            "closed_by",
         ),
     ),
+    # Organizations and their members (#20): sign-ins recorded, ends and deactivations final.
+    "app_user": TableGrant(insert=True, update_columns=("username", "last_seen_at")),
+    "organization": TableGrant(
+        insert=True, update_columns=("name", "deactivated_at", "deactivated_by")
+    ),
+    "organization_membership": TableGrant(insert=True, update_columns=("ended_at", "ended_by")),
     # Which case a filing continues, one row per person (#45, ADR 0008): insert-only.
     "application_case": APP_APPEND,
     # A sign-in linked to a person (#20): issued, then ended; claimed only through
@@ -108,6 +115,10 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     "eligibility_segment": EVIDENCE,
     # A record that a household was given a notice: insert-only.
     "notice_delivery": APP_APPEND,
+    # Fair hearings and appeals (#47): all three insert-only, like determination/notice_delivery.
+    "hearing_request": APP_APPEND,
+    "hearing_schedule": APP_APPEND,
+    "hearing_decision": APP_APPEND,
     # A record of whether a month's lost SNAP benefits are restored (#171): insert-only.
     "restoration": APP_APPEND,
     # Continuity across renewals (#45, ADR 0008): status and the renewal_due_date cache change.

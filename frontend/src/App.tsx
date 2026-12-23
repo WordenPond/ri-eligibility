@@ -12,6 +12,7 @@ import { AccountPage } from './pages/AccountPage';
 import { ApplicationAnswersPage, DecisionAnswersPage } from './pages/AnswersPage';
 import { DecidePage } from './pages/DecidePage';
 import { DeterminationPage } from './pages/DeterminationPage';
+import { HearingPage } from './pages/HearingPage';
 import { NacPage } from './pages/NacPage';
 import {
   ExpirationNoticePage,
@@ -21,7 +22,8 @@ import {
 } from './pages/NoticePage';
 import { OpenApplicationPage } from './pages/OpenApplicationPage';
 import { OneApplicationPage } from './pages/OneApplicationPage';
-import { MyRecordsPage } from './pages/MyRecordsPage';
+import { MyNoticePage, MyRecordsPage } from './pages/MyRecordsPage';
+import { OrganizationPage, OrganizationsPage } from './pages/OrganizationsPage';
 import { UnfinishedApplicationsPage } from './pages/UnfinishedApplicationsPage';
 import { PersonPage } from './pages/PersonPage';
 import { SnapApplicationPage } from './pages/SnapApplicationPage';
@@ -50,6 +52,7 @@ export function AppRoutes() {
           <Route path="/apply/unfinished" element={<UnfinishedApplicationsPage />} />
           <Route path="/my-records" element={<MyRecordsPage />} />
           <Route path="/my-records/:personId" element={<MyRecordsPage />} />
+          <Route path="/my-records/:personId/notices/:noticeId" element={<MyNoticePage />} />
           <Route path="/apply/unfinished/:key" element={<UnfinishedApplicationsPage />} />
           <Route path="/snap/apply" element={<SnapApplicationPage />} />
           <Route path="/snap/applications" element={<OpenApplicationPage />} />
@@ -93,8 +96,11 @@ export function AppRoutes() {
             element={<DecisionAnswersPage />}
           />
           <Route path="/determinations/:determinationId" element={<DeterminationPage />} />
+          <Route path="/hearings/:hearingId" element={<HearingPage />} />
           <Route path="/people/:personId" element={<PersonPage />} />
           <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/admin/organizations" element={<OrganizationsPage />} />
+          <Route path="/admin/organizations/:id" element={<OrganizationPage />} />
           <Route path="/determinations/:determinationId/notice" element={<NoticePage />} />
           <Route path={CALLBACK_PATH} element={<SigningIn />} />
         </Routes>

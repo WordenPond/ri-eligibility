@@ -5,6 +5,8 @@ export interface ApiIssue {
   type: string;
   loc: (string | number)[];
   msg: string;
+  /** Where someone already belongs, when adding them to an organization is refused. */
+  organization?: { id: string; name: string };
 }
 
 export class ApiError extends Error {
@@ -20,7 +22,28 @@ export class ApiError extends Error {
 async function readIssues(resp: Response): Promise<ApiIssue[]> {
   const body = (await resp.json().catch(() => null)) as { detail?: unknown } | null;
   if (!Array.isArray(body?.detail)) return [];
-  return (body.detail as ApiIssue[]).map(({ type, loc, msg }) => ({ type, loc, msg }));
+  return (body.detail as ApiIssue[]).map(({ type, loc, msg, organization }) =>
+    organization ? { type, loc, msg, organization } : { type, loc, msg },
+  );
+}
+
+/**
+ * RFC 9470: the API wants the user signed in with a second factor (a passkey or an
+ * authenticator code), which this token doesn't show. The auth provider listens and asks the
+ * identity provider for a fresh sign-in.
+ */
+let secondFactorListener: (() => void) | null = null;
+
+export function onSecondFactorRequired(listener: (() => void) | null): void {
+  secondFactorListener = listener;
+}
+
+export function asksForSecondFactor(resp: Response): boolean {
+  if (resp.status !== 401) return false;
+  // A real response always has headers; a stand-in in a test may not.
+  const headers = resp.headers as Headers | undefined;
+  const challenge = headers?.get('WWW-Authenticate') ?? '';
+  return challenge.includes('error="insufficient_user_authentication"');
 }
 
 async function request<T>(
@@ -36,6 +59,7 @@ async function request<T>(
     credentials: 'include',
   });
   if (!resp.ok) {
+    if (asksForSecondFactor(resp)) secondFactorListener?.();
     const message = `${method} ${path} failed with ${resp.status}`;
     throw new ApiError(resp.status, message, await readIssues(resp));
   }
@@ -65,6 +89,18 @@ export const apiPut = <T>(path: string, body: unknown, token: string): Promise<T
     path,
     {
       method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+    token,
+  );
+
+export const apiPatch = <T>(path: string, body: unknown, token: string): Promise<T> =>
+  request<T>(
+    'PATCH',
+    path,
+    {
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     },

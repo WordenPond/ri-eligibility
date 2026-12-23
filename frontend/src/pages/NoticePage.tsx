@@ -33,7 +33,7 @@ import {
 import { SelectField } from '../components/fields';
 import { longDate } from '../lib/format';
 
-function NoticeText({ notice }: { notice: Notice }) {
+export function NoticeText({ notice }: { notice: Notice }) {
   return (
     <article lang={notice.language} className="border border-slate-400 p-4">
       <div className="mb-4 border-l-8 border-amber-700 bg-amber-50 p-4 font-semibold">

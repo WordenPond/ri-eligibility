@@ -50,6 +50,9 @@ export function Layout({ children }: { children: ReactNode }) {
             <Link to="/my-records" className="underline">
               {t('nav.myRecords')}
             </Link>
+            <Link to="/admin/organizations" className="underline">
+              {t('nav.organizations')}
+            </Link>
           </nav>
           <div className="flex flex-wrap items-center gap-4">
             <AuthControls />

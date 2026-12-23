@@ -17,7 +17,8 @@ export function authority(origin: string = window.location.origin): string {
 /** What the app needs from the OIDC client; tests supply a fake. */
 export interface AuthManager {
   getUser(): Promise<User | null>;
-  signinRedirect(returnTo: string): Promise<void>;
+  /** ``prompt: 'login'`` signs in afresh, even while the identity provider's session lasts. */
+  signinRedirect(returnTo: string, prompt?: 'login'): Promise<void>;
   signinRedirectCallback(): Promise<User>;
   signoutRedirect(): Promise<void>;
   removeUser(): Promise<void>;
@@ -50,7 +51,8 @@ export function createAuthManager(origin: string = window.location.origin): Auth
   const manager = new UserManager(managerSettings(origin));
   return {
     getUser: () => manager.getUser(),
-    signinRedirect: (returnTo) => manager.signinRedirect({ url_state: returnTo }),
+    signinRedirect: (returnTo, prompt) =>
+      manager.signinRedirect(prompt ? { url_state: returnTo, prompt } : { url_state: returnTo }),
     signinRedirectCallback: () => manager.signinRedirectCallback(),
     signoutRedirect: () => manager.signoutRedirect(),
     removeUser: () => manager.removeUser(),

@@ -9,7 +9,7 @@ import uuid
 from datetime import date, datetime
 from enum import StrEnum
 
-from sqlalchemy import Date, DateTime, Index, Integer, String, Text, text
+from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -55,10 +55,18 @@ class ApplicationDraft(CreatedAtMixin, Base):
     content_digest: Mapped[str | None] = mapped_column(String(64))
     version: Mapped[int] = mapped_column(Integer)
     created_by: Mapped[str] = mapped_column(String(200))  # actor ids, never names
+    # The organization of whoever started it, if any: its colleagues see it too (migration 0034).
+    # Set once, by the database, from the starter's membership; the API may not change it.
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("organization.id")
+    )
     saved_by: Mapped[str] = mapped_column(String(200))
     saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closed_as: Mapped[DraftClosed | None] = mapped_column(str_enum(DraftClosed, 10))
+    # Who filed it or threw it away: an actor id, never a name. Kept for the audit trail after
+    # what was typed is erased; the last to save it may be someone else.
+    closed_by: Mapped[str | None] = mapped_column(String(200))
 
     @property
     def id(self) -> uuid.UUID:
