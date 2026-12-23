@@ -294,7 +294,7 @@ class OneApplicationService:
             applications.values(),
             key=lambda a: (order.index(a.program), on[a.id][0].ref, a.id),
         )
-        refs = {p.person_id: p.ref for p in listed}
+        refs = {p.person_id: p.ref for a in opened for p in on[a.id]}  # the same on every read
         signed = self.session.get(ApplicationSignature, filing.id)
         out = FilingOut(
             filing_id=filing.id,
