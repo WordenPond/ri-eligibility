@@ -325,6 +325,7 @@ describe('an application for long-term services and supports', () => {
           ssi_1619b: 'no',
           dependent_family: 'no',
           facility_name: 'Synthetic Manor',
+          facility_npi: '12345',
           costs: [{ ...newCost(), person: 'applicant', type: 'rent', amount: '' }],
           special: { ...emptyDraft('ltss').ltss.special, guardianship: 'ten' },
           return_certified: 'yes',
@@ -337,6 +338,7 @@ describe('an application for long-term services and supports', () => {
       'transfers-0-equity_value amount',
       'transfers-0-returned amount',
       'share-facility-admitted_on required', // both or neither
+      'share-facility-npi npi', // ten digits, or none
       'share-expenses-0-amount required',
       'share-special-guardianship amount',
       'share-home-someone_at_home required',
@@ -387,6 +389,7 @@ describe('an application for long-term services and supports', () => {
           dependent_family: 'no',
           facility_name: ' Synthetic Manor ',
           admitted_on: '2026-10-01',
+          facility_npi: ' 1234567893 ',
           costs: [{ ...newCost(), person: 'spouse', type: 'rent', amount: '1100' }],
           spousal_allowance_ordered: '400',
           special: { ...emptyDraft('ltss').ltss.special, guardianship: '50' },
@@ -419,7 +422,7 @@ describe('an application for long-term services and supports', () => {
         double_room: null,
         ssi_1619b: false,
         dependent_family: false,
-        facility: { name: 'Synthetic Manor', admitted_on: '2026-10-01' },
+        facility: { name: 'Synthetic Manor', admitted_on: '2026-10-01', npi: '1234567893' },
         expenses: [{ person: 'spouse', type: 'rent', amount: '1100' }],
         spousal_allowance_ordered: '400',
         special: { guardianship: '50' },

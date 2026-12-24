@@ -302,6 +302,16 @@ function Share({
             value={care.admitted_on}
             onChange={(v) => setCare({ admitted_on: v })}
           />
+          <TextField
+            id="share-facility-npi"
+            label={field('facility_npi')}
+            hint={t('ltss.apply.fields.facility_npiHint')}
+            required={false}
+            value={care.facility_npi}
+            onChange={(v) => setCare({ facility_npi: v })}
+            maxLength={10}
+            inputMode="numeric"
+          />
         </fieldset>
       )}
       <fieldset className="mb-4">

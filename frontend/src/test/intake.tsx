@@ -175,3 +175,26 @@ export function twoPeople(): Draft {
     },
   };
 }
+
+/** Empty answers for what a person's page lists for the T-MSIS file (#50): their addresses and
+ * each kind of fact. */
+export function noTmsisRecords(personId: string): Record<string, () => Promise<unknown>> {
+  const at = `/v1/people/${personId}`;
+  const codes = [
+    'phone',
+    'race_ethnicity',
+    'functional_disability',
+    'managed_care_enrollment',
+    'health_home',
+    'pharmacy_lock_in',
+    'money_follows_the_person',
+    'demonstration_1115a',
+    'hcbs_condition',
+  ];
+  return {
+    [`${at}/residences`]: () => reply(200, { residences: [] }),
+    ...Object.fromEntries(
+      codes.map((code) => [`${at}/facts/${code}`, () => reply(200, { facts: [] })]),
+    ),
+  };
+}

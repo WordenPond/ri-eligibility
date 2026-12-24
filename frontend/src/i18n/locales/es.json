@@ -342,6 +342,10 @@
       "approvalNeeded": "El personal de la agencia o una tienda solo puede actuar con la aprobación por escrito de un funcionario de que no hay nadie más disponible (7 CFR 273.2(n)(4)(i)(A)).",
       "disqualified": "Una persona descalificada de SNAP por fraude no puede ser representante mientras dure (218-RICR-20-00-1 sección 1.2.11(D)(2)).",
       "notApplying": "Para Medicaid, elija a alguien que lo solicita. Para SNAP, el representante del hogar se nombra para el solicitante, y hay que solicitar SNAP.",
+      "phone": "Escriba diez dígitos, como 401 555 0123, o déjelo vacío.",
+      "chooseAlone": "Elija “no es de origen hispano” solo, o solo los orígenes que correspondan.",
+      "tooLong": "Use 25 caracteres o menos.",
+      "npi": "Escriba los diez dígitos del NPI, o déjelo vacío.",
       "signatureNeeded": "Escriba su nombre para firmar",
       "attestNeeded": "Acepte la declaración para firmar"
     },
@@ -2886,7 +2890,9 @@
         },
         "return_certified": "¿Un médico certificó que es probable que el solicitante vuelva a casa dentro de seis meses?",
         "someone_at_home": "¿Vivía un cónyuge o un dependiente en la vivienda cuando el solicitante ingresó?",
-        "has_spouse": "¿El solicitante tiene esposo o esposa?"
+        "has_spouse": "¿El solicitante tiene esposo o esposa?",
+        "facility_npi": "El NPI del centro (opcional)",
+        "facility_npiHint": "Su Identificador Nacional de Proveedor: diez dígitos. Déjelo vacío si no lo tiene."
       }
     }
   },
@@ -3009,6 +3015,257 @@
         "code": "Su código está abajo. Déselo solo a la persona para quien es. No se volverá a mostrar.",
         "until": "Sirve una sola vez, hasta el {{when}}.",
         "done": "Ya se lo di"
+      }
+    },
+    "tmsis": {
+      "title": "Lo que se informa a CMS",
+      "intro": "Lo que el Estado informa a la agencia federal de Medicaid sobre esta persona, además de su elegibilidad. Cada respuesta es opcional salvo que se indique lo contrario.",
+      "loading": "Cargando…",
+      "error": "No se pudo cargar.",
+      "none": "No hay nada anotado.",
+      "open": "Desde el {{from}}.",
+      "period": "Desde el {{from}} hasta el {{to}}.",
+      "from": "Primer día",
+      "to": "Último día, si terminó o va a terminar (opcional)",
+      "toHint": "El día después del cual ya no corresponde.",
+      "endedOn": "Primer día en que ya no corresponde",
+      "end": "Anotar que termina",
+      "save": "Anotarlo",
+      "source": "¿Cómo lo sabe?",
+      "sources": {
+        "document": "Por un documento",
+        "self_attested": "La persona lo dijo",
+        "caseworker": "Por los registros del Estado"
+      },
+      "codesHint": "Tres dígitos cada uno, separados por espacios o comas.",
+      "enrollment": "Programas que el Estado administra fuera de la elegibilidad",
+      "enrollmentIntro": "Se anotan de los registros del Estado, como el archivo de planes de atención administrada.",
+      "medicare": {
+        "title": "Número de Medicare",
+        "intro": "El identificador de beneficiario de Medicare, necesario para informar sobre alguien que tiene Medicare. Una vez anotado no se vuelve a mostrar.",
+        "number": "Número de Medicare",
+        "hint": "11 letras y números, como en la tarjeta de Medicare.",
+        "save": "Anotar el número de Medicare",
+        "recorded": "El número de Medicare quedó anotado.",
+        "unchanged": "Ese número ya estaba anotado. No cambió nada.",
+        "verified": "Cuenta como verificado.",
+        "unverified": "Cuenta como lo que dijo la persona, hasta que se verifique.",
+        "sources": {
+          "document": "Por la tarjeta de Medicare o una carta de CMS o del Seguro Social",
+          "cms_mma": "Por el intercambio de datos del Estado con CMS",
+          "self_attested": "La persona lo dijo"
+        }
+      },
+      "residences": {
+        "title": "Direcciones",
+        "none": "No hay ninguna dirección anotada.",
+        "noAddress": "sin dirección",
+        "add": "Agregar una dirección",
+        "save": "Anotar la dirección",
+        "kind": "Tipo de dirección",
+        "kinds": {
+          "home": "Hogar",
+          "temporary": "Lugar temporal",
+          "mailing": "Dirección postal"
+        },
+        "living": "Dónde vive",
+        "livings": {
+          "private_residence": "Una casa",
+          "nursing_facility": "Un hogar de ancianos",
+          "icf_iid": "Un centro de cuidado intermedio",
+          "assisted_living": "Vida asistida",
+          "group_home": "Un hogar grupal",
+          "hospital": "Un hospital",
+          "shelter": "Un albergue",
+          "homeless": "Sin hogar",
+          "incarcerated": "Cárcel o prisión",
+          "other": "Otro lugar"
+        },
+        "lines": {
+          "line1": "Dirección",
+          "line2": "Apartamento o unidad (opcional)",
+          "city": "Ciudad o pueblo",
+          "state": "Estado (dos letras)",
+          "zip5": "Código postal",
+          "zip4": "ZIP+4 (opcional)"
+        }
+      },
+      "kinds": {
+        "phone": {
+          "title": "Números de teléfono",
+          "add": "Agregar un número de teléfono"
+        },
+        "race_ethnicity": {
+          "title": "Origen étnico y raza",
+          "add": "Anotar su respuesta sobre origen étnico y raza"
+        },
+        "functional_disability": {
+          "title": "Dificultades con actividades diarias",
+          "add": "Anotar sus respuestas sobre dificultades"
+        },
+        "managed_care_enrollment": {
+          "title": "Planes de atención administrada",
+          "add": "Agregar un plan"
+        },
+        "health_home": {
+          "title": "Hogares de salud",
+          "add": "Agregar un hogar de salud"
+        },
+        "pharmacy_lock_in": {
+          "title": "Restricción a un proveedor",
+          "add": "Agregar una restricción"
+        },
+        "money_follows_the_person": {
+          "title": "Money Follows the Person",
+          "add": "Agregar participación"
+        },
+        "demonstration_1115a": {
+          "title": "Modelos del Centro de Innovación",
+          "add": "Agregar un modelo"
+        },
+        "hcbs_condition": {
+          "title": "Grupos de servicios en el hogar y la comunidad",
+          "add": "Agregar grupos"
+        }
+      },
+      "fields": {
+        "phone": {
+          "number": "Número de teléfono",
+          "kind": "Tipo de número"
+        },
+        "race_ethnicity": {
+          "ethnicity": "Origen hispano, latino o español:",
+          "ethnicity_other": "Qué origen:",
+          "race": "Raza:",
+          "race_other": "Qué raza:",
+          "american_indian_alaska_native_definition": "Miembro de una tribu reconocida por el gobierno federal, o puede recibir atención del Servicio de Salud Indígena:"
+        },
+        "managed_care_enrollment": {
+          "plan_id": "Número del plan del Estado",
+          "plan_type": "Tipo de plan"
+        },
+        "health_home": {
+          "spa_name": "Programa de hogar de salud (enmienda al plan estatal)",
+          "entity_name": "Hogar de salud que la atiende",
+          "provider_number": "Su número de proveedor (opcional)",
+          "conditions": "Condiciones por las que califica",
+          "other_condition": "Qué otra condición"
+        },
+        "pharmacy_lock_in": {
+          "provider_number": "Número del proveedor",
+          "provider_type": "Tipo de proveedor de CMS (dos dígitos)",
+          "services": "Tipos de servicio de CMS (opcional)"
+        },
+        "money_follows_the_person": {
+          "lives_with_family": "¿Vive con su familia?",
+          "institution": "Institución de la que se mudó",
+          "residence": "Adónde se mudó",
+          "ended_reason": "Por qué terminó",
+          "reinstitutionalized_reason": "Por qué volvió (opcional)"
+        },
+        "demonstration_1115a": {
+          "model_name": "Nombre del modelo"
+        },
+        "hcbs_condition": {
+          "conditions": "Grupos por los que recibe servicios"
+        }
+      },
+      "problem": {
+        "incomplete": "Conteste cada pregunta que no diga opcional.",
+        "invalid": "Revise las respuestas: algo no se aceptó.",
+        "not_a_cms_code": "Un código no está en la lista de CMS para ese día. CMS dejó de usar los tipos de servicio después del 30 de septiembre de 2026: deje los servicios vacíos para una restricción que empiece después.",
+        "dates_out_of_order": "El último día tiene que ser después del primero.",
+        "ends_with_its_end": "Por qué terminó se indica cuando termina.",
+        "why_it_ended": "Indique por qué terminó.",
+        "address_invalid": "Revise la dirección: el estado tiene dos letras y el código postal cinco dígitos. Solo el hogar de alguien que no tiene uno puede no tener dirección.",
+        "conflict": "Ya hay uno de este tipo anotado desde un día posterior.",
+        "notFound": "No se encontró. Puede que ya haya terminado.",
+        "signedOut": "Su sesión terminó. Inicie sesión e inténtelo otra vez.",
+        "forbidden": "No tiene permiso para anotar esto.",
+        "error": "No se pudo anotar. Inténtelo otra vez.",
+        "medicare_number_invalid": "Ese no es un número de Medicare. Tiene 11 letras y números, como en la tarjeta roja, blanca y azul.",
+        "medicare_number_in_use": "Ese número de Medicare está anotado para otra persona. Revíselo o consulte a un supervisor."
+      },
+      "values": {
+        "plan_type": {
+          "comprehensive_mco": "Organización integral de atención administrada",
+          "traditional_pccm": "Administrador de casos de atención primaria",
+          "pccm_entity": "Entidad de administración de casos de atención primaria",
+          "health_insuring_organization": "Organización aseguradora de salud",
+          "medical_pihp": "Plan médico prepagado de hospitalización",
+          "medical_pahp": "Plan médico prepagado ambulatorio",
+          "long_term_care_pihp": "Plan prepagado de hospitalización para cuidado a largo plazo",
+          "mental_health_pihp": "Plan prepagado de hospitalización para salud mental",
+          "mental_health_pahp": "Plan prepagado ambulatorio para salud mental",
+          "substance_use_pihp": "Plan prepagado de hospitalización para el uso de sustancias",
+          "substance_use_pahp": "Plan prepagado ambulatorio para el uso de sustancias",
+          "mental_health_substance_use_pihp": "Plan prepagado de hospitalización para salud mental y uso de sustancias",
+          "mental_health_substance_use_pahp": "Plan prepagado ambulatorio para salud mental y uso de sustancias",
+          "dental_pahp": "Plan dental",
+          "transportation_pahp": "Plan de transporte",
+          "disease_management_pahp": "Plan de manejo de enfermedades",
+          "pace": "PACE",
+          "pharmacy_pahp": "Plan de farmacia",
+          "ltss_mental_health_pihp": "Plan prepagado de hospitalización para cuidado a largo plazo y salud mental",
+          "other": "Otro tipo de plan",
+          "accountable_care_organization": "Organización responsable de la atención",
+          "integrated_care_for_dual_eligibles": "Atención integrada para personas con Medicare y Medicaid"
+        },
+        "chronic": {
+          "mental_health": "Salud mental",
+          "substance_use": "Uso de sustancias",
+          "asthma": "Asma",
+          "diabetes": "Diabetes",
+          "heart_disease": "Enfermedad del corazón",
+          "overweight": "Sobrepeso",
+          "hiv_aids": "VIH/SIDA",
+          "other": "Otra condición"
+        },
+        "hcbs": {
+          "aged": "Adultos mayores",
+          "physical_disability": "Discapacidades físicas",
+          "intellectual_disability": "Discapacidades intelectuales",
+          "autism": "Autismo",
+          "developmental_disability": "Discapacidades del desarrollo",
+          "mental_illness": "Enfermedad mental o trastorno emocional grave",
+          "brain_injury": "Lesión cerebral",
+          "hiv_aids": "VIH/SIDA",
+          "medically_fragile": "Depende de tecnología o es médicamente frágil",
+          "other_disability": "Otras discapacidades"
+        },
+        "institution": {
+          "nursing_facility": "Hogar de ancianos",
+          "icf_iid": "Centro de cuidado intermedio para personas con discapacidades intelectuales",
+          "imd": "Institución para enfermedades mentales",
+          "hospital": "Hospital",
+          "other": "Otro"
+        },
+        "residence": {
+          "home_owned_by_participant": "Una casa de su propiedad",
+          "home_owned_by_family": "Una casa de un familiar",
+          "apartment": "Un apartamento que alquila (no de vida asistida)",
+          "assisted_living_apartment": "Un apartamento de vida asistida que alquila",
+          "group_home": "Un hogar grupal de no más de 4 personas"
+        },
+        "ended_reason": {
+          "completed_365_days": "Completó 365 días",
+          "suspended_eligibility": "Elegibilidad suspendida",
+          "reinstitutionalized": "Volvió a una institución",
+          "died": "Falleció",
+          "moved": "Se mudó",
+          "no_longer_needed": "Ya no necesitaba los servicios",
+          "other": "Otro"
+        },
+        "reinstitutionalized_reason": {
+          "hospitalization_then_rehabilitation": "Una hospitalización y luego rehabilitación larga",
+          "cognitive_decline": "Empeoró su capacidad de pensar o recordar",
+          "health_decline": "Empeoró su salud",
+          "mental_health_decline": "Empeoró su salud mental",
+          "lost_housing": "Perdió su vivienda",
+          "lost_caregiver": "Perdió a su cuidador personal",
+          "requested": "Lo pidió la persona o su tutor",
+          "lacked_community_services": "No había suficientes servicios en la comunidad"
+        }
       }
     }
   },
@@ -3201,6 +3458,55 @@
         "snap": "¿Para qué actúa?"
       },
       "address": "Dónde enviar sus copias por correo (opcional)"
+    },
+    "voluntary": {
+      "hint": "No tiene que contestar. Su respuesta no cambia lo que nadie puede recibir.",
+      "phone": "Número de teléfono",
+      "phoneHint": "Diez dígitos, como 401 555 0123. No tiene que darlo.",
+      "phone_kind": "¿Qué tipo de número es?",
+      "phoneKinds": {
+        "home": "De casa",
+        "cell": "Celular",
+        "work": "Del trabajo",
+        "other": "Otro"
+      },
+      "ethnicity": "¿Es de origen hispano, latino o español? Elija todos los que correspondan.",
+      "ethnicities": {
+        "not_hispanic": "No es de origen hispano, latino ni español",
+        "mexican": "Mexicano, mexicoamericano o chicano",
+        "puerto_rican": "Puertorriqueño",
+        "cuban": "Cubano",
+        "other_hispanic": "Otro origen hispano, latino o español"
+      },
+      "ethnicity_other": "¿Qué origen hispano, latino o español?",
+      "race": "¿Cuál es su raza? Elija todas las que correspondan.",
+      "races": {
+        "white": "Blanca",
+        "black": "Negra o afroamericana",
+        "american_indian_alaska_native": "Indígena americana o nativa de Alaska",
+        "asian_indian": "India asiática",
+        "chinese": "China",
+        "filipino": "Filipina",
+        "japanese": "Japonesa",
+        "korean": "Coreana",
+        "vietnamese": "Vietnamita",
+        "other_asian": "Otra asiática",
+        "native_hawaiian": "Nativa de Hawái",
+        "guamanian_chamorro": "Guameña o chamorra",
+        "samoan": "Samoana",
+        "other_pacific_islander": "Otra de las islas del Pacífico",
+        "other": "Otra raza"
+      },
+      "race_other": "¿Qué raza?",
+      "indian": "¿Es miembro de una tribu reconocida por el gobierno federal, o puede recibir atención del Servicio de Salud Indígena?",
+      "difficulties": {
+        "hearing": "¿Es sordo o tiene mucha dificultad para oír?",
+        "seeing": "¿Es ciego o tiene mucha dificultad para ver, aun con anteojos?",
+        "cognitive": "Por una condición física, mental o emocional, ¿tiene mucha dificultad para concentrarse, recordar o tomar decisiones?",
+        "walking": "¿Tiene mucha dificultad para caminar o subir escaleras?",
+        "self_care": "¿Tiene dificultad para vestirse o bañarse?",
+        "errands": "Por una condición física, mental o emocional, ¿tiene dificultad para hacer diligencias solo, como ir al médico o de compras?"
+      }
     }
   },
   "unfinished": {
