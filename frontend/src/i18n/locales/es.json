@@ -1114,6 +1114,14 @@
       "telephone": "Por teléfono",
       "in_person": "En la oficina",
       "home": "En la casa"
+    },
+    "checks": {
+      "about": "Se consulta sobre todas las personas de esta solicitud que tienen un número de Seguro Social registrado. En este sistema las fuentes son inventadas. Lo que encuentran se agrega a la lista de arriba.",
+      "income": "Ingresos: los beneficios que el Seguro Social, el seguro de desempleo o RI Works dicen que pagan cuentan como verificados. Los salarios encontrados son solo un indicio, y hay que verificarlos antes de contarlos (7 CFR 273.2(f)(9)).",
+      "status": "Estatus: solo personas que no son ciudadanas y dieron un estatus que aún no está probado (7 CFR 273.2(f)(10)).",
+      "askIncome": "Consultar ingresos (salarios y beneficios)",
+      "unconfirmed": "Si un estatus no se confirmó, envíe el formulario G-845 a USCIS y regístrelo aquí. Hasta que USCIS responda, a nadie se le demora ni se le niega por eso.",
+      "next": "Revise lo que está registrado arriba y decida de nuevo."
     }
   },
   "decide": {
@@ -1667,7 +1675,8 @@
       "notFound": "Esta solicitud, o esta persona en ella, ya no está registrada. Vuelva a cargar la página.",
       "refused": "No se consultó ni se registró nada. Las fuentes inventadas solo aceptan números de Seguro Social inventados y nunca se consultan en producción.",
       "nothing_to_prove": "No se registró nada. Esta persona no tiene nada de este tipo pendiente de prueba.",
-      "error": "No se pudo registrar. Inténtelo de nuevo."
+      "error": "No se pudo registrar. Inténtelo de nuevo.",
+      "being_changed": "Otra persona está registrando o decidiendo esta solicitud en este momento. No se registró nada. Inténtelo de nuevo en un momento."
     }
   },
   "engagement": {

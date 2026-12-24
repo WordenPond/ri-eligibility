@@ -1114,6 +1114,14 @@
       "telephone": "By phone",
       "in_person": "At the office",
       "home": "At home"
+    },
+    "checks": {
+      "about": "Everyone on this application with a Social Security number on record is asked about. In this system the sources are made up. What they find is added to the list above.",
+      "income": "Income: benefits that Social Security, unemployment insurance or RI Works says it pays count as verified. Wages found are only a lead, and have to be verified before they count (7 CFR 273.2(f)(9)).",
+      "status": "Status: only noncitizens who gave a status that is not proved yet (7 CFR 273.2(f)(10)).",
+      "askIncome": "Ask about income (wages and benefits)",
+      "unconfirmed": "For a status that was not confirmed, send USCIS Form G-845 and record that here. Until USCIS answers, nobody is delayed or denied over it.",
+      "next": "Look at what is on record above, then decide again."
     }
   },
   "decide": {
@@ -1667,7 +1675,8 @@
       "notFound": "This application, or this person on it, is no longer on record. Reload the page.",
       "refused": "Nothing was asked or recorded. The made-up sources only take made-up Social Security numbers, and are never asked in production.",
       "nothing_to_prove": "Nothing was recorded. This person has nothing of this kind waiting for proof.",
-      "error": "This could not be recorded. Try again."
+      "error": "This could not be recorded. Try again.",
+      "being_changed": "Someone else is recording or deciding this application right now. Nothing was recorded. Try again in a moment."
     }
   },
   "engagement": {

@@ -22,6 +22,7 @@ import {
   type Proof,
 } from '../lib/medicaidChecks';
 import type { MedicaidKind } from '../lib/ssiApplications';
+import { checkedWords } from './checkedWords';
 import { Outcome } from './Outcome';
 import type { Who } from './useRecords';
 import { useSend } from './useSend';
@@ -46,16 +47,7 @@ function Ask({
   const [done, setDone] = useState<{ check: Check; result: Checked } | null>(null);
   const { send, ...sending } = useSend();
 
-  const said = () => {
-    if (!done) return '';
-    const { check, result } = done;
-    const parts = [t('checks.asked', { check: t(`checks.source.${check}`), count: result.asked })];
-    if (result.found !== undefined) parts.push(t('checks.found', { count: result.found }));
-    if (result.confirmed !== undefined)
-      parts.push(t('checks.confirmed', { count: result.confirmed }));
-    if (result.without_ssn) parts.push(t('checks.withoutSsn', { count: result.without_ssn }));
-    return [...parts, t('checks.next')].join(' ');
-  };
+  const said = done ? `${checkedWords(t, done.check, done.result)} ${t('checks.next')}` : '';
 
   return (
     <>
@@ -86,7 +78,7 @@ function Ask({
           </Button>
         ))}
       </div>
-      <Outcome sending={sending} saved={said()} />
+      <Outcome sending={sending} saved={said} />
     </>
   );
 }
