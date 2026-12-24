@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { AGES, twoPeople } from '../test/intake';
 import { removeRow, stepsOf, type Draft, type Rows } from './draft';
 import { fromIssue, validateAll, validateStep } from './errors';
+import { voluntaryQuestions } from './medicaid';
 import { personQuestions } from './questions';
 import { toOneRequest } from './request';
 
@@ -45,8 +46,13 @@ const married: Partial<Draft> = {
 const child: Partial<Draft> = {
   relationships: [{ id: 'r1', kind: 'parent', a: 'p1', b: 'p2' }],
 };
-const asked = (draft: Draft, ref = 'p1', ages: typeof AGES | null = AGES) =>
-  personQuestions(draft, ref, ages).map((q) => q.name);
+/** What is asked to decide: the voluntary questions everyone gets are tested on their own. */
+const asked = (draft: Draft, ref = 'p1', ages: typeof AGES | null = AGES) => {
+  const voluntary = voluntaryQuestions(draft, ref).map((q) => q.name);
+  return personQuestions(draft, ref, ages)
+    .map((q) => q.name)
+    .filter((name) => !voluntary.includes(name));
+};
 const errors = (draft: Draft, step: Parameters<typeof validateStep>[1]) =>
   validateStep(draft, step, AGES).map((e) => [e.step, e.id, e.code]);
 
@@ -350,4 +356,100 @@ it('removing someone keeps what they owned with someone else', () => {
   ]);
   expect(left.programs).toEqual({ snap: 'no', people: { p1: ['ead'] }, pregnant: [] });
   expect(validateAll(left, AGES).map((e) => e.code)).toEqual([]);
+});
+
+describe('the voluntary questions (#50)', () => {
+  const names = (draft: Draft, ref = 'p1') => voluntaryQuestions(draft, ref).map((q) => q.name);
+  const difficulties = ['hearing', 'seeing', 'cognitive', 'walking', 'self_care', 'errands'];
+
+  it('asks everyone, whatever they apply for, and asks more only when an answer needs it', () => {
+    const plain = one({ p1: ['magi'] });
+    expect(names(plain, 'p2')).toEqual([
+      ...['phone', 'ethnicity', 'race', 'american_indian_alaska_native_definition'],
+      ...difficulties,
+    ]);
+    expect(personQuestions(plain, 'p2', AGES).every((q) => q.name !== 'phone' || q.optional)).toBe(
+      true,
+    );
+    const said = one(
+      { p1: ['magi'] },
+      { about: { p1: { phone: '4015550123', ethnicity: 'other_hispanic', race: 'white,other' } } },
+    );
+    expect(names(said)).toEqual([
+      ...['phone', 'phone_kind', 'ethnicity', 'ethnicity_other', 'race', 'race_other'],
+      'american_indian_alaska_native_definition',
+      ...difficulties,
+    ]);
+  });
+
+  it('never holds up the filing when left empty, and checks what is given', () => {
+    // Only the voluntary questions' own errors: the others are tested above.
+    const mine = (draft: Draft) => {
+      const ids = voluntaryQuestions(draft, 'p1').map((q) => `about-p1-${q.name}`);
+      return errors(draft, 'about').filter(([, id]) => ids.includes(id as string));
+    };
+    expect(mine(one({ p1: ['magi'] }, { about: { p1: { taxes: 'single' } } }))).toEqual([]);
+    const wrong = one(
+      { p1: ['magi'] },
+      {
+        about: {
+          p1: {
+            taxes: 'single',
+            phone: '123',
+            phone_kind: 'cell',
+            ethnicity: 'not_hispanic,cuban',
+            race: 'other',
+            race_other: 'x'.repeat(26),
+          },
+        },
+      },
+    );
+    expect(mine(wrong)).toEqual([
+      ['about', 'about-p1-phone', 'phone'],
+      ['about', 'about-p1-ethnicity', 'chooseAlone'],
+      ['about', 'about-p1-race_other', 'tooLong'],
+    ]);
+  });
+
+  it('sends only what was answered, a no as false and nothing for no answer', () => {
+    const answers = {
+      taxes: 'single',
+      phone: '(401) 555-0123',
+      phone_kind: 'cell',
+      ethnicity: 'puerto_rican',
+      race: 'black,other_pacific_islander',
+      race_other: 'Tongan',
+      hearing: 'no',
+      walking: 'yes',
+    };
+    const body = toOneRequest(one({ p1: ['magi'] }, { about: { p1: answers } }), AGES);
+    expect(body.people[0]).toMatchObject({
+      phone: { number: '4015550123', kind: 'cell' },
+      race_ethnicity: {
+        ethnicity: ['puerto_rican'],
+        race: ['black', 'other_pacific_islander'],
+        race_other: 'Tongan',
+      },
+      disability_questions: { hearing: false, walking: true },
+    });
+    const sent = body.people[0] as unknown as Record<string, Record<string, unknown>>;
+    expect(Object.keys(sent.disability_questions ?? {})).toEqual(['hearing', 'walking']);
+    expect(sent.race_ethnicity).not.toHaveProperty('american_indian_alaska_native_definition');
+    // Someone who answered none of them sends none of them.
+    const quiet = toOneRequest(one({ p1: ['magi'] }), AGES).people[1];
+    for (const key of ['phone', 'race_ethnicity', 'disability_questions'])
+      expect(quiet).not.toHaveProperty(key);
+    // What is no longer asked is not sent: the words for another origin, once it isn't chosen.
+    const changed = { ...answers, ethnicity: 'cuban', ethnicity_other: 'left over' };
+    const again = toOneRequest(one({ p1: ['magi'] }, { about: { p1: changed } }), AGES);
+    expect(again.people[0]).toMatchObject({ race_ethnicity: { ethnicity: ['cuban'] } });
+    expect(
+      (again.people[0] as unknown as Record<string, object>).race_ethnicity,
+    ).not.toHaveProperty('ethnicity_other');
+  });
+
+  it('is not asked on the SNAP form', () => {
+    const snap = { ...one({}, {}, 'yes'), form: 'snap' as const };
+    expect(personQuestions(snap, 'p1', AGES).map((q) => q.name)).not.toContain('phone');
+  });
 });
