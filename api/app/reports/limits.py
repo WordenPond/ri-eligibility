@@ -1,12 +1,65 @@
 """The day by which the law says something has to be done, from the dated figures in
 ``api/params/`` (#332, #333). Each raises ``ParameterError`` when its figure is not on record for
-the day, or nobody has reviewed it."""
+the day, or nobody has reviewed it.
 
+A deadline the law excuses is extended by the days of the delay, one for each (#367). For a SNAP
+hearing the law says so (7 CFR 273.15(c)(4)). For Medicaid it allows an exception "when the agency
+cannot reach a decision because" of the delay (42 CFR 435.912(e)(1), 431.244(f)(4)(i)(A)), which is
+read as no longer than it lasted. A delay the household caused in a SNAP application gives until
+the end of the second 30 days (273.2(h)(2)(i))."""
+
+from collections.abc import Iterable
 from datetime import date, timedelta
 
 from app.params import ParameterSet
-from app.reports.records import Decision
+from app.reports.records import Decision, Delay
 from app.services.hearings import business_days_after
+
+
+def excused(due: date, delays: Iterable[Delay]) -> date:
+    """The last day in time once ``due`` is extended by the days of ``delays``, each day once.
+    One that begins after the time is up excuses nothing; one that goes on has no end yet."""
+    counted_to = date.min
+    for delay in sorted(delays, key=lambda s: s.began):
+        if delay.began > due:
+            break
+        if delay.ended is None:
+            return date.max
+        due += max(delay.ended - max(delay.began, counted_to), timedelta())
+        counted_to = max(counted_to, delay.ended)
+    return due
+
+
+def snap_own_delay(params: ParameterSet, filed: date, renews: date | None) -> date:
+    """The end of the time a household whose own delay it was has to do what it was asked: 60 days
+    from filing (7 CFR 273.2(h)(2)(i)), or, when it recertifies a period that ended on
+    ``renews``, 30 days after that (273.14(e)(2))."""
+    if renews is not None:
+        days = params.get("snap.certification.complete_within_days", renews).number()
+        return renews + timedelta(days=int(days))
+    days = params.get("snap.application.days", filed).number("deny_after")
+    return filed + timedelta(days=int(days))
+
+
+def snap_postponed(params: ParameterSet, requested: date, delays: Iterable[Delay]) -> date:
+    """The time limit for a hearing, extended by as many days as the household had it postponed,
+    and no more than the most it may (7 CFR 273.15(c)(4))."""
+    due = snap_hearing(params, requested)
+    found = list(delays)
+    if not found:
+        return due
+    most = params.get("snap.hearing.postponement_days", requested).number()
+    return min(excused(due, found), due + timedelta(days=int(most)))
+
+
+def noncompliance(params: ParameterSet, given: date) -> Delay:
+    """The days someone has to answer a notice of noncompliance with community engagement, from
+    the day it was given, which excuse a decision on an application (42 CFR 435.912(e)(3))."""
+    days = (
+        params.get(f"magi.community_engagement.{figure}", given).number()
+        for figure in ("notice_receipt_days", "noncompliance_days")
+    )
+    return Delay(None, given, given + timedelta(days=int(sum(days))))
 
 
 def snap_decision(params: ParameterSet, filed: date) -> date:

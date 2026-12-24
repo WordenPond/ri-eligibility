@@ -74,8 +74,8 @@ Definitions: the form (10/22) and its instructions (08/25/2022).
 | 7(a) | Requests for a hearing made in the quarter. All of line 7 is SNAP only, and never about a demo decision |
 | 7(b) | Hearings held in the quarter: those decided on the merits (upheld, reversed or modified), on the day last scheduled, or the day decided when none was recorded. An adjustment conference is no hearing |
 | 7(c), (d) | Of 7(b), upheld and reversed. The form has no line for *modified*; the note says so |
-| 7(e) | Decisions made in the quarter more than 60 days after the request (273.15(c)(1)). A postponement the household asked for extends that (273.15(c)(4)), but isn't recorded, so it can count as overdue. Withdrawn requests don't |
-| 7(f) | Withdrawn requests. The form adds no-shows, which are recorded only as dismissed, so they are missing |
+| 7(e) | Decisions made in the quarter more than 60 days after the request (273.15(c)(1)). A postponement the household asked for extends that by as many days, 30 at most (273.15(c)(4); [delays.md](delays.md)). Withdrawn requests and no-shows are in 7(f) only |
+| 7(f) | Withdrawn requests, and those dismissed because the household did not appear (`no_show`), as the instructions say |
 
 ## CMS Performance Indicators
 
@@ -124,26 +124,30 @@ pending while either is.
 ## How the time limits were kept
 
 `app/reports/compliance.py`. Each measure is a list of things that had to be done by a day. One
-counts **in the period its last day falls in**: in time, late, or not done yet. Something still open
-on its last day isn't counted until that day is over.
+counts **in the period its last day falls in**: in time, excused, late, or not done yet. Something still
+open on its last day isn't counted until that day is over.
 
 | Measure | From, and by when | Law | Figure |
 |---|---|---|---|
 | `snap_application` | Filing to decision, 30 days | 7 CFR 273.2(g)(1), (3) | `snap.application.days` |
 | `snap_expedited` | Filing to approval, 7 days | 273.2(i)(3)(i) | `snap.expedited.days` |
-| `snap_recertification` | The period's end when filed by the 15th of its last month, otherwise 30 days | 273.14(c)(2), (d)(2), (e)(1) | `snap.certification.deadlines`, `snap.application.days` |
+| `snap_recertification` | The period's end when filed by the 15th of its last month, otherwise 30 days | 273.14(c)(2), (d)(2), (e)(1) | `snap.certification.deadlines`, `snap.application.days`, `snap.certification.complete_within_days` |
 | `snap_interview` | Filing to the interview held, 30 days | 273.2(e)(3) | `snap.application.days` |
 | `snap_missed_interview_notice` | Given or not: the rule sets no number of days, so nothing is in time or late | 273.2(e)(3) | None |
 | `snap_expiration_notice` | Before the last month of the period begins. Not for periods of one or two months, told with the approval | 273.14(b)(1)(i) | `snap.certification.expiration_notice`, `snap.certification.esap_expiration_notice` |
 | `medicaid_application` | Filing to the **notice** of the decision, for each person: 45 days, or 90 on the basis of disability | 42 CFR 435.912(c)(1), (3) | `medicaid.application_days` |
 | `medicaid_renewal_form` | 60 days (MAGI) or 30 days before the renewal, when a form was needed | 210-RICR-30-00-3 §3.2; 210-RICR-40-00-2 §2.9 | `magi.renewal.notice_days`, `abd.`, `ltss.` and `msp.renewal_notice_days` |
 | `snap_adverse_action`, `medicaid_adverse_action` | 10 or 15 days before a reduction or an end, for the last copy due | 7 CFR 273.13(a)(1); 42 CFR 431.211 | `snap.adverse_action.days`, `medicaid.adverse_action_days` |
-| `snap_hearing`, `medicaid_hearing` | Request to decision: 60 days; 90 days, or 7 working days when expedited | 7 CFR 273.15(c)(1); 42 CFR 431.244(f)(1)(ii), (f)(3)(i) | `snap.hearing.days`, `medicaid.hearing_decision_days` |
+| `snap_hearing`, `medicaid_hearing` | Request to decision: 60 days; 90 days, or 7 working days when expedited | 7 CFR 273.15(c)(1); 42 CFR 431.244(f)(1)(ii), (f)(3)(i) | `snap.hearing.days`, `snap.hearing.postponement_days`, `medicaid.hearing_decision_days` |
 
 How it reads what is on record:
-- **A delay of the person's own counts as late.** The law allows for some (42 CFR 435.912(e),
-  431.244(f)(4); 7 CFR 273.15(c)(4)), but why something was late isn't recorded. Each measure's
-  `note` says what it can't tell.
+- **A delay the law excuses is counted apart** (#367), so nothing disappears: due is in time, excused,
+  late and not done together. `excused` is what passed its last day, done or not, and is still within
+  what the law allows for the delay ([delays.md](delays.md)). It stays in the period of its original last
+  day. Late days count from the extended one, and the rate is of those due but the excused.
+- **A SNAP household's own delay** is what the decision found, or, while there is none, the latest
+  determination. An application that nobody looked at again since day 30 counts as not done, although
+  the delay may be the household's.
 - **The basis of disability** is anyone under 65 on the day they apply for EAD or LTSS: they can be
   in those groups for nothing else. Without a birth date the limit isn't known, and the measure is
   blank.

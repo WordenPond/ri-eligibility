@@ -1472,8 +1472,8 @@
     },
     "officer": {
       "title": "Audiencia imparcial",
-      "signedOut": "Inicie sesión para ver esta audiencia. Esta página es para los oficiales de audiencias.",
-      "noPermission": "Su cuenta no puede decidir audiencias.",
+      "signedOut": "Inicie sesión para ver esta audiencia. Esta página es para los oficiales de audiencias y el personal que registra las audiencias.",
+      "noPermission": "Su cuenta no puede ver audiencias.",
       "loading": "Cargando la audiencia…",
       "notFound": "No hay audiencia con este número.",
       "error": "No se pudo cargar la audiencia.",
@@ -1500,7 +1500,8 @@
           "reversed": "Revocado",
           "modified": "Modificado",
           "withdrawn": "Retirado",
-          "dismissed": "Desestimado"
+          "dismissed": "Desestimado",
+          "no_show": "Desestimado: el hogar no se presentó"
         },
         "redecideMonthLabel": "Mes para volver a decidir",
         "rationaleLabel": "Motivo (opcional)",
@@ -1515,6 +1516,64 @@
           "error": "No se pudo registrar. Inténtelo de nuevo."
         }
       }
+    },
+    "list": {
+      "title": "Audiencias sobre esta decisión",
+      "loading": "Cargando las audiencias…",
+      "error": "No se pudieron cargar las audiencias.",
+      "asked": "Solicitada el {{date}}"
+    }
+  },
+  "delays": {
+    "title": "Demoras que la ley permite",
+    "loading": "Cargando las demoras…",
+    "error": "No se pudieron cargar las demoras.",
+    "none": "Ninguna registrada.",
+    "about": {
+      "medicaid_application": "Una solicitud de Medicaid solo puede decidirse tarde por estos motivos (42 CFR 435.912(e)), y el caso tiene que decir por qué (435.912(f)). Una demora registrada aquí no cambia ninguna decisión. El informe de cumplimiento la cuenta como justificada por los días que duró.",
+      "medicaid_hearing": "Una audiencia de Medicaid solo puede decidirse tarde por estos motivos, y el expediente tiene que decir por qué (42 CFR 431.244(f)(4)). El informe de cumplimiento cuenta la demora como justificada por los días que duró.",
+      "snap_hearing": "Un hogar de SNAP puede aplazar su audiencia una vez (7 CFR 273.15(c)(4); 210-RICR-10-05-2 §2.3.1(E)(1)(b)). El plazo para decidir se extiende por los mismos días, hasta el máximo que permite la regla."
+    },
+    "reason": {
+      "applicant_action": "El solicitante no hizo, o tardó en hacer, algo que se le requería",
+      "physician_action": "Un médico examinador no hizo, o tardó en hacer, algo que se le requería",
+      "delay_requested": "La persona que apeló pidió una demora",
+      "appellant_action": "La persona que apeló no hizo algo que se le requería",
+      "postponement": "El hogar pidió aplazar la audiencia",
+      "emergency": "Una emergencia fuera del control de la agencia"
+    },
+    "from": "del {{from}} al {{to}}",
+    "since": "desde el {{from}}, y continúa",
+    "endLabel": "El día en que terminó: {{reason}}",
+    "end": "Registrar que terminó",
+    "retract": "Registrada por error: {{reason}}",
+    "add": "Registrar una demora",
+    "reasonLabel": "Por qué está atrasada",
+    "reasonHint": "Ningún otro motivo está permitido, ni se registra aquí.",
+    "personLabel": "A quién se refiere",
+    "everyone": "Todos los que solicitan",
+    "beganLabel": "El día en que empezó la demora",
+    "endedLabel": "El día en que terminó",
+    "endedHint": "Déjelo en blanco mientras la demora continúe.",
+    "setFor": "El día para el que estaba fijada la audiencia",
+    "putOffTo": "El día para el que se aplazó",
+    "submit": "Registrar la demora",
+    "saved": "Registrado.",
+    "missing": "Elija por qué está atrasada e indique el día en que empezó.",
+    "problem": {
+      "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
+      "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+      "notFound": "Esto ya no está registrado. Vuelva a cargar la página.",
+      "reason_not_allowed": "La ley no permite demorar este plazo por ese motivo.",
+      "not_about_person": "Esa persona no está en esta solicitud.",
+      "before_start": "La demora no puede empezar antes que el plazo para decidir.",
+      "ends_before_it_begins": "La demora tiene que terminar después del día en que empezó.",
+      "future_date": "Registre una demora cuando ya haya ocurrido. Estos días no pueden estar en el futuro.",
+      "new_day_needed": "Indique el día para el que se aplazó la audiencia.",
+      "not_scheduled": "La audiencia no estaba fijada para ese día.",
+      "already_postponed": "Este hogar ya tuvo su único aplazamiento.",
+      "already_ended": "Esta demora ya tiene su último día. Si es incorrecto, márquela como registrada por error y regístrela de nuevo.",
+      "error": "No se pudo registrar. Revise los días e inténtelo de nuevo."
     }
   },
   "explain": {

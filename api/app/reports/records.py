@@ -22,7 +22,7 @@ from typing import Any
 from sqlalchemy import Uuid, cast, exists, func, select
 from sqlalchemy.orm import Session
 
-from app.facts.types import RENEWAL_CHECK
+from app.facts.types import DEADLINE_DELAY, RENEWAL_CHECK
 from app.models.application import Application, ApplicationPerson
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.facts import FactTypeRecord, PersonFact
@@ -35,6 +35,7 @@ from app.rules import Outcome, Program
 from app.rules.programs.abd.ead_application import ead_application
 from app.rules.programs.ltss.eligibility import ltss_application
 from app.rules.programs.magi.application import magi_application
+from app.rules.programs.magi.community_engagement import ASKED
 from app.rules.programs.msp.application import msp_application
 from app.rules.programs.snap.eligibility import snap_eligibility
 from app.schemas.notice import NOT_A_DECISIONS
@@ -89,9 +90,28 @@ class Filed:
 
 
 @dataclass(frozen=True)
+class Late:
+    """Something a SNAP household was asked for and had not given in time, by its own fault, and
+    the day it came, if it did (``app/services/snap_delay.py``)."""
+
+    fact: str
+    given_on: date | None
+
+
+@dataclass(frozen=True)
+class Delay:
+    """A delay the law excuses, as recorded (#367). ``person``: None for everyone applying."""
+
+    person: uuid.UUID | None
+    began: date
+    ended: date | None
+
+
+@dataclass(frozen=True)
 class Decision:
     """A real determination on an application. ``month``: what it decides. ``recertifies``: the
-    last day of the SNAP certification period it recertifies."""
+    last day of the SNAP certification period it recertifies. ``late``: why a SNAP application
+    waited, when that was the household's delay."""
 
     id: uuid.UUID
     application: Filed
@@ -103,6 +123,7 @@ class Decision:
     decided_at: datetime
     fti: bool
     recertifies: date | None
+    late: tuple[Late, ...] = ()
 
     @property
     def decided_on(self) -> date:
@@ -168,6 +189,7 @@ class Hearing:
     outcome: HearingOutcome | None
     decided_on: date | None
     held_on: date | None
+    delays: tuple[Delay, ...]
 
 
 @dataclass(frozen=True)
@@ -285,6 +307,8 @@ class Records:
                 d.created_at,
                 d.fti,
                 d.public_input["recertifies"].astext,
+                d.public_input["late_on_day_30"],
+                d.public_input["late_after_period"],
             )
             .where(
                 d.rule_id.in_(list(RULES)),
@@ -306,8 +330,25 @@ class Records:
                 decided_at=made,
                 fti=fti,
                 recertifies=date.fromisoformat(renews) if renews else None,
+                late=tuple(
+                    Late(n["fact"], date.fromisoformat(on) if (on := n.get("given_on")) else None)
+                    for n in [*(day_30 or []), *(period or [])]
+                ),
             )
-            for i, application, person, program, month, outcome, codes, made, fti, renews in rows
+            for (
+                i,
+                application,
+                person,
+                program,
+                month,
+                outcome,
+                codes,
+                made,
+                fti,
+                renews,
+                day_30,
+                period,
+            ) in rows
         ]
 
     @cached_property
@@ -430,10 +471,55 @@ class Records:
                 outcome=outcome,
                 decided_on=decided_on,
                 held_on=scheduled.get(request, decided_on) if outcome in ON_THE_MERITS else None,
+                delays=tuple(self._delays[(None, request)]),
             )
             for request, about, requested_on, expedited, outcome, decided_on in requests
             if about in kinds
         ]
+
+    @cached_property
+    def _delays(self) -> dict[tuple[uuid.UUID | None, uuid.UUID | None], list[Delay]]:
+        """Every excused delay on record, by application or by hearing (#367)."""
+        said = PersonFact.attributes
+        rows = self.session.execute(
+            select(PersonFact.person_id, said).where(
+                PersonFact.fact_type_code == DEADLINE_DELAY,
+                PersonFact.recorded_period.contains(self.as_of),
+            )
+        ).all()
+        found: dict[tuple[uuid.UUID | None, uuid.UUID | None], list[Delay]] = defaultdict(list)
+        for person, delay in rows:
+            hearing = delay["hearing_request_id"]
+            key = (
+                (None, uuid.UUID(hearing))
+                if hearing
+                else (uuid.UUID(delay["application_id"]), None)
+            )
+            ended = delay["ended_on"]
+            found[key].append(
+                Delay(
+                    person=None if delay["everyone"] else self.person(person),
+                    began=date.fromisoformat(delay["began_on"]),
+                    ended=date.fromisoformat(ended) if ended else None,
+                )
+            )
+        return found
+
+    def delays(self, application: uuid.UUID, person: uuid.UUID) -> list[Delay]:
+        """The excused delays recorded in deciding the application for the person."""
+        return [d for d in self._delays[(application, None)] if d.person in (None, person)]
+
+    @cached_property
+    def noncompliance(self) -> dict[tuple[uuid.UUID, uuid.UUID], date]:
+        """The day someone was first given a notice of noncompliance with community engagement on
+        an application (42 CFR 435.558(a)), by application and person."""
+        waits = [n for n in self.deliveries if n.representative is None and not n.decision.final]
+        asked = self.concluded({n.decision.id: n.decision for n in waits}.values())
+        found: dict[tuple[uuid.UUID, uuid.UUID], date] = {}
+        for n in waits:
+            if asked.get(n.decision.id, {}).get(ASKED):
+                found.setdefault((n.decision.application.id, n.decision.person), n.given_on)
+        return found
 
     @cached_property
     def interviews(self) -> dict[uuid.UUID, list[tuple[date, str]]]:

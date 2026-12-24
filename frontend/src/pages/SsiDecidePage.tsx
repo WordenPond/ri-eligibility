@@ -5,6 +5,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
 import { CaseLink } from '../case/CaseLink';
+import { DelaysPanel } from '../case/DelaysPanel';
 import { useAuth } from '../auth/useAuth';
 import { useMe } from '../auth/useMe';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
@@ -219,6 +220,13 @@ function Decide({ kind, application }: { kind: SsiKind; application: SsiApplicat
       <PastDecisions kind={kind} applicationId={id} name={name} />
       {kind === 'msp' && me.data?.permissions.includes('evidence:record') && (
         <MspAnswers applicationId={id} name={name} />
+      )}
+      {me.data?.permissions.includes('evidence:record') && (
+        <DelaysPanel
+          late={{ application: id }}
+          mayRecord
+          people={applying.map((who) => ({ id: who, name: name(who) }))}
+        />
       )}
       <p className="mb-4">{t(`${kind}.decide.what`)}</p>
       <div className="mb-6">
