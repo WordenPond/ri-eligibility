@@ -325,7 +325,7 @@ export interface ShareRequest {
   double_room: boolean | null;
   ssi_1619b: boolean;
   dependent_family: boolean;
-  facility: { name: string; admitted_on: string } | null;
+  facility: { name: string; admitted_on: string; npi?: string } | null;
   expenses: { person: string; type: string; amount: string }[];
   spousal_allowance_ordered: string | null;
   special: Partial<Record<SpecialNeed, string>> | null;

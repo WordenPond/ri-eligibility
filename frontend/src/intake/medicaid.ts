@@ -7,7 +7,7 @@ import { FINDING_SOURCES } from '../lib/ssiApplications';
 import { CITIZENSHIP_STATUSES, type SnapIntakeAges } from '../lib/snapApplications';
 import { TAX_ANSWERS } from '../lib/oneApplication';
 import { anyoneApplies, applies, asksSnap, isOn, isPregnant, type Draft } from './draft';
-import { ageOn, HAS_NUMBER, yesNo, type Question } from './question';
+import { ageOn, chosen, HAS_NUMBER, yesNo, type Question } from './question';
 
 const CITIZENS = ['us_citizen', 'us_national'];
 const RESIDENT = 'lawful_permanent_resident';
@@ -97,6 +97,125 @@ const OBJECTED = yesNo(
   'apply.ask.objected',
   'msp.apply.extraHelp.objectedHint',
 );
+
+export const PHONE_KINDS = ['home', 'cell', 'work', 'other'] as const;
+export const ETHNICITIES = [
+  'not_hispanic',
+  'mexican',
+  'puerto_rican',
+  'cuban',
+  'other_hispanic',
+] as const;
+export const RACES = [
+  'white',
+  'black',
+  'american_indian_alaska_native',
+  'asian_indian',
+  'chinese',
+  'filipino',
+  'japanese',
+  'korean',
+  'vietnamese',
+  'other_asian',
+  'native_hawaiian',
+  'guamanian_chamorro',
+  'samoan',
+  'other_pacific_islander',
+  'other',
+] as const;
+/** Races described in words too (T-MSIS RACE-OTHER). */
+export const RACES_DESCRIBED = ['other_asian', 'other_pacific_islander', 'other'];
+export const DIFFICULTIES = [
+  'hearing',
+  'seeing',
+  'cognitive',
+  'walking',
+  'self_care',
+  'errands',
+] as const;
+
+const VOLUNTARY = 'apply.voluntary.hint';
+const PHONE: Question = {
+  name: 'phone',
+  kind: 'phone',
+  label: 'apply.voluntary.phone',
+  hint: 'apply.voluntary.phoneHint',
+  path: ['phone', 'number'],
+  optional: true,
+};
+const PHONE_KIND: Question = {
+  name: 'phone_kind',
+  kind: 'choice',
+  label: 'apply.voluntary.phone_kind',
+  values: PHONE_KINDS,
+  words: 'apply.voluntary.phoneKinds',
+  path: ['phone', 'kind'],
+  knowable: false,
+};
+const ETHNICITY: Question = {
+  name: 'ethnicity',
+  kind: 'many',
+  label: 'apply.voluntary.ethnicity',
+  hint: VOLUNTARY,
+  values: ETHNICITIES,
+  words: 'apply.voluntary.ethnicities',
+  path: ['race_ethnicity', 'ethnicity'],
+  optional: true,
+  alone: 'not_hispanic',
+};
+const described = (name: string, label: string): Question => ({
+  name,
+  kind: 'text',
+  label,
+  path: ['race_ethnicity', name],
+  limit: 25,
+});
+const RACE: Question = {
+  name: 'race',
+  kind: 'many',
+  label: 'apply.voluntary.race',
+  hint: VOLUNTARY,
+  values: RACES,
+  words: 'apply.voluntary.races',
+  path: ['race_ethnicity', 'race'],
+  optional: true,
+};
+const INDIAN: Question = {
+  ...yesNo(
+    ['race_ethnicity', 'american_indian_alaska_native_definition'],
+    'apply.voluntary.indian',
+    VOLUNTARY,
+  ),
+  optional: true,
+};
+const difficulty = (name: string): Question => ({
+  ...yesNo(['disability_questions', name], `apply.voluntary.difficulties.${name}`),
+  optional: true,
+});
+
+/** Asked of everyone and answered only if they choose to: how to reach them, and the questions
+ * of section 4302 of the Affordable Care Act. Never needed, and never used to decide anything
+ * (#50). */
+export function voluntaryQuestions(draft: Draft, ref: string): Question[] {
+  const answers = draft.about[ref] ?? {};
+  const ethnicity = chosen(answers.ethnicity ?? '');
+  const race = chosen(answers.race ?? '');
+  const asked: Question[] = [
+    PHONE,
+    ...(answers.phone?.trim() ? [PHONE_KIND] : []),
+    ETHNICITY,
+    ...(ethnicity.includes('other_hispanic')
+      ? [described('ethnicity_other', 'apply.voluntary.ethnicity_other')]
+      : []),
+    RACE,
+    ...(race.some((r) => RACES_DESCRIBED.includes(r))
+      ? [described('race_other', 'apply.voluntary.race_other')]
+      : []),
+    INDIAN,
+    ...DIFFICULTIES.map(difficulty),
+  ];
+  return asked.map((q) => ({ ...q, voluntary: true }));
+}
 
 /** As in `questions.ts`: asked only when it can make a difference, going by the ages of the SNAP
  * figures. Whoever is younger than its students is a child here too, so is not asked about taxes

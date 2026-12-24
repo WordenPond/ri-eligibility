@@ -180,6 +180,7 @@ class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplic
                 share.facility.name,
                 said,
                 share.facility.admitted_on,
+                facility_npi=share.facility.npi,
             )
         special = share.special.model_dump() if share.special else {}
         return {

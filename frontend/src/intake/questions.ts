@@ -12,7 +12,7 @@ import {
   type Draft,
   type GroupingName,
 } from './draft';
-import { medicaidQuestions, numberQuestion } from './medicaid';
+import { medicaidQuestions, numberQuestion, voluntaryQuestions } from './medicaid';
 import { ageOn, HAS_NUMBER, UNKNOWN, yesNo, type Question } from './question';
 
 export { ageOn, HAS_NUMBER, UNKNOWN, type Question };
@@ -224,5 +224,6 @@ export function personQuestions(
       q.path[0] === 'student' ? { ...q, path: ['school', ...q.path.slice(1)] } : q,
     ),
     ...medicaidQuestions(draft, ref, ages),
+    ...voluntaryQuestions(draft, ref),
   ];
 }

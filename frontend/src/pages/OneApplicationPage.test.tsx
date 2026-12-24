@@ -150,6 +150,12 @@ describe('one application for several programs', () => {
     await answer(/American Indian or Alaska Native/, 'No', partner);
     await select(/Medicare Part A/, "I don't know", partner);
     await answer(/Medicare Part B/, "I don't know", partner);
+    // The voluntary questions (#50): nobody has to answer, and what is left empty is not sent.
+    expect(ana.getAllByText(/You don't have to answer/).length).toBeGreaterThan(0);
+    await userEvent.type(ana.getByLabelText('Telephone number'), '401 555 0123');
+    await select('What kind of number is it?', 'Cell', ana);
+    await userEvent.click(ana.getByLabelText('Puerto Rican'));
+    await answer(/difficulty walking or climbing stairs/, 'Yes', partner);
     await accessible();
     await click('Next');
 
@@ -169,10 +175,15 @@ describe('one application for several programs', () => {
       'When is the baby due? February 3, 2027',
       'How many babies are expected? 2',
       'Found blind by No finding',
+      'Telephone number 401 555 0123',
+      'What kind of number is it? Cell',
+      'Choose all that apply. Puerto Rican',
+      'Do they have serious difficulty walking or climbing stairs? Yes',
     ]) {
       expect(main).toHaveTextContent(text);
     }
     expect(main).not.toHaveTextContent('900');
+    expect(main).not.toHaveTextContent('What is their race?'); // left empty, so not shown
     await accessible();
     await click('Submit application');
 
@@ -183,11 +194,24 @@ describe('one application for several programs', () => {
       application_date: '2026-11-03',
       relationships: [{ kind: 'spouse', a: 'p1', b: 'p2' }],
       people: [
-        { applying_for: ['ead', 'msp'], ssn: '900123456', files_jointly_with: 'p2' },
-        { applying_for: ['magi'], pregnancy: { due_date: '2027-02-03', expected: 2 } },
+        {
+          applying_for: ['ead', 'msp'],
+          ssn: '900123456',
+          files_jointly_with: 'p2',
+          phone: { number: '4015550123', kind: 'cell' },
+          race_ethnicity: { ethnicity: ['puerto_rican'] },
+        },
+        {
+          applying_for: ['magi'],
+          pregnancy: { due_date: '2027-02-03', expected: 2 },
+          disability_questions: { walking: true },
+        },
       ],
       resources: [{ type: 'vehicle', value: '9000', owed: '1000', owners: ['p1', 'p2'] }],
     });
+    const sent = post?.body.people as Record<string, unknown>[];
+    expect(sent[0]).not.toHaveProperty('disability_questions');
+    expect(sent[1]).not.toHaveProperty('phone');
     expect(post?.body).not.toHaveProperty('snap');
     expect(main).not.toHaveTextContent('Prueba');
     expect(main).toHaveTextContent("Self-employment: the program can't count this kind yet.");
