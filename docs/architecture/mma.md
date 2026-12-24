@@ -56,7 +56,8 @@ Instructions to Utilize CMS Data on Dually Enrolled Beneficiaries" (10/03/2024):
 - **As known when:** `DualStatuses.timeline` loads every recorded version, so the status of any
   month can be read as on record at any time. The daily file uses this.
 
-The MMA file reads the status here, and the buy-in exchange is to read the same one. T-MSIS
+The MMA file reads the status here, and the buy-in exchange ([buy-in.md](buy-in.md)) the same
+timeline. T-MSIS
 (#50, [tmsis.md](tmsis.md)) codes the same segments itself, by stretches of days with one record
 a group (`app/tmsis/eligible.py`). The codes agree (research 02 §6.5) except where the law gives
 no answer: a QI or QDWI beside full Medicaid is 08 here, the reading that favors the person (they

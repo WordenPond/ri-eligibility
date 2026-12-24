@@ -37,6 +37,18 @@ REASONS = {
     NOT_SHOWN: "Community engagement was not shown for the months assessed, and no exclusion or "
     "exception applies"
 }
+# From version 2 on, which of the two it was (#364): CMS asks for them separately.
+NOT_MET = "MAGI-CE-NOT-MET"
+NOT_ANSWERED = "MAGI-CE-NOT-ANSWERED"
+REASONS_V2 = {
+    NOT_MET: "What is on record for every month assessed does not meet community engagement, and "
+    "no exclusion or exception applies",
+    NOT_ANSWERED: "What was needed to decide community engagement for the months assessed was not "
+    "given, and no exclusion or exception applies",
+}
+# The first benefit month of version 2. Nobody can be denied for community engagement on an
+# application or a renewal for an earlier month: they are held harmless.
+TOLD_APART = date(2027, 7, 1)
 ADULT = "expansion_adult"
 # What a decision concluded about community engagement, shown at the top of a determination.
 RESULT = "community_engagement"  # excluded, shown, not_assessed, not_shown, held_harmless
@@ -44,6 +56,7 @@ ASSESSMENT = "community_engagement_assessment"  # application, renewal, change, 
 MONTHS = "community_engagement_months"  # the months assessed, oldest first
 EXCLUDED_AS = "community_engagement_excluded_as"  # the exclusions that apply
 DUE = "community_engagement_due"  # the last day to answer the notice of noncompliance
+ANSWERED = "community_engagement_answered"  # every month assessed is settled by what is on record
 ASKED = "community_engagement_asked"  # this decision's notice is a notice of noncompliance
 CONCLUSIONS = (RESULT, ASSESSMENT, MONTHS, EXCLUDED_AS, DUE, ASKED)
 A_MONTH_OF_HOURS = Decimal(744)  # 31 days of 24 hours: more can't be true
@@ -197,6 +210,7 @@ def assessment(
         url=IFR,
     ),
     effective=date(2027, 1, 1),
+    until=TOLD_APART,  # version 2 tells not met from not answered
     relevant_date=RelevantDate.BENEFIT_MONTH,
     reasons=REASONS,
 )
@@ -225,6 +239,41 @@ def magi_community_engagement(ctx: RuleContext, facts: EngagementFacts) -> Crite
     again until their renewal; someone who joins it from another group during a period is
     assessed on the months of it so far.
     """
+    return _assess(ctx, facts, tell_apart=False)
+
+
+@rule(
+    id="magi.community_engagement",
+    version=2,
+    program=Program.MAGI_MEDICAID,
+    citation=Citation(
+        source="Social Security Act 1902(xx); 42 CFR 435.551-435.556, 435.562(d) (CMS-2454-IFC, "
+        "91 FR 33348); Massachusetts v. Oz (D. Mass., October 29, 2026)",
+        url=IFR,
+    ),
+    effective=TOLD_APART,
+    relevant_date=RelevantDate.BENEFIT_MONTH,
+    reasons=REASONS_V2,
+)
+def magi_community_engagement_v2(ctx: RuleContext, facts: EngagementFacts) -> Criterion:
+    """Community engagement, not met told from not answered
+
+    An adult in the adult group, 19 to 64, has to show community engagement unless excluded. Who
+    is excluded, what shows a month, what deems it shown and which months are assessed are as in
+    version 1.
+
+    When it is not shown, this version also says which it was, because CMS asks for the two
+    separately (42 CFR 435.562(d)). It was not met when what is on record settles it: every month
+    assessed has an answer, whenever it was given, none of them is enough, and nothing waits for
+    proof. Otherwise it was not answered: a month nobody said anything about, school less than
+    half time without its hours, or something said that still has to be proved.
+    """
+    return _assess(ctx, facts, tell_apart=True)
+
+
+def _assess(ctx: RuleContext, facts: EngagementFacts, *, tell_apart: bool) -> Criterion:
+    """Both versions. ``tell_apart``: version 2, which says whether it was not met or not
+    answered."""
     ctx.input("person", facts.person, facts.source)
     month = ctx.date(RelevantDate.BENEFIT_MONTH)
     applied = ctx.date(RelevantDate.APPLICATION_DATE)
@@ -258,15 +307,46 @@ def magi_community_engagement(ctx: RuleContext, facts: EngagementFacts) -> Crite
     shown = ctx.derive(
         "months_shown", lambda *_: sum(c.outcome is Outcome.PASS for c in each), months
     )
-    enough = ctx.compare(shown, ">=", required, label="enough_months", reason_fail=NOT_SHOWN)
+    reason = NOT_SHOWN
+    settled: list[Criterion] = []
+    if tell_apart and shown.value < required.value:
+        complete = all(
+            c.outcome is Outcome.PASS
+            or (c.outcome is Outcome.FAIL and m in on_record and _answered(on_record[m]))
+            for m, c in zip(assessed, each, strict=True)
+        )
+        answered = ctx.derive(ANSWERED, lambda _: complete, months)
+        settled.append(ctx.establish("Every month assessed was answered", answered))
+        reason = NOT_MET if complete else NOT_ANSWERED
+    enough = ctx.compare(shown, ">=", required, label="enough_months", reason_fail=reason)
     passed = enough.outcome is Outcome.PASS
     result = ctx.input(RESULT, "shown" if passed else "not_shown", "derived")
     return ctx.all_of(
         "Community engagement",
         considered,
         ctx.alongside("Months assessed", *each) if each else ctx.establish("Months", months),
+        *settled,
         enough,
         ctx.establish("Result", which, months, result),
+    )
+
+
+def _answered(said: EngagementMonth) -> bool:
+    """Whether the person's answer about a month is on record, whole enough to settle it. The
+    income and the weekly hours of other records are no answer of theirs. School less than half
+    time counts by its hours, so without them the answer is not whole."""
+    if said.education == "less_than_half_time" and (
+        said.credit_hours is None and said.class_hours is None
+    ):
+        return False
+    return bool(said.hardship) or any(
+        value is not None
+        for value in (
+            said.work_hours,
+            said.community_service_hours,
+            said.work_program_hours,
+            said.education,
+        )
     )
 
 
@@ -435,13 +515,15 @@ def _income(ctx: RuleContext, items: list[IncomeItem]) -> Decimal:
 class NoncomplianceFacts(BaseModel):
     """What follows for someone who did not show community engagement: the assessment it was
     (``kind``, ``months``), the end of the period that stood, for a renewal, and the notices of
-    noncompliance they were given."""
+    noncompliance they were given. ``answered``: whether what is on record settled every month
+    assessed, read from version 2 on."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     kind: Kind
     months: list[date]
     period_end: date | None = None
+    answered: bool | None = None
     notices: list[NoticeGiven] = Field(default_factory=list)
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
@@ -456,6 +538,7 @@ class NoncomplianceFacts(BaseModel):
         url=IFR,
     ),
     effective=date(2027, 1, 1),
+    until=TOLD_APART,  # version 2 tells not met from not answered
     relevant_date=RelevantDate.BENEFIT_MONTH,
     reasons=REASONS,
 )
@@ -473,6 +556,36 @@ def community_engagement_noncompliance(ctx: RuleContext, facts: NoncomplianceFac
     loses coverage for not showing it: an application received in it, a renewal begun in it (60
     days before it is due), or a change decided in it.
     """
+    return _follow(ctx, facts, tell_apart=False)
+
+
+@rule(
+    id="magi.community_engagement_noncompliance",
+    version=2,
+    program=Program.MAGI_MEDICAID,
+    citation=Citation(
+        source="42 CFR 435.558, 435.562(d); Social Security Act 1902(xx)(5); CMS State Medicaid "
+        "Director Letter #26-006",
+        url=IFR,
+    ),
+    effective=TOLD_APART,
+    relevant_date=RelevantDate.BENEFIT_MONTH,
+    reasons=REASONS_V2,
+)
+def community_engagement_noncompliance_v2(ctx: RuleContext, facts: NoncomplianceFacts) -> Criterion:
+    """Noncompliance with community engagement, not met told from not answered
+
+    The notice of noncompliance, the 30 days to answer it and the hold-harmless period are as in
+    version 1. Decided after the 30 days with nothing shown, the application is denied, or the
+    coverage ends with advance notice, for one of two reasons: community engagement was not met,
+    when what is on record settled every month assessed, or it was not answered, when anything
+    needed to decide it never came. An answer given only in part is not answered.
+    """
+    return _follow(ctx, facts, tell_apart=True)
+
+
+def _follow(ctx: RuleContext, facts: NoncomplianceFacts, *, tell_apart: bool) -> Criterion:
+    """Both versions, as ``_assess``."""
     decided = ctx.date(RelevantDate.DECISION_DATE)
     applied = ctx.date(RelevantDate.APPLICATION_DATE)
     through = ctx.parameter("magi.community_engagement.hold_harmless_through")
@@ -506,7 +619,11 @@ def community_engagement_noncompliance(ctx: RuleContext, facts: NoncomplianceFac
     days = int(ctx.parameter("magi.community_engagement.noncompliance_days").number())
     due = ctx.derive(DUE, lambda d: d + timedelta(days=receipt + days), first)
     on = ctx.input("decision_date", decided, "derived")
-    within = ctx.compare(on, "<=", due, label="within_days_to_answer", reason_fail=NOT_SHOWN)
+    reason = NOT_SHOWN
+    if tell_apart:
+        answered = ctx.input(ANSWERED, facts.answered, "derived")
+        reason = NOT_MET if answered.value else NOT_ANSWERED
+    within = ctx.compare(on, "<=", due, label="within_days_to_answer", reason_fail=reason)
     if within.outcome is not Outcome.PASS:
         return ctx.all_of("Noncompliance", ruled_out, within)
     answer = ctx.input("community_engagement_answer", None, facts.source)

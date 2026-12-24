@@ -1,6 +1,7 @@
 """What is waiting on a worker (#48): applications to decide, notices to give, changes to decide
 and renewals due, all worked out from what is on record (docs/architecture/task-queues.md)."""
 
+import uuid
 from datetime import date, timedelta
 from typing import Any
 
@@ -14,6 +15,7 @@ from app.models.audit import AuditEvent
 from app.models.financial import Income
 from app.models.status import MedicareEntitlement, MedicarePart
 from app.services.evidence import EvidenceRepository, Provenance
+from app.services.facts import PersonFactService
 from app.services.snap_clock import SnapClock
 from app.services.snap_determinations import SnapDeterminationService
 from tests.auth_helpers import bearer
@@ -307,6 +309,19 @@ def test_something_newly_recorded_after_an_approval_is_a_change(
     application, ann = created["application_id"], created["people"][0]["person_id"]
     verify_all(db_session)
     api.post(f"{URL}/{application}/determine", headers=worker)
+    assert _tasks(api, worker)["changes"] == []
+
+    # That a source was asked in order to renew her says nothing about her circumstances.
+    asked = {
+        "application_id": application,
+        "month": "2027-11-01",
+        "data": "income",
+        "asked_on": "2026-12-01",
+    }
+    worked = Provenance(source=EvidenceSource.CASEWORKER, reported_on=date(2026, 12, 1))
+    facts = PersonFactService(db_session)
+    facts.record(uuid.UUID(ann), "renewal_check", asked, worked, date(2026, 12, 1))
+    db_session.commit()
     assert _tasks(api, worker)["changes"] == []
 
     # She joined a drug plan: a record that wasn't there, and closes nothing.

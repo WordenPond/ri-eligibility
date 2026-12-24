@@ -87,7 +87,7 @@ Definitions: the Data Dictionary (effective June 2026) and CMS's questions and a
 | 7 | Individuals whose period ends in the month, whatever was decided, MSP included |
 | 8 | Individuals covered on the last day, each once, non-MAGI first. MSP is a limited benefit, so it is left out. Coverage that goes on while its renewal isn't decided counts (42 CFR 435.930(b)) |
 | 9, 10 | Every final determination of the month: at application, at renewal, or other. Ineligible only when no other kind of Medicaid was found or is on record |
-| 9n to 9p, 10m to 10o | From January 2027, when community engagement begins. When someone was denied for not showing it, 10m and 10n are blank: nothing records whether they were found not to meet it or didn't answer |
+| 9n to 9p, 10m to 10o | From January 2027, when community engagement begins. 10m counts `MAGI-CE-NOT-MET`; 10n counts `MAGI-CE-NOT-ANSWERED` when no established reason stands beside it (then it is 10o). Both are blank when a decision to count has `MAGI-CE-NOT-SHOWN`, for a month before July 2027: which of the two it was isn't recorded ([community-engagement.md](community-engagement.md#not-met-or-not-answered)) |
 | 11 | Applications and renewals waiting at the end of the month: type `A`, a mix of applications and individuals |
 | 12 | Days from receipt to the determination at application. A non-MAGI one after a MAGI one on the same filing is timed from that one. Day 30 is in 12k ("within 30 days"). Hours aren't recorded, so the same day is 12f |
 
@@ -102,15 +102,21 @@ of the month, whatever happened since.
 | Metric | How it is counted here |
 |---|---|
 | 1 to 3 | Blank: only for applications from before the State's unwinding period |
-| 4, 6, 7 | Blank: when a renewal was begun isn't recorded |
-| 5 | Beneficiaries whose period ends in the month, each once, MSP included |
+| 4 | Beneficiaries with a renewal initiated in the month, whenever it is due: its first electronic check or first decision ([renewal.md](renewal.md#when-a-renewal-is-initiated)) |
+| 5 | Beneficiaries whose period ends in the month, each once, MSP included, but for renewals nobody had begun by its end: the metric is the sum of 5a to 5d, and leaves them out |
 | 5a | Renewed by the end of the month, or found to have another kind of Medicaid. 5a(2) when a renewal form was given before the decision; otherwise 5a(1), ex parte |
 | 5b | Decided as not eligible for an *established* reason ([which decisions count](#which-decisions-count)) |
 | 5c | Coverage ended for want of what was asked: only once the notice was given and the end takes effect with the period. Until then the renewal is pending (5d), as when a form comes back in time |
-| 5d | The rest. It includes renewals nobody has started, which CMS leaves out; the note says so |
+| 5d | The rest: begun and not completed |
+| 6 | The month (`YYYY-MM`) those due were initiated in. The form takes one: the month most were, the earliest of equals, with every month and its count in the note |
+| 7 | Beneficiaries with a renewal begun and due, in this month or any before, and not completed by its end. One whose coverage a decision on another month continues has nothing outstanding |
 | 8 | Medicaid hearings not decided 90 days after the request, expedited ones too: the form's own count, not the legal limit |
 | 9 to 11 | From January 2027, how people renewed in the adult group met community engagement, as for 9n to 9p above |
-| 12, 13 | 0 until someone's coverage ends for not showing community engagement; then blank, because nothing records whether they were found not to meet it or didn't answer |
+| 12, 13 | Of 5b, those with `MAGI-CE-NOT-MET`; of 5c, those with `MAGI-CE-NOT-ANSWERED`. Blank, as 10m and 10n are, when one to count has `MAGI-CE-NOT-SHOWN` |
+
+A check made before it was recorded which renewal it was for (#365) can't tell when, or whether, a
+renewal was begun. Where that changes a count, 4 and 6 are blank; 5, 5d and 7 include the renewal
+and their note says so.
 
 Someone with two kinds of Medicaid due is one beneficiary: retained if either is renewed, otherwise
 pending while either is.

@@ -20,6 +20,7 @@ from app.params import Citation
 from app.rules import ACCEPTED, Criterion, Outcome, Program, RelevantDate, RuleContext, rule
 from app.rules.programs.abd.period import PERIOD_END
 from app.rules.programs.magi.community_engagement import (
+    ANSWERED,
     ASSESSMENT,
     IFR,
     MONTHS,
@@ -293,12 +294,14 @@ def _engagement(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion:
     months = assessed.find(MONTHS)
     assert kind is not None and months is not None  # noqa: S101 (always established)
     enrollment = said.enrollment
+    answered = assessed.find(ANSWERED)  # from version 2 of the assessment on
     then = ctx.apply(
         community_engagement_noncompliance,
         NoncomplianceFacts(
             kind=kind.value,
             months=[date.fromisoformat(m) for m in months.value],
             period_end=enrollment.end if enrollment is not None else None,
+            answered=answered.value if answered is not None else None,
             notices=said.notices,
             source=facts.source,
         ),

@@ -227,6 +227,8 @@ def test_proof_given_for_one_program_counts_for_the_others(
 
 def test_the_filing_and_each_application_read_back(api: TestClient, worker: dict[str, str]) -> None:
     created = file(api, worker, household())
+    # As the first application, SNAP's, lists them, though others have an order of their own.
+    assert [p["ref"] for p in created["people"]] == ["parent", "child", "gran", "gramps"]
     shown = api.get(f"{URL}/{created['filing_id']}", headers=worker)
     assert shown.status_code == 200
     read = shown.json()

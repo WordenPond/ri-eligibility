@@ -306,6 +306,37 @@ class Office:
         )
         self.session.commit()
 
+    def check(self, application: Application, on: date, month: date) -> None:
+        """A data source asked in order to renew the applicant's period that ``month`` renews."""
+        said = {
+            "application_id": str(application.id),
+            "month": month.isoformat(),
+            "data": "income",
+            "asked_on": on.isoformat(),
+        }
+        self._fact(application.applicant_person_id, "renewal_check", said, on)
+
+    def found(self, who: uuid.UUID, on: date) -> None:
+        """What a data source found, whatever it was asked for."""
+        said = {"monthly_amount": "0", "asked_on": on.isoformat()}
+        self._fact(who, "income_data", said, on)
+
+    def _fact(self, who: uuid.UUID, code: str, said: dict[str, str], on: date) -> None:
+        self.session.add(
+            PersonFact(
+                person_id=who,
+                fact_type_code=code,
+                fact_type_version=1,
+                attributes=said,
+                source=EvidenceSource.CASEWORKER,
+                valid_period=Range(on, None),
+                fact_id=uuid.uuid4(),
+                lineage_id=uuid.uuid4(),
+                recorded_period=Range(at(on), None),
+            )
+        )
+        self.session.commit()
+
     # -- the reports ------------------------------------------------------------------------------
 
     def program(
@@ -976,6 +1007,22 @@ def test_community_engagement_from_2027(office: Office) -> None:
     form = office.pi(JANUARY)
     assert lines(form, "10m", "10n", "10o", "10c") == [None, None, 1, 2]
     assert blanks(form)["10m"] == "ce_reason_not_recorded"
+
+
+def test_community_engagement_not_met_and_not_answered_at_application(office: Office) -> None:
+    """10m, 10n and 10o (#364). Beside an established reason, not answered is not the reason."""
+    for codes in (
+        ["MAGI-CE-NOT-MET"],
+        ["MAGI-CE-NOT-ANSWERED"],
+        ["MAGI-CE-NOT-ANSWERED"],
+        ["MAGI-CE-NOT-ANSWERED", "MAGI-IMMIGRATION-STATUS"],
+        ["MAGI-INCOME-NOT-VERIFIED"],
+    ):
+        office.decide(office.file("magi", JAN), date(2027, 1, 9), *codes)
+    form = office.pi(JANUARY)
+    assert lines(form, "10m", "10n", "10o") == [1, 2, 1]
+    assert lines(form, "10b", "10c") == [2, 3]
+    assert not {"10m", "10n"} & {k for k, why in blanks(form).items() if why}
 
 
 def test_a_report_never_reads_a_trace_with_federal_tax_information(office: Office) -> None:

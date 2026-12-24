@@ -8,12 +8,15 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.models.application import Application
+from app.facts import REGISTRY as FACT_TYPES
+from app.models.application import Application, ApplicationPerson
 from app.models.determinations import Determination
+from app.models.facts import FactTypeRecord
 from app.reports.compliance import MEASURES, TEXTS, compliance
 from app.reports.eligibility_processing import TITLES
 from app.rules import Outcome
 from app.schemas.reports import MeasureOut
+from app.services.facts import sync_registry
 from tests.auth_helpers import bearer
 from tests.figures import reviewed_figures
 from tests.test_msp_applications import Mint, registered
@@ -324,19 +327,139 @@ def _renewed(
 
 def test_what_became_of_the_renewals_due_in_the_month(office: Office) -> None:
     _renewed(office, date(2026, 11, 30))
-    _renewed(office, DEC)  # after the month: still pending in this report
-    _renewed(office, None)
+    _renewed(office, DEC, form=date(2026, 11, 20))  # after the month: still pending here
+    _renewed(office, DEC)  # begun after the month
+    _renewed(office, None)  # never begun
     _renewed(office, date(2026, 11, 12), "MSP-INCOME-OVER")
     _renewing(office, "msp", JAN)  # due in December
     form = office.ep()
     names = ("5", "5a", "5a(1)", "5a(2)", "5b", "5c", "5d")
-    assert lines(form, *names) == [4, 1, 1, 0, 1, 0, 2]
+    assert lines(form, *names) == [3, 1, 1, 0, 1, 0, 1]
+    assert lines(form, "4", "6", "7") == [3, "2026-11", 1]
     assert set(values(form)) == set(TITLES)
     assert blanks(form) == {
         **dict.fromkeys(("1", "2", "3"), "no_unwinding_applications"),
-        **dict.fromkeys(("4", "6", "7"), "initiation_not_recorded"),
         **dict.fromkeys(("9", "10", "11", "12", "13"), "ce_not_in_effect"),
     }
+
+
+@pytest.fixture
+def recording(owner_session: Session) -> None:
+    """It is recorded which renewal a check was for, since November 10, 2026."""
+    kind = FACT_TYPES.get("renewal_check", 1)
+    owner_session.add(
+        FactTypeRecord(
+            code=kind.code,
+            version=kind.version,
+            description=kind.description,
+            json_schema=kind.json_schema,
+            data_classes=sorted(c.value for c in kind.data_classes),
+            created_at=at(date(2026, 11, 10)),
+        )
+    )
+    owner_session.flush()
+    sync_registry(owner_session, FACT_TYPES)
+    owner_session.commit()
+
+
+OCTOBER = (date(2026, 10, 1), date(2026, 10, 31))
+
+
+def test_a_renewal_is_initiated_by_its_first_check_or_decision(
+    office: Office, recording: None
+) -> None:
+    """Metric 4 counts in the month it began, whenever it is due."""
+    checked, both, decided = (_renewing(office, "msp", JAN) for _ in range(3))
+    office.check(checked, date(2026, 11, 12), JAN)
+    office.check(checked, date(2026, 12, 14), JAN)
+    office.check(both, date(2026, 12, 2), JAN)
+    office.decide(both, date(2026, 11, 30), month=JAN, outcome=Outcome.UNKNOWN)
+    office.decide(decided, date(2026, 12, 20), month=JAN)
+    office.decide(decided, date(2026, 11, 20), month=date(2026, 11, 1))  # of a month in the period
+    office.decide(_renewing(office, "msp", JAN), date(2026, 11, 20), month=JAN, demo=True)
+    _renewing(office, "snap", JAN)
+    assert lines(office.ep(), "4", "5", "7") == [2, 0, 0]
+    form = office.ep(DECEMBER)
+    assert lines(form, "4", "5", "5a", "5d", "6", "7") == [1, 3, 1, 2, "2026-11", 2]
+    six = next(f for f in form.figures if f.line == "6")
+    assert six.note == "several_months"
+    assert "2026-11 (2), 2026-12 (1)" in form.explanations["several_months"]
+
+
+def test_someone_with_two_renewals_begun_in_a_month_is_one(office: Office, recording: None) -> None:
+    who = office.person()
+    for kind in ("msp", "ead"):
+        application = office.file(kind, date(2025, 12, 4), who)
+        office.decide(application, date(2025, 12, 10), kind=kind, until=JAN)
+        office.check(application, date(2026, 11, 12), JAN)
+    assert lines(office.ep(), "4") == [1]
+    assert lines(office.ep(DECEMBER), "5", "7") == [1, 1]
+
+
+def test_the_backlog_is_every_renewal_begun_and_due_and_not_completed(
+    office: Office, recording: None
+) -> None:
+    """Metric 7 is cumulative; 5d is only of the month."""
+    code = "MEDICAID-RENEWAL-NOT-ANSWERED"
+    waiting, ended, late, covered = (_renewing(office, "msp", DEC) for _ in range(4))
+    _renewing(office, "msp", DEC)  # nobody began it
+    for application in (waiting, ended, late, covered):
+        office.check(application, date(2026, 11, 12), DEC)
+    for application, effective in ((ended, DEC), (late, JAN)):
+        row = office.decide(application, date(2026, 11, 13), code, month=DEC)
+        office.notify(row, date(2026, 11, 14), "termination", effective=effective)
+    # Covered from then on by a decision on another month.
+    row = office.decide(covered, date(2026, 12, 3), month=NOV)
+    office.grant(row, DEC, date(2027, 11, 1))
+    assert lines(office.ep(), "5", "5c", "5d", "7") == [4, 1, 3, 3]
+    assert lines(office.ep(DECEMBER), "5", "5d", "7") == [0, 0, 1]  # the late one has ended too
+    assert blanks(office.ep(DECEMBER))["6"] == "no_renewals_due"
+    office.decide(waiting, date(2027, 1, 5), month=DEC)
+    assert lines(office.ep(JANUARY), "7") == [0]
+
+
+def test_a_check_from_before_it_was_recorded_what_it_was_for_leaves_it_unknown(
+    office: Office, recording: None
+) -> None:
+    """Never a guess, and never zero."""
+    application = _renewing(office, "msp", DEC)
+    who = application.applicant_person_id
+    office.found(who, date(2025, 12, 5))  # before the period was granted: not for its renewal
+    office.found(who, date(2026, 11, 11))  # since then a check says so itself, and this doesn't
+    assert lines(office.ep(), "4", "5", "5d", "7") == [0, 0, 0, 0]
+    office.found(who, date(2026, 10, 9))
+    assert blanks(office.ep(OCTOBER))["4"] == "initiation_not_recorded"
+    form = office.ep()
+    assert lines(form, "4", "5", "5d", "6", "7") == [0, 1, 1, None, 1]
+    assert blanks(form)["6"] == "initiation_not_recorded"
+    notes = {f.line: f.note for f in form.figures if f.note == "initiation_not_known"}
+    assert set(notes) == {"5", "5d", "7"}
+    # Decided in November: begun by then for certain, but in which month still isn't known.
+    office.decide(application, date(2026, 11, 20), month=DEC)
+    form = office.ep()
+    assert lines(form, "4", "5", "5a", "6", "7") == [None, 1, 1, None, 0]
+    assert "initiation_not_known" not in form.explanations
+
+
+def test_a_check_from_before_in_the_same_month_changes_nothing(
+    office: Office, recording: None
+) -> None:
+    application = _renewing(office, "msp", DEC)
+    office.found(application.applicant_person_id, date(2026, 11, 3))
+    office.decide(application, date(2026, 11, 20), month=DEC)
+    assert lines(office.ep(), "4", "6") == [1, "2026-11"]
+
+
+def test_a_check_of_someone_else_on_the_application_may_have_begun_it(
+    office: Office, recording: None
+) -> None:
+    application = _renewing(office, "msp", DEC)
+    spouse = office.person()
+    office.session.add(
+        ApplicationPerson(application_id=application.id, person_id=spouse, ref="spouse", position=1)
+    )
+    office.found(spouse, date(2026, 10, 9))
+    assert blanks(office.ep(OCTOBER))["4"] == "initiation_not_recorded"
 
 
 def test_renewed_with_a_form_or_without_one(office: Office) -> None:
@@ -415,15 +538,20 @@ def test_community_engagement_at_renewal(office: Office) -> None:
     renew("MAGI-INCOME-OVER")
     names = ("9", "10", "11", "12", "13")
     assert lines(office.ep(JANUARY), *names) == [1, 2, 1, 0, 0]
+    renew("MAGI-CE-NOT-MET")
+    late = renew("MAGI-CE-NOT-ANSWERED")
+    assert lines(office.ep(JANUARY), *names) == [1, 2, 1, 1, 0]  # not answered: still pending
+    office.notify(late, date(2027, 1, 13), "termination", effective=february)
+    assert lines(office.ep(JANUARY), "5b", "5c", *names) == [2, 1, 1, 2, 1, 1, 1]
     row = renew("MAGI-CE-NOT-SHOWN")
-    assert lines(office.ep(JANUARY), *names) == [1, 2, 1, 0, 0]  # still pending: coverage goes on
+    assert lines(office.ep(JANUARY), *names) == [1, 2, 1, 1, 1]  # still pending: coverage goes on
     office.notify(row, date(2027, 1, 13), "termination", effective=february)
     form = office.ep(JANUARY)
     assert lines(form, *names) == [1, 2, 1, None, None]
     assert blanks(form)["12"] == "ce_reason_not_recorded"
     renew(fti=True)
     form = office.ep(JANUARY)
-    assert lines(form, "5", "5a", *names) == [7, 5, *(None,) * 5]
+    assert lines(form, "5", "5a", *names) == [9, 5, *(None,) * 5]
     assert blanks(form)["9"] == "ce_not_readable"
 
 

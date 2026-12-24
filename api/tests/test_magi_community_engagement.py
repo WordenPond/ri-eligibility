@@ -298,6 +298,9 @@ def test_a_notice_of_noncompliance_given_is_read_with_its_months(
     assert application is not None
     known_at = db_session.scalars(select(func.now())).one()
     _, facts = service.decision_input(application, [who], known_at, date(2027, 7, 1))
+    # Read for a month of any version of the rule, not only of the first (#364).
+    assert facts.engagement is not None
+    assert facts.engagement[str(who)].person == str(who)
     asking = facts.model_copy(
         update={"applicant": str(who), "engagement": {str(who): EngagementFacts(person=str(who))}}
     )

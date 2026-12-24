@@ -15,6 +15,8 @@ PROCEDURAL = frozenset(
     {
         "ABD-INCOME-NOT-COMPATIBLE",
         "ABD-RESOURCES-NOT-COMPATIBLE",
+        "MAGI-CE-NOT-ANSWERED",
+        # Before benefit month July 2027: which of the two it was is not recorded (#364).
         "MAGI-CE-NOT-SHOWN",
         "MAGI-INCOME-NOT-COMPATIBLE",
         "MAGI-INCOME-NOT-VERIFIED",
@@ -38,6 +40,7 @@ ESTABLISHED = frozenset(
         "LTSS-NO-LEVEL-OF-CARE",
         "LTSS-NOT-THIS-MONTH",
         "LTSS-TRANSFER-PENALTY",
+        "MAGI-CE-NOT-MET",
         "MAGI-FIVE-YEAR-WAIT",
         "MAGI-IMMIGRATION-STATUS",
         "MAGI-INCOME-OVER",
