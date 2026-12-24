@@ -89,8 +89,10 @@ class FormOut(ReportOut):
 
 class MeasureOut(_Out):
     """How one time limit was kept, for one program: what was due in the period, whether done in
-    time, late, or not yet (as of the report). All null, with ``blank``, when the limit can't be
-    told. ``in_time``, ``late`` and the rate alone are null when the rule sets no number of days."""
+    time, late, or not yet (as of the report), or past its day for a delay the law excuses. All
+    null, with ``blank``, when the limit can't be told. ``in_time``, ``late`` and the rate alone
+    are null when the rule sets no number of days. ``not_complete`` and ``asked_late`` are only
+    for a limit that runs from a complete application, and null for every other."""
 
     measure: str
     title: str
@@ -99,10 +101,16 @@ class MeasureOut(_Out):
     parameters: list[str]  # the dated figures it is measured against
     due: int | None
     in_time: int | None
+    excused: int | None  # past the last day, done or not, within what the law allows for the delay
     late: int | None
     not_done: int | None
-    in_time_rate: float | None  # of those due; null when none was
+    in_time_rate: float | None  # of those due but the excused; null when there were none
     longest_late_days: int | None
+    # Not in ``due``: something asked for had not come, so the time to decide had not begun. They
+    # are in the period they would be due in without it.
+    not_complete: int | None = None
+    # Of those due or not complete: something was first asked for when the time was up already.
+    asked_late: int | None = None
     blank: str | None = None  # keys of the report's ``explanations``, as is ``note``
     note: str | None = None
 

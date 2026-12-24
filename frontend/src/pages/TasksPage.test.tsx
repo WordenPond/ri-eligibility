@@ -95,10 +95,10 @@ const TASKS: Tasks = {
     {
       case_id: uuid(1302),
       program: 'magi_medicaid',
-      kind: null,
+      kind: 'magi',
       ...named(ANA, 'Ana'),
       renewal_due_date: '2027-02-01',
-      application_id: null,
+      application_id: uuid(1105),
     },
     {
       case_id: uuid(1303),
@@ -220,10 +220,11 @@ describe('the work waiting', () => {
       `/ltss/applications/${uuid(1103)}?month=2027-01-01`,
     );
     expect(magi).toHaveTextContent('Ana Prueba');
-    expect(magi).toHaveTextContent('Medicaid'); // no page: falls back to the program's own name
-    expect(
-      within(magi).queryByRole('link', { name: 'Decide the renewal' }),
-    ).not.toBeInTheDocument();
+    expect(magi).toHaveTextContent('Medicaid for children, parents, pregnant people and adults');
+    expect(within(magi).getByRole('link', { name: 'Decide the renewal' })).toHaveAttribute(
+      'href',
+      `/magi/applications/${uuid(1105)}?month=2027-02-01`,
+    );
     // SNAP: the household applies again itself; the worker gives the notice that its period ends.
     expect(snap).toHaveTextContent('March 31, 2027 (notice given February 10, 2027)');
     expect(within(snap).getByRole('link', { name: 'Notice of expiration' })).toHaveAttribute(

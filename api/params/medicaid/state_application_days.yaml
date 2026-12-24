@@ -1,0 +1,20 @@
+description: >-
+  Rhode Island's own limits: within how many days of the day an application for Medicaid is
+  complete the person has to be told of the decision on it. 30 for MAGI groups (the determination
+  within 30 days of the completed application, and its notice never beyond them, 210-RICR-30-00-3
+  sections 3.1.5(A)(2)(b), 3.1.8(B)); for the others the table in 210-RICR-40-00-2 section
+  2.6(A)(9): 30 for elders of 65 and over, 90 for adults with disabilities, 90 for long-term
+  services and supports. The table names no Medicare Savings Program, so none has a figure here.
+  When an application is complete is in docs/architecture/complete-applications.md. Used only to
+  measure how decisions keep to it (docs/architecture/reports.md), never by a rule. The date is
+  that of the later of the two parts in force (210-RICR-40-00-2 is in force from January 2, 2025);
+  earlier versions were not read.
+unit: days
+values:
+  - effective: 2025-08-28
+    value: {magi: 30, elder: 30, disability: 90, ltss: 90}
+    citation:
+      source: "210-RICR-30-00-3 sections 3.1.5(A)(2)(b), 3.1.8(B); 210-RICR-40-00-2 section 2.6(A)(9)"
+      url: https://rules.sos.ri.gov/regulations/part/210-40-00-2
+    provenance: llm-draft
+    change_ref: "#366"

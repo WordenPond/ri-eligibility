@@ -7,14 +7,23 @@ import { SUPPORTED_LANGUAGES } from '../i18n';
 import { AuthControls, AuthNotice } from './AuthControls';
 import { DemoBanner } from './Demo';
 
-/** Only for those who may see it: the dashboard's page says why to anyone else. */
-function SupervisorLink() {
+/** Only for those who may see them: each page says why to anyone else. */
+function SupervisorLinks() {
   const { t } = useTranslation();
-  if (!useMe().data?.permissions.includes('worker_activity:read')) return null;
+  const permissions = useMe().data?.permissions ?? [];
   return (
-    <Link to="/supervisor" className="underline">
-      {t('nav.supervisor')}
-    </Link>
+    <>
+      {permissions.includes('worker_activity:read') && (
+        <Link to="/supervisor" className="underline">
+          {t('nav.supervisor')}
+        </Link>
+      )}
+      {permissions.includes('report:run') && (
+        <Link to="/reports" className="underline">
+          {t('nav.reports')}
+        </Link>
+      )}
+    </>
   );
 }
 
@@ -38,7 +47,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <Link to="/tasks" className="underline">
               {t('nav.tasks')}
             </Link>
-            <SupervisorLink />
+            <SupervisorLinks />
             <Link to="/apply" className="underline">
               {t('nav.applyAll')}
             </Link>
@@ -50,6 +59,9 @@ export function Layout({ children }: { children: ReactNode }) {
             </Link>
             <Link to="/snap/applications" className="underline">
               {t('nav.decide')}
+            </Link>
+            <Link to="/magi/applications" className="underline">
+              {t('nav.magi')}
             </Link>
             <Link to="/msp/applications" className="underline">
               {t('nav.msp')}

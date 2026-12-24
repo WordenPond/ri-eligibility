@@ -60,6 +60,27 @@ describe('values in words', () => {
     expect(words().value({ medical: '0' }, 'deductible_expenses')).toBe('None');
   });
 
+  it('names the people inside a note about income', () => {
+    expect(words().value([`${ANA} wages 2500.00: counted`], 'income_explained')).toBe(
+      'Ana Prueba wages 2500.00: counted',
+    );
+  });
+
+  it('shows a share of the poverty guideline as one, and months as months', () => {
+    expect(words().value('91.23', 'percent_fpl')).toBe('91.23%');
+    expect(words().value(['2027-05-01', '2027-06-01'], 'community_engagement_months')).toBe(
+      'May 2027, June 2027',
+    );
+  });
+
+  it('words the same code by what it answers', () => {
+    expect(words().value('change', 'community_engagement_assessment')).toBe(
+      'On joining the adult group during a period',
+    );
+    expect(words().value('none', 'reasonable_explanation')).toBe('None given');
+    expect(words().value('expansion_adult', 'coverage_group')).toBe('Medicaid for adults 19 to 64');
+  });
+
   it('names the person in a note about the household', () => {
     const note = `${ANA}: in no household, as a resident of an institution`;
     expect(words().value([note], 'household_notes')).toBe(
@@ -118,8 +139,10 @@ describe('the detail of a step', () => {
 
   it('compares money as money and counts as counts', () => {
     const sides = { kind: 'comparison', left: '9000', sign: '>', right: '2345' } as const;
-    expect(words().detail({ ...sides, money: true })).toBe('$9,000 > $2,345');
-    expect(words().detail({ ...sides, money: false })).toBe('9000 > 2345');
+    expect(words().detail({ ...sides, as: 'money' })).toBe('$9,000 > $2,345');
+    expect(words().detail({ ...sides, as: 'number' })).toBe('9000 > 2345');
+    const days = { ...sides, left: '2027-08-01', right: '2027-07-05', as: 'date' } as const;
+    expect(words().detail(days)).toBe('August 1, 2027 > July 5, 2027');
   });
 
   it('lists what is missing in the words of the open questions', () => {

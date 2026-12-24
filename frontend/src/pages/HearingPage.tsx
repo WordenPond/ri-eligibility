@@ -5,18 +5,29 @@ import { Link, useParams } from 'react-router-dom';
 import { Guard } from '../auth/Guard';
 import { useAuth } from '../auth/useAuth';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
+import { DelaysPanel } from '../case/DelaysPanel';
 import { Button } from '../components/Button';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
 import { ApiError } from '../lib/api';
 import {
   decideHearing,
+  getHearing,
   getHearingOfficerView,
   type HearingOfficerView,
   type HearingOutcome,
+  type HearingView,
 } from '../lib/hearings';
+import { todayInRhodeIsland } from '../lib/format';
 
-const OUTCOMES: HearingOutcome[] = ['upheld', 'reversed', 'modified', 'withdrawn', 'dismissed'];
+const OUTCOMES: HearingOutcome[] = [
+  'upheld',
+  'reversed',
+  'modified',
+  'withdrawn',
+  'dismissed',
+  'no_show',
+];
 const NEEDS_REDECIDE = new Set<HearingOutcome>(['reversed', 'modified']);
 
 function problemOf(error: unknown): string {
@@ -73,7 +84,7 @@ function Decide({ id, onDecided }: { id: string; onDecided: () => void }) {
         id,
         {
           outcome,
-          decided_on: new Date().toISOString().slice(0, 10),
+          decided_on: todayInRhodeIsland(),
           ...(rationale && { rationale }),
           ...(NEEDS_REDECIDE.has(outcome) && redecideMonth
             ? { redecide_month: `${redecideMonth}-01` }
@@ -140,55 +151,90 @@ function Decide({ id, onDecided }: { id: string; onDecided: () => void }) {
   );
 }
 
-function View({ id }: { id: string }) {
+/** The request, and what was decided on it, if anything. */
+function Hearing({ view }: { view: HearingView }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <p className="mb-4">
+        <Link to={`/determinations/${view.request.determination_id}`} className="underline">
+          {t('hearing.officer.back')}
+        </Link>
+      </p>
+      <dl className="mb-6 grid max-w-xl grid-cols-[auto_1fr] gap-x-6 gap-y-1">
+        <dt className="font-semibold">{t('hearing.officer.program')}</dt>
+        <dd>{view.request.program}</dd>
+        <dt className="font-semibold">{t('hearing.officer.requestedOn')}</dt>
+        <dd>{view.request.requested_on}</dd>
+        <dt className="font-semibold">{t('hearing.officer.channel')}</dt>
+        <dd>{t(`hearing.request.channel.${view.request.channel}`)}</dd>
+        {view.request.reason && (
+          <>
+            <dt className="font-semibold">{t('hearing.officer.reason')}</dt>
+            <dd>{view.request.reason}</dd>
+          </>
+        )}
+        <dt className="font-semibold">{t('hearing.officer.continuedBenefits')}</dt>
+        <dd>
+          {t(
+            view.request.continued_benefits_elected
+              ? 'hearing.officer.continuedBenefitsYes'
+              : 'hearing.officer.continuedBenefitsNo',
+          )}
+        </dd>
+      </dl>
+      {view.decision && (
+        <p className="mb-4">
+          {t('hearing.officer.decided', {
+            outcome: t(`hearing.officer.decide.outcome.${view.decision.outcome}`),
+            date: view.decision.decided_on,
+          })}
+        </p>
+      )}
+    </>
+  );
+}
+
+const problemWords = (status: number) =>
+  status === 404 ? 'hearing.officer.notFound' : 'hearing.officer.error';
+
+/** What the staff who record and schedule hearings see: the hearing, and why it was late. */
+function StaffView({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const query = usePrivateQuery(['hearing', id], (token) => getHearing(id, token));
+  return (
+    <Loaded
+      query={query}
+      loading={t('hearing.officer.loading')}
+      problem={(status) => t(problemWords(status))}
+    >
+      {(view) => (
+        <>
+          <Hearing view={view} />
+          <DelaysPanel late={{ hearing: id }} mayRecord />
+        </>
+      )}
+    </Loaded>
+  );
+}
+
+function OfficerView({ id }: { id: string }) {
   const { t } = useTranslation();
   const query = usePrivateQuery(['hearingOfficerView', id], (token) =>
     getHearingOfficerView(id, token),
   );
-  const problem = (status: number) =>
-    t(status === 404 ? 'hearing.officer.notFound' : 'hearing.officer.error');
   return (
-    <Loaded query={query} loading={t('hearing.officer.loading')} problem={problem}>
+    <Loaded
+      query={query}
+      loading={t('hearing.officer.loading')}
+      problem={(status) => t(problemWords(status))}
+    >
       {({ view, replay }) => (
         <>
-          <p className="mb-4">
-            <Link to={`/determinations/${view.request.determination_id}`} className="underline">
-              {t('hearing.officer.back')}
-            </Link>
-          </p>
-          <dl className="mb-6 grid max-w-xl grid-cols-[auto_1fr] gap-x-6 gap-y-1">
-            <dt className="font-semibold">{t('hearing.officer.program')}</dt>
-            <dd>{view.request.program}</dd>
-            <dt className="font-semibold">{t('hearing.officer.requestedOn')}</dt>
-            <dd>{view.request.requested_on}</dd>
-            <dt className="font-semibold">{t('hearing.officer.channel')}</dt>
-            <dd>{t(`hearing.request.channel.${view.request.channel}`)}</dd>
-            {view.request.reason && (
-              <>
-                <dt className="font-semibold">{t('hearing.officer.reason')}</dt>
-                <dd>{view.request.reason}</dd>
-              </>
-            )}
-            <dt className="font-semibold">{t('hearing.officer.continuedBenefits')}</dt>
-            <dd>
-              {t(
-                view.request.continued_benefits_elected
-                  ? 'hearing.officer.continuedBenefitsYes'
-                  : 'hearing.officer.continuedBenefitsNo',
-              )}
-            </dd>
-          </dl>
+          <Hearing view={view} />
           <Replay replay={replay} />
-          {view.decision ? (
-            <p className="mb-4">
-              {t('hearing.officer.decided', {
-                outcome: t(`hearing.officer.decide.outcome.${view.decision.outcome}`),
-                date: view.decision.decided_on,
-              })}
-            </p>
-          ) : (
-            <Decide id={view.request.id} onDecided={() => void query.refetch()} />
-          )}
+          <DelaysPanel late={{ hearing: id }} mayRecord={false} />
+          {!view.decision && <Decide id={view.request.id} onDecided={() => void query.refetch()} />}
         </>
       )}
     </Loaded>
@@ -202,10 +248,15 @@ export function HearingPage() {
     <Page title={t('hearing.officer.title')}>
       <Guard
         signedOut={t('hearing.officer.signedOut')}
-        permission="hearing:decide"
+        permission="determination:read"
         noPermission={t('hearing.officer.noPermission')}
       >
-        {() => <View id={hearingId} />}
+        {({ permissions }) => {
+          // The officer who decides it, or the staff who record and schedule it: never one person.
+          if (permissions.includes('hearing:decide')) return <OfficerView id={hearingId} />;
+          if (permissions.includes('hearing:record')) return <StaffView id={hearingId} />;
+          return <p role="alert">{t('hearing.officer.noPermission')}</p>;
+        }}
       </Guard>
     </Page>
   );

@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.db.base import Base
 from app.db.temporal import EvidenceBase
+from app.facts.types import DEADLINE_DELAY, INFORMATION_REQUEST, RENEWAL_CHECK
 from app.models.application import Application, ApplicationPerson, SnapJoined
 from app.models.application_draft import ApplicationDraft
 from app.models.case import Case
@@ -50,23 +51,25 @@ from app.services.cases import CaseService
 from app.services.determinations import DeterminationService
 from app.services.ead_applications import EadApplicationService
 from app.services.ltss_applications import LtssApplicationService
+from app.services.magi_applications import MagiApplicationService
 from app.services.msp_applications import MspApplicationService
-from app.services.notices import NoNoticeError, NoticeService
+from app.services.notices import NoNoticeError, NoticeService, still_to_ask
 from app.services.parameters import parameter_set
 from app.services.person import PersonService
 from app.services.snap_changes import SnapChanges
 from app.services.snap_clock import SnapClock
-from app.services.ssi_applications import Shown, SsiApplicationService
+from app.services.ssi_applications import ApplicationService, Shown
 
 DECIDED = (Outcome.PASS, Outcome.FAIL)
-# The rule that decides each kind of application with a worker's pages, and so has its notice.
-# MAGI has a notice but no worker's pages yet (#48), so no queue lists it.
+# The rule that decides each kind of application, and so has its notice.
 RULES: dict[str, ApplicationKind] = {
     snap_eligibility.id: "snap",
-    **{rule: kind for rule, kind in PROGRAMS.items() if kind != "magi"},  # type: ignore[misc]
+    **PROGRAMS,  # type: ignore[dict-item]
 }
-# Records that say nothing about a person's circumstances: a query of the clearinghouse.
-NOT_A_CHANGE = frozenset({"nac_query"})
+# Records that say nothing about a person's circumstances: a query of the clearinghouse, that a
+# source was asked to renew them (what it found is its own record), why a deadline was missed, and
+# that something was asked for (what it says, once it comes, is recorded as evidence).
+NOT_A_CHANGE = frozenset({"nac_query", RENEWAL_CHECK, DEADLINE_DELAY, INFORMATION_REQUEST})
 # How many days ahead of renewal_due_date each program's own renewal notice must go out
 # (docs/research/01-ri-medicaid-medicare.md section 4.3): shown this far ahead of time, so a
 # worker sees it before the notice is due. SNAP is shown once the window of its notice of
@@ -83,11 +86,12 @@ RENEWAL_NOTICE_DAYS: dict[Program, str] = {
 _EAD_LTSS: dict[str, ApplicationKind] = {"ead": "ead", "ltss": "ltss"}
 
 
-def _ssi(session: Session) -> dict[ApplicationKind, SsiApplicationService[Any, Any]]:
+def _medicaid(session: Session) -> dict[ApplicationKind, ApplicationService[Any, Any]]:
     return {
         "msp": MspApplicationService(session),
         "ead": EadApplicationService(session),
         "ltss": LtssApplicationService(session),
+        "magi": MagiApplicationService(session),
     }
 
 
@@ -121,7 +125,7 @@ class _Read:
 class TaskQueues:
     def __init__(self, session: Session) -> None:
         self.session = session
-        self.ssi = _ssi(session)
+        self.medicaid = _medicaid(session)
 
     def read(self) -> Shown[TasksOut]:
         read = _Read(rows=[], people=set())
@@ -209,7 +213,7 @@ class TaskQueues:
                     still_missing=len(timed.still_missing) if timed else None,
                 )
             )
-        for kind, service in self.ssi.items():
+        for kind, service in self.medicaid.items():
             for application in service.undecided():
                 read.rows.append(application)
                 found.append(
@@ -273,9 +277,13 @@ class TaskQueues:
             if row.id in given:
                 continue
             kind = RULES[row.rule_id]
-            # Only an application not decided yet has a notice of what is missing (snap-clock.md).
-            if row.outcome not in DECIDED and (kind != "snap" or changes.decided_before(row)):
-                continue
+            # Not decided, SNAP has a notice of what is missing until its first decision
+            # (snap-clock.md), and Medicaid only one that asks for something. The days to answer
+            # it start with the notice, so it is listed until one was given.
+            if row.outcome not in DECIDED:
+                due = not changes.decided_before(row) if kind == "snap" else still_to_ask(row)
+                if not due:
+                    continue
             read.rows.append(row)
             found.append(
                 NoticeTaskOut(
@@ -518,13 +526,15 @@ class TaskQueues:
         return sorted(found, key=lambda t: (t.due, str(t.case_id)))
 
     def _renewal_kind(self, case: Case) -> ApplicationKind | None:
-        """Which worker's page shows it: ``None`` for MAGI (no page yet, #42). EAD and LTSS share
-        one case (``Program.NON_MAGI_MEDICAID``): told apart by the group its live segment is in,
-        or not at all if it somehow has none or more than one. Any segment ever granted, not just
-        one covering the renewal date: the period due for renewal ends exactly on it, exclusive
-        (the same reason ``SsiEligibility._renewal`` looks from ``date.min``)."""
+        """Which worker's page shows it. EAD and LTSS share one case
+        (``Program.NON_MAGI_MEDICAID``): told apart by the group its live segment is in, or
+        not at all if it somehow has none or more than one. Any segment ever granted, not just one
+        covering the renewal date: the period due for renewal ends exactly on it, exclusive (the
+        same reason ``SsiEligibility._renewal`` looks from ``date.min``)."""
         if case.program is Program.MSP:
             return "msp"
+        if case.program is Program.MAGI_MEDICAID:
+            return "magi"
         if case.program is not Program.NON_MAGI_MEDICAID:
             return None
         segments = DeterminationService(self.session).current(

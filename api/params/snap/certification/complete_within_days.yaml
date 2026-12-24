@@ -1,0 +1,13 @@
+description: >-
+  How many days after its certification period ends a household that applied in time, but had not
+  done what it was asked, has to complete its recertification. Used only to measure how long its
+  own delay excuses a late decision (docs/architecture/reports.md), never by a rule.
+unit: days
+values:
+  - effective: 2026-10-25
+    value: 30
+    citation:
+      source: "7 CFR 273.14(e)(2); 218-RICR-20-00-1 section 1.7(D)(3)(c) (version effective 10/25/2026)"
+      url: https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.14
+    provenance: llm-draft
+    change_ref: "#367"
