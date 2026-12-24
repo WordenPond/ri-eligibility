@@ -51,6 +51,9 @@ export function Layout({ children }: { children: ReactNode }) {
             <Link to="/snap/applications" className="underline">
               {t('nav.decide')}
             </Link>
+            <Link to="/magi/applications" className="underline">
+              {t('nav.magi')}
+            </Link>
             <Link to="/msp/applications" className="underline">
               {t('nav.msp')}
             </Link>

@@ -224,7 +224,7 @@ function CostFields({
 /** The first days of the months before the month of application, latest first. */
 function monthsBefore(applied: string): string[] {
   if (!/^\d{4}-\d\d-\d\d$/.test(applied)) return [];
-  return monthsAround(applied)
+  return monthsAround('ltss', applied, applied)
     .filter((first) => first < applied.slice(0, 8) + '01')
     .reverse();
 }

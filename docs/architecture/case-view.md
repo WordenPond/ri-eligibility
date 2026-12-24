@@ -20,7 +20,7 @@ person who isn't on record.
 - **their legal name today**, or nulls if none is on record;
 - **applications** they are on, as the applicant, as someone listed, or as someone who joined a
   SNAP household later. Newest first. `kind` names the worker's pages that show it (`snap`,
-  `msp`, `ead`, `ltss`). EAD and LTSS share a program, so as in their lists the kind is told by
+  `msp`, `ead`, `ltss`, `magi`). EAD and LTSS share a program, so as in their lists the kind is told by
   the answers the applicant has on record; when it can't be told, `kind` is null and no page is
   offered;
 - **coverage**: the eligibility segments on record now, latest first. A period runs from `start`
