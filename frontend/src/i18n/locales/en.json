@@ -1472,8 +1472,8 @@
     },
     "officer": {
       "title": "Fair hearing",
-      "signedOut": "Sign in to see this hearing. This page is for hearing officers.",
-      "noPermission": "Your account cannot decide hearings.",
+      "signedOut": "Sign in to see this hearing. This page is for hearing officers and the staff who record hearings.",
+      "noPermission": "Your account cannot see hearings.",
       "loading": "Loading the hearing…",
       "notFound": "There is no hearing with this number.",
       "error": "The hearing could not be loaded.",
@@ -1500,7 +1500,8 @@
           "reversed": "Reversed",
           "modified": "Modified",
           "withdrawn": "Withdrawn",
-          "dismissed": "Dismissed"
+          "dismissed": "Dismissed",
+          "no_show": "Dismissed: the household did not appear"
         },
         "redecideMonthLabel": "Month to redecide",
         "rationaleLabel": "Rationale (optional)",
@@ -1515,6 +1516,105 @@
           "error": "This could not be recorded. Please try again."
         }
       }
+    },
+    "list": {
+      "title": "Hearings on this decision",
+      "loading": "Loading the hearings…",
+      "error": "The hearings could not be loaded.",
+      "asked": "Asked for on {{date}}"
+    }
+  },
+  "delays": {
+    "title": "Delays the law excuses",
+    "loading": "Loading the delays…",
+    "error": "The delays could not be loaded.",
+    "none": "None recorded.",
+    "about": {
+      "medicaid_application": "A decision on a Medicaid application can be late only for these reasons (42 CFR 435.912(e)), and the case has to say why (435.912(f)). A delay recorded here changes no decision. The compliance report counts it as excused for as many days as it lasted.",
+      "medicaid_hearing": "A Medicaid hearing can be decided late only for these reasons, and the record has to say why (42 CFR 431.244(f)(4)). The compliance report counts the delay as excused for as many days as it lasted.",
+      "snap_hearing": "A SNAP household may have its hearing postponed once (7 CFR 273.15(c)(4); 210-RICR-10-05-2 §2.3.1(E)(1)(b)). The time to decide is extended by as many days, up to the most the rule allows."
+    },
+    "reason": {
+      "applicant_action": "The applicant did not take, or was late to take, a required action",
+      "physician_action": "An examining physician did not take, or was late to take, a required action",
+      "delay_requested": "The person who appealed asked for a delay",
+      "appellant_action": "The person who appealed did not take a required action",
+      "postponement": "The household asked to postpone the hearing",
+      "emergency": "An emergency beyond the agency's control"
+    },
+    "from": "from {{from}} to {{to}}",
+    "since": "since {{from}}, and it goes on",
+    "endLabel": "The day this ended: {{reason}}",
+    "end": "Record that it ended",
+    "retract": "Recorded in error: {{reason}}",
+    "add": "Record a delay",
+    "reasonLabel": "Why it is late",
+    "reasonHint": "Any other reason is not excused, and is not recorded here.",
+    "personLabel": "Whom it concerns",
+    "everyone": "Everyone applying",
+    "beganLabel": "The day the delay began",
+    "endedLabel": "The day it ended",
+    "endedHint": "Leave it open while the delay goes on.",
+    "setFor": "The day the hearing was set for",
+    "putOffTo": "The day it was put off to",
+    "submit": "Record the delay",
+    "saved": "Recorded.",
+    "missing": "Choose why it is late, and give the day it began.",
+    "problem": {
+      "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+      "forbidden": "Your account is not allowed to record this.",
+      "notFound": "This is no longer on record. Reload the page.",
+      "reason_not_allowed": "The law does not excuse this deadline for that reason.",
+      "not_about_person": "That person is not on this application.",
+      "before_start": "The delay cannot begin before the time to decide did.",
+      "ends_before_it_begins": "The delay has to end after the day it began.",
+      "future_date": "Record a delay once it has happened. These days cannot be in the future.",
+      "new_day_needed": "Give the day the hearing was put off to.",
+      "not_scheduled": "The hearing was not set for that day.",
+      "already_postponed": "This household already had its one postponement.",
+      "already_ended": "This delay already has its last day. If it is wrong, mark it as recorded in error and record it again.",
+      "error": "This could not be recorded. Check the days and try again."
+    }
+  },
+  "requests": {
+    "title": "Information asked for",
+    "loading": "Loading what was asked for…",
+    "error": "What was asked for could not be loaded.",
+    "none": "Nothing recorded. The application then counts as complete from the day it was filed.",
+    "about": "This application is complete when everything asked for has come (210-RICR-40-00-2 §2.6(A)(5)), and Rhode Island's time to decide it runs from that day. Record each thing asked for, and the day it came. This changes no decision.",
+    "item": {
+      "identity_or_status": "Proof of identity, citizenship or immigration status",
+      "income": "Proof of income",
+      "resources": "Proof of resources",
+      "coverage": "Information about other health coverage",
+      "health": "Medical records, or information about health or disability",
+      "form": "A required form or authorization"
+    },
+    "came": "asked for on {{asked}}, received on {{came}}",
+    "waiting": "asked for on {{asked}}, not received yet",
+    "receivedOf": "The day this came: {{item}}",
+    "receive": "Record that it came",
+    "retract": "Recorded in error: {{item}}",
+    "add": "Record something asked for",
+    "itemLabel": "What was asked for",
+    "personLabel": "Whom it concerns",
+    "everyone": "Everyone applying",
+    "askedLabel": "The day it was asked for",
+    "receivedLabel": "The day it came",
+    "receivedHint": "Leave it open until it comes.",
+    "submit": "Record the request",
+    "saved": "Recorded.",
+    "missing": "Choose what was asked for, and give the day.",
+    "problem": {
+      "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+      "forbidden": "Your account is not allowed to record this.",
+      "notFound": "This is no longer on record. Reload the page.",
+      "not_about_person": "That person is not on this application.",
+      "before_start": "Nothing can be asked for before the day the application was filed.",
+      "received_before_asked": "It cannot have come before the day it was asked for.",
+      "future_date": "Record this once it has happened. These days cannot be in the future.",
+      "already_received": "The day it came is on record already. If it is wrong, mark it as recorded in error and record it again.",
+      "error": "This could not be recorded. Check the days and try again."
     }
   },
   "explain": {

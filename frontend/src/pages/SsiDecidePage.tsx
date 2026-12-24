@@ -5,6 +5,8 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
 import { CaseLink } from '../case/CaseLink';
+import { DelaysPanel } from '../case/DelaysPanel';
+import { RequestsPanel } from '../case/RequestsPanel';
 import { useAuth } from '../auth/useAuth';
 import { useMe } from '../auth/useMe';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
@@ -156,6 +158,7 @@ function Decide({ kind, application }: { kind: SsiKind; application: SsiApplicat
     .filter((p) => p.applying)
     .map((p) => p.person_id)
     .sort((a, b) => Number(b === applicant) - Number(a === applicant));
+  const named = applying.map((who) => ({ id: who, name: name(who) }));
 
   const open = useRef(false);
   useEffect(() => {
@@ -219,6 +222,13 @@ function Decide({ kind, application }: { kind: SsiKind; application: SsiApplicat
       <PastDecisions kind={kind} applicationId={id} name={name} />
       {kind === 'msp' && me.data?.permissions.includes('evidence:record') && (
         <MspAnswers applicationId={id} name={name} />
+      )}
+      {me.data?.permissions.includes('evidence:record') && (
+        <>
+          {/* The State's time to decide an MSP application doesn't wait for a complete one. */}
+          {kind !== 'msp' && <RequestsPanel application={id} people={named} />}
+          <DelaysPanel late={{ application: id }} mayRecord people={named} />
+        </>
       )}
       <p className="mb-4">{t(`${kind}.decide.what`)}</p>
       <div className="mb-6">

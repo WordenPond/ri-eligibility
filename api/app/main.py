@@ -12,10 +12,12 @@ from app.routes import (
     application_drafts,
     audit,
     death,
+    delays,
     determinations,
     ead_applications,
     health,
     hearings,
+    information_requests,
     ltss_applications,
     magi_applications,
     me,
@@ -85,9 +87,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(account_links.staff)
     app.include_router(application_drafts.router)
     app.include_router(audit.router)
+    app.include_router(delays.applications)
+    app.include_router(delays.hearings)
     app.include_router(determinations.router)
     app.include_router(ead_applications.router)
     app.include_router(hearings.router)
+    app.include_router(information_requests.router)
     app.include_router(ltss_applications.router)
     app.include_router(magi_applications.router)
     app.include_router(msp_applications.router)

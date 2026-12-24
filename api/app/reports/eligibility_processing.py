@@ -8,7 +8,9 @@ month". The later update of renewals still pending then (section III) is #334's.
 """
 
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
+from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Literal
 
@@ -17,11 +19,13 @@ from sqlalchemy.orm import Session
 from app.reports.engagement import begins, engaged
 from app.reports.figures import Lines, header
 from app.reports.reasons import procedural
-from app.reports.records import Decision, Due, Records
+from app.reports.records import ONE_DAY, Begun, Decision, Due, Records
 from app.rules.programs.magi.community_engagement import NOT_ANSWERED, NOT_MET, NOT_SHOWN
 from app.schemas.reports import FormOut
 
-VERSION = 2  # 2: metrics 12 and 13 are counted (#364)
+# 2: metrics 12 and 13 are counted (#364). 3: 4, 6 and 7 are, and 5 leaves out renewals nobody has
+# begun (#365).
+VERSION = 3
 SOURCE = "https://www.medicaid.gov/resources-for-states/downloads/ep-data-specs-v5.pdf"
 PENDING_DAYS = 90  # the form's own: hearings "pending more than 90 days", expedited ones too
 TITLES = {
@@ -45,20 +49,22 @@ TITLES = {
     "12": "Of metric 5b, community engagement requirement not met",
     "13": "Of metric 5c, procedural reasons after a notice of noncompliance",
 }
-UNWINDING, INITIATED, NOT_STARTED = (
+UNWINDING, INITIATED, PERHAPS = (
     "no_unwinding_applications",
     "initiation_not_recorded",
-    "not_started",
+    "initiation_not_known",
 )
+NONE_DUE, SEVERAL = "no_renewals_due", "several_months"
 ACTION = "final_action_not_recorded"
 CE_NOT_YET, CE_FTI, CE_WHY = "ce_not_in_effect", "ce_not_readable", "ce_reason_not_recorded"
 TEXTS = {
     UNWINDING: "Not applicable: only for applications received from March 1, 2020 until the "
     "State's unwinding period began.",
-    INITIATED: "When the agency first began a renewal is not recorded, only its decisions and "
-    "notices.",
-    NOT_STARTED: "Includes renewals nobody has started, which this metric leaves out: that a "
-    "renewal was begun is not recorded.",
+    INITIATED: "When a renewal to count was begun is not known: a data source was asked about the "
+    "person before it was recorded which renewal a check was for.",
+    PERHAPS: "Includes renewals that may not have been begun, which this metric leaves out: a data "
+    "source was asked about the person before it was recorded which renewal a check was for.",
+    NONE_DUE: "No renewal that was begun was due in the month.",
     ACTION: "Pending until the hearing decision. Whether the agency then acted on a decision for "
     "the household is not recorded.",
     CE_NOT_YET: "The community engagement requirement is not in effect in this month.",
@@ -75,18 +81,24 @@ ORDER: tuple[Result, ...] = ("form", "ex_parte", "pending", "ineligible", "proce
 
 def eligibility_processing(session: Session, since: date, until: date, as_of: datetime) -> FormOut:
     records = Records(session, as_of)
-    lines = Lines(TITLES, TEXTS)
+    texts = dict(TEXTS)
+    lines = Lines(TITLES, texts)
     lines.blank(UNWINDING, "1", "2", "3")
-    lines.blank(INITIATED, "4", "6", "7")
-    results = _results(records, since, until)
+    _initiated(lines, records, since, until)
+    renewals = _renewals(records, until)
+    due = _beneficiaries(r for r in renewals if r.due.last_day >= since)
+    results = [(r.result, r.decision) for r in due]
+    unsure = PERHAPS if any(r.begun.by(until) is None for r in due) else None
     count = {name: sum(r == name for r, _ in results) for name in ORDER}
-    lines.put("5", len(results))
+    lines.put("5", len(results), unsure)
     lines.put("5a", count["ex_parte"] + count["form"])
     lines.put("5a(1)", count["ex_parte"])
     lines.put("5a(2)", count["form"])
     lines.put("5b", count["ineligible"])
     lines.put("5c", count["procedural"])
-    lines.put("5d", count["pending"], NOT_STARTED)
+    lines.put("5d", count["pending"], unsure)
+    _month_initiated(lines, texts, due)
+    _backlog(lines, records, renewals, until)
     lines.put(
         "8",
         sum(
@@ -107,14 +119,93 @@ def eligibility_processing(session: Session, since: date, until: date, as_of: da
     )
 
 
-def _results(records: Records, since: date, until: date) -> list[tuple[Result, Decision | None]]:
-    """What became of each beneficiary's renewal by the end of the month it was due in, and the
-    decision that says so."""
-    people: dict[uuid.UUID, list[tuple[Result, Decision | None]]] = defaultdict(list)
+@dataclass(frozen=True)
+class Renewal:
+    """A renewal due by the end of the month and what became of it by then, with the decision
+    that says so."""
+
+    due: Due
+    begun: Begun
+    result: Result
+    decision: Decision | None
+
+
+def _renewals(records: Records, until: date) -> list[Renewal]:
+    """Every renewal due by the end of the month, but for those nobody had begun by then: metrics
+    5 and 7 leave them out "regardless of the month the individual's renewal is due"."""
+    found = []
     for due in records.dues:
-        if due.kind != "snap" and since <= due.last_day <= until:
-            people[due.person].append(_result(records, due, until))
-    return [min(each, key=lambda r: ORDER.index(r[0])) for each in people.values()]
+        if due.kind != "snap" and due.last_day <= until:
+            begun = records.begun(due)
+            if begun.by(until) is not False:
+                found.append(Renewal(due, begun, *_result(records, due, until)))
+    return found
+
+
+def _beneficiaries(renewals: Iterable[Renewal]) -> list[Renewal]:
+    """One renewal for each beneficiary, the one that says what became of them (``ORDER``)."""
+    people: dict[uuid.UUID, list[Renewal]] = defaultdict(list)
+    for r in renewals:
+        people[r.due.person].append(r)
+    return [min(each, key=lambda r: ORDER.index(r.result)) for each in people.values()]
+
+
+def _initiated(lines: Lines, records: Records, since: date, until: date) -> None:
+    """4: each beneficiary with a renewal initiated in the month, whenever it is due."""
+    certain: set[uuid.UUID] = set()
+    unsure: set[uuid.UUID] = set()
+    for due in records.dues:
+        if due.kind == "snap":
+            continue
+        inside = {d is not None and since <= d <= until for d in records.begun(due).days}
+        if inside == {True}:
+            certain.add(due.person)
+        elif True in inside:
+            unsure.add(due.person)
+    if unsure - certain:
+        lines.blank(INITIATED, "4")
+    else:
+        lines.put("4", len(certain))
+
+
+def _month_initiated(lines: Lines, texts: dict[str, str], due: list[Renewal]) -> None:
+    """6: the month the renewals due were initiated in. The form takes one; when they were in
+    several, it is the month most were, the earliest of equals, and the note gives them all."""
+    if not due:
+        lines.blank(NONE_DUE, "6")
+        return
+    months: Counter[str] = Counter()
+    for r in due:
+        said = {f"{d:%Y-%m}" if d is not None else None for d in r.begun.days}
+        [month, *others] = said
+        if month is None or others:
+            lines.blank(INITIATED, "6")
+            return
+        months[month] += 1
+    most = min(months, key=lambda m: (-months[m], m))
+    if len(months) > 1:
+        each = ", ".join(f"{m} ({n})" for m, n in sorted(months.items()))
+        texts[SEVERAL] = (
+            f"The renewals due were begun in more than one month: {each}. The value is the month "
+            "most were."
+        )
+    lines.put("6", most, SEVERAL if len(months) > 1 else None)
+
+
+def _backlog(lines: Lines, records: Records, renewals: list[Renewal], until: date) -> None:
+    """7: the beneficiaries whose renewal was begun and due, in this month or any before, and is
+    not completed. One whose month a decision on another month covers has nothing outstanding."""
+    months: dict[date, list[Renewal]] = defaultdict(list)
+    for r in renewals:
+        months[r.due.month].append(r)
+    pending = [
+        r
+        for each in months.values()
+        for r in _beneficiaries(each)
+        if r.result == "pending" and not records.granted_from(r.due, until)
+    ]
+    unsure = any(r.begun.by(until) is None for r in pending)
+    lines.put("7", len({r.due.person for r in pending}), PERHAPS if unsure else None)
 
 
 def _result(records: Records, due: Due, last: date) -> tuple[Result, Decision | None]:
@@ -128,7 +219,7 @@ def _result(records: Records, due: Due, last: date) -> tuple[Result, Decision | 
         return "ineligible", decision
     # For want of the form: only once the coverage has ended, which takes the notice.
     ends = records.ends.get(decision.id)
-    ended = ends is not None and ends[0] <= last and ends[1] <= due.month
+    ended = ends is not None and ends[0] <= last and ends[1] <= last + ONE_DAY
     return ("procedural" if ended else "pending"), decision
 
 
