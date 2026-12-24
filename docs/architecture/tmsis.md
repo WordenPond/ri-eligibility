@@ -317,6 +317,7 @@ Medicare and disability are.
 
 - income over the limit is `01`;
 - resources are `02`;
+- death is `06`;
 - a renewal not answered is `13`;
 - community engagement not shown is `25`;
 - no longer in a group is `26`;

@@ -43,6 +43,7 @@ RECEIVED_TANF = "2"
 TERMINATION: dict[str, tuple[str, str | None]] = {
     "ABD-INCOME-NOT-COMPATIBLE": ("32", None),
     "ABD-RES-OVER": ("02", None),
+    "MEDICAID-DECEASED": ("06", None),  # #52: coverage ends with the month of death
     "ABD-RESOURCES-NOT-COMPATIBLE": ("36", None),
     "EAD-INCOME-OVER": ("01", None),
     "EAD-NOT-AGED-BLIND-DISABLED": ("26", None),
