@@ -41,6 +41,8 @@ there is no free text, which could hold personal information.
 - **A SNAP household's own delay** gives until day 60, or 30 days after the period it recertifies
   (`snap.application.days`, `snap.certification.complete_within_days`). What still had not come by then is
   its delay after that too (273.2(h)(4)(iii)), so there is no last day.
+- **Rhode Island's own limits** for a Medicaid application are extended the same way, but only by days after
+  the application was complete ([complete-applications.md](complete-applications.md#the-states-limits)).
 - **Expedited hearings.** The 7 working days are extended by calendar days, like the 90.
 
 ## Recording one

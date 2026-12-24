@@ -1576,6 +1576,47 @@
       "error": "No se pudo registrar. Revise los días e inténtelo de nuevo."
     }
   },
+  "requests": {
+    "title": "Información solicitada",
+    "loading": "Cargando lo que se pidió…",
+    "error": "No se pudo cargar lo que se pidió.",
+    "none": "Nada registrado. Entonces la solicitud cuenta como completa desde el día en que se presentó.",
+    "about": "Esta solicitud está completa cuando ha llegado todo lo que se pidió (210-RICR-40-00-2 §2.6(A)(5)), y el plazo de Rhode Island para decidirla corre desde ese día. Registre cada cosa que se pidió y el día en que llegó. Esto no cambia ninguna decisión.",
+    "item": {
+      "identity_or_status": "Prueba de identidad, ciudadanía o estatus migratorio",
+      "income": "Prueba de ingresos",
+      "resources": "Prueba de recursos",
+      "coverage": "Información sobre otra cobertura médica",
+      "health": "Expedientes médicos, o información sobre la salud o una discapacidad",
+      "form": "Un formulario o una autorización requeridos"
+    },
+    "came": "se pidió el {{asked}} y se recibió el {{came}}",
+    "waiting": "se pidió el {{asked}} y todavía no se ha recibido",
+    "receivedOf": "El día en que llegó: {{item}}",
+    "receive": "Registrar que llegó",
+    "retract": "Registrado por error: {{item}}",
+    "add": "Registrar algo que se pidió",
+    "itemLabel": "Qué se pidió",
+    "personLabel": "A quién se refiere",
+    "everyone": "Todos los que solicitan",
+    "askedLabel": "El día en que se pidió",
+    "receivedLabel": "El día en que llegó",
+    "receivedHint": "Déjelo en blanco hasta que llegue.",
+    "submit": "Registrar lo que se pidió",
+    "saved": "Registrado.",
+    "missing": "Elija qué se pidió e indique el día.",
+    "problem": {
+      "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
+      "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+      "notFound": "Esto ya no está registrado. Vuelva a cargar la página.",
+      "not_about_person": "Esa persona no está en esta solicitud.",
+      "before_start": "No se puede pedir nada antes del día en que se presentó la solicitud.",
+      "received_before_asked": "No pudo llegar antes del día en que se pidió.",
+      "future_date": "Registre esto cuando ya haya ocurrido. Estos días no pueden estar en el futuro.",
+      "already_received": "El día en que llegó ya está registrado. Si es incorrecto, márquelo como registrado por error y regístrelo de nuevo.",
+      "error": "No se pudo registrar. Revise los días e inténtelo de nuevo."
+    }
+  },
   "explain": {
     "title": "Cómo se decidió",
     "intro": "Cada paso es una prueba o una cantidad que calcularon las reglas, con los datos y la ley en que se basa. Abra un paso para ver lo que contiene. Los enlaces a la ley se abren en una pestaña nueva y están en inglés.",

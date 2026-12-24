@@ -324,6 +324,13 @@ def test_something_newly_recorded_after_an_approval_is_a_change(
     # Nor does why the agency was late (#367).
     late = {"application_id": application, "reason": "emergency", "began_on": "2026-12-01"}
     facts.record(uuid.UUID(ann), "deadline_delay", late, worked, date(2026, 12, 1))
+    # Nor is that something was asked for.
+    wanted = {
+        "application_id": late["application_id"],
+        "item": "resources",
+        "asked_on": "2026-12-01",
+    }
+    facts.record(uuid.UUID(ann), "information_request", wanted, worked, date(2026, 12, 1))
     db_session.commit()
     assert _tasks(api, worker)["changes"] == []
 

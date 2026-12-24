@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.db.base import Base
 from app.db.temporal import EvidenceBase
-from app.facts.types import DEADLINE_DELAY, RENEWAL_CHECK
+from app.facts.types import DEADLINE_DELAY, INFORMATION_REQUEST, RENEWAL_CHECK
 from app.models.application import Application, ApplicationPerson, SnapJoined
 from app.models.application_draft import ApplicationDraft
 from app.models.case import Case
@@ -67,8 +67,9 @@ RULES: dict[str, ApplicationKind] = {
     **{rule: kind for rule, kind in PROGRAMS.items() if kind != "magi"},  # type: ignore[misc]
 }
 # Records that say nothing about a person's circumstances: a query of the clearinghouse, that a
-# source was asked to renew them (what it found is its own record), and why a deadline was missed.
-NOT_A_CHANGE = frozenset({"nac_query", RENEWAL_CHECK, DEADLINE_DELAY})
+# source was asked to renew them (what it found is its own record), why a deadline was missed, and
+# that something was asked for (what it says, once it comes, is recorded as evidence).
+NOT_A_CHANGE = frozenset({"nac_query", RENEWAL_CHECK, DEADLINE_DELAY, INFORMATION_REQUEST})
 # How many days ahead of renewal_due_date each program's own renewal notice must go out
 # (docs/research/01-ri-medicaid-medicare.md section 4.3): shown this far ahead of time, so a
 # worker sees it before the notice is due. SNAP is shown once the window of its notice of

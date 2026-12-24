@@ -136,6 +136,7 @@ open on its last day isn't counted until that day is over.
 | `snap_missed_interview_notice` | Given or not: the rule sets no number of days, so nothing is in time or late | 273.2(e)(3) | None |
 | `snap_expiration_notice` | Before the last month of the period begins. Not for periods of one or two months, told with the approval | 273.14(b)(1)(i) | `snap.certification.expiration_notice`, `snap.certification.esap_expiration_notice` |
 | `medicaid_application` | Filing to the **notice** of the decision, for each person: 45 days, or 90 on the basis of disability | 42 CFR 435.912(c)(1), (3) | `medicaid.application_days` |
+| `medicaid_complete_application` | The day the application was **complete** to the notice, for each person: 30 days; 90 for EAD on the basis of disability and for LTSS. Not MSP, which the State's table doesn't name | 210-RICR-30-00-3 §§3.1.5(A)(2)(b), 3.1.8(B); 210-RICR-40-00-2 §2.6(A)(5), (9) | `medicaid.state_application_days` |
 | `medicaid_renewal_form` | 60 days (MAGI) or 30 days before the renewal, when a form was needed | 210-RICR-30-00-3 §3.2; 210-RICR-40-00-2 §2.9 | `magi.renewal.notice_days`, `abd.`, `ltss.` and `msp.renewal_notice_days` |
 | `snap_adverse_action`, `medicaid_adverse_action` | 10 or 15 days before a reduction or an end, for the last copy due | 7 CFR 273.13(a)(1); 42 CFR 431.211 | `snap.adverse_action.days`, `medicaid.adverse_action_days` |
 | `snap_hearing`, `medicaid_hearing` | Request to decision: 60 days; 90 days, or 7 working days when expedited | 7 CFR 273.15(c)(1); 42 CFR 431.244(f)(1)(ii), (f)(3)(i) | `snap.hearing.days`, `snap.hearing.postponement_days`, `medicaid.hearing_decision_days` |
@@ -151,9 +152,11 @@ How it reads what is on record:
 - **The basis of disability** is anyone under 65 on the day they apply for EAD or LTSS: they can be
   in those groups for nothing else. Without a birth date the limit isn't known, and the measure is
   blank.
-- **Rhode Island's own 30 days for Medicaid** (210-RICR-30-00-3 §3.1.4, 210-RICR-40-00-2 §2.6) run
-  from a *complete* application. The day it became complete isn't recorded, so only the federal
-  limits are measured.
+- **Rhode Island's own limits for Medicaid** run from a *complete* application (#366,
+  [complete-applications.md](complete-applications.md)). One that still waits for something it was
+  asked for is in `not_complete`, in the period it would be due in otherwise: never due, never in time.
+  `asked_late` counts those, due or not complete, first asked for something when the time was already
+  up. Both are null for every other measure.
 - **Adverse action notices** should always be in time: the services refuse one given too late. This
   measure checks that from the records.
 - **A decision that used federal tax information** never gets a notice (#88), so it stays not done

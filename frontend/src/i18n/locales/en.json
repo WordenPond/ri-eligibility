@@ -1576,6 +1576,47 @@
       "error": "This could not be recorded. Check the days and try again."
     }
   },
+  "requests": {
+    "title": "Information asked for",
+    "loading": "Loading what was asked for…",
+    "error": "What was asked for could not be loaded.",
+    "none": "Nothing recorded. The application then counts as complete from the day it was filed.",
+    "about": "This application is complete when everything asked for has come (210-RICR-40-00-2 §2.6(A)(5)), and Rhode Island's time to decide it runs from that day. Record each thing asked for, and the day it came. This changes no decision.",
+    "item": {
+      "identity_or_status": "Proof of identity, citizenship or immigration status",
+      "income": "Proof of income",
+      "resources": "Proof of resources",
+      "coverage": "Information about other health coverage",
+      "health": "Medical records, or information about health or disability",
+      "form": "A required form or authorization"
+    },
+    "came": "asked for on {{asked}}, received on {{came}}",
+    "waiting": "asked for on {{asked}}, not received yet",
+    "receivedOf": "The day this came: {{item}}",
+    "receive": "Record that it came",
+    "retract": "Recorded in error: {{item}}",
+    "add": "Record something asked for",
+    "itemLabel": "What was asked for",
+    "personLabel": "Whom it concerns",
+    "everyone": "Everyone applying",
+    "askedLabel": "The day it was asked for",
+    "receivedLabel": "The day it came",
+    "receivedHint": "Leave it open until it comes.",
+    "submit": "Record the request",
+    "saved": "Recorded.",
+    "missing": "Choose what was asked for, and give the day.",
+    "problem": {
+      "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+      "forbidden": "Your account is not allowed to record this.",
+      "notFound": "This is no longer on record. Reload the page.",
+      "not_about_person": "That person is not on this application.",
+      "before_start": "Nothing can be asked for before the day the application was filed.",
+      "received_before_asked": "It cannot have come before the day it was asked for.",
+      "future_date": "Record this once it has happened. These days cannot be in the future.",
+      "already_received": "The day it came is on record already. If it is wrong, mark it as recorded in error and record it again.",
+      "error": "This could not be recorded. Check the days and try again."
+    }
+  },
   "explain": {
     "title": "How it was decided",
     "intro": "Each step is one test or one amount the rules worked out, with the facts and the law behind it. Open a step to see what is inside. Links to the law open in a new tab and are in English.",
