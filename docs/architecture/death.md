@@ -41,8 +41,9 @@ is read by the MMA and buy-in files as below, and ends no coverage.
   died in and in no month after. The MMA file has one record a person and month (MAPD State User
   Guide v13.0 §§5.2, 7). A death recorded since the last daily file sends an `N` record for each
   month after it. A death retracted since then sends those months again.
-- **The buy-in exchange** (#52, next): the code 53 deletion, whose "effective date ... must be the
-  month and year of death" (CMS Pub. 100-24 ch. 4 §4.7.1; ch. 2 §2.6.2.1).
+- **The buy-in exchange** ([buy-in.md](buy-in.md)): coverage that stops at a death is deleted
+  with code 53, whose "effective date ... must be the month and year of death" (CMS Pub. 100-24
+  ch. 4 §4.7.1; ch. 2 §2.6.2.1).
 
 ## Coverage ends
 

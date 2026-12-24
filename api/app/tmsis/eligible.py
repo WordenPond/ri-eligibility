@@ -45,6 +45,7 @@ from app.rules.programs.magi.immigration import ELIGIBLE_FROM_OCTOBER_2026, QUAL
 from app.services.audit import default_audit_log
 from app.services.cases import CaseService
 from app.services.identifiers import is_synthetic_ssn
+from app.services.msis_numbers import msis_number
 from app.services.person import PersonService
 from app.tmsis.coding import ADULT_GROUP, MSP, Coded, Coding, LeftOutError
 from app.tmsis.layout import FOREVER, layout, source
@@ -385,12 +386,7 @@ class EligibleFile:
 
     def _msis(self, person: uuid.UUID) -> str:
         """The person's MSIS identification number, given the first time they are reported."""
-        self.session.execute(
-            insert(MsisId)
-            .values(person_id=person)
-            .on_conflict_do_nothing(index_elements=["person_id"])
-        )
-        row = self.session.scalars(select(MsisId).where(MsisId.person_id == person)).one()
+        row = msis_number(self.session, person)
         self.disclosed.append(row)
         return row.number
 

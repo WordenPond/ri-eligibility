@@ -20,8 +20,9 @@ Medicaid (``non_magi_medicaid``: EAD or LTSS; ``magi_medicaid``: every MAGI grou
 children included, since Rhode Island's CHIP is an expansion of Medicaid), and Medicare Part A or
 B entitlement in the month. Nobody is dual after the month they died in (fact type ``death``,
 docs/architecture/death.md). Without Medicare nobody is dual (42 CFR 423.772 "full-benefit dual
-eligible individual"; SSA 1905(p)(1)(A)). The MMA file (``app/services/mma.py``) and later the
-buy-in and T-MSIS files read the same status, so they always agree (research 02 §6.5).
+eligible individual"; SSA 1905(p)(1)(A)). The MMA file (``app/services/mma.py``) and the buy-in
+exchange (``app/services/buy_in.py``) read it here; T-MSIS codes the same segments itself
+(docs/architecture/mma.md).
 
 Everything is read as known at a given time, so a daily file can compare what was on record when
 the last file was made with what is on record now. See docs/architecture/mma.md.
@@ -121,6 +122,11 @@ def _known(recorded: Range[Any], at: datetime | None) -> bool:
     return (lower is None or lower <= at) and (recorded.upper is None or at < recorded.upper)
 
 
+def _best_msp(segments: list[EligibilitySegment]) -> str | None:
+    msp = [s.eligibility_group for s in segments if s.program is Program.MSP]
+    return max(msp, key=lambda g: rank(Program.MSP, g), default=None)
+
+
 def _overlaps(period: Range[date], month: date) -> bool:
     lower, upper = period.lower, period.upper
     return (lower is None or lower < add_months(month, 1)) and (upper is None or upper > month)
@@ -158,22 +164,51 @@ class Timeline:
         """``person``'s status for ``month`` as on record at ``known_at`` (None: now)."""
         if self.died_before(person, month, known_at):
             return None
-        segments = [
+        segments = self.segments_in(person, month, known_at)
+        medicare = bool(self.medicare_in(person, month, known_at))
+        full = any(s.program in FULL_MEDICAID for s in segments)
+        status = dual_status(_best_msp(segments), full, medicare)
+        if status is None:
+            return None
+        return DualMonth(person, month, status, self._institutional(status, segments, month))
+
+    def segments_in(
+        self, person: uuid.UUID, month: date, known_at: datetime | None = None
+    ) -> list[EligibilitySegment]:
+        """The segments in force in some part of ``month``, as on record at ``known_at``."""
+        return [
             s
             for s in self.segments.get(person, [])
             if _known(s.recorded_period, known_at) and _overlaps(s.period, month)
         ]
-        medicare = any(
-            _known(m.recorded_period, known_at) and _overlaps(m.valid_period, month)
+
+    def medicare_in(
+        self, person: uuid.UUID, month: date, known_at: datetime | None = None
+    ) -> list[MedicareEntitlement]:
+        """The Medicare Part A and B records in force in some part of ``month``."""
+        return [
+            m
             for m in self.medicare.get(person, [])
-        )
-        msp = [s.eligibility_group for s in segments if s.program is Program.MSP]
-        best = max(msp, key=lambda g: rank(Program.MSP, g), default=None)
-        full = any(s.program in FULL_MEDICAID for s in segments)
-        status = dual_status(best, full, medicare)
-        if status is None:
+            if _known(m.recorded_period, known_at) and _overlaps(m.valid_period, month)
+        ]
+
+    def msp_group(
+        self, person: uuid.UUID, month: date, known_at: datetime | None = None
+    ) -> str | None:
+        """The best MSP group the person has in ``month``, if any, and none after the month they
+        died in: what the buy-in exchange reads (``app/services/buy_in.py``)."""
+        if self.died_before(person, month, known_at):
             return None
-        return DualMonth(person, month, status, self._institutional(status, segments, month))
+        return _best_msp(self.segments_in(person, month, known_at))
+
+    def died_in(self, person: uuid.UUID, month: date) -> bool:
+        """Whether, as on record now, the person died in ``month``."""
+        return any(
+            _known(d.recorded_period, None)
+            and d.valid_period.lower is not None
+            and d.valid_period.lower.replace(day=1) == month
+            for d in self.deaths.get(person, [])
+        )
 
     def _institutional(
         self, status: DualStatus, segments: list[EligibilitySegment], month: date
