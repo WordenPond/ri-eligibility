@@ -35,9 +35,10 @@ RECORDABLE = (
     "money_follows_the_person",
     "demonstration_1115a",
     "hcbs_condition",
+    "rhp_category",
 )
 # Only one at a time: what is reported once a day per person.
-ONE_AT_A_TIME = frozenset({"race_ethnicity", "functional_disability"})
+ONE_AT_A_TIME = frozenset({"race_ethnicity", "functional_disability", "rhp_category"})
 
 
 class PersonFactRefusedError(Exception):

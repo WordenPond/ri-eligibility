@@ -51,6 +51,9 @@ ABOUT_NOBODY = {
     "app_user",
     "organization",
     "organization_membership",
+    # The managed care plans and the number of each 834 file sent to one (#51).
+    "managed_care_plan",
+    "x12_interchange",
 }
 
 

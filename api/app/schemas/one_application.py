@@ -127,6 +127,10 @@ class OnePersonIn(_Model):
     phone: PhoneV1 | None = None
     race_ethnicity: RaceEthnicityV1 | None = None
     disability_questions: FunctionalDisabilityV1 | None = None
+    # Sex assigned at birth, also voluntary: a managed care plan is paid by it for some rate
+    # cells (#51, docs/architecture/x12-834.md), and T-MSIS reports it (SEX). Left out, it stays
+    # unknown.
+    sex_at_birth: Literal["female", "male"] | None = None
 
     @field_validator("ssn")
     @classmethod

@@ -365,7 +365,8 @@ describe('the voluntary questions (#50)', () => {
   it('asks everyone, whatever they apply for, and asks more only when an answer needs it', () => {
     const plain = one({ p1: ['magi'] });
     expect(names(plain, 'p2')).toEqual([
-      ...['phone', 'ethnicity', 'race', 'american_indian_alaska_native_definition'],
+      ...['phone', 'sex_at_birth', 'ethnicity', 'race'],
+      'american_indian_alaska_native_definition',
       ...difficulties,
     ]);
     expect(personQuestions(plain, 'p2', AGES).every((q) => q.name !== 'phone' || q.optional)).toBe(
@@ -376,7 +377,8 @@ describe('the voluntary questions (#50)', () => {
       { about: { p1: { phone: '4015550123', ethnicity: 'other_hispanic', race: 'white,other' } } },
     );
     expect(names(said)).toEqual([
-      ...['phone', 'phone_kind', 'ethnicity', 'ethnicity_other', 'race', 'race_other'],
+      ...['phone', 'phone_kind', 'sex_at_birth', 'ethnicity', 'ethnicity_other', 'race'],
+      'race_other',
       'american_indian_alaska_native_definition',
       ...difficulties,
     ]);
@@ -450,6 +452,31 @@ describe('the voluntary questions (#50)', () => {
 
   it('is not asked on the SNAP form', () => {
     const snap = { ...one({}, {}, 'yes'), form: 'snap' as const };
-    expect(personQuestions(snap, 'p1', AGES).map((q) => q.name)).not.toContain('phone');
+    const asked = personQuestions(snap, 'p1', AGES).map((q) => q.name);
+    expect(asked).not.toContain('phone');
+    expect(asked).not.toContain('sex_at_birth');
+  });
+
+  it('asks sex at birth of everyone, female or male only, and sends it only when answered (#51)', () => {
+    const asked = voluntaryQuestions(one({ p1: ['msp'] }), 'p2').find(
+      (q) => q.name === 'sex_at_birth',
+    );
+    expect(asked).toMatchObject({
+      kind: 'choice',
+      values: ['female', 'male'],
+      optional: true,
+      knowable: false,
+      voluntary: true,
+      path: ['sex_at_birth'],
+    });
+    const body = toOneRequest(
+      one({ p1: ['magi'] }, { about: { p1: { taxes: 'single', sex_at_birth: 'female' } } }),
+      AGES,
+    );
+    expect(body.people[0]).toMatchObject({ sex_at_birth: 'female' });
+    expect(body.people[1]).not.toHaveProperty('sex_at_birth');
+    const empty = one({ p1: ['magi'] }, { about: { p1: { taxes: 'single', sex_at_birth: '' } } });
+    expect(toOneRequest(empty, AGES).people[0]).not.toHaveProperty('sex_at_birth');
+    expect(errors(empty, 'about').filter(([, id]) => id === 'about-p1-sex_at_birth')).toEqual([]);
   });
 });

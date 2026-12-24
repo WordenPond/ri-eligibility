@@ -20,6 +20,18 @@ export const recordMedicareNumber = (
 ): Promise<{ changed: boolean; verified: boolean }> =>
   apiPut(`${person(personId)}/medicare-number`, body, token);
 
+// -- sex at birth --------------------------------------------------------------------------
+
+export const SEXES_AT_BIRTH = ['female', 'male', 'unknown'] as const;
+export type SexAtBirth = (typeof SEXES_AT_BIRTH)[number];
+
+/** Recorded, never returned (#51): it sets a health plan's pay level in the 834 file. */
+export const recordSexAtBirth = (
+  personId: string,
+  body: { sex_at_birth: SexAtBirth; source: Source },
+  token: string,
+): Promise<void> => apiPut(`${person(personId)}/sex-at-birth`, body, token);
+
 // -- addresses ------------------------------------------------------------------------------
 
 export const RESIDENCE_KINDS = ['home', 'temporary', 'mailing'] as const;
@@ -82,6 +94,7 @@ export const FACT_CODES = [
   'phone',
   'race_ethnicity',
   'functional_disability',
+  'rhp_category',
   'managed_care_enrollment',
   'health_home',
   'pharmacy_lock_in',

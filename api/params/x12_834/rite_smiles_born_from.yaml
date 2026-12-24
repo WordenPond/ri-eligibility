@@ -1,0 +1,12 @@
+description: >-
+  Children born on or after this day who receive Medicaid dental benefits are enrolled in a RIte
+  Smiles dental plan; children born before it get dental care fee-for-service.
+unit: text
+values:
+  - effective: 2006-09-01
+    value: "2000-05-01"
+    citation:
+      source: "210-RICR-30-05-2 sections 2.55(B), 2.57(A) and 2.58(A)(1) (Medicaid Managed Care Delivery Options; the RIte Smiles program began in September 2006)"
+      url: https://rules.sos.ri.gov/Regulations/Part/210-30-05-2
+    provenance: llm-draft
+    change_ref: "#51"
