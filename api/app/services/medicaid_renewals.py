@@ -25,7 +25,9 @@ from sqlalchemy.orm import Session
 
 from app.db.base import Base
 from app.db.temporal import EvidenceBase
+from app.facts.types import RENEWAL_CHECK
 from app.models.determinations import Determination, EligibilitySegment
+from app.models.facts import PersonFact
 from app.models.notices import NoticeDelivery
 from app.rules import Outcome, Program
 from app.rules.programs.medicaid.renewal import NOT_ANSWERED, RenewalFacts
@@ -156,7 +158,8 @@ class RenewalReader:
     def recorded_between(self, people: list[uuid.UUID], first: date, last: date) -> bool:
         """Whether anything about any of ``people`` was recorded, or said to have been reported,
         from ``first`` to ``last``, days in Rhode Island: a sign that what a renewal form asks
-        for came by then. Federal tax information is left out: it is never something sent."""
+        for came by then. Federal tax information is left out, and so is that the agency asked a
+        source in order to renew them: neither is ever something sent."""
         for mapper in Base.registry.mappers:
             model = mapper.class_
             if not issubclass(model, EvidenceBase) or "person_id" not in mapper.columns:
@@ -170,6 +173,7 @@ class RenewalReader:
                 exists().where(
                     columns["person_id"].in_(people),
                     day.between(first, last) | columns["reported_on"].between(first, last),
+                    *([columns["fact_type_code"] != RENEWAL_CHECK] if model is PersonFact else []),
                 )
             )
             if self.session.scalar(found):

@@ -29,6 +29,7 @@ from app.services.evidence import Provenance
 from app.services.facts import PersonFactService
 from app.services.magi_applications import MagiApplicationService
 from app.services.person import PersonService
+from app.services.renewal_checks import RenewalChecks
 from app.services.status_data import StatusDataClient
 
 log = get_logger(__name__)
@@ -56,9 +57,10 @@ class MagiStatusService:
         self.people = PersonService(session)
         self.facts = PersonFactService(session)
 
-    def check_status(self, application_id: uuid.UUID) -> StatusChecked:
+    def check_status(self, application_id: uuid.UUID, month: date | None = None) -> StatusChecked:
         """Ask the sources about each person whose status on the application date isn't verified
-        and who has a Social Security number. Raises ``ApplicationNotFoundError``."""
+        and who has a Social Security number, for ``month`` (``RenewalChecks``). Raises
+        ``ApplicationNotFoundError``."""
         application, listed = self.applications.get(application_id)
         on = application.application_date
         today = datetime.now(RHODE_ISLAND).date()
@@ -106,6 +108,10 @@ class MagiStatusService:
                     on,
                 )
             )
+        if asked:
+            everyone = [p.person_id for p in listed]
+            checks = RenewalChecks(self.session)
+            rows += checks.record(application, everyone, month, "status", today)
         log.info("magi_status_checked", application_id=str(application.id))
         return StatusChecked(asked, confirmed, without, rows)
 

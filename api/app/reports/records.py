@@ -19,12 +19,13 @@ from datetime import date, datetime, time, timedelta
 from functools import cached_property
 from typing import Any
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import Uuid, cast, exists, func, select
 from sqlalchemy.orm import Session
 
+from app.facts.types import RENEWAL_CHECK
 from app.models.application import Application, ApplicationPerson
 from app.models.determinations import Determination, EligibilitySegment
-from app.models.facts import PersonFact
+from app.models.facts import FactTypeRecord, PersonFact
 from app.models.hearings import HearingDecision, HearingOutcome, HearingRequest, HearingSchedule
 from app.models.notices import NoticeDelivery
 from app.models.online_application import ApplicationSignature
@@ -58,6 +59,8 @@ PROGRAM_KIND: dict[Program, ReportedProgram] = {
 }
 MEDICAID = (Program.MAGI_MEDICAID, Program.NON_MAGI_MEDICAID, Program.MSP)
 LTSS_ANSWERS = "ltss_answers"
+# What electronic checks found, for whichever program asked.
+FOUND = ("income_data", "benefit_data", "asset_data", "status_check")
 ON_THE_MERITS = (HearingOutcome.UPHELD, HearingOutcome.REVERSED, HearingOutcome.MODIFIED)
 ONE_DAY = timedelta(days=1)
 
@@ -182,6 +185,27 @@ class Due:
     @property
     def last_day(self) -> date:
         return self.month - ONE_DAY
+
+
+@dataclass(frozen=True)
+class Begun:
+    """When a renewal was initiated: ``first``, the day of its first check or decision on record.
+    ``perhaps``: earlier days of checks that may have been for it, made before it was recorded
+    which renewal a check was for (#365)."""
+
+    first: date | None
+    perhaps: tuple[date, ...]
+
+    @property
+    def days(self) -> set[date | None]:
+        """Every day it may have been initiated; None for not at all."""
+        return {self.first, *self.perhaps}
+
+    def by(self, day: date) -> bool | None:
+        """Whether it was by the end of ``day``; None when that isn't known."""
+        if self.first is not None and self.first <= day:
+            return True
+        return None if any(d <= day for d in self.perhaps) else False
 
 
 class Records:
@@ -427,6 +451,60 @@ class Records:
             found[uuid.UUID(application)].append((date.fromisoformat(on), outcome))
         return {application: sorted(each) for application, each in found.items()}
 
+    @cached_property
+    def _renewal_checks(self) -> dict[tuple[uuid.UUID, Program, date], list[date]]:
+        """The days a source was asked in order to renew each person's period (#365)."""
+        said = PersonFact.attributes
+        rows = self.session.execute(
+            select(
+                PersonFact.person_id,
+                Application.program,
+                said["month"].astext,
+                said["asked_on"].astext,
+            )
+            .join(Application, Application.id == cast(said["application_id"].astext, Uuid))
+            .where(
+                PersonFact.fact_type_code == RENEWAL_CHECK,
+                PersonFact.recorded_period.contains(self.as_of),
+            )
+        ).all()
+        found: dict[tuple[uuid.UUID, Program, date], list[date]] = defaultdict(list)
+        for person, program, month, on in rows:
+            key = (self.person(person), program, date.fromisoformat(month))
+            found[key].append(date.fromisoformat(on))
+        return found
+
+    @cached_property
+    def _older_checks(self) -> dict[uuid.UUID, list[datetime]]:
+        """The checks made about each person before it was recorded which renewal one was for:
+        before that kind of record existed here."""
+        since = self.session.scalar(
+            select(func.min(FactTypeRecord.created_at)).where(FactTypeRecord.code == RENEWAL_CHECK)
+        )
+        recorded = func.lower(PersonFact.recorded_period)
+        rows = self.session.execute(
+            select(PersonFact.person_id, recorded).where(
+                PersonFact.fact_type_code.in_(FOUND),
+                recorded <= self.as_of,
+                *([recorded < since] if since is not None else []),
+            )
+        ).all()
+        found: dict[uuid.UUID, list[datetime]] = defaultdict(list)
+        for person, moment in rows:
+            found[self.person(person)].append(moment)
+        return found
+
+    @cached_property
+    def _together(self) -> dict[uuid.UUID, set[uuid.UUID]]:
+        """The people on each application."""
+        found: dict[uuid.UUID, set[uuid.UUID]] = defaultdict(set)
+        rows = self.session.execute(
+            select(ApplicationPerson.application_id, ApplicationPerson.person_id)
+        )
+        for application, person in rows:
+            found[application].add(self.person(person))
+        return found
+
     def demos(self, since: date, until: date) -> int:
         """How many decisions made in the period were left out because they were demos."""
         found = self.session.scalar(
@@ -600,6 +678,40 @@ class Records:
         return any(
             self.granted_from(replace(due, program=p), on) for p in MEDICAID if p != due.program
         )
+
+    def begun(self, due: Due) -> Begun:
+        """When a renewal was initiated: by its first electronic check or its first decision,
+        final or not, whichever came first (decision of 2026-12-24)."""
+        granted = self._by_id.get(due.granted)
+        key = (due.person, due.program, due.month)
+        made = [
+            d.decided_on
+            for d in self._looked_at.get(key, [])
+            if granted is None or d.decided_at > granted.decided_at
+        ]
+        first = min(made + self._renewal_checks.get(key, []), default=None)
+        people = {due.person}
+        if granted is not None:
+            people |= self._together.get(granted.application.id, set())
+        older = {
+            day_of(moment)
+            for person in people
+            for moment in self._older_checks.get(person, [])
+            if granted is None or moment > granted.decided_at
+        }
+        return Begun(first, tuple(sorted(d for d in older if first is None or d < first)))
+
+    @cached_property
+    def _by_id(self) -> dict[uuid.UUID, Decision]:
+        return {d.id: d for d in self.decisions}
+
+    @cached_property
+    def _looked_at(self) -> dict[tuple[uuid.UUID, Program, date], list[Decision]]:
+        """Every decision of each month, final or not."""
+        found: dict[tuple[uuid.UUID, Program, date], list[Decision]] = defaultdict(list)
+        for d in self.decisions:
+            found[(d.person, d.program, d.month)].append(d)
+        return found
 
     def forms(self, due: Due) -> list[date]:
         """The days the household was given a renewal form for a renewal."""

@@ -306,6 +306,37 @@ class Office:
         )
         self.session.commit()
 
+    def check(self, application: Application, on: date, month: date) -> None:
+        """A data source asked in order to renew the applicant's period that ``month`` renews."""
+        said = {
+            "application_id": str(application.id),
+            "month": month.isoformat(),
+            "data": "income",
+            "asked_on": on.isoformat(),
+        }
+        self._fact(application.applicant_person_id, "renewal_check", said, on)
+
+    def found(self, who: uuid.UUID, on: date) -> None:
+        """What a data source found, whatever it was asked for."""
+        said = {"monthly_amount": "0", "asked_on": on.isoformat()}
+        self._fact(who, "income_data", said, on)
+
+    def _fact(self, who: uuid.UUID, code: str, said: dict[str, str], on: date) -> None:
+        self.session.add(
+            PersonFact(
+                person_id=who,
+                fact_type_code=code,
+                fact_type_version=1,
+                attributes=said,
+                source=EvidenceSource.CASEWORKER,
+                valid_period=Range(on, None),
+                fact_id=uuid.uuid4(),
+                lineage_id=uuid.uuid4(),
+                recorded_period=Range(at(on), None),
+            )
+        )
+        self.session.commit()
+
     # -- the reports ------------------------------------------------------------------------------
 
     def program(

@@ -833,6 +833,28 @@ class StatusCheckV1(BaseModel):
     found: Literal["confirmed", "not_confirmed", "no_record"] = classified(DataClass.PII)
 
 
+RENEWAL_CHECK = "renewal_check"
+
+
+@REGISTRY.fact_type(
+    RENEWAL_CHECK,
+    1,
+    "That an electronic data source was asked in order to renew a person's Medicaid: the "
+    "application it was asked on, the month that renews their period (the first after it), and "
+    "what was asked about (#365). A renewal is initiated when the agency first begins the ex "
+    "parte process, typically when it begins to check reliable data sources (42 CFR "
+    "435.916(a)(2); CMS Eligibility Processing Data Report Specifications, version 5, metric 4). "
+    "Never what the source found, which is its own fact.",
+)
+class RenewalCheckV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    application_id: uuid.UUID = classified(DataClass.PUBLIC)
+    month: date = classified(DataClass.PII)
+    data: Literal["income", "assets", "status"] = classified(DataClass.PII)
+    asked_on: date = classified(DataClass.PII)
+
+
 @REGISTRY.fact_type(
     "snap_status_check",
     1,

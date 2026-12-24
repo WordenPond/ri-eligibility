@@ -22,6 +22,7 @@ from app.schemas.msp_application import (
     DataCheckOut,
     DecideMspIn,
     FiguresIn,
+    ForMonthIn,
     MedicareAnswersIn,
     MspAnswersOut,
     MspApplicationIn,
@@ -319,6 +320,7 @@ async def check_assets(
     application_id: uuid.UUID,
     client: AssetDataClient,
     session: Session,
+    body: ForMonthIn,
 ) -> DataCheckOut:
     """Ask the asset verification system about everyone on the application who gave a Social
     Security number, and record what it found beside what was reported (#43). Says how many
@@ -327,7 +329,7 @@ async def check_assets(
 
     def run() -> DataCheckOut:
         try:
-            checked = SsiAssetService(service, client).check_assets(application_id)
+            checked = SsiAssetService(service, client).check_assets(application_id, body.month)
         except ApplicationNotFoundError:
             raise HTTPException(status_code=404, detail="application not found") from None
         except AssetDataRefusedError as exc:
@@ -345,6 +347,7 @@ async def check_income(
     wages: IncomeDataClient,
     benefits: BenefitDataClient,
     session: Session,
+    body: ForMonthIn,
 ) -> DataCheckOut:
     """Ask wage data and SSA about everyone on the application who gave a Social Security
     number, and record what they found beside what was reported (#43). Says how many were asked,
@@ -353,7 +356,8 @@ async def check_income(
 
     def run() -> DataCheckOut:
         try:
-            checked = SsiIncomeService(service, wages, benefits).check_income(application_id)
+            asking = SsiIncomeService(service, wages, benefits)
+            checked = asking.check_income(application_id, body.month)
         except ApplicationNotFoundError:
             raise HTTPException(status_code=404, detail="application not found") from None
         except (IncomeDataRefusedError, BenefitDataRefusedError) as exc:
@@ -459,11 +463,14 @@ async def ask_about_assets(
     _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
     session: Db,
     client: AssetData,
+    body: ForMonthIn | None = None,
 ) -> DataCheckOut:
     """Ask the asset verification system about everyone on the application who gave a Social
-    Security number (#43). Says how many were asked, never what was found. 404 if unknown;
-    409 ``refused`` if it wouldn't be asked."""
-    return await check_assets(MspApplicationService(session), application_id, client, session)
+    Security number (#43). Says how many were asked, never what was found. For the
+    month that renews a period, it begins the renewal (#365). 404 if unknown; 409 ``refused``
+    if it wouldn't be asked."""
+    service = MspApplicationService(session)
+    return await check_assets(service, application_id, client, session, body or ForMonthIn())
 
 
 @router.post("/{application_id}/income-check")
@@ -473,10 +480,13 @@ async def ask_about_income(
     session: Db,
     wages: WageData,
     benefits: BenefitData,
+    body: ForMonthIn | None = None,
 ) -> DataCheckOut:
     """Ask wage data and SSA about everyone on the application who gave a Social Security
-    number (#43). Says how many were asked, never what was found. 404 if unknown; 409
-    ``refused`` if a source wouldn't be asked."""
+    number (#43). Says how many were asked, never what was found. For the month that renews a
+    period, it begins the renewal (#365). 404 if unknown; 409 ``refused`` if a source wouldn't be
+    asked."""
+    service = MspApplicationService(session)
     return await check_income(
-        MspApplicationService(session), application_id, wages, benefits, session
+        service, application_id, wages, benefits, session, body or ForMonthIn()
     )

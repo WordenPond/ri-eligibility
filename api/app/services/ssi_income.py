@@ -24,6 +24,7 @@ from app.notices.snap import RHODE_ISLAND
 from app.services.benefit_data import BenefitDataClient
 from app.services.evidence import Provenance
 from app.services.income_data import SOURCES, IncomeDataClient
+from app.services.renewal_checks import RenewalChecks
 from app.services.ssi_applications import BENEFIT_DATA, INCOME_DATA, ApplicationService
 
 log = get_logger(__name__)
@@ -51,10 +52,10 @@ class SsiIncomeService:
         self.wages = wages
         self.benefits = benefits
 
-    def check_income(self, application_id: uuid.UUID) -> IncomeChecked:
+    def check_income(self, application_id: uuid.UUID, month: date | None = None) -> IncomeChecked:
         """Ask wage data and SSA about each person on the application with a Social Security
-        number on the application date. Raises ``ApplicationNotFoundError``, or a client's
-        refusal before anything is recorded."""
+        number on the application date, for ``month`` (``RenewalChecks``). Raises
+        ``ApplicationNotFoundError``, or a client's refusal before anything is recorded."""
         application, listed = self.applications.get(application_id)
         on = application.application_date
         today = datetime.now(RHODE_ISLAND).date()
@@ -97,6 +98,10 @@ class SsiIncomeService:
                     on,
                 ),
             ]
+        if asked:
+            everyone = [p.person_id for p in listed]
+            checks = RenewalChecks(self.applications.session)
+            rows += checks.record(application, everyone, month, "income", today)
         log.info("ssi_income_checked", application_id=str(application.id))
         return IncomeChecked(asked=asked, without_ssn=without, rows=rows)
 

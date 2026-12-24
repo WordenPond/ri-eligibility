@@ -102,15 +102,21 @@ of the month, whatever happened since.
 | Metric | How it is counted here |
 |---|---|
 | 1 to 3 | Blank: only for applications from before the State's unwinding period |
-| 4, 6, 7 | Blank: when a renewal was begun isn't recorded |
-| 5 | Beneficiaries whose period ends in the month, each once, MSP included |
+| 4 | Beneficiaries with a renewal initiated in the month, whenever it is due: its first electronic check or first decision ([renewal.md](renewal.md#when-a-renewal-is-initiated)) |
+| 5 | Beneficiaries whose period ends in the month, each once, MSP included, but for renewals nobody had begun by its end: the metric is the sum of 5a to 5d, and leaves them out |
 | 5a | Renewed by the end of the month, or found to have another kind of Medicaid. 5a(2) when a renewal form was given before the decision; otherwise 5a(1), ex parte |
 | 5b | Decided as not eligible for an *established* reason ([which decisions count](#which-decisions-count)) |
 | 5c | Coverage ended for want of what was asked: only once the notice was given and the end takes effect with the period. Until then the renewal is pending (5d), as when a form comes back in time |
-| 5d | The rest. It includes renewals nobody has started, which CMS leaves out; the note says so |
+| 5d | The rest: begun and not completed |
+| 6 | The month (`YYYY-MM`) those due were initiated in. The form takes one: the month most were, the earliest of equals, with every month and its count in the note |
+| 7 | Beneficiaries with a renewal begun and due, in this month or any before, and not completed by its end. One whose coverage a decision on another month continues has nothing outstanding |
 | 8 | Medicaid hearings not decided 90 days after the request, expedited ones too: the form's own count, not the legal limit |
 | 9 to 11 | From January 2027, how people renewed in the adult group met community engagement, as for 9n to 9p above |
 | 12, 13 | Of 5b, those with `MAGI-CE-NOT-MET`; of 5c, those with `MAGI-CE-NOT-ANSWERED`. Blank, as 10m and 10n are, when one to count has `MAGI-CE-NOT-SHOWN` |
+
+A check made before it was recorded which renewal it was for (#365) can't tell when, or whether, a
+renewal was begun. Where that changes a count, 4 and 6 are blank; 5, 5d and 7 include the renewal
+and their note says so.
 
 Someone with two kinds of Medicaid due is one beneficiary: retained if either is renewed, otherwise
 pending while either is.
