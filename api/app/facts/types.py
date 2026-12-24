@@ -855,6 +855,37 @@ class RenewalCheckV1(BaseModel):
     asked_on: date = classified(DataClass.PII)
 
 
+DEADLINE_DELAY = "deadline_delay"
+
+
+@REGISTRY.fact_type(
+    DEADLINE_DELAY,
+    1,
+    "Why the agency could not keep a time limit in the law, and from when until when (#367): for "
+    "deciding a Medicaid application (42 CFR 435.912(e), (f)), or a fair hearing "
+    "(``hearing_request_id``; 42 CFR 431.244(f)(4); 7 CFR 273.15(c)(4)). Only the reasons the law "
+    "excuses, a closed list for each kind of deadline (app/services/delays.py). Without "
+    "``ended_on`` the delay goes on. It changes no decision and nothing anyone is entitled to.",
+)
+class DeadlineDelayV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    application_id: uuid.UUID = classified(DataClass.PUBLIC)
+    hearing_request_id: uuid.UUID | None = classified(DataClass.PUBLIC, default=None)
+    reason: Literal[
+        "applicant_action",
+        "physician_action",
+        "delay_requested",
+        "appellant_action",
+        "postponement",
+        "emergency",
+    ] = classified(DataClass.PHI)
+    # Recorded about the applicant, and true of everyone applying.
+    everyone: bool = classified(DataClass.PUBLIC, default=False)
+    began_on: date = classified(DataClass.PII)
+    ended_on: date | None = classified(DataClass.PII, default=None)
+
+
 @REGISTRY.fact_type(
     "snap_status_check",
     1,

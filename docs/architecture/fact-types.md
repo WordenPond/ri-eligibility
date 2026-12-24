@@ -95,6 +95,7 @@ application. Each is reported in its own segment ([tmsis.md](tmsis.md#what-a-wor
 | Code | Holds | About |
 |---|---|---|
 | `death` | That the person died, valid from the day of death and never ending, and who reported it. Retracted, never written over, when reported in error ([death.md](death.md), #52) | Each person |
+| `deadline_delay` | Why the agency could not decide a Medicaid application or a hearing in time, for a reason the law excuses, and from when until when ([delays.md](delays.md), #367) | The person it concerns, or the applicant with `everyone` |
 | `renewal_check` | That a data source was asked in order to renew the person's Medicaid: the application, the month that renews their period, what was asked about and the day. Never what was found ([renewal.md](renewal.md#when-a-renewal-is-initiated), #365) | Each person whose period the month renews |
 
 ## When to use a typed table instead

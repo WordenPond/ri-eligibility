@@ -148,13 +148,20 @@ class Office:
         recertifies: date | None = None,
         fti: bool = False,
         trace: dict[str, Any] | None = None,
+        late: list[tuple[str, date | None]] | None = None,
     ) -> Determination:
-        """A pass, or a fail for ``codes``; with ``until``, one that grants up to that day."""
+        """A pass, or a fail for ``codes``; with ``until``, one that grants up to that day.
+        ``late``: what a SNAP household was late with, and the day it came."""
         kind = kind or {v: k for k, v in PROGRAM_OF.items() if k != "ltss"}[application.program]
         month = month or application.application_date.replace(day=1)
         moment = on if isinstance(on, datetime) else at(on)
+        own = "late_after_period" if recertifies else "late_on_day_30"
+        came = [{"fact": f, "given_on": d.isoformat() if d else None} for f, d in late or []]
         held = {
-            "public_input": {"recertifies": recertifies.isoformat() if recertifies else None},
+            "public_input": {
+                "recertifies": recertifies.isoformat() if recertifies else None,
+                own: came,
+            },
             "public_input_hash": "0" * 64,
             "public_trace": trace or _trace(),
             "public_trace_hash": "0" * 64,
@@ -245,7 +252,7 @@ class Office:
         expedited: bool = False,
         demo: bool = False,
         conference: bool = False,
-    ) -> None:
+    ) -> HearingRequest:
         """A request about a decision made the day before it."""
         application = self.file(kind, requested - DAY)
         row = self.decide(application, requested - DAY, "TEST", kind=kind, demo=demo)
@@ -284,6 +291,31 @@ class Office:
                 )
             )
         self.session.commit()
+        return request
+
+    def delay(
+        self,
+        about: Application | HearingRequest,
+        reason: str,
+        began: date,
+        ended: date | None = None,
+        *,
+        who: uuid.UUID | None = None,
+        recorded: date | None = None,
+    ) -> None:
+        """A delay the law excuses, about everyone applying unless ``who`` is given."""
+        hearing = about if isinstance(about, HearingRequest) else None
+        application = about.application_id if isinstance(about, HearingRequest) else about.id
+        of = hearing.person_id if hearing else about.applicant_person_id  # type: ignore[union-attr]
+        said = {
+            "application_id": str(application),
+            "hearing_request_id": str(hearing.id) if hearing else None,
+            "reason": reason,
+            "everyone": hearing is None and who is None,
+            "began_on": began.isoformat(),
+            "ended_on": ended.isoformat() if ended else None,
+        }
+        self._fact(who or of, "deadline_delay", said, recorded or began)
 
     def interview(self, application: Application, outcome: str, on: date) -> None:
         self.session.add(
@@ -321,7 +353,7 @@ class Office:
         said = {"monthly_amount": "0", "asked_on": on.isoformat()}
         self._fact(who, "income_data", said, on)
 
-    def _fact(self, who: uuid.UUID, code: str, said: dict[str, str], on: date) -> None:
+    def _fact(self, who: uuid.UUID, code: str, said: dict[str, Any], on: date) -> None:
         self.session.add(
             PersonFact(
                 person_id=who,
@@ -407,6 +439,8 @@ def figures() -> list[ParameterValue]:
     needed = {
         "abd.renewal_notice_days",
         "ltss.renewal_notice_days",
+        "magi.community_engagement.notice_receipt_days",
+        "magi.community_engagement.noncompliance_days",
         "magi.coverage.ages",
         "magi.renewal.notice_days",
         "medicaid.adverse_action_days",
@@ -417,7 +451,9 @@ def figures() -> list[ParameterValue]:
         "snap.application.days",
         "snap.certification.esap_expiration_notice",
         "snap.certification.expiration_notice",
+        "snap.certification.complete_within_days",
         "snap.hearing.days",
+        "snap.hearing.postponement_days",
         "snap.certification.deadlines",
         "snap.expedited.days",
     }

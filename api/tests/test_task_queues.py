@@ -321,6 +321,9 @@ def test_something_newly_recorded_after_an_approval_is_a_change(
     worked = Provenance(source=EvidenceSource.CASEWORKER, reported_on=date(2026, 12, 1))
     facts = PersonFactService(db_session)
     facts.record(uuid.UUID(ann), "renewal_check", asked, worked, date(2026, 12, 1))
+    # Nor does why the agency was late (#367).
+    late = {"application_id": application, "reason": "emergency", "began_on": "2026-12-01"}
+    facts.record(uuid.UUID(ann), "deadline_delay", late, worked, date(2026, 12, 1))
     db_session.commit()
     assert _tasks(api, worker)["changes"] == []
 
