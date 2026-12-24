@@ -25,13 +25,15 @@ def test_the_committed_digest_matches_the_rules() -> None:
     )
 
 
-def test_the_corpus_covers_all_three_programs() -> None:
+def test_the_corpus_covers_every_program() -> None:
     tokens = ssi_vocabulary.page_tokens()
     for step in (
         "medicare_savings_program_application",
         "application_for_medicaid_for_elders_and_adults_with_disabilities",
         "application_for_long_term_services_and_supports",
         "patient_share_of_the_cost_of_care",
+        "magi_application_with_community_engagement",
+        "month",  # of any month
     ):
         assert step in tokens["steps"]
     assert {"MSP-INCOME-OVER", "LTSS-NOT-THIS-MONTH"} <= set(tokens["reasons"])
@@ -44,7 +46,8 @@ def test_the_corpus_covers_all_three_programs() -> None:
 def test_people_and_english_notes_are_no_tokens() -> None:
     tokens = ssi_vocabulary.page_tokens()
     every = {token for group in tokens.values() for token in group}
-    assert not every & {"ann", "bo"}
+    assert not every & {"ann", "bo", "dad", "mom", "kid"}
+    assert not any("2027" in token for token in every)  # a step of a month has no month in it
     assert "income_explained" in tokens["names"]  # its name has words, its English lines none
     assert not any(choice.startswith("ann_") for choice in tokens["choices"])
 
@@ -72,6 +75,25 @@ def test_everyone_a_case_names_is_a_person() -> None:
         "people": [{"person": "di"}, {"id": "ed"}],
     }
     assert _persons_of(_case(given)) == {"ann", "bo", "cy", "di", "ed"}
+
+
+def test_everyone_a_magi_case_names_is_a_person_wherever_it_names_them() -> None:
+    given = {
+        "applicant": "dad",
+        "income": {
+            "household": {"applicant": "dad", "people": [{"id": "dad"}, {"id": "kid"}]},
+            "income": [{"person": "aunt", "kind": "wages"}],
+        },
+    }
+    assert _persons_of(_case(given)) == {"dad", "kid", "aunt"}
+
+
+def test_the_whole_of_a_closed_list_is_listed() -> None:
+    """Golden cases show some of the exclusions, hardships and statuses; the page can show any."""
+    tokens = ssi_vocabulary.page_tokens()
+    assert {"postpartum", "disaster", "deferred_action", "full_time"} <= set(tokens["choices"])
+    assert "excluded_postpartum" in tokens["names"]
+    assert "postpartum" in tokens["steps"]
 
 
 def _used(name: str, value: object) -> InputUse:

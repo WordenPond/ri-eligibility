@@ -72,8 +72,7 @@ neither a change to decide again (`task_queues.NOT_A_CHANGE`) nor something a pe
 
 ## On screen
 
-"Delays the law excuses" is on the page of an MSP, EAD or LTSS application, for those with
+"Delays the law excuses" is on the page of an MSP, EAD, LTSS or MAGI application, for those with
 `evidence:record`, and on the hearing's page. `/hearings/{id}` now opens for the staff who record hearings
 too, without the replay or the decision, which stay the officer's. The decision page links to each
-hearing asked for on it. MAGI applications have no worker's pages yet (#48), so there a delay is recorded
-through the API. The words are under `delays` in both locale files.
+hearing asked for on it. The words are under `delays` in both locale files.

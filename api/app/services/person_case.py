@@ -42,7 +42,11 @@ K = RecordKind
 # How an application of a program shared by several kinds is told apart: by the answers its
 # applicant has on record, as the lists of each kind tell their own (ssi_applications.py).
 _ANSWERS: dict[str, ApplicationKind] = {"ead_answers": "ead", "ltss_answers": "ltss"}
-_KINDS: dict[Program, ApplicationKind] = {Program.SNAP: "snap", Program.MSP: "msp"}
+_KINDS: dict[Program, ApplicationKind] = {
+    Program.SNAP: "snap",
+    Program.MSP: "msp",
+    Program.MAGI_MEDICAID: "magi",
+}
 
 # Records of the Medicaid applications that no SNAP record covers.
 _SSI_FACTS = {"level_of_care": K.LEVEL_OF_CARE, "asset_transfer": K.ASSET_TRANSFER}

@@ -35,7 +35,6 @@ The first slice is deliberately narrow. Confirmed with the maintainer on 2026-12
   not be income for taxes) and "other" (the kind is needed). Each is a `422 not_taken_yet` on
   the income item.
 - **Not in this slice:**
-  - screens for the worker (#48);
   - electronic verification beyond income ([below](#electronic-income-data), #43); and
     retroactive months (#31's rule is there, the application
     doesn't ask for them).
@@ -58,8 +57,22 @@ A decision that passed or failed has a notice, as for MSP, EAD and LTSS
 ([medicaid-notice.md](medicaid-notice.md#magi)): `GET /v1/determinations/{id}/notice`, recorded
 as given with `POST .../notice/given`. A later decision that fails where a pass stood is a
 termination. It takes effect only once its notice is given in time, and what was granted stands
-until then. A decision in another MAGI group takes nothing away. No task queue lists MAGI notices
-yet, since there are no worker's screens for MAGI (#48).
+until then. A decision in another MAGI group takes nothing away. The task queues list the notices
+still to give ([task-queues.md](task-queues.md)).
+
+## On screen
+
+The pages are those of MSP, EAD and LTSS with another `kind` ([msp-application.md](msp-application.md)),
+for the same permissions (#48):
+
+| Page | Shows |
+|---|---|
+| `/magi/applications` | The applications, newest first, in the menu too. A new one is entered at `/apply` ([one-application.md](one-application.md)) |
+| `/magi/applications/{id}` | Who is on it and who applies, the decisions already made, and the month to decide: the month of application or a later one, up to a year past today. No month before the application is offered, because the form asks about none |
+| `/determinations/{id}` | The result, the coverage group, the days by which something has to be proved or answered, how community engagement was decided for each month, and every step in words. An undecided one that asks for something (the notice of noncompliance, a renewal form) links to its notice |
+
+The electronic checks, proof, explanations and answers on community engagement have no screen yet:
+they are endpoints only.
 
 ## Endpoints
 
@@ -78,9 +91,8 @@ yet, since there are no worker's screens for MAGI (#48).
 | `POST /v1/magi/applications/{id}/determine` | `determination:create` | `201`, `{"determinations": [...], "granted": [...]}`: one determination of `magi.application` for each person applying, the applicant first, and the eligibility they granted |
 
 Each read is recorded in the audit log, one event per table with the columns it showed and never
-a value. A MAGI application is shown in a person's case view ([case-view.md](case-view.md)) without
-a page to open (`kind` `null`), and isn't in the task queues yet ([task-queues.md](task-queues.md)):
-both follow the worker's screens.
+a value. A MAGI application is shown in a person's case view ([case-view.md](case-view.md)) and in
+the task queues ([task-queues.md](task-queues.md)), with `kind` `magi`.
 
 `determine` takes an optional body, `{"month": "2026-12-01"}`, the first day of the month to
 decide; without it, the month of application. It answers 409, and records nothing, with:

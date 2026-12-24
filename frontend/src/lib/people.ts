@@ -2,9 +2,10 @@
 import { apiGet } from './api';
 import type { Outcome } from './determinations';
 import type { Answers, RecordKind } from './snapAnswers';
+import type { MedicaidKind } from './ssiApplications';
 
-/** Which worker's pages show an application: SNAP's or one of the SSI method's. */
-export type ApplicationKind = 'snap' | 'msp' | 'ead' | 'ltss';
+/** Which worker's pages show an application: SNAP's or one of Medicaid's. */
+export type ApplicationKind = 'snap' | MedicaidKind;
 
 export interface CaseApplication {
   application_id: string;
