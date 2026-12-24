@@ -52,6 +52,8 @@ TERMINATION: dict[str, tuple[str, str | None]] = {
     "LTSS-INCOME-OVER": ("01", None),
     "LTSS-NO-LEVEL-OF-CARE": ("09", None),
     "LTSS-TRANSFER-PENALTY": ("22", "Transfer of assets penalty period"),
+    "MAGI-CE-NOT-ANSWERED": ("13", None),
+    "MAGI-CE-NOT-MET": ("25", None),
     "MAGI-CE-NOT-SHOWN": ("25", None),
     "MAGI-FIVE-YEAR-WAIT": ("33", None),
     "MAGI-IMMIGRATION-STATUS": ("33", None),
