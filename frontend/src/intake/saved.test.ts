@@ -34,6 +34,22 @@ describe('saving to finish later', () => {
     });
   });
 
+  it('keeps the voluntary answers when opened again (#50)', () => {
+    const about = {
+      p1: { phone: '401 555 0123', phone_kind: 'cell', race: 'chinese,other', race_other: 'X' },
+      p2: { hearing: 'no' },
+    };
+    const draft = { ...twoPeople(), form: 'one' as const, about };
+    // As the API gives it back: the same JSON, read again.
+    const content = JSON.parse(JSON.stringify(toSave(draft, 'about', false, 1).content)) as Record<
+      string,
+      unknown
+    >;
+    const again = restore('one', opened(content, 'one'));
+    expect(again?.draft.about).toEqual(about);
+    expect(again?.step).toBe('about');
+  });
+
   it('leaves out a date that is not one yet', () => {
     for (const date of ['', '2026-1', '2026-13-45']) {
       const draft = { ...emptyDraft('one'), application_date: date };

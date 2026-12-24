@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
 
-import { RadioField, SelectField, TextField } from '../components/fields';
+import { ManyField, RadioField, SelectField, TextField } from '../components/fields';
 import type { Answers } from './draft';
 import { isMaskedSsn, questionId } from './errors';
 import { personLabel } from './labels';
+import { chosen } from './question';
 import { householdQuestions, personQuestions, UNKNOWN, type Question } from './questions';
 import { useIntake } from './useIntake';
 
@@ -50,11 +51,26 @@ export function QuestionFields({
         <SelectField key={q.name} {...field} options={choices} blank={q.empty && t(q.empty)} />
       );
     }
+    if (q.kind === 'many') {
+      const options = (q.values ?? []).map((value) => ({ value, label: t(`${q.words}.${value}`) }));
+      return (
+        <ManyField
+          key={q.name}
+          id={field.id}
+          label={field.label}
+          hint={field.hint}
+          values={chosen(field.value)}
+          onChange={(values) => field.onChange(values.join(','))}
+          options={options}
+        />
+      );
+    }
     if (q.kind === 'date' || q.kind === 'dueDate') {
       return <TextField key={q.name} {...field} type="date" />;
     }
-    const limit = { text: 60, state: 2, zip5: 5, hours: 6, ssn: 11 }[q.kind];
+    const limit = q.limit ?? { text: 60, state: 2, zip5: 5, hours: 6, ssn: 11, phone: 14 }[q.kind];
     const inputMode = {
+      phone: 'tel',
       text: undefined,
       state: undefined,
       zip5: 'numeric',

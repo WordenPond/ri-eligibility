@@ -105,6 +105,8 @@ export interface LtssDraft {
   double_room: YesNo;
   facility_name: string;
   admitted_on: string;
+  /** The facility's National Provider Identifier, if known: ten digits (#50). */
+  facility_npi: string;
   costs: CostDraft[];
   spousal_allowance_ordered: string;
   special: Record<SpecialNeed, string>;
@@ -145,6 +147,7 @@ const ltss = (): LtssDraft => ({
   double_room: '',
   facility_name: '',
   admitted_on: '',
+  facility_npi: '',
   costs: [],
   spousal_allowance_ordered: '',
   special: Object.fromEntries(SPECIAL_NEEDS.map((need) => [need, ''])) as Record<
@@ -239,7 +242,7 @@ export const findingId = (who: Who, type: 'disabled' | 'blind') =>
 
 // -- checks before sending ----------------------------------------------------------------------
 
-export type ErrorCode = 'required' | 'date' | 'futureDate' | 'amount' | 'hours' | 'server';
+export type ErrorCode = 'required' | 'date' | 'futureDate' | 'amount' | 'hours' | 'npi' | 'server';
 
 export interface FormError {
   code: ErrorCode;
@@ -323,6 +326,9 @@ function ltssErrors(draft: SsiDraft): FormError[] {
                 ),
                 ...(care.admitted_on
                   ? dateError('share-facility-admitted_on', care.admitted_on)
+                  : []),
+                ...(care.facility_npi.trim() && !/^\d{10}$/.test(care.facility_npi.trim())
+                  ? [{ code: 'npi' as const, id: 'share-facility-npi' }]
                   : []),
               ]
             : []),
@@ -517,7 +523,11 @@ function shareRequest(draft: SsiDraft): ShareRequest {
     dependent_family: care.dependent_family === 'yes',
     facility:
       !home && care.facility_name.trim()
-        ? { name: care.facility_name.trim(), admitted_on: care.admitted_on }
+        ? {
+            name: care.facility_name.trim(),
+            admitted_on: care.admitted_on,
+            ...(care.facility_npi.trim() && { npi: care.facility_npi.trim() }),
+          }
         : null,
     expenses: care.costs.map((item) => ({
       person: item.person,
