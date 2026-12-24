@@ -71,8 +71,13 @@ for the same permissions (#48):
 | `/magi/applications/{id}` | Who is on it and who applies, the decisions already made, and the month to decide: the month of application or a later one, up to a year past today. No month before the application is offered, because the form asks about none |
 | `/determinations/{id}` | The result, the coverage group, the days by which something has to be proved or answered, how community engagement was decided for each month, and every step in words. An undecided one that asks for something (the notice of noncompliance, a renewal form) links to its notice |
 
-The electronic checks, proof, explanations and answers on community engagement have no screen yet:
-they are endpoints only.
+With `evidence:record` too, the application's page has:
+- **Checks and proof** (`frontend/src/case/ChecksPanel.tsx`, shared with MSP, EAD and LTSS): ask the
+  sources about income or status for a month, record that documents prove someone's income or
+  status, and record an explanation of a difference in income (§5.10(B)). It shows counts only, as
+  the API answers, and what was found is read with the next decision.
+- **Work and community engagement** (`frontend/src/case/EngagementPanel.tsx`): what someone did in one
+  month, and what excludes them ([community-engagement.md](community-engagement.md#on-screen)).
 
 ## Endpoints
 

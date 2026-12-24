@@ -5,7 +5,9 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
 import { CaseLink } from '../case/CaseLink';
+import { ChecksPanel } from '../case/ChecksPanel';
 import { DelaysPanel } from '../case/DelaysPanel';
+import { EngagementPanel } from '../case/EngagementPanel';
 import { RequestsPanel } from '../case/RequestsPanel';
 import { useAuth } from '../auth/useAuth';
 import { useMe } from '../auth/useMe';
@@ -13,6 +15,7 @@ import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
 import { DemoTag } from '../components/Demo';
 import { Loaded } from '../components/Loaded';
+import { MonthSelect } from '../components/MonthSelect';
 import { Page } from '../components/Page';
 import { problemOf } from '../determination/problem';
 import { personLabel } from '../intake/labels';
@@ -228,36 +231,33 @@ function Decide({ kind, application }: { kind: MedicaidKind; application: SsiApp
           {/* The State has no time of its own for MSP, and a MAGI application is complete when
               filed (complete-applications.md). */}
           {(kind === 'ead' || kind === 'ltss') && <RequestsPanel application={id} people={named} />}
+          <ChecksPanel
+            kind={kind}
+            application={id}
+            applied={application.application_date}
+            months={months}
+            people={application.people.map((p) => ({ id: p.person_id, name: name(p.person_id) }))}
+          />
+          {kind === 'magi' && (
+            <EngagementPanel
+              application={id}
+              applied={application.application_date}
+              people={named}
+            />
+          )}
           <DelaysPanel late={{ application: id }} mayRecord people={named} />
         </>
       )}
       <p className="mb-4">{t(`${kind}.decide.what`)}</p>
-      <div className="mb-6">
-        <label htmlFor="month" className="font-semibold">
-          {t('decide.month.label')}
-        </label>
-        <select
-          id="month"
-          className="mt-1 block rounded border border-slate-500 bg-white p-2"
-          value={month}
-          onChange={(e) => setMonth(e.target.value)}
-          aria-describedby="month-hint"
-        >
-          <option value="">
-            {t('ssi.decide.month.application', {
-              month: monthOf(application.application_date, i18n.language),
-            })}
-          </option>
-          {months.map((first) => (
-            <option key={first} value={first}>
-              {monthOf(first, i18n.language)}
-            </option>
-          ))}
-        </select>
-        <p id="month-hint" className="mt-1 text-sm text-slate-700">
-          {t(`${kind}.decide.month.hint`)}
-        </p>
-      </div>
+      <MonthSelect
+        id="month"
+        label={t('decide.month.label')}
+        hint={t(`${kind}.decide.month.hint`)}
+        applied={application.application_date}
+        months={months}
+        value={month}
+        onChange={setMonth}
+      />
       <div className="mb-6">
         <label htmlFor="received-on" className="font-semibold">
           {t('ssi.decide.received.label')}

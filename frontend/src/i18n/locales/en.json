@@ -1618,6 +1618,98 @@
       "error": "This could not be recorded. Check the days and try again."
     }
   },
+  "checks": {
+    "title": "Checks and proof",
+    "askTitle": "Ask electronic sources",
+    "askAbout": "Everyone on this application who gave a Social Security number is asked about. In this system the sources are made up. You see how many people were asked, not what was found; the next decision reads that.",
+    "monthLabel": "Ask for",
+    "monthHint": "For the month that renews someone’s coverage, asking begins the renewal.",
+    "ask": {
+      "wages": "Ask about income (wage data)",
+      "income": "Ask about income (wage data and Social Security)",
+      "asset": "Ask about bank accounts",
+      "status": "Ask about citizenship and immigration status"
+    },
+    "source": {
+      "income": "Income",
+      "asset": "Bank accounts",
+      "status": "Citizenship and immigration status"
+    },
+    "asked_one": "{{check}}: {{count}} person was asked about.",
+    "asked_other": "{{check}}: {{count}} people were asked about.",
+    "found_one": "{{count}} had a record.",
+    "found_other": "{{count}} had a record.",
+    "confirmed_one": "{{count}} was confirmed.",
+    "confirmed_other": "{{count}} were confirmed.",
+    "withoutSsn_one": "{{count}} person could not be asked about, because no Social Security number is on record.",
+    "withoutSsn_other": "{{count}} people could not be asked about, because no Social Security number is on record.",
+    "next": "Decide again to use it.",
+    "proofTitle": "Record proof",
+    "proofAbout": "Record this only once you have documents for all of it. It counts for everything of that kind the person reported as of the application date and has not proved yet.",
+    "proofLabel": "What the documents prove",
+    "proof": {
+      "income": "Income, such as pay stubs or an award letter",
+      "resource": "Resources, such as a bank statement or a deed",
+      "status": "Citizenship or immigration status"
+    },
+    "proofPerson": "Whose",
+    "proofSubmit": "Record the proof",
+    "whyTitle": "Record why income differs",
+    "whyAbout": "When the income found differs from the income reported, one of these explanations can settle it (210-RICR-30-00-5 §5.10).",
+    "whyLabel": "The explanation given",
+    "whyPerson": "Who gave it",
+    "whySubmit": "Record the explanation",
+    "saved": "Recorded. Decide again to use it.",
+    "missing": "Choose an answer to both questions.",
+    "problem": {
+      "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+      "forbidden": "Your account is not allowed to record this.",
+      "notFound": "This application, or this person on it, is no longer on record. Reload the page.",
+      "refused": "Nothing was asked or recorded. The made-up sources only take made-up Social Security numbers, and are never asked in production.",
+      "nothing_to_prove": "Nothing was recorded. This person has nothing of this kind waiting for proof.",
+      "error": "This could not be recorded. Try again."
+    }
+  },
+  "engagement": {
+    "title": "Work and community engagement",
+    "about": "From January 2027, adults 19 to 64 have to show it or be excluded from it (42 CFR 435.550 to 435.560). Record what someone told you or sent. This decides nothing.",
+    "person": "Whom it is about",
+    "sourceLabel": "How you know",
+    "source": {
+      "self_attested": "They said so",
+      "document": "A document shows it",
+      "caseworker": "I found it in another record"
+    },
+    "notAsked": "Not asked",
+    "monthTitle": "What someone did in a month",
+    "monthAbout": "A month is recorded as a whole. If you record a month again, it replaces everything recorded for it before.",
+    "month": "Month",
+    "work_hours": "Hours of work in the month",
+    "community_service_hours": "Hours of community service in the month",
+    "work_program_hours": "Hours in a work program in the month",
+    "education": "School",
+    "credit_hours": "Credit hours",
+    "class_hours": "Hours in class in the month",
+    "hardship": "Short-term hardships in the month",
+    "monthSubmit": "Record this month",
+    "exclusionsTitle": "Why it may not apply to someone",
+    "exclusionsAbout": "An answer left as “not asked” keeps what is on record.",
+    "exclusion": {
+      "former_foster_youth": "Are they a former foster youth?",
+      "caregiver": "Do they care for a child 13 or younger, or for a person with a disability?",
+      "disabled_veteran": "Are they a veteran with a disability rated as total?",
+      "medically_frail": "Are they medically frail, for example with a disability, a substance use disorder, or a serious mental illness or medical condition?",
+      "tanf_compliant": "Do they meet the work rules of RI Works?",
+      "treatment_program": "Are they in a drug or alcohol treatment program?",
+      "postpartum": "Did they recently have a baby?",
+      "seasonal_worker": "Do they work seasonally?"
+    },
+    "exclusionsSubmit": "Record these answers",
+    "missing": "Say whom it is about, how you know, and which month.",
+    "missingWho": "Say whom it is about and how you know.",
+    "nothingSaid": "Give at least one answer.",
+    "badHours": "Give hours as a number, such as 80 or 12.5. A month has at most 744 hours, and credit hours are at most 60."
+  },
   "explain": {
     "title": "How it was decided",
     "intro": "Each step is one test or one amount the rules worked out, with the facts and the law behind it. Open a step to see what is inside. Links to the law open in a new tab and are in English.",

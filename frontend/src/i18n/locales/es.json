@@ -1618,6 +1618,98 @@
       "error": "No se pudo registrar. Revise los días e inténtelo de nuevo."
     }
   },
+  "checks": {
+    "title": "Verificaciones y pruebas",
+    "askTitle": "Consultar fuentes electrónicas",
+    "askAbout": "Se consulta sobre todas las personas de esta solicitud que dieron un número de Seguro Social. En este sistema las fuentes son inventadas. Usted ve sobre cuántas personas se consultó, no lo que se encontró; eso lo lee la próxima decisión.",
+    "monthLabel": "Consultar para",
+    "monthHint": "Para el mes en que se renueva la cobertura de alguien, la consulta inicia la renovación.",
+    "ask": {
+      "wages": "Consultar ingresos (datos de salarios)",
+      "income": "Consultar ingresos (datos de salarios y Seguro Social)",
+      "asset": "Consultar cuentas bancarias",
+      "status": "Consultar ciudadanía y estatus migratorio"
+    },
+    "source": {
+      "income": "Ingresos",
+      "asset": "Cuentas bancarias",
+      "status": "Ciudadanía y estatus migratorio"
+    },
+    "asked_one": "{{check}}: se consultó sobre {{count}} persona.",
+    "asked_other": "{{check}}: se consultó sobre {{count}} personas.",
+    "found_one": "{{count}} tenía un registro.",
+    "found_other": "{{count}} tenían un registro.",
+    "confirmed_one": "Se confirmó {{count}}.",
+    "confirmed_other": "Se confirmaron {{count}}.",
+    "withoutSsn_one": "No se pudo consultar sobre {{count}} persona, porque no hay un número de Seguro Social registrado.",
+    "withoutSsn_other": "No se pudo consultar sobre {{count}} personas, porque no hay un número de Seguro Social registrado.",
+    "next": "Decida de nuevo para usarlo.",
+    "proofTitle": "Registrar pruebas",
+    "proofAbout": "Registre esto solo cuando tenga documentos de todo. Vale para todo lo de ese tipo que la persona declaró a la fecha de la solicitud y que aún no ha probado.",
+    "proofLabel": "Qué prueban los documentos",
+    "proof": {
+      "income": "Ingresos, como talones de pago o una carta de beneficios",
+      "resource": "Recursos, como un estado de cuenta o una escritura",
+      "status": "Ciudadanía o estatus migratorio"
+    },
+    "proofPerson": "De quién",
+    "proofSubmit": "Registrar las pruebas",
+    "whyTitle": "Registrar por qué los ingresos son distintos",
+    "whyAbout": "Cuando los ingresos encontrados son distintos de los declarados, una de estas explicaciones puede resolverlo (210-RICR-30-00-5 §5.10).",
+    "whyLabel": "La explicación que dieron",
+    "whyPerson": "Quién la dio",
+    "whySubmit": "Registrar la explicación",
+    "saved": "Registrado. Decida de nuevo para usarlo.",
+    "missing": "Elija una respuesta para las dos preguntas.",
+    "problem": {
+      "signedOut": "Su sesión venció, así que no se registró nada. Inicie sesión e inténtelo de nuevo.",
+      "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+      "notFound": "Esta solicitud, o esta persona en ella, ya no está registrada. Vuelva a cargar la página.",
+      "refused": "No se consultó ni se registró nada. Las fuentes inventadas solo aceptan números de Seguro Social inventados y nunca se consultan en producción.",
+      "nothing_to_prove": "No se registró nada. Esta persona no tiene nada de este tipo pendiente de prueba.",
+      "error": "No se pudo registrar. Inténtelo de nuevo."
+    }
+  },
+  "engagement": {
+    "title": "Trabajo y participación comunitaria",
+    "about": "Desde enero de 2027, los adultos de 19 a 64 años tienen que demostrarlo o estar excluidos (42 CFR 435.550 a 435.560). Registre lo que alguien le dijo o envió. Esto no decide nada.",
+    "person": "De quién se trata",
+    "sourceLabel": "Cómo lo sabe",
+    "source": {
+      "self_attested": "La persona lo dijo",
+      "document": "Lo muestra un documento",
+      "caseworker": "Lo encontré en otro registro"
+    },
+    "notAsked": "No se preguntó",
+    "monthTitle": "Lo que alguien hizo en un mes",
+    "monthAbout": "Un mes se registra completo. Si registra un mes otra vez, reemplaza todo lo registrado antes para ese mes.",
+    "month": "Mes",
+    "work_hours": "Horas de trabajo en el mes",
+    "community_service_hours": "Horas de servicio comunitario en el mes",
+    "work_program_hours": "Horas en un programa de trabajo en el mes",
+    "education": "Estudios",
+    "credit_hours": "Horas de crédito",
+    "class_hours": "Horas de clase en el mes",
+    "hardship": "Dificultades temporales en el mes",
+    "monthSubmit": "Registrar este mes",
+    "exclusionsTitle": "Por qué puede no aplicarse a alguien",
+    "exclusionsAbout": "Una respuesta que queda en «No se preguntó» conserva lo que está registrado.",
+    "exclusion": {
+      "former_foster_youth": "¿Es una persona joven que estuvo en cuidado de crianza («former foster youth»)?",
+      "caregiver": "¿Cuida a un menor de 13 años o menos, o a una persona con discapacidad?",
+      "disabled_veteran": "¿Es veterano o veterana con una discapacidad calificada como total?",
+      "medically_frail": "¿Tiene una salud frágil, por ejemplo una discapacidad, un trastorno por consumo de sustancias o una enfermedad mental o médica grave?",
+      "tanf_compliant": "¿Cumple las reglas de trabajo de RI Works?",
+      "treatment_program": "¿Está en un programa de tratamiento de drogas o alcohol?",
+      "postpartum": "¿Tuvo un bebé recientemente?",
+      "seasonal_worker": "¿Trabaja por temporadas?"
+    },
+    "exclusionsSubmit": "Registrar estas respuestas",
+    "missing": "Indique de quién se trata, cómo lo sabe y qué mes.",
+    "missingWho": "Indique de quién se trata y cómo lo sabe.",
+    "nothingSaid": "Dé al menos una respuesta.",
+    "badHours": "Escriba las horas como un número, por ejemplo 80 o 12.5. Un mes tiene como máximo 744 horas, y las horas de crédito son 60 como máximo."
+  },
   "explain": {
     "title": "Cómo se decidió",
     "intro": "Cada paso es una prueba o una cantidad que calcularon las reglas, con los datos y la ley en que se basa. Abra un paso para ver lo que contiene. Los enlaces a la ley se abren en una pestaña nueva y están en inglés.",

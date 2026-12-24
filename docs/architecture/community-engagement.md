@@ -114,6 +114,16 @@ They are asked on the application (`community_engagement` on a person in `POST
 |---|---|---|
 | `POST /v1/magi/applications/{id}/community-engagement` | `evidence:record` | `204`: `{"person_id", "source", "months", "exclusions"}` recorded; `source` is `self_attested`, `document` or `caseworker` (435.557(b)(4)). `404` if the application is unknown or the person isn't on it; `422` for a month not given by its first day, credit or class hours without school less than half time, a hardship twice, or a month twice |
 
+## On screen
+
+A worker with `evidence:record` records answers on the page of a MAGI application: whom they are about
+(only those applying), how the worker knows (`source`), and either one month or the exclusions. The
+form says that a month recorded again replaces the one before, and that an exclusion left as "not
+asked" keeps what is on record. The months offered run from a year before the application, which a
+renewal can look back on, to the present one. High unemployment isn't offered as a hardship, because
+Rhode Island doesn't offer it. The decision page shows how each month was decided
+([magi-application.md](magi-application.md#on-screen)).
+
 ## Records checked first (435.557)
 
 Before anyone is asked, everything on record is read (`EngagementReader`,
@@ -167,5 +177,5 @@ approval of their renewal. [medicaid-notice.md](medicaid-notice.md#community-eng
 - Electronic sources beyond the records on file (above).
 - Outreach before the requirement starts (Social Security Act 1902(xx)(8)): nothing here sends it.
 - More frequent verification between renewals (435.557(d)), an option Rhode Island hasn't taken.
-- A worker's screen to record answers (#48): that is an API endpoint only. The decision page shows
-  how each month was decided ([magi-application.md](magi-application.md#on-screen)).
+- A reading of the answers on record: neither the form nor the person's
+  [case view](case-view.md) shows them. A decision shows those it used.
