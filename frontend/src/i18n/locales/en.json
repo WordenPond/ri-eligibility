@@ -75,7 +75,8 @@
     "myRecords": "My records",
     "supervisor": "Supervisor's dashboard",
     "organizations": "Organizations",
-    "magi": "Medicaid for children, parents and adults"
+    "magi": "Medicaid for children, parents and adults",
+    "reports": "Reports"
   },
   "intake": {
     "title": "SNAP application",
@@ -3996,5 +3997,129 @@
         "42cfr2": "substance use disorder records"
       }
     }
+  },
+  "reports": {
+    "title": "Reports",
+    "intro": "Totals for supervisors, counted from what is on record each time you open one. No report shows or names a person.",
+    "names": {
+      "caseload": "Caseload",
+      "compliance": "How the time limits were kept",
+      "fns-366b": "FNS-366B: SNAP certification and fair hearings",
+      "performance-indicators": "CMS Medicaid and CHIP Performance Indicators",
+      "eligibility-processing": "CMS Eligibility Processing Data"
+    },
+    "about": {
+      "caseload": "Applications, decisions, notices and renewals, by program.",
+      "compliance": "What the law gave a last day for in the period, and whether it was done in time, by program.",
+      "fns-366b": "Lines 3 to 7, for a quarter of a federal fiscal year.",
+      "performance-indicators": "Indicators 5 and 7 to 12, for a calendar month.",
+      "eligibility-processing": "Medicaid renewals due and what became of them, and hearings pending, for a calendar month."
+    },
+    "warning": "This is not a State or federal filing. Small numbers can point to someone: do not share these figures outside the agency.",
+    "all": "All reports",
+    "loading": "Counting…",
+    "unknown": "There is no report with this name.",
+    "signedOut": "Sign in to see the reports. They are for supervisors.",
+    "noPermission": "Your account may not see the reports. They are for supervisors.",
+    "error": "The report could not be made. Try again.",
+    "refused": {
+      "days": "These days cannot be counted. Choose at most 92 days, none after today, with the first before the last.",
+      "month": "This month cannot be counted, because it is not over.",
+      "quarter": "This quarter cannot be counted, because it is not over."
+    },
+    "choose": {
+      "month": "Month",
+      "quarter": "Quarter"
+    },
+    "overHint": "Only periods that are over.",
+    "quarter": "Fiscal year {{year}}, quarter {{quarter}}",
+    "asOf": "Counted from what was recorded by {{at}}.",
+    "demo": "The system is in DEMO MODE, so this report cannot be submitted.",
+    "leftOut_one": "{{count}} decision made in DEMO MODE in the period is left out.",
+    "leftOut_other": "{{count}} decisions made in DEMO MODE in the period are left out.",
+    "nothing": "None to measure",
+    "blank": "Not measured",
+    "programs": {
+      "snap": "SNAP",
+      "magi": "Medicaid (MAGI)",
+      "ead": "Medicaid for elders and adults with disabilities",
+      "ltss": "Long-term services and supports",
+      "msp": "Medicare Savings Programs"
+    },
+    "caseload": {
+      "units": "SNAP counts households. The other programs count people applying. Applications are counted once, whoever is on them.",
+      "measure": "Measure",
+      "filed": "Applications filed",
+      "waiting": "Applications waiting at the end of the period",
+      "decided": "Decided",
+      "approved": "Approved",
+      "denied": "Denied",
+      "procedural": "Of those, denied only because something never came",
+      "approvalRate": "Share approved",
+      "medianDays": "Days to decide (median)",
+      "longestDays": "Days to decide (longest)",
+      "notices": "Notices given of those decisions",
+      "noticeDays": "Days from decision to notice (median)",
+      "renewalsDue": "Renewals due",
+      "renewed": "Renewed in time",
+      "ended": "Ended in time",
+      "renewalsLate": "Decided late",
+      "renewalsOpen": "Not decided yet",
+      "renewalRate": "Share of renewals decided in time"
+    },
+    "compliance": {
+      "how": "Each thing is counted in the period its last day falls in. “Excused” is past that day, but within what the law allows for the delay. The share in time leaves the excused out.",
+      "caption": "How it was kept, by program",
+      "program": "Program",
+      "due": "Due",
+      "in_time": "In time",
+      "excused": "Excused",
+      "late": "Late",
+      "not_done": "Not done yet",
+      "not_complete": "Still waiting for something asked for",
+      "asked_late": "Asked for something only after the time was up",
+      "rate": "Share in time",
+      "longest": "Longest delay (days)",
+      "noneLate": "None late",
+      "measures": {
+        "snap_application": "Initial applications decided within 30 days",
+        "snap_expedited": "Expedited applications approved within 7 days",
+        "snap_recertification": "Recertifications decided before the period ends, or within 30 days",
+        "snap_interview": "Interviews held in time to decide within 30 days",
+        "snap_missed_interview_notice": "Notices of a missed interview given",
+        "snap_expiration_notice": "Notices of expiration given before the last month of the period",
+        "medicaid_application": "Applicants told of the decision within 45 or 90 days",
+        "medicaid_complete_application": "Applicants told of the decision within the State’s 30 or 90 days of a complete application",
+        "medicaid_renewal_form": "Renewal forms given in time before the renewal",
+        "snap_adverse_action": "SNAP: notices of a reduction or an end given in advance",
+        "medicaid_adverse_action": "Medicaid: notices of a reduction or an end given in advance",
+        "snap_hearing": "SNAP fair hearings decided within 60 days",
+        "medicaid_hearing": "Medicaid fair hearings decided within 90 days, or 7 working days"
+      },
+      "explanations": {
+        "limit_not_known": "Not measured: the limit for something that could be due in the period is not on record for its day, nobody has reviewed it, or a birth date that decides which limit applies is missing.",
+        "own_delay": "A delay of the household’s own is excused until 60 days from filing, or 30 days after the period it recertifies, and while what it was asked for had still not come by then. Whose delay it was is worked out at each decision, so an application not looked at again since its time was up counts as not done.",
+        "own_interview_delay": "Applications with an interview on record, held or missed. One with none is not known to have been scheduled. An interview the household missed, was told of and did not make up is its own delay, excused until 60 days from filing, and while it was still not held.",
+        "only_approved": "Applications approved with expedited service. One not decided yet, or denied, is not known to be entitled to it.",
+        "until_told": "Each person applying, until their notice was given. 90 days for someone under 65 who applies for EAD or LTSS, 45 for anyone else. Extended by the days of each delay recorded for a reason in 42 CFR 435.912(e)(1) or (2), and by the days to answer a notice of noncompliance with community engagement ((e)(3)). An application with no decision counts once, for its applicant.",
+        "once_complete": "Each person applying, from the day the application was complete until their notice was given. MAGI: complete when filed, whatever proof is still owed. EAD and LTSS: once everything recorded as asked for had come, or when filed if nothing was. An application still waiting for something is never counted as in time. Delays are excused as for the federal limit, except for days before the application was complete. The State has no such limit for the Medicare Savings Programs.",
+        "only_given": "Notices given of a reduction or an end, with every copy due to a representative that was given. A decision whose notice was not given yet changes nothing; it is on the task list.",
+        "only_forms": "Renewals that needed a form or were not decided by the day it was due. One decided on what was on record needs none.",
+        "no_number_of_days": "The rule requires this notice but sets no number of days for it, so none is in time or late.",
+        "short_periods": "A household certified for one or two months is told with its approval, so it is not counted.",
+        "snap_hearing_delay": "Withdrawn requests don’t count. Extended by the days of a postponement the household asked for, 30 at most (7 CFR 273.15(c)(4)).",
+        "medicaid_hearing_delay": "Withdrawn requests don’t count. 90 days, or 7 working days when expedited; federal holidays are not taken into account. Extended by the days of each delay recorded for a reason in 42 CFR 431.244(f)(4)."
+      }
+    },
+    "form": {
+      "english": "The lines and their notes are in English, as on the federal form.",
+      "source": "Definitions:",
+      "line": "Line",
+      "title": "What it counts",
+      "value": "Value",
+      "note": "Notes"
+    },
+    "show": "Show",
+    "which": "Which period"
   }
 }

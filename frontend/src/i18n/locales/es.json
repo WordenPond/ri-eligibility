@@ -75,7 +75,8 @@
     "myRecords": "Mis registros",
     "supervisor": "Panel de supervisión",
     "organizations": "Organizaciones",
-    "magi": "Medicaid para menores, padres y adultos"
+    "magi": "Medicaid para menores, padres y adultos",
+    "reports": "Informes"
   },
   "intake": {
     "title": "Solicitud de SNAP",
@@ -3996,5 +3997,129 @@
         "42cfr2": "registros de trastornos por uso de sustancias"
       }
     }
+  },
+  "reports": {
+    "title": "Informes",
+    "intro": "Totales para supervisores, que se cuentan de lo registrado cada vez que abre uno. Ningún informe muestra ni nombra a una persona.",
+    "names": {
+      "caseload": "Volumen de casos",
+      "compliance": "Cómo se cumplieron los plazos",
+      "fns-366b": "FNS-366B: certificación y audiencias de SNAP",
+      "performance-indicators": "Indicadores de desempeño de Medicaid y CHIP de CMS",
+      "eligibility-processing": "Datos de procesamiento de elegibilidad de CMS"
+    },
+    "about": {
+      "caseload": "Solicitudes, decisiones, avisos y renovaciones, por programa.",
+      "compliance": "Lo que según la ley tenía su último día en el período, y si se hizo a tiempo, por programa.",
+      "fns-366b": "Líneas 3 a 7, para un trimestre de un año fiscal federal.",
+      "performance-indicators": "Indicadores 5 y 7 a 12, para un mes calendario.",
+      "eligibility-processing": "Renovaciones de Medicaid que vencían y qué pasó con ellas, y audiencias pendientes, para un mes calendario."
+    },
+    "warning": "Esto no es una presentación oficial estatal ni federal. Los números pequeños pueden señalar a alguien: no comparta estas cifras fuera de la agencia.",
+    "all": "Todos los informes",
+    "loading": "Contando…",
+    "unknown": "No hay ningún informe con este nombre.",
+    "signedOut": "Inicie sesión para ver los informes. Son para supervisores.",
+    "noPermission": "Su cuenta no puede ver los informes. Son para supervisores.",
+    "error": "No se pudo hacer el informe. Inténtelo de nuevo.",
+    "refused": {
+      "days": "No se pueden contar estos días. Elija como máximo 92 días, ninguno después de hoy, y el primero antes del último.",
+      "month": "No se puede contar este mes, porque no ha terminado.",
+      "quarter": "No se puede contar este trimestre, porque no ha terminado."
+    },
+    "choose": {
+      "month": "Mes",
+      "quarter": "Trimestre"
+    },
+    "overHint": "Solo períodos que ya terminaron.",
+    "quarter": "Año fiscal {{year}}, trimestre {{quarter}}",
+    "asOf": "Se contó lo registrado hasta el {{at}}.",
+    "demo": "El sistema está en DEMO MODE, así que este informe no se puede presentar.",
+    "leftOut_one": "Se deja fuera {{count}} decisión hecha en DEMO MODE en el período.",
+    "leftOut_other": "Se dejan fuera {{count}} decisiones hechas en DEMO MODE en el período.",
+    "nothing": "Nada que medir",
+    "blank": "No se mide",
+    "programs": {
+      "snap": "SNAP",
+      "magi": "Medicaid (MAGI)",
+      "ead": "Medicaid para personas mayores y adultos con discapacidades",
+      "ltss": "Servicios y apoyos a largo plazo",
+      "msp": "Programas de Ahorro de Medicare"
+    },
+    "caseload": {
+      "units": "SNAP cuenta hogares. Los otros programas cuentan personas que solicitan. Las solicitudes se cuentan una vez, sin importar quién esté en ellas.",
+      "measure": "Medida",
+      "filed": "Solicitudes presentadas",
+      "waiting": "Solicitudes en espera al final del período",
+      "decided": "Decididas",
+      "approved": "Aprobadas",
+      "denied": "Negadas",
+      "procedural": "De esas, negadas solo porque algo nunca llegó",
+      "approvalRate": "Proporción aprobada",
+      "medianDays": "Días para decidir (mediana)",
+      "longestDays": "Días para decidir (el más largo)",
+      "notices": "Avisos dados de esas decisiones",
+      "noticeDays": "Días de la decisión al aviso (mediana)",
+      "renewalsDue": "Renovaciones que vencían",
+      "renewed": "Renovadas a tiempo",
+      "ended": "Terminadas a tiempo",
+      "renewalsLate": "Decididas tarde",
+      "renewalsOpen": "Aún sin decidir",
+      "renewalRate": "Proporción de renovaciones decididas a tiempo"
+    },
+    "compliance": {
+      "how": "Cada cosa se cuenta en el período en que cae su último día. «Justificado» es lo que pasó ese día, pero está dentro de lo que la ley permite por la demora. La proporción a tiempo no incluye lo justificado.",
+      "caption": "Cómo se cumplió, por programa",
+      "program": "Programa",
+      "due": "Vencían",
+      "in_time": "A tiempo",
+      "excused": "Justificado",
+      "late": "Tarde",
+      "not_done": "Aún sin hacer",
+      "not_complete": "Aún espera algo que se pidió",
+      "asked_late": "Se pidió algo solo después de vencer el plazo",
+      "rate": "Proporción a tiempo",
+      "longest": "Demora más larga (días)",
+      "noneLate": "Ninguna tarde",
+      "measures": {
+        "snap_application": "Solicitudes iniciales decididas en 30 días",
+        "snap_expedited": "Solicitudes urgentes aprobadas en 7 días",
+        "snap_recertification": "Recertificaciones decididas antes de que termine el período, o en 30 días",
+        "snap_interview": "Entrevistas hechas a tiempo para decidir en 30 días",
+        "snap_missed_interview_notice": "Avisos dados de una entrevista perdida",
+        "snap_expiration_notice": "Avisos de vencimiento dados antes del último mes del período",
+        "medicaid_application": "Solicitantes informados de la decisión en 45 o 90 días",
+        "medicaid_complete_application": "Solicitantes informados de la decisión en los 30 o 90 días del Estado desde la solicitud completa",
+        "medicaid_renewal_form": "Formularios de renovación dados a tiempo antes de la renovación",
+        "snap_adverse_action": "SNAP: avisos de una reducción o un final dados con anticipación",
+        "medicaid_adverse_action": "Medicaid: avisos de una reducción o un final dados con anticipación",
+        "snap_hearing": "Audiencias imparciales de SNAP decididas en 60 días",
+        "medicaid_hearing": "Audiencias imparciales de Medicaid decididas en 90 días, o en 7 días hábiles"
+      },
+      "explanations": {
+        "limit_not_known": "No se mide: el plazo de algo que podía vencer en el período no está registrado para ese día, nadie lo ha revisado, o falta una fecha de nacimiento que decide qué plazo corresponde.",
+        "own_delay": "Una demora del propio hogar se justifica hasta 60 días desde la solicitud, o 30 días después del período que recertifica, y mientras lo que se le pidió aún no había llegado para entonces. De quién fue la demora se determina en cada decisión, así que una solicitud que no se volvió a ver desde que venció su plazo cuenta como no hecha.",
+        "own_interview_delay": "Solicitudes con una entrevista registrada, hecha o perdida. Si no hay ninguna, no se sabe si se programó. Una entrevista que el hogar perdió, de la que se le avisó y que no repuso es demora suya: se justifica hasta 60 días desde la solicitud, y mientras no se hacía.",
+        "only_approved": "Solicitudes aprobadas con servicio urgente. De una que aún no se decide, o que se negó, no se sabe si tenía derecho a él.",
+        "until_told": "Cada persona que solicita, hasta que se le dio su aviso. 90 días para alguien menor de 65 años que solicita EAD o LTSS, 45 para los demás. Se extiende por los días de cada demora registrada por una razón de 42 CFR 435.912(e)(1) o (2), y por los días para responder a un aviso de incumplimiento de la participación comunitaria ((e)(3)). Una solicitud sin decisión cuenta una vez, por su solicitante.",
+        "once_complete": "Cada persona que solicita, desde el día en que la solicitud estuvo completa hasta que se le dio su aviso. MAGI: completa al presentarse, sin importar qué pruebas falten. EAD y LTSS: cuando llegó todo lo que se registró como pedido, o al presentarse si no se pidió nada. Una solicitud que aún espera algo nunca cuenta como a tiempo. Las demoras se justifican como en el plazo federal, salvo los días antes de que la solicitud estuviera completa. El Estado no tiene un plazo así para los Programas de Ahorro de Medicare.",
+        "only_given": "Avisos dados de una reducción o un final, con cada copia para un representante que se dio. Una decisión cuyo aviso aún no se dio no cambia nada; está en la lista de tareas.",
+        "only_forms": "Renovaciones que necesitaban un formulario o no se decidieron para el día en que vencía. Una que se decidió con lo registrado no necesita ninguno.",
+        "no_number_of_days": "La regla exige este aviso pero no fija un número de días, así que ninguno está a tiempo ni tarde.",
+        "short_periods": "A un hogar certificado por uno o dos meses se le informa con su aprobación, así que no se cuenta.",
+        "snap_hearing_delay": "Las peticiones retiradas no cuentan. Se extiende por los días de un aplazamiento que pidió el hogar, 30 como máximo (7 CFR 273.15(c)(4)).",
+        "medicaid_hearing_delay": "Las peticiones retiradas no cuentan. 90 días, o 7 días hábiles si es urgente; no se tienen en cuenta los feriados federales. Se extiende por los días de cada demora registrada por una razón de 42 CFR 431.244(f)(4)."
+      }
+    },
+    "form": {
+      "english": "Las líneas y sus notas están en inglés, como en el formulario federal.",
+      "source": "Definiciones:",
+      "line": "Línea",
+      "title": "Qué cuenta",
+      "value": "Valor",
+      "note": "Notas"
+    },
+    "show": "Mostrar",
+    "which": "Qué período"
   }
 }

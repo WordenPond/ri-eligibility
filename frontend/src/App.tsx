@@ -30,6 +30,7 @@ import { PersonPage } from './pages/PersonPage';
 import { SnapApplicationPage } from './pages/SnapApplicationPage';
 import { StatusPage } from './pages/StatusPage';
 import { SupervisorPage, WorkerEventsPage } from './pages/SupervisorPage';
+import { ReportPage, ReportsPage } from './pages/ReportsPage';
 import { TasksPage } from './pages/TasksPage';
 import { SsiApplicationPage } from './pages/SsiApplicationPage';
 import { SsiApplicationsPage } from './pages/SsiApplicationsPage';
@@ -104,6 +105,8 @@ export function AppRoutes() {
           <Route path="/hearings/:hearingId" element={<HearingPage />} />
           <Route path="/people/:personId" element={<PersonPage />} />
           <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/reports/:report" element={<ReportPage />} />
           <Route path="/supervisor" element={<SupervisorPage />} />
           <Route path="/supervisor/workers/:staffId" element={<WorkerEventsPage />} />
           <Route path="/admin/organizations" element={<OrganizationsPage />} />
