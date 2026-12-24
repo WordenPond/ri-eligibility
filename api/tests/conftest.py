@@ -56,6 +56,14 @@ from app.core.config import get_settings
 from app.db.base import Base
 from app.facts.registry import FactTypeRegistry
 from app.main import create_app
+from app.services import (
+    asset_data,
+    benefit_data,
+    income_data,
+    nac,
+    state_benefit_data,
+    status_data,
+)
 from app.services.facts import SyncResult, sync_registry
 from tests.auth_helpers import AUDIENCE, ISSUER
 from tests.db_helpers import DemoMode, RegisterFacts
@@ -70,6 +78,22 @@ def audit_actor() -> Iterator[AuditContext]:
     """Audited operations fail closed, so tests act as a clearly-labeled test actor."""
     with acting_as(AuditContext("test-suite", ActorType.SYSTEM, Purpose.TESTING)) as ctx:
         yield ctx
+
+
+@pytest.fixture(autouse=True)
+def fresh_synthetic_clients(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test starts with empty synthetic stand-ins for the outside services. They are module
+    singletons, and a test that asked one without a fixture that empties it afterwards changed
+    what the next test on the same worker counted (#363's CI: wage data asked twice)."""
+    for module, client in (
+        (asset_data, asset_data.SyntheticAssetData),
+        (benefit_data, benefit_data.SyntheticBenefitData),
+        (income_data, income_data.SyntheticIncomeData),
+        (nac, nac.SyntheticNac),
+        (state_benefit_data, state_benefit_data.SyntheticStateBenefitData),
+        (status_data, status_data.SyntheticStatusData),
+    ):
+        monkeypatch.setattr(module, "_SYNTHETIC", client())
 
 
 @pytest.fixture

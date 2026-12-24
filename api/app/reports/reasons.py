@@ -30,7 +30,8 @@ PROCEDURAL = frozenset(
 # Says only that each person has a reason of their own, which comes with it.
 SUMMARY = frozenset({"SNAP-HH-NO-ELIGIBLE-MEMBER"})
 # A requirement was not met, on what is known. Refusing a Social Security number is one: whoever
-# refuses is ineligible (7 CFR 273.6(c)). So is choosing not to give an immigration status.
+# refuses is ineligible (7 CFR 273.6(c)). So is choosing not to give an immigration status, and
+# so is a confirmed death (42 CFR 431.213(a), #52).
 ESTABLISHED = frozenset(
     {
         "ABD-RES-OVER",
@@ -47,6 +48,7 @@ ESTABLISHED = frozenset(
         "MAGI-RETRO-NO-SERVICES",
         "MAGI-RETRO-NOT-AVAILABLE",
         "MAGI-RETRO-TOO-EARLY",
+        "MEDICAID-DECEASED",
         "MSP-INCOME-OVER",
         "MSP-NO-MEDICARE",
         "MSP-NOT-THIS-MONTH",
