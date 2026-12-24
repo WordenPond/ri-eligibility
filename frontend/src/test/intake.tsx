@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 
 import { AppRoutes } from '../App';
 import { emptyDraft, type Draft } from '../intake/draft';
+import { FACT_CODES } from '../lib/personFacts';
 import type { SnapIntakeAges } from '../lib/snapApplications';
 import { fakeManager, fakeUser, type FakeManager } from './fakeAuth';
 import { renderWithProviders } from './render';
@@ -126,13 +127,15 @@ export async function fillPerson(
   await userEvent.click(g.getByRole('radio', { name: person.disabled ? 'Yes' : 'No' }));
 }
 
-/** "I don't know" to every question in view. */
+/** "I don't know" to every question in view that offers it: a voluntary choice, such as sex at
+ * birth (#51), is left empty instead. */
 export async function nobodyKnows() {
   for (const radio of screen.queryAllByRole('radio', { name: "I don't know" })) {
     await userEvent.click(radio);
   }
   for (const select of within(screen.getByRole('main')).getAllByRole('combobox')) {
-    await userEvent.selectOptions(select, "I don't know");
+    if (within(select).queryByRole('option', { name: "I don't know" }))
+      await userEvent.selectOptions(select, "I don't know");
   }
 }
 
@@ -176,25 +179,14 @@ export function twoPeople(): Draft {
   };
 }
 
-/** Empty answers for what a person's page lists for the T-MSIS file (#50): their addresses and
- * each kind of fact. */
+/** Empty answers for what a person's page lists for the T-MSIS file (#50) and the 834 (#51):
+ * their addresses and each kind of fact. */
 export function noTmsisRecords(personId: string): Record<string, () => Promise<unknown>> {
   const at = `/v1/people/${personId}`;
-  const codes = [
-    'phone',
-    'race_ethnicity',
-    'functional_disability',
-    'managed_care_enrollment',
-    'health_home',
-    'pharmacy_lock_in',
-    'money_follows_the_person',
-    'demonstration_1115a',
-    'hcbs_condition',
-  ];
   return {
     [`${at}/residences`]: () => reply(200, { residences: [] }),
     ...Object.fromEntries(
-      codes.map((code) => [`${at}/facts/${code}`, () => reply(200, { facts: [] })]),
+      FACT_CODES.map((code) => [`${at}/facts/${code}`, () => reply(200, { facts: [] })]),
     ),
   };
 }

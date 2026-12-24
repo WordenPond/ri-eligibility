@@ -74,7 +74,8 @@
     "unfinished": "Solicitudes sin terminar",
     "myRecords": "Mis registros",
     "supervisor": "Panel de supervisión",
-    "organizations": "Organizaciones"
+    "organizations": "Organizaciones",
+    "plans": "Planes de atención administrada"
   },
   "intake": {
     "title": "Solicitud de SNAP",
@@ -3067,6 +3068,10 @@
         "hcbs_condition": {
           "title": "Grupos de servicios en el hogar y la comunidad",
           "add": "Agregar grupos"
+        },
+        "rhp_category": {
+          "title": "Categoría de Rhody Health Partners",
+          "add": "Anotar la categoría"
         }
       },
       "fields": {
@@ -3109,6 +3114,9 @@
         },
         "hcbs_condition": {
           "conditions": "Grupos por los que recibe servicios"
+        },
+        "rhp_category": {
+          "category": "Categoría"
         }
       },
       "problem": {
@@ -3206,8 +3214,26 @@
           "lost_caregiver": "Perdió a su cuidador personal",
           "requested": "Lo pidió la persona o su tutor",
           "lacked_community_services": "No había suficientes servicios en la comunidad"
+        },
+        "rhp_category": {
+          "intellectual_disability": "Discapacidad intelectual",
+          "serious_mental_illness": "Enfermedad mental grave y persistente",
+          "other": "Otra discapacidad"
         }
-      }
+      },
+      "sexAtBirth": {
+        "title": "Sexo al nacer",
+        "intro": "Lo que el Estado informa a un plan de salud y a CMS. Nunca cambia si alguien puede recibir cobertura. Una vez anotado no se muestra aquí; anotarlo otra vez lo reemplaza.",
+        "sex": "Sexo asignado al nacer",
+        "save": "Anotar el sexo al nacer",
+        "recorded": "El sexo al nacer quedó anotado.",
+        "values": {
+          "female": "Femenino",
+          "male": "Masculino",
+          "unknown": "Prefiere no decirlo"
+        }
+      },
+      "noPlans": "Todavía no hay planes de atención administrada. Un administrador de políticas los agrega."
     }
   },
   "tasks": {
@@ -3447,6 +3473,12 @@
         "walking": "¿Tiene mucha dificultad para caminar o subir escaleras?",
         "self_care": "¿Tiene dificultad para vestirse o bañarse?",
         "errands": "Por una condición física, mental o emocional, ¿tiene dificultad para hacer diligencias solo, como ir al médico o de compras?"
+      },
+      "sex_at_birth": "¿Qué sexo se le asignó al nacer?",
+      "sexAtBirthHint": "No tiene que contestar. Nunca cambia si alguien puede recibir cobertura. Un plan de salud lo usa, junto con la edad, para fijar lo que el Estado le paga al plan.",
+      "sexesAtBirth": {
+        "female": "Femenino",
+        "male": "Masculino"
       }
     }
   },
@@ -3770,6 +3802,51 @@
         "fti": "información tributaria federal",
         "42cfr2": "registros de trastornos por uso de sustancias"
       }
+    }
+  },
+  "plans": {
+    "title": "Planes de atención administrada",
+    "intro": "Los planes de salud a los que el Estado envía archivos de inscripción. Cada persona inscrita en un plan se anota en su propia página con el número del plan.",
+    "signedOut": "Inicie sesión para configurar los planes de atención administrada.",
+    "noPermission": "Solo un administrador de políticas puede configurar los planes de atención administrada.",
+    "loading": "Cargando los planes…",
+    "error": "No se pudieron cargar los planes.",
+    "none": "Todavía no hay planes.",
+    "fields": {
+      "plan_id": "Número del plan del Estado",
+      "name": "Nombre",
+      "fein": "Número de identificación del empleador",
+      "trading_partner_id": "Identificador del socio comercial"
+    },
+    "hints": {
+      "plan_id": "Hasta 12 letras y números. No se puede cambiar después.",
+      "name": "Hasta 60 letras, números, espacios y . , & ' ( ) / -",
+      "fein": "Dos dígitos, un guion y siete dígitos, como 00-0000000.",
+      "trading_partner_id": "Hasta 15 letras y números: a quién se dirigen los archivos del plan."
+    },
+    "errors": {
+      "plan_id": "Indique el número del plan: hasta 12 letras y números, sin espacios.",
+      "name": "Indique el nombre del plan: hasta 60 letras, números, espacios y . , & ' ( ) / -",
+      "fein": "Indique el número de identificación del empleador con dos dígitos, un guion y siete dígitos.",
+      "trading_partner_id": "Indique el identificador del socio comercial: hasta 15 letras y números, sin espacios.",
+      "taken": "Otro plan ya tiene este número.",
+      "notFound": "No se encontró ese plan. Vuelva a cargar la página.",
+      "noPermission": "Solo un administrador de políticas puede configurar los planes de atención administrada.",
+      "signedOut": "Su sesión terminó. Inicie sesión e inténtelo otra vez.",
+      "failed": "No se pudo guardar. Inténtelo otra vez."
+    },
+    "add": {
+      "title": "Agregar un plan",
+      "submit": "Agregar el plan",
+      "done": "Se agregó el plan {{plan}}."
+    },
+    "change": {
+      "column": "Cambiar",
+      "open": "Cambiar {{plan}}",
+      "title": "Cambiar el plan {{plan}}",
+      "submit": "Guardar los cambios",
+      "cancel": "Cancelar",
+      "done": "Se cambió el plan {{plan}}."
     }
   }
 }

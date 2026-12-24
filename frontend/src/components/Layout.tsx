@@ -18,6 +18,17 @@ function SupervisorLink() {
   );
 }
 
+/** Only for policy administrators, who set up the managed care plans (#51). */
+function PlansLink() {
+  const { t } = useTranslation();
+  if (!useMe().data?.permissions.includes('policy:manage')) return null;
+  return (
+    <Link to="/admin/managed-care-plans" className="underline">
+      {t('nav.plans')}
+    </Link>
+  );
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
   return (
@@ -66,6 +77,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <Link to="/admin/organizations" className="underline">
               {t('nav.organizations')}
             </Link>
+            <PlansLink />
           </nav>
           <div className="flex flex-wrap items-center gap-4">
             <AuthControls />

@@ -18,6 +18,7 @@ from app.routes import (
     hearings,
     ltss_applications,
     magi_applications,
+    managed_care_plans,
     me,
     medicare_number,
     msp_applications,
@@ -29,6 +30,7 @@ from app.routes import (
     reports,
     representatives,
     residences,
+    sex_at_birth,
     snap_answers,
     snap_applications,
     snap_applications_v2,
@@ -102,6 +104,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(medicare_number.router)
     app.include_router(person_facts.router)
     app.include_router(residences.router)
+    app.include_router(sex_at_birth.router)
+    app.include_router(managed_care_plans.router)
     app.include_router(snap_applications.router)
     app.include_router(snap_applications_v2.router)
     app.include_router(snap_answers.router)

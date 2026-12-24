@@ -1,0 +1,16 @@
+description: >-
+  The pay level of each Rhody Health Partners rate cell (adults with disabilities, not on
+  Medicare), sent in the Rhody Health Partners 834 in loop 2300 HD04 (RH10 to RH40, Rhode Island
+  Medicaid HIPAA Companion Guide v3.17 section 10.1). "ID" (intellectual_disability) and "SPMI",
+  a severe and persistent mental illness (serious_mental_illness), are as recorded in the
+  person's rhp_category fact; anyone else is "Other Disabled", by age on the first day of the
+  month.
+unit: text
+values:
+  - effective: 2023-07-01
+    value: {intellectual_disability: RH40, serious_mental_illness: RH30, other_21_44: RH10, other_45_up: RH20}
+    citation:
+      source: "Milliman, State Fiscal Year 2024 Capitation Rate Certification, Medicaid Managed Care (for EOHHS, June 23, 2023), Figure 4: Managed Care Capitation Rate Cells"
+      url: https://eohhs.ri.gov/sites/g/files/xkgbur226/files/2023-12/SFY%202024%20Medicaid%20Managed%20Care%20Certification.pdf
+    provenance: llm-draft
+    change_ref: "#51"

@@ -1,0 +1,17 @@
+description: >-
+  The pay level (capitation code) of each RIte Care rate cell, by sex and age: sent in the RIte
+  Care 834 as the member's three-character capitation code (loop 2000 REF 1L). RIte Care covers
+  families, parents and caretakers, children and pregnant people (210-RICR-30-05-2 section 2.35).
+  Keys name the certification's rate cells by sex ("mf" for either) and ages, inclusive ("MF <1"
+  is mf_under_1, "MF 45+" mf_45_up); a member's age is their age on the first day of the month
+  (decision of 2026-12-24). The State has used these codes since at least SFY 2024; the value
+  stays in force until a newer certification shows otherwise.
+unit: text
+values:
+  - effective: 2023-07-01
+    value: {mf_under_1: "001", mf_1_5: "005", mf_6_14: "009", m_15_44: "013", f_15_44: "017", mf_45_up: "021"}
+    citation:
+      source: "Milliman, State Fiscal Year 2024 Capitation Rate Certification, Medicaid Managed Care (for EOHHS, June 23, 2023), section (iii) Covered populations, Figure 4: Managed Care Capitation Rate Cells"
+      url: https://eohhs.ri.gov/sites/g/files/xkgbur226/files/2023-12/SFY%202024%20Medicaid%20Managed%20Care%20Certification.pdf
+    provenance: llm-draft
+    change_ref: "#51"
