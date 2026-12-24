@@ -188,6 +188,9 @@ same result.
   approval, it tells the household how to ask for a hearing.
 - The decision page says "Not paid" for the month of application, and why.
 
+The compliance report reads the same input to excuse a late decision (#367, [delays.md](delays.md)): until
+day 60, and after it for what still had not come. No worker records whose delay it was.
+
 ## Settled here, until a reviewer decides
 
 - **15 days or day 60.** RICR §1.3.8(C)(1)(a) and §1.3.7(A)(4) allow a denial 15 days after a request

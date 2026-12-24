@@ -1,6 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
 import { useAuth } from '../auth/useAuth';
@@ -17,13 +18,14 @@ import {
   type NoticeDelivery,
 } from '../lib/determinations';
 import { ApiError } from '../lib/api';
-import { requestHearing, type HearingChannel } from '../lib/hearings';
+import { longDate, todayInRhodeIsland } from '../lib/format';
+import { listHearings, requestHearing, type HearingChannel } from '../lib/hearings';
 import {
   getApplication,
   kindOfRule,
   listApplicationDeterminations,
   type SsiApplication,
-  type SsiKind,
+  type MedicaidKind,
 } from '../lib/ssiApplications';
 import { getSnapApplication, type SnapApplication } from '../lib/snapApplications';
 
@@ -34,7 +36,7 @@ import { getSnapApplication, type SnapApplication } from '../lib/snapApplication
 type Found =
   | {
       ssi: {
-        kind: SsiKind;
+        kind: MedicaidKind;
         determination: Determination;
         application: SsiApplication;
         person: string;
@@ -68,7 +70,10 @@ async function read(id: string, token: string): Promise<Found> {
   return { snap: { determination, application, deliveries: await deliveries() } };
 }
 
-type OnProgram = (kind: SsiKind | null) => void;
+const applicationOf = (found: Found): string =>
+  ('ssi' in found ? found.ssi : found.snap).application.application_id;
+
+type OnProgram = (kind: MedicaidKind | null) => void;
 
 /** Tells the page which program it shows, for its heading. */
 function Shown({ found, onProgram }: { found: Found; onProgram: OnProgram }) {
@@ -86,8 +91,53 @@ function hearingProblemOf(error: unknown): string {
   return error.issues[0]?.type ?? 'error';
 }
 
+/** The hearings asked for on this decision, each with its page. */
+function Hearings({
+  applicationId,
+  determinationId,
+}: {
+  applicationId: string;
+  determinationId: string;
+}) {
+  const { t, i18n } = useTranslation();
+  const query = usePrivateQuery(['hearings', applicationId], (token) =>
+    listHearings(applicationId, token),
+  );
+  return (
+    <Loaded
+      query={query}
+      loading={t('hearing.list.loading')}
+      problem={() => t('hearing.list.error')}
+    >
+      {(all) => {
+        const asked = all.filter((h) => h.determination_id === determinationId);
+        return asked.length === 0 ? null : (
+          <section className="mt-6">
+            <h2 className="mb-2 text-lg font-semibold">{t('hearing.list.title')}</h2>
+            <ul className="list-disc pl-6">
+              {asked.map((h) => (
+                <li key={h.id}>
+                  <Link to={`/hearings/${h.id}`} className="underline">
+                    {t('hearing.list.asked', { date: longDate(h.requested_on, i18n.language) })}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      }}
+    </Loaded>
+  );
+}
+
 /** Records that the household asked for a fair hearing on this determination (#47). */
-function RequestHearing({ determinationId }: { determinationId: string }) {
+function RequestHearing({
+  determinationId,
+  onRequested,
+}: {
+  determinationId: string;
+  onRequested: () => void;
+}) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const [channel, setChannel] = useState<HearingChannel>('phone');
@@ -103,13 +153,14 @@ function RequestHearing({ determinationId }: { determinationId: string }) {
       await requestHearing(
         {
           determination_id: determinationId,
-          requested_on: new Date().toISOString().slice(0, 10),
+          requested_on: todayInRhodeIsland(),
           channel,
           ...(reason && { reason }),
         },
         user?.access_token as string,
       );
       setRequested(true);
+      onRequested();
     } catch (error) {
       setProblem(hearingProblemOf(error));
     } finally {
@@ -169,6 +220,8 @@ function Decision({
   canRequestHearing: boolean;
 }) {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const client = useQueryClient();
   const query = usePrivateQuery(['determination', id], (token) => read(id, token));
   return (
     <Loaded
@@ -179,7 +232,19 @@ function Decision({
       {(found) => (
         <>
           <Shown found={found} onProgram={onProgram} />
-          {canRequestHearing && <RequestHearing determinationId={id} />}
+          {canRequestHearing && (
+            <>
+              <Hearings applicationId={applicationOf(found)} determinationId={id} />
+              <RequestHearing
+                determinationId={id}
+                onRequested={() =>
+                  void client.invalidateQueries({
+                    queryKey: ['private', user?.profile.sub, 'hearings'],
+                  })
+                }
+              />
+            </>
+          )}
         </>
       )}
     </Loaded>
@@ -189,7 +254,7 @@ function Decision({
 export function DeterminationPage() {
   const { t } = useTranslation();
   const { determinationId = '' } = useParams();
-  const [kind, setKind] = useState<SsiKind | null>(null);
+  const [kind, setKind] = useState<MedicaidKind | null>(null);
   return (
     <Page title={t(kind ? `${kind}.result.title` : 'result.title')}>
       <p className="mb-4">{t('decide.unofficial')}</p>

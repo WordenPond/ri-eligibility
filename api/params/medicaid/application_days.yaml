@@ -4,8 +4,7 @@ description: >-
   else. The period runs to the day the agency notifies the applicant (42 CFR 435.912(c)(1)). Used
   only to measure how decisions keep to it (docs/architecture/reports.md), never by a rule: the
   limits are no waiting period and no reason to deny (435.912(g)). Rhode Island's own standards
-  (30 days from a complete application, 210-RICR-30-00-3 section 3.1.4 and 210-RICR-40-00-2
-  section 2.6) can't be measured, because the day an application became complete is not recorded.
+  run from a complete application and are in medicaid.state_application_days (#366).
   The text in force is the one CMS-2454-IFC restored on July 31, 2026, the same limits as on
   January 1, 2017, the earliest text the eCFR holds.
 unit: days

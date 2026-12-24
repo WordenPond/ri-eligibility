@@ -5,7 +5,14 @@ import { apiGet, apiPost } from './api';
 export type HearingChannel = 'in_person' | 'by_mail' | 'phone' | 'online';
 
 /** What a hearing officer decided. */
-export type HearingOutcome = 'upheld' | 'reversed' | 'modified' | 'withdrawn' | 'dismissed';
+export type HearingOutcome =
+  | 'upheld'
+  | 'reversed'
+  | 'modified'
+  | 'withdrawn'
+  | 'dismissed'
+  /** Dismissed because the household did not appear, without good cause. */
+  | 'no_show';
 
 export interface HearingRequest {
   id: string;
@@ -92,6 +99,14 @@ export const decideHearing = (
   token: string,
 ): Promise<HearingDecision> =>
   apiPost(`/v1/hearings/${encodeURIComponent(id)}/decide`, body, token);
+
+/** A hearing request with its latest schedule and its decision, if any. */
+export const getHearing = (id: string, token: string): Promise<HearingView> =>
+  apiGet(`/v1/hearings/${encodeURIComponent(id)}`, undefined, token);
+
+/** Every hearing asked for on an application, the earliest first. */
+export const listHearings = (applicationId: string, token: string): Promise<HearingRequest[]> =>
+  apiGet(`/v1/hearings?application_id=${encodeURIComponent(applicationId)}`, undefined, token);
 
 /** The hearing record beside the replayed trace of the determination under appeal. */
 export const getHearingOfficerView = (id: string, token: string): Promise<HearingOfficerView> =>

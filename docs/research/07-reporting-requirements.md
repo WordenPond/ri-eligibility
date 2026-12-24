@@ -177,13 +177,13 @@ individuals, never households.
 |---|---|
 | 1–3 | Applications pending since before the unwinding period. Blank once all are done; a new system has none |
 | 4 | People whose renewal was **initiated** in the month: when the State first begins the ex parte process |
-| 5 | People whose renewal was due in the month, as follows |
+| 5 | People whose renewal was due in the month, as follows: the sum of 5a to 5d. Leaves out renewals not initiated |
 | 5a | Renewed; 5a(1) ex parte, 5a(2) with a renewal form |
 | 5b | Determined ineligible |
 | 5c | Disenrolled for procedural reasons |
-| 5d | Not completed by the end of the month |
-| 6 | The month in which the renewals due were initiated |
-| 7 | Renewal backlog: initiated and due, not completed |
+| 5d | Initiated and not completed by the end of the month |
+| 6 | The month in which the renewals due were initiated. The portal takes one; others go in the notes |
+| 7 | Renewal backlog: initiated and due in this month or before, not completed. Cumulative |
 | 8 | Medicaid fair hearings pending more than 90 days since the request |
 | 9–11 | Of 5a: excluded from community engagement; showed it or deemed by a mandatory exception; deemed by a short-term hardship exception |
 | 12 | Of 5b: ineligible for not meeting community engagement after a notice of noncompliance |
@@ -276,7 +276,7 @@ measure against the limits; #332 and #334 should follow each report's definition
 |---|---|---|
 | **Race and ethnicity** | 7 CFR 272.6(g), (h); 42 CFR 457.740; T-MSIS ELG00015–16 | The person's demographics have both columns (`app/models/person.py`), but no form, endpoint or program fills them. The SNAP application must ask, say that answering is voluntary, that it doesn't affect eligibility or benefits, and why it is asked. The State needs another way to get the data when someone doesn't answer, and it can't be by observation. A requirement of intake, not only of reporting |
 | **How an application arrived** | PI 5c–5g; 7 CFR 272.15(b)(1)(iii), (xii) | Only hearing requests have a channel now |
-| **When a renewal was initiated** | EP 4, 6, 7 | The decision and its notice are recorded, not the start of the ex parte check |
+| When a renewal was initiated | EP 4 to 7 | Recorded since #365: the first electronic check for the renewal, or its first decision ([renewal.md](../architecture/renewal.md#when-a-renewal-is-initiated)) |
 | **Withdrawn applications** | Left out of FNS-366B | An application's only status is `submitted`, so a withdrawal can't be told from one still waiting |
 | **CHIP funding** | 42 CFR 457.740; PI 7–10 | The rule exists (`magi.funding`, #97), but no decision runs it |
 | Managed care plan | 42 CFR 457.740; T-MSIS ELG00014 | Outside the present scope |

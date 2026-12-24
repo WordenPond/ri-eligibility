@@ -5,6 +5,8 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
 import { CaseLink } from '../case/CaseLink';
+import { DelaysPanel } from '../case/DelaysPanel';
+import { RequestsPanel } from '../case/RequestsPanel';
 import { useAuth } from '../auth/useAuth';
 import { useMe } from '../auth/useMe';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
@@ -14,7 +16,7 @@ import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
 import { problemOf } from '../determination/problem';
 import { personLabel } from '../intake/labels';
-import { dayBefore, longDate, moment, monthOf } from '../lib/format';
+import { dayBefore, longDate, moment, monthOf, todayInRhodeIsland } from '../lib/format';
 import {
   decideApplication,
   getApplication,
@@ -23,11 +25,11 @@ import {
   namedPeople,
   type SsiApplication,
   type SsiDecided,
-  type SsiKind,
+  type MedicaidKind,
 } from '../lib/ssiApplications';
 import { MspAnswers } from '../ssi/MspAnswers';
 
-const decisionsKey = (kind: SsiKind, id: string) => ['ssi-determinations', kind, id];
+const decisionsKey = (kind: MedicaidKind, id: string) => ['ssi-determinations', kind, id];
 
 type Name = (id: string) => string;
 
@@ -37,7 +39,7 @@ function PastDecisions({
   applicationId,
   name,
 }: {
-  kind: SsiKind;
+  kind: MedicaidKind;
   applicationId: string;
   name: Name;
 }) {
@@ -132,16 +134,16 @@ function JustDecided({
   );
 }
 
-function Decide({ kind, application }: { kind: SsiKind; application: SsiApplication }) {
+function Decide({ kind, application }: { kind: MedicaidKind; application: SsiApplication }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const me = useMe();
   const client = useQueryClient();
   const [searchParams] = useSearchParams();
   const asked = searchParams.get('month');
-  // Only pre-select a month the dropdown actually offers (a renewal due far outside it is
-  // still decided from the application page, just not pre-filled — see TasksPage.tsx).
-  const offered = asked && monthsAround(application.application_date).includes(asked) ? asked : '';
+  const months = monthsAround(kind, application.application_date, todayInRhodeIsland());
+  // Only pre-select a month the dropdown offers: any renewal due is among them (TasksPage.tsx).
+  const offered = asked && months.includes(asked) ? asked : '';
   const [month, setMonth] = useState(offered);
   const [receivedOn, setReceivedOn] = useState('');
   const [deciding, setDeciding] = useState(false);
@@ -156,6 +158,7 @@ function Decide({ kind, application }: { kind: SsiKind; application: SsiApplicat
     .filter((p) => p.applying)
     .map((p) => p.person_id)
     .sort((a, b) => Number(b === applicant) - Number(a === applicant));
+  const named = applying.map((who) => ({ id: who, name: name(who) }));
 
   const open = useRef(false);
   useEffect(() => {
@@ -205,8 +208,8 @@ function Decide({ kind, application }: { kind: SsiKind; application: SsiApplicat
                   p.person_id === application.applicant
                     ? 'ssi.decide.applicant'
                     : p.applying
-                      ? 'ssi.decide.spouseApplying'
-                      : [`${kind}.decide.spouseNotApplying`, 'ssi.decide.spouseNotApplying'],
+                      ? [`${kind}.decide.alsoApplying`, 'ssi.decide.spouseApplying']
+                      : [`${kind}.decide.notApplying`, 'ssi.decide.spouseNotApplying'],
                   { name: name(p.person_id) },
                 )}
                 <CaseLink personId={p.person_id} name={name(p.person_id)} />
@@ -219,6 +222,14 @@ function Decide({ kind, application }: { kind: SsiKind; application: SsiApplicat
       <PastDecisions kind={kind} applicationId={id} name={name} />
       {kind === 'msp' && me.data?.permissions.includes('evidence:record') && (
         <MspAnswers applicationId={id} name={name} />
+      )}
+      {me.data?.permissions.includes('evidence:record') && (
+        <>
+          {/* The State has no time of its own for MSP, and a MAGI application is complete when
+              filed (complete-applications.md). */}
+          {(kind === 'ead' || kind === 'ltss') && <RequestsPanel application={id} people={named} />}
+          <DelaysPanel late={{ application: id }} mayRecord people={named} />
+        </>
       )}
       <p className="mb-4">{t(`${kind}.decide.what`)}</p>
       <div className="mb-6">
@@ -237,7 +248,7 @@ function Decide({ kind, application }: { kind: SsiKind; application: SsiApplicat
               month: monthOf(application.application_date, i18n.language),
             })}
           </option>
-          {monthsAround(application.application_date).map((first) => (
+          {months.map((first) => (
             <option key={first} value={first}>
               {monthOf(first, i18n.language)}
             </option>
@@ -279,7 +290,7 @@ function Decide({ kind, application }: { kind: SsiKind; application: SsiApplicat
   );
 }
 
-function Application({ kind, id }: { kind: SsiKind; id: string }) {
+function Application({ kind, id }: { kind: MedicaidKind; id: string }) {
   const { t } = useTranslation();
   const query = usePrivateQuery(['ssi-application', kind, id], (token) =>
     getApplication(kind, id, token),
@@ -296,7 +307,7 @@ function Application({ kind, id }: { kind: SsiKind; id: string }) {
 }
 
 /** Decide a month of an application of the program for each person applying. */
-export function SsiDecidePage({ kind }: { kind: SsiKind }) {
+export function SsiDecidePage({ kind }: { kind: MedicaidKind }) {
   const { t } = useTranslation();
   const { applicationId = '' } = useParams();
   return (

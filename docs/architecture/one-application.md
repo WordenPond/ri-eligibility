@@ -143,4 +143,4 @@ application ids only.
 
 Saving an unfinished application and finishing it later is
 [application-drafts.md](application-drafts.md); authorized representatives, asked in a step of their
-own before the review, are [authorized-representatives.md](authorized-representatives.md). MAGI applications have no page to decide them yet (#48), so the form gives their number.
+own before the review, are [authorized-representatives.md](authorized-representatives.md).
