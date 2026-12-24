@@ -6,9 +6,9 @@ import { dayBefore, longDate, moment, money, monthOf } from '../lib/format';
 import {
   namedPeople,
   PROGRAMS,
-  type MspGroup,
+  type EligibilityGroup,
+  type MedicaidKind,
   type SsiApplication,
-  type SsiKind,
 } from '../lib/ssiApplications';
 import { Deliveries } from './Deliveries';
 import { detailOf, stepWithReason } from './explain';
@@ -36,9 +36,9 @@ function Facts({ facts, words }: { facts: OpenFact[]; words: Words }) {
   );
 }
 
-/** A decision about one person and one month, under a Medicare Savings Program (msp.md) or
- * Medicaid for elders and adults with disabilities (abd.md) or long-term services and supports
- * (ltss.md). A value that doesn't apply to the
+/** A decision about one person and one month, under a Medicare Savings Program (msp.md),
+ * Medicaid for elders and adults with disabilities (abd.md), long-term services and supports
+ * (ltss.md) or MAGI Medicaid (magi.md). A value that doesn't apply to the
  * program is absent, and its row is left out. */
 export function SsiResult({
   kind,
@@ -47,7 +47,7 @@ export function SsiResult({
   person,
   deliveries,
 }: {
-  kind: SsiKind;
+  kind: MedicaidKind;
   determination: Determination;
   application: SsiApplication;
   /** Who was decided, by person id. */
@@ -57,9 +57,17 @@ export function SsiResult({
   const words = useWords(namedPeople(application));
   const { t, language } = words;
   const { outcome, values: v, dates, trace, demo } = determination;
-  const group = (g: MspGroup) => t(`ssi.groups.${g}`);
-  const groups = (list?: MspGroup[]) => (list?.length ? list.map(group).join(', ') : undefined);
+  const group = (g: EligibilityGroup) => t(`ssi.groups.${g}`);
+  const groups = (list?: EligibilityGroup[]) =>
+    list?.length ? list.map(group).join(', ') : undefined;
   const date = (iso: string) => longDate(iso, language);
+
+  // Not decided, there is a notice only when it asks for something.
+  const hasNotice =
+    outcome === 'pass' ||
+    outcome === 'fail' ||
+    v.renewal_form_asked ||
+    v.community_engagement_asked;
 
   const reason = (code: string) => {
     const step = stepWithReason(trace, code);
@@ -121,11 +129,37 @@ export function SsiResult({
           rows={[
             [t('ssi.result.person'), words.person(person)],
             [t('msp.result.group'), v.msp_group ? group(v.msp_group) : undefined],
+            [t('magi.result.group'), v.coverage_group ? group(v.coverage_group) : undefined],
             [
               t('ssi.result.through'),
               outcome === 'pass' && !!v.period_end && date(dayBefore(v.period_end)),
             ],
             [t('msp.result.eligible'), groups(v.eligible_groups)],
+            [t('ssi.result.renewalDue'), !!v.renewal_respond_by && date(v.renewal_respond_by)],
+            [t('magi.result.documentsDue'), !!v.documents_due && date(v.documents_due)],
+            [
+              t('magi.result.statusDue'),
+              !!v.reasonable_opportunity_ends && date(v.reasonable_opportunity_ends),
+            ],
+            [
+              t('magi.result.engagement'),
+              !!v.community_engagement &&
+                words.value(v.community_engagement, 'community_engagement'),
+            ],
+            [
+              t('magi.result.engagementMonths'),
+              !!v.community_engagement_months?.length &&
+                words.value(v.community_engagement_months, 'community_engagement_months'),
+            ],
+            [
+              t('magi.result.engagementExcluded'),
+              !!v.community_engagement_excluded_as?.length &&
+                words.value(v.community_engagement_excluded_as, 'community_engagement_excluded_as'),
+            ],
+            [
+              t('magi.result.engagementDue'),
+              !!v.community_engagement_due && date(v.community_engagement_due),
+            ],
             [t('msp.result.undecided'), groups(v.undecided_groups)],
             [t('ssi.result.income'), v.countable_income && money(v.countable_income)],
             [t('ssi.result.limit'), v.ead_income_limit && money(v.ead_income_limit)],
@@ -149,7 +183,7 @@ export function SsiResult({
 
       <Section title={t('result.next.title')}>
         <ul className="list-disc pl-6">
-          {(outcome === 'pass' || outcome === 'fail') && (
+          {hasNotice && (
             <li>
               <Link
                 to={`/determinations/${determination.determination_id}/notice`}

@@ -22,6 +22,31 @@ month in the middle of a period is decided as before. So is the month of applica
 earlier month was approved: a month before the application is a period of its own, which nothing
 renews, and its coverage doesn't go on (`renews`, #332).
 
+## When a renewal is initiated
+
+By its **first electronic check or its first decision, whichever comes first** (#365, decision of
+2026-12-24). CMS calls a renewal initiated "when a state first begins the ex parte process, which is
+typically when a state begins to check reliable data sources and other available information"
+(Eligibility Processing Data Report Specifications, version 5, metric 4; 42 CFR 435.916(a)(2)).
+
+- **Decisions** are on record with their month, so a decision on the renewal month says it itself,
+  whatever its outcome. One made in DEMO MODE doesn't count.
+- **Checks.** What a source found is kept for whichever program asks next, SNAP too, and names no
+  month. So `income-check`, `asset-check` and `status-check` take an optional `month`, the month the
+  check is for, as `/determine` does (without it, the month of application). When that month renews
+  someone's period, the fact `renewal_check` is recorded about them (`app/services/renewal_checks.py`):
+  the application, the month, what was asked about and the day. **Send the month of the renewal with
+  each check made for it**, or only the first decision counts.
+- **Whose.** Everyone on the application whose period the month renews, once somebody on it was
+  asked about: someone without a Social Security number is renewed on what was found about the
+  others.
+- **Nothing is worked out ahead or stored as waiting.** The day is worked out on each read
+  (`Records.begun`). That a source was asked is no change in someone's circumstances (the task
+  queues) and nothing they sent (the 90 days [below](#reconsideration)).
+- **Checks from before this was recorded** don't say which renewal they were for. One made after
+  the period was granted, about anyone on its application, may have begun it, so the day stays
+  unknown wherever that makes a difference ([reports.md](reports.md#cms-eligibility-processing-data)).
+
 ## When what is on record doesn't decide it
 
 A decision on a renewal month that would be `unknown` or `pending_verification` asks for a

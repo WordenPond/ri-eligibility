@@ -34,7 +34,7 @@ import { TasksPage } from './pages/TasksPage';
 import { SsiApplicationPage } from './pages/SsiApplicationPage';
 import { SsiApplicationsPage } from './pages/SsiApplicationsPage';
 import { SsiDecidePage } from './pages/SsiDecidePage';
-import { PROGRAMS, SSI_KINDS } from './lib/ssiApplications';
+import { MEDICAID_KINDS, PROGRAMS, SSI_KINDS } from './lib/ssiApplications';
 
 function SigningIn() {
   const { t } = useTranslation();
@@ -64,12 +64,14 @@ export function AppRoutes() {
             path="/snap/applications/:applicationId/answers"
             element={<ApplicationAnswersPage />}
           />
-          {SSI_KINDS.flatMap((kind) => [
+          {SSI_KINDS.map((kind) => (
             <Route
               key={`${kind}-apply`}
               path={PROGRAMS[kind].apply}
               element={<SsiApplicationPage key={kind} kind={kind} />}
-            />,
+            />
+          ))}
+          {MEDICAID_KINDS.flatMap((kind) => [
             <Route
               key={`${kind}-list`}
               path={PROGRAMS[kind].path}

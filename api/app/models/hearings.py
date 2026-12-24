@@ -51,6 +51,9 @@ class HearingOutcome(StrEnum):
     MODIFIED = "modified"
     WITHDRAWN = "withdrawn"
     DISMISSED = "dismissed"
+    # Dismissed because the household did not appear, without good cause (42 CFR 431.223(b); 7 CFR
+    # 273.15(j)(1)(ii)). FNS-366B counts these with withdrawn requests (#367).
+    NO_SHOW = "no_show"
 
 
 class HearingRequest(UUIDPrimaryKeyMixin, Base):

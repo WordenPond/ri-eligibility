@@ -22,6 +22,7 @@ from app.models.person import IdentifierType, PersonIdentifier
 from app.notices.snap import RHODE_ISLAND
 from app.services.asset_data import AssetDataClient
 from app.services.evidence import Provenance
+from app.services.renewal_checks import RenewalChecks
 from app.services.ssi_applications import ASSET_DATA, ApplicationService
 
 log = get_logger(__name__)
@@ -42,10 +43,11 @@ class SsiAssetService:
         self.applications = applications
         self.client = client
 
-    def check_assets(self, application_id: uuid.UUID) -> AssetsChecked:
+    def check_assets(self, application_id: uuid.UUID, month: date | None = None) -> AssetsChecked:
         """Ask the AVS about each person on the application with a Social Security number on
-        the application date. Raises ``ApplicationNotFoundError``, or the client's
-        ``AssetDataRefusedError`` before anything is recorded."""
+        the application date, for ``month`` (``RenewalChecks``). Raises
+        ``ApplicationNotFoundError``, or the client's ``AssetDataRefusedError`` before
+        anything is recorded."""
         application, listed = self.applications.get(application_id)
         on = application.application_date
         today = datetime.now(RHODE_ISLAND).date()
@@ -75,6 +77,10 @@ class SsiAssetService:
                     on,
                 ),
             ]
+        if asked:
+            everyone = [p.person_id for p in listed]
+            checks = RenewalChecks(self.applications.session)
+            rows += checks.record(application, everyone, month, "assets", today)
         log.info("assets_checked", application_id=str(application.id))
         return AssetsChecked(asked=asked, without_ssn=without, rows=rows)
 

@@ -203,7 +203,14 @@ class MedicaidNotice(Writer):
         if self.kind == "pending":
             return [self.decision(), self.community_engagement(), self.help()]
         if self.kind == "renewal":
-            return [self.decision(), self.renewal_form(), self.help()]
+            # One decision can ask for both, and recording this notice as given starts the days to
+            # answer each, so it has to say everything a notice of noncompliance does too.
+            return [
+                self.decision(),
+                self.renewal_form(),
+                self.community_engagement(),
+                self.help(),
+            ]
         if self.kind in ("approval", "reduction"):
             return [
                 self.decision(),

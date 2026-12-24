@@ -3,15 +3,18 @@ there in both languages and is used, and that they say what the law asks for. Th
 themselves are compared in test_notices.py, and the API in each program's tests."""
 
 from datetime import date
+from typing import Any
 
 import pytest
 
+from app.models.determinations import Determination
 from app.notices import Language, Text
 from app.notices.medicaid import PROGRAMS, MedicaidNotice, _needed
 from app.params import Provenance
 from app.rules import REGISTRY, Program, load_rules
 from app.services.determinations import conclusions
 from app.services.medicaid_changes import is_worse
+from app.services.notices import still_to_ask
 from tests.notice_samples import (
     ANN,
     CONTACTS,
@@ -471,6 +474,54 @@ def test_a_renewal_form_says_what_was_used_what_is_needed_and_by_when() -> None:
     assert "by October 15, 2027. That is 30 days" in form[2].text
     cited = {source.source for p in form for source in p.sources}
     assert {"42 CFR 435.916(a)(3)(i)(B)", "42 CFR 435.916(a)(3)(iii)"} <= cited
+
+
+def test_a_renewal_form_that_asks_for_community_engagement_says_all_of_it() -> None:
+    """Giving it starts the days to answer both, and coverage can end for either one, so a person
+    asked for both has to read about both (42 CFR 435.558(c), 435.916(a)(3)(i))."""
+    row, renewed = MEDICAID_RENEWALS["medicaid-magi-ce-renewal-form"]()
+    found = conclusions(row)
+    assert found["renewal_form_asked"] and found["community_engagement_asked"]
+    out = medicaid_notice(row, EN, renewed=renewed)
+    assert out.kind == "renewal"
+    assert [s.id for s in out.sections] == [
+        "decision",
+        "renewal_form",
+        "community_engagement",
+        "help",
+    ]
+    alone = medicaid_notice(MEDICAID_SAMPLES["medicaid-magi-ce-renewal"](), EN)
+    [said] = [s for s in alone.sections if s.id == "community_engagement"]
+    assert out.sections[2] == said  # word for word what the notice of noncompliance says
+
+
+@pytest.mark.parametrize(
+    ("found", "still"),
+    [
+        ({}, False),
+        ({"renewal_form_asked": True}, True),
+        ({"renewal_form_asked": True, "renewal_respond_by": "2027-10-01"}, False),
+        ({"community_engagement_asked": True}, True),
+        (
+            {"community_engagement_asked": True, "community_engagement_due": "2027-08-15"},
+            False,
+        ),
+        # Community engagement is asked for after the renewal form was given.
+        (
+            {
+                "renewal_form_asked": True,
+                "renewal_respond_by": "2027-10-01",
+                "community_engagement_asked": True,
+            },
+            True,
+        ),
+    ],
+)
+def test_what_is_asked_waits_for_a_notice_that_asks_it(found: dict[str, Any], still: bool) -> None:
+    inputs = [
+        {"name": k, "value": v, "source": "derived", "derived_from": []} for k, v in found.items()
+    ]
+    assert still_to_ask(Determination(trace={"inputs": inputs})) is still
 
 
 def test_a_renewal_form_without_the_period_renewed_still_asks() -> None:

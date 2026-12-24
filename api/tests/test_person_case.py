@@ -16,6 +16,8 @@ from tests.test_ead_applications import URL as EAD_URL
 from tests.test_ead_applications import body as ead_body
 from tests.test_ltss_applications import URL, Mint, _people, body, file, gift, reviewed, worker
 from tests.test_ltss_applications import with_spouse as ltss_couple
+from tests.test_magi_applications import alone as magi_alone
+from tests.test_magi_applications import file as magi_file
 from tests.test_msp_applications import URL as MSP_URL
 from tests.test_msp_applications import body as msp_body
 from tests.test_snap_determinations import URL as SNAP_URL
@@ -61,6 +63,16 @@ def test_the_applicant_sees_her_application_and_her_decision(
         for d in case["determinations"]
     ] == [(decided["determination_id"], "ltss.application", "2026-11-01", True, decided["outcome"])]
     assert case["coverage"] == []  # nothing granted: nothing is verified yet
+
+
+def test_a_magi_application_has_a_page(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    created = magi_file(api, worker, magi_alone())
+    case = _case(api, worker, created["people"][0]["person_id"])
+    assert [(a["application_id"], a["kind"]) for a in case["applications"]] == [
+        (created["application_id"], "magi")
+    ]
 
 
 def test_the_spouse_sees_the_decision_that_read_facts_about_him(
