@@ -32,7 +32,7 @@ there is no free text, which could hold personal information.
   For a SNAP hearing the rule says so: postponed 10 days, decided within 70 (273.15(c)(4)). For
   Medicaid the rule gives an exception "when the agency cannot reach a decision because" of the delay,
   and names no number of days. It is read as no longer than the delay itself, so that a week's delay
-  can't excuse months. **A reviewer should confirm this reading.**
+  can't excuse months (decision of 2026-12-24).
 - **One that goes on** has no last day yet, and excuses until it is ended or the decision is made.
 - **One that begins after the time was up** excuses nothing: the agency was late already.
 - **The notice of noncompliance** excuses from the day it was given to the last day to answer it: 30
