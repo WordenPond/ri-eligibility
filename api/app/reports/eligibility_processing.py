@@ -18,10 +18,10 @@ from app.reports.engagement import begins, engaged
 from app.reports.figures import Lines, header
 from app.reports.reasons import procedural
 from app.reports.records import Decision, Due, Records
-from app.rules.programs.magi.community_engagement import NOT_SHOWN
+from app.rules.programs.magi.community_engagement import NOT_ANSWERED, NOT_MET, NOT_SHOWN
 from app.schemas.reports import FormOut
 
-VERSION = 1
+VERSION = 2  # 2: metrics 12 and 13 are counted (#364)
 SOURCE = "https://www.medicaid.gov/resources-for-states/downloads/ep-data-specs-v5.pdf"
 PENDING_DAYS = 90  # the form's own: hearings "pending more than 90 days", expedited ones too
 TITLES = {
@@ -63,8 +63,8 @@ TEXTS = {
     "the household is not recorded.",
     CE_NOT_YET: "The community engagement requirement is not in effect in this month.",
     CE_FTI: "A decision to count used federal tax information, and a report may not read why.",
-    CE_WHY: "Why community engagement was not shown is not recorded: whether the person was found "
-    "not to meet it, or did not answer.",
+    CE_WHY: "A decision to count is for a month before July 2027, from which it is recorded why "
+    "community engagement was not shown: the person was found not to meet it, or did not answer.",
 }
 CE_LINES = ("9", "10", "11", "12", "13")
 Result = Literal["ex_parte", "form", "pending", "ineligible", "procedural"]
@@ -153,5 +153,11 @@ def _community_engagement(
     ):
         lines.blank(CE_WHY, "12", "13")
     else:
-        lines.put("12", 0)
-        lines.put("13", 0)
+        for line, result, code in (
+            ("12", "ineligible", NOT_MET),
+            ("13", "procedural", NOT_ANSWERED),
+        ):
+            lines.put(
+                line,
+                sum(d is not None and r == result and code in d.reason_codes for r, d in results),
+            )
