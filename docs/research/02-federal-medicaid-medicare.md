@@ -476,6 +476,7 @@ Medicare.gov's figures appear to include the $20 general income exclusion; AK an
   - For buy-in, [42 CFR 406.26(a)(1)(i)](https://www.ecfr.gov/current/title-42/section-406.26) and [407.40(c)(4)](https://www.ecfr.gov/current/title-42/section-407.40) carry no date. The date is in the preamble (85 FR 25513).
   - "Daily" is "every business day", and a day with nothing to send needs no file (85 FR 25571-25572).
   - Checked 2026-12-23 (#52). The earlier note that daily MMA began 4/1/2023 was wrong.
+- **Built (#52):** the buy-in exchange, [buy-in.md](../architecture/buy-in.md), from CMS Pub. 100-24 ch. 1-4 (Rhode Island: agency codes `S41` and `410`, a Part A buy-in State, Part B group cash assistance and MSPs, ch. 1 Appendix 1.D).
 - **MMA ("State Phase-Down") file:**
   - A monthly full file of all full and partial duals, plus daily change files and retro records.
   - Used for Part D auto-enrollment, LIS deeming, D-SNP eligibility and Clawback.

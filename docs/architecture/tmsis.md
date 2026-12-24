@@ -92,7 +92,8 @@ Medicare starts or ends. Records that are the same on both sides of a cut are jo
 T-MSIS wants an MSIS-IDENTIFICATION-NUM of at most 20 characters and an MSIS-CASE-NUM of at most
 12. Our ids are 36. So a person gets `RI` and ten digits (`msis_id`), and a case gets `C` and
 eleven digits (`msis_case`). Each is assigned the first time it is reported and kept: both
-tables are insert-only and scoped like the person or the case. SSN-INDICATOR is `0`, so an MSIS
+tables are insert-only and scoped like the person or the case. The buy-in exchange sends the same
+person number as its agency client ID (`app/services/msis_numbers.py`, [buy-in.md](buy-in.md)). SSN-INDICATOR is `0`, so an MSIS
 number is never an SSN.
 
 A case here is one person's ([case.md](case.md), ADR 0008), so so is a case number.

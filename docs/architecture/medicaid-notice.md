@@ -162,8 +162,9 @@ exclusion, how to send it, what follows for Medicaid and premium tax credits (So
 1902(xx)(7)(B)), how to apply again, and the hardships Rhode Island offers, from
 `magi.community_engagement.hardship_events`. For an application that waits it is a notice of kind
 `pending`, given on the day it is dated as SNAP's is; for someone covered, part of their renewal's
-approval, with "Your Medicaid continues". A denial or termination for `MAGI-CE-NOT-SHOWN` lists the
-months looked at. Recording the notice as given starts the days to answer.
+approval, with "Your Medicaid continues". A denial or termination for it (`MAGI-CE-NOT-MET`,
+`MAGI-CE-NOT-ANSWERED`, or `MAGI-CE-NOT-SHOWN` for a month before July 2027) says which it was and
+lists the months looked at. Recording the notice as given starts the days to answer.
 
 ### Renewal
 
