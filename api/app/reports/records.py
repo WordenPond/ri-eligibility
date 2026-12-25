@@ -22,7 +22,7 @@ from typing import Any
 from sqlalchemy import Uuid, cast, exists, func, select
 from sqlalchemy.orm import Session
 
-from app.facts.types import DEADLINE_DELAY, RENEWAL_CHECK
+from app.facts.types import DEADLINE_DELAY, INFORMATION_REQUEST, RENEWAL_CHECK
 from app.models.application import Application, ApplicationPerson
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.facts import FactTypeRecord, PersonFact
@@ -105,6 +105,16 @@ class Delay:
     person: uuid.UUID | None
     began: date
     ended: date | None
+
+
+@dataclass(frozen=True)
+class Asked:
+    """Something asked for to decide an application, and the day it came, if it did (#366).
+    ``person``: None for everyone applying."""
+
+    person: uuid.UUID | None
+    asked: date
+    received: date | None
 
 
 @dataclass(frozen=True)
@@ -508,6 +518,31 @@ class Records:
     def delays(self, application: uuid.UUID, person: uuid.UUID) -> list[Delay]:
         """The excused delays recorded in deciding the application for the person."""
         return [d for d in self._delays[(application, None)] if d.person in (None, person)]
+
+    @cached_property
+    def _asked(self) -> dict[uuid.UUID, list[Asked]]:
+        said = PersonFact.attributes
+        rows = self.session.execute(
+            select(PersonFact.person_id, said).where(
+                PersonFact.fact_type_code == INFORMATION_REQUEST,
+                PersonFact.recorded_period.contains(self.as_of),
+            )
+        ).all()
+        found: dict[uuid.UUID, list[Asked]] = defaultdict(list)
+        for person, request in rows:
+            received = request["received_on"]
+            found[uuid.UUID(request["application_id"])].append(
+                Asked(
+                    person=None if request["everyone"] else self.person(person),
+                    asked=date.fromisoformat(request["asked_on"]),
+                    received=date.fromisoformat(received) if received else None,
+                )
+            )
+        return found
+
+    def asked(self, application: uuid.UUID, person: uuid.UUID) -> list[Asked]:
+        """What was asked for to decide the application for the person (#366)."""
+        return [a for a in self._asked[application] if a.person in (None, person)]
 
     @cached_property
     def noncompliance(self) -> dict[tuple[uuid.UUID, uuid.UUID], date]:

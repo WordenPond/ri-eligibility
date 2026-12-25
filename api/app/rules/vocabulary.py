@@ -29,6 +29,7 @@ for the two test containers (which share no files).
 import hashlib
 import json
 import re
+from collections.abc import Iterable, Iterator, Mapping
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -42,6 +43,9 @@ _SLUG = re.compile(r"[^a-z0-9]+")
 _DATE = re.compile(r"^\d{4}-\d\d-\d\d$")
 _PERIOD = re.compile(r"^\d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d$")
 _NAMED = re.compile(r"^([^[]+)\[(.+)\]$")  # "age[<id>]" -> "age"
+# explain.ts MONTH_LABEL and parseName: a step or value of one month, as in "Month 2027-05" and
+# "hours[2027-05]", has the same words whichever month it is.
+_MONTH_LABEL = re.compile(r"^Month \d{4}-\d\d$")
 _ABOUT = re.compile(r"^.+?: (.+)$")  # "<who>: label" -> "label"
 # useWords.ts NUMBERED: one of the lists the SSI-method rules number, as in "income_2_wages".
 _NUMBERED = re.compile(r"^(income|spouse_income|family|expense|transfer)_(\d+)_(.+)$")
@@ -96,6 +100,12 @@ INTAKE_CHOICE_FIELDS = frozenset(
         "resource.type",
         "income.frequency",
         "expense.frequency",
+        # MAGI's: a group is named with what it grants (ssi.groups), and the others have lists of
+        # their own (explain.assessments, explain.explanations), checked in ssiWords.test.ts.
+        "coverage_group",
+        "eligible_groups",
+        "community_engagement_assessment",
+        "reasonable_explanation",
     }
 )
 # Keys read out without a name beside them (useWords.ts PLAIN): their value is named by the field.
@@ -139,7 +149,7 @@ class _Tokens:
         found = _ABOUT.match(label)
         if found and label.split(":", 1)[0] in self._persons:
             return found.group(1)
-        return label
+        return "Month" if _MONTH_LABEL.match(label) else label
 
     def _string(self, value: str, name: str) -> None:
         """A string the page routes through useWords.choice (not a person, date, period or number),
@@ -212,22 +222,41 @@ class _Tokens:
 
 def _persons_of(case: GoldenCase) -> set[str]:
     """The people of a case, by id: SNAP households name them ``id``, the SSI-method programs
-    ``person``, and an application for long-term care names only its applicant and spouses."""
-    given = case.input
-    people = {str(p.get("id", p.get("person"))) for p in given.get("people", [])}
-    named = [
-        given.get(key) for key in ("applicant", "spouse", "spouse_at_home", "community_spouse")
-    ]
-    return people | {str(n) for n in [*named, *given.get("applying", [])] if n}
+    ``person``, and an application for long-term care names only its applicant and spouses. MAGI
+    cases name them inside the household or the income they are about."""
+    return set(_named(case.input))
+
+
+_NAMES_ONE = ("applicant", "person", "spouse", "spouse_at_home", "community_spouse")
+
+
+def _named(given: Any) -> Iterator[str]:
+    if isinstance(given, list):
+        for item in given:
+            yield from _named(item)
+    elif isinstance(given, dict):
+        yield from (str(p["id"]) for p in given.get("people", []) if "id" in p)
+        yield from (given[key] for key in _NAMES_ONE if isinstance(given.get(key), str))
+        yield from map(str, given.get("applying", []) if "applicant" in given else [])
+        for value in given.values():
+            yield from _named(value)
 
 
 class Vocabulary:
     """The tokens of one decision page: what the rules ``rules`` show in their golden cases, and the
-    reason codes they declare (every code of ``programs``, when given, as SNAP lists them)."""
+    reason codes they declare (every code of ``programs``, when given, as SNAP lists them).
+    ``also``: tokens by group that the rules can show though no golden case does, such as the rest
+    of a closed list."""
 
-    def __init__(self, rules: tuple[str, ...], programs: frozenset[Program] = frozenset()) -> None:
+    def __init__(
+        self,
+        rules: tuple[str, ...],
+        programs: frozenset[Program] = frozenset(),
+        also: Mapping[str, Iterable[str]] | None = None,
+    ) -> None:
         self.rules = rules
         self.programs = programs
+        self.also = also or {}
 
     def page_tokens(self) -> dict[str, list[str]]:
         """Harvest every token the page can show from the rules."""
@@ -247,6 +276,8 @@ class Vocabulary:
             if rule.program in self.programs or rule.id in tokens.rules
             for code in rule.reasons
         )
+        for group, more in self.also.items():
+            getattr(tokens, group).update(more)
         return tokens.as_dict()
 
     def canonical_json(self) -> str:

@@ -88,11 +88,21 @@ class RecordKind(StrEnum):
     MEDICARE = "medicare"
     LEVEL_OF_CARE = "level-of-care"
     ASSET_TRANSFER = "asset-transfer"
+    COMMUNITY_ENGAGEMENT = "community-engagement"  # what someone did in a month (#46)
+    COMMUNITY_ENGAGEMENT_EXCLUSION = "community-engagement-exclusion"
+    DEATH = "death"
 
 
 # Records no SNAP request or decision reads: shown only in a person's case view (#48).
 MEDICAID_ONLY = frozenset(
-    {RecordKind.MEDICARE, RecordKind.LEVEL_OF_CARE, RecordKind.ASSET_TRANSFER}
+    {
+        RecordKind.MEDICARE,
+        RecordKind.LEVEL_OF_CARE,
+        RecordKind.ASSET_TRANSFER,
+        RecordKind.COMMUNITY_ENGAGEMENT,
+        RecordKind.COMMUNITY_ENGAGEMENT_EXCLUSION,
+        RecordKind.DEATH,
+    }
 )
 
 

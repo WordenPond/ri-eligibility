@@ -202,10 +202,10 @@ Other SSI-methodology and LTSS rules:
   - Determination within **30 days** of a complete application.
   - Application accounts stay open **90 days**.
   - Reasonable-opportunity period for immigration status: up to **90 days**.
-  - Source: 210-RICR-30-00-3 §3.1.4–3.1.5, https://rules.sos.ri.gov/regulations/Part/210-30-00-3
+  - Source: 210-RICR-30-00-3 §3.1.5(A)(2)(b), (A)(4) (complete once all questions are answered), §3.1.8(B), https://rules.sos.ri.gov/regulations/Part/210-30-00-3
 - **Non-MAGI/IHCC channels:** online (EOHHS, DHS or HSRI sites), DHS field-office kiosks, mail, fax, email or in person.
   - Identity proofing at account creation.
-  - Timeliness: **30 days**, or **90 days** when a disability determination is required. LTSS: 90 days.
+  - Timeliness, from a *complete* application (all information requested has been received, §2.6(A)(5)): **30 days** for elders, **90 days** for adults with disabilities. LTSS: 90 days. The table (§2.6(A)(9)) names no Medicare Savings Program.
   - Source: 210-RICR-40-00-2 §2.4–2.6.9, https://rules.sos.ri.gov/regulations/Part/210-40-00-2
 - **Paper forms:** LTSS and Medicare/SSI applicants use a separate **DHS-2** application rather than the HealthSource RI/MAGI single streamlined application (https://eohhs.ri.gov/consumer/healthcare).
 - **Hospital presumptive eligibility:** 210-RICR-30-00-4.

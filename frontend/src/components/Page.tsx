@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigationType } from 'react-router-dom';
 
 /**
  * A page and its heading, which also names the browser tab (WCAG 2.4.2). Following a link moves
  * focus to the heading, because without a page load nothing else says that the page changed.
+ * Both happen as the heading appears (a layout effect), never a moment after it.
  */
 export function Page({ title, children }: { title: string; children: ReactNode }) {
   const { t } = useTranslation();
@@ -13,10 +14,10 @@ export function Page({ title, children }: { title: string; children: ReactNode }
   const followed = useNavigationType() === 'PUSH';
   const tab = `${title} | ${t('app.name')}`;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.title = tab;
   }, [tab]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (followed) heading.current?.focus();
   }, [followed]);
 

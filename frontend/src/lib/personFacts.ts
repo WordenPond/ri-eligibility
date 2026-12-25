@@ -1,24 +1,11 @@
-/** What a worker records about a person for the T-MSIS Eligible file (#50): their Medicare
- * number, addresses, and facts beyond eligibility. docs/architecture/tmsis.md */
-import { apiGet, apiPost, apiPut } from './api';
+/** What a worker records about a person for the T-MSIS Eligible file (#50):
+ * addresses, and facts beyond eligibility. docs/architecture/tmsis.md */
+import { apiGet, apiPost } from './api';
 
 export type Source = 'self_attested' | 'document' | 'caseworker';
 export const SOURCES: readonly Source[] = ['document', 'self_attested', 'caseworker'];
 
 const person = (personId: string) => `/v1/people/${encodeURIComponent(personId)}`;
-
-// -- Medicare number ------------------------------------------------------------------------
-
-export type MedicareSource = 'document' | 'cms_mma' | 'self_attested';
-export const MEDICARE_SOURCES: readonly MedicareSource[] = ['document', 'cms_mma', 'self_attested'];
-
-/** Recorded, never returned: what comes back is only whether it changed and is verified. */
-export const recordMedicareNumber = (
-  personId: string,
-  body: { number: string; source: MedicareSource },
-  token: string,
-): Promise<{ changed: boolean; verified: boolean }> =>
-  apiPut(`${person(personId)}/medicare-number`, body, token);
 
 // -- addresses ------------------------------------------------------------------------------
 

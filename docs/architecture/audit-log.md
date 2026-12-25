@@ -36,6 +36,30 @@ What triggers an event:
 disclosures). It reads through `rie_access_history`, which can use the index on
 `subject_person_ids` ([database-roles.md](database-roles.md)).
 
+## Who used a person's record
+
+`GET /v1/audit/people/{id}/access-history` (`audit:read`: auditors and supervisors;
+`app/services/access_history.py`) gives one person's events, newest first.
+- **Each event:** when, who, the action, the purpose of use, the reason given for emergency
+  access, the table and row ids, the kinds of data, the fields and the outcome. Never a value.
+- **Who:** the sign-in's id, and for a member of staff the username from `staff_member`
+  ([worker-activity.md](worker-activity.md)). Anyone else has no username: an applicant, an
+  auditor, a job of this system's own, even one whose id is the same as a worker's.
+- **Merged records** are the same person: the events of every record merged with theirs are
+  included, whichever of the numbers is asked for, and `merged_person_ids` lists the others.
+- **Paging:** at most 200 events a page (`PAGE`, a design choice). `next_before` is passed back as
+  `before` for the next page, and is null on the last one.
+- **A number that is not on record** has no events; it is not an error, since the log may hold
+  events about an id that never became a record.
+- **Each page read is recorded** as a `read` of `audit_event` about the person, with the ids of
+  the events shown.
+
+The page is `/access-history` (#48), which asks for the person's number, and
+`/access-history/{id}` (`frontend/src/pages/AccessHistoryPage.tsx`). The menu links to it for those
+who may read it, and so does a person's page, for a supervisor. Auditors can't open a person's page,
+so they need the number. An event about several people doesn't say who the others are, or that there
+are any.
+
 ## Fail closed
 
 Audited operations raise `AuditContextError` when no `AuditContext` is set. Until sign-in

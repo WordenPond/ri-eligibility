@@ -13,7 +13,7 @@ from app.services.audit import default_audit_log
 from app.services.nac import NacParticipant, OtherStateRecord, SyntheticNac, get_nac_client
 from app.services.nac_queries import SENT
 from tests.auth_helpers import bearer
-from tests.test_snap_changes import TODAY
+from tests.test_snap_changes import today
 from tests.test_snap_determinations import (
     FILED,
     PROVED,
@@ -94,7 +94,7 @@ def test_nobody_is_queried_before_their_number_residency_and_identity_are_verifi
     family.session.commit()
     by_person = _by_person(_query(family))
     assert by_person[family.ids["ben"]]["waiting_for"] == ["ssn"]
-    assert by_person[family.ids["ana"]]["queried_on"] == TODAY.isoformat()
+    assert by_person[family.ids["ana"]]["queried_on"] == today().isoformat()
     assert nac.asked == [str(family.ids["ana"])]
 
 
@@ -104,20 +104,20 @@ def test_a_match_is_recorded_without_where_it_is_and_resolving_starts_at_once(
     family.file()
     _verified(family)
     shown = _by_person(_query(family))
-    assert {p["queried_on"] for p in shown.values()} == {TODAY.isoformat()}
+    assert {p["queried_on"] for p in shown.values()} == {today().isoformat()}
     assert all(shown[family.ids[r]]["matches"] == [] for r in ("ana", "kim", "leo"))
     (match,) = shown[family.ids["ben"]]["matches"]
     assert match == {
         "match_id": match["match_id"],
         "months": [m.isoformat() for m in MONTHS],
         "vulnerable": True,
-        "initiated_on": TODAY.isoformat(),
+        "initiated_on": today().isoformat(),
         "resolution": None,
         "resolved_on": None,
         "shared_on": None,
         "notice_given_on": None,
     }
-    assert nac.told == [(match["match_id"], "initiated", TODAY)]  # (c)(3)(i)
+    assert nac.told == [(match["match_id"], "initiated", today())]  # (c)(3)(i)
     read = family.api.get(_url(family), headers=family.worker)
     assert read.status_code == 200 and ELSEWHERE not in read.text
     # Asked once: a second query asks about nobody again.
@@ -158,24 +158,24 @@ def test_a_match_is_resolved_and_shared_with_the_other_state(
         assert response.status_code == status, response.text
         return response.json()  # type: ignore[no-any-return]
 
-    done = resolve({"resolution": "not_duplicate", "resolved_on": TODAY.isoformat()})
+    done = resolve({"resolution": "not_duplicate", "resolved_on": today().isoformat()})
     (resolved,) = _by_person(done)[ben]["matches"]
-    assert (resolved["resolution"], resolved["shared_on"]) == ("not_duplicate", TODAY.isoformat())
-    resolve({"resolution": "duplicate", "resolved_on": TODAY.isoformat()})
+    assert (resolved["resolution"], resolved["shared_on"]) == ("not_duplicate", today().isoformat())
+    resolve({"resolution": "duplicate", "resolved_on": today().isoformat()})
     assert [what for _, what, _ in nac.told] == ["initiated", "not_duplicate", "duplicate"]
     early = resolve(
-        {"resolution": "duplicate", "resolved_on": (TODAY - timedelta(days=1)).isoformat()}, 422
+        {"resolution": "duplicate", "resolved_on": (today() - timedelta(days=1)).isoformat()}, 422
     )
     assert early["detail"][0]["type"] == "before_query"
     later = resolve(
-        {"resolution": "duplicate", "resolved_on": (TODAY + timedelta(days=1)).isoformat()}, 422
+        {"resolution": "duplicate", "resolved_on": (today() + timedelta(days=1)).isoformat()}, 422
     )
     assert later["detail"][0]["type"] == "in_future"
     wrong = url.replace(match["match_id"], "no-such-match")
     assert (
         family.api.post(
             wrong,
-            json={"resolution": "duplicate", "resolved_on": TODAY.isoformat()},
+            json={"resolution": "duplicate", "resolved_on": today().isoformat()},
             headers=family.worker,
         ).status_code
         == 404
@@ -189,11 +189,11 @@ def test_someone_who_joined_is_queried_when_they_join(family: Family, nac: Synth
     _query(family)
     baby = _born(family)
     family.people.identifiers.correct(
-        family.people.identifiers.as_of(TODAY, person_id=baby)[0].fact_id, PROVED
+        family.people.identifiers.as_of(today(), person_id=baby)[0].fact_id, PROVED
     )
     family.session.commit()
     shown = _by_person(_query(family))
-    assert (shown[baby]["event"], shown[baby]["queried_on"]) == ("member_add", TODAY.isoformat())
+    assert (shown[baby]["event"], shown[baby]["queried_on"]) == ("member_add", today().isoformat())
     assert nac.asked[-1] == str(baby)
 
 
