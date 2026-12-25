@@ -10,6 +10,7 @@ import { AccountLinks } from '../case/AccountLinks';
 import { DeathPanel } from '../case/DeathPanel';
 import { MedicareNumberPanel } from '../case/MedicareNumberPanel';
 import { Representatives } from '../case/Representatives';
+import { TmsisRecords } from '../case/TmsisRecords';
 import { DemoTag } from '../components/Demo';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
@@ -258,6 +259,16 @@ function CaseView({ found, permissions }: { found: StaffCase; permissions: strin
           <h2 className="mb-2 text-xl font-bold">{t('person.representatives.title')}</h2>
           <p className="mb-2">{t('person.representatives.intro')}</p>
           <Representatives
+            personId={found.person_id}
+            canRecord={permissions.includes('evidence:record')}
+          />
+        </section>
+      )}
+      {permissions.includes('person:read') && (
+        <section className="mb-6">
+          <h2 className="mb-2 text-xl font-bold">{t('person.tmsis.title')}</h2>
+          <p className="mb-2">{t('person.tmsis.intro')}</p>
+          <TmsisRecords
             personId={found.person_id}
             canRecord={permissions.includes('evidence:record')}
           />

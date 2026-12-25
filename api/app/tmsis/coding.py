@@ -74,6 +74,11 @@ REASONS = {
     "veteran_unknown": "a noncitizen with a military connection, not known to be the veteran",
     "no_medicare_number": "on Medicare with no Medicare Beneficiary Identifier on record",
     "adult_group_with_medicare": "the adult group beside Medicare, which the law doesn't allow",
+    # One record about the person (app/tmsis/participation.py), the rest of them still sent.
+    "no_county": "an address without its county",
+    "home_outside_state": "a home outside Rhode Island",
+    "no_phone": "a home address without a telephone number",
+    "no_facility_number": "a stay in a facility without its provider number",
 }
 
 

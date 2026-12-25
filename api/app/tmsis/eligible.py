@@ -12,7 +12,6 @@ production, and refuses any Social Security number outside the synthetic range, 
 
 import uuid
 from collections import Counter
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
@@ -25,6 +24,7 @@ from app.core.config import get_settings
 from app.db.base import Base
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.models.determinations import Determination, EligibilitySegment
+from app.models.facts import PersonFact
 from app.models.person import (
     IdentifierType,
     NameUse,
@@ -44,11 +44,16 @@ from app.rules import Program
 from app.rules.programs.magi.immigration import ELIGIBLE_FROM_OCTOBER_2026, QUALIFIED
 from app.services.audit import default_audit_log
 from app.services.cases import CaseService
+from app.services.deaths import CODE as DEATH
+from app.services.evidence import EvidenceRepository
 from app.services.identifiers import is_synthetic_ssn
 from app.services.msis_numbers import msis_number
 from app.services.person import PersonService
 from app.tmsis.coding import ADULT_GROUP, MSP, Coded, Coding, LeftOutError
 from app.tmsis.layout import FOREVER, layout, source
+from app.tmsis.participation import PersonRecords
+from app.tmsis.situational import Situational
+from app.tmsis.spans import Span, dates, joined, last_day
 
 PROGRAMS = (Program.MSP, Program.NON_MAGI_MEDICAID, Program.MAGI_MEDICAID)
 # Rhode Island's state code, the Census Bureau's ANSI (formerly FIPS) code for the State
@@ -80,31 +85,6 @@ class EligibleRun:
     people: int = 0
     records: Counter[str] = field(default_factory=Counter)
     left_out: Counter[str] = field(default_factory=Counter)  # by reason, segments or people
-
-
-@dataclass(frozen=True)
-class Span:
-    """Values that hold from ``start`` up to, not including, ``end`` (None: open)."""
-
-    start: date
-    end: date | None
-    values: tuple[tuple[str, Any], ...]
-
-
-def _joined(spans: Iterable[Span]) -> list[Span]:
-    """Spans with the same values, one starting where the other ends, made one."""
-    out: list[Span] = []
-    for s in sorted(spans, key=lambda s: (repr(s.values), s.start)):
-        last = out[-1] if out else None
-        if last is not None and last.values == s.values and last.end == s.start:
-            out[-1] = Span(last.start, s.end, s.values)
-        else:
-            out.append(s)
-    return sorted(out, key=lambda s: (s.start, repr(s.values)))
-
-
-def _last_day(end: date | None) -> date:
-    return FOREVER if end is None else end - timedelta(days=1)
 
 
 def _month_end(month: date) -> date:
@@ -248,20 +228,24 @@ class EligibleFile:
                 raise LeftOutError("no_medicare_number")
             found, status = self._status(survivor, start, today, primary, last)
             statuses.append(found)
-            stretches.append((start, end, rows, status, dual))
+            stretches.append((start, end, rows, status, dual, found))
         # Everyone reported: now the numbers are read, and the person and cases numbered.
         number = self.people.reveal_identifier(ssn) if ssn is not None else None
         if number is not None and not is_synthetic_ssn(number):
             raise EligibleRefusedError("only synthetic Social Security numbers are written")
         medicare_number = self.people.reveal_identifier(mbi) if mbi is not None else None
         msis = self._msis(survivor)
+        more = PersonRecords(self.session).records(msis, records, stretches[0][0], last, coded)
+        self.disclosed += more.disclosed
+        run.left_out.update(more.left_out)
         demographics: list[Span] = []
         determinants: list[Span] = []
         adult: list[Span] = []
         covered: list[Span] = []
-        for start, end, rows, status, dual in stretches:
+        situational = Situational(self.session, self.coding)
+        for start, end, rows, status, dual, found in stretches:
             primary = rows[0][0]
-            variable = {
+            variable = situational.variable(primary, start, end, records, found) | {
                 "SSN": number,
                 "SSN-VERIFICATION-FLAG": _ssn_flag(ssn),
                 **status,
@@ -284,13 +268,15 @@ class EligibleFile:
                     "STATE-SPEC-ELIG-GROUP": c.state_group,
                     "RESTRICTED-BENEFITS-CODE": restricted,
                     "INCOME-STANDARD-CODE": c.income_standard,
+                    **situational.determinant(c, start, end, records),
                 }
                 determinants.append(Span(start, end, tuple(values.items())))
             if any(c.group in ADULT_GROUP for c, *_ in rows):
                 adult.append(Span(start, end, ()))
             covered.append(Span(start, end, ()))
         legal, demographic = names[0], born[0]
-        self.disclosed += [legal, demographic, *statuses]
+        died = self._death(records, demographic.date_of_birth, today)
+        self.disclosed += [legal, demographic, *statuses, *situational.disclosed, *died]
         self.disclosed += [r for r in (ssn, mbi) if r is not None]
         out: list[tuple[str, dict[str, Any]]] = [
             (
@@ -302,6 +288,7 @@ class EligibleFile:
                     "ELIGIBLE-MIDDLE-INIT": (legal.middle_name or "")[:1] or None,
                     "SEX": SEX[demographic.sex_at_birth],
                     "DATE-OF-BIRTH": demographic.date_of_birth,
+                    "DATE-OF-DEATH": died[0].valid_period.lower if died else None,
                     "PRIMARY-DEMOGRAPHIC-ELEMENT-EFF-DATE": stretches[0][0],
                     "PRIMARY-DEMOGRAPHIC-ELEMENT-END-DATE": FOREVER,
                 },
@@ -324,10 +311,19 @@ class EligibleFile:
             ),
             ("ELG00021", covered, "ENROLLMENT", {"ENROLLMENT-TYPE": "1"}),
         )
+        # A segment a decision ended says why, on the record that ends with it (requirement 4:
+        # not when it ends after the reporting period).
+        ending: dict[tuple[Any, ...], Coded] = {
+            (self._case(c.case_id), c.group, c.end): c for c in coded if c.end is not None
+        }
         for record_id, spans, prefix, fixed in dated:
-            for s in _joined(spans):
+            for s in joined(spans):
                 values = {"MSIS-IDENTIFICATION-NUM": msis, **fixed, **dict(s.values)}
-                out.append((record_id, values | _dates(s, prefix)))
+                key = (values.get("MSIS-CASE-NUM"), values.get("ELIGIBILITY-GROUP"), s.end)
+                ended = ending.get(key)
+                if record_id == "ELG00005" and ended is not None and last_day(s.end) < last:
+                    values |= situational.termination(ended)
+                out.append((record_id, values | dates(s, prefix)))
         for old in self._old_numbers(records - {survivor}):
             out.append(
                 (
@@ -343,7 +339,7 @@ class EligibleFile:
                 )
             )
         run.people += 1
-        return out
+        return out + more.records
 
     def _status(
         self, survivor: uuid.UUID, start: date, today: date, primary: Coded, last: date
@@ -375,6 +371,18 @@ class EligibleFile:
         }
 
     # -- numbers ---------------------------------------------------------------------------
+
+    def _death(self, records: set[uuid.UUID], born: date | None, today: date) -> list[PersonFact]:
+        """The death on record (#52), once, on a day from birth to the day the file is made
+        (DATE-OF-DEATH requirements 3, 4 and 5). One retracted as reported in error is gone."""
+        rows = EvidenceRepository(self.session, PersonFact).as_of(
+            date.max, where=(PersonFact.person_id.in_(records),), fact_type_code=DEATH
+        )
+        days = sorted(
+            ((r.valid_period.lower, r) for r in rows if r.valid_period.lower is not None),
+            key=lambda pair: pair[0],
+        )
+        return [row for day, row in days[:1] if (born is None or born <= day) and day <= today]
 
     def _identifier(
         self, person: uuid.UUID, kind: IdentifierType, today: date
@@ -486,7 +494,3 @@ def _immigration_code(found: ImmigrationStatusFact, primary: Coded, last: date) 
     if found.status is not ImmigrationStatus.UNDOCUMENTED and primary.group in CHIPRA_214:
         return "2"
     raise LeftOutError("status_not_reportable")
-
-
-def _dates(span: Span, prefix: str) -> dict[str, date]:
-    return {f"{prefix}-EFF-DATE": span.start, f"{prefix}-END-DATE": _last_day(span.end)}
