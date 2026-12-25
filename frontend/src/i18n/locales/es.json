@@ -1411,7 +1411,13 @@
       "parameters_missing": "No hay aviso, porque una de las cifras que necesita no estaba registrada. Cuando lo esté, decida de nuevo.",
       "would_end_coverage": "Todavía no hay aviso: esta decisión terminaría o reduciría una cobertura que ya se otorgó, y eso espera a los avisos de Medicaid sobre ese tipo de cambio.",
       "other": "No hay aviso de esta decisión.",
-      "not_a_representative": "Nadie con esta designación recibe una copia de este aviso."
+      "not_a_representative": "Nadie con esta designación recibe una copia de este aviso.",
+      "no_day_set": "Todavía no hay aviso, porque no se fijó ningún día para la audiencia.",
+      "place_missing": "Todavía no hay aviso: tiene que decir dónde es la audiencia o cómo se hace. Registre el día de nuevo, con el lugar.",
+      "already_decided": "La audiencia terminó, así que no hay ningún día que avisar.",
+      "hearing_not_decided": "Todavía no hay aviso, porque la audiencia no está decidida.",
+      "decision_not_written": "Todavía no hay aviso: el oficial de audiencias no ha escrito la decisión.",
+      "not_translated": "La decisión del oficial de audiencias todavía no está escrita en este idioma. Elija otro idioma o pida al oficial de audiencias que la añada."
     },
     "waits": {
       "reduction": "Los beneficios siguen igual hasta que registre aquí que se entregó este aviso al hogar. Entonces bajan el {{date}}.",
@@ -1530,7 +1536,6 @@
           "no_show": "Desestimado: el hogar no se presentó"
         },
         "redecideMonthLabel": "Mes para volver a decidir",
-        "rationaleLabel": "Motivo (opcional)",
         "submit": "Registrar la decisión",
         "problem": {
           "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
@@ -1539,7 +1544,23 @@
           "alreadyDecided": "Esta audiencia ya fue decidida.",
           "redecide_month_required": "Una revocación o modificación necesita el mes para volver a decidir.",
           "redecide_month_not_allowed": "Solo una revocación o modificación vuelve a decidir la solicitud.",
-          "error": "No se pudo registrar. Inténtelo de nuevo."
+          "error": "No se pudo registrar. Inténtelo de nuevo.",
+          "written_decision_required": "Complete todas las partes de la decisión por escrito.",
+          "reasons_required": "Una desestimación necesita sus motivos.",
+          "withdrawn_how_required": "Indique cómo retiró el hogar la solicitud.",
+          "no_day_set": "No se fijó ningún día para la audiencia.",
+          "not_held_yet": "Todavía no ha llegado el día de la audiencia.",
+          "not_told_in_time": "No se entregó a tiempo el aviso de la audiencia al hogar o a su representante. Fije otro día.",
+          "parameters_not_reviewed": "Nadie ha revisado con cuántos días hay que avisar al hogar, así que todavía no se puede registrar esto.",
+          "already_given": "El aviso ya se entregó en este idioma, así que su texto no puede cambiar."
+        },
+        "notTold": "No se entregó a tiempo el aviso de la audiencia al hogar, o no a todos. Decida solo si la audiencia se hizo de todos modos.",
+        "noShowNotTold": "No se entregó a tiempo el aviso de la audiencia al hogar, o no a todos, así que no se puede desestimar su solicitud por no asistir. Fije otro día.",
+        "withdrawn": {
+          "label": "Cómo retiró el hogar la solicitud",
+          "hint": "Si fue de palabra, puede dar marcha atrás durante algunos días después de recibir la carta.",
+          "orally": "De palabra",
+          "written": "Por escrito"
         }
       },
       "setFor": "Fijada para",
@@ -1559,11 +1580,11 @@
     "schedule": {
       "title": "Fijar el día",
       "change": "Cambiar el día",
-      "about": "Cuenta el último día registrado. Esto no avisa a nadie: todavía hay que avisar al hogar.",
+      "about": "Cuenta el último día registrado. Una vez registrado, entregue al hogar el aviso.",
       "day": "Día",
       "time": "Hora",
       "timeHint": "En Rhode Island.",
-      "place": "Dónde (opcional)",
+      "place": "Dónde es, o cómo se hace",
       "conference": "Es una conferencia de ajuste, no la audiencia misma",
       "submit": "Registrar el día",
       "saved": "Registrado.",
@@ -1573,7 +1594,73 @@
         "notFound": "No existe esa audiencia.",
         "already_decided": "Esta audiencia ya fue decidida.",
         "missing": "Indique el día y la hora.",
-        "error": "No se pudo registrar. Revise el día y la hora e inténtelo de nuevo."
+        "error": "No se pudo registrar. Revise el día y la hora e inténtelo de nuevo.",
+        "less_notice_not_allowed": "Solo un hogar de SNAP puede pedir que se le avise con menos días."
+      },
+      "placeHint": "Sin esto no se puede entregar el aviso: una dirección o, si es por teléfono, el número al que llamar.",
+      "lessNotice": "El hogar pidió que se le avise con menos días, para tener antes la audiencia"
+    },
+    "notices": {
+      "title": "Avisar al hogar",
+      "back": "Volver a la audiencia",
+      "by": "Se debe entregar a más tardar el {{date}}.",
+      "copies_one": "Falta entregar la copia de un representante.",
+      "copies_other": "Falta entregar la copia de {{count}} representantes.",
+      "scheduled": {
+        "page": "Aviso de la audiencia",
+        "open": "Aviso de la audiencia",
+        "given": "Se avisó del día al hogar el {{date}}.",
+        "owed": "Todavía no se avisó del día al hogar.",
+        "late": "El aviso no se entregó a todos a más tardar el {{date}}, como piden las normas. Fije otro día, a menos que el hogar acepte seguir adelante: si nadie asiste, no se puede desestimar la solicitud por eso."
+      },
+      "decision": {
+        "page": "Aviso de cómo terminó la audiencia",
+        "open": "Aviso de cómo terminó",
+        "given": "Se avisó al hogar cómo terminó el {{date}}.",
+        "owed": "Todavía no se avisó al hogar cómo terminó.",
+        "late": "La carta no se entregó a todos a más tardar el {{date}}. Entréguela ahora."
+      }
+    },
+    "written": {
+      "title": "La decisión por escrito",
+      "language": "Idioma en que está escrita",
+      "about": "El aviso cita esto palabra por palabra, así que escríbalo para el hogar, con palabras sencillas. Hace falta en cada idioma en que se entregue el aviso, traducido por una persona. Deje una línea en blanco entre párrafos.",
+      "effect": "Qué significa para el hogar",
+      "effectHint": "Qué pasa con sus beneficios y desde cuándo.",
+      "facts": "Hechos probados",
+      "factsHint": "Lo que determinó que es cierto.",
+      "conclusions": "Motivos",
+      "conclusionsHint": "Por qué decide así: cómo se aplican las normas a esos hechos.",
+      "evidence": "Pruebas",
+      "evidenceHint": "Los documentos y testimonios en que se basa.",
+      "regulations": "Normas",
+      "regulationsHint": "Las leyes y los reglamentos que aplica.",
+      "missing": "Todavía no está escrita en todos los idiomas. No se puede entregar un aviso en un idioma que falta.",
+      "add": "Escribirla en otro idioma o corregirla",
+      "submit": "Registrar el texto"
+    },
+    "reopen": {
+      "day": "El día en que lo pidió",
+      "until": "Puede hacerlo hasta el {{date}}.",
+      "reinstated": {
+        "title": "El hogar quiere su audiencia después de todo",
+        "about": "Un hogar de SNAP que retiró su solicitud de palabra puede dar marcha atrás. Los días para decidir la audiencia empiezan de nuevo el día en que lo pidió.",
+        "submit": "Registrar que la audiencia sigue adelante",
+        "done": "El hogar retiró su solicitud y dio marcha atrás el {{date}}."
+      },
+      "good_cause": {
+        "title": "Motivo justificado para no asistir",
+        "about": "Si el hogar tuvo un motivo justificado, la desestimación se anula y la audiencia necesita otro día. El plazo no empieza de nuevo.",
+        "submit": "Anular la desestimación",
+        "done": "El hogar tuvo un motivo justificado para no asistir, como dijo el {{date}}. La desestimación se anuló."
+      },
+      "problem": {
+        "missing": "Indique el día en que lo pidió.",
+        "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "asked_on_out_of_range": "El día en que lo pidió está entre el día en que terminó la audiencia y hoy.",
+        "not_over": "La audiencia ya sigue adelante.",
+        "error": "No se pudo registrar. Inténtelo de nuevo."
       }
     }
   },
@@ -3930,7 +4017,7 @@
     },
     "hearings": {
       "title": "Audiencias",
-      "intro": "Audiencias imparciales por fijar o por decidir, y decisiones que un oficial de audiencias revocó o modificó y que todavía hay que volver a tomar. Estas van primero; después, las que se deben decidir antes.",
+      "intro": "Audiencias imparciales por fijar o por decidir, decisiones que un oficial de audiencias revocó o modificó y que todavía hay que volver a tomar, y hogares a los que falta avisar cómo terminó la suya. Primero van las ya decididas; después, las que se deben decidir antes.",
       "none": "No hay audiencias pendientes.",
       "who": "Quién la pidió",
       "asked": "Solicitada el",
@@ -3938,7 +4025,9 @@
       "schedule": "Un día para la audiencia.",
       "decide": "La decisión del oficial de audiencias. Fijada para el {{at}}.",
       "redecide": "Una nueva decisión para {{month}}: el oficial de audiencias revocó o modificó la primera.",
-      "open": "Abrir la audiencia"
+      "open": "Abrir la audiencia",
+      "notice": "Avisar al hogar cómo terminó.",
+      "tellDay": "Avisar del día al hogar."
     },
     "unfinished": {
       "title": "Solicitudes sin terminar",

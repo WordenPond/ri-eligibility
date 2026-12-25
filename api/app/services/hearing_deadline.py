@@ -15,6 +15,7 @@ from app.reports import limits
 from app.reports.records import Delay
 from app.rules import Program
 from app.services.delays import Delays
+from app.services.hearings import HearingService
 from app.services.parameters import parameter_set
 
 
@@ -32,14 +33,14 @@ def hearing_deadline(session: Session, hearing: HearingRequest) -> HearingDeadli
     subject = Delays(session)
     rows = tuple(subject.on_record(subject.of_hearing(hearing)))
     delays = [_delay(row) for row in rows]
+    since = HearingService(session).counts_from(hearing)
+    delays = [d for d in delays if d.began >= since]  # those of a hearing since asked back are over
     params = parameter_set(session, allow_drafts=get_settings().demo_mode)
     try:
         if hearing.program is Program.SNAP:
-            due = limits.snap_postponed(params, hearing.requested_on, delays)
+            due = limits.snap_postponed(params, since, delays)
         else:
-            due = limits.excused(
-                limits.medicaid_hearing(params, hearing.requested_on, hearing.expedited), delays
-            )
+            due = limits.excused(limits.medicaid_hearing(params, since, hearing.expedited), delays)
     except ParameterError:
         return HearingDeadline(None, False, rows)
     on_hold = due == date.max

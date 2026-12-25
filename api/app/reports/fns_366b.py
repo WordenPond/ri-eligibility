@@ -181,7 +181,7 @@ def _hearings(
     lines.put("7(f)", len(withdrawn), NO_SHOWS)
     try:
         late = sum(
-            h.decided_on > limits.snap_postponed(params, h.requested_on, h.delays)
+            h.decided_on > limits.snap_postponed(params, h.counts_from, h.delays)
             for h in decided
             if h.decided_on is not None and h.outcome not in ENDED
         )

@@ -467,12 +467,12 @@ def _heard(records: Records, params: ParameterSet) -> Iterable[Obligation]:
         if h.outcome is HearingOutcome.WITHDRAWN:
             continue
         if h.kind == "snap":
-            by = _by(limits.snap_hearing, params, h.requested_on)
-            extended = _by(limits.snap_postponed, params, h.requested_on, h.delays)
+            by = _by(limits.snap_hearing, params, h.counts_from)
+            extended = _by(limits.snap_postponed, params, h.counts_from, h.delays)
         else:
-            by = _by(limits.medicaid_hearing, params, h.requested_on, h.expedited)
+            by = _by(limits.medicaid_hearing, params, h.counts_from, h.expedited)
             extended = limits.excused(by, h.delays) if by else None
-        between = (h.requested_on, h.requested_on + LONGEST)
+        between = (h.counts_from, h.counts_from + LONGEST)
         yield Obligation(h.kind, by if extended else None, h.decided_on, between, extended)
 
 

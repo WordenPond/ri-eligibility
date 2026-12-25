@@ -15,6 +15,7 @@ from app.notices.snap import RHODE_ISLAND
 from app.services.hearings import business_days_after
 from tests.auth_helpers import bearer
 from tests.db_helpers import verify_all
+from tests.test_hearings_api import WRITTEN
 from tests.test_msp_applications import (
     Mint,
     body,
@@ -62,6 +63,10 @@ def _decided(api: TestClient, who: Who) -> dict[str, Any]:
     return decided
 
 
+def _give(api: TestClient, who: Who, hearing: str, kind: str) -> None:
+    _post(api, who, f"/{hearing}/notice/given", kind=kind, language="en", method="by_mail")
+
+
 def _waiting(api: TestClient, who: Who) -> list[dict[str, Any]]:
     response = api.get("/v1/tasks", headers=who)
     assert response.status_code == 200, response.text
@@ -91,9 +96,21 @@ def test_a_hearing_waits_for_its_day_then_for_its_decision(
     assert task["step"] == "decide"
     set_for = datetime.fromisoformat(task["scheduled_for"])
     assert set_for.astimezone(RHODE_ISLAND).strftime("%Y-%m-%dT%H:%M") == when
+    # 210-RICR-10-05-2 section 2.3.1(B): told 15 days ahead, which 10 days ahead can't be.
+    assert (task["notice_due"], task["notice_by"]) == (True, (today() - 5 * DAY).isoformat())
+    when = f"{today() + 20 * DAY}T10:00"
+    _post(api, worker, f"/{hearing}/schedule", scheduled_for=when, location="Synthetic room")
+    [task] = _waiting(api, worker)
+    assert (task["notice_due"], task["notice_by"]) == (True, (today() + 5 * DAY).isoformat())
+    _give(api, worker, hearing, "scheduled")
+    [task] = _waiting(api, worker)
+    assert (task["step"], task["notice_due"], task["notice_by"]) == ("decide", False, None)
 
-    said = {"outcome": "upheld", "decided_on": today().isoformat()}
+    said = {"outcome": "upheld", "decided_on": today().isoformat(), "written": WRITTEN}
     _post(api, officer, f"/{hearing}/decide", **said)
+    [task] = _waiting(api, worker)
+    assert (task["step"], task["notice_due"], task["decide_by"]) == ("notice", True, None)
+    _give(api, worker, hearing, "decision")
     assert _waiting(api, worker) == []
 
 
@@ -106,7 +123,9 @@ def test_a_reversal_waits_until_the_month_is_decided_again(
     hearing = _asked(api, worker, first)
     month = first["dates"]["benefit_month"]
     said = {"outcome": "reversed", "decided_on": today().isoformat(), "redecide_month": month}
-    _post(api, officer, f"/{hearing}/decide", **said)
+    _post(api, officer, f"/{hearing}/decide", written=WRITTEN, **said)
+    assert _waiting(api, worker)[0]["notice_due"] is True
+    _give(api, worker, hearing, "decision")
     [task] = _waiting(api, worker)
     assert (task["step"], task["redecide_month"], task["decide_by"]) == ("redecide", month, None)
     later = (date.fromisoformat(month) + 31 * DAY).replace(day=1)

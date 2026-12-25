@@ -5,6 +5,7 @@ and test_snap_changes.py."""
 
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -15,8 +16,15 @@ from sqlalchemy.orm import Session
 from app.golden import repository_parameters
 from app.models.application import Application, ApplicationStatus
 from app.models.determinations import Determination
-from app.models.hearings import HearingChannel, HearingOutcome
+from app.models.hearings import (
+    HearingChannel,
+    HearingNotice,
+    HearingNoticeKind,
+    HearingOutcome,
+)
+from app.models.notices import DeliveryMethod
 from app.models.person import Person
+from app.notices import Language
 from app.params import Citation
 from app.rules import (
     DERIVED,
@@ -29,11 +37,13 @@ from app.rules import (
     RuleRegistry,
     rule,
 )
+from app.services import hearings
 from app.services.determinations import DeterminationService
 from app.services.hearings import (
     AlreadyDecidedError,
     HearingError,
     HearingService,
+    Written,
     business_days_after,
 )
 from app.services.parameters import load_parameters
@@ -47,6 +57,15 @@ CITE = Citation(source="Test regulation 2.1", url="https://example.org/reg")
 APPLIED = date(2026, 11, 4)
 NOV = date(2026, 11, 1)
 NOW = datetime(2026, 11, 20, tzinfo=UTC)
+
+
+WRITTEN = Written(
+    Language.EN, "Synthetic reasons", "Synthetic facts", "Synthetic evidence", "Rules", "Effect"
+)
+
+
+# A decision on the merits, as the tests that aren't about its words record it.
+UPHELD: dict[str, Any] = {"outcome": HearingOutcome.UPHELD, "written": WRITTEN}
 
 
 def _today() -> date:
@@ -300,7 +319,7 @@ def test_pending_continuation_is_none_once_upheld(case: Case) -> None:
     hearing = case.hearings.request(
         row, person_id=case.person.id, requested_on=_today(), channel=HearingChannel.ONLINE
     )
-    case.hearings.decide(hearing, outcome=HearingOutcome.UPHELD, decided_on_day=_today())
+    case.hearings.decide(hearing, decided_on_day=_today(), **UPHELD)
     assert case.hearings.pending_continuation(app_id(row), case.person.id, Program.MSP) is None
 
 
@@ -311,6 +330,49 @@ def test_pending_continuation_is_none_once_withdrawn(case: Case) -> None:
     )
     case.hearings.decide(hearing, outcome=HearingOutcome.WITHDRAWN, decided_on_day=_today())
     assert case.hearings.pending_continuation(app_id(row), case.person.id, Program.MSP) is None
+
+
+def test_a_snap_withdrawal_by_word_of_mouth_keeps_benefits_going_for_its_days(
+    case: Case, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """7 CFR 273.15(j)(2), (k)(2)(v): not reduced until the household had the letter that confirms
+    it and let its 10 days pass; one in writing, or a Medicaid one, ends it at once."""
+    row = case.decide(Program.SNAP)
+    hearing = case.hearings.request(
+        row, person_id=case.person.id, requested_on=_today(), channel=HearingChannel.PHONE
+    )
+    decision = case.hearings.decide(
+        hearing,
+        outcome=HearingOutcome.WITHDRAWN,
+        decided_on_day=_today(),
+        withdrawn_orally=True,
+    )
+
+    def going_on() -> bool:
+        found = case.hearings.pending_continuation(app_id(row), case.person.id, Program.SNAP)
+        return found is not None
+
+    assert case.hearings.reinstate_until(decision) is None  # the days haven't begun
+    assert going_on()
+    letter = HearingNotice(
+        hearing_request_id=hearing.id,
+        kind=HearingNoticeKind.DECISION,
+        hearing_decision_id=decision.id,
+        language="en",
+        wording_version=1,
+        method=DeliveryMethod.BY_MAIL,
+        given_on=_today(),
+        created_by="test-suite",
+    )
+    case.hearings.session.add(letter)
+    case.hearings.session.flush()
+    until = _today() + timedelta(days=15)  # 5 days for the mail, then 10
+    assert case.hearings.reinstate_until(decision) == until
+    assert going_on()
+    monkeypatch.setattr(hearings, "_today", lambda: until)
+    assert going_on()
+    monkeypatch.setattr(hearings, "_today", lambda: until + timedelta(days=1))
+    assert not going_on()
 
 
 def test_pending_continuation_is_none_once_reversed(case: Case) -> None:
@@ -324,6 +386,7 @@ def test_pending_continuation_is_none_once_reversed(case: Case) -> None:
         outcome=HearingOutcome.REVERSED,
         decided_on_day=_today(),
         redecide_month=NOV,
+        written=WRITTEN,
     )
     assert case.hearings.pending_continuation(app_id(row), case.person.id, Program.MSP) is None
 
@@ -371,7 +434,11 @@ def test_an_upheld_decision_takes_no_month_to_redecide(case: Case) -> None:
     )
     with pytest.raises(HearingError):
         case.hearings.decide(
-            hearing, outcome=HearingOutcome.UPHELD, decided_on_day=_today(), redecide_month=NOV
+            hearing,
+            outcome=HearingOutcome.UPHELD,
+            decided_on_day=_today(),
+            written=WRITTEN,
+            redecide_month=NOV,
         )
 
 
@@ -380,9 +447,9 @@ def test_a_hearing_is_decided_once(case: Case) -> None:
     hearing = case.hearings.request(
         row, person_id=case.person.id, requested_on=_today(), channel=HearingChannel.PHONE
     )
-    case.hearings.decide(hearing, outcome=HearingOutcome.UPHELD, decided_on_day=_today())
+    case.hearings.decide(hearing, decided_on_day=_today(), **UPHELD)
     with pytest.raises(AlreadyDecidedError):
-        case.hearings.decide(hearing, outcome=HearingOutcome.UPHELD, decided_on_day=_today())
+        case.hearings.decide(hearing, decided_on_day=_today(), **UPHELD)
 
 
 def test_a_decided_hearing_cannot_be_rescheduled(case: Case) -> None:
@@ -390,7 +457,7 @@ def test_a_decided_hearing_cannot_be_rescheduled(case: Case) -> None:
     hearing = case.hearings.request(
         row, person_id=case.person.id, requested_on=_today(), channel=HearingChannel.PHONE
     )
-    case.hearings.decide(hearing, outcome=HearingOutcome.UPHELD, decided_on_day=_today())
+    case.hearings.decide(hearing, decided_on_day=_today(), **UPHELD)
     with pytest.raises(AlreadyDecidedError):
         case.hearings.schedule(hearing, scheduled_for=datetime(2026, 12, 1, 10, tzinfo=UTC))
 
@@ -401,7 +468,7 @@ def test_view_assembles_request_schedule_and_decision(case: Case) -> None:
         row, person_id=case.person.id, requested_on=_today(), channel=HearingChannel.PHONE
     )
     case.hearings.schedule(hearing, scheduled_for=datetime(2026, 12, 1, 10, tzinfo=UTC))
-    decision = case.hearings.decide(hearing, outcome=HearingOutcome.UPHELD, decided_on_day=_today())
+    decision = case.hearings.decide(hearing, decided_on_day=_today(), **UPHELD)
     view = case.hearings.view(hearing.id)
     assert view.request.id == hearing.id
     assert view.schedule is not None

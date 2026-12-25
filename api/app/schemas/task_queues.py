@@ -78,16 +78,21 @@ class HearingTaskOut(_Task):
     """A fair hearing not over yet (#47, #48). ``step``: ``schedule`` while no day is set for the
     hearing itself (an adjustment conference is not it), ``decide`` once one is, and ``redecide``
     when the hearing officer reversed or modified the decision and the month they named has not
-    been decided again. ``decide_by`` and ``on_hold``: as on the hearing (appeals.md)."""
+    been decided again, and ``notice`` when all that is left is to tell the household how
+    it ended. ``notice_due``: the notice of the day set, or of the decision, was not given yet to
+    everyone who gets it, and is to be given by ``notice_by`` if it has a last day. ``decide_by``
+    and ``on_hold``: as on the hearing (appeals.md)."""
 
     hearing_id: uuid.UUID
-    step: Literal["schedule", "decide", "redecide"]
+    step: Literal["schedule", "decide", "redecide", "notice"]
     requested_on: date
     expedited: bool
     scheduled_for: datetime | None
-    decide_by: date | None  # null for ``redecide``
+    decide_by: date | None  # null once it is decided
     on_hold: bool
     redecide_month: date | None
+    notice_due: bool
+    notice_by: date | None
     demo: bool  # the decision appealed is a demo's
 
 

@@ -16,6 +16,7 @@ import { HearingPage } from './pages/HearingPage';
 import { NacPage } from './pages/NacPage';
 import {
   ExpirationNoticePage,
+  HearingNoticePage,
   MigrantReminderPage,
   MissedInterviewNoticePage,
   NoticePage,
@@ -104,6 +105,14 @@ export function AppRoutes() {
           />
           <Route path="/determinations/:determinationId" element={<DeterminationPage />} />
           <Route path="/hearings/:hearingId" element={<HearingPage />} />
+          <Route
+            path="/hearings/:hearingId/notices/scheduled"
+            element={<HearingNoticePage kind="scheduled" />}
+          />
+          <Route
+            path="/hearings/:hearingId/notices/decision"
+            element={<HearingNoticePage kind="decision" />}
+          />
           <Route path="/people/:personId" element={<PersonPage />} />
           <Route path="/tasks" element={<TasksPage />} />
           <Route path="/reports" element={<ReportsPage />} />

@@ -115,7 +115,8 @@ and never this one's.
 
 The contacts come from `NOTICE_OFFICE_PHONE`, `NOTICE_OFFICE_ADDRESS` (said only in the notice of
 expiration, [snap-recertification.md](snap-recertification.md)), `NOTICE_LEGAL_AID_NAME` and
-`NOTICE_LEGAL_AID_PHONE`. Unless they are set, they are fictional, and production doesn't start
+`NOTICE_LEGAL_AID_PHONE`; the notices about a hearing ([appeals.md](appeals.md#notices)) add
+`NOTICE_HEARING_OFFICE_NAME`, `NOTICE_HEARING_OFFICE_PHONE` and `NOTICE_HEARING_OFFICE_ADDRESS`. Unless they are set, they are fictional, and production doesn't start
 without them.
 
 ## The words

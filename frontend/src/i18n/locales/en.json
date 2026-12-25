@@ -1411,7 +1411,13 @@
       "parameters_missing": "There is no notice, because one of the figures it needs was not on record. Once it is, decide again.",
       "would_end_coverage": "There is no notice yet: this decision would end or reduce coverage that was granted, and that waits for Medicaid notices of such a change.",
       "other": "There is no notice of this decision.",
-      "not_a_representative": "Nobody with this designation gets a copy of this notice."
+      "not_a_representative": "Nobody with this designation gets a copy of this notice.",
+      "no_day_set": "There is no notice yet, because no day is set for the hearing.",
+      "place_missing": "There is no notice yet: it has to say where the hearing is, or how it is held. Record the day again, with the place.",
+      "already_decided": "The hearing is over, so there is no day to tell.",
+      "hearing_not_decided": "There is no notice yet, because the hearing is not decided.",
+      "decision_not_written": "There is no notice yet: the hearing officer has not written the decision.",
+      "not_translated": "The hearing officer's decision is not written in this language yet. Choose another language, or ask the hearing officer to add it."
     },
     "waits": {
       "reduction": "The benefits stay as they are until you record here that the household was given this notice. Then they go down on {{date}}.",
@@ -1530,7 +1536,6 @@
           "no_show": "Dismissed: the household did not appear"
         },
         "redecideMonthLabel": "Month to redecide",
-        "rationaleLabel": "Rationale (optional)",
         "submit": "Record the decision",
         "problem": {
           "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
@@ -1539,7 +1544,23 @@
           "alreadyDecided": "This hearing has already been decided.",
           "redecide_month_required": "A reversal or modification needs the month to redecide.",
           "redecide_month_not_allowed": "Only a reversal or modification redecides the application.",
-          "error": "This could not be recorded. Please try again."
+          "error": "This could not be recorded. Please try again.",
+          "written_decision_required": "Fill in every part of the decision in writing.",
+          "reasons_required": "A dismissal needs its reasons.",
+          "withdrawn_how_required": "Say how the household withdrew.",
+          "no_day_set": "No day was set for the hearing.",
+          "not_held_yet": "The hearing's day has not come yet.",
+          "not_told_in_time": "The household, or its representative, was not given the notice of the hearing in time. Set another day.",
+          "parameters_not_reviewed": "Nobody has reviewed how many days of notice the household has, so this can't be recorded yet.",
+          "already_given": "The notice was already given in this language, so its text can't change."
+        },
+        "notTold": "The household was not given the notice of the hearing in time, or not everyone was. Decide only if the hearing was held all the same.",
+        "noShowNotTold": "The household was not given the notice of the hearing in time, or not everyone was, so its request can't be dismissed for not coming. Set another day.",
+        "withdrawn": {
+          "label": "How the household withdrew",
+          "hint": "By word of mouth, it can take that back for some days after it gets the letter.",
+          "orally": "By word of mouth",
+          "written": "In writing"
         }
       },
       "setFor": "Set for",
@@ -1559,11 +1580,11 @@
     "schedule": {
       "title": "Set the day",
       "change": "Change the day",
-      "about": "The latest day recorded is the one that counts. This tells nobody: the household still has to be told.",
+      "about": "The latest day recorded is the one that counts. Once it is recorded, give the household the notice of it.",
       "day": "Day",
       "time": "Time",
       "timeHint": "In Rhode Island.",
-      "place": "Where (optional)",
+      "place": "Where, or how it is held",
       "conference": "This is an adjustment conference, not the hearing itself",
       "submit": "Record the day",
       "saved": "Recorded.",
@@ -1573,7 +1594,73 @@
         "notFound": "There is no such hearing.",
         "already_decided": "This hearing has already been decided.",
         "missing": "Give the day and the time.",
-        "error": "This could not be recorded. Check the day and the time, and try again."
+        "error": "This could not be recorded. Check the day and the time, and try again.",
+        "less_notice_not_allowed": "Only a SNAP household can ask for less notice."
+      },
+      "placeHint": "The notice can't be given without it: an address, or for one by telephone, the number to call.",
+      "lessNotice": "The household asked for less notice, to have the hearing sooner"
+    },
+    "notices": {
+      "title": "Telling the household",
+      "back": "Back to the hearing",
+      "by": "To be given by {{date}}.",
+      "copies_one": "One representative still has to get a copy.",
+      "copies_other": "{{count}} representatives still have to get a copy.",
+      "scheduled": {
+        "page": "Notice of the hearing",
+        "open": "Notice of the hearing",
+        "given": "The household was told of the day on {{date}}.",
+        "owed": "The household was not told of the day yet.",
+        "late": "The notice was not given to everyone by {{date}}, as the rules ask. Set another day, unless the household agrees to go ahead: if nobody comes, the request can't be dismissed for it."
+      },
+      "decision": {
+        "page": "Notice of how the hearing ended",
+        "open": "Notice of how it ended",
+        "given": "The household was told how it ended on {{date}}.",
+        "owed": "The household was not told how it ended yet.",
+        "late": "The letter was not given to everyone by {{date}}. Give it now."
+      }
+    },
+    "written": {
+      "title": "The decision in writing",
+      "language": "Language it is written in",
+      "about": "The notice quotes this word for word, so write it for the household, in plain words. It is needed in each language the notice is given in, translated by a person. Leave an empty line between paragraphs.",
+      "effect": "What it means for the household",
+      "effectHint": "What happens with its benefits, and from when.",
+      "facts": "Findings of fact",
+      "factsHint": "What you found to be true.",
+      "conclusions": "Reasons",
+      "conclusionsHint": "Why you decide this way: how the rules apply to those facts.",
+      "evidence": "Evidence",
+      "evidenceHint": "The documents and testimony that it rests on.",
+      "regulations": "Rules",
+      "regulationsHint": "The laws and regulations that it applies.",
+      "missing": "It is not written in every language yet. A notice can't be given in a language that is missing.",
+      "add": "Write it in another language, or correct it",
+      "submit": "Record the text"
+    },
+    "reopen": {
+      "day": "The day they asked",
+      "until": "It can until {{date}}.",
+      "reinstated": {
+        "title": "The household wants its hearing after all",
+        "about": "A SNAP household that withdrew by word of mouth can take that back. The days to decide the hearing start again on the day it asked.",
+        "submit": "Record that the hearing goes on",
+        "done": "The household withdrew its request, and took that back on {{date}}."
+      },
+      "good_cause": {
+        "title": "Good cause for not coming",
+        "about": "If the household had good cause, the dismissal is canceled and the hearing needs another day. The time limit does not start again.",
+        "submit": "Cancel the dismissal",
+        "done": "The household had good cause for not coming, as it told on {{date}}. The dismissal was canceled."
+      },
+      "problem": {
+        "missing": "Give the day they asked.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "asked_on_out_of_range": "The day they asked is between the day the hearing ended and today.",
+        "not_over": "The hearing already goes on.",
+        "error": "This could not be recorded. Please try again."
       }
     }
   },
@@ -3930,7 +4017,7 @@
     },
     "hearings": {
       "title": "Hearings",
-      "intro": "Fair hearings to schedule or to decide, and decisions a hearing officer reversed or modified that still have to be made again. Those come first, then the soonest to be decided by.",
+      "intro": "Fair hearings to schedule or to decide, decisions a hearing officer reversed or modified that still have to be made again, and households still to be told how theirs ended. Decided ones come first, then the soonest to be decided by.",
       "none": "No hearing is waiting.",
       "who": "Who asked",
       "asked": "Asked for on",
@@ -3938,7 +4025,9 @@
       "schedule": "A day for the hearing.",
       "decide": "The hearing officer's decision. Set for {{at}}.",
       "redecide": "A new decision for {{month}}: the hearing officer reversed or modified the first one.",
-      "open": "Open the hearing"
+      "open": "Open the hearing",
+      "notice": "The household to be told how it ended.",
+      "tellDay": "The household to be told of the day."
     },
     "unfinished": {
       "title": "Unfinished applications",

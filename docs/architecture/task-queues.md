@@ -112,10 +112,14 @@ Fair hearings ([appeals.md](appeals.md), #47) that are not over yet, with what e
   not been approved or denied again since, for the person who asked (for SNAP, the household). The
   row links to the application, with that month. These come first. No last day is shown for them:
   the time limits for carrying out a hearing decision are not on record here.
+- `notice`: it is over, and all that is left is to give the household, or a representative who gets
+  a copy, the notice of how it ended. These come next.
 - `schedule`: no day is set for the hearing itself. An adjustment conference is not it.
 - `decide`: a day is set, and the hearing officer has not decided.
 
-The last two are sorted by the day to decide them by, with the delays the law excuses. A hearing
+The other two are sorted by the day to decide them by, with the delays the law excuses. A row says too when the
+notice of the day set, or of the decision, is still to give (`notice_due`), and by when if it has a last day
+(`notice_by`). A hearing
 officer reads this list too; the link to a hearing shows only for those who may open it.
 
 ### Unfinished applications (`unfinished`)
