@@ -74,7 +74,10 @@
     "unfinished": "Solicitudes sin terminar",
     "myRecords": "Mis registros",
     "supervisor": "Panel de supervisión",
-    "organizations": "Organizaciones"
+    "organizations": "Organizaciones",
+    "magi": "Medicaid para menores, padres y adultos",
+    "reports": "Informes",
+    "accessHistory": "Historial de acceso"
   },
   "intake": {
     "title": "Solicitud de SNAP",
@@ -750,7 +753,10 @@
       "medicare": "Medicare",
       "level-of-care": "Nivel de atención",
       "asset-transfer": "Un bien regalado o vendido",
-      "interview": "Entrevista"
+      "interview": "Entrevista",
+      "community-engagement": "Trabajo y participación comunitaria",
+      "community-engagement-exclusion": "Por qué la participación comunitaria puede no aplicarse",
+      "death": "Fallecimiento"
     },
     "intro": {
       "ssn": "Quien no tiene número puede haberlo solicitado o tener un buen motivo. Pregunte y ofrezca ayuda para solicitarlo.",
@@ -1117,6 +1123,14 @@
       "telephone": "Por teléfono",
       "in_person": "En la oficina",
       "home": "En la casa"
+    },
+    "checks": {
+      "about": "Se consulta sobre todas las personas de esta solicitud que tienen un número de Seguro Social registrado. En este sistema las fuentes son inventadas. Lo que encuentran se agrega a la lista de arriba.",
+      "income": "Ingresos: los beneficios que el Seguro Social, el seguro de desempleo o RI Works dicen que pagan cuentan como verificados. Los salarios encontrados son solo un indicio, y hay que verificarlos antes de contarlos (7 CFR 273.2(f)(9)).",
+      "status": "Estatus: solo personas que no son ciudadanas y dieron un estatus que aún no está probado (7 CFR 273.2(f)(10)).",
+      "askIncome": "Consultar ingresos (salarios y beneficios)",
+      "unconfirmed": "Si un estatus no se confirmó, envíe el formulario G-845 a USCIS y regístrelo aquí. Hasta que USCIS responda, a nadie se le demora ni se le niega por eso.",
+      "next": "Revise lo que está registrado arriba y decida de nuevo."
     }
   },
   "decide": {
@@ -1397,7 +1411,13 @@
       "parameters_missing": "No hay aviso, porque una de las cifras que necesita no estaba registrada. Cuando lo esté, decida de nuevo.",
       "would_end_coverage": "Todavía no hay aviso: esta decisión terminaría o reduciría una cobertura que ya se otorgó, y eso espera a los avisos de Medicaid sobre ese tipo de cambio.",
       "other": "No hay aviso de esta decisión.",
-      "not_a_representative": "Nadie con esta designación recibe una copia de este aviso."
+      "not_a_representative": "Nadie con esta designación recibe una copia de este aviso.",
+      "no_day_set": "Todavía no hay aviso, porque no se fijó ningún día para la audiencia.",
+      "place_missing": "Todavía no hay aviso: tiene que decir dónde es la audiencia o cómo se hace. Registre el día de nuevo, con el lugar.",
+      "already_decided": "La audiencia terminó, así que no hay ningún día que avisar.",
+      "hearing_not_decided": "Todavía no hay aviso, porque la audiencia no está decidida.",
+      "decision_not_written": "Todavía no hay aviso: el oficial de audiencias no ha escrito la decisión.",
+      "not_translated": "La decisión del oficial de audiencias todavía no está escrita en este idioma. Elija otro idioma o pida al oficial de audiencias que la añada."
     },
     "waits": {
       "reduction": "Los beneficios siguen igual hasta que registre aquí que se entregó este aviso al hogar. Entonces bajan el {{date}}.",
@@ -1465,6 +1485,7 @@
       "submit": "Registrar la solicitud",
       "recorded": "Se registró la solicitud de audiencia.",
       "problem": {
+        "missing": "Indique el día en que la pidió.",
         "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
         "forbidden": "Su cuenta no tiene permiso para registrar esto.",
         "notFound": "No existe esa decisión para apelar.",
@@ -1472,7 +1493,14 @@
         "not_about_person": "La decisión no es acerca de esta persona.",
         "future_date": "La fecha de la solicitud no puede ser en el futuro.",
         "error": "No se pudo registrar. Inténtelo de nuevo."
-      }
+      },
+      "personLabel": "Quién la pidió",
+      "applicant": "El solicitante",
+      "dayLabel": "El día en que la pidió",
+      "dayHint": "El día en que la solicitud llegó a la agencia, no el día en que usted la escribe: de él depende si los beneficios continúan y para cuándo se debe decidir la audiencia.",
+      "goOnLabel": "¿Mantener los beneficios hasta que se decida la audiencia?",
+      "goOnHint": "Sí, a menos que el hogar haya dicho que no. Solo continúan si la pidió a tiempo.",
+      "expedited": "Acelerada: se debe decidir en 7 días hábiles"
     },
     "officer": {
       "title": "Audiencia imparcial",
@@ -1508,7 +1536,6 @@
           "no_show": "Desestimado: el hogar no se presentó"
         },
         "redecideMonthLabel": "Mes para volver a decidir",
-        "rationaleLabel": "Motivo (opcional)",
         "submit": "Registrar la decisión",
         "problem": {
           "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
@@ -1517,15 +1544,124 @@
           "alreadyDecided": "Esta audiencia ya fue decidida.",
           "redecide_month_required": "Una revocación o modificación necesita el mes para volver a decidir.",
           "redecide_month_not_allowed": "Solo una revocación o modificación vuelve a decidir la solicitud.",
-          "error": "No se pudo registrar. Inténtelo de nuevo."
+          "error": "No se pudo registrar. Inténtelo de nuevo.",
+          "written_decision_required": "Complete todas las partes de la decisión por escrito.",
+          "reasons_required": "Una desestimación necesita sus motivos.",
+          "withdrawn_how_required": "Indique cómo retiró el hogar la solicitud.",
+          "no_day_set": "No se fijó ningún día para la audiencia.",
+          "not_held_yet": "Todavía no ha llegado el día de la audiencia.",
+          "not_told_in_time": "No se entregó a tiempo el aviso de la audiencia al hogar o a su representante. Fije otro día.",
+          "parameters_not_reviewed": "Nadie ha revisado con cuántos días hay que avisar al hogar, así que todavía no se puede registrar esto.",
+          "already_given": "El aviso ya se entregó en este idioma, así que su texto no puede cambiar."
+        },
+        "notTold": "No se entregó a tiempo el aviso de la audiencia al hogar, o no a todos. Decida solo si la audiencia se hizo de todos modos.",
+        "noShowNotTold": "No se entregó a tiempo el aviso de la audiencia al hogar, o no a todos, así que no se puede desestimar su solicitud por no asistir. Fije otro día.",
+        "withdrawn": {
+          "label": "Cómo retiró el hogar la solicitud",
+          "hint": "Si fue de palabra, puede dar marcha atrás durante algunos días después de recibir la carta.",
+          "orally": "De palabra",
+          "written": "Por escrito"
         }
-      }
+      },
+      "setFor": "Fijada para",
+      "conferenceAt": "Conferencia de ajuste: {{at}}",
+      "notSet": "Todavía sin día",
+      "decideBy": "Se debe decidir a más tardar el",
+      "onHold": "No se sabe mientras dure un retraso",
+      "noLimit": "El plazo no está registrado",
+      "expedited": "acelerada"
     },
     "list": {
       "title": "Audiencias sobre esta decisión",
       "loading": "Cargando las audiencias…",
       "error": "No se pudieron cargar las audiencias.",
       "asked": "Solicitada el {{date}}"
+    },
+    "schedule": {
+      "title": "Fijar el día",
+      "change": "Cambiar el día",
+      "about": "Cuenta el último día registrado. Una vez registrado, entregue al hogar el aviso.",
+      "day": "Día",
+      "time": "Hora",
+      "timeHint": "En Rhode Island.",
+      "place": "Dónde es, o cómo se hace",
+      "conference": "Es una conferencia de ajuste, no la audiencia misma",
+      "submit": "Registrar el día",
+      "saved": "Registrado.",
+      "problem": {
+        "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "notFound": "No existe esa audiencia.",
+        "already_decided": "Esta audiencia ya fue decidida.",
+        "missing": "Indique el día y la hora.",
+        "error": "No se pudo registrar. Revise el día y la hora e inténtelo de nuevo.",
+        "less_notice_not_allowed": "Solo un hogar de SNAP puede pedir que se le avise con menos días."
+      },
+      "placeHint": "Sin esto no se puede entregar el aviso: una dirección o, si es por teléfono, el número al que llamar.",
+      "lessNotice": "El hogar pidió que se le avise con menos días, para tener antes la audiencia"
+    },
+    "notices": {
+      "title": "Avisar al hogar",
+      "back": "Volver a la audiencia",
+      "by": "Se debe entregar a más tardar el {{date}}.",
+      "copies_one": "Falta entregar la copia de un representante.",
+      "copies_other": "Falta entregar la copia de {{count}} representantes.",
+      "scheduled": {
+        "page": "Aviso de la audiencia",
+        "open": "Aviso de la audiencia",
+        "given": "Se avisó del día al hogar el {{date}}.",
+        "owed": "Todavía no se avisó del día al hogar.",
+        "late": "El aviso no se entregó a todos a más tardar el {{date}}, como piden las normas. Fije otro día, a menos que el hogar acepte seguir adelante: si nadie asiste, no se puede desestimar la solicitud por eso."
+      },
+      "decision": {
+        "page": "Aviso de cómo terminó la audiencia",
+        "open": "Aviso de cómo terminó",
+        "given": "Se avisó al hogar cómo terminó el {{date}}.",
+        "owed": "Todavía no se avisó al hogar cómo terminó.",
+        "late": "La carta no se entregó a todos a más tardar el {{date}}. Entréguela ahora."
+      }
+    },
+    "written": {
+      "title": "La decisión por escrito",
+      "language": "Idioma en que está escrita",
+      "about": "El aviso cita esto palabra por palabra, así que escríbalo para el hogar, con palabras sencillas. Hace falta en cada idioma en que se entregue el aviso, traducido por una persona. Deje una línea en blanco entre párrafos.",
+      "effect": "Qué significa para el hogar",
+      "effectHint": "Qué pasa con sus beneficios y desde cuándo.",
+      "facts": "Hechos probados",
+      "factsHint": "Lo que determinó que es cierto.",
+      "conclusions": "Motivos",
+      "conclusionsHint": "Por qué decide así: cómo se aplican las normas a esos hechos.",
+      "evidence": "Pruebas",
+      "evidenceHint": "Los documentos y testimonios en que se basa.",
+      "regulations": "Normas",
+      "regulationsHint": "Las leyes y los reglamentos que aplica.",
+      "missing": "Todavía no está escrita en todos los idiomas. No se puede entregar un aviso en un idioma que falta.",
+      "add": "Escribirla en otro idioma o corregirla",
+      "submit": "Registrar el texto"
+    },
+    "reopen": {
+      "day": "El día en que lo pidió",
+      "until": "Puede hacerlo hasta el {{date}}.",
+      "reinstated": {
+        "title": "El hogar quiere su audiencia después de todo",
+        "about": "Un hogar de SNAP que retiró su solicitud de palabra puede dar marcha atrás. Los días para decidir la audiencia empiezan de nuevo el día en que lo pidió.",
+        "submit": "Registrar que la audiencia sigue adelante",
+        "done": "El hogar retiró su solicitud y dio marcha atrás el {{date}}."
+      },
+      "good_cause": {
+        "title": "Motivo justificado para no asistir",
+        "about": "Si el hogar tuvo un motivo justificado, la desestimación se anula y la audiencia necesita otro día. El plazo no empieza de nuevo.",
+        "submit": "Anular la desestimación",
+        "done": "El hogar tuvo un motivo justificado para no asistir, como dijo el {{date}}. La desestimación se anuló."
+      },
+      "problem": {
+        "missing": "Indique el día en que lo pidió.",
+        "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "asked_on_out_of_range": "El día en que lo pidió está entre el día en que terminó la audiencia y hoy.",
+        "not_over": "La audiencia ya sigue adelante.",
+        "error": "No se pudo registrar. Inténtelo de nuevo."
+      }
     }
   },
   "delays": {
@@ -1579,6 +1715,140 @@
       "already_ended": "Esta demora ya tiene su último día. Si es incorrecto, márquela como registrada por error y regístrela de nuevo.",
       "error": "No se pudo registrar. Revise los días e inténtelo de nuevo."
     }
+  },
+  "requests": {
+    "title": "Información solicitada",
+    "loading": "Cargando lo que se pidió…",
+    "error": "No se pudo cargar lo que se pidió.",
+    "none": "Nada registrado. Entonces la solicitud cuenta como completa desde el día en que se presentó.",
+    "about": "Esta solicitud está completa cuando ha llegado todo lo que se pidió (210-RICR-40-00-2 §2.6(A)(5)), y el plazo de Rhode Island para decidirla corre desde ese día. Registre cada cosa que se pidió y el día en que llegó. Esto no cambia ninguna decisión.",
+    "item": {
+      "identity_or_status": "Prueba de identidad, ciudadanía o estatus migratorio",
+      "income": "Prueba de ingresos",
+      "resources": "Prueba de recursos",
+      "coverage": "Información sobre otra cobertura médica",
+      "health": "Expedientes médicos, o información sobre la salud o una discapacidad",
+      "form": "Un formulario o una autorización requeridos"
+    },
+    "came": "se pidió el {{asked}} y se recibió el {{came}}",
+    "waiting": "se pidió el {{asked}} y todavía no se ha recibido",
+    "receivedOf": "El día en que llegó: {{item}}",
+    "receive": "Registrar que llegó",
+    "retract": "Registrado por error: {{item}}",
+    "add": "Registrar algo que se pidió",
+    "itemLabel": "Qué se pidió",
+    "personLabel": "A quién se refiere",
+    "everyone": "Todos los que solicitan",
+    "askedLabel": "El día en que se pidió",
+    "receivedLabel": "El día en que llegó",
+    "receivedHint": "Déjelo en blanco hasta que llegue.",
+    "submit": "Registrar lo que se pidió",
+    "saved": "Registrado.",
+    "missing": "Elija qué se pidió e indique el día.",
+    "problem": {
+      "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
+      "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+      "notFound": "Esto ya no está registrado. Vuelva a cargar la página.",
+      "not_about_person": "Esa persona no está en esta solicitud.",
+      "before_start": "No se puede pedir nada antes del día en que se presentó la solicitud.",
+      "received_before_asked": "No pudo llegar antes del día en que se pidió.",
+      "future_date": "Registre esto cuando ya haya ocurrido. Estos días no pueden estar en el futuro.",
+      "already_received": "El día en que llegó ya está registrado. Si es incorrecto, márquelo como registrado por error y regístrelo de nuevo.",
+      "error": "No se pudo registrar. Revise los días e inténtelo de nuevo."
+    }
+  },
+  "checks": {
+    "title": "Verificaciones y pruebas",
+    "askTitle": "Consultar fuentes electrónicas",
+    "askAbout": "Se consulta sobre todas las personas de esta solicitud que dieron un número de Seguro Social. En este sistema las fuentes son inventadas. Usted ve sobre cuántas personas se consultó, no lo que se encontró; eso lo lee la próxima decisión.",
+    "monthLabel": "Consultar para",
+    "monthHint": "Para el mes en que se renueva la cobertura de alguien, la consulta inicia la renovación.",
+    "ask": {
+      "wages": "Consultar ingresos (datos de salarios)",
+      "income": "Consultar ingresos (datos de salarios y Seguro Social)",
+      "asset": "Consultar cuentas bancarias",
+      "status": "Consultar ciudadanía y estatus migratorio"
+    },
+    "source": {
+      "income": "Ingresos",
+      "asset": "Cuentas bancarias",
+      "status": "Ciudadanía y estatus migratorio"
+    },
+    "asked_one": "{{check}}: se consultó sobre {{count}} persona.",
+    "asked_other": "{{check}}: se consultó sobre {{count}} personas.",
+    "found_one": "{{count}} tenía un registro.",
+    "found_other": "{{count}} tenían un registro.",
+    "confirmed_one": "Se confirmó {{count}}.",
+    "confirmed_other": "Se confirmaron {{count}}.",
+    "withoutSsn_one": "No se pudo consultar sobre {{count}} persona, porque no hay un número de Seguro Social registrado.",
+    "withoutSsn_other": "No se pudo consultar sobre {{count}} personas, porque no hay un número de Seguro Social registrado.",
+    "next": "Decida de nuevo para usarlo.",
+    "proofTitle": "Registrar pruebas",
+    "proofAbout": "Registre esto solo cuando tenga documentos de todo. Vale para todo lo de ese tipo que la persona declaró a la fecha de la solicitud y que aún no ha probado.",
+    "proofLabel": "Qué prueban los documentos",
+    "proof": {
+      "income": "Ingresos, como talones de pago o una carta de beneficios",
+      "resource": "Recursos, como un estado de cuenta o una escritura",
+      "status": "Ciudadanía o estatus migratorio"
+    },
+    "proofPerson": "De quién",
+    "proofSubmit": "Registrar las pruebas",
+    "whyTitle": "Registrar por qué los ingresos son distintos",
+    "whyAbout": "Cuando los ingresos encontrados son distintos de los declarados, una de estas explicaciones puede resolverlo (210-RICR-30-00-5 §5.10).",
+    "whyLabel": "La explicación que dieron",
+    "whyPerson": "Quién la dio",
+    "whySubmit": "Registrar la explicación",
+    "saved": "Registrado. Decida de nuevo para usarlo.",
+    "missing": "Elija una respuesta para las dos preguntas.",
+    "problem": {
+      "signedOut": "Su sesión venció, así que no se registró nada. Inicie sesión e inténtelo de nuevo.",
+      "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+      "notFound": "Esta solicitud, o esta persona en ella, ya no está registrada. Vuelva a cargar la página.",
+      "refused": "No se consultó ni se registró nada. Las fuentes inventadas solo aceptan números de Seguro Social inventados y nunca se consultan en producción.",
+      "nothing_to_prove": "No se registró nada. Esta persona no tiene nada de este tipo pendiente de prueba.",
+      "error": "No se pudo registrar. Inténtelo de nuevo.",
+      "being_changed": "Otra persona está registrando o decidiendo esta solicitud en este momento. No se registró nada. Inténtelo de nuevo en un momento."
+    }
+  },
+  "engagement": {
+    "title": "Trabajo y participación comunitaria",
+    "about": "Desde enero de 2027, los adultos de 19 a 64 años tienen que demostrarlo o estar excluidos (42 CFR 435.550 a 435.560). Registre lo que alguien le dijo o envió. Esto no decide nada.",
+    "person": "De quién se trata",
+    "sourceLabel": "Cómo lo sabe",
+    "source": {
+      "self_attested": "La persona lo dijo",
+      "document": "Lo muestra un documento",
+      "caseworker": "Lo encontré en otro registro"
+    },
+    "notAsked": "No se preguntó",
+    "monthTitle": "Lo que alguien hizo en un mes",
+    "monthAbout": "Un mes se registra completo. Si registra un mes otra vez, reemplaza todo lo registrado antes para ese mes.",
+    "month": "Mes",
+    "work_hours": "Horas de trabajo en el mes",
+    "community_service_hours": "Horas de servicio comunitario en el mes",
+    "work_program_hours": "Horas en un programa de trabajo en el mes",
+    "education": "Estudios",
+    "credit_hours": "Horas de crédito",
+    "class_hours": "Horas de clase en el mes",
+    "hardship": "Dificultades temporales en el mes",
+    "monthSubmit": "Registrar este mes",
+    "exclusionsTitle": "Por qué puede no aplicarse a alguien",
+    "exclusionsAbout": "Una respuesta que queda en «No se preguntó» conserva lo que está registrado.",
+    "exclusion": {
+      "former_foster_youth": "¿Es una persona joven que estuvo en cuidado de crianza («former foster youth»)?",
+      "caregiver": "¿Cuida a un menor de 13 años o menos, o a una persona con discapacidad?",
+      "disabled_veteran": "¿Es veterano o veterana con una discapacidad calificada como total?",
+      "medically_frail": "¿Tiene una salud frágil, por ejemplo una discapacidad, un trastorno por consumo de sustancias o una enfermedad mental o médica grave?",
+      "tanf_compliant": "¿Cumple las reglas de trabajo de RI Works?",
+      "treatment_program": "¿Está en un programa de tratamiento de drogas o alcohol?",
+      "postpartum": "¿Tuvo un bebé recientemente?",
+      "seasonal_worker": "¿Trabaja por temporadas?"
+    },
+    "exclusionsSubmit": "Registrar estas respuestas",
+    "missing": "Indique de quién se trata, cómo lo sabe y qué mes.",
+    "missingWho": "Indique de quién se trata y cómo lo sabe.",
+    "nothingSaid": "Dé al menos una respuesta.",
+    "badHours": "Escriba las horas como un número, por ejemplo 80 o 12.5. Un mes tiene como máximo 744 horas, y las horas de crédito son 60 como máximo."
   },
   "explain": {
     "title": "Cómo se decidió",
@@ -1875,7 +2145,101 @@
       "interview_before_the_household_is_certified_in_full": "Entrevista, antes de certificar al hogar por todo el período",
       "snap_eligibility_and_the_interview_the_household_missed": "Elegibilidad para SNAP, y la entrevista a la que faltó el hogar",
       "the_household_came_to_its_interview_or_got_in_touch_after_missing_it": "El hogar vino a su entrevista, o se comunicó después de faltar a ella",
-      "alive_in_the_month": "Con vida en el mes (cubierto hasta el mes del fallecimiento)"
+      "alive_in_the_month": "Con vida en el mes (cubierto hasta el mes del fallecimiento)",
+      "19_or_older": "19 años o más",
+      "a_child_or_a_pregnant_person_whatever_their_status": "Un menor o una persona embarazada, sea cual sea su situación migratoria",
+      "a_child_or_a_status_that_is_eligible": "Un menor, o una situación que cumple los requisitos",
+      "a_citizen_or_a_non_citizen_status_that_is_eligible": "Ciudadanía, o una situación migratoria que cumple los requisitos",
+      "a_notice_of_noncompliance_with_this_decision": "El aviso de esta decisión le pide demostrar trabajo o participación comunitaria",
+      "a_reasonable_explanation_for_the_difference": "Una explicación razonable de la diferencia",
+      "aca_expansion_adults": "Adultos de 19 a 64 años (grupo de expansión)",
+      "adult_19_to_64_not_pregnant_without_medicare": "De 19 a 64 años, sin embarazo y sin Medicare",
+      "assessed": "Lo que se encontró",
+      "below_100_fpl": "Ingreso de menos del 100% del nivel de pobreza",
+      "caregiver": "Cuida a un menor de 13 años o menos, o a una persona con discapacidad",
+      "children_under_19": "Menores de 19 años",
+      "citizenship_and_immigration_status": "Ciudadanía y situación migratoria",
+      "citizenship_or_immigration_status": "Ciudadanía o situación migratoria",
+      "community_engagement": "Trabajo o participación comunitaria",
+      "community_engagement_not_met_told_from_not_answered": "Trabajo o participación comunitaria, distinguiendo entre no cumplido y no respondido",
+      "disabled_veteran": "Veterano con una discapacidad calificada como total",
+      "eligibility_period": "Período de elegibilidad",
+      "eligible_while_the_status_is_being_verified": "Puede tener cobertura mientras se verifica la situación",
+      "enough_months": "Se demostraron suficientes meses",
+      "every_month_assessed_was_answered": "Se respondió por cada mes revisado",
+      "excluded": "Una persona a quien no se aplica el requisito",
+      "excluded_in_month": "El requisito no se le aplicaba durante parte del mes",
+      "exclusions": "Por qué no se aplica el requisito",
+      "five_years_since_the_status_was_granted": "Cinco años desde que se concedió la situación migratoria",
+      "former_foster_youth": "Estuvo en cuidado de crianza",
+      "hardship_offered": "Tuvo una dificultad temporal que Rhode Island acepta",
+      "held_harmless": "Dentro del plazo en que nadie pierde la cobertura por esto",
+      "hours_of_engagement": "Suficientes horas en el mes",
+      "how_long_a_magi_eligibility_period_lasts": "Cuánto dura el período de elegibilidad",
+      "in_a_magi_coverage_group": "En un grupo de cobertura para menores, padres, personas embarazadas o adultos",
+      "income_of_80_hours": "Ingreso de al menos 80 horas con el salario mínimo federal",
+      "indian": "Indígena americano o nativo de Alaska",
+      "inmate": "En la cárcel o en prisión",
+      "magi_application": "Solicitud de Medicaid por MAGI",
+      "magi_application_with_community_engagement": "Solicitud de Medicaid por MAGI, con trabajo o participación comunitaria",
+      "magi_coverage_group": "Grupo de cobertura por MAGI",
+      "magi_household": "Hogar por MAGI",
+      "magi_household_and_family_size": "Hogar y tamaño de la familia por MAGI",
+      "magi_household_income": "Ingreso del hogar por MAGI",
+      "medically_frail": "Con un problema de salud grave («medically frail»)",
+      "medicare": "Tenía Medicare durante parte del mes",
+      "month": "{{month}}",
+      "monthly_poverty_guideline_for_the_family_size": "Nivel de pobreza mensual para el tamaño de la familia",
+      "months_assessed": "Meses revisados",
+      "no_exclusion_applies": "Si el requisito se le aplica",
+      "noncompliance": "Qué pasa cuando no se demuestra",
+      "noncompliance_with_community_engagement": "No se demostró trabajo o participación comunitaria",
+      "noncompliance_with_community_engagement_not_met_told_from_not_answered": "No se demostró trabajo o participación comunitaria, distinguiendo entre no cumplido y no respondido",
+      "not_assessed_again_until_renewal": "No se revisa de nuevo hasta la renovación",
+      "not_entitled_to_or_enrolled_for_medicare": "No tiene Medicare",
+      "not_held_harmless": "El plazo en que nadie pierde la cobertura por esto",
+      "not_pregnant": "Sin embarazo",
+      "not_proved_in_time": "La situación no se probó a tiempo",
+      "nothing_decided_against_anyone": "Todavía no se decide nada en contra de nadie por esto",
+      "other_parents_and_caretaker_relatives": "Otros padres y familiares a cargo",
+      "parent_of_a_dependent_child": "Vive con un hijo o una hija de 13 años o menos",
+      "parent_or_caretaker_relative": "Padre, madre o familiar a cargo de un menor dependiente",
+      "postpartum": "Dio a luz recientemente (posparto)",
+      "poverty_guideline": "Nivel de pobreza",
+      "pregnant_people": "Personas embarazadas",
+      "reasonable_compatibility_before_proof": "Ingreso comparado con registros electrónicos, antes de recibir pruebas",
+      "reasonably_compatible": "El ingreso declarado es bastante parecido al de los registros electrónicos",
+      "recent_inmate": "En la cárcel o en prisión en los tres meses anteriores",
+      "result": "Resultado",
+      "school_half_time": "Estudia al menos a medio tiempo",
+      "seasonal_average_income": "Ingreso promedio suficiente, para quien trabaja por temporadas",
+      "section_1931_parents_and_caretaker_relatives": "Padres y familiares a cargo (sección 1931)",
+      "snap_work_registrant": "En un hogar de SNAP y sujeto a sus reglas de trabajo",
+      "someone_files_a_return_including_the_applicant": "Alguien presenta una declaración de impuestos que incluye a la persona",
+      "tanf_compliant": "Cumple las reglas de trabajo de RI Works",
+      "tax_family": "Personas en la declaración de impuestos",
+      "tax_family_income": "Ingreso de las personas en la declaración de impuestos",
+      "tax_family_income_below_the_poverty_guideline": "Ingreso de las personas en la declaración de impuestos, comparado con el nivel de pobreza",
+      "time_to_prove_a_status": "Plazo para probar la ciudadanía o la situación migratoria",
+      "time_to_prove_income": "Plazo para probar el ingreso",
+      "treatment_program": "En un programa de tratamiento por drogas o alcohol",
+      "under_19": "Menor de 19 años",
+      "under_65": "Menor de 65 años",
+      "waiting_for_an_answer_to_the_notice": "En espera de una respuesta al aviso",
+      "waiting_for_proof_of_income": "En espera de pruebas del ingreso",
+      "within_10_of_the_data": "Dentro del 10% de lo que dicen los registros electrónicos",
+      "within_days_to_answer": "Dentro de los días para responder al aviso",
+      "within_the_days_to_send_proof": "Dentro de los días para enviar pruebas",
+      "within_the_reasonable_opportunity_period": "Dentro del plazo para probar la situación",
+      "income_at_or_below_116_fpl": "Ingreso de no más del 116% del nivel de pobreza",
+      "income_at_or_below_133_fpl": "Ingreso de no más del 133% del nivel de pobreza",
+      "income_at_or_below_136_fpl": "Ingreso de no más del 136% del nivel de pobreza",
+      "income_at_or_below_138_fpl": "Ingreso de no más del 138% del nivel de pobreza",
+      "income_at_or_below_141_fpl": "Ingreso de no más del 141% del nivel de pobreza",
+      "income_at_or_below_253_fpl": "Ingreso de no más del 253% del nivel de pobreza",
+      "income_at_or_below_258_fpl": "Ingreso de no más del 258% del nivel de pobreza",
+      "income_at_or_below_261_fpl": "Ingreso de no más del 261% del nivel de pobreza",
+      "income_at_or_below_266_fpl": "Ingreso de no más del 266% del nivel de pobreza"
     },
     "names": {
       "answer": "Respuesta",
@@ -2125,7 +2489,92 @@
       "notice_given_on": "Aviso de entrevista perdida dado el",
       "restored_from": "Se paga desde: el día en que debió empezar el nuevo período",
       "benefit_month": "Mes decidido",
-      "died_on": "Fecha de fallecimiento"
+      "died_on": "Fecha de fallecimiento",
+      "ages_of_children_living_with_them": "Edades de los hijos que viven con la persona",
+      "annual_fpl": "Nivel de pobreza anual",
+      "applicant_age": "Edad",
+      "applicant_pregnant": "Embarazo",
+      "application_date": "Fecha de la solicitud",
+      "attested_income": "Ingreso declarado",
+      "average_income": "Ingreso mensual promedio",
+      "cares_for_dependent_child": "Padre, madre o familiar a cargo de un menor dependiente",
+      "child_income_limit": "Límite de ingreso para menores",
+      "community_engagement": "Trabajo o participación comunitaria",
+      "community_engagement_answer": "Una respuesta al aviso sobre trabajo o participación comunitaria",
+      "community_engagement_answered": "Se respondió por cada mes",
+      "community_engagement_asked": "Se pide con el aviso de esta decisión",
+      "community_engagement_assessment": "Por qué se revisa",
+      "community_engagement_due": "Responder al aviso a más tardar el",
+      "community_engagement_excluded_as": "Por qué no se aplica el requisito",
+      "community_engagement_months": "Meses revisados",
+      "community_service_hours": "Horas de servicio comunitario",
+      "continuous_eligibility_months": "Meses de cobertura continua",
+      "coverage_group": "Grupo de cobertura",
+      "difference_allowed": "Diferencia permitida",
+      "disregard_amount": "Ingreso que se puede no contar (5% del nivel de pobreza)",
+      "disregard_applied": "Hizo falta el 5% que no se cuenta",
+      "documents_due": "Enviar pruebas del ingreso a más tardar el",
+      "education": "Estudios",
+      "eligible_status": "La situación cumple los requisitos",
+      "excluded_in_month": "El requisito no se aplicaba durante parte del mes",
+      "expansion_adult_income_limit": "Límite de ingreso para adultos",
+      "explanation_given": "Se dio una explicación",
+      "hardship": "Dificultad temporal",
+      "hardship_offered": "Rhode Island la acepta",
+      "hold_harmless_through": "Nadie pierde la cobertura por esto hasta el",
+      "hours": "Horas en el mes",
+      "hours_needed": "Horas necesarias",
+      "household_basis": "Cómo se determinó el hogar",
+      "household_income": "Ingreso del hogar en el mes",
+      "household_members": "Personas del hogar",
+      "income_data": "Ingreso según los registros electrónicos",
+      "income_data_asked_on": "Registros electrónicos consultados el",
+      "income_difference": "Diferencia",
+      "income_limit": "Límite de ingreso",
+      "income_needed": "Ingreso necesario",
+      "months_in_status": "Meses en esa situación",
+      "months_required": "Meses necesarios",
+      "months_shown": "Meses demostrados",
+      "no_medicare": "No tiene Medicare",
+      "noncompliance_notice_on": "Aviso entregado el",
+      "not_pregnant": "Sin embarazo",
+      "on_a_tax_return": "Está en una declaración de impuestos",
+      "other_parent_caretaker_income_limit": "Límite de ingreso para otros padres y familiares a cargo",
+      "parent_caretaker_1931_income_limit": "Límite de ingreso para padres y familiares a cargo (sección 1931)",
+      "parent_of_a_dependent_child": "Vive con un hijo o una hija de 13 años o menos",
+      "percent_fpl": "Ingreso como parte del nivel de pobreza",
+      "percent_fpl_after_disregard": "Lo mismo, sin contar el 5%",
+      "pregnant_income_limit": "Límite de ingreso para personas embarazadas",
+      "reasonable_explanation": "Explicación de la diferencia",
+      "reasonable_opportunity": "Con cobertura mientras se verifica la situación",
+      "reasonable_opportunity_ends": "Probar la situación a más tardar el",
+      "recent_inmate": "En la cárcel o en prisión en los tres meses anteriores",
+      "renewal_begun_on": "Renovación iniciada el",
+      "renewal_exempt": "Indígena americano o nativo de Alaska, con renovación cada 12 meses",
+      "renewal_months": "Meses hasta la renovación",
+      "same_side_of_the_limit": "Las dos cantidades llevan a la misma decisión",
+      "school_half_time": "Estudia al menos a medio tiempo",
+      "school_hours": "Horas de estudio",
+      "seasonal_worker": "Trabaja por temporadas",
+      "status_checked_on": "Situación consultada el",
+      "status_granted_on": "Situación concedida el",
+      "tax_family": "Personas en la declaración de impuestos",
+      "tax_family_fallback": "Se decidió con el ingreso de las personas en la declaración de impuestos",
+      "tax_family_monthly_fpl_exact": "Nivel de pobreza mensual para las personas en la declaración de impuestos",
+      "tax_family_size": "Cuántas personas hay en la declaración de impuestos",
+      "tax_household_income": "Ingreso de las personas en la declaración de impuestos",
+      "under_19": "Tenía menos de 19 años durante parte del mes",
+      "work_hours": "Horas de trabajo",
+      "excluded_caregiver": "Cuida a un menor de 13 años o menos, o a una persona con discapacidad",
+      "excluded_disabled_veteran": "Veterano con una discapacidad calificada como total",
+      "excluded_former_foster_youth": "Estuvo en cuidado de crianza",
+      "excluded_indian": "Indígena americano o nativo de Alaska",
+      "excluded_inmate": "En la cárcel o en prisión",
+      "excluded_medically_frail": "Con un problema de salud grave («medically frail»)",
+      "excluded_postpartum": "Dio a luz recientemente (posparto)",
+      "excluded_snap_work_registrant": "En un hogar de SNAP y sujeto a sus reglas de trabajo",
+      "excluded_tanf_compliant": "Cumple las reglas de trabajo de RI Works",
+      "excluded_treatment_program": "En un programa de tratamiento por drogas o alcohol"
     },
     "choices": {
       "none": "No",
@@ -2231,7 +2680,46 @@
       "under_19": "Menor de 19 años",
       "veteran_pension": "Pensión de veterano",
       "ssi_temporary": "SSI que se mantiene durante una estadía corta",
-      "vehicle": "Vehículo"
+      "vehicle": "Vehículo",
+      "435_603_f_1": "la regla para quien presenta impuestos (42 CFR 435.603(f)(1))",
+      "435_603_f_2": "la regla para quien es dependiente en una declaración (42 CFR 435.603(f)(2))",
+      "435_603_f_2_i_so_435_603_f_3": "dependiente de alguien que no es su cónyuge ni su padre o madre, así que se usa la regla para quienes no presentan impuestos (42 CFR 435.603(f)(2)(i), (f)(3))",
+      "435_603_f_2_ii_so_435_603_f_3": "un menor que vive con padres que no declaran juntos, así que se usa la regla para quienes no presentan impuestos (42 CFR 435.603(f)(2)(ii), (f)(3))",
+      "435_603_f_2_iii_so_435_603_f_3": "un menor dependiente de un padre o una madre con quien no vive, así que se usa la regla para quienes no presentan impuestos (42 CFR 435.603(f)(2)(iii), (f)(3))",
+      "435_603_f_3": "la regla para quien no presenta impuestos ni es dependiente (42 CFR 435.603(f)(3))",
+      "excluded": "El requisito no se aplica",
+      "shown": "Demostrado",
+      "not_shown": "No demostrado",
+      "not_assessed": "No se revisa de nuevo hasta la renovación",
+      "held_harmless": "No demostrado, pero todavía no se decide nada en contra de nadie por esto",
+      "not_enrolled": "No estudia",
+      "less_than_half_time": "Menos de medio tiempo",
+      "half_time": "Medio tiempo",
+      "full_time": "Tiempo completo",
+      "inpatient": "Una estadía en un hospital u otro centro",
+      "disaster": "Un desastre declarado donde vive",
+      "high_unemployment": "Desempleo alto donde vive",
+      "medical_travel": "Un viaje para recibir atención médica por algo grave",
+      "caregiver": "Cuida a un menor de 13 años o menos, o a una persona con discapacidad",
+      "disabled_veteran": "Veterano con una discapacidad calificada como total",
+      "former_foster_youth": "Estuvo en cuidado de crianza",
+      "indian": "Indígena americano o nativo de Alaska",
+      "inmate": "En la cárcel o en prisión",
+      "medically_frail": "Con un problema de salud grave («medically frail»)",
+      "postpartum": "Dio a luz recientemente (posparto)",
+      "snap_work_registrant": "En un hogar de SNAP y sujeto a sus reglas de trabajo",
+      "tanf_compliant": "Cumple las reglas de trabajo de RI Works",
+      "treatment_program": "En un programa de tratamiento por drogas o alcohol",
+      "us_citizen": "Ciudadanía de EE. UU.",
+      "us_national": "Nacional de EE. UU.",
+      "withholding_of_removal": "Suspensión de deportación o expulsión (withholding of removal)",
+      "cofa_migrant": "Ciudadanía de Micronesia, Islas Marshall o Palaos (COFA)",
+      "battered_noncitizen": "Víctima de maltrato sin ciudadanía (cónyuge, hijo o padre)",
+      "special_immigrant_visa": "Visa especial de inmigrante (Irak o Afganistán)",
+      "temporary_protected_status": "Estatus de Protección Temporal (TPS)",
+      "deferred_action": "Acción diferida",
+      "nonimmigrant": "Visa temporal (no inmigrante)",
+      "other_lawfully_present": "Otra presencia legal"
     },
     "arrangements": {
       "none": "Miembro del hogar",
@@ -2331,7 +2819,38 @@
       "msp_renewal_months": "Meses hasta la renovación",
       "msp_resource_limits": "Límites de recursos de los Programas de Ahorros de Medicare",
       "msp_retroactive_months": "Meses antes de la solicitud que la cobertura puede alcanzar",
-      "medicaid_renewal_response_days": "Días para enviar el formulario de renovación"
+      "medicaid_renewal_response_days": "Días para enviar el formulario de renovación",
+      "federal_fpl_by_size_annual": "Nivel de pobreza según el tamaño de la familia, al año",
+      "federal_irs_filing_requirement": "Ingreso desde el que un dependiente tiene que presentar una declaración de impuestos",
+      "federal_irs_personal_exemption": "Exención personal del impuesto sobre los ingresos",
+      "magi_community_engagement_attestation_accepted_through": "Último día en que basta con lo que dice la persona, sin documentos",
+      "magi_community_engagement_dependent_child_age": "Edad máxima de un menor a cuyos padres no se aplica el requisito",
+      "magi_community_engagement_education_hours": "Cómo se cuentan las horas de estudio",
+      "magi_community_engagement_hardship_events": "Dificultades temporales que Rhode Island acepta",
+      "magi_community_engagement_hold_harmless_through": "Último día del plazo en que nadie pierde la cobertura por esto",
+      "magi_community_engagement_hours": "Horas necesarias en un mes",
+      "magi_community_engagement_hours_from_income": "Si las horas se pueden calcular a partir del ingreso",
+      "magi_community_engagement_inmate_months": "Meses después de salir de la cárcel o de prisión que cuentan como demostrados",
+      "magi_community_engagement_months_at_renewal": "Meses que hay que demostrar en la renovación",
+      "magi_community_engagement_months_before_application": "Meses que hay que demostrar antes de solicitar",
+      "magi_community_engagement_noncompliance_days": "Días para responder al aviso",
+      "magi_community_engagement_notice_receipt_days": "Días que tarda en llegar un aviso",
+      "magi_community_engagement_seasonal_months": "Meses que se promedian para quien trabaja por temporadas",
+      "magi_coverage_ages": "Edades de los grupos de cobertura",
+      "magi_coverage_child_continuous_eligibility_months": "Meses que un menor sigue cubierto",
+      "magi_coverage_income_standard_fpl_ratio": "Límites de ingreso de los grupos de cobertura, como partes del nivel de pobreza",
+      "magi_household_child_age_limit": "Edad límite de un menor en el hogar",
+      "magi_household_pregnant_woman_in_others_household": "Cómo cuenta una persona embarazada en el hogar de otra",
+      "magi_immigration_reasonable_opportunity_days": "Días para probar la ciudadanía o la situación migratoria",
+      "magi_immigration_waiting_months": "Meses de espera después de obtener una situación migratoria",
+      "magi_income_count_claimant_cash_support": "Si cuenta el dinero que da quien declara a un dependiente",
+      "magi_income_disregard_pct_fpl": "Ingreso que no se cuenta, como parte del nivel de pobreza",
+      "magi_income_pay_periods_per_year": "Veces al año que se recibe cada tipo de pago",
+      "magi_income_treatment": "Cómo cuenta cada tipo de ingreso",
+      "magi_renewal_months": "Meses hasta la renovación",
+      "magi_renewal_notice_days": "Días antes de la renovación en que se envía el aviso",
+      "magi_verification_compatibility_pct": "Cuánto puede diferir el ingreso declarado de los registros electrónicos",
+      "magi_verification_reconciliation_days": "Días para enviar pruebas del ingreso"
     },
     "facts": {
       "birth_date": "Fecha de nacimiento",
@@ -2440,7 +2959,44 @@
       "ABD-INCOME-NOT-COMPATIBLE": "Los ingresos declarados y los ingresos encontrados son demasiado diferentes",
       "MEDICAID-RENEWAL-NOT-ANSWERED": "El formulario de renovación o lo que pedía no llegó dentro de los días dados",
       "SNAP-INTERVIEW-MISSED": "El hogar faltó a su entrevista y no se comunicó después",
-      "MEDICAID-DECEASED": "Hay información que confirma que la persona falleció antes de este mes"
+      "MEDICAID-DECEASED": "Hay información que confirma que la persona falleció antes de este mes",
+      "MAGI-CE-NOT-ANSWERED": "No se dio a tiempo todo lo necesario sobre trabajo o participación comunitaria",
+      "MAGI-CE-NOT-MET": "Lo que consta en el expediente no demuestra suficiente trabajo o participación comunitaria",
+      "MAGI-CE-NOT-SHOWN": "No se demostró trabajo o participación comunitaria",
+      "MAGI-FIVE-YEAR-WAIT": "No han pasado cinco años desde que se concedió la situación migratoria",
+      "MAGI-IMMIGRATION-STATUS": "La situación migratoria no cumple los requisitos para un adulto sin embarazo",
+      "MAGI-INCOME-NOT-COMPATIBLE": "El ingreso declarado y los registros electrónicos son demasiado diferentes",
+      "MAGI-INCOME-NOT-VERIFIED": "El ingreso no se probó a tiempo",
+      "MAGI-INCOME-OVER": "El ingreso del hogar supera el límite de cada grupo al que la persona podría pertenecer",
+      "MAGI-NO-GROUP": "No es menor, ni persona embarazada, ni padre, madre o familiar a cargo, ni adulto de 19 a 64 años sin Medicare",
+      "MAGI-STATUS-NOT-VERIFIED": "La ciudadanía o la situación migratoria no se probó a tiempo"
+    },
+    "assessments": {
+      "application": "Para la solicitud",
+      "renewal": "Para la renovación",
+      "change": "Al entrar en el grupo de adultos durante un período",
+      "none": "Ninguna hasta la renovación"
+    },
+    "explanations": {
+      "none": "No se dio ninguna",
+      "lost_job": "Perdió un trabajo",
+      "decrease_in_hours": "Trabaja menos horas",
+      "multiple_employers": "Tiene varios empleadores",
+      "self_employed": "Trabaja por cuenta propia",
+      "do_not_file_taxes": "No presenta impuestos",
+      "have_not_filed_taxes_yet": "Todavía no presentó impuestos",
+      "homeless": "No tiene hogar",
+      "domestic_violence": "Violencia doméstica",
+      "natural_disaster": "Un desastre natural",
+      "fluctuating_income": "El ingreso sube y baja",
+      "commissions": "Cobra comisiones",
+      "capital_gains": "Ganancias de capital",
+      "dividends": "Dividendos",
+      "royalties": "Regalías",
+      "seasonal_worker": "Trabaja por temporadas",
+      "divorce_or_marriage": "Se divorció o se casó",
+      "death_in_family": "Falleció un familiar",
+      "identity_theft": "Robo de identidad"
     }
   },
   "clock": {
@@ -2528,7 +3084,8 @@
       "notice": "Leer el aviso para la persona",
       "income": "Ingresos que se cuentan para el mes",
       "limit": "Límite de ingresos para el mes",
-      "monthsBefore": "Meses antes de la solicitud"
+      "monthsBefore": "Meses antes de la solicitud",
+      "renewalDue": "Enviar el formulario de renovación a más tardar el"
     },
     "apply": {
       "notSaved": "No se guarda nada hasta que envíe la solicitud. Si sale de esta página, la vuelve a cargar o cierra la sesión, se borra lo que ingresó.",
@@ -2590,7 +3147,12 @@
       "qi": "QI (Individuo Calificado)",
       "qdwi": "QDWI (Individuo Calificado, Discapacitado y que Trabaja)",
       "ead": "Medicaid para personas mayores y adultos con discapacidades",
-      "ltss": "Medicaid de servicios y apoyos a largo plazo"
+      "ltss": "Medicaid de servicios y apoyos a largo plazo",
+      "child": "Medicaid para menores de 19 años",
+      "pregnant": "Medicaid para personas embarazadas",
+      "parent_caretaker_1931": "Medicaid para padres y familiares a cargo (sección 1931)",
+      "other_parent_caretaker": "Medicaid para otros padres y familiares a cargo",
+      "expansion_adult": "Medicaid para adultos de 19 a 64 años"
     }
   },
   "msp": {
@@ -2750,7 +3312,7 @@
       "title": "Decidir una solicitud de servicios y apoyos a largo plazo",
       "signedOut": "Inicie sesión para decidir una solicitud de servicios y apoyos a largo plazo. Esta página es para el personal de elegibilidad.",
       "what": "Se aplican las reglas de servicios y apoyos a largo plazo a lo que consta en el expediente, para el solicitante, y se registra el resultado con la parte que paga el paciente al lado. Una decisión registrada no cambia nunca. Cuando se sepa más, puede decidir otra vez.",
-      "spouseNotApplying": "{{name}}, cónyuge, no solicita. Sus ingresos y recursos cuentan para lo que el solicitante conserva y paga, viva donde viva.",
+      "notApplying": "{{name}}, cónyuge, no solicita. Sus ingresos y recursos cuentan para lo que el solicitante conserva y paga, viva donde viva.",
       "month": {
         "hint": "Un mes anterior a la solicitud se decide solo si la solicitud lo pidió, y la decisión dice cuándo un mes es demasiado anterior."
       },
@@ -2896,6 +3458,43 @@
       }
     }
   },
+  "magi": {
+    "list": {
+      "title": "Solicitudes de Medicaid para menores, padres, personas embarazadas y adultos",
+      "signedOut": "Inicie sesión para buscar una solicitud de Medicaid para menores, padres, personas embarazadas y adultos. Esta página es para el personal de elegibilidad."
+    },
+    "decide": {
+      "title": "Decidir una solicitud de Medicaid para menores, padres, personas embarazadas y adultos",
+      "signedOut": "Inicie sesión para decidir una solicitud de Medicaid para menores, padres, personas embarazadas y adultos. Esta página es para el personal de elegibilidad.",
+      "what": "Se aplican las reglas de Medicaid para menores, padres, personas embarazadas y adultos a lo que consta en el expediente, para cada persona que solicita, y se registra cada resultado. Una decisión registrada no cambia nunca. Cuando se sepa más, puede decidir otra vez.",
+      "alsoApplying": "{{name}}, que también solicita",
+      "notApplying": "{{name}}, que no solicita. Sus ingresos pueden contar, pero no se decide nada sobre esa persona.",
+      "month": {
+        "hint": "Decida un mes posterior cuando algo cambie, o para renovar. Aquí no se pueden decidir meses anteriores a la solicitud, porque la solicitud no pregunta por ellos."
+      },
+      "problem": {
+        "parameters_not_reviewed": "No se decidió nada. Alguien tiene que revisar las cifras de Medicaid para menores, padres, personas embarazadas y adultos que necesita esta decisión, como los límites de ingresos, antes de poder usarlas.",
+        "rules_not_in_force": "No se decidió nada. Este sistema no tiene reglas de Medicaid para menores, padres, personas embarazadas y adultos para la fecha de esta solicitud.",
+        "income_not_taken": "No se decidió nada. Hay ingresos en el expediente de un tipo, o pagados con una frecuencia, que estas reglas todavía no pueden contar."
+      }
+    },
+    "result": {
+      "title": "Decisión de Medicaid para menores, padres, personas embarazadas y adultos",
+      "outcome": {
+        "pass": "{{name}} puede recibir Medicaid para menores, padres, personas embarazadas y adultos para el mes, según las reglas que se revisan aquí.",
+        "fail": "{{name}} no puede recibir Medicaid para menores, padres, personas embarazadas y adultos para este mes."
+      },
+      "demo": "Esta no es una decisión real, y no hace elegible a nadie. Se tomó con cifras de Medicaid para menores, padres, personas embarazadas y adultos que nadie ha revisado todavía.",
+      "group": "Grupo de cobertura",
+      "eligible": "Grupos para los que califica la persona",
+      "documentsDue": "Enviar pruebas del ingreso a más tardar el",
+      "statusDue": "Probar la ciudadanía o la situación migratoria a más tardar el",
+      "engagement": "Trabajo o participación comunitaria",
+      "engagementMonths": "Meses que se revisaron para eso",
+      "engagementExcluded": "Por qué no se aplica ese requisito",
+      "engagementDue": "Responder al aviso sobre eso a más tardar el"
+    }
+  },
   "person": {
     "title": "El caso de una persona",
     "signedOut": "Inicie sesión para ver el caso de una persona.",
@@ -2960,7 +3559,9 @@
         "eohhs": "EOHHS",
         "bhddh": "BHDDH"
       },
-      "transferOn": "Un bien regalado o vendido el {{date}}"
+      "transferOn": "Un bien regalado o vendido el {{date}}",
+      "engagementIn": "Trabajo y participación comunitaria en {{month}}",
+      "diedOn": "Falleció el {{date}}"
     },
     "representatives": {
       "title": "Representantes autorizados",
@@ -3040,22 +3641,6 @@
       "codesHint": "Tres dígitos cada uno, separados por espacios o comas.",
       "enrollment": "Programas que el Estado administra fuera de la elegibilidad",
       "enrollmentIntro": "Se anotan de los registros del Estado, como el archivo de planes de atención administrada.",
-      "medicare": {
-        "title": "Número de Medicare",
-        "intro": "El identificador de beneficiario de Medicare, necesario para informar sobre alguien que tiene Medicare. Una vez anotado no se vuelve a mostrar.",
-        "number": "Número de Medicare",
-        "hint": "11 letras y números, como en la tarjeta de Medicare.",
-        "save": "Anotar el número de Medicare",
-        "recorded": "El número de Medicare quedó anotado.",
-        "unchanged": "Ese número ya estaba anotado. No cambió nada.",
-        "verified": "Cuenta como verificado.",
-        "unverified": "Cuenta como lo que dijo la persona, hasta que se verifique.",
-        "sources": {
-          "document": "Por la tarjeta de Medicare o una carta de CMS o del Seguro Social",
-          "cms_mma": "Por el intercambio de datos del Estado con CMS",
-          "self_attested": "La persona lo dijo"
-        }
-      },
       "residences": {
         "title": "Direcciones",
         "none": "No hay ninguna dirección anotada.",
@@ -3182,9 +3767,7 @@
         "notFound": "No se encontró. Puede que ya haya terminado.",
         "signedOut": "Su sesión terminó. Inicie sesión e inténtelo otra vez.",
         "forbidden": "No tiene permiso para anotar esto.",
-        "error": "No se pudo anotar. Inténtelo otra vez.",
-        "medicare_number_invalid": "Ese no es un número de Medicare. Tiene 11 letras y números, como en la tarjeta roja, blanca y azul.",
-        "medicare_number_in_use": "Ese número de Medicare está anotado para otra persona. Revíselo o consulte a un supervisor."
+        "error": "No se pudo anotar. Inténtelo otra vez."
       },
       "values": {
         "plan_type": {
@@ -3267,6 +3850,93 @@
           "lacked_community_services": "No había suficientes servicios en la comunidad"
         }
       }
+    },
+    "cancel": "Cancelar",
+    "renewals": {
+      "title": "Renovaciones",
+      "intro": "Cuándo hay que renovar la cobertura. SNAP se renueva para todo el hogar, así que aparece en la persona que lo solicitó.",
+      "none": "No hay nada que renovar.",
+      "due": "{{program}}: renovar a más tardar el {{date}}.",
+      "late": "{{program}}: el período terminó el {{date}} y la renovación no se ha decidido."
+    },
+    "medicareNumber": {
+      "title": "Número de Medicare",
+      "none": "No hay un número de Medicare registrado.",
+      "unverified": "Hay un número de Medicare registrado, pero no está comprobado.",
+      "verified": "Hay un número de Medicare registrado y comprobado.",
+      "add": "Agregar el número de Medicare",
+      "replace": "Reemplazar el número de Medicare",
+      "number": "Número de Medicare",
+      "hint": "Las 11 letras y números de la tarjeta roja, blanca y azul. No se vuelve a mostrar después de registrarlo.",
+      "source": "¿Cómo lo sabe?",
+      "sources": {
+        "document": "Vi la tarjeta, o una carta de Medicare o del Seguro Social",
+        "cms_mma": "El intercambio de datos del Estado con Medicare",
+        "self_attested": "La persona nos lo dijo"
+      },
+      "save": "Registrar el número",
+      "changed": "El número se registró.",
+      "same": "Ese número ya estaba registrado. Nada cambió.",
+      "problem": {
+        "incomplete": "Escriba el número y diga cómo lo sabe.",
+        "medicare_number_invalid": "Este no es un número de Medicare. Compare cada letra y número con la tarjeta.",
+        "medicare_number_in_use": "Este número está registrado para otra persona. Revise el número, y si los dos registros son de la misma persona.",
+        "signedOut": "Su sesión venció, así que no se registró nada. Inicie sesión e inténtelo otra vez.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "notFound": "Esta persona ya no está registrada. Vuelva a cargar la página.",
+        "error": "No se pudo registrar el número. Inténtelo de nuevo."
+      }
+    },
+    "death": {
+      "title": "Fallecimiento",
+      "none": "No hay un fallecimiento registrado.",
+      "confirmed": "Falleció el {{date}}. Confirmado.",
+      "unconfirmed": "Se informó que falleció el {{date}}. No está confirmado, así que ninguna cobertura termina.",
+      "record": "Registrar un fallecimiento",
+      "retract": "El fallecimiento se informó por error, o un dato está mal",
+      "about": "Si un documento o el Seguro Social confirma el fallecimiento, Medicaid y los Programas de Ahorro de Medicare se deciden de inmediato para los meses siguientes. La cobertura termina cuando se da el aviso. SNAP no cambia: decídalo como un cambio en el hogar.",
+      "aboutRetract": "Esto quita el fallecimiento del registro. Los meses que se negaron por él se deciden otra vez, y la cobertura puede volver a empezar. Para confirmar el fallecimiento o corregir el día, quítelo y vuelva a registrarlo.",
+      "diedOn": "Día en que falleció",
+      "reportedBy": "Quién lo informó",
+      "reporters": {
+        "ssa": "El Seguro Social",
+        "vital_records": "Registro civil (acta de defunción)",
+        "facility": "El centro donde vivía",
+        "family": "La familia",
+        "other": "Otra persona"
+      },
+      "source": "¿Cómo lo sabe?",
+      "shownBy": "¿Qué muestra que estaba mal?",
+      "sources": {
+        "document": "Un documento, como un acta de defunción",
+        "ssa_sves": "Los datos del Seguro Social",
+        "collateral_contact": "Nos lo dijo alguien que conoce a la persona",
+        "caseworker": "Lo averigüé yo"
+      },
+      "save": "Registrar el fallecimiento",
+      "saveRetract": "Quitar el fallecimiento del registro",
+      "done": {
+        "recorded": "El fallecimiento se registró.",
+        "unconfirmed": "El informe se registró. No está confirmado, así que no se decidió nada.",
+        "retracted": "El fallecimiento se quitó del registro.",
+        "nothing": "No había cobertura que decidir.",
+        "next": {
+          "recorded": "Se decidieron estos meses. Abra cada decisión y dé su aviso: la cobertura termina solo entonces.",
+          "retracted": "Se decidieron otra vez estos meses."
+        },
+        "waiting": "aún no se pudo decidir. Decídalo en la página de la solicitud.",
+        "open": "Abrir la decisión"
+      },
+      "problem": {
+        "incomplete": "Responda todas las preguntas.",
+        "future_date": "El día no puede ser en el futuro.",
+        "before_birth": "El día es anterior a la fecha de nacimiento registrada. Revise las dos.",
+        "already_recorded": "Ya hay un fallecimiento registrado. Vuelva a cargar la página para verlo.",
+        "signedOut": "Su sesión venció, así que no se registró nada. Inicie sesión e inténtelo otra vez.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "notFound": "Esta persona, o el fallecimiento, ya no está registrado. Vuelva a cargar la página.",
+        "error": "No se pudo registrar. Vuelva a cargar la página para ver lo que está registrado e inténtelo de nuevo."
+      }
     }
   },
   "tasks": {
@@ -3283,7 +3953,8 @@
       "snap": "SNAP",
       "msp": "Programa de Ahorros de Medicare",
       "ead": "Medicaid para personas mayores y adultos con discapacidades",
-      "ltss": "Medicaid de servicios y apoyos a largo plazo"
+      "ltss": "Medicaid de servicios y apoyos a largo plazo",
+      "magi": "Medicaid para menores, padres, personas embarazadas y adultos"
     },
     "decide": {
       "title": "Solicitudes por decidir",
@@ -3343,6 +4014,20 @@
       "none": "Este mes no corresponde enviar ninguna carta de recordatorio.",
       "due": "Enviar alrededor del",
       "open": "Carta de recordatorio"
+    },
+    "hearings": {
+      "title": "Audiencias",
+      "intro": "Audiencias imparciales por fijar o por decidir, decisiones que un oficial de audiencias revocó o modificó y que todavía hay que volver a tomar, y hogares a los que falta avisar cómo terminó la suya. Primero van las ya decididas; después, las que se deben decidir antes.",
+      "none": "No hay audiencias pendientes.",
+      "who": "Quién la pidió",
+      "asked": "Solicitada el",
+      "waiting": "Qué falta",
+      "schedule": "Un día para la audiencia.",
+      "decide": "La decisión del oficial de audiencias. Fijada para el {{at}}.",
+      "redecide": "Una nueva decisión para {{month}}: el oficial de audiencias revocó o modificó la primera.",
+      "open": "Abrir la audiencia",
+      "notice": "Avisar al hogar cómo terminó.",
+      "tellDay": "Avisar del día al hogar."
     },
     "unfinished": {
       "title": "Solicitudes sin terminar",
@@ -3446,8 +4131,7 @@
         "business_expenses": "el programa todavía no puede contar una pérdida.",
         "owners": "el programa todavía no puede contar algo que se comparte con alguien que no sea el cónyuge en casa."
       },
-      "open": "Abrir esta solicitud: {{program}}",
-      "noPage": "Todavía no hay una página para decidir esta. Guarde su número."
+      "open": "Abrir esta solicitud: {{program}}"
     },
     "representatives": {
       "intro": "Opcional. Alguien que la persona nombra para actuar por ella, o un tutor o alguien con poder legal. Deje este paso vacío si no hay nadie.",
@@ -3781,6 +4465,7 @@
       "renewals": "Renovaciones pendientes (por la fecha de vencimiento)",
       "restorations": "Meses por restituir (por el día de la decisión)",
       "reminders": "Cartas de recordatorio por enviar (por la fecha de vencimiento)",
+      "hearings": "Audiencias (por el día en que se pidieron)",
       "unfinished": "Solicitudes sin terminar (por el día de presentación, o si no, de guardado)"
     },
     "events": {
@@ -3830,5 +4515,154 @@
         "42cfr2": "registros de trastornos por uso de sustancias"
       }
     }
+  },
+  "reports": {
+    "title": "Informes",
+    "intro": "Totales para supervisores, que se cuentan de lo registrado cada vez que abre uno. Ningún informe muestra ni nombra a una persona.",
+    "names": {
+      "caseload": "Volumen de casos",
+      "compliance": "Cómo se cumplieron los plazos",
+      "fns-366b": "FNS-366B: certificación y audiencias de SNAP",
+      "performance-indicators": "Indicadores de desempeño de Medicaid y CHIP de CMS",
+      "eligibility-processing": "Datos de procesamiento de elegibilidad de CMS"
+    },
+    "about": {
+      "caseload": "Solicitudes, decisiones, avisos y renovaciones, por programa.",
+      "compliance": "Lo que según la ley tenía su último día en el período, y si se hizo a tiempo, por programa.",
+      "fns-366b": "Líneas 3 a 7, para un trimestre de un año fiscal federal.",
+      "performance-indicators": "Indicadores 5 y 7 a 12, para un mes calendario.",
+      "eligibility-processing": "Renovaciones de Medicaid que vencían y qué pasó con ellas, y audiencias pendientes, para un mes calendario."
+    },
+    "warning": "Esto no es una presentación oficial estatal ni federal. Los números pequeños pueden señalar a alguien: no comparta estas cifras fuera de la agencia.",
+    "all": "Todos los informes",
+    "loading": "Contando…",
+    "unknown": "No hay ningún informe con este nombre.",
+    "signedOut": "Inicie sesión para ver los informes. Son para supervisores.",
+    "noPermission": "Su cuenta no puede ver los informes. Son para supervisores.",
+    "error": "No se pudo hacer el informe. Inténtelo de nuevo.",
+    "refused": {
+      "days": "No se pueden contar estos días. Elija como máximo 92 días, ninguno después de hoy, y el primero antes del último.",
+      "month": "No se puede contar este mes, porque no ha terminado.",
+      "quarter": "No se puede contar este trimestre, porque no ha terminado."
+    },
+    "choose": {
+      "month": "Mes",
+      "quarter": "Trimestre"
+    },
+    "overHint": "Solo períodos que ya terminaron.",
+    "quarter": "Año fiscal {{year}}, trimestre {{quarter}}",
+    "asOf": "Se contó lo registrado hasta el {{at}}.",
+    "demo": "El sistema está en DEMO MODE, así que este informe no se puede presentar.",
+    "leftOut_one": "Se deja fuera {{count}} decisión hecha en DEMO MODE en el período.",
+    "leftOut_other": "Se dejan fuera {{count}} decisiones hechas en DEMO MODE en el período.",
+    "nothing": "Nada que medir",
+    "blank": "No se mide",
+    "programs": {
+      "snap": "SNAP",
+      "magi": "Medicaid (MAGI)",
+      "ead": "Medicaid para personas mayores y adultos con discapacidades",
+      "ltss": "Servicios y apoyos a largo plazo",
+      "msp": "Programas de Ahorro de Medicare"
+    },
+    "caseload": {
+      "units": "SNAP cuenta hogares. Los otros programas cuentan personas que solicitan. Las solicitudes se cuentan una vez, sin importar quién esté en ellas.",
+      "measure": "Medida",
+      "filed": "Solicitudes presentadas",
+      "waiting": "Solicitudes en espera al final del período",
+      "decided": "Decididas",
+      "approved": "Aprobadas",
+      "denied": "Negadas",
+      "procedural": "De esas, negadas solo porque algo nunca llegó",
+      "approvalRate": "Proporción aprobada",
+      "medianDays": "Días para decidir (mediana)",
+      "longestDays": "Días para decidir (el más largo)",
+      "notices": "Avisos dados de esas decisiones",
+      "noticeDays": "Días de la decisión al aviso (mediana)",
+      "renewalsDue": "Renovaciones que vencían",
+      "renewed": "Renovadas a tiempo",
+      "ended": "Terminadas a tiempo",
+      "renewalsLate": "Decididas tarde",
+      "renewalsOpen": "Aún sin decidir",
+      "renewalRate": "Proporción de renovaciones decididas a tiempo"
+    },
+    "compliance": {
+      "how": "Cada cosa se cuenta en el período en que cae su último día. «Justificado» es lo que pasó ese día, pero está dentro de lo que la ley permite por la demora. La proporción a tiempo no incluye lo justificado.",
+      "caption": "Cómo se cumplió, por programa",
+      "program": "Programa",
+      "due": "Vencían",
+      "in_time": "A tiempo",
+      "excused": "Justificado",
+      "late": "Tarde",
+      "not_done": "Aún sin hacer",
+      "not_complete": "Aún espera algo que se pidió",
+      "asked_late": "Se pidió algo solo después de vencer el plazo",
+      "rate": "Proporción a tiempo",
+      "longest": "Demora más larga (días)",
+      "noneLate": "Ninguna tarde",
+      "measures": {
+        "snap_application": "Solicitudes iniciales decididas en 30 días",
+        "snap_expedited": "Solicitudes urgentes aprobadas en 7 días",
+        "snap_recertification": "Recertificaciones decididas antes de que termine el período, o en 30 días",
+        "snap_interview": "Entrevistas hechas a tiempo para decidir en 30 días",
+        "snap_missed_interview_notice": "Avisos dados de una entrevista perdida",
+        "snap_expiration_notice": "Avisos de vencimiento dados antes del último mes del período",
+        "medicaid_application": "Solicitantes informados de la decisión en 45 o 90 días",
+        "medicaid_complete_application": "Solicitantes informados de la decisión en los 30 o 90 días del Estado desde la solicitud completa",
+        "medicaid_renewal_form": "Formularios de renovación dados a tiempo antes de la renovación",
+        "snap_adverse_action": "SNAP: avisos de una reducción o un final dados con anticipación",
+        "medicaid_adverse_action": "Medicaid: avisos de una reducción o un final dados con anticipación",
+        "snap_hearing": "Audiencias imparciales de SNAP decididas en 60 días",
+        "medicaid_hearing": "Audiencias imparciales de Medicaid decididas en 90 días, o en 7 días hábiles"
+      },
+      "explanations": {
+        "limit_not_known": "No se mide: el plazo de algo que podía vencer en el período no está registrado para ese día, nadie lo ha revisado, o falta una fecha de nacimiento que decide qué plazo corresponde.",
+        "own_delay": "Una demora del propio hogar se justifica hasta 60 días desde la solicitud, o 30 días después del período que recertifica, y mientras lo que se le pidió aún no había llegado para entonces. De quién fue la demora se determina en cada decisión, así que una solicitud que no se volvió a ver desde que venció su plazo cuenta como no hecha.",
+        "own_interview_delay": "Solicitudes con una entrevista registrada, hecha o perdida. Si no hay ninguna, no se sabe si se programó. Una entrevista que el hogar perdió, de la que se le avisó y que no repuso es demora suya: se justifica hasta 60 días desde la solicitud, y mientras no se hacía.",
+        "only_approved": "Solicitudes aprobadas con servicio urgente. De una que aún no se decide, o que se negó, no se sabe si tenía derecho a él.",
+        "until_told": "Cada persona que solicita, hasta que se le dio su aviso. 90 días para alguien menor de 65 años que solicita EAD o LTSS, 45 para los demás. Se extiende por los días de cada demora registrada por una razón de 42 CFR 435.912(e)(1) o (2), y por los días para responder a un aviso de incumplimiento de la participación comunitaria ((e)(3)). Una solicitud sin decisión cuenta una vez, por su solicitante.",
+        "once_complete": "Cada persona que solicita, desde el día en que la solicitud estuvo completa hasta que se le dio su aviso. MAGI: completa al presentarse, sin importar qué pruebas falten. EAD y LTSS: cuando llegó todo lo que se registró como pedido, o al presentarse si no se pidió nada. Una solicitud que aún espera algo nunca cuenta como a tiempo. Las demoras se justifican como en el plazo federal, salvo los días antes de que la solicitud estuviera completa. El Estado no tiene un plazo así para los Programas de Ahorro de Medicare.",
+        "only_given": "Avisos dados de una reducción o un final, con cada copia para un representante que se dio. Una decisión cuyo aviso aún no se dio no cambia nada; está en la lista de tareas.",
+        "only_forms": "Renovaciones que necesitaban un formulario o no se decidieron para el día en que vencía. Una que se decidió con lo registrado no necesita ninguno.",
+        "no_number_of_days": "La regla exige este aviso pero no fija un número de días, así que ninguno está a tiempo ni tarde.",
+        "short_periods": "A un hogar certificado por uno o dos meses se le informa con su aprobación, así que no se cuenta.",
+        "snap_hearing_delay": "Las peticiones retiradas no cuentan. Se extiende por los días de un aplazamiento que pidió el hogar, 30 como máximo (7 CFR 273.15(c)(4)).",
+        "medicaid_hearing_delay": "Las peticiones retiradas no cuentan. 90 días, o 7 días hábiles si es urgente; no se tienen en cuenta los feriados federales. Se extiende por los días de cada demora registrada por una razón de 42 CFR 431.244(f)(4)."
+      }
+    },
+    "form": {
+      "english": "Las líneas y sus notas están en inglés, como en el formulario federal.",
+      "source": "Definiciones:",
+      "line": "Línea",
+      "title": "Qué cuenta",
+      "value": "Valor",
+      "note": "Notas"
+    },
+    "show": "Mostrar",
+    "which": "Qué período"
+  },
+  "accessHistory": {
+    "title": "Quién usó el expediente de una persona",
+    "signedOut": "Inicie sesión para ver quién usó el expediente de una persona. Esta página es para auditores y supervisores.",
+    "noPermission": "Su cuenta no puede ver quién usó el expediente de una persona. Solo pueden verlo los auditores y supervisores.",
+    "hint": "El número de la persona está en su página. Tiene 36 letras, números y guiones.",
+    "wrong": "Este no es el número de una persona. Revíselo y escriba el número completo.",
+    "open": "Mostrar quién usó el expediente",
+    "loading": "Cargando quién usó el expediente…",
+    "error": "No se pudo cargar el historial. Inténtelo de nuevo en un momento.",
+    "merged": "Otros expedientes de la misma persona, incluidos aquí",
+    "intro": "Lo más reciente primero, de 200 en 200: quién hizo qué y por qué. Nunca muestra lo que dice el expediente. Ver esta página también queda registrado aquí.",
+    "none": "El registro no tiene nada sobre este número. Revise que sea el correcto.",
+    "noOlder": "No hay nada más antiguo.",
+    "who": "Quién",
+    "fields": "Campos:",
+    "actors": {
+      "user": "Una cuenta sin nombre de usuario del personal registrado",
+      "service": "Otro sistema",
+      "system": "Un proceso de este sistema"
+    },
+    "newest": "Lo más reciente",
+    "older": "Más antiguo",
+    "another": "Buscar a otra persona",
+    "fromPerson": "Ver quién usó este expediente"
   }
 }

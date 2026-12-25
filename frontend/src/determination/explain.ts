@@ -15,13 +15,21 @@ export interface Named {
 }
 
 export type Detail =
-  | { kind: 'comparison'; left: string; sign: string; right: string; money: boolean }
+  | {
+      kind: 'comparison';
+      left: string;
+      sign: string;
+      right: string;
+      as: 'money' | 'number' | 'date';
+    }
   | { kind: 'missing'; names: Named[] }
   | { kind: 'note'; text: string };
 
 export interface Step {
   label: string;
   person: string | null;
+  /** The month it is about, its first day, when its label names one. */
+  month: string | null;
   status: Status;
   reason: string | null;
   detail: Detail | null;
@@ -62,8 +70,12 @@ export const ENGLISH_NOTES = ['income_explained', 'resources_explained'];
 
 export function parseName(text: string): Named {
   const [, name = text, key = ''] = /^([^[]+)\[(.+)\]$/.exec(text) ?? [];
-  return { name, person: /^\d*$/.test(key) ? null : key }; // a number is a place in a list
+  // A number is a place in a list, and a month belongs to the step it is in.
+  return { name, person: /^(\d*|\d{4}-\d\d)$/.test(key) ? null : key };
 }
+
+/** "Month 2027-05": the same step for each month, so the month is taken out of its label. */
+const MONTH_LABEL = /^Month (\d{4}-\d\d)$/;
 
 /** Takes "<person id>: something about them" apart. */
 export function parseAbout(text: string): { person: string | null; text: string } {
@@ -122,6 +134,7 @@ function merged(step: TraceStep): TraceStep {
 }
 
 const COMPARISON = /^(\S+) [<>=!]+ (\S+)$/;
+const ISO_DATE = /^\d{4}-\d\d-\d\d$/;
 
 export function detailOf({ detail, inputs }: TraceStep): Detail | null {
   if (!detail || detail === 'missing input' || detail in ASIDE) return null;
@@ -130,20 +143,24 @@ export function detailOf({ detail, inputs }: TraceStep): Detail | null {
     return { kind: 'missing', names: names.map(parseName) };
   }
   const [, left = '', right = ''] = COMPARISON.exec(detail) ?? [];
-  const difference = Number(left) - Number(right);
+  const dates = ISO_DATE.test(left) && ISO_DATE.test(right);
+  const difference = dates ? Date.parse(left) - Date.parse(right) : Number(left) - Number(right);
   if (!left || Number.isNaN(difference)) return { kind: 'note', text: detail };
   if (Number(right) === 0) return null; // "more than nothing": the value says it better
   // How the two really compare, so that a step that was not met doesn't show a false statement.
   const sign = difference < 0 ? '<' : difference > 0 ? '>' : '=';
-  const money = inputs.some((i) => typeof i.value === 'string'); // counts are numbers
-  return { kind: 'comparison', left, sign, right, money };
+  // Counts are numbers. Hours are decimal strings, as money is, and only their names tell them.
+  const money = inputs.some((i) => typeof i.value === 'string' && !i.name.includes('hours'));
+  return { kind: 'comparison', left, sign, right, as: dates ? 'date' : money ? 'money' : 'number' };
 }
 
 const keyOf = ({ name, value }: TraceInput) => `${name}=${JSON.stringify(value)}`;
 
 function build(given: TraceStep, onTheWay: boolean): { step: Step; used: string[] } {
   const inner = merged(given);
-  const { person, text: label } = parseAbout(inner.label);
+  const { person, text } = parseAbout(inner.label);
+  const [, month] = MONTH_LABEL.exec(text) ?? [];
+  const label = month ? 'Month' : text;
   const detail = detailOf(inner);
   const children = inner.children.map((c) => build(c, onTheWay && c.outcome === inner.outcome));
   const steps = children.map((c) => c.step);
@@ -160,6 +177,7 @@ function build(given: TraceStep, onTheWay: boolean): { step: Step; used: string[
     used: [...below, ...own.keys()],
     step: {
       label,
+      month: month ? `${month}-01` : null,
       person: person ?? (inner.inputs.find((i) => i.name === 'person')?.value as string) ?? null,
       status: ASIDE[inner.detail ?? ''] ?? reached,
       reason: inner.reason_code,

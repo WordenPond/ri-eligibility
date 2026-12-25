@@ -886,6 +886,30 @@ class DeadlineDelayV1(BaseModel):
     ended_on: date | None = classified(DataClass.PII, default=None)
 
 
+INFORMATION_REQUEST = "information_request"
+
+
+@REGISTRY.fact_type(
+    INFORMATION_REQUEST,
+    1,
+    "Something the agency asked for in order to decide an EAD or LTSS application, and the day it "
+    "was received, if it was (#366). Such an application is complete when all information "
+    "requested is received, and Rhode Island's time to decide it runs from that day "
+    "(210-RICR-40-00-2 section 2.6(A)(5), (9)). It is no evidence of what a document says.",
+)
+class InformationRequestV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    application_id: uuid.UUID = classified(DataClass.PUBLIC)
+    item: Literal["identity_or_status", "income", "resources", "coverage", "health", "form"] = (
+        classified(DataClass.PHI)
+    )
+    # Recorded about the applicant, and true of everyone applying.
+    everyone: bool = classified(DataClass.PUBLIC, default=False)
+    asked_on: date = classified(DataClass.PII)
+    received_on: date | None = classified(DataClass.PII, default=None)
+
+
 @REGISTRY.fact_type(
     "snap_status_check",
     1,

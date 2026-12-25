@@ -107,6 +107,15 @@ class Settings(BaseSettings):
     notice_office_address: str = Field(
         default="1 Example Way, Providence, RI 02900 (fictional)", min_length=1
     )
+    # Whom to tell if one can't come to a hearing (7 CFR 273.15(l)(1)), and where to ask for the
+    # case file or for a withdrawn hearing back.
+    notice_hearing_office_name: str = Field(
+        default="Example Hearing Office (fictional)", min_length=1
+    )
+    notice_hearing_office_phone: str = Field(default="401-555-0102", min_length=1)
+    notice_hearing_office_address: str = Field(
+        default="2 Example Way, Providence, RI 02900 (fictional)", min_length=1
+    )
 
     @field_validator("pii_keys")
     @classmethod
@@ -146,12 +155,13 @@ class Settings(BaseSettings):
             "notice_office_address",
             "notice_legal_aid_name",
             "notice_legal_aid_phone",
+            "notice_hearing_office_name",
+            "notice_hearing_office_phone",
+            "notice_hearing_office_address",
         }
         if self.is_production and not contacts <= self.model_fields_set:
-            raise ValueError(
-                "NOTICE_OFFICE_PHONE, NOTICE_OFFICE_ADDRESS, NOTICE_LEGAL_AID_NAME and "
-                "NOTICE_LEGAL_AID_PHONE must be set in production: the ones built in are made up"
-            )
+            missing = ", ".join(sorted(contacts - self.model_fields_set)).upper()
+            raise ValueError(f"{missing} must be set in production: the ones built in are made up")
         if self.is_production and (
             self.migration_database_url is None
             or self.migration_database_url.hosts()[0]["username"]

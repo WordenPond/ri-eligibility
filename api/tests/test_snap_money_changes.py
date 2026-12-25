@@ -2,12 +2,14 @@
 docs/architecture/snap-answers.md."""
 
 import uuid
+from collections.abc import Callable
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
 import pytest
 
-from tests.test_snap_changes import NEXT_MONTH, TODAY
+from tests.test_snap_changes import next_month, today
 from tests.test_snap_determinations import FILED, URL, Body, Family, family, registered
 from tests.test_snap_determinations import reviewed as reviewed
 
@@ -15,7 +17,9 @@ __all__ = ["family", "registered", "reviewed"]  # the fixtures
 
 pytestmark = pytest.mark.db
 
-SHOWN = {"source": "document", "verified": True, "reported_on": TODAY.isoformat()}
+
+def _shown() -> dict[str, Any]:
+    return {"source": "document", "verified": True, "reported_on": today().isoformat()}
 
 
 def _post(family: Family, path: str, body: Body, status: int = 200) -> Any:
@@ -45,7 +49,7 @@ def _new_job(family: Family, **changes: Any) -> Body:
         "amount": "100",
         "frequency": "monthly",
     }
-    body = {"answers": answers, "changed_on": TODAY.isoformat(), **SHOWN} | changes
+    body = {"answers": answers, "changed_on": today().isoformat(), **_shown()} | changes
     (record,) = _post(family, "income", body)["records"]
     return record  # type: ignore[no-any-return]
 
@@ -60,11 +64,11 @@ def _gross(shown: Body) -> Decimal:
 def test_a_new_job_counts_from_the_month_after_it_began(family: Family) -> None:
     first = family.file().complete().determine()
     record = _new_job(family)
-    assert (record["valid_from"], record["counts"]) == (TODAY.isoformat(), False)
+    assert (record["valid_from"], record["counts"]) == (today().isoformat(), False)
     assert record["verification"] == "verified"
     assert record["answers"]["amount"] == "100.00"
 
-    later = family.determine(month=NEXT_MONTH.isoformat())
+    later = family.determine(month=next_month().isoformat())
     assert later["outcome"] == "pass", later["facts_needed"]
     assert _gross(later) == _gross(first) + 100
     assert record["record_id"] not in str(first["trace"])
@@ -83,28 +87,28 @@ def test_an_added_income_is_corrected_on_its_own_first_day(family: Family) -> No
     family.file().complete()
     record = _new_job(family)
     url = f"income/{record['record_id']}"
-    body = {"answers": {"amount": "550"}, "version": record["version"], **SHOWN}
+    body = {"answers": {"amount": "550"}, "version": record["version"], **_shown()}
     (fixed,) = _post(family, url, body)["records"]
-    assert (fixed["record_id"], fixed["valid_from"]) == (record["record_id"], TODAY.isoformat())
+    assert (fixed["record_id"], fixed["valid_from"]) == (record["record_id"], today().isoformat())
     assert fixed["answers"]["amount"] == "550.00"
-    assert len(_of(family, "income", TODAY.isoformat())) == 2  # Ana's wages, and this
+    assert len(_of(family, "income", today().isoformat())) == 2  # Ana's wages, and this
 
 
 def test_a_new_bill_and_a_new_resource(family: Family) -> None:
     family.file().complete()
     ben = str(family.ids["ben"])
     bill = {"paid_by": ben, "type": "medical", "amount": "80", "frequency": "monthly"}
-    body = {"answers": bill, "changed_on": TODAY.isoformat(), **SHOWN}
+    body = {"answers": bill, "changed_on": today().isoformat(), **_shown()}
     (added,) = _post(family, "expenses", body)["records"]
     assert (added["person_id"], added["answers"]["type"]) == (ben, "medical")
 
     owners = [{"person_id": ben, "share": "1", "can_access": False}]
     thing = {"type": "savings", "value": "900", "owed": "0", "owners": owners}
-    body = {"answers": thing, "changed_on": TODAY.isoformat(), **SHOWN}
+    body = {"answers": thing, "changed_on": today().isoformat(), **_shown()}
     records = _post(family, "resources", body)["records"]
     (resource,) = [r for r in records if r["kind"] == "resources"]
     assert resource["answers"]["owners"] == [{"person_id": ben, "share": "1", "can_access": False}]
-    assert resource["valid_from"] == TODAY.isoformat()
+    assert resource["valid_from"] == today().isoformat()
     assert len(_of(family, "resources")) == 1  # on the application date only Ana's savings
 
 
@@ -116,15 +120,15 @@ def test_an_income_that_ends_stops_counting_the_month_after(family: Family) -> N
     (wages,) = _of(family, "income")
     end = {
         "version": wages["version"],
-        "ended_on": TODAY.isoformat(),
-        "reported_on": TODAY.isoformat(),
+        "ended_on": today().isoformat(),
+        "reported_on": today().isoformat(),
     }
     (ended,) = _post(family, f"income/{wages['record_id']}/end", end)["records"]
-    assert ended["valid_to"] == TODAY.isoformat()
+    assert ended["valid_to"] == today().isoformat()
     assert ended["verification"] == wages["verification"]  # what was so stays proved
-    assert _of(family, "income", TODAY.isoformat()) == []
+    assert _of(family, "income", today().isoformat()) == []
 
-    later = family.determine(month=NEXT_MONTH.isoformat())
+    later = family.determine(month=next_month().isoformat())
     assert _gross(later) == 0 < _gross(first)
 
 
@@ -133,31 +137,31 @@ def test_a_resource_ends_with_all_its_owners(family: Family) -> None:
     (savings,) = _of(family, "resources")
     end = {
         "version": savings["version"],
-        "ended_on": TODAY.isoformat(),
-        "reported_on": TODAY.isoformat(),
+        "ended_on": today().isoformat(),
+        "reported_on": today().isoformat(),
     }
     records = _post(family, f"resources/{savings['record_id']}/end", end)["records"]
-    assert {r["valid_to"] for r in records} == {TODAY.isoformat()}
+    assert {r["valid_to"] for r in records} == {today().isoformat()}
     assert {r["kind"] for r in records} == {"resources", "resource-ownership"}
-    assert _of(family, "resources", TODAY.isoformat()) == []
+    assert _of(family, "resources", today().isoformat()) == []
 
 
 @pytest.mark.parametrize(
     ("ended_on", "version", "problem", "status"),
     [
-        (FILED.isoformat(), True, "ended_before_it_began", 422),
-        (TODAY.isoformat(), False, "record_changed", 409),
+        (lambda: FILED, True, "ended_before_it_began", 422),
+        (today, False, "record_changed", 409),
     ],
 )
 def test_an_end_that_can_not_be_so_is_refused(
-    family: Family, ended_on: str, version: bool, problem: str, status: int
+    family: Family, ended_on: Callable[[], date], version: bool, problem: str, status: int
 ) -> None:
     family.file()
     (bill,) = [r for r in _of(family, "expenses") if r["answers"]["type"] == "rent"]
     end = {
         "version": bill["version"] if version else str(uuid.uuid4()),
-        "ended_on": ended_on,
-        "reported_on": TODAY.isoformat(),
+        "ended_on": ended_on().isoformat(),
+        "reported_on": today().isoformat(),
     }
     found = _post(family, f"expenses/{bill['record_id']}/end", end, status)
     assert found["detail"][0]["type"] == problem
@@ -168,8 +172,8 @@ def test_something_ended_can_not_end_again(family: Family) -> None:
     (bill,) = [r for r in _of(family, "expenses") if r["answers"]["type"] == "rent"]
     end = {
         "version": bill["version"],
-        "ended_on": TODAY.isoformat(),
-        "reported_on": TODAY.isoformat(),
+        "ended_on": today().isoformat(),
+        "reported_on": today().isoformat(),
     }
     (ended,) = _post(family, f"expenses/{bill['record_id']}/end", end)["records"]
     again = {**end, "version": ended["version"]}
@@ -191,7 +195,7 @@ def test_an_income_that_can_not_be_so_is_refused(
 ) -> None:
     family.file()
     answers = {"person_id": str(family.ids["ben"]), "type": "wages", "amount": "5"}
-    body = {"answers": answers | {"frequency": "monthly"} | changes, **SHOWN}
+    body = {"answers": answers | {"frequency": "monthly"} | changes, **_shown()}
     found = _post(family, "income", body, status)
     if problem:
         assert found["detail"][0]["type"] == problem

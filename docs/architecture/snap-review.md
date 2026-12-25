@@ -480,9 +480,16 @@ Reviewed by: ____________  Date: __________
 | `expedited.postponed_proof_days` | 2026-10-25 | new | RICR 1.3.9(D)(5)(a); 273.2(i)(4)(iii) | 30 days from the application | [ ] |
 | `expedited.ssn_months` | 2026-10-25 | new | 273.2(i)(4)(i)(B); RICR 1.3.9(D)(2) | 1: a Social Security number can wait to the end of the first full month, the one after the application. RICR's 30 days from its first day end on the same day in a month of 31 days, and a day or three later otherwise; the end of the month is used (C21, #185) | [ ] |
 | `hearing.days` | 2026-10-25 | matches | 273.15(c)(1), (g); RICR 1.23(D)(1), (3) | 90 and 60 | [ ] |
-| `hearing.postponement_days` | 2022-01-04 | new | 273.15(c)(4); 210-RICR-10-05-2 section 2.3.1(E)(1)(b) | 30 days at most, once. Only for the reports, never a decision (#367) | [ ] |
+| `hearing.postponement_days` | 2022-01-04 | new | 273.15(c)(4); 210-RICR-10-05-2 section 2.3.1(E)(1)(b) | 30 days at most, once. For the reports and the notice of a hearing, never a decision (#367, #47) | [ ] |
+| `hearing.withdrawal_days` | 2022-01-04 | new | 273.15(j)(2), (k)(2)(v); 210-RICR-10-05-2 section 2.3.8(B)(4)(b) | 10 days to confirm a withdrawal by word of mouth, 10 from receiving that letter to take it back. **5 for a mailed one to arrive is borrowed** from Medicaid's rule (42 CFR 431.231(c)(2)): no SNAP rule says when it counts as received (#47) | [ ] |
 | `reporting.days` | 2026-10-25 | matches | RICR 1.13.1(A)(1), (A)(2)(a); 273.12(a)(2) | 10 and 10 | [ ] |
 | `reporting.unearned_income_change` | 2026-10-25 | matches | RICR 1.13.1(A)(1)(d)(3) | $150. 273.12(a)(1)(i)(A) says $100, adjusted every year ((D)). The adjusted federal figure was not looked up | [ ] |
+
+Two figures for hearings of every program are used for SNAP too, and need the same check (#47):
+`hearing.notice_days` (15 days ahead, though 273.15(l) and RICR 1.23(I)(1) ask for 10: the hearing
+office's own rule, 210-RICR-10-05-2 section 2.3.1(B), asks for more) and `hearing.review_days` (30 days
+to go to court, 10 to ask for reconsideration; R.I. Gen. Laws 42-35-15(b), 210-RICR-10-05-2 section
+2.3.7(B)).
 
 | Golden case in [`certification.yaml`](../../api/golden/snap/certification.yaml) | Result | Source | Working or notes | OK |
 |---|---|---|---|---|

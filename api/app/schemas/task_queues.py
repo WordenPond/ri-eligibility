@@ -74,10 +74,32 @@ class ReminderTaskOut(_Task):
     due: date  # the day it is sent on or about
 
 
+class HearingTaskOut(_Task):
+    """A fair hearing not over yet (#47, #48). ``step``: ``schedule`` while no day is set for the
+    hearing itself (an adjustment conference is not it), ``decide`` once one is, and ``redecide``
+    when the hearing officer reversed or modified the decision and the month they named has not
+    been decided again, and ``notice`` when all that is left is to tell the household how
+    it ended. ``notice_due``: the notice of the day set, or of the decision, was not given yet to
+    everyone who gets it, and is to be given by ``notice_by`` if it has a last day. ``decide_by``
+    and ``on_hold``: as on the hearing (appeals.md)."""
+
+    hearing_id: uuid.UUID
+    step: Literal["schedule", "decide", "redecide", "notice"]
+    requested_on: date
+    expedited: bool
+    scheduled_for: datetime | None
+    decide_by: date | None  # null once it is decided
+    on_hold: bool
+    redecide_month: date | None
+    notice_due: bool
+    notice_by: date | None
+    demo: bool  # the decision appealed is a demo's
+
+
 class RenewalTaskOut(BaseModel):
     """A case whose renewal is due within its program's notice lead time (#45, ADR 0008).
-    ``kind``: ``None`` for MAGI (no page yet, #42) or when EAD/LTSS can't be told apart; ``program``
-    is always there, for a page-less case to still name its program. ``application_id``: the one
+    ``kind``: ``None`` when EAD/LTSS can't be told apart; ``program`` is always there, for such a
+    case to still name its program. ``application_id``: the one
     to redecide for the renewal, ex parte — the case's most recently linked filing, from whatever
     evidence is on record now. ``None`` only if the case somehow has no linked application."""
 
@@ -117,4 +139,5 @@ class TasksOut(BaseModel):
     renewals: list[RenewalTaskOut]  # the soonest due first
     restorations: list[RestoreTaskOut]  # the longest waiting first
     reminders: list[ReminderTaskOut]  # the soonest due first
+    hearings: list[HearingTaskOut]  # to redecide first, then the soonest to decide by
     unfinished: list[UnfinishedTaskOut]  # the oldest application date first, then undated

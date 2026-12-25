@@ -6,10 +6,9 @@ period matters (as in test_snap_changes.py).
 """
 
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -22,10 +21,10 @@ from app.models.restoration import RestorationRecord
 from app.rules.programs.snap.certification import add_months
 from app.services.evidence import Provenance
 from app.services.parameters import load_parameters
-from app.services.snap_changes import month_after
 from tests.db_helpers import DemoMode
 from tests.figures import draft_figures, reviewed_figures
 from tests.test_notice_delivery_api import _record
+from tests.test_snap_changes import after_notice, today
 from tests.test_snap_determinations import FILED, Body, Family, Mint, family, registered
 from tests.test_snap_determinations import reviewed as reviewed
 
@@ -34,8 +33,6 @@ __all__ = ["family", "registered", "reviewed"]  # the fixtures
 pytestmark = pytest.mark.db
 
 URL = "/v1/snap/applications/{application_id}/restoration"
-TODAY = datetime.now(ZoneInfo("America/New_York")).date()
-AFTER_NOTICE = month_after(TODAY + timedelta(days=10))
 
 
 def _as_json(value: Any) -> Any:
@@ -128,7 +125,7 @@ def test_a_household_underpaid_through_its_own_fault_is_not_restored(family: Fam
     1.19(D))."""
     first = family.file().complete().determine()
     before = Decimal(first["values"]["monthly_allotment"])
-    reported = TODAY + timedelta(days=1)  # after the decision, which is made today
+    reported = today() + timedelta(days=1)  # after the decision, which is made today
     _lower_income(family, amount="500.00", reported_on=reported, valid_from=FILED)
 
     shown = _check(family, FILED.replace(day=1), requested_on=(reported + timedelta(days=1)))
@@ -183,7 +180,7 @@ def test_a_reversed_disqualification_is_restored_whatever_the_evidence_trail_say
     reduced = Decimal(barred["values"]["monthly_allotment"])
     given = _record(family, barred)
     assert given.status_code == 201, given.text
-    assert given.json()["effective_on"] == AFTER_NOTICE.isoformat()
+    assert given.json()["effective_on"] == after_notice().isoformat()
 
     # Reversed just now: on its own, reported this late would be the household's fault, but a
     # reversed IPV disqualification is never that.
@@ -192,7 +189,7 @@ def test_a_reversed_disqualification_is_restored_whatever_the_evidence_trail_say
     )
     family.answer("snap_disqualification", {"disqualifications": []}, "ben", source=reversed_proof)
 
-    shown = _check(family, AFTER_NOTICE)
+    shown = _check(family, after_notice())
     assert shown["reason"] == "reversed_disqualification"
     assert shown["restorable"] is True
     assert shown["original_determination_id"] == barred["determination_id"]
@@ -312,7 +309,7 @@ def test_the_notice_in_spanish_says_the_same_thing(family: Family) -> None:
 
 def test_the_notice_of_a_not_restored_month_says_why_not(family: Family) -> None:
     family.file().complete().determine()
-    reported = TODAY + timedelta(days=1)  # after the decision, which is made today
+    reported = today() + timedelta(days=1)  # after the decision, which is made today
     _lower_income(family, amount="500.00", reported_on=reported, valid_from=FILED)
     shown = _check(family, FILED.replace(day=1), requested_on=(reported + timedelta(days=1)))
     assert shown["reason"] == "household_fault"

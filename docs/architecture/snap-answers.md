@@ -392,6 +392,13 @@ production (`409 refused`, and nothing is recorded). The real service is asked w
 - **Every check is kept** as the registered fact `snap_status_check` (273.2(f)(10)(v)). MAGI's
   `status_check` is another fact, because it begins a Medicaid reasonable opportunity period.
 
+### On screen
+
+"Ask electronic sources" on the page of an application's answers and proof
+(`frontend/src/record/SnapChecks.tsx`) asks for either check. It shows the counts and reads the records
+again, so that what was found is in the list above it. When a status wasn't confirmed it says that
+Form G-845 has to be sent and recorded.
+
 ## The history of a record
 
 `GET /v1/snap/applications/{id}/history` (#156) gives every version of every record that was ever on
@@ -578,7 +585,8 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
   `null`, because it was also stored when nobody had asked (#160).
 - **A record has one source.** A verified record names the proof that was recorded last, also for a
   second match that is added to the disqualifications. The history has the others.
-- **No page shows the history of a record yet.** Only the API gives it (#47, #48).
+- **The history of an application's records has no page.** The API gives it; a person's records,
+  with every version, are on their [case view](case-view.md).
 - **An immigration status of `american_indian_born_abroad`** stays open after it is recorded, until
   #105 is answered.
 - **A change that hasn't happened yet.** `changed_on` can't be in the future. A change after the

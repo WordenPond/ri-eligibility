@@ -12,7 +12,7 @@ from app.services.nac import SyntheticNac
 from app.services.nac_queries import QUERY, WORKER, left_out_by_matches
 from tests.test_nac_queries import ELSEWHERE, _by_person, _query, _url, _verified
 from tests.test_nac_queries import nac as nac
-from tests.test_snap_changes import TODAY
+from tests.test_snap_changes import today
 from tests.test_snap_determinations import (
     FILED,
     NOT_ENROLLED,
@@ -52,7 +52,7 @@ def _notice(family: Family, match_id: str, language: str = "en", status: int = 2
 
 def _resolve(family: Family, match_id: str, resolution: str) -> None:
     url = _match_url(family, match_id, "/resolution")
-    body = {"resolution": resolution, "resolved_on": TODAY.isoformat()}
+    body = {"resolution": resolution, "resolved_on": today().isoformat()}
     assert family.api.post(url, json=body, headers=family.worker).status_code == 200
 
 
@@ -66,10 +66,10 @@ def test_the_notice_says_what_was_found_and_by_when_to_answer_and_never_where(
     """7 CFR 272.18(c)(3)(iii)(A): what is needed, what happens without it, and the day."""
     family, match_id = matched
     ben = family.home["people"][1]
-    due = TODAY + timedelta(days=10)
+    due = today() + timedelta(days=10)
     english, spanish = _notice(family, match_id), _notice(family, match_id, "es")
     assert (english["dated"], english["respond_by"], english["given"]) == (
-        TODAY.isoformat(),
+        today().isoformat(),
         due.isoformat(),
         False,
     )
@@ -91,7 +91,7 @@ def test_giving_the_notice_starts_the_days_to_answer_once(matched: tuple[Family,
     done = family.api.post(given, headers=family.worker)
     assert done.status_code == 200, done.text
     (match,) = _by_person(done.json())[family.ids["ben"]]["matches"]
-    assert match["notice_given_on"] == TODAY.isoformat()
+    assert match["notice_given_on"] == today().isoformat()
     assert _notice(family, match_id)["given"] is True
     again = family.api.post(given, headers=family.worker)
     assert (again.status_code, again.json()["detail"][0]["type"]) == (409, "already_given")
@@ -117,7 +117,7 @@ def test_a_match_that_is_not_there_has_no_notice(matched: tuple[Family, str]) ->
 def _set(family: Family, **match: object) -> None:
     """What is on record about Ben's match, as if it had happened on earlier days."""
     facts = PersonFactService(family.session)
-    (row,) = facts.facts.as_of(TODAY, person_id=family.ids["ben"], fact_type_code=QUERY)
+    (row,) = facts.facts.as_of(today(), person_id=family.ids["ben"], fact_type_code=QUERY)
     attributes = current_attributes(row)
     attributes["matches"][0] |= {
         k: v.isoformat() if isinstance(v, date) else v for k, v in match.items()
@@ -127,34 +127,31 @@ def _set(family: Family, **match: object) -> None:
 
 
 NOVEMBER = date(2026, 11, 1)
-LONG_AGO = TODAY - timedelta(days=30)
 
 
 @pytest.mark.parametrize(
-    ("match", "month", "left_out"),
+    ("match", "given_days_ago", "month", "left_out"),
     [
-        ({"resolution": "duplicate", "notice_given_on": LONG_AGO}, NOVEMBER, True),
-        ({"resolution": "duplicate", "notice_given_on": LONG_AGO}, date(2026, 12, 1), False),
-        (
-            {"resolution": "duplicate", "notice_given_on": TODAY - timedelta(days=10)},
-            NOVEMBER,
-            False,
-        ),
-        (
-            {"resolution": "duplicate", "notice_given_on": TODAY - timedelta(days=11)},
-            NOVEMBER,
-            True,
-        ),
-        ({"resolution": "duplicate"}, NOVEMBER, False),  # no notice given
-        ({"notice_given_on": LONG_AGO}, NOVEMBER, False),  # not resolved
-        ({"resolution": "not_duplicate", "notice_given_on": LONG_AGO}, NOVEMBER, False),
+        ({"resolution": "duplicate"}, 30, NOVEMBER, True),
+        ({"resolution": "duplicate"}, 30, date(2026, 12, 1), False),
+        ({"resolution": "duplicate"}, 10, NOVEMBER, False),
+        ({"resolution": "duplicate"}, 11, NOVEMBER, True),
+        ({"resolution": "duplicate"}, None, NOVEMBER, False),  # no notice given
+        ({}, 30, NOVEMBER, False),  # not resolved
+        ({"resolution": "not_duplicate"}, 30, NOVEMBER, False),
     ],
 )
 def test_a_match_counts_only_once_it_is_a_duplicate_and_the_days_to_answer_are_over(
-    matched: tuple[Family, str], match: dict[str, object], month: date, left_out: bool
+    matched: tuple[Family, str],
+    match: dict[str, object],
+    given_days_ago: int | None,
+    month: date,
+    left_out: bool,
 ) -> None:
     """272.18(c)(3)(ii), (c)(3)(iii)(A); 273.3(a). Only for a month the match is about."""
     family, _ = matched
+    if given_days_ago is not None:
+        match = {**match, "notice_given_on": today() - timedelta(days=given_days_ago)}
     _set(family, **match)
     ben = family.ids["ben"]
     found = left_out_by_matches(
@@ -174,7 +171,7 @@ def test_a_decision_leaves_out_someone_a_settled_match_shows_gets_snap_elsewhere
     family.verify()
     before = family.determine()
     assert str(family.ids["ben"]) not in before["values"].get("ineligible_members", {})
-    _set(family, resolution="duplicate", notice_given_on=LONG_AGO)
+    _set(family, resolution="duplicate", notice_given_on=today() - timedelta(days=30))
     after = family.determine()
     assert ELSEWHERE_REASON in after["values"]["ineligible_members"][str(family.ids["ben"])]
     assert FILED.replace(day=1) == NOVEMBER  # the month decided is one the match is about

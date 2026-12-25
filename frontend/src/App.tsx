@@ -16,6 +16,7 @@ import { HearingPage } from './pages/HearingPage';
 import { NacPage } from './pages/NacPage';
 import {
   ExpirationNoticePage,
+  HearingNoticePage,
   MigrantReminderPage,
   MissedInterviewNoticePage,
   NoticePage,
@@ -29,12 +30,14 @@ import { UnfinishedApplicationsPage } from './pages/UnfinishedApplicationsPage';
 import { PersonPage } from './pages/PersonPage';
 import { SnapApplicationPage } from './pages/SnapApplicationPage';
 import { StatusPage } from './pages/StatusPage';
+import { AccessHistoryPage } from './pages/AccessHistoryPage';
 import { SupervisorPage, WorkerEventsPage } from './pages/SupervisorPage';
+import { ReportPage, ReportsPage } from './pages/ReportsPage';
 import { TasksPage } from './pages/TasksPage';
 import { SsiApplicationPage } from './pages/SsiApplicationPage';
 import { SsiApplicationsPage } from './pages/SsiApplicationsPage';
 import { SsiDecidePage } from './pages/SsiDecidePage';
-import { PROGRAMS, SSI_KINDS } from './lib/ssiApplications';
+import { MEDICAID_KINDS, PROGRAMS, SSI_KINDS } from './lib/ssiApplications';
 
 function SigningIn() {
   const { t } = useTranslation();
@@ -64,12 +67,14 @@ export function AppRoutes() {
             path="/snap/applications/:applicationId/answers"
             element={<ApplicationAnswersPage />}
           />
-          {SSI_KINDS.flatMap((kind) => [
+          {SSI_KINDS.map((kind) => (
             <Route
               key={`${kind}-apply`}
               path={PROGRAMS[kind].apply}
               element={<SsiApplicationPage key={kind} kind={kind} />}
-            />,
+            />
+          ))}
+          {MEDICAID_KINDS.flatMap((kind) => [
             <Route
               key={`${kind}-list`}
               path={PROGRAMS[kind].path}
@@ -100,8 +105,20 @@ export function AppRoutes() {
           />
           <Route path="/determinations/:determinationId" element={<DeterminationPage />} />
           <Route path="/hearings/:hearingId" element={<HearingPage />} />
+          <Route
+            path="/hearings/:hearingId/notices/scheduled"
+            element={<HearingNoticePage kind="scheduled" />}
+          />
+          <Route
+            path="/hearings/:hearingId/notices/decision"
+            element={<HearingNoticePage kind="decision" />}
+          />
           <Route path="/people/:personId" element={<PersonPage />} />
           <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/reports/:report" element={<ReportPage />} />
+          <Route path="/access-history" element={<AccessHistoryPage />} />
+          <Route path="/access-history/:personId" element={<AccessHistoryPage />} />
           <Route path="/supervisor" element={<SupervisorPage />} />
           <Route path="/supervisor/workers/:staffId" element={<WorkerEventsPage />} />
           <Route path="/admin/organizations" element={<OrganizationsPage />} />

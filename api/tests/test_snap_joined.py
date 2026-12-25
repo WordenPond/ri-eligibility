@@ -13,7 +13,7 @@ from app.models.audit import AuditEvent
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.household import RelationshipType
 from app.models.person import IdentifierType
-from tests.test_snap_changes import NEXT_MONTH, TODAY
+from tests.test_snap_changes import next_month, today
 from tests.test_snap_determinations import (
     FILED,
     PROVED,
@@ -37,12 +37,12 @@ def _join(family: Family, **changes: Any) -> Any:
     body = {
         "given_name": "Ola",
         "family_name": family.home["people"][0]["family_name"],
-        "birth_date": TODAY.isoformat(),
+        "birth_date": today().isoformat(),
         "citizenship_status": "us_citizen",
         "disabled": False,
         "eats_together": True,
-        "since": TODAY.isoformat(),
-        "reported_on": TODAY.isoformat(),
+        "since": today().isoformat(),
+        "reported_on": today().isoformat(),
     }
     return family.api.post(url, json=body | changes, headers=family.worker)
 
@@ -52,10 +52,10 @@ def _born(family: Family) -> uuid.UUID:
     response = _join(family)
     assert response.status_code == 201, response.text
     baby = uuid.UUID(response.json()["person_id"])
-    family.people.add_identifier(baby, IdentifierType.SSN, SSN_OF_THE_BABY, PROVED, TODAY)
-    family.facts.record(baby, "snap_disqualification", {"disqualifications": []}, PROVED, TODAY)
+    family.people.add_identifier(baby, IdentifierType.SSN, SSN_OF_THE_BABY, PROVED, today())
+    family.facts.record(baby, "snap_disqualification", {"disqualifications": []}, PROVED, today())
     for a in ("ana", "ben"):
-        family.graph.relate(family.ids[a], baby, RelationshipType.PARENT, PROVED, TODAY)
+        family.graph.relate(family.ids[a], baby, RelationshipType.PARENT, PROVED, today())
     family.session.commit()
     return baby
 
@@ -80,7 +80,7 @@ def test_a_baby_counts_from_the_month_after_she_is_born(family: Family) -> None:
     assert first["outcome"] == "pass"
     baby = _born(family)
 
-    later = family.determine(month=NEXT_MONTH.isoformat())
+    later = family.determine(month=next_month().isoformat())
     assert later["outcome"] == "pass", later["facts_needed"]
     assert str(baby) in _members(later)
     assert len(_members(later)) == len(_members(first)) + 1
@@ -92,10 +92,10 @@ def test_a_baby_counts_from_the_month_after_she_is_born(family: Family) -> None:
             func.upper_inf(EligibilitySegment.recorded_period),
         )
     ).all()
-    assert [s.period.lower for s in segments] == [NEXT_MONTH]
+    assert [s.period.lower for s in segments] == [next_month()]
     on_record = family.session.scalars(select(SnapJoined).where(SnapJoined.person_id == baby)).one()
     family.session.commit()
-    assert (on_record.since, on_record.reported_on) == (TODAY, TODAY)
+    assert (on_record.since, on_record.reported_on) == (today(), today())
 
 
 def test_a_decision_for_an_earlier_month_leaves_her_out_completely(family: Family) -> None:
@@ -119,9 +119,9 @@ def test_who_joined_is_listed_with_their_name_and_audited(family: Family) -> Non
         "person_id": baby,
         "given_name": "Ola",
         "family_name": family.home["people"][0]["family_name"],
-        "birth_date": TODAY.isoformat(),
-        "since": TODAY.isoformat(),
-        "reported_on": TODAY.isoformat(),
+        "birth_date": today().isoformat(),
+        "since": today().isoformat(),
+        "reported_on": today().isoformat(),
     }
     events = family.session.scalars(select(AuditEvent).where(AuditEvent.action == AuditAction.READ))
     shown = [e for e in events if uuid.UUID(baby) in e.subject_person_ids]
@@ -134,15 +134,15 @@ def test_her_answers_are_dated_from_the_day_she_joined(family: Family) -> None:
     family.file()
     baby = _join(family).json()["person_id"]
     url = f"{URL}/{family.application}/people/{baby}/ssn"
-    said = {"answers": {"status": "applied"}, "reported_on": TODAY.isoformat()}
+    said = {"answers": {"status": "applied"}, "reported_on": today().isoformat()}
     response = family.api.post(url, json=said, headers=family.worker)
     assert response.status_code == 200, response.text
     (record,) = response.json()["records"]
-    assert (record["valid_from"], record["counts"]) == (TODAY.isoformat(), False)
+    assert (record["valid_from"], record["counts"]) == (today().isoformat(), False)
 
     on_record = family.api.get(f"{URL}/{family.application}/records", headers=family.worker)
     assert baby not in {r["person_id"] for r in on_record.json()["records"]}
-    url = f"{URL}/{family.application}/records?on={TODAY.isoformat()}"
+    url = f"{URL}/{family.application}/records?on={today().isoformat()}"
     on_the_day = family.api.get(url, headers=family.worker)
     assert on_the_day.status_code == 200, on_the_day.text
     kinds = {r["kind"] for r in on_the_day.json()["records"] if r["person_id"] == baby}
@@ -154,7 +154,7 @@ def test_her_answers_are_dated_from_the_day_she_joined(family: Family) -> None:
     [
         ({"since": FILED.isoformat(), "birth_date": "2026-01-01"}, "change_not_after_application"),
         ({"since": "2026-10-01", "birth_date": "2026-01-01"}, "change_not_after_application"),
-        ({"birth_date": NEXT_MONTH.isoformat()}, "born_after_joining"),
+        ({"birth_date": next_month}, "born_after_joining"),
         ({"reported_on": FILED.isoformat()}, "reported_before_joining"),
         ({"given_name": None}, "missing"),
         ({"person_id": str(uuid.uuid4())}, "answers_conflict"),
@@ -164,7 +164,8 @@ def test_what_can_not_be_so_is_refused(
     family: Family, changes: dict[str, Any], problem: str
 ) -> None:
     family.file()
-    response = _join(family, **changes)
+    dated = {k: v().isoformat() if callable(v) else v for k, v in changes.items()}
+    response = _join(family, **dated)
     assert response.status_code == 422, response.text
     assert problem in response.text
     assert family.session.scalar(select(func.count()).select_from(SnapJoined)) == 0
@@ -173,10 +174,10 @@ def test_what_can_not_be_so_is_refused(
 
 def test_someone_on_the_application_can_not_join_it_again(family: Family) -> None:
     family.file()
-    who = {"person_id": str(family.ids["ben"]), "since": TODAY.isoformat()}
+    who = {"person_id": str(family.ids["ben"]), "since": today().isoformat()}
     response = family.api.post(
         f"{URL}/{family.application}/joined",
-        json={"eats_together": True, "reported_on": TODAY.isoformat(), **who},
+        json={"eats_together": True, "reported_on": today().isoformat(), **who},
         headers=family.worker,
     )
     assert response.status_code == 422
@@ -184,7 +185,7 @@ def test_someone_on_the_application_can_not_join_it_again(family: Family) -> Non
     nobody = {**who, "person_id": str(uuid.uuid4())}
     response = family.api.post(
         f"{URL}/{family.application}/joined",
-        json={"eats_together": True, "reported_on": TODAY.isoformat(), **nobody},
+        json={"eats_together": True, "reported_on": today().isoformat(), **nobody},
         headers=family.worker,
     )
     assert response.status_code == 422
@@ -205,8 +206,8 @@ def _leaves(family: Family, ref: str) -> None:
         url = f"{URL}/{family.application}/people/{family.ids[ref]}/{what}"
         said = {
             "answers": {"together": False},
-            "reported_on": TODAY.isoformat(),
-            "changed_on": TODAY.isoformat(),
+            "reported_on": today().isoformat(),
+            "changed_on": today().isoformat(),
             "version": versions[what],
         }
         response = family.api.post(url, json=said, headers=family.worker)
@@ -219,7 +220,7 @@ def test_someone_who_leaves_is_out_from_the_month_after(family: Family) -> None:
     _leaves(family, "ben")
     # Without his part of the family, Ana's pay is over the limit for three, so this is asked.
     family.answer("snap_household", {"farmworker": False, "tanf_funded_service": True}, "ana")
-    later = family.determine(month=NEXT_MONTH.isoformat())
+    later = family.determine(month=next_month().isoformat())
     refs = {str(i): r for r, i in family.ids.items()}
     assert later["outcome"] == "pass", [
         (f["fact"], refs.get(f["person"], f["person"])) for f in later["facts_needed"]
@@ -261,10 +262,10 @@ def test_someone_still_certified_in_another_household_does_not_take_part_here(
     # Someone unrelated lives with them now, so how each of them lives there is asked.
     for who in (family.ids["ana"], family.ids["ben"], leo):
         url = f"{URL}/{family.application}/people/{who}/living-situation"
-        said = {"answers": {"arrangement": "none"}, "reported_on": TODAY.isoformat()}
+        said = {"answers": {"arrangement": "none"}, "reported_on": today().isoformat()}
         response = family.api.post(url, json=said, headers=family.worker)
         assert response.status_code == 200, response.text
-    later = family.determine(month=NEXT_MONTH.isoformat())
+    later = family.determine(month=next_month().isoformat())
     refs = {str(i): r for r, i in family.ids.items()} | {str(leo): "newcomer"}
     assert later["outcome"] == "pass", [
         (f["fact"], refs.get(f["person"], f["person"])) for f in later["facts_needed"]

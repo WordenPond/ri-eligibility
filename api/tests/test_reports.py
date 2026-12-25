@@ -78,7 +78,7 @@ NOVEMBER = (NOV, date(2026, 11, 30))
 FIRST_QUARTER = (date(2026, 10, 1), date(2026, 12, 31))
 LATER = datetime(2027, 6, 1, tzinfo=UTC)
 DAY = timedelta(days=1)
-APPLICATIONS = ("snap_application", "medicaid_application")
+APPLICATIONS = ("snap_application", "medicaid_application", "medicaid_complete_application")
 
 
 def at(day: date, hour: int = 12) -> datetime:
@@ -317,6 +317,26 @@ class Office:
         }
         self._fact(who or of, "deadline_delay", said, recorded or began)
 
+    def ask(
+        self,
+        application: Application,
+        asked: date,
+        received: date | None = None,
+        *,
+        who: uuid.UUID | None = None,
+        recorded: date | None = None,
+    ) -> None:
+        """Something asked for to decide it, about everyone applying unless ``who`` is given."""
+        said = {
+            "application_id": str(application.id),
+            "item": "resources",
+            "everyone": who is None,
+            "asked_on": asked.isoformat(),
+            "received_on": received.isoformat() if received else None,
+        }
+        about = who or application.applicant_person_id
+        self._fact(about, "information_request", said, recorded or asked)
+
     def interview(self, application: Application, outcome: str, on: date) -> None:
         self.session.add(
             PersonFact(
@@ -353,7 +373,9 @@ class Office:
         said = {"monthly_amount": "0", "asked_on": on.isoformat()}
         self._fact(who, "income_data", said, on)
 
-    def _fact(self, who: uuid.UUID, code: str, said: dict[str, Any], on: date) -> None:
+    def _fact(
+        self, who: uuid.UUID, code: str, said: dict[str, Any], on: date, hour: int = 12
+    ) -> None:
         self.session.add(
             PersonFact(
                 person_id=who,
@@ -364,7 +386,7 @@ class Office:
                 valid_period=Range(on, None),
                 fact_id=uuid.uuid4(),
                 lineage_id=uuid.uuid4(),
-                recorded_period=Range(at(on), None),
+                recorded_period=Range(at(on, hour), None),
             )
         )
         self.session.commit()
@@ -446,6 +468,7 @@ def figures() -> list[ParameterValue]:
         "medicaid.adverse_action_days",
         "medicaid.application_days",
         "medicaid.hearing_decision_days",
+        "medicaid.state_application_days",
         "msp.renewal_notice_days",
         "snap.adverse_action.days",
         "snap.application.days",
