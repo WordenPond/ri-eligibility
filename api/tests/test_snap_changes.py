@@ -108,6 +108,21 @@ def test_benefits_go_on_until_the_household_was_told_that_they_end(family: Famil
     assert _periods(family, first=first) == _everyone(family, FILED, AFTER_NOTICE, "first")
 
 
+def test_a_period_cut_short_is_not_to_be_renewed(family: Family) -> None:
+    """The case keeps the date its period was to end (#48): what is on record now decides."""
+
+    def renewals() -> Any:
+        case = family.api.get(f"/v1/people/{family.ids['ana']}", headers=family.worker)
+        return case.json()["renewals"]
+
+    family.file().complete().determine()
+    _earns(family, "9000.00")
+    ended = family.determine()
+    assert len(renewals()) == 1  # nobody was told, so it goes on
+    assert _record(family, ended).status_code == 201
+    assert renewals() == []
+
+
 def test_a_timely_hearing_request_keeps_the_termination_from_taking_effect(
     family: Family,
 ) -> None:

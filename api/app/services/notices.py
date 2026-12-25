@@ -24,9 +24,10 @@ from app.notices.snap_missed_interview import SnapMissedInterviewNotice
 from app.notices.snap_reminder import SnapReminderNotice
 from app.params import ParameterError, ParameterSet, UnreviewedParameterError
 from app.rules import Outcome
-from app.rules.programs.magi.community_engagement import ASKED
+from app.rules.programs.magi.community_engagement import ASKED, DUE
 from app.rules.programs.medicaid.death import DECEASED
 from app.rules.programs.medicaid.renewal import ASKED as RENEWAL_ASKED
+from app.rules.programs.medicaid.renewal import RESPOND_BY
 from app.rules.programs.snap.certification import add_months
 from app.rules.programs.snap.eligibility import snap_eligibility
 from app.schemas.notice import (
@@ -52,6 +53,22 @@ from app.services.snap_clock import SnapClock, deny_for_interview_from
 # Read at startup, so that a broken or missing file stops the deployment and not a notice.
 SNAP_WORDING = versions("snap")
 MEDICAID_WORDING = versions("medicaid")
+
+
+def asks(row: Determination) -> bool:
+    """Whether the notice of a Medicaid decision asks for something: it is the notice of
+    noncompliance with community engagement (42 CFR 435.558(a)(1)), or a renewal form
+    (435.916(a)(3), #45)."""
+    found = conclusions(row)
+    return bool(found.get(ASKED)) or bool(found.get(RENEWAL_ASKED))
+
+
+def still_to_ask(row: Determination) -> bool:
+    """Whether it asks for something no notice given before asked for. Once one was given, the
+    decision has the day to answer by. One decision can ask for both, each with its own day."""
+    found = conclusions(row)
+    pairs = ((ASKED, DUE), (RENEWAL_ASKED, RESPOND_BY))
+    return any(found.get(asked) and by not in found for asked, by in pairs)
 
 
 class NoNoticeError(Exception):
@@ -166,12 +183,8 @@ class NoticeService:
                 "This decision used federal tax information, which a notice may not repeat",
             )
         if row.rule_id in PROGRAMS and row.application_id is not None:
-            # Not decided, a decision has a notice only when it asks for something: the notice of
-            # noncompliance with community engagement (42 CFR 435.558(a)(1)), or a renewal form
-            # (435.916(a)(3), #45).
-            found = conclusions(row)
-            waits = bool(found.get(ASKED)) or bool(found.get(RENEWAL_ASKED))
-            if row.outcome not in MEDICAID_KINDS and not waits:
+            # Not decided, a decision has a notice only when it asks for something.
+            if row.outcome not in MEDICAID_KINDS and not asks(row):
                 raise NoNoticeError("not_decided", "The application is not decided yet")
 
             def medicaid(names: dict[str, str], params: ParameterSet, contacts: Contacts) -> Any:

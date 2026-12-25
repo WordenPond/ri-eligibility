@@ -216,9 +216,9 @@ describe('one application for several programs', () => {
     expect(main).not.toHaveTextContent('Prueba');
     expect(main).toHaveTextContent("Self-employment: the program can't count this kind yet.");
     expect(main).toHaveTextContent(/Vehicle: the program can't count something owned with anyone/);
-    expect(main).toHaveTextContent('There is no page to decide this one yet. Keep its number.');
     const links = screen.getAllByRole('link', { name: /^Open this application/ });
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
+      `/magi/applications/${id(1)}`,
       `/msp/applications/${id(2)}`,
       `/ead/applications/${id(3)}`,
     ]);
@@ -284,7 +284,6 @@ describe('one application for several programs', () => {
     });
     // An assister files, and decides nothing.
     expect(screen.queryByRole('link', { name: /^Open this application/ })).toBeNull();
-    expect(screen.queryByText(/no page to decide/)).toBeNull();
     // What the page says is true: the numbers are still here after going elsewhere and back.
     expect(screen.getByRole('main')).toHaveTextContent(/stay on this page only until you enter/);
     await userEvent.click(screen.getByRole('link', { name: 'New SNAP application' }));

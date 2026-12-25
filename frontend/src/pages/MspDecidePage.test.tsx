@@ -229,11 +229,23 @@ describe('deciding a Medicare Savings Program application', () => {
 
 describe('the months that can be picked', () => {
   it('are a year either side of the month of application, without it', () => {
-    const months = monthsAround('2026-11-04');
+    const months = monthsAround('msp', '2026-11-04', '2026-11-20');
     expect(months).toHaveLength(24);
     expect(months[0]).toBe('2025-11-01');
     expect(months.at(-1)).toBe('2027-11-01');
     expect(months).not.toContain('2026-11-01');
     expect(months).toContain('2026-12-01');
+  });
+
+  it('reach a year past today, so a later renewal can be decided', () => {
+    const months = monthsAround('msp', '2026-11-04', '2028-02-10');
+    expect(months[0]).toBe('2025-11-01');
+    expect(months.at(-1)).toBe('2029-02-01');
+  });
+
+  it('have none before a MAGI application, which asks about none', () => {
+    const months = monthsAround('magi', '2026-11-04', '2026-11-20');
+    expect(months).toHaveLength(12);
+    expect(months[0]).toBe('2026-12-01');
   });
 });

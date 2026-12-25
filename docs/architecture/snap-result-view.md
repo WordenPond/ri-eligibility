@@ -97,9 +97,9 @@ keeps it current with the rules), and `snapWords.test.ts` fails when any token h
 English or Spanish. The few value names the page relabels or hides at render time are listed as
 exceptions there.
 
-The pages of the programs counted by the SSI method (MSP, EAD and LTSS) show their explanation the
+The pages of the Medicaid programs (MSP, EAD, LTSS and MAGI) show their explanation the
 same way and are checked the same way (#254): `app.rules.programs.ssi_vocabulary` harvests the
-golden cases of `msp.application`, `abd.ead_application` and `ltss.application` into
+golden cases of `msp.application`, `abd.ead_application`, `ltss.application` and `magi.application` into
 `ssiRuleTokens.json`, also written by `make snap-words`, and `ssiWords.test.ts` checks it. Two things
 are particular to those rules:
 
