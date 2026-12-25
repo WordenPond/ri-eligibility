@@ -76,7 +76,8 @@
     "supervisor": "Panel de supervisión",
     "organizations": "Organizaciones",
     "magi": "Medicaid para menores, padres y adultos",
-    "reports": "Informes"
+    "reports": "Informes",
+    "accessHistory": "Historial de acceso"
   },
   "intake": {
     "title": "Solicitud de SNAP",
@@ -4519,5 +4520,30 @@
     },
     "show": "Mostrar",
     "which": "Qué período"
+  },
+  "accessHistory": {
+    "title": "Quién usó el expediente de una persona",
+    "signedOut": "Inicie sesión para ver quién usó el expediente de una persona. Esta página es para auditores y supervisores.",
+    "noPermission": "Su cuenta no puede ver quién usó el expediente de una persona. Solo pueden verlo los auditores y supervisores.",
+    "hint": "El número de la persona está en su página. Tiene 36 letras, números y guiones.",
+    "wrong": "Este no es el número de una persona. Revíselo y escriba el número completo.",
+    "open": "Mostrar quién usó el expediente",
+    "loading": "Cargando quién usó el expediente…",
+    "error": "No se pudo cargar el historial. Inténtelo de nuevo en un momento.",
+    "merged": "Otros expedientes de la misma persona, incluidos aquí",
+    "intro": "Lo más reciente primero, de 200 en 200: quién hizo qué y por qué. Nunca muestra lo que dice el expediente. Ver esta página también queda registrado aquí.",
+    "none": "El registro no tiene nada sobre este número. Revise que sea el correcto.",
+    "noOlder": "No hay nada más antiguo.",
+    "who": "Quién",
+    "fields": "Campos:",
+    "actors": {
+      "user": "Una cuenta sin nombre de usuario del personal registrado",
+      "service": "Otro sistema",
+      "system": "Un proceso de este sistema"
+    },
+    "newest": "Lo más reciente",
+    "older": "Más antiguo",
+    "another": "Buscar a otra persona",
+    "fromPerson": "Ver quién usó este expediente"
   }
 }

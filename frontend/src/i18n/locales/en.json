@@ -76,7 +76,8 @@
     "supervisor": "Supervisor's dashboard",
     "organizations": "Organizations",
     "magi": "Medicaid for children, parents and adults",
-    "reports": "Reports"
+    "reports": "Reports",
+    "accessHistory": "Access history"
   },
   "intake": {
     "title": "SNAP application",
@@ -4519,5 +4520,30 @@
     },
     "show": "Show",
     "which": "Which period"
+  },
+  "accessHistory": {
+    "title": "Who used a person's record",
+    "signedOut": "Sign in to see who used a person's record. This page is for auditors and supervisors.",
+    "noPermission": "Your account can't see who used a person's record. Only auditors and supervisors can.",
+    "hint": "The person's number is on their page. It has 36 letters, numbers and dashes.",
+    "wrong": "This is not a person's number. Check it and enter the whole number.",
+    "open": "Show who used the record",
+    "loading": "Loading who used the record…",
+    "error": "The history could not be loaded. Try again in a moment.",
+    "merged": "Other records of the same person, included here",
+    "intro": "Newest first, 200 at a time: who did what, and why. It never shows what the record says. Viewing this page is recorded here too.",
+    "none": "The log has nothing about this number. Check that it is the right one.",
+    "noOlder": "There is nothing older.",
+    "who": "Who",
+    "fields": "Fields:",
+    "actors": {
+      "user": "A sign-in with no staff user name on record",
+      "service": "Another system",
+      "system": "This system's own job"
+    },
+    "newest": "Newest",
+    "older": "Older",
+    "another": "Look up another person",
+    "fromPerson": "See who used this record"
   }
 }

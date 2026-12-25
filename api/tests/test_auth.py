@@ -356,7 +356,7 @@ def test_access_history_runs_as_the_signed_in_user(
     )
     response = api.get(f"/v1/audit/people/{PERSON}/access-history", headers=headers)
     assert response.status_code == 200
-    (shown,) = response.json()
+    (shown,) = response.json()["events"]
     assert (shown["action"], shown["actor_id"], shown["fields"]) == (
         "reveal",
         "test-suite",

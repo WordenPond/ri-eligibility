@@ -8,6 +8,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
+import { EventOutcome, EventWhat, EventWhy } from '../components/AuditEvent';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
 import { PeriodForm } from '../components/PeriodForm';
@@ -186,55 +187,24 @@ function LoadDashboard() {
   );
 }
 
-/** The kinds of record a worker's action was on, as the audit log names them. A kind without
- * words of its own is shown by that name. */
-function useEventWords() {
-  const words = useWords();
-  const { t } = words;
-  const action = (event: WorkerEvent) =>
-    t(`supervisor.events.actions.${event.action}`, { defaultValue: event.action });
-  const outcome = (event: WorkerEvent) =>
-    t(`supervisor.events.outcomes.${event.outcome}`, { defaultValue: event.outcome });
-  const classes = (event: WorkerEvent) =>
-    event.data_classes
-      .map((c) => t(`supervisor.events.classes.${c}`, { defaultValue: c }))
-      .join(', ');
-  return { ...words, action, outcome, classes };
-}
-
 /** A person by the end of their id (its last group, which tells ids apart): the drill-down names
  * nobody, and the link opens their record, which is a disclosure of its own. */
 const short = (id: string) => id.slice(-12);
 
 function Event({ event }: { event: WorkerEvent }) {
-  const { t, at, action, outcome, classes } = useEventWords();
+  const { t, at } = useWords();
   return (
     <tr className="border-b border-slate-200">
       <td className={CELL}>{at(event.occurred_at)}</td>
       <td className={CELL}>
-        {action(event)} {t('supervisor.events.on', { count: event.resource_ids.length })}{' '}
-        <code>{event.resource_type}</code>
-        {event.data_classes.length > 0 && (
-          <>
-            <br />
-            <span className="text-sm">
-              {t('supervisor.events.classesOf', { classes: classes(event) })}
-            </span>
-          </>
-        )}
+        <EventWhat event={event} />
       </td>
       <td className={CELL}>
-        {t(`purposes.${event.purpose}`, { defaultValue: event.purpose })}
-        {event.reason && (
-          <>
-            <br />
-            <span className="text-sm">
-              {t('supervisor.events.reason', { reason: event.reason })}
-            </span>
-          </>
-        )}
+        <EventWhy event={event} />
       </td>
-      <td className={CELL}>{outcome(event)}</td>
+      <td className={CELL}>
+        <EventOutcome outcome={event.outcome} />
+      </td>
       <td className={CELL}>
         {event.subject_person_ids.length === 0 ? (
           t('supervisor.events.nobody')
