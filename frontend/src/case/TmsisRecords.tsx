@@ -1,7 +1,8 @@
-/** What a worker records about a person for the T-MSIS Eligible file (#50): their Medicare
- * number, where they live and get mail, how to reach them, the voluntary questions of section
- * 4302 of the Affordable Care Act, and enrollment the State runs outside eligibility. Listed for
- * anyone who may read people; recorded and ended by a worker who may record evidence.
+/** What a worker records about a person for the T-MSIS Eligible file (#50): where they live and
+ * get mail, how to reach them, the voluntary questions of section 4302 of the Affordable Care Act,
+ * and enrollment the State runs outside eligibility. Their Medicare number has its own place on
+ * the page (MedicareNumberPanel.tsx). Listed for anyone who may read people; recorded and ended by
+ * a worker who may record evidence.
  * docs/architecture/tmsis.md */
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
@@ -21,15 +22,12 @@ import {
   LIVING_ARRANGEMENTS,
   listFacts,
   listResidences,
-  MEDICARE_SOURCES,
   RESIDENCE_KINDS,
   recordFact,
-  recordMedicareNumber,
   recordResidence,
   SOURCES,
   type Attributes,
   type FactCode,
-  type MedicareSource,
   type PersonFact,
   type ResidenceKind,
   type Source,
@@ -293,75 +291,6 @@ function SourceField({
       onChange={onChange}
       options={SOURCES.map((v) => ({ value: v, label: t(`person.tmsis.sources.${v}`) }))}
     />
-  );
-}
-
-// -- the Medicare number ----------------------------------------------------------------------
-
-export function MedicareNumber({ personId }: { personId: string }) {
-  const { t } = useTranslation();
-  const token = useToken();
-  const [number, setNumber] = useState('');
-  const [source, setSource] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [done, setDone] = useState<{ changed: boolean; verified: boolean } | null>(null);
-  const [problems, setProblems] = useState<string[]>([]);
-  async function save() {
-    const typed = number.replace(/[\s-]/g, '').toUpperCase();
-    if (!typed || !source) {
-      setProblems(['incomplete']);
-      return;
-    }
-    setSaving(true);
-    setProblems([]);
-    setDone(null);
-    try {
-      const body = { number: typed, source: source as MedicareSource };
-      setDone(await recordMedicareNumber(personId, body, token));
-      setNumber(''); // never shown again
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 422)
-        setProblems(['medicare_number_invalid']);
-      else if (error instanceof ApiError && error.status === 409)
-        setProblems(['medicare_number_in_use']);
-      else setProblems(problemsOf(error));
-    } finally {
-      setSaving(false);
-    }
-  }
-  return (
-    <fieldset className="mb-4 rounded border border-slate-400 p-4">
-      <legend className="px-1 text-lg font-semibold">{t('person.tmsis.medicare.title')}</legend>
-      <p className="mb-2">{t('person.tmsis.medicare.intro')}</p>
-      <TextField
-        id="medicare-number"
-        label={t('person.tmsis.medicare.number')}
-        hint={t('person.tmsis.medicare.hint')}
-        value={number}
-        maxLength={13}
-        onChange={setNumber}
-      />
-      <SelectField
-        id="medicare-source"
-        label={t('person.tmsis.source')}
-        value={source}
-        onChange={setSource}
-        options={MEDICARE_SOURCES.map((v) => ({
-          value: v,
-          label: t(`person.tmsis.medicare.sources.${v}`),
-        }))}
-      />
-      <Button primary busy={saving} onClick={() => void save()}>
-        {t('person.tmsis.medicare.save')}
-      </Button>
-      {done && (
-        <p role="status" className="mt-2">
-          {t(done.changed ? 'person.tmsis.medicare.recorded' : 'person.tmsis.medicare.unchanged')}{' '}
-          {t(done.verified ? 'person.tmsis.medicare.verified' : 'person.tmsis.medicare.unverified')}
-        </p>
-      )}
-      <Problems keys={problems} />
-    </fieldset>
   );
 }
 
@@ -884,7 +813,6 @@ export function TmsisRecords({ personId, canRecord }: { personId: string; canRec
   const { t } = useTranslation();
   return (
     <>
-      {canRecord && <MedicareNumber personId={personId} />}
       <Residences personId={personId} canRecord={canRecord} />
       {ABOUT.map((code) => (
         <Facts key={code} personId={personId} code={code} canRecord={canRecord} />

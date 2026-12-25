@@ -3519,22 +3519,6 @@
       "codesHint": "Tres dígitos cada uno, separados por espacios o comas.",
       "enrollment": "Programas que el Estado administra fuera de la elegibilidad",
       "enrollmentIntro": "Se anotan de los registros del Estado, como el archivo de planes de atención administrada.",
-      "medicare": {
-        "title": "Número de Medicare",
-        "intro": "El identificador de beneficiario de Medicare, necesario para informar sobre alguien que tiene Medicare. Una vez anotado no se vuelve a mostrar.",
-        "number": "Número de Medicare",
-        "hint": "11 letras y números, como en la tarjeta de Medicare.",
-        "save": "Anotar el número de Medicare",
-        "recorded": "El número de Medicare quedó anotado.",
-        "unchanged": "Ese número ya estaba anotado. No cambió nada.",
-        "verified": "Cuenta como verificado.",
-        "unverified": "Cuenta como lo que dijo la persona, hasta que se verifique.",
-        "sources": {
-          "document": "Por la tarjeta de Medicare o una carta de CMS o del Seguro Social",
-          "cms_mma": "Por el intercambio de datos del Estado con CMS",
-          "self_attested": "La persona lo dijo"
-        }
-      },
       "residences": {
         "title": "Direcciones",
         "none": "No hay ninguna dirección anotada.",
@@ -3661,9 +3645,7 @@
         "notFound": "No se encontró. Puede que ya haya terminado.",
         "signedOut": "Su sesión terminó. Inicie sesión e inténtelo otra vez.",
         "forbidden": "No tiene permiso para anotar esto.",
-        "error": "No se pudo anotar. Inténtelo otra vez.",
-        "medicare_number_invalid": "Ese no es un número de Medicare. Tiene 11 letras y números, como en la tarjeta roja, blanca y azul.",
-        "medicare_number_in_use": "Ese número de Medicare está anotado para otra persona. Revíselo o consulte a un supervisor."
+        "error": "No se pudo anotar. Inténtelo otra vez."
       },
       "values": {
         "plan_type": {

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import type { StaffCase, RecordHistory, RecordVersion } from '../lib/people';
 import { uuid } from '../test/decisions';
-import { click, renderApp, respond, stubApi, WORKER } from '../test/intake';
+import { click, noTmsisRecords, renderApp, respond, stubApi, WORKER } from '../test/intake';
 import { axeViolations } from '../test/render';
 import { silentConsole } from '../test/silentConsole';
 import {
@@ -357,6 +357,7 @@ describe('what a worker records about a person', () => {
       get: {
         [path]: () => respond(200, now()),
         [`${path}/history`]: () => respond(200, { records: [] }),
+        ...noTmsisRecords(ROSA),
         [`${path}/representatives`]: () => respond(200, { representatives: [] }),
       },
     });
