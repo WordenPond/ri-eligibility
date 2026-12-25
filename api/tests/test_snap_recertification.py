@@ -352,6 +352,27 @@ def test_a_snap_period_shows_once_its_notice_of_expiration_can_be_given(
     assert renewal["expiration_notice_given_on"] == today.isoformat()
 
 
+def test_a_snap_period_is_renewed_only_while_it_lasts(
+    family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On the applicant's case view, and not once it is over: then the household files a new
+    application (218-RICR-20-00-1 section 1.7(A)(2))."""
+    family.file().complete().determine()
+
+    def shown(person: uuid.UUID) -> Any:
+        case = family.api.get(f"/v1/people/{person}", headers=family.worker)
+        return case.json()["renewals"]
+
+    assert shown(family.ids["ana"]) == [
+        {"program": "snap", "last_day": ENDS.isoformat(), "application_id": family.application}
+    ]
+    assert all(shown(p) == [] for name, p in family.ids.items() if name != "ana")
+    monkeypatch.setattr(SnapClock, "today", lambda self: ENDS)
+    assert len(_renewals(family)) == 1
+    monkeypatch.setattr(SnapClock, "today", lambda self: NEW)
+    assert _renewals(family) == []
+
+
 def _asked_again(family: Family) -> Body:
     """Ana is approved until October 31, 2027, applies again on December 2, and is asked in
     writing today for proof of her wages."""

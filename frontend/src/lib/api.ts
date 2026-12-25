@@ -14,17 +14,25 @@ export class ApiError extends Error {
     public readonly status: number,
     message: string,
     public readonly issues: ApiIssue[] = [],
+    /** The one code the API refused with, when it gave that and no list of issues. */
+    public readonly code: string | null = null,
   ) {
     super(message);
   }
 }
 
-async function readIssues(resp: Response): Promise<ApiIssue[]> {
+async function readRefusal(resp: Response): Promise<[ApiIssue[], string | null]> {
   const body = (await resp.json().catch(() => null)) as { detail?: unknown } | null;
-  if (!Array.isArray(body?.detail)) return [];
-  return (body.detail as ApiIssue[]).map(({ type, loc, msg, organization }) =>
-    organization ? { type, loc, msg, organization } : { type, loc, msg },
-  );
+  const detail = body?.detail;
+  if (Array.isArray(detail)) {
+    const issues = (detail as ApiIssue[]).map(({ type, loc, msg, organization }) =>
+      organization ? { type, loc, msg, organization } : { type, loc, msg },
+    );
+    return [issues, null];
+  }
+  const code = typeof detail === 'string' ? detail : (detail as ApiIssue | undefined)?.type;
+  // A sentence is no code.
+  return [[], code && /^[a-z][a-z0-9_]*$/.test(code) ? code : null];
 }
 
 /**
@@ -61,7 +69,7 @@ async function request<T>(
   if (!resp.ok) {
     if (asksForSecondFactor(resp)) secondFactorListener?.();
     const message = `${method} ${path} failed with ${resp.status}`;
-    throw new ApiError(resp.status, message, await readIssues(resp));
+    throw new ApiError(resp.status, message, ...(await readRefusal(resp)));
   }
   // 204: nothing to read.
   if (resp.status === 204) return undefined as T;

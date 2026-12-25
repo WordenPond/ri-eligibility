@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.hearings import HearingChannel
 from app.models.notices import NoticeDelivery
+from app.notices.snap import RHODE_ISLAND
 from app.rules import Program
 from app.rules.programs.snap.certification import add_months
 from app.services import snap_changes
@@ -49,11 +50,21 @@ __all__ = ["family", "registered", "reviewed"]  # the fixtures
 
 pytestmark = pytest.mark.db
 
-TODAY = datetime.now(ZoneInfo("America/New_York")).date()
 END = date(2027, 11, 1)  # the day after the certification period of an application of FILED
-NEXT_MONTH = month_after(TODAY)
-AFTER_NOTICE = month_after(TODAY + timedelta(days=10))
 Period = tuple[str, date, date, str]
+
+
+# Worked out when a test runs, not when it is loaded: a run may go past midnight.
+def today() -> date:
+    return datetime.now(RHODE_ISLAND).date()
+
+
+def next_month() -> date:
+    return month_after(today())
+
+
+def after_notice() -> date:
+    return month_after(today() + timedelta(days=10))
 
 
 def _id(shown: Body) -> uuid.UUID:
@@ -97,15 +108,30 @@ def test_benefits_go_on_until_the_household_was_told_that_they_end(family: Famil
     assert _periods(family, first=first) == granted  # the decision alone ends nothing
 
     notice = _notice(family, ended)
-    assert (notice["kind"], notice["effective_on"]) == ("termination", AFTER_NOTICE.isoformat())
+    assert (notice["kind"], notice["effective_on"]) == ("termination", after_notice().isoformat())
     assert _values(_section(notice, "benefits")[0]) == ["$668"]
     assert _periods(family, first=first) == granted  # nor does reading the notice
 
     given = _record(family, ended)
     assert given.status_code == 201, given.text
     assert given.json()["kind"] == "termination"
-    assert given.json()["effective_on"] == AFTER_NOTICE.isoformat()
-    assert _periods(family, first=first) == _everyone(family, FILED, AFTER_NOTICE, "first")
+    assert given.json()["effective_on"] == after_notice().isoformat()
+    assert _periods(family, first=first) == _everyone(family, FILED, after_notice(), "first")
+
+
+def test_a_period_cut_short_is_not_to_be_renewed(family: Family) -> None:
+    """The case keeps the date its period was to end (#48): what is on record now decides."""
+
+    def renewals() -> Any:
+        case = family.api.get(f"/v1/people/{family.ids['ana']}", headers=family.worker)
+        return case.json()["renewals"]
+
+    family.file().complete().determine()
+    _earns(family, "9000.00")
+    ended = family.determine()
+    assert len(renewals()) == 1  # nobody was told, so it goes on
+    assert _record(family, ended).status_code == 201
+    assert renewals() == []
 
 
 def test_a_timely_hearing_request_keeps_the_termination_from_taking_effect(
@@ -124,7 +150,7 @@ def test_a_timely_hearing_request_keeps_the_termination_from_taking_effect(
     HearingService(family.session).request(
         row,
         person_id=family.ids["ana"],
-        requested_on=TODAY,
+        requested_on=today(),
         channel=HearingChannel.IN_PERSON,
         reason="disagree with the income used",
     )
@@ -134,7 +160,7 @@ def test_a_timely_hearing_request_keeps_the_termination_from_taking_effect(
     assert given.status_code == 201, given.text  # the notice is still recorded as given
     assert _periods(family, first=first) == {
         ("ana", FILED, END, "first"),  # Ana's hearing is pending: nothing taken away from her yet
-        *((ref, FILED, AFTER_NOTICE, "first") for ref in family.ids if ref != "ana"),
+        *((ref, FILED, after_notice(), "first") for ref in family.ids if ref != "ana"),
     }
 
 
@@ -147,8 +173,8 @@ def test_a_smaller_amount_starts_on_the_day_the_notice_names(family: Family) -> 
     assert _notice(family, second)["kind"] == "reduction"
     assert _record(family, second).status_code == 201
     assert _periods(family, first=first, second=second) == (
-        _everyone(family, FILED, AFTER_NOTICE, "first")
-        | _everyone(family, AFTER_NOTICE, END, "second")
+        _everyone(family, FILED, after_notice(), "first")
+        | _everyone(family, after_notice(), END, "second")
     )
 
 
@@ -164,10 +190,10 @@ def test_someone_left_out_stays_eligible_until_then_and_no_longer(family: Family
     assert ("ben", FILED, END, "first") in _periods(family, first=first)
     _record(family, second)
     periods = _periods(family, first=first, second=second)
-    assert {p for p in periods if p[0] == "ben"} == {("ben", FILED, AFTER_NOTICE, "first")}
+    assert {p for p in periods if p[0] == "ben"} == {("ben", FILED, after_notice(), "first")}
     assert {p for p in periods if p[0] == "ana"} == {
-        ("ana", FILED, AFTER_NOTICE, "first"),
-        ("ana", AFTER_NOTICE, END, "second"),
+        ("ana", FILED, after_notice(), "first"),
+        ("ana", after_notice(), END, "second"),
     }
     cut = family.session.scalars(
         select(EligibilitySegment).where(
@@ -187,7 +213,7 @@ def test_what_was_on_record_before_stays_on_record(family: Family) -> None:
     service = DeterminationService(family.session)
     (then,) = service.segments(family.ids["ana"], Program.SNAP, as_of=before)
     (now,) = service.segments(family.ids["ana"], Program.SNAP)
-    assert (then.period.upper, now.period.upper) == (END, AFTER_NOTICE)
+    assert (then.period.upper, now.period.upper) == (END, after_notice())
 
 
 def test_telling_the_household_twice_changes_nothing_more(family: Family) -> None:
@@ -200,7 +226,7 @@ def test_telling_the_household_twice_changes_nothing_more(family: Family) -> Non
     family.session.commit()
     assert _record(family, ended, "by_mail", "es").status_code == 201
     assert family.session.scalar(count) == rows
-    assert [d["effective_on"] for d in _given(family, ended)] == [AFTER_NOTICE.isoformat()] * 2
+    assert [d["effective_on"] for d in _given(family, ended)] == [after_notice().isoformat()] * 2
 
 
 # -- in time -------------------------------------------------------------------------------------
@@ -230,7 +256,7 @@ def test_a_notice_given_too_late_is_refused(
     ended = family.determine()
     # As if it had been decided long ago, and the day of the change were near.
     for days, status in ((10, 422), (11, 201)):
-        soon = TODAY + timedelta(days=days)
+        soon = today() + timedelta(days=days)
         monkeypatch.setattr(snap_changes, "month_after", lambda _, soon=soon: soon)
         answer = _record(family, ended)
         assert answer.status_code == status, answer.text
@@ -289,10 +315,11 @@ def test_more_benefits_start_the_next_month_without_waiting(family: Family) -> N
     _earns(family, "2600.00")
     second = family.determine()
     assert _periods(family, first=first, second=second) == (
-        _everyone(family, FILED, NEXT_MONTH, "first") | _everyone(family, NEXT_MONTH, END, "second")
+        _everyone(family, FILED, next_month(), "first")
+        | _everyone(family, next_month(), END, "second")
     )
     notice = _notice(family, second)
-    assert (notice["kind"], notice["effective_on"]) == ("change", NEXT_MONTH.isoformat())
+    assert (notice["kind"], notice["effective_on"]) == ("change", next_month().isoformat())
     rows = family.session.scalar(select(func.count()).select_from(EligibilitySegment))
     family.session.commit()
     assert _record(family, second).status_code == 201  # it has taken effect already
@@ -358,7 +385,7 @@ def test_a_smaller_reduction_does_not_start_before_the_one_it_replaces(
     first = family.file().complete().determine()
     _earns(family, "3500.00")
     second = family.determine()
-    far = add_months(NEXT_MONTH, 3)
+    far = add_months(next_month(), 3)
     with monkeypatch.context() as patched:
         patched.setattr(snap_changes, "month_after", lambda _: far)
         assert _record(family, second).status_code == 201
@@ -373,7 +400,7 @@ def test_a_smaller_reduction_does_not_start_before_the_one_it_replaces(
     # One that gives more than the first starts at once.
     _earns(family, "2600.00")
     fourth = family.determine()
-    assert _notice(family, fourth)["effective_on"] == NEXT_MONTH.isoformat()
+    assert _notice(family, fourth)["effective_on"] == next_month().isoformat()
 
 
 def test_a_notice_stays_what_it_was_after_later_decisions_and_notices(family: Family) -> None:
@@ -421,7 +448,7 @@ def test_what_follows_an_early_approval_starts_the_day_after_it(
     _earns(family, "9000.00")
     ended = _notice(family, family.determine())
     assert (ended["kind"], ended["waits"]) == ("termination", True)
-    assert ended["effective_on"] == AFTER_NOTICE.isoformat()
+    assert ended["effective_on"] == after_notice().isoformat()
 
 
 def test_a_denial_after_an_early_approval_takes_nothing_back(family: Family) -> None:
@@ -469,10 +496,10 @@ def test_a_smaller_amount_never_cuts_an_early_approval_short(
 def test_a_month_after_an_early_approval_needs_the_proof_first(family: Family) -> None:
     """The household doesn't have to apply again: the month of application is decided again."""
     _urgent(family).determine()
-    assert _refused(family, add_months(NEXT_MONTH, 1)) == "proof_first"
+    assert _refused(family, add_months(next_month(), 1)) == "proof_first"
     _prove_income(family)
     assert family.determine()["outcome"] == "pass"
-    assert family.determine(month=add_months(NEXT_MONTH, 1).isoformat())["outcome"] == "pass"
+    assert family.determine(month=add_months(next_month(), 1).isoformat())["outcome"] == "pass"
 
 
 def test_a_later_month_is_never_approved_before_everything_is_verified(
@@ -545,7 +572,7 @@ def test_eligibility_from_another_application_is_left_alone(
     assert _record(family, ended).status_code == 201
     rows = toy.segments(ana, Program.SNAP)
     assert [(r.period.lower, r.period.upper, r.determination_id) for r in rows] == [
-        (FILED, AFTER_NOTICE, _id(first)),
+        (FILED, after_notice(), _id(first)),
         (END, date(2028, 11, 1), again.id),
     ]
     for row, person, problem in (
@@ -553,7 +580,7 @@ def test_eligibility_from_another_application_is_left_alone(
         (_determine(toy, ana), ana, "not about an application"),
     ):
         with pytest.raises(DeterminationError, match=problem):
-            toy.end(row, NEXT_MONTH, person_id=person)
+            toy.end(row, next_month(), person_id=person)
 
 
 # -- a later month of the certification period (#149) ----------------------------------------------
@@ -584,7 +611,7 @@ def _refused(family: Family, month: date | None = None) -> str:
 
 def test_a_raise_next_month_counts_from_then_and_not_for_today(family: Family) -> None:
     first = family.file().complete().determine()
-    later = add_months(AFTER_NOTICE, 1)
+    later = add_months(after_notice(), 1)
     _earns_from(family, later, "3400.00")
     second = family.determine(month=later.isoformat())
     assert second["dates"]["benefit_month"] == later.isoformat()
@@ -605,7 +632,7 @@ def test_a_raise_next_month_counts_from_then_and_not_for_today(family: Family) -
 
 def test_a_pay_cut_in_a_later_month_raises_benefits_from_that_month(family: Family) -> None:
     first = family.file().complete().determine()
-    later = add_months(NEXT_MONTH, 1)
+    later = add_months(next_month(), 1)
     _earns_from(family, later, "2000.00")
     second = family.determine(month=later.isoformat())
     assert _notice(family, second)["kind"] == "change"
@@ -619,17 +646,17 @@ def test_a_later_month_still_waits_for_the_notice_period(
 ) -> None:
     """Less next month, but the household can only be told in time for the month after."""
     family.file().complete().determine()
-    _earns_from(family, NEXT_MONTH, "3400.00")
+    _earns_from(family, next_month(), "3400.00")
     monkeypatch.setattr(SnapChanges, "notice_days", lambda *_: 40)
-    second = family.determine(month=NEXT_MONTH.isoformat())
-    expected = month_after(TODAY + timedelta(days=40))
-    assert expected > NEXT_MONTH
+    second = family.determine(month=next_month().isoformat())
+    expected = month_after(today() + timedelta(days=40))
+    assert expected > next_month()
     assert _notice(family, second)["effective_on"] == expected.isoformat()
 
 
 def test_a_later_month_in_which_nothing_changes(family: Family) -> None:
     first = family.file().complete().determine()
-    second = family.determine(month=NEXT_MONTH.isoformat())
+    second = family.determine(month=next_month().isoformat())
     assert second["outcome"] == "pass"
     assert _why_none(family, second) == "same_as_before"
     assert _periods(family, first=first) == _everyone(family, FILED, END, "first")
@@ -637,9 +664,9 @@ def test_a_later_month_in_which_nothing_changes(family: Family) -> None:
 
 def test_which_months_can_be_decided(family: Family) -> None:
     family.file().complete()
-    assert _refused(family, NEXT_MONTH) == "not_approved_yet"
+    assert _refused(family, next_month()) == "not_approved_yet"
     family.determine()
-    this_month = TODAY.replace(day=1)
+    this_month = today().replace(day=1)
     if this_month > FILED:
         assert _refused(family, this_month) == "month_has_begun"
     assert _refused(family, END) == "period_over"
@@ -649,10 +676,10 @@ def test_which_months_can_be_decided(family: Family) -> None:
 def test_an_earlier_month_cannot_undo_a_later_one(family: Family) -> None:
     """What changes by the later month would be lost."""
     family.file().complete().determine()
-    later = add_months(NEXT_MONTH, 2)
+    later = add_months(next_month(), 2)
     _earns_from(family, later, "2000.00")
     family.determine(month=later.isoformat())
-    assert _refused(family, NEXT_MONTH) == "later_month_decided"
+    assert _refused(family, next_month()) == "later_month_decided"
     assert _refused(family) == "later_month_decided"
     _earns_from(family, later, "1900.00")
     assert family.determine(month=later.isoformat())["outcome"] == "pass"
@@ -678,11 +705,11 @@ def test_a_demo_tells_the_change_and_changes_nobodys_eligibility(
     _earns(family, "9000.00")
     ended = family.determine()
     assert _notice(family, ended)["demo"] is True
-    assert _record(family, ended).json()["effective_on"] == AFTER_NOTICE.isoformat()
+    assert _record(family, ended).json()["effective_on"] == after_notice().isoformat()
     assert _periods(family) == set()
     service = DeterminationService(family.session)
     with pytest.raises(DeterminationError, match="DEMO MODE ends no eligibility"):
-        service.end(service.get(_id(ended)), NEXT_MONTH, person_id=family.ids["ana"])
+        service.end(service.get(_id(ended)), next_month(), person_id=family.ids["ana"])
 
 
 @pytest.mark.parametrize("missing", [True, False])
@@ -715,7 +742,7 @@ def test_only_a_decision_on_an_application_can_end_eligibility(family: Family) -
     service = DeterminationService(family.session)
     row = service.get(_id(waiting))
     with pytest.raises(DeterminationError, match="only a decision can end eligibility"):
-        service.end(row, NEXT_MONTH, person_id=family.ids["ana"])
+        service.end(row, next_month(), person_id=family.ids["ana"])
 
 
 # -- applying again before the certification period ends (#186) ---------------------------------
@@ -760,8 +787,8 @@ def test_a_termination_ends_the_period_once_it_takes_effect(family: Family) -> N
     family.file().complete().determine()
     _earns(family, "9000.00")
     ended = family.determine()
-    before = AFTER_NOTICE - timedelta(days=1)
-    assert _certified(family, family.application, AFTER_NOTICE) == END - timedelta(days=1)
+    before = after_notice() - timedelta(days=1)
+    assert _certified(family, family.application, after_notice()) == END - timedelta(days=1)
     assert _record(family, ended).status_code == 201
     assert _certified(family, family.application, before) == END - timedelta(days=1)
-    assert _certified(family, family.application, AFTER_NOTICE) is None
+    assert _certified(family, family.application, after_notice()) is None

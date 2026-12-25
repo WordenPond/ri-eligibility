@@ -95,10 +95,10 @@ const TASKS: Tasks = {
     {
       case_id: uuid(1302),
       program: 'magi_medicaid',
-      kind: null,
+      kind: 'magi',
       ...named(ANA, 'Ana'),
       renewal_due_date: '2027-02-01',
-      application_id: null,
+      application_id: uuid(1105),
     },
     {
       case_id: uuid(1303),
@@ -128,6 +128,50 @@ const TASKS: Tasks = {
       ...named(LEO, 'Leo'),
       case_id: uuid(1602),
       due: '2027-10-15',
+    },
+  ],
+  hearings: [
+    {
+      application_id: uuid(1701),
+      kind: 'msp',
+      ...named(LEO, 'Leo'),
+      hearing_id: uuid(1711),
+      step: 'redecide',
+      requested_on: '2026-10-01',
+      expedited: false,
+      scheduled_for: null,
+      decide_by: null,
+      on_hold: false,
+      redecide_month: '2026-11-01',
+      demo: true,
+    },
+    {
+      application_id: uuid(1702),
+      kind: 'magi',
+      ...named(ANA, 'Ana'),
+      hearing_id: uuid(1712),
+      step: 'schedule',
+      requested_on: '2026-12-01',
+      expedited: true,
+      scheduled_for: null,
+      decide_by: '2026-12-10',
+      on_hold: false,
+      redecide_month: null,
+      demo: false,
+    },
+    {
+      application_id: uuid(1703),
+      kind: 'ltss',
+      ...named(ANA, 'Ana'),
+      hearing_id: uuid(1713),
+      step: 'decide',
+      requested_on: '2026-11-01',
+      expedited: false,
+      scheduled_for: '2027-01-15T15:00:00Z',
+      decide_by: null,
+      on_hold: true,
+      redecide_month: null,
+      demo: false,
     },
   ],
   unfinished: [
@@ -220,10 +264,11 @@ describe('the work waiting', () => {
       `/ltss/applications/${uuid(1103)}?month=2027-01-01`,
     );
     expect(magi).toHaveTextContent('Ana Prueba');
-    expect(magi).toHaveTextContent('Medicaid'); // no page: falls back to the program's own name
-    expect(
-      within(magi).queryByRole('link', { name: 'Decide the renewal' }),
-    ).not.toBeInTheDocument();
+    expect(magi).toHaveTextContent('Medicaid for children, parents, pregnant people and adults');
+    expect(within(magi).getByRole('link', { name: 'Decide the renewal' })).toHaveAttribute(
+      'href',
+      `/magi/applications/${uuid(1105)}?month=2027-02-01`,
+    );
     // SNAP: the household applies again itself; the worker gives the notice that its period ends.
     expect(snap).toHaveTextContent('March 31, 2027 (notice given February 10, 2027)');
     expect(within(snap).getByRole('link', { name: 'Notice of expiration' })).toHaveAttribute(
@@ -263,6 +308,7 @@ describe('the work waiting', () => {
       renewals: [],
       restorations: [],
       reminders: [],
+      hearings: [],
       unfinished: [],
     });
     expect(await screen.findByText('Every application is decided.')).toBeInTheDocument();
@@ -271,6 +317,7 @@ describe('the work waiting', () => {
     expect(screen.getByText('No renewal is due within its notice lead time.')).toBeInTheDocument();
     expect(screen.getByText('No month is waiting to be restored.')).toBeInTheDocument();
     expect(screen.getByText('No reminder letter is due this month.')).toBeInTheDocument();
+    expect(screen.getByText('No hearing is waiting.')).toBeInTheDocument();
     expect(screen.getByText('No application is waiting to be finished.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open the unfinished applications' })).toBeNull();
   });
@@ -343,6 +390,34 @@ describe('the work waiting', () => {
     show(TASKS, ['determination:read']);
     await screen.findByRole('heading', { level: 2, name: 'Months to restore (1)' });
     expect(screen.queryByRole('button', { name: /^Restore/ })).not.toBeInTheDocument();
+  });
+
+  it('lists the hearings to schedule, to decide and to decide again', async () => {
+    const { container } = show(TASKS, [...WORKER, 'hearing:record']);
+    await screen.findByRole('heading', { level: 2, name: 'Hearings (3)' });
+    const [again, day, officer] = queue(/^Hearings/)
+      .getAllByRole('row')
+      .slice(1) as [HTMLElement, HTMLElement, HTMLElement];
+    expect(again).toHaveTextContent('A new decision for November 2026');
+    expect(within(again).getByRole('link', { name: 'Open the application' })).toHaveAttribute(
+      'href',
+      `/msp/applications/${uuid(1701)}?month=2026-11-01`,
+    );
+    expect(day).toHaveTextContent('December 1, 2026 (expedited)December 10, 2026');
+    expect(day).toHaveTextContent('A day for the hearing.');
+    expect(await within(day).findByRole('link', { name: 'Open the hearing' })).toHaveAttribute(
+      'href',
+      `/hearings/${uuid(1712)}`,
+    );
+    expect(officer).toHaveTextContent('Not known while a delay goes on');
+    expect(officer).toHaveTextContent('Set for January 15, 2027 at 10:00');
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('leads to a hearing only for who may open it', async () => {
+    show();
+    await screen.findByRole('heading', { level: 2, name: 'Hearings (3)' });
+    expect(screen.queryByRole('link', { name: 'Open the hearing' })).not.toBeInTheDocument();
   });
 
   it('says when it cannot be loaded', async () => {

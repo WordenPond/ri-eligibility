@@ -14,9 +14,21 @@ const NUMBER = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const PAGE_SIZE = 25;
 
 /** Opens an application that someone else entered, by the number the form gave them. `to` is the
- * path of the list of applications of its kind. */
-export function NumberForm({ to = '/snap/applications' }: { to?: string }) {
+ * path of the list of applications of its kind. Another kind of number has its own `words`. */
+export function NumberForm({
+  to = '/snap/applications',
+  words,
+}: {
+  to?: string;
+  words?: { label: string; hint: string; wrong: string; submit: string };
+}) {
   const { t } = useTranslation();
+  const say = words ?? {
+    label: t('decide.number'),
+    hint: t('decide.open.hint'),
+    wrong: t('decide.open.wrong'),
+    submit: t('decide.open.submit'),
+  };
   const navigate = useNavigate();
   const [number, setNumber] = useState('');
   const [wrong, setWrong] = useState(false);
@@ -32,14 +44,14 @@ export function NumberForm({ to = '/snap/applications' }: { to?: string }) {
   return (
     <form onSubmit={open} noValidate className="mb-8">
       <label htmlFor="number" className="mb-1 block font-semibold">
-        {t('decide.number')}
+        {say.label}
       </label>
       <p id="number-hint" className="mb-1 text-sm text-slate-700">
-        {t('decide.open.hint')}
+        {say.hint}
       </p>
       {wrong && (
         <p id="number-error" className="mb-1 font-semibold text-red-800">
-          {t('decide.open.wrong')}
+          {say.wrong}
         </p>
       )}
       <input
@@ -54,7 +66,7 @@ export function NumberForm({ to = '/snap/applications' }: { to?: string }) {
         aria-describedby={wrong ? 'number-hint number-error' : 'number-hint'}
       />
       <Button primary type="submit">
-        {t('decide.open.submit')}
+        {say.submit}
       </Button>
     </form>
   );

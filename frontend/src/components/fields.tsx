@@ -58,7 +58,7 @@ export function TextField({
   value?: string;
   onChange?: (value: string) => void;
   ref?: Ref<HTMLInputElement>;
-  type?: 'text' | 'date';
+  type?: 'text' | 'date' | 'time';
   maxLength?: number;
   inputMode?: 'decimal' | 'numeric' | 'tel';
 }) {

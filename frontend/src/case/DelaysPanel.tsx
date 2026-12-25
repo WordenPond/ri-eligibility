@@ -3,16 +3,12 @@
  * record for a Medicaid application or a hearing, and, for who may record them, one more from the
  * closed list the API gives for that deadline. It decides nothing.
  */
-import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useAuth } from '../auth/useAuth';
-import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
 import { Loaded } from '../components/Loaded';
 import { SelectField, TextField } from '../components/fields';
-import { ApiError } from '../lib/api';
 import {
   endDelay,
   getDelays,
@@ -24,21 +20,7 @@ import {
   type Late,
 } from '../lib/delays';
 import { longDate } from '../lib/format';
-
-type Save = (write: (token: string) => Promise<Delays>, done?: () => void) => Promise<void>;
-/** Someone a delay can concern, when there is more than one. */
-export interface Who {
-  id: string;
-  name: string;
-}
-
-function problemOf(error: unknown): string {
-  const { status, issues } = error instanceof ApiError ? error : { status: 0, issues: [] };
-  if (status === 401) return 'signedOut';
-  if (status === 403) return 'forbidden';
-  if (status === 404) return 'notFound';
-  return issues[0]?.type ?? 'error';
-}
+import { useRecords, type Save, type Who } from './useRecords';
 
 /** One delay on record, with what can still be said of it. */
 function OnRecord({
@@ -53,7 +35,7 @@ function OnRecord({
   mayRecord: boolean;
   people: Who[];
   saving: boolean;
-  save: Save;
+  save: Save<Delays>;
   late: Late;
 }) {
   const { t, i18n } = useTranslation();
@@ -112,7 +94,7 @@ function RecordForm({
   found: Delays;
   people: Who[];
   saving: boolean;
-  save: Save;
+  save: Save<Delays>;
   late: Late;
 }) {
   const { t } = useTranslation();
@@ -202,34 +184,24 @@ export function DelaysPanel({
   late,
   mayRecord,
   people = [],
+  onChange,
 }: {
   late: Late;
   mayRecord: boolean;
   people?: Who[];
+  /** Told once something was recorded, ended or taken back: a delay moves the deadline. */
+  onChange?: () => void;
 }) {
   const { t } = useTranslation();
-  const { user } = useAuth();
-  const client = useQueryClient();
-  const key = ['delays', 'hearing' in late ? late.hearing : late.application];
-  const query = usePrivateQuery(key, (token) => getDelays(late, token));
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-
-  const save: Save = async (write, done) => {
-    setSaving(true);
-    setProblem(null);
-    setSaved(false);
-    try {
-      const now = await write(user?.access_token as string);
-      client.setQueryData(['private', user?.profile.sub, ...key], now);
-      setSaved(true);
+  const { query, saving, problem, saved, ...records } = useRecords(
+    ['delays', 'hearing' in late ? late.hearing : late.application],
+    (token) => getDelays(late, token),
+  );
+  const save: Save<Delays> = (write, done) =>
+    records.save(write, () => {
       done?.();
-    } catch (error) {
-      setProblem(problemOf(error));
-    }
-    setSaving(false);
-  };
+      onChange?.();
+    });
 
   return (
     <section className="mb-6">

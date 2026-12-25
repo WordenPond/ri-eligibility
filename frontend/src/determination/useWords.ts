@@ -23,6 +23,10 @@ const CHOICES: Record<string, string> = {
   'resource.type': 'intake.resourceTypes',
   'income.frequency': 'intake.frequencies',
   'expense.frequency': 'intake.frequencies',
+  coverage_group: 'ssi.groups',
+  eligible_groups: 'ssi.groups',
+  community_engagement_assessment: 'explain.assessments',
+  reasonable_explanation: 'explain.explanations',
 };
 
 // The fields that need no name beside them, in the order they are read out.
@@ -39,6 +43,8 @@ const NUMBERED = /^(income|spouse_income|family|expense|transfer)_(\d+)_(.+)$/;
 
 /** A reason code, such as SNAP-INCOME-GROSS or MSP-INCOME-OVER, is its own key. */
 const REASON_CODE = /^[A-Z]+(-[A-Z0-9]+)+$/;
+
+const PERSON_ID = /[0-9a-f]{8}-[0-9a-f-]{27}/g;
 
 const SETTLED = ['verified', 'reasonably_compatible', 'not_required'];
 
@@ -70,18 +76,21 @@ export function useWords(people: Person[]) {
   function text(value: string, name: string): string {
     if (isPerson(value)) return person(value);
     if (/^\d{4}-\d\d-\d\d$/.test(value))
-      return (name.endsWith('_month') ? monthOf : longDate)(value, language);
+      return (/_months?$/.test(name) ? monthOf : longDate)(value, language);
     const [, from, to] = /^(\d{4}-\d\d-\d\d) to (\d{4}-\d\d-\d\d)$/.exec(value) ?? [];
     if (from && to)
       return t('explain.period', { from: longDate(from, language), to: longDate(to, language) });
     if (!Number.isNaN(Number(value))) {
       if (name.includes('hours')) return Number(value).toLocaleString(language);
+      if (name.startsWith('percent_')) return `${Number(value).toLocaleString(language)}%`;
       if (name === 'share') return Number(value).toLocaleString(language, { style: 'percent' });
       return money(value);
     }
+    // A note about someone, in English, names them by their record.
+    const named = value.replace(PERSON_ID, (id) => (isPerson(id) ? person(id) : id));
     const note = parseAbout(value);
     if (note.person) return `${person(note.person)}: ${choice(note.text, name)}`;
-    return choice(value, name);
+    return named === value ? choice(value, name) : named;
   }
 
   function choice(value: string, name: string): string {
@@ -124,7 +133,11 @@ export function useWords(people: Person[]) {
   function detail(given: Detail): string {
     if (given.kind === 'note') return t(`explain.notes.${slug(given.text)}`, given.text);
     if (given.kind === 'comparison') {
-      const amount = given.money ? money : (n: string) => n;
+      const amount = {
+        money,
+        number: (n: string) => n,
+        date: (day: string) => longDate(day, language),
+      }[given.as];
       return `${amount(given.left)} ${given.sign} ${amount(given.right)}`;
     }
     const names = given.names.map((n) =>

@@ -67,7 +67,7 @@ export interface ReminderTask extends Task {
 }
 
 /** A case whose renewal is due within its program's own renewal-notice lead time (#45). `kind`
- * is null for MAGI (no page yet) or when EAD/LTSS can't be told apart; `program` always names it.
+ * is null when EAD/LTSS can't be told apart; `program` always names it.
  * `application_id` is the one to redecide for the renewal, ex parte — the case's most recently
  * linked filing; null only if the case somehow has no linked application. */
 export interface RenewalTask {
@@ -81,6 +81,21 @@ export interface RenewalTask {
   application_id: string | null;
   /** SNAP only: the last day the notice that the period ends was given, if it was (#45). */
   expiration_notice_given_on?: string | null;
+}
+
+/** A fair hearing not over yet (#47): to schedule, to decide, or, once the hearing officer reversed
+ * or modified the decision, with the month they named still to decide again. */
+export interface HearingTask extends Task {
+  hearing_id: string;
+  step: 'schedule' | 'decide' | 'redecide';
+  requested_on: string;
+  expedited: boolean;
+  scheduled_for: string | null;
+  decide_by: string | null;
+  /** A delay the law excuses goes on, so there is no last day yet. */
+  on_hold: boolean;
+  redecide_month: string | null;
+  demo: boolean;
 }
 
 /** An application saved to finish later and not filed yet (#42). No names: the list of
@@ -99,6 +114,7 @@ export interface Tasks {
   renewals: RenewalTask[];
   restorations: RestoreTask[];
   reminders: ReminderTask[];
+  hearings: HearingTask[];
   unfinished: UnfinishedTask[];
 }
 

@@ -150,7 +150,25 @@ Every read records a disclosure, the same columns the schema shows. `HearingRequ
 `HearingSchedule` and `HearingDecision` all carry `pii`/`phi` audit data classes: a request's
 reason can touch disability, income or other facts that led to the appeal.
 
+## The pages
+
+- **Asking** (`frontend/src/case/AskForHearing.tsx`, on the decision's page, `hearing:record`): who
+  asked, when the decision is about a SNAP household; the day they asked, which is never filled in,
+  because benefits go on, and the hearing is to be decided, by that day and not by the day it is
+  typed; how; whether benefits go on (yes unless the household said no); and, for Medicaid, whether
+  it is expedited.
+- **The hearing** (`/hearings/{id}`): the staff who record hearings set and change its day there
+  (`frontend/src/case/ScheduleHearing.tsx`) and record delays; the hearing officer decides it. Both
+  see the day it is set for and the day to decide it by. A time sent without its zone is the time
+  in Rhode Island.
+- **The task list** has every hearing not over yet ([task-queues.md](task-queues.md#hearings-hearings)).
+
 ## Deadlines
+
+`decide_by` on a hearing (`app/services/hearing_deadline.py`) is its program's limit below, extended
+by the delays on record that the law excuses, worked out as the compliance report does
+([delays.md](delays.md)). It is null when the figure is not on record or not reviewed, and while such
+a delay goes on (`on_hold`).
 
 | Figure | Value | Citation | Enforced how |
 |---|---|---|---|
@@ -170,8 +188,8 @@ cited and implemented. `expedited` is a flag a worker sets by hand; nothing here
   internal record of the decision (`hearing_decision`) exists. Writing a rendered, translated,
   cited notice of the outcome is left where #44 left every other unbuilt notice — a cited gap, not
   a guess, since the exact required content elements for this one were not worked out in research.
-- **Decision-deadline enforcement.** The 90/60/7-day figures are shown as due dates; nothing flags
-  a hearing officer who is over them. There is no existing pattern in this codebase for enforcing a
+- **Decision-deadline enforcement.** The 90/60/7-day figures are shown as due dates; nothing is
+  refused, and nobody is warned, when one has passed. There is no existing pattern in this codebase for enforcing a
   *decision* deadline on a human process step (the application clocks enforce *agency* decision
   deadlines, not a hearing officer's).
 - **The 8 exceptions to advance notice and the fraud-shortened notice** (42 CFR 431.213, 431.214;
@@ -180,7 +198,5 @@ cited and implemented. `expedited` is a flag a worker sets by hand; nothing here
   `take_effect` can hold still, beside a notice given too late.
 - **IPV / administrative disqualification hearings** (7 CFR 273.16): a different track than a fair
   hearing on eligibility; out of scope for the research this issue cites.
-- **Worker-facing intake and scheduling UI.** `HearingPage` shows the officer the hearing to decide, and
-  the staff who record hearings its delays; a form to schedule one, a dedicated hearings queue, a request form embedded in the decision pages, and a fifth
-  `/tasks` queue for hearings pending are flagged here as a deliberate scope cut, not a silent
-  drop.
+- **Telling the household the day of its hearing.** Recording the day tells nobody: there is no
+  notice of it, and the page says so.
