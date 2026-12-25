@@ -3518,22 +3518,6 @@
       "codesHint": "Three digits each, separated by spaces or commas.",
       "enrollment": "Programs the State runs outside eligibility",
       "enrollmentIntro": "Recorded from the State's own records, such as the managed care plan file.",
-      "medicare": {
-        "title": "Medicare number",
-        "intro": "The Medicare Beneficiary Identifier, needed to report someone who has Medicare. Once recorded it is never shown again.",
-        "number": "Medicare number",
-        "hint": "11 letters and numbers, as on the Medicare card.",
-        "save": "Record the Medicare number",
-        "recorded": "The Medicare number is recorded.",
-        "unchanged": "That number was already recorded. Nothing changed.",
-        "verified": "It counts as checked.",
-        "unverified": "It counts as what the person said, until checked.",
-        "sources": {
-          "document": "From the Medicare card or a letter from CMS or Social Security",
-          "cms_mma": "From the State's data exchange with CMS",
-          "self_attested": "The person said so"
-        }
-      },
       "residences": {
         "title": "Addresses",
         "none": "No address is recorded.",
@@ -3660,9 +3644,7 @@
         "notFound": "It was not found. It may have ended already.",
         "signedOut": "Your session has ended. Sign in and try again.",
         "forbidden": "You do not have permission to record this.",
-        "error": "It could not be recorded. Please try again.",
-        "medicare_number_invalid": "That is not a Medicare number. It has 11 letters and numbers, as on the red, white and blue card.",
-        "medicare_number_in_use": "That Medicare number is recorded for someone else. Check it, or ask a supervisor."
+        "error": "It could not be recorded. Please try again."
       },
       "values": {
         "plan_type": {
