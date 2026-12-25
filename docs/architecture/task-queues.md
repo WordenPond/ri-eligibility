@@ -1,6 +1,6 @@
 # Task queues
 
-Part of #48. One page, `/tasks` ("Work waiting"), shows what is waiting on a worker in seven
+Part of #48. One page, `/tasks` ("Work waiting"), shows what is waiting on a worker in eight
 queues, the longest waiting first. Code: `app/services/task_queues.py`, `app/routes/tasks.py`,
 `frontend/src/pages/TasksPage.tsx`.
 
@@ -104,6 +104,20 @@ mid-certification reminder letter is sent (the 12th of the period; RICR 1.13.1(A
 letter is recorded as given in that month, the soonest due first, with the day it is sent on or
 about. The row links to the letter ([snap-recertification.md](snap-recertification.md#the-migrant-reminder-letter)).
 
+### Hearings (`hearings`)
+
+Fair hearings ([appeals.md](appeals.md), #47) that are not over yet, with what each waits for
+(`step`):
+- `redecide`: the hearing officer reversed or modified the decision, and the month they named has
+  not been approved or denied again since, for the person who asked (for SNAP, the household). The
+  row links to the application, with that month. These come first. No last day is shown for them:
+  the time limits for carrying out a hearing decision are not on record here.
+- `schedule`: no day is set for the hearing itself. An adjustment conference is not it.
+- `decide`: a day is set, and the hearing officer has not decided.
+
+The last two are sorted by the day to decide them by, with the delays the law excuses. A hearing
+officer reads this list too; the link to a hearing shows only for those who may open it.
+
 ### Unfinished applications (`unfinished`)
 
 Applications saved to finish later and not filed or thrown away yet (#42,
@@ -119,6 +133,7 @@ Every read records one disclosure per table:
 - applications, determinations and names, by the columns shown;
 - each changed record by `recorded_period` only, since the queue shows when it changed and nothing
   of what it says.
+- hearings by the columns shown, never the reason given;
 - each unfinished application by `form`, `application_date` and `saved_at`.
 
 No value is in any event.
@@ -131,7 +146,3 @@ for real volumes and for hosting (#10). NAC matches to resolve stay on the NAC p
 need `evidence:record`. Ex parte redetermination (deciding from evidence already on record, no
 new filing) links straight to the existing decide page; when that fails, its
 notice is the renewal form ([renewal.md](renewal.md)).
-
-There is no queue for hearings pending, though [appeals.md](appeals.md) (#47) built the
-mechanism: a worker opens a hearing record directly (`GET /v1/hearings?application_id=`), not from
-this page yet.

@@ -7,6 +7,7 @@ import type { Delays } from '../lib/delays';
 import type { HearingOfficerView } from '../lib/hearings';
 import { fakeManager } from '../test/fakeAuth';
 import { ASSISTER, renderApp, respond, stubApi, WORKER } from '../test/intake';
+import { axeViolations } from '../test/render';
 
 const HEARING_ID = '00000000-0000-4000-8000-000000000201';
 const DETERMINATION_ID = '00000000-0000-4000-8000-000000000115';
@@ -30,6 +31,8 @@ const VIEW: HearingOfficerView['view'] = {
   },
   schedule: null,
   decision: null,
+  decide_by: '2027-02-18',
+  on_hold: false,
 };
 
 const NO_DELAYS: Delays = {
@@ -67,8 +70,10 @@ describe('the hearing officer view', () => {
   it('shows the request and the replay result', async () => {
     stub();
     renderApp(PATH);
-    expect(await screen.findByText('msp')).toBeInTheDocument();
-    expect(screen.getByText('2026-11-20')).toBeInTheDocument();
+    expect(await screen.findByText('Medicare Savings Program')).toBeInTheDocument();
+    expect(screen.getByText('November 20, 2026')).toBeInTheDocument();
+    expect(screen.getByText('No day set yet')).toBeInTheDocument();
+    expect(screen.getByText('February 18, 2027')).toBeInTheDocument();
     expect(screen.getByText('disagree with the income used')).toBeInTheDocument();
     expect(
       screen.getByText('Yes. Replaying the decision today gives exactly the same trace.'),
@@ -112,7 +117,7 @@ describe('the hearing officer view', () => {
       },
     });
     renderApp(PATH);
-    expect(await screen.findByText('Decided Upheld on 2026-12-01.')).toBeInTheDocument();
+    expect(await screen.findByText('Decided Upheld on December 1, 2026.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Record the decision' })).not.toBeInTheDocument();
   });
 
@@ -233,5 +238,107 @@ describe('who may see it', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'There is no hearing with this number.',
     );
+  });
+});
+
+describe('setting the day', () => {
+  const STAFF = [...WORKER, 'hearing:record'];
+  const SET: HearingOfficerView['view']['schedule'] = {
+    id: 's1',
+    hearing_request_id: HEARING_ID,
+    scheduled_for: '2027-01-15T15:00:00Z',
+    adjustment_conference: false,
+    location: 'Room 2',
+    created_at: '2026-12-01T10:00:00Z',
+    created_by: 'worker-0001',
+  };
+
+  function open(first = VIEW, then = first, post = () => respond(201, SET)) {
+    let now = first;
+    const stubbed = stubApi({
+      permissions: STAFF,
+      get: {
+        [`/v1${PATH}`]: () => respond(200, now),
+        [`/v1${PATH}/delays`]: () => respond(200, NO_DELAYS),
+      },
+      post: () => {
+        now = then;
+        return post();
+      },
+    });
+    return { ...stubbed, ...renderApp(PATH) };
+  }
+
+  it('records the day, and then shows it', async () => {
+    const { posts, container } = open(VIEW, { ...VIEW, schedule: SET });
+    await screen.findByRole('heading', { name: 'Set the day' });
+    await userEvent.click(screen.getByRole('button', { name: 'Record the day' }));
+    expect(await screen.findByText('Give the day and the time.')).toBeInTheDocument();
+    expect(posts()).toEqual([]);
+
+    await userEvent.type(screen.getByLabelText('Day'), '2027-01-15');
+    await userEvent.type(screen.getByLabelText('Time'), '10:00');
+    await userEvent.type(screen.getByLabelText('Where (optional)'), 'Room 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Record the day' }));
+    expect(
+      await screen.findByText('January 15, 2027 at 10:00 AM (Room 2)', { exact: false }),
+    ).toBeInTheDocument();
+    expect(posts()).toEqual([
+      expect.objectContaining({
+        url: `/api/v1${PATH}/schedule`,
+        body: {
+          scheduled_for: '2027-01-15T10:00',
+          adjustment_conference: false,
+          location: 'Room 2',
+        },
+      }),
+    ]);
+    expect(screen.getByRole('heading', { name: 'Change the day' })).toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('can be an adjustment conference first, for SNAP only', async () => {
+    const snap = { ...VIEW, request: { ...VIEW.request, program: 'snap' } };
+    const { posts } = open(snap, {
+      ...snap,
+      schedule: { ...SET, adjustment_conference: true, location: null },
+    });
+    await userEvent.type(await screen.findByLabelText('Day'), '2027-01-15');
+    await userEvent.type(screen.getByLabelText('Time'), '10:00');
+    await userEvent.click(screen.getByLabelText(/^This is an adjustment conference/));
+    await userEvent.click(screen.getByRole('button', { name: 'Record the day' }));
+    expect(await screen.findByText(/^Adjustment conference: January 15, 2027/)).toBeInTheDocument();
+    expect(posts()[0]?.body).toMatchObject({ adjustment_conference: true });
+  });
+
+  it('says why it could not be recorded', async () => {
+    open(VIEW, VIEW, () => respond(409, { detail: [{ type: 'already_decided' }] }));
+    await userEvent.type(await screen.findByLabelText('Day'), '2027-01-15');
+    await userEvent.type(screen.getByLabelText('Time'), '10:00');
+    expect(screen.queryByLabelText(/adjustment conference/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Record the day' }));
+    expect(await screen.findByText('This hearing has already been decided.')).toBeInTheDocument();
+  });
+
+  it.each([
+    [true, 'Not known while a delay goes on'],
+    [false, 'The time limit is not on record'],
+  ])('says why there is no day to decide by (on hold: %s)', async (on_hold, words) => {
+    open({ ...VIEW, decide_by: null, on_hold });
+    expect(await screen.findByText(words)).toBeInTheDocument();
+  });
+
+  it('reads the day to decide by again once a delay is recorded', async () => {
+    const { posts } = open(VIEW, { ...VIEW, decide_by: null, on_hold: true }, () =>
+      respond(201, NO_DELAYS),
+    );
+    await userEvent.selectOptions(
+      await screen.findByLabelText('Why it is late'),
+      'delay_requested',
+    );
+    await userEvent.type(screen.getByLabelText('The day the delay began'), '2026-12-01');
+    await userEvent.click(screen.getByRole('button', { name: 'Record the delay' }));
+    expect(await screen.findByText('Not known while a delay goes on')).toBeInTheDocument();
+    expect(posts()).toHaveLength(1);
   });
 });

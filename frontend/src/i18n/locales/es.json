@@ -1479,6 +1479,7 @@
       "submit": "Registrar la solicitud",
       "recorded": "Se registró la solicitud de audiencia.",
       "problem": {
+        "missing": "Indique el día en que la pidió.",
         "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
         "forbidden": "Su cuenta no tiene permiso para registrar esto.",
         "notFound": "No existe esa decisión para apelar.",
@@ -1486,7 +1487,14 @@
         "not_about_person": "La decisión no es acerca de esta persona.",
         "future_date": "La fecha de la solicitud no puede ser en el futuro.",
         "error": "No se pudo registrar. Inténtelo de nuevo."
-      }
+      },
+      "personLabel": "Quién la pidió",
+      "applicant": "El solicitante",
+      "dayLabel": "El día en que la pidió",
+      "dayHint": "El día en que la solicitud llegó a la agencia, no el día en que usted la escribe: de él depende si los beneficios continúan y para cuándo se debe decidir la audiencia.",
+      "goOnLabel": "¿Mantener los beneficios hasta que se decida la audiencia?",
+      "goOnHint": "Sí, a menos que el hogar haya dicho que no. Solo continúan si la pidió a tiempo.",
+      "expedited": "Acelerada: se debe decidir en 7 días hábiles"
     },
     "officer": {
       "title": "Audiencia imparcial",
@@ -1533,13 +1541,40 @@
           "redecide_month_not_allowed": "Solo una revocación o modificación vuelve a decidir la solicitud.",
           "error": "No se pudo registrar. Inténtelo de nuevo."
         }
-      }
+      },
+      "setFor": "Fijada para",
+      "conferenceAt": "Conferencia de ajuste: {{at}}",
+      "notSet": "Todavía sin día",
+      "decideBy": "Se debe decidir a más tardar el",
+      "onHold": "No se sabe mientras dure un retraso",
+      "noLimit": "El plazo no está registrado",
+      "expedited": "acelerada"
     },
     "list": {
       "title": "Audiencias sobre esta decisión",
       "loading": "Cargando las audiencias…",
       "error": "No se pudieron cargar las audiencias.",
       "asked": "Solicitada el {{date}}"
+    },
+    "schedule": {
+      "title": "Fijar el día",
+      "change": "Cambiar el día",
+      "about": "Cuenta el último día registrado. Esto no avisa a nadie: todavía hay que avisar al hogar.",
+      "day": "Día",
+      "time": "Hora",
+      "timeHint": "En Rhode Island.",
+      "place": "Dónde (opcional)",
+      "conference": "Es una conferencia de ajuste, no la audiencia misma",
+      "submit": "Registrar el día",
+      "saved": "Registrado.",
+      "problem": {
+        "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "notFound": "No existe esa audiencia.",
+        "already_decided": "Esta audiencia ya fue decidida.",
+        "missing": "Indique el día y la hora.",
+        "error": "No se pudo registrar. Revise el día y la hora e inténtelo de nuevo."
+      }
     }
   },
   "delays": {
@@ -3893,6 +3928,18 @@
       "due": "Enviar alrededor del",
       "open": "Carta de recordatorio"
     },
+    "hearings": {
+      "title": "Audiencias",
+      "intro": "Audiencias imparciales por fijar o por decidir, y decisiones que un oficial de audiencias revocó o modificó y que todavía hay que volver a tomar. Estas van primero; después, las que se deben decidir antes.",
+      "none": "No hay audiencias pendientes.",
+      "who": "Quién la pidió",
+      "asked": "Solicitada el",
+      "waiting": "Qué falta",
+      "schedule": "Un día para la audiencia.",
+      "decide": "La decisión del oficial de audiencias. Fijada para el {{at}}.",
+      "redecide": "Una nueva decisión para {{month}}: el oficial de audiencias revocó o modificó la primera.",
+      "open": "Abrir la audiencia"
+    },
     "unfinished": {
       "title": "Solicitudes sin terminar",
       "intro": "Solicitudes guardadas para terminar después que todavía no se presentaron. Los plazos del hogar corren desde la fecha de solicitud.",
@@ -4329,6 +4376,7 @@
       "renewals": "Renovaciones pendientes (por la fecha de vencimiento)",
       "restorations": "Meses por restituir (por el día de la decisión)",
       "reminders": "Cartas de recordatorio por enviar (por la fecha de vencimiento)",
+      "hearings": "Audiencias (por el día en que se pidieron)",
       "unfinished": "Solicitudes sin terminar (por el día de presentación, o si no, de guardado)"
     },
     "events": {

@@ -6,6 +6,7 @@ import { Guard } from '../auth/Guard';
 import { useAuth } from '../auth/useAuth';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { DelaysPanel } from '../case/DelaysPanel';
+import { ScheduleHearing } from '../case/ScheduleHearing';
 import { Button } from '../components/Button';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
@@ -18,7 +19,7 @@ import {
   type HearingOutcome,
   type HearingView,
 } from '../lib/hearings';
-import { todayInRhodeIsland } from '../lib/format';
+import { longDate, moment, todayInRhodeIsland } from '../lib/format';
 
 const OUTCOMES: HearingOutcome[] = [
   'upheld',
@@ -153,7 +154,8 @@ function Decide({ id, onDecided }: { id: string; onDecided: () => void }) {
 
 /** The request, and what was decided on it, if anything. */
 function Hearing({ view }: { view: HearingView }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const date = (iso: string) => longDate(iso, i18n.language);
   return (
     <>
       <p className="mb-4">
@@ -163,9 +165,9 @@ function Hearing({ view }: { view: HearingView }) {
       </p>
       <dl className="mb-6 grid max-w-xl grid-cols-[auto_1fr] gap-x-6 gap-y-1">
         <dt className="font-semibold">{t('hearing.officer.program')}</dt>
-        <dd>{view.request.program}</dd>
+        <dd>{t(`person.programs.${view.request.program}`)}</dd>
         <dt className="font-semibold">{t('hearing.officer.requestedOn')}</dt>
-        <dd>{view.request.requested_on}</dd>
+        <dd>{date(view.request.requested_on)}</dd>
         <dt className="font-semibold">{t('hearing.officer.channel')}</dt>
         <dd>{t(`hearing.request.channel.${view.request.channel}`)}</dd>
         {view.request.reason && (
@@ -182,12 +184,34 @@ function Hearing({ view }: { view: HearingView }) {
               : 'hearing.officer.continuedBenefitsNo',
           )}
         </dd>
+        <dt className="font-semibold">{t('hearing.officer.setFor')}</dt>
+        <dd>
+          {view.schedule
+            ? view.schedule.adjustment_conference
+              ? t('hearing.officer.conferenceAt', {
+                  at: moment(view.schedule.scheduled_for, i18n.language),
+                })
+              : moment(view.schedule.scheduled_for, i18n.language)
+            : t('hearing.officer.notSet')}
+          {view.schedule?.location && ` (${view.schedule.location})`}
+        </dd>
+        {!view.decision && (
+          <>
+            <dt className="font-semibold">{t('hearing.officer.decideBy')}</dt>
+            <dd>
+              {view.decide_by
+                ? date(view.decide_by)
+                : t(view.on_hold ? 'hearing.officer.onHold' : 'hearing.officer.noLimit')}
+              {view.request.expedited && ` (${t('hearing.officer.expedited')})`}
+            </dd>
+          </>
+        )}
       </dl>
       {view.decision && (
         <p className="mb-4">
           {t('hearing.officer.decided', {
             outcome: t(`hearing.officer.decide.outcome.${view.decision.outcome}`),
-            date: view.decision.decided_on,
+            date: date(view.decision.decided_on),
           })}
         </p>
       )}
@@ -211,7 +235,13 @@ function StaffView({ id }: { id: string }) {
       {(view) => (
         <>
           <Hearing view={view} />
-          <DelaysPanel late={{ hearing: id }} mayRecord />
+          {!view.decision && <ScheduleHearing view={view} onSet={() => void query.refetch()} />}
+          <DelaysPanel
+            late={{ hearing: id }}
+            mayRecord
+            // A delay moves the day to decide the hearing by.
+            onChange={() => void query.refetch()}
+          />
         </>
       )}
     </Loaded>

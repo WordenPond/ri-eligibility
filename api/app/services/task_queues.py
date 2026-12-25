@@ -26,6 +26,7 @@ from app.models.case import Case
 from app.models.determinations import Determination
 from app.models.facts import PersonFact
 from app.models.financial import ResourceOwnership, ResourceValuation
+from app.models.hearings import HearingDecision, HearingRequest, HearingSchedule
 from app.models.household import Relationship
 from app.models.notices import NoticeDelivery
 from app.models.person import NameUse, PersonName
@@ -40,6 +41,7 @@ from app.schemas.person_case import ApplicationKind
 from app.schemas.task_queues import (
     ChangeTaskOut,
     DecideTaskOut,
+    HearingTaskOut,
     NoticeTaskOut,
     ReminderTaskOut,
     RenewalTaskOut,
@@ -50,6 +52,7 @@ from app.schemas.task_queues import (
 from app.services.cases import CaseService
 from app.services.determinations import DeterminationService
 from app.services.ead_applications import EadApplicationService
+from app.services.hearing_deadline import hearing_deadline
 from app.services.ltss_applications import LtssApplicationService
 from app.services.magi_applications import MagiApplicationService
 from app.services.msp_applications import MspApplicationService
@@ -136,6 +139,7 @@ class TaskQueues:
         renewals = self._renewals(read)
         restorations = self._restorations(read)
         reminders = self._reminders(read)
+        hearings = self._hearings(read)
         unfinished = self._unfinished(read)
         names = self._names(read.people)
         read.rows.extend(names.values())
@@ -155,6 +159,7 @@ class TaskQueues:
             renewals=named(renewals),
             restorations=named(restorations),
             reminders=named(reminders),
+            hearings=named(hearings),
             unfinished=unfinished,
         )
         return Shown(out, read.rows)
@@ -532,6 +537,85 @@ class TaskQueues:
         read.people.update(t.person_id for t in found)
         return sorted(found, key=lambda t: (t.due, str(t.case_id)))
 
+    # -- fair hearings (#47) --------------------------------------------------------------------
+
+    def _hearings(self, read: _Read) -> list[HearingTaskOut]:
+        """Hearings to schedule, to decide, and whose reversal or modification still waits for the
+        worker's new decision: those first, then the soonest to decide by."""
+        found: list[HearingTaskOut] = []
+        rows = self.session.execute(
+            select(HearingRequest, HearingDecision)
+            .outerjoin(HearingDecision, HearingDecision.hearing_request_id == HearingRequest.id)
+            .where(
+                or_(HearingDecision.id.is_(None), HearingDecision.redecide_month.is_not(None)),
+            )
+            .order_by(HearingRequest.requested_on, HearingRequest.id)
+        ).all()
+        for hearing, decision in rows:
+            if decision is not None and self._redecided(hearing, decision):
+                continue
+            appealed = self.session.get(Determination, hearing.determination_id)
+            assert appealed is not None  # noqa: S101 (a request names one on record)
+            read.rows.extend([hearing, appealed])
+            schedule = deadline = None
+            if decision is not None:
+                read.rows.append(decision)
+            else:
+                schedule = self._set_for(hearing.id)
+                deadline = hearing_deadline(self.session, hearing)
+                read.rows.extend([*([schedule] if schedule else []), *deadline.delays])
+            found.append(
+                HearingTaskOut(
+                    application_id=hearing.application_id,
+                    kind=_hearing_kind(hearing.program, appealed.rule_id),
+                    person_id=hearing.person_id,
+                    hearing_id=hearing.id,
+                    step="redecide" if decision else "decide" if schedule else "schedule",
+                    requested_on=hearing.requested_on,
+                    expedited=hearing.expedited,
+                    scheduled_for=schedule.scheduled_for if schedule else None,
+                    decide_by=deadline.decide_by if deadline else None,
+                    on_hold=deadline.on_hold if deadline else False,
+                    redecide_month=decision.redecide_month if decision else None,
+                    demo=appealed.demo,
+                )
+            )
+        read.people.update(t.person_id for t in found)
+        return sorted(
+            found,
+            key=lambda t: (t.step != "redecide", t.decide_by or date.max, t.requested_on),
+        )
+
+    def _set_for(self, hearing_id: uuid.UUID) -> HearingSchedule | None:
+        """The latest day set for the hearing itself, never for an adjustment conference."""
+        return self.session.scalars(
+            select(HearingSchedule)
+            .where(
+                HearingSchedule.hearing_request_id == hearing_id,
+                HearingSchedule.adjustment_conference.is_(False),
+            )
+            .order_by(HearingSchedule.created_at.desc())
+            .limit(1)
+        ).first()
+
+    def _redecided(self, hearing: HearingRequest, decision: HearingDecision) -> bool:
+        """Whether the month the hearing officer named was decided again since. Medicaid decides
+        each person on their own; SNAP the household."""
+        since = self.session.scalars(
+            select(Determination).where(
+                Determination.application_id == decision.redecide_application_id,
+                Determination.rule_id.in_(list(RULES)),
+                Determination.outcome.in_(DECIDED),
+                Determination.created_at > decision.created_at,
+            )
+        ).all()
+        them = PersonService(self.session).records_of(hearing.person_id)
+        return any(
+            _month(row) == decision.redecide_month
+            and (hearing.program is Program.SNAP or row.person_id in them)
+            for row in since
+        )
+
     def _renewal_kind(self, case: Case) -> ApplicationKind | None:
         """Which worker's page shows it. EAD and LTSS share one case
         (``Program.NON_MAGI_MEDICAID``): told apart by the group its live segment is in, or
@@ -561,6 +645,17 @@ class TaskQueues:
                 name_use=NameUse.LEGAL,
             )
         }
+
+
+def _hearing_kind(program: Program, rule_id: str) -> ApplicationKind:
+    """Which worker's pages show the decision appealed: EAD and LTSS share a program, and are told
+    apart by the rule that decided."""
+    kinds: dict[Program, ApplicationKind] = {
+        Program.SNAP: "snap",
+        Program.MSP: "msp",
+        Program.MAGI_MEDICAID: "magi",
+    }
+    return kinds.get(program) or ("ltss" if rule_id.startswith("ltss.") else "ead")
 
 
 def _when(row: Any, since: datetime) -> datetime:

@@ -55,6 +55,10 @@ export interface HearingView {
   request: HearingRequest;
   schedule: HearingSchedule | null;
   decision: HearingDecision | null;
+  /** The last day to decide it; null when its limit isn't on record, or while it is on hold. */
+  decide_by: string | null;
+  /** A delay the law excuses goes on, so the last day isn't known yet. */
+  on_hold: boolean;
 }
 
 /** Whether today's system reproduces a stored determination exactly (#23). */
@@ -82,9 +86,20 @@ export const requestHearing = (
     reason?: string;
     continued_benefits_elected?: boolean;
     expedited?: boolean;
+    /** Who asked, when not whom the decision is about: another member of a SNAP household. */
+    person_id?: string;
   },
   token: string,
 ): Promise<HearingRequest> => apiPost('/v1/hearings', body, token);
+
+/** Sets when the hearing, or an adjustment conference before it, takes place; again to change it.
+ * A time without its zone is the time in Rhode Island. */
+export const scheduleHearing = (
+  id: string,
+  body: { scheduled_for: string; adjustment_conference: boolean; location?: string },
+  token: string,
+): Promise<HearingSchedule> =>
+  apiPost(`/v1/hearings/${encodeURIComponent(id)}/schedule`, body, token);
 
 /** Records the hearing officer's decision. A reversal or modification needs the month to
  * redecide; it never rewrites the determination under appeal. */

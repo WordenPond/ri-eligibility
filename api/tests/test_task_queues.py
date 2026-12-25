@@ -306,6 +306,7 @@ def test_a_renewal_form_is_a_notice_to_give_until_one_is_given(
     [
         ("eligibility_worker", 200),
         ("supervisor", 200),
+        ("hearing_officer", 200),
         ("assister", 403),
         ("applicant", 403),
         ("authorized_representative", 403),

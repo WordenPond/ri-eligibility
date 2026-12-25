@@ -67,6 +67,7 @@ const ACTIVITY: WorkerActivity = {
     { queue: 'renewals', count: 1, oldest: '2027-01-01' },
     { queue: 'restorations', count: 0, oldest: null },
     { queue: 'reminders', count: 0, oldest: null },
+    { queue: 'hearings', count: 0, oldest: null },
     { queue: 'unfinished', count: 2, oldest: '2026-11-20' },
   ],
 };
@@ -146,6 +147,7 @@ describe("the supervisor's dashboard", () => {
       'Renewals due (by the day due)1January 1, 2027',
       'Months to restore (by the day decided)0Nothing waiting',
       'Reminder letters to send (by the day due)0Nothing waiting',
+      'Hearings (by the day asked for)0Nothing waiting',
       'Unfinished applications (by the day filed, or else saved)2November 20, 2026',
     ]);
     expect(screen.getByRole('link', { name: 'Open the work waiting' })).toHaveAttribute(

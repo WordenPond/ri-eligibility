@@ -1479,6 +1479,7 @@
       "submit": "Record the request",
       "recorded": "The hearing request was recorded.",
       "problem": {
+        "missing": "Give the day they asked.",
         "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
         "forbidden": "Your account is not allowed to record this.",
         "notFound": "There is no such decision to appeal.",
@@ -1486,7 +1487,14 @@
         "not_about_person": "The decision is not about this person.",
         "future_date": "The request date cannot be in the future.",
         "error": "This could not be recorded. Please try again."
-      }
+      },
+      "personLabel": "Who asked",
+      "applicant": "The applicant",
+      "dayLabel": "The day they asked",
+      "dayHint": "The day the request reached the agency, not the day you type it: it decides whether benefits go on, and when the hearing is to be decided by.",
+      "goOnLabel": "Keep the benefits going until the hearing is decided?",
+      "goOnHint": "Yes, unless the household said no. They go on only if it asked in time.",
+      "expedited": "Expedited: to be decided within 7 working days"
     },
     "officer": {
       "title": "Fair hearing",
@@ -1533,13 +1541,40 @@
           "redecide_month_not_allowed": "Only a reversal or modification redecides the application.",
           "error": "This could not be recorded. Please try again."
         }
-      }
+      },
+      "setFor": "Set for",
+      "conferenceAt": "Adjustment conference: {{at}}",
+      "notSet": "No day set yet",
+      "decideBy": "To be decided by",
+      "onHold": "Not known while a delay goes on",
+      "noLimit": "The time limit is not on record",
+      "expedited": "expedited"
     },
     "list": {
       "title": "Hearings on this decision",
       "loading": "Loading the hearings…",
       "error": "The hearings could not be loaded.",
       "asked": "Asked for on {{date}}"
+    },
+    "schedule": {
+      "title": "Set the day",
+      "change": "Change the day",
+      "about": "The latest day recorded is the one that counts. This tells nobody: the household still has to be told.",
+      "day": "Day",
+      "time": "Time",
+      "timeHint": "In Rhode Island.",
+      "place": "Where (optional)",
+      "conference": "This is an adjustment conference, not the hearing itself",
+      "submit": "Record the day",
+      "saved": "Recorded.",
+      "problem": {
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "There is no such hearing.",
+        "already_decided": "This hearing has already been decided.",
+        "missing": "Give the day and the time.",
+        "error": "This could not be recorded. Check the day and the time, and try again."
+      }
     }
   },
   "delays": {
@@ -3893,6 +3928,18 @@
       "due": "Send on or about",
       "open": "Reminder letter"
     },
+    "hearings": {
+      "title": "Hearings",
+      "intro": "Fair hearings to schedule or to decide, and decisions a hearing officer reversed or modified that still have to be made again. Those come first, then the soonest to be decided by.",
+      "none": "No hearing is waiting.",
+      "who": "Who asked",
+      "asked": "Asked for on",
+      "waiting": "What it waits for",
+      "schedule": "A day for the hearing.",
+      "decide": "The hearing officer's decision. Set for {{at}}.",
+      "redecide": "A new decision for {{month}}: the hearing officer reversed or modified the first one.",
+      "open": "Open the hearing"
+    },
     "unfinished": {
       "title": "Unfinished applications",
       "intro": "Applications saved to finish later and not filed yet. The household's days run from the application date.",
@@ -4329,6 +4376,7 @@
       "renewals": "Renewals due (by the day due)",
       "restorations": "Months to restore (by the day decided)",
       "reminders": "Reminder letters to send (by the day due)",
+      "hearings": "Hearings (by the day asked for)",
       "unfinished": "Unfinished applications (by the day filed, or else saved)"
     },
     "events": {
