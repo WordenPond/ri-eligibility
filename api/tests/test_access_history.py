@@ -28,9 +28,7 @@ def auditor(mint: Mint) -> dict[str, str]:
 
 
 def _read(api: TestClient, person: uuid.UUID, headers: dict[str, str], **params: int) -> Any:
-    response = api.get(
-        f"/v1/audit/people/{person}/access-history", headers=headers, params=params
-    )
+    response = api.get(f"/v1/audit/people/{person}/access-history", headers=headers, params=params)
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -108,6 +106,8 @@ def test_a_page_at_a_time_and_each_page_is_recorded(
     assert [{str(i) for i in e.resource_ids} for e in newest] == shown
 
 
-def test_someone_not_on_record_has_no_history(api: TestClient, auditor: dict[str, str]) -> None:
+def test_someone_not_on_record_has_no_history(
+    api: TestClient, db_session: Session, auditor: dict[str, str]
+) -> None:
     found = _read(api, uuid.uuid4(), auditor)
     assert (found["events"], found["merged_person_ids"], found["next_before"]) == ([], [], None)
