@@ -234,3 +234,75 @@ def test_every_read_is_audited_without_a_value(
     assert read["medicare_entitlement"].fields == ["part", "premium_free"]
     assert all(str(p) == ann for p in read["medicare_entitlement"].subject_person_ids)
     assert "30000" not in str([e.fields for e in read.values()])
+
+
+# -- a death, a Medicare number, renewals and community engagement (#46, #48, #52) ---------------
+
+
+def test_a_death_and_a_medicare_number_on_record(
+    api: TestClient, mint: Mint, reviewed: None, db_session: Session
+) -> None:
+    reader = bearer(mint(sub="worker-0005"))
+    _, ann, bo = _couple(api, reader)
+    case = _case(api, reader, ann)
+    assert (case["death"], case["medicare_number"], case["renewals"]) == (None, None, [])
+
+    number = "1EG4TE5MK73"  # CMS's own example
+    for source, standing in (("self_attested", "unverified"), ("document", "verified")):
+        said = {"number": number if source == "self_attested" else "1EG4TE5MK72", "source": source}
+        put = api.put(f"{PEOPLE}/{ann}/medicare-number", json=said, headers=reader)
+        assert put.status_code == 200, put.text
+        assert _case(api, reader, ann)["medicare_number"] == standing
+    said = {"died_on": "2026-11-20", "reported_by": "family", "source": "collateral_contact"}
+    assert api.post(f"{PEOPLE}/{ann}/death", json=said, headers=reader).status_code == 201
+
+    already = len(_reads(db_session, "worker-0005"))
+    response = api.get(f"{PEOPLE}/{ann}", headers=reader)
+    assert "1EG4" not in response.text
+    assert response.json()["death"] == {
+        "died_on": "2026-11-20",
+        "reported_by": "family",
+        "confirmed": False,
+    }
+    shown = {e.resource_type: e for e in _reads(db_session, "worker-0005")[already:]}
+    assert shown["person_identifier"].fields == ["id_type"]
+    assert shown["person_fact"].fields == ["fact_type_code", "attributes"]
+    assert _case(api, reader, bo)["death"] is None
+
+    gone = api.post(f"{PEOPLE}/{ann}/death/retraction", json={"source": "document"}, headers=reader)
+    assert gone.status_code == 200
+    assert _case(api, reader, ann)["death"] is None
+    # What was believed stays in the history, with what showed that it was wrong.
+    records = _case(api, reader, ann, "/history")["records"]
+    [death] = [r for r in records if r["kind"] == "death"]
+    assert death["on_record"] is False
+    assert death["versions"][0]["answers"] == {"reported_by": "family"}
+    assert death["versions"][-1]["ruled_out"] is True
+
+
+def test_community_engagement_on_record(
+    api: TestClient, worker: dict[str, str], reviewed: None
+) -> None:
+    created = magi_file(api, worker, magi_alone())
+    ann = created["people"][0]["person_id"]
+    url = f"/v1/magi/applications/{created['application_id']}/community-engagement"
+    for hours in ("40", "82.5"):
+        said = {
+            "person_id": ann,
+            "source": "self_attested",
+            "months": [{"month": "2026-12-01", "work_hours": hours, "hardship": ["disaster"]}],
+            "exclusions": {"medically_frail": False},
+        }
+        assert api.post(url, json=said, headers=worker).status_code == 204
+
+    records = _case(api, worker, ann, "/history")["records"]
+    [month] = [r for r in records if r["kind"] == "community-engagement"]
+    assert [v["answers"]["work_hours"] for v in month["versions"]] == ["40", "82.5"]
+    assert month["versions"][-1]["answers"]["hardship"] == ["disaster"]
+    assert (month["versions"][-1]["valid_from"], month["versions"][-1]["valid_to"]) == (
+        "2026-12-01",
+        "2027-01-01",
+    )
+    [excluded] = [r for r in records if r["kind"] == "community-engagement-exclusion"]
+    assert excluded["versions"][-1]["answers"]["medically_frail"] is False
+    assert excluded["versions"][-1]["answers"]["postpartum"] is None  # not asked

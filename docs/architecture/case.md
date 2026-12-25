@@ -106,6 +106,17 @@ ex parte or with a renewal form, and what happens when it isn't answered, is in
 determination's `values` every time. Its recertification, the month it decides and the notice of
 expiration, is in [snap-recertification.md](snap-recertification.md) (#45).
 
-## Not built yet
+## What is still to be renewed
 
-- A worker's screen for a case or its renewal date (#48).
+A case is never closed, and `renewal_due_date` stays when the coverage ends sooner. So whatever
+shows a renewal, the task list and the [case view](case-view.md), asks `RenewalsDue.last_day`
+(`app/services/renewals_due.py`), which reads what is on record now and gives the last day of the
+period, or nothing when there is nothing to renew:
+
+- **Medicaid**: nothing once a decision cut the coverage short (a death, a termination), or once the
+  renewal was decided and the person was given its notice. A late renewal stays, because the coverage
+  goes on until it is decided ([renewal.md](renewal.md#coverage-while-a-renewal-is-not-decided)).
+- **SNAP**: nothing once the household isn't certified until that day any more, or the period is
+  over: what it files then is a new application (218-RICR-20-00-1 section 1.7(A)(2)).
+
+`renewal_due_date` is the last day of a SNAP period, but the first day after a Medicaid one.

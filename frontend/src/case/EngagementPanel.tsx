@@ -1,8 +1,8 @@
 /**
  * Work and community engagement recorded on a MAGI application after it was filed (#46,
  * docs/architecture/community-engagement.md; 42 CFR 435.557(b)(4)): what someone did in a month,
- * and what excludes them. For workers who may record evidence. It decides nothing. The API has no
- * reading of what is on record, so the panel says what each answer does to it.
+ * and what excludes them. For workers who may record evidence. It decides nothing. What is on
+ * record is shown on the person's case page.
  */
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,10 +12,13 @@ import { CheckField, SelectField, TextField } from '../components/fields';
 import { monthOf, todayInRhodeIsland } from '../lib/format';
 import {
   EDUCATION,
+  ENGAGEMENT_HOURS,
   engagementMonths,
   EXCLUSIONS,
   HARDSHIPS,
+  HOURS,
   recordEngagement,
+  SCHOOL_HOURS,
   SOURCES,
   type EngagementMonth,
   type ExclusionQuestion,
@@ -30,9 +33,7 @@ interface Props {
   people: Who[];
 }
 
-const HOURS = ['work_hours', 'community_service_hours', 'work_program_hours'] as const;
-const SCHOOL_HOURS = ['credit_hours', 'class_hours'] as const;
-type HoursField = (typeof HOURS)[number] | (typeof SCHOOL_HOURS)[number];
+type HoursField = (typeof ENGAGEMENT_HOURS)[number];
 
 const most = (field: HoursField) => (field === 'credit_hours' ? 60 : 744); // as the API takes them
 const goodHours = (field: HoursField, value: string) =>
@@ -93,7 +94,7 @@ function MonthForm({ application, people, applied }: Props & { applied: string }
   const [hardship, setHardship] = useState<string[]>([]);
   const [wrong, setWrong] = useState<string | null>(null);
   const { send, ...sending } = useSend();
-  const asked = education === 'less_than_half_time' ? [...HOURS, ...SCHOOL_HOURS] : HOURS;
+  const asked = education === 'less_than_half_time' ? ENGAGEMENT_HOURS : HOURS;
 
   function submit(event: FormEvent) {
     event.preventDefault();

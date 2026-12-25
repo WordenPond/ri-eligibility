@@ -7,18 +7,21 @@ import { Guard } from '../auth/Guard';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { RecordHistoryList } from '../case/RecordHistory';
 import { AccountLinks } from '../case/AccountLinks';
+import { DeathPanel } from '../case/DeathPanel';
+import { MedicareNumberPanel } from '../case/MedicareNumberPanel';
 import { Representatives } from '../case/Representatives';
 import { DemoTag } from '../components/Demo';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
 import { useWords } from '../determination/useWords';
-import { dayBefore, longDate, moment, monthOf } from '../lib/format';
+import { dayBefore, longDate, moment, monthOf, todayInRhodeIsland } from '../lib/format';
 import {
   getCase,
   getCaseHistory,
   type Case,
   type CaseApplication,
   type Coverage,
+  type StaffCase,
 } from '../lib/people';
 import { PROGRAMS } from '../lib/ssiApplications';
 import { useRecordWords } from '../record/useRecordWords';
@@ -71,6 +74,34 @@ function CoverageList({ coverage }: { coverage: Coverage[] }) {
           )}
         </li>
       ))}
+    </ul>
+  );
+}
+
+function Renewals({ found }: { found: StaffCase }) {
+  const { t, i18n } = useTranslation();
+  const program = useProgram();
+  if (found.renewals.length === 0) return <p>{t('person.renewals.none')}</p>;
+  const today = todayInRhodeIsland();
+  return (
+    <ul className="list-disc pl-6">
+      {found.renewals.map((r) => {
+        const on = found.applications.find((a) => a.application_id === r.application_id);
+        const path = on && applicationPath(on);
+        return (
+          <li key={`${r.program} ${r.last_day}`}>
+            {t(r.last_day < today ? 'person.renewals.late' : 'person.renewals.due', {
+              program: program(r.program),
+              date: longDate(r.last_day, i18n.language),
+            })}{' '}
+            {path && (
+              <Link to={path} className="underline">
+                {t('tasks.decide.open')}
+              </Link>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -175,8 +206,12 @@ function Records({ found }: { found: Case }) {
   );
 }
 
-function CaseView({ found, permissions }: { found: Case; permissions: string[] }) {
-  const { t } = useTranslation();
+function CaseView({ found, permissions }: { found: StaffCase; permissions: string[] }) {
+  const { t, i18n } = useTranslation();
+  // Recording a death decides on coverage, so it takes both.
+  const mayRecordDeath = ['evidence:record', 'determination:create'].every((p) =>
+    permissions.includes(p),
+  );
   const name = [found.given_name, found.family_name].filter(Boolean).join(' ');
   return (
     <>
@@ -185,12 +220,39 @@ function CaseView({ found, permissions }: { found: Case; permissions: string[] }
         <dt className="font-semibold">{t('person.name')}</dt>
         <dd className="mb-2">{name || t('person.noName')}</dd>
         <dt className="font-semibold">{t('person.number')}</dt>
-        <dd>{found.person_id}</dd>
+        <dd className={found.death ? 'mb-2' : undefined}>{found.person_id}</dd>
+        {found.death && (
+          <>
+            <dt className="font-semibold">{t('person.death.title')}</dt>
+            <dd>
+              {t(`person.death.${found.death.confirmed ? 'confirmed' : 'unconfirmed'}`, {
+                date: longDate(found.death.died_on, i18n.language),
+              })}
+            </dd>
+          </>
+        )}
       </dl>
       <section className="mb-6">
         <h2 className="mb-2 text-xl font-bold">{t('person.coverage.title')}</h2>
         <CoverageList coverage={found.coverage} />
       </section>
+      <section className="mb-6">
+        <h2 className="mb-2 text-xl font-bold">{t('person.renewals.title')}</h2>
+        <p className="mb-2">{t('person.renewals.intro')}</p>
+        <Renewals found={found} />
+      </section>
+      {permissions.includes('evidence:record') && (
+        <section className="mb-6">
+          <h2 className="mb-2 text-xl font-bold">{t('person.medicareNumber.title')}</h2>
+          <MedicareNumberPanel personId={found.person_id} onRecord={found.medicare_number} />
+        </section>
+      )}
+      {mayRecordDeath && (
+        <section className="mb-6">
+          <h2 className="mb-2 text-xl font-bold">{t('person.death.title')}</h2>
+          <DeathPanel personId={found.person_id} death={found.death} />
+        </section>
+      )}
       {permissions.includes('person:read') && (
         <section className="mb-6">
           <h2 className="mb-2 text-xl font-bold">{t('person.representatives.title')}</h2>

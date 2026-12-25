@@ -748,7 +748,10 @@
       "medicare": "Medicare",
       "level-of-care": "Level of care",
       "asset-transfer": "An asset given away or sold",
-      "interview": "Interview"
+      "interview": "Interview",
+      "community-engagement": "Work and community engagement",
+      "community-engagement-exclusion": "Why community engagement may not apply",
+      "death": "Death"
     },
     "intro": {
       "ssn": "Someone without a number may have applied for one or have a good reason. Ask, and offer help with applying.",
@@ -3427,7 +3430,9 @@
         "eohhs": "EOHHS",
         "bhddh": "BHDDH"
       },
-      "transferOn": "An asset given away or sold on {{date}}"
+      "transferOn": "An asset given away or sold on {{date}}",
+      "engagementIn": "Work and community engagement in {{month}}",
+      "diedOn": "Died on {{date}}"
     },
     "representatives": {
       "title": "Authorized representatives",
@@ -3482,6 +3487,93 @@
         "code": "Their code is below. Give it only to the person it is for. It will not be shown again.",
         "until": "It works once, until {{when}}.",
         "done": "I gave it to them"
+      }
+    },
+    "cancel": "Cancel",
+    "renewals": {
+      "title": "Renewals",
+      "intro": "When coverage has to be renewed. SNAP is renewed for the whole household, so it is shown for the person who applied.",
+      "none": "Nothing is due to be renewed.",
+      "due": "{{program}}: renew by {{date}}.",
+      "late": "{{program}}: the period ended on {{date}}, and the renewal is not decided."
+    },
+    "medicareNumber": {
+      "title": "Medicare number",
+      "none": "No Medicare number is on record.",
+      "unverified": "A Medicare number is on record, but not proved.",
+      "verified": "A Medicare number is on record and proved.",
+      "add": "Add the Medicare number",
+      "replace": "Replace the Medicare number",
+      "number": "Medicare number",
+      "hint": "The 11 letters and numbers on the red, white and blue card. It is not shown again once it is recorded.",
+      "source": "How do you know?",
+      "sources": {
+        "document": "I saw the card, or a letter from Medicare or Social Security",
+        "cms_mma": "The State’s data exchange with Medicare",
+        "self_attested": "The person told us"
+      },
+      "save": "Record the number",
+      "changed": "The number was recorded.",
+      "same": "That number was on record already. Nothing changed.",
+      "problem": {
+        "incomplete": "Enter the number and say how you know it.",
+        "medicare_number_invalid": "This is not a Medicare number. Check each letter and number against the card.",
+        "medicare_number_in_use": "This number is on record for someone else. Check the number, and whether the two records are the same person.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person is no longer on record. Reload the page.",
+        "error": "The number could not be recorded. Try again."
+      }
+    },
+    "death": {
+      "title": "Death",
+      "none": "No death is on record.",
+      "confirmed": "Died on {{date}}. Confirmed.",
+      "unconfirmed": "Reported to have died on {{date}}. Not confirmed, so no coverage ends.",
+      "record": "Record a death",
+      "retract": "The death was reported in error, or a detail is wrong",
+      "about": "If a document or Social Security confirms the death, Medicaid and the Medicare Savings Programs are decided at once for the months after it. The coverage ends once the notice is given. SNAP is not changed: decide it as a change in the household.",
+      "aboutRetract": "This takes the death off the record. Months that were denied because of it are decided again, and coverage can start again. To confirm the death or correct the day, take it back and then record it again.",
+      "diedOn": "Day they died",
+      "reportedBy": "Who reported it",
+      "reporters": {
+        "ssa": "Social Security",
+        "vital_records": "Vital records (death certificate)",
+        "facility": "The facility they lived in",
+        "family": "Family",
+        "other": "Someone else"
+      },
+      "source": "How do you know?",
+      "shownBy": "What shows that it was wrong?",
+      "sources": {
+        "document": "A document, such as a death certificate",
+        "ssa_sves": "Social Security’s data",
+        "collateral_contact": "Someone who knows them told us",
+        "caseworker": "I found it out myself"
+      },
+      "save": "Record the death",
+      "saveRetract": "Take the death off the record",
+      "done": {
+        "recorded": "The death was recorded.",
+        "unconfirmed": "The report was recorded. It is not confirmed, so nothing was decided.",
+        "retracted": "The death was taken off the record.",
+        "nothing": "There was no coverage to decide.",
+        "next": {
+          "recorded": "These months were decided. Open each decision and give its notice: the coverage ends only then.",
+          "retracted": "These months were decided again."
+        },
+        "waiting": "it could not be decided yet. Decide it on the application’s page.",
+        "open": "Open the decision"
+      },
+      "problem": {
+        "incomplete": "Answer every question.",
+        "future_date": "The day cannot be in the future.",
+        "before_birth": "The day is before the date of birth on record. Check both.",
+        "already_recorded": "A death is on record already. Reload the page to see it.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person, or the death, is no longer on record. Reload the page.",
+        "error": "It could not be recorded. Reload the page to see what is on record, then try again."
       }
     }
   },

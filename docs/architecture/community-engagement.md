@@ -122,7 +122,8 @@ form says that a month recorded again replaces the one before, and that an exclu
 asked" keeps what is on record. The months offered run from a year before the application, which a
 renewal can look back on, to the present one. High unemployment isn't offered as a hardship, because
 Rhode Island doesn't offer it. The decision page shows how each month was decided
-([magi-application.md](magi-application.md#on-screen)).
+([magi-application.md](magi-application.md#on-screen)), and the person's [case view](case-view.md)
+shows every version of every answer on record.
 
 ## Records checked first (435.557)
 
@@ -177,5 +178,3 @@ approval of their renewal. [medicaid-notice.md](medicaid-notice.md#community-eng
 - Electronic sources beyond the records on file (above).
 - Outreach before the requirement starts (Social Security Act 1902(xx)(8)): nothing here sends it.
 - More frequent verification between renewals (435.557(d)), an option Rhode Island hasn't taken.
-- A reading of the answers on record: neither the form nor the person's
-  [case view](case-view.md) shows them. A decision shows those it used.

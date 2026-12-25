@@ -342,7 +342,7 @@ def mint(key: rsa.RSAPrivateKey) -> Callable[..., str]:
             "aud": AUDIENCE,
             "sub": sub,
             "iat": now,
-            "exp": now + 300,
+            "exp": now + 3600,  # outlasts any test, on a slow machine too
             "roles": list(roles) if isinstance(roles, tuple | list) else roles,
             "preferred_username": "synthetic-user",
             "amr": ["pwd", "otp"],  # signed in with a second factor, as every sign-in must
