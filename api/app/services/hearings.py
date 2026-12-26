@@ -172,7 +172,11 @@ class HearingService:
             decision = self.decision(hearing.id)
             if decision is None:
                 return hearing
-            if decision.outcome in (HearingOutcome.UPHELD, HearingOutcome.DISMISSED):
+            if decision.outcome in (
+                HearingOutcome.UPHELD,
+                HearingOutcome.DISMISSED,
+                HearingOutcome.NO_SHOW,
+            ):
                 continue  # decided against the household: nothing more to hold up take_effect
             if decision.outcome is HearingOutcome.WITHDRAWN:
                 continue

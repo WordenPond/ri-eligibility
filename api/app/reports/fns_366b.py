@@ -22,7 +22,7 @@ from app.rules.programs.snap.certification import add_months
 from app.schemas.reports import FormOut
 from app.services.parameters import parameter_set
 
-VERSION = 1
+VERSION = 2  # 2: 7(e) follows a postponement, and 7(f) counts no-shows (#367)
 SOURCE = "https://www.fna.usda.gov/form/fns-366B"
 # The form's own bands of days past the standard.
 BANDS = {"d": (1, 30), "e": (31, 60), "f": (61, 90), "g": (91, None)}
@@ -54,6 +54,7 @@ TITLES = {
     "7(e)": "Fair hearings: decisions overdue",
     "7(f)": "Fair hearings: withdrawn requests",
 }
+ENDED = (HearingOutcome.WITHDRAWN, HearingOutcome.NO_SHOW)
 NO_STANDARD, ONLY_INELIGIBLE = "no_standard", "only_ineligible"
 NOT_ISSUED, NO_LATE_RECERTIFICATION = "issuance_not_recorded", "no_late_recertification"
 HELD, MODIFIED, NO_SHOWS, POSTPONED = "held", "modified", "no_shows", "postponed"
@@ -62,10 +63,11 @@ TEXTS = {
     "when none was recorded. An adjustment conference is no hearing.",
     MODIFIED: "The form has no line for a decision that only modified the agency's action: it is "
     "in 7(b), and in neither 7(c) nor 7(d).",
-    NO_SHOWS: "Requests recorded as withdrawn. A household that did not appear is recorded as "
-    "dismissed, which can't be told from other dismissals, so it is missing here.",
-    POSTPONED: "A postponement the household asked for extends the limit (7 CFR 273.15(c)(4)). Who "
-    "asked for one is not recorded, so such a decision can be counted as overdue.",
+    NO_SHOWS: "Requests withdrawn, and those dismissed because the household did not appear, as "
+    "the instructions say. Before no-shows were recorded apart, one could be recorded as dismissed "
+    "only, and is not here.",
+    POSTPONED: "The limit is extended by as many days as the household had the hearing postponed "
+    "(7 CFR 273.15(c)(4)). Withdrawn requests and no-shows are in 7(f) only.",
     NO_STANDARD: "The time limit to compare with is not on record for the day of an application, "
     "or no person has reviewed it.",
     ONLY_INELIGIBLE: "As the instructions say, only denials due to ineligibility. Denials only for "
@@ -175,13 +177,13 @@ def _hearings(
     lines.put("7(b)", len(held), HELD)
     lines.put("7(c)", sum(h.outcome is HearingOutcome.UPHELD for h in held))
     lines.put("7(d)", sum(h.outcome is HearingOutcome.REVERSED for h in held), MODIFIED)
-    withdrawn = [h for h in decided if h.outcome is HearingOutcome.WITHDRAWN]
+    withdrawn = [h for h in decided if h.outcome in ENDED]
     lines.put("7(f)", len(withdrawn), NO_SHOWS)
     try:
         late = sum(
-            h.decided_on > limits.snap_hearing(params, h.requested_on)
+            h.decided_on > limits.snap_postponed(params, h.requested_on, h.delays)
             for h in decided
-            if h.decided_on is not None and h.outcome is not HearingOutcome.WITHDRAWN
+            if h.decided_on is not None and h.outcome not in ENDED
         )
     except ParameterError:
         lines.blank(NO_STANDARD, "7(e)")

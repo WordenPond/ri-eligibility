@@ -99,7 +99,7 @@ its own.
 ```python
 hearings.decide(
     hearing,
-    outcome=HearingOutcome.REVERSED,   # UPHELD, REVERSED, MODIFIED, WITHDRAWN, DISMISSED
+    outcome=HearingOutcome.REVERSED,   # UPHELD, MODIFIED, WITHDRAWN, DISMISSED or NO_SHOW
     decided_on_day=date.today(),
     rationale="income was miscounted; see corrected evidence",
     redecide_month=date(2027, 1, 1),   # required for REVERSED or MODIFIED, refused otherwise
@@ -112,6 +112,12 @@ or modification only names the application and month a worker redecides — the 
 [task-queues.md](task-queues.md) already uses for a renewal: "a link, with the month pre-selected,"
 never a rule or endpoint of its own. The new determination that results goes through the ordinary
 `determine`/`grant` pipeline like any other redecision.
+
+**A no-show has its own outcome** (`no_show`, #367): dismissed because the household did not appear,
+without good cause (42 CFR 431.223(b); 7 CFR 273.15(j)(1)(ii)). It ends continued benefits as a dismissal
+does. FNS-366B counts it with withdrawn requests. One recorded before that is `dismissed` like any other.
+Vacating a dismissal for good cause (210-RICR-10-05-2 §2.3.1(E)(3)) isn't modeled: a hearing is decided
+once.
 
 **Separation of duties** (42 CFR 431.10(b)): deciding is a hearing officer's authority, kept off
 the worker and supervisor roles entirely. `Permission.HEARING_DECIDE` is held only by
@@ -138,6 +144,7 @@ unchanged: a hearing officer without `fti:read` gets 403, inherited rather than 
 | `POST /v1/hearings/{id}/schedule` | `hearing:record` | Record or change when it is set for |
 | `POST /v1/hearings/{id}/decide` | `hearing:decide` | Record the hearing officer's decision |
 | `GET /v1/hearings/{id}/officer-view` | `hearing:decide` | The record beside the replayed trace |
+| `GET`, `POST /v1/hearings/{id}/delays` | `determination:read`, `hearing:record` | Why it is late, when the law excuses it: a postponement, for one ([delays.md](delays.md), #367) |
 
 Every read records a disclosure, the same columns the schema shows. `HearingRequest`,
 `HearingSchedule` and `HearingDecision` all carry `pii`/`phi` audit data classes: a request's
@@ -173,7 +180,7 @@ cited and implemented. `expedited` is a flag a worker sets by hand; nothing here
   `take_effect` can hold still, beside a notice given too late.
 - **IPV / administrative disqualification hearings** (7 CFR 273.16): a different track than a fair
   hearing on eligibility; out of scope for the research this issue cites.
-- **Worker-facing intake and scheduling UI.** The hearing-officer view (`HearingPage`, below) is
-  built; a dedicated hearings queue, a request form embedded in the decision pages, and a fifth
+- **Worker-facing intake and scheduling UI.** `HearingPage` shows the officer the hearing to decide, and
+  the staff who record hearings its delays; a form to schedule one, a dedicated hearings queue, a request form embedded in the decision pages, and a fifth
   `/tasks` queue for hearings pending are flagged here as a deliberate scope cut, not a silent
   drop.

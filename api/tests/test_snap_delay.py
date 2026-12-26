@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.db.temporal import EvidenceSource, VerificationStatus
+from app.reports.records import Late, Records
 from app.services.evidence import Provenance
 from app.services.snap_clock import SnapClock
 from tests.test_snap_determinations import Body, Family, family, registered
@@ -102,6 +103,9 @@ def test_proof_that_came_after_day_30_costs_the_month_of_application(
     assert late["asked_on"] == _today().isoformat()
     assert late["due_on"] == (_today() + timedelta(days=15)).isoformat()
     assert late["given_on"] == (filed + timedelta(days=35)).isoformat()
+    # The compliance report excuses the delay by it (#367).
+    decided = Records(family.session, datetime.now(RHODE_ISLAND)).decisions[-1]
+    assert decided.late == (Late("income", filed + timedelta(days=35)),)
 
 
 def test_proof_that_came_by_day_30_costs_nothing_even_if_recorded_later(

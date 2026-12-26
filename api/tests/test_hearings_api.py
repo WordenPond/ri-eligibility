@@ -279,3 +279,20 @@ def test_a_worker_cannot_see_the_hearing_officer_view(
     hearing = _hearing(api, worker, decided["determination_id"])
     response = api.get(f"/v1/hearings/{hearing['id']}/officer-view", headers=worker)
     assert response.status_code == 403, response.text
+
+
+def test_a_no_show_is_an_outcome_of_its_own(
+    api: TestClient,
+    worker: dict[str, str],
+    officer: dict[str, str],
+    reviewed: None,
+    db_session: Any,
+) -> None:
+    """42 CFR 431.223(b); 7 CFR 273.15(j)(1)(ii) (#367)."""
+    decided = _decided(api, worker, db_session)
+    hearing = _hearing(api, worker, decided["determination_id"])
+    said = {"outcome": "no_show", "decided_on": _today().isoformat()}
+    response = api.post(f"/v1/hearings/{hearing['id']}/decide", json=said, headers=officer)
+    assert response.status_code == 201, response.text
+    read = api.get(f"/v1/hearings/{hearing['id']}", headers=worker).json()
+    assert read["decision"]["outcome"] == "no_show"

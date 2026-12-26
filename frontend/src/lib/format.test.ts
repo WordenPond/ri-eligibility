@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { longDate, moment, money, monthOf } from './format';
+import { longDate, moment, money, monthOf, todayInRhodeIsland } from './format';
 
 describe('amounts', () => {
   it.each([
@@ -15,6 +15,13 @@ describe('amounts', () => {
 });
 
 describe('dates', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('goes by the day in Rhode Island, where an evening is already tomorrow in UTC', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-14T02:30:00Z') });
+    expect(todayInRhodeIsland()).toBe('2026-12-13');
+  });
+
   it('shows the same calendar day wherever the browser is, in the language of the page', () => {
     expect(longDate('2026-11-01', 'en')).toBe('November 1, 2026');
     expect(longDate('2026-11-01', 'es')).toBe('1 de noviembre de 2026');
