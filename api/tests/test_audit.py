@@ -1,7 +1,8 @@
 """Audit log: fail-closed context, what gets recorded, hash chain, immutability, partitions."""
 
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
@@ -23,7 +24,9 @@ from app.core.audit import (
     acting_as,
     current_context,
 )
+from app.core.config import get_settings
 from app.core.crypto import FieldCipher, StaticKeyProvider
+from app.db.session import _session_factory, get_audit_engine, get_engine
 from app.db.temporal import EvidenceSource
 from app.facts import REGISTRY
 from app.main import create_app
@@ -483,3 +486,51 @@ def test_the_reporter_is_not_a_subject(db_session: Session) -> None:
     assert (event.action, event.resource_ids) == (AuditAction.UPDATE, [fixed.id])
     assert fixed.reported_by_person_id == parent
     assert event.subject_person_ids == [child]
+
+
+# -- its own connections -------------------------------------------------------------------
+
+
+@pytest.fixture
+def one_request_connection(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """The API with a single connection for requests, and a short wait for it."""
+    cached = (get_settings, get_engine, get_audit_engine, _session_factory, default_audit_log)
+
+    def fresh() -> None:
+        for f in cached:
+            f.cache_clear()
+
+    monkeypatch.setenv("DB_POOL_SIZE", "1")
+    monkeypatch.setenv("DB_MAX_OVERFLOW", "0")
+    monkeypatch.setenv("DB_POOL_TIMEOUT_SECONDS", "3")
+    fresh()
+    yield
+    get_engine().dispose()
+    get_audit_engine().dispose()
+    monkeypatch.undo()
+    fresh()
+
+
+def test_a_request_never_waits_for_a_second_connection_of_its_own_pool(
+    db_session: Session,
+    one_request_connection: None,
+    api: TestClient,
+    mint: Callable[..., str],
+) -> None:
+    """A disclosure is recorded while the request still holds its connection. When both came from
+    one pool, enough requests at once took every connection and all of them failed. With one
+    connection for requests, a single request shows it."""
+    person = _person(db_session)
+    headers = {"Authorization": f"Bearer {mint()}"}
+
+    def read(_: int) -> int:
+        return api.get(f"/v1/people/{person}", headers=headers).status_code
+
+    with ThreadPoolExecutor(4) as pool:
+        assert list(pool.map(read, range(4))) == [200] * 4
+    disclosed = [
+        e
+        for e in _events(db_session)
+        if (e.action, e.resource_type, e.actor_id) == (AuditAction.READ, "person_name", "user-0001")
+    ]
+    assert len(disclosed) == 4 and all(e.subject_person_ids == [person] for e in disclosed)
