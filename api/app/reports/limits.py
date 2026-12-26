@@ -9,10 +9,11 @@ read as no longer than it lasted. A delay the household caused in a SNAP applica
 the end of the second 30 days (273.2(h)(2)(i))."""
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import date, timedelta
 
 from app.params import ParameterSet
-from app.reports.records import Decision, Delay
+from app.reports.records import Asked, Decision, Delay
 from app.services.hearings import business_days_after
 
 
@@ -100,6 +101,51 @@ def medicaid_application(params: ParameterSet, filed: date, disability: bool) ->
     """45 days from filing, or 90 on the basis of disability (42 CFR 435.912(c)(3))."""
     limits = params.get("medicaid.application_days", filed)
     return filed + timedelta(days=int(limits.number("disability" if disability else "other")))
+
+
+@dataclass(frozen=True)
+class Completed:
+    """``since``: the day an application was complete or, while ``open``, the latest day anything
+    asked for came. ``asked_late``: something was first asked for when the time was up already."""
+
+    since: date
+    open: bool
+    asked_late: bool
+
+
+def completed(filed: date, asked: Iterable[Asked], days: int, told: date | None) -> Completed:
+    """When an application was complete: once the last thing asked for had come, or when filed if
+    nothing was (210-RICR-40-00-2 section 2.6(A)(5)). Asking again moves the day, however late, and
+    asking when ``days`` had passed since it was complete is told apart. What was asked for, or
+    came, after the person was ``told`` of the decision had no part in it."""
+    end = told or date.max
+    since, open_, late = filed, False, False
+    for one in sorted(asked, key=lambda a: a.asked):
+        if one.asked > end:
+            continue
+        late = late or (not open_ and one.asked > since + timedelta(days=days))
+        if one.received is None or one.received > end:
+            open_ = True
+        else:
+            since = max(since, one.received)
+    return Completed(since, open_, late)
+
+
+def state_application_days(params: ParameterSet, filed: date, group: str) -> int:
+    """Rhode Island's own limit, in days from the day the application is complete, by ``group``:
+    ``magi``, ``elder``, ``disability`` or ``ltss`` (210-RICR-30-00-3 section 3.1.5(A)(2)(b);
+    210-RICR-40-00-2 section 2.6(A)(9))."""
+    return int(params.get("medicaid.state_application_days", filed).number(group))
+
+
+def since_complete(delays: Iterable[Delay], since: date) -> list[Delay]:
+    """What is left of ``delays`` once the time to decide has begun. Waiting for something asked
+    for already put that off, so the same days don't count again."""
+    return [
+        Delay(d.person, max(d.began, since), d.ended)
+        for d in delays
+        if d.ended is None or d.ended > since
+    ]
 
 
 def adverse_notice(params: ParameterSet, decision: Decision, effective: date) -> date:
