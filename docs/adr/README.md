@@ -16,3 +16,4 @@ We use lightweight ADRs ([Michael Nygard format](https://cognitect.com/blog/2011
 | 0010 | [Whose records a user may see, decided by the database](0010-record-scope.md) | Proposed |
 | 0011 | [Supervisor dashboard: who may see a worker's activity, and from what](0011-supervisor-dashboard.md) | Proposed |
 | 0012 | [Reports and metrics: counted live from the records, kept as totals](0012-reporting-package.md) | Proposed |
+| 0013 | [The work queue: a stored index of what may be waiting, checked by the live rules](0013-stored-work-queue.md) | Proposed |
