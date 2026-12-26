@@ -1,4 +1,33 @@
 # Golden cases where PolicyEngine-US is expected to answer differently, and why (#26). Each entry
-# is a case id (file::name) and the reason, with its source. A difference not listed here is
-# reported as unexplained, for a person to look at. docs/architecture/policyengine-oracle.md.
-[]
+# is a case id (file::name), the reason with its source, and whether a person has reviewed it
+# (provenance, as for golden cases). A difference not listed here is reported as unexplained, for
+# a person to look at. docs/architecture/policyengine-oracle.md.
+- case: "magi/coverage.yaml::A parent at 136% FPL qualifies through the disregard"
+  why: >-
+    Both find her eligible; only the group differs. 210-RICR-30-00-1 section 1.6(B) covers parents
+    and caretaker relatives to 133% FPL (138% with the disregard). PolicyEngine's Rhode Island
+    parent limit is 1.21 (the section 1931 level, 116% plus the disregard), so it places her in
+    the adult group.
+  provenance: llm-draft
+- case: "magi/coverage.yaml::In 2019 a parent at 140% FPL qualified under the 136% standard then applied"
+  why: >-
+    210-RICR-30-00-1 section 1.6, versions in force 06/07/2018 to 12/26/2024, covered parents and
+    caretaker relatives "from 116% to 141% of the FPL". PolicyEngine has no such group (its Rhode
+    Island parent limit is 1.21), and 140% is over its adult limit of 1.38.
+  provenance: llm-draft
+- case: "magi/tax_household.yaml::A wife filing separately is eligible on her own tax family's income"
+  why: >-
+    42 CFR 435.603(i): someone ineligible on household income whose income under 26 CFR
+    1.36B-1(e) is below 100% FPL is decided on that income. PolicyEngine's Medicaid variables do
+    not apply 435.603(i) (it reads 1.36B-1(e) only for the premium tax credit), so it counts the
+    husband's income, as 435.603(f)(4) alone would.
+  provenance: llm-draft
+- case: "magi/coverage.yaml::An adult a cent over 138% FPL does not"
+  why: >-
+    PolicyEngine rounds every monthly MAGI limit up to the next whole dollar, a convention its own
+    code calls a modeling approximation (taken from Missouri), so $1,835.41 passes its $1,836.
+    Rhode Island publishes the standard as a percentage only (210-RICR-30-00-1 section 1.6(B):
+    income "up to the threshold") and no dollar table or rounding rule; HHS's 2026 detailed
+    guidelines give 138% for one as $1,835.40 a month and leave rounding to each program. Its
+    only dollar chart (EOHHS, 100% FPL) drops the cents rather than rounding up.
+  provenance: llm-draft

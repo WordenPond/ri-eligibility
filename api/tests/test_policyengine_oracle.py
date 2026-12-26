@@ -50,18 +50,19 @@ def changed(base: GoldenCase, **facts: Any) -> GoldenCase:
 class Fake:
     """A calculator that answers every applicant with ``reply(body)``."""
 
-    def __init__(self, reply: Callable[[dict[str, Any]], tuple[bool, str, float]]) -> None:
+    def __init__(self, reply: Callable[[dict[str, Any]], tuple[Any, ...]]) -> None:
         self.reply = reply
         self.bodies: list[dict[str, Any]] = []
 
     def calculate(self, body: dict[str, Any]) -> dict[str, Any]:
         self.bodies.append(body)
-        eligible, category, level = self.reply(body)
+        eligible, category, level, *chip = self.reply(body)
         people = {
             name: {
                 "is_medicaid_eligible": {year: eligible},
                 "medicaid_category": {year: category},
                 "medicaid_income_level": {year: level},
+                "chip_category": {year: chip[0] if chip else "NONE"},
             }
             for name, person in body["household"]["people"].items()
             for year in person["age"]
@@ -98,8 +99,12 @@ def test_a_golden_case_becomes_the_household_policyengine_was_sent() -> None:
     assert people["dad"] == {"age": {"2026": 41}, "employment_income": {"2026": 48000.0}}
     assert people["kid2"]["is_medicaid_eligible"] == {"2026": None}
     assert sent["household"]["tax_units"] == {
-        "tax_unit_dad": {"members": ["dad", "mom", "kid1", "kid2"]}
+        "tax_unit_dad": {
+            "members": ["dad", "mom", "kid1", "kid2"],
+            "cohabitating_spouses": {"2026": True},
+        }
     }
+    assert people["kid2"]["chip_category"] == {"2026": None}
     assert sent["household"]["marital_units"]["marital_unit_dad"] == {"members": ["dad", "mom"]}
     assert sent["household"]["households"]["household"]["state_name"] == {"2026": "RI"}
 
@@ -107,7 +112,10 @@ def test_a_golden_case_becomes_the_household_policyengine_was_sent() -> None:
 def test_the_recorded_answer_is_read_for_the_applicant() -> None:
     found = answer(RECORDED["response"]["result"], case("A child at 145% FPL"))
     assert found == Answer(
-        eligible=True, category="OLDER_CHILD", income_level=pytest.approx(1.45, abs=0.01)
+        eligible=True,
+        category="OLDER_CHILD",
+        income_level=pytest.approx(1.45, abs=0.01),
+        chip="NONE",
     )
     assert theirs(found) == "child" == ours(case("A child at 145% FPL"))
 
@@ -140,9 +148,12 @@ def test_people_filing_alone_are_their_own_tax_units() -> None:
     income["household"]["people"][3]["expects_to_be_claimed_by"] = "mom"
     units = household(changed(base, income=income))["household"]["tax_units"]
     assert units == {
-        "tax_unit_dad": {"members": ["dad", "kid1"]},
-        "tax_unit_mom": {"members": ["mom", "kid2"]},
+        "tax_unit_dad": {"members": ["dad", "kid1"], "cohabitating_spouses": {"2026": True}},
+        "tax_unit_mom": {"members": ["mom", "kid2"], "cohabitating_spouses": {"2026": True}},
     }
+    income["household"]["relationships"] = []
+    units = household(changed(base, income=income))["household"]["tax_units"]
+    assert all("cohabitating_spouses" not in unit for unit in units.values())
 
 
 @pytest.mark.parametrize(
@@ -198,6 +209,9 @@ def test_groups_are_compared_by_kind_and_non_magi_groups_are_no_magi_group() -> 
     assert theirs(Answer(True, "SSI_RECIPIENT", 0.5)) == "fail"
     assert theirs(Answer(False, "NONE", 3.0)) == "fail"
     assert theirs(Answer(True, "YOUNG_ADULT", 1.0)) == "young_adult"
+    assert theirs(Answer(False, "NONE", 2.55, "PREGNANT_STANDARD")) == "pregnant"
+    assert theirs(Answer(False, "NONE", 2.0, "CHILD")) == "child"
+    assert theirs(Answer(True, "SSI_RECIPIENT", 0.5, "CHILD")) == "child"
     assert ours(case("A child at 145% FPL")) == "child"
     assert ours(case("An adult a cent over 138% FPL")) == "fail"
     assert ours(case("Whether an adult has Medicare must be known")) is None
@@ -239,6 +253,16 @@ def test_a_report_with_nothing_to_show_says_so() -> None:
     text = report.markdown()
     assert "1 cases compared: 1 agree, 0 differ as expected, 0 differ unexplained" in text
     assert "| Case |" not in text and "Skipped:" not in text
+
+
+def test_a_chip_answer_is_the_same_group_and_the_report_shows_it() -> None:
+    pregnant, adult = case("A pregnant woman at 255% FPL"), case("An adult a cent over 138% FPL")
+    chip = compare([pregnant], Fake(lambda _: (False, "NONE", 2.55, "PREGNANT_STANDARD")), {})
+    assert [(c.ours, c.theirs, c.category) for c in chip.compared] == [
+        ("pregnant", "pregnant", "NONE, CHIP PREGNANT_STANDARD")
+    ]
+    child = compare([adult], Fake(lambda _: (False, "NONE", 1.4, "CHILD")), {})
+    assert f"| {adult.id} | fail | child | NONE, CHIP CHILD | 1.40 |  |" in child.markdown()
 
 
 def _other_rule() -> GoldenCase:
