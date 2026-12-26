@@ -1,0 +1,4 @@
+# Golden cases where PolicyEngine-US is expected to answer differently, and why (#26). Each entry
+# is a case id (file::name) and the reason, with its source. A difference not listed here is
+# reported as unexplained, for a person to look at. docs/architecture/policyengine-oracle.md.
+[]

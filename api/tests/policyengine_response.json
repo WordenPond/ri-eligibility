@@ -1,0 +1,208 @@
+{
+ "case": "magi/coverage.yaml::A child at 145% FPL is in the children's group with 12 months of continuous eligibility",
+ "request": {
+  "household": {
+   "families": {
+    "family": {
+     "members": [
+      "dad",
+      "mom",
+      "kid1",
+      "kid2"
+     ]
+    }
+   },
+   "households": {
+    "household": {
+     "members": [
+      "dad",
+      "mom",
+      "kid1",
+      "kid2"
+     ],
+     "state_name": {
+      "2026": "RI"
+     }
+    }
+   },
+   "marital_units": {
+    "marital_unit_dad": {
+     "members": [
+      "dad",
+      "mom"
+     ]
+    },
+    "marital_unit_kid1": {
+     "members": [
+      "kid1"
+     ]
+    },
+    "marital_unit_kid2": {
+     "members": [
+      "kid2"
+     ]
+    }
+   },
+   "people": {
+    "dad": {
+     "age": {
+      "2026": 41
+     },
+     "employment_income": {
+      "2026": 48000.0
+     }
+    },
+    "kid1": {
+     "age": {
+      "2026": 16
+     }
+    },
+    "kid2": {
+     "age": {
+      "2026": 7
+     },
+     "is_medicaid_eligible": {
+      "2026": null
+     },
+     "medicaid_category": {
+      "2026": null
+     },
+     "medicaid_income_level": {
+      "2026": null
+     }
+    },
+    "mom": {
+     "age": {
+      "2026": 39
+     }
+    }
+   },
+   "spm_units": {
+    "spm_unit": {
+     "members": [
+      "dad",
+      "mom",
+      "kid1",
+      "kid2"
+     ]
+    }
+   },
+   "tax_units": {
+    "tax_unit_dad": {
+     "members": [
+      "dad",
+      "mom",
+      "kid1",
+      "kid2"
+     ]
+    }
+   }
+  }
+ },
+ "response": {
+  "message": null,
+  "policyengine_bundle": {
+   "data_version": null,
+   "dataset": null,
+   "model_version": "2.239.23"
+  },
+  "result": {
+   "families": {
+    "family": {
+     "members": [
+      "dad",
+      "mom",
+      "kid1",
+      "kid2"
+     ]
+    }
+   },
+   "households": {
+    "household": {
+     "members": [
+      "dad",
+      "mom",
+      "kid1",
+      "kid2"
+     ],
+     "state_name": {
+      "2026": "RI"
+     }
+    }
+   },
+   "marital_units": {
+    "marital_unit_dad": {
+     "members": [
+      "dad",
+      "mom"
+     ]
+    },
+    "marital_unit_kid1": {
+     "members": [
+      "kid1"
+     ]
+    },
+    "marital_unit_kid2": {
+     "members": [
+      "kid2"
+     ]
+    }
+   },
+   "people": {
+    "dad": {
+     "age": {
+      "2026": 41
+     },
+     "employment_income": {
+      "2026": 48000.0
+     }
+    },
+    "kid1": {
+     "age": {
+      "2026": 16
+     }
+    },
+    "kid2": {
+     "age": {
+      "2026": 7
+     },
+     "is_medicaid_eligible": {
+      "2026": true
+     },
+     "medicaid_category": {
+      "2026": "OLDER_CHILD"
+     },
+     "medicaid_income_level": {
+      "2026": 1.4545455
+     }
+    },
+    "mom": {
+     "age": {
+      "2026": 39
+     }
+    }
+   },
+   "spm_units": {
+    "spm_unit": {
+     "members": [
+      "dad",
+      "mom",
+      "kid1",
+      "kid2"
+     ]
+    }
+   },
+   "tax_units": {
+    "tax_unit_dad": {
+     "members": [
+      "dad",
+      "mom",
+      "kid1",
+      "kid2"
+     ]
+    }
+   }
+  },
+  "status": "ok"
+ }
+}

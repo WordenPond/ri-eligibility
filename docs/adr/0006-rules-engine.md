@@ -18,4 +18,4 @@ Rules change frequently, for example under P.L. 119-21 through 2028. Each rule m
 ## Consequences
 - We own and maintain the engine, which is small.
 - Policy staff review YAML and generated decision tables rather than code.
-- The AGPL boundary needs a legal opinion before the oracle job is enabled.
+- The AGPL boundary needs a legal opinion (#58) before the oracle job is enabled. The oracle is built (#26, [policyengine-oracle.md](../architecture/policyengine-oracle.md)): PolicyEngine's own published image, unmodified and pinned by digest, reached over HTTP only, behind the flag `POLICYENGINE_ORACLE`, which is off by default and refused in production. The boundary is set out in [licensing.md](../licensing.md).
