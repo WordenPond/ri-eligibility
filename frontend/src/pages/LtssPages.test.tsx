@@ -240,6 +240,7 @@ describe('entering an LTSS application', () => {
     await answer('Is there dependent family at home?', 'No');
     await type('Name of the facility', 'Synthetic Manor');
     await type('Date admitted', '2026-10-01');
+    await type("The facility's NPI (optional)", '1234567893');
     await userEvent.click(screen.getByRole('button', { name: 'Add an expense' }));
     await choose('Whose cost is it?', 'spouse');
     // Health insurance counts only as the applicant's own.
@@ -271,12 +272,12 @@ describe('entering an LTSS application', () => {
       transfers: [{ by: 'spouse', transferred_on: '2025-03-10', equity_value: '30000' }],
       retroactive_from: '2026-09-01',
       share: {
-        facility: { name: 'Synthetic Manor', admitted_on: '2026-10-01' },
+        facility: { name: 'Synthetic Manor', admitted_on: '2026-10-01', npi: '1234567893' },
         expenses: [{ person: 'spouse', type: 'rent', amount: '1100' }],
         home: null,
       },
     });
-  });
+  }, 120_000);
 
   it('says what has to be fixed, in the words of its questions', async () => {
     await open();

@@ -201,6 +201,15 @@ class OneApplicationService:
             school = person.school.model_dump(mode="json", exclude_none=True)
             self.answers.record(who, "student_status", school, said, on)
         self.msp.record_parts(person.medicare, who, said, on)
+        voluntary = (
+            ("phone", person.phone),
+            ("race_ethnicity", person.race_ethnicity),
+            ("functional_disability", person.disability_questions),
+        )
+        for code, answer in voluntary:
+            given = answer.model_dump(mode="json", exclude_none=True) if answer else {}
+            if given:  # a question left unanswered is no answer
+                self.answers.record(who, code, given, said, on)
         return who
 
     def _household(

@@ -8,7 +8,7 @@ import type { AccountLink } from '../lib/accountLinks';
 import type { Case } from '../lib/people';
 import type { Representative } from '../lib/representatives';
 import { uuid } from '../test/decisions';
-import { renderApp, respond, stubApi, WORKER } from '../test/intake';
+import { noTmsisRecords, renderApp, respond, stubApi, WORKER } from '../test/intake';
 import { axeViolations } from '../test/render';
 import { silentConsole } from '../test/silentConsole';
 import { ROSA } from '../test/ssi';
@@ -68,6 +68,7 @@ function show(
     permissions,
     post,
     get: {
+      ...noTmsisRecords(ROSA),
       [`/v1/people/${ROSA}`]: () => respond(200, CASE),
       [`/v1/people/${ROSA}/history`]: () => respond(200, { records: [] }),
       [`/v1/people/${ROSA}/representatives`]: () =>
@@ -156,6 +157,7 @@ describe('online access', () => {
     stubApi({
       permissions: [...WORKER, 'account:link'],
       get: {
+        ...noTmsisRecords(ROSA),
         [`/v1/people/${ROSA}`]: () => respond(200, CASE),
         [`/v1/people/${ROSA}/history`]: () => respond(200, { records: [] }),
         [`/v1/people/${ROSA}/representatives`]: () => respond(500, {}),

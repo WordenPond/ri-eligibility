@@ -21,17 +21,38 @@ from pathlib import Path
 from playwright.sync_api import Page, sync_playwright
 
 GUIDE = "https://www.medicaid.gov/tmsis/dataguide/v4"
-# The segments the generator writes (docs/architecture/tmsis.md), by their layout page.
+# Every segment of the Eligible file, by its layout page (docs/architecture/tmsis.md).
 SEGMENTS = {
     "ELG00001": "file-header-record-eligibility",
     "ELG00002": "primary-demographics-eligibility",
     "ELG00003": "variable-demographics-eligibility",
+    "ELG00004": "eligible-contact-information",
     "ELG00005": "eligibility-determinants",
+    "ELG00006": "health-home-spa-participation-information",
+    "ELG00007": "health-home-spa-providers",
+    "ELG00008": "health-home-chronic-conditions",
+    "ELG00009": "lock-in-information",
+    "ELG00010": "mfp-information",
     "ELG00011": "state-plan-option-participation",
     "ELG00012": "waiver-participation",
+    "ELG00013": "ltss-participation",
+    "ELG00014": "managed-care-participation",
+    "ELG00015": "ethnicity-information",
+    "ELG00016": "race-information",
+    "ELG00017": "disability-information",
+    "ELG00018": "1115a-demonstration-information",
+    "ELG00020": "hcbs-chronic-conditions-non-health-home",
     "ELG00021": "enrollment-time-span-segment",
     "ELG00022": "elg-identifiers",
 }
+ALL_ROWS = (
+    "t => window.jQuery && jQuery.fn.dataTable && jQuery.fn.dataTable.isDataTable(t)"
+    " ? jQuery(t).DataTable().rows().data().toArray()"
+    ".map(r => Array.isArray(r) ? r : Object.values(r)) : null"
+)
+# A list longer than this (the ZIP code list, about 43,000) is not kept; its element's format is
+# checked where the value is written.
+LONGEST_LIST = 2000
 TABLES_LOADED = (
     "() => [...document.querySelectorAll('div.dataTables_info, .dt-info')]"
     ".some(e => /Showing|No entries|0 to 0/.test(e.textContent))"
@@ -74,15 +95,22 @@ def _element(page: Page, code: str) -> dict[str, object]:
         if len(cells) >= 2:
             info[cells[0]] = cells[1]
     values = []
+    entries = 0
     for table in page.locator("table").all():
         if "Valid Value Code" not in table.inner_text():
             continue
-        for row in table.locator("tbody tr").all():
-            cells = [c.strip() for c in row.locator("td").all_inner_texts()]
-            if len(cells) >= 6:
-                values.append(
-                    {"code": cells[1], "name": cells[2], "start": cells[4], "end": cells[5]}
-                )
+        # Every row, not only the page shown: through the page's own table.
+        rows = table.evaluate(ALL_ROWS) or [
+            row.locator("td").all_inner_texts() for row in table.locator("tbody tr").all()
+        ]
+        cells_of = [[re.sub(r"<[^>]+>", "", str(c)).strip() for c in r] for r in rows]
+        entries = len(cells_of)
+        if entries <= LONGEST_LIST:
+            values = [
+                {"code": c[1], "name": c[2], "start": c[4], "end": c[5]}
+                for c in cells_of
+                if len(c) >= 6
+            ]
         break
     position = (info.get("FLF Start Position", ""), info.get("FLF Stop Position", ""))
     return {
@@ -92,6 +120,8 @@ def _element(page: Page, code: str) -> dict[str, object]:
         "stop": int(position[1]) if position[1].isdigit() else None,
         "requirements": [r for r in info.get("Coding Requirements", "").splitlines() if r],
         "values": values,
+        # A list too long to keep (ZIP codes): how many entries it has, its values left out.
+        **({"value_list_entries": entries} if entries > LONGEST_LIST else {}),
     }
 
 

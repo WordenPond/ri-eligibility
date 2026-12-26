@@ -33,6 +33,16 @@ Playwright image `make browser-check` uses). When CMS publishes a new Data Guide
 again and read the diff: a changed position or value is a change to what we send. Run it for one
 segment with `python scripts/tmsis_layout.py api/app/tmsis/layout.json ELG00011`.
 
+A list is read whole, past the page shown, through the page's own table. A list too long to keep
+(the ZIP code list, about 43,000 entries) is kept as a count only (`value_list_entries`), and the
+value's format is checked where it is written.
+
+The county of each Rhode Island ZIP code comes from the Census Bureau's 2020 ZIP Code Tabulation
+Area to county relationship file, read by `make tmsis-counties` (`scripts/tmsis_counties.py`)
+into `api/app/tmsis/zip_county.json`: for each ZIP code area with land in Rhode Island, every
+county it has land in. Three cross county lines (02816, 02831, 02861); their addresses are left
+out, never guessed.
+
 `app/tmsis/layout.py` writes a record:
 
 - text fields (`X(n)`) are left-justified;
@@ -54,13 +64,25 @@ segment on record, from its first day, in every file.
 | Segment | What | Written |
 |---|---|---|
 | ELG00001 | File header | Once. TOT-REC-CNT counts every other record. |
-| ELG00002 | Primary demographics: legal name, sex at birth, birth date | Once a person, from their first reported day. |
+| ELG00002 | Primary demographics: legal name, sex at birth, birth date, and the date of death on record (#52; one retracted as reported in error is gone) | Once a person, from their first reported day. |
 | ELG00003 | Variable demographics: SSN, citizenship and status, household size, MBI, CHIP code, % FPL | Once a stretch (below). |
 | ELG00005 | Eligibility determinants: case number, group, dual code, restricted benefits, level of care | Once a segment a stretch. |
 | ELG00011 | State plan option: `06`, the Alternative Benefit Plan | For the adult group (72–75). The group's coding requirement asks for it. |
 | ELG00012 | Waiver participation: the RI Comprehensive Demonstration, `11-W-00242/1`, type `01` | For every stretch of coverage. STC 4.1 puts every state plan population in the demonstration. |
+| ELG00004 | Contact: address, county, telephone, living arrangement | For each home (`01`), temporary place (`03`) and mailing address (`06`) on record. |
+| ELG00006–08 | Health home: the State plan amendment and health home, its provider, each chronic condition | For each `health_home` on record. |
+| ELG00009 | Lock-in: the provider, its type, each service | For each `pharmacy_lock_in`. |
+| ELG00010 | Money Follows the Person | For each `money_follows_the_person`. |
+| ELG00013 | LTSS in a facility: level of care and the facility's number | For each stay in a nursing facility or ICF/IID under LTSS coverage. |
+| ELG00014 | Managed care plan | For each `managed_care_enrollment`. |
+| ELG00015–16 | Ethnicity, race | For everyone reported: each answer given, or "unspecified". |
+| ELG00017 | Disability type | For each difficulty said or disability found. |
+| ELG00018 | CMMI (1115A) model | For each `demonstration_1115a`. |
+| ELG00020 | Home and community-based services target group | For each condition of each `hcbs_condition`. |
 | ELG00021 | Enrollment time span: `1` Medicaid | For every stretch of coverage. |
 | ELG00022 | Identifiers: an old MSIS number, reason `MERGE` | For each record merged into the one reported that had been reported before. |
+
+Every segment of the Eligible file is written (CMS defines no ELG00019).
 
 Segments are cut wherever something reported changes: another segment starts or ends, or
 Medicare starts or ends. Records that are the same on both sides of a cut are joined again.
@@ -176,6 +198,13 @@ Nothing that can't be reported correctly is sent; the run counts it by reason (`
 - `no_case`
 - `msp_with_full_medicaid`
 
+**One record about the person** (`app/tmsis/participation.py`):
+
+- `no_county`: an address whose ZIP code isn't in one county, or isn't in Rhode Island's list.
+- `home_outside_state`: a home outside Rhode Island (ELIGIBLE-ADDR-TYPE requirement 4).
+- `no_phone`: a home address without a telephone number, which type `01` requires.
+- `no_facility_number`: a stay in a facility with no NPI on record.
+
 **The whole person:**
 
 - `no_name_or_birth_date`
@@ -214,9 +243,137 @@ Running it is audited under purpose `program_integrity`. Every row sent is recor
 
 Every SSN and MBI read is a `REVEAL`. It logs one count (`added`) and prints counts only.
 
-## Not written yet
+## Beyond eligibility
 
-Contact information (ELG00004) and race, ethnicity and disability (ELG00015–17) are not written:
-the intake doesn't collect them in T-MSIS's terms. Managed care (ELG00014) waits on plan
-enrollment, which this system doesn't hold. ELIGIBILITY-TERMINATION-REASON and
-CONTINUOUS-ELIGIBILITY-CODE are situational and left blank.
+`app/tmsis/participation.py` writes what is on record about each person reported, with its own
+dates (read from the first day the person is reported). The State's codes are spelled out in our
+records and turned into CMS's codes there; a test checks every code against CMS's list for the
+period.
+
+**Contact (ELG00004).**
+
+- **County:** from the address if on record, or else from its ZIP code (above).
+- **Telephone:** the `phone` fact in force; required with a home address.
+- **Living arrangement:** the residence's, in words.
+- **Lines and city:** cut to the file's lengths (60 and 28 characters).
+
+**LTSS in a facility (ELG00013),** for LTSS segments in a facility (on SSI, or by special income
+in an institution).
+
+- **Level of care:** a nursing facility is skilled care (`1`), because OBRA 87 made Medicaid's
+  skilled and intermediate care facilities one kind, the nursing facility (Social Security Act
+  1919(a); decision of 2026-12-23). An ICF/IID is intermediate care (`2`).
+- **Facility number:** the facility's NPI, which the LTSS application's facility now takes
+  (`share.facility.npi`).
+- **Dates:** the stay and the coverage overlapping.
+- **Not written:** care at home, which is no facility.
+
+**Ethnicity and race (ELG00015, ELG00016).**
+
+- **Source:** the `race_ethnicity` fact, in the categories of the HHS data standards under
+  section 4302 of the Affordable Care Act.
+- **Records:** one for each answer given, with the words for "another" origin or race.
+- **Nothing said:** "unspecified" (ethnicity `6`, race `017`), from the first day reported
+  (decision of 2026-12-23).
+- **AMERICAN-INDIAN-ALASKA-NATIVE-INDICATOR:** whether the person is an Indian as 42 CFR 447.50
+  defines it, if they said. It is not the race.
+
+**Disability (ELG00017).**
+
+- **Each difficulty said:** one record, from the six questions of the same standards
+  (`functional_disability`).
+- **A disability SSA or the State review team found:** blind is `02`; another disability is `07`
+  ("other") when no difficulty was said.
+- **`08` ("none"):** only when all six were answered no and nothing was found.
+- **Nothing said or found:** no record.
+
+**Enrollment the State runs outside eligibility.** Managed care, health homes, lock-in, Money
+Follows the Person, CMMI models and HCBS target groups are each a fact a worker records (below),
+reported as CMS's segment has them.
+
+- **Lock-in:** CMS ended every type of service code on September 30, 2026. From then on a lock-in
+  names no services, and only codes CMS still lists on the period's last day are written.
+- **Money Follows the Person:** says why it ended, and only once it has (MFP-REASON-PARTICIPATION-ENDED requirement 4).
+
+## Situational
+
+`app/tmsis/situational.py` fills an element CMS asks for "when the State has it" only from what is
+on record; otherwise it is blank.
+
+| Element | From |
+|---|---|
+| APPLICATION-SIGNATURE-DATE | The date of the application the decision was made on |
+| INCOME-CODE | The decision's percentage of the poverty guideline, in CMS's bands |
+| MARITAL-STATUS | A spouse (`19`) or domestic partner (`24`) on record in the stretch. Nothing is said of anyone else, who may never have married or be widowed. |
+| IMMIGRATION-STATUS-FIVE-YEAR-BAR-END-DATE | For a status that waits (8 U.S.C. 1613(a)) and isn't spared (1613(b)): five years (`magi.immigration.waiting_months`) from when it was granted |
+| ELIGIBILITY-REDETERMINATION-DATE | The case's renewal due date, when after the record's first day |
+| CONTINUOUS-ELIGIBILITY-CODE | `001` for children (groups 07, 31) from January 1, 2024. 1902(e)(12), as amended by the Consolidated Appropriations Act, 2023, section 5112, made it required. |
+| TANF-CASH-CODE | `2` when RI Works (TANF) income is on record in the stretch |
+| ELIGIBILITY-TERMINATION-REASON | The first reason of the decision that ended the segment, mapped in `TERMINATION` |
+
+What is recorded from the filing day (a spouse, TANF income) is read over the stretch, as
+Medicare and disability are.
+
+**Termination reasons.** The mapping (`TERMINATION`) uses these codes:
+
+- income over the limit is `01`;
+- resources are `02`;
+- death is `06`;
+- a renewal not answered is `13`;
+- community engagement not shown is `25`;
+- no longer in a group is `26`;
+- no level of care is `09`;
+- income not verified is `32`;
+- status, or status not proved, is `33`;
+- resources not verified are `36`;
+- a transfer penalty is `22`, with its words.
+
+Reasons that decide a month without ending coverage are listed in `NOT_AN_END`: a month before
+the application, or QI closed to newcomers. A test keeps every Medicaid reason in one list or
+the other. CMS's requirement 4 holds: nothing is said while the segment ends after the reporting
+period.
+
+**Left blank.**
+
+- SSDI-IND: Social Security income doesn't say whether it is disability.
+- ENGL-PROF-CODE: not asked.
+- PREFERRED-LANGUAGE-CODE: CMS doesn't publish its list in the Data Guide.
+- ELIGIBILITY-EXTENSION-CODE, SSI-STATE-SUPPLEMENT-STATUS-CODE and CONCEPTION-TO-BIRTH-IND: what they
+  report isn't recorded. Rhode Island pays an SSI state supplement, but this system doesn't record
+  receiving it.
+
+## What a worker records
+
+All with `evidence:record`; lists with `person:read`, recorded as disclosures.
+
+**Facts: `/v1/people/{id}/facts/{code}`.** POST records one, GET lists them, and
+`POST …/{lineage_id}/end` ends one. The codes are registered fact types in
+`app/facts/enrollment.py`:
+
+| Code | Holds |
+|---|---|
+| `phone` | A ten-digit number and its kind |
+| `race_ethnicity` | Ethnicity and race (section 4302), voluntary |
+| `functional_disability` | The six disability questions, voluntary |
+| `managed_care_enrollment` | The plan's number and kind (42 CFR 438.2) |
+| `health_home` | The SPA, the health home, its provider number, the chronic conditions (SSA 1945) |
+| `pharmacy_lock_in` | The provider, its CMS type, the services (42 CFR 431.54(e)) |
+| `money_follows_the_person` | Where from, where to, with family; why it ended, given with the end |
+| `demonstration_1115a` | The CMMI model's name |
+| `hcbs_condition` | The target groups (SSA 1915(c), (i), (j), (k)) |
+
+- **Replacing:** a new race and ethnicity or disability answer replaces the one in force from its
+  day.
+- **CMS codes:** a lock-in's codes are checked against CMS's lists for its first day.
+- **Refusals:** a `422` gives each reason (`invalid`, `not_a_cms_code`, `dates_out_of_order`,
+  `ends_with_its_end`, `why_it_ended`), never the value.
+
+**Residences: `/v1/people/{id}/residences`.** POST records a home, temporary place or mailing
+address from a day, ending the one of that kind before it; GET lists them.
+
+- **Without an address:** only a homeless home may leave it out (`422 address_invalid`).
+- **Overlap:** one already recorded from a later day is a `409` (`residence_conflict`).
+
+**On the application.** The one application asks each person for a telephone number and the
+section 4302 questions, all optional (`phone`, `race_ethnicity`, `disability_questions` on
+`OnePersonIn`). A question left unanswered records nothing, never a "no".
