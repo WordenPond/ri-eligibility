@@ -531,7 +531,7 @@ def test_a_month_with_a_certified_rate_carries_the_amount(
             self.inner = inner
 
         def get(self, key: str, on: date) -> Any:
-            if key == "x12_834.capitation_rate":
+            if key == "x12_834.capitation_rate":  # gitleaks:allow
                 return self.inner.get(key, date(2024, 1, 1))
             return self.inner.get(key, on)
 
