@@ -394,3 +394,21 @@ class HcbsConditionV1(BaseModel):
         if len(set(self.conditions)) != len(self.conditions):
             raise ValueError("each condition once")
         return self
+
+
+@REGISTRY.fact_type(
+    "rhp_category",
+    1,
+    "Which Rhody Health Partners rate cell an adult with a disability belongs to, as the State's "
+    "assessment found: an intellectual disability, a severe and persistent mental illness, or "
+    "another disability (Milliman, SFY 2024 Capitation Rate Certification, Figure 4: RHP - ID, "
+    "RHP - SPMI, RHP - Other Disabled; 210-RICR-30-05-2 section 2.18). Sent to the plan only as "
+    "the pay level of the Rhody Health Partners 834 (#51). One at a time: a new finding replaces "
+    "the one before it.",
+)
+class RhpCategoryV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    category: Literal["intellectual_disability", "serious_mental_illness", "other"] = classified(
+        DataClass.PHI
+    )
