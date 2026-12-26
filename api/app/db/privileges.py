@@ -137,6 +137,8 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     "hearing_decision": APP_APPEND,
     # A record of whether a month's lost SNAP benefits are restored (#171): insert-only.
     "restoration": APP_APPEND,
+    # Federal reports as they were run to be submitted (#334, ADR 0012): insert-only totals.
+    "report_run": APP_APPEND,
     # Continuity across renewals (#45, ADR 0008): status and the renewal_due_date cache change.
     "eligibility_case": TableGrant(insert=True, update_columns=("status", "renewal_due_date")),
     # Federal tax information: same rights as evidence, but RLS also requires FTI access.

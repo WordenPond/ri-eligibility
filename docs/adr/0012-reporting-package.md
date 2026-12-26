@@ -79,8 +79,9 @@ What the system already does, and what limits the choice:
 - **Small numbers are hidden from everyone but the agency the report is for.** A total from 1 to 10
   can point to someone.
   - The submission has the true number, because the agency requires it.
-  - Any copy meant for others shows "fewer than 11", and hides whatever would let it be worked out,
-    such as a total beside it. Zero is shown.
+  - Any copy meant for others hides it, and whatever would let it be worked out, such as a total
+    beside it. Zero is shown. Every hidden line reads "not shown" (changed in #334 from "fewer than
+    11" for the small ones: telling which are small helps to work them out).
   - The figure is CMS's
     ([cell size suppression policy](https://resdac.org/articles/cms-cell-size-suppression-policy),
     version of 2024-01-26). It binds researchers under a CMS data use agreement, not a State's own
