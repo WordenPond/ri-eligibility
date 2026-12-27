@@ -213,20 +213,19 @@ const difficulty = (name: string): Question => ({
   optional: true,
 });
 
-/** Ethnicity and race. Of the applicant for SNAP, with what 7 CFR 272.6(g) has the form say. SNAP's
- * own form leaves out "another race": FNS-101 has no line for it, and what a State asks beyond that
- * form's races has to map to one of them (FNS Instruction 113-1, 88 FR 86563). */
+/** Ethnicity and race. Of the applicant for SNAP, with what 7 CFR 272.6(g) has the form say. Every
+ * form offers "another race", in their own words, though FNS-101 has no line for it: nobody picks a
+ * listed one for them (docs/decisions.md). */
 function raceQuestions(draft: Draft, ref: string): Question[] {
   const answers = draft.about[ref] ?? {};
   const forSnap = asksSnap(draft) && ref === draft.applicant;
   const told = (question: Question, hint: string) => (forSnap ? { ...question, hint } : question);
-  const race = told(RACE, 'apply.voluntary.applicantRaceHint');
   return [
     told(ETHNICITY, 'apply.voluntary.applicantHint'),
     ...(chosen(answers.ethnicity ?? '').includes('other_hispanic')
       ? [described('ethnicity_other', 'apply.voluntary.ethnicity_other')]
       : []),
-    draft.form === 'snap' ? { ...race, values: RACES.filter((r) => r !== 'other') } : race,
+    told(RACE, 'apply.voluntary.applicantRaceHint'),
     ...(chosen(answers.race ?? '').some((r) => RACES_DESCRIBED.includes(r))
       ? [described('race_other', 'apply.voluntary.race_other')]
       : []),

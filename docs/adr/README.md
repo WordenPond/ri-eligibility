@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-We use lightweight ADRs ([Michael Nygard format](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions)). Copy `0000-template.md`, number sequentially, and submit via PR.
+We use lightweight ADRs ([Michael Nygard format](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions)). Copy `0000-template.md`, number sequentially, and submit via PR. What people decided, on design and everything else, is listed in [decisions.md](../decisions.md).
 
 | # | Title | Status |
 |---|---|---|

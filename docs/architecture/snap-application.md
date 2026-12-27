@@ -151,10 +151,11 @@ Everything else about an application stays under `/v1`.
   - No rule reads it, and it is in no determination's inputs or trace.
   - A State may ask more categories than FNS-101's if each maps to one of them
     ([88 FR 86563](https://www.govinfo.gov/content/pkg/FR-2023-12-14/pdf/2023-27351.pdf), quoting FNS
-    Instruction 113-1). These do, except `other`, for which the form has no line. SNAP's own form
-    doesn't offer it. The application for several programs does, since T-MSIS has a code for it: how
-    to count an applicant whose only race is `other` has to be settled with FNS before a report is
-    built.
+    Instruction 113-1). These do, except `other`, for which the form has no line. Every form still
+    offers it, in the applicant's own words, and nobody picks a listed race for them
+    ([decisions](../decisions.md#settled-by-the-standing-rule)). How to count an applicant whose
+    only race is `other` has to be settled with FNS before a report is built.
+  - Nothing waits for an answer nobody gave.
 
     | FNS-101 | Races recorded |
     |---|---|

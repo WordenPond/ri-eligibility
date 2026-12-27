@@ -27,6 +27,8 @@ Scope is the full E&E lifecycle: intake/application → verification → determi
 7. **Migrations** via Alembic only; never destroy data; reviewable and reversible.
 8. **No TODO/FIXME comments** — fix it now. If it truly can't be done in this session, ask the user (see rule 9).
 9. **Don't open new GitHub issues by default.** The goal is zero open GitHub issues, and then a release. When work uncovers a problem, fix it in the same session that found it. Open an issue only when the user asks for one; if something can't be fixed now, tell the user and let them decide.
+10. **Favor the applicant.** Where the law leaves room, sources disagree or a text can be read two ways, take the reading that is better for the applicant or household and cite both. Never against what the law clearly says.
+11. **Every human decision goes in [docs/decisions.md](docs/decisions.md)**, in the pull request that acts on it: the date, what was decided, and the document with the details. Never list a choice of your own as a person's decision; what you settle by rule 10 has its own list there, and what only a person can settle goes under its open questions. A test fails when a document names a dated decision that isn't there.
 
 ## Evidence (facts about people)
 
