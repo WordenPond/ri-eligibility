@@ -342,7 +342,10 @@ def mint(key: rsa.RSAPrivateKey) -> Callable[..., str]:
             "aud": AUDIENCE,
             "sub": sub,
             "iat": now,
-            "exp": now + 300,
+            # An hour: a test reuses its token throughout, and on a loaded machine one test has
+            # taken over 5 minutes, failing with 401s once a 5-minute token expired. Tests of
+            # expiry set their own exp.
+            "exp": now + 3600,
             "roles": list(roles) if isinstance(roles, tuple | list) else roles,
             "preferred_username": "synthetic-user",
             "amr": ["pwd", "otp"],  # signed in with a second factor, as every sign-in must
