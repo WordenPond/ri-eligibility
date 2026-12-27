@@ -1,8 +1,10 @@
 """Audit log: fail-closed context, what gets recorded, hash chain, immutability, partitions."""
 
+import time
 import uuid
 from collections.abc import Callable, Iterator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
@@ -10,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
-from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.exc import DataError, DBAPIError, IntegrityError, StatementError
 from sqlalchemy.orm import Session
 
 from app.core import audit as core_audit
@@ -21,6 +23,7 @@ from app.core.audit import (
     AuditContextError,
     Outcome,
     Purpose,
+    RecordScope,
     acting_as,
     current_context,
 )
@@ -42,7 +45,7 @@ from app.models.status import (
     ImmigrationDocumentType,
     ImmigrationStatus,
 )
-from app.services.audit import AuditLog, default_audit_log, subjects_of
+from app.services.audit import AuditLog, Event, _Batches, default_audit_log, subjects_of
 from app.services.evidence import Provenance
 from app.services.facts import PersonFactService
 from app.services.financial import FinancialEvidence
@@ -534,3 +537,163 @@ def test_a_request_never_waits_for_a_second_connection_of_its_own_pool(
         if (e.action, e.resource_type, e.actor_id) == (AuditAction.READ, "person_name", "user-0001")
     ]
     assert len(disclosed) == 4 and all(e.subject_person_ids == [person] for e in disclosed)
+
+
+# -- shared transactions -------------------------------------------------------------------
+
+APPLICANT = AuditContext(
+    "applicant-0001",
+    ActorType.USER,
+    Purpose.CLIENT_REQUEST,
+    scope=frozenset({RecordScope.OWN}),
+)
+
+
+def _wait_until(true: Callable[[], bool]) -> None:
+    end = time.monotonic() + 10
+    while not true():
+        assert time.monotonic() < end, "waited too long"
+        time.sleep(0.01)
+
+
+@contextmanager
+def _chain_held(owner_session: Session, log: AuditLog) -> Iterator[Callable[[int], None]]:
+    """Someone else is writing to the chain, so callers of ``log`` pile up until the block ends."""
+    owner_session.execute(text("SELECT pg_advisory_xact_lock(hashtext('rie_audit_chain'))"))
+
+    def piled_up(callers: int) -> None:
+        """The first caller is writing (it waits for the chain) and these wait for it."""
+        _wait_until(lambda: log._batches._writing and len(log._batches._waiting) == callers)
+
+    yield piled_up
+    owner_session.rollback()
+
+
+def _as(ctx: AuditContext, log: AuditLog, kind: str, ids: list[uuid.UUID]) -> int:
+    with acting_as(ctx):
+        return log.record(AuditAction.READ, kind, ids)
+
+
+def test_events_that_wait_together_share_a_transaction(
+    db_session: Session, owner_session: Session
+) -> None:
+    """Only one transaction at a time can extend the chain. Those who wait for it go together, each
+    under its own actor, even when an applicant, who sees only their own records, is one of them."""
+    log = AuditLog()
+    log.record(AuditAction.READ, "zz_before", [])
+    actors = [APPLICANT, WORKER] * 4
+    ids = [uuid.uuid4() for _ in actors]
+    with ThreadPoolExecutor(9) as pool:
+        with _chain_held(owner_session, log) as piled_up:
+            first = pool.submit(_as, WORKER, log, "zz_first", [])
+            piled_up(0)
+            rest = []
+            for a, i in zip(actors, ids, strict=True):  # the first, an applicant, writes for all
+                rest.append(pool.submit(_as, a, log, "zz_rest", [i]))
+                piled_up(len(rest))
+            assert not any(f.done() for f in [first, *rest])  # nobody is answered before it
+        seqs = [f.result(10) for f in rest]
+        assert first.result(10) < min(seqs)
+    by_seq = {e.seq: e for e in _events(db_session)}
+    assert [(by_seq[s].actor_id, by_seq[s].resource_ids) for s in seqs] == [
+        (a.actor_id, [i]) for a, i in zip(actors, ids, strict=True)
+    ]
+    transactions = db_session.scalar(
+        text("SELECT count(DISTINCT xmin::text) FROM audit_event WHERE resource_type = 'zz_rest'")
+    )
+    assert transactions == 1
+    assert log.verify() == []
+
+
+@pytest.mark.parametrize(
+    ("kind", "ids", "error"),
+    [("x" * 65, [], DataError), ("zz_bad", ["not an id"], StatementError)],
+    ids=["the database refuses it", "it can't be sent"],
+)
+def test_a_refused_event_fails_only_its_own_caller(
+    db_session: Session,
+    owner_session: Session,
+    kind: str,
+    ids: list[uuid.UUID],
+    error: type[Exception],
+) -> None:
+    log = AuditLog()
+    with ThreadPoolExecutor(5) as pool:
+        with _chain_held(owner_session, log) as piled_up:
+            good: list[Future[int]] = [pool.submit(_as, WORKER, log, "zz_good", [])]
+            piled_up(0)
+            good.append(pool.submit(_as, WORKER, log, "zz_good", []))
+            piled_up(1)
+            bad = pool.submit(_as, WORKER, log, kind, ids)
+            piled_up(2)
+            good.append(pool.submit(_as, WORKER, log, "zz_good", []))
+            piled_up(3)
+        with pytest.raises(error):
+            bad.result(10)
+        seqs = [f.result(10) for f in good]
+    assert sorted(e.seq for e in _events(db_session)) == sorted(seqs)
+    assert log.verify() == []
+
+
+def test_when_the_connection_is_lost_every_caller_in_the_batch_fails(
+    db_session: Session, owner_session: Session
+) -> None:
+    """What was written isn't known then, so nobody is told their access was recorded, and it is not
+    tried again. The next batch works."""
+    log = AuditLog()
+    with ThreadPoolExecutor(4) as pool, _chain_held(owner_session, log):
+        lost = pool.submit(_as, WORKER, log, "zz_lost", [])
+        writer = text(
+            "SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND "
+            "database = (SELECT oid FROM pg_database WHERE datname = current_database())"
+        )
+        _wait_until(lambda: owner_session.scalar(writer) is not None)
+        owner_session.execute(
+            text("SELECT pg_terminate_backend(:p)"), {"p": owner_session.scalar(writer)}
+        )
+        with pytest.raises(DBAPIError):
+            lost.result(10)
+    assert _events(db_session) == []
+    log.record(AuditAction.READ, "zz_next", [])
+    assert [e.resource_type for e in _events(db_session)] == ["zz_next"]
+
+
+def test_a_failed_batch_fails_everyone_in_it_once() -> None:
+    written: list[int] = []
+
+    def write(events: list[Event]) -> list[int]:
+        written.append(len(events))
+        if len(written) == 1:
+            _wait_until(lambda: len(batches._waiting) == 3)
+            return [0]
+        raise ConnectionError("gone")
+
+    batches = _Batches(write)
+    with ThreadPoolExecutor(4) as pool:
+        first = pool.submit(batches.add, [{}])
+        _wait_until(lambda: batches._writing)
+        rest = [pool.submit(batches.add, [{}]) for _ in range(3)]
+        assert first.result(10) == [0]
+        for f in rest:
+            with pytest.raises(ConnectionError):
+                f.result(10)
+    assert written == [1, 3]
+    assert not batches._writing and batches._waiting == []
+
+
+def test_one_disclosure_is_recorded_whole_or_not_at_all(db_session: Session) -> None:
+    """The events of one call, one for each table, share a transaction and keep their order."""
+    person = _person(db_session)
+    svc = PersonService(db_session)
+    rows = [*svc.names.as_of(START, person_id=person)]
+    demographics = svc.demographics.as_of(START, person_id=person)
+    before = len(_events(db_session))
+    log = AuditLog()
+    seqs = log.record_disclosure(db_session, [*rows, *demographics], fields=["family"])
+    assert log.record_disclosure(db_session, []) == []
+    new = _events(db_session)[before:]
+    assert [(e.seq, e.resource_type) for e in new] == list(
+        zip(seqs, ["person_name", "person_demographic"], strict=True)
+    )
+    shared = text("SELECT count(DISTINCT xmin::text) FROM audit_event WHERE seq = ANY(:s)")
+    assert db_session.scalar(shared, {"s": seqs}) == 1

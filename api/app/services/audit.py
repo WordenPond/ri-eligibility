@@ -1,26 +1,41 @@
 """Write and check the audit log (#19). Never records a data value, only what and whose.
 
-Each event is written in its **own short transaction** on a separate connection, from a pool that
-requests don't use (``get_audit_engine``):
+Events are written in **short transactions of their own** on a separate connection, from a pool
+that requests don't use (``get_audit_engine``):
 - reads and reveals stay recorded even if the caller's transaction rolls back (the data has
   already been seen);
 - the hash-chain lock (``rie_audit_chain``) is held only for one insert.
+
+There is one chain, so one transaction at a time can write to it. Events that arrive while one is
+being written therefore wait together and go in the next one (``_Batches``). Nobody is answered
+before their own events are committed.
 
 Writes are recorded once they reach the database (after a successful flush). A write whose
 transaction later rolls back still has its audit event; the event records the attempt.
 """
 
+import threading
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from functools import lru_cache
 from typing import Any
 
 from sqlalchemy import Engine, func, insert, select, text
+from sqlalchemy.exc import DataError, DBAPIError, IntegrityError, StatementError
 from sqlalchemy.orm import Session
 
-from app.core.audit import AuditAction, Outcome, current_context, current_request
+from app.core.audit import (
+    ActorType,
+    AuditAction,
+    AuditContext,
+    Outcome,
+    Purpose,
+    acting_as,
+    current_context,
+    current_request,
+)
 from app.db.base import Base
 from app.db.session import get_audit_engine
 from app.db.temporal import EvidenceSource
@@ -31,6 +46,13 @@ from app.models.facts import FactTypeRecord
 # audit log has no dependency on the fact registry's import graph).
 CLASS_ORDER = ("public", "pii", "phi", "ssa", "fti", "42cfr2")
 NOT_A_SUBJECT = frozenset({"reported_by_person_id"})
+
+
+Event = dict[str, Any]
+
+# Who writes a batch to the database. Each event names its own actor; the batch can hold several
+# people's, and row-level security shows an applicant only their own, so none of them can write it.
+WRITER = AuditContext("audit-log", ActorType.SYSTEM, Purpose.SYSTEM_MAINTENANCE)
 
 
 @dataclass(frozen=True)
@@ -72,10 +94,90 @@ def classes_of(session: Session, row: Base) -> list[str]:
     return sorted(classes, key=CLASS_ORDER.index)
 
 
+class _Waiting:
+    """One caller's events: written together, or not at all."""
+
+    def __init__(self, events: list[Event]) -> None:
+        self.events = events
+        self.seqs: list[int] = []
+        self.error: BaseException | None = None
+        self.done = False
+        # Held until this caller is woken: its events are written, or it is its turn to write. Each
+        # has its own, because waking everyone through one shared lock makes them queue for it.
+        self.asleep = threading.Lock()
+        self.asleep.acquire()
+
+
+class _Batches:
+    """Lets callers on different threads share a transaction. The first to arrive writes; those who
+    arrive meanwhile wait, and one of them then writes for all of them. The busier it is, the more
+    each transaction carries. There is no thread in the background: nothing waits here without a
+    caller who waits for it, so nothing that was answered is lost when the process stops."""
+
+    def __init__(self, write: Callable[[list[Event]], list[int]]) -> None:
+        self._write = write
+        self._lock = threading.Lock()  # guards the two below; never held while writing
+        self._waiting: list[_Waiting] = []
+        self._writing = False
+
+    def add(self, events: list[Event]) -> list[int]:
+        """Returns once ``events`` are committed, or raises what stopped them."""
+        mine = _Waiting(events)
+        with self._lock:
+            self._waiting.append(mine)
+            my_turn = not self._writing
+            self._writing = True
+        if not my_turn:
+            mine.asleep.acquire()
+        if not mine.done:
+            self._write_waiting()
+        if mine.error is not None:
+            raise mine.error
+        return mine.seqs
+
+    def _write_waiting(self) -> None:
+        """Write for everyone waiting, hand over to the next caller, and wake those written for."""
+        with self._lock:
+            batch, self._waiting = self._waiting, []
+        try:
+            self._write_all(batch)
+        except BaseException as error:
+            for w in batch:
+                if not w.seqs and w.error is None:
+                    w.error = error
+        with self._lock:
+            following = self._waiting[0] if self._waiting else None
+            self._writing = following is not None
+        if following is not None:
+            following.asleep.release()
+        for w in batch:
+            w.done = True
+            w.asleep.release()
+
+    def _write_all(self, batch: list[_Waiting]) -> None:
+        try:
+            seqs = iter(self._write([e for w in batch for e in w.events]))
+        except StatementError as error:
+            # An event was refused, so nothing was written. One caller's bad event must not fail
+            # the others: each is tried alone. Any other error (a lost connection) fails them all,
+            # since what was written isn't known and trying again could record it twice.
+            if isinstance(error, DBAPIError) and not isinstance(error, DataError | IntegrityError):
+                raise
+            if len(batch) == 1:
+                batch[0].error = error
+                return
+            for w in batch:
+                self._write_all([w])
+            return
+        for w in batch:
+            w.seqs = [next(seqs) for _ in w.events]
+
+
 class AuditLog:
     def __init__(self, engine: Engine | None = None) -> None:
         self.engine = engine or get_audit_engine()
         self._months: set[date] = set()
+        self._batches = _Batches(self._insert)
 
     def record(
         self,
@@ -89,34 +191,65 @@ class AuditLog:
         outcome: Outcome = Outcome.SUCCESS,
     ) -> int:
         """Append one event; returns its sequence number. Raises without an audit context."""
+        event = self._event(
+            action,
+            resource_type,
+            resource_ids,
+            subject_person_ids=subject_person_ids,
+            data_classes=data_classes,
+            fields=fields,
+            outcome=outcome,
+        )
+        return self._append([event])[0]
+
+    def _event(
+        self,
+        action: AuditAction,
+        resource_type: str,
+        resource_ids: Iterable[uuid.UUID],
+        *,
+        subject_person_ids: Iterable[uuid.UUID],
+        data_classes: Iterable[str],
+        fields: Iterable[str],
+        outcome: Outcome = Outcome.SUCCESS,
+    ) -> Event:
+        """What to store, from the caller's own context: someone else may be the one to write it."""
         ctx = current_context()
         request = current_request()
-        now = datetime.now(UTC)
-        self._ensure_partition(now.date())
-        with self.engine.begin() as conn:
-            seq: int = conn.execute(
-                insert(AuditEvent)
-                .values(
-                    occurred_at=now,
-                    event_id=uuid.uuid4(),
-                    actor_id=ctx.actor_id,
-                    actor_type=ctx.actor_type,
-                    on_behalf_of=ctx.on_behalf_of,
-                    action=action,
-                    purpose=ctx.purpose,
-                    reason=ctx.reason,
-                    resource_type=resource_type,
-                    resource_ids=list(resource_ids),
-                    subject_person_ids=list(dict.fromkeys(subject_person_ids)),
-                    data_classes=sorted(set(data_classes), key=CLASS_ORDER.index),
-                    fields=list(fields),
-                    outcome=outcome,
-                    request_id=request.request_id,
-                    client_ip=request.client_ip,
-                )
-                .returning(AuditEvent.seq)
-            ).scalar_one()
-        return seq
+        return {
+            "occurred_at": datetime.now(UTC),
+            "event_id": uuid.uuid4(),
+            "actor_id": ctx.actor_id,
+            "actor_type": ctx.actor_type,
+            "on_behalf_of": ctx.on_behalf_of,
+            "action": action,
+            "purpose": ctx.purpose,
+            "reason": ctx.reason,
+            "resource_type": resource_type,
+            "resource_ids": list(resource_ids),
+            "subject_person_ids": list(dict.fromkeys(subject_person_ids)),
+            "data_classes": sorted(set(data_classes), key=CLASS_ORDER.index),
+            "fields": list(fields),
+            "outcome": outcome,
+            "request_id": request.request_id,
+            "client_ip": request.client_ip,
+        }
+
+    def _append(self, events: list[Event]) -> list[int]:
+        if not events:
+            return []
+        for e in events:
+            self._ensure_partition(e["occurred_at"].date())
+        return self._batches.add(events)
+
+    def _insert(self, events: list[Event]) -> list[int]:
+        """One transaction: all of ``events``, in their order, or none."""
+        with acting_as(WRITER), self.engine.begin() as conn:
+            rows = conn.execute(
+                insert(AuditEvent).returning(AuditEvent.event_id, AuditEvent.seq), events
+            )
+            seqs: dict[uuid.UUID, int] = {r.event_id: r.seq for r in rows}
+        return [seqs[e["event_id"]] for e in events]
 
     def record_rows(
         self,
@@ -130,10 +263,9 @@ class AuditLog:
         by_table: dict[str, list[Base]] = {}
         for row in rows:
             by_table.setdefault(row.__tablename__, []).append(row)
-        seqs = []
-        for table, group in by_table.items():
-            seqs.append(
-                self.record(
+        return self._append(
+            [
+                self._event(
                     action,
                     table,
                     [r.id for r in group],  # type: ignore[attr-defined]
@@ -141,8 +273,9 @@ class AuditLog:
                     data_classes=[c for r in group for c in classes_of(session, r)],
                     fields=fields,
                 )
-            )
-        return seqs
+                for table, group in by_table.items()
+            ]
+        )
 
     def record_disclosure(
         self, session: Session, rows: Sequence[Base], fields: Iterable[str] = ()
