@@ -53,6 +53,7 @@ git config core.hooksPath .githooks   # secret / PII / TODO / syntax checks
 ## 5. Pull request
 
 - [ ] Update docs (CLAUDE.md, README, docs/*, ADR if an architectural decision was made).
+- [ ] Record what a person decided in [docs/decisions.md](docs/decisions.md).
 - [ ] `gh pr create`, filling in the template, including the **Policy citations** section.
 - [ ] CI is green and at least one approving review is in. Resolve all medium+ review findings.
 - [ ] Squash-merge, delete the branch, and close the issue with a summary comment.

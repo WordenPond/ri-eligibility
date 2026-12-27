@@ -64,7 +64,7 @@ segment on record, from its first day, in every file.
 | Segment | What | Written |
 |---|---|---|
 | ELG00001 | File header | Once. TOT-REC-CNT counts every other record. |
-| ELG00002 | Primary demographics: legal name, sex at birth, birth date, and the date of death on record (#52; one retracted as reported in error is gone) | Once a person, from their first reported day. |
+| ELG00002 | Primary demographics: legal name, sex at birth (asked on the one application, recorded at `PUT /v1/people/{id}/sex-at-birth`), birth date, and the date of death on record (#52; one retracted as reported in error is gone) | Once a person, from their first reported day. |
 | ELG00003 | Variable demographics: SSN, citizenship and status, household size, MBI, CHIP code, % FPL | Once a stretch (below). |
 | ELG00005 | Eligibility determinants: case number, group, dual code, restricted benefits, level of care | Once a segment a stretch. |
 | ELG00011 | State plan option: `06`, the Alternative Benefit Plan | For the adult group (72–75). The group's coding requirement asks for it. |
@@ -273,7 +273,7 @@ in an institution).
 - **Source:** the `race_ethnicity` fact, in the categories of the HHS data standards under
   section 4302 of the Affordable Care Act.
 - **Records:** one for each answer given, with the words for "another" origin or race.
-- **Nothing said:** "unspecified" (ethnicity `6`, race `017`), from the first day reported
+- **Nothing said, or `declined`:** "unspecified" (ethnicity `6`, race `017`), from the first day reported
   (decision of 2026-12-23).
 - **AMERICAN-INDIAN-ALASKA-NATIVE-INDICATOR:** whether the person is an Indian as 42 CFR 447.50
   defines it, if they said. It is not the race.

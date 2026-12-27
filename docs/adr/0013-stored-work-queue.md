@@ -1,6 +1,6 @@
 # 0013. The work queue: a stored index of what may be waiting, checked by the live rules
 
-- Status: Proposed
+- Status: Accepted by the project owner (2026-12-27)
 - Date: 2026-12-26
 
 ## Context
@@ -41,14 +41,15 @@ records everyone listed, statewide, as disclosed to that worker.
 - **`work_item`**: one row for each thing that may be waiting in a queue. It holds:
   - the queue, and the ids of the application, determination, case and person;
   - the program and kind of page;
+  - the applicant, by whom a household's work is grouped and assigned;
   - the dates to sort by and to show it from;
   - when it opened and when it closed.
 
   It holds no name, no reason, no amount, and nothing about federal tax information.
 - **Nothing stored depends on today.** A renewal's row holds the day it is to be shown from, not
   "due". The passing of a day therefore changes no row.
-- **The live rules have the last word.** A read takes one page of rows (50), then today's code
-  works out those 50 as it does now: whom an application waits on, its days, the names. A row that
+- **The live rules have the last word.** A read takes one page of rows (50, and the rest of the last
+  household's), then today's code works those out as it does now: whom an application waits on, its days, the names. A row that
   is no longer waiting isn't shown, and is closed. So a worker never sees a wrong item. What could
   go wrong is an item **missing**, and the next four points are about that.
 - **The database notices every change.** A trigger on each table the queues read adds a row to
@@ -73,18 +74,32 @@ records everyone listed, statewide, as disclosed to that worker.
   with a full live read and fails on any difference.
 - **Nothing else may read it.** Decisions, notices, when a change takes effect, legal time limits
   and reports keep reading the records.
-- **Reading is by page:** 50 at a time in the order the queues have now, with a count for each,
+- **Reading is by page:** about 50 at a time, a household never split, with a count for each queue,
   and filters by queue and program. Only those shown are recorded as disclosed.
 
 ### Who works on what
 Which worker has a case can't be worked out from anything, so it is a fact, not part of the index.
-- **`work_assignment`**: an application, whom it is assigned to (`staff_member`, ADR 0011), by whom
+
+**Decided by the project owner (2026-12-27):** only supervisors assign work, and a worker is assigned
+a household, across all its programs.
+
+- **Only supervisors assign, move or end an assignment,** under a permission of its own,
+  `work:assign`. A worker can't take a case. What nobody has yet is listed for supervisors first.
+- **It decides whose list something is on, never who may see it or work on it.** Workers stay
+  statewide (ADR 0010), so an urgent case never waits for its own worker to be back.
+- **The list is by household too:** everything waiting for one household is shown together, placed by
+  whatever is most urgent in it.
+
+How "household" is stored is this ADR's proposal, not part of that decision:
+- **`work_assignment`** holds a person, whom they are assigned to (`staff_member`, ADR 0011), by whom
   and when. Rows are added and ended, never changed, and a rebuild never touches them.
-- It is by **application**, not by queue item, so that a household keeps one worker from the
-  application to its notice.
-- **It decides whose list something is on, never who may see it.** Workers stay statewide
-  (ADR 0010).
-- A worker can take a case that nobody has. A supervisor can assign one to anyone.
+- **The person is the applicant,** whom every application names. The assignment covers every
+  application they filed, in every program, with its notices, changes and renewals, those on
+  records merged into theirs included. A later application of theirs goes to the same worker.
+- **No household is stored** (`CLAUDE.md` rule 3): SNAP's and Medicaid's can differ, and people move.
+- **When someone else in the home files,** the supervisor is shown that a person on that
+  application is already on a worker's list, and assigns it. It is never joined by itself: people
+  who live together can need to be kept apart, as after abuse.
 
 ## What this changes in earlier rules
 "Never store a task or a waiting flag" becomes: **never store why something waits, and never decide
@@ -121,11 +136,12 @@ work starts after they merge:
 2. `GET /v1/tasks` and the supervisor's counts read by page from the index, and the page gets
    paging and filters.
 3. The worker container.
-4. Assignment.
+4. Assignment by supervisors, and the list by household.
 5. The load test, with 300,000 applications or more. **The target is under one second for a page.**
 
-## For the project owner to decide
-1. **May the index be stored,** as above?
-2. **Assignment:** may workers take cases themselves, or do only supervisors assign them?
-3. **By application,** or by household across all its programs? This ADR says by application,
-   because each program's work can need a different worker.
+## Decided by the project owner (2026-12-27)
+| Question | Decision |
+|---|---|
+| May the index be stored, as above? | Yes |
+| May workers take cases themselves, or do only supervisors assign them? | Only supervisors |
+| By application, or by household across all its programs? | By household. This ADR had proposed by application, because each program's work can need a different worker |
