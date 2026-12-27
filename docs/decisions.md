@@ -77,6 +77,7 @@ them off ([instructions](review/README.md)).
 |---|---|---|
 | 2026-12-23 | Only the merge agent merges, when the project owner says so, one pull request at a time and oldest first | [merging.md](merging.md) |
 | 2026-12-26 | The goal is a full open-source replacement for RIBridges. Every part ships as a container and depends on open standards only (in #388). Who runs it, and where, stays open | `docs/adr/0004-containers-infrastructure-agnostic.md` |
+| 2026-12-27 | Six design records are accepted as built: rules as cited, dated Python; the thin case; the look and feel; whose records a user may see; the supervisor dashboard; reports and metrics | [ADR 0006](adr/0006-rules-engine.md), [0008](adr/0008-case-continuity.md), [0009](adr/0009-ri-gov-look-and-feel.md), [0010](adr/0010-record-scope.md), [0011](adr/0011-supervisor-dashboard.md), [0012](adr/0012-reporting-package.md) |
 
 Earlier choices about the design are in the [ADRs](adr/README.md), each with its status.
 
@@ -98,7 +99,6 @@ Only a person can close these. When one is decided, add it above and take it off
 **For the project owner**
 - **The work queue** (ADR 0013, #389): may the index be stored; may workers take cases themselves or do
   only supervisors assign them; and by application or by household?
-- **ADRs 0006 and 0008 to 0012** are built but still say "Proposed". Accept them, or say what to change.
 - **Who hosts the system** (#10).
 
 **For FNS or the State**
