@@ -134,6 +134,9 @@ export const DIFFICULTIES = [
   'errands',
 ] as const;
 
+/** Sex at birth (#51): what a health plan's pay level is set by in the 834 enrollment file. */
+export const SEXES_AT_BIRTH = ['female', 'male'] as const;
+
 const VOLUNTARY = 'apply.voluntary.hint';
 const PHONE: Question = {
   name: 'phone',
@@ -150,6 +153,17 @@ const PHONE_KIND: Question = {
   values: PHONE_KINDS,
   words: 'apply.voluntary.phoneKinds',
   path: ['phone', 'kind'],
+  knowable: false,
+};
+const SEX_AT_BIRTH: Question = {
+  name: 'sex_at_birth',
+  kind: 'choice',
+  label: 'apply.voluntary.sex_at_birth',
+  hint: 'apply.voluntary.sexAtBirthHint',
+  values: SEXES_AT_BIRTH,
+  words: 'apply.voluntary.sexesAtBirth',
+  path: ['sex_at_birth'],
+  optional: true,
   knowable: false,
 };
 const ETHNICITY: Question = {
@@ -193,9 +207,9 @@ const difficulty = (name: string): Question => ({
   optional: true,
 });
 
-/** Asked of everyone and answered only if they choose to: how to reach them, and the questions
- * of section 4302 of the Affordable Care Act. Never needed, and never used to decide anything
- * (#50). */
+/** Asked of everyone and answered only if they choose to: how to reach them, their sex at birth
+ * for a health plan's enrollment file (#51), and the questions of section 4302 of the Affordable
+ * Care Act. Never needed, and never used to decide anything (#50). */
 export function voluntaryQuestions(draft: Draft, ref: string): Question[] {
   const answers = draft.about[ref] ?? {};
   const ethnicity = chosen(answers.ethnicity ?? '');
@@ -203,6 +217,7 @@ export function voluntaryQuestions(draft: Draft, ref: string): Question[] {
   const asked: Question[] = [
     PHONE,
     ...(answers.phone?.trim() ? [PHONE_KIND] : []),
+    SEX_AT_BIRTH,
     ETHNICITY,
     ...(ethnicity.includes('other_hispanic')
       ? [described('ethnicity_other', 'apply.voluntary.ethnicity_other')]

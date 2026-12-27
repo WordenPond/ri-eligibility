@@ -1,0 +1,15 @@
+description: >-
+  The monthly capitation rate the State pays a plan for one member, by pay level (lower case):
+  sent in the Medicaid Expansion and Rhody Health Partners payment files as loop 2300 AMT P3
+  (Rhode Island Medicaid HIPAA Companion Guide v3.17 sections 10.1, 10.2). Only the SFY 2024 rates are
+  published, so a file for a later month sends no amount, and the member is counted.
+unit: usd_per_month
+values:
+  - effective: 2023-07-01
+    until: 2024-07-01
+    value: {"001": 767.32, "005": 232.88, "009": 213.10, "013": 258.40, "017": 393.66, "021": 608.14, me01: 331.29, me02: 482.80, me03: 637.48, me04: 786.07, me05: 867.09, me06: 228.80, me07: 370.46, me08: 570.35, me09: 796.97, me10: 897.66, rh40: 1358.19, rh30: 3076.01, rh10: 1404.78, rh20: 2021.04}
+    citation:
+      source: "EOHHS, State Fiscal Year 2024 Capitation Rate Development, Medicaid Managed Care Program, Rate Change Summary (Appendix 4, 12/14/2023), column 'SFY 2024 Effective Rate'"
+      url: https://eohhs.ri.gov/sites/g/files/xkgbur226/files/2023-12/Appendix%204%20-%202024%20Capitation%20Rate%20Development.pdf
+    provenance: llm-draft
+    change_ref: "#51"
