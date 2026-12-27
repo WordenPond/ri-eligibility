@@ -31,6 +31,8 @@ them off ([instructions](review/README.md)).
 | 2026-12-17 | Sorting children into the poverty-level bands adds the 5% disregard. For pregnant people, 190% is measured without it and includes exactly 190%; that decides funding only | [magi.md](architecture/magi.md) |
 | 2026-12-17 | The first MAGI application: up to 12 people, income as it is paid, and kinds of income whose treatment needs facts nobody was asked are refused, not guessed at | [magi-application.md](architecture/magi-application.md) |
 | 2026-12-17 | MAGI income becomes monthly by exact arithmetic (52/12, 26/12, twice), unrounded until it is compared, until the State gives its own method (#94) | `api/params/magi/income/pay_periods_per_year.yaml` |
+| 2026-12-17 | Medically needy children, pregnant people and parents: use the regulation's limits, 138% of poverty for parents and 266% for children, and cite the State plan's single limit as the source that differs (#227) | #227 |
+| 2026-12-17 | The same groups are not built until the State says which income method applies to them (#227) | #227 |
 | 2026-12-23 | Community engagement: an answer in part is "not answered", unless what is on record settles every month (#364) | [community-engagement.md](architecture/community-engagement.md) |
 | 2026-12-23 | Community engagement: an answer counts whenever it was given, before the notice too (#364) | [community-engagement.md](architecture/community-engagement.md) |
 
@@ -102,6 +104,9 @@ Only a person can close these. When one is decided, add it above and take it off
 - **Who hosts the system** (#10).
 
 **For FNS or the State**
+- Medically needy children, pregnant people and parents (#227): is their income counted by the 1996 AFDC
+  method or by MAGI, and for which household? Are the regulation's limits or the State plan's used in
+  practice, and what is the limit for pregnant people?
 - How does FNS-101 count an applicant whose only race is one the form has no line for? A State's
   extra categories have to map to the form's
   ([88 FR 86563](https://www.govinfo.gov/content/pkg/FR-2023-12-14/pdf/2023-27351.pdf)).
