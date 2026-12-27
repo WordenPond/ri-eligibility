@@ -90,7 +90,7 @@ a household, across all its programs.
 - **The list is by household too:** everything waiting for one household is shown together, placed by
   whatever is most urgent in it.
 
-How "household" is stored is this ADR's proposal, not part of that decision:
+What "household" means for an assignment (proposed here, and agreed by the project owner the same day):
 - **`work_assignment`** holds a person, whom they are assigned to (`staff_member`, ADR 0011), by whom
   and when. Rows are added and ended, never changed, and a rebuild never touches them.
 - **The person is the applicant,** whom every application names. The assignment covers every
@@ -145,3 +145,4 @@ work starts after they merge:
 | May the index be stored, as above? | Yes |
 | May workers take cases themselves, or do only supervisors assign them? | Only supervisors |
 | By application, or by household across all its programs? | By household. This ADR had proposed by application, because each program's work can need a different worker |
+| What is a household here? | The applicant and everything they file. When someone else in the home files, a supervisor decides |
