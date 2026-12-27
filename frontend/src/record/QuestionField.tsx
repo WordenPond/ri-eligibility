@@ -2,7 +2,14 @@
 import type { ReactNode, RefObject } from 'react';
 
 import { Button } from '../components/Button';
-import { CheckField, RadioField, SelectField, TextField, type Option } from '../components/fields';
+import {
+  CheckField,
+  ChecksField,
+  RadioField,
+  SelectField,
+  TextField,
+  type Option,
+} from '../components/fields';
 import { today } from '../intake/draft';
 import { monthOf } from '../lib/format';
 import type { Answers, RequestName } from '../lib/snapAnswers';
@@ -39,9 +46,9 @@ function hintOf(question: Question, context: FieldContext): string | undefined {
  * corrected doesn't offer it, since it would always be refused. One that was chosen stays visible.
  */
 function unknownIn(question: Question, { draft, answers, words }: FieldContext): Option[] {
-  const { name, clears } = question;
+  const { name, clears, open = 'record.nobodyKnows' } = question;
   const isOffered = clears || (answers[name] ?? null) === null || draft[name] === UNKNOWN;
-  return isOffered ? [{ value: UNKNOWN, label: words.t('record.nobodyKnows') }] : [];
+  return isOffered ? [{ value: UNKNOWN, label: words.t(open) }] : [];
 }
 
 /** A field to type in, with a box to say that nobody knows. */
@@ -374,6 +381,21 @@ export function QuestionField({
             ...values.map((v) => ({ value: v, label: t(`${question.words}.${v}`) })),
             ...unknown,
           ]}
+        />
+      );
+    }
+    case 'checks': {
+      // All of them are sent, so it starts from what is on record.
+      const known = answers[name];
+      return (
+        <ChecksField
+          {...field}
+          value={draft[name] ?? (Array.isArray(known) ? known.join() : '')}
+          options={[
+            ...question.values.map((v) => ({ value: v, label: t(`${question.words}.${v}`) })),
+            ...unknown,
+          ]}
+          alone={[...question.alone, UNKNOWN]}
         />
       );
     }

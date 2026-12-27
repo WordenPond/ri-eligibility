@@ -534,6 +534,7 @@
     "undo": "Take back this answer",
     "leaveOpen": "No answer yet",
     "nobodyKnows": "Nobody knows yet",
+    "leftOpen": "No answer: leave it open",
     "onRecord": "On record: {{value}}.",
     "onFile": "A number is on file",
     "notNamedHere": "Another answer, not named here",
@@ -757,7 +758,8 @@
       "medicare": "Medicare",
       "level-of-care": "Level of care",
       "asset-transfer": "An asset given away or sold",
-      "interview": "Interview"
+      "interview": "Interview",
+      "race-ethnicity": "The applicant's race and ethnicity"
     },
     "intro": {
       "ssn": "Someone without a number may have applied for one or have a good reason. Ask, and offer help with applying.",
@@ -771,9 +773,14 @@
       "income": "Fill in only what is different from what is on record. If it turned out not to exist, enter 0 as the amount.",
       "expenses": "Fill in only what is different from what is on record. If it turned out not to exist, enter 0 as the amount.",
       "resources": "Fill in only what is different from what is on record. To count as proved, it needs its value, what is owed on it and who owns it.",
-      "interview": "Record each interview of this application, held or missed. A missed one is the household’s to reschedule (7 CFR 273.2(e)(3))."
+      "interview": "Record each interview of this application, held or missed. A missed one is the household’s to reschedule (7 CFR 273.2(e)(3)).",
+      "race-ethnicity": "Record this only when the applicant tells you. Say first that answering is voluntary, that it will not affect whether the household can get SNAP or how much it gets, and that we ask to make sure that program benefits are distributed without regard to race, color, or national origin. Never answer it from how someone looks, their name or their language."
     },
     "ask": {
+      "race-ethnicity": {
+        "ethnicity": "Is the applicant Hispanic or Latino?",
+        "race": "What is the applicant's race?"
+      },
       "birth-date": {
         "birth_date": "When was this person born?"
       },
@@ -910,6 +917,9 @@
       }
     },
     "hints": {
+      "race-ethnicity": {
+        "race": "They can choose one or more. If they no longer want an answer on record, choose “No answer: leave it open”."
+      },
       "home": {
         "living_arrangement": "“Without a home of their own” includes a shelter, and staying in someone else's home for up to 90 days (7 CFR 271.2).",
         "address": "Leave it empty if the address on record is right."

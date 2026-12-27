@@ -19,7 +19,6 @@ from app.models.determinations import Determination
 from app.models.facts import PersonFact
 from app.models.financial import Income
 from app.models.household import Residence
-from app.models.person import PersonDemographic
 from app.schemas.snap_application import SnapApplicationIn
 from app.schemas.snap_application_v2 import SnapApplicationV2In
 from app.services.facts import sync_registry
@@ -142,11 +141,14 @@ def test_the_answers_are_self_attested_evidence_of_the_day_of_application(
             "snap_household",
             "heating_or_cooling",
             "energy_assistance",
+            "race_ethnicity",
         ]
     )
     for row in [*facts, home]:
         assert row.source is EvidenceSource.SELF_ATTESTED
-        assert row.verification_status is VerificationStatus.UNVERIFIED
+        own = isinstance(row, PersonFact) and row.fact_type_code == "race_ethnicity"
+        waits = VerificationStatus.NOT_REQUIRED if own else VerificationStatus.UNVERIFIED
+        assert row.verification_status is waits
         assert row.valid_period.lower.isoformat() == FILED
     assert len({row.recorded_period.lower for row in [*facts, home]}) == 1
 
@@ -261,24 +263,26 @@ def test_race_and_ethnicity_are_the_applicants_own_and_open_until_someone_says(
     """7 CFR 272.6(g). FNS-101 counts whoever applies, so nobody else is said to have answered.
     Choosing not to say is kept apart from never having been asked."""
 
-    def recorded(household: Body | None) -> list[tuple[list[str], list[str]]]:
+    def recorded(household: Body | None) -> list[Body]:
         number = _file(api, body | ({"household": household} if household else {}), worker)
         shown = api.get(f"{V2}/{number}", headers=worker).json()
         assert shown.get("household") == household
         ids = [uuid.UUID(p["person_id"]) for p in shown["people"]]
         rows = db_session.scalars(
-            select(PersonDemographic).where(PersonDemographic.person_id.in_(ids))
-        )
-        by_person = {r.person_id: r for r in rows}
-        return [(by_person[i].race, by_person[i].ethnicity) for i in ids]
+            select(PersonFact).where(
+                PersonFact.person_id.in_(ids), PersonFact.fact_type_code == "race_ethnicity"
+            )
+        ).all()
+        assert all(r.person_id == ids[0] for r in rows)
+        assert all(r.verification_status is VerificationStatus.NOT_REQUIRED for r in rows)
+        return [{k: v for k, v in r.attributes.items() if v is not None} for r in rows]
 
-    nobody: tuple[list[str], list[str]] = ([], [])
-    assert recorded(None) == [nobody, nobody]
+    assert recorded(None) == []
     several = {"ethnicity": "hispanic_or_latino", "race": ["asian", "white"]}
-    assert recorded(several) == [(["asian", "white"], ["hispanic_or_latino"]), nobody]
+    assert recorded(several) == [several]
     declined = {"ethnicity": "declined", "race": ["declined"]}
-    assert recorded(declined) == [(["declined"], ["declined"]), nobody]
-    assert recorded({"race": ["white"]}) == [(["white"], []), nobody]
+    assert recorded(declined) == [declined]
+    assert recorded({"race": ["white"]}) == [{"race": ["white"]}]
 
 
 def test_race_and_ethnicity_change_no_decision_and_are_in_none(

@@ -534,6 +534,7 @@
     "undo": "Quitar esta respuesta",
     "leaveOpen": "Sin respuesta todavía",
     "nobodyKnows": "Nadie lo sabe todavía",
+    "leftOpen": "Sin respuesta: dejar en blanco",
     "onRecord": "Registrado: {{value}}.",
     "onFile": "Hay un número registrado",
     "notNamedHere": "Otra respuesta, que no se nombra aquí",
@@ -757,7 +758,8 @@
       "medicare": "Medicare",
       "level-of-care": "Nivel de atención",
       "asset-transfer": "Un bien regalado o vendido",
-      "interview": "Entrevista"
+      "interview": "Entrevista",
+      "race-ethnicity": "Raza y etnia del solicitante"
     },
     "intro": {
       "ssn": "Quien no tiene número puede haberlo solicitado o tener un buen motivo. Pregunte y ofrezca ayuda para solicitarlo.",
@@ -771,9 +773,14 @@
       "income": "Llene solo lo que sea diferente de lo registrado. Si resultó que no existe, ingrese 0 como cantidad.",
       "expenses": "Llene solo lo que sea diferente de lo registrado. Si resultó que no existe, ingrese 0 como cantidad.",
       "resources": "Llene solo lo que sea diferente de lo registrado. Para contar como comprobado, necesita su valor, lo que se debe por él y de quién es.",
-      "interview": "Anote cada entrevista de esta solicitud, hecha o no. Si no se hizo, le toca al hogar fijar otra (7 CFR 273.2(e)(3))."
+      "interview": "Anote cada entrevista de esta solicitud, hecha o no. Si no se hizo, le toca al hogar fijar otra (7 CFR 273.2(e)(3)).",
+      "race-ethnicity": "Anote esto solo cuando el solicitante se lo diga. Dígale primero que responder es voluntario, que no afectará si el hogar puede recibir SNAP ni cuánto recibe, y que preguntamos para asegurar que los beneficios del programa se distribuyan sin distinción de raza, color u origen nacional. Nunca lo responda según el aspecto, el nombre o el idioma de alguien."
     },
     "ask": {
+      "race-ethnicity": {
+        "ethnicity": "¿Es el solicitante hispano o latino?",
+        "race": "¿Cuál es la raza del solicitante?"
+      },
       "birth-date": {
         "birth_date": "¿Cuándo nació esta persona?"
       },
@@ -910,6 +917,9 @@
       }
     },
     "hints": {
+      "race-ethnicity": {
+        "race": "Puede elegir una o más. Si ya no quiere que conste una respuesta, elija “Sin respuesta: dejar en blanco”."
+      },
       "home": {
         "living_arrangement": "“Sin vivienda propia” incluye un refugio y quedarse hasta 90 días en la casa de otra persona (7 CFR 271.2).",
         "address": "Déjela en blanco si la dirección registrada es correcta."

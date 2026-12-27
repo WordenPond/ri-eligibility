@@ -25,6 +25,7 @@ class Worker(Family):
             "heating-or-cooling",
             "relationships",
             "interview",
+            "race-ethnicity",
         ):
             return f"/{request}"
         if request in ("income", "expenses", "resources"):

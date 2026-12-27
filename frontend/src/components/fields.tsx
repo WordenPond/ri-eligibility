@@ -196,8 +196,8 @@ export function RadioField({
   );
 }
 
-/** Any of a few answers, kept in the order they are listed, with commas between. Choosing `alone`
- * clears the others, and choosing another clears it. The first carries the field's id. */
+/** Any of a few answers, kept in the order they are listed, with commas between. Choosing one that
+ * stands `alone` clears the others, and choosing another clears it. The first carries the field's id. */
 export function ChecksField({
   id,
   label,
@@ -205,12 +205,12 @@ export function ChecksField({
   value,
   onChange,
   options,
-  alone,
-}: FieldProps & { options: Option[]; alone?: string }) {
+  alone = [],
+}: FieldProps & { options: Option[]; alone?: readonly string[] }) {
   const { invalid, describedBy } = useDescription(id, hint);
   const chosen = value ? value.split(',') : [];
   const toggle = (picked: string, on: boolean) => {
-    const kept = chosen.filter((v) => v !== picked && (picked === alone) === (v === alone));
+    const kept = alone.includes(picked) ? [] : chosen.filter((v) => !alone.includes(v));
     const now = on ? [...kept, picked] : chosen.filter((v) => v !== picked);
     onChange(
       options

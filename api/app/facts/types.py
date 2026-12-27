@@ -392,6 +392,34 @@ class HeatingOrCoolingV1(BaseModel):
 
 
 @REGISTRY.fact_type(
+    "race_ethnicity",
+    1,
+    "The applicant's race and ethnicity as they gave it, for the yearly count of household "
+    "contacts (7 CFR 272.6(g), (h); FNS-101). Answering is voluntary, never by observation, and "
+    "no rule reads it. ``declined``: asked, and chose not to say. Empty: nobody asked or answered.",
+)
+class RaceEthnicityV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    race: (
+        list[
+            Literal[
+                "american_indian_or_alaska_native",
+                "asian",
+                "black_or_african_american",
+                "native_hawaiian_or_other_pacific_islander",
+                "white",
+                "declined",
+            ]
+        ]
+        | None
+    ) = classified(DataClass.PII, default=None, min_length=1, max_length=5)
+    ethnicity: Literal["hispanic_or_latino", "not_hispanic_or_latino", "declined"] | None = (
+        classified(DataClass.PII, default=None)
+    )
+
+
+@REGISTRY.fact_type(
     "ri_works_coverage",
     1,
     "Whether the family's RI Works grant covers a person, whoever it is paid to (7 CFR "

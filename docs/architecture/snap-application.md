@@ -147,7 +147,8 @@ Everything else about an application stays under `/v1`.
   counts one "household contact" per household, the person who applies or is interviewed. They are
   two questions with that form's categories, and `race` can have several. `declined` means they
   were asked and chose not to say; left out means nobody asked or answered. No rule reads either,
-  and neither is in a determination's inputs or trace.
+  and neither is in a determination's inputs or trace. A worker can add, correct or take back
+  either after filing ([snap-answers.md](snap-answers.md#race-and-ethnicity)).
   - OMB's 2024 standard ([89 FR 22182](https://www.govinfo.gov/content/pkg/FR-2024-03-29/pdf/2024-06469.pdf))
     has one combined question with a Middle Eastern or North African category. FNS-101 (12-08) is
     the only edition we found and doesn't use it. FNS lets a State ask more categories only if each
@@ -156,7 +157,7 @@ Everything else about an application stays under `/v1`.
 
 | Answer | Recorded as | About |
 |---|---|---|
-| `ethnicity`, `race` | `person_demographic` | The applicant |
+| `ethnicity`, `race` | `race_ethnicity`, verification `not_required` | The applicant |
 | `citizenship_status: declined` | `immigration_status_declined` | The person |
 | `ssn_status` | `ssn_status` | The person |
 | `receives_ri_works` | `ri_works_coverage` | The person |
@@ -228,7 +229,7 @@ cannot be empty and hold a placeholder. Rules must not read these as answers:
 |---|---|
 | `person_demographic.sex_at_birth` | `unknown` |
 | `person_demographic.preferred_language` | `und` (ISO 639-2 "undetermined") |
-| `person_demographic.race`, `ethnicity` | empty, unless the applicant answered or declined (version 2) |
+| `person_demographic.race`, `ethnicity` | empty, always: the applicant's answers are the fact `race_ethnicity` |
 | `person_demographic.needs_interpreter` | `false` |
 | `immigration_status.military_connection` | `false` |
 | `resource_valuation.encumbrance` | `0` |

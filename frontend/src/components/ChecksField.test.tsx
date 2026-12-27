@@ -18,7 +18,7 @@ function Field() {
         value={value}
         onChange={setValue}
         options={OPTIONS}
-        alone="neither"
+        alone={['neither']}
       />
       <output>{value}</output>
     </>

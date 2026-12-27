@@ -97,7 +97,11 @@ REQUESTS: dict[str, tuple[RecordKind, ...]] = {
     "interview": (K.INTERVIEW,),
     **dict.fromkeys(("resource", "resource_ownership", "resource_use"), (K.RESOURCES,)),
 }
-ABOUT_HOUSEHOLD = frozenset({K.HOUSEHOLD, K.ENERGY_ASSISTANCE, K.HEATING_OR_COOLING, K.INTERVIEW})
+# Asked, but by no decision, so there is nothing to prove, contradict or rule out either.
+NO_DECISION_READS = frozenset({K.RACE_ETHNICITY})
+ABOUT_HOUSEHOLD = NO_DECISION_READS | {
+    *(K.HOUSEHOLD, K.ENERGY_ASSISTANCE, K.HEATING_OR_COOLING, K.INTERVIEW)
+}
 NO_REQUEST = frozenset(
     {K.STAY, K.DISABILITY_FINDING, K.PREGNANCY, K.JOB, K.RESOURCE_OWNERSHIP}
 )  # of their own
@@ -111,6 +115,8 @@ def actions(
     """What can be done with a record as it is. ``about``: what it says, by name."""
     if kind is K.STATUS_DECLINED:  # nothing to prove or correct; it may be a mistake
         return [RecordAction.RULE_OUT]
+    if kind in NO_DECISION_READS:
+        return [RecordAction.ANSWER]
     found = [] if kind in NO_REQUEST else [RecordAction.ANSWER]
     if about.get("determined_by") == DisabilitySource.SELF_REPORTED:
         return found  # what the person says shows no disability either way

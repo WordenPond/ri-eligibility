@@ -79,7 +79,7 @@ const RACE: Question = {
   hint: 'intake.ask.raceHint',
   values: RACES,
   words: 'intake.races',
-  alone: 'declined',
+  alone: ['declined'],
   path: ['race'],
   optional: true,
 };

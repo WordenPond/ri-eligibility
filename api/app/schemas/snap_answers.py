@@ -75,6 +75,7 @@ class RecordKind(StrEnum):
     HOUSEHOLD = "household"
     ENERGY_ASSISTANCE = "energy-assistance"
     INTERVIEW = "interview"
+    RACE_ETHNICITY = "race-ethnicity"  # the applicant's own; no decision reads it
     HEATING_OR_COOLING = "heating-or-cooling"
     RELATIONSHIPS = "relationships"
     INCOME = "income"
@@ -343,6 +344,40 @@ class InterviewAnswer(_Model):
         if (self.method is None) is (self.outcome != "contacted"):
             raise ValueError("An interview says how it was held; getting in touch does not")
         return self
+
+
+# The races and ethnicities of FNS-101 (12-08), which says these are two questions. More could be
+# offered only if each maps to one of these (FNS Instruction 113-1, quoted in 88 FR 86563).
+# "declined": they were asked and chose not to say, which is not the same as nobody having asked.
+Race = Literal[
+    "american_indian_or_alaska_native",
+    "asian",
+    "black_or_african_american",
+    "native_hawaiian_or_other_pacific_islander",
+    "white",
+    "declined",
+]
+Ethnicity = Literal["hispanic_or_latino", "not_hispanic_or_latino", "declined"]
+
+
+def _races(race: list[Race]) -> list[Race]:
+    if len(set(race)) < len(race):
+        raise PydanticCustomError("answers_conflict", "Name each race once")
+    if "declined" in race and len(race) > 1:
+        message = "Someone who chose not to say has no race on record"
+        raise PydanticCustomError("answers_conflict", message)
+    return race
+
+
+Races = Annotated[list[Race], Field(min_length=1, max_length=5), AfterValidator(_races)]
+
+
+class RaceEthnicityAnswer(_Model):
+    """The applicant's own, in their own words and only if they want to say (7 CFR 272.6(g)).
+    ``None`` takes an answer back."""
+
+    ethnicity: Ethnicity | None = None
+    race: Races | None = None
 
 
 class HeatingOrCoolingAnswer(_Model):

@@ -50,7 +50,6 @@ from app.services.snap_applications import (
     ApplicationNotFoundError,
     SnapApplicationService,
     SubmissionConflictError,
-    race_and_ethnicity,
 )
 from app.services.ssi_applications import content_hash
 
@@ -155,16 +154,12 @@ class OneApplicationService:
     def _person(self, body: OneApplicationIn, person: OnePersonIn, said: Provenance) -> uuid.UUID:
         """The person, and what was said about them that any program may read."""
         on = body.application_date
-        household = body.snap.household if body.snap else None  # only SNAP asks
         who = self.people.create_person(
             said,
             on,
             NameIn(person.given_name, person.family_name),
             DemographicsIn(
-                person.birth_date,
-                SexAtBirth.UNKNOWN,
-                preferred_language=LANGUAGE_NOT_ASKED,
-                **(race_and_ethnicity(household) if person.ref == body.applicant else {}),
+                person.birth_date, SexAtBirth.UNKNOWN, preferred_language=LANGUAGE_NOT_ASKED
             ),
         ).id
         self.magi.record_ssn(who, person.ssn, said, on)

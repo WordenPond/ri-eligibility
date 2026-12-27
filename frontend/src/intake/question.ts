@@ -26,8 +26,8 @@ export interface Question {
    * words: they are the numbers, and the people by ref. */
   values?: readonly string[];
   words?: string;
-  /** Of `several`: the choice that no other goes with. */
-  alone?: string;
+  /** Of `several`: the choices that no other goes with. */
+  alone?: readonly string[];
   /** Where it goes in the request: under `household`, or under the person. */
   path: string[];
   /** Whether it can be left empty. */

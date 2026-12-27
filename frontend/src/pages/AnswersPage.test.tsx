@@ -524,6 +524,55 @@ describe('every form', () => {
   });
 });
 
+describe('race and ethnicity', () => {
+  const TITLE = "The applicant's race and ethnicity";
+  const box = (name: string) => within(form()).getByRole('checkbox', { name });
+
+  it('is recorded as the applicant gives it, without asking for proof', async () => {
+    const { posts } = show(APPLICATION_PATH, { latest: null });
+    await openQuestions('race-ethnicity');
+    expect(form()).toHaveTextContent('answering is voluntary');
+    expect(form()).toHaveTextContent('will not affect whether the household can get SNAP');
+    expect(screen.queryByRole('group', { name: 'Is there proof?' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(i18n.t('record.about.changed_on'))).not.toBeInTheDocument();
+    await select('Is the applicant Hispanic or Latino?', 'Chose not to say');
+    await userEvent.click(box('White'));
+    await userEvent.click(box('Asian'));
+    await click('Record');
+    await screen.findByText(/^Recorded\./);
+    expect(posts()[0]).toMatchObject({
+      url: `${API}/race-ethnicity`,
+      body: {
+        answers: { ethnicity: 'declined', race: ['asian', 'white'] },
+        source: 'self_attested',
+        verified: false,
+      },
+    });
+  });
+
+  it('starts a correction from the races on record, and can take them back', async () => {
+    const now = record('race-ethnicity', { ethnicity: null, race: ['asian'] });
+    const { posts } = show(APPLICATION_PATH, { latest: null, records: [[now]] });
+    await loaded();
+    await click(new RegExp(`^Add or correct answers.*: ${TITLE}`));
+    expect(form()).toHaveTextContent('On record: Asian.');
+    expect(box('Asian')).toBeChecked();
+    // Nothing ticked is not an answer.
+    await userEvent.click(box('Asian'));
+    await click('Record');
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(posts()).toEqual([]);
+    await userEvent.click(box('White'));
+    await userEvent.click(box('No answer: leave it open'));
+    expect(box('White')).not.toBeChecked();
+    await click('Record');
+    await screen.findByText(/^Recorded\./);
+    expect(posts()[0]).toMatchObject({
+      body: { answers: { race: null }, version: now.version },
+    });
+  });
+});
+
 describe('recording', () => {
   it('never sends "nobody knows", and lets an answer be taken back', async () => {
     const { posts } = show(APPLICATION_PATH, { latest: null });

@@ -46,6 +46,7 @@ from app.schemas.snap_answers import (
     NewIncome,
     NewResource,
     OnRecordOut,
+    RaceEthnicityAnswer,
     RecordKind,
     RecordsOut,
     RelationshipAnswer,
@@ -400,6 +401,14 @@ async def record_interview(
 ) -> RecordsOut:
     """An interview of the household for this application, held or missed (#45)."""
     return await _record(session, application_id, lambda s: s.interview(body))
+
+
+@router.post("/race-ethnicity")
+async def record_race_ethnicity(
+    application_id: uuid.UUID, body: AnswerIn[RaceEthnicityAnswer], session: Db
+) -> RecordsOut:
+    """The applicant's own race and ethnicity, if they want to say (7 CFR 272.6(g))."""
+    return await _record(session, application_id, lambda s: s.race_ethnicity(body))
 
 
 @router.post("/heating-or-cooling")
