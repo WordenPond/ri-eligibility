@@ -1,17 +1,17 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { emptyDraft, type FormKind } from './draft';
+import { emptyDraft } from './draft';
 import { numberQuestion } from './medicaid';
 import { QuestionFields } from './QuestionSteps';
-import { FormContext, IntakeContext, type Intake } from './useIntake';
+import { FormContext, IntakeContext, type Intake, type Slot } from './useIntake';
 
 const MASKED = '•••-••-3456';
 
 function field(ssn: string) {
   const draft = { ...emptyDraft('one'), about: { p1: { ssn } } };
   // Only the draft is read here.
-  const intake = { one: { draft } } as unknown as Record<FormKind, Intake>;
+  const intake = { one: { draft } } as unknown as Record<Slot, Intake>;
   render(
     <IntakeContext.Provider value={intake}>
       <FormContext.Provider value="one">

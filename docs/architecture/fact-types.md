@@ -55,7 +55,6 @@ says which open fact each one answers.
 | `energy_assistance` | Whether the household received energy assistance | The applicant |
 | `heating_or_cooling` | Whether it is billed for heat or air conditioning, when no bill shows that | The applicant |
 | `snap_household` | Answers about the household as a whole | The applicant |
-| `race_ethnicity` | Race and ethnicity as the applicant gave them, or that they chose not to say (7 CFR 272.6(g)). No rule reads it | The applicant |
 | `nac_vulnerable_individual` | Whether someone would be endangered if the National Accuracy Clearinghouse shared their information, and whether they said so or the State found it. Never why ([nac.md](nac.md), #37) | Each SNAP participant |
 | `nac_query` | A query of the National Accuracy Clearinghouse at application or when someone joined, and its matches, each with how it was resolved. The other State's code is kept for the record and never shown ([nac.md](nac.md), #37) | Each person queried |
 
@@ -73,6 +72,33 @@ says which open fact each one answers.
 | `ltss_answers` | Whether the person applies, the setting of care sought, the first month before the application asked for, and that they have no Medicare. Version 2 adds what the patient share needs: where someone at home lives, SSI 1619(b) status, dependent family, an ordered spousal allowance, special needs, and a home kept for a return | Each person on an LTSS application |
 | `ead_answers` | Whether the person applies | Each person on an EAD application |
 | `msp_answers` | Whether the person applies, that they have no Part A, may buy it after work, have Part B for immunosuppressive drugs only, and when the applicant applied for Extra Help and whether they objected. Version 2: whether an Extra Help lead reported no income or resources (`figures_not_reported`, #215) | Each person on an MSP application |
+
+## Facts the T-MSIS Eligible file reports (#50)
+
+Recorded by a worker at `/v1/people/{id}/facts/{code}` or, for the first three, on the one
+application. Each is reported in its own segment ([tmsis.md](tmsis.md#what-a-worker-records)).
+
+| Code | What | About |
+|---|---|---|
+| `phone` | A telephone number and its kind | Each person |
+| `race_ethnicity` | Ethnicity and race in the categories of the HHS standards under ACA section 4302, and whether the person is an Indian as 42 CFR 447.50 defines it. Voluntary; a new answer replaces the one before it. Version 2 adds `declined`: asked, and chose not to say. No rule reads it | Each person; on SNAP's own form, the applicant |
+| `functional_disability` | The standards' six disability questions, each yes, no or not answered. Voluntary; a new answer replaces the one before it | Each person |
+| `managed_care_enrollment` | A managed care plan's number and kind (42 CFR 438.2) | Each enrollee |
+| `rhp_category` | Which Rhody Health Partners rate cell an adult with a disability is in: intellectual disability, severe and persistent mental illness, or another disability ([x12-834.md](x12-834.md#pay-levels-and-capitation)). A new answer replaces the one before it | Each RHP member |
+| `health_home` | A health home: its State plan amendment, its name, its provider number, and the chronic conditions that qualify the person (SSA 1945) | Each enrollee |
+| `pharmacy_lock_in` | The provider someone is locked in to, its CMS provider type, and the services (42 CFR 431.54(e)) | Each person locked in |
+| `money_follows_the_person` | A Money Follows the Person transition: where from, where to, with family or not, and, once it ends, why (DRA 2005 section 6071) | Each participant |
+| `demonstration_1115a` | A CMS Innovation Center model the person is in (SSA 1115A) | Each participant |
+| `hcbs_condition` | The target groups of home and community-based services outside a health home (SSA 1915(c), (i), (j), (k)) | Each participant |
+
+## Facts every program reads
+
+| Code | Holds | About |
+|---|---|---|
+| `death` | That the person died, valid from the day of death and never ending, and who reported it. Retracted, never written over, when reported in error ([death.md](death.md), #52) | Each person |
+| `deadline_delay` | Why the agency could not decide a Medicaid application or a hearing in time, for a reason the law excuses, and from when until when ([delays.md](delays.md), #367) | The person it concerns, or the applicant with `everyone` |
+| `information_request` | Something asked for to decide an EAD or LTSS application, and the day it came ([complete-applications.md](complete-applications.md), #366) | The person it concerns, or the applicant with `everyone` |
+| `renewal_check` | That a data source was asked in order to renew the person's Medicaid: the application, the month that renews their period, what was asked about and the day. Never what was found ([renewal.md](renewal.md#when-a-renewal-is-initiated), #365) | Each person whose period the month renews |
 
 ## When to use a typed table instead
 

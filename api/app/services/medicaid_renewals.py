@@ -3,9 +3,10 @@ docs/architecture/renewal.md.
 
 A month renews a period when a period of the same person and program ends as it begins, granted
 on the application decided or on another of the same case, and ended with its term, not by a
-decision that cut it short. For such a month the rule (``medicaid.renewal_response``) is told when
-the renewal form for it was given: the notices of kind ``renewal`` recorded as given for decisions
-of that month on the application.
+decision that cut it short. A month before the application (retroactive coverage) is a period of its
+own, which nothing renews (``renews``). For a month that renews one, the rule
+(``medicaid.renewal_response``) is told when the renewal form for it was given: the notices of kind
+``renewal`` recorded as given for decisions of that month on the application.
 
 A renewal that failed for want of the form ends the coverage, and the form can still be sent
 within 90 days after (42 CFR 435.916(a)(3)(iii)): deciding the month again then is a
@@ -24,7 +25,9 @@ from sqlalchemy.orm import Session
 
 from app.db.base import Base
 from app.db.temporal import EvidenceBase
+from app.facts.types import DEADLINE_DELAY, INFORMATION_REQUEST, RENEWAL_CHECK
 from app.models.determinations import Determination, EligibilitySegment
+from app.models.facts import PersonFact
 from app.models.notices import NoticeDelivery
 from app.rules import Outcome, Program
 from app.rules.programs.medicaid.renewal import NOT_ANSWERED, RenewalFacts
@@ -33,6 +36,15 @@ from app.services.determinations import DeterminationService
 
 RENEWAL = "renewal"  # the kind of notice that is the renewal form
 RHODE_ISLAND_TZ = "America/New_York"
+OWN = (RENEWAL_CHECK, DEADLINE_DELAY, INFORMATION_REQUEST)  # facts about the agency's own work
+
+
+def renews(granted: Determination, month: date) -> bool:
+    """Whether ``month`` can renew a period that ``granted`` gave and that ends as it begins: not
+    when that is the month of its application or an earlier one. Then the period was retroactive,
+    and ``month`` is decided for the first time."""
+    applied = granted.dates["application_date"]
+    return applied is None or month > date.fromisoformat(applied).replace(day=1)
 
 
 class RenewalReader:
@@ -50,7 +62,8 @@ class RenewalReader:
         for segment in self.determinations.current(person_id, program, day_before):
             if segment.period.upper != month or segment.ended_by_determination_id is not None:
                 continue
-            if self.determinations.get(segment.determination_id).application_id in linked:
+            granted = self.determinations.get(segment.determination_id)
+            if granted.application_id in linked and renews(granted, month):
                 return segment
         return None
 
@@ -85,7 +98,10 @@ class RenewalReader:
         on = Range(end, end + timedelta(days=1), bounds="[)")
         if any(self.determinations.current(p, segment.program, on) for p in people):
             return False  # granted again from that day
-        application = self.determinations.get(segment.determination_id).application_id
+        granted = self.determinations.get(segment.determination_id)
+        if not renews(granted, end):
+            return False  # a month before the application: its own period, with no renewal
+        application = granted.application_id
         if application is None:
             return True
         linked = self.cases.applications(application, segment.person_id)
@@ -143,7 +159,9 @@ class RenewalReader:
     def recorded_between(self, people: list[uuid.UUID], first: date, last: date) -> bool:
         """Whether anything about any of ``people`` was recorded, or said to have been reported,
         from ``first`` to ``last``, days in Rhode Island: a sign that what a renewal form asks
-        for came by then. Federal tax information is left out: it is never something sent."""
+        for came by then. Federal tax information is left out, and so are that the agency asked a
+        source in order to renew them, why it was late and what it asked for: none is ever something
+        sent."""
         for mapper in Base.registry.mappers:
             model = mapper.class_
             if not issubclass(model, EvidenceBase) or "person_id" not in mapper.columns:
@@ -157,6 +175,7 @@ class RenewalReader:
                 exists().where(
                     columns["person_id"].in_(people),
                     day.between(first, last) | columns["reported_on"].between(first, last),
+                    *([columns["fact_type_code"].not_in(OWN)] if model is PersonFact else []),
                 )
             )
             if self.session.scalar(found):

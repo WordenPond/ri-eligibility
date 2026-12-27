@@ -69,7 +69,6 @@ from app.schemas.snap_answers import (
     NewExpense,
     NewIncome,
     NewResource,
-    RaceEthnicityAnswer,
     RecordAction,
     RecordKind,
     RelationshipAnswer,
@@ -561,33 +560,6 @@ class SnapAnswerService:
         if found.attributes["application_id"] != str(self.application.id):
             raise _record_changed()
         row = records.correct(found.fact_id, attributes, provenance)
-        return self._touched(row)
-
-    def race_ethnicity(self, body: AnswerIn[RaceEthnicityAnswer]) -> Touched:
-        """What the applicant says of their own race and ethnicity, added, corrected or taken
-        back (7 CFR 272.6(g)). Their word is all there is to it, so nothing proves it, and no
-        decision reads it."""
-        if body.verified or body.source != "self_attested":
-            message = "Only the applicant can say, so it takes no proof"
-            raise AnswerError("answers_conflict", ("body", "source"), message)
-        kind = K.RACE_ETHNICITY
-        record = self._of(kind, None, self.applied)
-        now = record.answers if record else {}
-        sent = body.answers.model_dump(mode="json", exclude_unset=True)
-        changed = {name for name, value in sent.items() if now.get(name) != value}
-        if not changed:
-            if record is None or not sent:
-                raise AnswerError("nothing_answered", _answer(), "Nothing here is an answer")
-            return self._touched(record.row)
-        replaces = any(now.get(name) is not None for name in changed)
-        if record and replaces and body.version != record.version:
-            raise _record_changed()
-        said = Provenance(
-            EvidenceSource.SELF_ATTESTED,
-            VerificationStatus.NOT_REQUIRED,
-            reported_on=body.reported_on,
-        )
-        row = self._fact_row(kind, self.applicant, record, self.applied, said, {**now, **sent})
         return self._touched(row)
 
     def disability_benefit(self, person: uuid.UUID, body: AnswerIn[DisabilityBenefits]) -> Touched:

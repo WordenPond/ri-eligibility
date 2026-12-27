@@ -6,11 +6,9 @@ import type { Value } from '../lib/determinations';
 import type { Answers, RequestName } from '../lib/snapAnswers';
 import {
   CITIZENSHIP_STATUSES,
-  ETHNICITIES,
   EXPENSE_TYPES,
   FREQUENCIES,
   INCOME_TYPES,
-  RACES,
   RELATIONSHIP_KINDS,
   ALL_RESOURCE_USES,
   RESOURCE_TYPES,
@@ -31,8 +29,6 @@ export type QuestionKind =
     }
   /** Any number of a list, or none of them. */
   | { kind: 'several'; values: readonly string[]; words: string }
-  /** One or more of a list, all shown at once. Those that stand `alone` go with no other. */
-  | { kind: 'checks'; values: readonly string[]; words: string; alone: readonly string[] }
   | { kind: 'dateOrNone' | 'person' | 'address' | 'owners' | 'ssn' };
 
 export type Question = QuestionKind & {
@@ -41,8 +37,6 @@ export type Question = QuestionKind & {
   facts: string[];
   /** Whether "nobody knows" can take back an answer on record. Otherwise it can only be corrected. */
   clears?: boolean;
-  /** The words for having no answer, if not "nobody knows". */
-  open?: string;
   /** Whether the request can't do without it, unless it is on record. */
   needed?: 'always' | 'withProof';
   /** Whether it applies, going by the answers as they would be after recording. */
@@ -65,7 +59,7 @@ const choice = (
   values: readonly string[],
   words: string,
   facts: string[],
-  more: Partial<Pick<Question, 'clears' | 'needed' | 'open' | 'when'>> = {},
+  more: Partial<Pick<Question, 'clears' | 'needed' | 'when'>> = {},
 ): Question => ({ kind: 'choice', name, values, words, facts, ...more });
 
 /** Someone who is in the household's SNAP only if the household asks for it: 7 CFR 273.1(b)(3), (4). */
@@ -256,23 +250,6 @@ export const QUESTIONS: Record<RequestName, Question[]> = {
       needed: 'always',
       when: (a) => a.outcome !== 'contacted',
     }),
-  ],
-  // The applicant's own, if they want to say (7 CFR 272.6(g)). No decision asks for it.
-  'race-ethnicity': [
-    choice('ethnicity', ETHNICITIES, 'intake.ethnicities', [], {
-      clears: true,
-      open: 'record.leftOpen',
-    }),
-    {
-      kind: 'checks',
-      name: 'race',
-      values: RACES,
-      words: 'intake.races',
-      alone: ['declined'],
-      facts: [],
-      clears: true,
-      open: 'record.leftOpen',
-    },
   ],
   relationships: [
     { kind: 'person', name: 'a', facts: ['relationship'], needed: 'always' },

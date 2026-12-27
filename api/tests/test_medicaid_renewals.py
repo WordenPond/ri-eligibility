@@ -447,3 +447,30 @@ def test_the_case_view_shows_coverage_that_goes_on(
     [coverage] = response.json()["coverage"]
     assert coverage["goes_on"] is True
     assert coverage["end"] == RENEWAL.isoformat()  # what is on record does not change
+
+
+def test_a_month_before_the_application_is_no_period_to_renew(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    """October approved before November, the month of application, is decided: November is not
+    October's renewal. Undecided, it asks for no renewal form; October's coverage doesn't go on
+    past it; and a denial takes nothing away."""
+    application = file(api, worker, body(income=_wages("3200.00")))["application_id"]
+    october, november = date(2026, 10, 1), date(2026, 11, 1)
+    verify_all(db_session)
+    [retroactive] = decide(api, worker, application, month=october.isoformat())
+    assert retroactive["outcome"] == "pass"
+    [segment] = db_session.scalars(select(EligibilitySegment)).all()
+    assert segment.period.upper == november
+    assert not RenewalReader(db_session).goes_on(segment, date(2026, 11, 20))
+
+    _report_income(db_session, "3300.00")
+    [undecided] = decide(api, worker, application, month=november.isoformat())
+    assert undecided["outcome"] == "pending_verification"
+    assert "renewal_form_asked" not in undecided["values"]
+
+    _report_income(db_session, "9000.00")
+    verify_all(db_session)
+    [denied] = decide(api, worker, application, month=november.isoformat())
+    assert denied["outcome"] == "fail"
+    assert _notice(api, worker, denied)["kind"] == "denial"

@@ -57,7 +57,6 @@ FACT_TYPES: dict[RecordKind, str] = {
     K.ENERGY_ASSISTANCE: "energy_assistance",
     K.HEATING_OR_COOLING: "heating_or_cooling",
     K.INTERVIEW: "snap_interview",
-    K.RACE_ETHNICITY: "race_ethnicity",
 }
 KINDS = {code: kind for kind, code in FACT_TYPES.items()}
 # What a registered fact holds when nobody was asked, other than null.

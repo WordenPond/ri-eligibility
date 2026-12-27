@@ -16,8 +16,8 @@ or under.
 
 | Rule | What it decides |
 |---|---|
-| `magi.community_engagement` | Excluded, shown, deemed shown, or not shown for the months assessed (435.551 to 435.556). Fails with `MAGI-CE-NOT-SHOWN` |
-| `magi.community_engagement_noncompliance` | What follows when it was not shown (435.558): held harmless; a notice of noncompliance; 30 days to answer it; then `MAGI-CE-NOT-SHOWN` |
+| `magi.community_engagement` | Excluded, shown, deemed shown, or not shown for the months assessed (435.551 to 435.556). Version 2 also says whether it was not met or not answered |
+| `magi.community_engagement_noncompliance` | What follows when it was not shown (435.558): held harmless; a notice of noncompliance; 30 days to answer it; then a denial or an end, for one of the [reasons](#not-met-or-not-answered) below |
 | `magi.application` version 2 | Version 1 with both, for someone placed in the adult group; from benefit month 2027-01 (435.559(a)) |
 
 **A month is shown** with 80 hours of work, community service or a work program, or of them
@@ -55,6 +55,28 @@ Decided after the days with nothing shown, the application is denied, or the ren
 coverage ends as any MAGI termination does, once its notice of adverse action is given in time
 ([medicaid-notice.md](medicaid-notice.md)).
 
+### Not met, or not answered
+
+CMS asks for the two separately (Eligibility Processing metrics 12 and 13, Performance Indicators
+10m and 10n; 42 CFR 435.562(d)), so from benefit month July 2027 version 2 of both rules gives one
+of two reasons (#364):
+
+| Code | When | In reports |
+|---|---|---|
+| `MAGI-CE-NOT-MET` | What is on record settles it: every month assessed has an answer or was shown, not enough of them were shown, and nothing waits for proof | Established: they don't qualify |
+| `MAGI-CE-NOT-ANSWERED` | Anything else | Procedural: what was needed never came |
+| `MAGI-CE-NOT-SHOWN` | A month before July 2027 (version 1): either | Procedural; the lines that need to know are blank |
+
+- **An answer in part is not answered**: one month of six at renewal, school less than half time
+  without its hours, or, from 2028, hours still to be proved (decision of 2026-12-23).
+- **An answer counts whenever it was given**, before the notice too: 20 hours said on the
+  application and nothing after the notice is not met (decision of 2026-12-23).
+- **An answer** is what is recorded for the month as `community_engagement`: hours, school or a
+  hardship, any one of them. Income and hourly pay from other records are no answer of theirs.
+- **Why July 2027**: nobody can be denied for it on an application or renewal for an earlier
+  month, because they are held harmless. Only a change to an earlier month, decided after June
+  2027, still gets `MAGI-CE-NOT-SHOWN`. Decisions stored before version 2 replay as they were.
+
 **Held harmless** (CMS SMD #26-006): for an application received, a renewal begun (60 days before
 it is due, `magi.renewal.notice_days`) or a change decided through June 30, 2027, it is assessed
 and the result given, but nothing is decided against anyone for it. Rhode Island opted in on
@@ -72,6 +94,7 @@ What each decision concluded is at the top of its determination: `community_enga
 (`excluded`, `shown`, `not_assessed`, `not_shown`, `held_harmless`), `community_engagement_assessment`
 (`application`, `renewal`, `change`, `none`), `community_engagement_months`,
 `community_engagement_excluded_as`, `community_engagement_asked` and `community_engagement_due`.
+Whether every month was answered, `community_engagement_answered`, is in the trace of the two rules.
 
 ## What is asked, and where it is kept
 
@@ -136,6 +159,8 @@ approval of their renewal. [medicaid-notice.md](medicaid-notice.md#community-eng
 | Is the 60-day renewal notice when a renewal "is initiated" for SMD #26-006? | Yes | `magi.renewal.notice_days`, 210-RICR-30-00-3 §3.2 |
 | Is a change decided during the hold-harmless period held harmless? | Yes | SMD #26-006 names applications and renewals only |
 | Which SSI-type findings make someone medically frail? | SSA, the State review team, RRB; SSI, SSDI, State supplement, railroad disability | 435.554(c)(5)(i), Social Security Act 1614 |
+| What is "did not answer" when someone answered in part? | Not answered, unless every month is settled | Decision of 2026-12-23. CMS's metrics 12 and 13 don't say; 435.558(b)(2)(ii) treats a form not returned and one not sufficient alike; Performance Indicators 10c counts forms not completed as procedural |
+| Is one answer about a month (say, hours of work only) an answer for it? | Yes: a month is asked about, and recorded, as a whole | None says |
 
 ## Not covered yet
 

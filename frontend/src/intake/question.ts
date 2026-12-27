@@ -8,8 +8,6 @@ export interface Question {
   kind:
     | 'yesNo'
     | 'choice'
-    /** Any of the choices, kept as their names with commas between. `alone` stands by itself. */
-    | 'several'
     | 'hours'
     | 'text'
     | 'state'
@@ -18,7 +16,9 @@ export interface Question {
     | 'dueDate'
     | 'number'
     | 'person'
-    | 'ssn';
+    | 'ssn'
+    | 'phone'
+    | 'many';
   /** Translation keys. */
   label: string;
   hint?: string;
@@ -26,8 +26,6 @@ export interface Question {
    * words: they are the numbers, and the people by ref. */
   values?: readonly string[];
   words?: string;
-  /** Of `several`: the choices that no other goes with. */
-  alone?: readonly string[];
   /** Where it goes in the request: under `household`, or under the person. */
   path: string[];
   /** Whether it can be left empty. */
@@ -38,7 +36,16 @@ export interface Question {
   empty?: string;
   /** Asked only to know what to ask next. */
   unsent?: boolean;
+  /** How long a `text` answer may be, when not 60 characters. */
+  limit?: number;
+  /** Nobody has to answer it, and it never decides anything: left out of review unless answered. */
+  voluntary?: boolean;
+  /** The `many` choices that can't be chosen with another. */
+  alone?: readonly string[];
 }
+
+/** A `many` answer is the values chosen, kept as text with commas between them. */
+export const chosen = (text: string): string[] => (text ? text.split(',').filter(Boolean) : []);
 
 export const yesNo = (path: string[], label: string, hint?: string): Question => ({
   name: path.at(-1) as string,

@@ -34,7 +34,7 @@ import { labelKey } from './errors';
 import { CheckField, SelectField, TextField, YesNoField } from '../components/fields';
 import { POWERS, REPRESENTATIVE_BASES } from '../lib/representatives';
 import { groupSentence, personLabel, relationshipSentence } from './labels';
-import { useIntake } from './useIntake';
+import { useIntake, useOnline } from './useIntake';
 
 interface StepProps {
   focus: (id: string) => void;
@@ -113,15 +113,24 @@ function RowList<S extends RowSection>({
 export function PeopleStep({ focus }: StepProps) {
   const { t, draft, setDraft, people, choices, field } = useSection('people');
   const one = draft.form === 'one';
+  // Filed online, it is dated the day it is received: there is no date to give.
+  const online = useOnline();
+  const citizenshipHint = online
+    ? 'applyOnline.people.citizenshipHint'
+    : one
+      ? 'apply.people.citizenshipHint'
+      : 'intake.people.citizenshipHint';
   return (
     <>
-      <TextField
-        id="application_date"
-        type="date"
-        label={t('intake.fields.application_date')}
-        value={draft.application_date}
-        onChange={(application_date) => setDraft({ ...draft, application_date })}
-      />
+      {!online && (
+        <TextField
+          id="application_date"
+          type="date"
+          label={t('intake.fields.application_date')}
+          value={draft.application_date}
+          onChange={(application_date) => setDraft({ ...draft, application_date })}
+        />
+      )}
       <RowList section="people" focus={focus}>
         {(p) => (
           <>
@@ -130,7 +139,7 @@ export function PeopleStep({ focus }: StepProps) {
             <TextField {...field(p, 'birth_date')} type="date" />
             <SelectField
               {...field(p, 'citizenship_status')}
-              hint={t(one ? 'apply.people.citizenshipHint' : 'intake.people.citizenshipHint')}
+              hint={t(citizenshipHint)}
               options={choices('citizenship', INTAKE_CITIZENSHIP)}
             />
             <YesNoField {...field(p, 'disabled')} hint={t('intake.people.disabledHint')} />

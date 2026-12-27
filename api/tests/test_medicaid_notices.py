@@ -403,6 +403,41 @@ def test_a_denial_for_it_gives_the_months_and_no_deadline() -> None:
 
 
 @pytest.mark.parametrize(
+    ("sample", "code", "en", "es"),
+    [
+        (
+            "medicaid-magi-ce-denied",
+            "MAGI-CE-NOT-ANSWERED",
+            "We did not get everything we asked for",
+            "No recibimos todo lo que pedimos",
+        ),
+        (
+            "medicaid-magi-ce-denied-not-met",
+            "MAGI-CE-NOT-MET",
+            "does not show enough work or community engagement",
+            "no demuestra suficiente trabajo o participación comunitaria",
+        ),
+        (
+            "medicaid-magi-ce-denied-not-shown",  # a month before July 2027
+            "MAGI-CE-NOT-SHOWN",
+            "We did not get information showing work or community engagement",
+            "No recibimos información que demostrara trabajo o participación comunitaria",
+        ),
+    ],
+)
+def test_a_denial_says_whether_it_was_not_met_or_not_answered(
+    sample: str, code: str, en: str, es: str
+) -> None:
+    """#364: each has its own reason, in both languages, and never the other's."""
+    row = MEDICAID_SAMPLES[sample]()
+    assert row.reason_codes == [code]
+    for language, said in ((EN, en), (ES, es)):
+        out = medicaid_notice(row, language)
+        text = " ".join(p.text for s in out.sections for p in s.passages)
+        assert said in text
+
+
+@pytest.mark.parametrize(
     ("sample", "said"),
     [
         ("medicaid-magi-ce-shown", "showed work or community engagement"),

@@ -58,7 +58,6 @@ export function useRecordWords(words: Words, applicant?: string) {
       case 'choice':
         return choice(question, given as string);
       case 'several':
-      case 'checks':
         return list.map((v) => choice(question, v as string)).join(', ') || t('explain.none');
       case 'months':
         return list.map((v) => monthOf(v as string, language)).join(', ') || t('explain.none');

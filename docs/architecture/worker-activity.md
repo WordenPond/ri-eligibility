@@ -8,8 +8,9 @@ Code:
 - `app/services/worker_activity.py`
 - `app/routes/worker_activity.py`
 - migration `0033`
+- the page: `frontend/src/pages/SupervisorPage.tsx` (#339)
 
-The page is #339.
+The drill-down into one worker's actions is #338.
 
 ## Who the staff are
 
@@ -99,3 +100,22 @@ Every page is a disclosure about the people in it, recorded as two `read` events
   volumes, not for a State's. A reporting copy waits for hosting (#10).
 - **The "to decide" queue:** it holds every application not approved or denied, including one only
   pending. The first approval or denial is what counts as deciding.
+
+## The page
+
+`/supervisor` (#339) shows the counts and the queues; `/supervisor/workers/{staff_id}` shows one
+worker's actions. Both are behind `worker_activity:read`, like every other page behind its
+permission (`Guard`), and the link in the menu shows only to those who hold it. The API checks the
+permission again on every request.
+
+- **The period** is in the address (`?since=&until=`), so a link or a reload shows the same days.
+  Without one the API's default applies, and the form starts from the days the API used. A period
+  the API refuses (422) is said in words; the page doesn't check it itself.
+- **The drill-down** links from each worker's name, with the same period. `before` in the address
+  is the page: "Older actions" passes `next_before`, "Newest actions" drops it.
+- **People are shown by id only:** the last group of their id, linked to their record. Opening one
+  is its own disclosure, recorded by the case view. Kinds of record are shown by the audit log's
+  name for them (`resource_type`); actions, purposes, results and data classes have words in both
+  languages.
+- **Nothing is kept:** like every page of people's data it reads through `usePrivateQuery`, once,
+  and forgets it when the page closes or the user signs out.

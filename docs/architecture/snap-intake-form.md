@@ -37,13 +37,13 @@ A question is asked only when its answer can make a difference:
 | Question | Asked |
 |---|---|
 | Social Security number | Everyone (7 CFR 273.6) |
+| Race and ethnicity | The applicant alone, always, and it can be left empty (7 CFR 272.6(g)). The form says that it is voluntary, that it changes neither eligibility nor benefits, and why it is asked |
 | Whether an RI Works grant covers them | When someone receives one, or the household says so |
 | School | Anyone the time limit or the student rule can apply to, and a child with earnings (RICR §1.5.3(A)(14)) |
 | Work-study, training, child care | A student in higher education at least half time, at the ages of the student rule (273.5). Child care only with a child whose care can matter |
 | Hours of paid work | When pay that isn't by the hour doesn't show them |
 | Pregnancy, health, unpaid work and the other reasons | Anyone the time limit can apply to (273.24): not with a child under 14 in the household |
 | Heat or air conditioning | With an electric bill and no heating bill (273.9(d)(6)(iii)) |
-| Race and ethnicity | The applicant alone, always, and it can be left empty (7 CFR 272.6(g)). The form says that it is voluntary, that it changes neither eligibility nor benefits, and why it is asked, and that it is never answered from how someone looks. The words suit a worker and an applicant filling it in alike |
 | Energy assistance | When someone is elderly or disabled (RICR §1.5.7(C)(2)(c)(1)) |
 
 - **The ages come from the policy figures** in force on the application date (`GET

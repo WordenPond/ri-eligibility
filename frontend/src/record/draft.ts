@@ -146,8 +146,6 @@ function read(
   if (kind === 'owners') return readOwners(draft, ownersOf(record[name]), people, all);
   const value = (draft[name] ?? '').trim();
   if (value === UNKNOWN) return { state: 'unknown' };
-  // Every race was unticked. An answer on record is only taken back by saying so.
-  if (kind === 'checks' && draft[name] === '' && record[name]) return wrong(name, 'chooseSome');
   if (!value) return OPEN;
   switch (kind) {
     case 'yesNo':
@@ -177,8 +175,6 @@ function read(
       const items = itemsOf(draft[`${name}.items`]);
       return items.length ? answer(items) : wrong(name, 'chooseSome');
     }
-    case 'checks':
-      return answer(itemsOf(value));
     default:
       return answer(value);
   }
@@ -255,7 +251,6 @@ const onlyTakesBack = (request: AnswerWith['request'], draft: Draft): boolean =>
 export const asksForProof = (request: AnswerWith['request'], draft: Draft): boolean =>
   request !== 'disqualifications' &&
   request !== 'interview' && // the worker's own record (#45)
-  request !== 'race-ethnicity' && // only the applicant can say
   !(request === 'ssn' && draft.number !== 'no') &&
   !onlyTakesBack(request, draft);
 
@@ -295,7 +290,6 @@ export const NO_CHANGES: AnswerWith['request'][] = [
   'relationships',
   'resources',
   'interview',
-  'race-ethnicity',
 ];
 
 export const emptyDraft = (): Draft => ({ reported_on: today() });

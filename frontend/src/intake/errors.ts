@@ -20,6 +20,7 @@ import {
   type RowSection,
   type Step,
 } from './draft';
+import { chosen } from './question';
 import { householdQuestions, personQuestions, type Question } from './questions';
 import { POWERS, type RepresentativeProgram } from '../lib/representatives';
 
@@ -44,8 +45,13 @@ export type ErrorCode =
   | 'noPower'
   | 'affirmNeeded'
   | 'approvalNeeded'
+  | 'phone'
+  | 'chooseAlone'
+  | 'tooLong'
   | 'disqualified'
   | 'notApplying'
+  | 'signatureNeeded'
+  | 'attestNeeded'
   | 'server';
 
 export interface FieldError {
@@ -225,8 +231,20 @@ export const isMaskedSsn = (text: string): boolean => /^\u2022{3}-?\u2022{2}-?\d
 export const questionId = (name: string, person?: string): string =>
   person ? `about-${person}-${name}` : `household-${name}`;
 
-function answerError(draft: Draft, { kind, optional }: Question, text: string): ErrorCode | null {
+function answerError(
+  draft: Draft,
+  { kind, optional, alone, limit }: Question,
+  text: string,
+): ErrorCode | null {
   if (!text) return optional ? null : 'required';
+  // Ten digits, a North American number without the 1 in front.
+  if (kind === 'phone')
+    return /^[2-9]\d{2}[2-9]\d{6}$/.test(text.replace(/\D/g, '')) ? null : 'phone';
+  if (kind === 'many')
+    return chosen(text).length > 1 && chosen(text).some((v) => alone?.includes(v))
+      ? 'chooseAlone'
+      : null;
+  if (kind === 'text' && limit && text.length > limit) return 'tooLong';
   if (kind === 'date') return dateError(text);
   if (kind === 'dueDate') return text < draft.application_date ? 'pastDate' : null;
   if (kind === 'ssn')
@@ -320,8 +338,50 @@ export const validateAll = (draft: Draft, ages: SnapIntakeAges | null): FieldErr
   stepsOf(draft).flatMap((s) => validateStep(draft, s, ages));
 
 /** Ties a FastAPI validation error to the field it is about, through its `loc`. */
+/** The ids of the signature's fields, on the review of the application filed online. */
+export const SIGNATURE_NAME = 'signature-name';
+export const SIGNATURE_ATTESTED = 'signature-attested';
+
+/** What the applicant still has to do to sign: agree to the attestation, and type their name. */
+export function signingErrors({
+  name,
+  attested,
+}: {
+  name: string;
+  attested: boolean;
+}): FieldError[] {
+  const at = { step: 'review' as const };
+  return [
+    ...(attested
+      ? []
+      : [
+          {
+            ...at,
+            code: 'attestNeeded' as const,
+            id: SIGNATURE_ATTESTED,
+            label: 'applyOnline.sign.agree',
+          },
+        ]),
+    ...(name.trim()
+      ? []
+      : [
+          {
+            ...at,
+            code: 'signatureNeeded' as const,
+            id: SIGNATURE_NAME,
+            label: 'applyOnline.sign.name',
+          },
+        ]),
+  ];
+}
+
 export function fromIssue(draft: Draft, issue: ApiIssue, ages: SnapIntakeAges | null): FieldError {
   const { msg } = issue;
+  if (issue.loc[1] === 'signature') {
+    const id = issue.loc[2] === 'attested' ? SIGNATURE_ATTESTED : SIGNATURE_NAME;
+    const label = id === SIGNATURE_NAME ? 'applyOnline.sign.name' : 'applyOnline.sign.agree';
+    return { code: 'server', detail: msg, step: 'review', id, label };
+  }
   // What only SNAP asks is under `snap` in the application for several programs.
   const loc = issue.loc[1] === 'snap' ? ['body', ...issue.loc.slice(2)] : issue.loc;
   const [, section, index, name] = loc; // loc[0] is "body"

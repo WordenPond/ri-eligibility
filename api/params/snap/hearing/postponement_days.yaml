@@ -1,0 +1,16 @@
+description: >-
+  The most days a SNAP household can have its fair hearing postponed. The time limit for the
+  decision is extended by as many days as the hearing is postponed, and no more than these. Rhode
+  Island allows one postponement. Used only to measure how decisions keep to the limit
+  (docs/architecture/reports.md), never by a rule.
+unit: days
+values:
+  - effective: 2022-01-04
+    value: 30
+    citation:
+      source: >-
+        7 CFR 273.15(c)(4); 210-RICR-10-05-2 section 2.3.1(E)(1)(b) (periodic refile effective
+        01/04/2022)
+      url: https://www.ecfr.gov/current/title-7/section-273.15
+    provenance: llm-draft
+    change_ref: "#367"

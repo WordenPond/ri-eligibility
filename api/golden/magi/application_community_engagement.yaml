@@ -54,7 +54,7 @@ cases:
       <<: *single
     expect:
       outcome: fail
-      reason_codes: [MAGI-CE-NOT-SHOWN]
+      reason_codes: [MAGI-CE-NOT-ANSWERED]
     source: {kind: worked_example, reference: "Given July 12, received July 17, answered by August 16; decided August 20 (42 CFR 435.558(a)(2), (c)(4), (d)(2)(i))", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
     provenance: llm-draft
 
@@ -118,6 +118,26 @@ cases:
       <<: *single
     expect:
       outcome: fail
-      reason_codes: [MAGI-CE-NOT-SHOWN]
+      reason_codes: [MAGI-CE-NOT-ANSWERED]
     source: {kind: regulation, reference: "42 CFR 435.558(d)(2)(ii): disenroll, with advance notice", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
+    provenance: llm-draft
+
+  - name: Told of 20 hours before the notice and nothing after it, it is denied as not met
+    dates: {benefit_month: 2027-07-01, application_date: 2027-07-06, decision_date: 2027-08-20}
+    input:
+      applicant: pat
+      medicare: {pat: false}
+      renewal_exempt: {pat: false}
+      engagement:
+        pat:
+          person: pat
+          months: [{month: 2027-06-01, work_hours: 20}]
+          notices: [{months: [2027-06-01], given_on: 2027-07-12}]
+      income:
+        household: {applicant: pat, people: [{id: pat, age: 40, expects_to_file: true}]}
+        income: [{person: pat, kind: wages, monthly_amount: 300}]
+    expect:
+      outcome: fail
+      reason_codes: [MAGI-CE-NOT-MET]
+    source: {kind: policy_manual, reference: "CMS Eligibility Processing Data Report Specifications, version 5 (June 2026), metrics 12 (not meeting the requirement) and 13 (procedural reasons); 42 CFR 435.562(d). An answer in part is procedural, and an answer given before the notice counts: the user's decision of 2026-12-23", url: "https://www.medicaid.gov/resources-for-states/downloads/ep-data-specs-v5.pdf"}
     provenance: llm-draft

@@ -44,15 +44,15 @@ cases:
 
   - name: The day after, nothing shown denies
     dates: {benefit_month: 2027-07-01, application_date: 2027-07-01, decision_date: 2027-08-15}
-    input: {kind: application, months: [2027-06-01], notices: [{months: [2027-06-01], given_on: 2027-07-10}]}
-    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN]}
+    input: {kind: application, months: [2027-06-01], answered: false, notices: [{months: [2027-06-01], given_on: 2027-07-10}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-ANSWERED]}
     source: {kind: regulation, reference: "42 CFR 435.558(d)(2)(i): deny the application", url: "https://www.govinfo.gov/content/pkg/FR-2026-06-03/html/2026-11094.htm"}
     provenance: llm-draft
 
   - name: A later notice doesn't restart the days
     dates: {benefit_month: 2027-07-01, application_date: 2027-07-01, decision_date: 2027-08-15}
     input: {kind: application, months: [2027-06-01], notices: [{months: [2027-06-01], given_on: 2027-07-20}, {months: [2027-06-01], given_on: 2027-07-10}]}
-    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-ANSWERED]}
     source: *ifr
     provenance: llm-draft
 
@@ -68,4 +68,18 @@ cases:
     input: {kind: change, months: [2027-02-01, 2027-03-01, 2027-04-01]}
     expect: {outcome: pass, values: {community_engagement: held_harmless}}
     source: {kind: policy_manual, reference: "CMS SMD #26-006 names applications and renewals; a change decided in the same period held harmless too, the reading that favors the applicant", url: "https://staycovered.ri.gov/updates-news/medicaid-updates/work-requirements/ri-requests-delay-medicaid-work-requirements"}
+    provenance: llm-draft
+
+  - name: The day after, with every month answered and none enough, it is denied as not met
+    dates: {benefit_month: 2027-07-01, application_date: 2027-07-01, decision_date: 2027-08-15}
+    input: {kind: application, months: [2027-06-01], answered: true, notices: [{months: [2027-06-01], given_on: 2027-07-10}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-MET]}
+    source: &apart {kind: policy_manual, reference: "CMS Eligibility Processing Data Report Specifications, version 5 (June 2026), metrics 12 (not meeting the requirement) and 13 (procedural reasons); 42 CFR 435.562(d). An answer in part is procedural, and an answer given before the notice counts: the user's decision of 2026-12-23", url: "https://www.medicaid.gov/resources-for-states/downloads/ep-data-specs-v5.pdf"}
+    provenance: llm-draft
+
+  - name: Before July 2027 the two are not told apart
+    dates: {benefit_month: 2027-06-01, application_date: 2027-01-10, decision_date: 2027-08-20}
+    input: {kind: change, months: [2027-05-01], notices: [{months: [2027-05-01], given_on: 2027-07-05}]}
+    expect: {outcome: fail, reason_codes: [MAGI-CE-NOT-SHOWN]}
+    source: *ifr
     provenance: llm-draft

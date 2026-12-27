@@ -1,0 +1,19 @@
+description: >-
+  Rhode Island's income standards in effect on December 1, 2009, converted to MAGI, as a ratio of
+  the federal poverty level: an adult-group member (42 CFR 435.119) with income at or below the
+  standard for their population would have been eligible then, so is not newly eligible (42 CFR
+  433.204(a)(1), 433.206) and is reported in T-MSIS as ELIGIBILITY-GROUP 73; above it, newly
+  eligible, 72. Rhode Island is not a 1905(z)(3) expansion state, so 74 and 75 never apply. CMS
+  asks states to assign 72 to 75 as they report the adult group to MBES, which Rhode Island does
+  by this methodology (no proxy, cap or other adjustment). Childless adults and adults aged 19
+  and 20 had no standard in 2009, so they are newly eligible. Used only to report (#50), never to
+  decide eligibility.
+unit: ratio
+values:
+  - effective: 2014-01-01
+    value: {parent_caretaker: 1.79, disabled: 1.02}
+    citation:
+      source: "RI SPA 13-0029, Supplement 18 to Attachment 2.6-A (FMAP methodology for the adult group; approved 05/01/2014, effective 01/01/2014): page 5 Part 4.A, the State 'Does NOT meet the definition of expansion state in 42 CFR 433.204(b)'; page 1, individual income compared to 'the relevant converted income eligibility standards in effect on December 1, 2009'; Attachment A, MAGI conversion plan part 2 (12/16/2013): parents and caretaker relatives 175% net, 179% converted; non-institutionalized disabled 100% net, 102% converted. T-MSIS reporting reminder on ELIGIBILITY-GROUP 72-75: assign them 'consistent with how they are assigned for the purposes of state's reporting to the MBES'"
+      url: https://medicaid.gov/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-13-0029.pdf
+    provenance: llm-draft
+    change_ref: "#50"

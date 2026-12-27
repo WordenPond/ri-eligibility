@@ -10,7 +10,7 @@ import hashlib
 import json
 import uuid
 from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from types import NoneType
@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.core.logging import get_logger
 from app.db.base import Base
-from app.db.temporal import EvidenceBase, EvidenceSource, VerificationStatus
+from app.db.temporal import EvidenceBase, EvidenceSource
 from app.models.application import Application, ApplicationPerson
 from app.models.determinations import Determination
 from app.models.facts import PersonFact
@@ -93,7 +93,7 @@ PERSON_FACTS = {
 # That the household chose not to give someone's citizenship or immigration status.
 DECLINED = "immigration_status_declined"
 # Those about the household, recorded about the applicant.
-HOUSEHOLD_FACTS = ("snap_household", "heating_or_cooling", "energy_assistance", "race_ethnicity")
+HOUSEHOLD_FACTS = ("snap_household", "heating_or_cooling", "energy_assistance")
 
 
 class ApplicationNotFoundError(LookupError):
@@ -331,6 +331,10 @@ class SnapApplicationService:
                 record(who, "ssn_status", {"status": person.ssn_status})
             if person.receives_ri_works is not None:
                 record(who, "ri_works_coverage", {"covered": person.receives_ri_works})
+            own = person.race_ethnicity
+            record(
+                who, "race_ethnicity", own.model_dump(mode="json", exclude_none=True) if own else {}
+            )
         if (household := body.household) is None:
             return
         applicant = ids[body.applicant]
@@ -344,15 +348,6 @@ class SnapApplicationService:
         if household.energy_assistance_received is not None:
             received = {"received": household.energy_assistance_received}
             record(applicant, "energy_assistance", received)
-        own = household.model_dump(include={"race", "ethnicity"}, exclude_none=True)
-        if own:  # their own word is all there is to it, so there is nothing to verify
-            self.answers.record(
-                applicant,
-                "race_ethnicity",
-                own,
-                replace(reported, verification_status=VerificationStatus.NOT_REQUIRED),
-                on,
-            )
         if household.home is not None:
             where = household.home.address
             try:
@@ -492,7 +487,7 @@ class SnapApplicationService:
         recorded, facts = self._as_recorded(application_id)
         before, known = recorded.out, len(facts.rows)
         found: dict[uuid.UUID, dict[str, dict[str, Any]]] = {}
-        codes = [*PERSON_FACTS.values(), *HOUSEHOLD_FACTS, DECLINED]
+        codes = [*PERSON_FACTS.values(), *HOUSEHOLD_FACTS, DECLINED, "race_ethnicity"]
         for row in facts.of_people(
             self.answers.facts, PersonFact.person_id, PersonFact.fact_type_code.in_(codes)
         ):
@@ -503,6 +498,7 @@ class SnapApplicationService:
             out: dict[str, Any] = {
                 "ssn_status": said.get("ssn_status", {}).get("status"),
                 "receives_ri_works": said.get("ri_works_coverage", {}).get("covered"),
+                "race_ethnicity": said.get("race_ethnicity"),
             }
             for part in ("student", "work"):
                 if given := said.get(PERSON_FACTS[part]):
@@ -543,7 +539,6 @@ class SnapApplicationService:
             )
         about_all = said.get("snap_household", {})
         household = HouseholdIn(
-            **said.get("race_ethnicity", {}),
             home=home,
             heating_or_cooling_billed=said.get("heating_or_cooling", {}).get("billed"),
             energy_assistance_received=said.get("energy_assistance", {}).get("received"),

@@ -378,6 +378,7 @@ describe('the result', () => {
 
 describe('a hearing can be requested', () => {
   const WITH_HEARING_RECORD = [...WORKER, 'hearing:record'];
+  const HEARINGS = `/v1/hearings?application_id=${APPLICATION_ID}`;
 
   it('is not shown without hearing:record', async () => {
     stubApi({
@@ -394,7 +395,8 @@ describe('a hearing can be requested', () => {
     expect(screen.queryByText('Ask for a fair hearing')).not.toBeInTheDocument();
   });
 
-  it('records a request', async () => {
+  it('records a request, and leads to it', async () => {
+    let asked: unknown[] = [];
     const { posts } = stubApi({
       demo: false,
       permissions: WITH_HEARING_RECORD,
@@ -402,20 +404,45 @@ describe('a hearing can be requested', () => {
         [`/v1${PATH}`]: () => respond(200, APPROVED),
         [`/v1/snap/applications/${APPLICATION_ID}`]: () => respond(200, APPLICATION),
         [`/v1${PATH}/notice/given`]: () => respond(200, []),
+        [HEARINGS]: () => respond(200, asked),
       },
-      post: () => respond(201, { id: 'h1' }),
+      post: () => {
+        asked = [
+          { id: 'h1', determination_id: DECISION_ID, requested_on: '2026-11-20' },
+          { id: 'h2', determination_id: 'another-decision', requested_on: '2026-11-21' },
+        ];
+        return respond(201, { id: 'h1' });
+      },
     });
     renderApp(PATH);
     await screen.findByText('Eligible');
     await userEvent.type(screen.getByLabelText('Why (optional)'), 'disagree with the amount');
     await userEvent.click(screen.getByRole('button', { name: 'Record the request' }));
     expect(await screen.findByText('The hearing request was recorded.')).toBeInTheDocument();
+    // Only the hearings on this decision, each with its page.
+    const link = await screen.findByRole('link', { name: 'Asked for on November 20, 2026' });
+    expect(link).toHaveAttribute('href', '/hearings/h1');
+    expect(screen.queryByText('Asked for on November 21, 2026')).not.toBeInTheDocument();
     const [request] = posts();
     expect(request?.body).toMatchObject({
       determination_id: DECISION_ID,
       channel: 'phone',
       reason: 'disagree with the amount',
     });
+  });
+
+  it('says when the hearings could not be loaded', async () => {
+    stubApi({
+      permissions: WITH_HEARING_RECORD,
+      get: {
+        [`/v1${PATH}`]: () => respond(200, APPROVED),
+        [`/v1/snap/applications/${APPLICATION_ID}`]: () => respond(200, APPLICATION),
+        [`/v1${PATH}/notice/given`]: () => respond(200, []),
+        [HEARINGS]: () => respond(500, {}),
+      },
+    });
+    renderApp(PATH);
+    expect(await screen.findByText('The hearings could not be loaded.')).toBeInTheDocument();
   });
 
   it('explains a problem recording it', async () => {
@@ -426,6 +453,7 @@ describe('a hearing can be requested', () => {
         [`/v1${PATH}`]: () => respond(200, APPROVED),
         [`/v1/snap/applications/${APPLICATION_ID}`]: () => respond(200, APPLICATION),
         [`/v1${PATH}/notice/given`]: () => respond(200, []),
+        [HEARINGS]: () => respond(200, []),
       },
       post: () => respond(422, { detail: [{ type: 'future_date' }] }),
     });

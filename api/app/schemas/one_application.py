@@ -21,9 +21,11 @@ from typing import Any, Literal, Self
 
 from pydantic import Field, SecretStr, StrictBool, ValidationError, field_validator, model_validator
 
+from app.facts.enrollment import FunctionalDisabilityV1, PhoneV1, RaceEthnicityV2
 from app.facts.types import AuthorizedRepresentativeV1
 from app.models.financial import Frequency, IncomeType
 from app.models.household import FilingStatus
+from app.models.online_application import SignatureLanguage
 from app.models.status import CITIZEN_STATUSES, DisabilitySource, ImmigrationStatus
 from app.schemas.ead_application import EadApplicationIn, FindingIn
 from app.schemas.magi_application import (
@@ -120,6 +122,15 @@ class OnePersonIn(_Model):
     work: WorkIn | None = None
     extra_help_filed_on: IsoDate | None = None
     objected_to_msp_application: StrictBool | None = None
+    # Asked of everyone, answered only if they choose to, and never used to decide anything:
+    # how to reach them, and the section 4302 questions (#50, docs/architecture/tmsis.md).
+    phone: PhoneV1 | None = None
+    race_ethnicity: RaceEthnicityV2 | None = None
+    disability_questions: FunctionalDisabilityV1 | None = None
+    # Sex assigned at birth, also voluntary: a managed care plan is paid by it for some rate
+    # cells (#51, docs/architecture/x12-834.md), and T-MSIS reports it (SEX). Left out, it stays
+    # unknown.
+    sex_at_birth: Literal["female", "male"] | None = None
 
     @field_validator("ssn")
     @classmethod
@@ -696,9 +707,22 @@ class FilingCreated(_Model):
     applications: list[FiledNowOut]
 
 
+class SignatureOut(_Model):
+    """How an applicant signed what they filed online (apply-online.md): the name they typed, the
+    wording of the attestation they agreed to and its language, and when."""
+
+    name: str
+    attestation: str
+    language: SignatureLanguage
+    signed_at: datetime
+
+
 class FilingOut(_Model):
+    """``signature``: only for an application filed online."""
+
     filing_id: uuid.UUID
     people: list[PersonRefOut]
     applications: list[FiledApplicationOut]
     application_date: IsoDate
     submitted_at: datetime
+    signature: SignatureOut | None = None

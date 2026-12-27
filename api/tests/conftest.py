@@ -56,6 +56,14 @@ from app.core.config import get_settings
 from app.db.base import Base
 from app.facts.registry import FactTypeRegistry
 from app.main import create_app
+from app.services import (
+    asset_data,
+    benefit_data,
+    income_data,
+    nac,
+    state_benefit_data,
+    status_data,
+)
 from app.services.facts import SyncResult, sync_registry
 from tests.auth_helpers import AUDIENCE, ISSUER
 from tests.db_helpers import DemoMode, RegisterFacts
@@ -70,6 +78,22 @@ def audit_actor() -> Iterator[AuditContext]:
     """Audited operations fail closed, so tests act as a clearly-labeled test actor."""
     with acting_as(AuditContext("test-suite", ActorType.SYSTEM, Purpose.TESTING)) as ctx:
         yield ctx
+
+
+@pytest.fixture(autouse=True)
+def fresh_synthetic_clients(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test starts with empty synthetic stand-ins for the outside services. They are module
+    singletons, and a test that asked one without a fixture that empties it afterwards changed
+    what the next test on the same worker counted (#363's CI: wage data asked twice)."""
+    for module, client in (
+        (asset_data, asset_data.SyntheticAssetData),
+        (benefit_data, benefit_data.SyntheticBenefitData),
+        (income_data, income_data.SyntheticIncomeData),
+        (nac, nac.SyntheticNac),
+        (state_benefit_data, state_benefit_data.SyntheticStateBenefitData),
+        (status_data, status_data.SyntheticStatusData),
+    ):
+        monkeypatch.setattr(module, "_SYNTHETIC", client())
 
 
 @pytest.fixture
@@ -115,8 +139,52 @@ def _quoted(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--shard",
+        default=None,
+        metavar="K/N",
+        help="run only the K-th of N parts of the suite (1-based), as CI's parallel jobs do",
+    )
+
+
+def _seconds(item: pytest.Item) -> float:
+    """How long a test takes, roughly: its ``slow`` mark's seconds, or one."""
+    mark = item.get_closest_marker("slow")
+    return float(mark.kwargs.get("seconds", 1)) if mark else 1.0
+
+
+def shard(weights: list[float], k: int, n: int) -> list[int]:
+    """The indexes of the K-th of N parts (1-based): each test, longest first, to the part with
+    the least so far (ties to the first), so the parts take about as long. Every part works
+    this out from the same collection, so each test is in exactly one."""
+    if not 1 <= k <= n:
+        raise pytest.UsageError(f"--shard {k}/{n}: K must be from 1 to N")
+    loads = [0.0] * n
+    mine: list[int] = []
+    for index in sorted(range(len(weights)), key=lambda i: -weights[i]):
+        least = loads.index(min(loads))
+        loads[least] += weights[index]
+        if least == k - 1:
+            mine.append(index)
+    return sorted(mine)
+
+
+def _keep_shard(config: pytest.Config, items: list[pytest.Item]) -> None:
+    option = config.getoption("--shard")
+    if not option:
+        return
+    k, _, n = str(option).partition("/")
+    if not (k.isdigit() and n.isdigit()):
+        raise pytest.UsageError(f"--shard {option}: give it as K/N, such as 2/4")
+    keep = set(shard([_seconds(i) for i in items], int(k), int(n)))
+    config.hook.pytest_deselected(items=[i for x, i in enumerate(items) if x not in keep])
+    items[:] = [i for x, i in enumerate(items) if x in keep]
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Start the long tests (``@pytest.mark.slow(seconds=…)``) first, spread over the workers.
+    """With ``--shard K/N``, only that part of the suite (``shard``). Then start the long tests
+    (``@pytest.mark.slow(seconds=…)``) first, spread over the workers.
 
     ``--dist worksteal`` gives each worker one block of the collection in order and lets idle
     workers steal from the end of the others' blocks (xdist/scheduler/worksteal.py). A long test
@@ -124,13 +192,11 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     to the worker with the least slow work so far, at the head of that worker's block. Every
     worker collects the same order. Were xdist to split differently, the tests would only be
     slower, never different."""
+    _keep_shard(config, items)
     marked = [i for i in items if i.get_closest_marker("slow")]
     if not marked:
         return
-
-    def seconds(item: pytest.Item) -> float:
-        mark = item.get_closest_marker("slow")
-        return float(mark.kwargs.get("seconds", 1)) if mark else 0.0
+    seconds = _seconds
 
     workers = int(getattr(config, "workerinput", {}).get("workercount", 1))
     heads: list[list[pytest.Item]] = [[] for _ in range(workers)]

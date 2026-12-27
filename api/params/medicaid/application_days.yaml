@@ -1,0 +1,18 @@
+description: >-
+  Within how many days of an application for Medicaid (MAGI, EAD, LTSS or MSP) the person has to be
+  told of the decision on it: 90 for someone who applies on the basis of disability, 45 for anyone
+  else. The period runs to the day the agency notifies the applicant (42 CFR 435.912(c)(1)). Used
+  only to measure how decisions keep to it (docs/architecture/reports.md), never by a rule: the
+  limits are no waiting period and no reason to deny (435.912(g)). Rhode Island's own standards
+  run from a complete application and are in medicaid.state_application_days (#366).
+  The text in force is the one CMS-2454-IFC restored on July 31, 2026, the same limits as on
+  January 1, 2017, the earliest text the eCFR holds.
+unit: days
+values:
+  - effective: 2017-01-01
+    value: {disability: 90, other: 45}
+    citation:
+      source: "42 CFR 435.912(c)(1), (c)(3), as restored by CMS-2454-IFC, 91 FR 33480 (June 3, 2026)"
+      url: https://www.ecfr.gov/current/title-42/section-435.912
+    provenance: llm-draft
+    change_ref: "#333"

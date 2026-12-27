@@ -25,6 +25,7 @@ from app.notices.snap_reminder import SnapReminderNotice
 from app.params import ParameterError, ParameterSet, UnreviewedParameterError
 from app.rules import Outcome
 from app.rules.programs.magi.community_engagement import ASKED
+from app.rules.programs.medicaid.death import DECEASED
 from app.rules.programs.medicaid.renewal import ASKED as RENEWAL_ASKED
 from app.rules.programs.snap.certification import add_months
 from app.rules.programs.snap.eligibility import snap_eligibility
@@ -322,7 +323,10 @@ class NoticeService:
                 )
             # The household can ask that benefits go on until the day before they change.
             notice_days = timedelta(days=changes.notice_days(row))
-            if given + notice_days >= change.effective:
+            # A confirmed death needs none: the notice may come by the date of action (42 CFR
+            # 431.213(a), #52), so however late, it is never too late.
+            no_advance_notice = medicaid and DECEASED in row.reason_codes
+            if not no_advance_notice and given + notice_days >= change.effective:
                 raise DeliveryError(
                     "it is too late to give this notice: the household needs "
                     f"{notice_days.days} days before its benefits change. Decide again for a "

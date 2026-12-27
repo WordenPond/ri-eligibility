@@ -11,18 +11,28 @@ from app.routes import (
     account_links,
     application_drafts,
     audit,
+    death,
+    delays,
     determinations,
     ead_applications,
     health,
     hearings,
+    information_requests,
     ltss_applications,
     magi_applications,
+    managed_care_plans,
     me,
+    medicare_number,
     msp_applications,
     one_application,
+    online_applications,
     organizations,
     people,
+    person_facts,
+    reports,
     representatives,
+    residences,
+    sex_at_birth,
     snap_answers,
     snap_applications,
     snap_applications_v2,
@@ -81,16 +91,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(account_links.staff)
     app.include_router(application_drafts.router)
     app.include_router(audit.router)
+    app.include_router(delays.applications)
+    app.include_router(delays.hearings)
     app.include_router(determinations.router)
     app.include_router(ead_applications.router)
     app.include_router(hearings.router)
+    app.include_router(information_requests.router)
     app.include_router(ltss_applications.router)
     app.include_router(magi_applications.router)
     app.include_router(msp_applications.router)
     app.include_router(one_application.router)
+    app.include_router(online_applications.router)
     app.include_router(organizations.router)
     app.include_router(people.router)
     app.include_router(representatives.router)
+    app.include_router(death.router)
+    app.include_router(medicare_number.router)
+    app.include_router(person_facts.router)
+    app.include_router(residences.router)
+    app.include_router(sex_at_birth.router)
+    app.include_router(managed_care_plans.router)
     app.include_router(snap_applications.router)
     app.include_router(snap_applications_v2.router)
     app.include_router(snap_answers.router)
@@ -99,6 +119,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(snap_restoration.router)
     app.include_router(tasks.router)
     app.include_router(worker_activity.router)
+    app.include_router(reports.router)
     add_error_handlers(app)
     get_logger(__name__).info(
         "app_started", environment=settings.environment.value, demo_mode=settings.demo_mode

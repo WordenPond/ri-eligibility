@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 
 import { Button } from '../components/Button';
 import { moment } from '../lib/format';
-import { useIntake } from './useIntake';
+import { useIntake, useOnline } from './useIntake';
 
 export const UNFINISHED_PATH = '/apply/unfinished';
 
@@ -47,9 +47,12 @@ export function SaveFailureAlert() {
 export function SaveNote() {
   const { t, i18n } = useTranslation();
   const { saved, saving, dirty, saveFailure } = useIntake();
+  const online = useOnline();
   if (saving) return t('intake.saveLater.saving');
   if (saveFailure || !saved) return null;
   const when = moment(saved.savedAt, i18n.language);
+  // An applicant's own is opened again from the page they apply on, and nobody else sees it.
+  if (online) return t(dirty ? 'intake.saveLater.changed' : 'applyOnline.saved', { when });
   return (
     <>
       {t(dirty ? 'intake.saveLater.changed' : 'intake.saveLater.saved', { when })}{' '}

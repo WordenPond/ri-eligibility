@@ -56,6 +56,7 @@
     "appeal": "Appeal",
     "program_integrity": "Program integrity",
     "audit_review": "Audit review",
+    "reporting": "Reporting",
     "system_maintenance": "System maintenance",
     "break_the_glass": "Emergency access (reason required)",
     "testing": "Testing"
@@ -72,7 +73,9 @@
     "applyAll": "New application for several programs",
     "unfinished": "Unfinished applications",
     "myRecords": "My records",
-    "organizations": "Organizations"
+    "supervisor": "Supervisor's dashboard",
+    "organizations": "Organizations",
+    "plans": "Managed care plans"
   },
   "intake": {
     "title": "SNAP application",
@@ -290,30 +293,13 @@
       "ssn": "Does this person have a Social Security number?",
       "ssnHint": "Do not write the number on this form. A worker records it later. Help with applying for one is free. Someone who can't apply for a good reason can still get SNAP for now.",
       "hoursHint": "In a usual week this month. Enter 0 if there are none. Leave it empty if nobody knows.",
-      "paidHoursHint": "All their paid work together, in a usual week this month. Leave it empty if nobody knows.",
-      "ethnicity": "Is the applicant Hispanic or Latino?",
-      "ethnicityHint": "The applicant answers this and the next question for themselves, if they want to. Answering is voluntary. It will not affect whether the household can get SNAP or how much it gets. We ask to make sure that program benefits are distributed without regard to race, color, or national origin. It is never answered from how someone looks, their name or their language: without the applicant's own answer, it is left open.",
-      "race": "What is the applicant's race?",
-      "raceHint": "Choose one or more. This is voluntary too, and will not affect eligibility or benefits. It can be left open."
+      "paidHoursHint": "All their paid work together, in a usual week this month. Leave it empty if nobody knows."
     },
     "ssn": {
       "has_number": "Yes",
       "applied": "No, but has applied for one",
       "good_cause": "No, and has a good reason for not having applied",
       "refused": "Chose not to give one or apply"
-    },
-    "ethnicities": {
-      "hispanic_or_latino": "Hispanic or Latino",
-      "not_hispanic_or_latino": "Not Hispanic or Latino",
-      "declined": "Chose not to say"
-    },
-    "races": {
-      "american_indian_or_alaska_native": "American Indian or Alaska Native",
-      "asian": "Asian",
-      "black_or_african_american": "Black or African American",
-      "native_hawaiian_or_other_pacific_islander": "Native Hawaiian or Other Pacific Islander",
-      "white": "White",
-      "declined": "Chose not to say"
     },
     "review": {
       "change": "Change: {{section}}",
@@ -356,14 +342,21 @@
       "affirmNeeded": "A provider, staff member or volunteer has to affirm they will keep information confidential (42 CFR 435.923(e)).",
       "approvalNeeded": "Agency staff or a store can act only with an official's written approval that no one else is available (7 CFR 273.2(n)(4)(i)(A)).",
       "disqualified": "Someone disqualified from SNAP for fraud can't be a representative while it lasts (218-RICR-20-00-1 section 1.2.11(D)(2)).",
-      "notApplying": "For Medicaid, choose someone who applies for it. For SNAP, the household's representative is named for the applicant, and SNAP must be applied for."
+      "notApplying": "For Medicaid, choose someone who applies for it. For SNAP, the household's representative is named for the applicant, and SNAP must be applied for.",
+      "phone": "Enter ten digits, such as 401 555 0123, or leave it empty.",
+      "chooseAlone": "Choose “not Hispanic” or “chose not to say” alone, or only the answers that apply.",
+      "tooLong": "Use 25 characters or fewer.",
+      "npi": "Enter the ten digits of the NPI, or leave it empty.",
+      "signatureNeeded": "Type your name to sign",
+      "attestNeeded": "Agree to the statement to sign"
     },
     "failure": {
       "signedOut": "Your sign-in expired, so the application was not recorded. Signing in again erases what you entered here.",
       "forbidden": "Your account is not allowed to submit this application. It was not recorded.",
       "rejected": "The application was not recorded because some answers were not accepted.",
       "conflict": "This application was already recorded. If you changed answers after submitting, look it up by its number instead of submitting again.",
-      "unknown": "We could not reach the server. Your answers are still here — try again. Submitting again is safe: it will not record the application twice."
+      "unknown": "We could not reach the server. Your answers are still here — try again. Submitting again is safe: it will not record the application twice.",
+      "tooMany": "This account has filed as many applications today as it may. Try again tomorrow, or ask a worker for help."
     },
     "submitted": {
       "title": "Application recorded",
@@ -480,7 +473,8 @@
       "gone": "This application was filed or thrown away since it was saved, so it can't be saved again. What you typed is still here.",
       "signedOut": "You were signed out, so it was not saved. Sign in again; what you typed is still here.",
       "forbidden": "Your account cannot save applications.",
-      "unknown": "It may not have been saved: there was no answer. What you typed is still here. Try again."
+      "unknown": "It may not have been saved: there was no answer. What you typed is still here. Try again.",
+      "another": "You already have another application saved to finish later. Open this page again to continue that one or throw it away."
     },
     "representativePrograms": {
       "medicaid": "Medicaid",
@@ -534,7 +528,6 @@
     "undo": "Take back this answer",
     "leaveOpen": "No answer yet",
     "nobodyKnows": "Nobody knows yet",
-    "leftOpen": "No answer: leave it open",
     "onRecord": "On record: {{value}}.",
     "onFile": "A number is on file",
     "notNamedHere": "Another answer, not named here",
@@ -758,8 +751,7 @@
       "medicare": "Medicare",
       "level-of-care": "Level of care",
       "asset-transfer": "An asset given away or sold",
-      "interview": "Interview",
-      "race-ethnicity": "The applicant's race and ethnicity"
+      "interview": "Interview"
     },
     "intro": {
       "ssn": "Someone without a number may have applied for one or have a good reason. Ask, and offer help with applying.",
@@ -773,14 +765,9 @@
       "income": "Fill in only what is different from what is on record. If it turned out not to exist, enter 0 as the amount.",
       "expenses": "Fill in only what is different from what is on record. If it turned out not to exist, enter 0 as the amount.",
       "resources": "Fill in only what is different from what is on record. To count as proved, it needs its value, what is owed on it and who owns it.",
-      "interview": "Record each interview of this application, held or missed. A missed one is the household’s to reschedule (7 CFR 273.2(e)(3)).",
-      "race-ethnicity": "Record this only when the applicant tells you. Say first that answering is voluntary, that it will not affect whether the household can get SNAP or how much it gets, and that we ask to make sure that program benefits are distributed without regard to race, color, or national origin. Never answer it from how someone looks, their name or their language."
+      "interview": "Record each interview of this application, held or missed. A missed one is the household’s to reschedule (7 CFR 273.2(e)(3))."
     },
     "ask": {
-      "race-ethnicity": {
-        "ethnicity": "Is the applicant Hispanic or Latino?",
-        "race": "What is the applicant's race?"
-      },
       "birth-date": {
         "birth_date": "When was this person born?"
       },
@@ -917,9 +904,6 @@
       }
     },
     "hints": {
-      "race-ethnicity": {
-        "race": "They can choose one or more. If they no longer want an answer on record, choose “No answer: leave it open”."
-      },
       "home": {
         "living_arrangement": "“Without a home of their own” includes a shelter, and staying in someone else's home for up to 90 days (7 CFR 271.2).",
         "address": "Leave it empty if the address on record is right."
@@ -1493,8 +1477,8 @@
     },
     "officer": {
       "title": "Fair hearing",
-      "signedOut": "Sign in to see this hearing. This page is for hearing officers.",
-      "noPermission": "Your account cannot decide hearings.",
+      "signedOut": "Sign in to see this hearing. This page is for hearing officers and the staff who record hearings.",
+      "noPermission": "Your account cannot see hearings.",
       "loading": "Loading the hearing…",
       "notFound": "There is no hearing with this number.",
       "error": "The hearing could not be loaded.",
@@ -1521,7 +1505,8 @@
           "reversed": "Reversed",
           "modified": "Modified",
           "withdrawn": "Withdrawn",
-          "dismissed": "Dismissed"
+          "dismissed": "Dismissed",
+          "no_show": "Dismissed: the household did not appear"
         },
         "redecideMonthLabel": "Month to redecide",
         "rationaleLabel": "Rationale (optional)",
@@ -1536,6 +1521,105 @@
           "error": "This could not be recorded. Please try again."
         }
       }
+    },
+    "list": {
+      "title": "Hearings on this decision",
+      "loading": "Loading the hearings…",
+      "error": "The hearings could not be loaded.",
+      "asked": "Asked for on {{date}}"
+    }
+  },
+  "delays": {
+    "title": "Delays the law excuses",
+    "loading": "Loading the delays…",
+    "error": "The delays could not be loaded.",
+    "none": "None recorded.",
+    "about": {
+      "medicaid_application": "A decision on a Medicaid application can be late only for these reasons (42 CFR 435.912(e)), and the case has to say why (435.912(f)). A delay recorded here changes no decision. The compliance report counts it as excused for as many days as it lasted.",
+      "medicaid_hearing": "A Medicaid hearing can be decided late only for these reasons, and the record has to say why (42 CFR 431.244(f)(4)). The compliance report counts the delay as excused for as many days as it lasted.",
+      "snap_hearing": "A SNAP household may have its hearing postponed once (7 CFR 273.15(c)(4); 210-RICR-10-05-2 §2.3.1(E)(1)(b)). The time to decide is extended by as many days, up to the most the rule allows."
+    },
+    "reason": {
+      "applicant_action": "The applicant did not take, or was late to take, a required action",
+      "physician_action": "An examining physician did not take, or was late to take, a required action",
+      "delay_requested": "The person who appealed asked for a delay",
+      "appellant_action": "The person who appealed did not take a required action",
+      "postponement": "The household asked to postpone the hearing",
+      "emergency": "An emergency beyond the agency's control"
+    },
+    "from": "from {{from}} to {{to}}",
+    "since": "since {{from}}, and it goes on",
+    "endLabel": "The day this ended: {{reason}}",
+    "end": "Record that it ended",
+    "retract": "Recorded in error: {{reason}}",
+    "add": "Record a delay",
+    "reasonLabel": "Why it is late",
+    "reasonHint": "Any other reason is not excused, and is not recorded here.",
+    "personLabel": "Whom it concerns",
+    "everyone": "Everyone applying",
+    "beganLabel": "The day the delay began",
+    "endedLabel": "The day it ended",
+    "endedHint": "Leave it open while the delay goes on.",
+    "setFor": "The day the hearing was set for",
+    "putOffTo": "The day it was put off to",
+    "submit": "Record the delay",
+    "saved": "Recorded.",
+    "missing": "Choose why it is late, and give the day it began.",
+    "problem": {
+      "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+      "forbidden": "Your account is not allowed to record this.",
+      "notFound": "This is no longer on record. Reload the page.",
+      "reason_not_allowed": "The law does not excuse this deadline for that reason.",
+      "not_about_person": "That person is not on this application.",
+      "before_start": "The delay cannot begin before the time to decide did.",
+      "ends_before_it_begins": "The delay has to end after the day it began.",
+      "future_date": "Record a delay once it has happened. These days cannot be in the future.",
+      "new_day_needed": "Give the day the hearing was put off to.",
+      "not_scheduled": "The hearing was not set for that day.",
+      "already_postponed": "This household already had its one postponement.",
+      "already_ended": "This delay already has its last day. If it is wrong, mark it as recorded in error and record it again.",
+      "error": "This could not be recorded. Check the days and try again."
+    }
+  },
+  "requests": {
+    "title": "Information asked for",
+    "loading": "Loading what was asked for…",
+    "error": "What was asked for could not be loaded.",
+    "none": "Nothing recorded. The application then counts as complete from the day it was filed.",
+    "about": "This application is complete when everything asked for has come (210-RICR-40-00-2 §2.6(A)(5)), and Rhode Island's time to decide it runs from that day. Record each thing asked for, and the day it came. This changes no decision.",
+    "item": {
+      "identity_or_status": "Proof of identity, citizenship or immigration status",
+      "income": "Proof of income",
+      "resources": "Proof of resources",
+      "coverage": "Information about other health coverage",
+      "health": "Medical records, or information about health or disability",
+      "form": "A required form or authorization"
+    },
+    "came": "asked for on {{asked}}, received on {{came}}",
+    "waiting": "asked for on {{asked}}, not received yet",
+    "receivedOf": "The day this came: {{item}}",
+    "receive": "Record that it came",
+    "retract": "Recorded in error: {{item}}",
+    "add": "Record something asked for",
+    "itemLabel": "What was asked for",
+    "personLabel": "Whom it concerns",
+    "everyone": "Everyone applying",
+    "askedLabel": "The day it was asked for",
+    "receivedLabel": "The day it came",
+    "receivedHint": "Leave it open until it comes.",
+    "submit": "Record the request",
+    "saved": "Recorded.",
+    "missing": "Choose what was asked for, and give the day.",
+    "problem": {
+      "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+      "forbidden": "Your account is not allowed to record this.",
+      "notFound": "This is no longer on record. Reload the page.",
+      "not_about_person": "That person is not on this application.",
+      "before_start": "Nothing can be asked for before the day the application was filed.",
+      "received_before_asked": "It cannot have come before the day it was asked for.",
+      "future_date": "Record this once it has happened. These days cannot be in the future.",
+      "already_received": "The day it came is on record already. If it is wrong, mark it as recorded in error and record it again.",
+      "error": "This could not be recorded. Check the days and try again."
     }
   },
   "explain": {
@@ -1832,7 +1916,8 @@
       "interview": "Interview",
       "interview_before_the_household_is_certified_in_full": "Interview, before the household is certified in full",
       "snap_eligibility_and_the_interview_the_household_missed": "SNAP eligibility, and the interview the household missed",
-      "the_household_came_to_its_interview_or_got_in_touch_after_missing_it": "The household came to its interview, or got in touch after missing it"
+      "the_household_came_to_its_interview_or_got_in_touch_after_missing_it": "The household came to its interview, or got in touch after missing it",
+      "alive_in_the_month": "Alive in the month (covered through the month of death)"
     },
     "names": {
       "answer": "Answer",
@@ -2080,7 +2165,9 @@
       "interview_missed": "Interview missed, household told",
       "missed_on": "Missed on",
       "notice_given_on": "Notice of missed interview given on",
-      "restored_from": "Paid from: the day the new period should have begun"
+      "restored_from": "Paid from: the day the new period should have begun",
+      "benefit_month": "Month decided",
+      "died_on": "Date of death"
     },
     "choices": {
       "none": "No",
@@ -2394,7 +2481,8 @@
       "ABD-RESOURCES-NOT-COMPATIBLE": "The resources reported and the accounts banks reported differ too much",
       "ABD-INCOME-NOT-COMPATIBLE": "The income reported and the income found differ too much",
       "MEDICAID-RENEWAL-NOT-ANSWERED": "The renewal form or what it asked for did not come within the days given",
-      "SNAP-INTERVIEW-MISSED": "The household missed its interview and did not get in touch after"
+      "SNAP-INTERVIEW-MISSED": "The household missed its interview and did not get in touch after",
+      "MEDICAID-DECEASED": "Information confirms the person died before this month"
     }
   },
   "clock": {
@@ -2844,7 +2932,9 @@
         },
         "return_certified": "Has a doctor certified the applicant is likely to return home within six months?",
         "someone_at_home": "Did a spouse or dependent live in the home when the applicant was admitted?",
-        "has_spouse": "Does the applicant have a husband or wife?"
+        "has_spouse": "Does the applicant have a husband or wife?",
+        "facility_npi": "The facility's NPI (optional)",
+        "facility_npiHint": "Its National Provider Identifier: ten digits. Leave it empty if you don't have it."
       }
     }
   },
@@ -2968,6 +3058,283 @@
         "until": "It works once, until {{when}}.",
         "done": "I gave it to them"
       }
+    },
+    "tmsis": {
+      "title": "Reported to CMS",
+      "intro": "What the State reports to the federal Medicaid agency about this person, beyond their eligibility. Each answer is optional unless marked otherwise.",
+      "loading": "Loading…",
+      "error": "This could not be loaded.",
+      "none": "Nothing is recorded.",
+      "open": "From {{from}}.",
+      "period": "From {{from}} through {{to}}.",
+      "from": "First day",
+      "to": "Last day, if it has ended or will end (optional)",
+      "toHint": "The day after which it no longer holds.",
+      "endedOn": "First day it no longer holds",
+      "end": "Record that it ends",
+      "save": "Record it",
+      "source": "How do you know?",
+      "sources": {
+        "document": "From a document",
+        "self_attested": "The person said so",
+        "caseworker": "From the State's records"
+      },
+      "codesHint": "Three digits each, separated by spaces or commas.",
+      "enrollment": "Programs the State runs outside eligibility",
+      "enrollmentIntro": "Recorded from the State's own records, such as the managed care plan file.",
+      "medicare": {
+        "title": "Medicare number",
+        "intro": "The Medicare Beneficiary Identifier, needed to report someone who has Medicare. Once recorded it is never shown again.",
+        "number": "Medicare number",
+        "hint": "11 letters and numbers, as on the Medicare card.",
+        "save": "Record the Medicare number",
+        "recorded": "The Medicare number is recorded.",
+        "unchanged": "That number was already recorded. Nothing changed.",
+        "verified": "It counts as checked.",
+        "unverified": "It counts as what the person said, until checked.",
+        "sources": {
+          "document": "From the Medicare card or a letter from CMS or Social Security",
+          "cms_mma": "From the State's data exchange with CMS",
+          "self_attested": "The person said so"
+        }
+      },
+      "residences": {
+        "title": "Addresses",
+        "none": "No address is recorded.",
+        "noAddress": "no address",
+        "add": "Add an address",
+        "save": "Record the address",
+        "kind": "Kind of address",
+        "kinds": {
+          "home": "Home",
+          "temporary": "Temporary place",
+          "mailing": "Mailing address"
+        },
+        "living": "Where they live",
+        "livings": {
+          "private_residence": "A home",
+          "nursing_facility": "A nursing facility",
+          "icf_iid": "An intermediate care facility",
+          "assisted_living": "Assisted living",
+          "group_home": "A group home",
+          "hospital": "A hospital",
+          "shelter": "A shelter",
+          "homeless": "No home",
+          "incarcerated": "Jail or prison",
+          "other": "Somewhere else"
+        },
+        "lines": {
+          "line1": "Street address",
+          "line2": "Apartment or unit (optional)",
+          "city": "City or town",
+          "state": "State (two letters)",
+          "zip5": "ZIP code",
+          "zip4": "ZIP+4 (optional)"
+        }
+      },
+      "kinds": {
+        "phone": {
+          "title": "Telephone numbers",
+          "add": "Add a telephone number"
+        },
+        "race_ethnicity": {
+          "title": "Ethnicity and race",
+          "add": "Record their answer about ethnicity and race"
+        },
+        "functional_disability": {
+          "title": "Difficulties with daily activities",
+          "add": "Record their answers about difficulties"
+        },
+        "managed_care_enrollment": {
+          "title": "Managed care plans",
+          "add": "Add a plan"
+        },
+        "health_home": {
+          "title": "Health homes",
+          "add": "Add a health home"
+        },
+        "pharmacy_lock_in": {
+          "title": "Lock-in to one provider",
+          "add": "Add a lock-in"
+        },
+        "money_follows_the_person": {
+          "title": "Money Follows the Person",
+          "add": "Add participation"
+        },
+        "demonstration_1115a": {
+          "title": "Innovation Center models",
+          "add": "Add a model"
+        },
+        "hcbs_condition": {
+          "title": "Home and community-based services groups",
+          "add": "Add groups"
+        },
+        "rhp_category": {
+          "title": "Rhody Health Partners category",
+          "add": "Record the category"
+        }
+      },
+      "fields": {
+        "phone": {
+          "number": "Telephone number",
+          "kind": "Kind of number"
+        },
+        "race_ethnicity": {
+          "ethnicity": "Hispanic, Latino or Spanish origin:",
+          "ethnicity_other": "Which origin:",
+          "race": "Race:",
+          "race_other": "Which race:",
+          "american_indian_alaska_native_definition": "Member of a federally recognized tribe, or can get Indian Health Service care:"
+        },
+        "managed_care_enrollment": {
+          "plan_id": "The State's plan number",
+          "plan_type": "Kind of plan"
+        },
+        "health_home": {
+          "spa_name": "Health home program (State plan amendment)",
+          "entity_name": "Health home serving them",
+          "provider_number": "Its provider number (optional)",
+          "conditions": "Conditions that qualify them",
+          "other_condition": "Which other condition"
+        },
+        "pharmacy_lock_in": {
+          "provider_number": "Provider's number",
+          "provider_type": "CMS provider type (two digits)",
+          "services": "CMS types of service (optional)"
+        },
+        "money_follows_the_person": {
+          "lives_with_family": "Do they live with family?",
+          "institution": "Institution they moved from",
+          "residence": "Where they moved to",
+          "ended_reason": "Why it ended",
+          "reinstitutionalized_reason": "Why they went back (optional)"
+        },
+        "demonstration_1115a": {
+          "model_name": "Name of the model"
+        },
+        "hcbs_condition": {
+          "conditions": "Groups they get services through"
+        },
+        "rhp_category": {
+          "category": "Category"
+        }
+      },
+      "problem": {
+        "incomplete": "Answer each question that isn't marked optional.",
+        "invalid": "Check the answers: something was not accepted.",
+        "not_a_cms_code": "A code is not on CMS's list for that day. CMS stopped using types of service after September 30, 2026: leave the services empty for a lock-in that starts later.",
+        "dates_out_of_order": "The last day has to come after the first.",
+        "ends_with_its_end": "Why it ended is given when it ends.",
+        "why_it_ended": "Say why it ended.",
+        "address_invalid": "Check the address: the state is two letters and the ZIP code five digits. Only a home of someone without one may have no address.",
+        "conflict": "One of this kind is already recorded from a later day.",
+        "notFound": "It was not found. It may have ended already.",
+        "signedOut": "Your session has ended. Sign in and try again.",
+        "forbidden": "You do not have permission to record this.",
+        "error": "It could not be recorded. Please try again.",
+        "medicare_number_invalid": "That is not a Medicare number. It has 11 letters and numbers, as on the red, white and blue card.",
+        "medicare_number_in_use": "That Medicare number is recorded for someone else. Check it, or ask a supervisor."
+      },
+      "values": {
+        "plan_type": {
+          "comprehensive_mco": "Comprehensive managed care organization",
+          "traditional_pccm": "Primary care case manager",
+          "pccm_entity": "Primary care case management entity",
+          "health_insuring_organization": "Health insuring organization",
+          "medical_pihp": "Medical prepaid inpatient health plan",
+          "medical_pahp": "Medical prepaid ambulatory health plan",
+          "long_term_care_pihp": "Long-term care prepaid inpatient health plan",
+          "mental_health_pihp": "Mental health prepaid inpatient health plan",
+          "mental_health_pahp": "Mental health prepaid ambulatory health plan",
+          "substance_use_pihp": "Substance use prepaid inpatient health plan",
+          "substance_use_pahp": "Substance use prepaid ambulatory health plan",
+          "mental_health_substance_use_pihp": "Mental health and substance use prepaid inpatient health plan",
+          "mental_health_substance_use_pahp": "Mental health and substance use prepaid ambulatory health plan",
+          "dental_pahp": "Dental plan",
+          "transportation_pahp": "Transportation plan",
+          "disease_management_pahp": "Disease management plan",
+          "pace": "PACE",
+          "pharmacy_pahp": "Pharmacy plan",
+          "ltss_mental_health_pihp": "Long-term care and mental health prepaid inpatient health plan",
+          "other": "Another kind of plan",
+          "accountable_care_organization": "Accountable care organization",
+          "integrated_care_for_dual_eligibles": "Integrated care for people with Medicare and Medicaid"
+        },
+        "chronic": {
+          "mental_health": "Mental health",
+          "substance_use": "Substance use",
+          "asthma": "Asthma",
+          "diabetes": "Diabetes",
+          "heart_disease": "Heart disease",
+          "overweight": "Overweight",
+          "hiv_aids": "HIV/AIDS",
+          "other": "Another condition"
+        },
+        "hcbs": {
+          "aged": "Older adults",
+          "physical_disability": "Physical disabilities",
+          "intellectual_disability": "Intellectual disabilities",
+          "autism": "Autism",
+          "developmental_disability": "Developmental disabilities",
+          "mental_illness": "Mental illness or serious emotional disturbance",
+          "brain_injury": "Brain injury",
+          "hiv_aids": "HIV/AIDS",
+          "medically_fragile": "Technology dependent or medically fragile",
+          "other_disability": "Other disabilities"
+        },
+        "institution": {
+          "nursing_facility": "Nursing facility",
+          "icf_iid": "Intermediate care facility for people with intellectual disabilities",
+          "imd": "Institution for mental diseases",
+          "hospital": "Hospital",
+          "other": "Other"
+        },
+        "residence": {
+          "home_owned_by_participant": "A home they own",
+          "home_owned_by_family": "A home a family member owns",
+          "apartment": "An apartment they rent (not assisted living)",
+          "assisted_living_apartment": "An assisted living apartment they rent",
+          "group_home": "A group home of no more than 4 people"
+        },
+        "ended_reason": {
+          "completed_365_days": "Completed 365 days",
+          "suspended_eligibility": "Eligibility suspended",
+          "reinstitutionalized": "Went back to an institution",
+          "died": "Died",
+          "moved": "Moved",
+          "no_longer_needed": "No longer needed the services",
+          "other": "Other"
+        },
+        "reinstitutionalized_reason": {
+          "hospitalization_then_rehabilitation": "A hospital stay, then long rehabilitation",
+          "cognitive_decline": "Thinking or memory got worse",
+          "health_decline": "Health got worse",
+          "mental_health_decline": "Mental health got worse",
+          "lost_housing": "Lost their housing",
+          "lost_caregiver": "Lost their personal caregiver",
+          "requested": "They or their guardian asked",
+          "lacked_community_services": "Not enough services in the community"
+        },
+        "rhp_category": {
+          "intellectual_disability": "Intellectual disability",
+          "serious_mental_illness": "Severe and persistent mental illness",
+          "other": "Another disability"
+        }
+      },
+      "sexAtBirth": {
+        "title": "Sex at birth",
+        "intro": "What the State tells a health plan and CMS. It never changes whether anyone can get coverage. Once recorded it is not shown here; recording it again replaces it.",
+        "sex": "Sex assigned at birth",
+        "save": "Record sex at birth",
+        "recorded": "Sex at birth is recorded.",
+        "values": {
+          "female": "Female",
+          "male": "Male",
+          "unknown": "They would rather not say"
+        }
+      },
+      "noPlans": "No managed care plans are set up yet. A policy administrator adds them.",
+      "raceIntro": "We ask to make sure that program benefits are distributed without regard to race, color, or national origin. Record only what the person says, never an answer from how they look, their name or their language."
     }
   },
   "tasks": {
@@ -3159,6 +3526,65 @@
         "snap": "What do they act for?"
       },
       "address": "Where to mail their copies (optional)"
+    },
+    "voluntary": {
+      "hint": "You don't have to answer. Your answer won't change what anyone can get.",
+      "phone": "Telephone number",
+      "phoneHint": "Ten digits, such as 401 555 0123. You don't have to give one.",
+      "phone_kind": "What kind of number is it?",
+      "phoneKinds": {
+        "home": "Home",
+        "cell": "Cell",
+        "work": "Work",
+        "other": "Other"
+      },
+      "ethnicity": "Are they of Hispanic, Latino or Spanish origin? Choose all that apply.",
+      "ethnicities": {
+        "not_hispanic": "Not Hispanic, Latino or of Spanish origin",
+        "mexican": "Mexican, Mexican American or Chicano",
+        "puerto_rican": "Puerto Rican",
+        "cuban": "Cuban",
+        "other_hispanic": "Another Hispanic, Latino or Spanish origin",
+        "declined": "Chose not to say"
+      },
+      "ethnicity_other": "Which Hispanic, Latino or Spanish origin?",
+      "race": "What is their race? Choose all that apply.",
+      "races": {
+        "white": "White",
+        "black": "Black or African American",
+        "american_indian_alaska_native": "American Indian or Alaska Native",
+        "asian_indian": "Asian Indian",
+        "chinese": "Chinese",
+        "filipino": "Filipino",
+        "japanese": "Japanese",
+        "korean": "Korean",
+        "vietnamese": "Vietnamese",
+        "other_asian": "Other Asian",
+        "native_hawaiian": "Native Hawaiian",
+        "guamanian_chamorro": "Guamanian or Chamorro",
+        "samoan": "Samoan",
+        "other_pacific_islander": "Other Pacific Islander",
+        "other": "Another race",
+        "declined": "Chose not to say"
+      },
+      "race_other": "Which race?",
+      "indian": "Are they a member of a federally recognized tribe, or able to get care from the Indian Health Service?",
+      "difficulties": {
+        "hearing": "Are they deaf, or do they have serious difficulty hearing?",
+        "seeing": "Are they blind, or do they have serious difficulty seeing, even with glasses?",
+        "cognitive": "Because of a physical, mental or emotional condition, do they have serious difficulty concentrating, remembering or making decisions?",
+        "walking": "Do they have serious difficulty walking or climbing stairs?",
+        "self_care": "Do they have difficulty dressing or bathing?",
+        "errands": "Because of a physical, mental or emotional condition, do they have difficulty doing errands alone, such as visiting a doctor or shopping?"
+      },
+      "sex_at_birth": "What sex were they assigned at birth?",
+      "sexAtBirthHint": "You don't have to answer. It never changes whether anyone can get coverage. A health plan uses it, with age, to set what the State pays the plan.",
+      "sexesAtBirth": {
+        "female": "Female",
+        "male": "Male"
+      },
+      "applicantHint": "The applicant answers this and the questions on race for themselves, if they want to. Answering is voluntary. It will not affect whether anyone can get benefits, or how much they get. We ask to make sure that program benefits are distributed without regard to race, color, or national origin. It is never answered from how someone looks, their name or their language: without the applicant's own answer, it is left open.",
+      "applicantRaceHint": "This is voluntary too, and will not affect eligibility or benefits. It can be left open."
     }
   },
   "unfinished": {
@@ -3253,6 +3679,54 @@
         "pending": "What we still need",
         "renewal": "Renewal"
       }
+    },
+    "apply": "Apply for SNAP or Medicaid"
+  },
+  "applyOnline": {
+    "title": "Apply for benefits",
+    "signedOut": "Sign in to apply for SNAP and Medicaid online.",
+    "noPermission": "Your account cannot apply online. A worker can help you apply.",
+    "intro": "Apply for SNAP, Medicaid, and help with Medicare costs, all at once. Long-term care at home or in a nursing home has its own application: ask a worker.",
+    "private": "You can save your answers to finish later. Only you can see what you save, and it is erased once you file it or throw it away.",
+    "saved": "Saved {{when}}. Only you can see it. Come back to this page to finish it.",
+    "submit": "Sign and submit",
+    "steps": {
+      "people": "Add yourself first: you are the applicant. Then add everyone who lives or eats with you, even if they are not asking for anything. Answer every question you can.",
+      "household": "These questions are about your household as a whole. If you don't know, choose “I don't know”. It never counts as a “no”: a worker can ask later.",
+      "about": "Answer what is shown for each person. If you don't know, or would rather not say, choose “I don't know”. It never counts as a “no”.",
+      "review": "Check your answers. You can change any of them before you sign."
+    },
+    "people": {
+      "citizenshipHint": "Choose what is true for each person. Nobody has to say: if someone would rather not, choose “Does not want to say”. That person cannot get SNAP or Medicaid then, but everyone else can still apply."
+    },
+    "review": {
+      "date": "Your application is dated the day we receive it."
+    },
+    "sign": {
+      "title": "Sign your application",
+      "attestation": "I am signing this application under penalty of perjury. To the best of my knowledge, everything I have said on it is true and complete. I understand that giving false or incomplete information on purpose may be a crime, and may mean paying back benefits or losing them. Typing my name below is my signature, and has the same effect as signing on paper.",
+      "notADecision": "Signing files your application. It does not decide whether anyone is eligible: a worker reviews it and lets you know.",
+      "agree": "I agree with the statement above",
+      "name": "Type your full name to sign",
+      "nameHint": "This is your signature."
+    },
+    "draft": {
+      "title": "You have an application saved to finish later",
+      "savedAt": "You saved it {{when}}. Only you can see it.",
+      "continue": "Continue it",
+      "discard": "Throw it away and start again",
+      "unreadable": "This saved application can't be opened by this version of the form. Throw it away to start again.",
+      "failed": "It could not be thrown away. Try again.",
+      "loading": "Looking for an application you saved…",
+      "error": "We could not check for an application you saved. Try again later."
+    },
+    "filed": {
+      "title": "Application received",
+      "next": "We received your application today: that is its date for every program you asked for. A worker will review it and contact you if anything else is needed.",
+      "item": "{{program}}: application number {{number}}",
+      "follow": "Follow your application in My records",
+      "notLinked": "To see your application online, ask a worker to check who you are. They will give you a code to type under My records.",
+      "another": "Start another application"
     }
   },
   "orgs": {
@@ -3334,6 +3808,150 @@
       "goThere": "Go to {{org}}",
       "already": "{{name}} is already in this organization.",
       "unknown": "This person hasn't signed in yet, so they can't be added."
+    }
+  },
+  "supervisor": {
+    "title": "Supervisor's dashboard",
+    "signedOut": "Sign in to see the supervisor's dashboard. This page is for supervisors.",
+    "noPermission": "Your account can't see the supervisor's dashboard. Only supervisors can see what workers did.",
+    "loading": "Loading the dashboard…",
+    "error": "The dashboard could not be loaded. Try again in a moment.",
+    "intro": "What each worker did, from the audit log, and what is waiting statewide. Counts only: this page names nobody whose records were worked on.",
+    "noUsername": "No user name on record",
+    "period": {
+      "label": "Which days",
+      "hint": "Days in Rhode Island, both included, at most 92. Without a choice, the last 30 days.",
+      "since": "First day",
+      "until": "Last day",
+      "show": "Show these days",
+      "shown": "From {{since}} through {{until}}.",
+      "refused": "Those days can't be shown: the first day has to come before the last, and the period can be at most 92 days."
+    },
+    "workers": {
+      "title": "What each worker did",
+      "intro": "Every eligibility worker and supervisor seen signing in, with what the audit log has for them in these days. Open a worker to see each action.",
+      "none": "No worker has signed in yet.",
+      "worker": "Worker",
+      "lastSeen": "Last seen {{at}}.",
+      "filed": "Applications filed",
+      "decided": "Decisions made",
+      "notices": "Notices given",
+      "changed": "Records changed",
+      "opened": "People whose records they opened",
+      "daysToDecide": "Days from filing to the first decision",
+      "noFirstDecision": "No first decision",
+      "days_one": "{{average}} days for {{count}} first decision",
+      "days_other": "{{average}} days on average for {{count}} first decisions, at most {{longest}}"
+    },
+    "waiting": {
+      "title": "What is waiting, statewide",
+      "intro": "The queues of the work waiting, for everyone: nothing is assigned to one worker.",
+      "open": "Open the work waiting",
+      "queue": "Queue",
+      "count": "How many",
+      "oldest": "Oldest",
+      "none": "Nothing waiting"
+    },
+    "queues": {
+      "to_decide": "Applications to decide (by the day filed)",
+      "notices": "Notices to give (by the day decided)",
+      "changes": "Changes to decide (by the day changed)",
+      "renewals": "Renewals due (by the day due)",
+      "restorations": "Months to restore (by the day decided)",
+      "reminders": "Reminder letters to send (by the day due)",
+      "unfinished": "Unfinished applications (by the day filed, or else saved)"
+    },
+    "events": {
+      "pageTitle": "A worker's actions",
+      "loading": "Loading the worker's actions…",
+      "notFound": "No worker with this id has signed in.",
+      "back": "Back to the dashboard",
+      "title": "What {{name}} did",
+      "intro": "Newest first, 200 at a time, by id: a person's record shows the rest. Viewing this page is recorded in the access history of each person in it.",
+      "none": "Nothing in these days.",
+      "when": "When",
+      "what": "What",
+      "why": "Why",
+      "outcome": "Result",
+      "about": "About whom",
+      "on_one": "{{count}} record of",
+      "on_other": "{{count}} records of",
+      "classesOf": "Kinds of data: {{classes}}.",
+      "reason": "Reason given: {{reason}}",
+      "nobody": "Nobody",
+      "person": "The record of person {{id}}",
+      "newest": "Newest actions",
+      "older": "Older actions",
+      "actions": {
+        "create": "Recorded",
+        "read": "Read",
+        "update": "Changed",
+        "delete": "Retracted",
+        "search": "Searched",
+        "reveal": "Revealed an identifier in",
+        "export": "Exported",
+        "print": "Printed",
+        "login": "Signed in to",
+        "disclose": "Sent outside the system"
+      },
+      "outcomes": {
+        "success": "Done",
+        "denied": "Refused",
+        "error": "Failed"
+      },
+      "classes": {
+        "public": "public",
+        "pii": "personally identifiable information",
+        "phi": "protected health information",
+        "ssa": "Social Security data",
+        "fti": "federal tax information",
+        "42cfr2": "substance use disorder records"
+      }
+    }
+  },
+  "plans": {
+    "title": "Managed care plans",
+    "intro": "The health plans the State sends enrollment files to. Each person enrolled in a plan is recorded on their own page with the plan's number.",
+    "signedOut": "Sign in to set up managed care plans.",
+    "noPermission": "Only a policy administrator may set up managed care plans.",
+    "loading": "Loading plans…",
+    "error": "The plans could not be loaded.",
+    "none": "No plans are set up yet.",
+    "fields": {
+      "plan_id": "The State's plan number",
+      "name": "Name",
+      "fein": "Employer identification number",
+      "trading_partner_id": "Trading partner ID"
+    },
+    "hints": {
+      "plan_id": "Up to 12 letters and numbers. It cannot be changed later.",
+      "name": "Up to 60 letters, numbers, spaces and . , & ' ( ) / -",
+      "fein": "Two digits, a dash, then seven digits, such as 00-0000000.",
+      "trading_partner_id": "Up to 15 letters and numbers: who the plan's files are addressed to."
+    },
+    "errors": {
+      "plan_id": "Give the plan's number: up to 12 letters and numbers, with no spaces.",
+      "name": "Give the plan's name: up to 60 letters, numbers, spaces and . , & ' ( ) / -",
+      "fein": "Give the employer identification number as two digits, a dash, then seven digits.",
+      "trading_partner_id": "Give the trading partner ID: up to 15 letters and numbers, with no spaces.",
+      "taken": "Another plan already has this number.",
+      "notFound": "That plan was not found. Reload the page.",
+      "noPermission": "Only a policy administrator may set up managed care plans.",
+      "signedOut": "Your session has ended. Sign in and try again.",
+      "failed": "It could not be saved. Please try again."
+    },
+    "add": {
+      "title": "Add a plan",
+      "submit": "Add the plan",
+      "done": "Plan {{plan}} is added."
+    },
+    "change": {
+      "column": "Change",
+      "open": "Change {{plan}}",
+      "title": "Change plan {{plan}}",
+      "submit": "Save the changes",
+      "cancel": "Cancel",
+      "done": "Plan {{plan}} is changed."
     }
   }
 }

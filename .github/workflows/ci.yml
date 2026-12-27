@@ -26,8 +26,38 @@ jobs:
       - name: Gitleaks secret scan
         run: scripts/secrets-scan.sh
 
-  backend:
-    name: Backend (ruff, mypy, pytest)
+  # The backend gate is four jobs at once and one that checks them, so a run takes about a
+  # quarter of the time the tests take: every PR is rebased and run again before it merges. The
+  # gate keeps the name branch protection requires: "Backend (ruff, mypy, pytest)".
+  #
+  # A rebase that changes nothing, such as a stacked PR rebased once the one under it merged with
+  # nothing else in between, gives the very code an earlier run of this PR passed. That code
+  # (the tree of the merge commit CI checks out, the workflow included) is recorded when the
+  # backend passes, and on the same day the backend jobs are not run for it again.
+  tested:
+    name: Backend already passed for this code?
+    runs-on: ubuntu-latest
+    outputs:
+      key: ${{ steps.code.outputs.key }}
+      hit: ${{ steps.lookup.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The code, and the day
+        id: code
+        run: echo "key=backend-passed-$(git rev-parse 'HEAD^{tree}')-$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: lookup
+        with:
+          path: .backend-passed
+          key: ${{ steps.code.outputs.key }}
+          lookup-only: true
+
+  backend-checks:
+    name: Backend checks (ruff, mypy, migrations)
+    needs: tested
+    if: needs.tested.outputs.hit != 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -86,18 +116,157 @@ jobs:
       # already fails fast).
       - name: SNAP page tokens up to date
         run: pytest tests/test_snap_vocabulary.py -q --no-cov -p no:cacheprovider
+
+  backend-tests:
+    name: Backend tests (${{ matrix.shard }}/4)
+    needs: tested
+    if: needs.tested.outputs.hit != 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: api
+    services:
+      db:
+        # Docker's official image, from its mirror on Amazon ECR Public: pulls from Docker Hub
+        # on shared runners fail when Docker Hub limits them (429 Too Many Requests).
+        image: public.ecr.aws/docker/library/postgres:18
+        env:
+          POSTGRES_USER: rie
+          POSTGRES_PASSWORD: rie_ci_only
+          POSTGRES_DB: rie_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rie -d rie_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Tests run as the API's least-privilege role; the owner migrates and purges.
+      DATABASE_URL: postgresql://rie_api:rie_api_ci_only@localhost:5432/rie_test  # gitleaks:allow (CI-only)
+      MIGRATION_DATABASE_URL: postgresql://rie:rie_ci_only@localhost:5432/rie_test  # gitleaks:allow (CI-only)
+      SECRET_KEY: ci-only-secret-key-not-used-anywhere-real-0123456789
+      ENVIRONMENT: test
+      # CI-only, deliberately non-secret keys. Tests override these with their own key ring.
+      PII_KEYS: '{"ci1":"Y2ktb25seS1waWkta2V5LW5vdC1zZWNyZXQtMDAwMDE="}'  # gitleaks:allow (CI-only)
+      PII_ACTIVE_KEY_ID: ci1
+      BLIND_INDEX_KEY: Y2ktb25seS1ibGluZC1pbmRleC1ub3Qtc2VjcmV0ISE=  # gitleaks:allow (CI-only)
+      # Never fetched: tests verify tokens with their own key.
+      OIDC_ISSUER: https://idp.test.invalid/realms/ri-eligibility
+      OIDC_JWKS_URL: https://idp.test.invalid/realms/ri-eligibility/certs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: api/requirements-dev.lock
+      - name: Install dependencies
+        run: pip install -r requirements-dev.lock
+      - name: Migrate
+        run: alembic upgrade head && python -m app.db.roles
       - name: Tests
-        # Coverage gate (branch, >=95%) is configured in api/pyproject.toml [tool.coverage].
-        # -n auto runs across the runner's cores; each xdist worker clones the migrated rie_test
-        # into its own database (tests/conftest.py), since the suite truncates between tests.
-        # worksteal: idle workers take others' tests. The long ones (@pytest.mark.slow) start first,
-        # spread over the workers (tests/conftest.py), so none is left running alone at the end.
-        run: pytest -n auto --dist worksteal --cov=app --cov-report=term-missing
+        # One quarter of the suite (--shard, tests/conftest.py), as much work in each. -n auto
+        # runs across the runner's cores; each xdist worker clones the migrated rie_test into its
+        # own database (tests/conftest.py), since the suite truncates between tests. worksteal:
+        # idle workers take others' tests. The long ones (@pytest.mark.slow) start first. The
+        # coverage gate is the backend job's, over all four.
+        run: >-
+          pytest -n auto --dist worksteal --shard ${{ matrix.shard }}/4
+          --cov=app --cov-report= --cov-fail-under=0
+          && mv .coverage coverage-shard${{ matrix.shard }}.data
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.shard }}
+          path: api/coverage-shard${{ matrix.shard }}.data
+          if-no-files-found: error
+          retention-days: 1
+
+  report-tests:
+    name: Report generator tests
+    needs: tested
+    if: needs.tested.outputs.hit != 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: api/requirements-dev.lock
+      - name: Install dependencies
+        run: pip install -r requirements-dev.lock
       - name: Report generator tests
         working-directory: scripts/report
         run: >-
           python -m pytest -q -p no:cacheprovider -c /dev/null --rootdir .
           --cov=. --cov-branch --cov-report=term-missing --cov-fail-under=95
+
+  backend:
+    name: Backend (ruff, mypy, pytest)
+    runs-on: ubuntu-latest
+    needs: [tested, backend-checks, backend-tests, report-tests]
+    if: always()
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - name: Passed earlier today, the same code
+        if: needs.tested.result == 'success' && needs.tested.outputs.hit == 'true'
+        working-directory: .
+        run: echo "Every backend job passed for this very code earlier today (${{ needs.tested.outputs.key }}); not run again."
+      - name: Every backend job passed
+        if: >-
+          needs.tested.result != 'success' || (needs.tested.outputs.hit != 'true' && (
+          needs.backend-checks.result != 'success' || needs.backend-tests.result != 'success'
+          || needs.report-tests.result != 'success'))
+        working-directory: .
+        run: >-
+          echo "lookup: ${{ needs.tested.result }}, checks: ${{ needs.backend-checks.result }},
+          tests: ${{ needs.backend-tests.result }}, reports: ${{ needs.report-tests.result }}"
+          && exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.tested.outputs.hit != 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: needs.tested.outputs.hit != 'true'
+        with:
+          python-version: "3.13"
+      - name: Install coverage
+        if: needs.tested.outputs.hit != 'true'
+        # The version in the lock file.
+        run: pip install "$(grep '^coverage==' requirements-dev.lock)"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.tested.outputs.hit != 'true'
+        with:
+          pattern: coverage-*
+          path: api
+          merge-multiple: true
+      - name: Coverage of the four, at least 95% (branch; api/pyproject.toml)
+        if: needs.tested.outputs.hit != 'true'
+        # Not .coverage.*: pytest-cov erases those when a run starts.
+        run: coverage combine coverage-shard*.data && coverage report
+      - name: Record that this code passed
+        if: needs.tested.outputs.hit != 'true'
+        working-directory: .
+        run: echo "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" > .backend-passed
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: needs.tested.outputs.hit != 'true'
+        with:
+          path: .backend-passed
+          key: ${{ needs.tested.outputs.key }}
 
   frontend:
     name: Frontend (eslint, tsc, vitest, build)

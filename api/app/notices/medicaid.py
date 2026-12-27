@@ -14,9 +14,11 @@ adverse action: the day the change takes effect, named outright so nobody has to
 that coverage continues unchanged if a hearing is asked for before then (42 CFR 431.206(b)(4),
 431.210(e), 431.211, 431.230; 210-RICR-10-05-2 sections 2.1.4(29), 2.2.2). Rhode Island's own
 advance-notice period, read from 210-RICR-10-05-2 section 2.2.2(C) table row (f), is longer than
-the federal floor: ``medicaid.adverse_action_days`` and its own notes say why. The 8 exceptions to
-advance notice (42 CFR 431.213) and the fraud-shortened notice (431.214) are not detected by
-anything here, so every notice of this kind states the general rule.
+the federal floor: ``medicaid.adverse_action_days`` and its own notes say why. Of the exceptions to
+advance notice (42 CFR 431.213) and the fraud-shortened notice (431.214), only a confirmed death
+(431.213(a), #52) is detected: its notice says neither when the change could start nor that
+coverage goes on during a hearing (431.230(a) applies only after an advance notice). Every other
+notice of this kind states the general rule.
 
 A MAGI notice also says what other bases of eligibility there are and how to ask for a decision
 on them (42 CFR 435.917(c)), and a MAGI denial or termination where else to look for coverage
@@ -40,6 +42,7 @@ from app.rules.programs.ltss.eligibility import ltss_application
 from app.rules.programs.magi.application import magi_application
 from app.rules.programs.magi.community_engagement import ASKED, DUE, MONTHS, RESULT
 from app.rules.programs.magi.coverage import INCOME_OVER
+from app.rules.programs.medicaid.death import DECEASED
 from app.rules.programs.medicaid.renewal import ASKED as RENEWAL_ASKED
 from app.rules.programs.medicaid.renewal import NOT_ANSWERED
 from app.rules.programs.msp.application import msp_application
@@ -537,7 +540,9 @@ class MedicaidNotice(Writer):
         ]
         if self.kind == "approval":
             passages.append(self.passage("hearing.benefit_level"))
-        if self.change is not None:
+        # A confirmed death needs no advance notice (42 CFR 431.213(a)), and coverage goes on
+        # during a hearing only after one (431.230(a)): neither is said (#52).
+        if self.change is not None and DECEASED not in self.row.reason_codes:
             passages.append(self.passage("advance_notice.period", date=self.change.effective))
             continues_until = min(self.change.effective - timedelta(days=1), last)
             passages.append(self.passage("hearing.continue", date=continues_until))

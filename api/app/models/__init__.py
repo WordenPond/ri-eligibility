@@ -52,6 +52,11 @@ from app.models.household import (
     TaxFilingIntent,
 )
 from app.models.notices import DeliveryMethod, NoticeDelivery
+from app.models.online_application import (
+    ApplicationSignature,
+    OwnApplicationDraft,
+    SignatureLanguage,
+)
 from app.models.organization import AppUser, Organization, OrganizationMembership
 from app.models.parameters import ParameterLoad, ParameterValueRecord
 from app.models.person import (
@@ -75,6 +80,8 @@ from app.models.status import (
     MedicareEntitlement,
     OtherCoverage,
 )
+from app.models.tmsis import MsisCase, MsisId
+from app.models.x12 import ManagedCarePlan, X12Interchange, X12Member
 
 __all__ = [
     "INVERSE",
@@ -86,6 +93,7 @@ __all__ = [
     "ApplicationDraft",
     "ApplicationFiling",
     "ApplicationPerson",
+    "ApplicationSignature",
     "ApplicationStatus",
     "AuditEvent",
     "Case",
@@ -116,15 +124,19 @@ __all__ = [
     "LivingArrangement",
     "LivingGroup",
     "LivingGroupMember",
+    "ManagedCarePlan",
     "MatchMethod",
     "MealGroup",
     "MealGroupMember",
     "MedicareEntitlement",
+    "MsisCase",
+    "MsisId",
     "NameUse",
     "NoticeDelivery",
     "Organization",
     "OrganizationMembership",
     "OtherCoverage",
+    "OwnApplicationDraft",
     "ParameterLoad",
     "ParameterValueRecord",
     "ParentalControl",
@@ -145,8 +157,11 @@ __all__ = [
     "ResourceValuation",
     "RestorationRecord",
     "SexAtBirth",
+    "SignatureLanguage",
     "SnapJoined",
     "StaffMember",
     "TaxDependentClaim",
     "TaxFilingIntent",
+    "X12Interchange",
+    "X12Member",
 ]

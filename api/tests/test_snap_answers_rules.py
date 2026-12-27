@@ -103,8 +103,8 @@ def test_only_those_who_decide_may_record(filed: Worker, mint: Mint, role: str) 
     # With who joined and incomes, bills and resources added or ended (#182), restoration (#171),
     # the National Accuracy Clearinghouse (#37), asking electronic sources (#43), and the notice
     # of expiration, the interview, the notice of missed interview and the denial for it, and
-    # the migrant reminder letter (#45), and the applicant's race and ethnicity.
-    assert len(requests) == 57
+    # the migrant reminder letter (#45).
+    assert len(requests) == 56
     for method, path in requests:
         response = filed.api.request(method, path, json={}, headers=someone)
         assert (response.status_code, response.json()) == (403, {"detail": "Forbidden"}), path
@@ -269,8 +269,6 @@ BY_ITSELF: list[tuple[str, Body]] = [
     ("energy-assistance", {"received": False}),
     ("heating-or-cooling", {"billed": False}),
     ("interview", {"outcome": "held", "on": "2026-11-20", "method": "telephone"}),
-    ("race-ethnicity", {"race": ["asian", "white"]}),
-    ("race-ethnicity", {"ethnicity": "declined"}),
     *(
         ("household", {name: False})
         for name in ("tanf_funded_service", "farmworker", "destitute", "average_expenses")
@@ -304,7 +302,7 @@ def test_what_nobody_was_asked_is_not_shown_as_an_answer(
     filed: Worker, kind: str, answers: Body, how: Body
 ) -> None:
     """One answer at a time. Whatever else the record shows was on the form."""
-    if kind in ("interview", "race-ethnicity") and how is PROOF:  # nothing could prove them
+    if kind == "interview" and how is PROOF:  # the worker's own record (#45)
         assert filed.refused(kind, None, answers, how) == ("answers_conflict", ["body", "source"])
         return
     before: Body = {}
@@ -1717,62 +1715,3 @@ def test_a_refusal_repeats_nothing_that_was_sent(
     for private in ("900-12", "3456", "Synthetic secret"):
         assert private not in response.text
         assert private not in without_ids(log.out + log.err)
-
-
-OWN = "race-ethnicity"
-
-
-def test_the_applicants_race_and_ethnicity_are_added_corrected_and_taken_back(
-    filed: Worker,
-) -> None:
-    """7 CFR 272.6(g). Their word is all there is to it, so nothing waits for proof."""
-    (first,) = filed.say(OWN, None, {"race": ["asian"]})
-    assert (first["person_id"], first["verification"]) == (None, "not_required")
-    assert (first["source"], first["actions"]) == ("self_attested", ["answer"])
-    # What nobody has answered yet can be added without having read the record.
-    (both,) = filed.say(OWN, None, {"ethnicity": "hispanic_or_latino"})
-    assert both["answers"] == {"race": ["asian"], "ethnicity": "hispanic_or_latino"}
-    # The same again is not a new version.
-    (same,) = filed.say(OWN, None, {"race": ["asian"]})
-    assert same["version"] == both["version"]
-
-    changed = {"race": ["asian", "white"]}
-    for version in ({}, {"version": first["version"]}):
-        found = filed.refused(OWN, None, changed, status=409, **version)
-        assert found[0] == "record_changed"
-    (now,) = filed.say(OWN, None, changed, version=both["version"])
-    assert now["answers"] == {"race": ["asian", "white"], "ethnicity": "hispanic_or_latino"}
-    (back,) = filed.say(OWN, None, {"race": None, "ethnicity": None}, version=now["version"])
-    assert back["answers"] == {"race": None, "ethnicity": None}
-    assert back["record_id"] == first["record_id"]
-
-
-@pytest.mark.parametrize(
-    ("answers", "error"),
-    [
-        ({}, ("nothing_answered", ["body", "answers"])),
-        ({"race": None}, ("nothing_answered", ["body", "answers"])),
-        ({"race": []}, ("too_short", ["body", "answers", "race"])),
-        ({"race": ["asian", "declined"]}, ("answers_conflict", ["body", "answers", "race"])),
-        ({"race": ["asian", "asian"]}, ("answers_conflict", ["body", "answers", "race"])),
-        ({"ethnicity": "asian"}, ("literal_error", ["body", "answers", "ethnicity"])),
-    ],
-)
-def test_race_and_ethnicity_that_cannot_be_recorded(
-    filed: Worker, answers: Body, error: tuple[str, list[str]]
-) -> None:
-    assert filed.refused(OWN, None, answers) == error
-
-
-def test_race_and_ethnicity_touch_no_other_record_and_no_decision(filed: Worker) -> None:
-    """A verified date of birth stays verified, and the next decision asks the same."""
-    filed.act(filed.record("birth-date", "ana"), "verify")
-    before, decided = filed.records(), filed.determine()
-    (said,) = filed.say(OWN, None, {"race": ["white"], "ethnicity": "declined"})
-    assert [r for r in filed.records() if r["kind"] != OWN] == before
-    for action in ("verify", "contradict"):
-        problem = filed.act(said, action, status=409)["detail"][0]
-        assert problem["type"] == "not_for_this_record"
-    again = filed.determine()
-    for name in ("outcome", "facts_needed", "facts_to_verify"):
-        assert again[name] == decided[name]

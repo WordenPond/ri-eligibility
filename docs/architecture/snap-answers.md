@@ -119,7 +119,6 @@ Each kind of answer has its own typed request. There is no request that sets any
 | `/energy-assistance` | `received` |
 | `/heating-or-cooling` | `billed` |
 | `/interview` | `outcome` (`held`, `missed`, or `contacted`: the household got in touch after missing one), `on`, `method` (`telephone`, `in_person`, `home`; none for `contacted`). One record for each interview of the application; `version` corrects one. The worker's own record, so `source` stays `self_attested` and `verified` false: it is recorded as the caseworker's, verified ([snap-determination.md](snap-determination.md#the-interview), #45) |
-| `/race-ethnicity` | `ethnicity`, `race`: the applicant's own, with the values of [the application](snap-application.md). `null` takes one back. See [Race and ethnicity](#race-and-ethnicity) |
 | `/relationships` | `a`, `b`, `kind`: `spouse`, `parent` (a is the parent of b), `parental_control` (a has it of b) or `none` |
 | `/income/{record_id}` | `type`, `amount`, `frequency`, `hours_per_week`, `business_expenses`, `for_person_id` |
 | `/expenses/{record_id}` | `type`, `amount`, `frequency`, `for_person_id` |
@@ -434,20 +433,6 @@ Each version has its `answers`, `source`, `reported_on`, `verification`, `withou
 information about the household without its knowledge, and anything about pending criminal prosecutions
 (273.15(p)(1)). A match for a fleeing felon can be about one, and a `collateral_contact` can be such a
 person. The response doesn't mark either.
-
-## Race and ethnicity
-
-The applicant can answer after filing, change an answer or take it back (7 CFR 272.6(g)). A worker
-records it at `/race-ethnicity`, and only as the applicant's own word: never from how someone looks,
-their name or their language.
-
-- **It takes no proof.** `source` stays `self_attested` and `verified` false, or it is
-  `answers_conflict`. The record's `verification` is `not_required`, and `answer` is its only action.
-- **No decision reads it,** so no open fact names this request, and recording it changes no other
-  record. It is a fact of its own so that correcting it leaves the proof of the date of birth alone.
-- **`declined`** says that they chose not to say. `null` says that there is no answer.
-- **There is no `changed_on`.** What the applicant says now holds from the application date.
-- **`version`** is needed to replace or take back an answer, not to add one that is missing.
 
 ## Errors
 

@@ -11,9 +11,10 @@ from typing import Literal, Self
 from pydantic import Field, StrictBool, ValidationError, model_validator
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
+from app.facts.enrollment import RaceEthnicityV2
 from app.models.financial import IncomeType
 from app.models.status import ImmigrationStatus
-from app.schemas.snap_answers import AddressAnswer, Ethnicity, Races
+from app.schemas.snap_answers import AddressAnswer
 from app.schemas.snap_application import (
     MAX_ITEMS,
     Hours,
@@ -87,6 +88,9 @@ class _PersonAnswers(_Model):
     receives_ri_works: StrictBool | None = None  # an RI Works grant covers them
     student: StudentIn | None = None
     work: WorkIn | None = None
+    # Asked of the applicant, in their own words and only if they want to say (7 CFR 272.6(g)).
+    # FNS-101 counts one person a household, the one who applies. No rule reads it.
+    race_ethnicity: RaceEthnicityV2 | None = None
 
 
 class HomeIn(_Model):
@@ -108,12 +112,6 @@ class HomeIn(_Model):
 
 
 class HouseholdIn(_Model):
-    """``ethnicity`` and ``race``: the applicant's, in their own words and only if they want to say
-    (7 CFR 272.6(g)). FNS-101 counts one person per household, the one who applies, so nobody else
-    is asked. No rule reads them."""
-
-    ethnicity: Ethnicity | None = None
-    race: Races | None = None
     home: HomeIn | None = None
     heating_or_cooling_billed: StrictBool | None = None
     energy_assistance_received: StrictBool | None = None

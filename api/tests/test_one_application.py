@@ -226,14 +226,15 @@ def test_proof_given_for_one_program_counts_for_the_others(
 
 
 def test_the_filing_and_each_application_read_back(api: TestClient, worker: dict[str, str]) -> None:
-    sent = household()
-    sent["snap"]["household"] |= {"ethnicity": "declined", "race": ["asian", "white"]}
-    created = file(api, worker, sent)
+    created = file(api, worker, household())
+    # As the first application, SNAP's, lists them, though others have an order of their own.
+    assert [p["ref"] for p in created["people"]] == ["parent", "child", "gran", "gramps"]
     shown = api.get(f"{URL}/{created['filing_id']}", headers=worker)
     assert shown.status_code == 200
     read = shown.json()
     assert read.pop("application_date") == FILED
     assert read.pop("submitted_at")
+    assert read.pop("signature") is None  # filed by a worker, not online
     now = [{k: v for k, v in a.items() if k != "waiting"} for a in created["applications"]]
     assert read == created | {"applications": now}
     snap = api.get(f"/v2/snap/applications/{number(created, 'snap')}", headers=worker).json()
@@ -243,8 +244,6 @@ def test_the_filing_and_each_application_read_back(api: TestClient, worker: dict
         ("gramps", "450.00"),
     ]
     assert snap["household"]["heating_or_cooling_billed"] is True
-    assert snap["household"]["ethnicity"] == "declined"
-    assert snap["household"]["race"] == ["asian", "white"]
     magi = api.get(f"/v1/magi/applications/{number(created, 'magi')}", headers=worker).json()
     assert {p["ref"]: p["applying"] for p in magi["people"]} == {
         **{"parent": True, "child": True},

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../i18n';
+import type { Delays } from '../lib/delays';
 import type { HearingOfficerView } from '../lib/hearings';
 import { fakeManager } from '../test/fakeAuth';
 import { ASSISTER, renderApp, respond, stubApi, WORKER } from '../test/intake';
@@ -31,6 +32,12 @@ const VIEW: HearingOfficerView['view'] = {
   decision: null,
 };
 
+const NO_DELAYS: Delays = {
+  deadline: 'medicaid_hearing',
+  reasons: [{ reason: 'delay_requested', citation: '42 CFR 431.244(f)(4)(i)(A)' }],
+  delays: [],
+};
+
 const REPLAY: HearingOfficerView['replay'] = {
   determination_id: DETERMINATION_ID,
   identical: true,
@@ -49,7 +56,10 @@ afterEach(async () => {
 const stub = (view = VIEW, replay = REPLAY, post = () => respond(201, { outcome: 'upheld' })) =>
   stubApi({
     permissions: OFFICER,
-    get: { [`/v1${PATH}/officer-view`]: () => respond(200, { view, replay }) },
+    get: {
+      [`/v1${PATH}/officer-view`]: () => respond(200, { view, replay }),
+      [`/v1${PATH}/delays`]: () => respond(200, NO_DELAYS),
+    },
     post,
   });
 
@@ -145,6 +155,25 @@ describe('the hearing officer view', () => {
     });
   });
 
+  it('dismisses it when the household did not appear', async () => {
+    const { posts } = stub();
+    renderApp(PATH);
+    await screen.findByText('disagree with the income used');
+    await userEvent.selectOptions(
+      screen.getByLabelText('Outcome'),
+      'Dismissed: the household did not appear',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Record the decision' }));
+    expect(posts()[0]?.body).toMatchObject({ outcome: 'no_show' });
+  });
+
+  it('shows the officer the delays on record, and lets nobody but staff record one', async () => {
+    stub();
+    renderApp(PATH);
+    expect(await screen.findByText('None recorded.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Why it is late')).not.toBeInTheDocument();
+  });
+
   it('explains a 409 as already decided', async () => {
     stub(VIEW, REPLAY, () => respond(409, { detail: [{ type: 'already_decided' }] }));
     renderApp(PATH);
@@ -163,19 +192,35 @@ describe('who may see it', () => {
     expect(await screen.findByText(/^Sign in to see this hearing/)).toBeInTheDocument();
   });
 
-  it('refuses someone who may not decide hearings', async () => {
-    stubApi({ permissions: ASSISTER });
+  it.each([
+    ['an assister', ASSISTER],
+    ['staff who neither decide hearings nor record them', WORKER],
+  ])('refuses %s', async (_, permissions) => {
+    stubApi({ permissions });
     renderApp(PATH);
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Your account cannot decide hearings.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your account cannot see hearings.');
   });
 
-  it('refuses a worker, not just an assister', async () => {
-    stubApi({ permissions: WORKER });
+  it('shows who records hearings the request and its delays, never the replay or a decision to make', async () => {
+    const { reads } = stubApi({
+      permissions: [...WORKER, 'hearing:record'],
+      get: {
+        [`/v1${PATH}`]: () => respond(200, VIEW),
+        [`/v1${PATH}/delays`]: () => respond(200, NO_DELAYS),
+      },
+    });
+    renderApp(PATH);
+    expect(await screen.findByLabelText('Why it is late')).toBeInTheDocument();
+    expect(screen.getByText('disagree with the income used')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record the decision' })).not.toBeInTheDocument();
+    expect(reads()).not.toContain(`/api/v1${PATH}/officer-view`);
+  });
+
+  it('tells staff when there is no such hearing', async () => {
+    stubApi({ permissions: [...WORKER, 'hearing:record'] });
     renderApp(PATH);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Your account cannot decide hearings.',
+      'There is no hearing with this number.',
     );
   });
 

@@ -113,8 +113,6 @@ Everything else about an application stays under `/v1`.
      "work": {"weekly_hours": "22.5", "unfit": false, "pregnant": false}}
   ],
   "household": {
-    "ethnicity": "not_hispanic_or_latino",
-    "race": ["asian", "white"],
     "home": {"living_arrangement": "private_residence",
              "address": {"line1": "100 Synthetic St", "city": "Providence", "state": "RI", "zip5": "02903"}},
     "heating_or_cooling_billed": true,
@@ -141,24 +139,36 @@ Everything else about an application stays under `/v1`.
   leaves the field out when it reads such a person.
 - **`home`** is where the applicant lives. `homeless` covers shelters (7 CFR 271.2) and has no
   address. Never say what kind of facility someone stays in.
+- **`race_ethnicity`** (of a person) is the applicant's own answer, and voluntary (7 CFR 272.6(g)).
+  The form says so, that it changes neither eligibility nor benefits, and why it is asked. It asks
+  nobody else: [FNS-101](https://fns-prod.azureedge.us/sites/default/files/resource-files/Form%20FNS-101.pdf)
+  counts one "household contact" per household, the person who applies or is interviewed.
+  - It is the one fact Medicaid's forms fill too, in the detailed categories of T-MSIS
+    ([tmsis.md](tmsis.md)), so nobody has two answers. `declined`: they were asked and chose not to
+    say. Left out: nobody asked or answered.
+  - A worker adds or replaces an answer after filing on the person's page, as they give it: never
+    from how someone looks, their name or their language.
+  - No rule reads it, and it is in no determination's inputs or trace.
+  - A State may ask more categories than FNS-101's if each maps to one of them
+    ([88 FR 86563](https://www.govinfo.gov/content/pkg/FR-2023-12-14/pdf/2023-27351.pdf), quoting FNS
+    Instruction 113-1). These do, except `other`, for which the form has no line. SNAP's own form
+    doesn't offer it. The application for several programs does, since T-MSIS has a code for it: how
+    to count an applicant whose only race is `other` has to be settled with FNS before a report is
+    built.
 
-- **`ethnicity` and `race`** are the applicant's own, and voluntary (7 CFR 272.6(g)). Nobody else is
-  asked: [FNS-101](https://fns-prod.azureedge.us/sites/default/files/resource-files/Form%20FNS-101.pdf)
-  counts one "household contact" per household, the person who applies or is interviewed. They are
-  two questions with that form's categories, and `race` can have several. `declined` means they
-  were asked and chose not to say; left out means nobody asked or answered. No rule reads either,
-  and neither is in a determination's inputs or trace. A worker can add, correct or take back
-  either after filing ([snap-answers.md](snap-answers.md#race-and-ethnicity)).
-  - OMB's 2024 standard ([89 FR 22182](https://www.govinfo.gov/content/pkg/FR-2024-03-29/pdf/2024-06469.pdf))
-    has one combined question with a Middle Eastern or North African category. FNS-101 (12-08) is
-    the only edition we found and doesn't use it. FNS lets a State ask more categories only if each
-    maps to the form's ([88 FR 86563](https://www.govinfo.gov/content/pkg/FR-2023-12-14/pdf/2023-27351.pdf)).
-    When FNS changes the form, this changes with it.
+    | FNS-101 | Races recorded |
+    |---|---|
+    | American Indian or Alaska Native | `american_indian_alaska_native` |
+    | Asian | `asian_indian`, `chinese`, `filipino`, `japanese`, `korean`, `vietnamese`, `other_asian` |
+    | Black or African American | `black` |
+    | Native Hawaiian or Other Pacific Islander | `native_hawaiian`, `guamanian_chamorro`, `samoan`, `other_pacific_islander` |
+    | White | `white` |
+    | Hispanic or Latino (column B) | `mexican`, `puerto_rican`, `cuban`, `other_hispanic` |
 
 | Answer | Recorded as | About |
 |---|---|---|
-| `ethnicity`, `race` | `race_ethnicity`, verification `not_required` | The applicant |
 | `citizenship_status: declined` | `immigration_status_declined` | The person |
+| `race_ethnicity` | `race_ethnicity` | The applicant |
 | `ssn_status` | `ssn_status` | The person |
 | `receives_ri_works` | `ri_works_coverage` | The person |
 | `student`, `work` | `student_status`, `snap_work_status` | The person |
@@ -229,8 +239,7 @@ cannot be empty and hold a placeholder. Rules must not read these as answers:
 |---|---|
 | `person_demographic.sex_at_birth` | `unknown` |
 | `person_demographic.preferred_language` | `und` (ISO 639-2 "undetermined") |
-| `person_demographic.race`, `ethnicity` | empty, always: the applicant's answers are the fact `race_ethnicity` |
-| `person_demographic.needs_interpreter` | `false` |
+| `person_demographic.race`, `ethnicity`, `needs_interpreter` | empty, empty (the answers are the fact `race_ethnicity`), `false` |
 | `immigration_status.military_connection` | `false` |
 | `resource_valuation.encumbrance` | `0` |
 | `resource_ownership.can_access` | `true` |

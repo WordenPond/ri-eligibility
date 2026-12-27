@@ -469,6 +469,7 @@ Reviewed by: ____________  Date: __________
 | `certification.periods` | 2026-10-25 | conflict | RICR 1.8(A), 1.13.1, 1.13.2, 1.24.2, 1.24.6 | Figures match. RICR sections disagree on who joins ESAP (C9) | [ ] |
 | `expedited.days` | 2020-07-14 | matches | 273.2(i)(3)(i); RICR 1.3.9(B)(2) | 7 days. Link corrected (subpart A) | [ ] |
 | `expedited.limits` | 2020-07-14 | matches | 273.2(i)(1); RICR 1.3.9(A) | $150 and $100. Link corrected (subpart A) | [ ] |
+| `certification.complete_within_days` | 2026-10-25 | new | 273.14(e)(2); RICR 1.7(D)(3)(c) | 30 days after its period ends for a household that applied in time to do what it was asked. Only for the compliance report, never a decision (#367) | [ ] |
 | `certification.deadlines` | 2026-10-25 | matches | RICR 1.7(A)(3)(c), 1.13.2(B)(2), (3); 273.14(c)(2) | Form in month 5, report by the 5th, new application by the 15th | [ ] |
 | `certification.esap_expiration_notice` | 2026-10-25 | new | RICR 1.7(C)(4), 1.24.6(B), 1.24.9(A); 273.14(b)(1)(i) | 60 days before the end for ESAP's combined notice and renewal form, and still within the federal window: in time only where both allow it (#45). Whether ESAP's demonstration waives the federal window is not on record | [ ] |
 | `certification.migrant_reminder` | 2026-10-25 | new | RICR 1.7(C)(3), 1.13.1(A)(1)(e) | The reminder letter on or about the 15th day of the 12th month of a farmworker household's period, recorded as given any day of that month (#45) | [ ] |
@@ -479,6 +480,7 @@ Reviewed by: ____________  Date: __________
 | `expedited.postponed_proof_days` | 2026-10-25 | new | RICR 1.3.9(D)(5)(a); 273.2(i)(4)(iii) | 30 days from the application | [ ] |
 | `expedited.ssn_months` | 2026-10-25 | new | 273.2(i)(4)(i)(B); RICR 1.3.9(D)(2) | 1: a Social Security number can wait to the end of the first full month, the one after the application. RICR's 30 days from its first day end on the same day in a month of 31 days, and a day or three later otherwise; the end of the month is used (C21, #185) | [ ] |
 | `hearing.days` | 2026-10-25 | matches | 273.15(c)(1), (g); RICR 1.23(D)(1), (3) | 90 and 60 | [ ] |
+| `hearing.postponement_days` | 2022-01-04 | new | 273.15(c)(4); 210-RICR-10-05-2 section 2.3.1(E)(1)(b) | 30 days at most, once. Only for the reports, never a decision (#367) | [ ] |
 | `reporting.days` | 2026-10-25 | matches | RICR 1.13.1(A)(1), (A)(2)(a); 273.12(a)(2) | 10 and 10 | [ ] |
 | `reporting.unearned_income_change` | 2026-10-25 | matches | RICR 1.13.1(A)(1)(d)(3) | $150. 273.12(a)(1)(i)(A) says $100, adjusted every year ((D)). The adjusted federal figure was not looked up | [ ] |
 

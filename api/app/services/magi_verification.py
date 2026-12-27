@@ -13,7 +13,7 @@ transaction.
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
@@ -31,6 +31,7 @@ from app.services.facts import PersonFactService
 from app.services.income_data import SOURCES, IncomeDataClient
 from app.services.magi_applications import MagiApplicationService
 from app.services.person import PersonService
+from app.services.renewal_checks import RenewalChecks
 
 log = get_logger(__name__)
 
@@ -59,9 +60,10 @@ class MagiVerificationService:
         self.people = PersonService(session)
         self.facts = PersonFactService(session)
 
-    def check_income(self, application_id: uuid.UUID) -> IncomeChecked:
+    def check_income(self, application_id: uuid.UUID, month: date | None = None) -> IncomeChecked:
         """Ask the income data sources about each person on the application with a Social
-        Security number, and record what they found. Raises ``ApplicationNotFoundError``."""
+        Security number, for ``month`` (``RenewalChecks``), and record what they found. Raises
+        ``ApplicationNotFoundError``."""
         application, listed = self.applications.get(application_id)
         today = datetime.now(RHODE_ISLAND).date()
         asked = found = without = 0
@@ -90,6 +92,10 @@ class MagiVerificationService:
                     application.application_date,
                 )
             )
+        if asked:
+            everyone = [p.person_id for p in listed]
+            checks = RenewalChecks(self.session)
+            rows += checks.record(application, everyone, month, "income", today)
         log.info("magi_income_checked", application_id=str(application.id))
         return IncomeChecked(asked, found, without, rows)
 

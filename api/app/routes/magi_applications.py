@@ -30,6 +30,7 @@ from app.schemas.magi_application import (
 )
 from app.schemas.msp_application import (
     DecideMspIn,
+    ForMonthIn,
     SsiApplicationListIn,
     SsiApplicationOut,
     SsiApplicationPage,
@@ -121,14 +122,18 @@ async def check_income(
     _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
     session: Db,
     client: IncomeData,
+    body: ForMonthIn | None = None,
 ) -> IncomeCheckOut:
     """Ask the income data sources about everyone on the application who gave a Social Security
     number, and record what they found beside what was reported (#43). Says how many were asked,
-    never what was found. 404 if unknown; 409 ``refused`` if the source wouldn't be asked."""
+    never what was found. For the month that renews a period, it begins the renewal (#365). 404 if
+    unknown; 409 ``refused`` if the source wouldn't be asked."""
+
+    month = body.month if body is not None else None
 
     def run() -> IncomeCheckOut:
         try:
-            checked = MagiVerificationService(session, client).check_income(application_id)
+            checked = MagiVerificationService(session, client).check_income(application_id, month)
         except ApplicationNotFoundError:
             raise HTTPException(status_code=404, detail="application not found") from None
         except IncomeDataRefusedError as exc:
@@ -219,16 +224,19 @@ async def check_status(
     _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
     session: Db,
     client: StatusData,
+    body: ForMonthIn | None = None,
 ) -> StatusCheckOut:
     """Ask SSA and SAVE about everyone on the application whose citizenship or immigration
     status isn't verified and who gave a Social Security number (#43). A status they confirm
     becomes verified; one they don't has its reasonable opportunity period counted from today.
-    Says how many were asked, never what was found. 404 if unknown; 409 ``refused`` if the
-    sources wouldn't be asked."""
+    Says how many were asked, never what was found. For the month that renews a period, it begins
+    the renewal (#365). 404 if unknown; 409 ``refused`` if the sources wouldn't be asked."""
+
+    month = body.month if body is not None else None
 
     def run() -> StatusCheckOut:
         try:
-            checked = MagiStatusService(session, client).check_status(application_id)
+            checked = MagiStatusService(session, client).check_status(application_id, month)
         except ApplicationNotFoundError:
             raise HTTPException(status_code=404, detail="application not found") from None
         except StatusDataRefusedError as exc:

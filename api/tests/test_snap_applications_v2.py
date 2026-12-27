@@ -39,8 +39,6 @@ ADDRESS = {"line1": "100 SYNTHETIC ST", "city": "PROVIDENCE", "state": "RI", "zi
 STUDENT = {"enrollment": "half_time", "level": "post_secondary", "work_study": True}
 WORK = {"weekly_hours": "22.5", "unfit": False, "pregnant": False, "indian": False}
 HOUSEHOLD = {
-    "ethnicity": "not_hispanic_or_latino",
-    "race": ["asian", "white"],
     "home": {"living_arrangement": "private_residence", "address": ADDRESS},
     "heating_or_cooling_billed": True,
     "energy_assistance_received": False,
@@ -141,14 +139,11 @@ def test_the_answers_are_self_attested_evidence_of_the_day_of_application(
             "snap_household",
             "heating_or_cooling",
             "energy_assistance",
-            "race_ethnicity",
         ]
     )
     for row in [*facts, home]:
         assert row.source is EvidenceSource.SELF_ATTESTED
-        own = isinstance(row, PersonFact) and row.fact_type_code == "race_ethnicity"
-        waits = VerificationStatus.NOT_REQUIRED if own else VerificationStatus.UNVERIFIED
-        assert row.verification_status is waits
+        assert row.verification_status is VerificationStatus.UNVERIFIED
         assert row.valid_period.lower.isoformat() == FILED
     assert len({row.recorded_period.lower for row in [*facts, home]}) == 1
 
@@ -205,11 +200,6 @@ def test_the_decision_asks_for_what_stayed_open_and_not_for_what_was_answered(
         (("people", 0, "work"), {"unfit": "no"}, "bool_type", ["unfit"]),
         (("people", 0, "work"), {"countable_months": []}, "extra_forbidden", ["countable_months"]),
         (("people", 0, "ssn_status"), "provided", "literal_error", []),
-        (("household",), {"race": ["white", "declined"]}, "answers_conflict", ["race"]),
-        (("household",), {"race": ["asian", "asian"]}, "answers_conflict", ["race"]),
-        (("household",), {"race": []}, "too_short", ["race"]),
-        (("household",), {"race": ["other"]}, "literal_error", ["race", 0]),
-        (("household",), {"ethnicity": "asian"}, "literal_error", ["ethnicity"]),
         (
             ("household",),
             {"home": {"living_arrangement": "private_residence"}},
@@ -257,32 +247,36 @@ def test_an_answer_that_cannot_be_recorded_names_its_field_and_saves_nothing(
     assert db_session.scalar(text("SELECT count(*) FROM application")) == 0
 
 
-def test_race_and_ethnicity_are_the_applicants_own_and_open_until_someone_says(
+OWN = [
+    {"ethnicity": ["puerto_rican"], "race": ["black", "samoan"]},
+    {"ethnicity": ["declined"], "race": ["declined"]},
+    {"race": ["white"]},
+]
+
+
+@pytest.mark.parametrize("own", OWN)
+def test_race_and_ethnicity_are_the_applicants_own_and_read_back_as_given(
+    api: TestClient, body: Body, worker: dict[str, str], db_session: Session, own: Body
+) -> None:
+    """7 CFR 272.6(g). Choosing not to say is kept apart from never having been asked."""
+    body["people"][0]["race_ethnicity"] = own
+    number = _file(api, body, worker)
+    shown = api.get(f"{V2}/{number}", headers=worker).json()
+    assert _reported(shown) == body
+    [row] = db_session.scalars(
+        select(PersonFact).where(PersonFact.fact_type_code == "race_ethnicity")
+    ).all()
+    assert (str(row.person_id), row.fact_type_version) == (shown["people"][0]["person_id"], 2)
+    assert {k: v for k, v in row.attributes.items() if v is not None} == own
+
+
+def test_race_and_ethnicity_nobody_gave_are_not_recorded(
     api: TestClient, body: Body, worker: dict[str, str], db_session: Session
 ) -> None:
-    """7 CFR 272.6(g). FNS-101 counts whoever applies, so nobody else is said to have answered.
-    Choosing not to say is kept apart from never having been asked."""
-
-    def recorded(household: Body | None) -> list[Body]:
-        number = _file(api, body | ({"household": household} if household else {}), worker)
-        shown = api.get(f"{V2}/{number}", headers=worker).json()
-        assert shown.get("household") == household
-        ids = [uuid.UUID(p["person_id"]) for p in shown["people"]]
-        rows = db_session.scalars(
-            select(PersonFact).where(
-                PersonFact.person_id.in_(ids), PersonFact.fact_type_code == "race_ethnicity"
-            )
-        ).all()
-        assert all(r.person_id == ids[0] for r in rows)
-        assert all(r.verification_status is VerificationStatus.NOT_REQUIRED for r in rows)
-        return [{k: v for k, v in r.attributes.items() if v is not None} for r in rows]
-
-    assert recorded(None) == []
-    several = {"ethnicity": "hispanic_or_latino", "race": ["asian", "white"]}
-    assert recorded(several) == [several]
-    declined = {"ethnicity": "declined", "race": ["declined"]}
-    assert recorded(declined) == [declined]
-    assert recorded({"race": ["white"]}) == [{"race": ["white"]}]
+    body["people"][0]["race_ethnicity"] = {}
+    _file(api, body, worker)
+    codes = db_session.scalars(select(PersonFact.fact_type_code)).all()
+    assert "race_ethnicity" not in codes
 
 
 def test_race_and_ethnicity_change_no_decision_and_are_in_none(
@@ -296,13 +290,15 @@ def test_race_and_ethnicity_change_no_decision_and_are_in_none(
     """The form tells the applicant so (7 CFR 272.6(g))."""
     worker = bearer(mint(sub="worker-0125", roles=["eligibility_worker"]))
 
-    def decided(more: Body) -> Body:
-        number = _file(api, body | {"household": HOUSEHOLD | more}, worker)
+    def decided(own: Body | None) -> Body:
+        first, *others = body["people"]
+        people = [first | ({"race_ethnicity": own} if own else {}), *others]
+        number = _file(api, body | {"people": people, "household": HOUSEHOLD}, worker)
         response = api.post(f"{V1}/{number}/determine", headers=worker)
         assert response.status_code == 201, response.text
         row = db_session.get_one(Determination, uuid.UUID(response.json()["determination_id"]))
         kept = json.dumps([row.public_input, row.public_trace], default=str)
-        for word in ("race", "ethnicity", "asian", "hispanic_or_latino"):
+        for word in ("race", "ethnicity", "race_ethnicity", "samoan", "puerto_rican"):
             assert f'"{word}"' not in kept
         found: Body = response.json()
         return {
@@ -310,8 +306,7 @@ def test_race_and_ethnicity_change_no_decision_and_are_in_none(
             "needed": sorted(f["fact"] for f in found["facts_needed"]),
         }
 
-    said = {"ethnicity": "hispanic_or_latino", "race": ["asian"]}
-    assert decided(said) == decided({"ethnicity": None, "race": None})
+    assert decided(OWN[0]) == decided(None)
 
 
 def test_version_1_still_refuses_and_hides_the_new_answers(

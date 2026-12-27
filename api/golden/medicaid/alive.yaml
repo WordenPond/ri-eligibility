@@ -1,0 +1,28 @@
+# Nobody is eligible for a month after a confirmed death (#52): eligible through the month of death
+# and for no month after it. Only a death confirmed by a document or SSA's data is read; the
+# application rules leave this out entirely otherwise. All dates are invented.
+rule: medicaid.alive
+x-shared:
+  month: &month {kind: regulation, reference: "42 CFR 407.48(a), 406.26(c)(1): buy-in coverage ends on the last day of the month in which the individual dies; 42 CFR 435.915(b): a month counts when eligible on any day of it. No rule found sets the end for full Medicaid: the month of death stays covered, the reading that favors the person", url: "https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-B/part-407/subpart-C/section-407.48"}
+  confirmed: &confirmed {kind: regulation, reference: "42 CFR 431.213(a): factual information confirming the death of a beneficiary; Social Security Act 1902(ww)(1)(B)(i)", url: "https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-431/subpart-E/section-431.213"}
+cases:
+  - name: The month of death is covered
+    dates: {benefit_month: 2027-03-01}
+    input: {died_on: 2027-03-31, source: document, verification: verified}
+    expect: {outcome: pass}
+    source: *month
+    provenance: llm-draft
+
+  - name: Dying on the first of the month, that month is still covered
+    dates: {benefit_month: 2027-03-01}
+    input: {died_on: 2027-03-01, source: ssa_sves, verification: verified}
+    expect: {outcome: pass}
+    source: *month
+    provenance: llm-draft
+
+  - name: The month after a death is not
+    dates: {benefit_month: 2027-04-01}
+    input: {died_on: 2027-03-31, source: document, verification: verified}
+    expect: {outcome: fail, reason_codes: [MEDICAID-DECEASED]}
+    source: *confirmed
+    provenance: llm-draft

@@ -43,6 +43,9 @@ class Purpose(StrEnum):
     APPEAL = "appeal"
     PROGRAM_INTEGRITY = "program_integrity"
     AUDIT_REVIEW = "audit_review"
+    # Totals for running the programs and for federal reports (ADR 0012): 42 CFR 431.302;
+    # 7 CFR 272.1(c)(1). Never with federal tax information.
+    REPORTING = "reporting"
     SYSTEM_MAINTENANCE = "system_maintenance"
     BREAK_THE_GLASS = "break_the_glass"  # access outside assignment; reason required
     TESTING = "testing"  # refused in production

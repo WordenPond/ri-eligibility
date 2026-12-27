@@ -280,7 +280,7 @@ export function AnswerForm({
         value={draft.reported_on ?? ''}
         onChange={(value) => set('reported_on', value)}
       />
-      {(!NO_CHANGES.includes(request) || adds) && (
+      {(!NO_CHANGES.includes(request) || !record) && (
         <TextField
           id="changed_on"
           type="date"

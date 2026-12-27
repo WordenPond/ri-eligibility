@@ -10,14 +10,16 @@ import {
   UNKNOWN,
   type Question,
 } from './questions';
+import { chosen } from './question';
 
-type Sent = { [key: string]: string | number | boolean | null | string[] | Sent };
+type Sent = { [key: string]: string | string[] | number | boolean | null | Sent };
 
-function valueOf({ kind }: Question, text: string): string | number | boolean | null | string[] {
+function valueOf({ kind }: Question, text: string): string | string[] | number | boolean | null {
   if (kind === 'yesNo') return text === 'yes';
+  if (kind === 'many') return chosen(text);
+  if (kind === 'phone') return text.replace(/\D/g, '');
   if (kind === 'hours') return parseHours(text);
   if (kind === 'number') return Number(text);
-  if (kind === 'several') return text.split(',');
   if (kind === 'ssn') return text.replace(/[\s-]/g, '');
   return kind === 'state' ? text.toUpperCase() : text;
 }

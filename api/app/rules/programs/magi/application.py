@@ -20,6 +20,7 @@ from app.params import Citation
 from app.rules import ACCEPTED, Criterion, Outcome, Program, RelevantDate, RuleContext, rule
 from app.rules.programs.abd.period import PERIOD_END
 from app.rules.programs.magi.community_engagement import (
+    ANSWERED,
     ASSESSMENT,
     IFR,
     MONTHS,
@@ -46,6 +47,7 @@ from app.rules.programs.magi.verification import (
     income_compatibility,
     income_reconciliation,
 )
+from app.rules.programs.medicaid.death import DeathFacts, living
 from app.rules.programs.medicaid.renewal import RenewalFacts, renewing
 from app.rules.programs.snap.certification import add_months
 
@@ -90,6 +92,8 @@ class MagiApplicationFacts(BaseModel):
     engagement: dict[Ref, EngagementFacts] | None = None
     # The renewal of each person whose month renews a period (#45): see medicaid.renewal_response.
     renewal: dict[Ref, RenewalFacts] | None = None
+    # A person's death on record (#52): see medicaid.alive. None, or nobody in it: decides nothing.
+    death: dict[Ref, DeathFacts] | None = None
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
 
@@ -157,9 +161,13 @@ def magi_application(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion
 
     A month that renews a period, which what is on record leaves undecided, asks for a renewal
     form (``medicaid.renewal_response``).
+
+    Nobody is eligible for a month after a confirmed death (``medicaid.alive``).
     """
     renewal = (facts.renewal or {}).get(facts.applicant)
-    return renewing(ctx, "MAGI application", _magi_v1(ctx, facts), renewal)
+    death = (facts.death or {}).get(facts.applicant)
+    decided = renewing(ctx, "MAGI application", _magi_v1(ctx, facts), renewal)
+    return living(ctx, "MAGI application", decided, death)
 
 
 def _magi_v1(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion:
@@ -193,9 +201,13 @@ def magi_application_v2(ctx: RuleContext, facts: MagiApplicationFacts) -> Criter
 
     A month that renews a period, which what is on record leaves undecided, asks for a renewal
     form (``medicaid.renewal_response``).
+
+    Nobody is eligible for a month after a confirmed death (``medicaid.alive``).
     """
     renewal = (facts.renewal or {}).get(facts.applicant)
-    return renewing(ctx, "MAGI application", _magi_v2(ctx, facts), renewal)
+    death = (facts.death or {}).get(facts.applicant)
+    decided = renewing(ctx, "MAGI application", _magi_v2(ctx, facts), renewal)
+    return living(ctx, "MAGI application", decided, death)
 
 
 def _magi_v2(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion:
@@ -207,17 +219,24 @@ def _magi_v2(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion:
     return ctx.all_of("MAGI application", *steps, _period(ctx, facts, group))
 
 
-def _placed(ctx: RuleContext, facts: MagiApplicationFacts) -> tuple[list[Criterion], str | None]:
-    """The coverage group, decided again on income found reasonably compatible, and status:
-    the steps, and the group the person was placed in, if any."""
+def coverage_facts(facts: MagiApplicationFacts) -> CoverageFacts:
+    """What the coverage group is decided on for the person applying, as reported."""
     who = facts.applicant
     household = facts.income.household.model_copy(update={"applicant": who})
-    coverage = CoverageFacts(
+    return CoverageFacts(
         income=facts.income.model_copy(update={"household": household}),
         medicare=facts.medicare.get(who),
         caretaker_relative=facts.caretaker_relative.get(who, False),
         source=facts.source,
     )
+
+
+def _placed(ctx: RuleContext, facts: MagiApplicationFacts) -> tuple[list[Criterion], str | None]:
+    """The coverage group, decided again on income found reasonably compatible, and status:
+    the steps, and the group the person was placed in, if any."""
+    who = facts.applicant
+    household = facts.income.household.model_copy(update={"applicant": who})
+    coverage = coverage_facts(facts)
     decided = ctx.apply(magi_coverage_group, coverage)
     checked = _compatibility(ctx, facts, coverage, decided)
     if checked is not None:
@@ -275,12 +294,14 @@ def _engagement(ctx: RuleContext, facts: MagiApplicationFacts) -> Criterion:
     months = assessed.find(MONTHS)
     assert kind is not None and months is not None  # noqa: S101 (always established)
     enrollment = said.enrollment
+    answered = assessed.find(ANSWERED)  # from version 2 of the assessment on
     then = ctx.apply(
         community_engagement_noncompliance,
         NoncomplianceFacts(
             kind=kind.value,
             months=[date.fromisoformat(m) for m in months.value],
             period_end=enrollment.end if enrollment is not None else None,
+            answered=answered.value if answered is not None else None,
             notices=said.notices,
             source=facts.source,
         ),

@@ -40,6 +40,8 @@ class Permission(StrEnum):
     OWN_RECORD_READ = "own_record:read"  # an applicant's own household (scoped in #20)
     # Link one's sign-in to a person with the code a worker gave (#20).
     OWN_RECORD_LINK = "own_record:link"
+    # File an application online, signed, and save one's own to finish later (#20, #42).
+    OWN_APPLICATION_FILE = "own_application:file"
     # Give someone a code that links their sign-in to a person, and end such a link (#20).
     ACCOUNT_LINK = "account:link"
     PERSON_READ = "person:read"
@@ -52,6 +54,8 @@ class Permission(StrEnum):
     # See every worker's activity, statewide: workload counts and, audited, what they did on which
     # records (ADR 0011). Not audit:read, which is about people's records.
     WORKER_ACTIVITY_READ = "worker_activity:read"
+    # Run the statewide reports and metrics (ADR 0012): totals only, never a person.
+    REPORT_RUN = "report:run"
     # Decide an application, and see a determination: everyone's facts and how they were used.
     DETERMINATION_CREATE = "determination:create"
     DETERMINATION_READ = "determination:read"
@@ -89,7 +93,12 @@ _WORKER = frozenset(
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.APPLICANT: frozenset(
-        {Permission.PROFILE_READ, Permission.OWN_RECORD_READ, Permission.OWN_RECORD_LINK}
+        {
+            Permission.PROFILE_READ,
+            Permission.OWN_RECORD_READ,
+            Permission.OWN_RECORD_LINK,
+            Permission.OWN_APPLICATION_FILE,
+        }
     ),
     Role.AUTHORIZED_REPRESENTATIVE: frozenset(
         {Permission.PROFILE_READ, Permission.OWN_RECORD_READ, Permission.OWN_RECORD_LINK}
@@ -101,7 +110,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     ),
     Role.ELIGIBILITY_WORKER: _WORKER,
     # Supervisors review their staff's access (research 05 §B5) and their workload (ADR 0011).
-    Role.SUPERVISOR: _WORKER | {Permission.AUDIT_READ, Permission.WORKER_ACTIVITY_READ},
+    Role.SUPERVISOR: _WORKER
+    | {Permission.AUDIT_READ, Permission.WORKER_ACTIVITY_READ, Permission.REPORT_RUN},
     # Least privilege: policy admins manage rules, not people; auditors read the audit log.
     Role.POLICY_ADMIN: frozenset({Permission.PROFILE_READ, Permission.POLICY_MANAGE}),
     Role.AUDITOR: frozenset(
@@ -138,6 +148,7 @@ ROLE_PURPOSES: dict[Role, tuple[Purpose, ...]] = {
         Purpose.APPEAL,
         Purpose.QUALITY_CONTROL,
         Purpose.AUDIT_REVIEW,
+        Purpose.REPORTING,
         Purpose.BREAK_THE_GLASS,
     ),
     Role.POLICY_ADMIN: (Purpose.SYSTEM_MAINTENANCE,),
@@ -150,7 +161,8 @@ ROLE_PURPOSES: dict[Role, tuple[Purpose, ...]] = {
 # and representatives see the person their sign-in is linked to (none until it is); policy
 # administrators manage rules, never people.
 ROLE_SCOPES: dict[Role, frozenset[RecordScope]] = {
-    Role.APPLICANT: frozenset({RecordScope.OWN}),
+    # Applicants also see what they filed themself online, as assisters do (apply-online.md).
+    Role.APPLICANT: frozenset({RecordScope.OWN, RecordScope.FILED}),
     Role.AUTHORIZED_REPRESENTATIVE: frozenset({RecordScope.OWN}),
     # The people on the applications they filed, and nobody else (research 04 §6.5).
     Role.ASSISTER: frozenset({RecordScope.FILED}),

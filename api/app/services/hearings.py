@@ -38,7 +38,7 @@ from app.services.parameters import parameter_set
 # Programs whose fair hearing follows Medicaid's rule (42 CFR 431); SNAP follows 7 CFR 273.15.
 MEDICAID_PROGRAMS = frozenset({Program.MSP, Program.NON_MAGI_MEDICAID, Program.MAGI_MEDICAID})
 
-# How many working days are in the 7-working-day expedited track (431.244(f)(2)); Saturday=5.
+# How many working days are in the 7-working-day expedited track (431.244(f)(3)(i)); Saturday=5.
 _WEEKEND = (5, 6)
 
 
@@ -172,7 +172,11 @@ class HearingService:
             decision = self.decision(hearing.id)
             if decision is None:
                 return hearing
-            if decision.outcome in (HearingOutcome.UPHELD, HearingOutcome.DISMISSED):
+            if decision.outcome in (
+                HearingOutcome.UPHELD,
+                HearingOutcome.DISMISSED,
+                HearingOutcome.NO_SHOW,
+            ):
                 continue  # decided against the household: nothing more to hold up take_effect
             if decision.outcome is HearingOutcome.WITHDRAWN:
                 continue

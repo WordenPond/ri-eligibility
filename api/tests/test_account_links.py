@@ -224,6 +224,7 @@ def test_a_representative_sees_the_person_while_the_designation_holds(
 
     api.post(
         f"/v1/people/{bo}/representatives/{lineage}/end",
+        # Ended today in Rhode Island, as row-level security reads it: never UTC's date.
         json={"ended_on": datetime.now(RHODE_ISLAND).date().isoformat()},
         headers=worker,
     )

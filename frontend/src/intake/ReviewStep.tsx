@@ -7,13 +7,17 @@ import { asksSnap, groupingsOf, groupsOf, isPregnant, parseMoney, stepsOf } from
 import type { Answers, Step } from './draft';
 import { asksBusiness } from './request';
 import { groupSentence, personLabel, relationshipSentence } from './labels';
+import { chosen } from './question';
 import { householdQuestions, personQuestions, UNKNOWN, type Question } from './questions';
-import { useIntake } from './useIntake';
+import { CheckField, TextField } from '../components/fields';
+import { SIGNATURE_ATTESTED, SIGNATURE_NAME } from './errors';
+import { useIntake, useOnline } from './useIntake';
 import { fitsUse } from '../lib/snapApplications';
 
 export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
   const { t, i18n } = useTranslation();
   const { draft, ages } = useIntake();
+  const online = useOnline();
   const name = (ref: string) => personLabel(draft, ref, t);
   const amount = (text: string) => money(parseMoney(text) as string);
   const date = (iso: string) => longDate(iso, i18n.language);
@@ -50,19 +54,19 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
     if (!given || given === UNKNOWN) return t('intake.review.open');
     if (kind === 'yesNo') return t(`intake.${given}`);
     if (kind === 'choice') return t(`${words}.${given}`);
-    if (kind === 'several')
-      return given
-        .split(',')
-        .map((value) => t(`${words}.${value}`))
+    if (kind === 'many')
+      return chosen(given)
+        .map((v) => t(`${words}.${v}`))
         .join('; ');
     if (kind === 'person') return name(given);
     if (kind === 'date' || kind === 'dueDate') return date(given);
     if (kind === 'ssn') return t('apply.review.numberGiven'); // never shown again
     return kind === 'state' ? given.toUpperCase() : given;
   };
-  // An address without an apartment is complete: that isn't something nobody knows.
+  // An address without an apartment is complete: that isn't something nobody knows. Nor is a
+  // voluntary question nobody answered.
   const shown = (questions: Question[], answers: Answers) =>
-    questions.filter((q) => q.name !== 'line2' || answers[q.name]?.trim());
+    questions.filter((q) => (q.name !== 'line2' && !q.voluntary) || answers[q.name]?.trim());
   const answered = (questions: Question[], answers: Answers = {}) => (
     <dl>
       {shown(questions, answers).map((q) => (
@@ -79,7 +83,11 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
       {section(
         'people',
         <>
-          <p>{t('intake.review.applicationDate', { date: date(draft.application_date) })}</p>
+          <p>
+            {online
+              ? t('applyOnline.review.date')
+              : t('intake.review.applicationDate', { date: date(draft.application_date) })}
+          </p>
           <p className="mb-2">{t('intake.review.applicant', { name: name(draft.applicant) })}</p>
           {list(
             draft.people.map((p) => ({
@@ -232,7 +240,37 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
           t('intake.none.representatives'),
         ),
       )}
-      <p className="mb-4">{t('intake.review.beforeSubmit')}</p>
+      {online ? <Sign /> : <p className="mb-4">{t('intake.review.beforeSubmit')}</p>}
     </>
+  );
+}
+
+/** The applicant signs what they file online: they agree to the attestation and type their name
+ * (7 CFR 273.2(c)(1); 42 CFR 435.907(f)). The words agreed to are the version the API records. */
+function Sign() {
+  const { t } = useTranslation();
+  const { signing, setSigning } = useIntake();
+  return (
+    <section aria-labelledby="sign-heading" className="mb-6 border-t border-slate-300 pt-4">
+      <h3 id="sign-heading" className="mb-2 text-lg font-semibold">
+        {t('applyOnline.sign.title')}
+      </h3>
+      <p className="mb-2">{t('applyOnline.sign.attestation')}</p>
+      <p className="mb-4">{t('applyOnline.sign.notADecision')}</p>
+      <CheckField
+        id={SIGNATURE_ATTESTED}
+        label={t('applyOnline.sign.agree')}
+        checked={signing.attested}
+        onChange={(attested) => setSigning({ ...signing, attested })}
+      />
+      <TextField
+        id={SIGNATURE_NAME}
+        label={t('applyOnline.sign.name')}
+        hint={t('applyOnline.sign.nameHint')}
+        value={signing.name}
+        maxLength={200}
+        onChange={(name) => setSigning({ ...signing, name })}
+      />
+    </section>
   );
 }

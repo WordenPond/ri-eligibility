@@ -28,6 +28,7 @@ from app.schemas.ead_application import EadApplicationIn
 from app.schemas.msp_application import (
     DataCheckOut,
     DecideMspIn,
+    ForMonthIn,
     ProofIn,
     SsiApplicationListIn,
     SsiApplicationOut,
@@ -128,11 +129,14 @@ async def ask_about_assets(
     _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
     session: Db,
     client: AssetData,
+    body: ForMonthIn | None = None,
 ) -> DataCheckOut:
     """Ask the asset verification system about everyone on the application who gave a Social
-    Security number (#43). Says how many were asked, never what was found. 404 if unknown;
-    409 ``refused`` if it wouldn't be asked."""
-    return await check_assets(EadApplicationService(session), application_id, client, session)
+    Security number (#43). Says how many were asked, never what was found. For the
+    month that renews a period, it begins the renewal (#365). 404 if unknown; 409 ``refused``
+    if it wouldn't be asked."""
+    service = EadApplicationService(session)
+    return await check_assets(service, application_id, client, session, body or ForMonthIn())
 
 
 @router.post("/{application_id}/income-check")
@@ -142,10 +146,13 @@ async def ask_about_income(
     session: Db,
     wages: WageData,
     benefits: BenefitData,
+    body: ForMonthIn | None = None,
 ) -> DataCheckOut:
     """Ask wage data and SSA about everyone on the application who gave a Social Security
-    number (#43). Says how many were asked, never what was found. 404 if unknown; 409
-    ``refused`` if a source wouldn't be asked."""
+    number (#43). Says how many were asked, never what was found. For the month that renews a
+    period, it begins the renewal (#365). 404 if unknown; 409 ``refused`` if a source wouldn't be
+    asked."""
+    service = EadApplicationService(session)
     return await check_income(
-        EadApplicationService(session), application_id, wages, benefits, session
+        service, application_id, wages, benefits, session, body or ForMonthIn()
     )

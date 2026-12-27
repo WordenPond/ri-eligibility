@@ -65,6 +65,7 @@ from app.rules.programs.ltss.transfers import (
 )
 from app.rules.programs.magi.household import Ref
 from app.rules.programs.magi.retroactive import months_before
+from app.rules.programs.medicaid.death import DeathFacts, living
 from app.rules.programs.medicaid.renewal import RenewalFacts, renewing, without_renewal
 from app.rules.programs.snap.reported import ReportedIncome
 
@@ -273,6 +274,8 @@ class LtssApplicationFacts(BaseModel):
     income_data: IncomeData | None = None
     # The renewal of each person whose month renews a period (#45): see medicaid.renewal_response.
     renewal: dict[Ref, RenewalFacts] | None = None
+    # A person's death on record (#52): see medicaid.alive. None, or nobody in it: decides nothing.
+    death: dict[Ref, DeathFacts] | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -431,9 +434,12 @@ def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion
 
     A month that renews a period, which what is on record leaves undecided, asks for a renewal
     form (``medicaid.renewal_response``).
+
+    Nobody is eligible for a month after a confirmed death (``medicaid.alive``).
     """
     renewal = (facts.renewal or {}).get(facts.applicant)
-    return renewing(ctx, LTSS_LABEL, _ltss(ctx, facts), renewal)
+    death = (facts.death or {}).get(facts.applicant)
+    return living(ctx, LTSS_LABEL, renewing(ctx, LTSS_LABEL, _ltss(ctx, facts), renewal), death)
 
 
 def _ltss(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion:

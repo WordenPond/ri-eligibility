@@ -1007,6 +1007,7 @@ def _msp_ended() -> tuple[Determination, Change]:
 
 
 RENEWAL_FILED, RENEWAL = date(2026, 11, 4), date(2027, 11, 1)
+JAN_2027 = date(2027, 1, 1)
 
 
 def _msp_working(verification: str, **renewal: Any) -> Raw:
@@ -1054,6 +1055,17 @@ def _msp_renewal_not_answered() -> tuple[Determination, Change]:
     facts = _msp_working("unverified", forms=["2027-09-15"])
     row = medicaid("msp", facts, RENEWAL_FILED, RENEWAL, at)
     return row, Change("termination", _msp_period(), RENEWAL, RENEWAL, RENEWAL, waits=True)
+
+
+def _msp_deceased() -> tuple[Determination, Change]:
+    """Ann's death on December 20, 2026, confirmed by a death certificate, is recorded on
+    January 5: January is decided at once, and SLMB ends from it, with no notice period
+    (42 CFR 431.213(a), #52)."""
+    at = datetime(2027, 1, 5, 15, tzinfo=UTC)
+    death = {"died_on": "2026-12-20", "source": "document", "verification": "verified"}
+    facts = _msp_working("verified") | {"death": {"ann": death}}
+    row = medicaid("msp", facts, RENEWAL_FILED, JAN_2027, at)
+    return row, Change("termination", _msp_period(), JAN_2027, RENEWAL, RENEWAL, waits=True)
 
 
 def _magi_adult(wages: int, age: int = 40, medicare: bool = False) -> Raw:
@@ -1248,9 +1260,30 @@ def _magi_ce_pending() -> Determination:
 
 def _magi_ce_denied() -> Determination:
     """The notice of noncompliance was given July 12; decided August 20, nothing was sent."""
+    return _magi_ce_after_the_days()
+
+
+def _magi_ce_after_the_days(**engagement: Any) -> Determination:
     given = [{"months": ["2027-06-01"], "given_on": "2027-07-12"}]
     at = datetime(2027, 8, 20, 15, tzinfo=UTC)
-    return medicaid("magi", _magi_engaged(notices=given), JUL_6, JUL, at)
+    return medicaid("magi", _magi_engaged(notices=given, **engagement), JUL_6, JUL, at)
+
+
+def _magi_ce_not_met() -> Determination:
+    """The same, but Ann had answered for June: 40 hours of work and 10 of community service."""
+    june = {"month": "2027-06-01", "work_hours": 40, "community_service_hours": 10}
+    return _magi_ce_after_the_days(months=[june])
+
+
+def _magi_ce_not_shown() -> Determination:
+    """Ann joined the adult group in June 2027 from a parents' group. Decided August 20, after
+    the days to answer: for a month before July it isn't told whether it was not met or not
+    answered."""
+    enrolled = {"start": "2027-04-01", "end": "2028-04-01", "group": "parent_caretaker_1931"}
+    given = [{"months": ["2027-04-01", "2027-05-01"], "given_on": "2027-07-05"}]
+    at = datetime(2027, 8, 20, 15, tzinfo=UTC)
+    facts = _magi_engaged(enrollment=enrolled, notices=given)
+    return medicaid("magi", facts, date(2027, 4, 6), date(2027, 6, 1), at)
 
 
 def _magi_ce_renewal() -> Determination:
@@ -1294,6 +1327,8 @@ MEDICAID_SAMPLES: dict[str, Callable[[], Determination]] = {
     "medicaid-magi-ce-held-harmless": _magi_ce_held_harmless,
     "medicaid-magi-ce-noncompliance": _magi_ce_pending,
     "medicaid-magi-ce-denied": _magi_ce_denied,
+    "medicaid-magi-ce-denied-not-met": _magi_ce_not_met,
+    "medicaid-magi-ce-denied-not-shown": _magi_ce_not_shown,
     "medicaid-magi-ce-renewal": _magi_ce_renewal,
     "medicaid-magi-ce-not-assessed": _magi_ce_not_assessed,
 }
@@ -1318,6 +1353,7 @@ MEDICAID_CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
     "medicaid-msp-termination": _msp_ended,
     "medicaid-magi-termination": _magi_ended,
     "medicaid-msp-renewal-not-answered": _msp_renewal_not_answered,
+    "medicaid-msp-deceased": _msp_deceased,
 }
 # A renewal form, with the decision that granted the period it renews (#45).
 MEDICAID_RENEWALS: dict[str, Callable[[], tuple[Determination, Determination]]] = {

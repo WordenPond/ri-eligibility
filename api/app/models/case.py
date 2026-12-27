@@ -26,8 +26,8 @@ class CaseStatus(StrEnum):
 class Case(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     """One person's continuing eligibility for one program, across however many filings. Opened
     the first time a filing for that person and program passes; each program's own service opens
-    or reuses it, since not every program grants eligibility the same way (SNAP has no
-    ``EligibilitySegment`` at all).
+    or reuses it, since not every program grants eligibility the same way (SNAP grants
+    through ``SnapChanges``, Medicaid through ``SsiEligibility``).
 
     The table is ``eligibility_case``, not ``case``: the latter is a reserved SQL keyword."""
 

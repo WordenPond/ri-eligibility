@@ -30,7 +30,7 @@ from app.models.household import (
 )
 from app.models.person import SexAtBirth
 from app.models.status import DisabilitySource, DisabilityType, MedicareEntitlement, MedicarePart
-from app.rules import Program
+from app.rules import REGISTRY, Program
 from app.rules.programs.magi.application import MagiApplicationFacts, magi_application
 from app.rules.programs.magi.community_engagement import magi_community_engagement
 from app.rules.programs.magi.household import HouseholdFacts, Person
@@ -319,7 +319,7 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
         )
         said = {str(p): answers.get(p, {}) for p in people}
         engagement = None
-        if magi_community_engagement.applies_on(month):
+        if any(v.applies_on(month) for v in REGISTRY.versions(magi_community_engagement.id)):
             reader = EngagementReader(self)
             engagement = {
                 str(p): reader.read(application, p, known_at, month, household) for p in applying

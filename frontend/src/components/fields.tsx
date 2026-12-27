@@ -60,7 +60,7 @@ export function TextField({
   ref?: Ref<HTMLInputElement>;
   type?: 'text' | 'date';
   maxLength?: number;
-  inputMode?: 'decimal' | 'numeric';
+  inputMode?: 'decimal' | 'numeric' | 'tel';
 }) {
   const { invalid, describedBy } = useDescription(id, hint);
   return (
@@ -196,57 +196,54 @@ export function RadioField({
   );
 }
 
-/** Any of a few answers, kept in the order they are listed, with commas between. Choosing one that
- * stands `alone` clears the others, and choosing another clears it. The first carries the field's id. */
-export function ChecksField({
+/** Any of several answers, or none: a group of boxes. Choosing one that stands `alone` clears the
+ * others, and choosing another clears it. The first carries the field's id, so errors can focus it. */
+export function ManyField({
   id,
   label,
   hint,
-  value,
+  values,
   onChange,
   options,
   alone = [],
-}: FieldProps & { options: Option[]; alone?: readonly string[] }) {
+}: Omit<FieldProps, 'value' | 'onChange'> & {
+  values: string[];
+  onChange: (values: string[]) => void;
+  options: Option[];
+  alone?: readonly string[];
+}) {
   const { invalid, describedBy } = useDescription(id, hint);
-  const chosen = value ? value.split(',') : [];
-  const toggle = (picked: string, on: boolean) => {
-    const kept = alone.includes(picked) ? [] : chosen.filter((v) => !alone.includes(v));
-    const now = on ? [...kept, picked] : chosen.filter((v) => v !== picked);
-    onChange(
-      options
-        .map((o) => o.value)
-        .filter((v) => now.includes(v))
-        .join(','),
-    );
-  };
+  const goTogether = (a: string, b: string) => a === b || !(alone.includes(a) || alone.includes(b));
   return (
-    <div
-      className="mb-4"
-      role="group"
-      aria-labelledby={`${id}-label`}
-      aria-describedby={describedBy}
-    >
-      <p id={`${id}-label`} className="mb-1 font-semibold">
-        {label}
-      </p>
+    <fieldset className="mb-4" aria-invalid={invalid} aria-describedby={describedBy}>
+      <legend className="mb-1 font-semibold">{label}</legend>
       <FieldMessages id={id} hint={hint} />
       {options.map((answer, i) => {
         const answerId = i === 0 ? id : `${id}-${answer.value}`;
+        const checked = values.includes(answer.value);
         return (
           <div key={answer.value} className="flex items-center gap-2 py-1">
             <input
               id={answerId}
               type="checkbox"
               className="size-5 shrink-0"
-              checked={chosen.includes(answer.value)}
-              onChange={(e) => toggle(answer.value, e.target.checked)}
-              aria-invalid={invalid}
+              checked={checked}
+              onChange={() =>
+                onChange(
+                  checked
+                    ? values.filter((v) => v !== answer.value)
+                    : options
+                        .map((o) => o.value)
+                        .filter((v) => v === answer.value || values.includes(v))
+                        .filter((v) => goTogether(v, answer.value)),
+                )
+              }
             />
             <label htmlFor={answerId}>{answer.label}</label>
           </div>
         );
       })}
-    </div>
+    </fieldset>
   );
 }
 

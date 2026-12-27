@@ -205,16 +205,6 @@ describe('entering a household', () => {
     expect(alert).toHaveTextContent(/seasonal farm work\?: Answer this question\./);
     await userEvent.type(screen.getByLabelText('ZIP code'), '3');
     await answer(/seasonal farm work/, 'No');
-    // Of the applicant alone, with what 7 CFR 272.6(g) says the form has to tell them.
-    const ethnicity = screen.getByLabelText('Is the applicant Hispanic or Latino?');
-    expect(ethnicity).not.toBeRequired();
-    for (const told of [/voluntary/, /not affect whether/, /without regard to race, color, or/]) {
-      expect(ethnicity).toHaveAccessibleDescription(told);
-    }
-    await userEvent.selectOptions(ethnicity, 'Not Hispanic or Latino');
-    const races = group("What is the applicant's race?");
-    await userEvent.click(races.getByRole('checkbox', { name: 'White' }));
-    await userEvent.click(races.getByRole('checkbox', { name: 'Asian' }));
     await accessible();
     await click('Next');
 
@@ -243,6 +233,19 @@ describe('entering a household', () => {
     await userEvent.type(ana.getByLabelText('Hours of paid work a week'), '30');
     await answer(/keep them from working/, 'No', ana);
     expect(ana.queryByText(/pregnant/)).toBeNull(); // no time limit with a child under 14
+    // Of the applicant alone, with what 7 CFR 272.6(g) says the form has to tell them.
+    expect(luis.queryByText(/What is their race/)).toBeNull();
+    const ethnicity = ana.getByRole('group', { name: /Hispanic, Latino or Spanish origin/ });
+    for (const told of [/voluntary/, /not affect whether/, /without regard to race, color, or/])
+      expect(ethnicity).toHaveAccessibleDescription(told);
+    const races = within(ana.getByRole('group', { name: /What is their race/ }));
+    const race = (name: string) => races.getByRole('checkbox', { name });
+    await userEvent.click(race('White'));
+    await userEvent.click(race('Chose not to say'));
+    expect(race('White')).not.toBeChecked();
+    await userEvent.click(race('Samoan'));
+    await userEvent.click(race('White'));
+    expect(race('Chose not to say')).not.toBeChecked();
     await accessible();
     await click('Next');
 
@@ -260,9 +263,8 @@ describe('entering a household', () => {
       'Rent, $900 (Every month), paid by Rosa Prueba',
       'Savings account, $1,234,567, owned by Ana Prueba',
       'Where does the applicant live? In a home',
+      'What is their race? Choose all that apply. White; Samoan',
       'State (two letters) RI',
-      'Is the applicant Hispanic or Latino? Not Hispanic or Latino',
-      "What is the applicant's race? Asian; White",
       'Are they in a work-study program? Yes',
       'Hours of paid work a week 30',
     ]) {
@@ -303,6 +305,7 @@ describe('entering a household', () => {
               ref: 'p1',
               given_name: 'Ana',
               birth_date: '1990-01-02',
+              race_ethnicity: { race: ['white', 'samoan'] },
               student: {
                 enrollment: 'full_time',
                 level: 'post_secondary',
@@ -351,8 +354,6 @@ describe('entering a household', () => {
           expenses: [{ type: 'rent', amount: '900', frequency: 'monthly', paid_by: 'p3' }],
           resources: [{ owner: 'p1', type: 'savings', value: '1234567' }],
           household: {
-            ethnicity: 'not_hispanic_or_latino',
-            race: ['asian', 'white'],
             home: {
               living_arrangement: 'private_residence',
               address: {
