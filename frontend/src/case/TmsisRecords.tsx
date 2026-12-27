@@ -1,8 +1,8 @@
-/** What a worker records about a person for the T-MSIS Eligible file (#50): their Medicare
- * number, where they live and get mail, how to reach them, the voluntary questions of section
+/** What a worker records about a person for the T-MSIS Eligible file (#50) and the 834 enrollment
+ * files (#51): their Medicare number and sex at birth, where they live and get mail, how to reach them, the voluntary questions of section
  * 4302 of the Affordable Care Act, and enrollment the State runs outside eligibility. Listed for
  * anyone who may read people; recorded and ended by a worker who may record evidence.
- * docs/architecture/tmsis.md */
+ * docs/architecture/tmsis.md, docs/architecture/x12-834.md */
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +16,7 @@ import { DIFFICULTIES, ETHNICITIES, PHONE_KINDS, RACES, RACES_DESCRIBED } from '
 import { today } from '../intake/draft';
 import { ApiError } from '../lib/api';
 import { dayBefore, longDate } from '../lib/format';
+import { listPlans } from '../lib/managedCarePlans';
 import {
   endFact,
   LIVING_ARRANGEMENTS,
@@ -26,19 +27,23 @@ import {
   recordFact,
   recordMedicareNumber,
   recordResidence,
+  recordSexAtBirth,
+  SEXES_AT_BIRTH,
   SOURCES,
   type Attributes,
   type FactCode,
   type MedicareSource,
   type PersonFact,
   type ResidenceKind,
+  type SexAtBirth as Sex,
   type Source,
 } from '../lib/personFacts';
 
 /** A field of a kind of fact: what the form asks and the list shows. */
 interface Field {
   name: string;
-  kind: 'text' | 'choice' | 'many' | 'yesNo' | 'codes';
+  /** A `plan` is chosen from the managed care plans set up by a policy administrator. */
+  kind: 'text' | 'choice' | 'many' | 'yesNo' | 'codes' | 'plan';
   /** Where the words of its values are. */
   words?: string;
   values?: readonly string[];
@@ -149,8 +154,17 @@ const FIELDS: Record<FactCode, Field[]> = {
     { name: 'american_indian_alaska_native_definition', kind: 'yesNo' },
   ],
   functional_disability: DIFFICULTIES.map((name) => ({ name, kind: 'yesNo' as const })),
+  rhp_category: [
+    {
+      name: 'category',
+      kind: 'choice',
+      values: ['intellectual_disability', 'serious_mental_illness', 'other'],
+      words: `${VALUES}.rhp_category`,
+      required: true,
+    },
+  ],
   managed_care_enrollment: [
-    { name: 'plan_id', kind: 'text', required: true, max: 12 },
+    { name: 'plan_id', kind: 'plan', required: true },
     {
       name: 'plan_type',
       kind: 'choice',
@@ -230,7 +244,8 @@ const MFP_END: Field[] = [
 ];
 /** Answers people give about themselves: nobody has to, and only one holds at a time. */
 const VOLUNTARY: FactCode[] = ['race_ethnicity', 'functional_disability'];
-const ONGOING: FactCode[] = ['phone', 'race_ethnicity', 'functional_disability'];
+/** Only one holds at a time, so a new answer replaces the one before it and has no last day. */
+const ONGOING: FactCode[] = ['phone', 'race_ethnicity', 'functional_disability', 'rhp_category'];
 
 const PROBLEMS = [
   'invalid',
@@ -358,6 +373,68 @@ export function MedicareNumber({ personId }: { personId: string }) {
         <p role="status" className="mt-2">
           {t(done.changed ? 'person.tmsis.medicare.recorded' : 'person.tmsis.medicare.unchanged')}{' '}
           {t(done.verified ? 'person.tmsis.medicare.verified' : 'person.tmsis.medicare.unverified')}
+        </p>
+      )}
+      <Problems keys={problems} />
+    </fieldset>
+  );
+}
+
+// -- sex at birth -----------------------------------------------------------------------------
+
+/** Recorded, never shown back, like the Medicare number: a health plan's pay level is set by it in
+ * the 834 file (#51). */
+export function SexAtBirth({ personId }: { personId: string }) {
+  const { t } = useTranslation();
+  const token = useToken();
+  const [sex, setSex] = useState('');
+  const [source, setSource] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState(false);
+  const [problems, setProblems] = useState<string[]>([]);
+  async function save() {
+    if (!sex || !source) {
+      setProblems(['incomplete']);
+      return;
+    }
+    setSaving(true);
+    setProblems([]);
+    setDone(false);
+    try {
+      await recordSexAtBirth(
+        personId,
+        { sex_at_birth: sex as Sex, source: source as Source },
+        token,
+      );
+      setDone(true);
+      setSex(''); // never shown again
+    } catch (error) {
+      setProblems(problemsOf(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <fieldset className="mb-4 rounded border border-slate-400 p-4">
+      <legend className="px-1 text-lg font-semibold">{t('person.tmsis.sexAtBirth.title')}</legend>
+      <p className="mb-2">{t('person.tmsis.sexAtBirth.intro')}</p>
+      <SelectField
+        id="sex-at-birth"
+        label={t('person.tmsis.sexAtBirth.sex')}
+        value={sex}
+        onChange={setSex}
+        options={SEXES_AT_BIRTH.map((v) => ({
+          value: v,
+          label: t(`person.tmsis.sexAtBirth.values.${v}`),
+        }))}
+      />
+      <SourceField id="sex-at-birth-source" value={source} onChange={setSource} />
+      <Button primary busy={saving} onClick={() => void save()}>
+        {t('person.tmsis.sexAtBirth.save')}
+      </Button>
+      {done && (
+        <p role="status" className="mt-2">
+          {t('person.tmsis.sexAtBirth.recorded')}
         </p>
       )}
       <Problems keys={problems} />
@@ -556,6 +633,44 @@ function useShown() {
   };
 }
 
+/** A managed care plan, chosen from those a policy administrator set up: never typed. */
+function PlanField({
+  id,
+  label: text,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  required?: boolean;
+}) {
+  const { t } = useTranslation();
+  const query = usePrivateQuery(['managed-care-plans'], listPlans);
+  return (
+    <Loaded
+      query={query}
+      loading={t('person.tmsis.loading')}
+      problem={() => t('person.tmsis.error')}
+    >
+      {({ plans }) =>
+        plans.length === 0 ? (
+          <p className="mb-4">{t('person.tmsis.noPlans')}</p>
+        ) : (
+          <SelectField
+            id={id}
+            label={text}
+            value={value}
+            onChange={onChange}
+            options={plans.map((p) => ({ value: p.plan_id, label: `${p.plan_id}: ${p.name}` }))}
+          />
+        )
+      }
+    </Loaded>
+  );
+}
+
 const label = (code: FactCode, field: Field) =>
   code === 'functional_disability'
     ? `apply.voluntary.difficulties.${field.name}`
@@ -595,6 +710,7 @@ function FactFields({
         label: t(`${f.words}.${value}`), // every field with choices has its words
       }));
       if (f.kind === 'choice') return <SelectField key={f.name} {...common} options={options} />;
+      if (f.kind === 'plan') return <PlanField key={f.name} {...common} />;
       if (f.kind === 'yesNo')
         return (
           <RadioField
@@ -872,6 +988,7 @@ function Facts({
 const ABOUT: FactCode[] = ['phone', 'race_ethnicity', 'functional_disability'];
 const ENROLLMENT: FactCode[] = [
   'managed_care_enrollment',
+  'rhp_category',
   'health_home',
   'pharmacy_lock_in',
   'money_follows_the_person',
@@ -885,6 +1002,7 @@ export function TmsisRecords({ personId, canRecord }: { personId: string; canRec
   return (
     <>
       {canRecord && <MedicareNumber personId={personId} />}
+      {canRecord && <SexAtBirth personId={personId} />}
       <Residences personId={personId} canRecord={canRecord} />
       {ABOUT.map((code) => (
         <Facts key={code} personId={personId} code={code} canRecord={canRecord} />

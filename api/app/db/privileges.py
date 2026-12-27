@@ -112,6 +112,13 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     # Who the staff are (ADR 0011): kept up to date at sign-in, never deleted.
     "msis_case": APP_APPEND,
     "msis_id": APP_APPEND,
+    # Managed care plans, kept by policy administrators; the 834 files sent to them, and what
+    # each told a plan about each person, insert-only (#51).
+    "managed_care_plan": TableGrant(
+        insert=True, update_columns=("name", "fein", "trading_partner_id", "updated_at")
+    ),
+    "x12_interchange": APP_APPEND,
+    "x12_834_member": APP_APPEND,
     "staff_member": TableGrant(insert=True, update_columns=("username", "roles", "last_seen_at")),
     "snap_joined": APP_APPEND,
     "audit_event": APP_APPEND,
@@ -154,7 +161,12 @@ FTI_TABLES = frozenset({"fti.fti_income", "fti.fti_determination"})
 OWNER_ONLY_TABLES = frozenset({"alembic_version"})
 
 # Sequences the API's inserts advance (the audit chain trigger runs as the inserting role).
-APP_SEQUENCES = ("audit_event_seq", "msis_number_seq", "msis_case_number_seq")
+APP_SEQUENCES = (
+    "audit_event_seq",
+    "msis_number_seq",
+    "msis_case_number_seq",
+    "x12_control_number_seq",
+)
 
 
 def grant_ddl(table: str, spec: TableGrant) -> list[str]:

@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../i18n';
 import type { Case } from '../lib/people';
-import type { PersonFact, Residence } from '../lib/personFacts';
+import type { Plan } from '../lib/managedCarePlans';
+import { FACT_CODES, type PersonFact, type Residence } from '../lib/personFacts';
 import { click, renderApp, respond, stubApi, WORKER } from '../test/intake';
 import { axeViolations } from '../test/render';
 import { silentConsole } from '../test/silentConsole';
@@ -49,6 +50,10 @@ const MFP: PersonFact = {
   valid_to: null,
 };
 const EVIDENCE = [...WORKER, 'evidence:record'];
+const PLANS: Plan[] = [
+  { plan_id: 'SYN0001', name: 'Synthetic Plan A', fein: '00-0000001', trading_partner_id: 'SYNA' },
+  { plan_id: 'SYN0002', name: 'Synthetic Plan B', fein: '00-0000002', trading_partner_id: 'SYNB' },
+];
 
 function show(
   permissions = EVIDENCE,
@@ -57,11 +62,13 @@ function show(
     put = () => respond(200, { changed: true, verified: true }),
     facts = {},
     residences = [HOME],
+    plans = () => respond(200, { plans: PLANS }),
   }: {
     post?: (url: string) => Promise<unknown>;
     put?: (url: string) => Promise<unknown>;
     facts?: Record<string, PersonFact[]>;
     residences?: Residence[];
+    plans?: () => Promise<unknown>;
   } = {},
 ) {
   const get: Record<string, () => Promise<unknown>> = {
@@ -69,18 +76,9 @@ function show(
     [`${PEOPLE}/history`]: () => respond(200, { records: [] }),
     [`${PEOPLE}/representatives`]: () => respond(200, { representatives: [] }),
     [`${PEOPLE}/residences`]: () => respond(200, { residences }),
+    '/v1/managed-care-plans': plans,
   };
-  for (const code of [
-    'phone',
-    'race_ethnicity',
-    'functional_disability',
-    'managed_care_enrollment',
-    'health_home',
-    'pharmacy_lock_in',
-    'money_follows_the_person',
-    'demonstration_1115a',
-    'hcbs_condition',
-  ])
+  for (const code of FACT_CODES)
     get[`${PEOPLE}/facts/${code}`] = () => respond(200, { facts: facts[code] ?? [] });
   const api = stubApi({ permissions, post, put, get });
   return { ...api, ...renderApp(`/people/${ROSA}`) };
@@ -487,7 +485,11 @@ describe('recording, and what goes wrong', () => {
     });
     const plans = await part('Managed care plans');
     await userEvent.click(await plans.findByRole('button', { name: 'Add a plan' }));
-    await userEvent.type(plans.getByLabelText("The State's plan number"), 'SYN0002');
+    // Chosen from the plans a policy administrator set up, never typed.
+    const plan = await plans.findByLabelText("The State's plan number");
+    expect(plan.tagName).toBe('SELECT');
+    expect(within(plan).getByRole('option', { name: 'SYN0002: Synthetic Plan B' })).toBeVisible();
+    await userEvent.selectOptions(plan, 'SYN0002');
     await userEvent.selectOptions(plans.getByLabelText('Kind of plan'), 'pace');
     await userEvent.type(
       plans.getByLabelText('Last day, if it has ended or will end (optional)'),
@@ -528,5 +530,92 @@ describe('recording, and what goes wrong', () => {
     await vi.waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0]?.body).toMatchObject({ attributes: { ended_reason: 'moved' } });
     expect(posts()[0]?.body.attributes).not.toHaveProperty('reinstitutionalized_reason');
+  });
+});
+
+describe('what the 834 enrollment files need (#51)', () => {
+  it('records sex at birth and never shows it back', async () => {
+    let answer = () => respond(404, {});
+    const { puts } = show(EVIDENCE, { put: () => answer() });
+    const box = within(await screen.findByRole('group', { name: 'Sex at birth' }));
+    await userEvent.click(box.getByRole('button', { name: 'Record sex at birth' }));
+    expect(box.getByRole('alert')).toHaveTextContent('Answer each question');
+    expect(puts()).toHaveLength(0);
+    await userEvent.selectOptions(box.getByLabelText('Sex assigned at birth'), 'unknown');
+    await userEvent.selectOptions(box.getByLabelText('How do you know?'), 'self_attested');
+    await userEvent.click(box.getByRole('button', { name: 'Record sex at birth' }));
+    expect(await box.findByRole('alert')).toHaveTextContent('It was not found');
+    answer = () => respond(204, null);
+    await userEvent.selectOptions(box.getByLabelText('Sex assigned at birth'), 'female');
+    await userEvent.selectOptions(box.getByLabelText('How do you know?'), 'document');
+    await userEvent.click(box.getByRole('button', { name: 'Record sex at birth' }));
+    expect(await box.findByRole('status')).toHaveTextContent('Sex at birth is recorded.');
+    expect(box.queryByRole('alert')).toBeNull();
+    expect(box.getByLabelText('Sex assigned at birth')).toHaveValue('');
+    expect(puts()).toEqual([
+      {
+        url: `/api${PEOPLE}/sex-at-birth`,
+        body: { sex_at_birth: 'unknown', source: 'self_attested' },
+      },
+      { url: `/api${PEOPLE}/sex-at-birth`, body: { sex_at_birth: 'female', source: 'document' } },
+    ]);
+    cleanup();
+    show(WORKER);
+    expect(await screen.findByRole('heading', { level: 3, name: 'Addresses' })).toBeVisible();
+    expect(screen.queryByRole('group', { name: 'Sex at birth' })).toBeNull();
+  });
+
+  it('records a Rhody Health Partners category, with no last day', async () => {
+    const category: PersonFact = {
+      lineage_id: '00000000-0000-4000-8000-000000000521',
+      attributes: { category: 'serious_mental_illness' },
+      valid_from: '2026-10-01',
+      valid_to: null,
+    };
+    const { posts, container } = show(EVIDENCE, {
+      post: () => respond(201, category),
+      facts: { rhp_category: [category] },
+    });
+    const rhp = await part('Rhody Health Partners category');
+    expect(
+      await rhp.findByText('Category Severe and persistent mental illness'),
+    ).toBeInTheDocument();
+    await userEvent.click(rhp.getByRole('button', { name: 'Record the category' }));
+    expect(rhp.queryByLabelText(/Last day/)).toBeNull();
+    await userEvent.selectOptions(rhp.getByLabelText('Category'), 'intellectual_disability');
+    await userEvent.selectOptions(rhp.getByLabelText('How do you know?'), 'caseworker');
+    expect(await axeViolations(container)).toEqual([]);
+    await click('Record it');
+    await vi.waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]).toMatchObject({
+      url: `/api${PEOPLE}/facts/rhp_category`,
+      body: { attributes: { category: 'intellectual_disability' }, source: 'caseworker' },
+    });
+    expect(posts()[0]?.body).not.toHaveProperty('valid_to');
+  });
+
+  it('says when no plan is set up, and a plan can then not be recorded', async () => {
+    const { posts } = show(EVIDENCE, { plans: () => respond(200, { plans: [] }) });
+    const plans = await part('Managed care plans');
+    await userEvent.click(await plans.findByRole('button', { name: 'Add a plan' }));
+    expect(
+      await plans.findByText(
+        'No managed care plans are set up yet. A policy administrator adds them.',
+      ),
+    ).toBeInTheDocument();
+    expect(plans.queryByLabelText("The State's plan number")).toBeNull();
+    await userEvent.selectOptions(plans.getByLabelText('Kind of plan'), 'pace');
+    await userEvent.selectOptions(plans.getByLabelText('How do you know?'), 'caseworker');
+    await click('Record it');
+    expect(plans.getByRole('alert')).toHaveTextContent('Answer each question');
+    expect(posts()).toHaveLength(0);
+  });
+
+  it('says when the plans could not be loaded', async () => {
+    show(EVIDENCE, { plans: () => respond(500, {}) });
+    const plans = await part('Managed care plans');
+    await userEvent.click(await plans.findByRole('button', { name: 'Add a plan' }));
+    expect(await plans.findByRole('alert')).toHaveTextContent('This could not be loaded.');
+    expect(plans.queryByLabelText("The State's plan number")).toBeNull();
   });
 });

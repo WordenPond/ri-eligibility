@@ -74,7 +74,8 @@
     "unfinished": "Unfinished applications",
     "myRecords": "My records",
     "supervisor": "Supervisor's dashboard",
-    "organizations": "Organizations"
+    "organizations": "Organizations",
+    "plans": "Managed care plans"
   },
   "intake": {
     "title": "SNAP application",
@@ -1577,6 +1578,47 @@
       "not_scheduled": "The hearing was not set for that day.",
       "already_postponed": "This household already had its one postponement.",
       "already_ended": "This delay already has its last day. If it is wrong, mark it as recorded in error and record it again.",
+      "error": "This could not be recorded. Check the days and try again."
+    }
+  },
+  "requests": {
+    "title": "Information asked for",
+    "loading": "Loading what was asked for…",
+    "error": "What was asked for could not be loaded.",
+    "none": "Nothing recorded. The application then counts as complete from the day it was filed.",
+    "about": "This application is complete when everything asked for has come (210-RICR-40-00-2 §2.6(A)(5)), and Rhode Island's time to decide it runs from that day. Record each thing asked for, and the day it came. This changes no decision.",
+    "item": {
+      "identity_or_status": "Proof of identity, citizenship or immigration status",
+      "income": "Proof of income",
+      "resources": "Proof of resources",
+      "coverage": "Information about other health coverage",
+      "health": "Medical records, or information about health or disability",
+      "form": "A required form or authorization"
+    },
+    "came": "asked for on {{asked}}, received on {{came}}",
+    "waiting": "asked for on {{asked}}, not received yet",
+    "receivedOf": "The day this came: {{item}}",
+    "receive": "Record that it came",
+    "retract": "Recorded in error: {{item}}",
+    "add": "Record something asked for",
+    "itemLabel": "What was asked for",
+    "personLabel": "Whom it concerns",
+    "everyone": "Everyone applying",
+    "askedLabel": "The day it was asked for",
+    "receivedLabel": "The day it came",
+    "receivedHint": "Leave it open until it comes.",
+    "submit": "Record the request",
+    "saved": "Recorded.",
+    "missing": "Choose what was asked for, and give the day.",
+    "problem": {
+      "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+      "forbidden": "Your account is not allowed to record this.",
+      "notFound": "This is no longer on record. Reload the page.",
+      "not_about_person": "That person is not on this application.",
+      "before_start": "Nothing can be asked for before the day the application was filed.",
+      "received_before_asked": "It cannot have come before the day it was asked for.",
+      "future_date": "Record this once it has happened. These days cannot be in the future.",
+      "already_received": "The day it came is on record already. If it is wrong, mark it as recorded in error and record it again.",
       "error": "This could not be recorded. Check the days and try again."
     }
   },
@@ -3126,6 +3168,10 @@
         "hcbs_condition": {
           "title": "Home and community-based services groups",
           "add": "Add groups"
+        },
+        "rhp_category": {
+          "title": "Rhody Health Partners category",
+          "add": "Record the category"
         }
       },
       "fields": {
@@ -3168,6 +3214,9 @@
         },
         "hcbs_condition": {
           "conditions": "Groups they get services through"
+        },
+        "rhp_category": {
+          "category": "Category"
         }
       },
       "problem": {
@@ -3265,8 +3314,26 @@
           "lost_caregiver": "Lost their personal caregiver",
           "requested": "They or their guardian asked",
           "lacked_community_services": "Not enough services in the community"
+        },
+        "rhp_category": {
+          "intellectual_disability": "Intellectual disability",
+          "serious_mental_illness": "Severe and persistent mental illness",
+          "other": "Another disability"
         }
-      }
+      },
+      "sexAtBirth": {
+        "title": "Sex at birth",
+        "intro": "What the State tells a health plan and CMS. It never changes whether anyone can get coverage. Once recorded it is not shown here; recording it again replaces it.",
+        "sex": "Sex assigned at birth",
+        "save": "Record sex at birth",
+        "recorded": "Sex at birth is recorded.",
+        "values": {
+          "female": "Female",
+          "male": "Male",
+          "unknown": "They would rather not say"
+        }
+      },
+      "noPlans": "No managed care plans are set up yet. A policy administrator adds them."
     }
   },
   "tasks": {
@@ -3506,6 +3573,12 @@
         "walking": "Do they have serious difficulty walking or climbing stairs?",
         "self_care": "Do they have difficulty dressing or bathing?",
         "errands": "Because of a physical, mental or emotional condition, do they have difficulty doing errands alone, such as visiting a doctor or shopping?"
+      },
+      "sex_at_birth": "What sex were they assigned at birth?",
+      "sexAtBirthHint": "You don't have to answer. It never changes whether anyone can get coverage. A health plan uses it, with age, to set what the State pays the plan.",
+      "sexesAtBirth": {
+        "female": "Female",
+        "male": "Male"
       }
     }
   },
@@ -3829,6 +3902,51 @@
         "fti": "federal tax information",
         "42cfr2": "substance use disorder records"
       }
+    }
+  },
+  "plans": {
+    "title": "Managed care plans",
+    "intro": "The health plans the State sends enrollment files to. Each person enrolled in a plan is recorded on their own page with the plan's number.",
+    "signedOut": "Sign in to set up managed care plans.",
+    "noPermission": "Only a policy administrator may set up managed care plans.",
+    "loading": "Loading plans…",
+    "error": "The plans could not be loaded.",
+    "none": "No plans are set up yet.",
+    "fields": {
+      "plan_id": "The State's plan number",
+      "name": "Name",
+      "fein": "Employer identification number",
+      "trading_partner_id": "Trading partner ID"
+    },
+    "hints": {
+      "plan_id": "Up to 12 letters and numbers. It cannot be changed later.",
+      "name": "Up to 60 letters, numbers, spaces and . , & ' ( ) / -",
+      "fein": "Two digits, a dash, then seven digits, such as 00-0000000.",
+      "trading_partner_id": "Up to 15 letters and numbers: who the plan's files are addressed to."
+    },
+    "errors": {
+      "plan_id": "Give the plan's number: up to 12 letters and numbers, with no spaces.",
+      "name": "Give the plan's name: up to 60 letters, numbers, spaces and . , & ' ( ) / -",
+      "fein": "Give the employer identification number as two digits, a dash, then seven digits.",
+      "trading_partner_id": "Give the trading partner ID: up to 15 letters and numbers, with no spaces.",
+      "taken": "Another plan already has this number.",
+      "notFound": "That plan was not found. Reload the page.",
+      "noPermission": "Only a policy administrator may set up managed care plans.",
+      "signedOut": "Your session has ended. Sign in and try again.",
+      "failed": "It could not be saved. Please try again."
+    },
+    "add": {
+      "title": "Add a plan",
+      "submit": "Add the plan",
+      "done": "Plan {{plan}} is added."
+    },
+    "change": {
+      "column": "Change",
+      "open": "Change {{plan}}",
+      "title": "Change plan {{plan}}",
+      "submit": "Save the changes",
+      "cancel": "Cancel",
+      "done": "Plan {{plan}} is changed."
     }
   }
 }
