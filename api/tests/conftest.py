@@ -66,6 +66,7 @@ from app.services import (
 )
 from app.services.facts import SyncResult, sync_registry
 from tests.auth_helpers import AUDIENCE, ISSUER
+from tests.clock import wait_out_midnight
 from tests.db_helpers import DemoMode, RegisterFacts
 
 # Property tests: the same examples every run (no flaky CI) and no example database on disk.
@@ -323,6 +324,13 @@ def register_facts(owner_session: Session) -> RegisterFacts:
         return result
 
     return register
+
+
+@pytest.fixture(autouse=True)
+def one_day_a_test() -> None:
+    """No test straddles midnight in Rhode Island: one that would start within minutes of it
+    waits until it has passed (tests/clock.py). Tests read today when they run, never at import."""
+    wait_out_midnight()
 
 
 # -- signed-in API calls (tokens from a throwaway key; see tests/auth_helpers.py) -------
