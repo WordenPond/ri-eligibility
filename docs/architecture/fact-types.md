@@ -81,7 +81,7 @@ application. Each is reported in its own segment ([tmsis.md](tmsis.md#what-a-wor
 | Code | What | About |
 |---|---|---|
 | `phone` | A telephone number and its kind | Each person |
-| `race_ethnicity` | Ethnicity and race in the categories of the HHS standards under ACA section 4302, and whether the person is an Indian as 42 CFR 447.50 defines it. Voluntary; a new answer replaces the one before it | Each person |
+| `race_ethnicity` | Ethnicity and race in the categories of the HHS standards under ACA section 4302, and whether the person is an Indian as 42 CFR 447.50 defines it. Voluntary; a new answer replaces the one before it. Version 2 adds `declined`: asked, and chose not to say. No rule reads it | Each person; on SNAP's own form, the applicant |
 | `functional_disability` | The standards' six disability questions, each yes, no or not answered. Voluntary; a new answer replaces the one before it | Each person |
 | `managed_care_enrollment` | A managed care plan's number and kind (42 CFR 438.2) | Each enrollee |
 | `rhp_category` | Which Rhody Health Partners rate cell an adult with a disability is in: intellectual disability, severe and persistent mental illness, or another disability ([x12-834.md](x12-834.md#pay-levels-and-capitation)). A new answer replaces the one before it | Each RHP member |

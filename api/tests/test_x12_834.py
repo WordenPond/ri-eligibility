@@ -264,6 +264,16 @@ def test_the_rite_care_roster_lists_every_member_with_their_capitation_code(
         },
         headers=worker,
     )
+    declined = api.post(
+        f"/v1/people/{who['mom']}/facts/race_ethnicity",
+        json={
+            "attributes": {"race": ["declined"], "ethnicity": ["declined"]},
+            "valid_from": "2026-11-01",
+            "source": "self_attested",
+        },
+        headers=worker,
+    )
+    assert declined.status_code == 201
     run = made(db_session, "rite_care_roster")
     seg = segments(run.lines)
     isa = run.lines[0]
@@ -318,7 +328,7 @@ def test_the_rite_care_roster_lists_every_member_with_their_capitation_code(
     assert dmg[:4] == ["DMG", "D8", "19880228", "F"]
     assert dmg[5] == "B:RET:2180-8"
     others = [m for m in members if m is not dad]
-    assert {first(m, "DMG")[5] for m in others} == {"7:RET"}  # nothing said: blank or unknown
+    assert {first(m, "DMG")[5] for m in others} == {"7:RET"}  # nothing, or not to say: unknown
     assert all(not any(s[0] == "LUI" for s in m) for m in members)  # no language asked
     # What each was told is kept, for the next change file.
     sent = db_session.scalars(select(X12Member)).all()
