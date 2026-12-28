@@ -187,9 +187,11 @@ export const fieldId = (section: RowSection, rowId: string, name: string): strin
   `${section}-${rowId}-${name}`;
 
 /** Today in the user's own time zone, as YYYY-MM-DD. */
+/** Today in Rhode Island, YYYY-MM-DD: the day the API checks dates against, wherever the browser
+ * is. A browser's own date can already be tomorrow there, and the API refuses a future day. */
 export function today(now = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  // Canadian English writes a date as YYYY-MM-DD.
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(now);
 }
 
 const unanswered = (): Grouping => ({ everyone: '', groups: {} });

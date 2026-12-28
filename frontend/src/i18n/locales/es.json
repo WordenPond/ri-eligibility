@@ -476,7 +476,8 @@
       "signedOut": "Se cerró su sesión, así que no se guardó. Vuelva a iniciar sesión; lo que escribió sigue aquí.",
       "forbidden": "Su cuenta no puede guardar solicitudes.",
       "unknown": "Puede que no se haya guardado: no hubo respuesta. Lo que escribió sigue aquí. Inténtelo de nuevo.",
-      "another": "Ya tiene otra solicitud guardada para terminar más tarde. Vuelva a abrir esta página para continuarla o descartarla."
+      "another": "Ya tiene otra solicitud guardada para terminar más tarde. Vuelva a abrir esta página para continuarla o descartarla.",
+      "masked": "No se guardó: se cambió en parte un número de Seguro Social que muestra solo sus últimos dígitos. Déjelo como estaba o escriba el número completo. Lo que escribió sigue aquí."
     },
     "representativePrograms": {
       "medicaid": "Medicaid",
@@ -1211,7 +1212,14 @@
       "refused": "No se decidió nada. El sistema no aceptó este pedido.",
       "unknown": "No pudimos confirmar que la decisión se registró. Puede decidir de nuevo: cada decisión se registra por separado.",
       "reconsideration_over": "No se decidió nada. El formulario de renovación solo se podía enviar dentro de los 90 días después de que terminó la cobertura, y nada indica que llegó para entonces. Hace falta una nueva solicitud. Si llegó a tiempo, indique el día en que se recibió.",
-      "invalid_date": "No se decidió nada. El día en que se recibió el formulario de renovación no puede ser posterior a hoy."
+      "invalid_date": "No se decidió nada. El día en que se recibió el formulario de renovación no puede ser posterior a hoy.",
+      "before_new_period": "No se decidió nada. Esta solicitud renueva un período de certificación que todavía no ha terminado: decida el mes siguiente a su fin, o uno posterior.",
+      "same_as_before": "No se decidió nada. Una decisión anterior ya hizo este mismo cambio, y su aviso es el que hay que entregar.",
+      "parameters_missing": "No se decidió nada. Una de las cifras que necesita esta decisión no consta para ese mes.",
+      "income_not_taken": "No se decidió nada. Hay ingresos en el expediente que las reglas de este programa todavía no pueden contar aquí, así que debe decidirlo un trabajador.",
+      "resource_not_taken": "No se decidió nada. Algo en el expediente es de propiedad conjunta con alguien que no está en esta solicitud.",
+      "before_application": "No se restituyó nada. La solicitud cubre solo su propio mes y los siguientes.",
+      "not_a_month": "No se hizo nada. Indique un mes por su primer día."
     },
     "leaveOutRecords": "Esto deja fuera registros completos, también las respuestas que ya están comprobadas en ellos. Si a una respuesta le falta su comprobante y las demás están comprobadas, primero retire esa respuesta."
   },
@@ -1417,7 +1425,12 @@
       "already_decided": "La audiencia terminó, así que no hay ningún día que avisar.",
       "hearing_not_decided": "Todavía no hay aviso, porque la audiencia no está decidida.",
       "decision_not_written": "Todavía no hay aviso: el oficial de audiencias no ha escrito la decisión.",
-      "not_translated": "La decisión del oficial de audiencias todavía no está escrita en este idioma. Elija otro idioma o pida al oficial de audiencias que la añada."
+      "not_translated": "La decisión del oficial de audiencias todavía no está escrita en este idioma. Elija otro idioma o pida al oficial de audiencias que la añada.",
+      "not_certified": "No hay aviso: el hogar no está certificado hoy, así que ningún período está por terminar.",
+      "given_with_approval": "No hay un aviso aparte: a un hogar certificado por uno o dos meses se le dijo en su aprobación cuándo termina su período.",
+      "not_migrant": "No hay carta de recordatorio: solo la recibe un hogar certificado como trabajadores agrícolas migrantes o de temporada.",
+      "no_missed_interview": "No hay aviso: no se faltó a ninguna entrevista desde la última que se hizo, o no hace falta ninguna.",
+      "uses_federal_tax_information": "No hay aviso impreso: esta decisión usó información tributaria federal, que un aviso no puede repetir."
     },
     "waits": {
       "reduction": "Los beneficios siguen igual hasta que registre aquí que se entregó este aviso al hogar. Entonces bajan el {{date}}.",
@@ -4008,7 +4021,8 @@
       "reasons": {
         "no_difference": "el hogar recibió lo que se le debía",
         "outside_lookback": "hace demasiado tiempo para restituirlo",
-        "other": "vea el registro de la restitución"
+        "other": "vea el registro de la restitución",
+        "household_fault": "el hogar no informó a tiempo lo que cambió"
       }
     },
     "reminders": {

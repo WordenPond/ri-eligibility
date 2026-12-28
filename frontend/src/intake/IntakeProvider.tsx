@@ -51,6 +51,9 @@ function saveFailureOf(error: unknown): SaveFailure {
   }
   // Filed or thrown away since; or, for a version it never had, no longer there.
   if (status === 410 || status === 404) return 'gone';
+  // A hidden Social Security number was changed in part: it can only be kept or typed in full.
+  if (status === 422 && error instanceof ApiError && error.issues.some((i) => i.type === 'masked'))
+    return 'masked';
   return 'unknown';
 }
 

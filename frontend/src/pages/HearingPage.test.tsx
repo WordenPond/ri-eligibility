@@ -125,10 +125,8 @@ describe('the hearing officer view', () => {
     expect(
       screen.getByText('Yes. Replaying the decision today gives exactly the same trace.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to the decision' })).toHaveAttribute(
-      'href',
-      `/determinations/${DETERMINATION_ID}`,
-    );
+    // That page reads the application, which a hearing officer may not: no link to a refusal.
+    expect(screen.queryByRole('link', { name: 'Back to the decision' })).toBeNull();
   });
 
   it('says when the replay differs', async () => {
@@ -347,6 +345,10 @@ describe('who may see it', () => {
     expect(screen.getByText('disagree with the income used')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Record the decision' })).not.toBeInTheDocument();
     expect(reads()).not.toContain(`/api/v1${PATH}/officer-view`);
+    expect(screen.getByRole('link', { name: 'Back to the decision' })).toHaveAttribute(
+      'href',
+      `/determinations/${DETERMINATION_ID}`,
+    );
   });
 
   it('tells staff when there is no such hearing', async () => {

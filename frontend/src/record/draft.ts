@@ -282,7 +282,11 @@ export const hasMoreToProve = (request: AnswerWith['request'], record: SnapRecor
 /** Records about one thing. Another value has to be proved again, so it isn't verified anymore. */
 export const ABOUT_ONE_THING: AnswerWith['request'][] = ['home', 'income', 'expenses', 'resources'];
 
+/** What the API takes as an answer only, never as a change from a day (``AnswerIn``, not
+ * ``ChangeIn``): it refuses a ``changed_on``. */
 export const NO_CHANGES: AnswerWith['request'][] = [
+  'identity',
+  'status-declined',
   'birth-date',
   'ssn',
   'disability-benefits',
@@ -319,6 +323,11 @@ export interface Form {
 }
 
 const ITEMS: AnswerWith['request'][] = ['income', 'expenses', 'resources'];
+
+/** Whether the form asks the day something changed: a new income, expense or resource always
+ * may have, an answer only where the API takes it as a change. */
+export const asksChangedOn = (request: AnswerWith['request'], record: SnapRecord | undefined) =>
+  !NO_CHANGES.includes(request) || (!record && ITEMS.includes(request));
 
 /** What a new income, bill or resource can't do without (#182). */
 const NEW_ITEM_NEEDS: Partial<Record<AnswerWith['request'], string[]>> = {
@@ -401,7 +410,7 @@ export function build(form: Form): { body: AnswerBody } | { problems: Problem[] 
   if (asksSource && !draft.source) problems.push({ id: 'source', code: 'required' });
   const reported = dateError(draft.reported_on ?? '');
   if (reported) problems.push({ id: 'reported_on', code: reported });
-  const changed = NO_CHANGES.includes(request) && !adds ? '' : (draft.changed_on ?? '');
+  const changed = asksChangedOn(request, record) ? (draft.changed_on ?? '') : '';
   if (changed) {
     const code = dateError(changed) ?? (changed <= form.applied ? 'notAChange' : null);
     if (code) problems.push({ id: 'changed_on', code });

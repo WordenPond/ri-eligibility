@@ -476,7 +476,8 @@
       "signedOut": "You were signed out, so it was not saved. Sign in again; what you typed is still here.",
       "forbidden": "Your account cannot save applications.",
       "unknown": "It may not have been saved: there was no answer. What you typed is still here. Try again.",
-      "another": "You already have another application saved to finish later. Open this page again to continue that one or throw it away."
+      "another": "You already have another application saved to finish later. Open this page again to continue that one or throw it away.",
+      "masked": "It was not saved: a Social Security number that shows only its last digits was changed in part. Keep it as it was, or type the whole number. What you typed is still here."
     },
     "representativePrograms": {
       "medicaid": "Medicaid",
@@ -1211,7 +1212,14 @@
       "refused": "Nothing was decided. The system did not accept this request.",
       "unknown": "We could not confirm that the decision was recorded. You can decide again: every decision is recorded separately.",
       "reconsideration_over": "Nothing was decided. The renewal form could be sent only within 90 days after the coverage ended, and nothing shows it came by then. A new application is needed. If it did come in time, give the day it was received.",
-      "invalid_date": "Nothing was decided. The day the renewal form was received cannot be after today."
+      "invalid_date": "Nothing was decided. The day the renewal form was received cannot be after today.",
+      "before_new_period": "Nothing was decided. This application renews a certification period that has not ended yet: decide the month after it ends, or a later one.",
+      "same_as_before": "Nothing was decided. An earlier decision already made this same change, and its notice is the one to give.",
+      "parameters_missing": "Nothing was decided. One of the figures this decision needs is not on record for that month.",
+      "income_not_taken": "Nothing was decided. Some income on record can't be counted by this program's rules here yet, so a worker has to decide it.",
+      "resource_not_taken": "Nothing was decided. Something on record is owned together with someone who is not on this application.",
+      "before_application": "Nothing was restored. The application covers only its own month and the months after it.",
+      "not_a_month": "Nothing was done. Give a month by its first day."
     },
     "leaveOutRecords": "This leaves out whole records, also the answers on them that are proved. If one answer still waits for its proof and the others are proved, take that answer back first."
   },
@@ -1417,7 +1425,12 @@
       "already_decided": "The hearing is over, so there is no day to tell.",
       "hearing_not_decided": "There is no notice yet, because the hearing is not decided.",
       "decision_not_written": "There is no notice yet: the hearing officer has not written the decision.",
-      "not_translated": "The hearing officer's decision is not written in this language yet. Choose another language, or ask the hearing officer to add it."
+      "not_translated": "The hearing officer's decision is not written in this language yet. Choose another language, or ask the hearing officer to add it.",
+      "not_certified": "There is no notice: the household is not certified today, so no period is ending.",
+      "given_with_approval": "There is no separate notice: a household certified for one or two months was told when its period ends in its approval.",
+      "not_migrant": "There is no reminder letter: only a household certified as migrant or seasonal farmworkers gets one.",
+      "no_missed_interview": "There is no notice: no interview was missed since the last one held, or none is needed.",
+      "uses_federal_tax_information": "There is no printed notice: this decision used federal tax information, which a notice may not repeat."
     },
     "waits": {
       "reduction": "The benefits stay as they are until you record here that the household was given this notice. Then they go down on {{date}}.",
@@ -4008,7 +4021,8 @@
       "reasons": {
         "no_difference": "the household got what it was owed",
         "outside_lookback": "too long ago to restore",
-        "other": "see the restoration record"
+        "other": "see the restoration record",
+        "household_fault": "the household did not report what changed in time"
       }
     },
     "reminders": {
