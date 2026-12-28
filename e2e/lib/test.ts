@@ -1,13 +1,19 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base, type Page } from '@playwright/test';
 
+/** Firefox asks for a site icon by itself, which the policy manual's policy refuses. No page did. */
+const BROWSERS_OWN = /\/favicon\.ico because it violates.*FaviconLoader\.sys\.mjs/;
+
 /** Playwright's test, which also fails on anything a browser reports as an error: a script that
  * throws, or something the content security policy blocked. */
 export const test = base.extend<{ quiet: void }>({
   quiet: [
     async ({ page }, use) => {
       const errors: string[] = [];
-      page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`));
+      page.on('console', (m) => {
+        if (m.type() === 'error' && !BROWSERS_OWN.test(m.text()))
+          errors.push(`console: ${m.text()}`);
+      });
       page.on('pageerror', (e) => errors.push(`page: ${e.message}`));
       await use();
       expect(errors, 'errors the browser reported').toEqual([]);

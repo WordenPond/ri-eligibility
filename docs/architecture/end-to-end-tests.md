@@ -18,12 +18,20 @@ screenshot and trace. The next run replaces it. None of it is committed.
 |---|---|
 | `sign-in.spec.ts` | Eight kinds of user sign in with a password and a code, see their role and menu in English and Spanish, and sign out. Nothing stays in web storage, and the provider's session ends |
 | `snap.spec.ts` | A worker files a SNAP application, decides it, reads the notice and records it as given, in English and in Spanish |
+| `snap-answers.spec.ts` | A worker records what the decision still needs, which then waits for proof, then the proof, which brings the approval |
+| `medicaid.spec.ts` | MSP, EAD and LTSS, each for a couple: apply, find it in the list, decide, open the decision |
+| `keyboard.spec.ts` | An EAD application filed, decided and denied without a mouse. At every Tab the focus has to be visible |
+| `manual.spec.ts` | The policy manual, its figures and its rules, each with the independence notice, without signing in |
 
 **In every test:** an error in the browser's console, a script that throws, or something the content
 security policy blocks fails it. axe checks each page visited (WCAG 2.1 A and AA).
 
-**Not yet** (#290): proof and answers after filing, the Medicaid programs, the policy manual, a
-journey by keyboard only, and running in CI.
+**Not yet:**
+- Running in CI (#290).
+- A Medicaid approval: the forms can't take every answer these programs need yet, so their decisions
+  say that answers are missing. MAGI has no pages of its own yet (#48).
+- A Social Security number recorded after filing. The test says that the person applied for one: the
+  generated numbers are the same in every run, and a number can be on one person's record only.
 
 ## Rules
 
