@@ -7,9 +7,9 @@ applies; a spouse on it is the community spouse.
 
 from collections.abc import Iterator
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, StrictBool
+from pydantic import Field, StrictBool, StringConstraints
 
 from app.models.financial import SHELTER_EXPENSE_TYPES, ExpenseType
 from app.models.status import FacilityType
@@ -71,10 +71,12 @@ INSTITUTION_FACILITY = {
 
 
 class FacilityIn(_Model):
-    """The institution the applicant is in, and the day they were admitted."""
+    """The institution the applicant is in, and the day they were admitted. ``npi``: its
+    National Provider Identifier, if known, which the T-MSIS Eligible file reports (#50)."""
 
     name: Name
     admitted_on: IsoDate
+    npi: Annotated[str, StringConstraints(pattern=r"^[0-9]{10}$")] | None = None
 
 
 class ShareExpenseIn(_Model):

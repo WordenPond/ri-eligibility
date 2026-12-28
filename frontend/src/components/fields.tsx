@@ -60,7 +60,7 @@ export function TextField({
   ref?: Ref<HTMLInputElement>;
   type?: 'text' | 'date';
   maxLength?: number;
-  inputMode?: 'decimal' | 'numeric';
+  inputMode?: 'decimal' | 'numeric' | 'tel';
 }) {
   const { invalid, describedBy } = useDescription(id, hint);
   return (
@@ -193,6 +193,53 @@ export function RadioField({
         )}
       </div>
     </div>
+  );
+}
+
+/** Any of several answers, or none: a group of boxes. The first carries the field's id, so errors
+ * can focus it. */
+export function ManyField({
+  id,
+  label,
+  hint,
+  values,
+  onChange,
+  options,
+}: Omit<FieldProps, 'value' | 'onChange'> & {
+  values: string[];
+  onChange: (values: string[]) => void;
+  options: Option[];
+}) {
+  const { invalid, describedBy } = useDescription(id, hint);
+  return (
+    <fieldset className="mb-4" aria-invalid={invalid} aria-describedby={describedBy}>
+      <legend className="mb-1 font-semibold">{label}</legend>
+      <FieldMessages id={id} hint={hint} />
+      {options.map((answer, i) => {
+        const answerId = i === 0 ? id : `${id}-${answer.value}`;
+        const checked = values.includes(answer.value);
+        return (
+          <div key={answer.value} className="flex items-center gap-2 py-1">
+            <input
+              id={answerId}
+              type="checkbox"
+              className="size-5 shrink-0"
+              checked={checked}
+              onChange={() =>
+                onChange(
+                  checked
+                    ? values.filter((v) => v !== answer.value)
+                    : options
+                        .map((o) => o.value)
+                        .filter((v) => v === answer.value || values.includes(v)),
+                )
+              }
+            />
+            <label htmlFor={answerId}>{answer.label}</label>
+          </div>
+        );
+      })}
+    </fieldset>
   );
 }
 

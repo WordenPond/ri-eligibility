@@ -18,6 +18,7 @@ const SINGLE: Record<string, string> = {
   'share-facility': 'ltss.apply.share.facility',
   'share-facility-name': 'ltss.apply.fields.facility_name',
   'share-facility-admitted_on': 'ltss.apply.fields.admitted_on',
+  'share-facility-npi': 'ltss.apply.fields.facility_npi',
   'share-spousal_allowance_ordered': 'ltss.apply.fields.spousal_allowance_ordered',
   'share-home': 'ltss.apply.share.home.title',
   'share-home-return_certified': 'ltss.apply.fields.return_certified',
