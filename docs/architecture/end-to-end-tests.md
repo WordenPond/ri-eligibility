@@ -12,11 +12,13 @@ make e2e ARGS="--project=firefox -g SNAP"   # some of them
 **To review a run,** open `e2e/playwright-report/index.html`: each test with its result, video, last
 screenshot and trace. The next run replaces it. None of it is committed.
 
-**On a pull request** the jobs `Browser tests (chromium)` and `Browser tests (firefox)` do the same at
-once, each against production images it builds and secrets it makes for that run. The result lines are
-in the run's summary. The report is its artifact `browser-tests-<browser>`, kept 14 days: unpack it and
-run `npx playwright show-report <folder>`, or open its `index.html` (traces need the first). Anyone
-signed in to GitHub can download it, so it is uploaded only once the scan below found it clean.
+**On GitHub** they run only when a person starts them: Actions tab, "Browser tests", "Run workflow",
+and the branch. Or `gh workflow run browser-tests.yml --ref <branch>`. Pull requests don't run them and
+no merge waits for them (the project owner, 2026-12-28). Chromium and Firefox run at once, each against
+production images it builds and secrets it makes for that run. The result lines are in the run's
+summary. The report is its artifact `browser-tests-<browser>`, kept 14 days: unpack it and run
+`npx playwright show-report <folder>`, or open its `index.html` (traces need the first). Anyone signed
+in to GitHub can download it, so it is uploaded only once the scan below found it clean.
 
 ## What is tested
 
