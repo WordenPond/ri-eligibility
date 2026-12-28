@@ -21,7 +21,7 @@ from typing import Any, Literal, Self
 
 from pydantic import Field, SecretStr, StrictBool, ValidationError, field_validator, model_validator
 
-from app.facts.enrollment import FunctionalDisabilityV1, PhoneV1, RaceEthnicityV1
+from app.facts.enrollment import FunctionalDisabilityV1, PhoneV1, RaceEthnicityV2
 from app.facts.types import AuthorizedRepresentativeV1
 from app.models.financial import Frequency, IncomeType
 from app.models.household import FilingStatus
@@ -125,7 +125,7 @@ class OnePersonIn(_Model):
     # Asked of everyone, answered only if they choose to, and never used to decide anything:
     # how to reach them, and the section 4302 questions (#50, docs/architecture/tmsis.md).
     phone: PhoneV1 | None = None
-    race_ethnicity: RaceEthnicityV1 | None = None
+    race_ethnicity: RaceEthnicityV2 | None = None
     disability_questions: FunctionalDisabilityV1 | None = None
     # Sex assigned at birth, also voluntary: a managed care plan is paid by it for some rate
     # cells (#51, docs/architecture/x12-834.md), and T-MSIS reports it (SEX). Left out, it stays
