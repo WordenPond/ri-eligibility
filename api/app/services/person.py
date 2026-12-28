@@ -17,10 +17,11 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.audit import AuditAction
+from app.core.audit import AuditAction, current_context
 from app.core.config import get_settings
 from app.core.crypto import FieldCipher
 from app.core.logging import get_logger
+from app.models.account_link import AccountLink, LinkKind
 from app.models.person import (
     IdentifierType,
     IdentityLink,
@@ -38,6 +39,8 @@ from app.services.evidence import EvidenceRepository, Provenance
 from app.services.identifiers import last4, normalize
 
 log = get_logger(__name__)
+# What ending a sign-in link changes: never who it was, nor its code.
+LINK_ENDED_FIELDS = ("ended_at", "ended_by")
 
 
 class PersonError(Exception):
@@ -354,7 +357,11 @@ class PersonService:
         """Mark ``duplicate`` as merged into ``survivor`` and re-point its active links.
 
         Evidence stays on the duplicate (history is never rewritten); readers resolve to the
-        survivor via :meth:`resolve`. Reversible with :meth:`unmerge`.
+        survivor via :meth:`resolve`. Reversible with :meth:`unmerge`, except that it ends every
+        sign-in linked as either record (decision of 2026-12-28, account-links.md): a merged
+        record counts as the same person, so a link made by whoever filed one of them would
+        otherwise reach the other's whole case. Whoever is that person asks a worker for a new
+        code.
         """
         duplicate = self.get(duplicate_id)
         survivor = self.resolve(survivor_id)
@@ -370,6 +377,7 @@ class PersonService:
         for old in links:
             self.unlink(old, f"merged: {reason}")
             self.link(old.source_system, old.source_record_id, survivor.id, MatchMethod.MANUAL)
+        self._end_self_links(self.records_of(duplicate.id) | self.records_of(survivor.id))
         self.session.execute(
             update(Person)
             .where(Person.id == duplicate.id)
@@ -379,6 +387,23 @@ class PersonService:
         audit_rows(self.session, AuditAction.UPDATE, [duplicate, survivor])
         log.info("person_merged", duplicate_id=str(duplicate.id), survivor_id=str(survivor.id))
         return survivor
+
+    def _end_self_links(self, people: set[uuid.UUID]) -> None:
+        """End every self link of these records still in force, claimed or still waiting."""
+        found = self.session.scalars(
+            select(AccountLink).where(
+                AccountLink.person_id.in_(people),
+                AccountLink.kind == LinkKind.SELF,
+                AccountLink.ended_at.is_(None),
+            )
+        ).all()
+        if not found:
+            return
+        now, actor = self.session.scalar(select(func.now())), current_context().actor_id
+        for row in found:
+            row.ended_at, row.ended_by = now, actor
+        self.session.flush()
+        audit_rows(self.session, AuditAction.UPDATE, list(found), fields=LINK_ENDED_FIELDS)
 
     def unmerge(self, duplicate_id: uuid.UUID, reason: str) -> Person:
         """Undo a merge: restore the record and move back links that came from it."""

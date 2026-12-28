@@ -19,6 +19,7 @@ from app.models.account_link import AccountLink
 from app.models.audit import AuditEvent
 from app.notices.snap import RHODE_ISLAND
 from app.services.account_links import ALPHABET, LENGTH, new_code, normalized
+from app.services.person import PersonService
 from tests.auth_helpers import bearer
 from tests.test_msp_applications import (  # noqa: F401 (fixtures)
     Mint,
@@ -172,6 +173,45 @@ def test_ending_a_link_takes_the_records_away(
     api.post(f"{_links(household['ann'])}/{issued['link_id']}/end", headers=worker)
     assert _sees(api, applicant, household) == set()
     assert api.get("/v1/me/people", headers=applicant).json() == {"people": []}
+
+
+def test_a_merge_ends_every_self_link_of_both_records(
+    api: TestClient,
+    mint: Mint,
+    worker: Headers,  # noqa: F811
+    applicant: Headers,
+    household: dict[str, str],
+    db_session: Session,
+) -> None:
+    """Someone filed as "other", with a number nobody had, and was linked as that record. A worker
+    merges it into Ann's as a duplicate: had the link held, it would now show Ann's whole case.
+    Every self link of either record ends, a code still waiting too; a representative's doesn't
+    (decision of 2026-12-28)."""
+    other, ann = household["other"], household["ann"]
+    _claim(api, applicant, _issue(api, worker, other)["code"])
+    assert _sees(api, applicant, household) == {"other"}
+    waiting = _issue(api, worker, ann)
+    designated = api.post(f"/v1/people/{ann}/representatives", json=medicaid(), headers=worker)
+    lineage = designated.json()["lineage_id"]
+    rep = bearer(mint(sub="rep-0001", roles=["authorized_representative"]))
+    issued = _issue(api, worker, ann, kind="representative", representative=lineage)
+    _claim(api, rep, issued["code"])
+
+    PersonService(db_session).merge(uuid.UUID(other), uuid.UUID(ann), "the same person")
+    db_session.commit()
+
+    assert _sees(api, applicant, household) == set()
+    assert api.get("/v1/me/people", headers=applicant).json() == {"people": []}
+    stranger = bearer(mint(sub="applicant-0002", roles=["applicant"]))
+    assert _claim(api, stranger, waiting["code"]).status_code == 404
+    assert _sees(api, rep, household) == {"ann", "other"}
+    ended = db_session.scalars(
+        select(AccountLink)
+        .where(AccountLink.kind == "self")
+        .execution_options(populate_existing=True)
+    ).all()
+    assert len(ended) == 2
+    assert all(row.ended_at is not None and row.ended_by for row in ended)
 
 
 def test_too_many_wrong_codes_in_a_day_are_refused(
