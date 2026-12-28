@@ -177,5 +177,6 @@ approval of their renewal. [medicaid-notice.md](medicaid-notice.md#community-eng
 - Electronic sources beyond the records on file (above).
 - Outreach before the requirement starts (Social Security Act 1902(xx)(8)): nothing here sends it.
 - More frequent verification between renewals (435.557(d)), an option Rhode Island hasn't taken.
-- A reading of the answers on record: neither the form nor the person's
-  [case view](case-view.md) shows them. A decision shows those it used.
+- A reading of the answers on record: a worker's screen records them (#48,
+  `frontend/src/case/EngagementPanel.tsx`), but neither it nor the person's
+  [case view](case-view.md) shows what is already on record. A decision shows those it used.

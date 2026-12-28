@@ -21,13 +21,12 @@ from app.tmsis.coding import REASONS, Coded, Coding, LeftOutError, nodes, passed
 from app.tmsis.eligible import (
     EligibleFile,
     EligibleRun,
-    Span,
     _determinants,
     _immigration_code,
-    _joined,
     _ssn_flag,
 )
 from app.tmsis.layout import FOREVER, LayoutError, _element, layout, source
+from app.tmsis.spans import Span, joined
 
 NOVEMBER = date(2026, 11, 1)
 DECEMBER = date(2026, 12, 1)
@@ -38,8 +37,8 @@ def test_the_layout_is_cms_data_guide_for_every_segment_written() -> None:
     assert url.startswith("https://www.medicaid.gov/tmsis/dataguide/v4/")
     assert version == "4.0.42" and date.fromisoformat(read) >= date(2026, 12, 23)
     segments = layout()
-    expected = {"ELG00001", "ELG00002", "ELG00003", "ELG00005", "ELG00011", "ELG00012"}
-    assert set(segments) == expected | {"ELG00021", "ELG00022"}
+    # Every segment of the Eligible file: 00019 is not one CMS defines.
+    assert set(segments) == {f"ELG{n:05d}" for n in range(1, 23) if n != 19}
     for record_id, segment in segments.items():
         assert segment.length == 1000
         assert segment.elements[0].name == "RECORD-ID"
@@ -173,7 +172,7 @@ def test_stretches_with_the_same_values_one_after_the_other_are_joined() -> None
         Span(date(2027, 1, 1), None, (("A", "2"),)),
         Span(date(2027, 3, 1), None, same),  # not right after: kept apart
     ]
-    assert _joined(spans) == [
+    assert joined(spans) == [
         Span(NOVEMBER, date(2027, 1, 1), same),
         Span(date(2027, 1, 1), None, (("A", "2"),)),
         Span(date(2027, 3, 1), None, same),
