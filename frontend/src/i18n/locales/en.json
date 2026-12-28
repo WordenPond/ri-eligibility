@@ -1274,7 +1274,8 @@
         "unavailable": "The National Accuracy Clearinghouse could not be reached. Try again later.",
         "before_query": "The date resolved cannot be before the match was found.",
         "in_future": "Say when it was resolved, not when it will be.",
-        "error": "The resolution could not be recorded."
+        "error": "The resolution could not be recorded.",
+        "choose": "Choose whether it is the same person first."
       }
     },
     "notice": {

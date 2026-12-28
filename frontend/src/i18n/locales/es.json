@@ -1274,7 +1274,8 @@
         "unavailable": "No se pudo comunicar con el Centro Nacional de Precisión. Inténtelo más tarde.",
         "before_query": "La fecha de resolución no puede ser anterior a cuando se encontró la coincidencia.",
         "in_future": "Indique cuándo se resolvió, no cuándo se resolverá.",
-        "error": "La resolución no se pudo registrar."
+        "error": "La resolución no se pudo registrar.",
+        "choose": "Primero indique si es la misma persona."
       }
     },
     "notice": {

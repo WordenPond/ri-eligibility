@@ -122,7 +122,8 @@ describe('the National Accuracy Clearinghouse page', () => {
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0]).toMatchObject({ url: `/api${QUERY_PATH}` });
     expect(
-      await screen.findByText(/May also have received SNAP benefits elsewhere/),
+      // Benefit months by month, never as the first day of one.
+      await screen.findByText('May also have received SNAP benefits elsewhere in November 2026.'),
     ).toBeInTheDocument();
   });
 
@@ -195,6 +196,10 @@ describe('the National Accuracy Clearinghouse page', () => {
     });
     renderApp(PATH);
     await screen.findByText(/Found on November 5, 2026/);
+    // Nothing chosen yet: it says so, and sends nothing.
+    await userEvent.click(screen.getByRole('button', { name: 'Record the resolution' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choose whether it is the same person');
+    expect(posts()).toHaveLength(0);
     await userEvent.click(
       screen.getByRole('radio', {
         name: 'A duplicate: the person is getting SNAP in both places for the same month',
