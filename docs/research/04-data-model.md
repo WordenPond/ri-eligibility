@@ -582,6 +582,12 @@ Store parameters (FPL tables, SUA, standard deductions, CSRA limits) in a versio
 | `audit_event` | `AuditEvent` (IHE BALP) | — | — | — | — |
 | Referral in (SDOH) | Gravity `ServiceRequest`/`Task` ([SDOH CC IG](https://hl7.org/fhir/us/sdoh-clinicalcare/)) | — | — | — | — |
 
+**Checked since against the primary sources (2026-12-28, #49).** The FHIR column is now code, with
+what each record becomes, in [fhir.md](../architecture/fhir.md). In NIEM 6.0 (`niem-model`
+6.0-ps02): `nc:PersonAssociation`, `nc:PersonSSNIdentification`, `nc:PersonResidenceAssociation`,
+`hs:ParentChildAssociation` and `hs:Eligibility` exist; there is no `nc:PersonDisabilityType`, no
+household type in `hs:`, and no consent element in either namespace.
+
 **Recommendation:**
 - Expose a read-only **FHIR R4 façade** for Patient, RelatedPerson, Coverage, Group and Consent. Use it for MCOs, HIE (CurrentCare in RI **[unverified relevance]**) and CMS interoperability rules.
 - Use NIEM JSON-LD (NIEM 6 supports JSON) for ACF/inter-state human-services exchanges.

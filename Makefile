@@ -1,4 +1,4 @@
-.PHONY: help tmsis-layout tmsis-counties up down logs migrate test lint typecheck check fe-check preflight land queue queue-list synthetic golden snap-words manual review-packet \
+.PHONY: help fhir-definitions tmsis-layout tmsis-counties up down logs migrate test lint typecheck check fe-check preflight land queue queue-list synthetic golden snap-words manual review-packet \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
 	report report-test words browser-check browser-check-dev demo demo-dev deploy-env
 
@@ -166,6 +166,9 @@ DEV_TEST_OTP_SECRET := synthetic-dev-only-otp-secret  # gitleaks:allow (dev-only
 
 tmsis-layout: ## Read the T-MSIS Eligible file's layout from CMS's Data Guide (api/app/tmsis/layout.json)
 	docker run --rm -u "$(shell id -u):$(shell id -g)" -e HOME=/tmp -v $(CURDIR):/repo -w /repo $(PLAYWRIGHT_IMAGE) sh -c "pip install -q --user playwright==1.55.0 && python scripts/tmsis_layout.py api/app/tmsis/layout.json"
+
+fhir-definitions: ## Read what FHIR R4 allows from HL7's published package (api/app/interop/fhir/definitions.json)
+	python3 scripts/fhir_definitions.py api/app/interop/fhir/definitions.json
 
 tmsis-counties: ## Read the county of each Rhode Island ZIP code from the Census Bureau (api/app/tmsis/zip_county.json)
 	python3 scripts/tmsis_counties.py api/app/tmsis/zip_county.json
