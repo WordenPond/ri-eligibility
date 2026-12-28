@@ -6,7 +6,8 @@ queues, the longest waiting first. Code: `app/services/task_queues.py`, `app/rou
 
 Nothing is stored for the queues. There is no task table and no "waiting" flag. Each queue is
 worked out from the applications, determinations, notices given and evidence on record, every time
-it is read, so it can't disagree with them. Nothing is assigned to anyone yet.
+it is read, so it can't disagree with them. A stored index that will let a page read only its own
+rows is being built beside it ([work-queue.md](work-queue.md), ADR 0013). Nothing is assigned to anyone yet.
 
 ## The API
 

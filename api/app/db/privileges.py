@@ -146,6 +146,10 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     "restoration": APP_APPEND,
     # Continuity across renewals (#45, ADR 0008): status and the renewal_due_date cache change.
     "eligibility_case": TableGrant(insert=True, update_columns=("status", "renewal_due_date")),
+    # The work queue's index (ADR 0013). Marks are written by rie_mark_work(), with its owner's
+    # rights, and nothing writes items yet.
+    "work_item": READ_ONLY,
+    "work_mark": READ_ONLY,
     # Federal tax information: same rights as evidence, but RLS also requires FTI access.
     "fti.fti_income": EVIDENCE,
     # The snapshot and trace of a determination that used FTI (#88): insert-only, like it.

@@ -187,15 +187,19 @@ def examples() -> list[Example]:
     return found
 
 
+# The work queue's index (ADR 0013). The database marks each copy itself, as any other write.
+DERIVED = ("work_item", "work_mark")
+
+
 def tables() -> Iterator[Any]:
     """Every table a household has rows in, each after those it refers to."""
     for table in Base.metadata.sorted_tables:
-        if table.name not in SHARED and not table.name.startswith("zz_"):
+        if table.name not in {*SHARED, *DERIVED} and not table.name.startswith("zz_"):
             yield table
 
 
 def empty(db: psycopg.Connection[Any]) -> None:
-    names = ", ".join(t.fullname for t in tables())
+    names = ", ".join([*(t.fullname for t in tables()), *DERIVED])
     with db.transaction():
         db.execute("SET LOCAL rie.allow_purge = 'on'")
         db.execute(f"TRUNCATE {names}")

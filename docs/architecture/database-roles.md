@@ -48,6 +48,10 @@ What `rie_app` may do:
   someone outside the caller's scope (migration 0040). The decisions themselves are then read under
   the table's own policy.
 
+- **What changed, for the work queue:** `rie_mark_work`, the function of the triggers on every table the
+  queues read, writes `work_mark` with its owner's rights (migration 0041). Nobody may call it, and the
+  API may only read what it wrote ([work-queue.md](work-queue.md)).
+
 The triggers stay as a second layer: they stop even the owner from rewriting evidence or the audit
 log by accident.
 
@@ -56,7 +60,8 @@ log by accident.
 1. Add the table to `TABLE_PRIVILEGES` with the narrowest `TableGrant` the code needs.
 2. Its migration calls `grant_ddl(table, <grant>)`. Migrations keep their own frozen copy of the
    grants, so a later change to the spec never rewrites history.
-3. `test_privileges.py` fails if a table has no decision, or if the live grants differ from the
+3. Add it to `MARKS` or `NOT_MARKED` in `app/db/work_marks.py` ([work-queue.md](work-queue.md#a-new-table)).
+4. `test_privileges.py` fails if a table has no decision, or if the live grants differ from the
    spec, column by column.
 
 ## Setup
