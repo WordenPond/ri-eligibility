@@ -73,7 +73,7 @@ function ErrorSummary({ onFix }: { onFix: (error: FieldError) => void }) {
 
 export function IntakeForm() {
   const { t } = useTranslation();
-  const { draft, ages, step, reviewed, errors, submitting, goTo, submit } = useIntake();
+  const { draft, ages, step, reviewed, errors, submitting, saving, goTo, submit } = useIntake();
   const online = useOnline();
   const focus = useFocusRequest();
   const steps = stepsOf(draft);
@@ -155,7 +155,8 @@ export function IntakeForm() {
             {t('intake.back')}
           </Button>
         )}
-        <Button primary type="submit" busy={submitting}>
+        {/* Busy while it is being saved too: filing waits until the save is done. */}
+        <Button primary type="submit" busy={submitting || saving}>
           {t(step !== 'review' ? 'intake.next' : online ? 'applyOnline.submit' : 'intake.submit')}
         </Button>
         {reviewed && step !== 'review' && step !== 'about' && (

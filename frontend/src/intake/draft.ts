@@ -310,8 +310,11 @@ export function parseMoney(text: string): string | null {
 }
 
 /** Hours in a week as the API takes them. */
+/** Hours of hourly pay in a week: more than none (the MAGI part refuses 0, and hourly pay for no
+ * hours is no income), at most 168, with at most two decimals. */
 export function parseHours(text: string): string | null {
-  return /^\d{1,3}(\.\d{1,2})?$/.test(text) && Number(text) <= 168 ? text : null;
+  const hours = Number(text);
+  return /^\d{1,3}(\.\d{1,2})?$/.test(text) && hours > 0 && hours <= 168 ? text : null;
 }
 
 export const asksSnap = (draft: Draft): boolean => draft.programs.snap === 'yes';

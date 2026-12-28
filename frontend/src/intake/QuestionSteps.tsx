@@ -36,7 +36,8 @@ export function QuestionFields({
     const unknown = { value: UNKNOWN, label: t('intake.unknown') };
     if (q.kind === 'yesNo') {
       const options = ['yes', 'no'].map((value) => ({ value, label: t(`intake.${value}`) }));
-      return <RadioField key={q.name} {...field} options={[...options, unknown]} />;
+      const choices = q.knowable === false ? options : [...options, unknown];
+      return <RadioField key={q.name} {...field} options={choices} />;
     }
     if (q.kind === 'choice' || q.kind === 'number' || q.kind === 'person') {
       const words = (value: string) =>

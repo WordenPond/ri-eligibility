@@ -21,7 +21,7 @@ import {
 import { createSnapApplication, getIntakeAges } from '../lib/snapApplications';
 import type { SnapIntakeAges } from '../lib/snapApplications';
 import { useBeforeUnload } from '../record/useBeforeUnload';
-import type { Draft } from './draft';
+import { today, type Draft } from './draft';
 import { fromIssue, signingErrors, validateStep } from './errors';
 import { toOneRequest, toRequest } from './request';
 import { restore, toSave } from './saved';
@@ -132,7 +132,9 @@ function useForm(slot: Slot): Intake {
   const found = useQuery({
     queryKey: ['intake-ages', slot, on],
     queryFn: () => (online ? getMyIntakeAges : getIntakeAges)(on, user?.access_token as string),
-    enabled: !!user && dirty && dateIsRight,
+    // Not for an untouched empty form; a draft taken up again needs them before anything is typed,
+    // or every question would be asked of everyone.
+    enabled: !!user && (dirty || !!state.saved) && dateIsRight,
     retry: false,
     staleTime: Infinity,
   });
@@ -166,6 +168,9 @@ function useForm(slot: Slot): Intake {
   function resume(opened: OpenedDraft): boolean {
     const restored = restore(form, opened);
     if (!restored) return false;
+    // Filed online, it is dated the day it is received (online-application.md), never the day it
+    // was saved: what the form checks against has to be that day too.
+    if (online) restored.draft = { ...restored.draft, application_date: today() };
     const saved = { version: opened.version, savedAt: opened.saved_at };
     setState({ ...initialState(slot), ...restored, saved });
     return true;
