@@ -175,7 +175,7 @@ def test_ending_a_link_takes_the_records_away(
     assert api.get("/v1/me/people", headers=applicant).json() == {"people": []}
 
 
-def test_a_merge_ends_every_self_link_of_both_records(
+def test_a_merge_ends_every_link_of_both_records(
     api: TestClient,
     mint: Mint,
     worker: Headers,  # noqa: F811
@@ -185,8 +185,8 @@ def test_a_merge_ends_every_self_link_of_both_records(
 ) -> None:
     """Someone filed as "other", with a number nobody had, and was linked as that record. A worker
     merges it into Ann's as a duplicate: had the link held, it would now show Ann's whole case.
-    Every self link of either record ends, a code still waiting too; a representative's doesn't
-    (decision of 2026-12-28)."""
+    Every link of either record ends, a code still waiting and a representative's too (decisions
+    of 2026-12-28): whoever is that person, or acts for them, asks a worker for a new code."""
     other, ann = household["other"], household["ann"]
     _claim(api, applicant, _issue(api, worker, other)["code"])
     assert _sees(api, applicant, household) == {"other"}
@@ -204,13 +204,9 @@ def test_a_merge_ends_every_self_link_of_both_records(
     assert api.get("/v1/me/people", headers=applicant).json() == {"people": []}
     stranger = bearer(mint(sub="applicant-0002", roles=["applicant"]))
     assert _claim(api, stranger, waiting["code"]).status_code == 404
-    assert _sees(api, rep, household) == {"ann", "other"}
-    ended = db_session.scalars(
-        select(AccountLink)
-        .where(AccountLink.kind == "self")
-        .execution_options(populate_existing=True)
-    ).all()
-    assert len(ended) == 2
+    assert _sees(api, rep, household) == set()
+    ended = db_session.scalars(select(AccountLink).execution_options(populate_existing=True)).all()
+    assert len(ended) == 3
     assert all(row.ended_at is not None and row.ended_by for row in ended)
 
 
