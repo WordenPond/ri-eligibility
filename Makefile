@@ -1,6 +1,6 @@
 .PHONY: help tmsis-layout tmsis-counties up down logs migrate test lint typecheck check fe-check preflight land queue queue-list synthetic golden snap-words manual review-packet \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
-	report report-test words e2e e2e-dev e2e-check demo demo-dev deploy-env
+	report report-test words e2e e2e-dev e2e-check e2e-scan demo demo-dev deploy-env
 
 COMPOSE := docker compose
 API := $(COMPOSE) exec -T api
@@ -179,6 +179,9 @@ e2e: deploy-env ## Browser tests against deploy-local, with a video of each; ARG
 
 e2e-dev:   ## Same, against the dev stack (make up)
 	@export TEST_USER_PASSWORD=$(DEV_TEST_PASSWORD) TEST_OTP_SECRET=$(DEV_TEST_OTP_SECRET) BASE=http://localhost:5173 && $(E2E)
+
+e2e-scan: deploy-env ## Fails when the last recordings hold a test password or authenticator secret
+	@set -a && . ./$(DEPLOY_ENV) && set +a && TEST_USER_PASSWORD="$$DEPLOY_TEST_USER_PASSWORD" TEST_OTP_SECRET="$$DEPLOY_TEST_OTP_SECRET" python3 scripts/e2e_scan.py e2e/playwright-report
 
 e2e-check: ## Types and formatting of the browser tests (starts no browser)
 	$(E2E_RUN) sh -c "npm ci --no-audit --no-fund --silent && npm run check"

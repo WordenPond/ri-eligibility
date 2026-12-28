@@ -22,4 +22,4 @@ choices were `@playwright/test` (TypeScript) and pytest-playwright (Python).
 - Its version stands in `e2e/package.json` and in the Makefile's image. They have to move together,
   and a run stops at once when they don't.
 - `make tmsis-layout` still uses Playwright's Python image. It reads a CMS page and tests nothing.
-- CI doesn't run these tests yet: see [end-to-end-tests.md](../architecture/end-to-end-tests.md).
+- How they run, here and in CI: see [end-to-end-tests.md](../architecture/end-to-end-tests.md).
