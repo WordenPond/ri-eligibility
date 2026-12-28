@@ -5,6 +5,7 @@ import { wordsOf, type Language } from '../lib/words';
 
 for (const language of ['en', 'es'] satisfies Language[]) {
   test(`SNAP: apply, decide and read the notice (${language})`, async ({ page }) => {
+    test.slow(); // it files, decides and gives the notice, which a busy machine takes over 4 minutes for
     const t = wordsOf(language);
     const main = page.getByRole('main');
     const name = await apply(page, language, t);
