@@ -1,6 +1,6 @@
 # 0014. Browser tests with Playwright in TypeScript
 
-- Status: Proposed
+- Status: Accepted by the project owner (2026-12-28)
 - Date: 2026-12-27
 
 ## Context

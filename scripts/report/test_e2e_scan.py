@@ -46,7 +46,7 @@ def test_a_secret_is_found_and_never_printed(
     (tmp_path / "data/file").write_bytes(recorded)
     assert e2e_scan.main(str(tmp_path)) == 1
     printed = capsys.readouterr().out
-    assert "TEST_USER_PASSWORD is in" in printed
+    assert str(tmp_path / "data/file") in printed
     assert PASSWORD not in printed
 
 

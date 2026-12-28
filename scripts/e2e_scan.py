@@ -31,27 +31,29 @@ def contents(name: str, data: bytes) -> Iterator[tuple[str, bytes]]:
                 yield from contents(f"{name}!{inner}", packed.read(inner))
 
 
-def leaks(folder: Path, secrets: dict[str, str]) -> list[str]:
-    """Which secret is in which file. Never the secret itself."""
+def leaks(folder: Path, secrets: list[str]) -> list[str]:
+    """The files that hold one. Never the secret itself, nor which one it is."""
     return [
-        f"{secret} is in {name}"
+        name
         for path in sorted(folder.rglob("*"))
         if path.is_file()
         for name, data in contents(str(path), path.read_bytes())
-        for secret, value in secrets.items()
-        if value.encode() in data
+        if any(secret.encode() in data for secret in secrets)
     ]
 
 
 def main(folder: str) -> int:
-    secrets = {name: os.environ[name] for name in SECRETS}
-    if not all(secrets.values()):
+    secrets = [os.environ[name] for name in SECRETS]
+    if not all(secrets):
         raise SystemExit(f"set {' and '.join(SECRETS)}")
     if not any(Path(folder).rglob("*")):
         raise SystemExit(f"nothing was recorded in {folder}")
     found = leaks(Path(folder), secrets)
-    print("\n".join(found) or "No password or authenticator secret in the recordings.")
-    return 1 if found else 0
+    if found:
+        print("A password or authenticator secret is in:", *found, sep="\n  ")
+        return 1
+    print("No password or authenticator secret in the recordings.")
+    return 0
 
 
 if __name__ == "__main__":
