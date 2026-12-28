@@ -12,7 +12,15 @@ import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
 import { ManyField, RadioField, SelectField, TextField } from '../components/fields';
 import { Loaded } from '../components/Loaded';
-import { DIFFICULTIES, ETHNICITIES, PHONE_KINDS, RACES, RACES_DESCRIBED } from '../intake/medicaid';
+import {
+  DIFFICULTIES,
+  ETHNICITIES,
+  ETHNICITIES_ALONE,
+  PHONE_KINDS,
+  RACES,
+  RACES_ALONE,
+  RACES_DESCRIBED,
+} from '../intake/medicaid';
 import { today } from '../intake/draft';
 import { ApiError } from '../lib/api';
 import { dayBefore, longDate } from '../lib/format';
@@ -47,6 +55,8 @@ interface Field {
   /** Where the words of its values are. */
   words?: string;
   values?: readonly string[];
+  /** Of `many`: the values that can't be chosen with another. */
+  alone?: readonly string[];
   required?: boolean;
   max?: number;
   /** Asked only when this holds of what is entered so far. */
@@ -135,7 +145,13 @@ const FIELDS: Record<FactCode, Field[]> = {
     },
   ],
   race_ethnicity: [
-    { name: 'ethnicity', kind: 'many', values: ETHNICITIES, words: 'apply.voluntary.ethnicities' },
+    {
+      name: 'ethnicity',
+      kind: 'many',
+      values: ETHNICITIES,
+      words: 'apply.voluntary.ethnicities',
+      alone: ETHNICITIES_ALONE,
+    },
     {
       name: 'ethnicity_other',
       kind: 'text',
@@ -143,7 +159,13 @@ const FIELDS: Record<FactCode, Field[]> = {
       required: true,
       when: has('ethnicity', 'other_hispanic'),
     },
-    { name: 'race', kind: 'many', values: RACES, words: 'apply.voluntary.races' },
+    {
+      name: 'race',
+      kind: 'many',
+      values: RACES,
+      words: 'apply.voluntary.races',
+      alone: RACES_ALONE,
+    },
     {
       name: 'race_other',
       kind: 'text',
@@ -728,6 +750,7 @@ function FactFields({
             values={(typed[f.name] ?? '').split(',').filter(Boolean)}
             onChange={(values) => onChange({ ...typed, [f.name]: values.join(',') })}
             options={options}
+            alone={f.alone}
           />
         );
       return (
@@ -815,6 +838,7 @@ function FactForm({
     <fieldset className="mt-2 rounded border border-slate-400 p-4">
       <legend className="px-1 font-semibold">{t(`person.tmsis.kinds.${code}.add`)}</legend>
       {VOLUNTARY.includes(code) && <p className="mb-2">{t('apply.voluntary.hint')}</p>}
+      {code === 'race_ethnicity' && <p className="mb-2">{t('person.tmsis.raceIntro')}</p>}
       <FactFields code={code} fields={fields} typed={typed} onChange={setTyped} prefix={prefix} />
       <TextField
         id={`${prefix}-from`}

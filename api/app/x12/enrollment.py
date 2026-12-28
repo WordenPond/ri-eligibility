@@ -774,7 +774,7 @@ class EnrollmentFile:
 
     def _race(self, member: Member) -> list[str]:
         """DMG05: the first race given, Rhode Island's code for it, and the ethnicity; "7"
-        (blank or unknown) with no ethnicity when nothing was said."""
+        (blank or unknown) with no ethnicity when nothing was said, or they chose not to say."""
         said = self.facts.as_of(
             date.max,
             where=(PersonFact.person_id.in_(member.records),),
@@ -784,7 +784,7 @@ class EnrollmentFile:
         if said:
             self.disclosed.append(said[0])
         races = [RACE[r] for r in answer.get("race") or [] if r in RACE]
-        ethnicities = [ETHNICITY[e] for e in answer.get("ethnicity") or []]
+        ethnicities = [ETHNICITY[e] for e in answer.get("ethnicity") or [] if e in ETHNICITY]
         return [races[0] if races else RACE_UNKNOWN, "RET", ethnicities[0] if ethnicities else ""]
 
     def _legal(self, person: uuid.UUID) -> PersonName:

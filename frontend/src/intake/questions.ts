@@ -12,7 +12,12 @@ import {
   type Draft,
   type GroupingName,
 } from './draft';
-import { medicaidQuestions, numberQuestion, voluntaryQuestions } from './medicaid';
+import {
+  applicantQuestions,
+  medicaidQuestions,
+  numberQuestion,
+  voluntaryQuestions,
+} from './medicaid';
 import { ageOn, HAS_NUMBER, UNKNOWN, yesNo, type Question } from './question';
 
 export { ageOn, HAS_NUMBER, UNKNOWN, type Question };
@@ -218,7 +223,7 @@ export function personQuestions(
   ages: SnapIntakeAges | null,
 ): Question[] {
   const asked = snapQuestions(draft, ref, ages);
-  if (draft.form === 'snap') return asked;
+  if (draft.form === 'snap') return [...asked, ...applicantQuestions(draft, ref)];
   return [
     ...asked.map((q) =>
       q.path[0] === 'student' ? { ...q, path: ['school', ...q.path.slice(1)] } : q,
