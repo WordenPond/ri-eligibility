@@ -113,8 +113,13 @@ describe('whom it asks what', () => {
     expect(of('refugee', { p1: ['magi'] })).not.toContain('prior_status');
     expect(of('refugee', { p2: ['magi'] })).not.toContain('status_since');
     // Only yes or no: the API has no "unknown" for it, so "I don't know" would be sent as "no".
-    const draft = one({ p1: ['magi'] }, { people: [{ ...ana, citizenship_status: 'refugee' }, luis] });
-    const military = personQuestions(draft, 'p1', AGES).find((q) => q.name === 'military_connection');
+    const draft = one(
+      { p1: ['magi'] },
+      { people: [{ ...ana, citizenship_status: 'refugee' }, luis] },
+    );
+    const military = personQuestions(draft, 'p1', AGES).find(
+      (q) => q.name === 'military_connection',
+    );
     expect(military?.knowable).toBe(false);
     expect(military?.optional).toBeFalsy();
   });
@@ -284,7 +289,10 @@ describe('what it sends', () => {
     const apart = { ...joint, relationships: [] };
     expect(toOneRequest(apart, AGES).people[0]).not.toHaveProperty('files_jointly_with');
     expect(validateAll(apart, AGES)).toContainEqual(
-      expect.objectContaining({ id: expect.stringContaining('files_jointly_with'), code: 'required' }),
+      expect.objectContaining({
+        id: expect.stringContaining('files_jointly_with'),
+        code: 'required',
+      }),
     );
   });
 

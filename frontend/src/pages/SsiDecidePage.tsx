@@ -192,7 +192,9 @@ function Decide({ kind, application }: { kind: MedicaidKind; application: SsiApp
     } catch (error) {
       // The day the renewal form was received is checked by the API too: never after today.
       const late = error instanceof ApiError && error.status === 422;
-      setProblem(late && error.issues[0]?.type === 'invalid_date' ? 'invalid_date' : problemOf(error));
+      setProblem(
+        late && error.issues[0]?.type === 'invalid_date' ? 'invalid_date' : problemOf(error),
+      );
     }
     setDeciding(false);
   }

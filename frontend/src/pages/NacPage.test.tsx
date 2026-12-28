@@ -198,7 +198,9 @@ describe('the National Accuracy Clearinghouse page', () => {
     await screen.findByText(/Found on November 5, 2026/);
     // Nothing chosen yet: it says so, and sends nothing.
     await userEvent.click(screen.getByRole('button', { name: 'Record the resolution' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Choose whether it is the same person');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Choose whether it is the same person',
+    );
     expect(posts()).toHaveLength(0);
     await userEvent.click(
       screen.getByRole('radio', {
