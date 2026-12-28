@@ -10,12 +10,12 @@ from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from typing import Any, cast
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, union
 from sqlalchemy.orm import Session
 
 from app.db.base import Base
 from app.models.application import Application, ApplicationPerson, SnapJoined
-from app.models.determinations import Determination, EligibilitySegment
+from app.models.determinations import Determination, EligibilitySegment, about
 from app.models.facts import PersonFact
 from app.models.household import ParentalControl, Relationship
 from app.models.person import NameUse, Person, PersonName
@@ -168,6 +168,7 @@ class PersonCase:
 
     def _applications(self) -> list[tuple[Application, ApplicationKind | None]]:
         """The applications they are on, or joined later, newest first."""
+        applied = select(Application.id).where(Application.applicant_person_id == self.person_id)
         on = select(ApplicationPerson.application_id).where(
             ApplicationPerson.person_id == self.person_id
         )
@@ -176,11 +177,8 @@ class PersonCase:
             self.session.scalars(
                 select(Application)
                 .where(
-                    or_(
-                        Application.applicant_person_id == self.person_id,
-                        Application.id.in_(on),
-                        Application.id.in_(joined),
-                    )
+                    # Together, not with OR: each part then uses its own index.
+                    Application.id.in_(union(applied, on, joined))
                 )
                 .order_by(Application.application_date.desc(), Application.created_at.desc())
             )
@@ -206,12 +204,7 @@ class PersonCase:
         return list(
             self.session.scalars(
                 select(Determination)
-                .where(
-                    or_(
-                        Determination.person_id == self.person_id,
-                        Determination.other_person_ids.contains([self.person_id]),
-                    )
-                )
+                .where(about(self.person_id))
                 .order_by(Determination.created_at.desc(), Determination.id)
             )
         )

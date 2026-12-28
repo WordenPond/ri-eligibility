@@ -16,7 +16,7 @@ from typing import Literal
 
 from sqlalchemy.orm import Session
 
-from app.reports.engagement import begins, engaged
+from app.reports.engagement import begins, how_engaged
 from app.reports.figures import Lines, header
 from app.reports.reasons import procedural
 from app.reports.records import ONE_DAY, Begun, Decision, Due, Records
@@ -234,8 +234,7 @@ def _community_engagement(
     if any(d.fti for d in renewed):
         lines.blank(CE_FTI, "9", "10", "11")
     else:
-        found = records.concluded(renewed)
-        how = [engaged(found[d.id]) for d in renewed]
+        how = how_engaged(records, renewed)
         for line, way in (("9", "excluded"), ("10", "shown"), ("11", "hardship")):
             lines.put(line, how.count(way))
     if any(

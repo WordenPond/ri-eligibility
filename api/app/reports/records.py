@@ -13,13 +13,15 @@ the ``fti`` schema.
 
 import uuid
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from functools import cached_property
+from itertools import batched
 from typing import Any
 
 from sqlalchemy import Uuid, cast, exists, func, select
+from sqlalchemy.dialects.postgresql import JSONPATH
 from sqlalchemy.orm import Session
 
 from app.facts.types import DEADLINE_DELAY, INFORMATION_REQUEST, RENEWAL_CHECK
@@ -31,7 +33,7 @@ from app.models.notices import NoticeDelivery
 from app.models.online_application import ApplicationSignature
 from app.models.person import Person, PersonDemographic
 from app.notices.snap import RHODE_ISLAND
-from app.rules import Outcome, Program
+from app.rules import DERIVED, Outcome, Program
 from app.rules.programs.abd.ead_application import ead_application
 from app.rules.programs.ltss.eligibility import ltss_application
 from app.rules.programs.magi.application import magi_application
@@ -40,7 +42,7 @@ from app.rules.programs.msp.application import msp_application
 from app.rules.programs.snap.eligibility import snap_eligibility
 from app.schemas.notice import NOT_A_DECISIONS
 from app.schemas.reports import ReportedProgram
-from app.services.determinations import conclusions
+from app.services.determinations import concluded_from
 from app.services.medicaid_renewals import RENEWAL
 from app.services.snap_interviews import CODE as INTERVIEW
 
@@ -64,6 +66,7 @@ LTSS_ANSWERS = "ltss_answers"
 FOUND = ("income_data", "benefit_data", "asset_data", "status_check")
 ON_THE_MERITS = (HearingOutcome.UPHELD, HearingOutcome.REVERSED, HearingOutcome.MODIFIED)
 ONE_DAY = timedelta(days=1)
+AT_ONCE = 5000  # decisions read in one statement
 
 
 def day_of(moment: datetime) -> date:
@@ -641,11 +644,27 @@ class Records:
         return found or 0
 
     def concluded(self, decisions: Iterable[Decision]) -> dict[uuid.UUID, dict[str, Any]]:
-        """What the rule concluded, by decision, and its trace under ``trace``. Never for one that
-        used federal tax information: a report may not read its trace."""
+        """What the rule concluded, by decision. Never for one that used federal tax information:
+        a report may not read its trace. The database picks these few values out: a whole trace is
+        tens of kilobytes, and a report can ask about every decision on record (load-test.md)."""
+        inputs = func.jsonb_path_query_array(
+            Determination.public_trace, cast(f'$.inputs[*] ? (@.source == "{DERIVED}")', JSONPATH)
+        )
+        return {i: concluded_from(found) for i, found in self._of(decisions, inputs)}
+
+    def traces(self, decisions: Iterable[Decision]) -> dict[uuid.UUID, dict[str, Any]]:
+        """The whole trace, by decision, for what only its steps say. As large as they are."""
+        return dict(self._of(decisions, Determination.public_trace))
+
+    def _of(self, decisions: Iterable[Decision], what: Any) -> Iterator[tuple[uuid.UUID, Any]]:
+        """``what`` of each decision without federal tax information, some at a time: PostgreSQL
+        takes no more than 65,535 parameters in a statement."""
         ids = [d.id for d in decisions if not d.fti]
-        rows = self.session.scalars(select(Determination).where(Determination.id.in_(ids)))
-        return {row.id: conclusions(row) | {"trace": row.trace} for row in rows}
+        for some in batched(ids, AT_ONCE, strict=False):
+            rows = self.session.execute(
+                select(Determination.id, what).where(Determination.id.in_(some))
+            )
+            yield from ((i, found) for i, found in rows)
 
     def born(self, people: set[uuid.UUID]) -> dict[uuid.UUID, date]:
         """Birth dates on record at ``as_of``, by person; the surviving record's own first."""

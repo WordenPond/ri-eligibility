@@ -53,3 +53,4 @@ data/
 /reports/
 api/.report/
 frontend/.report/
+.load/

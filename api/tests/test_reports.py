@@ -5,6 +5,7 @@ the day a decision was recorded, which the services never let anyone choose. The
 through the API. Every record is synthetic, and has no name."""
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
@@ -33,6 +34,7 @@ from app.models.online_application import ApplicationSignature, SignatureLanguag
 from app.models.person import Person, PersonDemographic, PersonStatus, SexAtBirth
 from app.notices.snap import RHODE_ISLAND
 from app.params import ParameterValue
+from app.reports import records as records_module
 from app.reports.caseload import caseload
 from app.reports.compliance import compliance
 from app.reports.eligibility_processing import eligibility_processing
@@ -41,9 +43,10 @@ from app.reports.fns_366b import fns_366b, quarter
 from app.reports.performance_indicators import TITLES as PI_TITLES
 from app.reports.performance_indicators import performance_indicators
 from app.reports.reasons import ESTABLISHED, PROCEDURAL, SUMMARY, procedural
-from app.reports.records import RULES
+from app.reports.records import RULES, Records
 from app.rules import REGISTRY, Outcome, Program
 from app.schemas.reports import FormOut, MeasureOut, ProgramOut
+from app.services.determinations import conclusions
 from app.services.parameters import load_parameters
 from tests import test_ead_applications as ead_applications
 from tests import test_ltss_applications as ltss_applications
@@ -1245,3 +1248,29 @@ def test_an_application_decided_through_the_api(
     found = msp()
     assert (found["decided"], found["approved"], found["applications_waiting"]) == (1, 1, 0)
     assert found["days_to_decide_longest"] == (today - FILED).days
+
+
+# -- what a report reads of each decision (docs/architecture/load-test.md) ----------------------
+
+
+def test_what_was_concluded_is_what_the_whole_trace_says(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The database picks out what a rule concluded, some decisions at a time. It has to be what
+    ``conclusions`` reads from the trace, for every decision asked about."""
+    monkeypatch.setattr(records_module, "AT_ONCE", 1)
+    for month in ("2026-11-01", "2026-12-01"):
+        decide(api, worker, file(api, worker, body())["application_id"], month=month)
+    records = Records(db_session, datetime.now(UTC))
+    rows = {r.id: r for r in db_session.scalars(select(Determination))}
+    assert len(records.decisions) == len(rows) == 2
+    assert records.concluded(records.decisions) == {i: conclusions(r) for i, r in rows.items()}
+    assert records.traces(records.decisions) == {i: r.trace for i, r in rows.items()}
+    assert all(conclusions(r) for r in rows.values())
+
+    secret = [replace(d, fti=True) for d in records.decisions]
+    assert records.concluded(secret) == records.traces(secret) == {}

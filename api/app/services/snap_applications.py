@@ -424,10 +424,12 @@ class SnapApplicationService:
             )
         }
 
+        clock = SnapClock(self.session)
+
         def deadlines(filed: date) -> dict[str, date]:
             """Day 30 and day 60, or nothing if the days can't be used (#159)."""
             try:
-                decide_within, _, deny_after = SnapClock(self.session).days(filed)
+                decide_within, _, deny_after = clock.days(filed)
             except ParameterError:
                 return {}
             return {

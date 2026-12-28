@@ -43,6 +43,10 @@ What `rie_app` may do:
 - **Who accessed a record:** `rie_access_history`, the same kind of function again, gives the audit
   events about one person, and nothing without an audit context (#178). It returns only what the
   table's policy would, but through the index.
+- **Which decisions name someone:** `rie_determinations_naming`, the same kind of function, gives
+  the ids of the decisions with facts about a person who isn't the one who applied, and none for
+  someone outside the caller's scope (migration 0040). The decisions themselves are then read under
+  the table's own policy.
 
 The triggers stay as a second layer: they stop even the owner from rewriting evidence or the audit
 log by accident.
