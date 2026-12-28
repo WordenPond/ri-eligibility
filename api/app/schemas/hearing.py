@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime
 from typing import Annotated, Self
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.models.hearings import (
     HearingChannel,
@@ -27,10 +27,12 @@ Words = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, ma
 
 
 class RequestHearingIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     determination_id: uuid.UUID
     requested_on: date
     channel: HearingChannel
-    reason: str | None = None
+    reason: str | None = Field(default=None, max_length=2000)
     continued_benefits_elected: bool = True
     expedited: bool = False
     # Who is asking: the determination's own person by default, but any household member named
@@ -71,6 +73,8 @@ class HearingRequestOut(BaseModel):
 
 
 class ScheduleHearingIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     scheduled_for: datetime
     adjustment_conference: bool = False
     location: str | None = Field(default=None, max_length=200)
@@ -112,6 +116,8 @@ class WrittenDecisionIn(BaseModel):
     """What the hearing officer wrote, in one language, as the household will read it. On the
     merits every part is needed; a dismissal has only ``conclusions``, its reasons."""
 
+    model_config = ConfigDict(extra="forbid")
+
     language: Language
     conclusions: Words
     facts: Words | None = None
@@ -151,15 +157,19 @@ class DecideHearingIn(BaseModel):
     """``written``: needed on the merits and for a dismissal. ``withdrawn_orally``: needed when a
     SNAP household withdrew."""
 
+    model_config = ConfigDict(extra="forbid")
+
     outcome: HearingOutcome
     decided_on: date
-    rationale: str | None = None
+    rationale: str | None = Field(default=None, max_length=2000)
     redecide_month: date | None = None
     written: WrittenDecisionIn | None = None
     withdrawn_orally: bool | None = None
 
 
 class ReopenHearingIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     asked_on: date  # the day the household asked
 
 

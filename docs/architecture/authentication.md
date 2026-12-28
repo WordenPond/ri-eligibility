@@ -34,7 +34,11 @@ Issue #18; decision in [ADR 0007](../adr/0007-identity-and-authorization.md). Co
   redirect, and the library removes it once sign-in completes. After a reload the app shows as
   signed out; "Sign in" then completes without a password while the provider's session lives.
 - **Idle lock:** 15 minutes without mouse, keyboard, touch or scroll activity signs the user out
-  of the app and shows a notice (AC-11). The provider's own 15-minute idle session backs this up.
+  and shows a notice (AC-11). It ends the provider's session too, like **Sign out**: silent
+  renewal keeps that session alive while the tab is open, so forgetting the token in the page
+  alone would let anyone at the desk sign straight back in without a password or second factor.
+  The notice survives the trip to the provider as a flag in this tab's sessionStorage, never a
+  token. If the provider can't be reached, the page still forgets the token.
 - **Sign out** ends the provider session too: the next sign-in asks for the password again.
 - **Calls:** API calls carry `Authorization: Bearer <access token>`. `GET /v1/me` drives the
   "My account" page.

@@ -8,7 +8,7 @@ import { Link } from 'react-router-dom';
 import { Guard } from '../auth/Guard';
 import { useAuth } from '../auth/useAuth';
 import { useMe } from '../auth/useMe';
-import { usePrivateQuery } from '../auth/usePrivateQuery';
+import { privateKey, usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
 import { DemoTag } from '../components/Demo';
 import { Loaded } from '../components/Loaded';
@@ -291,7 +291,7 @@ function Restorations({ tasks }: { tasks: RestoreTask[] }) {
               ]),
             }),
       );
-      await client.invalidateQueries({ queryKey: ['tasks'] });
+      await client.invalidateQueries({ queryKey: privateKey(user?.profile.sub, ['tasks']) });
     } catch (error) {
       setSaid(t([`decide.problem.${problemOf(error)}`, 'decide.problem.refused']));
     } finally {

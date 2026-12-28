@@ -193,11 +193,26 @@ describe("the supervisor's dashboard", () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Those days can't be shown: the first day has to come before the last",
     );
+    // Refused in the browser: the API isn't asked, and what was typed stays to be corrected.
+    expect(screen.getByLabelText('First day')).toHaveValue('2026-01-01');
     expect(asked().filter((url) => url.includes('worker-activity'))).toEqual([
       `/api${ACTIVITY_PATH}`,
       `/api${ACTIVITY_PATH}?since=2026-12-01&until=2026-12-15`,
-      `/api${ACTIVITY_PATH}?since=2026-01-01&until=2026-12-15`,
     ]);
+  });
+
+  it('keeps the form when the API refuses the days in the address', async () => {
+    stubApi({
+      permissions: SUPERVISOR,
+      get: {
+        [`${ACTIVITY_PATH}?since=2026-01-01&until=2026-12-15`]: () =>
+          respond(422, { detail: 'period_too_long' }),
+      },
+    });
+    renderApp('/supervisor?since=2026-01-01&until=2026-12-15');
+    expect(await screen.findByRole('alert')).toHaveTextContent("Those days can't be shown");
+    expect(screen.getByLabelText('First day')).toHaveValue('2026-01-01');
+    expect(screen.getByRole('button', { name: 'Show these days' })).toBeEnabled();
   });
 
   it('is in Spanish too', async () => {
