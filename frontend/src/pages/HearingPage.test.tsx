@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../i18n';
+import { todayInRhodeIsland } from '../lib/format';
 import type { Delays } from '../lib/delays';
 import type { HearingOfficerView } from '../lib/hearings';
 import { fakeManager } from '../test/fakeAuth';
@@ -75,6 +76,11 @@ async function writeAll() {
 const choose = (outcome: string) =>
   userEvent.selectOptions(screen.getByLabelText('Outcome'), outcome);
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+/** A decision can't be undone, so it is sent only once confirmed. */
+const decide = async () => {
+  await press('Record the decision');
+  await press('Yes: Record the decision');
+};
 
 const NO_DELAYS: Delays = {
   deadline: 'medicaid_hearing',
@@ -153,12 +159,12 @@ describe('the hearing officer view', () => {
     const { posts } = stub();
     const { container } = renderApp(PATH);
     await screen.findByText('disagree with the income used');
-    await press('Record the decision');
+    await decide();
     expect(await screen.findByRole('alert')).toHaveTextContent('Fill in every part');
     expect(posts()).toEqual([]);
     await writeAll();
     expect(await axeViolations(container)).toEqual([]);
-    await press('Record the decision');
+    await decide();
     expect(posts()[0]?.body).toMatchObject({
       outcome: 'upheld',
       written: { language: 'en', ...WORDS },
@@ -172,7 +178,7 @@ describe('the hearing officer view', () => {
     await choose('Reversed');
     await userEvent.type(screen.getByLabelText('Month to redecide'), '2027-01');
     await writeAll();
-    await press('Record the decision');
+    await decide();
     expect(posts()[0]?.body).toMatchObject({ outcome: 'reversed', redecide_month: '2027-01-01' });
   });
 
@@ -182,10 +188,10 @@ describe('the hearing officer view', () => {
     await screen.findByText('disagree with the income used');
     await choose('Dismissed');
     expect(screen.queryByLabelText('Findings of fact')).not.toBeInTheDocument();
-    await press('Record the decision');
+    await decide();
     expect(await screen.findByRole('alert')).toHaveTextContent('A dismissal needs its reasons.');
     await userEvent.type(screen.getByLabelText('Reasons'), 'Synthetic reasons');
-    await press('Record the decision');
+    await decide();
     expect(posts()[0]?.body).toMatchObject({
       outcome: 'dismissed',
       written: { language: 'en', conclusions: 'Synthetic reasons' },
@@ -197,10 +203,10 @@ describe('the hearing officer view', () => {
     renderApp(PATH);
     await screen.findByText('disagree with the income used');
     await choose('Withdrawn');
-    await press('Record the decision');
+    await decide();
     expect(await screen.findByRole('alert')).toHaveTextContent('Say how the household withdrew.');
     await userEvent.click(screen.getByLabelText('By word of mouth'));
-    await press('Record the decision');
+    await decide();
     expect(posts()[0]?.body).toMatchObject({ outcome: 'withdrawn', withdrawn_orally: true });
     expect(posts()[0]?.body).not.toHaveProperty('written');
   });
@@ -217,7 +223,7 @@ describe('the hearing officer view', () => {
     expect(screen.getByText(/^The household was not given the notice/)).toHaveTextContent(
       "its request can't be dismissed for not coming",
     );
-    await press('Record the decision');
+    await decide();
     expect(posts()[0]?.body).toMatchObject({ outcome: 'no_show' });
     expect(await screen.findByRole('alert')).toHaveTextContent('Set another day.');
   });
@@ -305,7 +311,7 @@ describe('the hearing officer view', () => {
     renderApp(PATH);
     await screen.findByText('disagree with the income used');
     await writeAll();
-    await press('Record the decision');
+    await decide();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'This hearing has already been decided.',
     );
@@ -567,7 +573,12 @@ describe('its notices', () => {
     await press('Record as given');
     await userEvent.selectOptions(screen.getByLabelText('Whose notice to show'), 'Rowan Example');
     await press('Record this copy as given');
-    const given = { kind: 'decision', language: 'en', method: 'in_person' };
+    const given = {
+      kind: 'decision',
+      language: 'en',
+      method: 'in_person',
+      given_on: todayInRhodeIsland(),
+    };
     expect(posts().map((p) => p.body)).toEqual([given, { ...given, representative: 'r1' }]);
   });
 

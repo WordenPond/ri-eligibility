@@ -140,6 +140,7 @@ describe('online access', () => {
     expect(screen.queryByText('ABCD-EFGH-JKMN')).toBeNull();
 
     await userEvent.click(await access().findByRole('button', { name: 'End this access' }));
+    await userEvent.click(access().getByRole('button', { name: 'Yes: End this access' }));
     expect(await access().findByText(/ended December 3, 2026/)).toBeInTheDocument();
     expect(posts()[1]?.url).toBe(`/api${LINKS}/${uuid(811)}/end`);
   });

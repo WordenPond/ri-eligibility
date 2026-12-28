@@ -25,7 +25,9 @@ export function Button({
       type={type}
       className={`rounded px-4 py-2 aria-disabled:opacity-60 ${look}`}
       aria-disabled={busy || undefined}
-      onClick={busy ? undefined : onClick}
+      // While busy a press does nothing at all: a submit button would otherwise still submit its
+      // form, and send the request a second time.
+      onClick={busy ? (event) => event.preventDefault() : onClick}
     >
       {children}
     </button>

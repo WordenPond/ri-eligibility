@@ -4667,5 +4667,10 @@
     "older": "Older",
     "another": "Look up another person",
     "fromPerson": "See who used this record"
+  },
+  "confirm": {
+    "question": "This is recorded for good and can't be undone. Go ahead?",
+    "yes": "Yes: {{action}}",
+    "no": "No, go back"
   }
 }

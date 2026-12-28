@@ -9,7 +9,7 @@ import { DelaysPanel } from '../case/DelaysPanel';
 import { HearingNotices, ReopenHearing } from '../case/HearingNotices';
 import { ScheduleHearing } from '../case/ScheduleHearing';
 import { WrittenDecisions, WrittenFields } from '../case/WrittenDecision';
-import { Button } from '../components/Button';
+import { ConfirmButton } from '../components/ConfirmButton';
 import { RadioField } from '../components/fields';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
@@ -197,9 +197,9 @@ function Decide({ view, onDecided }: { view: HearingView; onDecided: () => void 
             />
           </>
         )}
-        <Button primary busy={saving} onClick={() => void decide()}>
+        <ConfirmButton primary busy={saving} onConfirm={decide}>
           {t('hearing.officer.decide.submit')}
-        </Button>
+        </ConfirmButton>
       </div>
       {problem && (
         <p role="alert" className="mt-4 border-l-8 border-red-800 bg-red-50 p-4">
