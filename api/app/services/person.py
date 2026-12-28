@@ -197,6 +197,20 @@ class PersonService:
         log.info("identifier_added", person_id=str(person_id))
         return row
 
+    def correct_sex_at_birth(
+        self, person_id: uuid.UUID, sex: SexAtBirth, provenance: Provenance
+    ) -> PersonDemographic:
+        """Record the person's sex assigned at birth, as a correction of what was on record
+        (it was always so). The same answer again changes nothing. ``PersonNotFoundError`` when
+        nothing about them is on record."""
+        rows = self.demographics.as_of(date.max, where=(PersonDemographic.person_id == person_id,))
+        if not rows:
+            raise PersonNotFoundError(str(person_id))
+        row = rows[0]
+        if row.sex_at_birth is sex:
+            return row
+        return self.demographics.correct(row.fact_id, provenance, sex_at_birth=sex)
+
     def correct_identifier(
         self, row: PersonIdentifier, raw_value: str, provenance: Provenance
     ) -> PersonIdentifier:
