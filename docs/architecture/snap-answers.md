@@ -578,7 +578,8 @@ its record. `snap_open_facts.py` holds this table as code, and a test checks tha
   `null`, because it was also stored when nobody had asked (#160).
 - **A record has one source.** A verified record names the proof that was recorded last, also for a
   second match that is added to the disqualifications. The history has the others.
-- **No page shows the history of a record yet.** Only the API gives it (#47, #48).
+- **The history of an application's records has no page.** The API gives it; a person's records,
+  with every version, are on their [case view](case-view.md).
 - **An immigration status of `american_indian_born_abroad`** stays open after it is recorded, until
   #105 is answered.
 - **A change that hasn't happened yet.** `changed_on` can't be in the future. A change after the

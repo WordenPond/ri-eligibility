@@ -167,4 +167,5 @@ approval of their renewal. [medicaid-notice.md](medicaid-notice.md#community-eng
 - Electronic sources beyond the records on file (above).
 - Outreach before the requirement starts (Social Security Act 1902(xx)(8)): nothing here sends it.
 - More frequent verification between renewals (435.557(d)), an option Rhode Island hasn't taken.
-- A worker's screen for MAGI (#48): these are API endpoints only.
+- A worker's screen to record answers (#48): that is an API endpoint only. The decision page shows
+  how each month was decided ([magi-application.md](magi-application.md#on-screen)).

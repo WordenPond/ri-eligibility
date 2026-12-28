@@ -67,7 +67,7 @@ export interface ReminderTask extends Task {
 }
 
 /** A case whose renewal is due within its program's own renewal-notice lead time (#45). `kind`
- * is null for MAGI (no page yet) or when EAD/LTSS can't be told apart; `program` always names it.
+ * is null when EAD/LTSS can't be told apart; `program` always names it.
  * `application_id` is the one to redecide for the renewal, ex parte — the case's most recently
  * linked filing; null only if the case somehow has no linked application. */
 export interface RenewalTask {
