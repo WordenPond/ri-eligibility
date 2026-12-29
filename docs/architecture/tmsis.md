@@ -273,6 +273,8 @@ in an institution).
 - **Source:** the `race_ethnicity` fact, in the categories of the HHS data standards under
   section 4302 of the Affordable Care Act.
 - **Records:** one for each answer given, with the words for "another" origin or race.
+- **Whoever asked:** an answer only SNAP asked for is reported too, since the file goes to CMS
+  (decision of 2026-12-29). The [834](x12-834.md#race-and-ethnicity) leaves it out.
 - **Nothing said, or `declined`:** "unspecified" (ethnicity `6`, race `017`), from the first day reported
   (decision of 2026-12-23).
 - **AMERICAN-INDIAN-ALASKA-NATIVE-INDICATOR:** whether the person is an Indian as 42 CFR 447.50

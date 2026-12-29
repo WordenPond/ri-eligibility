@@ -43,7 +43,7 @@ from app.rules import Program
 from app.services.audit import default_audit_log
 from app.services.deaths import CODE as DEATH
 from app.services.evidence import EvidenceRepository
-from app.services.facts import current_attributes
+from app.services.facts import asked_by_medicaid, current_attributes
 from app.services.household import HouseholdGraph
 from app.services.identifiers import is_synthetic_ssn
 from app.services.medicaid_renewals import RenewalReader
@@ -300,14 +300,11 @@ class RecordReader:
         """The latest answer in force that Medicaid asked for. One only SNAP asked for, or that
         doesn't say who did, isn't sent (7 CFR 272.1(c)(1))."""
         found = self._facts(records, "race_ethnicity", on)
-        asked = [r for r in found if "medicaid" in (current_attributes(r).get("asked_by") or [])]
-        if not asked:
+        record.race_ethnicity = asked_by_medicaid(found)
+        if record.race_ethnicity is None:
             if found:
                 record.left_out["not_asked_by_medicaid"] += 1
             return
-        record.race_ethnicity = max(
-            asked, key=lambda r: (r.valid_period.lower or date.min, r.recorded_period.lower, r.id)
-        )
         record.disclosed.append(record.race_ethnicity)
 
     # -- the people around them ------------------------------------------------------------

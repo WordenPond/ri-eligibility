@@ -49,7 +49,7 @@ from app.rules import Program
 from app.services.audit import default_audit_log
 from app.services.cases import CaseService
 from app.services.evidence import EvidenceRepository
-from app.services.facts import current_attributes
+from app.services.facts import asked_by_medicaid, current_attributes
 from app.services.identifiers import is_synthetic_ssn
 from app.services.parameters import parameter_set
 from app.services.person import PersonService
@@ -107,9 +107,11 @@ REASONS: dict[str, str] = {
     "not_sendable": "a name or address with a character an 834 can't carry (an X12 separator)",
     "no_dental_pay_level": "RIte Smiles pay levels aren't published: sent without HD04",
     "no_certified_rate": "no certified capitation rate for the month: sent without AMT",
+    "race_not_asked_by_medicaid": "race and ethnicity that Medicaid isn't on record as having "
+    "asked for: sent as unknown",
 }
 # Members counted but still sent: everything else on their record goes out.
-SENT_ANYWAY = frozenset({"no_dental_pay_level", "no_certified_rate"})
+SENT_ANYWAY = frozenset({"no_dental_pay_level", "no_certified_rate", "race_not_asked_by_medicaid"})
 
 # Who sends: the State's MMIS (sections 10.1 to 10.4, loop 1000A N1 and the outbound envelope).
 SPONSOR_NAME = "Rhode Island Medicaid Management Information System"
@@ -697,7 +699,7 @@ class EnrollmentFile:
             qualifier = {ADD: "356", CHANGE: "303"}.get(maintenance, "357")
             day = effective or member.start
             out.append(segment("DTP", qualifier, "D8", f"{day:%Y%m%d}"))
-        out += self._name(member.person, msis, member)
+        out += self._name(member.person, msis, member, self._race(member, run))
         level = member.pay_level if kind.population in ("expansion", "rhp") else old_level
         out.append(segment("HD", coverage, None, kind.line, level))
         if coverage == CHANGE:
@@ -719,7 +721,13 @@ class EnrollmentFile:
             ]
         return out
 
-    def _name(self, person: uuid.UUID, msis: str, member: Member | None = None) -> list[str]:
+    def _name(
+        self,
+        person: uuid.UUID,
+        msis: str,
+        member: Member | None = None,
+        race: list[str] | None = None,
+    ) -> list[str]:
         """Loop 2100A: name and Medicaid ID; then, for a member being sent in full, telephone,
         address, demographics and language."""
         legal = self._legal(person)
@@ -764,7 +772,7 @@ class EnrollmentFile:
                 f"{born.date_of_birth:%Y%m%d}",
                 SEX[born.sex_at_birth],
                 None,
-                self._race(member),
+                race,
             )
         )
         language = LANGUAGE.get(born.preferred_language)
@@ -772,17 +780,21 @@ class EnrollmentFile:
             out.append(segment("LUI", "LE", language))
         return out
 
-    def _race(self, member: Member) -> list[str]:
+    def _race(self, member: Member, run: X12Run) -> list[str]:
         """DMG05: the first race given, Rhode Island's code for it, and the ethnicity; "7"
-        (blank or unknown) with no ethnicity when nothing was said, or they chose not to say."""
-        said = self.facts.as_of(
+        (blank or unknown) with no ethnicity when nothing was said, or they chose not to say.
+        Only an answer Medicaid asked for goes to a plan (decision of 2026-12-29)."""
+        found = self.facts.as_of(
             date.max,
             where=(PersonFact.person_id.in_(member.records),),
             fact_type_code="race_ethnicity",
         )
-        answer = current_attributes(said[0]) if said else {}
-        if said:
-            self.disclosed.append(said[0])
+        said = asked_by_medicaid(found)
+        if said is not None:
+            self.disclosed.append(said)
+        elif found:
+            run.left_out["race_not_asked_by_medicaid"] += 1
+        answer = current_attributes(said) if said is not None else {}
         races = [RACE[r] for r in answer.get("race") or [] if r in RACE]
         ethnicities = [ETHNICITY[e] for e in answer.get("ethnicity") or [] if e in ETHNICITY]
         return [races[0] if races else RACE_UNKNOWN, "RET", ethnicities[0] if ethnicities else ""]

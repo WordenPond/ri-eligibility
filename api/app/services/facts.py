@@ -1,6 +1,7 @@
 """Generic person facts validated against the fact-type registry, and registry sync."""
 
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
@@ -60,6 +61,18 @@ def sync_registry(session: Session, registry: FactTypeRegistry = REGISTRY) -> Sy
 def current_attributes(row: PersonFact) -> dict[str, Any]:
     """What a fact says, in the terms of the latest version of its type."""
     return REGISTRY.current(row.fact_type_code, row.fact_type_version, row.attributes)
+
+
+def asked_by_medicaid(answers: Iterable[PersonFact]) -> PersonFact | None:
+    """The latest of these race and ethnicity answers that Medicaid is on record as having asked
+    for. One only SNAP asked for, or that doesn't say who did, may not go to just anyone
+    (7 CFR 272.1(c)(1); decision of 2026-12-29)."""
+    asked = [r for r in answers if "medicaid" in (current_attributes(r).get("asked_by") or [])]
+    return max(
+        asked,
+        key=lambda r: (r.valid_period.lower or date.min, r.recorded_period.lower, r.id),
+        default=None,
+    )
 
 
 @dataclass(frozen=True)
