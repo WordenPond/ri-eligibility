@@ -149,6 +149,23 @@ describe('applying online', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/filed as many applications today/);
   });
 
+  it('says when this sign-in gave as many Social Security numbers as it may', async () => {
+    stubApi({
+      permissions: APPLICANT,
+      post: () =>
+        respond(429, { detail: [{ type: 'too_many_numbers', loc: ['body', 'people'], msg: 'x' }] }),
+      get: { [DRAFT]: () => respond(404, {}) },
+    });
+    renderApp(PATH);
+    await toReview();
+    await userEvent.click(screen.getByLabelText('I agree with the statement above'));
+    await userEvent.type(screen.getByLabelText('Type your full name to sign'), 'Ana Prueba');
+    await click('Sign and submit');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /given as many Social Security numbers as it may/,
+    );
+  });
+
   it('saves it for this sign-in alone, and refuses a second', async () => {
     let status = 201;
     const { puts } = stubApi({

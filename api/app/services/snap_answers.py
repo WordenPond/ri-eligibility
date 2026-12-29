@@ -792,6 +792,7 @@ class SnapAnswerService:
             raise SameTransactionError from None  # the same user, at once: ``alone`` tries again
         except LimitReachedError as reached:
             log.warning("snap.ssn_answer_limited", application_id=str(self.application.id))
+            assert reached.retry_after is not None  # noqa: S101 (one number at a time)
             raise TooManyNumbersError(reached.retry_after) from None
 
     def immigration_status(

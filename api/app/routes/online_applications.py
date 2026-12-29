@@ -36,6 +36,7 @@ from app.services.online_applications import (
     DraftStaleError,
     OnlineApplications,
     TooManyFilingsError,
+    TooManyOnlineNumbersError,
 )
 from app.services.snap_intake import intake_ages
 
@@ -61,7 +62,9 @@ async def apply_online(
 ) -> OnlineFiledOut:
     """File the application, signed, as of the day it is received. A retry with the same
     ``submission_key`` returns what it filed, with 200. 429 ``too_many_filings`` past the day's
-    limit; otherwise as ``POST /v1/applications``."""
+    limit, or ``too_many_numbers`` past the Social Security numbers' (with ``Retry-After``
+    unless the filing has more than ever may be given at once); otherwise as
+    ``POST /v1/applications``."""
 
     def run() -> OnlineFiledOut:
         try:
@@ -76,6 +79,18 @@ async def apply_online(
                 ["body"],
                 "Too many applications filed today from this sign-in",
             ) from None
+        except TooManyOnlineNumbersError as limited:
+            session.rollback()
+            log.warning("online_filing_numbers_limited")
+            problem = _problem(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "too_many_numbers",
+                ["body", "people"],
+                "Too many Social Security numbers given lately from this sign-in",
+            )
+            if limited.retry_after is not None:
+                problem.headers = {"Retry-After": str(limited.retry_after)}
+            raise problem from None
         if found.filed.replayed:
             response.status_code = status.HTTP_200_OK
         disclosed(session, found.filed.rows, DISCLOSED_FIELDS)

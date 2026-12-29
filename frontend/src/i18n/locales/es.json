@@ -359,7 +359,8 @@
       "rejected": "La solicitud no se registró porque no se aceptaron algunas respuestas.",
       "conflict": "Esta solicitud ya se registró. Si cambió respuestas después de enviarla, búsquela por su número en vez de enviarla de nuevo.",
       "unknown": "No pudimos conectar con el servidor. Sus respuestas siguen aquí; inténtelo de nuevo. Enviar otra vez es seguro: no registrará la solicitud dos veces.",
-      "tooMany": "Esta cuenta ya presentó hoy todas las solicitudes que puede. Inténtelo mañana, o pida ayuda a un trabajador."
+      "tooMany": "Esta cuenta ya presentó hoy todas las solicitudes que puede. Inténtelo mañana, o pida ayuda a un trabajador.",
+      "tooManyNumbers": "Esta cuenta ya dio todos los números de Seguro Social que puede por ahora, así que la solicitud no se registró. Sus respuestas siguen aquí. Inténtelo de nuevo mañana o pida a un trabajador que la presente con usted."
     },
     "submitted": {
       "title": "Solicitud registrada",

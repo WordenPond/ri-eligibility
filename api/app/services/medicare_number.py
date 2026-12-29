@@ -97,6 +97,7 @@ class MedicareNumbers:
         except TooManyNumbersError as refused:
             log.warning("medicare_number.limited", person_id=str(person_id))
             message = "Too many Medicare numbers given lately. Try again later"
+            assert refused.retry_after is not None  # noqa: S101 (one number at a time)
             raise MedicareNumberError("too_many_numbers", message, refused.retry_after) from None
         try:
             row = (

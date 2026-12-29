@@ -10,21 +10,24 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
-from app.core.audit import ActorType, AuditContext, Purpose, RecordScope, acting_as
+from app.core.audit import ActorType, AuditContext, Outcome, Purpose, RecordScope, acting_as
 from app.core.config import get_settings
 from app.models.account_link import AccountLink, LinkKind
 from app.models.application import ApplicationFiling
 from app.models.audit import AuditEvent
 from app.models.online_application import ApplicationSignature, OwnApplicationDraft
+from app.models.person import IdentifierType
 from app.notices.snap import RHODE_ISLAND
 from app.routes import online_applications
 from app.routes.online_applications import received_on as really_received_on
 from app.schemas.application_drafts import MAX_CONTENT_CHARS
 from app.services import online_applications as service
+from app.services.number_limit import answered
+from app.services.online_applications import ONLINE
 from tests.auth_helpers import bearer
 from tests.test_one_application import (  # noqa: F401 (fixtures)
     FILED,
@@ -251,6 +254,52 @@ def test_a_sign_in_files_only_so_many_a_day(
     assert refused.json()["detail"][0]["type"] == "too_many_filings"
     apply(api, applicant, body, status=200)  # a retry is no new filing
     apply(api, someone_else, online(alone()))  # each sign-in its own
+
+
+def test_a_sign_in_gives_only_so_many_social_security_numbers(
+    api: TestClient,
+    applicant: Headers,
+    someone_else: Headers,
+    mint: Mint,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every number on a filing is compared with every record, and whether the applicant is linked
+    says whether theirs was on one: so a sign-in may give only so many in a window, counted
+    before any is compared, all of a filing's or none."""
+    limited = get_settings().model_copy(
+        update={"online_filings_per_day": 10, "online_ssn_limit": 2}
+    )
+    monkeypatch.setattr(service, "get_settings", lambda: limited)
+    first = online(with_number(alone()))
+    apply(api, applicant, first)
+    apply(api, applicant, online(with_number(alone(), OTHER_NUMBER)))
+    apply(api, applicant, online(alone()))  # no number, nothing compared: not counted
+    apply(api, applicant, first, status=200)  # a retry compares nothing new
+    filings = select(func.count()).select_from(ApplicationFiling)
+    before = db_session.scalar(filings)
+    refused = api.post(URL, json=online(with_number(alone(), "900-14-5678")), headers=applicant)
+    assert refused.status_code == 429
+    assert refused.json()["detail"][0]["type"] == "too_many_numbers"
+    assert 1 <= int(refused.headers["Retry-After"]) <= 24 * 60 * 60 + 1
+    assert db_session.scalar(filings) == before
+    counted = db_session.scalars(
+        select(AuditEvent.outcome)
+        .where(AuditEvent.fields.contains(answered(IdentifierType.SSN, ONLINE)))
+        .order_by(AuditEvent.seq)
+    ).all()
+    assert counted == [Outcome.SUCCESS] * 2 + [Outcome.DENIED]
+    apply(api, someone_else, online(with_number(alone(), "900-14-5678")))  # each its own
+
+    # More than ever may be given at once: refused whenever it is sent, so no time to wait.
+    many = online(household())
+    for n, person in enumerate(many["people"][:3], start=1):
+        person["ssn"] = f"900-21-000{n}"
+    fresh = bearer(mint(sub="applicant-0003", roles=["applicant"]))
+    too_many = api.post(URL, json=many, headers=fresh)
+    assert too_many.status_code == 429, too_many.text
+    assert too_many.json()["detail"][0]["type"] == "too_many_numbers"
+    assert "Retry-After" not in too_many.headers
 
 
 def test_only_applicants_file_online(api: TestClient, mint: Mint, worker: Headers) -> None:

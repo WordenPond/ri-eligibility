@@ -34,7 +34,11 @@ function failureOf(error: unknown): Failure {
   if (status === 403) return 'forbidden';
   // The same draft key reused for different answers: it was already recorded (#127).
   if (status === 409) return 'conflict';
-  if (status === 429) return 'tooMany';
+  if (status === 429) {
+    const numbers =
+      error instanceof ApiError && error.issues.some((i) => i.type === 'too_many_numbers');
+    return numbers ? 'tooManyNumbers' : 'tooMany';
+  }
   // Any other 4xx was refused. No answer, or a 5xx from a server or proxy, proves nothing — but a
   // retry sends the same key, so it cannot record a second application.
   return status >= 400 && status < 500 ? 'rejected' : 'unknown';

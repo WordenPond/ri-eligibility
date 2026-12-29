@@ -33,6 +33,7 @@ from app.schemas.one_application import OneApplicationIn
 from app.schemas.online_application import OnlineApplicationIn
 from app.services.account_links import ISSUED_FIELDS, AccountLinks
 from app.services.audit import audit_rows
+from app.services.number_limit import Limit, TooManyNumbersError, count_numbers
 from app.services.one_application import Filed, OneApplicationService
 
 log = get_logger(__name__)
@@ -41,10 +42,21 @@ SIGNED_FIELDS = ("person_id", "signed_name", "attestation", "language", "signed_
 LINKED_FIELDS = (*ISSUED_FIELDS, "subject", "linked_at")
 SAVED_FIELDS = ("content", "version", "saved_at")
 CLOSED_FIELDS = ("content", "closed_at", "closed_as")
+# How the numbers on an online filing are marked in the audit log, to be counted apart.
+ONLINE = "online_filing"
 
 
 class TooManyFilingsError(Exception):
     """This sign-in filed as many applications online as it may in a day."""
+
+
+class TooManyOnlineNumbersError(Exception):
+    """This sign-in gave as many Social Security numbers as it may lately: ``retry_after``
+    seconds until this filing's would fit, or ``None`` when it has more than ever may."""
+
+    def __init__(self, retry_after: int | None) -> None:
+        super().__init__("Too many Social Security numbers given lately")
+        self.retry_after = retry_after
 
 
 class DraftNotFoundError(Exception):
@@ -112,11 +124,12 @@ class OnlineApplications:
 
     def file(self, body: OnlineApplicationIn, on: date) -> FiledOnline:
         """File it as of ``on``, signed, or return what the same key already filed. Raises
-        ``TooManyFilingsError`` past the day's limit, and what ``OneApplicationService.submit``
-        raises."""
+        ``TooManyFilingsError`` past the day's limit, ``TooManyOnlineNumbersError`` past the
+        numbers', and what ``OneApplicationService.submit`` raises."""
         service = OneApplicationService(self.session, close_draft=close_own)
         if self._filed_with(body.submission_key) is None:
             self._within_limit()
+            self._count_numbers(body)
         filing = body.as_filed(on)
         filed = service.submit(filing)
         applicant = next(p.person_id for p in filed.out.people if p.ref == body.applicant)
@@ -147,6 +160,27 @@ class OnlineApplications:
         )
         if (filed or 0) >= get_settings().online_filings_per_day:
             raise TooManyFilingsError
+
+    def _count_numbers(self, body: OnlineApplicationIn) -> None:
+        """Count every Social Security number on the filing before any is compared with the
+        records, all of them or none (``app.services.number_limit``). A retry of the same filing
+        compares nothing new, so the caller counts only a new one."""
+        given = sum(1 for person in body.people if person.ssn is not None)
+        if not given:
+            return
+        settings = get_settings()
+        window = timedelta(minutes=settings.online_ssn_window_minutes)
+        try:
+            count_numbers(
+                self.session,
+                IdentifierType.SSN,
+                Limit(settings.online_ssn_limit, window),
+                how_many=given,
+                how=ONLINE,
+                wait=True,  # this sign-in's filings are one at a time already
+            )
+        except TooManyNumbersError as refused:
+            raise TooManyOnlineNumbersError(refused.retry_after) from None
 
     def _sign(self, filed: Filed, applicant: uuid.UUID, body: OnlineApplicationIn) -> None:
         signed = body.signature
