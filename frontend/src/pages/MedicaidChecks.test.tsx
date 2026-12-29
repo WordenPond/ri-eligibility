@@ -10,7 +10,7 @@ import { PROGRAMS, type MedicaidKind } from '../lib/ssiApplications';
 import { renderApp, respond, stubApi, WORKER } from '../test/intake';
 import { axeViolations } from '../test/render';
 import { silentConsole } from '../test/silentConsole';
-import { MAGI_APPLICATION, MSP_APPLICATION, NICO, ROSA, TOMAS } from '../test/ssi';
+import { LTSS_OPEN, MAGI_APPLICATION, MSP_APPLICATION, NICO, ROSA, TOMAS } from '../test/ssi';
 
 silentConsole();
 
@@ -39,7 +39,8 @@ async function open(
     get: {
       [api]: () => respond(200, application),
       [`${api}/determinations`]: () => respond(200, []),
-      [`${api}/answers`]: () => respond(200, { people: [], figures_open: false }),
+      [`${api}/answers`]: () =>
+        respond(200, kind === 'ltss' ? LTSS_OPEN : { people: [], figures_open: false }),
       [`/v1/medicaid/applications/${id}/delays`]: () => respond(200, { reasons: [], delays: [] }),
       [`/v1/medicaid/applications/${id}/requests`]: () => respond(200, { requests: [] }),
     },
@@ -58,10 +59,69 @@ const month = () => form('What someone did in a month');
 const exclusions = () => form('Why it may not apply to someone');
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 
+const SSI_CHECKS = [
+  'Ask about income (wage data and Social Security)',
+  'Ask about bank accounts',
+  'Ask about citizenship and immigration status',
+] as const;
+
+describe('recording a status after filing', () => {
+  const status = () => form('Record someone’s citizenship or immigration status');
+  const choose = (label: RegExp | string, value: string) =>
+    userEvent.selectOptions(status().getByLabelText(label), value);
+
+  it('asks only about those applying, and sends what they said', async () => {
+    const { posts, api, container } = await open('msp');
+    const whose = status().getByLabelText('Who is it about?');
+    const offered = within(whose)
+      .getAllByRole('option')
+      .map((o) => o.getAttribute('value'));
+    const applying = MSP_APPLICATION.people.filter((p) => p.applying).map((p) => p.person_id);
+    expect(offered.filter(Boolean).sort()).toEqual([...applying].sort());
+    await userEvent.selectOptions(whose, applying[0] as string);
+    await choose('Citizenship or immigration status', 'lawful_permanent_resident');
+    await userEvent.type(status().getByLabelText(/^When did they get/), '2015-05-20');
+    await choose(/^What status did they have before/, 'refugee');
+    await userEvent.click(status().getByRole('radio', { name: 'No' }));
+    await choose('How you know', 'self_attested');
+    expect(await axeViolations(container)).toEqual([]);
+    await press('Record the status');
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]).toMatchObject({
+      url: `${api}/status-answer`,
+      body: {
+        person_id: applying[0],
+        citizenship_status: 'lawful_permanent_resident',
+        status_since: '2015-05-20',
+        prior_status: 'refugee',
+        military_connection: false,
+        source: 'self_attested',
+      },
+    });
+  });
+
+  it('sends nothing while an answer is missing', async () => {
+    const { posts } = await open('ead');
+    await press('Record the status');
+    expect(await screen.findByText(/Check the answers marked above/)).toBeInTheDocument();
+    expect(posts()).toEqual([]);
+  });
+
+  it('says so when the status is already proved', async () => {
+    await open('ltss', () => refusal('already_proved'));
+    await userEvent.selectOptions(status().getByLabelText('Who is it about?'), ROSA);
+    await choose('Citizenship or immigration status', 'us_citizen');
+    await choose('How you know', 'caseworker');
+    await press('Record the status');
+    expect(await screen.findByRole('alert')).toHaveTextContent('already proved');
+  });
+});
+
 describe('asking electronic sources', () => {
   it.each([
-    ['msp', ['Ask about income (wage data and Social Security)', 'Ask about bank accounts']],
-    ['ltss', ['Ask about income (wage data and Social Security)', 'Ask about bank accounts']],
+    ['msp', [...SSI_CHECKS]],
+    ['ead', [...SSI_CHECKS]],
+    ['ltss', [...SSI_CHECKS]],
     ['magi', ['Ask about income (wage data)', 'Ask about citizenship and immigration status']],
   ] as const)('offers what %s checks', async (kind, names) => {
     await open(kind);

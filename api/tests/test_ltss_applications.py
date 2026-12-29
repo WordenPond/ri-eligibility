@@ -21,12 +21,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.db.temporal import EvidenceSource
+from app.db.temporal import EvidenceSource, VerificationStatus
 from app.facts import REGISTRY as FACT_TYPES
 from app.models.application import Application
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.facts import PersonFact
-from app.models.financial import ExpenseType, Frequency
+from app.models.financial import ExpenseType, Frequency, Income
 from app.models.household import LivingGroupMember
 from app.models.status import FacilityType, InstitutionalStay
 from app.notices.snap import RHODE_ISLAND
@@ -35,7 +35,7 @@ from app.rules.programs.ltss.eligibility import LevelOfCare
 from app.rules.programs.ltss.transfers import CareSetting, TransferExemption
 from app.services import medicaid_changes
 from app.services.determinations import DeterminationService
-from app.services.evidence import Provenance
+from app.services.evidence import EvidenceRepository, Provenance
 from app.services.facts import PersonFactService, current_attributes, sync_registry
 from app.services.financial import FinancialEvidence
 from app.services.parameters import load_parameters
@@ -480,8 +480,22 @@ def test_ssi_is_enough_with_the_level_of_care(
     ("change", "where", "code"),
     [
         (
-            {"people": [_person("ann"), _person("bo", n=1)], "spouse": "bo"},
-            ["people", 1, "applying"],
+            {"people": [_person("ann", applying=False)]},
+            ["applicant"],
+            "not_applying",
+        ),
+        (
+            {
+                "people": [_person("ann"), _person("bo", n=1)],
+                "spouse": "bo",
+                "share": {
+                    "ssi_1619b": False,
+                    "dependent_family": False,
+                    "expenses": [{"person": "bo", "type": "rent", "amount": "1.00"}],
+                    "spousal_allowance_ordered": "5.00",
+                },
+            },
+            ["share", "spousal_allowance_ordered"],
             "answers_conflict",
         ),
         (
@@ -797,6 +811,25 @@ def test_once_proved_a_pass_grants_ltss_until_the_renewal(
         ("ltss", "2026-11-01", "2027-11-01")
     ]
     assert november["determinations"][0]["values"]["period_end"] == "2027-11-01"
+
+
+def test_a_renewal_that_cannot_be_decided_asks_for_the_renewal_form(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    """42 CFR 435.916(a)(3)(i). It needs the day of the decision, which LTSS decisions left out,
+    so the renewal could not be decided at all."""
+    application = file(api, worker, body())["application_id"]
+    verify_all(db_session)
+    decide(api, worker, application)
+    income = db_session.scalars(select(Income).where(func.upper_inf(Income.recorded_period))).one()
+    said = Provenance(
+        source=EvidenceSource.SELF_ATTESTED, verification_status=VerificationStatus.UNVERIFIED
+    )
+    EvidenceRepository(db_session, Income).correct(income.fact_id, said, amount=Decimal("1600.00"))
+    db_session.commit()
+    asked = decide(api, worker, application, month="2027-11-01")
+    assert asked["outcome"] == "pending_verification"
+    assert asked["values"]["renewal_form_asked"] is True
 
 
 def test_a_denial_has_a_notice_with_its_reason(

@@ -2,6 +2,10 @@
 1641; Social Security Act 1903(v) as amended by P.L. 119-21 section 71109; 210-RICR-10-00-3
 section 3.7.
 
+The law is one for all of Medicaid, the Medicare Savings Programs included (CMS SHO #26-001,
+footnote 14 and page 7; section 3.7(A)), so MSP, EAD and LTSS applications are decided by these
+same rules (``medicaid.status.having_status``).
+
 ``magi.immigration_status`` decides whether a person's status lets them have full Medicaid in a
 month. Children under 19 and pregnant people are covered whatever their status: lawfully
 residing ones under CHIPRA 214, pregnant people otherwise through the baby they carry, and other
@@ -24,7 +28,7 @@ import calendar
 import uuid
 from datetime import date, timedelta
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.models.status import ImmigrationStatus as S
@@ -38,6 +42,7 @@ WAITING = "MAGI-FIVE-YEAR-WAIT"
 PROVISIONAL = "reasonable_opportunity"
 OPPORTUNITY_ENDS = "reasonable_opportunity_ends"
 NOT_PROVED = "MAGI-STATUS-NOT-VERIFIED"
+DOCUMENTS_WAIVED = "citizenship_documents_waived"
 REASONS = {
     NOT_ELIGIBLE_STATUS: "Not a citizen, or a non-citizen whose status is eligible in the month",
     WAITING: "Not yet five years in a status that waits for full Medicaid",
@@ -109,6 +114,10 @@ class StatusFacts(BaseModel):
     # The day the electronic sources were asked and didn't confirm the status: the reasonable
     # opportunity period to prove it is counted from then.
     checked_on: date | None = None
+    # On Medicare, SSI or Social Security disability benefits: a citizen or national then never
+    # has to document it (42 CFR 435.406(a)(1)(iii); Social Security Act 1903(x)(2)). Left out of
+    # the stored input when false, as in every decision made before it was read.
+    documents_waived: bool = Field(default=False, exclude_if=lambda waived: not waived)
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
 
@@ -163,13 +172,17 @@ def _decide(ctx: RuleContext, facts: StatusFacts, eligible: frozenset[S]) -> Cri
         return ctx.any_of("A child or a pregnant person, whatever their status", child, expecting)
     allowed = {s.value for s in CITIZENS | eligible}
     said = facts.status.value if facts.status is not None else None
+    # A citizen on Medicare, SSI or disability benefits is taken at their word.
+    waived = facts.documents_waived and facts.status in CITIZENS
+    if waived:
+        ctx.input(DOCUMENTS_WAIVED, True, "derived")
     status = ctx.input(
         "immigration_status",
         said,
         facts.source,
         verification=facts.verification,
         # Only a status that would make them eligible waits for proof; another is taken as said.
-        verify=said in allowed,
+        verify=said in allowed and not waived,
         fact_id=facts.fact_id,
     )
     has = ctx.derive("eligible_status", lambda s: s in allowed, status)

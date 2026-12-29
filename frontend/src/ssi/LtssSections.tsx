@@ -6,7 +6,7 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import { RadioField, SelectField, TextField, YesNoField } from '../components/fields';
+import { CheckField, RadioField, SelectField, TextField, YesNoField } from '../components/fields';
 import { monthOf } from '../lib/format';
 import {
   CARE_SETTINGS,
@@ -22,6 +22,7 @@ import {
   atHome,
   newCost,
   newTransfer,
+  spouseAtHome,
   type CostDraft,
   type Living,
   type LtssDraft,
@@ -118,7 +119,7 @@ export function LtssBefore({
   );
 }
 
-function TransferFields({
+export function TransferFields({
   item,
   i,
   whoOptions,
@@ -229,7 +230,7 @@ function monthsBefore(applied: string): string[] {
     .reverse();
 }
 
-function Share({
+export function Share({
   draft,
   whoOptions,
   setCare,
@@ -333,7 +334,7 @@ function Share({
           {(item, i) => <CostFields item={item} i={i} whoOptions={whoOptions} set={setCost(i)} />}
         </Rows>
       </fieldset>
-      {draft.has_spouse === 'yes' && (
+      {spouseAtHome(draft) && (
         <TextField
           id="share-spousal_allowance_ordered"
           label={field('spousal_allowance_ordered')}
@@ -406,6 +407,7 @@ export function LtssAfter({
           id="medical_expenses"
           label={field('medical_expenses')}
           hint={t('ltss.apply.medical.hint')}
+          required={false}
           value={care.medical_expenses}
           onChange={(v) => setCare({ medical_expenses: v })}
           inputMode="decimal"
@@ -413,27 +415,35 @@ export function LtssAfter({
       </Section>
       <Section title={t('ltss.apply.transfers.title')}>
         <p className="mb-4">{t('ltss.apply.transfers.intro')}</p>
-        <Rows
-          section="transfers"
-          words={(tr) => ({
-            row: (n) => tr('ltss.apply.transfers.row', { n }),
-            add: tr('ltss.apply.transfers.add'),
-            none: tr('ltss.apply.transfers.none'),
-          })}
-          rows={care.transfers}
-          onAdd={() => {
-            setCare({ transfers: [...care.transfers, newTransfer()] });
-            focus(`transfers-${care.transfers.length}-by`);
-          }}
-          onRemove={(i) => {
-            setCare({ transfers: care.transfers.filter((_, n) => n !== i) });
-            focus('add-transfers');
-          }}
-        >
-          {(item, i) => (
-            <TransferFields item={item} i={i} whoOptions={whoOptions} set={setTransfer(i)} />
-          )}
-        </Rows>
+        <CheckField
+          id="transfers"
+          label={t('ltss.apply.transfers.open')}
+          checked={care.transfers_open}
+          onChange={(transfers_open) => setCare({ transfers_open })}
+        />
+        {!care.transfers_open && (
+          <Rows
+            section="transfers"
+            words={(tr) => ({
+              row: (n) => tr('ltss.apply.transfers.row', { n }),
+              add: tr('ltss.apply.transfers.add'),
+              none: tr('ltss.apply.transfers.none'),
+            })}
+            rows={care.transfers}
+            onAdd={() => {
+              setCare({ transfers: [...care.transfers, newTransfer()] });
+              focus(`transfers-${care.transfers.length}-by`);
+            }}
+            onRemove={(i) => {
+              setCare({ transfers: care.transfers.filter((_, n) => n !== i) });
+              focus('add-transfers');
+            }}
+          >
+            {(item, i) => (
+              <TransferFields item={item} i={i} whoOptions={whoOptions} set={setTransfer(i)} />
+            )}
+          </Rows>
+        )}
       </Section>
       <Section title={t('ltss.apply.retro.title')}>
         <SelectField

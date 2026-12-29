@@ -6,7 +6,7 @@
 import { FINDING_SOURCES } from '../lib/ssiApplications';
 import { CITIZENSHIP_STATUSES, type SnapIntakeAges } from '../lib/snapApplications';
 import { TAX_ANSWERS } from '../lib/oneApplication';
-import { anyoneApplies, applies, asksSnap, isOn, isPregnant, type Draft } from './draft';
+import { anyoneApplies, applies, asksSnap, isOn, isPregnant, spousesOf, type Draft } from './draft';
 import { ageOn, chosen, HAS_NUMBER, yesNo, type Question } from './question';
 
 const CITIZENS = ['us_citizen', 'us_national'];
@@ -267,9 +267,7 @@ export function medicaidQuestions(
     return !ages || ageOn(birth, draft.application_date) >= ages.student.start;
   };
   const others = draft.people.map((p) => p.id).filter((id) => id !== ref);
-  const spouses = draft.relationships
-    .filter((r) => r.kind === 'spouse' && (r.a === ref || r.b === ref))
-    .map((r) => (r.a === ref ? r.b : r.a));
+  const spouses = spousesOf(draft, ref);
 
   const status = draft.people.find((p) => p.id === ref)?.citizenship_status ?? '';
   const noncitizen = !['', 'declined', ...CITIZENS].includes(status);
@@ -278,6 +276,7 @@ export function medicaidQuestions(
   const asksMagi = applies(draft, ref, 'magi');
   const onMsp = isOn(draft, ref, 'msp');
   const asksMsp = applies(draft, ref, 'msp');
+  const asksMedicare = (asksMagi && grown(ref)) || onMsp || applies(draft, ref, 'ltss');
   const income = draft.income.some((i) => i.person === ref);
   const child = draft.relationships.some((r) => r.kind === 'parent' && r.b === ref);
 
@@ -305,12 +304,12 @@ export function medicaidQuestions(
       ...ask('caretaker_relative', true),
     }),
     ...when(asksMagi, ask('indian_health_eligible')),
-    ...when((asksMagi && grown(ref)) || onMsp, PART_A),
+    ...when(asksMedicare, PART_A),
     ...when(
       onMsp && answers.part_a === 'none',
       medicare('may_buy_part_a_after_work', 'msp.apply.mayBuyHint'),
     ),
-    ...when((asksMagi && grown(ref)) || onMsp, medicare('part_b')),
+    ...when(asksMedicare, medicare('part_b')),
     ...when(onMsp && answers.part_b === 'yes', medicare('part_b_immunosuppressive_only')),
     ...when(applies(draft, ref, 'ead'), finding('disabled'), finding('blind')),
     ...when(asksMsp, EXTRA_HELP),

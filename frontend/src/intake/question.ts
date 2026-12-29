@@ -18,7 +18,10 @@ export interface Question {
     | 'person'
     | 'ssn'
     | 'phone'
-    | 'many';
+    | 'many'
+    | 'money'
+    /** The first day of a month, of the ones in `values`. */
+    | 'month';
   /** Translation keys. */
   label: string;
   hint?: string;

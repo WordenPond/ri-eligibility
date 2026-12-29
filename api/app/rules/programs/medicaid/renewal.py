@@ -104,8 +104,15 @@ def without_renewal[F: BaseModel](
     ctx: RuleContext, rule_def: RuleDef[[F]]
 ) -> Callable[[F], Criterion]:
     """Apply ``rule_def`` to other facts, such as income as data sources found it, deciding only
-    eligibility: the renewal is asked for, and a death read, once, around the whole decision."""
-    return lambda f: ctx.apply(rule_def, f.model_copy(update={"renewal": None, "death": None}))
+    eligibility: the renewal is asked for, and a death and a status read, once, around the whole
+    decision."""
+    once = {"renewal": None, "death": None}
+
+    def apply(facts: F) -> Criterion:
+        read = {**once, "immigration": None} if "immigration" in type(facts).model_fields else once
+        return ctx.apply(rule_def, facts.model_copy(update=read))
+
+    return apply
 
 
 __all__ = [

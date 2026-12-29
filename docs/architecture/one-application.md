@@ -37,8 +37,8 @@ same application themself, signed, at `POST /v1/me/applications` ([apply-online.
 - **The applicant of a Medicaid application** is the one who files, if they ask for it; otherwise
   the first person listed who does. So a parent can file for a child and ask for nothing
   themselves (42 CFR 435.907(a)).
-- **Long-term services and supports** keep their own application
-  ([ltss-application.md](ltss-application.md)): it asks much that no other program does.
+- **Long-term services and supports** (`ltss`, decision of 2026-12-29): each person who asks for
+  it answers `people[].ltss` ([below](#long-term-care)) and gets an application of their own.
 - **Which programs to ask for is the household's choice.** Nothing here suggests or chooses one.
 
 ## What it asks
@@ -144,3 +144,29 @@ application ids only.
 Saving an unfinished application and finishing it later is
 [application-drafts.md](application-drafts.md); authorized representatives, asked in a step of their
 own before the review, are [authorized-representatives.md](authorized-representatives.md).
+
+## Long-term care
+
+Decision of 2026-12-29: applicants and representatives can ask for long-term services and
+supports here, online too. `people[].ltss` (`OneLtssIn`) holds what
+[its own contract](ltss-application.md#what-the-application-holds) asks beyond the others: the
+setting, medical expenses, assets given away, earlier months and the patient share. People, income
+and what they own are asked once, for every program.
+
+- **One application for each person who asks**, with their spouse on it wherever the spouse lives.
+  A spouse who doesn't ask is the spouse at home. When both ask, neither is, and each is decided
+  alone ([ltss-application.md](ltss-application.md#when-both-spouses-ask)).
+- **What nobody knows stays open.** `medical_expenses` and `transfers` left out, and `null` in
+  `share.ssi_1619b`, `share.dependent_family` or `share.home.return_certified`, are never taken
+  for none or no. A decision asks for them only if they make a difference, and a worker records
+  them later ([ltss-application.md](ltss-application.md#answers-after-filing)).
+- **The costs of long-term care are its own.** What SNAP counts as an expense isn't used for the
+  patient share, nor the other way round: they are kept apart, as monthly amounts in
+  `ltss_answers` version 3.
+- **On the form** (`frontend/src/intake/care.ts`) it has the steps Long-term care, Things given
+  away (only when something was) and Monthly costs. It asks whether the person is married, since a
+  husband or wife has to be on the form, wherever they live. It never asks what the State's
+  assessment found: a worker records that. Nor does it offer the two reasons that only the State
+  can find why a gift causes no penalty (`intended_fair_value`, `not_to_qualify`).
+- **Not handled:** spouses who both ask for long-term care and keep two separate homes
+  (210-RICR-40-00-3 §3.6.5(A)(1)(a)(2)). A worker has to look at the homes.

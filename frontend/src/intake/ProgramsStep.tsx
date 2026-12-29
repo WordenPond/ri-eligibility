@@ -40,7 +40,6 @@ export function ProgramsStep() {
           </div>
         ))}
       </dl>
-      <p className="mb-4">{t('apply.programs.ltss')}</p>
       {draft.people.map(({ id }) => (
         <fieldset key={id} className="mb-4 rounded border border-slate-400 p-4">
           <legend className="px-1 text-lg font-semibold">

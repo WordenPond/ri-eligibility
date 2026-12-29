@@ -12,14 +12,14 @@ their person id, never by a name or a ``ref``.
 import hashlib
 import uuid
 from abc import ABC, abstractmethod
-from collections.abc import Iterable
+from collections.abc import Container, Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, ClassVar, cast
 
 from pydantic import BaseModel, SecretStr
-from sqlalchemy import and_, exists, func, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -32,10 +32,10 @@ from app.db.temporal import EvidenceSource
 from app.models.application import Application, ApplicationPerson
 from app.models.determinations import Determination
 from app.models.facts import PersonFact
-from app.models.financial import Income, ResourceOwnership, ResourceValuation
+from app.models.financial import Income, IncomeType, ResourceOwnership, ResourceValuation
 from app.models.household import Relationship, RelationshipType
 from app.models.person import IdentifierType, NameUse, PersonDemographic, PersonName, SexAtBirth
-from app.models.status import DisabilitySource, DisabilityType
+from app.models.status import DisabilityFact, DisabilitySource, DisabilityType, MedicareEntitlement
 from app.notices.snap import RHODE_ISLAND
 from app.params import UnreviewedParameterError
 from app.rules import REGISTRY, EvaluationDates, Outcome, Program, RuleDef, RuleError
@@ -47,6 +47,7 @@ from app.rules.programs.abd.verification import (
     IncomeData,
     IncomeFoundFor,
 )
+from app.rules.programs.magi.immigration import StatusFacts
 from app.rules.programs.snap.reported import ReportedIncome
 from app.schemas.msp_application import (
     ApplicationIn,
@@ -86,6 +87,8 @@ HALF = Decimal("0.5")
 ASSET_DATA = "asset_data"  # what an asset verification system found (#43)
 BENEFIT_DATA = "benefit_data"  # what SSA said it pays (#43)
 INCOME_DATA = "income_data"  # what wage data found (#43)
+PREGNANCY = "pregnancy"  # expecting a baby, whichever application said it
+STATUS_CHECK = "status_check"  # that SSA and SAVE were asked about a status (#43)
 
 
 def content_hash(body: ApplicationIn, numbers: Iterable[SecretStr | None] = ()) -> str:
@@ -134,6 +137,8 @@ class Read:
     assets: AssetData | None = None
     # What wage data and SSA found, if they were asked about anyone (#43).
     income_found: IncomeData | None = None
+    # A spouse who applies too, where each of them is decided on their own application (LTSS).
+    also_applying: uuid.UUID | None = None
 
 
 class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
@@ -145,6 +150,7 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
 
     PROGRAM: ClassVar[Program]
     ANSWERS: ClassVar[str]
+    KIND: ClassVar[str | None] = None  # where several kinds of application share ``PROGRAM``
     RULE: ClassVar[RuleDef[Any]]
     TITLE: ClassVar[str]  # for messages
 
@@ -185,6 +191,76 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
         number = ssn.get_secret_value()
         if not self.people.identifier_taken(IdentifierType.SSN, number, on=on):
             self.people.add_identifier(who, IdentifierType.SSN, number, said, on)
+
+    def _latest(
+        self, facts: EvidenceReader, refs: dict[uuid.UUID, str], code: str
+    ) -> dict[uuid.UUID, PersonFact]:
+        """Each of ``refs``'s most recently recorded fact of ``code``: asked again, the newer
+        answer counts."""
+        rows = facts.of_people(
+            self.answers.facts, PersonFact.person_id, PersonFact.fact_type_code == code
+        )
+        return {
+            r.person_id: r
+            for r in sorted(rows, key=lambda r: cast(datetime, r.recorded_period.lower))
+            if r.person_id in refs
+        }
+
+    def record_status(
+        self, who: uuid.UUID, person: ApplyingPersonIn, said: Provenance, on: date
+    ) -> None:
+        """What a person said about their citizenship or immigration status, if anything."""
+        if person.citizenship_status is None:
+            return
+        self.status.record_immigration_status(
+            who,
+            person.citizenship_status,
+            said,
+            on,
+            status_granted_on=person.status_since,
+            prior_status=person.prior_status,
+            military_connection=person.military_connection,
+        )
+
+    def immigration(
+        self, facts: EvidenceReader, applying: list[uuid.UUID], waived: Container[uuid.UUID] = ()
+    ) -> dict[str, StatusFacts]:
+        """The status on record of each person applying, for ``magi.immigration_status`` (#43).
+        ``waived``: who never has to document being a citizen. Someone with none on record, such
+        as one of SSA's Extra Help leads, is left out, and it stays open."""
+        checks = self._latest(facts, {p: str(p) for p in applying}, STATUS_CHECK)
+        return {
+            str(p): StatusFacts(
+                status=row.status,
+                verification=row.verification_status,
+                fact_id=row.fact_id,
+                status_granted_on=row.status_granted_on,
+                prior_status=row.prior_status,
+                military_connection=row.military_connection,
+                # The period to prove it runs from the last check; one that confirmed it left it
+                # verified, so no period applies.
+                checked_on=date.fromisoformat(current_attributes(checks[p])["asked_on"])
+                if p in checks
+                else None,
+                documents_waived=p in waived,
+                source=row.source,
+            )
+            for p, row in facts.by_person(self.status.immigration).items()
+            if p in applying
+        }
+
+    def documents_waived(
+        self, facts: EvidenceReader, on_ssi: Container[uuid.UUID]
+    ) -> set[uuid.UUID]:
+        """Who never has to document being a citizen (42 CFR 435.406(a)(1)(iii)): someone on
+        SSI, on any part of Medicare, or found disabled by SSA, whose benefits rest on it."""
+        medicare = facts.of_people(self.status.medicare, MedicareEntitlement.person_id)
+        found = facts.of_people(self.status.disability, DisabilityFact.person_id)
+        return (
+            {row.person_id for row in medicare}
+            | {row.person_id for row in found if row.determined_by is DisabilitySource.SSA}
+            | {p for p in facts.refs if p in on_ssi}
+        )
 
     def submit(self, body: B) -> tuple[Application, list[ApplicationPerson], bool]:
         """Record the application, or return the one already recorded with the same
@@ -252,11 +328,15 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
         return application, list(listed)
 
     def _owned(self) -> Any:
-        """Whether an application is of this kind: its applicant has this kind's answers."""
-        return exists().where(
+        """Whether an application is of this kind: as it says, or else, if it doesn't, because
+        its applicant has this kind's answers."""
+        answered = exists().where(
             PersonFact.person_id == Application.applicant_person_id,
             PersonFact.fact_type_code == self.ANSWERS,
         )
+        if self.KIND is None:
+            return answered
+        return or_(Application.kind == self.KIND, and_(Application.kind.is_(None), answered))
 
     def _decided(self) -> Any:
         """The applications whose every person decided has a latest decision that passed or
@@ -421,6 +501,8 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
         return Shown(out, list(rows))
 
     def _own(self, application: Application) -> bool:
+        if application.kind is not None:
+            return application.kind == self.KIND
         return (
             self.session.scalar(
                 select(PersonFact.id)
@@ -578,7 +660,7 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ApplicationS
             )
             who = ids[person.ref] = row.id
             self.record_ssn(who, person.ssn, said, on)
-            self.status.record_immigration_status(who, person.citizenship_status, said, on)
+            self.record_status(who, person, said, on)
             if person.disabled:
                 self.status.record_disability(
                     who, DisabilityType.DISABLED, DisabilitySource.SELF_REPORTED, said, on
@@ -619,6 +701,7 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ApplicationS
             ids,
             submission_key=key,
             digest=digest,
+            kind=self.KIND,
         )
         self.logged_recorded(application.id)
         return application, listed, False
@@ -630,7 +713,32 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ApplicationS
         # Another program may take what this one can't count yet (one-application.md).
         if problem := income_problem(read.income, set(read.refs.values())):
             raise CannotDecideError("income_not_taken", f"Income on record is {problem}")
-        return read.applying, self.rule_input(read, month)
+        on_ssi = {uuid.UUID(i.person) for i in read.income if i.type is IncomeType.SSI}
+        waived = self.documents_waived(read.reader, on_ssi)
+        immigration = self.immigration(read.reader, read.applying, waived)
+        expecting = {
+            row.person_id
+            for row in read.reader.of_people(
+                self.answers.facts,
+                PersonFact.person_id,
+                PersonFact.fact_type_code == PREGNANCY,
+            )
+        }
+        # Children under 19 and pregnant people are covered whatever their status. Under 19 on
+        # the first day counts for the month, the reading that favors the person.
+        known = {
+            str(p): {
+                "age": age_on(read.born[p].date_of_birth, month) if p in read.born else None,
+                "pregnant": p in expecting,
+            }
+            for p in read.applying
+        }
+        immigration = {
+            ref: (immigration.get(ref) or StatusFacts()).model_copy(update=about)
+            for ref, about in known.items()
+        }
+        facts = self.rule_input(read, month)
+        return read.applying, facts.model_copy(update={"immigration": immigration})
 
     def read(
         self, application: Application, people: list[uuid.UUID], known_at: datetime, on: date
@@ -698,20 +806,6 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ApplicationS
             if mine and theirs and mine.living_group_id == theirs.living_group_id:
                 return theirs.person_id  # type: ignore[no-any-return]
         return None
-
-    def _latest(
-        self, facts: EvidenceReader, refs: dict[uuid.UUID, str], code: str
-    ) -> dict[uuid.UUID, PersonFact]:
-        """Each of ``refs``'s most recently recorded fact of ``code``: asked again, the newer
-        answer counts."""
-        rows = facts.of_people(
-            self.answers.facts, PersonFact.person_id, PersonFact.fact_type_code == code
-        )
-        return {
-            r.person_id: r
-            for r in sorted(rows, key=lambda r: cast(datetime, r.recorded_period.lower))
-            if r.person_id in refs
-        }
 
     def _income_found(self, facts: EvidenceReader, refs: dict[uuid.UUID, str]) -> IncomeData | None:
         """What wage data and SSA found for each of ``refs`` they were asked about: SSA's

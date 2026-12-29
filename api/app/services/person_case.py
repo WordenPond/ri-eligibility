@@ -73,8 +73,9 @@ def kinds_of(
     session: Session, applications: Iterable[Application]
 ) -> dict[uuid.UUID, ApplicationKind | None]:
     """Which worker's page shows each application, by its id: ``_KINDS`` for a program with only
-    one, or else which of ``_ANSWERS`` its applicant has on record. ``None`` when it can't be
-    told (no page shows the program, or more than one answer is on record)."""
+    one, or else what the application says, or else which of ``_ANSWERS`` its applicant has on
+    record. ``None`` when it can't be told (no page shows the program, or more than one answer
+    is on record)."""
     listed = list(applications)
     applicants = {a.applicant_person_id for a in listed if a.program not in _KINDS}
     answers: dict[uuid.UUID, set[str]] = {}
@@ -92,6 +93,8 @@ def kinds_of(
             return _KINDS[a.program]
         if a.program is not Program.NON_MAGI_MEDICAID:
             return None
+        if a.kind is not None:
+            return cast(ApplicationKind, a.kind)
         found = answers.get(a.applicant_person_id, set())
         # Only one kind, or it can't be told which: then no page is offered for it.
         return _ANSWERS[next(iter(found))] if len(found) == 1 else None

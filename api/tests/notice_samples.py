@@ -1048,6 +1048,19 @@ def _msp_renewal_form() -> tuple[Determination, Determination]:
     return row, _msp_period()
 
 
+def _ltss_renewal_form() -> tuple[Determination, Determination]:
+    """Ann's long-term care, up for renewal in December 2027: her income is now over the limit, and
+    nobody has said yet what her medical expenses are (#42)."""
+    due = date(2027, 12, 1)
+    facts = LTSS_ANN | {
+        "income": [LTSS_ANN["income"][0] | {"amount": 14000}],
+        "medical_expenses": None,
+        "renewal": {"ann": {"period_end": due.isoformat(), "forms": []}},
+    }
+    row = medicaid("ltss", facts, DEC_3, due, datetime(2027, 10, 15, 15, tzinfo=UTC))
+    return row, _ltss_with_share()
+
+
 def _msp_renewal_not_answered() -> tuple[Determination, Change]:
     """Decided again on October 20, after the 30 days of the form given September 15 with the
     proof still missing: the renewal fails, and SLMB ends with the period on November 1."""
@@ -1371,6 +1384,7 @@ MEDICAID_CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
 MEDICAID_RENEWALS: dict[str, Callable[[], tuple[Determination, Determination]]] = {
     "medicaid-msp-renewal-form": _msp_renewal_form,
     "medicaid-magi-ce-renewal-form": _magi_ce_renewal_form,
+    "medicaid-ltss-renewal-form": _ltss_renewal_form,
 }
 # The copy an authorized representative gets (#42; 42 CFR 435.923(b)(3)), made-up names.
 REPRESENTATIVE = "Rowan Example, Synthetic Legal Aid"

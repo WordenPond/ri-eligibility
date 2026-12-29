@@ -66,8 +66,9 @@ MAGI_FIGURES = (("household_income", "magi_income"), ("family_size", "magi_size"
 # What a renewal form asks about, by the open facts of the decision: the first part of a fact's
 # name that says what it is about. Anything else is "other information".
 NEEDED = (
+    ("medical", ("medical_expenses",)),
     ("income", ("income", "wage", "earn", "pay", "amount", "cola", "benefit", "business")),
-    ("resources", ("resource", "account", "asset", "savings", "vehicle", "property")),
+    ("resources", ("resource", "account", "asset", "savings", "vehicle", "property", "transfer")),
     ("medicare", ("part_a", "part_b", "medicare")),
     ("status", ("immigration", "citizen", "status", "ssn", "qualified", "sponsor")),
     ("disability", ("disab", "blind", "level_of_care", "frail")),

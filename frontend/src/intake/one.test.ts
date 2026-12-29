@@ -2,11 +2,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { AGES, twoPeople } from '../test/intake';
+import { careQuestions } from './care';
 import { removeRow, stepsOf, type Draft, type Rows } from './draft';
 import { fromIssue, validateAll, validateStep } from './errors';
 import { voluntaryQuestions } from './medicaid';
 import { personQuestions } from './questions';
-import { toOneRequest } from './request';
+import { toCare, toOneRequest } from './request';
 
 const income = (more: Partial<Rows['income']>): Rows['income'] => ({
   id: 'r1',
@@ -240,6 +241,200 @@ describe('what it checks', () => {
       'yes',
     );
     const issue = { type: 'x', loc: ['body', ...loc], msg: 'No' };
+    expect(fromIssue(draft, issue, AGES)).toMatchObject({ code: 'server', step, id });
+  });
+});
+
+const given = (more: Partial<Rows['transfers']> = {}): Rows['transfers'] => ({
+  id: 'g1',
+  by: 'p1',
+  transferred_on: '2025-03-10',
+  equity_value: '30,000',
+  received: '',
+  returned: '',
+  exemption: '',
+  ...more,
+});
+const cost = (more: Partial<Rows['costs']> = {}): Rows['costs'] => ({
+  ...{ id: 'c1', person: 'p1', type: 'rent', amount: '850' },
+  ...more,
+});
+
+describe('long-term care (#42)', () => {
+  const care = (draft: Draft, ref = 'p1') => careQuestions(draft, ref).map((q) => q.name);
+  const of = (answers: Record<string, string>, more: Partial<Draft> = {}, people: Asked = {}) =>
+    one({ p1: ['ltss'], ...people }, { care: { p1: answers }, ...more });
+  const always = ['medical_expenses', 'gave_away', 'retroactive_from'];
+  const share = ['dependent_family', 'ssi_1619b'];
+
+  it('has steps of its own, and what was given away only when something was', () => {
+    const steps = (draft: Draft) => stepsOf(draft).filter((s) => /care|transfers|costs/.test(s));
+    expect(steps(one({ p1: ['ead'] }))).toEqual([]);
+    expect(steps(of({}))).toEqual(['care', 'costs']);
+    expect(steps(of({ gave_away: 'yes' }))).toEqual(['care', 'transfers', 'costs']);
+    expect(stepsOf(of({}))).toContain('resources');
+    expect(asked(of({}))).toEqual(['ssn', 'part_a', 'part_b']);
+  });
+
+  it('asks what fits where care is given, and whether they are married', () => {
+    expect(care(one({ p1: ['ead'] }))).toEqual([]);
+    expect(care(of({}))).toEqual(['married', 'setting', ...always, ...share]);
+    expect(care(of({ setting: 'home_and_community', living: 'assisted_living' }))).toEqual([
+      ...['married', 'setting', 'living', 'double_room'],
+      ...always,
+      ...share,
+    ]);
+    const facility = { setting: 'nursing_facility', facility_name: 'Synthetic Manor' };
+    expect(care(of({ ...facility, return_certified: 'yes' }))).toEqual([
+      ...['married', 'setting', 'facility_name', 'admitted_on', 'return_certified'],
+      'someone_at_home',
+      ...always,
+      ...share,
+    ]);
+    // With a spouse at home the home is theirs, and an allowance for them can be ordered.
+    expect(care(of(facility, married))).toEqual([
+      ...['setting', 'facility_name', 'admitted_on'],
+      ...always,
+      ...share,
+      'spousal_allowance_ordered',
+    ]);
+  });
+
+  it('asks only one of a couple in a facility about keeping their home', () => {
+    const both = (first: string): Draft => ({
+      ...of({ setting: 'nursing_facility', return_certified: first }, married, { p2: ['ltss'] }),
+      care: {
+        p1: { setting: 'nursing_facility', return_certified: first },
+        p2: { setting: 'nursing_facility' },
+      },
+    });
+    expect(care(both('yes'), 'p2')).not.toContain('return_certified');
+    expect(care(both('unknown'), 'p2')).not.toContain('return_certified');
+    expect(care(both('no'), 'p2')).toContain('return_certified');
+    expect(care(both('no'), 'p2')).not.toContain('spousal_allowance_ordered');
+  });
+
+  it('needs the spouse on the form, wherever they live', () => {
+    const answers = { married: 'yes', setting: 'nursing_facility', gave_away: 'unknown' };
+    const known = { ...answers, ssi_1619b: 'no', dependent_family: 'no', return_certified: 'no' };
+    expect(errors(of(known), 'care')).toEqual([['care', 'care-p1-married', 'spouseMissing']]);
+    expect(errors(of({ ...known, married: 'no' }), 'care')).toEqual([]);
+    const apart = { everyone: 'no' as const, groups: { p1: '1', p2: '2' } };
+    const elsewhere = of(known, { ...married, living_together: apart });
+    expect(errors(elsewhere, 'living')).toEqual([]);
+    expect(errors(elsewhere, 'care')).toEqual([]);
+    expect(errors(of({ medical_expenses: 'x' }), 'care')).toContainEqual([
+      ...['care', 'care-p1-medical_expenses', 'amount'],
+    ]);
+  });
+
+  it('never takes "something was given away" with nothing listed for none', () => {
+    const said = of({ gave_away: 'yes' });
+    expect(errors(said, 'transfers')).toEqual([['transfers', 'transfers-add', 'nobodyGave']]);
+    expect(errors({ ...said, transfers: [given()] }, 'transfers')).toEqual([]);
+    const wrong = [given({ by: 'p2', transferred_on: '2026-12-01', received: 'x' })];
+    expect(errors({ ...said, transfers: wrong }, 'transfers').map(([, id]) => id)).toEqual([
+      ...['transfers-g1-by', 'transfers-g1-transferred_on', 'transfers-g1-received'],
+      'transfers-add',
+    ]);
+  });
+
+  it('takes only the home costs of a spouse at home', () => {
+    const rows = (...costs: Rows['costs'][]) => errors(of({}, { ...married, costs }), 'costs');
+    expect(rows(cost(), cost({ person: 'p2' }))).toEqual([]);
+    expect(rows(cost({ person: 'p2', type: 'guardianship' }))).toEqual([
+      ['costs', 'costs-c1-type', 'required'],
+    ]);
+    expect(errors(of({}, { costs: [cost({ person: 'p2', amount: '' })] }), 'costs')).toEqual([
+      ['costs', 'costs-c1-person', 'required'],
+      ['costs', 'costs-c1-amount', 'amount'],
+    ]);
+  });
+
+  it('sends what was said, and leaves open what nobody knows', () => {
+    expect(toCare(of({ setting: 'nursing_facility', gave_away: 'unknown' }), 'p1')).toEqual({
+      setting: 'nursing_facility',
+      share: { ssi_1619b: null, dependent_family: null, expenses: [] },
+    });
+    const full = of(
+      {
+        ...{ setting: 'nursing_facility', facility_name: 'Synthetic Manor' },
+        ...{ admitted_on: '2026-10-05', gave_away: 'yes', medical_expenses: '$1,200' },
+        ...{ dependent_family: 'no', ssi_1619b: 'unknown', retroactive_from: '2026-10-01' },
+        ...{ return_certified: 'unknown', someone_at_home: 'no', living: 'own' },
+      },
+      {
+        transfers: [given({ received: '5', exemption: 'to_spouse' }), given({ returned: '7' })],
+        costs: [
+          cost(),
+          cost({ id: 'c2', type: 'guardianship', amount: '40.10' }),
+          cost({ id: 'c3', type: 'guardianship', amount: '0.20' }),
+        ],
+      },
+    );
+    const gift = { by: 'p1', transferred_on: '2025-03-10', equity_value: '30000' };
+    expect(toOneRequest(full, AGES).people[0]).toMatchObject({ applying_for: ['ltss'] });
+    expect(toOneRequest(full, AGES).people[0]?.ltss).toEqual({
+      setting: 'nursing_facility',
+      medical_expenses: '1200',
+      retroactive_from: '2026-10-01',
+      transfers: [
+        { ...gift, received: '5', exemption: 'to_spouse' },
+        { ...gift, returned: '7' },
+      ],
+      share: {
+        ssi_1619b: null,
+        dependent_family: false,
+        facility: { name: 'Synthetic Manor', admitted_on: '2026-10-05' },
+        expenses: [{ person: 'p1', type: 'rent', amount: '850' }],
+        special: { guardianship: '40.30' },
+        home: { return_certified: null, someone_at_home: false },
+      },
+    });
+    expect(toCare(of({ gave_away: 'no' }), 'p1')).toMatchObject({ transfers: [] });
+  });
+
+  it('puts each spouse’s own things on their own answers', () => {
+    const both: Draft = {
+      ...of({}, married, { p2: ['ltss'] }),
+      care: { p1: { gave_away: 'yes' }, p2: { gave_away: 'yes' } },
+      transfers: [given(), given({ id: 'g2', by: 'p2' })],
+      costs: [cost({ person: 'p2' })],
+    };
+    expect(toCare(both, 'p1')).toMatchObject({
+      transfers: [{ by: 'p1' }],
+      share: { expenses: [] },
+    });
+    expect(toCare(both, 'p2')).toMatchObject({
+      transfers: [{ by: 'p2' }],
+      share: { expenses: [{ person: 'p2' }] },
+    });
+    const left = removeRow(both, 'people', 'p2');
+    expect([left.transfers.length, left.costs.length, left.care]).toEqual([
+      ...[1, 0],
+      { p1: { gave_away: 'yes' } },
+    ]);
+  });
+
+  it.each([
+    [[], 'care', 'care-p1-married'],
+    [['setting'], 'care', 'care-p1-setting'],
+    [['share', 'facility', 'admitted_on'], 'care', 'care-p1-admitted_on'],
+    [['share', 'home'], 'care', 'care-p1-return_certified'],
+    [['transfers', 0, 'returned'], 'transfers', 'transfers-g2-returned'],
+    [['transfers', 0], 'transfers', 'transfers-g2-by'],
+    [['share', 'expenses', 0, 'type'], 'costs', 'costs-c2-type'],
+    [['share', 'special', 'ordered'], 'costs', 'costs-c1-amount'],
+    [['share', 'expenses', 9, 'type'], 'care', 'care-p1-married'],
+  ])('finds the field of an error about care at %j', (at, step, id) => {
+    const draft = of(
+      { setting: 'nursing_facility', facility_name: 'Synthetic Manor', gave_away: 'yes' },
+      {
+        transfers: [given({ by: 'p2' }), given({ id: 'g2' })],
+        costs: [cost({ type: 'ordered' }), cost({ id: 'c2' })],
+      },
+    );
+    const issue = { type: 'x', loc: ['body', 'people', 0, 'ltss', ...at], msg: 'No' };
     expect(fromIssue(draft, issue, AGES)).toMatchObject({ code: 'server', step, id });
   });
 });

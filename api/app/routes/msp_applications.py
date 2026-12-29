@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import Permission, Principal
 from app.db.session import get_db
+from app.db.temporal import EvidenceSource
 from app.notices.snap import RHODE_ISLAND
 from app.routes.determinations import disclose
 from app.routes.security import authorize
@@ -31,6 +32,9 @@ from app.schemas.msp_application import (
     SsiApplicationOut,
     SsiApplicationPage,
     SsiDeterminationSummary,
+    StatusAnswerIn,
+    StatusCheckOut,
+    StatusProofIn,
 )
 from app.schemas.snap_application import PersonRefOut, SnapApplicationCreated
 from app.services.application_proof import (
@@ -38,6 +42,7 @@ from app.services.application_proof import (
     NothingToProveError,
     NotOnApplicationError,
 )
+from app.services.application_status import ApplicationStatus, StatusProvedError
 from app.services.asset_data import (
     AssetDataClient,
     AssetDataRefusedError,
@@ -61,11 +66,17 @@ from app.services.snap_determinations import CannotDecideError
 from app.services.ssi_applications import ApplicationService
 from app.services.ssi_assets import SsiAssetService
 from app.services.ssi_income import SsiIncomeService
+from app.services.status_data import (
+    StatusDataClient,
+    StatusDataRefusedError,
+    get_status_data_client,
+)
 
 router = APIRouter(prefix="/v1/msp/applications", tags=["msp"])
 Db = Annotated[Session, Depends(get_db)]
 AssetData = Annotated[AssetDataClient, Depends(get_asset_data_client)]
 WageData = Annotated[IncomeDataClient, Depends(get_income_data_client)]
+StatusData = Annotated[StatusDataClient, Depends(get_status_data_client)]
 BenefitData = Annotated[BenefitDataClient, Depends(get_benefit_data_client)]
 
 
@@ -315,6 +326,59 @@ async def prove(
     return await run_in_threadpool(run)
 
 
+async def ask_status(
+    service: ApplicationService[Any, Any],
+    application_id: uuid.UUID,
+    client: StatusDataClient,
+    session: Session,
+    how: ForMonthIn,
+) -> StatusCheckOut:
+    """Ask SSA and SAVE about everyone applying whose status isn't verified (#43)."""
+
+    def run() -> StatusCheckOut:
+        try:
+            checked = ApplicationStatus(service, client).check_status(application_id, how.month)
+        except ApplicationNotFoundError:
+            raise HTTPException(status_code=404, detail="application not found") from None
+        except StatusDataRefusedError as exc:
+            problem = {"type": "refused", "loc": ["path", "application_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        session.commit()
+        return StatusCheckOut(
+            asked=checked.asked, confirmed=checked.confirmed, without_ssn=checked.without_ssn
+        )
+
+    return await run_in_threadpool(run)
+
+
+async def record_status(
+    service: ApplicationService[Any, Any],
+    application_id: uuid.UUID,
+    body: StatusProofIn | StatusAnswerIn,
+    session: Session,
+) -> Response:
+    """Record that documents prove a status, or what someone says about theirs (#43)."""
+
+    def run() -> Response:
+        statuses = ApplicationStatus(service, get_status_data_client())
+        try:
+            if isinstance(body, StatusAnswerIn):
+                source = EvidenceSource(body.source)
+                statuses.say_status(application_id, body.person_id, body, source)
+            else:
+                statuses.prove_status(application_id, body.person_id)
+        except (ApplicationNotFoundError, NotOnApplicationError):
+            raise HTTPException(status_code=404, detail="not found") from None
+        except (NothingToProveError, StatusProvedError) as exc:
+            code = "already_proved" if isinstance(exc, StatusProvedError) else "nothing_to_prove"
+            problem = {"type": code, "loc": ["body", "person_id"], "msg": str(exc)}
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+        session.commit()
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    return await run_in_threadpool(run)
+
+
 async def check_assets(
     service: ApplicationService[Any, Any],
     application_id: uuid.UUID,
@@ -490,3 +554,44 @@ async def ask_about_income(
     return await check_income(
         service, application_id, wages, benefits, session, body or ForMonthIn()
     )
+
+
+@router.post("/{application_id}/status-check")
+async def ask_about_status(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+    client: StatusData,
+    body: ForMonthIn | None = None,
+) -> StatusCheckOut:
+    """Ask SSA and SAVE about everyone applying whose citizenship or immigration status isn't
+    verified and who gave a Social Security number (#43). A status they confirm becomes verified;
+    one they don't has its reasonable opportunity period counted from today. Says how many were
+    asked, never what was found. For the month that renews a period, it begins the renewal (#365).
+    404 if unknown; 409 ``refused`` if the sources wouldn't be asked."""
+    service = MspApplicationService(session)
+    return await ask_status(service, application_id, client, session, body or ForMonthIn())
+
+
+@router.post("/{application_id}/status-proof", status_code=status.HTTP_204_NO_CONTENT)
+async def prove_status(
+    application_id: uuid.UUID,
+    body: StatusProofIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> Response:
+    """Record that documents prove the status a person said they have (#43). 404 if unknown; 409
+    ``nothing_to_prove``."""
+    return await record_status(MspApplicationService(session), application_id, body, session)
+
+
+@router.post("/{application_id}/status-answer", status_code=status.HTTP_204_NO_CONTENT)
+async def answer_status(
+    application_id: uuid.UUID,
+    body: StatusAnswerIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> Response:
+    """Record what someone applying says about their status after filing (#43). 404 if unknown;
+    409 ``already_proved``, with nothing recorded, when the status on record is proved."""
+    return await record_status(MspApplicationService(session), application_id, body, session)

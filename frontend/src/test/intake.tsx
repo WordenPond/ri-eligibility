@@ -45,6 +45,7 @@ export const BEFORE_SIGN_IN = ['/api/healthz'];
 export function stubApi({
   demo = false,
   permissions = ['profile:read', 'person:read', 'person:write'],
+  roles = [],
   meStatus = 200,
   post = () => reply(201, CREATED),
   put = () => reply(500, {}),
@@ -53,6 +54,7 @@ export function stubApi({
 }: {
   demo?: boolean;
   permissions?: string[];
+  roles?: string[];
   meStatus?: number;
   post?: (url: string) => Promise<unknown>;
   /** Saves to finish later (#42). */
@@ -64,7 +66,7 @@ export function stubApi({
     if (init?.method === 'POST') return post(url);
     if (init?.method === 'PUT') return put(url);
     if (url.endsWith('/v1/me')) {
-      const me = { subject: 'user-0001', username: 'worker1', roles: [], purposes: [] };
+      const me = { subject: 'user-0001', username: 'worker1', roles, purposes: [] };
       return reply(meStatus, { ...me, permissions });
     }
     if (url === '/api/healthz') return reply(200, { status: 'ok', demo_mode: demo });
@@ -133,7 +135,7 @@ export async function nobodyKnows() {
   for (const radio of screen.queryAllByRole('radio', { name: "I don't know" })) {
     await userEvent.click(radio);
   }
-  for (const select of within(screen.getByRole('main')).getAllByRole('combobox')) {
+  for (const select of within(screen.getByRole('main')).queryAllByRole('combobox')) {
     if (within(select).queryByRole('option', { name: "I don't know" }))
       await userEvent.selectOptions(select, "I don't know");
   }

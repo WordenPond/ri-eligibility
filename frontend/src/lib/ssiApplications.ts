@@ -335,7 +335,8 @@ export const LEVELS_OF_CARE = [
 ] as const;
 export type LevelOfCare = (typeof LEVELS_OF_CARE)[number];
 /** BHDDH assesses the ICF/IID level, and EOHHS the others (210-RICR-50-00-1 section 1.8). */
-export const assessedBy = (level: LevelOfCare) => (level === 'icf_iid' ? 'bhddh' : 'eohhs');
+export const assessedBy = (level: LevelOfCare): 'eohhs' | 'bhddh' =>
+  level === 'icf_iid' ? 'bhddh' : 'eohhs';
 
 /** Why a transfer for less than its value causes no penalty (`TransferExemption`). */
 export const TRANSFER_EXEMPTIONS = [
@@ -399,15 +400,18 @@ export interface LtssRequest {
     assessed_by: 'eohhs' | 'bhddh';
     assessed_on: string | null;
   } | null;
-  medical_expenses: string;
-  transfers: {
-    by: string;
-    transferred_on: string;
-    equity_value: string;
-    received?: string;
-    returned?: string;
-    exemption?: string;
-  }[];
+  /** Null: the applicant can't say yet, and is asked later. */
+  medical_expenses: string | null;
+  transfers:
+    | {
+        by: string;
+        transferred_on: string;
+        equity_value: string;
+        received?: string;
+        returned?: string;
+        exemption?: string;
+      }[]
+    | null;
   retroactive_from: string | null;
   share: ShareRequest | null;
 }
@@ -420,12 +424,20 @@ export interface MedicareRequest {
   may_buy_part_a_after_work: boolean | null;
 }
 
-export interface SsiPersonRequest {
+/** A citizenship or immigration status; the rest is asked only of someone who isn't a citizen. */
+export interface StatusSaid {
+  citizenship_status: string;
+  status_since?: string;
+  prior_status?: string;
+  military_connection?: boolean;
+}
+
+/** The status is left out for someone who isn't applying (42 CFR 435.907(e)). */
+export interface SsiPersonRequest extends Partial<StatusSaid> {
   ref: string;
   given_name: string;
   family_name: string;
   birth_date: string;
-  citizenship_status: string;
   disabled: boolean;
   applying: boolean;
   /** MSP only. */
@@ -508,6 +520,48 @@ export const answerMedicare = (
   token: string,
 ): Promise<MspAnswers> =>
   apiPost(`${one('msp', id)}/people/${encodeURIComponent(person)}/medicare`, body, token);
+
+/** What a decision reads about an applicant's long-term care. Null: unanswered
+ * (docs/architecture/ltss-application.md#answers-after-filing). */
+export interface LtssAnswers {
+  application_id: string;
+  applicant: string;
+  spouse: 'at_home' | 'applying' | null;
+  people: { ref: string; person_id: string }[];
+  setting: CareSetting;
+  level_of_care: LevelOfCare | null;
+  level_verified: boolean;
+  part_a: MedicareRequest['part_a'];
+  part_b: boolean | null;
+  medical_expenses: string | null;
+  transfers:
+    | {
+        id: string;
+        by: string;
+        transferred_on: string;
+        equity_value: string;
+        exemption: string | null;
+        exemption_verified: boolean;
+      }[]
+    | null;
+  share_answered: boolean;
+}
+
+export type LtssAnswersRequest = Partial<Omit<LtssRequest, 'retroactive_from'>> &
+  Partial<Pick<MedicareRequest, 'part_a' | 'part_b'>> & {
+    exemptions?: { transfer: string; exemption: string | null }[];
+    proof: FiguresProof;
+  };
+
+export const getLtssAnswers = (id: string, token: string): Promise<LtssAnswers> =>
+  apiGet(`${one('ltss', id)}/answers`, undefined, token);
+
+/** Records the answers given, and returns what is on record then. */
+export const answerLtss = (
+  id: string,
+  body: LtssAnswersRequest,
+  token: string,
+): Promise<LtssAnswers> => apiPost(`${one('ltss', id)}/answers`, body, token);
 
 /** Records the income and resources of an application filed without them. */
 export const answerFigures = (

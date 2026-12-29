@@ -1,5 +1,6 @@
 /** What is wrong with the draft, from the form's own checks or from the API's 422 response. */
 import type { ApiIssue } from '../lib/api';
+import type { Signer } from '../lib/onlineApplication';
 import type { SnapIntakeAges } from '../lib/snapApplications';
 import {
   fieldId,
@@ -20,6 +21,16 @@ import {
   type RowSection,
   type Step,
 } from './draft';
+import {
+  careQuestions,
+  costsOf,
+  costTypesOf,
+  giversOf,
+  isSpecial,
+  payersOf,
+  saidGaveAway,
+  transfersOf,
+} from './care';
 import { chosen } from './question';
 import { householdQuestions, personQuestions, type Question } from './questions';
 import { POWERS, type RepresentativeProgram } from '../lib/representatives';
@@ -52,6 +63,12 @@ export type ErrorCode =
   | 'notApplying'
   | 'signatureNeeded'
   | 'attestNeeded'
+  | 'spouseMissing'
+  | 'nobodyGave'
+  | 'nobodySignsMedicaid'
+  | 'nobodySignsSnap'
+  | 'notNamedMedicaid'
+  | 'notNamedSnap'
   | 'server';
 
 export interface FieldError {
@@ -73,6 +90,8 @@ const ROW_SECTIONS: RowSection[] = [
   'income',
   'expenses',
   'resources',
+  'transfers',
+  'costs',
   'representatives',
 ];
 const OLDEST_YEARS = 130; // the oldest age the SNAP rules accept
@@ -154,15 +173,27 @@ function rowErrorCode(
       name,
     );
   }
-  if (name === 'use' || name === 'licensed') return null; // may stay open (#183)
+  if (['use', 'licensed', 'exemption'].includes(name)) return null; // may stay open (#183)
   const row = draft[section][index] as unknown as Record<string, string>;
   const value = (row[name] as string).trim();
-  if (name === 'owed' || name === 'business_expenses') {
+  if (['owed', 'business_expenses', 'received', 'returned'].includes(name)) {
     return value && parseMoney(value) === null ? 'amount' : null;
   }
   if (name === 'owner2') return value && value === row.owner ? 'samePerson' : null;
   if (name === 'birth_date') return dateError(value);
-  if (name === 'amount' || name === 'value') return parseMoney(value) === null ? 'amount' : null;
+  if (name === 'transferred_on') {
+    const code = dateError(value);
+    if (code) return code;
+    return value > draft.application_date ? 'afterApplication' : null;
+  }
+  // Who it was, or what they pay, may no longer fit what was answered since.
+  if (name === 'by') return giversOf(draft).includes(value) ? null : 'required';
+  if (section === 'costs' && name === 'person')
+    return payersOf(draft).includes(value) ? null : 'required';
+  if (section === 'costs' && name === 'type')
+    return costTypesOf(draft, row.person as string).includes(value) ? null : 'required';
+  if (['amount', 'value', 'equity_value'].includes(name))
+    return parseMoney(value) === null ? 'amount' : null;
   if (name === 'hours_per_week') {
     return row.frequency === 'hourly' && parseHours(value) === null ? 'hours' : null;
   }
@@ -228,8 +259,11 @@ function groupingErrors(draft: Draft, name: GroupingName): FieldError[] {
 export const isMaskedSsn = (text: string): boolean => /^\u2022{3}-?\u2022{2}-?\d{4}$/.test(text);
 
 /** The DOM id of a question's field. Like row ids, it holds no entered data. */
-export const questionId = (name: string, person?: string): string =>
-  person ? `about-${person}-${name}` : `household-${name}`;
+export const questionId = (
+  name: string,
+  person?: string,
+  section: 'about' | 'care' = 'about',
+): string => (person ? `${section}-${person}-${name}` : `household-${name}`);
 
 function answerError(
   draft: Draft,
@@ -249,17 +283,23 @@ function answerError(
   if (kind === 'dueDate') return text < draft.application_date ? 'pastDate' : null;
   if (kind === 'ssn')
     return /^\d{3}[\s-]?\d{2}[\s-]?\d{4}$/.test(text) || isMaskedSsn(text) ? null : 'ssn';
+  if (kind === 'money') return parseMoney(text) === null ? 'amount' : null;
   if (kind === 'hours') return parseHours(text) === null ? 'hours' : null;
   if (kind === 'state') return /^[A-Za-z]{2}$/.test(text) ? null : 'state';
   if (kind === 'zip5') return /^\d{5}$/.test(text) ? null : 'zip';
   return null;
 }
 
-function questionError(draft: Draft, { name, label }: Question, person?: string) {
-  const at = { id: questionId(name, person), label };
+function questionError(
+  draft: Draft,
+  { name, label }: Question,
+  person?: string,
+  step: 'about' | 'care' = 'about',
+) {
+  const at = { id: questionId(name, person, step), label };
   if (!person) return { ...at, step: 'household' as const };
   const number = draft.people.findIndex((p) => p.id === person) + 1;
-  return { ...at, step: 'about' as const, row: { section: 'people' as const, number } };
+  return { ...at, step, row: { section: 'people' as const, number } };
 }
 
 function answerErrors(
@@ -267,10 +307,11 @@ function answerErrors(
   questions: Question[],
   answers: Answers = {},
   person?: string,
+  step: 'about' | 'care' = 'about',
 ): FieldError[] {
   return questions.flatMap((question) => {
     const code = answerError(draft, question, (answers[question.name] ?? '').trim());
-    return code ? [{ code, ...questionError(draft, question, person) }] : [];
+    return code ? [{ code, ...questionError(draft, question, person, step) }] : [];
   });
 }
 
@@ -295,7 +336,7 @@ function programErrors(draft: Draft): FieldError[] {
 function needlessPeople(draft: Draft): FieldError[] {
   if (draft.form === 'snap' || asksSnap(draft) || anyoneApplies(draft, 'magi')) return [];
   return draft.people.flatMap(({ id }, n) =>
-    isOn(draft, id, 'ead') || isOn(draft, id, 'msp')
+    (['ead', 'ltss', 'msp'] as const).some((kind) => isOn(draft, id, kind))
       ? []
       : [
           {
@@ -309,8 +350,75 @@ function needlessPeople(draft: Draft): FieldError[] {
   );
 }
 
-export function validateStep(draft: Draft, step: Step, ages: SnapIntakeAges | null): FieldError[] {
+const sameName = (one: string, other: string): boolean =>
+  one.trim().toLowerCase().split(/\s+/).join(' ') ===
+  other.trim().toLowerCase().split(/\s+/).join(' ');
+
+/** The programs asked for that nobody (by this name, if one is given) is named to sign for, as the
+ * API checks it (42 CFR 435.923(b)(1), (4); 7 CFR 273.2(n)(1)). */
+function notNamedFor(draft: Draft, name?: string): RepresentativeProgram[] {
+  const asked: RepresentativeProgram[] = [
+    ...(draft.people.some((p) => draft.programs.people[p.id]?.length)
+      ? (['medicaid'] as const)
+      : []),
+    ...(asksSnap(draft) ? (['snap'] as const) : []),
+  ];
+  return asked.filter(
+    (program) =>
+      !draft.representatives.some(
+        (r) =>
+          r.program === program &&
+          (name === undefined || sameName(r.name, name)) &&
+          (program === 'snap' ? r.for_application : r.sign_application || r.all_matters),
+      ),
+  );
+}
+
+/** A representative who files online is on the form, named to sign for each program asked for. */
+const nobodySigns = (draft: Draft): FieldError[] =>
+  notNamedFor(draft).map((program) => ({
+    code: program === 'snap' ? 'nobodySignsSnap' : 'nobodySignsMedicaid',
+    step: 'representatives',
+    id: 'representatives-add',
+    label: null,
+  }));
+
+/** What is missing about someone's care. A husband or wife has to be on the form, wherever they
+ * live: what a couple own and earn protects the one who stays at home. */
+function careErrors(draft: Draft, id: string): FieldError[] {
+  const questions = careQuestions(draft, id);
+  const married = questions.find((q) => q.name === 'married');
+  return [
+    ...answerErrors(draft, questions, draft.care[id], id, 'care'),
+    ...(married && draft.care[id]?.married === 'yes'
+      ? [{ code: 'spouseMissing' as const, ...questionError(draft, married, id, 'care') }]
+      : []),
+  ];
+}
+
+/** Whoever said that something was given away lists it: an empty list would say nothing was. */
+const nothingListed = (draft: Draft): FieldError[] =>
+  draft.people
+    .filter(({ id }) => saidGaveAway(draft, id) && !transfersOf(draft, id).length)
+    .map(({ id }) => ({
+      code: 'nobodyGave',
+      step: 'transfers',
+      id: 'transfers-add',
+      label: null,
+      row: { section: 'people', number: draft.people.findIndex((p) => p.id === id) + 1 },
+    }));
+
+export function validateStep(
+  draft: Draft,
+  step: Step,
+  ages: SnapIntakeAges | null,
+  signer: Signer = 'applicant',
+): FieldError[] {
   if (step === 'review') return [];
+  if (step === 'representatives') {
+    const wrong = rowErrors(draft, step);
+    return wrong.length || signer === 'applicant' ? wrong : nobodySigns(draft);
+  }
   if (step === 'household') {
     return answerErrors(draft, householdQuestions(draft, ages), draft.household);
   }
@@ -319,6 +427,8 @@ export function validateStep(draft: Draft, step: Step, ages: SnapIntakeAges | nu
       answerErrors(draft, personQuestions(draft, id, ages), draft.about[id], id),
     );
   }
+  if (step === 'care') return draft.people.flatMap(({ id }) => careErrors(draft, id));
+  if (step === 'transfers') return [...rowErrors(draft, step), ...nothingListed(draft)];
   if (step === 'programs') return programErrors(draft);
   if (step === 'living') {
     const unsaid = groupingsOf(draft).flatMap((g) => groupingErrors(draft, g));
@@ -334,22 +444,31 @@ export function validateStep(draft: Draft, step: Step, ages: SnapIntakeAges | nu
   ];
 }
 
-export const validateAll = (draft: Draft, ages: SnapIntakeAges | null): FieldError[] =>
-  stepsOf(draft).flatMap((s) => validateStep(draft, s, ages));
+export const validateAll = (
+  draft: Draft,
+  ages: SnapIntakeAges | null,
+  signer: Signer = 'applicant',
+): FieldError[] => stepsOf(draft).flatMap((s) => validateStep(draft, s, ages, signer));
 
 /** Ties a FastAPI validation error to the field it is about, through its `loc`. */
 /** The ids of the signature's fields, on the review of the application filed online. */
 export const SIGNATURE_NAME = 'signature-name';
 export const SIGNATURE_ATTESTED = 'signature-attested';
 
-/** What the applicant still has to do to sign: agree to the attestation, and type their name. */
-export function signingErrors({
-  name,
-  attested,
-}: {
-  name: string;
-  attested: boolean;
-}): FieldError[] {
+const notNamed = (program: RepresentativeProgram): FieldError => ({
+  code: program === 'snap' ? 'notNamedSnap' : 'notNamedMedicaid',
+  step: 'review',
+  id: SIGNATURE_NAME,
+  label: 'applyOnline.sign.name',
+});
+
+/** What whoever files online still has to do to sign: agree to the attestation, and type their
+ * name; a representative, the name they are on the form by. */
+export function signingErrors(
+  draft: Draft,
+  { name, attested }: { name: string; attested: boolean },
+  signer: Signer,
+): FieldError[] {
   const at = { step: 'review' as const };
   return [
     ...(attested
@@ -363,7 +482,9 @@ export function signingErrors({
           },
         ]),
     ...(name.trim()
-      ? []
+      ? signer === 'representative'
+        ? notNamedFor(draft, name).map(notNamed)
+        : []
       : [
           {
             ...at,
@@ -375,8 +496,43 @@ export function signingErrors({
   ];
 }
 
+/** Where the API's error about someone's care is on the form: `at` is its place in their
+ * answers. */
+function careIssue(
+  draft: Draft,
+  person: string,
+  at: (string | number)[],
+  server: { code: 'server'; detail: string },
+): FieldError {
+  const row = (section: 'transfers' | 'costs', id: string | undefined, name: string) =>
+    id ? { ...rowError(draft, section, id, name, 'server'), ...server } : null;
+  const field = (section: 'transfers' | 'costs', name: unknown) =>
+    fieldNames(section).find((n) => n === name) ?? (fieldNames(section)[0] as string);
+  const costs = costsOf(draft, person);
+  const listed =
+    at[0] === 'transfers'
+      ? row('transfers', transfersOf(draft, person)[Number(at[1])]?.id, field('transfers', at[2]))
+      : at[1] === 'expenses'
+        ? row(
+            'costs',
+            costs.filter((c) => !isSpecial(c.type))[Number(at[2])]?.id,
+            field('costs', at[3]),
+          )
+        : at[1] === 'special'
+          ? row('costs', costs.find((c) => c.type === at[2])?.id, 'amount')
+          : null;
+  if (listed) return listed;
+  const questions = careQuestions(draft, person);
+  const question =
+    questions.find((q) => at.length > 0 && at.every((step, i) => q.path[i] === step)) ??
+    (questions[0] as Question);
+  return { ...server, ...questionError(draft, question, person, 'care') };
+}
+
 export function fromIssue(draft: Draft, issue: ApiIssue, ages: SnapIntakeAges | null): FieldError {
   const { msg } = issue;
+  if (issue.type === 'not_designated_medicaid') return notNamed('medicaid');
+  if (issue.type === 'not_designated_snap') return notNamed('snap');
   if (issue.loc[1] === 'signature') {
     const id = issue.loc[2] === 'attested' ? SIGNATURE_ATTESTED : SIGNATURE_NAME;
     const label = id === SIGNATURE_NAME ? 'applyOnline.sign.name' : 'applyOnline.sign.agree';
@@ -406,6 +562,7 @@ export function fromIssue(draft: Draft, issue: ApiIssue, ages: SnapIntakeAges | 
       const id = programId(person, 'magi');
       return { ...server, step: 'programs', id, label: 'apply.programs.who', row };
     }
+    if (name === 'ltss') return careIssue(draft, person, loc.slice(4), server);
     const question = among(personQuestions(draft, person, ages), loc.slice(3));
     if (question) return { ...server, ...questionError(draft, question, person) };
   }

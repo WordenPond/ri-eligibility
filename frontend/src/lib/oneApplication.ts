@@ -4,7 +4,7 @@ import type { SnapApplicationRequest } from './snapApplications';
 
 // These lists mirror the API's: MedicaidKind and OneRelationship (app/schemas/one_application.py)
 // and FilingStatus (app/models/household.py).
-export const MEDICAID_KINDS = ['magi', 'ead', 'msp'] as const;
+export const MEDICAID_KINDS = ['magi', 'ead', 'ltss', 'msp'] as const;
 export type MedicaidKind = (typeof MEDICAID_KINDS)[number];
 export const ONE_RELATIONSHIP_KINDS = ['spouse', 'parent', 'sibling', 'parental_control'] as const;
 export type OneRelationshipKind = (typeof ONE_RELATIONSHIP_KINDS)[number];
