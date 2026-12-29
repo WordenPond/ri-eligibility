@@ -1241,6 +1241,7 @@
       "signedOut": "Your sign-in expired, so nothing was queried. Sign in again and try once more.",
       "forbidden": "Your account is not allowed to query the National Accuracy Clearinghouse.",
       "unavailable": "The National Accuracy Clearinghouse could not be reached. Try again later.",
+      "too_many_queries": "You have had the National Accuracy Clearinghouse asked about many people lately, so nothing was queried. Try again later, or ask a supervisor.",
       "error": "The query could not be completed."
     },
     "waitingFor": "Waiting on {{what}} before this person can be queried.",

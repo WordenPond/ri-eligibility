@@ -141,6 +141,7 @@ describe('the National Accuracy Clearinghouse page', () => {
     [403, '', 'not allowed to query'],
     [503, '', 'could not be reached'],
     [500, '', 'could not be completed'],
+    [429, 'too_many_queries', 'asked about many people lately'],
   ])('explains a %i when querying fails', async (status, type, message) => {
     stub({
       nacGet: () =>

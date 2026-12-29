@@ -96,6 +96,12 @@ class Settings(BaseSettings):
     # through a worker.
     online_ssn_limit: int = Field(default=20, ge=1)
     online_ssn_window_minutes: int = Field(default=24 * 60, ge=1)
+    # A query of the National Accuracy Clearinghouse sends a person's number to it and asks every
+    # other State's records (docs/architecture/nac.md#how-many-queries). So one user may have it
+    # asked about at most this many people in any window of this many minutes: the largest SNAP
+    # household (50) at once.
+    nac_query_limit: int = Field(default=50, ge=1)
+    nac_query_window_minutes: int = Field(default=60, ge=1)
 
     # OpenID Connect (see app.core.auth). The issuer must match tokens' ``iss`` exactly; the
     # JWKS URL may be an internal address for the same provider (e.g. inside Docker).

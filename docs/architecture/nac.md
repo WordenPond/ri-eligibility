@@ -52,6 +52,23 @@ application's lock, like recording answers.
 - **Without a NAC:** in production the synthetic NAC refuses, and the requests answer `503`
   `nac_unavailable`.
 
+### How many queries
+
+A query sends a person's Social Security number to the NAC and asks every other State's records,
+so whoever can push applications through could use it to look people up. So a user may have the
+NAC asked about at most `NAC_QUERY_LIMIT` people (50, the largest SNAP household) in any
+`NAC_QUERY_WINDOW_MINUTES` (60) (decision of 2026-12-29; NIST AC-7, SI-10).
+
+- **All of a query's, or none.** Everyone a query would ask about is counted before anything is
+  sent, each audited as a search (fields `value:ssn` and `nac_query`). Past the limit nothing is
+  sent or recorded, one refusal is audited, and the query is `429 too_many_queries`, with
+  `Retry-After` saying when that many will fit, or without it when the query asks about more
+  people than the limit itself.
+- **What doesn't count:** reading where the queries stand, and anyone not asked about (already
+  queried, still waiting, or without a legal name or date of birth).
+- The count is `app/services/number_limit.py`, shared with SSN answers, Medicare numbers and
+  online filings, each counted apart.
+
 ## The notice of match results (272.18(c)(3)(iii))
 
 | Request | What it does |

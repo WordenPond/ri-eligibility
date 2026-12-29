@@ -40,7 +40,10 @@ function commonProblem(error: unknown): string | null {
 
 /** Why querying the NAC could not be completed. */
 function queryProblemOf(error: unknown): string {
-  return commonProblem(error) ?? 'error';
+  const common = commonProblem(error);
+  if (common) return common;
+  const type = error instanceof ApiError ? error.issues[0]?.type : undefined;
+  return type === 'too_many_queries' ? type : 'error';
 }
 
 /** Why a match's resolution could not be recorded (422: `before_query`, `in_future`). */

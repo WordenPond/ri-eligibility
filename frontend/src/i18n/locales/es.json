@@ -1241,6 +1241,7 @@
       "signedOut": "Su sesión expiró, así que no se consultó nada. Inicie sesión de nuevo e intente otra vez.",
       "forbidden": "Su cuenta no tiene permiso para consultar el Centro Nacional de Precisión.",
       "unavailable": "No se pudo comunicar con el Centro Nacional de Precisión. Inténtelo más tarde.",
+      "too_many_queries": "Usted ha consultado al Centro Nacional de Precisión sobre muchas personas recientemente, así que no se consultó nada. Inténtelo de nuevo más tarde o consulte a un supervisor.",
       "error": "La consulta no se pudo completar."
     },
     "waitingFor": "Esperando {{what}} antes de poder consultar a esta persona.",
