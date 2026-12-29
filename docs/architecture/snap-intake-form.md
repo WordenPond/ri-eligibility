@@ -37,6 +37,7 @@ A question is asked only when its answer can make a difference:
 | Question | Asked |
 |---|---|
 | Social Security number | Everyone (7 CFR 273.6) |
+| Race and ethnicity | The applicant alone, always, and it can be left empty (7 CFR 272.6(g)). The form says that it is voluntary, that it changes neither eligibility nor benefits, and why it is asked |
 | Whether an RI Works grant covers them | When someone receives one, or the household says so |
 | School | Anyone the time limit or the student rule can apply to, and a child with earnings (RICR §1.5.3(A)(14)) |
 | Work-study, training, child care | A student in higher education at least half time, at the ages of the student rule (273.5). Child care only with a child whose care can matter |

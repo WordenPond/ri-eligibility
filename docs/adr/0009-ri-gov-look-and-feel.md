@@ -1,6 +1,6 @@
 # 0009. Look and feel after the RI.gov portal, without State marks
 
-- Status: Proposed
+- Status: Accepted by the project owner (2026-12-27)
 - Date: 2026-12-18
 
 ## Context

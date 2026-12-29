@@ -346,7 +346,7 @@
       "disqualified": "Someone disqualified from SNAP for fraud can't be a representative while it lasts (218-RICR-20-00-1 section 1.2.11(D)(2)).",
       "notApplying": "For Medicaid, choose someone who applies for it. For SNAP, the household's representative is named for the applicant, and SNAP must be applied for.",
       "phone": "Enter ten digits, such as 401 555 0123, or leave it empty.",
-      "chooseAlone": "Choose “not Hispanic” alone, or only the origins that apply.",
+      "chooseAlone": "Choose “not Hispanic” or “chose not to say” alone, or only the answers that apply.",
       "tooLong": "Use 25 characters or fewer.",
       "npi": "Enter the ten digits of the NPI, or leave it empty.",
       "signatureNeeded": "Type your name to sign",
@@ -3765,7 +3765,8 @@
           "unknown": "They would rather not say"
         }
       },
-      "noPlans": "No managed care plans are set up yet. A policy administrator adds them."
+      "noPlans": "No managed care plans are set up yet. A policy administrator adds them.",
+      "raceIntro": "We ask to make sure that program benefits are distributed without regard to race, color, or national origin. Record only what the person says, never an answer from how they look, their name or their language."
     }
   },
   "tasks": {
@@ -3975,7 +3976,8 @@
         "mexican": "Mexican, Mexican American or Chicano",
         "puerto_rican": "Puerto Rican",
         "cuban": "Cuban",
-        "other_hispanic": "Another Hispanic, Latino or Spanish origin"
+        "other_hispanic": "Another Hispanic, Latino or Spanish origin",
+        "declined": "Chose not to say"
       },
       "ethnicity_other": "Which Hispanic, Latino or Spanish origin?",
       "race": "What is their race? Choose all that apply.",
@@ -3994,7 +3996,8 @@
         "guamanian_chamorro": "Guamanian or Chamorro",
         "samoan": "Samoan",
         "other_pacific_islander": "Other Pacific Islander",
-        "other": "Another race"
+        "other": "Another race",
+        "declined": "Chose not to say"
       },
       "race_other": "Which race?",
       "indian": "Are they a member of a federally recognized tribe, or able to get care from the Indian Health Service?",
@@ -4011,7 +4014,9 @@
       "sexesAtBirth": {
         "female": "Female",
         "male": "Male"
-      }
+      },
+      "applicantHint": "The applicant answers this and the questions on race for themselves, if they want to. Answering is voluntary. It will not affect whether anyone can get benefits, or how much they get. We ask to make sure that program benefits are distributed without regard to race, color, or national origin. It is never answered from how someone looks, their name or their language: without the applicant's own answer, it is left open.",
+      "applicantRaceHint": "This is voluntary too, and will not affect eligibility or benefits. It can be left open."
     }
   },
   "unfinished": {

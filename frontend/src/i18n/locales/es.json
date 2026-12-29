@@ -346,7 +346,7 @@
       "disqualified": "Una persona descalificada de SNAP por fraude no puede ser representante mientras dure (218-RICR-20-00-1 sección 1.2.11(D)(2)).",
       "notApplying": "Para Medicaid, elija a alguien que lo solicita. Para SNAP, el representante del hogar se nombra para el solicitante, y hay que solicitar SNAP.",
       "phone": "Escriba diez dígitos, como 401 555 0123, o déjelo vacío.",
-      "chooseAlone": "Elija “no es de origen hispano” solo, o solo los orígenes que correspondan.",
+      "chooseAlone": "Elija “no es de origen hispano” o “prefirió no decirlo” solo, o solo las respuestas que correspondan.",
       "tooLong": "Use 25 caracteres o menos.",
       "npi": "Escriba los diez dígitos del NPI, o déjelo vacío.",
       "signatureNeeded": "Escriba su nombre para firmar",
@@ -3765,7 +3765,8 @@
           "unknown": "Prefiere no decirlo"
         }
       },
-      "noPlans": "Todavía no hay planes de atención administrada. Un administrador de políticas los agrega."
+      "noPlans": "Todavía no hay planes de atención administrada. Un administrador de políticas los agrega.",
+      "raceIntro": "Preguntamos para asegurar que los beneficios del programa se distribuyan sin distinción de raza, color u origen nacional. Anote solo lo que diga la persona, nunca una respuesta según su aspecto, su nombre o su idioma."
     }
   },
   "tasks": {
@@ -3975,7 +3976,8 @@
         "mexican": "Mexicano, mexicoamericano o chicano",
         "puerto_rican": "Puertorriqueño",
         "cuban": "Cubano",
-        "other_hispanic": "Otro origen hispano, latino o español"
+        "other_hispanic": "Otro origen hispano, latino o español",
+        "declined": "Prefirió no decirlo"
       },
       "ethnicity_other": "¿Qué origen hispano, latino o español?",
       "race": "¿Cuál es su raza? Elija todas las que correspondan.",
@@ -3994,7 +3996,8 @@
         "guamanian_chamorro": "Guameña o chamorra",
         "samoan": "Samoana",
         "other_pacific_islander": "Otra de las islas del Pacífico",
-        "other": "Otra raza"
+        "other": "Otra raza",
+        "declined": "Prefirió no decirlo"
       },
       "race_other": "¿Qué raza?",
       "indian": "¿Es miembro de una tribu reconocida por el gobierno federal, o puede recibir atención del Servicio de Salud Indígena?",
@@ -4011,7 +4014,9 @@
       "sexesAtBirth": {
         "female": "Femenino",
         "male": "Masculino"
-      }
+      },
+      "applicantHint": "El solicitante responde por sí mismo esta pregunta y las de raza, si lo desea. Responder es voluntario. No afectará si alguien puede recibir beneficios ni cuánto recibe. Preguntamos para asegurar que los beneficios del programa se distribuyan sin distinción de raza, color u origen nacional. Nunca se responde según el aspecto, el nombre o el idioma de alguien: sin la respuesta del propio solicitante, se deja en blanco.",
+      "applicantRaceHint": "También es voluntario y no afectará la elegibilidad ni los beneficios. Se puede dejar en blanco."
     }
   },
   "unfinished": {

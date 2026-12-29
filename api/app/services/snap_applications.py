@@ -331,6 +331,10 @@ class SnapApplicationService:
                 record(who, "ssn_status", {"status": person.ssn_status})
             if person.receives_ri_works is not None:
                 record(who, "ri_works_coverage", {"covered": person.receives_ri_works})
+            own = person.race_ethnicity
+            record(
+                who, "race_ethnicity", own.model_dump(mode="json", exclude_none=True) if own else {}
+            )
         if (household := body.household) is None:
             return
         applicant = ids[body.applicant]
@@ -483,7 +487,7 @@ class SnapApplicationService:
         recorded, facts = self._as_recorded(application_id)
         before, known = recorded.out, len(facts.rows)
         found: dict[uuid.UUID, dict[str, dict[str, Any]]] = {}
-        codes = [*PERSON_FACTS.values(), *HOUSEHOLD_FACTS, DECLINED]
+        codes = [*PERSON_FACTS.values(), *HOUSEHOLD_FACTS, DECLINED, "race_ethnicity"]
         for row in facts.of_people(
             self.answers.facts, PersonFact.person_id, PersonFact.fact_type_code.in_(codes)
         ):
@@ -494,6 +498,7 @@ class SnapApplicationService:
             out: dict[str, Any] = {
                 "ssn_status": said.get("ssn_status", {}).get("status"),
                 "receives_ri_works": said.get("ri_works_coverage", {}).get("covered"),
+                "race_ethnicity": said.get("race_ethnicity"),
             }
             for part in ("student", "work"):
                 if given := said.get(PERSON_FACTS[part]):
