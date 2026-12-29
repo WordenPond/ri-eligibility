@@ -10,8 +10,8 @@ from app.models.application import ApplicationStatus
 from app.rules import Outcome, Program
 from app.schemas.snap_answers import RecordHistoryOut
 
-# The worker's pages that show an application: SNAP's, and the three of the SSI method.
-type ApplicationKind = Literal["snap", "msp", "ead", "ltss"]
+# The worker's pages that show an application: SNAP's, the three of the SSI method, and MAGI's.
+type ApplicationKind = Literal["snap", "msp", "ead", "ltss", "magi"]
 
 
 class _Model(BaseModel):

@@ -40,8 +40,8 @@ export interface Question {
   limit?: number;
   /** Nobody has to answer it, and it never decides anything: left out of review unless answered. */
   voluntary?: boolean;
-  /** A `many` choice that can't be chosen with another. */
-  alone?: string;
+  /** The `many` choices that can't be chosen with another. */
+  alone?: readonly string[];
 }
 
 /** A `many` answer is the values chosen, kept as text with commas between them. */

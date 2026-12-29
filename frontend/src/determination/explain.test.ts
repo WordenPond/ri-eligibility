@@ -199,11 +199,27 @@ describe('the detail of a step', () => {
     ['812.40 <= 3000', '<'],
     ['150 < 150.00', '='],
   ])('shows how the two sides of %s really compare', (text, sign) => {
-    expect(detail(text)).toMatchObject({ kind: 'comparison', sign, money: true });
+    expect(detail(text)).toMatchObject({ kind: 'comparison', sign, as: 'money' });
   });
 
   it('knows counts from money', () => {
-    expect(detail('2 < 3', 2)).toMatchObject({ left: '2', right: '3', money: false });
+    expect(detail('2 < 3', 2)).toMatchObject({ left: '2', right: '3', as: 'number' });
+  });
+
+  it('knows hours from money, and compares days', () => {
+    const hours = step('hours_of_engagement', 'fail', {
+      detail: '20 >= 80',
+      inputs: [input('hours[2027-05]', '20'), input('hours_needed[2027-05]', '80')],
+    });
+    expect(explain(hours).detail).toMatchObject({ sign: '<', as: 'number' });
+    expect(detail('2027-08-01 <= 2027-07-05')).toMatchObject({ sign: '>', as: 'date' });
+  });
+
+  it('takes the month out of the label of a step, and out of its values', () => {
+    const month = explain(step('Month 2027-05', 'fail'));
+    expect(month).toMatchObject({ label: 'Month', month: '2027-05-01' });
+    expect(explain(step('A step', 'pass')).month).toBeNull();
+    expect(parseName('hours[2027-05]')).toEqual({ name: 'hours', person: null });
   });
 
   it('does not compare with nothing, which still was a test', () => {

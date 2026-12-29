@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '../components/Button';
 import { DemoTag } from '../components/Demo';
 import type { Source, TraceFigure, TraceInput, TraceStep } from '../lib/determinations';
-import { longDate, money } from '../lib/format';
+import { longDate, money, monthOf } from '../lib/format';
 import { ENGLISH_NOTES, explain, parseName, type Status, type Step } from './explain';
 import { slug, type Words } from './useWords';
 
@@ -20,9 +20,9 @@ const LOOK: Record<Status, { icon: string; color: string }> = {
 };
 
 /** Our words for something the API names or, if there are none yet, its own name in English. */
-function ApiText({ name, english }: { name: string; english: string }) {
+function ApiText({ name, english, month }: { name: string; english: string; month?: string }) {
   const { t, i18n } = useTranslation();
-  return i18n.exists(name) ? t(name) : <span lang="en">{english}</span>;
+  return i18n.exists(name) ? t(name, { month }) : <span lang="en">{english}</span>;
 }
 
 /** In a new tab, because leaving the page signs the user out. */
@@ -91,7 +91,11 @@ function StepItem({
         {t(`explain.status.${step.status}`)}:
       </span>{' '}
       {step.person && step.person !== about && `${words.person(step.person)}: `}
-      <ApiText name={`explain.steps.${slug(step.label)}`} english={step.label} />
+      <ApiText
+        name={`explain.steps.${slug(step.label)}`}
+        english={step.label}
+        month={step.month ? monthOf(step.month, words.language) : undefined}
+      />
       {step.detail && ` (${words.detail(step.detail)})`}
       {step.deciding && !step.steps.length && (
         <strong>. {t(step.status === 'fail' ? 'explain.decided' : 'explain.open')}</strong>
