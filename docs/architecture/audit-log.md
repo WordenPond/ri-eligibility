@@ -55,6 +55,11 @@ The `testing` purpose is refused in production. The test suite runs as `test-sui
   connection. A reveal stays recorded even if the caller's transaction rolls back, since the
   data was already seen. A write recorded after its flush is still recorded if its transaction
   later rolls back, so the log errs toward recording attempts.
+- **Its own connections.** Those connections come from a pool that requests don't use
+  (`get_audit_engine`, `AUDIT_POOL_SIZE`). An event is written while its request still holds a
+  connection. When both came from one pool of 15, 15 requests at once held them all, each waited
+  for a second one, and they failed after 30 seconds
+  ([database-roles.md](database-roles.md#connections)).
 - **Append-only.** UPDATE and DELETE are blocked by row triggers (inherited by partitions), and
   TRUNCATE by statement triggers on the parent and on each partition.
 - **Hash chain.** The `rie_audit_chain` trigger takes an advisory lock, assigns `seq`, and sets
