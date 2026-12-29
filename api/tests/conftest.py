@@ -66,6 +66,7 @@ from app.services import (
 )
 from app.services.facts import SyncResult, sync_registry
 from tests.auth_helpers import AUDIENCE, ISSUER
+from tests.clock import wait_out_midnight
 from tests.db_helpers import DemoMode, RegisterFacts
 
 # Property tests: the same examples every run (no flaky CI) and no example database on disk.
@@ -249,10 +250,11 @@ def pytest_configure(config: pytest.Config) -> None:
         url = make_url(os.environ[var]).set(database=name)
         os.environ[var] = url.render_as_string(hide_password=False)
     # Nothing has read the settings or an engine yet, but clear the caches so the new URLs win.
-    from app.db.session import get_engine, get_owner_engine
+    from app.db.session import get_audit_engine, get_engine, get_owner_engine
 
     get_settings.cache_clear()
     get_engine.cache_clear()
+    get_audit_engine.cache_clear()
     get_owner_engine.cache_clear()
 
 
@@ -325,6 +327,13 @@ def register_facts(owner_session: Session) -> RegisterFacts:
     return register
 
 
+@pytest.fixture(autouse=True)
+def one_day_a_test() -> None:
+    """No test straddles midnight in Rhode Island: one that would start within minutes of it
+    waits until it has passed (tests/clock.py). Tests read today when they run, never at import."""
+    wait_out_midnight()
+
+
 # -- signed-in API calls (tokens from a throwaway key; see tests/auth_helpers.py) -------
 
 
@@ -342,7 +351,10 @@ def mint(key: rsa.RSAPrivateKey) -> Callable[..., str]:
             "aud": AUDIENCE,
             "sub": sub,
             "iat": now,
-            "exp": now + 300,
+            # An hour: a test reuses its token throughout, and on a loaded machine one test has
+            # taken over 5 minutes, failing with 401s once a 5-minute token expired. Tests of
+            # expiry set their own exp.
+            "exp": now + 3600,
             "roles": list(roles) if isinstance(roles, tuple | list) else roles,
             "preferred_username": "synthetic-user",
             "amr": ["pwd", "otp"],  # signed in with a second factor, as every sign-in must

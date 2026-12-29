@@ -202,10 +202,10 @@ Other SSI-methodology and LTSS rules:
   - Determination within **30 days** of a complete application.
   - Application accounts stay open **90 days**.
   - Reasonable-opportunity period for immigration status: up to **90 days**.
-  - Source: 210-RICR-30-00-3 §3.1.4–3.1.5, https://rules.sos.ri.gov/regulations/Part/210-30-00-3
+  - Source: 210-RICR-30-00-3 §3.1.5(A)(2)(b), (A)(4) (complete once all questions are answered), §3.1.8(B), https://rules.sos.ri.gov/regulations/Part/210-30-00-3
 - **Non-MAGI/IHCC channels:** online (EOHHS, DHS or HSRI sites), DHS field-office kiosks, mail, fax, email or in person.
   - Identity proofing at account creation.
-  - Timeliness: **30 days**, or **90 days** when a disability determination is required. LTSS: 90 days.
+  - Timeliness, from a *complete* application (all information requested has been received, §2.6(A)(5)): **30 days** for elders, **90 days** for adults with disabilities. LTSS: 90 days. The table (§2.6(A)(9)) names no Medicare Savings Program.
   - Source: 210-RICR-40-00-2 §2.4–2.6.9, https://rules.sos.ri.gov/regulations/Part/210-40-00-2
 - **Paper forms:** LTSS and Medicare/SSI applicants use a separate **DHS-2** application rather than the HealthSource RI/MAGI single streamlined application (https://eohhs.ri.gov/consumer/healthcare).
 - **Hospital presumptive eligibility:** 210-RICR-30-00-4.
@@ -477,6 +477,22 @@ The STCs also make reasonable promptness (§1902(a)(8)) "not applicable" to HCBS
 - **Other federal changes noted by FCAG:**
   - CMS delayed parts of the 2023–2024 E&E streamlining rules, including MSP auto-enrollment provisions, under H.R.1. RI's "enrollment procedures will remain as" status quo (FCAG full report, around lines 797–843).
   - Provider-tax phase-down starts 10/1/2027 (SFO).
+
+### 7.8 Status check, 2026-12-28 (#59)
+
+Since the check of 2026-12-17:
+- **No CMS decision on Rhode Island's request** to start community engagement on 4/1/2027 (none found on medicaid.gov, in CMS letters or in the Federal Register). On 12/22 the congressional delegation was still "urging CMS to approve" it (https://amo.house.gov/press-release/ri-delegation-fights-to-delay-republican-red-tape-and-protect-rhode-islanders-access-to-care). CMS has approved other states one by one; Arizona and Virginia were reported on 12/23 (secondary sources).
+- **Hold-harmless confirmed:** Rhode Island opted in on 12/10 (§7.4). CMS SMD #26-006 (11/13/2026, https://www.medicaid.gov/Federal-Policy-Guidance/Downloads/smd26006.pdf) covers "applications received and renewals initiated through and including June 30, 2027". `magi.community_engagement.hold_harmless_through` is applied by the application date and the day a renewal begins, as that says.
+- **Rhode Island still asks** everyone who applies or renews before 7/1/2027 the work-requirement questions, without denying anyone for the answers (staycovered.ri.gov, 12/10). That is how the rules assess it from 1/1/2027.
+- **Six-month renewals and two-month retroactive coverage** "remain scheduled to take effect on January 1, 2027" (same page). The 12/3/2026 DHS webinar repeats the 3/31/2027 first renewal cohort.
+- **Who gets six months:** someone who applied in 2026 and is determined eligible from 1/1/2027 gets six months under SMD #26-001. Footnote 17 says a determination "is considered to have scheduled" the next renewal, so it is scheduled on or after 1/1/2027 under either of the letter's options. That is how `magi.renewal.months` reads the day of the decision, with a golden case (`golden/magi/application.yaml`).
+- **No new rules:** there are no emergency or proposed RICR rules, and no State plan or 1115 changes on these provisions. 210-RICR-30-00-5 still says "annual renewals".
+- **Asset limits from 1/1/2027:** EOHHS noticed an "Asset Limit Increase SPA" on 11/23/2026, proposed effective 1/1/2027, with no figures (https://eohhs.ri.gov/sites/g/files/xkgbur226/files/2026-11/26-00XX%20Asset%20Limit%20Increase%20Public%20Notice%20for%20Posting%2011.23.26.pdf).
+  - P.L. 2026, ch. 84, art. 8 sets $8,000 / $12,000 from 1/1/2027:
+    - in R.I. Gen. Laws 40-8.5-1 and 40-8-3;
+    - as authority for LTSS in 40-8.9-9(k);
+    - in section 8(i), "for Community Medicaid, long-term services and supports, and medically needy beneficiaries".
+  - `ltss.resource_limit` now rises to $8,000 from 1/1/2027 too, by the reading that favors the applicant, while 50-00-6 §6.5(A) still says $4,000.
 
 ---
 

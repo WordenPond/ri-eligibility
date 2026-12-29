@@ -86,6 +86,17 @@ services:
       timeout: 5s
       retries: 30
 
+  # The PolicyEngine-US oracle (#26, docs/architecture/policyengine-oracle.md): PolicyEngine's own
+  # published household API, AGPL-3.0, run unmodified and pinned by digest. Started only with the
+  # "oracle" profile (make oracle); reached over HTTP only, inside this network, with no port on the
+  # host. It needs no cloud services: authentication and analytics are off by default in the image.
+  policyengine:
+    image: ghcr.io/policyengine/policyengine-household-api:us-2.239.23@sha256:4904bf01ed7856fd4c3d7f88053875bbf01d1fc8048f14fac398a8d78f32ff83
+    profiles: ["oracle"]
+    environment:
+      # The golden cases are one request each; the image limits /calculate to 60 a minute.
+      RATE_LIMIT__ENABLED: "false"
+
   frontend:
     build:
       context: ./frontend

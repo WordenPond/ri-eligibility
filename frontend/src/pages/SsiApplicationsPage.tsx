@@ -11,7 +11,7 @@ import {
   listApplications,
   PROGRAMS,
   type SsiApplicationPage,
-  type SsiKind,
+  type MedicaidKind,
 } from '../lib/ssiApplications';
 import { NumberForm, Pager } from './OpenApplicationPage';
 
@@ -119,7 +119,7 @@ function Table({ found, base }: { found: SsiApplicationPage; base: string }) {
 
 const NO_FILTER: Filter = { filedFrom: '', filedTo: '', decided: 'any' };
 
-function List({ kind }: { kind: SsiKind }) {
+function List({ kind }: { kind: MedicaidKind }) {
   const { t } = useTranslation();
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState(NO_FILTER);
@@ -166,7 +166,7 @@ function List({ kind }: { kind: SsiKind }) {
 }
 
 /** Find an application of the program, by its number or in a list. */
-export function SsiApplicationsPage({ kind }: { kind: SsiKind }) {
+export function SsiApplicationsPage({ kind }: { kind: MedicaidKind }) {
   const { t } = useTranslation();
   return (
     <Page title={t(`${kind}.list.title`)}>
