@@ -82,6 +82,24 @@ is on someone's record; the limit, multi-factor sign-in ([authentication.md](aut
 the filing itself (a recorded application, signed under penalty of perjury, with the sign-in)
 are what keep that from being used to search numbers.
 
+### How many numbers
+
+A filing may list up to 50 people, and every Social Security number on it is compared with every
+record. So the numbers are counted too, apart from the filings (decision of 2026-12-29; NIST AC-7,
+SI-10): a sign-in may give `ONLINE_SSN_LIMIT` numbers (20 by default) in any
+`ONLINE_SSN_WINDOW_MINUTES` (24 hours), enough for the largest MAGI household (12) and a filing sent
+again after a mistake.
+
+- **All of a filing's, or none.** They are counted before any is compared, each audited as a search
+  (fields `value:ssn` and `online_filing`), after the filings limit. Past the limit the filing is
+  refused with `429 too_many_numbers`, one refusal audited, nothing recorded, and `Retry-After`
+  says when that many will fit. A filing with more numbers than the limit itself has no
+  `Retry-After`: it never fits, and goes through a worker.
+- **What doesn't count:** a retry of a filing already recorded (nothing new is compared), and a
+  person with no number.
+- The count is `app/services/number_limit.py`, shared with workers' SSN answers and Medicare
+  numbers, each counted apart ([snap-answers.md](snap-answers.md#how-many-numbers)).
+
 ## Saved to finish later
 
 One at a time for each sign-in. Unlike staff drafts ([application-drafts.md](application-drafts.md)),

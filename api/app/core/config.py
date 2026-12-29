@@ -89,6 +89,13 @@ class Settings(BaseSettings):
     # #medicare-numbers): it is compared with every record too, and counted on its own.
     mbi_answer_limit: int = Field(default=20, ge=1)
     mbi_answer_window_minutes: int = Field(default=60, ge=1)
+    # Every Social Security number on an application filed online is compared with every record,
+    # and whether the applicant's own was on one shows in whether the sign-in is linked
+    # (docs/architecture/apply-online.md#how-many-numbers). So one sign-in may give at most this
+    # many in any window of this many minutes, counted on their own; a filing with more goes
+    # through a worker.
+    online_ssn_limit: int = Field(default=20, ge=1)
+    online_ssn_window_minutes: int = Field(default=24 * 60, ge=1)
 
     # OpenID Connect (see app.core.auth). The issuer must match tokens' ``iss`` exactly; the
     # JWKS URL may be an internal address for the same provider (e.g. inside Docker).

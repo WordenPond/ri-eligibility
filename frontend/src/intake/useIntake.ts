@@ -7,8 +7,10 @@ import { emptyDraft, type Draft, type FormKind, type Step } from './draft';
 import type { FieldError } from './errors';
 
 /** Why a submission failed, as a key under `intake.failure`. `tooMany`: this sign-in filed as many
- * applications online as it may today. */
-export type Failure = 'signedOut' | 'forbidden' | 'rejected' | 'conflict' | 'tooMany' | 'unknown';
+ * applications online as it may today; `tooManyNumbers`: it gave as many Social Security numbers
+ * as it may lately. */
+export type Failure =
+  'signedOut' | 'forbidden' | 'rejected' | 'conflict' | 'tooMany' | 'tooManyNumbers' | 'unknown';
 
 /** Why saving to finish later failed (#42), as a key under `intake.saveFailure`. `stale`: someone
  * saved it since it was opened; `gone`: it was filed or thrown away since; `another`: an applicant

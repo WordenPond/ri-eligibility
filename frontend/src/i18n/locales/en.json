@@ -359,7 +359,8 @@
       "rejected": "The application was not recorded because some answers were not accepted.",
       "conflict": "This application was already recorded. If you changed answers after submitting, look it up by its number instead of submitting again.",
       "unknown": "We could not reach the server. Your answers are still here — try again. Submitting again is safe: it will not record the application twice.",
-      "tooMany": "This account has filed as many applications today as it may. Try again tomorrow, or ask a worker for help."
+      "tooMany": "This account has filed as many applications today as it may. Try again tomorrow, or ask a worker for help.",
+      "tooManyNumbers": "This account has given as many Social Security numbers as it may for now, so the application was not recorded. Your answers are still here. Try again tomorrow, or ask a worker to file it with you."
     },
     "submitted": {
       "title": "Application recorded",
