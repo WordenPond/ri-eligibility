@@ -370,6 +370,19 @@ def test_a_fact_is_listed_ended_and_refused_with_reasons(
     assert reported["LOCKED-IN-SRVCS"] == "" and reported["LOCKIN-EFF-DATE"] == "20260901"
 
 
+def test_someone_who_chose_not_to_say_is_reported_as_unspecified(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    """Kept apart from nobody having asked, though CMS's file has one code for both."""
+    dad = family(api, worker, db_session)["dad"]
+    recorded(api, worker, dad, "race_ethnicity", {"race": ["declined"], "ethnicity": ["declined"]})
+    run = made(db_session)
+    his = numbers(db_session)[dad]
+    [ethnicity] = of(records(run.lines, "ELG00015"), his)
+    [race] = of(records(run.lines, "ELG00016"), his)
+    assert (ethnicity["ETHNICITY-CODE"], race["RACE"]) == ("6", "017")
+
+
 def test_a_new_answer_replaces_the_one_before_it(
     api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
 ) -> None:
