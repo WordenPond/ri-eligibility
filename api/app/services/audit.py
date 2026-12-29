@@ -1,6 +1,7 @@
 """Write and check the audit log (#19). Never records a data value, only what and whose.
 
-Each event is written in its **own short transaction** on a separate connection:
+Each event is written in its **own short transaction** on a separate connection, from a pool that
+requests don't use (``get_audit_engine``):
 - reads and reveals stay recorded even if the caller's transaction rolls back (the data has
   already been seen);
 - the hash-chain lock (``rie_audit_chain``) is held only for one insert.
@@ -21,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import AuditAction, Outcome, current_context, current_request
 from app.db.base import Base
-from app.db.session import get_engine
+from app.db.session import get_audit_engine
 from app.db.temporal import EvidenceSource
 from app.models.audit import AuditEvent
 from app.models.facts import FactTypeRecord
@@ -73,7 +74,7 @@ def classes_of(session: Session, row: Base) -> list[str]:
 
 class AuditLog:
     def __init__(self, engine: Engine | None = None) -> None:
-        self.engine = engine or get_engine()
+        self.engine = engine or get_audit_engine()
         self._months: set[date] = set()
 
     def record(
@@ -149,8 +150,15 @@ class AuditLog:
         """Record that ``rows`` left the server in a response (routes call this)."""
         return self.record_rows(session, AuditAction.READ, rows, fields=fields)
 
-    def access_history(self, person_id: uuid.UUID) -> list[AuditEvent]:
-        """Events about one person, newest first (accounting of disclosures).
+    def access_history(
+        self,
+        *person_ids: uuid.UUID,
+        before: int | None = None,
+        limit: int | None = None,
+    ) -> list[AuditEvent]:
+        """Events about one person, newest first (accounting of disclosures). Several ids are the
+        same person's records, merged: an event about more than one of them is given once.
+        ``before`` and ``limit`` give a page: the newest ``limit`` events older than that ``seq``.
 
         Reads through ``rie_access_history`` so the query can use the GIN index on
         ``subject_person_ids``: under row-level security the API's role cannot use it directly,
@@ -159,9 +167,15 @@ class AuditLog:
             return list(
                 s.scalars(
                     select(AuditEvent).from_statement(
-                        text("SELECT * FROM rie_access_history(:subject) ORDER BY seq DESC")
+                        text(
+                            "SELECT DISTINCT ON (e.seq) e.* "
+                            "FROM unnest(CAST(:subjects AS uuid[])) AS person (id) "
+                            "CROSS JOIN LATERAL rie_access_history(person.id) AS e "
+                            "WHERE CAST(:before AS bigint) IS NULL OR e.seq < :before "
+                            "ORDER BY e.seq DESC LIMIT :limit"
+                        )
                     ),
-                    {"subject": person_id},
+                    {"subjects": list(person_ids), "before": before, "limit": limit},
                 )
             )
 
