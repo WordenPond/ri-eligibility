@@ -16,7 +16,8 @@ decision on a month. Each request records new determinations and never changes o
   to CMS or the State's buy-in files yet (#52).
 - A decision that passed or failed has a notice ([medicaid-notice.md](medicaid-notice.md)); one
   that would end coverage already granted doesn't yet (#44).
-- Citizenship and immigration status are recorded but not tested yet.
+- Whoever applies also has to have an eligible citizenship or immigration status
+  ([below](#citizenship-and-immigration-status)).
 - Whether someone could get full Medicaid instead, which QI and QDWI need, is left unknown until
   the ABD rule decides it (#231).
 
@@ -314,3 +315,34 @@ given in time, it ends what stood and grants the lesser group, if any, from the 
 |---|---|---|
 | From when are the twelve months counted? | From the first month of eligibility the decision grants, not the month of application, so a QMB period, which begins the month after, gets all twelve | The regulations say how often, not from when: 40-00-2 §2.9.2(A)(1), 50-00-4 §4.11(A); 40-05-1 §1.7.2(A)(1)(c) "renewable in twelve (12) month periods" |
 | May a better group start before a notice? | Yes: nothing is reduced | 42 CFR 431.211 is about actions that reduce or end |
+
+## Citizenship and immigration status
+
+Issue #43. Code: `api/app/rules/programs/medicaid/status.py` (`having_status`),
+`api/app/services/application_status.py`. Tests: `api/tests/test_ssi_status.py`. It is the same for
+MSP, EAD and LTSS.
+
+**One rule for all of Medicaid.** Each application rule runs MAGI's `magi.immigration_status`
+([magi.md](magi.md)) for the applicant. 210-RICR-10-00-3 §3.7(A) limits Medicaid to the statuses it
+lists, with no exception for a group; 210-RICR-40-05-1 §1.6.2(A)(1) and 210-RICR-50-00-1
+§1.8.3(A)(3)(a) send EAD and LTSS there; and CMS counts the Medicare Savings Programs among the
+benefits limited from October 1, 2026 (SHO #26-001, footnote 14 and p. 7). A failure has MAGI's
+reason codes and notice texts.
+
+- **Citizens on Medicare, SSI or Social Security disability benefits never document it** (42 CFR
+  435.406(a)(1)(iii); SSA 1903(x)(2)). The trace shows `citizenship_documents_waived`. It is for
+  citizens and nationals only.
+- **Anyone else is covered while they prove it**: 90 days from 5 days after a check that didn't
+  confirm it (435.956(a)(5)(ii), (b)).
+- **A status nobody gave stays open**, such as one of SSA's Extra Help leads, or the day a
+  permanent resident got theirs. It is asked for, never a denial.
+- **SSI recipients** are not excepted (210-RICR-40-05-1 §1.6.4(A), from October 1, 2026).
+- **A spouse who isn't applying** is never asked about, and their status decides nothing
+  (435.907(e)). It isn't in the decision's input.
+- **Decisions made before this** hold no `immigration` input and replay as they were.
+
+| Endpoint (`evidence:record`) | |
+|---|---|
+| `POST …/{id}/status-check` | Asks SSA and SAVE (synthetic only), as for MAGI ([magi-application.md](magi-application.md#electronic-status-checks)) |
+| `POST …/{id}/status-proof` | `{"person_id"}`: documents prove the status said |
+| `POST …/{id}/status-answer` | `{"person_id", "citizenship_status", "status_since", "prior_status", "military_connection", "source"}`: what they say after filing. `409 already_proved` rather than writing over a proved status |

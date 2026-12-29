@@ -146,6 +146,13 @@ def test_a_lead_is_an_application_filed_on_the_extra_help_date(
     assert decided["outcome"] == "unknown"
 
     _part_a(db_session, uuid.UUID(person["person_id"]))
+    # Nor does SSA say whether they are a citizen: that is asked too, and denies nobody (#43).
+    [decided] = decide(api, worker, str(done.application_id), month="2026-10-01")
+    assert decided["outcome"] == "unknown"
+    assert inputs(decided)["immigration_status"] is None
+    told = {"person_id": person["person_id"], "citizenship_status": "us_citizen"}
+    url = f"{URL}/{done.application_id}/status-answer"
+    assert api.post(url, json=told, headers=worker).status_code == 204
     [decided] = decide(api, worker, str(done.application_id), month="2026-10-01")
     # Reported by SSA, so nothing waits on proof (CMS SMDL #10-003).
     assert decided["outcome"] == "pass"

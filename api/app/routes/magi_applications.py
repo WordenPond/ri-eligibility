@@ -12,10 +12,13 @@ from app.core.auth import Permission, Principal
 from app.db.session import get_db
 from app.routes.msp_applications import (
     SsiDeterminationsOut,
+    StatusData,
+    ask_status,
     decide,
     decisions,
     file,
     listed,
+    record_status,
     recorded,
 )
 from app.routes.security import authorize
@@ -25,8 +28,6 @@ from app.schemas.magi_application import (
     IncomeExplanationIn,
     IncomeProofIn,
     MagiApplicationIn,
-    StatusCheckOut,
-    StatusProofIn,
 )
 from app.schemas.msp_application import (
     DecideMspIn,
@@ -35,6 +36,9 @@ from app.schemas.msp_application import (
     SsiApplicationOut,
     SsiApplicationPage,
     SsiDeterminationSummary,
+    StatusAnswerIn,
+    StatusCheckOut,
+    StatusProofIn,
 )
 from app.schemas.snap_application import SnapApplicationCreated
 from app.services.application_proof import NothingToProveError, NotOnApplicationError
@@ -45,19 +49,12 @@ from app.services.income_data import (
     get_income_data_client,
 )
 from app.services.magi_applications import MagiApplicationService
-from app.services.magi_status import MagiStatusService
 from app.services.magi_verification import MagiVerificationService
 from app.services.snap_applications import ApplicationNotFoundError
-from app.services.status_data import (
-    StatusDataClient,
-    StatusDataRefusedError,
-    get_status_data_client,
-)
 
 router = APIRouter(prefix="/v1/magi/applications", tags=["magi"])
 Db = Annotated[Session, Depends(get_db)]
 IncomeData = Annotated[IncomeDataClient, Depends(get_income_data_client)]
-StatusData = Annotated[StatusDataClient, Depends(get_status_data_client)]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -231,23 +228,8 @@ async def check_status(
     becomes verified; one they don't has its reasonable opportunity period counted from today.
     Says how many were asked, never what was found. For the month that renews a period, it begins
     the renewal (#365). 404 if unknown; 409 ``refused`` if the sources wouldn't be asked."""
-
-    month = body.month if body is not None else None
-
-    def run() -> StatusCheckOut:
-        try:
-            checked = MagiStatusService(session, client).check_status(application_id, month)
-        except ApplicationNotFoundError:
-            raise HTTPException(status_code=404, detail="application not found") from None
-        except StatusDataRefusedError as exc:
-            problem = {"type": "refused", "loc": ["path", "application_id"], "msg": str(exc)}
-            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
-        session.commit()
-        return StatusCheckOut(
-            asked=checked.asked, confirmed=checked.confirmed, without_ssn=checked.without_ssn
-        )
-
-    return await run_in_threadpool(run)
+    service = MagiApplicationService(session)
+    return await ask_status(service, application_id, client, session, body or ForMonthIn())
 
 
 @router.post("/{application_id}/status-proof", status_code=status.HTTP_204_NO_CONTENT)
@@ -260,17 +242,16 @@ async def prove_status(
     """Record that documents prove the status a person said they have (#43). 404 if the
     application is unknown or the person isn't on it; 409 ``nothing_to_prove`` if their status
     is verified already."""
+    return await record_status(MagiApplicationService(session), application_id, body, session)
 
-    def run() -> Response:
-        service = MagiStatusService(session, get_status_data_client())
-        try:
-            service.prove_status(application_id, body.person_id)
-        except (ApplicationNotFoundError, NotOnApplicationError):
-            raise HTTPException(status_code=404, detail="not found") from None
-        except NothingToProveError as exc:
-            problem = {"type": "nothing_to_prove", "loc": ["body", "person_id"], "msg": str(exc)}
-            raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
-        session.commit()
-        return Response(status_code=status.HTTP_204_NO_CONTENT)
 
-    return await run_in_threadpool(run)
+@router.post("/{application_id}/status-answer", status_code=status.HTTP_204_NO_CONTENT)
+async def answer_status(
+    application_id: uuid.UUID,
+    body: StatusAnswerIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> Response:
+    """Record what someone applying says about their status after filing (#43). 404 if unknown;
+    409 ``already_proved``, with nothing recorded, when the status on record is proved."""
+    return await record_status(MagiApplicationService(session), application_id, body, session)

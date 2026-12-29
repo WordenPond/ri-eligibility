@@ -197,7 +197,7 @@ Issue #43. Code: `api/app/services/income_data.py`, `api/app/services/magi_verif
 
 ## Electronic status checks
 
-Issue #43. Code: `api/app/services/status_data.py`, `api/app/services/magi_status.py`. Tests:
+Issue #43. Code: `api/app/services/status_data.py`, `api/app/services/application_status.py`. Tests:
 `api/tests/test_magi_immigration.py`. The rules are in
 [magi.md](magi.md#citizenship-and-immigration-status-43).
 

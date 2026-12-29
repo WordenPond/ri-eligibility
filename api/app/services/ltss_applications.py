@@ -12,6 +12,7 @@ decision on their MAGI application for each month, made by then, is part of the 
 """
 
 import uuid
+from dataclasses import replace
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -104,7 +105,7 @@ class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplic
 
     def dates(self, applied: date, month: date, known_at: datetime) -> EvaluationDates:
         """The month decided is also the month of service of the patient share."""
-        return EvaluationDates(application_date=applied, benefit_month=month, service_month=month)
+        return replace(super().dates(applied, month, known_at), service_month=month)
 
     def record_person(
         self, body: LtssApplicationIn, person: Any, who: uuid.UUID, said: Provenance

@@ -1,7 +1,8 @@
-"""Electronic verification of citizenship and immigration status on a MAGI application (#43):
-docs/architecture/magi-application.md#electronic-status-checks.
+"""Electronic verification of citizenship and immigration status on a Medicaid application (#43):
+docs/architecture/magi-application.md#electronic-status-checks. Shared by every application
+decided from evidence (MAGI, MSP, EAD and LTSS).
 
-A worker asks SSA and SAVE about everyone on the application whose status isn't verified yet and
+A worker asks SSA and SAVE about everyone applying whose status isn't verified yet and
 who gave a Social Security number (``check_status``). When the sources confirm the status said,
 the status record is corrected to ``verified`` by that source, with the date they give for it;
 the version before stays in the history. Every check is recorded as the registered fact
@@ -9,32 +10,34 @@ the version before stays in the history. Every check is recorded as the register
 from that day (210-RICR-10-00-3 section 3.7.1). A status the sources contradict is not replaced:
 the worker resolves it with the person (prompt resolution, section 3.7.1(A)(1)). A worker records
 documents that prove a status with ``prove_status``. Recording decides nothing; the worker decides
-again. Callers own the transaction.
+again. Someone on it who isn't applying, such as a spouse at home, is never asked about: their
+status decides nothing (42 CFR 435.907(e)). Callers own the transaction.
 """
 
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy.orm import Session
 
 from app.core.logging import get_logger
 from app.db.base import Base
 from app.db.temporal import EvidenceSource, VerificationStatus
+from app.models.application import ApplicationPerson
 from app.models.person import IdentifierType, PersonIdentifier
 from app.models.status import ImmigrationStatusFact
 from app.notices.snap import RHODE_ISLAND
+from app.schemas.msp_application import StatusSaid
 from app.services.application_proof import NothingToProveError, NotOnApplicationError
 from app.services.evidence import Provenance
-from app.services.facts import PersonFactService
-from app.services.magi_applications import MagiApplicationService
+from app.services.facts import PersonFactService, current_attributes
 from app.services.person import PersonService
 from app.services.renewal_checks import RenewalChecks
+from app.services.ssi_applications import STATUS_CHECK, ApplicationService
 from app.services.status_data import StatusDataClient
 
 log = get_logger(__name__)
-
-CHECK = "status_check"
 
 
 @dataclass(frozen=True)
@@ -49,13 +52,21 @@ class StatusChecked:
     rows: list[Base]
 
 
-class MagiStatusService:
-    def __init__(self, session: Session, client: StatusDataClient) -> None:
-        self.session = session
+class StatusProvedError(Exception):
+    """The status on record is proved, so an answer can't replace it."""
+
+
+class ApplicationStatus:
+    """Citizenship and immigration status on the applications ``applications`` decides."""
+
+    def __init__(
+        self, applications: ApplicationService[Any, Any], client: StatusDataClient
+    ) -> None:
+        self.applications = applications
+        self.session: Session = applications.session
         self.client = client
-        self.applications = MagiApplicationService(session)
-        self.people = PersonService(session)
-        self.facts = PersonFactService(session)
+        self.people: PersonService = applications.people
+        self.facts: PersonFactService = applications.answers
 
     def check_status(self, application_id: uuid.UUID, month: date | None = None) -> StatusChecked:
         """Ask the sources about each person whose status on the application date isn't verified
@@ -66,7 +77,8 @@ class MagiStatusService:
         today = datetime.now(RHODE_ISLAND).date()
         asked = confirmed = without = 0
         rows: list[Base] = [application, *listed]
-        for person in listed:
+        applying = self._applying(listed, on)
+        for person in applying:
             said = self._status(person.person_id, on)
             if said is None or said.verification_status is VerificationStatus.VERIFIED:
                 continue
@@ -98,7 +110,7 @@ class MagiStatusService:
             rows.append(
                 self.facts.record(
                     person.person_id,
-                    CHECK,
+                    STATUS_CHECK,
                     {"asked_on": today.isoformat(), "found": result},
                     Provenance(
                         source=EvidenceSource.FDSH_VLP,
@@ -109,10 +121,10 @@ class MagiStatusService:
                 )
             )
         if asked:
-            everyone = [p.person_id for p in listed]
+            everyone = [p.person_id for p in applying]
             checks = RenewalChecks(self.session)
             rows += checks.record(application, everyone, month, "status", today)
-        log.info("magi_status_checked", application_id=str(application.id))
+        log.info("status_checked", application_id=str(application.id))
         return StatusChecked(asked, confirmed, without, rows)
 
     def prove_status(self, application_id: uuid.UUID, person_id: uuid.UUID) -> list[Base]:
@@ -132,8 +144,66 @@ class MagiStatusService:
             reported_on=datetime.now(RHODE_ISLAND).date(),
         )
         row = self.applications.status.immigration.correct(said.fact_id, shown)
-        log.info("magi_status_proved", application_id=str(application.id))
+        log.info("status_proved", application_id=str(application.id))
         return [application, row]
+
+    def say_status(
+        self, application_id: uuid.UUID, person_id: uuid.UUID, said: StatusSaid, how: EvidenceSource
+    ) -> list[Base]:
+        """Record what someone applying says about their status after filing: the first answer,
+        for one filed without it, such as SSA's Extra Help leads, or the rest of it, such as the
+        day a permanent resident got the status. Raises ``ApplicationNotFoundError``,
+        ``NotOnApplicationError``, or ``StatusProvedError`` when a status is proved already: an
+        answer never writes over it."""
+        application, listed = self.applications.get(application_id)
+        on = application.application_date
+        if person_id not in {p.person_id for p in self._applying(listed, on)}:
+            raise NotOnApplicationError("Nobody by that id is applying on this application")
+        today = datetime.now(RHODE_ISLAND).date()
+        told = Provenance(source=how, reported_on=today)
+        answers: dict[str, Any] = {
+            "status_granted_on": said.status_since,
+            "prior_status": said.prior_status,
+            "military_connection": said.military_connection,
+        }
+        before = self._status(person_id, on)
+        status = self.applications.status
+        if before is None:
+            row = status.record_immigration_status(
+                person_id, said.citizenship_status, told, on, **answers
+            )
+        elif before.verification_status is not VerificationStatus.VERIFIED:
+            row = status.immigration.correct(
+                before.fact_id, told, status=said.citizenship_status, **answers
+            )
+        elif before.status is said.citizenship_status and before.status_granted_on is None:
+            # What proved the status didn't give its day: the answer fills that in, no more.
+            row = status.immigration.correct(
+                before.fact_id,
+                Provenance(
+                    source=before.source,
+                    verification_status=before.verification_status,
+                    reported_on=today,
+                ),
+                **answers,
+            )
+        else:
+            raise StatusProvedError("The status on record is proved already")
+        log.info("status_answered", application_id=str(application.id))
+        return [application, row]
+
+    def _applying(self, listed: list[ApplicationPerson], on: date) -> list[ApplicationPerson]:
+        """Who on it asks for this program, by its own answers."""
+        return [
+            p
+            for p in listed
+            if any(
+                current_attributes(row).get("applying")
+                for row in self.facts.facts.as_of(
+                    on, person_id=p.person_id, fact_type_code=self.applications.ANSWERS
+                )
+            )
+        ]
 
     def _status(self, person: uuid.UUID, on: date) -> ImmigrationStatusFact | None:
         found = self.applications.status.immigration.as_of(on, person_id=person)
