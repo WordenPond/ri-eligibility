@@ -30,6 +30,7 @@ import { UnfinishedApplicationsPage } from './pages/UnfinishedApplicationsPage';
 import { PersonPage } from './pages/PersonPage';
 import { SnapApplicationPage } from './pages/SnapApplicationPage';
 import { StatusPage } from './pages/StatusPage';
+import { AccessHistoryPage } from './pages/AccessHistoryPage';
 import { SupervisorPage, WorkerEventsPage } from './pages/SupervisorPage';
 import { ReportPage, ReportsPage } from './pages/ReportsPage';
 import { TasksPage } from './pages/TasksPage';
@@ -108,6 +109,8 @@ export function AppRoutes() {
           <Route path="/tasks" element={<TasksPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/reports/:report" element={<ReportPage />} />
+          <Route path="/access-history" element={<AccessHistoryPage />} />
+          <Route path="/access-history/:personId" element={<AccessHistoryPage />} />
           <Route path="/supervisor" element={<SupervisorPage />} />
           <Route path="/supervisor/workers/:staffId" element={<WorkerEventsPage />} />
           <Route path="/admin/organizations" element={<OrganizationsPage />} />
