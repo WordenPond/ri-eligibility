@@ -450,6 +450,33 @@ describe('the voluntary questions (#50)', () => {
     ).not.toHaveProperty('ethnicity_other');
   });
 
+  it('takes "chose not to say" as the only answer to a question', () => {
+    const about = { p1: { ethnicity: 'declined', race: 'white,declined' } };
+    const draft = one({ p1: ['magi'] }, { about });
+    const codes = errors(draft, 'about').filter(([, id]) =>
+      /-(race|ethnicity)$/.test(id as string),
+    );
+    expect(codes).toEqual([['about', 'about-p1-race', 'chooseAlone']]);
+  });
+
+  it('asks the SNAP applicant alone for race and ethnicity on its own form, and says why', () => {
+    const snap = { ...one({}, {}, 'yes'), form: 'snap' as const };
+    const about = (ref: string) => personQuestions(snap, ref, AGES);
+    const [ethnicity, race] = about('p1').slice(-2);
+    expect([ethnicity?.name, race?.name]).toEqual(['ethnicity', 'race']);
+    expect(ethnicity).toMatchObject({ optional: true, hint: 'apply.voluntary.applicantHint' });
+    // Another race too, in their own words, though FNS-101 has no line for it.
+    expect(race?.values).toEqual(expect.arrayContaining(['other', 'declined']));
+    const said = { ...snap, about: { p1: { race: 'other' } } };
+    expect(personQuestions(said, 'p1', AGES).at(-1)).toMatchObject({ name: 'race_other' });
+    expect(about('p2').map((q) => q.name)).not.toContain('race');
+    // With Medicaid's questions, only SNAP's applicant is told SNAP's reason.
+    const both = one({ p1: ['magi'] }, {}, 'yes');
+    const asked = (ref: string) => voluntaryQuestions(both, ref).find((q) => q.name === 'race');
+    expect(asked('p1')?.hint).toBe('apply.voluntary.applicantRaceHint');
+    expect(asked('p2')?.hint).toBe('apply.voluntary.hint');
+  });
+
   it('is not asked on the SNAP form', () => {
     const snap = { ...one({}, {}, 'yes'), form: 'snap' as const };
     const asked = personQuestions(snap, 'p1', AGES).map((q) => q.name);
