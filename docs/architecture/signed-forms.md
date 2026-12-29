@@ -15,7 +15,7 @@ Tests: `api/tests/test_signed_forms.py`, `SignedFormsPanel.test.tsx`.
 |---|---|---|
 | Signature | Applications under penalty of perjury (42 CFR 435.907(f)); renewal forms the same way (435.916(a)(3)(i)(B)) | A form must be signed to set a filing date, and no household is certified without one (7 CFR 273.2(c)(7)(i)) |
 | Who | The applicant, an adult in their household or family, someone acting responsibly for a minor or incapacitated applicant, or an authorized representative (435.907(a)) | An adult member of the household or an authorized representative ((c)(7)(iv)) |
-| How | Electronic, by telephone and recorded, or handwritten and sent electronically have to be accepted (435.907(f)) | (c)(7)(ii), (iii) and (viii) |
+| How | Electronic, by telephone and recorded, or handwritten and sent electronically have to be accepted (435.907(f)) | In writing, always, and an X is valid for someone who can't sign with a name ((c)(7)(ii), (vi)); electronic, telephone and gestured signatures where the State accepts them, or civil rights laws need it ((iii), (vii)–(ix)) |
 
 ## What is recorded
 
@@ -53,5 +53,7 @@ SNAP has no renewal form here: a household is recertified by another application
 
 - Should a SNAP approval be refused while no signature is on record? 7 CFR 273.2(c)(7)(i) says a
   household may not be certified without a signed form. Today the page only says so.
-- A telephone signature for SNAP needs an audio recording and the State's plan to allow it
-  (273.2(c)(7)(viii)). We have not found whether Rhode Island's plan does.
+- For SNAP, a State that accepts telephone or gestured (sign language) signatures says so in its plan
+  of operation, and a telephone signature needs an audio recording linked to the application
+  (273.2(c)(7)(viii), (ix)). We have not found whether Rhode Island's plan does. `telephone` can be
+  recorded; a gestured signature has no choice of its own yet.

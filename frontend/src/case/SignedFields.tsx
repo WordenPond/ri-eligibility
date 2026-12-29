@@ -58,7 +58,9 @@ export function SignedFields({
             hint={t(
               said.signed_as === 'representative'
                 ? 'signedForms.representativeHint'
-                : 'signedForms.nameHint',
+                : snap
+                  ? 'signedForms.nameHintSnap'
+                  : 'signedForms.nameHint',
             )}
             value={said.name}
             maxLength={200}
