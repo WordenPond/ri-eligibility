@@ -169,7 +169,9 @@ class OneApplicationService:
             on,
             NameIn(person.given_name, person.family_name),
             DemographicsIn(
-                person.birth_date, SexAtBirth.UNKNOWN, preferred_language=LANGUAGE_NOT_ASKED
+                person.birth_date,
+                SexAtBirth(person.sex_at_birth or SexAtBirth.UNKNOWN),
+                preferred_language=LANGUAGE_NOT_ASKED,
             ),
         ).id
         self.magi.record_ssn(who, person.ssn, said, on)

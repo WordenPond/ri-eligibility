@@ -1,0 +1,14 @@
+description: >-
+  The pay level of each Medicaid Expansion rate cell (the adult group, 42 CFR 435.119), by sex and
+  age: sent in the Medicaid Expansion 834 in loop 2300 HD04 ("Pay Levels ME01 through ME10",
+  Rhode Island Medicaid HIPAA Companion Guide v3.17 section 10.2). A member's age is their age on
+  the first day of the month (decision of 2026-12-24).
+unit: text
+values:
+  - effective: 2023-07-01
+    value: {f_19_24: ME01, f_25_29: ME02, f_30_39: ME03, f_40_49: ME04, f_50_64: ME05, m_19_24: ME06, m_25_29: ME07, m_30_39: ME08, m_40_49: ME09, m_50_64: ME10}
+    citation:
+      source: "Milliman, State Fiscal Year 2024 Capitation Rate Certification, Medicaid Managed Care (for EOHHS, June 23, 2023), Figure 4: Managed Care Capitation Rate Cells"
+      url: https://eohhs.ri.gov/sites/g/files/xkgbur226/files/2023-12/SFY%202024%20Medicaid%20Managed%20Care%20Certification.pdf
+    provenance: llm-draft
+    change_ref: "#51"

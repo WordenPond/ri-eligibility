@@ -336,7 +336,7 @@ def test_what_one_worker_did_is_disclosed_about_the_people_in_it(
         assert history.status_code == 200, history.text
         seen = [
             e
-            for e in history.json()
+            for e in history.json()["events"]
             if (e["actor_id"], e["resource_type"]) == ("supervisor-0001", "audit_event")
         ]
         assert len(seen) == 1 and seen[0]["action"] == "read"
