@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../i18n';
-import type { Case } from '../lib/people';
+import type { StaffCase } from '../lib/people';
 import type { Representative } from '../lib/representatives';
 import { click, renderApp, respond, stubApi, WORKER } from '../test/intake';
 import { axeViolations } from '../test/render';
@@ -18,7 +18,10 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-const CASE: Case = {
+const CASE: StaffCase = {
+  death: null,
+  medicare_number: null,
+  renewals: [],
   person_id: ROSA,
   given_name: 'Rosa',
   family_name: 'Prueba',

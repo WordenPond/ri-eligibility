@@ -14,7 +14,9 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.base import Base
+from app.db.temporal import VerificationStatus
 from app.models.application import Application, ApplicationPerson, SnapJoined
+from app.models.case import Case, CaseStatus
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.facts import PersonFact
 from app.models.household import ParentalControl, Relationship
@@ -25,13 +27,22 @@ from app.rules import Program
 from app.schemas.person_case import (
     ApplicationKind,
     CaseApplicationOut,
+    CaseDeathOut,
     CaseDeterminationOut,
     CaseOut,
+    CaseRenewalOut,
     CoverageOut,
+    StaffCaseOut,
 )
 from app.schemas.snap_answers import RecordKind
+from app.services.cases import CaseService
+from app.services.community_engagement import EXCLUSION, MONTH
+from app.services.deaths import CODE as DEATH
+from app.services.deaths import Deaths
 from app.services.medicaid_renewals import RenewalReader
+from app.services.medicare_number import MedicareNumbers
 from app.services.person import PersonService
+from app.services.renewals_due import RenewalsDue
 from app.services.snap_applications import as_said
 from app.services.snap_history import SnapHistory
 from app.services.snap_records import Record, fact_answers, relationship
@@ -48,8 +59,14 @@ _KINDS: dict[Program, ApplicationKind] = {
     Program.MAGI_MEDICAID: "magi",
 }
 
-# Records of the Medicaid applications that no SNAP record covers.
-_SSI_FACTS = {"level_of_care": K.LEVEL_OF_CARE, "asset_transfer": K.ASSET_TRANSFER}
+# Registered facts that no SNAP record covers.
+_FACTS = {
+    "level_of_care": K.LEVEL_OF_CARE,
+    "asset_transfer": K.ASSET_TRANSFER,
+    MONTH: K.COMMUNITY_ENGAGEMENT,
+    EXCLUSION: K.COMMUNITY_ENGAGEMENT_EXCLUSION,
+    DEATH: K.DEATH,
+}
 
 
 def kinds_of(
@@ -161,6 +178,36 @@ class PersonCase:
         ]
         return Shown(out, rows)
 
+    def for_staff(self) -> Shown[StaffCaseOut]:
+        """``read``, with what only a worker sees: a death, a Medicare number and renewals."""
+        case = self.read()
+        today = datetime.now(RHODE_ISLAND).date()
+        died = Deaths(self.session).on_record(self.person_id)
+        number = MedicareNumbers(self.session).on_record(self.person_id, today)
+        due = self._renewals(today)
+        out = StaffCaseOut(
+            **dict(case.out),
+            death=CaseDeathOut(
+                died_on=cast(date, died.valid_period.lower),
+                reported_by=fact_answers(died)["reported_by"],
+                confirmed=died.verification_status is VerificationStatus.VERIFIED,
+            )
+            if died
+            else None,
+            medicare_number=None
+            if number is None
+            else "verified"
+            if number.verification_status is VerificationStatus.VERIFIED
+            else "unverified",
+            renewals=[renewal for _, renewal in due],
+        )
+        shown: list[Base] = [
+            *([died] if died else []),
+            *([number] if number else []),
+            *(row for row, _ in due),
+        ]
+        return Shown(out, [*case.rows, *shown])
+
     def _name(self) -> PersonName | None:
         """Their legal name today."""
         names = PersonService(self.session).names.as_of(
@@ -169,6 +216,30 @@ class PersonCase:
             name_use=NameUse.LEGAL,
         )
         return next(iter(names), None)
+
+    def _renewals(self, today: date) -> list[tuple[Case, CaseRenewalOut]]:
+        """Their cases with something to renew, the soonest first. A SNAP household's case is
+        its applicant's."""
+        waiting, cases = RenewalsDue(self.session), CaseService(self.session)
+        rows = self.session.scalars(
+            select(Case).where(
+                Case.case_head_person_id.in_(cases.people.records_of(self.person_id)),
+                Case.status == CaseStatus.OPEN,
+            )
+        ).all()
+        found = [
+            (
+                case,
+                CaseRenewalOut(
+                    program=case.program,
+                    last_day=last,
+                    application_id=cases.latest_application(case.id, case.case_head_person_id),
+                ),
+            )
+            for case in rows
+            if (last := waiting.last_day(case, today)) is not None
+        ]
+        return sorted(found, key=lambda each: (each[1].last_day, each[1].program))
 
     def _applications(self) -> list[tuple[Application, ApplicationKind | None]]:
         """The applications they are on, or joined later, newest first."""
@@ -223,8 +294,8 @@ class PersonCase:
 
 class PersonHistory(SnapHistory):
     """Every version of every record about one person, whatever application it came with, and
-    the records of the Medicaid applications that SNAP has none of: Medicare, the level of care and
-    transfers of assets.
+    the records that SNAP has none of: Medicare, the level of care, transfers of assets, community
+    engagement and a death.
 
     Not who lives or eats with whom: that is said of a household on an application, and its
     history is that application's (``SnapHistory``). Raises ``PersonNotFoundError``."""
@@ -241,8 +312,8 @@ class PersonHistory(SnapHistory):
         yield from super()._records()
         for row in self._of_people(MedicareEntitlement):
             yield Record(K.MEDICARE, row, row.person_id, _medicare(row))
-        for fact in self._of_people(PersonFact, PersonFact.fact_type_code.in_(list(_SSI_FACTS))):
-            yield Record(_SSI_FACTS[fact.fact_type_code], fact, fact.person_id, fact_answers(fact))
+        for fact in self._of_people(PersonFact, PersonFact.fact_type_code.in_(list(_FACTS))):
+            yield Record(_FACTS[fact.fact_type_code], fact, fact.person_id, fact_answers(fact))
 
     def _together(self, kind: RecordKind, model: Any, group: str) -> Iterable[Record]:
         return ()

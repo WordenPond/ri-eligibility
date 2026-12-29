@@ -753,7 +753,10 @@
       "medicare": "Medicare",
       "level-of-care": "Nivel de atención",
       "asset-transfer": "Un bien regalado o vendido",
-      "interview": "Entrevista"
+      "interview": "Entrevista",
+      "community-engagement": "Trabajo y participación comunitaria",
+      "community-engagement-exclusion": "Por qué la participación comunitaria puede no aplicarse",
+      "death": "Fallecimiento"
     },
     "intro": {
       "ssn": "Quien no tiene número puede haberlo solicitado o tener un buen motivo. Pregunte y ofrezca ayuda para solicitarlo.",
@@ -3434,7 +3437,9 @@
         "eohhs": "EOHHS",
         "bhddh": "BHDDH"
       },
-      "transferOn": "Un bien regalado o vendido el {{date}}"
+      "transferOn": "Un bien regalado o vendido el {{date}}",
+      "engagementIn": "Trabajo y participación comunitaria en {{month}}",
+      "diedOn": "Falleció el {{date}}"
     },
     "representatives": {
       "title": "Representantes autorizados",
@@ -3514,22 +3519,6 @@
       "codesHint": "Tres dígitos cada uno, separados por espacios o comas.",
       "enrollment": "Programas que el Estado administra fuera de la elegibilidad",
       "enrollmentIntro": "Se anotan de los registros del Estado, como el archivo de planes de atención administrada.",
-      "medicare": {
-        "title": "Número de Medicare",
-        "intro": "El identificador de beneficiario de Medicare, necesario para informar sobre alguien que tiene Medicare. Una vez anotado no se vuelve a mostrar.",
-        "number": "Número de Medicare",
-        "hint": "11 letras y números, como en la tarjeta de Medicare.",
-        "save": "Anotar el número de Medicare",
-        "recorded": "El número de Medicare quedó anotado.",
-        "unchanged": "Ese número ya estaba anotado. No cambió nada.",
-        "verified": "Cuenta como verificado.",
-        "unverified": "Cuenta como lo que dijo la persona, hasta que se verifique.",
-        "sources": {
-          "document": "Por la tarjeta de Medicare o una carta de CMS o del Seguro Social",
-          "cms_mma": "Por el intercambio de datos del Estado con CMS",
-          "self_attested": "La persona lo dijo"
-        }
-      },
       "residences": {
         "title": "Direcciones",
         "none": "No hay ninguna dirección anotada.",
@@ -3663,9 +3652,7 @@
         "notFound": "No se encontró. Puede que ya haya terminado.",
         "signedOut": "Su sesión terminó. Inicie sesión e inténtelo otra vez.",
         "forbidden": "No tiene permiso para anotar esto.",
-        "error": "No se pudo anotar. Inténtelo otra vez.",
-        "medicare_number_invalid": "Ese no es un número de Medicare. Tiene 11 letras y números, como en la tarjeta roja, blanca y azul.",
-        "medicare_number_in_use": "Ese número de Medicare está anotado para otra persona. Revíselo o consulte a un supervisor."
+        "error": "No se pudo anotar. Inténtelo otra vez."
       },
       "values": {
         "plan_type": {
@@ -3767,6 +3754,93 @@
       },
       "noPlans": "Todavía no hay planes de atención administrada. Un administrador de políticas los agrega.",
       "raceIntro": "Preguntamos para asegurar que los beneficios del programa se distribuyan sin distinción de raza, color u origen nacional. Anote solo lo que diga la persona, nunca una respuesta según su aspecto, su nombre o su idioma."
+    },
+    "cancel": "Cancelar",
+    "renewals": {
+      "title": "Renovaciones",
+      "intro": "Cuándo hay que renovar la cobertura. SNAP se renueva para todo el hogar, así que aparece en la persona que lo solicitó.",
+      "none": "No hay nada que renovar.",
+      "due": "{{program}}: renovar a más tardar el {{date}}.",
+      "late": "{{program}}: el período terminó el {{date}} y la renovación no se ha decidido."
+    },
+    "medicareNumber": {
+      "title": "Número de Medicare",
+      "none": "No hay un número de Medicare registrado.",
+      "unverified": "Hay un número de Medicare registrado, pero no está comprobado.",
+      "verified": "Hay un número de Medicare registrado y comprobado.",
+      "add": "Agregar el número de Medicare",
+      "replace": "Reemplazar el número de Medicare",
+      "number": "Número de Medicare",
+      "hint": "Las 11 letras y números de la tarjeta roja, blanca y azul. No se vuelve a mostrar después de registrarlo.",
+      "source": "¿Cómo lo sabe?",
+      "sources": {
+        "document": "Vi la tarjeta, o una carta de Medicare o del Seguro Social",
+        "cms_mma": "El intercambio de datos del Estado con Medicare",
+        "self_attested": "La persona nos lo dijo"
+      },
+      "save": "Registrar el número",
+      "changed": "El número se registró.",
+      "same": "Ese número ya estaba registrado. Nada cambió.",
+      "problem": {
+        "incomplete": "Escriba el número y diga cómo lo sabe.",
+        "medicare_number_invalid": "Este no es un número de Medicare. Compare cada letra y número con la tarjeta.",
+        "medicare_number_in_use": "Este número está registrado para otra persona. Revise el número, y si los dos registros son de la misma persona.",
+        "signedOut": "Su sesión venció, así que no se registró nada. Inicie sesión e inténtelo otra vez.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "notFound": "Esta persona ya no está registrada. Vuelva a cargar la página.",
+        "error": "No se pudo registrar el número. Inténtelo de nuevo."
+      }
+    },
+    "death": {
+      "title": "Fallecimiento",
+      "none": "No hay un fallecimiento registrado.",
+      "confirmed": "Falleció el {{date}}. Confirmado.",
+      "unconfirmed": "Se informó que falleció el {{date}}. No está confirmado, así que ninguna cobertura termina.",
+      "record": "Registrar un fallecimiento",
+      "retract": "El fallecimiento se informó por error, o un dato está mal",
+      "about": "Si un documento o el Seguro Social confirma el fallecimiento, Medicaid y los Programas de Ahorro de Medicare se deciden de inmediato para los meses siguientes. La cobertura termina cuando se da el aviso. SNAP no cambia: decídalo como un cambio en el hogar.",
+      "aboutRetract": "Esto quita el fallecimiento del registro. Los meses que se negaron por él se deciden otra vez, y la cobertura puede volver a empezar. Para confirmar el fallecimiento o corregir el día, quítelo y vuelva a registrarlo.",
+      "diedOn": "Día en que falleció",
+      "reportedBy": "Quién lo informó",
+      "reporters": {
+        "ssa": "El Seguro Social",
+        "vital_records": "Registro civil (acta de defunción)",
+        "facility": "El centro donde vivía",
+        "family": "La familia",
+        "other": "Otra persona"
+      },
+      "source": "¿Cómo lo sabe?",
+      "shownBy": "¿Qué muestra que estaba mal?",
+      "sources": {
+        "document": "Un documento, como un acta de defunción",
+        "ssa_sves": "Los datos del Seguro Social",
+        "collateral_contact": "Nos lo dijo alguien que conoce a la persona",
+        "caseworker": "Lo averigüé yo"
+      },
+      "save": "Registrar el fallecimiento",
+      "saveRetract": "Quitar el fallecimiento del registro",
+      "done": {
+        "recorded": "El fallecimiento se registró.",
+        "unconfirmed": "El informe se registró. No está confirmado, así que no se decidió nada.",
+        "retracted": "El fallecimiento se quitó del registro.",
+        "nothing": "No había cobertura que decidir.",
+        "next": {
+          "recorded": "Se decidieron estos meses. Abra cada decisión y dé su aviso: la cobertura termina solo entonces.",
+          "retracted": "Se decidieron otra vez estos meses."
+        },
+        "waiting": "aún no se pudo decidir. Decídalo en la página de la solicitud.",
+        "open": "Abrir la decisión"
+      },
+      "problem": {
+        "incomplete": "Responda todas las preguntas.",
+        "future_date": "El día no puede ser en el futuro.",
+        "before_birth": "El día es anterior a la fecha de nacimiento registrada. Revise las dos.",
+        "already_recorded": "Ya hay un fallecimiento registrado. Vuelva a cargar la página para verlo.",
+        "signedOut": "Su sesión venció, así que no se registró nada. Inicie sesión e inténtelo otra vez.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "notFound": "Esta persona, o el fallecimiento, ya no está registrado. Vuelva a cargar la página.",
+        "error": "No se pudo registrar. Vuelva a cargar la página para ver lo que está registrado e inténtelo de nuevo."
+      }
     }
   },
   "tasks": {
