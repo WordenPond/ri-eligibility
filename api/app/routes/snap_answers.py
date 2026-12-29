@@ -18,8 +18,7 @@ from app.core.auth import Permission
 from app.db.base import Base
 from app.db.session import get_db
 from app.routes.security import authorize
-from app.schemas.magi_application import StatusCheckOut
-from app.schemas.msp_application import DataCheckOut
+from app.schemas.msp_application import DataCheckOut, StatusCheckOut
 from app.schemas.snap_answers import (
     AnswerIn,
     BirthDate,

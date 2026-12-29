@@ -11,11 +11,11 @@ import { Page } from '../components/Page';
 import { useFocusRequest } from '../components/useFocusRequest';
 import { ApiError } from '../lib/api';
 import { createApplication, FINDING_SOURCES, PROGRAMS, type SsiKind } from '../lib/ssiApplications';
-import { CITIZENSHIP_STATUSES } from '../lib/snapApplications';
 import {
   emptyDraft,
   findingId,
   fromIssue,
+  isApplying,
   medicareId,
   newIncome,
   newResource,
@@ -34,6 +34,7 @@ import { LtssAfter, LtssBefore } from '../ssi/LtssSections';
 import { ltssLabel } from '../ssi/ltssLabel';
 import { IncomeFields, ResourceFields } from '../ssi/figures';
 import { Rows, Section, type Change } from '../ssi/parts';
+import { StatusFields } from '../ssi/StatusFields';
 import { rowWords } from '../ssi/words';
 
 const SUMMARY = 'error-summary';
@@ -169,11 +170,14 @@ function Findings({
 function PersonFields({
   kind,
   who,
+  applying,
   person,
   set,
 }: {
   kind: SsiKind;
   who: Who;
+  /** Nobody else is asked about their status. */
+  applying: boolean;
   person: PersonDraft;
   set: Change<PersonDraft>;
 }) {
@@ -203,16 +207,7 @@ function PersonFields({
         value={person.birth_date}
         onChange={(v) => set({ birth_date: v })}
       />
-      <SelectField
-        id={id('citizenship_status')}
-        label={label('citizenship_status')}
-        value={person.citizenship_status}
-        onChange={(v) => set({ citizenship_status: v })}
-        options={CITIZENSHIP_STATUSES.map((value) => ({
-          value,
-          label: t(`intake.citizenship.${value}`),
-        }))}
-      />
+      {applying && <StatusFields id={id} said={person} set={set} />}
       <YesNoField
         id={id('disabled')}
         label={label('disabled')}
@@ -367,6 +362,7 @@ function Form({ kind, onFiled }: { kind: SsiKind; onFiled: (applicationId: strin
           <PersonFields
             kind={kind}
             who="applicant"
+            applying
             person={draft.applicant}
             set={setPerson('applicant')}
           />
@@ -396,6 +392,7 @@ function Form({ kind, onFiled }: { kind: SsiKind; onFiled: (applicationId: strin
               <PersonFields
                 kind={kind}
                 who="spouse"
+                applying={isApplying(draft, 'spouse')}
                 person={draft.spouse}
                 set={setPerson('spouse')}
               />

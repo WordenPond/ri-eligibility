@@ -1,21 +1,28 @@
-/** Typed client for applying online (#20, #42): docs/architecture/apply-online.md. An applicant
- * files the one application themself, signed, and may save one to finish later that nobody else
- * sees. What a draft holds is people's answers: keep it in the form's own state, never in a shared
+/** Typed client for applying online (#20, #42): docs/architecture/apply-online.md. An applicant, or
+ * a representative for someone who named them, files the one application, signed, and may save one
+ * to finish later that nobody else sees. What a draft holds is people's answers: keep it in the form's own state, never in a shared
  * cache. */
 import { apiGet, apiPost, apiPut } from './api';
 import type { OpenedDraft } from './applicationDrafts';
 import type { FilingCreated, OneApplicationRequest } from './oneApplication';
 import type { SnapIntakeAges } from './snapApplications';
 
-/** The wording of the attestation the form shows, by the day it was first shown. Its words are
- * `applyOnline.sign.attestation` in each language; a changed wording is a new one here and in the
- * API (`Attestation`, app/schemas/online_application.py). */
-export const ATTESTATION = '2026-12-22' as const;
+/** Who signs: the applicant, or someone who may sign for them. */
+export type Signer = 'applicant' | 'representative';
+
+/** The wording of the attestation the form shows each, by the day it was first shown. Its words
+ * are `applyOnline.sign.attestation` and `applyOnline.sign.representative.attestation` in each
+ * language; a changed wording is a new one here and in the API (`Attestation`,
+ * app/schemas/online_application.py). */
+export const ATTESTATIONS = {
+  applicant: '2026-12-22',
+  representative: '2026-12-29-rep',
+} as const;
 
 export interface Signature {
   name: string;
   attested: true;
-  attestation: typeof ATTESTATION;
+  attestation: (typeof ATTESTATIONS)[Signer];
   language: 'en' | 'es';
 }
 

@@ -13,10 +13,11 @@ import {
 import {
   applyOnline,
   asOpened,
-  ATTESTATION,
+  ATTESTATIONS,
   getMyIntakeAges,
   openOwnDraft,
   saveOwnDraft,
+  type Signer,
 } from '../lib/onlineApplication';
 import { createSnapApplication, getIntakeAges } from '../lib/snapApplications';
 import type { SnapIntakeAges } from '../lib/snapApplications';
@@ -73,7 +74,7 @@ async function file(
   slot: Slot,
   draft: Draft,
   ages: SnapIntakeAges | null,
-  signing: Signing,
+  signing: Signing & { as: Signer },
   language: string,
   token: string,
 ): Promise<Filing> {
@@ -97,7 +98,7 @@ async function file(
   const signature = {
     name: signing.name,
     attested: true as const,
-    attestation: ATTESTATION,
+    attestation: ATTESTATIONS[signing.as],
     language: language === 'es' ? ('es' as const) : ('en' as const),
   };
   const created = await applyOnline({ ...request, signature }, token);
@@ -137,17 +138,24 @@ function useForm(slot: Slot): Intake {
 
   useBeforeUnload(dirty);
 
-  async function submit() {
+  async function submit(signer: Signer) {
     if (submitting || saving) return;
-    const unsigned = online ? signingErrors(signing) : [];
+    const unsigned = online ? signingErrors(draft, signing, signer) : [];
     if (unsigned.length) {
       setState((s) => ({ ...s, errors: unsigned, failure: null }));
       return;
     }
     setState((s) => ({ ...s, submitting: true, errors: [], failure: null }));
     try {
-      const { filed, linked } = await file(slot, draft, ages, signing, i18n.language, token);
-      setState({ ...initialState(slot), filed, linked });
+      const { filed, linked } = await file(
+        slot,
+        draft,
+        ages,
+        { ...signing, as: signer },
+        i18n.language,
+        token,
+      );
+      setState({ ...initialState(slot), filed, linked, filedAs: online ? signer : null });
     } catch (error) {
       const issues = error instanceof ApiError ? error.issues : [];
       setState((s) => ({
@@ -211,6 +219,7 @@ function useForm(slot: Slot): Intake {
     resume,
     reopen,
     setDraft: (next) => setState((s) => ({ ...s, draft: next, dirty: true })),
+    setSignedAs: (signedAs) => setState((s) => ({ ...s, signedAs })),
     setSigning: (next) => setState((s) => ({ ...s, signing: next })),
     goTo: (step, errors = []) =>
       setState((s) => ({

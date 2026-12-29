@@ -12,6 +12,7 @@ import { householdQuestions, personQuestions, UNKNOWN, type Question } from './q
 import { CheckField, TextField } from '../components/fields';
 import { SIGNATURE_ATTESTED, SIGNATURE_NAME } from './errors';
 import { useIntake, useOnline } from './useIntake';
+import { useSigner } from './useSigner';
 import { fitsUse } from '../lib/snapApplications';
 
 export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
@@ -245,17 +246,20 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
   );
 }
 
-/** The applicant signs what they file online: they agree to the attestation and type their name
+/** The applicant, or their representative, signs what they file online: they agree to the
+ * attestation and type their name
  * (7 CFR 273.2(c)(1); 42 CFR 435.907(f)). The words agreed to are the version the API records. */
 function Sign() {
   const { t } = useTranslation();
   const { signing, setSigning } = useIntake();
+  const forSomeone = useSigner().signer === 'representative';
+  const words = forSomeone ? 'applyOnline.sign.representative' : 'applyOnline.sign';
   return (
     <section aria-labelledby="sign-heading" className="mb-6 border-t border-slate-300 pt-4">
       <h3 id="sign-heading" className="mb-2 text-lg font-semibold">
-        {t('applyOnline.sign.title')}
+        {t(`${words}.title`)}
       </h3>
-      <p className="mb-2">{t('applyOnline.sign.attestation')}</p>
+      <p className="mb-2">{t(`${words}.attestation`)}</p>
       <p className="mb-4">{t('applyOnline.sign.notADecision')}</p>
       <CheckField
         id={SIGNATURE_ATTESTED}
@@ -266,7 +270,7 @@ function Sign() {
       <TextField
         id={SIGNATURE_NAME}
         label={t('applyOnline.sign.name')}
-        hint={t('applyOnline.sign.nameHint')}
+        hint={t(`${words}.nameHint`)}
         value={signing.name}
         maxLength={200}
         onChange={(name) => setSigning({ ...signing, name })}

@@ -28,6 +28,7 @@ import {
   type SsiPersonRequest,
 } from '../lib/ssiApplications';
 import { parseHours, parseMoney, today, type YesNo } from '../intake/draft';
+import { emptyStatus, isNoncitizen, statusRequest, type StatusDraft } from './status';
 
 export type { YesNo };
 
@@ -35,11 +36,10 @@ export type PartA = '' | 'premium_free' | 'bought' | 'none';
 /** Who receives an income, or owns a resource. */
 export type Who = 'applicant' | 'spouse';
 
-export interface PersonDraft {
+export interface PersonDraft extends StatusDraft {
   given_name: string;
   family_name: string;
   birth_date: string;
-  citizenship_status: string;
   disabled: YesNo;
   /** These may be left open: the decision asks for them then. */
   part_a: PartA;
@@ -162,7 +162,7 @@ const person = (): PersonDraft => ({
   given_name: '',
   family_name: '',
   birth_date: '',
-  citizenship_status: '',
+  ...emptyStatus(),
   disabled: '',
   part_a: '',
   part_b: '',
@@ -235,6 +235,10 @@ export const newResource = (): ResourceDraft => ({
 export const people = (draft: SsiDraft): Who[] =>
   draft.has_spouse === 'yes' ? ['applicant', 'spouse'] : ['applicant'];
 
+/** Only the applicant applies for LTSS. */
+export const isApplying = (draft: SsiDraft, who: Who) =>
+  who === 'applicant' || (draft.kind !== 'ltss' && draft.spouse_applying === 'yes');
+
 export const personId = (who: Who, name: string) => `people-${who === 'applicant' ? 0 : 1}-${name}`;
 export const medicareId = (who: Who, name: string) => personId(who, `medicare-${name}`);
 export const findingId = (who: Who, type: 'disabled' | 'blind') =>
@@ -264,6 +268,17 @@ function dateError(id: string, text: string, required = true): FormError[] {
 const required = (id: string, answer: string): FormError[] =>
   answer ? [] : [{ code: 'required', id }];
 
+/** What is wrong with the answers about a status, or left out of them. */
+export const statusErrors = (said: StatusDraft, id: (name: string) => string): FormError[] => [
+  ...required(id('citizenship_status'), said.citizenship_status),
+  ...(isNoncitizen(said.citizenship_status)
+    ? [
+        ...dateError(id('status_since'), said.status_since, false),
+        ...required(id('military_connection'), said.military_connection),
+      ]
+    : []),
+];
+
 function personErrors(draft: SsiDraft, who: Who): FormError[] {
   const p = draft[who];
   const id = (name: string) => personId(who, name);
@@ -271,7 +286,7 @@ function personErrors(draft: SsiDraft, who: Who): FormError[] {
     ...required(id('given_name'), p.given_name.trim()),
     ...required(id('family_name'), p.family_name.trim()),
     ...dateError(id('birth_date'), p.birth_date),
-    ...required(id('citizenship_status'), p.citizenship_status),
+    ...(isApplying(draft, who) ? statusErrors(p, id) : []),
     ...required(id('disabled'), p.disabled),
   ];
 }
@@ -442,9 +457,9 @@ function personRequest(draft: SsiDraft, who: Who): SsiPersonRequest {
     given_name: p.given_name.trim(),
     family_name: p.family_name.trim(),
     birth_date: p.birth_date,
-    citizenship_status: p.citizenship_status,
+    ...(isApplying(draft, who) && statusRequest(p)),
     disabled: p.disabled === 'yes',
-    applying: who === 'applicant' || (draft.kind !== 'ltss' && draft.spouse_applying === 'yes'),
+    applying: isApplying(draft, who),
   };
   if (draft.kind === 'ead') return { ...asked, findings: found };
   if (draft.kind === 'ltss') return asked;

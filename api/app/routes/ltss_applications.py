@@ -13,7 +13,9 @@ from app.routes.msp_applications import (
     AssetData,
     BenefitData,
     SsiDeterminationsOut,
+    StatusData,
     WageData,
+    ask_status,
     check_assets,
     check_income,
     decide,
@@ -21,6 +23,7 @@ from app.routes.msp_applications import (
     file,
     listed,
     prove,
+    record_status,
     recorded,
 )
 from app.routes.security import authorize
@@ -34,6 +37,9 @@ from app.schemas.msp_application import (
     SsiApplicationOut,
     SsiApplicationPage,
     SsiDeterminationSummary,
+    StatusAnswerIn,
+    StatusCheckOut,
+    StatusProofIn,
 )
 from app.schemas.snap_application import SnapApplicationCreated
 from app.services.ltss_applications import LtssApplicationService
@@ -156,3 +162,44 @@ async def ask_about_income(
     return await check_income(
         service, application_id, wages, benefits, session, body or ForMonthIn()
     )
+
+
+@router.post("/{application_id}/status-check")
+async def ask_about_status(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+    client: StatusData,
+    body: ForMonthIn | None = None,
+) -> StatusCheckOut:
+    """Ask SSA and SAVE about everyone applying whose citizenship or immigration status isn't
+    verified and who gave a Social Security number (#43). A status they confirm becomes verified;
+    one they don't has its reasonable opportunity period counted from today. Says how many were
+    asked, never what was found. For the month that renews a period, it begins the renewal (#365).
+    404 if unknown; 409 ``refused`` if the sources wouldn't be asked."""
+    service = LtssApplicationService(session)
+    return await ask_status(service, application_id, client, session, body or ForMonthIn())
+
+
+@router.post("/{application_id}/status-proof", status_code=status.HTTP_204_NO_CONTENT)
+async def prove_status(
+    application_id: uuid.UUID,
+    body: StatusProofIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> Response:
+    """Record that documents prove the status a person said they have (#43). 404 if unknown; 409
+    ``nothing_to_prove``."""
+    return await record_status(LtssApplicationService(session), application_id, body, session)
+
+
+@router.post("/{application_id}/status-answer", status_code=status.HTTP_204_NO_CONTENT)
+async def answer_status(
+    application_id: uuid.UUID,
+    body: StatusAnswerIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> Response:
+    """Record what someone applying says about their status after filing (#43). 404 if unknown;
+    409 ``already_proved``, with nothing recorded, when the status on record is proved."""
+    return await record_status(LtssApplicationService(session), application_id, body, session)

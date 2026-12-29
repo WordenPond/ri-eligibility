@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react';
 import type { OpenedDraft } from '../lib/applicationDrafts';
 import type { SnapIntakeAges } from '../lib/snapApplications';
 import type { FiledApplication } from '../lib/oneApplication';
+import type { Signer } from '../lib/onlineApplication';
 import { emptyDraft, type Draft, type FormKind, type Step } from './draft';
 import type { FieldError } from './errors';
 
@@ -21,7 +22,7 @@ export type Slot = FormKind | 'online';
 
 export const formOf = (slot: Slot): FormKind => (slot === 'online' ? 'one' : slot);
 
-/** How an applicant signs online: their name typed, and the attestation agreed to. */
+/** How whoever files online signs: their name typed, and the attestation agreed to. */
 export interface Signing {
   name: string;
   attested: boolean;
@@ -54,8 +55,12 @@ export interface IntakeState {
   saveFailure: SaveFailure | null;
   /** Online only: the signature, never saved with the draft. */
   signing: Signing;
+  /** Online only: whom a sign-in that may be either said it signs as (`useSigner`). */
+  signedAs: Signer | null;
   /** Online only, once filed: whether My records now shows the applicant. */
   linked: boolean | null;
+  /** Online only, once filed: who signed it. */
+  filedAs: Signer | null;
 }
 
 export const initialState = (slot: Slot): IntakeState => ({
@@ -71,7 +76,9 @@ export const initialState = (slot: Slot): IntakeState => ({
   saving: false,
   saveFailure: null,
   signing: { name: '', attested: false },
+  signedAs: null,
   linked: null,
+  filedAs: null,
 });
 
 export interface Intake extends IntakeState {
@@ -80,7 +87,8 @@ export interface Intake extends IntakeState {
   setDraft: (draft: Draft) => void;
   goTo: (step: Step, errors?: FieldError[]) => void;
   setSigning: (signing: Signing) => void;
-  submit: () => Promise<void>;
+  setSignedAs: (signer: Signer | null) => void;
+  submit: (signer: Signer) => Promise<void>;
   reset: () => void;
   /** Save it to finish later; `over`: over whatever someone else saved since. */
   save: (over?: boolean) => Promise<void>;

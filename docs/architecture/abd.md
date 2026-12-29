@@ -333,5 +333,5 @@ Medicare Premium Payment Program. So `abd.ead` starts with the resource rule, on
 `abd.ead_application`, which reads the age, findings, income and resources on record
 ([ead-application.md](ead-application.md)). An unverified finding of SSA or MART asks for proof.
 
-**Not yet** (#231): enrollment, notices and the citizenship test. The Medicare Savings Programs are in [msp.md](msp.md); long-term services and
+**Not yet:** enrollment. The Medicare Savings Programs are in [msp.md](msp.md); long-term services and
 supports in [ltss.md](ltss.md).

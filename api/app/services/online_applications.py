@@ -5,6 +5,9 @@ received in Rhode Island. Their sign-in is linked to the applicant on it only wh
 recorded them as someone new: a Social Security number given that is on nobody's record yet, and
 no link of their own already. Anyone else, a worker checks who they are and gives them a code.
 
+A representative files it for someone who named them, who is on the form as the applicant. They are
+never linked by filing: a worker's code links them, for as long as the designation holds.
+
 What they save to finish later is theirs alone: one at a time, encrypted, never seen by staff, and
 erased once filed or discarded. Nothing here is ever logged but ids.
 """
@@ -14,7 +17,7 @@ import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -27,7 +30,7 @@ from app.core.logging import get_logger
 from app.models.account_link import AccountLink, LinkKind
 from app.models.application import ApplicationFiling
 from app.models.application_draft import DraftClosed
-from app.models.online_application import ApplicationSignature, OwnApplicationDraft
+from app.models.online_application import ApplicationSignature, OwnApplicationDraft, SignedAs
 from app.models.person import IdentifierType, PersonIdentifier
 from app.schemas.one_application import OneApplicationIn
 from app.schemas.online_application import OnlineApplicationIn
@@ -37,7 +40,15 @@ from app.services.one_application import Filed, OneApplicationService
 
 log = get_logger(__name__)
 
-SIGNED_FIELDS = ("person_id", "signed_name", "attestation", "language", "signed_by", "signed_at")
+SIGNED_FIELDS = (
+    "person_id",
+    "signed_as",
+    "signed_name",
+    "attestation",
+    "language",
+    "signed_by",
+    "signed_at",
+)
 LINKED_FIELDS = (*ISSUED_FIELDS, "subject", "linked_at")
 SAVED_FIELDS = ("content", "version", "saved_at")
 CLOSED_FIELDS = ("content", "closed_at", "closed_as")
@@ -45,6 +56,14 @@ CLOSED_FIELDS = ("content", "closed_at", "closed_as")
 
 class TooManyFilingsError(Exception):
     """This sign-in filed as many applications online as it may in a day."""
+
+
+class NotDesignatedError(Exception):
+    """Whoever signed as a representative is not named on the form to sign for ``programs``."""
+
+    def __init__(self, programs: list[Literal["medicaid", "snap"]]) -> None:
+        super().__init__(", ".join(programs))
+        self.programs = programs
 
 
 class DraftNotFoundError(Exception):
@@ -112,8 +131,11 @@ class OnlineApplications:
 
     def file(self, body: OnlineApplicationIn, on: date) -> FiledOnline:
         """File it as of ``on``, signed, or return what the same key already filed. Raises
-        ``TooManyFilingsError`` past the day's limit, and what ``OneApplicationService.submit``
-        raises."""
+        ``NotDesignatedError``, ``TooManyFilingsError`` past the day's limit, and what
+        ``OneApplicationService.submit`` raises."""
+        by_representative = body.signature.signed_as is SignedAs.REPRESENTATIVE
+        if by_representative and (missing := body.not_designated_for()):
+            raise NotDesignatedError(missing)
         service = OneApplicationService(self.session, close_draft=close_own)
         if self._filed_with(body.submission_key) is None:
             self._within_limit()
@@ -122,7 +144,8 @@ class OnlineApplications:
         applicant = next(p.person_id for p in filed.out.people if p.ref == body.applicant)
         if not filed.replayed:
             self._sign(filed, applicant, body)
-            self._link_if_new(applicant)
+            if not by_representative:
+                self._link_if_new(applicant)
             # Read again, with the signature: it is part of what the filing shows.
             filed = service.read(filed.out.filing_id)
         return FiledOnline(filed, filing, self._linked(applicant))
@@ -153,6 +176,7 @@ class OnlineApplications:
         row = ApplicationSignature(
             filing_id=filed.out.filing_id,
             person_id=applicant,
+            signed_as=signed.signed_as,
             signed_name=signed.name,
             attestation=signed.attestation,
             language=signed.language,

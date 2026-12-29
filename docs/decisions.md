@@ -51,12 +51,13 @@ them off ([instructions](review/README.md)).
 | Date | Decision | Details |
 |---|---|---|
 | 2026-12-21 | Workers are statewide, not limited to an office | [ADR 0010](adr/0010-record-scope.md), [ADR 0011](adr/0011-supervisor-dashboard.md) |
-| 2026-12-21 | A sign-in is linked to a person by a one-time code a worker issues after checking who they are. A representative's holds only while the designation does | [account-links.md](architecture/account-links.md) |
+| 2026-12-21 | A sign-in is linked to a person by a one-time code a worker issues after checking who they are. A representative's holds only while the designation does | [account-links.md](architecture/account-links.md), [apply-online.md](architecture/apply-online.md) |
 | 2026-12-21 | An authorized representative is a designation, never a person on record or in a household. Copies of notices come first | [authorized-representatives.md](architecture/authorized-representatives.md) |
 | 2026-12-21 | Saved applications: anyone who may enter applications may finish or discard one; kept until filed or discarded, then erased. Staff see all; an assister sees their own and those handed over by link | [application-drafts.md](architecture/application-drafts.md) |
 | 2026-12-22 | Saved applications are shared within the organization that started them, with Social Security numbers masked for whoever may not reveal them | [application-drafts.md](architecture/application-drafts.md) |
 | 2026-12-22 | Organizations are kept in the database by a new role, `account_admin`, that sees no case data. One organization a user, picked from those who have signed in; access ends at once | [organizations.md](architecture/organizations.md) |
 | 2026-12-22 | Applying online: all four programs of the one application; a sign-in is linked only to someone new; signed with a typed name and an attestation; drafts are the applicant's alone | [apply-online.md](architecture/apply-online.md) |
+| 2026-12-29 | Long-term services and supports can be applied for online too, by applicants and representatives. This replaces "LTSS is not online" of 2026-12-22; until it is built, a worker still enters it | [apply-online.md](architecture/apply-online.md) |
 | 2026-12-22 | Every sign-in needs a second factor, applicants' included | [authentication.md](architecture/authentication.md) |
 | 2026-12-22 | Every supervisor sees every worker, statewide | [ADR 0011](adr/0011-supervisor-dashboard.md) |
 | 2026-12-27 | One race and ethnicity record for every program, with the detailed categories, and "chose not to say" as an answer (#359) | [snap-application.md](architecture/snap-application.md) |
@@ -78,6 +79,7 @@ them off ([instructions](review/README.md)).
 | 2026-12-23 | Only the merge agent merges, when the project owner says so, one pull request at a time and oldest first | [merging.md](merging.md) |
 | 2026-12-26 | The goal is a full open-source replacement for RIBridges. Every part ships as a container and depends on open standards only (in #388). Who runs it, and where, stays open | `docs/adr/0004-containers-infrastructure-agnostic.md` |
 | 2026-12-27 | Six design records are accepted as built: rules as cited, dated Python; the thin case; the look and feel; whose records a user may see; the supervisor dashboard; reports and metrics | [ADR 0006](adr/0006-rules-engine.md), [0008](adr/0008-case-continuity.md), [0009](adr/0009-ri-gov-look-and-feel.md), [0010](adr/0010-record-scope.md), [0011](adr/0011-supervisor-dashboard.md), [0012](adr/0012-reporting-package.md) |
+| 2026-12-29 | No issue is closed while a part of it is known to be missing. What applicants and representatives use is built first | `docs/decisions.md` |
 
 Earlier choices about the design are in the [ADRs](adr/README.md), each with its status.
 

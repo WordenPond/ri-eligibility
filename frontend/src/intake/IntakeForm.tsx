@@ -20,6 +20,7 @@ import {
 } from './steps';
 import { useFocusRequest } from '../components/useFocusRequest';
 import { useIntake, useOnline } from './useIntake';
+import { useSigner } from './useSigner';
 
 const HEADING = 'step-heading';
 const SUMMARY = 'error-summary';
@@ -75,6 +76,7 @@ export function IntakeForm() {
   const { t } = useTranslation();
   const { draft, ages, step, reviewed, errors, submitting, goTo, submit } = useIntake();
   const online = useOnline();
+  const signer = useSigner().signer ?? 'applicant';
   const focus = useFocusRequest();
   const steps = stepsOf(draft);
   const index = steps.indexOf(step);
@@ -90,21 +92,25 @@ export function IntakeForm() {
     // Reaching the review, and submitting, need every step to be complete: an answer changed
     // later (such as a person added) can undo an earlier one.
     const found =
-      !to || to === 'review' ? validateAll(draft, ages) : validateStep(draft, step, ages);
+      !to || to === 'review'
+        ? validateAll(draft, ages, signer)
+        : validateStep(draft, step, ages, signer);
     if (found.length) {
       goTo(step, found);
       focus(SUMMARY);
     } else if (to) {
       move(to);
     } else {
-      await submit();
+      await submit(signer);
       focus(SUMMARY);
     }
   }
 
-  /** The words for this step: the applicant's own when they apply online. */
+  /** The words for this step: the applicant's own when they apply online, or their
+   * representative's. */
   function intro(): string[] {
-    const own = online ? [`applyOnline.steps.${step}`] : [];
+    const theirs = signer === 'representative' ? [`applyOnline.representative.steps.${step}`] : [];
+    const own = online ? [...theirs, `applyOnline.steps.${step}`] : [];
     return draft.form === 'one'
       ? [...own, `apply.intro.${step}`, `intake.intro.${step}`]
       : [`intake.intro.${step}`];
