@@ -3899,6 +3899,8 @@
         "incomplete": "Enter the number and say how you know it.",
         "medicare_number_invalid": "This is not a Medicare number. Check each letter and number against the card.",
         "medicare_number_in_use": "This number is on record for someone else. Check the number, and whether the two records are the same person.",
+        "too_many_numbers": "You have given many Medicare numbers lately, so for now no more can be recorded. Try again later, or ask a supervisor.",
+        "being_changed": "You are recording another Medicare number right now. Nothing was recorded. Try again in a moment.",
         "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
         "forbidden": "Your account is not allowed to record this.",
         "notFound": "This person is no longer on record. Reload the page.",

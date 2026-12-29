@@ -3899,6 +3899,8 @@
         "incomplete": "Escriba el número y diga cómo lo sabe.",
         "medicare_number_invalid": "Este no es un número de Medicare. Compare cada letra y número con la tarjeta.",
         "medicare_number_in_use": "Este número está registrado para otra persona. Revise el número, y si los dos registros son de la misma persona.",
+        "too_many_numbers": "Usted ha dado muchos números de Medicare recientemente, así que por ahora no se pueden registrar más. Inténtelo de nuevo más tarde o consulte a un supervisor.",
+        "being_changed": "Usted está registrando otro número de Medicare en este momento. No se registró nada. Inténtelo de nuevo en un momento.",
         "signedOut": "Su sesión venció, así que no se registró nada. Inicie sesión e inténtelo otra vez.",
         "forbidden": "Su cuenta no tiene permiso para registrar esto.",
         "notFound": "Esta persona ya no está registrada. Vuelva a cargar la página.",

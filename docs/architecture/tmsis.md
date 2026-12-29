@@ -229,10 +229,20 @@ The first two verify it. The MBI is stored like an SSN: encrypted with a blind i
 through `PersonService` ([person-identity.md](person-identity.md)). It is never returned or
 logged.
 
-- The same number again changes nothing.
+- The same number again changes nothing, and isn't counted: it is compared with that person's
+  own record only.
 - Another number replaces it, keeping the history.
-- Someone else's number is a `409` (`medicare_number_in_use`), with the search audited.
+- Someone else's number is a `409` (`medicare_number_in_use`).
 - A number that isn't an MBI is a `422` (`medicare_number_invalid`).
+- **How many numbers.** Any other number is compared with every record, and a refusal shows it is
+  on someone's. So it is counted and audited as a search (fields `value:medicare_mbi` and
+  `answer`) before it is compared, valid or not, on record or not. One user may give at most
+  `MBI_ANSWER_LIMIT` (20) in any `MBI_ANSWER_WINDOW_MINUTES` (60); past that every number is a
+  `429` (`too_many_numbers`, with `Retry-After`) and nothing is recorded. It is counted apart from
+  Social Security numbers, the same way
+  ([snap-answers.md](snap-answers.md#how-many-numbers); `app/services/number_limit.py`; NIST
+  AC-7, SI-10). The same user recording two at once gets a `409` (`being_changed`) if the first
+  takes too long.
 
 It is recorded on the person's page ([case-view.md](case-view.md)), which says only whether one is on
 record and proved.

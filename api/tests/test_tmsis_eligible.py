@@ -14,17 +14,20 @@ from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.audit import AuditAction, Purpose
+from app.core.audit import AuditAction, Outcome, Purpose
 from app.core.config import Environment, get_settings
 from app.db.temporal import EvidenceSource, VerificationStatus
+from app.models.audit import AuditEvent
 from app.models.person import IdentifierType
 from app.models.tmsis import MsisCase, MsisId
 from app.notices.snap import RHODE_ISLAND
+from app.services import medicare_number
 from app.services.audit import default_audit_log
 from app.services.evidence import Provenance
+from app.services.number_limit import answered
 from app.services.person import PersonService
 from app.tmsis import __main__ as cli
 from app.tmsis.eligible import EligibleFile, EligibleRefusedError
@@ -499,6 +502,64 @@ def test_a_medicare_number_is_refused_when_wrong_or_someone_elses(
     assert _put(api, worker, str(uuid.uuid4())).status_code == 404
     auditor = bearer(mint(sub="auditor-0001", roles=["auditor"]))
     assert _put(api, auditor, bo).status_code == 403
+
+
+def test_a_user_may_give_only_so_many_medicare_numbers(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    mint: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each number given is compared with every record, and a refusal shows it is on someone's
+    (AC-7, SI-10): a user may give only so many in a window, and once they have, every number is
+    refused alike, on record or not, and nothing is recorded."""
+    monkeypatch.setattr(get_settings(), "mbi_answer_limit", 3)
+    created = msp.file(api, worker, msp.couple())
+    ann, bo = (p["person_id"] for p in created["people"])
+    assert _put(api, worker, ann).status_code == 200
+    assert _put(api, worker, ann).json()["changed"] is False  # her own number: not counted
+    assert _put(api, worker, bo).status_code == 409  # on her record: counted
+    assert _put(api, worker, bo, number="1SG4TE5MK73").status_code == 422  # still counted
+    for number in (MBI, "2EG4TE5MK73"):  # on someone else's record, or on nobody's
+        refused = _put(api, worker, bo, number=number)
+        assert refused.status_code == 429
+        assert refused.json()["detail"]["type"] == "too_many_numbers"
+        assert 1 <= int(refused.headers["Retry-After"]) <= 3601
+    on_bo = PersonService(db_session).identifiers.as_of(
+        datetime.now(RHODE_ISLAND).date(),
+        person_id=uuid.UUID(bo),
+        id_type=IdentifierType.MEDICARE_MBI,
+    )
+    assert on_bo == []
+    counted = db_session.scalars(
+        select(AuditEvent.outcome)
+        .where(AuditEvent.fields.contains(answered(IdentifierType.MEDICARE_MBI)))
+        .order_by(AuditEvent.seq)
+    ).all()
+    assert counted == [Outcome.SUCCESS] * 3 + [Outcome.DENIED] * 2
+    # Someone else may still give one.
+    other = bearer(mint(sub="worker-0002"))
+    assert _put(api, other, bo, number="2EG4TE5MK73").status_code == 200
+
+
+def test_one_medicare_number_at_a_time_from_each_user(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    owner_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two from the same user at the same moment are counted one after the other."""
+    monkeypatch.setattr(medicare_number, "TRIES", 2)
+    ann = msp.file(api, worker, msp.body())["people"][0]["person_id"]
+    lock = func.hashtextextended("medicare_mbi-answer:worker-0001", 0)
+    owner_session.execute(select(func.pg_advisory_xact_lock(lock)))
+    busy = _put(api, worker, ann)
+    assert (busy.status_code, busy.json()["detail"]["type"]) == (409, "being_changed")
+    owner_session.rollback()
+    assert _put(api, worker, ann).status_code == 200
 
 
 # -- the command ----------------------------------------------------------------------------

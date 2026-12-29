@@ -11,20 +11,18 @@ import time
 import uuid
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, cast
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.audit import AuditAction, Outcome, current_context
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.db.base import Base
 from app.db.temporal import EvidenceBase, EvidenceSource, VerificationStatus
 from app.facts import REGISTRY
-from app.models.audit import AuditEvent
 from app.models.determinations import Determination
 from app.models.facts import PersonFact
 from app.models.financial import (
@@ -81,13 +79,14 @@ from app.schemas.snap_answers import (
     WorkStatus,
 )
 from app.schemas.snap_application import MAX_AGE
-from app.services.audit import default_audit_log
 from app.services.determinations import conclusions
 from app.services.evidence import EvidenceRepository, Provenance, SameTransactionError
 from app.services.facts import PersonFactService, current_attributes
 from app.services.financial import FinancialError
 from app.services.household import AddressIn, GraphError
 from app.services.identifiers import IdentifierValidationError
+from app.services.number_limit import BusyError, Limit, answered, count_a_number
+from app.services.number_limit import TooManyNumbersError as LimitReachedError
 from app.services.person import DuplicateIdentifierError
 from app.services.snap_applications import (
     PARENT_TYPES,
@@ -176,7 +175,7 @@ class TooManyNumbersError(AnswerError):
 
 # The audit event of a number given as an answer: an identifier search (it is compared with
 # every record, and a refusal shows it is on someone's), marked so that these can be counted.
-SSN_ANSWERED = [f"value:{IdentifierType.SSN.value}", "answer"]
+SSN_ANSWERED = answered(IdentifierType.SSN)
 
 
 def _answer(*where: str | int) -> Where:
@@ -782,40 +781,18 @@ class SnapAnswerService:
 
     def _may_give_a_number(self, person: uuid.UUID) -> None:
         """Count this number against the user's limit, or refuse it, whether or not it is on
-        record: refusing only some would itself say which are (AC-7, SI-10). Counted from the
-        audit log, so it holds across processes; one count at a time per user."""
-        settings, actor = get_settings(), current_context().actor_id
-        lock = func.hashtextextended(f"ssn-answer:{actor}", 0)
-        if not self.session.scalar(select(func.pg_try_advisory_xact_lock(lock))):
-            raise SameTransactionError  # the same user, at the same moment: ``alone`` tries again
-        now = datetime.now(UTC)
-        window = timedelta(minutes=settings.ssn_answer_window_minutes)
-        given = self.session.scalars(
-            select(AuditEvent.occurred_at)
-            .where(AuditEvent.actor_id == actor)
-            .where(AuditEvent.occurred_at > now - window)
-            .where(AuditEvent.action == AuditAction.SEARCH)
-            .where(AuditEvent.resource_type == "person_identifier")
-            .where(AuditEvent.outcome == Outcome.SUCCESS)
-            .where(AuditEvent.fields.contains(SSN_ANSWERED))
-            .order_by(AuditEvent.occurred_at.desc())
-            .limit(settings.ssn_answer_limit)
-        ).all()
-        refused = len(given) >= settings.ssn_answer_limit
-        default_audit_log().record(
-            AuditAction.SEARCH,
-            "person_identifier",
-            [],
-            subject_person_ids=[person],
-            data_classes=["pii"],
-            fields=SSN_ANSWERED,
-            outcome=Outcome.DENIED if refused else Outcome.SUCCESS,
+        record (``app.services.number_limit``)."""
+        settings = get_settings()
+        limit = Limit(
+            settings.ssn_answer_limit, timedelta(minutes=settings.ssn_answer_window_minutes)
         )
-        if refused:
+        try:
+            count_a_number(self.session, IdentifierType.SSN, person, limit)
+        except BusyError:
+            raise SameTransactionError from None  # the same user, at once: ``alone`` tries again
+        except LimitReachedError as reached:
             log.warning("snap.ssn_answer_limited", application_id=str(self.application.id))
-            # Until the oldest of those counted leaves the window.
-            free = given[-1] + window - now
-            raise TooManyNumbersError(max(1, int(free.total_seconds()) + 1))
+            raise TooManyNumbersError(reached.retry_after) from None
 
     def immigration_status(
         self, person: uuid.UUID, body: ChangeIn[ImmigrationStatusAnswer]

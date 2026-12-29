@@ -511,7 +511,9 @@ So recording has a permission of its own instead of `person:write`. A refusal is
 A number given as an answer is compared with every record, and `ssn_in_use` says whether it is
 on someone's. So one user may give at most `SSN_ANSWER_LIMIT` numbers (20) in any
 `SSN_ANSWER_WINDOW_MINUTES` (60). Without this limit, the route could be used to find out which
-numbers are on record (QA finding S5, 2026-12-22; NIST AC-7, SI-10; OWASP ASVS 2.2.1).
+numbers are on record (QA finding S5, 2026-12-22; NIST AC-7, SI-10; OWASP ASVS 2.2.1). The count
+is `app/services/number_limit.py`, which also limits Medicare numbers, counted apart
+([tmsis.md](tmsis.md#the-medicare-number)).
 
 - **Every number counts**, whether or not it is on record, valid or not. Once a user reaches the
   limit, every number they give is refused alike with 429, on record or not. Refusing only some

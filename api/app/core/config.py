@@ -85,6 +85,10 @@ class Settings(BaseSettings):
     # user may give at most this many in any window of this many minutes (AC-7, SI-10).
     ssn_answer_limit: int = Field(default=20, ge=1)
     ssn_answer_window_minutes: int = Field(default=60, ge=1)
+    # The same for a Medicare Beneficiary Identifier a worker records (docs/architecture/tmsis.md
+    # #medicare-numbers): it is compared with every record too, and counted on its own.
+    mbi_answer_limit: int = Field(default=20, ge=1)
+    mbi_answer_window_minutes: int = Field(default=60, ge=1)
 
     # OpenID Connect (see app.core.auth). The issuer must match tokens' ``iss`` exactly; the
     # JWKS URL may be an internal address for the same provider (e.g. inside Docker).

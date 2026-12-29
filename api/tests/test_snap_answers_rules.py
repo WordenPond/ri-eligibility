@@ -26,7 +26,7 @@ from app.models.household import INVERSE, LivingArrangement, RelationshipType
 from app.models.person import IdentifierType, Person, SexAtBirth
 from app.models.status import DisabilitySource, DisabilityType, FacilityType
 from app.schemas.snap_answers import MEDICAID_ONLY, RecordKind, WorkStatus
-from app.services import snap_answers
+from app.services import number_limit, snap_answers
 from app.services.evidence import Provenance, SameTransactionError
 from app.services.person import DemographicsIn, NameIn
 from app.services.snap_answers import SSN_ANSWERED
@@ -962,7 +962,7 @@ def test_a_user_may_give_only_so_many_numbers(
         def now(cls, tz: Any = None) -> "Later":
             return cast(Later, datetime.now(tz) + timedelta(minutes=61))
 
-    monkeypatch.setattr(snap_answers, "datetime", Later)
+    monkeypatch.setattr(number_limit, "datetime", Later)
     filed.say("ssn", "ana", {"number": ana})
 
 

@@ -512,6 +512,8 @@ describe('what a worker records about a person', () => {
   it.each([
     [422, 'medicare_number_invalid', 'This is not a Medicare number.'],
     [409, 'medicare_number_in_use', 'on record for someone else'],
+    [429, 'too_many_numbers', 'many Medicare numbers lately'],
+    [409, 'being_changed', 'another Medicare number right now'],
   ])('says why a number is refused: %s %s', async (status, type, words) => {
     record(
       () => ({ ...CASE, medicare_number: 'unverified' }),
