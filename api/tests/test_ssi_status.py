@@ -250,6 +250,24 @@ def test_nobody_asks_about_a_spouse_who_is_not_applying(
     assert api.post(url, json=told, headers=worker).status_code == 404
 
 
+def test_a_spouse_who_is_not_applying_need_not_say_but_whoever_applies_does(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    body = msp.couple(spouse_applying=False)
+    del body["people"][1]["citizenship_status"]
+    application, _ = file(api, worker, "msp", body)
+    # Only the applicant's status is on record.
+    assert db_session.scalar(select(func.count()).select_from(ImmigrationStatusFact)) == 1
+    assert decide(api, worker, "msp", application)["outcome"] != "unknown"
+    for body in (msp.couple(), msp.body()):
+        del body["people"][-1]["citizenship_status"]
+        response = api.post("/v1/msp/applications", json=body, headers=worker)
+        assert response.status_code == 422
+        [problem] = response.json()["detail"]
+        assert problem["type"] == "answer_needed"
+        assert problem["loc"][-1] == "citizenship_status"
+
+
 def test_someone_expecting_a_baby_is_covered_whatever_their_status(
     api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
 ) -> None:

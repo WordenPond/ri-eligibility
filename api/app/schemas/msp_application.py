@@ -62,9 +62,10 @@ class ApplyingPersonIn(PersonIn):
     is not a citizen (#43): ``status_since``, the day they got their status, from which a permanent
     resident's five years are counted; ``prior_status``, what a permanent resident held before;
     ``military_connection``, a veteran or on active duty, or the spouse or unmarried dependent
-    child of one (8 U.S.C. 1613)."""
+    child of one (8 U.S.C. 1613). Nobody has to say the status of someone who isn't applying."""
 
     applying: StrictBool
+    citizenship_status: ImmigrationStatus | None = None  # type: ignore[assignment]
     ssn: SecretStr | None = None
     status_since: IsoDate | None = None
     prior_status: ImmigrationStatus | None = None
@@ -86,6 +87,9 @@ class ApplyingPersonIn(PersonIn):
 
 def status_problems(said: "StatusSaid", on: date) -> Iterator[_Problem]:
     """What contradicts itself in what was said about a citizenship or immigration status."""
+    if getattr(said, "applying", False) and said.citizenship_status is None:
+        message = "Someone applying has to say their citizenship or immigration status"
+        yield "answer_needed", ("citizenship_status",), message
     if said.citizenship_status in CITIZEN_STATUSES and (
         said.status_since is not None or said.prior_status is not None or said.military_connection
     ):
@@ -108,7 +112,7 @@ def status_problems(said: "StatusSaid", on: date) -> Iterator[_Problem]:
 
 class StatusSaid(Protocol):
     @property
-    def citizenship_status(self) -> ImmigrationStatus: ...
+    def citizenship_status(self) -> ImmigrationStatus | None: ...
     @property
     def status_since(self) -> date | None: ...
     @property

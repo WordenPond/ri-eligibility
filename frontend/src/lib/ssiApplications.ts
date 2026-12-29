@@ -420,12 +420,20 @@ export interface MedicareRequest {
   may_buy_part_a_after_work: boolean | null;
 }
 
-export interface SsiPersonRequest {
+/** A citizenship or immigration status; the rest is asked only of someone who isn't a citizen. */
+export interface StatusSaid {
+  citizenship_status: string;
+  status_since?: string;
+  prior_status?: string;
+  military_connection?: boolean;
+}
+
+/** The status is left out for someone who isn't applying (42 CFR 435.907(e)). */
+export interface SsiPersonRequest extends Partial<StatusSaid> {
   ref: string;
   given_name: string;
   family_name: string;
   birth_date: string;
-  citizenship_status: string;
   disabled: boolean;
   applying: boolean;
   /** MSP only. */

@@ -28,7 +28,7 @@ from app.models.application import ApplicationPerson
 from app.models.person import IdentifierType, PersonIdentifier
 from app.models.status import ImmigrationStatusFact
 from app.notices.snap import RHODE_ISLAND
-from app.schemas.msp_application import StatusSaid
+from app.schemas.msp_application import StatusAnswerIn
 from app.services.application_proof import NothingToProveError, NotOnApplicationError
 from app.services.evidence import Provenance
 from app.services.facts import PersonFactService, current_attributes
@@ -133,9 +133,10 @@ class ApplicationStatus:
         ``verified`` by ``document``. Raises ``ApplicationNotFoundError``,
         ``NotOnApplicationError`` or ``NothingToProveError``."""
         application, listed = self.applications.get(application_id)
-        if person_id not in {p.person_id for p in listed}:
-            raise NotOnApplicationError("The person isn't on this application")
-        said = self._status(person_id, application.application_date)
+        on = application.application_date
+        if person_id not in {p.person_id for p in self._applying(listed, on)}:
+            raise NotOnApplicationError("Nobody by that id is applying on this application")
+        said = self._status(person_id, on)
         if said is None or said.verification_status is VerificationStatus.VERIFIED:
             raise NothingToProveError("No status on record that isn't proved already")
         shown = Provenance(
@@ -148,7 +149,11 @@ class ApplicationStatus:
         return [application, row]
 
     def say_status(
-        self, application_id: uuid.UUID, person_id: uuid.UUID, said: StatusSaid, how: EvidenceSource
+        self,
+        application_id: uuid.UUID,
+        person_id: uuid.UUID,
+        said: StatusAnswerIn,
+        how: EvidenceSource,
     ) -> list[Base]:
         """Record what someone applying says about their status after filing: the first answer,
         for one filed without it, such as SSA's Extra Help leads, or the rest of it, such as the

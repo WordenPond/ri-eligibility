@@ -17,6 +17,9 @@ const person = {
   family_name: 'Prueba',
   birth_date: '1955-03-14',
   citizenship_status: 'us_citizen',
+  status_since: '',
+  prior_status: '',
+  military_connection: '' as const,
   disabled: 'no',
   part_a: 'premium_free',
   part_b: 'yes',
@@ -75,9 +78,30 @@ describe('checks before sending', () => {
       'people-1-given_name',
       'people-1-family_name',
       'people-1-birth_date',
-      'people-1-citizenship_status',
       'people-1-disabled',
       'spouse_applying',
+    ]);
+  });
+
+  it('asks a spouse for their status only when they apply, and never for LTSS', () => {
+    const asked = (change: Partial<SsiDraft>) =>
+      validate(filled({ has_spouse: 'yes', ...change })).some(
+        (e) => e.id === 'people-1-citizenship_status',
+      );
+    expect(asked({ spouse_applying: 'yes' })).toBe(true);
+    expect(asked({ spouse_applying: 'no' })).toBe(false);
+    expect(asked({ kind: 'ltss', spouse_applying: 'yes' })).toBe(false);
+  });
+
+  it('asks a noncitizen about service, and lets the date stay open', () => {
+    const errors = (change: object) =>
+      validate(filled({ applicant: { ...person, citizenship_status: 'refugee', ...change } })).map(
+        (e) => `${e.id} ${e.code}`,
+      );
+    expect(errors({})).toEqual(['people-0-military_connection required']);
+    expect(errors({ military_connection: 'no' })).toEqual([]);
+    expect(errors({ military_connection: 'no', status_since: '2999-01-01' })).toEqual([
+      'people-0-status_since futureDate',
     ]);
   });
 
@@ -155,6 +179,27 @@ describe('the request', () => {
     });
   });
 
+  it('sends what a permanent resident said, and never an answer no longer asked', () => {
+    const said = {
+      ...person,
+      status_since: '2024-05-20',
+      prior_status: 'refugee',
+      military_connection: 'no' as const,
+    };
+    const sent = (citizenship_status: string) => {
+      const p = toRequest(filled({ applicant: { ...said, citizenship_status } })).people[0];
+      return [p?.citizenship_status, p?.status_since, p?.prior_status, p?.military_connection];
+    };
+    expect(sent('lawful_permanent_resident')).toEqual([
+      'lawful_permanent_resident',
+      '2024-05-20',
+      'refugee',
+      false,
+    ]);
+    expect(sent('cofa_migrant')).toEqual(['cofa_migrant', '2024-05-20', undefined, false]);
+    expect(sent('us_citizen')).toEqual(['us_citizen', undefined, undefined, undefined]);
+  });
+
   it('has a spouse, their answers, income, shared resources and Extra Help', () => {
     const request = toRequest(
       filled({
@@ -205,6 +250,8 @@ describe('the request', () => {
       ['applicant', 'Rosa', true, false],
       ['spouse', 'Tomás', false, true],
     ]);
+    // Nobody asks about the status of a spouse who isn't applying (42 CFR 435.907(e)).
+    expect(request.people[1]).not.toHaveProperty('citizenship_status');
     expect(request.people[0]?.medicare).toEqual({
       part_a: 'none',
       part_b: true,

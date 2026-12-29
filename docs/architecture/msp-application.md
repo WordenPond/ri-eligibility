@@ -337,8 +337,9 @@ reason codes and notice texts.
 - **A status nobody gave stays open**, such as one of SSA's Extra Help leads, or the day a
   permanent resident got theirs. It is asked for, never a denial.
 - **SSI recipients** are not excepted (210-RICR-40-05-1 §1.6.4(A), from October 1, 2026).
-- **A spouse who isn't applying** is never asked about, and their status decides nothing
-  (435.907(e)). It isn't in the decision's input.
+- **A spouse who isn't applying** is never asked for their status (435.907(e)): the form leaves the
+  question out, the API takes no answer as none, no source is asked, and it isn't in the decision's
+  input.
 - **Decisions made before this** hold no `immigration` input and replay as they were.
 
 | Endpoint (`evidence:record`) | |

@@ -206,7 +206,9 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
     def record_status(
         self, who: uuid.UUID, person: ApplyingPersonIn, said: Provenance, on: date
     ) -> None:
-        """What a person said about their citizenship or immigration status."""
+        """What a person said about their citizenship or immigration status, if anything."""
+        if person.citizenship_status is None:
+            return
         self.status.record_immigration_status(
             who,
             person.citizenship_status,
