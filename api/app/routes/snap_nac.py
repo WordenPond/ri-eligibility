@@ -24,7 +24,14 @@ from app.schemas.snap_nac import (
 from app.services.audit import default_audit_log
 from app.services.facts import current_attributes
 from app.services.nac import NacClient, NacRefusedError, get_nac_client
-from app.services.nac_queries import SENT, NacNotices, NacQueries, NacQueryError, Queried
+from app.services.nac_queries import (
+    SENT,
+    NacNotices,
+    NacQueries,
+    NacQueryError,
+    Queried,
+    TooManyQueriesError,
+)
 from app.services.snap_answers import AnswerError, NotFoundError, alone
 from app.services.snap_applications import ApplicationNotFoundError
 from app.services.snap_clock import SnapClock
@@ -72,6 +79,10 @@ def _out(session: Session, done: Queried) -> NacOut:
 
 
 def _refused(exc: Exception) -> HTTPException:
+    if isinstance(exc, TooManyQueriesError):
+        problem = {"type": "too_many_queries", "loc": ["path"], "msg": str(exc)}
+        wait = {"Retry-After": str(exc.retry_after)} if exc.retry_after is not None else None
+        return HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail=[problem], headers=wait)
     if isinstance(exc, NacRefusedError):
         return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="nac_unavailable")
     if isinstance(exc, NacQueryError) and exc.code in CONFLICTS:
@@ -91,6 +102,7 @@ async def _locked(
             out = alone(session, application_id, lambda _: work())
         except (
             NacQueryError,
+            TooManyQueriesError,
             NacRefusedError,
             AnswerError,
             NotFoundError,

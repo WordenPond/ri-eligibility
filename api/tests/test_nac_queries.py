@@ -6,12 +6,16 @@ from collections.abc import Iterator
 from datetime import date, timedelta
 
 import pytest
+from sqlalchemy import select
 
+from app.core.audit import Outcome
 from app.core.config import Environment, get_settings
+from app.models.audit import AuditEvent
 from app.models.person import IdentifierType
 from app.services.audit import default_audit_log
 from app.services.nac import NacParticipant, OtherStateRecord, SyntheticNac, get_nac_client
-from app.services.nac_queries import SENT
+from app.services.nac_queries import QUERY, SENT
+from app.services.number_limit import answered
 from tests.auth_helpers import bearer
 from tests.test_snap_changes import today
 from tests.test_snap_determinations import (
@@ -195,6 +199,44 @@ def test_someone_who_joined_is_queried_when_they_join(family: Family, nac: Synth
     shown = _by_person(_query(family))
     assert (shown[baby]["event"], shown[baby]["queried_on"]) == ("member_add", today().isoformat())
     assert nac.asked[-1] == str(baby)
+
+
+def test_a_user_has_the_nac_asked_about_only_so_many_people(
+    family: Family, nac: SyntheticNac, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each query sends someone's number to the NAC and asks every other State's records: so a
+    user may have it asked about only so many people in a window, counted before anything is
+    sent, all of a query's or none."""
+    family.file()
+    _verified(family)
+    monkeypatch.setattr(get_settings(), "nac_query_limit", 3)
+    # Four to ask about, more than ever may be at once: nothing is sent, and no time to wait.
+    refused = family.api.post(_url(family, "/query"), headers=family.worker)
+    assert refused.status_code == 429
+    assert refused.json()["detail"][0]["type"] == "too_many_queries"
+    assert "Retry-After" not in refused.headers
+    assert nac.asked == []
+
+    monkeypatch.setattr(get_settings(), "nac_query_limit", 4)
+    _query(family)
+    assert len(nac.asked) == 4
+    # Someone joins: one more is past the limit until the four leave the window.
+    baby = _born(family)
+    family.people.identifiers.correct(
+        family.people.identifiers.as_of(today(), person_id=baby)[0].fact_id, PROVED
+    )
+    family.session.commit()
+    later = family.api.post(_url(family, "/query"), headers=family.worker)
+    assert later.status_code == 429
+    assert 1 <= int(later.headers["Retry-After"]) <= 3601
+    assert len(nac.asked) == 4
+    counted = family.session.scalars(
+        select(AuditEvent.outcome)
+        .where(AuditEvent.fields.contains(answered(IdentifierType.SSN, QUERY)))
+        .order_by(AuditEvent.seq)
+    ).all()
+    assert counted == [Outcome.DENIED] + [Outcome.SUCCESS] * 4 + [Outcome.DENIED]
+    family.session.commit()
 
 
 def test_an_assister_may_not_query_and_production_has_no_nac(

@@ -18,6 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.logging import get_logger
 from app.db.base import Base
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.models.application import Application, ApplicationPerson, SnapJoined
@@ -37,9 +38,10 @@ from app.params import ParameterError
 from app.rules import Program
 from app.schemas.notice import ContactOut
 from app.schemas.snap_nac import NacNoticeOut
-from app.services.evidence import Provenance
+from app.services.evidence import Provenance, SameTransactionError
 from app.services.facts import PersonFactService, current_attributes
 from app.services.nac import NacClient, NacQuery, get_nac_client
+from app.services.number_limit import BusyError, Limit, TooManyNumbersError, count_numbers
 from app.services.parameters import parameter_set
 from app.services.person import PersonService
 
@@ -52,6 +54,8 @@ Resolution = Literal["not_duplicate", "duplicate"]
 
 # What a query sends the NAC (272.18(b)(3)). Field names only, never values.
 SENT: Sequence[str] = ("given_name", "family_name", "date_of_birth", "value_ciphertext")
+
+log = get_logger(__name__)
 
 
 DAYS = "snap.nac.days"
@@ -102,6 +106,15 @@ class NacQueryError(Exception):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
         self.code = code
+
+
+class TooManyQueriesError(Exception):
+    """This user had the NAC asked about as many people as they may lately: ``retry_after``
+    seconds until this query's would fit, or ``None`` when it asks about more than ever may."""
+
+    def __init__(self, retry_after: int | None) -> None:
+        super().__init__("Too many people asked about lately")
+        self.retry_after = retry_after
 
 
 @dataclass
@@ -210,20 +223,44 @@ class NacQueries:
         recorded = self._recorded(application)
         household = self._household_waits_for(application, on)
         found: list[PersonQueries] = []
-        rows: list[Base] = []
-        sent: list[Base] = []
+        asking: list[tuple[PersonQueries, PersonIdentifier, PersonName, PersonDemographic]] = []
         for person, event in self._events(application):
             standing = PersonQueries(person, event, recorded.get((person, event)))
             if standing.query is None:
                 number = self._verified_number(person, on)
                 standing.waiting_for = household + ([] if number else ["ssn"])
                 if ask and not standing.waiting_for and number is not None:
-                    standing.query, shown = self._ask(application, person, event, number, on)
-                    sent += shown
-            if standing.query is not None:
-                rows.append(standing.query)
+                    about = self._matchable(person, on)
+                    if about is not None:
+                        asking.append((standing, number, *about))
             found.append(standing)
+        if asking:
+            self._count(len(asking))
+        sent: list[Base] = []
+        for standing, number, name, birth in asking:
+            standing.query = self._ask(application, standing, number, name, birth, on)
+            sent += [name, birth, number]
+        rows: list[Base] = [s.query for s in found if s.query is not None]
         return Queried(found, rows, sent)
+
+    def _count(self, people: int) -> None:
+        """Count everyone about to be asked about against the user's limit, before anything is
+        sent, all of them or none (``app.services.number_limit``)."""
+        settings = get_settings()
+        window = timedelta(minutes=settings.nac_query_window_minutes)
+        try:
+            count_numbers(
+                self.session,
+                IdentifierType.SSN,
+                Limit(settings.nac_query_limit, window),
+                how_many=people,
+                how=QUERY,  # marked in the audit log as the query's own fact is
+            )
+        except BusyError:
+            raise SameTransactionError from None  # the same user, at once: ``alone`` tries again
+        except TooManyNumbersError as refused:
+            log.warning("nac.query_limited")
+            raise TooManyQueriesError(refused.retry_after) from None
 
     def _verified_number(self, person: uuid.UUID, on: date) -> PersonIdentifier | None:
         numbers = self.people.identifiers.as_of(
@@ -235,21 +272,28 @@ class NacQueries:
             (n for n in numbers if n.verification_status is VerificationStatus.VERIFIED), None
         )
 
-    def _ask(
-        self,
-        application: Application,
-        person: uuid.UUID,
-        event: Event,
-        number: PersonIdentifier,
-        on: date,
-    ) -> tuple[PersonFact | None, list[Base]]:
-        """Query about one person and record what came back. Someone without a legal name or a
-        date of birth can't be matched, so is not queried."""
+    def _matchable(
+        self, person: uuid.UUID, on: date
+    ) -> tuple[PersonName, PersonDemographic] | None:
+        """The legal name and date of birth a query needs. Someone without them can't be matched,
+        so is not queried."""
         names = self.people.names.as_of(on, person_id=person, name_use=NameUse.LEGAL)
         births = self.people.demographics.as_of(on, where=(PersonDemographic.person_id == person,))
         if not names or not births:
-            return None, []
-        name, birth = names[-1], births[-1]
+            return None
+        return names[-1], births[-1]
+
+    def _ask(
+        self,
+        application: Application,
+        standing: PersonQueries,
+        number: PersonIdentifier,
+        name: PersonName,
+        birth: PersonDemographic,
+        on: date,
+    ) -> PersonFact:
+        """Query about one person and record what came back."""
+        person, event = standing.person_id, standing.event
         matches = self.client.query(
             NacQuery(
                 participant_id=str(person),
@@ -282,7 +326,7 @@ class NacQueries:
             NAC,
             on,
         )
-        return row, [name, birth, number]
+        return row
 
     def resolve(
         self,
