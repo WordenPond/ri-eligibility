@@ -42,6 +42,7 @@ def signing_key(work: Path) -> rsa.RSAPrivateKey:
     path = work / "key.pem"
     if not path.exists():
         made = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        path.touch(mode=0o600)  # before the key is in it
         path.write_bytes(
             made.private_bytes(
                 serialization.Encoding.PEM,
@@ -49,7 +50,6 @@ def signing_key(work: Path) -> rsa.RSAPrivateKey:
                 serialization.NoEncryption(),
             )
         )
-        path.chmod(0o600)
     found = serialization.load_pem_private_key(path.read_bytes(), password=None)
     assert isinstance(found, rsa.RSAPrivateKey)  # noqa: S101 (made above)
     return found

@@ -7,6 +7,7 @@ import uuid
 from datetime import date
 from pathlib import Path
 
+import httpx
 import pytest
 from pydantic import PostgresDsn
 
@@ -15,7 +16,7 @@ from app.core.crypto import FieldCipher
 from app.models.person import IdentifierType
 from app.services.identifiers import is_synthetic_ssn
 from app.services.person import identifier_context
-from loadtest import copies, office
+from loadtest import copies, measure, office
 from loadtest.examples import columns, tables
 
 LOW, HIGH = "10000000-0000-4000-a000-000000000000", "20000000-0000-4000-a000-000000000000"
@@ -98,6 +99,32 @@ def test_a_copy_is_another_household_with_everything_still_joined(cast: copies.C
         value = cipher.decrypt(one["value_ciphertext"], context)
         assert value == copies.ssn(number * copies.MOST_PEOPLE)
         assert one["last4"] == value[-4:]
+
+
+def test_an_example_with_too_many_numbers_is_refused(cast: copies.Cast) -> None:
+    """The next copy's numbers begin where this one's have to end."""
+    copier = copies.Copier(cast, 0, FieldCipher())
+    row = {"id_type": "ssn", "person_id": LOW}
+    for _ in range(copies.MOST_PEOPLE):
+        copier.about("person_identifier", row)
+    assert row["last4"] == copies.ssn(copies.MOST_PEOPLE - 1)[-4:]
+    with pytest.raises(ValueError, match="more than 10"):
+        copier.about("person_identifier", row)
+
+
+def test_a_refusal_is_counted_with_its_reason() -> None:
+    refused = httpx.Response(409, json={"detail": [{"type": "already_being_decided"}]})
+    assert measure.answered(refused) == "409 already_being_decided"
+    assert measure.answered(httpx.Response(201, json={})) == "201"
+    for unexplained in ({"detail": "no"}, {"detail": []}, []):
+        assert measure.answered(httpx.Response(500, json=unexplained)) == "500"
+    assert measure.answered(httpx.Response(502, text="bad gateway")) == "502"
+
+
+def test_only_its_owner_can_read_the_signing_key(tmp_path: Path) -> None:
+    made = office.signing_key(tmp_path)
+    assert (tmp_path / "key.pem").stat().st_mode & 0o777 == 0o600
+    assert office.jwks(office.signing_key(tmp_path)) == office.jwks(made)
 
 
 def test_the_same_number_is_always_the_same_household(cast: copies.Cast) -> None:

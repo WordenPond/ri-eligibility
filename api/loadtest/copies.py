@@ -149,6 +149,8 @@ class Copier:
         elif table == "person_identifier":
             if row["id_type"] != IdentifierType.SSN:
                 raise ValueError("only Social Security numbers can be made up for a copy")
+            if self.numbers == MOST_PEOPLE:
+                raise ValueError(f"an example has more than {MOST_PEOPLE} Social Security numbers")
             value = ssn(self.number * MOST_PEOPLE + self.numbers)
             self.numbers += 1
             context = identifier_context(row["person_id"], IdentifierType.SSN)  # type: ignore[arg-type]
