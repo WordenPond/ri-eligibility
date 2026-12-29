@@ -48,7 +48,7 @@ class LtssAnswerService:
 
     def _fact(self, who: uuid.UUID, code: str, on: date) -> PersonFact | None:
         found = self.ltss.answers.facts.as_of(on, person_id=who, fact_type_code=code)
-        return max(found, key=lambda f: f.recorded_period.lower, default=None)
+        return found[-1] if found else None
 
     def _said(self, who: uuid.UUID, on: date) -> dict[str, Any]:
         fact = self._fact(who, self.ltss.ANSWERS, on)
@@ -125,7 +125,7 @@ class LtssAnswerService:
         )
         fact = self._fact(who, self.ltss.ANSWERS, on)
         assert fact is not None  # noqa: S101 (every application is filed with them)
-        before = current_attributes(fact)
+        before = {k: v for k, v in current_attributes(fact).items() if v is not None}
         answers = dict(before)
         if body.setting is not None:
             self._setting(body, answers)
@@ -227,9 +227,7 @@ class LtssAnswerService:
                 raise AnswerRefusedError("unknown_ref", (*at, "by"), "Not one of the people on it")
             if t.transferred_on > application.application_date:
                 message = "Transferred after the application date"
-                raise AnswerRefusedError(
-                    "date_after_application", (*at, "transferred_on"), message
-                )
+                raise AnswerRefusedError("date_after_application", (*at, "transferred_on"), message)
             self.ltss.record_transfer(ids[t.by], t, said)
 
     def _share(

@@ -333,7 +333,8 @@ class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplic
         costs: dict[tuple[uuid.UUID, ExpenseType], Decimal] = {}
         medical: Decimal | None
         if said.get("own_costs"):
-            medical = Decimal(said["medical_expenses"]) if "medical_expenses" in said else None
+            amount = said.get("medical_expenses")
+            medical = None if amount is None else Decimal(amount)
         else:
             costs = _monthly_costs(facts.of_people(self.finances.expenses, Expense.person_id))
             medical = costs.get((applicant, ExpenseType.MEDICAL), Decimal(0))
@@ -420,7 +421,7 @@ class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplic
         left_behind = other is not None and not (
             stay is not None and other in stays and _start(stays[other]) == _start(stay)
         )
-        own = {k: Decimal(said[k]) for k in OWN_COSTS if k in said}
+        own = {k: Decimal(said[k]) for k in OWN_COSTS if said.get(k) is not None}
         special = {k: said.get(SPECIAL_ANSWERS.get(k, k)) for k in SpecialNeeds.model_fields}
         special.pop("source")
         home = said.get("home_return_certified")
@@ -430,8 +431,7 @@ class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplic
             ssi_1619b=said["ssi_1619b"],
             dependent_family=said["dependent_family"],
             spouse_shelter_costs=own.get("spouse_shelter_costs", paid(spouse, SHELTER_ONLY)),
-            spouse_pays_utilities=said.get("spouse_pays_utilities")
-            or paid(spouse, UTILITIES) > 0,
+            spouse_pays_utilities=said.get("spouse_pays_utilities") or paid(spouse, UTILITIES) > 0,
             ordered_allowance=said.get("ordered_spousal_allowance"),
             health_coverage_costs=own.get("health_coverage_costs", paid(applicant, HEALTH)),
             special=SpecialNeeds(**{k: v for k, v in special.items() if v is not None})

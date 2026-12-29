@@ -480,8 +480,22 @@ def test_ssi_is_enough_with_the_level_of_care(
     ("change", "where", "code"),
     [
         (
-            {"people": [_person("ann"), _person("bo", n=1)], "spouse": "bo"},
-            ["people", 1, "applying"],
+            {"people": [_person("ann", applying=False)]},
+            ["applicant"],
+            "not_applying",
+        ),
+        (
+            {
+                "people": [_person("ann"), _person("bo", n=1)],
+                "spouse": "bo",
+                "share": {
+                    "ssi_1619b": False,
+                    "dependent_family": False,
+                    "expenses": [{"person": "bo", "type": "rent", "amount": "1.00"}],
+                    "spousal_allowance_ordered": "5.00",
+                },
+            },
+            ["share", "spousal_allowance_ordered"],
             "answers_conflict",
         ),
         (

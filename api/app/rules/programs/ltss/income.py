@@ -104,9 +104,7 @@ def ltss_income(ctx: RuleContext, facts: LtssIncomeFacts) -> Criterion:
     spend_down = ctx.derive("spend_down", lambda t: max(t - mnil - cost, ZERO), total)
     if expenses is None:  # not said yet: it matters only to someone with income left to spend
         expenses = (
-            ZERO
-            if spend_down.value == ZERO
-            else ctx.input("medical_expenses", None, facts.source)
+            ZERO if spend_down.value == ZERO else ctx.input("medical_expenses", None, facts.source)
         )
     needy = ctx.compare(
         spend_down,
