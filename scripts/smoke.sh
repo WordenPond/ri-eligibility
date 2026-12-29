@@ -64,7 +64,12 @@ rid_seen="$(curl -sS -D - -o /dev/null --max-time 10 -H "Authorization: Bearer $
 [[ "$rid_seen" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ && "$rid_seen" != "$forged_rid" ]] \
   && ok "the API makes its own request ID, never the client's" \
   || fail "request ID taken from the client: '${rid_seen}'"
+# SMOKE_PSQL: another way to that database (scripts/k8s-local.sh).
 audit_sql() {
+  if [[ -n "${SMOKE_PSQL:-}" ]]; then
+    $SMOKE_PSQL -Atc "$1"
+    return
+  fi
   docker compose -f "$HERE/../docker-compose.deploy.yml" --env-file "$HERE/../.env.deploy" \
     exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -Atc \"$1\""
 }
@@ -73,6 +78,9 @@ forged_rows="$(audit_sql "SELECT count(*) FROM audit_event WHERE request_id = '$
 [[ -n "$recorded_ip" && "$recorded_ip" != *203.0.113.250* && "$forged_rows" == 0 ]] \
   && ok "a forged X-Forwarded-For is not recorded as the audit client IP" \
   || fail "audit client IP for a forged X-Forwarded-For: '${recorded_ip}', forged request ID rows: ${forged_rows}"
+[[ "$recorded_ip" != "${DEPLOY_EDGE_IP:-172.31.250.2}" ]] \
+  && ok "the audit log has the user's address, not the load balancer's" \
+  || fail "the audit log has the load balancer's address"
 replay="/api/v1/determinations/00000000-0000-4000-8000-000000000099/replay"
 posted() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X POST -H "Authorization: Bearer $1" "$BASE$2"; }
 [[ "$(posted "$worker" "$replay")" == 404 ]] \

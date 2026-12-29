@@ -1,0 +1,67 @@
+# One database without backups: for this throwaway cluster only (ADR 0004).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db
+  labels: { app: db, rie-step: before }
+spec:
+  selector:
+    matchLabels: { app: db }
+  strategy: { type: Recreate }
+  template:
+    metadata:
+      labels: { app: db }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: db
+          image: postgres:18
+          envFrom:
+            - secretRef: { name: db }
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          readinessProbe:
+            # Over TCP: while it is first set up it answers on its socket only.
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, rie, -d, rie] }
+            periodSeconds: 5
+            timeoutSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql }
+      volumes:
+        - { name: data, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  labels: { app: db, rie-step: before }
+spec:
+  selector: { app: db }
+  ports:
+    - { port: 5432, targetPort: postgres }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: who-reaches-the-database
+  labels: { rie-step: before }
+spec:
+  podSelector:
+    matchLabels: { app: db }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: [api, migrate] }
+      ports:
+        - { port: postgres }
