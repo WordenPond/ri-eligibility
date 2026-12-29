@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.audit import AuditAction
 from app.core.config import Environment, get_settings
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.models.audit import AuditEvent
@@ -24,6 +25,7 @@ from app.notices.snap import RHODE_ISLAND
 from app.params import UnreviewedParameterError
 from app.services.audit import default_audit_log
 from app.services.evidence import Provenance
+from app.services.facts import PersonFactService
 from app.services.person import PersonService
 from app.x12 import __main__ as cli
 from app.x12.edi import EdiError, Parties, envelope, plain, segment, sendable
@@ -343,6 +345,51 @@ def test_the_rite_care_roster_lists_every_member_with_their_capitation_code(
     assert sorted(r.pay_level or "" for r in sent) == codes
     events = default_audit_log().access_history(uuid.UUID(who["dad"]))
     assert {"person_name", "msis_id", "person_fact"} <= {e.resource_type for e in events}
+
+
+@pytest.mark.parametrize(
+    ("asked_by", "sent"),
+    [
+        (["medicaid"], "B:RET:2180-8"),
+        (["medicaid", "snap"], "B:RET:2180-8"),
+        (["snap"], "7:RET"),
+        (None, "7:RET"),  # an answer from before who asked was recorded
+    ],
+)
+def test_a_plan_gets_race_and_ethnicity_only_when_medicaid_asked(
+    api: TestClient,
+    worker: dict[str, str],
+    reviewed: None,
+    db_session: Session,
+    plan: dict[str, str],
+    asked_by: list[str] | None,
+    sent: str,
+) -> None:
+    """7 CFR 272.1(c)(1) limits who may have what SNAP obtained (decision of 2026-12-29)."""
+    dad = adult(api, worker, db_session)
+    enroll(api, worker, dad)
+    sex(api, worker, dad, "male")
+    answer = PersonFactService(db_session).record(
+        uuid.UUID(dad),
+        "race_ethnicity",
+        {"race": ["black"], "ethnicity": ["puerto_rican"], "asked_by": asked_by},
+        Provenance(EvidenceSource.SELF_ATTESTED),
+        NOVEMBER,
+    )
+    db_session.commit()
+    run = made(db_session, "expansion_payment")
+    [member] = loops(run.lines)
+    assert first(member, "DMG")[5] == sent
+    asked = "medicaid" in (asked_by or [])
+    assert run.left_out["race_not_asked_by_medicaid"] == (0 if asked else 1)
+    # What wasn't sent isn't recorded as disclosed.
+    disclosed = {
+        record
+        for event in default_audit_log().access_history(uuid.UUID(dad))
+        if event.action is AuditAction.READ and event.resource_type == "person_fact"
+        for record in event.resource_ids
+    }
+    assert (answer.id in disclosed) is asked
 
 
 def test_the_daily_file_sends_adds_changes_and_deletes_once(
