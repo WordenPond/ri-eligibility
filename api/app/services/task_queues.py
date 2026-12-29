@@ -56,6 +56,7 @@ from app.services.msp_applications import MspApplicationService
 from app.services.notices import NoNoticeError, NoticeService, still_to_ask
 from app.services.parameters import parameter_set
 from app.services.person import PersonService
+from app.services.renewals_due import RenewalsDue
 from app.services.snap_changes import SnapChanges
 from app.services.snap_clock import SnapClock
 from app.services.ssi_applications import ApplicationService, Shown
@@ -434,6 +435,7 @@ class TaskQueues:
         today = SnapClock(self.session).today()
         cases = CaseService(self.session)
         params = parameter_set(self.session, allow_drafts=get_settings().demo_mode)
+        waiting = RenewalsDue(self.session)
         found: list[RenewalTaskOut] = []
         for program, parameter_id in RENEWAL_NOTICE_DAYS.items():
             try:
@@ -441,6 +443,8 @@ class TaskQueues:
             except ParameterError:
                 continue  # not on record, or not reviewed outside DEMO MODE: say nothing of it
             for case in cases.due_for_renewal(program, today + timedelta(days=lead)):
+                if waiting.last_day(case, today) is None:
+                    continue  # its coverage ended sooner, or the renewal is decided
                 due = cast(date, case.renewal_due_date)  # due_for_renewal filters non-null
                 application_id = cases.latest_application(case.id, case.case_head_person_id)
                 read.rows.append(case)
@@ -472,8 +476,11 @@ class TaskQueues:
         # Window open by today: the period's last month begins at most ``ahead`` months from now.
         until = add_months(today.replace(day=1), ahead + 1) - timedelta(days=1)
         notices = NoticeService(self.session)
+        waiting = RenewalsDue(self.session)
         found = []
         for case in cases.due_for_renewal(Program.SNAP, until):
+            if waiting.last_day(case, today) is None:
+                continue  # not certified until then any more, or the period is over
             due = cast(date, case.renewal_due_date)
             application_id = cases.latest_application(case.id, case.case_head_person_id)
             given = notices.expirations_given(application_id) if application_id else []

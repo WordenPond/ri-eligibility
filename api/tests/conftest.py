@@ -250,10 +250,11 @@ def pytest_configure(config: pytest.Config) -> None:
         url = make_url(os.environ[var]).set(database=name)
         os.environ[var] = url.render_as_string(hide_password=False)
     # Nothing has read the settings or an engine yet, but clear the caches so the new URLs win.
-    from app.db.session import get_engine, get_owner_engine
+    from app.db.session import get_audit_engine, get_engine, get_owner_engine
 
     get_settings.cache_clear()
     get_engine.cache_clear()
+    get_audit_engine.cache_clear()
     get_owner_engine.cache_clear()
 
 

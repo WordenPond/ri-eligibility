@@ -47,6 +47,13 @@ class Settings(BaseSettings):
     # be different roles; elsewhere MIGRATION_DATABASE_URL defaults to DATABASE_URL.
     database_url: PostgresDsn
     migration_database_url: PostgresDsn | None = None
+    # Connections each API process may hold (docs/architecture/database-roles.md#connections):
+    # for requests, at most db_pool_size + db_max_overflow at once, and for the audit log its own
+    # audit_pool_size. A request waits db_pool_timeout_seconds for one, then fails.
+    db_pool_size: int = Field(default=5, ge=1)
+    db_max_overflow: int = Field(default=10, ge=0)
+    db_pool_timeout_seconds: float = Field(default=30, gt=0)
+    audit_pool_size: int = Field(default=5, ge=1)
     secret_key: SecretStr = Field(min_length=32)
     cors_origins: list[str] = Field(default_factory=list)
     # The git commit this build runs, recorded with every determination (deploy sets it).

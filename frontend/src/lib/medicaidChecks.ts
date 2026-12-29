@@ -135,3 +135,8 @@ export function engagementMonths(applied: string, today: string): string[] {
     return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}-01`;
   });
 }
+
+/** Hours someone can answer with for a month, those of school only if less than half time. */
+export const HOURS = ['work_hours', 'community_service_hours', 'work_program_hours'] as const;
+export const SCHOOL_HOURS = ['credit_hours', 'class_hours'] as const;
+export const ENGAGEMENT_HOURS = [...HOURS, ...SCHOOL_HOURS] as const;
