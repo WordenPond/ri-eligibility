@@ -24,17 +24,19 @@ import { OpenApplicationPage } from './pages/OpenApplicationPage';
 import { OneApplicationPage } from './pages/OneApplicationPage';
 import { MyNoticePage, MyRecordsPage } from './pages/MyRecordsPage';
 import { APPLY_ONLINE_PATH, ApplyOnlinePage } from './pages/ApplyOnlinePage';
+import { ManagedCarePlansPage } from './pages/ManagedCarePlansPage';
 import { OrganizationPage, OrganizationsPage } from './pages/OrganizationsPage';
 import { UnfinishedApplicationsPage } from './pages/UnfinishedApplicationsPage';
 import { PersonPage } from './pages/PersonPage';
 import { SnapApplicationPage } from './pages/SnapApplicationPage';
 import { StatusPage } from './pages/StatusPage';
 import { SupervisorPage, WorkerEventsPage } from './pages/SupervisorPage';
+import { ReportPage, ReportsPage } from './pages/ReportsPage';
 import { TasksPage } from './pages/TasksPage';
 import { SsiApplicationPage } from './pages/SsiApplicationPage';
 import { SsiApplicationsPage } from './pages/SsiApplicationsPage';
 import { SsiDecidePage } from './pages/SsiDecidePage';
-import { PROGRAMS, SSI_KINDS } from './lib/ssiApplications';
+import { MEDICAID_KINDS, PROGRAMS, SSI_KINDS } from './lib/ssiApplications';
 
 function SigningIn() {
   const { t } = useTranslation();
@@ -64,12 +66,14 @@ export function AppRoutes() {
             path="/snap/applications/:applicationId/answers"
             element={<ApplicationAnswersPage />}
           />
-          {SSI_KINDS.flatMap((kind) => [
+          {SSI_KINDS.map((kind) => (
             <Route
               key={`${kind}-apply`}
               path={PROGRAMS[kind].apply}
               element={<SsiApplicationPage key={kind} kind={kind} />}
-            />,
+            />
+          ))}
+          {MEDICAID_KINDS.flatMap((kind) => [
             <Route
               key={`${kind}-list`}
               path={PROGRAMS[kind].path}
@@ -102,10 +106,13 @@ export function AppRoutes() {
           <Route path="/hearings/:hearingId" element={<HearingPage />} />
           <Route path="/people/:personId" element={<PersonPage />} />
           <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/reports/:report" element={<ReportPage />} />
           <Route path="/supervisor" element={<SupervisorPage />} />
           <Route path="/supervisor/workers/:staffId" element={<WorkerEventsPage />} />
           <Route path="/admin/organizations" element={<OrganizationsPage />} />
           <Route path="/admin/organizations/:id" element={<OrganizationPage />} />
+          <Route path="/admin/managed-care-plans" element={<ManagedCarePlansPage />} />
           <Route path="/determinations/:determinationId/notice" element={<NoticePage />} />
           <Route path={CALLBACK_PATH} element={<SigningIn />} />
         </Routes>

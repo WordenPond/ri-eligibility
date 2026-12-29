@@ -76,8 +76,8 @@ class ReminderTaskOut(_Task):
 
 class RenewalTaskOut(BaseModel):
     """A case whose renewal is due within its program's notice lead time (#45, ADR 0008).
-    ``kind``: ``None`` for MAGI (no page yet, #42) or when EAD/LTSS can't be told apart; ``program``
-    is always there, for a page-less case to still name its program. ``application_id``: the one
+    ``kind``: ``None`` when EAD/LTSS can't be told apart; ``program`` is always there, for such a
+    case to still name its program. ``application_id``: the one
     to redecide for the renewal, ex parte — the case's most recently linked filing, from whatever
     evidence is on record now. ``None`` only if the case somehow has no linked application."""
 

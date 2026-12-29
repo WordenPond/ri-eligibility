@@ -11,7 +11,7 @@ it is read, so it can't disagree with them. Nothing is assigned to anyone yet.
 ## The API
 
 `GET /v1/tasks` needs `determination:read`, as the decisions it lists do. Each task names the
-application, the `kind` of page that shows it (`snap`, `msp`, `ead`, `ltss`), and the person it is
+application, the `kind` of page that shows it (`snap`, `msp`, `ead`, `ltss`, `magi`), and the person it is
 about, with their legal name today. That person's case view is [case-view.md](case-view.md).
 
 ### Applications to decide (`to_decide`)
@@ -22,7 +22,7 @@ These are applications that are not approved or denied yet, oldest first.
   and how many things the household was asked for in writing and still owes. When the days are not
   on record (for example, unreviewed figures outside DEMO MODE), they are null and the application
   is still listed.
-- **MSP, EAD and LTSS:** an application is listed while some person applying has a latest decision
+- **MSP, EAD, LTSS and MAGI:** an application is listed while some person applying has a latest decision
   that neither passed nor failed, as in their lists. These programs have no clock here, so the days
   are null.
 
@@ -32,7 +32,11 @@ For each application, person, rule and month, the latest decision is taken. It i
 has a notice ([snap-notice.md](snap-notice.md), [medicaid-notice.md](medicaid-notice.md)) and none
 is recorded as given in `notice_delivery`. A decision has a notice when:
 - it is an approval or a denial;
-- or it is SNAP's notice of what is missing, for an application not decided yet.
+- or it is SNAP's notice of what is missing, for an application not decided yet;
+- or it is a Medicaid decision still waiting that asks for something: a renewal form (42 CFR
+  435.916(a)(3)) or the notice of noncompliance with community engagement (435.558(a)(1)). The
+  person's days to answer start with that notice. Once one was given, deciding again while they
+  have time leaves nothing new to give.
 
 A decision that used federal tax information never has a notice, so it is never listed. A reduction
 or an end of benefits takes effect only once its notice is recorded as given
@@ -68,8 +72,6 @@ program's renewal-notice lead time, the soonest due first, read from `CaseServic
   with `renewal_due_date` the period's last day and `expiration_notice_given_on` the last day that
   notice was given. Its row links to the notice, not the decide page: the household applies again
   itself ([snap-recertification.md](snap-recertification.md)).
-- **MAGI's `kind` is always `null`:** no worker's page shows a MAGI application yet (#42); the
-  renewal is still listed, with its `program` so a worker can tell what it is.
 - **`application_id`** is the one to redecide, ex parte, from `CaseService.latest_application`:
   the case's most recently linked filing, not necessarily its first
   (`opened_from_application_id`) — a case can be renewed more than once. Deciding it is not
@@ -77,8 +79,8 @@ program's renewal-notice lead time, the soonest due first, read from `CaseServic
   now for whatever month it is asked about ([msp-application.md](msp-application.md) and the
   other application docs), so the renewal needs no rule or endpoint of its own — only a link, with
   the renewal's month pre-selected by `?month=` when the application's own month picker offers it
-  (within a year either side of its filing date; outside that, the worker still opens the
-  application and picks the month themselves).
+  (from a year before its filing date, or for MAGI from that date, to a year past the later of
+  that date and today).
 
 A lead-time figure not on record, or not reviewed outside [DEMO MODE](demo-mode.md), says nothing
 of that program's renewals rather than failing the whole read.
@@ -126,10 +128,9 @@ Every queue is worked out over every application or case on each read: fine for 
 volumes, not for a State's. Paging, filters by program or office, and assignment to workers wait
 for real volumes and for hosting (#10). NAC matches to resolve stay on the NAC page, because they
 need `evidence:record`. Ex parte redetermination (deciding from evidence already on record, no
-new filing) links straight to the existing decide page; a prepopulated form for when that fails,
-SNAP's own renewal reminder, and the notice when coverage lapses unrenewed, are what #45 still
-needs.
+new filing) links straight to the existing decide page; when that fails, its
+notice is the renewal form ([renewal.md](renewal.md)).
 
-There is no fifth queue for hearings pending, though [appeals.md](appeals.md) (#47) built the
+There is no queue for hearings pending, though [appeals.md](appeals.md) (#47) built the
 mechanism: a worker opens a hearing record directly (`GET /v1/hearings?application_id=`), not from
 this page yet.

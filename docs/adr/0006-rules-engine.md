@@ -1,6 +1,6 @@
 # 0006. Rules as cited, effective-dated Python with YAML parameters
 
-- Status: Proposed
+- Status: Accepted by the project owner (2026-12-27)
 - Date: 2026-12-11
 
 ## Context

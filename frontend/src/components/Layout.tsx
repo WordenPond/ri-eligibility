@@ -7,13 +7,33 @@ import { SUPPORTED_LANGUAGES } from '../i18n';
 import { AuthControls, AuthNotice } from './AuthControls';
 import { DemoBanner } from './Demo';
 
-/** Only for those who may see it: the dashboard's page says why to anyone else. */
-function SupervisorLink() {
+/** Only for those who may see them: each page says why to anyone else. */
+function SupervisorLinks() {
   const { t } = useTranslation();
-  if (!useMe().data?.permissions.includes('worker_activity:read')) return null;
+  const permissions = useMe().data?.permissions ?? [];
   return (
-    <Link to="/supervisor" className="underline">
-      {t('nav.supervisor')}
+    <>
+      {permissions.includes('worker_activity:read') && (
+        <Link to="/supervisor" className="underline">
+          {t('nav.supervisor')}
+        </Link>
+      )}
+      {permissions.includes('report:run') && (
+        <Link to="/reports" className="underline">
+          {t('nav.reports')}
+        </Link>
+      )}
+    </>
+  );
+}
+
+/** Only for policy administrators, who set up the managed care plans (#51). */
+function PlansLink() {
+  const { t } = useTranslation();
+  if (!useMe().data?.permissions.includes('policy:manage')) return null;
+  return (
+    <Link to="/admin/managed-care-plans" className="underline">
+      {t('nav.plans')}
     </Link>
   );
 }
@@ -38,7 +58,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <Link to="/tasks" className="underline">
               {t('nav.tasks')}
             </Link>
-            <SupervisorLink />
+            <SupervisorLinks />
             <Link to="/apply" className="underline">
               {t('nav.applyAll')}
             </Link>
@@ -50,6 +70,9 @@ export function Layout({ children }: { children: ReactNode }) {
             </Link>
             <Link to="/snap/applications" className="underline">
               {t('nav.decide')}
+            </Link>
+            <Link to="/magi/applications" className="underline">
+              {t('nav.magi')}
             </Link>
             <Link to="/msp/applications" className="underline">
               {t('nav.msp')}
@@ -66,6 +89,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <Link to="/admin/organizations" className="underline">
               {t('nav.organizations')}
             </Link>
+            <PlansLink />
           </nav>
           <div className="flex flex-wrap items-center gap-4">
             <AuthControls />
