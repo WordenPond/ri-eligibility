@@ -5,8 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../i18n';
-import type { Case } from '../lib/people';
 import type { Plan } from '../lib/managedCarePlans';
+import type { StaffCase } from '../lib/people';
 import { FACT_CODES, type PersonFact, type Residence } from '../lib/personFacts';
 import { click, renderApp, respond, stubApi, WORKER } from '../test/intake';
 import { axeViolations } from '../test/render';
@@ -20,13 +20,16 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-const CASE: Case = {
+const CASE: StaffCase = {
   person_id: ROSA,
   given_name: 'Rosa',
   family_name: 'Prueba',
   applications: [],
   coverage: [],
   determinations: [],
+  death: null,
+  medicare_number: null,
+  renewals: [],
 };
 const PEOPLE = `/v1/people/${ROSA}`;
 const HOME: Residence = {
@@ -59,7 +62,7 @@ function show(
   permissions = EVIDENCE,
   {
     post = () => respond(201, PLAN),
-    put = () => respond(200, { changed: true, verified: true }),
+    put = () => respond(204, null),
     facts = {},
     residences = [HOME],
     plans = () => respond(200, { plans: PLANS }),
@@ -103,7 +106,6 @@ describe('what is reported to CMS', () => {
       ),
     ).toBeInTheDocument();
     expect(plans.getByText('From October 1, 2026.')).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Medicare number' })).toBeInTheDocument();
     expect(await axeViolations(container)).toEqual([]);
     cleanup();
 
@@ -111,32 +113,6 @@ describe('what is reported to CMS', () => {
     const readOnly = await part('Managed care plans');
     expect(await readOnly.findByText(/SYN0001/)).toBeInTheDocument();
     expect(readOnly.queryByRole('button')).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Medicare number' })).toBeNull();
-  });
-
-  it('records a Medicare number and never shows it back', async () => {
-    let answer = respond(422, { detail: { type: 'medicare_number_invalid' } });
-    const { puts } = show(EVIDENCE, { put: () => answer });
-    const box = within(await screen.findByRole('group', { name: 'Medicare number' }));
-    await userEvent.click(box.getByRole('button', { name: 'Record the Medicare number' }));
-    expect(box.getByRole('alert')).toHaveTextContent('Answer each question');
-    await userEvent.type(box.getByLabelText('Medicare number'), '1eg4-te5-mk73');
-    await userEvent.selectOptions(box.getByLabelText('How do you know?'), 'document');
-    await userEvent.click(box.getByRole('button', { name: 'Record the Medicare number' }));
-    expect(await box.findByRole('alert')).toHaveTextContent('That is not a Medicare number');
-    answer = respond(409, { detail: { type: 'medicare_number_in_use' } });
-    await userEvent.click(box.getByRole('button', { name: 'Record the Medicare number' }));
-    expect(await box.findByRole('alert')).toHaveTextContent('recorded for someone else');
-    answer = respond(200, { changed: false, verified: true });
-    await userEvent.click(box.getByRole('button', { name: 'Record the Medicare number' }));
-    expect(await box.findByRole('status')).toHaveTextContent(
-      'That number was already recorded. Nothing changed. It counts as checked.',
-    );
-    expect(box.getByLabelText('Medicare number')).toHaveValue('');
-    expect(puts().at(-1)).toEqual({
-      url: `/api${PEOPLE}/medicare-number`,
-      body: { number: '1EG4TE5MK73', source: 'document' },
-    });
   });
 
   it('records an address, with none only for a home of someone without one', async () => {
@@ -187,9 +163,7 @@ describe('what is reported to CMS', () => {
       await answers.findByRole('button', { name: 'Record their answer about ethnicity and race' }),
     );
     expect(answers.getByText(/You don't have to answer/)).toBeInTheDocument();
-    expect(answers.getByText(/Record only what the person says/)).toBeInTheDocument();
-    await userEvent.click(answers.getAllByLabelText('Chose not to say')[0] as HTMLElement);
-    await userEvent.click(answers.getByLabelText('Puerto Rican')); // instead of not saying
+    await userEvent.click(answers.getByLabelText('Puerto Rican'));
     await userEvent.click(answers.getByLabelText('Other Asian'));
     expect(answers.queryByLabelText('Which origin:')).toBeNull();
     await userEvent.type(answers.getByLabelText('Which race:'), 'Hmong');
@@ -376,22 +350,6 @@ describe('what a worker sees on record', () => {
 });
 
 describe('recording, and what goes wrong', () => {
-  it('says a Medicare number was recorded, as said until checked, and when saving failed', async () => {
-    let answer = respond(500, {});
-    show(EVIDENCE, { put: () => answer });
-    const box = within(await screen.findByRole('group', { name: 'Medicare number' }));
-    await userEvent.type(box.getByLabelText('Medicare number'), '1EG4TE5MK73');
-    await userEvent.selectOptions(box.getByLabelText('How do you know?'), 'self_attested');
-    await userEvent.click(box.getByRole('button', { name: 'Record the Medicare number' }));
-    expect(await box.findByRole('alert')).toHaveTextContent('It could not be recorded');
-    answer = respond(200, { changed: true, verified: false });
-    await userEvent.click(box.getByRole('button', { name: 'Record the Medicare number' }));
-    expect(await box.findByRole('status')).toHaveTextContent(
-      'The Medicare number is recorded. It counts as what the person said, until checked.',
-    );
-    expect(box.queryByRole('alert')).toBeNull();
-  });
-
   it('sends an apartment and ZIP+4 only when given', async () => {
     const { posts } = show(EVIDENCE, { post: () => respond(201, HOME) });
     const addresses = await part('Addresses');

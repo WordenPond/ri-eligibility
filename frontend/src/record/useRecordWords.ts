@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Words } from '../determination/useWords';
 import type { Value } from '../lib/determinations';
 import { longDate, money, monthOf } from '../lib/format';
+import { ENGAGEMENT_HOURS, EXCLUSIONS } from '../lib/medicaidChecks';
 import type { RequestName, SnapRecord } from '../lib/snapAnswers';
 import { isSettled, toProve } from './draft';
 import { isRequest } from './records';
@@ -151,6 +152,32 @@ export function useRecordWords(words: Words, applicant?: string) {
               ]
             : []),
         ];
+      case 'community-engagement': {
+        const hours = ENGAGEMENT_HOURS.filter((name) => answers[name] != null);
+        const hardship = (answers.hardship ?? []) as string[];
+        const of = (choice: string) => t(`explain.choices.${choice}`);
+        return [
+          ...hours.map((name): Line => [t(`engagement.${name}`), number(answers[name] ?? null)]),
+          ...(answers.education
+            ? [[t('engagement.education'), of(answers.education as string)] as Line]
+            : []),
+          ...(hardship.length
+            ? [[t('engagement.hardship'), hardship.map(of).join(', ')] as Line]
+            : []),
+        ];
+      }
+      case 'community-engagement-exclusion':
+        return EXCLUSIONS.filter((name) => answers[name] != null).map((name): Line => [
+          t(`engagement.exclusion.${name}`),
+          t(answers[name] ? 'intake.yes' : 'intake.no'),
+        ]);
+      case 'death':
+        return [
+          [
+            t('person.death.reportedBy'),
+            t(`person.death.reporters.${String(answers.reported_by)}`),
+          ],
+        ];
       default:
         return QUESTIONS[kind].flatMap((q): Line[] => {
           const given = answers[q.name];
@@ -208,6 +235,9 @@ export function useRecordWords(words: Words, applicant?: string) {
       return t('person.records.medicarePart', { part: String(answers.part).toUpperCase() });
     if (kind === 'asset-transfer')
       return t('person.records.transferOn', { date: date(record.valid_from) });
+    if (kind === 'community-engagement')
+      return t('person.records.engagementIn', { month: monthOf(record.valid_from, language) });
+    if (kind === 'death') return t('person.records.diedOn', { date: date(record.valid_from) });
     if (kind === 'stay')
       return record.valid_to
         ? t('record.stayUntil', { from: date(record.valid_from), to: date(record.valid_to) })
