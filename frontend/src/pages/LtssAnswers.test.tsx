@@ -10,7 +10,7 @@ import { RECORDER } from '../test/answers';
 import { renderApp, respond, stubApi, WORKER } from '../test/intake';
 import { axeViolations } from '../test/render';
 import { silentConsole } from '../test/silentConsole';
-import { LTSS_APPLICATION, LTSS_APPLICATION_ID, ROSA, TOMAS } from '../test/ssi';
+import { LTSS_APPLICATION, LTSS_APPLICATION_ID, LTSS_OPEN, ROSA, TOMAS } from '../test/ssi';
 
 const PATH = `/ltss/applications/${LTSS_APPLICATION_ID}`;
 const API = `/v1${PATH}`;
@@ -24,26 +24,8 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-/** Filed online with everything a person might not know left open. */
-const OPEN: LtssAnswers = {
-  application_id: LTSS_APPLICATION_ID,
-  applicant: ROSA,
-  spouse: 'at_home',
-  people: [
-    { person_id: ROSA, ref: 'p1' },
-    { person_id: TOMAS, ref: 'p2' },
-  ],
-  setting: 'nursing_facility',
-  level_of_care: null,
-  level_verified: false,
-  part_a: null,
-  part_b: null,
-  medical_expenses: null,
-  transfers: null,
-  share_answered: false,
-};
 const KNOWN: LtssAnswers = {
-  ...OPEN,
+  ...LTSS_OPEN,
   level_of_care: 'highest',
   level_verified: true,
   part_a: 'premium_free',
@@ -83,13 +65,13 @@ const definition = (term: string) =>
 
 describe('answers on a long-term care application', () => {
   it('are only for who records evidence', async () => {
-    const { reads } = await open(OPEN, undefined, WORKER);
+    const { reads } = await open(LTSS_OPEN, undefined, WORKER);
     expect(screen.queryByRole('region', { name: 'Answers after filing' })).toBeNull();
     expect(reads()).not.toContain(`/api${API}/answers`);
   });
 
   it('records the assessment, and what was left open', async () => {
-    const { posts, container } = await open(OPEN);
+    const { posts, container } = await open(LTSS_OPEN);
     const p = await panel();
     expect(definition('Level of care found')).toBe('No answer yet');
     expect(definition('Given away or sold for less than its worth')).toBe('No answer yet');
@@ -178,7 +160,7 @@ describe('answers on a long-term care application', () => {
   });
 
   it('says that nothing was given away', async () => {
-    const { posts } = await open(OPEN, () => respond(200, { ...OPEN, transfers: [] }));
+    const { posts } = await open(LTSS_OPEN, () => respond(200, { ...LTSS_OPEN, transfers: [] }));
     const p = await panel();
     await userEvent.selectOptions(p.getByLabelText(/^Was anything given away/), 'no');
     await userEvent.selectOptions(p.getByLabelText('How do you know?'), 'self_attested');

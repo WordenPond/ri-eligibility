@@ -8,7 +8,7 @@ import type { InformationRequest } from '../lib/informationRequests';
 import { renderApp, respond, stubApi, WORKER } from '../test/intake';
 import { axeViolations } from '../test/render';
 import { silentConsole } from '../test/silentConsole';
-import { COUPLE, MSP_APPLICATION, MSP_APPLICATION_ID, ROSA, TOMAS } from '../test/ssi';
+import { LTSS_OPEN, COUPLE, MSP_APPLICATION, MSP_APPLICATION_ID, ROSA, TOMAS } from '../test/ssi';
 
 const REQUESTS = `/v1/medicaid/applications/${MSP_APPLICATION_ID}/requests`;
 const WAITING: InformationRequest = {
@@ -41,7 +41,8 @@ function open({
     get: {
       [`/v1${path}`]: () => respond(200, application),
       [`/v1${path}/determinations`]: () => respond(200, []),
-      [`/v1${path}/answers`]: () => respond(200, { people: [], figures_reported: true }),
+      [`/v1${path}/answers`]: () =>
+        respond(200, kind === 'ltss' ? LTSS_OPEN : { people: [], figures_reported: true }),
       [REQUESTS]: () => respond(200, { requests }),
       [REQUESTS.replace('requests', 'delays')]: () =>
         respond(200, { deadline: 'medicaid_application', reasons: [], delays: [] }),

@@ -10,7 +10,7 @@ import { PROGRAMS, type MedicaidKind } from '../lib/ssiApplications';
 import { renderApp, respond, stubApi, WORKER } from '../test/intake';
 import { axeViolations } from '../test/render';
 import { silentConsole } from '../test/silentConsole';
-import { MAGI_APPLICATION, MSP_APPLICATION, NICO, ROSA, TOMAS } from '../test/ssi';
+import { LTSS_OPEN, MAGI_APPLICATION, MSP_APPLICATION, NICO, ROSA, TOMAS } from '../test/ssi';
 
 silentConsole();
 
@@ -39,7 +39,8 @@ async function open(
     get: {
       [api]: () => respond(200, application),
       [`${api}/determinations`]: () => respond(200, []),
-      [`${api}/answers`]: () => respond(200, { people: [], figures_open: false }),
+      [`${api}/answers`]: () =>
+        respond(200, kind === 'ltss' ? LTSS_OPEN : { people: [], figures_open: false }),
       [`/v1/medicaid/applications/${id}/delays`]: () => respond(200, { reasons: [], delays: [] }),
       [`/v1/medicaid/applications/${id}/requests`]: () => respond(200, { requests: [] }),
     },
