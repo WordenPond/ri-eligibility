@@ -1,4 +1,4 @@
-.PHONY: help fhir-definitions tmsis-layout tmsis-counties up down logs migrate test lint typecheck check fe-check preflight land queue queue-list synthetic golden snap-words manual review-packet \
+.PHONY: help fhir-definitions niem-schema tmsis-layout tmsis-counties up down logs migrate test lint typecheck check fe-check preflight land queue queue-list synthetic golden snap-words manual review-packet \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
 	report report-test words browser-check browser-check-dev demo demo-dev deploy-env
 
@@ -169,6 +169,9 @@ tmsis-layout: ## Read the T-MSIS Eligible file's layout from CMS's Data Guide (a
 
 fhir-definitions: ## Read what FHIR R4 allows from HL7's published package (api/app/interop/fhir/definitions.json)
 	python3 scripts/fhir_definitions.py api/app/interop/fhir/definitions.json
+
+niem-schema: ## Write our NIEM message's schema from NIEM's published model (api/app/interop/niem/message.schema.json)
+	python3 scripts/niem_schema.py api/app/interop/niem/message.schema.json
 
 tmsis-counties: ## Read the county of each Rhode Island ZIP code from the Census Bureau (api/app/tmsis/zip_county.json)
 	python3 scripts/tmsis_counties.py api/app/tmsis/zip_county.json

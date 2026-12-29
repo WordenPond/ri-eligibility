@@ -22,10 +22,11 @@ from app.core.config import Environment, get_settings
 from app.db.temporal import EvidenceSource
 from app.facts.types import AuthorizedRepresentativeV1
 from app.interop import __main__ as cli
-from app.interop.fhir import bundle as bundles
+from app.interop import record as records
 from app.interop.fhir import resources as fhir
-from app.interop.fhir.bundle import FhirRefusedError, PersonBundle, access_history
+from app.interop.fhir.bundle import PersonBundle, access_history
 from app.interop.fhir.definitions import definitions, problems
+from app.interop.record import SOURCE, ExchangeRefusedError, RecordReader
 from app.models.application import Application
 from app.models.audit import AuditEvent
 from app.models.determinations import EligibilitySegment
@@ -213,7 +214,7 @@ def test_every_value_is_mapped_or_left_out_on_purpose() -> None:
         RelationshipType.WARD,
         RelationshipType.CARED_FOR_CHILD,
     }
-    assert set(EvidenceSource) - fhir.SOURCE.keys() == {EvidenceSource.FDSH_IRS}
+    assert set(EvidenceSource) - SOURCE.keys() == {EvidenceSource.FDSH_IRS}
     assert set(NameUse) - fhir.NAME_USE.keys() == {NameUse.ALIAS, NameUse.MAIDEN}
     assert set(CoverageType) == fhir.OTHER_COVERAGE.keys()
     assert set(AuditAction) == fhir.ACTION.keys()
@@ -429,8 +430,8 @@ def test_coverage_that_goes_on_has_no_last_day(
         if c["type"]["text"] == "Medicare Savings Program"
     )
     assert "end" not in savings["period"]
-    monkeypatch.setattr(bundles.RenewalReader, "goes_on", lambda *_: False)
-    with pytest.raises(FhirRefusedError, match="no Medicaid"):
+    monkeypatch.setattr(records.RenewalReader, "goes_on", lambda *_: False)
+    with pytest.raises(ExchangeRefusedError, match="no Medicaid"):
         PersonBundle(db_session).write(uuid.UUID(person), after, later)
 
 
@@ -594,29 +595,29 @@ def test_what_is_never_written(
     person = ann(api, worker, db_session)
     with pytest.raises(PersonNotFoundError):
         written(db_session, str(uuid.uuid4()))
-    with pytest.raises(FhirRefusedError, match="no Medicaid"):
+    with pytest.raises(ExchangeRefusedError, match="no Medicaid"):
         written(db_session, person, date(2020, 1, 1))
-    with pytest.raises(FhirRefusedError, match="still to come"):
+    with pytest.raises(ExchangeRefusedError, match="still to come"):
         written(db_session, person, MADE.date() + timedelta(days=1))
     with monkeypatch.context() as patch:
-        patch.setattr(PersonBundle, "_segments", lambda *_: [(None, False)])
+        patch.setattr(RecordReader, "_segments", lambda *_: [(None, False)])
         nameless = PersonBundle(db_session)
-        patch.setattr(nameless.people.names, "as_of", lambda *_, **__: [])
-        with pytest.raises(FhirRefusedError, match="no legal name"):
+        patch.setattr(nameless.reader.people.names, "as_of", lambda *_, **__: [])
+        with pytest.raises(ExchangeRefusedError, match="no legal name"):
             nameless.write(uuid.UUID(person), ON, MADE)
     with monkeypatch.context() as patch:
         patch.setitem(fhir.GENDER, next(iter(fhir.GENDER)), "F")
         patch.setattr(fhir, "GENDER", dict.fromkeys(fhir.GENDER, "F"))
-        with pytest.raises(FhirRefusedError, match=r"not valid FHIR R4: .*gender") as wrong:
+        with pytest.raises(ExchangeRefusedError, match=r"not valid FHIR R4: .*gender") as wrong:
             written(db_session, person)
         assert person not in str(wrong.value)
     settings = get_settings().model_copy(update={"environment": Environment.PRODUCTION})
-    monkeypatch.setattr(bundles, "get_settings", lambda: settings)
+    monkeypatch.setattr(records, "get_settings", lambda: settings)
     for refused in (
         lambda: written(db_session, person),
         lambda: access_history(db_session, uuid.UUID(person), MADE),
     ):
-        with pytest.raises(FhirRefusedError, match="never in production"):
+        with pytest.raises(ExchangeRefusedError, match="never in production"):
             refused()
 
 
@@ -638,8 +639,8 @@ def test_a_social_security_number_is_checked_and_never_sent(
     ).all()
     text = json.dumps(written(db_session, person).bundle)
     assert "900010001" not in text and "900-01-0001" not in text and "us-ssn" not in text
-    monkeypatch.setattr(bundles, "is_synthetic_ssn", lambda _: False)
-    with pytest.raises(FhirRefusedError, match="synthetic"):
+    monkeypatch.setattr(records, "is_synthetic_ssn", lambda _: False)
+    with pytest.raises(ExchangeRefusedError, match="synthetic"):
         written(db_session, person)
 
 
@@ -650,8 +651,8 @@ def test_a_relative_with_no_name_is_counted(
     who = family(api, worker, db_session)
     db_session.rollback()
     builder = PersonBundle(db_session)
-    real = builder.people.names.as_of
-    builder.people.names.as_of = (  # type: ignore[method-assign]
+    real = builder.reader.people.names.as_of
+    builder.reader.people.names.as_of = (  # type: ignore[method-assign]
         lambda *a, **k: [] if k.get("person_id") == uuid.UUID(who["mom"]) else real(*a, **k)
     )
     run = builder.write(uuid.UUID(who["dad"]), ON, MADE)

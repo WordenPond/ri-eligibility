@@ -9,9 +9,9 @@ python -m app.interop fhir PERSON YYYY-MM-DD FILE     # their record on that day
 python -m app.interop fhir-access PERSON FILE         # who used it, and why
 ```
 
-Code is in `api/app/interop/fhir/`: `resources.py` turns each record into a resource and reads no
-database; `bundle.py` gathers one person's records and says what may be in a bundle;
-`definitions.py` checks the result.
+`api/app/interop/record.py` gathers one person's records and says what may be in one, for this and
+for [NIEM](niem.md). In `api/app/interop/fhir/`, `resources.py` turns each record into a resource
+and reads no database, `bundle.py` puts them together, and `definitions.py` checks the result.
 
 **Test bundles only.** The command refuses to run in production, and refuses anyone with a Social
 Security number that isn't synthetic. Each bundle carries HL7's own mark for test data (`HTEST`).
@@ -52,8 +52,8 @@ code, or with a wider code that is certainly true: an aunt or uncle is `EXT`, ex
 - **Income, resources, disability and immigration status.** FHIR has no resource for means-tested
   facts, and administering coverage doesn't need them.
 - **Race, ethnicity and language.** FHIR R4 has no element for the first two; US Core's extensions
-  do. Not mapped yet. The language on record is a placeholder unless someone was asked, so it
-  isn't sent.
+  do. What is on record doesn't say whether SNAP or Medicaid asked, and what SNAP asked may not be
+  sent (7 CFR 272.1(c)). The language on record is a placeholder unless someone was asked.
 
 What is left out of a bundle that could have been expected in it is counted by a reason in
 `REASONS`, and the command prints each count in words, never whom it is about.

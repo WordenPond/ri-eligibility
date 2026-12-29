@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema
+  targetNamespace="https://github.com/WordenPond/ri-eligibility/niem/medicaid-record/1.0/"
+  version="1.0"
+  xml:lang="en-US"
+  ct:conformanceTargets="https://docs.oasis-open.org/niemopen/ns/specification/NDR/6.0/#ExtensionSchemaDocument"
+  xmlns:ct="https://docs.oasis-open.org/niemopen/ns/specification/conformanceTargets/6.0/"
+  xmlns:hs="https://docs.oasis-open.org/niemopen/ns/model/domains/humanServices/6.0/"
+  xmlns:nc="https://docs.oasis-open.org/niemopen/ns/model/niem-core/6.0/"
+  xmlns:niem-xs="https://docs.oasis-open.org/niemopen/ns/model/adapters/niem-xs/6.0/"
+  xmlns:rie="https://github.com/WordenPond/ri-eligibility/niem/medicaid-record/1.0/"
+  xmlns:structures="https://docs.oasis-open.org/niemopen/ns/model/structures/6.0/"
+  xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:annotation>
+    <xs:documentation>A test message of one person's Medicaid record on one day, from an independent open-source project. Not a State or federal exchange. Every date range includes its last day.</xs:documentation>
+  </xs:annotation>
+  <xs:import namespace="https://docs.oasis-open.org/niemopen/ns/model/adapters/niem-xs/6.0/" schemaLocation="adapters/niem-xs.xsd"/>
+  <xs:import namespace="https://docs.oasis-open.org/niemopen/ns/model/codes/iso_3166-1/6.0/" schemaLocation="codes/iso_3166.xsd"/>
+  <xs:import namespace="https://docs.oasis-open.org/niemopen/ns/model/codes/usps/6.0/" schemaLocation="codes/usps.xsd"/>
+  <xs:import namespace="https://docs.oasis-open.org/niemopen/ns/model/domains/humanServices/6.0/" schemaLocation="domains/hs.xsd"/>
+  <xs:import namespace="https://docs.oasis-open.org/niemopen/ns/model/niem-core/6.0/" schemaLocation="niem-core.xsd"/>
+  <xs:import namespace="https://docs.oasis-open.org/niemopen/ns/model/structures/6.0/" schemaLocation="utility/structures.xsd"/>
+  <xs:complexType name="AssociationAugmentationType">
+    <xs:annotation>
+      <xs:documentation>A data type for additional information about any association.</xs:documentation>
+    </xs:annotation>
+    <xs:complexContent>
+      <xs:extension base="structures:AugmentationType">
+        <xs:sequence>
+          <xs:element ref="nc:Metadata" minOccurs="0" maxOccurs="unbounded"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="AuthorizedRepresentativeAssociationType">
+    <xs:annotation>
+      <xs:documentation>A data type for a relationship between a person and someone who may act for them with the Medicaid agency.</xs:documentation>
+    </xs:annotation>
+    <xs:complexContent>
+      <xs:extension base="nc:AssociationType">
+        <xs:sequence>
+          <xs:element ref="nc:Person" minOccurs="1" maxOccurs="1"/>
+          <xs:element ref="rie:RepresentativeName" minOccurs="1" maxOccurs="1"/>
+          <xs:element ref="rie:RepresentativeBasisText" minOccurs="1" maxOccurs="1"/>
+          <xs:element ref="rie:RepresentativeAuthorityText" minOccurs="1" maxOccurs="unbounded"/>
+          <xs:element ref="rie:RepresentativeSignedDate" minOccurs="1" maxOccurs="1"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="HealthInsuranceAugmentationType">
+    <xs:annotation>
+      <xs:documentation>A data type for additional information about a health insurance policy.</xs:documentation>
+    </xs:annotation>
+    <xs:complexContent>
+      <xs:extension base="structures:AugmentationType">
+        <xs:sequence>
+          <xs:element ref="rie:HealthPlanID" minOccurs="0" maxOccurs="1"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="MedicaidRecordType">
+    <xs:annotation>
+      <xs:documentation>A data type for one person's Medicaid record on one day.</xs:documentation>
+    </xs:annotation>
+    <xs:complexContent>
+      <xs:extension base="structures:ObjectType">
+        <xs:sequence>
+          <xs:element ref="rie:TestDataIndicator" minOccurs="1" maxOccurs="1"/>
+          <xs:element ref="nc:DocumentCreationDate" minOccurs="1" maxOccurs="1"/>
+          <xs:element ref="rie:RecordDate" minOccurs="1" maxOccurs="1"/>
+          <xs:element ref="rie:RecordSubjectPerson" minOccurs="1" maxOccurs="1"/>
+          <xs:element ref="nc:Person" minOccurs="0" maxOccurs="unbounded"/>
+          <xs:element ref="nc:PersonResidenceAssociation" minOccurs="0" maxOccurs="unbounded"/>
+          <xs:element ref="nc:PersonAssociation" minOccurs="0" maxOccurs="unbounded"/>
+          <xs:element ref="nc:PersonUnionAssociation" minOccurs="0" maxOccurs="unbounded"/>
+          <xs:element ref="hs:ParentChildAssociation" minOccurs="0" maxOccurs="unbounded"/>
+          <xs:element ref="hs:AdoptiveParentChildAssociation" minOccurs="0" maxOccurs="unbounded"/>
+          <xs:element ref="hs:FosterParentChildAssociation" minOccurs="0" maxOccurs="unbounded"/>
+          <xs:element ref="hs:StepParentChildAssociation" minOccurs="0" maxOccurs="unbounded"/>
+          <xs:element ref="rie:RelatedPersonAssociation" minOccurs="0" maxOccurs="unbounded"/>
+          <xs:element ref="hs:SocialServiceProgram" minOccurs="1" maxOccurs="unbounded"/>
+          <xs:element ref="rie:AuthorizedRepresentativeAssociation" minOccurs="0" maxOccurs="unbounded"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="MetadataAugmentationType">
+    <xs:annotation>
+      <xs:documentation>A data type for additional information about metadata.</xs:documentation>
+    </xs:annotation>
+    <xs:complexContent>
+      <xs:extension base="structures:AugmentationType">
+        <xs:sequence>
+          <xs:element ref="rie:VerificationStatusText" minOccurs="0" maxOccurs="1"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="ObjectAugmentationType">
+    <xs:annotation>
+      <xs:documentation>A data type for additional information about any object.</xs:documentation>
+    </xs:annotation>
+    <xs:complexContent>
+      <xs:extension base="structures:AugmentationType">
+        <xs:sequence>
+          <xs:element ref="nc:Metadata" minOccurs="0" maxOccurs="unbounded"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="ProgramAugmentationType">
+    <xs:annotation>
+      <xs:documentation>A data type for additional information about a program.</xs:documentation>
+    </xs:annotation>
+    <xs:complexContent>
+      <xs:extension base="structures:AugmentationType">
+        <xs:sequence>
+          <xs:element ref="rie:EligibilityGroupText" minOccurs="0" maxOccurs="1"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="RelatedPersonAssociationType">
+    <xs:annotation>
+      <xs:documentation>A data type for a relationship between a person and someone who is their family or has charge of them, where the association description says who the related person is to the person.</xs:documentation>
+    </xs:annotation>
+    <xs:complexContent>
+      <xs:extension base="nc:AssociationType">
+        <xs:sequence>
+          <xs:element ref="nc:Person" minOccurs="1" maxOccurs="1"/>
+          <xs:element ref="rie:RelatedPerson" minOccurs="1" maxOccurs="1"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:element name="AssociationAugmentation" type="rie:AssociationAugmentationType" substitutionGroup="structures:AssociationAugmentationPoint" nillable="true">
+    <xs:annotation>
+      <xs:documentation>Additional information about any association.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="AuthorizedRepresentativeAssociation" type="rie:AuthorizedRepresentativeAssociationType" nillable="true">
+    <xs:annotation>
+      <xs:documentation>An association between a person and someone who may act for them with the Medicaid agency (42 CFR 435.923).</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="EligibilityGroupText" type="nc:TextType" nillable="true">
+    <xs:annotation>
+      <xs:documentation>A Medicaid eligibility group under which a person is covered.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="HealthInsuranceAugmentation" type="rie:HealthInsuranceAugmentationType" substitutionGroup="hs:HealthInsuranceAugmentationPoint" nillable="true">
+    <xs:annotation>
+      <xs:documentation>Additional information about a health insurance policy.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="HealthPlanID" type="niem-xs:string" nillable="true">
+    <xs:annotation>
+      <xs:documentation>An identifier of a health plan in which a person is enrolled.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="MedicaidRecord" type="rie:MedicaidRecordType" nillable="true">
+    <xs:annotation>
+      <xs:documentation>A record of one person's Medicaid on one day.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="MetadataAugmentation" type="rie:MetadataAugmentationType" substitutionGroup="nc:MetadataAugmentationPoint" nillable="true">
+    <xs:annotation>
+      <xs:documentation>Additional information about metadata.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="ObjectAugmentation" type="rie:ObjectAugmentationType" substitutionGroup="structures:ObjectAugmentationPoint" nillable="true">
+    <xs:annotation>
+      <xs:documentation>Additional information about any object.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="ProgramAugmentation" type="rie:ProgramAugmentationType" substitutionGroup="nc:ProgramAugmentationPoint" nillable="true">
+    <xs:annotation>
+      <xs:documentation>Additional information about a program.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="RecordDate" type="nc:DateType" nillable="true">
+    <xs:annotation>
+      <xs:documentation>A date on which everything in the record was true.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="RecordSubjectPerson" type="nc:PersonType" nillable="true">
+    <xs:annotation>
+      <xs:documentation>A person whose record this is.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="RelatedPerson" type="nc:PersonType" nillable="true">
+    <xs:annotation>
+      <xs:documentation>A person who is family to another person or has charge of them.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="RelatedPersonAssociation" type="rie:RelatedPersonAssociationType" nillable="true">
+    <xs:annotation>
+      <xs:documentation>An association between a person and someone who is their family or has charge of them.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="RepresentativeAuthorityText" type="nc:TextType" nillable="true">
+    <xs:annotation>
+      <xs:documentation>A thing an authorized representative may do (42 CFR 435.923(b)).</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="RepresentativeBasisText" type="nc:TextType" nillable="true">
+    <xs:annotation>
+      <xs:documentation>A legal basis of an authorized representative's authority.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="RepresentativeName" type="nc:TextType" nillable="true">
+    <xs:annotation>
+      <xs:documentation>A name of an authorized representative.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="RepresentativeSignedDate" type="nc:DateType" nillable="true">
+    <xs:annotation>
+      <xs:documentation>A date a designation was signed or a legal authority was shown.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="TestDataIndicator" type="niem-xs:boolean" nillable="true">
+    <xs:annotation>
+      <xs:documentation>True if the message is about synthetic people only; false otherwise.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  <xs:element name="VerificationStatusText" type="nc:TextType" nillable="true">
+    <xs:annotation>
+      <xs:documentation>A status of how far a record has been verified.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+</xs:schema>
