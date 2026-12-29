@@ -2,9 +2,10 @@
 docs/architecture/ltss-application.md."""
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.core.auth import Permission, Principal
@@ -20,6 +21,7 @@ from app.routes.msp_applications import (
     check_income,
     decide,
     decisions,
+    disclosed,
     file,
     listed,
     prove,
@@ -27,7 +29,7 @@ from app.routes.msp_applications import (
     recorded,
 )
 from app.routes.security import authorize
-from app.schemas.ltss_application import LtssApplicationIn
+from app.schemas.ltss_application import LtssAnswersIn, LtssAnswersOut, LtssApplicationIn
 from app.schemas.msp_application import (
     DataCheckOut,
     DecideMspIn,
@@ -42,10 +44,20 @@ from app.schemas.msp_application import (
     StatusProofIn,
 )
 from app.schemas.snap_application import SnapApplicationCreated
+from app.services.ltss_answers import LtssAnswerService
 from app.services.ltss_applications import LtssApplicationService
+from app.services.msp_answers import AnswerRefusedError
+from app.services.snap_applications import ApplicationNotFoundError
 
 router = APIRouter(prefix="/v1/ltss/applications", tags=["ltss"])
 Db = Annotated[Session, Depends(get_db)]
+ANSWERS_DISCLOSED_FIELDS = {
+    "application": ("application_date", "applicant_person_id"),
+    "application_person": ("person_id", "ref"),
+    "person_fact": ("setting", "level", "medical_expenses", "transfers_open", "share_answered"),
+    "medicare_entitlement": ("part", "premium_free"),
+    "expense": ("expense_type", "amount"),
+}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -103,6 +115,52 @@ async def determine_application(
     nothing can be decided yet, and then nothing is recorded."""
     service = LtssApplicationService(session)
     return await decide(service, application_id, body or DecideMspIn(), session)
+
+
+def _answers(session: Session, application_id: uuid.UUID, write: Any = None) -> LtssAnswersOut:
+    """Record what ``write`` records, if anything, then show what is on record (404 for an
+    unknown application, 409 for an answer refused, and nothing is then recorded)."""
+    service = LtssAnswerService(session)
+    try:
+        if write is not None:
+            write(service)
+        found = service.on_record(application_id)
+    except ApplicationNotFoundError:
+        raise HTTPException(status_code=404, detail="application not found") from None
+    except AnswerRefusedError as refused:
+        problem = {"type": refused.code, "loc": list(refused.loc), "msg": str(refused)}
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=[problem]) from None
+    disclosed(session, found.rows, ANSWERS_DISCLOSED_FIELDS)
+    session.commit()
+    return found.out
+
+
+@router.get("/{application_id}/answers")
+async def read_answers(
+    application_id: uuid.UUID,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> LtssAnswersOut:
+    """What a decision reads about the applicant's care, and what is still open. 404 if
+    unknown."""
+    return await run_in_threadpool(_answers, session, application_id)
+
+
+@router.post("/{application_id}/answers")
+async def answer(
+    application_id: uuid.UUID,
+    body: LtssAnswersIn,
+    _: Annotated[Principal, Depends(authorize(Permission.EVIDENCE_RECORD))],
+    session: Db,
+) -> LtssAnswersOut:
+    """Record answers given after filing (#42), such as the level of care the State's assessment
+    found, then show what is on record. 404 if unknown; 409, with nothing recorded, for an
+    answer that contradicts what is on record."""
+
+    def write(service: LtssAnswerService) -> None:
+        service.record(application_id, body)
+
+    return await run_in_threadpool(_answers, session, application_id, write)
 
 
 @router.post("/{application_id}/income-proof", status_code=status.HTTP_204_NO_CONTENT)

@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.db.temporal import EvidenceSource
 from app.params import Citation
-from app.rules import Criterion, Program, RelevantDate, RuleContext, rule
+from app.rules import Criterion, InputUse, Program, RelevantDate, RuleContext, rule
 from app.rules.programs.abd.income import SsiIncomeFacts, countable_income
 from app.rules.programs.ltss.transfers import INSTITUTIONS, CareSetting
 
@@ -40,7 +40,7 @@ class LtssIncomeFacts(BaseModel):
 
     setting: CareSetting
     income: SsiIncomeFacts
-    medical_expenses: Decimal = Field(default=ZERO, ge=0, max_digits=12, decimal_places=2)
+    medical_expenses: Decimal | None = Field(default=ZERO, ge=0, max_digits=12, decimal_places=2)
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
     @model_validator(mode="after")
@@ -97,8 +97,17 @@ def ltss_income(ctx: RuleContext, facts: LtssIncomeFacts) -> Criterion:
         return ctx.all_of("Income for long-term services and supports", income, special)
     cost = ctx.parameter("ltss.private_pay_cost").number(facts.setting.value)
     mnil = medically_needy_limit(ctx, 1)
-    expenses = ctx.input("medical_expenses", facts.medical_expenses, facts.source)
+    said = facts.medical_expenses
+    expenses: InputUse | Decimal | None = (
+        None if said is None else ctx.input("medical_expenses", said, facts.source)
+    )
     spend_down = ctx.derive("spend_down", lambda t: max(t - mnil - cost, ZERO), total)
+    if expenses is None:  # not said yet: it matters only to someone with income left to spend
+        expenses = (
+            ZERO
+            if spend_down.value == ZERO
+            else ctx.input("medical_expenses", None, facts.source)
+        )
     needy = ctx.compare(
         spend_down,
         "<=",

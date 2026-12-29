@@ -19,7 +19,7 @@ from decimal import Decimal
 from typing import Any, ClassVar, cast
 
 from pydantic import BaseModel, SecretStr
-from sqlalchemy import and_, exists, func, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -137,6 +137,8 @@ class Read:
     assets: AssetData | None = None
     # What wage data and SSA found, if they were asked about anyone (#43).
     income_found: IncomeData | None = None
+    # A spouse who applies too, where each of them is decided on their own application (LTSS).
+    also_applying: uuid.UUID | None = None
 
 
 class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
@@ -148,6 +150,7 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
 
     PROGRAM: ClassVar[Program]
     ANSWERS: ClassVar[str]
+    KIND: ClassVar[str | None] = None  # where several kinds of application share ``PROGRAM``
     RULE: ClassVar[RuleDef[Any]]
     TITLE: ClassVar[str]  # for messages
 
@@ -325,11 +328,15 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
         return application, list(listed)
 
     def _owned(self) -> Any:
-        """Whether an application is of this kind: its applicant has this kind's answers."""
-        return exists().where(
+        """Whether an application is of this kind: as it says, or else, if it doesn't, because
+        its applicant has this kind's answers."""
+        answered = exists().where(
             PersonFact.person_id == Application.applicant_person_id,
             PersonFact.fact_type_code == self.ANSWERS,
         )
+        if self.KIND is None:
+            return answered
+        return or_(Application.kind == self.KIND, and_(Application.kind.is_(None), answered))
 
     def _decided(self) -> Any:
         """The applications whose every person decided has a latest decision that passed or
@@ -494,6 +501,8 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
         return Shown(out, list(rows))
 
     def _own(self, application: Application) -> bool:
+        if application.kind is not None:
+            return application.kind == self.KIND
         return (
             self.session.scalar(
                 select(PersonFact.id)
@@ -692,6 +701,7 @@ class SsiApplicationService[B: SsiApplicationIn[Any], F: BaseModel](ApplicationS
             ids,
             submission_key=key,
             digest=digest,
+            kind=self.KIND,
         )
         self.logged_recorded(application.id)
         return application, listed, False

@@ -27,7 +27,9 @@ from app.models.financial import Frequency, IncomeType
 from app.models.household import FilingStatus
 from app.models.online_application import SignatureLanguage, SignedAs
 from app.models.status import CITIZEN_STATUSES, DisabilitySource, ImmigrationStatus
+from app.rules.programs.ltss.transfers import CareSetting
 from app.schemas.ead_application import EadApplicationIn, FindingIn
+from app.schemas.ltss_application import LevelOfCareIn, LtssApplicationIn, ShareIn, TransferIn
 from app.schemas.magi_application import (
     CommunityEngagementIn,
     MagiApplicationIn,
@@ -64,12 +66,16 @@ from app.schemas.snap_application_v2 import (
     _refuse_all,
 )
 
-# A kind of Medicaid application each person may ask for. Long-term services and supports has its
-# own application (ltss-application.md).
-MedicaidKind = Literal["magi", "ead", "msp"]
-SsiKind = Literal["ead", "msp"]
-Kind = Literal["snap", "magi", "ead", "msp"]
-SSI_KINDS: tuple[SsiKind, ...] = ("ead", "msp")
+# A kind of Medicaid application each person may ask for.
+MedicaidKind = Literal["magi", "ead", "ltss", "msp"]
+SsiKind = Literal["ead", "ltss", "msp"]
+Kind = Literal["snap", "magi", "ead", "ltss", "msp"]
+SSI_KINDS: tuple[SsiKind, ...] = ("ead", "ltss", "msp")
+SSI_MODELS: dict[SsiKind, type[SsiApplicationIn[Any]]] = {
+    "ead": EadApplicationIn,
+    "ltss": LtssApplicationIn,
+    "msp": MspApplicationIn,
+}
 # What only one program asks about a person. Said for nobody who needs it, it is refused: an
 # answer is never quietly dropped.
 MAGI_ONLY = (
@@ -90,6 +96,20 @@ Loc = tuple[int | str, ...]
 MASKED_SSN = re.compile("\u2022{3}-?\u2022{2}-?[0-9\u2022]{4}")
 
 
+class OneLtssIn(_Model):
+    """What only long-term services and supports asks of someone who asks for it, as in its own
+    contract (ltss-application.md). ``level_of_care``: what the State's assessment found, if it
+    has. ``medical_expenses`` and ``transfers`` left out are what the person can't say yet: they
+    stay open. When both spouses ask for it, each lists the assets they gave away themselves."""
+
+    setting: CareSetting
+    level_of_care: LevelOfCareIn | None = None
+    medical_expenses: Amount | None = None
+    transfers: list[TransferIn] | None = Field(default=None, max_length=MAX_ITEMS)
+    retroactive_from: IsoDate | None = None
+    share: ShareIn | None = None
+
+
 class OnePersonIn(_Model):
     """Someone in the household. ``applying_for``: the kinds of Medicaid they ask for, if any
     (SNAP is asked for by the household together). The rest is as in each program's contract."""
@@ -101,7 +121,7 @@ class OnePersonIn(_Model):
     # "declined": only of someone who doesn't ask for Medicaid (42 CFR 435.406, 435.907(e)).
     citizenship_status: Citizenship
     disabled: StrictBool
-    applying_for: list[MedicaidKind] = Field(max_length=3)
+    applying_for: list[MedicaidKind] = Field(max_length=4)
     ssn: SecretStr | None = None
     status_since: IsoDate | None = None
     prior_status: ImmigrationStatus | None = None
@@ -110,6 +130,7 @@ class OnePersonIn(_Model):
     pregnancy: PregnancyIn | None = None
     school: StudentIn | None = None
     medicare: MedicareIn = MedicareIn()
+    ltss: OneLtssIn | None = None
     caretaker_relative: StrictBool | None = None
     taxes: FilingStatus | Literal["not_filing"] | None = None
     files_jointly_with: Ref | None = None
@@ -284,8 +305,9 @@ class OneApplicationIn(ApplicationIn):
 
     @cached_property
     def parts(self) -> list[Part]:
-        """The application of each program asked for: one for SNAP, one for MAGI, and for EAD and
-        MSP one for each person applying, together with the spouse who lives with them."""
+        """The application of each program asked for: one for SNAP, one for MAGI, for EAD and MSP
+        one for each person applying, together with the spouse who lives with them, and for LTSS
+        one for each person applying, whose spouse is on it wherever they live."""
         parts = []
         if self.snap is not None:
             parts.append(self._snap(self.snap))
@@ -307,13 +329,26 @@ class OneApplicationIn(ApplicationIn):
     def spouses_at_home(self, ref: str) -> list[str]:
         """The spouses of someone who live with them."""
         home = next((set(g) for g in self.living_together if ref in g), set())
+        return [r for r in self.spouses(ref) if r in home]
+
+    def spouses(self, ref: str) -> list[str]:
+        """The spouses of someone, wherever they live."""
         pairs = [{r.a, r.b} for r in self.relationships if r.kind == "spouse"]
-        return [p.ref for p in self.people if p.ref in home and {ref, p.ref} in pairs]
+        return [p.ref for p in self.people if {ref, p.ref} in pairs]
+
+    def spouses_on(self, kind: SsiKind, ref: str) -> list[str]:
+        """The spouses who are on someone's application of ``kind`` with them."""
+        return self.spouses(ref) if kind == "ltss" else self.spouses_at_home(ref)
 
     def _couples(self, kind: SsiKind) -> list[list[str]]:
+        """Who is on each application of ``kind``, the applicant first: for LTSS each spouse who
+        applies has their own."""
         found: list[list[str]] = []
         for person in self.people:
-            if kind in person.applying_for and not any(person.ref in c for c in found):
+            if kind == "ltss":
+                if "ltss" in person.applying_for:
+                    found.append([person.ref, *self.spouses(person.ref)])
+            elif kind in person.applying_for and not any(person.ref in c for c in found):
                 found.append([person.ref, *self.spouses_at_home(person.ref)])
         return found
 
@@ -404,7 +439,7 @@ class OneApplicationIn(ApplicationIn):
             said |= person.model_dump(mode="json", include=asked)
             if kind == "msp":
                 said["medicare"] = person.medicare.model_dump(mode="json")
-            else:
+            elif kind == "ead":
                 said["findings"] = [f.model_dump(mode="json") for f in person.findings]
             people.append(said)
         income = [n for n, i in enumerate(self.income) if i.person in couple]
@@ -413,14 +448,14 @@ class OneApplicationIn(ApplicationIn):
             if set(resource.owners) <= set(couple):
                 owned.append(n)
             elif not set(couple).isdisjoint(resource.owners):
-                message = "Owned together with someone other than a spouse living with them"
+                message = "Owned together with someone other than a spouse on the application"
                 set_aside.append(("not_taken_yet", ("resources", n, "owners"), message))
         shared = self._shared([], income, owned)
         for item in shared["income"]:
             item.pop("for_person")
         for item in shared["resources"]:
             del item["use"], item["licensed"], item["owed"]
-        applicant = self._first_applying(kind, couple)
+        applicant = couple[0] if kind == "ltss" else self._first_applying(kind, couple)
         payload = {name: shared[name] for name in ("application_date", "income", "resources")} | {
             "applicant": applicant,
             "people": people,
@@ -430,15 +465,22 @@ class OneApplicationIn(ApplicationIn):
             mine = by_ref[applicant]
             payload |= mine.model_dump(mode="json", include=set(MSP_ONLY))
         at: Loc = ("people", self.people.index(by_ref[applicant]))
-        model: type[SsiApplicationIn[Any]] = MspApplicationIn if kind == "msp" else EadApplicationIn
+        renamed: dict[str, Loc] = {name: (*at, name) for name in MSP_ONLY}
+        if kind == "ltss" and (asked_ltss := by_ref[applicant].ltss) is not None:
+            payload |= asked_ltss.model_dump(mode="json")
+            payload["medicare"] = by_ref[applicant].medicare.model_dump(
+                mode="json", include={"part_a", "part_b"}
+            )
+            renamed = {name: (*at, "ltss", name) for name in OneLtssIn.model_fields}
+            renamed["medicare"] = (*at, "medicare")
         return Part(
             kind=kind,
             applicant=applicant,
             people=[self.people[n].ref for n in listed],
-            model=model,
+            model=SSI_MODELS[kind],
             payload=payload,
             places={"people": listed, "income": income, "resources": owned},
-            renamed={name: (*at, name) for name in MSP_ONLY},
+            renamed=renamed,
             set_aside=tuple(set_aside),
         )
 
@@ -464,9 +506,10 @@ class OneApplicationIn(ApplicationIn):
         yield from self._refs()
         yield from self._people()
         yield from self._asked()
+        yield from self._long_term_care()
         yield from self._representatives()
         if self.resources is None and (
-            self.snap is not None or any({"ead", "msp"} & {*p.applying_for} for p in self.people)
+            self.snap is not None or any({*SSI_KINDS} & {*p.applying_for} for p in self.people)
         ):
             yield "answer_needed", ("resources",), "List what they own; an empty list is none"
         for n, item in enumerate(self.income):
@@ -494,6 +537,30 @@ class OneApplicationIn(ApplicationIn):
                 elif hourly:
                     message = "Business expenses are for a pay period, not an hour"
                     yield "answers_conflict", at, message
+
+    def _long_term_care(self) -> Iterator[_Problem]:
+        """The answers of whoever asks for LTSS, and only theirs. When both spouses do, each
+        answers for themself, and one home is kept for both (210-RICR-50-00-8 section 8.8(A))."""
+        people = self._by_ref()
+        for i, person in enumerate(self.people):
+            at: Loc = ("people", i, "ltss")
+            asks, said = "ltss" in person.applying_for, person.ltss
+            if asks and said is None:
+                yield "answer_needed", at, "Answer the questions about long-term care"
+            elif said is not None and not asks:
+                yield "not_asked", at, "They don't ask for long-term care"
+            if said is None or not asks:
+                continue
+            both = [r for r in self.spouses(person.ref) if "ltss" in people[r].applying_for]
+            for j, t in enumerate(said.transfers or []):
+                if t.by in both:
+                    message = "What the spouse gave away goes with the spouse's own answers"
+                    yield "answers_conflict", (*at, "transfers", j, "by"), message
+            home = said.share is not None and said.share.home is not None
+            theirs = [people[r].ltss for r in both if r < person.ref]
+            if home and any(t and t.share and t.share.home for t in theirs):
+                message = "Only one of a couple keeps an allowance for their home"
+                yield "answers_conflict", (*at, "share", "home"), message
 
     def _representatives(self) -> Iterator[_Problem]:
         """Whom each representative acts for, and what the law doesn't allow (``refusals``). One
@@ -636,11 +703,11 @@ class OneApplicationIn(ApplicationIn):
         }
         for i, person in enumerate(self.people):
             for kind in SSI_KINDS:
-                if kind in person.applying_for and len(self.spouses_at_home(person.ref)) > 1:
-                    message = "Only one spouse can live with someone who applies"
+                if kind in person.applying_for and len(self.spouses_on(kind, person.ref)) > 1:
+                    message = "Only one spouse can be on someone's application"
                     yield "several_spouses", ("people", i, "applying_for"), message
             msp = person.ref in on_ssi["msp"]
-            if not (self.snap or magi or msp or person.ref in on_ssi["ead"]):
+            if not (self.snap or magi or any(person.ref in on for on in on_ssi.values())):
                 message = "Nobody applies for a program that asks about this person"
                 yield "not_asked", ("people", i), message
                 continue
@@ -655,7 +722,8 @@ class OneApplicationIn(ApplicationIn):
                 if getattr(person, name) is not None:
                     message = "Nobody applies for a program that asks this"
                     yield "not_asked", ("people", i, name), message
-            yield from self._medicare(i, person, parts=magi or msp, msp=msp)
+            parts = magi or msp or "ltss" in person.applying_for
+            yield from self._medicare(i, person, parts=parts, msp=msp)
 
     @staticmethod
     def _medicare(i: int, person: OnePersonIn, *, parts: bool, msp: bool) -> Iterator[_Problem]:

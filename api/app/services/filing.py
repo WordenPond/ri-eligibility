@@ -25,11 +25,14 @@ def file_application(
     submission_key: uuid.UUID | None = None,
     digest: str | None = None,
     filing_id: uuid.UUID | None = None,
+    kind: str | None = None,
 ) -> tuple[Application, list[ApplicationPerson]]:
     """File an application of ``refs``, in that order, whose person ids are ``ids``. ``digest`` is
-    what was submitted with ``submission_key``, and is kept only with one."""
+    what was submitted with ``submission_key``, and is kept only with one. ``kind``: which
+    application it is, where several share ``program``."""
     application = Application(
         program=program,
+        kind=kind,
         application_date=on,
         applicant_person_id=ids[applicant],
         status=ApplicationStatus.SUBMITTED,

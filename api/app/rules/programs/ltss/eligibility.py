@@ -29,6 +29,16 @@ penalty has ended by its last day. For a month covered, the patient share
 MAGI adult group it is nothing, since the post-eligibility treatment of income doesn't apply
 (section 1.9(A)(2)(b)(1)). It is left open while that group isn't decided, and while the answers
 it needs are missing.
+
+When both spouses seek long-term services and supports, together or apart, neither is the spouse at
+home (210-RICR-50-00-8 section 8.4(A)(13); 50-00-6 section 6.5.2(A)): each is a unit of one, with
+no deeming (40-00-3 section 3.5.3(A)(3)) and no allowance for the other. Each one's own resources
+count against the limit for one person, and half of what the two own together: SSI presumes that an
+account of two people who both apply belongs to them in equal shares (20 CFR 416.1208(c)(3)), and
+Rhode Island may not be stricter (42 CFR 435.601(b)), so its presumption that all of a joint
+account is the applicant's (40-00-3 section 3.6.5(A)(2)(b)) isn't used between them. A penalty for
+assets either gave away is divided between them from the month the other became eligible (50-00-6
+section 6.6.1(E)(2); 1917(c)(4)).
 """
 
 import calendar
@@ -103,7 +113,8 @@ class LtssFacts(BaseModel):
     the State's assessment found, if it has, and ``level_verification`` whether the record of it
     is verified. ``age`` on the last day of the month; ``medicare``: enrolled in Part A or B.
     ``income`` is the applicant's own, and ``resources`` the couple's when there is a community
-    spouse. ``medical_expenses``: allowable medical expenses in the month, for a spend-down.
+    spouse. ``medical_expenses``: allowable medical expenses in the month, for a spend-down, or
+    ``None`` while nobody has said.
     ``magi_adult_group``: whether the applicant's MAGI decision for the month (the determination
     ``magi_determination``) placed them in the adult group, or ``None`` without one; with
     ``magi_proved`` false when that decision is still pending verification.
@@ -119,7 +130,7 @@ class LtssFacts(BaseModel):
     medicare: bool | None = None
     receives_ssi: bool | None = None
     income: SsiIncomeFacts
-    medical_expenses: Decimal = Field(default=ZERO, ge=0, max_digits=12, decimal_places=2)
+    medical_expenses: Decimal | None = Field(default=ZERO, ge=0, max_digits=12, decimal_places=2)
     resources: SsiResourceFacts
     magi_adult_group: bool | None = None
     magi_determination: uuid.UUID | None = None
@@ -250,21 +261,26 @@ class LtssApplicationFacts(BaseModel):
     gave away or sold. ``born``: the applicant's birth date, for their age in each month.
     ``share``: what the patient share needs, if the application answered it, and
     ``spouse_income`` the community spouse's income, for it. ``magi``: the applicant's MAGI
-    decisions, at most one a month."""
+    decisions, at most one a month. ``spouse_applying``: a spouse who seeks long-term care too, and
+    so is no community spouse, and ``spouse_eligible_from`` the first month they were found
+    eligible but for a penalty. ``medical_expenses`` and ``transfers`` are ``None`` while nobody
+    has said: never taken for none."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     applicant: Ref
     community_spouse: Ref | None = None
+    spouse_applying: Ref | None = None
+    spouse_eligible_from: date | None = None
     setting: CareSetting
     level_of_care: LevelOfCare | None = None
     level_verification: VerificationStatus | None = None
     born: date | None = None
     medicare: bool | None = None
     income: list[ReportedIncome] = Field(default_factory=list)
-    medical_expenses: Decimal = Field(default=ZERO, ge=0, max_digits=12, decimal_places=2)
+    medical_expenses: Decimal | None = Field(default=ZERO, ge=0, max_digits=12, decimal_places=2)
     resources: list[SsiResource] = Field(default_factory=list)
-    transfers: list[Transfer] = Field(default_factory=list)
+    transfers: list[Transfer] | None = Field(default_factory=list)
     retroactive_from: date | None = None
     share: ShareFacts | None = None
     spouse_income: list[ReportedIncome] = Field(default_factory=list)
@@ -286,6 +302,10 @@ class LtssApplicationFacts(BaseModel):
     def _consistent(self) -> Self:
         if self.community_spouse == self.applicant:
             raise ValueError("the community spouse isn't the applicant")
+        if self.spouse_applying is not None and (
+            self.community_spouse is not None or self.spouse_applying == self.applicant
+        ):
+            raise ValueError("a spouse who applies too is someone else, and no community spouse")
         if problem := income_problem(self.income, {self.applicant}):
             raise ValueError(problem)
         spouse = {self.community_spouse} if self.community_spouse else set()
@@ -311,6 +331,29 @@ def age_at_end(born: date | None, month: date) -> int | None:
     return last.year - born.year - ((last.month, last.day) < (born.month, born.day))
 
 
+def _own_resources(facts: LtssApplicationFacts) -> list[SsiResource]:
+    """What counts for the applicant. When their spouse applies too, only what is the
+    applicant's: all of what they own alone, and half of what the two own together."""
+    spouse = facts.spouse_applying
+    if spouse is None:
+        return facts.resources
+    own = []
+    for r in facts.resources:
+        if facts.applicant not in r.owners:
+            continue
+        if spouse in r.owners:
+            half = (Decimal(1) if r.share is None else r.share) / 2
+            r = r.model_copy(
+                update={
+                    "owners": [facts.applicant],
+                    "other_owners": r.other_owners + 1,
+                    "share": half,
+                }
+            )
+        own.append(r)
+    return own
+
+
 def _month_facts(
     facts: LtssApplicationFacts, income: SsiIncomeFacts, month: date, applied: date
 ) -> LtssFacts:
@@ -328,7 +371,7 @@ def _month_facts(
         resources=SsiResourceFacts(
             people=[facts.applicant],
             standard=ResourceStandard.LTSS,
-            resources=facts.resources,
+            resources=_own_resources(facts),
             community_spouse=facts.community_spouse,
         ),
         magi_adult_group=magi.adult_group if magi else None,
@@ -341,6 +384,7 @@ def _month_facts(
 
 CONCLUSIONS = ("countable_income", "penalty_end")
 LTSS_LABEL = "Long-term services and supports for the month"
+MEDICAL_OPEN = "the medical expenses a month, which nobody has said yet"
 MAGI_OPEN = "the MAGI adult group, which has no patient share, isn't decided yet"
 
 
@@ -365,6 +409,9 @@ def _share(
             return ctx.establish("Patient share", ctx.input("patient_share", None, MAGI_OPEN))
     if (why := open_because(share, facts.setting)) is not None:
         return ctx.establish("Patient share", ctx.input("patient_share", None, why))
+    medical = facts.medical_expenses
+    if medical is None:
+        return ctx.establish("Patient share", ctx.input("patient_share", None, MEDICAL_OPEN))
     spouse: list[SsiIncomeItem] | None = None
     if facts.community_spouse is not None:
         _, spouse = month_income(ctx, facts.spouse_income, "spouse_income")
@@ -378,7 +425,7 @@ def _share(
             age=age_at_end(facts.born, day),
             income=income,
             spouse_income=spouse,
-            medical_expenses=facts.medical_expenses,
+            medical_expenses=medical,
             carried=carried,
         )
 
@@ -435,7 +482,8 @@ def ltss_application(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion
     application answered what it needs, the patient share is shown beside the decision without
     changing it, with any medical expenses carried forward since the month of application.
     Resources reported are compared with what an asset verification system found, if it was
-    asked (``abd.resource_compatibility``).
+    asked (``abd.resource_compatibility``). When both spouses apply, each one is decided alone, on
+    their own income, what they own and half of what the two own together.
 
     A month that renews a period, which what is on record leaves undecided, asks for a renewal
     form (``medicaid.renewal_response``).
@@ -477,6 +525,9 @@ def _ltss(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion:
     steps: list[Criterion] = []
     if used:
         steps.append(ctx.establish("A month's income", *used))
+    if facts.spouse_applying is not None:
+        both = ctx.input("spouse_also_applying", True, facts.source)
+        steps.append(ctx.establish("Both spouses apply, and each is decided alone", both))
     applied = ctx.on.replace(day=1)
     first = applied
     back = months_before(month, ctx.on)
@@ -500,7 +551,10 @@ def _ltss(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion:
             return ctx.all_of(LTSS_LABEL, *steps)
     this = ctx.apply(otherwise_eligible, _month_facts(facts, income, month, applied))
     steps.append(this)
-    if facts.transfers:
+    if facts.transfers is None:
+        unsaid = ctx.input("assets_given_away", None, facts.source)
+        steps.append(ctx.establish("Transfers of assets", unsaid))
+    elif facts.transfers:
         start = None
         day = first
         while day <= month:
@@ -523,6 +577,7 @@ def _ltss(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion:
                 setting=facts.setting,
                 transfers=facts.transfers,
                 otherwise_eligible_from=start,
+                spouse_eligible_from=facts.spouse_eligible_from,
                 source=facts.source,
             ),
         )

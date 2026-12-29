@@ -265,9 +265,10 @@ class Records:
 
     @cached_property
     def applications(self) -> dict[uuid.UUID, Filed]:
-        # EAD and LTSS are one program. LTSS answers recorded with an application, for someone on
+        # EAD and LTSS are one program. The application says which it is; for one filed before it
+        # did, LTSS answers recorded with an application, for someone on
         # it, tell them apart: its ``created_at`` is the recorded time of what it reported.
-        ltss = (
+        answered = (
             select(ApplicationPerson.id)
             .join(PersonFact, PersonFact.person_id == ApplicationPerson.person_id)
             .where(
@@ -277,6 +278,7 @@ class Records:
             )
             .exists()
         )
+        ltss = func.coalesce(Application.kind == "ltss", answered)
         online = exists().where(ApplicationSignature.filing_id == Application.filing_id)
         rows = self.session.execute(
             select(

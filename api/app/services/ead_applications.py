@@ -36,6 +36,7 @@ log = get_logger(__name__)
 class EadApplicationService(SsiApplicationService[EadApplicationIn, EadApplicationFacts]):
     PROGRAM = Program.NON_MAGI_MEDICAID
     ANSWERS = "ead_answers"
+    KIND = "ead"
     RULE = ead_application
     TITLE = "elders and adults with disabilities"
 
