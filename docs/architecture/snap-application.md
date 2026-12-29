@@ -139,10 +139,37 @@ Everything else about an application stays under `/v1`.
   leaves the field out when it reads such a person.
 - **`home`** is where the applicant lives. `homeless` covers shelters (7 CFR 271.2) and has no
   address. Never say what kind of facility someone stays in.
+- **`race_ethnicity`** (of a person) is the applicant's own answer, and voluntary (7 CFR 272.6(g)).
+  The form says so, that it changes neither eligibility nor benefits, and why it is asked. It asks
+  nobody else: [FNS-101](https://fns-prod.azureedge.us/sites/default/files/resource-files/Form%20FNS-101.pdf)
+  counts one "household contact" per household, the person who applies or is interviewed.
+  - It is the one fact Medicaid's forms fill too, in the detailed categories of T-MSIS
+    ([tmsis.md](tmsis.md)), so nobody has two answers. `declined`: they were asked and chose not to
+    say. Left out: nobody asked or answered.
+  - A worker adds or replaces an answer after filing on the person's page, as they give it: never
+    from how someone looks, their name or their language.
+  - No rule reads it, and it is in no determination's inputs or trace.
+  - A State may ask more categories than FNS-101's if each maps to one of them
+    ([88 FR 86563](https://www.govinfo.gov/content/pkg/FR-2023-12-14/pdf/2023-27351.pdf), quoting FNS
+    Instruction 113-1). These do, except `other`, for which the form has no line. Every form still
+    offers it, in the applicant's own words, and nobody picks a listed race for them
+    ([decisions](../decisions.md#settled-by-the-standing-rule)). How to count an applicant whose
+    only race is `other` has to be settled with FNS before a report is built.
+  - Nothing waits for an answer nobody gave.
+
+    | FNS-101 | Races recorded |
+    |---|---|
+    | American Indian or Alaska Native | `american_indian_alaska_native` |
+    | Asian | `asian_indian`, `chinese`, `filipino`, `japanese`, `korean`, `vietnamese`, `other_asian` |
+    | Black or African American | `black` |
+    | Native Hawaiian or Other Pacific Islander | `native_hawaiian`, `guamanian_chamorro`, `samoan`, `other_pacific_islander` |
+    | White | `white` |
+    | Hispanic or Latino (column B) | `mexican`, `puerto_rican`, `cuban`, `other_hispanic` |
 
 | Answer | Recorded as | About |
 |---|---|---|
 | `citizenship_status: declined` | `immigration_status_declined` | The person |
+| `race_ethnicity` | `race_ethnicity` | The applicant |
 | `ssn_status` | `ssn_status` | The person |
 | `receives_ri_works` | `ri_works_coverage` | The person |
 | `student`, `work` | `student_status`, `snap_work_status` | The person |
@@ -213,7 +240,7 @@ cannot be empty and hold a placeholder. Rules must not read these as answers:
 |---|---|
 | `person_demographic.sex_at_birth` | `unknown` |
 | `person_demographic.preferred_language` | `und` (ISO 639-2 "undetermined") |
-| `person_demographic.race`, `ethnicity`, `needs_interpreter` | empty, empty, `false` |
+| `person_demographic.race`, `ethnicity`, `needs_interpreter` | empty, empty (the answers are the fact `race_ethnicity`), `false` |
 | `immigration_status.military_connection` | `false` |
 | `resource_valuation.encumbrance` | `0` |
 | `resource_ownership.can_access` | `true` |

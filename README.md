@@ -78,4 +78,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). All changes to `main` go through pull re
 
 ## License
 
-[Apache License 2.0](LICENSE).
+[Apache License 2.0](LICENSE). PolicyEngine-US (AGPL-3.0) is used only as an optional test oracle in its own container, never imported or distributed: see [docs/licensing.md](docs/licensing.md).

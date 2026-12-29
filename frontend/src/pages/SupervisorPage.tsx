@@ -2,16 +2,17 @@
  * statewide, and one worker's actions. Counts and ids only: never a name or a value about anyone.
  * Each page of one worker's actions is recorded by the API as a disclosure about the people in it.
  * docs/architecture/worker-activity.md */
-import { useState, type FormEvent, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
-import { Button } from '../components/Button';
-import { TextField } from '../components/fields';
+import { EventOutcome, EventWhat, EventWhy } from '../components/AuditEvent';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
+import { PeriodForm } from '../components/PeriodForm';
+import { Table } from '../components/Table';
 import { longDate, moment } from '../lib/format';
 import {
   getWorkerActivity,
@@ -37,70 +38,6 @@ function usePeriod(): Period {
 
 const periodQuery = (since: string, until: string, extra: Record<string, string> = {}) =>
   `?${new URLSearchParams({ since, until, ...extra }).toString()}`;
-
-function Table({
-  caption,
-  headings,
-  rows,
-}: {
-  caption: string;
-  headings: string[];
-  rows: ReactNode[];
-}) {
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-left">
-        <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr className="border-b border-slate-400">
-            {headings.map((h) => (
-              <th key={h} scope="col" className="py-2 pr-4">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{rows}</tbody>
-      </table>
-    </div>
-  );
-}
-
-/** Which days to count: both in Rhode Island, both included, at most 92 (the API refuses more). */
-function PeriodForm({ since, until }: { since: string; until: string }) {
-  const { t } = useTranslation();
-  const [, setParams] = useSearchParams();
-  const [from, setFrom] = useState(since);
-  const [to, setTo] = useState(until);
-  function show(event: FormEvent) {
-    event.preventDefault();
-    setParams({ since: from, until: to });
-  }
-  return (
-    <form onSubmit={show} className="mb-6" aria-label={t('supervisor.period.label')}>
-      <p className="mb-2">{t('supervisor.period.hint')}</p>
-      <div className="flex flex-wrap gap-4">
-        <TextField
-          id="since"
-          type="date"
-          label={t('supervisor.period.since')}
-          value={from}
-          onChange={setFrom}
-        />
-        <TextField
-          id="until"
-          type="date"
-          label={t('supervisor.period.until')}
-          value={to}
-          onChange={setTo}
-        />
-      </div>
-      <Button primary type="submit">
-        {t('supervisor.period.show')}
-      </Button>
-    </form>
-  );
-}
 
 function useWords() {
   const { t, i18n } = useTranslation();
@@ -250,55 +187,24 @@ function LoadDashboard() {
   );
 }
 
-/** The kinds of record a worker's action was on, as the audit log names them. A kind without
- * words of its own is shown by that name. */
-function useEventWords() {
-  const words = useWords();
-  const { t } = words;
-  const action = (event: WorkerEvent) =>
-    t(`supervisor.events.actions.${event.action}`, { defaultValue: event.action });
-  const outcome = (event: WorkerEvent) =>
-    t(`supervisor.events.outcomes.${event.outcome}`, { defaultValue: event.outcome });
-  const classes = (event: WorkerEvent) =>
-    event.data_classes
-      .map((c) => t(`supervisor.events.classes.${c}`, { defaultValue: c }))
-      .join(', ');
-  return { ...words, action, outcome, classes };
-}
-
 /** A person by the end of their id (its last group, which tells ids apart): the drill-down names
  * nobody, and the link opens their record, which is a disclosure of its own. */
 const short = (id: string) => id.slice(-12);
 
 function Event({ event }: { event: WorkerEvent }) {
-  const { t, at, action, outcome, classes } = useEventWords();
+  const { t, at } = useWords();
   return (
     <tr className="border-b border-slate-200">
       <td className={CELL}>{at(event.occurred_at)}</td>
       <td className={CELL}>
-        {action(event)} {t('supervisor.events.on', { count: event.resource_ids.length })}{' '}
-        <code>{event.resource_type}</code>
-        {event.data_classes.length > 0 && (
-          <>
-            <br />
-            <span className="text-sm">
-              {t('supervisor.events.classesOf', { classes: classes(event) })}
-            </span>
-          </>
-        )}
+        <EventWhat event={event} />
       </td>
       <td className={CELL}>
-        {t(`purposes.${event.purpose}`, { defaultValue: event.purpose })}
-        {event.reason && (
-          <>
-            <br />
-            <span className="text-sm">
-              {t('supervisor.events.reason', { reason: event.reason })}
-            </span>
-          </>
-        )}
+        <EventWhy event={event} />
       </td>
-      <td className={CELL}>{outcome(event)}</td>
+      <td className={CELL}>
+        <EventOutcome outcome={event.outcome} />
+      </td>
       <td className={CELL}>
         {event.subject_person_ids.length === 0 ? (
           t('supervisor.events.nobody')
