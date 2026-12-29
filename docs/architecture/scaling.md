@@ -75,6 +75,14 @@ The audit log records it, so nobody may be able to make it up:
 
 `scripts/smoke.sh` sends a forged header and reads the audit log, behind the load balancer of Compose.
 
+## What was tried
+
+On 2026-12-29, on the throwaway cluster: the 26 smoke checks; one copy of the API deleted, one added and all
+replaced, with 1,520 requests meanwhile and none failed; the audit log's chain whole after it; a pod
+that can reach web but not the API; and the autoscaler, with its target lowered, adding copies up to 4
+and no further. **What more copies gain in speed isn't known yet**
+([load-test.md](load-test.md#several-copies-of-the-api-2026-12-29-the-gain-isnt-known-yet)).
+
 ## Migrations
 
 `scripts/k8s-apply.sh OVERLAY` applies the settings, runs the migrations to their end, and only

@@ -3,7 +3,6 @@ another household and still one the database accepts."""
 
 import json
 import re
-import time
 import uuid
 from datetime import date
 from pathlib import Path
@@ -156,7 +155,6 @@ def test_the_watch_reads_the_database_and_so_does_the_chain_check(
     monkeypatch.setattr(measure, "connect", lambda: psycopg.connect(own))
     with get_engine().connect() as held, measure.Watch() as watch:
         held.execute(text("SELECT 1"))
-        time.sleep(measure.Watch.EVERY * 5)
-    assert watch.most >= 1
+    assert watch.most >= 1, "a crowd is watched from its start, however short it is"
     assert watch.waiting == 0
     assert measure.chain_problems() == 0

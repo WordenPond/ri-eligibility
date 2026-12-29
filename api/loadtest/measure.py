@@ -298,9 +298,9 @@ class Watch:
         self._thread = threading.Thread(target=self._look, daemon=True)
 
     def _look(self) -> None:
-        with psycopg.connect(owner_dsn(), autocommit=True) as db:
+        with self._db as db:
             before = time.monotonic()
-            while not self._stop.wait(self.EVERY):
+            while True:
                 row = db.execute(
                     "SELECT count(*), count(*) FILTER (WHERE wait_event_type = 'Lock' "
                     "AND wait_event = 'advisory') FROM pg_stat_activity "
@@ -309,12 +309,16 @@ class Watch:
                 now = time.monotonic()
                 self.saw(*(row or (0, 0)), now - before)
                 before = now
+                if self._stop.wait(self.EVERY):
+                    return
 
     def saw(self, connections: int, waiting: int, seconds: float) -> None:
         self.most = max(self.most, connections)
         self.waiting += waiting * seconds
 
     def __enter__(self) -> "Watch":
+        # Connected before the crowd starts: on a busy machine that alone can take a second.
+        self._db = psycopg.connect(owner_dsn(), autocommit=True)
         self._thread.start()
         return self
 
