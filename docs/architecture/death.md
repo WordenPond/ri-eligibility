@@ -19,6 +19,9 @@ own finding, a collateral contact, or SSA's data.
 Both need `evidence:record` and `determination:create`, so workers and supervisors, never
 assisters, applicants or representatives.
 
+Both are on the person's page ([case-view.md](case-view.md)), which then links to each decision made
+because of it. To confirm a death, or correct its day, it is taken back and recorded again.
+
 **Confirmed** means the source is `document` (a death certificate) or `ssa_sves` (SSA's data):
 "factual information confirming the death" (42 CFR 431.213(a)), as the Death Master File is
 from 2027 (Social Security Act 1902(ww)(1)(B)(i), P.L. 119-21 §71104). Such a death is recorded as

@@ -156,7 +156,7 @@ and link the sign-off in it.
 
 | Reviewed | Record it |
 |---|---|
-| A question or interpretation | The answer and its source, in the list it comes from. Close its issue |
+| A question or interpretation | The answer and its source, in the list it comes from, and a row in [decisions.md](../decisions.md) with who decided. Close its issue |
 | A golden case | `provenance: reviewed` and `approved_by`, in the case |
 | The notices | The same two lines at the top of `v1.yaml`. Then run `docker compose exec api python -m tests.notice_samples`: the samples lose the line that says nobody has checked the wording |
 | Rules in words, screens, gaps | Say so in [#137]. No file keeps a mark for them |

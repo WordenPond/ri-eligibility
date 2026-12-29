@@ -1,6 +1,9 @@
 /** Typed client for recording answers and proof: docs/architecture/snap-answers.md. */
 import { apiGet, apiPost } from './api';
 import type { Value } from './determinations';
+import type { Checked } from './medicaidChecks';
+
+export type SnapCheck = 'income' | 'status';
 
 /** Requests about one person. */
 export const PERSON_REQUESTS = [
@@ -43,10 +46,13 @@ export const OTHER_KINDS = [
   'pregnancy',
   'job',
   'resource-ownership',
-  // Records of the Medicaid applications, shown only in a person's case view.
+  // Shown only in a person's case view.
   'medicare',
   'level-of-care',
   'asset-transfer',
+  'community-engagement',
+  'community-engagement-exclusion',
+  'death',
 ] as const;
 export type RecordKind = RequestName | (typeof OTHER_KINDS)[number];
 
@@ -154,6 +160,14 @@ export const recordAnswer = (
   token: string,
 ): Promise<{ records: SnapRecord[] }> =>
   apiPost(`${base(applicationId)}/${pathOf(to)}`, body, token);
+
+/** Asks the electronic sources about everyone on the application (#43). Counts only: what was
+ * found is in the records, which have to be read again. */
+export const runSnapCheck = (
+  applicationId: string,
+  check: SnapCheck,
+  token: string,
+): Promise<Checked> => apiPost(`${base(applicationId)}/${check}-check`, {}, token);
 
 /** Records proof of a record, or what speaks against it. */
 export const recordProof = (
