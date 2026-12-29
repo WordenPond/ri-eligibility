@@ -51,7 +51,7 @@ them off ([instructions](review/README.md)).
 | Date | Decision | Details |
 |---|---|---|
 | 2026-12-21 | Workers are statewide, not limited to an office | [ADR 0010](adr/0010-record-scope.md), [ADR 0011](adr/0011-supervisor-dashboard.md) |
-| 2026-12-21 | A sign-in is linked to a person by a one-time code a worker issues after checking who they are. A representative's holds only while the designation does | [account-links.md](architecture/account-links.md) |
+| 2026-12-21 | A sign-in is linked to a person by a one-time code a worker issues after checking who they are. A representative's holds only while the designation does | [account-links.md](architecture/account-links.md), [apply-online.md](architecture/apply-online.md) |
 | 2026-12-21 | An authorized representative is a designation, never a person on record or in a household. Copies of notices come first | [authorized-representatives.md](architecture/authorized-representatives.md) |
 | 2026-12-21 | Saved applications: anyone who may enter applications may finish or discard one; kept until filed or discarded, then erased. Staff see all; an assister sees their own and those handed over by link | [application-drafts.md](architecture/application-drafts.md) |
 | 2026-12-22 | Saved applications are shared within the organization that started them, with Social Security numbers masked for whoever may not reveal them | [application-drafts.md](architecture/application-drafts.md) |
