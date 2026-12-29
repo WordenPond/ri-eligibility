@@ -572,6 +572,20 @@ cases:
     source: {kind: regulation, reference: "FY2027 Appropriations Act, Article 8, per the Senate Fiscal Office's analysis as enacted ($8,000 / $12,000 from 2027-01-01)", url: "https://www.rilegislature.gov/sfiscal/Budget%20Analyses/FY2027%20Articles%20Budget%20as%20Enacted%20SFO.pdf"}
     provenance: llm-draft
 
+  - name: For LTSS savings of $7,500 are over the limit in December 2026
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-02}
+    input: {people: [ann], standard: ltss, resources: [{owners: [ann], kind: savings, value: 7500}]}
+    expect: {outcome: fail, reason_codes: [ABD-RES-OVER], values: {countable_resources: 7500}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 section 6.5(A); 210-RICR-40-00-3 section 3.2.8(A) ($4,000)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: For LTSS the same savings are under the limit from January 2027
+    dates: {benefit_month: 2027-01-01, application_date: 2027-01-04}
+    input: {people: [ann], standard: ltss, resources: [{owners: [ann], kind: savings, value: 7500}]}
+    expect: {outcome: pass, values: {countable_resources: 7500}}
+    source: {kind: regulation, reference: "P.L. 2026, ch. 84, art. 8, sections 5 (R.I. Gen. Laws 40-8.9-9(k)) and 8(i): $8,000 for an individual from 2027-01-01, for long-term services and supports too; the regulation still says $4,000 and the reading that favors the applicant is used (#59)", url: "https://webserver.rilegislature.gov/PublicLaws/law26/law26084-08.htm"}
+    provenance: llm-draft
+
   - name: "Extra Help's 2027 limit"
     dates: {benefit_month: 2027-02-01, application_date: 2027-02-02}
     input: {people: [ann], standard: lis, resources: [{owners: [ann], kind: savings, value: 18710}]}

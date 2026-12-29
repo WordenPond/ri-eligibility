@@ -7,7 +7,7 @@ The policy figures are loaded as if a person had reviewed them, in the test data
 import logging
 import uuid
 from collections.abc import Callable, Iterator
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 import pytest
@@ -276,7 +276,11 @@ def test_after_the_period_a_status_never_proved_is_not_enough_until_documents_pr
 ) -> None:
     created = filed(api, worker, **LPR)
     application, dad = created["application_id"], created["people"][0]["person_id"]
-    asked = datetime.now(UTC) - timedelta(days=96)
+    # A day, not a timestamp: the day of a check is the day in Rhode Island, never UTC (so this
+    # doesn't land on the wrong side of a day boundary depending on what UTC hour the suite runs
+    # at). Noon keeps the mocked moment clear of any day-rollover or DST edge.
+    checked_day = datetime.now(RHODE_ISLAND).date() - timedelta(days=96)
+    asked = datetime.combine(checked_day, time(12), RHODE_ISLAND)
 
     class Then(datetime):
         @classmethod

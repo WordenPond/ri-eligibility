@@ -15,6 +15,7 @@ from app.core.audit import AuditAction
 from app.db.temporal import EvidenceSource, VerificationStatus
 from app.facts import REGISTRY as FACT_TYPES
 from app.models.audit import AuditEvent
+from app.models.determinations import Determination
 from app.models.facts import PersonFact
 from app.models.financial import Income
 from app.models.household import Residence
@@ -244,6 +245,68 @@ def test_an_answer_that_cannot_be_recorded_names_its_field_and_saves_nothing(
     assert (problem["type"], problem["loc"]) == (code, ["body", *where, *loc])
     assert set(problem) == {"type", "loc", "msg"}
     assert db_session.scalar(text("SELECT count(*) FROM application")) == 0
+
+
+OWN = [
+    {"ethnicity": ["puerto_rican"], "race": ["black", "samoan"]},
+    {"ethnicity": ["declined"], "race": ["declined"]},
+    {"race": ["white"]},
+]
+
+
+@pytest.mark.parametrize("own", OWN)
+def test_race_and_ethnicity_are_the_applicants_own_and_read_back_as_given(
+    api: TestClient, body: Body, worker: dict[str, str], db_session: Session, own: Body
+) -> None:
+    """7 CFR 272.6(g). Choosing not to say is kept apart from never having been asked."""
+    body["people"][0]["race_ethnicity"] = own
+    number = _file(api, body, worker)
+    shown = api.get(f"{V2}/{number}", headers=worker).json()
+    assert _reported(shown) == body
+    [row] = db_session.scalars(
+        select(PersonFact).where(PersonFact.fact_type_code == "race_ethnicity")
+    ).all()
+    assert (str(row.person_id), row.fact_type_version) == (shown["people"][0]["person_id"], 2)
+    assert {k: v for k, v in row.attributes.items() if v is not None} == own
+
+
+def test_race_and_ethnicity_nobody_gave_are_not_recorded(
+    api: TestClient, body: Body, worker: dict[str, str], db_session: Session
+) -> None:
+    body["people"][0]["race_ethnicity"] = {}
+    _file(api, body, worker)
+    codes = db_session.scalars(select(PersonFact.fact_type_code)).all()
+    assert "race_ethnicity" not in codes
+
+
+def test_race_and_ethnicity_change_no_decision_and_are_in_none(
+    api: TestClient,
+    body: Body,
+    mint: Callable[..., str],
+    drafts: None,
+    demo_mode: DemoMode,
+    db_session: Session,
+) -> None:
+    """The form tells the applicant so (7 CFR 272.6(g))."""
+    worker = bearer(mint(sub="worker-0125", roles=["eligibility_worker"]))
+
+    def decided(own: Body | None) -> Body:
+        first, *others = body["people"]
+        people = [first | ({"race_ethnicity": own} if own else {}), *others]
+        number = _file(api, body | {"people": people, "household": HOUSEHOLD}, worker)
+        response = api.post(f"{V1}/{number}/determine", headers=worker)
+        assert response.status_code == 201, response.text
+        row = db_session.get_one(Determination, uuid.UUID(response.json()["determination_id"]))
+        kept = json.dumps([row.public_input, row.public_trace], default=str)
+        for word in ("race", "ethnicity", "race_ethnicity", "samoan", "puerto_rican"):
+            assert f'"{word}"' not in kept
+        found: Body = response.json()
+        return {
+            "outcome": found["outcome"],
+            "needed": sorted(f["fact"] for f in found["facts_needed"]),
+        }
+
+    assert decided(OWN[0]) == decided(None)
 
 
 def test_version_1_still_refuses_and_hides_the_new_answers(

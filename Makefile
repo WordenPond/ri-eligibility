@@ -1,6 +1,6 @@
 .PHONY: help tmsis-layout tmsis-counties up down logs migrate test lint typecheck check fe-check preflight land queue queue-list synthetic golden snap-words manual review-packet \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
-	report report-test words browser-check browser-check-dev demo demo-dev deploy-env
+	report report-test words oracle browser-check browser-check-dev demo demo-dev deploy-env
 
 COMPOSE := docker compose
 API := $(COMPOSE) exec -T api
@@ -50,6 +50,12 @@ test:      ## Backend tests + migration round trip + >=95% coverage gate
 
 golden:    ## Run the golden policy cases (api/golden/) and print each result
 	$(API) python -m app.golden run
+
+oracle:    ## Compare the golden cases with PolicyEngine-US in its own container (#26), report in build/
+	$(COMPOSE) --profile oracle up -d --wait policyengine
+	mkdir -p build
+	$(COMPOSE) run --rm --no-deps -e POLICYENGINE_ORACLE=true api python -m app.oracle > build/policyengine-oracle.md
+	@cat build/policyengine-oracle.md
 
 snap-words: ## Regenerate the page-token lists of the SNAP and SSI-method pages the bilingual words tests check (#135, #254)
 	$(COMPOSE) run --rm --no-deps -T api python -m app.rules.programs.snap.vocabulary \

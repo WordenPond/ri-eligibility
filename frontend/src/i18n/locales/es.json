@@ -77,7 +77,8 @@
     "organizations": "Organizaciones",
     "magi": "Medicaid para menores, padres y adultos",
     "reports": "Informes",
-    "accessHistory": "Historial de acceso"
+    "accessHistory": "Historial de acceso",
+    "plans": "Planes de atención administrada"
   },
   "intake": {
     "title": "Solicitud de SNAP",
@@ -346,7 +347,7 @@
       "disqualified": "Una persona descalificada de SNAP por fraude no puede ser representante mientras dure (218-RICR-20-00-1 sección 1.2.11(D)(2)).",
       "notApplying": "Para Medicaid, elija a alguien que lo solicita. Para SNAP, el representante del hogar se nombra para el solicitante, y hay que solicitar SNAP.",
       "phone": "Escriba diez dígitos, como 401 555 0123, o déjelo vacío.",
-      "chooseAlone": "Elija “no es de origen hispano” solo, o solo los orígenes que correspondan.",
+      "chooseAlone": "Elija “no es de origen hispano” o “prefirió no decirlo” solo, o solo las respuestas que correspondan.",
       "tooLong": "Use 25 caracteres o menos.",
       "npi": "Escriba los diez dígitos del NPI, o déjelo vacío.",
       "signatureNeeded": "Escriba su nombre para firmar",
@@ -3589,6 +3590,10 @@
         "hcbs_condition": {
           "title": "Grupos de servicios en el hogar y la comunidad",
           "add": "Agregar grupos"
+        },
+        "rhp_category": {
+          "title": "Categoría de Rhody Health Partners",
+          "add": "Anotar la categoría"
         }
       },
       "fields": {
@@ -3631,6 +3636,9 @@
         },
         "hcbs_condition": {
           "conditions": "Grupos por los que recibe servicios"
+        },
+        "rhp_category": {
+          "category": "Categoría"
         }
       },
       "problem": {
@@ -3726,7 +3734,113 @@
           "lost_caregiver": "Perdió a su cuidador personal",
           "requested": "Lo pidió la persona o su tutor",
           "lacked_community_services": "No había suficientes servicios en la comunidad"
+        },
+        "rhp_category": {
+          "intellectual_disability": "Discapacidad intelectual",
+          "serious_mental_illness": "Enfermedad mental grave y persistente",
+          "other": "Otra discapacidad"
         }
+      },
+      "sexAtBirth": {
+        "title": "Sexo al nacer",
+        "intro": "Lo que el Estado informa a un plan de salud y a CMS. Nunca cambia si alguien puede recibir cobertura. Una vez anotado no se muestra aquí; anotarlo otra vez lo reemplaza.",
+        "sex": "Sexo asignado al nacer",
+        "save": "Anotar el sexo al nacer",
+        "recorded": "El sexo al nacer quedó anotado.",
+        "values": {
+          "female": "Femenino",
+          "male": "Masculino",
+          "unknown": "Prefiere no decirlo"
+        }
+      },
+      "noPlans": "Todavía no hay planes de atención administrada. Un administrador de políticas los agrega.",
+      "raceIntro": "Preguntamos para asegurar que los beneficios del programa se distribuyan sin distinción de raza, color u origen nacional. Anote solo lo que diga la persona, nunca una respuesta según su aspecto, su nombre o su idioma."
+    },
+    "cancel": "Cancelar",
+    "renewals": {
+      "title": "Renovaciones",
+      "intro": "Cuándo hay que renovar la cobertura. SNAP se renueva para todo el hogar, así que aparece en la persona que lo solicitó.",
+      "none": "No hay nada que renovar.",
+      "due": "{{program}}: renovar a más tardar el {{date}}.",
+      "late": "{{program}}: el período terminó el {{date}} y la renovación no se ha decidido."
+    },
+    "medicareNumber": {
+      "title": "Número de Medicare",
+      "none": "No hay un número de Medicare registrado.",
+      "unverified": "Hay un número de Medicare registrado, pero no está comprobado.",
+      "verified": "Hay un número de Medicare registrado y comprobado.",
+      "add": "Agregar el número de Medicare",
+      "replace": "Reemplazar el número de Medicare",
+      "number": "Número de Medicare",
+      "hint": "Las 11 letras y números de la tarjeta roja, blanca y azul. No se vuelve a mostrar después de registrarlo.",
+      "source": "¿Cómo lo sabe?",
+      "sources": {
+        "document": "Vi la tarjeta, o una carta de Medicare o del Seguro Social",
+        "cms_mma": "El intercambio de datos del Estado con Medicare",
+        "self_attested": "La persona nos lo dijo"
+      },
+      "save": "Registrar el número",
+      "changed": "El número se registró.",
+      "same": "Ese número ya estaba registrado. Nada cambió.",
+      "problem": {
+        "incomplete": "Escriba el número y diga cómo lo sabe.",
+        "medicare_number_invalid": "Este no es un número de Medicare. Compare cada letra y número con la tarjeta.",
+        "medicare_number_in_use": "Este número está registrado para otra persona. Revise el número, y si los dos registros son de la misma persona.",
+        "signedOut": "Su sesión venció, así que no se registró nada. Inicie sesión e inténtelo otra vez.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "notFound": "Esta persona ya no está registrada. Vuelva a cargar la página.",
+        "error": "No se pudo registrar el número. Inténtelo de nuevo."
+      }
+    },
+    "death": {
+      "title": "Fallecimiento",
+      "none": "No hay un fallecimiento registrado.",
+      "confirmed": "Falleció el {{date}}. Confirmado.",
+      "unconfirmed": "Se informó que falleció el {{date}}. No está confirmado, así que ninguna cobertura termina.",
+      "record": "Registrar un fallecimiento",
+      "retract": "El fallecimiento se informó por error, o un dato está mal",
+      "about": "Si un documento o el Seguro Social confirma el fallecimiento, Medicaid y los Programas de Ahorro de Medicare se deciden de inmediato para los meses siguientes. La cobertura termina cuando se da el aviso. SNAP no cambia: decídalo como un cambio en el hogar.",
+      "aboutRetract": "Esto quita el fallecimiento del registro. Los meses que se negaron por él se deciden otra vez, y la cobertura puede volver a empezar. Para confirmar el fallecimiento o corregir el día, quítelo y vuelva a registrarlo.",
+      "diedOn": "Día en que falleció",
+      "reportedBy": "Quién lo informó",
+      "reporters": {
+        "ssa": "El Seguro Social",
+        "vital_records": "Registro civil (acta de defunción)",
+        "facility": "El centro donde vivía",
+        "family": "La familia",
+        "other": "Otra persona"
+      },
+      "source": "¿Cómo lo sabe?",
+      "shownBy": "¿Qué muestra que estaba mal?",
+      "sources": {
+        "document": "Un documento, como un acta de defunción",
+        "ssa_sves": "Los datos del Seguro Social",
+        "collateral_contact": "Nos lo dijo alguien que conoce a la persona",
+        "caseworker": "Lo averigüé yo"
+      },
+      "save": "Registrar el fallecimiento",
+      "saveRetract": "Quitar el fallecimiento del registro",
+      "done": {
+        "recorded": "El fallecimiento se registró.",
+        "unconfirmed": "El informe se registró. No está confirmado, así que no se decidió nada.",
+        "retracted": "El fallecimiento se quitó del registro.",
+        "nothing": "No había cobertura que decidir.",
+        "next": {
+          "recorded": "Se decidieron estos meses. Abra cada decisión y dé su aviso: la cobertura termina solo entonces.",
+          "retracted": "Se decidieron otra vez estos meses."
+        },
+        "waiting": "aún no se pudo decidir. Decídalo en la página de la solicitud.",
+        "open": "Abrir la decisión"
+      },
+      "problem": {
+        "incomplete": "Responda todas las preguntas.",
+        "future_date": "El día no puede ser en el futuro.",
+        "before_birth": "El día es anterior a la fecha de nacimiento registrada. Revise las dos.",
+        "already_recorded": "Ya hay un fallecimiento registrado. Vuelva a cargar la página para verlo.",
+        "signedOut": "Su sesión venció, así que no se registró nada. Inicie sesión e inténtelo otra vez.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "notFound": "Esta persona, o el fallecimiento, ya no está registrado. Vuelva a cargar la página.",
+        "error": "No se pudo registrar. Vuelva a cargar la página para ver lo que está registrado e inténtelo de nuevo."
       }
     },
     "cancel": "Cancelar",
@@ -4024,7 +4138,8 @@
         "mexican": "Mexicano, mexicoamericano o chicano",
         "puerto_rican": "Puertorriqueño",
         "cuban": "Cubano",
-        "other_hispanic": "Otro origen hispano, latino o español"
+        "other_hispanic": "Otro origen hispano, latino o español",
+        "declined": "Prefirió no decirlo"
       },
       "ethnicity_other": "¿Qué origen hispano, latino o español?",
       "race": "¿Cuál es su raza? Elija todas las que correspondan.",
@@ -4043,7 +4158,8 @@
         "guamanian_chamorro": "Guameña o chamorra",
         "samoan": "Samoana",
         "other_pacific_islander": "Otra de las islas del Pacífico",
-        "other": "Otra raza"
+        "other": "Otra raza",
+        "declined": "Prefirió no decirlo"
       },
       "race_other": "¿Qué raza?",
       "indian": "¿Es miembro de una tribu reconocida por el gobierno federal, o puede recibir atención del Servicio de Salud Indígena?",
@@ -4054,7 +4170,15 @@
         "walking": "¿Tiene mucha dificultad para caminar o subir escaleras?",
         "self_care": "¿Tiene dificultad para vestirse o bañarse?",
         "errands": "Por una condición física, mental o emocional, ¿tiene dificultad para hacer diligencias solo, como ir al médico o de compras?"
-      }
+      },
+      "sex_at_birth": "¿Qué sexo se le asignó al nacer?",
+      "sexAtBirthHint": "No tiene que contestar. Nunca cambia si alguien puede recibir cobertura. Un plan de salud lo usa, junto con la edad, para fijar lo que el Estado le paga al plan.",
+      "sexesAtBirth": {
+        "female": "Femenino",
+        "male": "Masculino"
+      },
+      "applicantHint": "El solicitante responde por sí mismo esta pregunta y las de raza, si lo desea. Responder es voluntario. No afectará si alguien puede recibir beneficios ni cuánto recibe. Preguntamos para asegurar que los beneficios del programa se distribuyan sin distinción de raza, color u origen nacional. Nunca se responde según el aspecto, el nombre o el idioma de alguien: sin la respuesta del propio solicitante, se deja en blanco.",
+      "applicantRaceHint": "También es voluntario y no afectará la elegibilidad ni los beneficios. Se puede dejar en blanco."
     }
   },
   "unfinished": {
@@ -4527,5 +4651,50 @@
     "older": "Más antiguo",
     "another": "Buscar a otra persona",
     "fromPerson": "Ver quién usó este expediente"
+  },
+  "plans": {
+    "title": "Planes de atención administrada",
+    "intro": "Los planes de salud a los que el Estado envía archivos de inscripción. Cada persona inscrita en un plan se anota en su propia página con el número del plan.",
+    "signedOut": "Inicie sesión para configurar los planes de atención administrada.",
+    "noPermission": "Solo un administrador de políticas puede configurar los planes de atención administrada.",
+    "loading": "Cargando los planes…",
+    "error": "No se pudieron cargar los planes.",
+    "none": "Todavía no hay planes.",
+    "fields": {
+      "plan_id": "Número del plan del Estado",
+      "name": "Nombre",
+      "fein": "Número de identificación del empleador",
+      "trading_partner_id": "Identificador del socio comercial"
+    },
+    "hints": {
+      "plan_id": "Hasta 12 letras y números. No se puede cambiar después.",
+      "name": "Hasta 60 letras, números, espacios y . , & ' ( ) / -",
+      "fein": "Dos dígitos, un guion y siete dígitos, como 00-0000000.",
+      "trading_partner_id": "Hasta 15 letras y números: a quién se dirigen los archivos del plan."
+    },
+    "errors": {
+      "plan_id": "Indique el número del plan: hasta 12 letras y números, sin espacios.",
+      "name": "Indique el nombre del plan: hasta 60 letras, números, espacios y . , & ' ( ) / -",
+      "fein": "Indique el número de identificación del empleador con dos dígitos, un guion y siete dígitos.",
+      "trading_partner_id": "Indique el identificador del socio comercial: hasta 15 letras y números, sin espacios.",
+      "taken": "Otro plan ya tiene este número.",
+      "notFound": "No se encontró ese plan. Vuelva a cargar la página.",
+      "noPermission": "Solo un administrador de políticas puede configurar los planes de atención administrada.",
+      "signedOut": "Su sesión terminó. Inicie sesión e inténtelo otra vez.",
+      "failed": "No se pudo guardar. Inténtelo otra vez."
+    },
+    "add": {
+      "title": "Agregar un plan",
+      "submit": "Agregar el plan",
+      "done": "Se agregó el plan {{plan}}."
+    },
+    "change": {
+      "column": "Cambiar",
+      "open": "Cambiar {{plan}}",
+      "title": "Cambiar el plan {{plan}}",
+      "submit": "Guardar los cambios",
+      "cancel": "Cancelar",
+      "done": "Se cambió el plan {{plan}}."
+    }
   }
 }

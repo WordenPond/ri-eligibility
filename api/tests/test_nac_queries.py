@@ -13,7 +13,7 @@ from app.services.audit import default_audit_log
 from app.services.nac import NacParticipant, OtherStateRecord, SyntheticNac, get_nac_client
 from app.services.nac_queries import SENT
 from tests.auth_helpers import bearer
-from tests.test_snap_changes import today
+from tests.clock import today
 from tests.test_snap_determinations import (
     FILED,
     PROVED,
