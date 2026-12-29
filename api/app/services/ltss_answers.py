@@ -23,7 +23,13 @@ from app.models.facts import PersonFact
 from app.models.financial import ExpenseType, Frequency
 from app.models.status import MedicareEntitlement, MedicarePart
 from app.rules.programs.ltss.transfers import CareSetting
-from app.schemas.ltss_application import LtssAnswersIn, LtssAnswersOut, share_problems
+from app.schemas.ltss_application import (
+    ExemptionIn,
+    LtssAnswersIn,
+    LtssAnswersOut,
+    TransferOut,
+    share_problems,
+)
 from app.schemas.snap_application import PersonRefOut
 from app.services.evidence import Provenance
 from app.services.facts import current_attributes
@@ -31,6 +37,7 @@ from app.services.ltss_applications import (
     LEVEL,
     TRANSFER,
     LtssApplicationService,
+    _start,
     level_found,
     share_costs,
 )
@@ -38,6 +45,17 @@ from app.services.msp_answers import SOURCES, AnswerRefusedError
 from app.services.ssi_applications import Shown
 
 log = get_logger(__name__)
+
+
+def _shown(t: PersonFact) -> TransferOut:
+    said = current_attributes(t)
+    return TransferOut(
+        id=t.fact_id,
+        by=t.person_id,
+        transferred_on=_start(t),
+        equity_value=str(said["equity_value"]),
+        exemption=said.get("exemption"),
+    )
 
 
 class LtssAnswerService:
@@ -66,13 +84,7 @@ class LtssAnswerService:
         parts, spouse = self._parts(who, on), self._spouse(application, listed)
         a = parts.get(MedicarePart.A)
         none = bool(said.get("without_medicare"))
-        given = [
-            t
-            for p in listed
-            for t in self.ltss.answers.facts.as_of(
-                on, person_id=p.person_id, fact_type_code=TRANSFER
-            )
-        ]
+        given = self._given(listed, on)
         costs = [
             e
             for e in self.ltss.finances.expenses.as_of(on, person_id=who)
@@ -95,11 +107,21 @@ class LtssAnswerService:
             else ("none" if none else None),
             part_b=True if MedicarePart.B in parts else (False if none else None),
             medical_expenses=medical,
-            transfers=None if said.get("transfers_open") else len(given),
+            transfers=None if said.get("transfers_open") else [_shown(t) for t in given],
             share_answered=bool(said.get("share_answered")),
         )
         rows: list[Base] = [application, *listed, *parts.values(), *given, *costs]
         return Shown(out, rows + [f for f in (answers, level) if f is not None])
+
+    def _given(self, listed: list[ApplicationPerson], on: date) -> list[PersonFact]:
+        """What the people on it gave away, the earliest first."""
+        facts = self.ltss.answers.facts
+        rows = [
+            t
+            for p in listed
+            for t in facts.as_of(on, person_id=p.person_id, fact_type_code=TRANSFER)
+        ]
+        return sorted(rows, key=lambda t: (_start(t), t.fact_id))
 
     def _spouse(self, application: Application, listed: list[ApplicationPerson]) -> Any:
         """How the spouse on it counts, if there is one."""
@@ -138,6 +160,8 @@ class LtssAnswerService:
         if body.transfers is not None:
             self._transfers(application, listed, body, said)
             answers.pop("transfers_open", None)
+        if body.exemptions:
+            self._exemptions(self._given(listed, on), body.exemptions, said)
         if body.share is not None:
             self._share(application, listed, body, answers, said)
         clean = {k: v for k, v in answers.items() if v is not None}
@@ -229,6 +253,22 @@ class LtssAnswerService:
                 message = "Transferred after the application date"
                 raise AnswerRefusedError("date_after_application", (*at, "transferred_on"), message)
             self.ltss.record_transfer(ids[t.by], t, said)
+
+    def _exemptions(
+        self, given: list[PersonFact], found: list[ExemptionIn], said: Provenance
+    ) -> None:
+        """Why something given away causes no penalty, or that a reason said doesn't hold."""
+        on_record = {t.fact_id: t for t in given}
+        for i, e in enumerate(found):
+            row = on_record.get(e.transfer)
+            if row is None:
+                at = ("body", "exemptions", str(i), "transfer")
+                raise AnswerRefusedError("unknown_ref", at, "Not given away by anyone on it")
+            kept = {k: v for k, v in current_attributes(row).items() if v is not None}
+            kept.pop("exemption", None)
+            if e.exemption is not None:
+                kept["exemption"] = e.exemption.value
+            self.ltss.answers.correct(row.fact_id, kept, said)
 
     def _share(
         self,

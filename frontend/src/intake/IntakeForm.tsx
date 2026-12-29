@@ -5,11 +5,12 @@ import { Button } from '../components/Button';
 import { FieldErrors } from '../components/fieldErrors';
 import { stepsOf, type Step } from './draft';
 import { validateAll, validateStep, type FieldError } from './errors';
-import { AboutStep, HouseholdStep } from './QuestionSteps';
+import { AboutStep, CareStep, HouseholdStep } from './QuestionSteps';
 import { ProgramsStep } from './ProgramsStep';
 import { ReviewStep } from './ReviewStep';
 import { SaveButton, SaveFailureAlert, SaveNote } from './SaveLater';
 import {
+  CostsStep,
   ExpensesStep,
   IncomeStep,
   LivingStep,
@@ -17,6 +18,7 @@ import {
   RelationshipsStep,
   RepresentativesStep,
   ResourcesStep,
+  TransfersStep,
 } from './steps';
 import { useFocusRequest } from '../components/useFocusRequest';
 import { useIntake, useOnline } from './useIntake';
@@ -150,6 +152,9 @@ export function IntakeForm() {
         {step === 'income' && <IncomeStep focus={focus} />}
         {step === 'expenses' && <ExpensesStep focus={focus} />}
         {step === 'resources' && <ResourcesStep focus={focus} />}
+        {step === 'care' && <CareStep />}
+        {step === 'transfers' && <TransfersStep focus={focus} />}
+        {step === 'costs' && <CostsStep focus={focus} />}
         {step === 'representatives' && <RepresentativesStep focus={focus} />}
         {step === 'household' && <HouseholdStep />}
         {step === 'about' && <AboutStep />}

@@ -399,3 +399,60 @@ cases:
       values: {income_1_monthly: 1200, countable_income: 1180}
     source: {kind: regulation, reference: '42 CFR 431.213(a) asks for factual information confirming the death: a report not yet confirmed decides nothing (medicaid.alive)', url: 'https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-431/subpart-E/section-431.213'}
     provenance: llm-draft
+
+  # Both spouses seek long-term care (#42): neither is the spouse at home, and each is decided
+  # alone, on half of what they own together.
+  - name: Each spouse who applies counts half of their joint account
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input:
+      <<: *ann
+      spouse_applying: bo
+      resources:
+      - {owners: [ann, bo], kind: checking, value: 6000, verification: verified}
+      - {owners: [ann], kind: savings, value: 900, verification: verified}
+      - {owners: [bo], kind: savings, value: 9000, verification: verified}
+    expect: {outcome: pass, values: {countable_resources: 3900}}
+    source: {kind: worked_example, reference: "Neither is a non-LTSS spouse: 210-RICR-50-00-8 section 8.4(A)(13); equal shares: 20 CFR 416.1208(c)(3). 6,000 / 2 + 900 = 3,900, under 4,000", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-8"}
+    provenance: llm-draft
+
+  - name: There is no allowance for a spouse who applies too
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input:
+      <<: *ann
+      spouse_applying: bo
+      resources: [{owners: [ann, bo], kind: checking, value: 9000, verification: verified}]
+    expect: {outcome: fail, reason_codes: [ABD-RES-OVER], values: {countable_resources: 4500}}
+    source: {kind: worked_example, reference: "210-RICR-50-00-8 section 8.4(A)(13); 210-RICR-50-00-6 section 6.5.2(A): 9,000 / 2 = 4,500, over 4,000, where a spouse at home would keep far more", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: A penalty is divided between spouses who are both eligible
+    dates: {benefit_month: 2027-02-01, application_date: 2026-12-03}
+    input: {<<: *ann, spouse_applying: bo, spouse_eligible_from: 2026-12-01, transfers: *gift}
+    expect: {outcome: pass, values: {penalty_start: 2026-12-01, full_penalty_end: 2027-02-15, penalty_end: 2027-01-08}}
+    source: {kind: worked_example, reference: "76 days from 2026-12-01 divided between the two, 38 each: Social Security Act 1917(c)(4); 210-RICR-50-00-6 section 6.6.1(E)(2)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  # What someone can't say yet is asked, and never taken for none (#42).
+  - name: Nobody has said yet whether anything was given away
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input: {<<: *ann, transfers: null}
+    expect: {outcome: unknown}
+    source: *penalty
+    provenance: llm-draft
+
+  - name: Medical expenses nobody has said matter only to a spend-down
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input: {<<: *ann, medical_expenses: null}
+    expect: {outcome: pass}
+    source: {kind: regulation, reference: "210-RICR-50-00-2 section 2.6: only income over the limit is spent down", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-2"}
+    provenance: llm-draft
+
+  - name: With income over the limit, medical expenses nobody has said are asked
+    dates: {benefit_month: 2026-12-01, application_date: 2026-12-03}
+    input:
+      <<: *ann
+      medical_expenses: null
+      income: [{person: ann, type: pension, amount: 14000, frequency: monthly, verification: verified}]
+    expect: {outcome: unknown}
+    source: {kind: regulation, reference: "210-RICR-50-00-2 section 2.6: medical expenses can bring income down to the limit", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-2"}
+    provenance: llm-draft

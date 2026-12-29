@@ -54,7 +54,15 @@ Db = Annotated[Session, Depends(get_db)]
 ANSWERS_DISCLOSED_FIELDS = {
     "application": ("application_date", "applicant_person_id"),
     "application_person": ("person_id", "ref"),
-    "person_fact": ("setting", "level", "medical_expenses", "transfers_open", "share_answered"),
+    "person_fact": (
+        "setting",
+        "level",
+        "medical_expenses",
+        "transfers_open",
+        "share_answered",
+        "equity_value",
+        "exemption",
+    ),
     "medicare_entitlement": ("part", "premium_free"),
     "expense": ("expense_type", "amount"),
 }

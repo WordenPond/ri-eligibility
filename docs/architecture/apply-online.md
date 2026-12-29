@@ -4,8 +4,8 @@ Part of #20 and #42. An applicant signs in and fills in the
 [one application for several programs](one-application.md) themself: SNAP, Medicaid by the MAGI
 method, Medicaid for elders and adults with disabilities (EAD), and the Medicare Savings Programs
 (MSP). They sign it, and it is filed. An authorized representative does the same for someone who
-named them ([below](#as-a-representative)). Long-term services and supports keeps its own application,
-entered by a worker ([ltss-application.md](ltss-application.md)).
+named them ([below](#as-a-representative)). Long-term care can be asked for too
+(decision of 2026-12-29, [one-application.md](one-application.md#long-term-care)).
 
 Code:
 - backend: `app/models/online_application.py`, `app/schemas/online_application.py`,
@@ -17,7 +17,8 @@ Code:
 
 Made by the project owner on 2026-12-22:
 
-- **All four programs** of the one application are on the form. LTSS is not.
+- **All five programs** of the one application are on the form: SNAP, MAGI, EAD and MSP, and LTSS
+  since the decision of 2026-12-29.
 - **A sign-in is linked only to someone new.** When the filing records the applicant as a new
   person, the applicant's sign-in is linked to them as themself
   ([account-links.md](account-links.md)). When their Social Security number is already on someone's
@@ -154,7 +155,6 @@ filled in on the next. A sign-in with both roles is first asked whom this applic
 
 ## Not covered yet
 
-- Applying for long-term services and supports online.
 - A filing by someone already linked still records them as a new person, for a worker to merge.
 - Identity proofing (IA-12) by the State's identity provider: it would let someone already on
   record be linked without a worker.

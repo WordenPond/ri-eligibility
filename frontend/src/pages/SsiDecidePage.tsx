@@ -30,6 +30,7 @@ import {
   type SsiDecided,
   type MedicaidKind,
 } from '../lib/ssiApplications';
+import { LtssAnswers } from '../ssi/LtssAnswers';
 import { MspAnswers } from '../ssi/MspAnswers';
 
 const decisionsKey = (kind: MedicaidKind, id: string) => ['ssi-determinations', kind, id];
@@ -158,7 +159,8 @@ function Decide({ kind, application }: { kind: MedicaidKind; application: SsiApp
   const id = application.application_id;
   const applicant = application.applicant;
   const applying = application.people
-    .filter((p) => p.applying)
+    // A spouse who asks for long-term care too is decided on an application of their own.
+    .filter((p) => (kind === 'ltss' ? p.person_id === applicant : p.applying))
     .map((p) => p.person_id)
     .sort((a, b) => Number(b === applicant) - Number(a === applicant));
   const named = applying.map((who) => ({ id: who, name: name(who) }));
@@ -225,6 +227,9 @@ function Decide({ kind, application }: { kind: MedicaidKind; application: SsiApp
       <PastDecisions kind={kind} applicationId={id} name={name} />
       {kind === 'msp' && me.data?.permissions.includes('evidence:record') && (
         <MspAnswers applicationId={id} name={name} />
+      )}
+      {kind === 'ltss' && me.data?.permissions.includes('evidence:record') && (
+        <LtssAnswers applicationId={id} name={name} />
       )}
       {me.data?.permissions.includes('evidence:record') && (
         <>

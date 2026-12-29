@@ -12,6 +12,7 @@ import { useFocusRequest } from '../components/useFocusRequest';
 import { ApiError } from '../lib/api';
 import { createApplication, FINDING_SOURCES, PROGRAMS, type SsiKind } from '../lib/ssiApplications';
 import {
+  caredFor,
   emptyDraft,
   findingId,
   fromIssue,
@@ -380,15 +381,13 @@ function Form({ kind, onFiled }: { kind: SsiKind; onFiled: (applicationId: strin
           />
           {draft.has_spouse === 'yes' && (
             <>
-              {kind !== 'ltss' && (
-                <YesNoField
-                  id="spouse_applying"
-                  label={t('ssi.apply.fields.spouse_applying')}
-                  hint={t('ssi.apply.spouse.applyingHint')}
-                  value={draft.spouse_applying}
-                  onChange={(v) => change({ spouse_applying: v })}
-                />
-              )}
+              <YesNoField
+                id="spouse_applying"
+                label={t([`${kind}.apply.spouseApplying`, 'ssi.apply.fields.spouse_applying'])}
+                hint={t([`${kind}.apply.spouseApplyingHint`, 'ssi.apply.spouse.applyingHint'])}
+                value={draft.spouse_applying}
+                onChange={(v) => change({ spouse_applying: v })}
+              />
               <PersonFields
                 kind={kind}
                 who="spouse"
@@ -433,7 +432,12 @@ function Form({ kind, onFiled }: { kind: SsiKind; onFiled: (applicationId: strin
           </Rows>
         </Section>
         {kind === 'ltss' && (
-          <LtssAfter draft={draft} whoOptions={whoOptions} setCare={setCare} focus={focus} />
+          <LtssAfter
+            draft={draft}
+            whoOptions={caredFor(draft).map((who) => ({ value: who, label: name(who) }))}
+            setCare={setCare}
+            focus={focus}
+          />
         )}
         {kind === 'msp' && (
           <Section title={t('msp.apply.extraHelp.title')}>

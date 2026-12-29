@@ -351,6 +351,55 @@ def test_a_representative_files_for_whoever_named_them(
     assert {r["name"] for r in named["representatives"]} == {"Rowan Example"}
 
 
+@pytest.mark.parametrize("by_someone", [False, True])
+def test_long_term_care_is_asked_for_online(
+    api: TestClient,
+    applicant: Headers,
+    rep: Headers,
+    worker: Headers,
+    db_session: Session,
+    by_someone: bool,
+) -> None:
+    """Decision of 2026-12-29. The answers are as the form sends them
+    (``ApplyOnlinePage.test.tsx``): what nobody knows is open, and never an answer."""
+    body = on_their_own(applying_for=["ltss"], birth_date="1941-01-02")
+    body["people"][0]["ltss"] = {
+        "setting": "nursing_facility",
+        "transfers": [
+            {
+                "by": "parent",
+                "transferred_on": "2025-03-10",
+                "equity_value": "30000",
+                "exemption": "home_to_child_under_21",
+            }
+        ],
+        "share": {
+            "ssi_1619b": None,
+            "dependent_family": None,
+            "facility": {"name": "Synthetic Manor", "admitted_on": "2026-10-05"},
+            "expenses": [],
+            "special": {"guardianship": "75.50"},
+            "home": {"return_certified": None, "someone_at_home": False},
+        },
+    }
+    if by_someone:
+        filed = apply(api, rep, by_rep(body, designation()))
+    else:
+        filed = apply(api, applicant, online(with_number(body)))
+    [application] = filed["applications"]
+    assert (application["kind"], application["waiting"]) == ("ltss", [])
+    path = f"/v1/ltss/applications/{application['application_id']}"
+    answers = api.get(f"{path}/answers", headers=worker).json()
+    assert (answers["level_of_care"], answers["medical_expenses"]) == (None, None)
+    assert answers["share_answered"] is False
+    [gift] = answers["transfers"]
+    assert (gift["equity_value"], gift["exemption"]) == ("30000", "home_to_child_under_21")
+    if not by_someone:
+        parent = ids(filed)["parent"]
+        shown = api.get(f"/v1/me/people/{parent}", headers=applicant).json()
+        assert [a["kind"] for a in shown["applications"]] == ["ltss"]
+
+
 def test_filing_never_lets_a_representative_see_the_person_afterwards(
     api: TestClient, rep: Headers, db_session: Session
 ) -> None:

@@ -110,27 +110,34 @@ class SpecialIn(_Model):
 
 class HomeIn(_Model):
     """A single person's home while they are in an institution: a physician certifies a likely
-    return within six months, and whether a spouse or dependent lived there at admission. Its
-    costs are the applicant's home expenses."""
+    return within six months (``None``: nobody knows yet), and whether a spouse or dependent
+    lived there at admission. Its costs are the applicant's home expenses."""
 
-    return_certified: StrictBool
+    return_certified: StrictBool | None
     someone_at_home: StrictBool
 
 
 class ShareIn(_Model):
     """What the patient share needs. ``living``: where someone at home lives; ``double_room`` in
     assisted living. ``dependent_family``: a child, parent or sibling under 19 at home whom the
-    applicant or spouse claim as a tax dependent. ``facility``: for care in an institution."""
+    applicant or spouse claim as a tax dependent. ``facility``: for care in an institution.
+    ``None`` in ``ssi_1619b``, ``dependent_family`` or ``home.return_certified`` is what nobody
+    knows yet: the rest is kept, and the share stays open until it is answered."""
 
     living: Literal["own", "anothers", "assisted_living"] | None = None
     double_room: StrictBool | None = None
-    ssi_1619b: StrictBool
-    dependent_family: StrictBool
+    ssi_1619b: StrictBool | None
+    dependent_family: StrictBool | None
     facility: FacilityIn | None = None
     expenses: list[ShareExpenseIn] = Field(max_length=MAX_ITEMS)
     spousal_allowance_ordered: Amount | None = None
     special: SpecialIn | None = None
     home: HomeIn | None = None
+
+    @property
+    def complete(self) -> bool:
+        home = self.home is None or self.home.return_certified is not None
+        return home and self.ssi_1619b is not None and self.dependent_family is not None
 
 
 class LtssApplicationIn(SsiApplicationIn[ApplyingPersonIn]):
@@ -247,9 +254,28 @@ def share_problems(
 # -- Answers after filing (#42): docs/architecture/ltss-application.md#answers-after-filing -----
 
 
+class ExemptionIn(_Model):
+    """Why an asset given away, already on record, causes no penalty, once a reason is found
+    (210-RICR-50-00-6 section 6.6(B)(1)); ``None`` when it turns out there is none."""
+
+    transfer: uuid.UUID
+    exemption: TransferExemption | None
+
+
+class TransferOut(_Model):
+    """An asset given away on record. ``id`` is what an ``ExemptionIn`` names."""
+
+    id: uuid.UUID
+    by: uuid.UUID
+    transferred_on: date
+    equity_value: str
+    exemption: TransferExemption | None
+
+
 class LtssAnswersIn(_Model):
     """What a worker adds to an application on file: only what is given is recorded. ``transfers``
-    adds to those on record, and an empty list says there are none. ``proof``: what the person
+    adds to those on record, and an empty list says there are none; ``exemptions`` are of those on
+    record. ``proof``: what the person
     said, or a document seen, such as the State's assessment, which verifies the level of care."""
 
     setting: CareSetting | None = None
@@ -258,6 +284,7 @@ class LtssAnswersIn(_Model):
     part_b: StrictBool | None = None
     medical_expenses: Amount | None = None
     transfers: list[TransferIn] | None = Field(default=None, max_length=MAX_ITEMS)
+    exemptions: list[ExemptionIn] | None = Field(default=None, max_length=MAX_ITEMS)
     share: ShareIn | None = None
     proof: Literal["self_attested", "document"]
 
@@ -277,7 +304,7 @@ class LtssAnswersIn(_Model):
 
 
 class LtssAnswersOut(_Model):
-    """What a decision reads and what is still open: ``null`` is unanswered. ``transfers`` counts
+    """What a decision reads and what is still open: ``null`` is unanswered. ``transfers`` are
     the assets given away on record; ``share_answered`` is whether the patient share's questions
     were answered. ``spouse``: how the spouse on it counts, if there is one."""
 
@@ -291,5 +318,5 @@ class LtssAnswersOut(_Model):
     part_a: Literal["premium_free", "bought", "none"] | None
     part_b: bool | None
     medical_expenses: str | None
-    transfers: int | None
+    transfers: list[TransferOut] | None
     share_answered: bool

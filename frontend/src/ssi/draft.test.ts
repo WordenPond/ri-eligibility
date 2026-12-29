@@ -83,14 +83,14 @@ describe('checks before sending', () => {
     ]);
   });
 
-  it('asks a spouse for their status only when they apply, and never for LTSS', () => {
+  it('asks a spouse for their status only when they apply', () => {
     const asked = (change: Partial<SsiDraft>) =>
       validate(filled({ has_spouse: 'yes', ...change })).some(
         (e) => e.id === 'people-1-citizenship_status',
       );
     expect(asked({ spouse_applying: 'yes' })).toBe(true);
     expect(asked({ spouse_applying: 'no' })).toBe(false);
-    expect(asked({ kind: 'ltss', spouse_applying: 'yes' })).toBe(false);
+    expect(asked({ kind: 'ltss', spouse_applying: 'yes' })).toBe(true);
   });
 
   it('asks a noncitizen about service, and lets the date stay open', () => {
@@ -343,7 +343,7 @@ describe('an application for long-term services and supports', () => {
     };
   };
 
-  it('asks about care, medical expenses and the share, and never whether a spouse applies', () => {
+  it('asks about care and the share, whether a spouse asks too, and lets medical expenses stay open', () => {
     expect(validate(ltss())).toEqual([]);
     const empty = ltss(
       { has_spouse: 'yes', spouse: { ...person } },
@@ -355,9 +355,9 @@ describe('an application for long-term services and supports', () => {
       },
     );
     expect(validate(empty).map((e) => `${e.id} ${e.code}`)).toEqual([
+      'spouse_applying required',
       'setting required',
       'level_of_care-level required',
-      'medical_expenses required',
       'share required',
     ]);
   });
@@ -394,7 +394,7 @@ describe('an application for long-term services and supports', () => {
 
   it('refuses health insurance as the spouse’s cost', () => {
     const draft = ltss(
-      { has_spouse: 'yes', spouse: { ...person, given_name: 'Tomás' } },
+      { has_spouse: 'yes', spouse_applying: 'no', spouse: { ...person, given_name: 'Tomás' } },
       {
         share: 'yes',
         ssi_1619b: 'no',
@@ -405,6 +405,48 @@ describe('an application for long-term services and supports', () => {
     expect(validate(draft).map((e) => e.id)).toEqual(['share-expenses-0-type']);
   });
 
+  it('keeps what a spouse who asks too gave away and pays off this application', () => {
+    const both = ltss(
+      {
+        has_spouse: 'yes',
+        spouse_applying: 'yes',
+        spouse: { ...person, given_name: 'Tomás' },
+      },
+      {
+        medical_expenses: '',
+        transfers_open: true,
+        transfers: [{ ...newTransfer(), by: 'spouse' }], // left over, and not sent
+        share: 'yes',
+        ssi_1619b: 'no',
+        dependent_family: 'no',
+        spousal_allowance_ordered: 'x', // no spouse at home, so not asked
+        return_certified: 'yes',
+        someone_at_home: 'no',
+      },
+    );
+    expect(validate(both)).toEqual([]);
+    expect(toRequest(both)).toMatchObject({
+      people: [{ applying: true }, { applying: true }],
+      medical_expenses: null,
+      transfers: null,
+      share: { spousal_allowance_ordered: null, home: { return_certified: true } },
+    });
+    const known = {
+      ...both,
+      ltss: {
+        ...both.ltss,
+        transfers_open: false,
+        costs: [{ ...newCost(), person: 'spouse' as const, type: 'rent', amount: '1' }],
+      },
+    };
+    expect(validate(known).map((e) => e.id)).toEqual([
+      'transfers-0-by',
+      'transfers-0-transferred_on',
+      'transfers-0-equity_value',
+      'share-expenses-0-person',
+    ]);
+  });
+
   it('sends care, Medicare, transfers, the months asked for and the share', () => {
     const request = toRequest(
       ltss(
@@ -412,7 +454,7 @@ describe('an application for long-term services and supports', () => {
           applicant: { ...person, part_a: 'premium_free', part_b: '' },
           has_spouse: 'yes',
           spouse: { ...person, given_name: 'Tomás' },
-          spouse_applying: 'yes', // never asked: only the applicant applies
+          spouse_applying: 'no',
         },
         {
           setting: 'icf_idd',

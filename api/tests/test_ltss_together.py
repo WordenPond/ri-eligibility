@@ -326,6 +326,29 @@ def test_a_couple_keep_one_home_and_only_when_admitted_the_same_day(
     assert ("answers_conflict", where) in refusals(api, worker, both)
 
 
+@pytest.mark.parametrize("open_", ["ssi_1619b", "dependent_family", "return_certified"])
+def test_a_share_with_one_answer_missing_is_open_and_the_rest_is_kept(
+    api: TestClient, worker: dict[str, str], db_session: Session, open_: str
+) -> None:
+    home = {"return_certified": True, "someone_at_home": False}
+    share: Body = {
+        "ssi_1619b": False,
+        "dependent_family": False,
+        "facility": {"name": "Synthetic Care Center", "admitted_on": "2026-10-05"},
+        "expenses": [{"person": "ann", "type": "rent", "amount": "400.00"}],
+        "home": home,
+    }
+    (home if open_ in home else share)[open_] = None
+    filed = file(api, worker, ann(ltss={"share": share}))
+    application = applications(filed)["ann"]
+    assert taken(db_session, decide(api, worker, application))["share"] is None
+    [fact] = db_session.scalars(
+        select(PersonFact).where(PersonFact.fact_type_code == "ltss_answers")
+    )
+    assert fact.attributes["home_costs"] == "400.00"
+    assert not fact.attributes["share_answered"] and fact.attributes["someone_at_home"] is False
+
+
 def test_each_lists_only_what_they_gave_away_themselves(
     api: TestClient, worker: dict[str, str]
 ) -> None:
@@ -362,7 +385,7 @@ def test_what_nobody_said_stays_open_until_a_worker_answers_it(
     assert said.status_code == 200, said.text
     now = said.json()
     assert (now["level_of_care"], now["level_verified"]) == ("highest", True)
-    assert (now["medical_expenses"], now["transfers"]) == ("12.00", 0)
+    assert (now["medical_expenses"], now["transfers"]) == ("12.00", [])
     decided = decide(api, worker, application)
     assert decided["outcome"] == "pending_verification"  # income and resources wait for proof
     assert open_facts(db_session, decided) == set()
@@ -412,7 +435,7 @@ def test_the_setting_medicare_and_share_can_be_answered_later(
     assert said.status_code == 200, said.text
     now = said.json()
     assert (now["setting"], now["share_answered"]) == ("home_and_community", True)
-    assert (now["part_a"], now["part_b"], now["transfers"]) == ("bought", True, 1)
+    assert (now["part_a"], now["part_b"], len(now["transfers"])) == ("bought", True, 1)
     facts = taken(db_session, decide(api, worker, application))
     assert (facts["medicare"], facts["share"]["hcbs_household"]) == (True, "own")
     # Another setting asks other questions about the share.
@@ -491,6 +514,30 @@ def test_the_answers_of_its_own_application(
     assert answer(api, worker, application, share=share()).json()["share_answered"] is True
     refused = answer(api, worker, application, share=share(facility=None))
     assert refused.json()["detail"][0]["loc"] == ["body", "share"]
+
+
+def test_a_reason_found_later_ends_the_penalty(
+    api: TestClient, worker: dict[str, str], db_session: Session
+) -> None:
+    """The State finds after filing that a gift was not made to qualify: no penalty
+    (210-RICR-50-00-6 section 6.6(B)(1)). The reason can be taken back."""
+    gift = {"by": "ann", "transferred_on": "2025-03-10", "equity_value": "60000.00"}
+    application = applications(file(api, worker, ann(ltss={"transfers": [gift]})))["ann"]
+    verify_all(db_session)
+    assert decide(api, worker, application)["outcome"] == "fail"
+    [shown] = api.get(f"{LTSS}/{application}/answers", headers=worker).json()["transfers"]
+    assert (shown["transferred_on"], shown["equity_value"]) == ("2025-03-10", "60000.00")
+    assert shown["exemption"] is None
+    for reason, outcome in (("not_to_qualify", "pass"), (None, "fail")):
+        found = {"transfer": shown["id"], "exemption": reason}
+        said = answer(api, worker, application, exemptions=[found])
+        assert said.status_code == 200, said.text
+        [now] = said.json()["transfers"]
+        assert now == shown | {"exemption": reason}
+        assert decide(api, worker, application)["outcome"] == outcome
+    unknown = [{"transfer": str(uuid.uuid4()), "exemption": None}]
+    refused = answer(api, worker, application, exemptions=unknown)
+    assert refused.json()["detail"][0]["loc"] == ["body", "exemptions", "0", "transfer"]
 
 
 def test_who_may_answer_and_what_is_no_answer(

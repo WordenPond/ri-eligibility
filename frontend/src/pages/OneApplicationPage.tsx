@@ -14,6 +14,7 @@ const PATHS: Record<Filed['kind'], string> = {
   snap: '/snap/applications',
   magi: PROGRAMS.magi.path,
   ead: PROGRAMS.ead.path,
+  ltss: PROGRAMS.ltss.path,
   msp: PROGRAMS.msp.path,
 };
 

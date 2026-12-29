@@ -224,7 +224,7 @@ describe('entering an LTSS application', () => {
     await choose('Level of care found', 'highest');
 
     await answer('Does the applicant have a husband or wife?', 'Yes');
-    expect(screen.queryByRole('radiogroup', { name: 'Is the spouse applying too?' })).toBeNull();
+    await answer('Does the spouse ask for long-term care too?', 'No');
     await person('Tomás', 1);
     expect(screen.getAllByLabelText('Citizenship or immigration status')).toHaveLength(1);
 
@@ -288,7 +288,6 @@ describe('entering an LTSS application', () => {
       'Where will the applicant get care?: Answer this question.',
       'Has the State assessed the level of care the applicant needs?: Answer this question.',
       'Does the applicant have a husband or wife?: Answer this question.',
-      'Medical expenses a month: Answer this question.',
       'Enter what the patient share needs now?: Answer this question.',
     ])
       expect(within(summary).getByRole('link', { name: text })).toBeInTheDocument();

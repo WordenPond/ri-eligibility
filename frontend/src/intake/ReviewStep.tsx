@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { longDate, money } from '../lib/format';
+import { longDate, money, monthOf } from '../lib/format';
 import { POWERS } from '../lib/representatives';
-import { asksSnap, groupingsOf, groupsOf, isPregnant, parseMoney, stepsOf } from './draft';
+import { applies, asksSnap, groupingsOf, groupsOf, isPregnant, parseMoney, stepsOf } from './draft';
 import type { Answers, Step } from './draft';
+import { careQuestions, costsOf, costWords, transfersOf } from './care';
 import { asksBusiness } from './request';
 import { groupSentence, personLabel, relationshipSentence } from './labels';
 import { chosen } from './question';
@@ -61,6 +62,8 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
         .join('; ');
     if (kind === 'person') return name(given);
     if (kind === 'date' || kind === 'dueDate') return date(given);
+    if (kind === 'money') return amount(given);
+    if (kind === 'month') return monthOf(given, i18n.language);
     if (kind === 'ssn') return t('apply.review.numberGiven'); // never shown again
     return kind === 'state' ? given.toUpperCase() : given;
   };
@@ -206,6 +209,55 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
             ].join('. '),
           })),
           t('intake.none.resources'),
+        ),
+      )}
+      {section(
+        'care',
+        draft.people
+          .filter(({ id }) => applies(draft, id, 'ltss'))
+          .map(({ id }) => (
+            <div key={id} className="mb-3">
+              <h4 className="font-semibold underline">{name(id)}</h4>
+              {answered(careQuestions(draft, id), draft.care[id])}
+            </div>
+          )),
+      )}
+      {section(
+        'transfers',
+        list(
+          draft.people
+            .flatMap(({ id }) => transfersOf(draft, id))
+            .map((r) => ({
+              key: r.id,
+              text: [
+                t('apply.care.review.transfer', {
+                  person: name(r.by),
+                  date: date(r.transferred_on),
+                  value: amount(r.equity_value),
+                }),
+                ...(['received', 'returned'] as const)
+                  .filter((n) => r[n].trim())
+                  .map((n) => t(`apply.care.review.${n}`, { amount: amount(r[n]) })),
+                ...(r.exemption ? [t(`ltss.apply.transfers.exemptions.${r.exemption}`)] : []),
+              ].join('. '),
+            })),
+          t('intake.none.transfers'),
+        ),
+      )}
+      {section(
+        'costs',
+        list(
+          draft.people
+            .flatMap(({ id }) => costsOf(draft, id))
+            .map((r) => ({
+              key: r.id,
+              text: t('apply.care.review.cost', {
+                person: name(r.person),
+                type: t(costWords(r.type)),
+                amount: amount(r.amount),
+              }),
+            })),
+          t('intake.none.costs'),
         ),
       )}
       {section('household', answered(householdQuestions(draft, ages), draft.household))}

@@ -6,8 +6,9 @@
  * They share the people, income and resources. MSP adds each person's Medicare and the
  * applicant's Extra Help; EAD adds who found each person blind or disabled; long-term services and
  * supports (ltss-application.md) add the applicant's care, Medicare, medical expenses, transfers,
- * the months before the application and what the patient share needs. Only the applicant applies
- * for LTSS: a spouse is the community spouse.
+ * the months before the application and what the patient share needs. Only the applicant is
+ * decided on it: a spouse is the community spouse, unless they ask for long-term care too, on an
+ * application of their own (#42).
  *
  * Every field's id is the place of its answer in the request (`people-0-medicare-part_a`), so an
  * error the API returns at `["body", "people", 0, "medicare", "part_a"]` is shown at that field.
@@ -95,6 +96,8 @@ export interface LtssDraft {
   assessed_on: string;
   medical_expenses: string;
   transfers: TransferDraft[];
+  /** Whether the applicant can't say yet if anything was given away: then it is asked later. */
+  transfers_open: boolean;
   /** The first day of the first month before the application to cover, or empty. */
   retroactive_from: string;
   /** Whether the answers of the patient share are entered now. */
@@ -139,6 +142,7 @@ const ltss = (): LtssDraft => ({
   assessed_on: '',
   medical_expenses: '',
   transfers: [],
+  transfers_open: false,
   retroactive_from: '',
   share: '',
   ssi_1619b: '',
@@ -220,9 +224,15 @@ export const newCost = (): CostDraft => ({
 
 /** Care at home, rather than in an institution. */
 export const atHome = (care: LtssDraft) => care.setting === 'home_and_community';
-/** The questions of a single person's home, in an institution. */
+/** A spouse who doesn't ask for long-term care themself (210-RICR-50-00-8 section 8.4(A)(13)). */
+export const spouseAtHome = (draft: SsiDraft) =>
+  draft.has_spouse === 'yes' && draft.spouse_applying !== 'yes';
+/** Whose transfers and costs go on an LTSS application: a spouse who asks too has their own. */
+export const caredFor = (draft: SsiDraft): Who[] =>
+  spouseAtHome(draft) ? ['applicant', 'spouse'] : ['applicant'];
+/** The questions of a home nobody was left in, in an institution. */
 export const asksHome = (draft: SsiDraft) =>
-  draft.ltss.setting !== '' && !atHome(draft.ltss) && draft.has_spouse !== 'yes';
+  draft.ltss.setting !== '' && !atHome(draft.ltss) && !spouseAtHome(draft);
 
 export const newResource = (): ResourceDraft => ({
   key: crypto.randomUUID(),
@@ -235,9 +245,8 @@ export const newResource = (): ResourceDraft => ({
 export const people = (draft: SsiDraft): Who[] =>
   draft.has_spouse === 'yes' ? ['applicant', 'spouse'] : ['applicant'];
 
-/** Only the applicant applies for LTSS. */
 export const isApplying = (draft: SsiDraft, who: Who) =>
-  who === 'applicant' || (draft.kind !== 'ltss' && draft.spouse_applying === 'yes');
+  who === 'applicant' || draft.spouse_applying === 'yes';
 
 export const personId = (who: Who, name: string) => `people-${who === 'applicant' ? 0 : 1}-${name}`;
 export const medicareId = (who: Who, name: string) => personId(who, `medicare-${name}`);
@@ -291,7 +300,7 @@ function personErrors(draft: SsiDraft, who: Who): FormError[] {
   ];
 }
 
-function moneyError(id: string, text: string, needed = true): FormError[] {
+export function moneyError(id: string, text: string, needed = true): FormError[] {
   if (!text.trim()) return needed ? [{ code: 'required', id }] : [];
   return parseMoney(text) === null ? [{ code: 'amount', id }] : [];
 }
@@ -302,11 +311,21 @@ function pairErrors(first: [string, string], second: [string, string]): FormErro
   return required(first[0], first[1]).concat(required(second[0], second[1]));
 }
 
+export function transferErrors(transfers: TransferDraft[], who: Who[]): FormError[] {
+  return transfers.flatMap((item, i) => {
+    const id = (name: string) => `transfers-${i}-${name}`;
+    return [
+      ...required(id('by'), who.includes(item.by as Who) ? item.by : ''),
+      ...dateError(id('transferred_on'), item.transferred_on),
+      ...moneyError(id('equity_value'), item.equity_value),
+      ...moneyError(id('received'), item.received, false),
+      ...moneyError(id('returned'), item.returned, false),
+    ];
+  });
+}
+
 function ltssErrors(draft: SsiDraft): FormError[] {
   const care = draft.ltss;
-  const who = people(draft);
-  const share = care.share === 'yes';
-  const home = atHome(care);
   return [
     ...required('setting', care.setting),
     ...required('level_of_care', care.assessed),
@@ -316,60 +335,53 @@ function ltssErrors(draft: SsiDraft): FormError[] {
           ...dateError('level_of_care-assessed_on', care.assessed_on, false),
         ]
       : []),
-    ...moneyError('medical_expenses', care.medical_expenses),
-    ...care.transfers.flatMap((item, i) => {
-      const id = (name: string) => `transfers-${i}-${name}`;
-      return [
-        ...required(id('by'), who.includes(item.by as Who) ? item.by : ''),
-        ...dateError(id('transferred_on'), item.transferred_on),
-        ...moneyError(id('equity_value'), item.equity_value),
-        ...moneyError(id('received'), item.received, false),
-        ...moneyError(id('returned'), item.returned, false),
-      ];
-    }),
+    ...moneyError('medical_expenses', care.medical_expenses, false),
+    ...(care.transfers_open ? [] : transferErrors(care.transfers, caredFor(draft))),
     ...required('share', care.share),
-    ...(share
+    ...(care.share === 'yes' ? shareErrors(draft) : []),
+  ];
+}
+
+export function shareErrors(draft: SsiDraft): FormError[] {
+  const care = draft.ltss;
+  const who = caredFor(draft);
+  const home = atHome(care);
+  return [
+    ...required('share-ssi_1619b', care.ssi_1619b),
+    ...required('share-dependent_family', care.dependent_family),
+    ...(home ? required('share-living', care.living) : []),
+    ...(!home && care.setting
       ? [
-          ...required('share-ssi_1619b', care.ssi_1619b),
-          ...required('share-dependent_family', care.dependent_family),
-          ...(home ? required('share-living', care.living) : []),
-          ...(!home && care.setting
-            ? [
-                ...pairErrors(
-                  ['share-facility-name', care.facility_name.trim()],
-                  ['share-facility-admitted_on', care.admitted_on],
-                ),
-                ...(care.admitted_on
-                  ? dateError('share-facility-admitted_on', care.admitted_on)
-                  : []),
-                ...(care.facility_npi.trim() && !/^\d{10}$/.test(care.facility_npi.trim())
-                  ? [{ code: 'npi' as const, id: 'share-facility-npi' }]
-                  : []),
-              ]
-            : []),
-          ...care.costs.flatMap((item, i) => {
-            const id = (name: string) => `share-expenses-${i}-${name}`;
-            const fits =
-              item.type && (item.type !== HEALTH_INSURANCE || item.person === 'applicant');
-            return [
-              ...required(id('person'), who.includes(item.person as Who) ? item.person : ''),
-              ...required(id('type'), fits ? item.type : ''),
-              ...moneyError(id('amount'), item.amount),
-            ];
-          }),
-          ...(draft.has_spouse === 'yes'
-            ? moneyError('share-spousal_allowance_ordered', care.spousal_allowance_ordered, false)
-            : []),
-          ...SPECIAL_NEEDS.flatMap((need) =>
-            moneyError(`share-special-${need}`, care.special[need], false),
+          ...pairErrors(
+            ['share-facility-name', care.facility_name.trim()],
+            ['share-facility-admitted_on', care.admitted_on],
           ),
-          ...(asksHome(draft)
-            ? pairErrors(
-                ['share-home-return_certified', care.return_certified],
-                ['share-home-someone_at_home', care.someone_at_home],
-              )
+          ...(care.admitted_on ? dateError('share-facility-admitted_on', care.admitted_on) : []),
+          ...(care.facility_npi.trim() && !/^\d{10}$/.test(care.facility_npi.trim())
+            ? [{ code: 'npi' as const, id: 'share-facility-npi' }]
             : []),
         ]
+      : []),
+    ...care.costs.flatMap((item, i) => {
+      const id = (name: string) => `share-expenses-${i}-${name}`;
+      const fits = item.type && (item.type !== HEALTH_INSURANCE || item.person === 'applicant');
+      return [
+        ...required(id('person'), who.includes(item.person as Who) ? item.person : ''),
+        ...required(id('type'), fits ? item.type : ''),
+        ...moneyError(id('amount'), item.amount),
+      ];
+    }),
+    ...(spouseAtHome(draft)
+      ? moneyError('share-spousal_allowance_ordered', care.spousal_allowance_ordered, false)
+      : []),
+    ...SPECIAL_NEEDS.flatMap((need) =>
+      moneyError(`share-special-${need}`, care.special[need], false),
+    ),
+    ...(asksHome(draft)
+      ? pairErrors(
+          ['share-home-return_certified', care.return_certified],
+          ['share-home-someone_at_home', care.someone_at_home],
+        )
       : []),
   ];
 }
@@ -420,10 +432,7 @@ export function validate(draft: SsiDraft): FormError[] {
     ...personErrors(draft, 'applicant'),
     ...required('has_spouse', draft.has_spouse),
     ...(draft.has_spouse === 'yes'
-      ? [
-          ...personErrors(draft, 'spouse'),
-          ...(draft.kind === 'ltss' ? [] : required('spouse_applying', draft.spouse_applying)),
-        ]
+      ? [...personErrors(draft, 'spouse'), ...required('spouse_applying', draft.spouse_applying)]
       : []),
     ...incomeErrors(draft.income, who),
     ...resourceErrors(draft.resources, who),
@@ -522,7 +531,7 @@ export function toRequest(draft: SsiDraft): SsiApplicationRequest {
 const money = (text: string) => parseMoney(text) as string;
 const optionalMoney = (text: string) => (text.trim() ? money(text) : null);
 
-function shareRequest(draft: SsiDraft): ShareRequest {
+export function shareRequest(draft: SsiDraft): ShareRequest {
   const care = draft.ltss;
   const home = atHome(care);
   const special = Object.fromEntries(
@@ -549,8 +558,9 @@ function shareRequest(draft: SsiDraft): ShareRequest {
       type: item.type,
       amount: money(item.amount),
     })),
-    spousal_allowance_ordered:
-      draft.has_spouse === 'yes' ? optionalMoney(care.spousal_allowance_ordered) : null,
+    spousal_allowance_ordered: spouseAtHome(draft)
+      ? optionalMoney(care.spousal_allowance_ordered)
+      : null,
     special: Object.keys(special).length ? special : null,
     home:
       asksHome(draft) && care.return_certified
@@ -561,6 +571,16 @@ function shareRequest(draft: SsiDraft): ShareRequest {
         : null,
   };
 }
+
+export const transfersRequest = (transfers: TransferDraft[]) =>
+  transfers.map((item) => ({
+    by: item.by,
+    transferred_on: item.transferred_on,
+    equity_value: money(item.equity_value),
+    ...(item.received.trim() && { received: money(item.received) }),
+    ...(item.returned.trim() && { returned: money(item.returned) }),
+    ...(item.exemption && { exemption: item.exemption }),
+  }));
 
 function ltssRequest(draft: SsiDraft): LtssRequest & Pick<SsiApplicationRequest, 'medicare'> {
   const care = draft.ltss;
@@ -576,15 +596,8 @@ function ltssRequest(draft: SsiDraft): LtssRequest & Pick<SsiApplicationRequest,
       part_a: draft.applicant.part_a || null,
       part_b: yesNo(draft.applicant.part_b),
     },
-    medical_expenses: money(care.medical_expenses),
-    transfers: care.transfers.map((item) => ({
-      by: item.by,
-      transferred_on: item.transferred_on,
-      equity_value: money(item.equity_value),
-      ...(item.received.trim() && { received: money(item.received) }),
-      ...(item.returned.trim() && { returned: money(item.returned) }),
-      ...(item.exemption && { exemption: item.exemption }),
-    })),
+    medical_expenses: optionalMoney(care.medical_expenses),
+    transfers: care.transfers_open ? null : transfersRequest(care.transfers),
     retroactive_from: care.retroactive_from || null,
     share: care.share === 'yes' ? shareRequest(draft) : null,
   };

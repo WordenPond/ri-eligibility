@@ -256,7 +256,7 @@ class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplic
             )
         special = share.special.model_dump() if share.special else {}
         return {
-            "share_answered": True,
+            "share_answered": True if share.complete else None,
             "hcbs_household": share.living,
             "double_room": share.double_room,
             "ssi_1619b": share.ssi_1619b,

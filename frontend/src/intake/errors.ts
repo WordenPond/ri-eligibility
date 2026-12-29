@@ -21,6 +21,16 @@ import {
   type RowSection,
   type Step,
 } from './draft';
+import {
+  careQuestions,
+  costsOf,
+  costTypesOf,
+  giversOf,
+  isSpecial,
+  payersOf,
+  saidGaveAway,
+  transfersOf,
+} from './care';
 import { chosen } from './question';
 import { householdQuestions, personQuestions, type Question } from './questions';
 import { POWERS, type RepresentativeProgram } from '../lib/representatives';
@@ -53,6 +63,8 @@ export type ErrorCode =
   | 'notApplying'
   | 'signatureNeeded'
   | 'attestNeeded'
+  | 'spouseMissing'
+  | 'nobodyGave'
   | 'nobodySignsMedicaid'
   | 'nobodySignsSnap'
   | 'notNamedMedicaid'
@@ -78,6 +90,8 @@ const ROW_SECTIONS: RowSection[] = [
   'income',
   'expenses',
   'resources',
+  'transfers',
+  'costs',
   'representatives',
 ];
 const OLDEST_YEARS = 130; // the oldest age the SNAP rules accept
@@ -159,15 +173,27 @@ function rowErrorCode(
       name,
     );
   }
-  if (name === 'use' || name === 'licensed') return null; // may stay open (#183)
+  if (['use', 'licensed', 'exemption'].includes(name)) return null; // may stay open (#183)
   const row = draft[section][index] as unknown as Record<string, string>;
   const value = (row[name] as string).trim();
-  if (name === 'owed' || name === 'business_expenses') {
+  if (['owed', 'business_expenses', 'received', 'returned'].includes(name)) {
     return value && parseMoney(value) === null ? 'amount' : null;
   }
   if (name === 'owner2') return value && value === row.owner ? 'samePerson' : null;
   if (name === 'birth_date') return dateError(value);
-  if (name === 'amount' || name === 'value') return parseMoney(value) === null ? 'amount' : null;
+  if (name === 'transferred_on') {
+    const code = dateError(value);
+    if (code) return code;
+    return value > draft.application_date ? 'afterApplication' : null;
+  }
+  // Who it was, or what they pay, may no longer fit what was answered since.
+  if (name === 'by') return giversOf(draft).includes(value) ? null : 'required';
+  if (section === 'costs' && name === 'person')
+    return payersOf(draft).includes(value) ? null : 'required';
+  if (section === 'costs' && name === 'type')
+    return costTypesOf(draft, row.person as string).includes(value) ? null : 'required';
+  if (['amount', 'value', 'equity_value'].includes(name))
+    return parseMoney(value) === null ? 'amount' : null;
   if (name === 'hours_per_week') {
     return row.frequency === 'hourly' && parseHours(value) === null ? 'hours' : null;
   }
@@ -233,8 +259,11 @@ function groupingErrors(draft: Draft, name: GroupingName): FieldError[] {
 export const isMaskedSsn = (text: string): boolean => /^\u2022{3}-?\u2022{2}-?\d{4}$/.test(text);
 
 /** The DOM id of a question's field. Like row ids, it holds no entered data. */
-export const questionId = (name: string, person?: string): string =>
-  person ? `about-${person}-${name}` : `household-${name}`;
+export const questionId = (
+  name: string,
+  person?: string,
+  section: 'about' | 'care' = 'about',
+): string => (person ? `${section}-${person}-${name}` : `household-${name}`);
 
 function answerError(
   draft: Draft,
@@ -254,17 +283,23 @@ function answerError(
   if (kind === 'dueDate') return text < draft.application_date ? 'pastDate' : null;
   if (kind === 'ssn')
     return /^\d{3}[\s-]?\d{2}[\s-]?\d{4}$/.test(text) || isMaskedSsn(text) ? null : 'ssn';
+  if (kind === 'money') return parseMoney(text) === null ? 'amount' : null;
   if (kind === 'hours') return parseHours(text) === null ? 'hours' : null;
   if (kind === 'state') return /^[A-Za-z]{2}$/.test(text) ? null : 'state';
   if (kind === 'zip5') return /^\d{5}$/.test(text) ? null : 'zip';
   return null;
 }
 
-function questionError(draft: Draft, { name, label }: Question, person?: string) {
-  const at = { id: questionId(name, person), label };
+function questionError(
+  draft: Draft,
+  { name, label }: Question,
+  person?: string,
+  step: 'about' | 'care' = 'about',
+) {
+  const at = { id: questionId(name, person, step), label };
   if (!person) return { ...at, step: 'household' as const };
   const number = draft.people.findIndex((p) => p.id === person) + 1;
-  return { ...at, step: 'about' as const, row: { section: 'people' as const, number } };
+  return { ...at, step, row: { section: 'people' as const, number } };
 }
 
 function answerErrors(
@@ -272,10 +307,11 @@ function answerErrors(
   questions: Question[],
   answers: Answers = {},
   person?: string,
+  step: 'about' | 'care' = 'about',
 ): FieldError[] {
   return questions.flatMap((question) => {
     const code = answerError(draft, question, (answers[question.name] ?? '').trim());
-    return code ? [{ code, ...questionError(draft, question, person) }] : [];
+    return code ? [{ code, ...questionError(draft, question, person, step) }] : [];
   });
 }
 
@@ -300,7 +336,7 @@ function programErrors(draft: Draft): FieldError[] {
 function needlessPeople(draft: Draft): FieldError[] {
   if (draft.form === 'snap' || asksSnap(draft) || anyoneApplies(draft, 'magi')) return [];
   return draft.people.flatMap(({ id }, n) =>
-    isOn(draft, id, 'ead') || isOn(draft, id, 'msp')
+    (['ead', 'ltss', 'msp'] as const).some((kind) => isOn(draft, id, kind))
       ? []
       : [
           {
@@ -347,6 +383,31 @@ const nobodySigns = (draft: Draft): FieldError[] =>
     label: null,
   }));
 
+/** What is missing about someone's care. A husband or wife has to be on the form, wherever they
+ * live: what a couple own and earn protects the one who stays at home. */
+function careErrors(draft: Draft, id: string): FieldError[] {
+  const questions = careQuestions(draft, id);
+  const married = questions.find((q) => q.name === 'married');
+  return [
+    ...answerErrors(draft, questions, draft.care[id], id, 'care'),
+    ...(married && draft.care[id]?.married === 'yes'
+      ? [{ code: 'spouseMissing' as const, ...questionError(draft, married, id, 'care') }]
+      : []),
+  ];
+}
+
+/** Whoever said that something was given away lists it: an empty list would say nothing was. */
+const nothingListed = (draft: Draft): FieldError[] =>
+  draft.people
+    .filter(({ id }) => saidGaveAway(draft, id) && !transfersOf(draft, id).length)
+    .map(({ id }) => ({
+      code: 'nobodyGave',
+      step: 'transfers',
+      id: 'transfers-add',
+      label: null,
+      row: { section: 'people', number: draft.people.findIndex((p) => p.id === id) + 1 },
+    }));
+
 export function validateStep(
   draft: Draft,
   step: Step,
@@ -366,6 +427,8 @@ export function validateStep(
       answerErrors(draft, personQuestions(draft, id, ages), draft.about[id], id),
     );
   }
+  if (step === 'care') return draft.people.flatMap(({ id }) => careErrors(draft, id));
+  if (step === 'transfers') return [...rowErrors(draft, step), ...nothingListed(draft)];
   if (step === 'programs') return programErrors(draft);
   if (step === 'living') {
     const unsaid = groupingsOf(draft).flatMap((g) => groupingErrors(draft, g));
@@ -433,6 +496,39 @@ export function signingErrors(
   ];
 }
 
+/** Where the API's error about someone's care is on the form: `at` is its place in their
+ * answers. */
+function careIssue(
+  draft: Draft,
+  person: string,
+  at: (string | number)[],
+  server: { code: 'server'; detail: string },
+): FieldError {
+  const row = (section: 'transfers' | 'costs', id: string | undefined, name: string) =>
+    id ? { ...rowError(draft, section, id, name, 'server'), ...server } : null;
+  const field = (section: 'transfers' | 'costs', name: unknown) =>
+    fieldNames(section).find((n) => n === name) ?? (fieldNames(section)[0] as string);
+  const costs = costsOf(draft, person);
+  const listed =
+    at[0] === 'transfers'
+      ? row('transfers', transfersOf(draft, person)[Number(at[1])]?.id, field('transfers', at[2]))
+      : at[1] === 'expenses'
+        ? row(
+            'costs',
+            costs.filter((c) => !isSpecial(c.type))[Number(at[2])]?.id,
+            field('costs', at[3]),
+          )
+        : at[1] === 'special'
+          ? row('costs', costs.find((c) => c.type === at[2])?.id, 'amount')
+          : null;
+  if (listed) return listed;
+  const questions = careQuestions(draft, person);
+  const question =
+    questions.find((q) => at.length > 0 && at.every((step, i) => q.path[i] === step)) ??
+    (questions[0] as Question);
+  return { ...server, ...questionError(draft, question, person, 'care') };
+}
+
 export function fromIssue(draft: Draft, issue: ApiIssue, ages: SnapIntakeAges | null): FieldError {
   const { msg } = issue;
   if (issue.type === 'not_designated_medicaid') return notNamed('medicaid');
@@ -466,6 +562,7 @@ export function fromIssue(draft: Draft, issue: ApiIssue, ages: SnapIntakeAges | 
       const id = programId(person, 'magi');
       return { ...server, step: 'programs', id, label: 'apply.programs.who', row };
     }
+    if (name === 'ltss') return careIssue(draft, person, loc.slice(4), server);
     const question = among(personQuestions(draft, person, ages), loc.slice(3));
     if (question) return { ...server, ...questionError(draft, question, person) };
   }

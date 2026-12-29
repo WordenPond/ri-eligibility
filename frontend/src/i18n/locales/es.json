@@ -97,7 +97,10 @@
       "about": "Sobre cada persona",
       "review": "Revisar y enviar",
       "programs": "Programas",
-      "representatives": "Representantes autorizados"
+      "representatives": "Representantes autorizados",
+      "care": "Cuidados a largo plazo",
+      "transfers": "Bienes regalados",
+      "costs": "Gastos mensuales"
     },
     "intro": {
       "people": "Agregue al solicitante y a todas las personas que viven o comen con él o ella, aunque no pidan SNAP. Responda todas las preguntas.",
@@ -128,7 +131,9 @@
       "income": "Ingreso {{n}}",
       "expenses": "Gasto {{n}}",
       "resources": "Recurso {{n}}",
-      "representatives": "Representante {{n}}"
+      "representatives": "Representante {{n}}",
+      "transfers": "Bien regalado {{n}}",
+      "costs": "Gasto mensual {{n}}"
     },
     "add": {
       "people": "Agregar otra persona",
@@ -136,14 +141,18 @@
       "income": "Agregar un ingreso",
       "expenses": "Agregar un gasto",
       "resources": "Agregar un recurso",
-      "representatives": "Agregar un representante"
+      "representatives": "Agregar un representante",
+      "transfers": "Agregar algo regalado",
+      "costs": "Agregar un gasto mensual"
     },
     "none": {
       "relationships": "No se ingresó ningún parentesco.",
       "income": "No se ingresó ningún ingreso.",
       "expenses": "No se ingresó ningún gasto.",
       "resources": "No se ingresó ningún recurso.",
-      "representatives": "No se ingresaron representantes."
+      "representatives": "No se ingresaron representantes.",
+      "transfers": "No se ingresó nada.",
+      "costs": "No se ingresaron gastos mensuales."
     },
     "fields": {
       "application_date": "Fecha de la solicitud",
@@ -205,6 +214,19 @@
         "agency_employee_or_retailer": "Trabaja para la agencia en certificación o emisión, o es una tienda que acepta SNAP",
         "written_approval": "Un funcionario lo aprobó por escrito porque no hay nadie más disponible",
         "disqualified_for_fraud": "Está descalificado de SNAP por fraude en este momento"
+      },
+      "transfers": {
+        "by": "¿Quién lo regaló o vendió?",
+        "transferred_on": "¿Cuándo?",
+        "equity_value": "¿Cuánto valía?",
+        "received": "¿Cuánto se pagó por ello, si se pagó algo?",
+        "returned": "¿Cuánto se ha devuelto desde entonces, si se devolvió algo?",
+        "exemption": "¿Es cierto algo de esto?"
+      },
+      "costs": {
+        "person": "¿Quién lo paga?",
+        "type": "¿Para qué es?",
+        "amount": "Cantidad cada mes"
       }
     },
     "roles": {
@@ -354,7 +376,9 @@
       "nobodySignsMedicaid": "Agréguese como representante para Medicaid que puede firmar la solicitud o actuar en todos los demás asuntos.",
       "nobodySignsSnap": "Agréguese como representante para SNAP que puede solicitar para el hogar.",
       "notNamedMedicaid": "Nadie con este nombre puede firmar para Medicaid. Escriba su nombre como está en «Representantes autorizados», o cámbielo allí.",
-      "notNamedSnap": "Nadie con este nombre puede solicitar SNAP para el hogar. Escriba su nombre como está en «Representantes autorizados», o cámbielo allí."
+      "notNamedSnap": "Nadie con este nombre puede solicitar SNAP para el hogar. Escriba su nombre como está en «Representantes autorizados», o cámbielo allí.",
+      "spouseMissing": "Vuelva a Personas y agregue a su esposo o esposa, aunque viva en otro lugar. Luego, en Parentescos, indique que están casados entre sí.",
+      "nobodyGave": "Dijo que se regaló o vendió algo. Agréguelo aquí, o vuelva a Cuidados a largo plazo y cambie esa respuesta."
     },
     "failure": {
       "signedOut": "Su sesión venció y la solicitud no se registró. Si inicia sesión de nuevo, se borra lo que ingresó aquí.",
@@ -2127,7 +2151,8 @@
       "income_at_or_below_253_fpl": "Ingreso de no más del 253% del nivel de pobreza",
       "income_at_or_below_258_fpl": "Ingreso de no más del 258% del nivel de pobreza",
       "income_at_or_below_261_fpl": "Ingreso de no más del 261% del nivel de pobreza",
-      "income_at_or_below_266_fpl": "Ingreso de no más del 266% del nivel de pobreza"
+      "income_at_or_below_266_fpl": "Ingreso de no más del 266% del nivel de pobreza",
+      "both_spouses_apply_and_each_is_decided_alone": "Ambos cónyuges solicitan, y cada uno se decide por separado"
     },
     "names": {
       "answer": "Respuesta",
@@ -2463,7 +2488,10 @@
       "excluded_postpartum": "Dio a luz recientemente (posparto)",
       "excluded_snap_work_registrant": "En un hogar de SNAP y sujeto a sus reglas de trabajo",
       "excluded_tanf_compliant": "Cumple las reglas de trabajo de RI Works",
-      "excluded_treatment_program": "En un programa de tratamiento por drogas o alcohol"
+      "excluded_treatment_program": "En un programa de tratamiento por drogas o alcohol",
+      "assets_given_away": "Si se regaló algo",
+      "spouse_also_applying": "El cónyuge también pide cuidados a largo plazo",
+      "spouse_eligible_from": "Cónyuge elegible, salvo por una penalización, desde"
     },
     "choices": {
       "none": "No",
@@ -2608,7 +2636,8 @@
       "temporary_protected_status": "Estatus de Protección Temporal (TPS)",
       "deferred_action": "Acción diferida",
       "nonimmigrant": "Visa temporal (no inmigrante)",
-      "other_lawfully_present": "Otra presencia legal"
+      "other_lawfully_present": "Otra presencia legal",
+      "checking": "Cuenta corriente"
     },
     "arrangements": {
       "none": "Miembro del hogar",
@@ -3216,7 +3245,8 @@
         "parameters_not_reviewed": "No se decidió nada. Alguien tiene que revisar las cifras de servicios y apoyos a largo plazo que necesita esta decisión, como los límites de ingresos, antes de poder usarlas.",
         "rules_not_in_force": "No se decidió nada. Este sistema no tiene reglas de servicios y apoyos a largo plazo para la fecha de esta solicitud.",
         "expense_not_monthly": "No se decidió nada. Un gasto registrado no es mensual, así que la parte que paga el paciente no puede usarlo. Regístrelo como un gasto mensual."
-      }
+      },
+      "alsoApplying": "{{name}}, cónyuge, también pide cuidados a largo plazo, en una solicitud propia. Cada uno se decide por separado."
     },
     "result": {
       "title": "Decisión de servicios y apoyos a largo plazo",
@@ -3232,7 +3262,7 @@
     "apply": {
       "title": "Nueva solicitud de servicios y apoyos a largo plazo",
       "signedOut": "Inicie sesión para ingresar una solicitud de servicios y apoyos a largo plazo. Esta página es para el personal de elegibilidad y los asistentes.",
-      "spouseHint": "Un esposo o una esposa, viva donde viva. No solicita: sus ingresos y recursos cuentan para lo que el solicitante conserva y paga.",
+      "spouseHint": "Un esposo o una esposa, viva donde viva. Sus ingresos y recursos cuentan para lo que el solicitante conserva y paga, a menos que también necesite cuidados a largo plazo.",
       "care": {
         "title": "Atención",
         "settings": {
@@ -3255,7 +3285,7 @@
       },
       "medical": {
         "title": "Gastos médicos",
-        "hint": "Facturas médicas al mes que nadie más paga, para el gasto requerido (spend-down). Escriba 0 si no hay ninguna."
+        "hint": "Facturas médicas al mes que nadie más paga, para el gasto requerido (spend-down). Escriba 0 si no hay ninguna. Déjelo vacío si el solicitante aún no puede decirlo."
       },
       "transfers": {
         "title": "Bienes regalados o vendidos",
@@ -3276,7 +3306,8 @@
           "trust_for_disabled_under_65": "A un fideicomiso para una persona con discapacidad menor de 65 años",
           "intended_fair_value": "Se quiso vender por lo que valía",
           "not_to_qualify": "No se hizo para calificar para Medicaid"
-        }
+        },
+        "open": "El solicitante aún no puede decir si se regaló o vendió algo"
       },
       "retro": {
         "title": "Meses antes de la solicitud",
@@ -3351,6 +3382,41 @@
         "has_spouse": "¿El solicitante tiene esposo o esposa?",
         "facility_npi": "El NPI del centro (opcional)",
         "facility_npiHint": "Su Identificador Nacional de Proveedor: diez dígitos. Déjelo vacío si no lo tiene."
+      },
+      "spouseApplying": "¿El cónyuge también pide cuidados a largo plazo?",
+      "spouseApplyingHint": "Si es así, cada uno se decide por separado. Esta solicitud decide solo sobre el solicitante: ingrese otra para el cónyuge, o use la solicitud para varios programas, que presenta las dos."
+    },
+    "answers": {
+      "title": "Respuestas después de presentar la solicitud",
+      "intro": "Registre lo que determinó la evaluación del Estado, lo que el solicitante aún no podía decir, o la prueba de ello. Complete solo lo nuevo. Registrar no decide nada: decida de nuevo después.",
+      "onRecord": {
+        "setting": "Dónde se da la atención",
+        "level": "Nivel de atención determinado",
+        "part_a": "Parte A registrada",
+        "part_b": "Parte B registrada",
+        "medical": "Gastos médicos al mes",
+        "transfers": "Regalado o vendido por menos de su valor",
+        "share": "Preguntas de la parte que paga el paciente"
+      },
+      "verified": "Verificado",
+      "unverified": "Aún no verificado: la decisión necesita un documento",
+      "answered": "Contestadas",
+      "nothingGiven": "Nada",
+      "gift": "{{who}}, {{date}}, {{value}}",
+      "levelHint": "Lo que determinó la evaluación del Estado. Elija «Vi un documento» abajo cuando la tenga: eso la verifica, y nada se puede aprobar antes.",
+      "exemption": "Por qué la transferencia de {{who}} por {{value}} el {{date}} no causa penalización",
+      "exemptionNow": "Registrado: {{reason}}",
+      "noExemption": "Al final no corresponde ninguna razón",
+      "gave": "¿Se regaló algo, o se vendió por menos de su valor?",
+      "gaveMore": "¿Se regaló algo más, o se vendió por menos de su valor?",
+      "shareHint": "Todas juntas, en lugar de las registradas. Se necesitan de nuevo cuando cambia el lugar de la atención.",
+      "save": "Registrar las respuestas",
+      "problem": {
+        "missing": "Corrija las respuestas marcadas arriba, conteste al menos una pregunta y elija cómo lo sabe.",
+        "on_record": "Eso contradice lo registrado. No se registró nada.",
+        "answer_needed": "Cambia el lugar de la atención, así que conteste de nuevo también las preguntas de la parte que paga el paciente. No se registró nada.",
+        "answers_conflict": "Estas respuestas no concuerdan entre sí o con el lugar de la atención. No se registró nada.",
+        "date_after_application": "Una fecha es posterior a la de la solicitud. No se registró nada."
       }
     }
   },
@@ -3954,15 +4020,19 @@
       "snap": "SNAP",
       "magi": "Medicaid para menores, padres, personas embarazadas y adultos (MAGI)",
       "ead": "Medicaid para personas mayores y adultos con discapacidades (EAD)",
-      "msp": "Programas de Ahorros de Medicare (MSP)"
+      "msp": "Programas de Ahorros de Medicare (MSP)",
+      "ltss": "Cuidados a largo plazo, en casa o en un centro (LTSS)"
     },
     "intro": {
-      "people": "Agregue al solicitante y a todas las personas que viven o comen con él o ella, aunque no pidan nada. Cada pregunta se hace una sola vez para todos los programas. Responda todas las preguntas.",
+      "people": "Agregue al solicitante y a todas las personas que viven o comen con él, aunque no pidan nada. Si alguien necesita cuidados a largo plazo, agregue también a su esposo o esposa, viva donde viva. Cada pregunta se hace una sola vez, para todos los programas. Responda todas las preguntas.",
       "programs": "Elija lo que pide el hogar. Cualquiera puede pedir cualquier programa, y más de uno: pedirlo nunca le perjudica.",
       "relationships": "Agregue cada matrimonio, cada madre o padre con su hija o hijo, los hermanos y hermanas, y cada adulto que tiene autoridad de madre o padre sobre un menor que no es su hijo. No incluya otras relaciones, como compañeros de vivienda.",
       "living": "Indique quién vive con quién.",
       "income": "Agregue todo el dinero que recibe cada persona, una entrada por cada fuente, aunque no sepa si cuenta. Si un programa todavía no puede contar algo, su solicitud se presenta igual y conserva su fecha. Si nadie tiene ingresos, continúe.",
-      "representatives": "Opcional. Alguien que la persona nombra para actuar por ella, o un tutor o alguien con poder legal. Deje este paso vacío si no hay nadie."
+      "representatives": "Opcional. Alguien que la persona nombra para actuar por ella, o un tutor o alguien con poder legal. Deje este paso vacío si no hay nadie.",
+      "care": "Estas preguntas son sobre los cuidados que necesita cada persona y lo que pagaría por ellos. Si no lo sabe, elija «No sé» o deje la cantidad en blanco. Nunca cuenta como un «no»: un trabajador preguntará más tarde. Después de solicitar, el Estado evalúa cuánta ayuda necesita la persona. No tiene que organizar eso antes.",
+      "transfers": "Agregue cada cosa que se regaló, o se vendió por menos de lo que valía, en los últimos cinco años. Si no sabe una cantidad exacta, dé su mejor estimación. Un regalo no siempre retrasa la ayuda, y algunos nunca lo hacen. Pase lo que pase, puede pedir una audiencia.",
+      "costs": "Agregue lo que cada persona de la lista paga cada mes por una vivienda, un seguro médico o un tutor. Esto puede reducir lo que alguien paga por sus cuidados. Agréguelo aquí aunque lo haya puesto como gasto para SNAP: cada programa lo cuenta de otra manera. Si no hay ninguno, o aún no lo sabe, continúe."
     },
     "programs": {
       "snap": "¿Pide el hogar SNAP?",
@@ -3971,9 +4041,9 @@
       "about": {
         "magi": "Cobertura médica según los ingresos, sin límite de lo que las personas poseen.",
         "ead": "Cobertura médica para personas mayores, ciegas o con una discapacidad. Considera los ingresos y lo que poseen.",
-        "msp": "Paga las primas de Medicare, y a veces otros costos de Medicare, de quienes tienen Medicare."
+        "msp": "Paga las primas de Medicare, y a veces otros costos de Medicare, de quienes tienen Medicare.",
+        "ltss": "Paga la ayuda con los cuidados diarios que alguien necesita por mucho tiempo, en casa o en un hogar de ancianos. Considera los ingresos y lo que posee. Para alguien menor de 65 años sin Medicare, elija también Medicaid para menores, padres, personas embarazadas y adultos (MAGI): hay que decidirlo primero."
       },
-      "ltss": "Los cuidados a largo plazo, en casa o en un hogar de ancianos, tienen su propia solicitud: use la página «Medicaid de servicios y apoyos a largo plazo».",
       "asksFor": "{{name}} pide",
       "who": "Lo que pide esta persona",
       "pregnant": "¿Hay alguien con un embarazo?",
@@ -4109,6 +4179,57 @@
       },
       "applicantHint": "El solicitante responde por sí mismo esta pregunta y las de raza, si lo desea. Responder es voluntario. No afectará si alguien puede recibir beneficios ni cuánto recibe. Preguntamos para asegurar que los beneficios del programa se distribuyan sin distinción de raza, color u origen nacional. Nunca se responde según el aspecto, el nombre o el idioma de alguien: sin la respuesta del propio solicitante, se deja en blanco.",
       "applicantRaceHint": "También es voluntario y no afectará la elegibilidad ni los beneficios. Se puede dejar en blanco."
+    },
+    "care": {
+      "notAsked": "No",
+      "noneOfThese": "Nada de esto, o no lo sé",
+      "fields": {
+        "married": "¿Esta persona está casada?",
+        "setting": "¿Dónde recibe cuidados esta persona, o dónde quiere recibirlos?",
+        "living": "¿Dónde vive esta persona?",
+        "double_room": "¿Esta persona comparte habitación con alguien allí?",
+        "facility_name": "Nombre del centro, si ya está allí",
+        "admitted_on": "¿Cuándo entró?",
+        "return_certified": "¿Un médico ha dicho por escrito que es probable que esta persona vuelva a casa dentro de seis meses?",
+        "someone_at_home": "¿Vivía el esposo, la esposa o un dependiente en la vivienda cuando esta persona entró al centro?",
+        "medical_expenses": "¿Cuánto cuestan aproximadamente las facturas médicas de esta persona cada mes?",
+        "gave_away": "En los últimos cinco años, ¿esta persona regaló dinero o bienes, o los vendió por menos de lo que valían?",
+        "gave_away_couple": "En los últimos cinco años, ¿esta persona, su esposo o su esposa regaló dinero o bienes, o los vendió por menos de lo que valían?",
+        "retroactive_from": "¿Esta persona necesita ayuda con cuidados que recibió antes de este mes?",
+        "dependent_family": "¿Hay en casa un hijo, padre, madre, hermano o hermana menor de 19 años a quien esta persona, su esposo o su esposa declara en sus impuestos?",
+        "ssi_1619b": "¿Esta persona conservó Medicaid después de que sus pagos de SSI terminaron porque estaba trabajando?",
+        "spousal_allowance_ordered": "¿Un tribunal o una audiencia ordenó una cantidad mensual para el esposo o la esposa en casa?"
+      },
+      "hints": {
+        "married": "Hay que incluir al esposo o la esposa, aunque viva en otro lugar. Cuando una de las dos personas necesita cuidados, la otra puede conservar parte de lo que tienen y ganan.",
+        "setting": "Elija lo más parecido. Si cambia, avise a un trabajador: no necesita una solicitud nueva.",
+        "facility_name": "Déjelo en blanco si todavía no se ha mudado o si no lo sabe.",
+        "return_certified": "Si es así, tal vez pueda conservar dinero cada mes para pagar su vivienda.",
+        "medical_expenses": "Solo lo que nadie más paga, como Medicare u otro seguro. Escriba 0 si no hay nada. Déjelo en blanco si no lo sabe. Las facturas pueden ayudar a alguien con ingresos demasiado altos.",
+        "gave_away": "Por ejemplo, una casa, un auto o una suma grande de dinero.",
+        "retroactive_from": "Elija el primer mes. Medicaid solo puede cubrir unos pocos meses anteriores, y decidiremos cada uno que pueda cubrir.",
+        "dependent_family": "Si es así, tal vez se pueda conservar parte de los ingresos para esa persona.",
+        "ssi_1619b": "Esto se llama sección 1619(b). El Seguro Social envía una carta sobre esto.",
+        "spousal_allowance_ordered": "Escriba la cantidad. Déjelo en blanco si no hay ninguna orden.",
+        "transferred_on": "Si no sabe el día, elija el más cercano que pueda.",
+        "equity_value": "Lo que valía entonces, menos lo que aún se debía. Por ejemplo, 30000.",
+        "received": "Déjelo en blanco si no se pagó nada.",
+        "returned": "Déjelo en blanco si no se devolvió nada.",
+        "exemption": "Esto no retrasa la ayuda con los cuidados. Un trabajador puede pedir pruebas. Si hubo otra buena razón, dígaselo a un trabajador.",
+        "amount": "Por ejemplo, 850."
+      },
+      "costs": {
+        "guardianship": "Un tutor aprobado por un tribunal",
+        "guardianship_legal": "Un abogado para la tutela",
+        "guardian_ad_litem": "Un tutor ad litem",
+        "ordered": "Pagos que ordena un tribunal o una agencia de impuestos"
+      },
+      "review": {
+        "transfer": "{{person}}, {{date}}: valía {{value}}",
+        "received": "Se pagó por ello: {{amount}}",
+        "returned": "Se devolvió: {{amount}}",
+        "cost": "{{person}}: {{type}}, {{amount}} cada mes"
+      }
     }
   },
   "unfinished": {
@@ -4210,12 +4331,12 @@
     "title": "Solicitar beneficios",
     "signedOut": "Inicie sesión para solicitar SNAP y Medicaid en línea.",
     "noPermission": "Su cuenta no puede presentar solicitudes en línea. Un trabajador puede ayudarle a solicitar.",
-    "intro": "Solicite SNAP, Medicaid y ayuda con los costos de Medicare, todo a la vez. El cuidado a largo plazo en el hogar o en un hogar de ancianos tiene su propia solicitud: pregunte a un trabajador.",
+    "intro": "Solicite SNAP, Medicaid, cuidados a largo plazo en casa o en un hogar de ancianos, y ayuda con los costos de Medicare, todo a la vez.",
     "private": "Puede guardar sus respuestas para terminar más tarde. Solo usted puede ver lo que guarda, y se borra cuando la presenta o la descarta.",
     "saved": "Guardada {{when}}. Solo usted puede verla. Vuelva a esta página para terminarla.",
     "submit": "Firmar y enviar",
     "steps": {
-      "people": "Agréguese primero: usted es quien solicita. Luego agregue a todas las personas que viven o comen con usted, aunque no pidan nada. Conteste todas las preguntas que pueda.",
+      "people": "Agréguese primero: usted es quien solicita. Luego agregue a todas las personas que viven o comen con usted, aunque no pidan nada. Si alguien necesita cuidados a largo plazo, agregue también a su esposo o esposa, viva donde viva. Conteste todas las preguntas que pueda.",
       "household": "Estas preguntas son sobre su hogar en conjunto. Si no lo sabe, elija «No sé». Nunca cuenta como un «no»: un trabajador puede preguntar más tarde.",
       "about": "Conteste lo que se muestra para cada persona. Si no lo sabe, o prefiere no decirlo, elija «No sé». Nunca cuenta como un «no».",
       "review": "Revise sus respuestas. Puede cambiar cualquiera antes de firmar."
@@ -4270,7 +4391,7 @@
     "representative": {
       "intro": "Está solicitando para alguien que le nombró para actuar en su nombre, o de quien usted es tutor o tiene poder legal. Conteste sobre esa persona y su hogar, no sobre usted.",
       "steps": {
-        "people": "Agregue primero a la persona para quien solicita: esa persona es quien solicita. Luego agregue a todas las personas que viven o comen con ella, aunque no pidan nada. Agréguese usted solo si vive o come con ella. Conteste todas las preguntas que pueda.",
+        "people": "Agregue primero a la persona para quien solicita: esa persona es quien solicita. Luego agregue a todas las personas que viven o comen con ella, aunque no pidan nada. Si alguien necesita cuidados a largo plazo, agregue también a su esposo o esposa, viva donde viva. Agréguese usted solo si vive o come con ella. Conteste todas las preguntas que pueda.",
         "representatives": "Agréguese, para poder firmar por esa persona. Si pide Medicaid y SNAP, agréguese una vez para cada uno. Marque «Firmar la solicitud» o «Actuar en todos los demás asuntos» para Medicaid, y «Solicitar por el hogar» para SNAP. También puede agregar a cualquier otra persona que la represente."
       },
       "filed": {

@@ -15,6 +15,7 @@ import {
 } from '../lib/snapApplications';
 import { ONE_RELATIONSHIP_KINDS } from '../lib/oneApplication';
 import { asksBusiness } from './request';
+import { costTypesOf, costWords, GIVEN_TO, giversOf, payersOf } from './care';
 import {
   addRow,
   asksSnap,
@@ -399,6 +400,97 @@ export function ResourcesStep({ focus }: StepProps) {
               options={people.filter((p) => p.value !== r.owner)}
             />
           )}
+        </>
+      )}
+    </RowList>
+  );
+}
+
+/** What someone who asks for long-term care, or their spouse at home, gave away (#42). */
+export function TransfersStep({ focus }: StepProps) {
+  const { t, draft, people, field } = useSection('transfers');
+  const givers = giversOf(draft);
+  return (
+    <RowList
+      section="transfers"
+      focus={focus}
+      begin={() => (givers.length === 1 ? { by: givers[0] } : {})}
+    >
+      {(r) => (
+        <>
+          <SelectField
+            {...field(r, 'by')}
+            value={givers.includes(r.by) ? r.by : ''}
+            options={people.filter((p) => givers.includes(p.value))}
+          />
+          <TextField
+            {...field(r, 'transferred_on')}
+            type="date"
+            hint={t('apply.care.hints.transferred_on')}
+          />
+          <TextField
+            {...field(r, 'equity_value')}
+            hint={t('apply.care.hints.equity_value')}
+            inputMode="decimal"
+          />
+          <TextField
+            {...field(r, 'received')}
+            hint={t('apply.care.hints.received')}
+            required={false}
+            inputMode="decimal"
+          />
+          <TextField
+            {...field(r, 'returned')}
+            hint={t('apply.care.hints.returned')}
+            required={false}
+            inputMode="decimal"
+          />
+          <SelectField
+            {...field(r, 'exemption')}
+            hint={t('apply.care.hints.exemption')}
+            required={false}
+            blank={t('apply.care.noneOfThese')}
+            options={GIVEN_TO.map((value) => ({
+              value,
+              label: t(`ltss.apply.transfers.exemptions.${value}`),
+            }))}
+          />
+        </>
+      )}
+    </RowList>
+  );
+}
+
+/** What they pay a month, which decides what they pay toward their care. */
+export function CostsStep({ focus }: StepProps) {
+  const { t, draft, people, field } = useSection('costs');
+  const payers = payersOf(draft);
+  return (
+    <RowList
+      section="costs"
+      focus={focus}
+      begin={() => (payers.length === 1 ? { person: payers[0] } : {})}
+    >
+      {(r) => (
+        <>
+          <SelectField
+            {...field(r, 'person')}
+            value={payers.includes(r.person) ? r.person : ''}
+            options={people.filter((p) => payers.includes(p.value))}
+          />
+          <SelectField
+            {...field(r, 'type')}
+            value={costTypesOf(draft, r.person).includes(r.type) ? r.type : ''}
+            options={costTypesOf(draft, r.person).map((value) => ({
+              value,
+              label: t(costWords(value)),
+            }))}
+          />
+          <TextField
+            {...field(r, 'amount')}
+            hint={t('apply.care.hints.amount')}
+            inputMode="decimal"
+          />
         </>
       )}
     </RowList>

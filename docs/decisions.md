@@ -57,7 +57,7 @@ them off ([instructions](review/README.md)).
 | 2026-12-22 | Saved applications are shared within the organization that started them, with Social Security numbers masked for whoever may not reveal them | [application-drafts.md](architecture/application-drafts.md) |
 | 2026-12-22 | Organizations are kept in the database by a new role, `account_admin`, that sees no case data. One organization a user, picked from those who have signed in; access ends at once | [organizations.md](architecture/organizations.md) |
 | 2026-12-22 | Applying online: all four programs of the one application; a sign-in is linked only to someone new; signed with a typed name and an attestation; drafts are the applicant's alone | [apply-online.md](architecture/apply-online.md) |
-| 2026-12-29 | Long-term services and supports can be applied for online too, by applicants and representatives. This replaces "LTSS is not online" of 2026-12-22; until it is built, a worker still enters it | [apply-online.md](architecture/apply-online.md) |
+| 2026-12-29 | Long-term services and supports can be applied for online too, by applicants and representatives. This replaces "LTSS is not online" of 2026-12-22 | [apply-online.md](architecture/apply-online.md), [one-application.md](architecture/one-application.md) |
 | 2026-12-22 | Every sign-in needs a second factor, applicants' included | [authentication.md](architecture/authentication.md) |
 | 2026-12-22 | Every supervisor sees every worker, statewide | [ADR 0011](adr/0011-supervisor-dashboard.md) |
 | 2026-12-27 | One race and ethnicity record for every program, with the detailed categories, and "chose not to say" as an answer (#359) | [snap-application.md](architecture/snap-application.md) |

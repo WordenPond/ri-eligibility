@@ -651,6 +651,9 @@ texts:
   renewal.needed.resources:
     en: Bank accounts and other resources, and proof of them
     es: Cuentas bancarias y otros recursos, y pruebas de ellos
+  renewal.needed.medical:
+    en: Medical expenses that nobody else pays
+    es: Gastos médicos que nadie más paga
   renewal.needed.medicare:
     en: Medicare
     es: Medicare
