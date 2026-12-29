@@ -5,11 +5,12 @@ import { Button } from '../components/Button';
 import { FieldErrors } from '../components/fieldErrors';
 import { stepsOf, type Step } from './draft';
 import { validateAll, validateStep, type FieldError } from './errors';
-import { AboutStep, HouseholdStep } from './QuestionSteps';
+import { AboutStep, CareStep, HouseholdStep } from './QuestionSteps';
 import { ProgramsStep } from './ProgramsStep';
 import { ReviewStep } from './ReviewStep';
 import { SaveButton, SaveFailureAlert, SaveNote } from './SaveLater';
 import {
+  CostsStep,
   ExpensesStep,
   IncomeStep,
   LivingStep,
@@ -17,9 +18,11 @@ import {
   RelationshipsStep,
   RepresentativesStep,
   ResourcesStep,
+  TransfersStep,
 } from './steps';
 import { useFocusRequest } from '../components/useFocusRequest';
 import { useIntake, useOnline } from './useIntake';
+import { useSigner } from './useSigner';
 
 const HEADING = 'step-heading';
 const SUMMARY = 'error-summary';
@@ -75,6 +78,7 @@ export function IntakeForm() {
   const { t } = useTranslation();
   const { draft, ages, step, reviewed, errors, submitting, goTo, submit } = useIntake();
   const online = useOnline();
+  const signer = useSigner().signer ?? 'applicant';
   const focus = useFocusRequest();
   const steps = stepsOf(draft);
   const index = steps.indexOf(step);
@@ -90,21 +94,25 @@ export function IntakeForm() {
     // Reaching the review, and submitting, need every step to be complete: an answer changed
     // later (such as a person added) can undo an earlier one.
     const found =
-      !to || to === 'review' ? validateAll(draft, ages) : validateStep(draft, step, ages);
+      !to || to === 'review'
+        ? validateAll(draft, ages, signer)
+        : validateStep(draft, step, ages, signer);
     if (found.length) {
       goTo(step, found);
       focus(SUMMARY);
     } else if (to) {
       move(to);
     } else {
-      await submit();
+      await submit(signer);
       focus(SUMMARY);
     }
   }
 
-  /** The words for this step: the applicant's own when they apply online. */
+  /** The words for this step: the applicant's own when they apply online, or their
+   * representative's. */
   function intro(): string[] {
-    const own = online ? [`applyOnline.steps.${step}`] : [];
+    const theirs = signer === 'representative' ? [`applyOnline.representative.steps.${step}`] : [];
+    const own = online ? [...theirs, `applyOnline.steps.${step}`] : [];
     return draft.form === 'one'
       ? [...own, `apply.intro.${step}`, `intake.intro.${step}`]
       : [`intake.intro.${step}`];
@@ -144,6 +152,9 @@ export function IntakeForm() {
         {step === 'income' && <IncomeStep focus={focus} />}
         {step === 'expenses' && <ExpensesStep focus={focus} />}
         {step === 'resources' && <ResourcesStep focus={focus} />}
+        {step === 'care' && <CareStep />}
+        {step === 'transfers' && <TransfersStep focus={focus} />}
+        {step === 'costs' && <CostsStep focus={focus} />}
         {step === 'representatives' && <RepresentativesStep focus={focus} />}
         {step === 'household' && <HouseholdStep />}
         {step === 'about' && <AboutStep />}

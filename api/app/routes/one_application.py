@@ -40,7 +40,7 @@ DISCLOSED_FIELDS = {
     "application_filing": ("application_date", "created_at"),
     "application": ("program", "applicant_person_id"),
     "application_person": ("application_id", "person_id", "ref"),
-    "application_signature": ("signed_name", "attestation", "language", "signed_at"),
+    "application_signature": ("signed_as", "signed_name", "attestation", "language", "signed_at"),
 }
 
 

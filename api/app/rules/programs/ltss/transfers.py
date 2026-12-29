@@ -35,9 +35,9 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.db.temporal import EvidenceSource
+from app.db.temporal import EvidenceSource, VerificationStatus
 from app.params import Citation
-from app.rules import Criterion, Program, RelevantDate, RuleContext, rule
+from app.rules import ACCEPTED, Criterion, Program, RelevantDate, RuleContext, rule
 from app.rules.programs.snap.certification import add_months
 
 PENALTY = "LTSS-TRANSFER-PENALTY"
@@ -82,7 +82,9 @@ class Transfer(BaseModel):
 
     ``equity_value`` is its fair market value less what was owed on it (6.3(A)(6), (7));
     ``received`` what was given for it; ``returned`` the value given back since
-    (6.6.1(F))."""
+    (6.6.1(F)). ``exemption_verification``: whether the reason it causes no penalty is proved.
+    Unproved, it waits for proof (6.6.2: the burden of proof is the applicant's), and is never
+    counted against them meanwhile. ``None``: as decided before that was asked."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -91,6 +93,7 @@ class Transfer(BaseModel):
     received: Decimal = Field(default=ZERO, ge=0, max_digits=12, decimal_places=2)
     returned: Decimal = Field(default=ZERO, ge=0, max_digits=12, decimal_places=2)
     exemption: TransferExemption | None = None
+    exemption_verification: VerificationStatus | None = None
     source: EvidenceSource = EvidenceSource.SELF_ATTESTED
 
 
@@ -118,6 +121,18 @@ class TransferFacts(BaseModel):
         if any(t.returned > max(t.equity_value - t.received, ZERO) for t in self.transfers):
             raise ValueError("more given back than was given for less than its value")
         return self
+
+
+def _exempt_unproved(transfers: list[Transfer], since: date) -> list[Transfer]:
+    """Transfers within the look-back that a reason nobody has proved yet keeps out."""
+    return [
+        t
+        for t in sorted(transfers, key=lambda t: t.transferred_on)
+        if t.transferred_on >= since
+        and t.exemption is not None
+        and t.exemption_verification not in (None, *ACCEPTED)
+        and uncompensated(t) > 0
+    ]
 
 
 def plus_months(day: date, months: int) -> date:
@@ -165,6 +180,19 @@ def transfer_penalty(ctx: RuleContext, facts: TransferFacts) -> Criterion:
         ctx.input(f"transfer_{n}_uncompensated", uncompensated(t), t.source)
         for n, t in enumerate(sorted(counted, key=lambda t: t.transferred_on), 1)
     ]
+    said = [
+        ctx.is_true(
+            ctx.input(
+                f"transfer_{n}_exempt",
+                True,
+                t.source,
+                verification=t.exemption_verification,
+                verify=True,
+            ),
+            label="A reason why a transfer causes no penalty",
+        )
+        for n, t in enumerate(_exempt_unproved(facts.transfers, since), 1)
+    ]
     total = ctx.derive("uncompensated_value", lambda *v: sum(v, ZERO), *values)
     hardship = ctx.input("undue_hardship", facts.undue_hardship, facts.source)
     penalty_value = ctx.derive(
@@ -178,7 +206,7 @@ def transfer_penalty(ctx: RuleContext, facts: TransferFacts) -> Criterion:
         reason_fail=PENALTY,
     )
     if penalty_value.value < daily:
-        return ctx.all_of("Transfers of assets", none)
+        return ctx.all_of("Transfers of assets", none, *said)
     whole = ctx.derive(
         "penalty_months", lambda v: int((v / monthly).to_integral_value(ROUND_FLOOR)), penalty_value
     )
@@ -214,4 +242,5 @@ def transfer_penalty(ctx: RuleContext, facts: TransferFacts) -> Criterion:
             spouse,
         )
         period.append(full_end)
-    return ctx.all_of("Transfers of assets", none, ctx.establish("Penalty period", *period, end))
+    penalty = ctx.establish("Penalty period", *period, end)
+    return ctx.all_of("Transfers of assets", none, penalty, *said)

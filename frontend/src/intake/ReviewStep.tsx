@@ -1,17 +1,20 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { longDate, money } from '../lib/format';
+import { longDate, money, monthOf } from '../lib/format';
 import { POWERS } from '../lib/representatives';
-import { asksSnap, groupingsOf, groupsOf, isPregnant, parseMoney, stepsOf } from './draft';
+import { applies, asksSnap, groupingsOf, groupsOf, isPregnant, parseMoney, stepsOf } from './draft';
 import type { Answers, Step } from './draft';
+import { careQuestions, costsOf, costWords, transfersOf } from './care';
 import { asksBusiness } from './request';
 import { groupSentence, personLabel, relationshipSentence } from './labels';
 import { chosen } from './question';
 import { householdQuestions, personQuestions, UNKNOWN, type Question } from './questions';
 import { CheckField, TextField } from '../components/fields';
 import { SIGNATURE_ATTESTED, SIGNATURE_NAME } from './errors';
+import { SignedFields } from '../case/SignedFields';
 import { useIntake, useOnline } from './useIntake';
+import { useSigner } from './useSigner';
 import { fitsUse } from '../lib/snapApplications';
 
 export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
@@ -60,6 +63,8 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
         .join('; ');
     if (kind === 'person') return name(given);
     if (kind === 'date' || kind === 'dueDate') return date(given);
+    if (kind === 'money') return amount(given);
+    if (kind === 'month') return monthOf(given, i18n.language);
     if (kind === 'ssn') return t('apply.review.numberGiven'); // never shown again
     return kind === 'state' ? given.toUpperCase() : given;
   };
@@ -207,6 +212,55 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
           t('intake.none.resources'),
         ),
       )}
+      {section(
+        'care',
+        draft.people
+          .filter(({ id }) => applies(draft, id, 'ltss'))
+          .map(({ id }) => (
+            <div key={id} className="mb-3">
+              <h4 className="font-semibold underline">{name(id)}</h4>
+              {answered(careQuestions(draft, id), draft.care[id])}
+            </div>
+          )),
+      )}
+      {section(
+        'transfers',
+        list(
+          draft.people
+            .flatMap(({ id }) => transfersOf(draft, id))
+            .map((r) => ({
+              key: r.id,
+              text: [
+                t('apply.care.review.transfer', {
+                  person: name(r.by),
+                  date: date(r.transferred_on),
+                  value: amount(r.equity_value),
+                }),
+                ...(['received', 'returned'] as const)
+                  .filter((n) => r[n].trim())
+                  .map((n) => t(`apply.care.review.${n}`, { amount: amount(r[n]) })),
+                ...(r.exemption ? [t(`ltss.apply.transfers.exemptions.${r.exemption}`)] : []),
+              ].join('. '),
+            })),
+          t('intake.none.transfers'),
+        ),
+      )}
+      {section(
+        'costs',
+        list(
+          draft.people
+            .flatMap(({ id }) => costsOf(draft, id))
+            .map((r) => ({
+              key: r.id,
+              text: t('apply.care.review.cost', {
+                person: name(r.person),
+                type: t(costWords(r.type)),
+                amount: amount(r.amount),
+              }),
+            })),
+          t('intake.none.costs'),
+        ),
+      )}
       {section('household', answered(householdQuestions(draft, ages), draft.household))}
       {section(
         'about',
@@ -240,22 +294,57 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
           t('intake.none.representatives'),
         ),
       )}
-      {online ? <Sign /> : <p className="mb-4">{t('intake.review.beforeSubmit')}</p>}
+      {online ? (
+        <Sign />
+      ) : (
+        <>
+          <WhoSigned />
+          <p className="mb-4">{t('intake.review.beforeSubmit')}</p>
+        </>
+      )}
     </>
   );
 }
 
-/** The applicant signs what they file online: they agree to the attestation and type their name
+/** Who signed what a worker is entering, if anyone has yet (signed-forms.md). */
+function WhoSigned() {
+  const { t } = useTranslation();
+  const { draft, setDraft } = useIntake();
+  const applicant = draft.people.find((p) => p.id === draft.applicant);
+  const named = [...new Set(draft.representatives.map((r) => r.name.trim()))];
+  return (
+    <section aria-labelledby="signed-heading" className="mb-6 border-t border-slate-300 pt-4">
+      <h3 id="signed-heading" className="mb-2 text-lg font-semibold">
+        {t('signedForms.whoTitle')}
+      </h3>
+      <p className="mb-4">{t('signedForms.whoIntro')}</p>
+      <SignedFields
+        said={draft.signed}
+        onChange={(signed) => setDraft({ ...draft, signed })}
+        snap={asksSnap(draft)}
+        names={{
+          applicant: `${applicant?.given_name ?? ''} ${applicant?.family_name ?? ''}`.trim(),
+          ...(named.length === 1 && { representative: named[0] }),
+        }}
+      />
+    </section>
+  );
+}
+
+/** The applicant, or their representative, signs what they file online: they agree to the
+ * attestation and type their name
  * (7 CFR 273.2(c)(1); 42 CFR 435.907(f)). The words agreed to are the version the API records. */
 function Sign() {
   const { t } = useTranslation();
   const { signing, setSigning } = useIntake();
+  const forSomeone = useSigner().signer === 'representative';
+  const words = forSomeone ? 'applyOnline.sign.representative' : 'applyOnline.sign';
   return (
     <section aria-labelledby="sign-heading" className="mb-6 border-t border-slate-300 pt-4">
       <h3 id="sign-heading" className="mb-2 text-lg font-semibold">
-        {t('applyOnline.sign.title')}
+        {t(`${words}.title`)}
       </h3>
-      <p className="mb-2">{t('applyOnline.sign.attestation')}</p>
+      <p className="mb-2">{t(`${words}.attestation`)}</p>
       <p className="mb-4">{t('applyOnline.sign.notADecision')}</p>
       <CheckField
         id={SIGNATURE_ATTESTED}
@@ -266,7 +355,7 @@ function Sign() {
       <TextField
         id={SIGNATURE_NAME}
         label={t('applyOnline.sign.name')}
-        hint={t('applyOnline.sign.nameHint')}
+        hint={t(`${words}.nameHint`)}
         value={signing.name}
         maxLength={200}
         onChange={(name) => setSigning({ ...signing, name })}

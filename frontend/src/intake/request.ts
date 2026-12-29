@@ -1,7 +1,8 @@
 import { fitsUse, type SnapApplicationRequest, type SnapIntakeAges } from '../lib/snapApplications';
 import type { OneApplicationRequest } from '../lib/oneApplication';
+import { toSigned } from '../lib/signedForms';
 import { POWERS, type RepresentativeProgram } from '../lib/representatives';
-import { asksResources, asksSnap, groupsOf, parseHours, parseMoney } from './draft';
+import { applies, asksResources, asksSnap, groupsOf, parseHours, parseMoney } from './draft';
 import type { Answers, Draft } from './draft';
 import {
   HAS_NUMBER,
@@ -10,15 +11,17 @@ import {
   UNKNOWN,
   type Question,
 } from './questions';
+import { careQuestions, costsOf, isSpecial, transfersOf } from './care';
 import { chosen } from './question';
 
-type Sent = { [key: string]: string | string[] | number | boolean | null | Sent };
+type Sent = { [key: string]: string | string[] | number | boolean | null | Sent | Sent[] };
 
 function valueOf({ kind }: Question, text: string): string | string[] | number | boolean | null {
   if (kind === 'yesNo') return text === 'yes';
   if (kind === 'many') return chosen(text);
   if (kind === 'phone') return text.replace(/\D/g, '');
   if (kind === 'hours') return parseHours(text);
+  if (kind === 'money') return parseMoney(text);
   if (kind === 'number') return Number(text);
   if (kind === 'ssn') return text.replace(/[\s-]/g, '');
   return kind === 'state' ? text.toUpperCase() : text;
@@ -87,8 +90,10 @@ function shared(draft: Draft, ages: SnapIntakeAges | null) {
 /** The request body for a draft that has passed validation. */
 export function toRequest(draft: Draft, ages: SnapIntakeAges | null): SnapApplicationRequest {
   const { household_facts, resources, ...said } = shared(draft, ages);
+  const signed = toSigned(draft.signed);
   const body = {
     ...household_facts,
+    ...(signed && { signed }),
     ...said,
     purchase_and_prepare_together: groupsOf(draft, 'purchase_and_prepare_together'),
     resources: resources.map((r, n) => ({ owner: draft.resources[n]?.owner, ...r })),
@@ -100,9 +105,54 @@ export function toRequest(draft: Draft, ages: SnapIntakeAges | null): SnapApplic
 export const asksBusiness = ({ type, frequency }: Draft['income'][number]): boolean =>
   type === 'self_employment' && frequency !== 'hourly';
 
+/** What someone who asks for long-term care said about it (`OneLtssIn`). What nobody knows is left
+ * out, or null within the patient share's answers: the rest of them is kept. */
+export function toCare(draft: Draft, ref: string): Sent {
+  const answers = draft.care[ref] ?? {};
+  const { share: said, ...rest } = answered(careQuestions(draft, ref), answers);
+  const { home, ...share } = (said ?? {}) as { [key: string]: Sent };
+  const costs = costsOf(draft, ref);
+  const special: Record<string, number> = {};
+  for (const { type, amount } of costs.filter((c) => isSpecial(c.type))) {
+    // In cents, so that two of a kind add up exactly.
+    special[type] = (special[type] ?? 0) + Math.round(Number(parseMoney(amount)) * 100);
+  }
+  const optional = (name: string, text: string) =>
+    text.trim() ? { [name]: parseMoney(text) } : {};
+  return {
+    ...rest,
+    ...(['yes', 'no'].includes(answers.gave_away ?? '') && {
+      transfers: transfersOf(draft, ref).map((r) => ({
+        by: r.by,
+        transferred_on: r.transferred_on,
+        equity_value: parseMoney(r.equity_value),
+        ...optional('received', r.received),
+        ...optional('returned', r.returned),
+        ...(r.exemption && { exemption: r.exemption }),
+      })),
+    }),
+    share: {
+      ssi_1619b: null,
+      dependent_family: null,
+      ...share,
+      expenses: costs
+        .filter((c) => !isSpecial(c.type))
+        .map(({ person, type, amount }) => ({ person, type, amount: parseMoney(amount) })),
+      ...(Object.keys(special).length > 0 && {
+        special: Object.fromEntries(
+          Object.entries(special).map(([type, cents]) => [type, (cents / 100).toFixed(2)]),
+        ),
+      }),
+      // Asked only while a return home is certified or nobody knows; a "no" keeps no home.
+      ...(home && 'someone_at_home' in home && { home: { return_certified: null, ...home } }),
+    },
+  };
+}
+
 /** The same for the application for several programs. */
 export function toOneRequest(draft: Draft, ages: SnapIntakeAges | null): OneApplicationRequest {
   const { household_facts, people, income, resources, expenses, household } = shared(draft, ages);
+  const signed = toSigned(draft.signed);
   const body = {
     ...household_facts,
     people: people.map((person) => {
@@ -110,6 +160,7 @@ export function toOneRequest(draft: Draft, ages: SnapIntakeAges | null): OneAppl
       return {
         ...answers,
         applying_for: draft.programs.people[person.ref] ?? [],
+        ...(applies(draft, person.ref, 'ltss') && { ltss: toCare(draft, person.ref) }),
         ...(findings && {
           findings: Object.entries(findings).map(([type, found_by]) => ({ type, found_by })),
         }),
@@ -141,6 +192,7 @@ export function toOneRequest(draft: Draft, ages: SnapIntakeAges | null): OneAppl
     ...(draft.representatives.length > 0 && {
       representatives: draft.representatives.map(toRepresentative),
     }),
+    ...(signed && { signed }),
   };
   return body as unknown as OneApplicationRequest; // validation has ruled out the empty choices
 }

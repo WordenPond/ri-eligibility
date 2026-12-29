@@ -26,25 +26,37 @@ class SignatureLanguage(StrEnum):
     ES = "es"
 
 
+class SignedAs(StrEnum):
+    """Who signed: the applicant, or someone they named to sign for them (42 CFR 435.907(a),
+    435.923; 7 CFR 273.2(n)(1))."""
+
+    APPLICANT = "applicant"
+    REPRESENTATIVE = "representative"
+
+
 class ApplicationSignature(Base):
-    """Insert-only: one per filing an applicant made themself."""
+    """Insert-only: one per filing made online."""
 
     __tablename__ = "application_signature"
     __table_args__ = (
         CheckConstraint("language IN ('en', 'es')", name="language"),
         CheckConstraint("length(btrim(signed_name)) > 0", name="signed_name"),
+        CheckConstraint("signed_as IN ('applicant', 'representative')", name="signed_as"),
     )
-    # The name typed is the applicant's.
+    # The name typed is the applicant's or their representative's.
     audit_data_classes = frozenset({"pii"})
 
     filing_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("application_filing.id"), primary_key=True
     )
-    # Who signed: the filing's applicant.
+    # Whose application it is: the filing's applicant, whoever signed.
     person_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("person.id"), index=True
     )
     signed_name: Mapped[str] = mapped_column(String(200))
+    signed_as: Mapped[SignedAs] = mapped_column(
+        str_enum(SignedAs, 20), default=SignedAs.APPLICANT, server_default=text("'applicant'")
+    )
     # Which wording of the attestation was agreed to (``ATTESTATIONS``); a changed wording is a
     # new one, never an edit.
     attestation: Mapped[str] = mapped_column(String(20))

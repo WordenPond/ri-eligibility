@@ -15,6 +15,7 @@ import {
 } from '../lib/snapApplications';
 import { ONE_RELATIONSHIP_KINDS } from '../lib/oneApplication';
 import { asksBusiness } from './request';
+import { costTypesOf, costWords, GIVEN_TO, giversOf, payersOf } from './care';
 import {
   addRow,
   asksSnap,
@@ -32,9 +33,10 @@ import {
 } from './draft';
 import { labelKey } from './errors';
 import { CheckField, SelectField, TextField, YesNoField } from '../components/fields';
-import { POWERS, REPRESENTATIVE_BASES } from '../lib/representatives';
+import { POWERS, REPRESENTATIVE_BASES, type RepresentativeProgram } from '../lib/representatives';
 import { groupSentence, personLabel, relationshipSentence } from './labels';
 import { useIntake, useOnline } from './useIntake';
+import { useSigner } from './useSigner';
 
 interface StepProps {
   focus: (id: string) => void;
@@ -61,8 +63,14 @@ function useSection<S extends RowSection>(section: S) {
 function RowList<S extends RowSection>({
   section,
   focus,
+  begin,
   children,
-}: StepProps & { section: S; children: (row: Rows[S]) => ReactNode }) {
+}: StepProps & {
+  section: S;
+  /** What a new row starts with, when something about it is known already. */
+  begin?: () => Partial<Rows[S]>;
+  children: (row: Rows[S]) => ReactNode;
+}) {
   const { t } = useTranslation();
   const { draft, setDraft } = useIntake();
   const rows = rowsOf(draft, section);
@@ -71,7 +79,7 @@ function RowList<S extends RowSection>({
 
   function add() {
     const [next, id] = addRow(draft, section);
-    setDraft(next);
+    setDraft(begin ? updateRow(next, section, id, begin()) : next);
     focus(fieldId(section, id, fieldNames(section)[0] as string));
   }
   function remove(id: string) {
@@ -398,10 +406,102 @@ export function ResourcesStep({ focus }: StepProps) {
   );
 }
 
+/** What someone who asks for long-term care, or their spouse at home, gave away (#42). */
+export function TransfersStep({ focus }: StepProps) {
+  const { t, draft, people, field } = useSection('transfers');
+  const givers = giversOf(draft);
+  return (
+    <RowList
+      section="transfers"
+      focus={focus}
+      begin={() => (givers.length === 1 ? { by: givers[0] } : {})}
+    >
+      {(r) => (
+        <>
+          <SelectField
+            {...field(r, 'by')}
+            value={givers.includes(r.by) ? r.by : ''}
+            options={people.filter((p) => givers.includes(p.value))}
+          />
+          <TextField
+            {...field(r, 'transferred_on')}
+            type="date"
+            hint={t('apply.care.hints.transferred_on')}
+          />
+          <TextField
+            {...field(r, 'equity_value')}
+            hint={t('apply.care.hints.equity_value')}
+            inputMode="decimal"
+          />
+          <TextField
+            {...field(r, 'received')}
+            hint={t('apply.care.hints.received')}
+            required={false}
+            inputMode="decimal"
+          />
+          <TextField
+            {...field(r, 'returned')}
+            hint={t('apply.care.hints.returned')}
+            required={false}
+            inputMode="decimal"
+          />
+          <SelectField
+            {...field(r, 'exemption')}
+            hint={t('apply.care.hints.exemption')}
+            required={false}
+            blank={t('apply.care.noneOfThese')}
+            options={GIVEN_TO.map((value) => ({
+              value,
+              label: t(`ltss.apply.transfers.exemptions.${value}`),
+            }))}
+          />
+        </>
+      )}
+    </RowList>
+  );
+}
+
+/** What they pay a month, which decides what they pay toward their care. */
+export function CostsStep({ focus }: StepProps) {
+  const { t, draft, people, field } = useSection('costs');
+  const payers = payersOf(draft);
+  return (
+    <RowList
+      section="costs"
+      focus={focus}
+      begin={() => (payers.length === 1 ? { person: payers[0] } : {})}
+    >
+      {(r) => (
+        <>
+          <SelectField
+            {...field(r, 'person')}
+            value={payers.includes(r.person) ? r.person : ''}
+            options={people.filter((p) => payers.includes(p.value))}
+          />
+          <SelectField
+            {...field(r, 'type')}
+            value={costTypesOf(draft, r.person).includes(r.type) ? r.type : ''}
+            options={costTypesOf(draft, r.person).map((value) => ({
+              value,
+              label: t(costWords(value)),
+            }))}
+          />
+          <TextField
+            {...field(r, 'amount')}
+            hint={t('apply.care.hints.amount')}
+            inputMode="decimal"
+          />
+        </>
+      )}
+    </RowList>
+  );
+}
+
 /** Who acts for someone (#42; 42 CFR 435.923, 7 CFR 273.2(n)). Optional: a worker can also
  * record one on the person's page later. */
 export function RepresentativesStep({ focus }: StepProps) {
   const { t, draft, people, choices, field } = useSection('representatives');
+  const forSomeone = useSigner().signer === 'representative';
   const box = (r: Rows['representatives'], name: Exclude<keyof Rows['representatives'], 'id'>) => {
     const { id, label, value, onChange } = field(r, name);
     return (
@@ -414,14 +514,36 @@ export function RepresentativesStep({ focus }: StepProps) {
       />
     );
   };
-  const programs = [
-    ...(draft.people.some((p) => draft.programs.people[p.id]?.length) ? ['medicaid'] : []),
-    ...(asksSnap(draft) ? ['snap'] : []),
+  const programs: RepresentativeProgram[] = [
+    ...(draft.people.some((p) => draft.programs.people[p.id]?.length)
+      ? (['medicaid'] as const)
+      : []),
+    ...(asksSnap(draft) ? (['snap'] as const) : []),
   ];
+  /** A representative who files it says who they are once: a row for another program starts with
+   * what they said on the last one. */
+  function begin(): Partial<Rows['representatives']> {
+    const last = draft.representatives.at(-1);
+    const named = draft.representatives.map((r) => r.program);
+    const program = programs.find((p) => !named.includes(p)) ?? '';
+    return {
+      ...(last && {
+        name: last.name,
+        organization: last.organization,
+        basis: last.basis,
+        signed_on: last.signed_on,
+        line1: last.line1,
+        city: last.city,
+        state: last.state,
+        zip5: last.zip5,
+      }),
+      program,
+      person: program === 'snap' ? draft.applicant : (last?.person ?? draft.applicant),
+    };
+  }
   return (
     <>
-      <p className="mb-4">{t('apply.representatives.intro')}</p>
-      <RowList section="representatives" focus={focus}>
+      <RowList section="representatives" focus={focus} begin={forSomeone ? begin : undefined}>
         {(r) => (
           <>
             <SelectField

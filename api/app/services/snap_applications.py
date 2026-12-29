@@ -69,6 +69,7 @@ from app.services.filing import file_application
 from app.services.financial import FinancialEvidence
 from app.services.household import AddressIn, GraphError, HouseholdGraph
 from app.services.person import DemographicsIn, NameIn, PersonService
+from app.services.signed_forms import SignedForms
 from app.services.snap_clock import SnapClock
 from app.services.snap_resource_use import RESOURCE_USE, resource_use, use_fits
 from app.services.status import StatusEvidence
@@ -162,7 +163,10 @@ class SnapApplicationService:
         if key is not None and (existing := self._by_submission_key(key)) is not None:
             return self._already_recorded(existing, digest)
         try:
-            return self._record(body, key, digest)
+            made = self._record(body, key, digest)
+            if isinstance(body, SnapApplicationV2In):
+                SignedForms(self.session).with_filing(body.signed, [made[0]], made[0])
+            return made
         except IntegrityError:
             # A concurrent attempt with the same key won the unique index. Nothing of this one is
             # kept; return the one that was recorded (or report a true content conflict).

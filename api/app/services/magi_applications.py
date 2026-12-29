@@ -35,7 +35,6 @@ from app.rules.programs.magi.application import MagiApplicationFacts, magi_appli
 from app.rules.programs.magi.community_engagement import magi_community_engagement
 from app.rules.programs.magi.household import HouseholdFacts, Person
 from app.rules.programs.magi.household import Relationship as Related
-from app.rules.programs.magi.immigration import StatusFacts
 from app.rules.programs.magi.income import (
     HouseholdIncomeFacts,
     IncomeItem,
@@ -129,15 +128,7 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
             self.record_ssn(row.id, person.ssn, said, on)
         for person in body.people:
             who = ids[person.ref]
-            self.status.record_immigration_status(
-                who,
-                person.citizenship_status,
-                said,
-                on,
-                status_granted_on=person.status_since,
-                prior_status=person.prior_status,
-                military_connection=person.military_connection,
-            )
+            self.record_status(who, person, said, on)
             if person.disabled:
                 self.status.record_disability(
                     who, DisabilityType.DISABLED, DisabilitySource.SELF_REPORTED, said, on
@@ -324,8 +315,6 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
             engagement = {
                 str(p): reader.read(application, p, known_at, month, household) for p in applying
             }
-        statuses = facts.by_person(self.status.immigration)
-        checks = {p: current_attributes(row) for p, row in latest("status_check").items()}
         data, explained = latest("income_data"), latest("income_explanation")
         sources = {row.source for row in data.values()}
         return applying, MagiApplicationFacts(
@@ -350,21 +339,7 @@ class MagiApplicationService(ApplicationService[MagiApplicationIn, MagiApplicati
                 for p, row in explained.items()
             },
             engagement=engagement,
-            immigration={
-                str(p): StatusFacts(
-                    status=row.status,
-                    verification=row.verification_status,
-                    fact_id=row.fact_id,
-                    status_granted_on=row.status_granted_on,
-                    prior_status=row.prior_status,
-                    military_connection=row.military_connection,
-                    # The period to prove it runs from the last check; one that confirmed it
-                    # left it verified, so no period applies.
-                    checked_on=date.fromisoformat(checks[p]["asked_on"]) if p in checks else None,
-                    source=row.source,
-                )
-                for p, row in statuses.items()
-            },
+            immigration=self.immigration(facts, applying, self.documents_waived(facts, ())),
         )
 
     def _relationships(self, facts: EvidenceReader, ids: list[uuid.UUID]) -> list[Related]:

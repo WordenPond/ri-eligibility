@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
 import { useAuth } from '../auth/useAuth';
+import { SignedFields } from '../case/SignedFields';
 import { Button } from '../components/Button';
 import { FieldErrors } from '../components/fieldErrors';
 import { RadioField, SelectField, TextField, YesNoField } from '../components/fields';
@@ -11,11 +12,12 @@ import { Page } from '../components/Page';
 import { useFocusRequest } from '../components/useFocusRequest';
 import { ApiError } from '../lib/api';
 import { createApplication, FINDING_SOURCES, PROGRAMS, type SsiKind } from '../lib/ssiApplications';
-import { CITIZENSHIP_STATUSES } from '../lib/snapApplications';
 import {
+  caredFor,
   emptyDraft,
   findingId,
   fromIssue,
+  isApplying,
   medicareId,
   newIncome,
   newResource,
@@ -34,6 +36,7 @@ import { LtssAfter, LtssBefore } from '../ssi/LtssSections';
 import { ltssLabel } from '../ssi/ltssLabel';
 import { IncomeFields, ResourceFields } from '../ssi/figures';
 import { Rows, Section, type Change } from '../ssi/parts';
+import { StatusFields } from '../ssi/StatusFields';
 import { rowWords } from '../ssi/words';
 
 const SUMMARY = 'error-summary';
@@ -57,6 +60,7 @@ function useLabelOf(kind: SsiKind) {
     const ltss = ltssLabel(id, t);
     if (ltss) return ltss;
     const [section = '', index = '', name = '', more = ''] = id.split('-');
+    if (section === 'signed') return t(`signedForms.fields.${index}`);
     if (section === 'people') {
       const who = t(`ssi.apply.${index === '0' ? 'applicant' : 'spouse'}.title`);
       const field =
@@ -169,11 +173,14 @@ function Findings({
 function PersonFields({
   kind,
   who,
+  applying,
   person,
   set,
 }: {
   kind: SsiKind;
   who: Who;
+  /** Nobody else is asked about their status. */
+  applying: boolean;
   person: PersonDraft;
   set: Change<PersonDraft>;
 }) {
@@ -203,16 +210,7 @@ function PersonFields({
         value={person.birth_date}
         onChange={(v) => set({ birth_date: v })}
       />
-      <SelectField
-        id={id('citizenship_status')}
-        label={label('citizenship_status')}
-        value={person.citizenship_status}
-        onChange={(v) => set({ citizenship_status: v })}
-        options={CITIZENSHIP_STATUSES.map((value) => ({
-          value,
-          label: t(`intake.citizenship.${value}`),
-        }))}
-      />
+      {applying && <StatusFields id={id} said={person} set={set} />}
       <YesNoField
         id={id('disabled')}
         label={label('disabled')}
@@ -367,6 +365,7 @@ function Form({ kind, onFiled }: { kind: SsiKind; onFiled: (applicationId: strin
           <PersonFields
             kind={kind}
             who="applicant"
+            applying
             person={draft.applicant}
             set={setPerson('applicant')}
           />
@@ -384,18 +383,17 @@ function Form({ kind, onFiled }: { kind: SsiKind; onFiled: (applicationId: strin
           />
           {draft.has_spouse === 'yes' && (
             <>
-              {kind !== 'ltss' && (
-                <YesNoField
-                  id="spouse_applying"
-                  label={t('ssi.apply.fields.spouse_applying')}
-                  hint={t('ssi.apply.spouse.applyingHint')}
-                  value={draft.spouse_applying}
-                  onChange={(v) => change({ spouse_applying: v })}
-                />
-              )}
+              <YesNoField
+                id="spouse_applying"
+                label={t([`${kind}.apply.spouseApplying`, 'ssi.apply.fields.spouse_applying'])}
+                hint={t([`${kind}.apply.spouseApplyingHint`, 'ssi.apply.spouse.applyingHint'])}
+                value={draft.spouse_applying}
+                onChange={(v) => change({ spouse_applying: v })}
+              />
               <PersonFields
                 kind={kind}
                 who="spouse"
+                applying={isApplying(draft, 'spouse')}
                 person={draft.spouse}
                 set={setPerson('spouse')}
               />
@@ -436,7 +434,12 @@ function Form({ kind, onFiled }: { kind: SsiKind; onFiled: (applicationId: strin
           </Rows>
         </Section>
         {kind === 'ltss' && (
-          <LtssAfter draft={draft} whoOptions={whoOptions} setCare={setCare} focus={focus} />
+          <LtssAfter
+            draft={draft}
+            whoOptions={caredFor(draft).map((who) => ({ value: who, label: name(who) }))}
+            setCare={setCare}
+            focus={focus}
+          />
         )}
         {kind === 'msp' && (
           <Section title={t('msp.apply.extraHelp.title')}>
@@ -468,6 +471,17 @@ function Form({ kind, onFiled }: { kind: SsiKind; onFiled: (applicationId: strin
             )}
           </Section>
         )}
+        <Section title={t('signedForms.whoTitle')}>
+          <p className="mb-4">{t('signedForms.whoIntro')}</p>
+          <SignedFields
+            said={draft.signed}
+            onChange={(signed) => change({ signed })}
+            snap={false}
+            names={{
+              applicant: `${draft.applicant.given_name} ${draft.applicant.family_name}`.trim(),
+            }}
+          />
+        </Section>
       </FieldErrors.Provider>
       <Button primary type="submit" busy={submitting}>
         {t('intake.submit')}

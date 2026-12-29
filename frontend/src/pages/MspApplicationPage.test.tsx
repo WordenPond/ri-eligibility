@@ -38,7 +38,7 @@ async function fillApplicant(n = 0) {
   await type('First name', n ? 'Tomás' : 'Rosa', n);
   await type('Last name', 'Prueba', n);
   await type('Date of birth', '1955-03-14', n);
-  await choose('Citizenship or immigration status', 'us_citizen', n);
+  if (!n) await choose('Citizenship or immigration status', 'us_citizen');
   await answer('Does this person have a disability?', 'No', n);
   await answer(
     'Does this person have Medicare Part A (hospital insurance)?',
@@ -63,6 +63,12 @@ describe('entering a Medicare Savings Program application', () => {
     await fillApplicant();
     await answer('Does the applicant live with a husband or wife?', 'No');
     await answer('Has the applicant applied for Extra Help?', 'No');
+    await userEvent.selectOptions(screen.getByLabelText('Who signed?'), 'applicant');
+    expect(screen.getByLabelText(/^Name of the person/)).toHaveValue('Rosa Prueba');
+    await userEvent.click(screen.getByLabelText('By hand, on paper or a copy of it'));
+    await submit();
+    expect(screen.getByRole('alert')).toHaveTextContent('Date signed:');
+    await userEvent.type(screen.getByLabelText('Date signed'), '2026-11-04');
     await submit();
     const done = await screen.findByRole('heading', { level: 2, name: 'Application recorded' });
     expect(done).toHaveFocus();
@@ -88,6 +94,12 @@ describe('entering a Medicare Savings Program application', () => {
       income: [],
       resources: [],
       extra_help_filed_on: null,
+      signed: {
+        signed_as: 'applicant',
+        name: 'Rosa Prueba',
+        method: 'handwritten',
+        signed_on: '2026-11-04',
+      },
     });
     expect(await axeViolations(container)).toEqual([]);
     // Another starts empty, with a new key.
@@ -102,6 +114,8 @@ describe('entering a Medicare Savings Program application', () => {
     await answer('Is the spouse applying too?', 'No');
     expect(screen.getByRole('group', { name: 'Spouse' })).toBeInTheDocument();
     await fillApplicant(1);
+    // Nobody asks about the status of a spouse who isn't applying (42 CFR 435.907(e)).
+    expect(screen.getAllByLabelText('Citizenship or immigration status')).toHaveLength(1);
     await answer('Does this person have Medicare Part A (hospital insurance)?', 'No', 1);
     await answer('Can this person buy Part A after losing it on going back to work?', 'Yes');
 

@@ -12,6 +12,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -43,10 +44,12 @@ from app.services.audit import audit_rows
 from app.services.ead_applications import KINDS, EadApplicationService
 from app.services.evidence import Provenance
 from app.services.filing import file_application
+from app.services.ltss_applications import LtssApplicationService
 from app.services.magi_applications import MagiApplicationService
 from app.services.msp_applications import MspApplicationService
 from app.services.person import DemographicsIn, NameIn
 from app.services.representatives import Representatives
+from app.services.signed_forms import SignedForms
 from app.services.snap_applications import (
     DECLINED,
     LANGUAGE_NOT_ASKED,
@@ -62,9 +65,20 @@ PROGRAMS: dict[Kind, Program] = {
     "snap": Program.SNAP,
     "magi": Program.MAGI_MEDICAID,
     "ead": Program.NON_MAGI_MEDICAID,
+    "ltss": Program.NON_MAGI_MEDICAID,
     "msp": Program.MSP,
 }
-KIND_OF = {program: kind for kind, program in PROGRAMS.items()}
+ORDER = list(PROGRAMS)
+KIND_OF: dict[Program, Kind] = {
+    Program.SNAP: "snap",
+    Program.MAGI_MEDICAID: "magi",
+    Program.NON_MAGI_MEDICAID: "ead",  # filed here before LTSS could be: the only kind there was
+    Program.MSP: "msp",
+}
+
+
+def kind_of(application: Application) -> Kind:
+    return cast(Kind, application.kind) if application.kind else KIND_OF[application.program]
 
 
 @dataclass(frozen=True)
@@ -89,6 +103,7 @@ class OneApplicationService:
         self.snap = SnapApplicationService(session)
         self.magi = MagiApplicationService(session)
         self.ead = EadApplicationService(session)
+        self.ltss = LtssApplicationService(session)
         self.msp = MspApplicationService(session)
         # Any of them records what they all share.
         self.people, self.graph = self.magi.people, self.magi.graph
@@ -147,6 +162,7 @@ class OneApplicationService:
             attributes = rep.model_dump(mode="json", exclude={"person", "disqualified_for_fraud"})
             source = EvidenceSource.SELF_ATTESTED
             representatives.record(ids[rep.person], attributes, source, False, on)
+        opened: list[Application] = []
         for part in body.parts:
             self._own_answers(body, part, ids, said)
             application, _ = file_application(
@@ -157,8 +173,11 @@ class OneApplicationService:
                 part.people,
                 ids,
                 filing_id=filing.id,
+                kind=part.kind if part.kind in (self.ead.KIND, self.ltss.KIND) else None,
             )
+            opened.append(application)
             log.info("application_recorded", application_id=str(application.id))
+        SignedForms(self.session).with_filing(body.signed, opened, filing)
         return filing
 
     def _person(self, body: OneApplicationIn, person: OnePersonIn, said: Provenance) -> uuid.UUID:
@@ -261,6 +280,9 @@ class OneApplicationService:
                 self.magi.record_answers(person, ids[person.ref], said, on)
             self.magi.record_taxes(part.body, ids, said)
             return
+        if part.kind == "ltss":
+            self.ltss.record_filed(part.body, ids, said)
+            return
         for person in (p for p in body.people if p.ref in part.people):
             answers: dict[str, object] = {"applying": part.kind in person.applying_for}
             service = self.ead if part.kind == "ead" else self.msp
@@ -300,10 +322,9 @@ class OneApplicationService:
         on: dict[uuid.UUID, list[ApplicationPerson]] = {}
         for person in listed:
             on.setdefault(person.application_id, []).append(person)
-        order = list(PROGRAMS.values())
         opened = sorted(
             applications.values(),
-            key=lambda a: (order.index(a.program), on[a.id][0].ref, a.id),
+            key=lambda a: (ORDER.index(kind_of(a)), on[a.id][0].ref, a.id),
         )
         refs = {p.person_id: p.ref for a in opened for p in on[a.id]}  # the same on every read
         signed = self.session.get(ApplicationSignature, filing.id)
@@ -314,21 +335,14 @@ class OneApplicationService:
             people=[PersonRefOut(ref=ref, person_id=who) for who, ref in refs.items()],
             applications=[
                 FiledApplicationOut(
-                    kind=KIND_OF[a.program],
+                    kind=kind_of(a),
                     application_id=a.id,
                     applicant=a.applicant_person_id,
                     people=[p.person_id for p in on[a.id]],
                 )
                 for a in opened
             ],
-            signature=None
-            if signed is None
-            else SignatureOut(
-                name=signed.signed_name,
-                attestation=signed.attestation,
-                language=signed.language,
-                signed_at=signed.signed_at,
-            ),
+            signature=None if signed is None else SignatureOut.of(signed),
         )
         rows: list[Base] = [filing, *opened, *listed]
         return Filed(out, rows + ([signed] if signed is not None else []))

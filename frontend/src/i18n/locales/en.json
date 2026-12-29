@@ -98,7 +98,10 @@
       "about": "About each person",
       "review": "Review and submit",
       "programs": "Programs",
-      "representatives": "Authorized representatives"
+      "representatives": "Authorized representatives",
+      "care": "Long-term care",
+      "transfers": "Things given away",
+      "costs": "Monthly costs"
     },
     "intro": {
       "people": "Add the applicant and everyone who lives or eats with them, even if they are not asking for SNAP. Answer every question.",
@@ -129,7 +132,9 @@
       "income": "Income {{n}}",
       "expenses": "Expense {{n}}",
       "resources": "Resource {{n}}",
-      "representatives": "Representative {{n}}"
+      "representatives": "Representative {{n}}",
+      "transfers": "Thing given away {{n}}",
+      "costs": "Monthly cost {{n}}"
     },
     "add": {
       "people": "Add another person",
@@ -137,14 +142,18 @@
       "income": "Add income",
       "expenses": "Add an expense",
       "resources": "Add a resource",
-      "representatives": "Add a representative"
+      "representatives": "Add a representative",
+      "transfers": "Add something given away",
+      "costs": "Add a monthly cost"
     },
     "none": {
       "relationships": "No relationships entered.",
       "income": "No income entered.",
       "expenses": "No expenses entered.",
       "resources": "No resources entered.",
-      "representatives": "No representatives entered."
+      "representatives": "No representatives entered.",
+      "transfers": "Nothing entered.",
+      "costs": "No monthly costs entered."
     },
     "fields": {
       "application_date": "Date of application",
@@ -206,6 +215,19 @@
         "agency_employee_or_retailer": "They work for the agency in certification or issuance, or are a store that takes SNAP",
         "written_approval": "An official approved in writing because no one else is available",
         "disqualified_for_fraud": "They are disqualified from SNAP for fraud right now"
+      },
+      "transfers": {
+        "by": "Who gave it away or sold it?",
+        "transferred_on": "When?",
+        "equity_value": "What was it worth?",
+        "received": "What was paid for it, if anything?",
+        "returned": "What has been given back since, if anything?",
+        "exemption": "Is one of these true?"
+      },
+      "costs": {
+        "person": "Who pays it?",
+        "type": "What is it for?",
+        "amount": "Amount each month"
       }
     },
     "roles": {
@@ -351,7 +373,13 @@
       "tooLong": "Use 25 characters or fewer.",
       "npi": "Enter the ten digits of the NPI, or leave it empty.",
       "signatureNeeded": "Type your name to sign",
-      "attestNeeded": "Agree to the statement to sign"
+      "attestNeeded": "Agree to the statement to sign",
+      "nobodySignsMedicaid": "Add yourself as a representative for Medicaid who may sign the application or act in all other matters.",
+      "nobodySignsSnap": "Add yourself as a representative for SNAP who may apply for the household.",
+      "notNamedMedicaid": "Nobody by this name may sign for Medicaid. Type your name as it is under Authorized representatives, or change it there.",
+      "notNamedSnap": "Nobody by this name may apply for the household for SNAP. Type your name as it is under Authorized representatives, or change it there.",
+      "spouseMissing": "Go back to People and add their husband or wife, even if they live somewhere else. Then, under Relationships, add that they are married to each other.",
+      "nobodyGave": "You said something was given away or sold. Add it here, or go back to Long-term care and change that answer."
     },
     "failure": {
       "signedOut": "Your sign-in expired, so the application was not recorded. Signing in again erases what you entered here.",
@@ -1636,10 +1664,75 @@
       "error": "This could not be recorded. Check the days and try again."
     }
   },
+  "signedForms": {
+    "title": "Signatures",
+    "loading": "Loading the signatures…",
+    "error": "The signatures could not be loaded.",
+    "whoTitle": "Who signed it",
+    "whoIntro": "An application has to be signed. If nobody has signed it yet, leave this open: the application still keeps its date, and you can record the signature later.",
+    "forms": {
+      "application": "The application",
+      "renewal": "A renewal form"
+    },
+    "renewalOf": "Renewal form for {{month}}, {{person}}",
+    "signed": "{{name}} signed on {{date}} ({{as}}). {{method}}.",
+    "came": "It came on {{date}}.",
+    "online": "{{name}} signed online, {{at}} ({{as}}).",
+    "signers": {
+      "applicant": "The person applying or renewing",
+      "household_member": "An adult in their household or family",
+      "responsible": "Someone acting for a child, or for a person who can't act for themself",
+      "representative": "An authorized representative"
+    },
+    "methods": {
+      "handwritten": "By hand, on paper or a copy of it",
+      "telephone": "By telephone, recorded",
+      "electronic": "Electronically"
+    },
+    "fields": {
+      "signed_as": "Who signed?",
+      "name": "Name of the person who signed",
+      "method": "How did they sign?",
+      "signed_on": "Date signed"
+    },
+    "signedAsHint": "The signature says, under penalty of perjury, that the answers are true.",
+    "notSigned": "Nobody yet, or not known",
+    "nameHint": "As they signed it.",
+    "nameHintSnap": "As they signed it. If they can't sign with a name, an X is a valid signature: enter the person's name.",
+    "representativeHint": "The name the applicant gave when naming them.",
+    "notNamed": "Nobody on this application is on record as having named {{name}} to sign this by that day. If they were named, record it.",
+    "nameThem": "Authorized representatives, on the applicant's record",
+    "missing": {
+      "medicaid": "No signature is on record for this application. Medicaid needs one, under penalty of perjury (42 CFR 435.907(f)). It can be given on paper, by telephone or electronically.",
+      "snap": "No signature is on record for this application. SNAP can't be approved without one (7 CFR 273.2(c)(7)(i)). An adult in the household or their representative can sign."
+    },
+    "add": "Record a signature",
+    "formLabel": "What was signed?",
+    "monthLabel": "Which month does it renew?",
+    "monthHint": "The first month after the coverage period ends.",
+    "personLabel": "Whose renewal is it?",
+    "everyone": "Everyone whose coverage renews that month",
+    "receivedLabel": "The day the form came",
+    "receivedHint": "For a renewal signed by telephone, the day of the call. Coverage that ended can still be renewed if the form came within 90 days.",
+    "submit": "Record the signature",
+    "retract": "Recorded in error: {{what}}",
+    "saved": "Recorded.",
+    "problem": {
+      "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+      "forbidden": "Your account is not allowed to record this.",
+      "notFound": "This is no longer on record. Reload the page.",
+      "already_signed": "A signature is on record already. If it is wrong, mark it as recorded in error and record it again.",
+      "future_date": "These days cannot be in the future.",
+      "signer_not_for_snap": "For SNAP, an adult in the household or their representative signs.",
+      "received_before_signed": "The form cannot have come before it was signed.",
+      "not_a_renewal": "Nobody's coverage on this application renews that month. Choose the month after the coverage period ends.",
+      "error": "This could not be recorded. Check the answers and try again."
+    }
+  },
   "checks": {
     "title": "Checks and proof",
     "askTitle": "Ask electronic sources",
-    "askAbout": "Everyone on this application who gave a Social Security number is asked about. In this system the sources are made up. You see how many people were asked, not what was found; the next decision reads that.",
+    "askAbout": "Everyone on this application who gave a Social Security number is asked about, but only people who are applying are asked about for citizenship and immigration status. In this system the sources are made up. You see how many people were asked, not what was found; the next decision reads that.",
     "monthLabel": "Ask for",
     "monthHint": "For the month that renews someone’s coverage, asking begins the renewal.",
     "ask": {
@@ -1686,8 +1779,14 @@
       "refused": "Nothing was asked or recorded. The made-up sources only take made-up Social Security numbers, and are never asked in production.",
       "nothing_to_prove": "Nothing was recorded. This person has nothing of this kind waiting for proof.",
       "error": "This could not be recorded. Try again.",
-      "being_changed": "Someone else is recording or deciding this application right now. Nothing was recorded. Try again in a moment."
-    }
+      "being_changed": "Someone else is recording or deciding this application right now. Nothing was recorded. Try again in a moment.",
+      "already_proved": "Nothing was recorded. This person’s status is already proved."
+    },
+    "statusTitle": "Record someone’s citizenship or immigration status",
+    "statusAbout": "Use this when someone tells you their status after applying, or corrects it. Ask only about people who are applying. A status that is already proved is not changed here.",
+    "statusPerson": "Who is it about?",
+    "statusSubmit": "Record the status",
+    "statusMissing": "Nothing was recorded yet. Check the answers marked above."
   },
   "engagement": {
     "title": "Work and community engagement",
@@ -2006,6 +2105,7 @@
       "specified_low_income_medicare_beneficiaries_slmb": "Specified Low-Income Medicare Beneficiaries (SLMB)",
       "the_level_of_care_the_setting_needs": "The level of care the place of care needs",
       "the_magi_adult_group": "The adult group by MAGI",
+      "a_reason_why_a_transfer_causes_no_penalty": "A reason why a transfer causes no penalty",
       "the_penalty_period_ended_by_the_end_of_the_month": "The penalty period ended by the end of the month",
       "the_state_is_enrolling_people_in_qi": "The State is enrolling people in QI",
       "transfers_of_assets": "Assets given away",
@@ -2118,7 +2218,8 @@
       "income_at_or_below_253_fpl": "Income of no more than 253% of the poverty guideline",
       "income_at_or_below_258_fpl": "Income of no more than 258% of the poverty guideline",
       "income_at_or_below_261_fpl": "Income of no more than 261% of the poverty guideline",
-      "income_at_or_below_266_fpl": "Income of no more than 266% of the poverty guideline"
+      "income_at_or_below_266_fpl": "Income of no more than 266% of the poverty guideline",
+      "both_spouses_apply_and_each_is_decided_alone": "Both spouses apply, and each is decided alone"
     },
     "names": {
       "answer": "Answer",
@@ -2348,6 +2449,7 @@
       "standard": "Resource limit used",
       "student_exclusion_used_this_year": "Student earnings already left out this year",
       "timing": "Dates of the stay",
+      "transfer_n_exempt": "Why a transfer causes no penalty ({{n}})",
       "transfer_n_uncompensated": "Value of what was given away ({{n}})",
       "uncompensated_value": "Value of what was given away",
       "undecided_groups": "Groups still to decide",
@@ -2425,6 +2527,7 @@
       "percent_fpl_after_disregard": "The same, after leaving out 5%",
       "pregnant_income_limit": "Income limit for pregnant people",
       "reasonable_explanation": "Explanation for the difference",
+      "citizenship_documents_waived": "Citizenship papers not needed",
       "reasonable_opportunity": "Covered while the status is being verified",
       "reasonable_opportunity_ends": "Prove the status by",
       "recent_inmate": "In jail or prison in the three months before",
@@ -2453,7 +2556,10 @@
       "excluded_postpartum": "Recently gave birth (postpartum)",
       "excluded_snap_work_registrant": "In a SNAP household and subject to its work rules",
       "excluded_tanf_compliant": "Meets the RI Works work rules",
-      "excluded_treatment_program": "In a drug or alcohol treatment program"
+      "excluded_treatment_program": "In a drug or alcohol treatment program",
+      "assets_given_away": "Whether anything was given away",
+      "spouse_also_applying": "The spouse asks for long-term care too",
+      "spouse_eligible_from": "Spouse eligible, but for a penalty, from"
     },
     "choices": {
       "none": "No",
@@ -2598,7 +2704,8 @@
       "temporary_protected_status": "Temporary Protected Status (TPS)",
       "deferred_action": "Deferred action",
       "nonimmigrant": "Temporary visa (nonimmigrant)",
-      "other_lawfully_present": "Other lawful presence"
+      "other_lawfully_present": "Other lawful presence",
+      "checking": "Checking account"
     },
     "arrangements": {
       "none": "A member of the household",
@@ -3003,7 +3110,10 @@
           "family_name": "Last name",
           "birth_date": "Date of birth",
           "citizenship_status": "Citizenship or immigration status",
-          "disabled": "Does this person have a disability?"
+          "disabled": "Does this person have a disability?",
+          "status_since": "When did they get this status?",
+          "prior_status": "What status did they have before, if any?",
+          "military_connection": "Are they a veteran or on active duty, or the spouse or child of someone who is?"
         },
         "income": {
           "person": "Who receives it?",
@@ -3018,6 +3128,10 @@
           "type": "Type of resource",
           "value": "Value today, after debts"
         }
+      },
+      "status": {
+        "sinceHint": "Leave this open if nobody knows. A permanent resident is asked for it before a decision, because some have to wait five years for coverage.",
+        "priorHint": "Some people, such as those who came as refugees, don’t have to wait five years. Leave this open if there was none or nobody knows."
       }
     },
     "groups": {
@@ -3199,7 +3313,8 @@
         "parameters_not_reviewed": "Nothing was decided. Someone has to review the figures of long-term services and supports this decision needs, such as income limits, before they can be used.",
         "rules_not_in_force": "Nothing was decided. This system has no rules of long-term services and supports for the date of this application.",
         "expense_not_monthly": "Nothing was decided. A cost on record isn't monthly, so the patient share can't use it. Record it as a monthly cost."
-      }
+      },
+      "alsoApplying": "{{name}}, spouse, also asks for long-term care, on an application of their own. Each is decided alone."
     },
     "result": {
       "title": "Decision on long-term services and supports",
@@ -3215,7 +3330,7 @@
     "apply": {
       "title": "New application for long-term services and supports",
       "signedOut": "Sign in to enter an application for long-term services and supports. This page is for eligibility staff and assisters.",
-      "spouseHint": "A husband or wife, wherever they live. They don't apply: their income and resources count toward what the applicant keeps and pays.",
+      "spouseHint": "A husband or wife, wherever they live. Their income and resources count toward what the applicant keeps and pays, unless they need long-term care too.",
       "care": {
         "title": "Care",
         "settings": {
@@ -3238,7 +3353,7 @@
       },
       "medical": {
         "title": "Medical expenses",
-        "hint": "Medical bills a month that no one else pays, for a spend-down. Enter 0 if there are none."
+        "hint": "Medical bills a month that no one else pays, for a spend-down. Enter 0 if there are none. Leave it empty if the applicant can't say yet."
       },
       "transfers": {
         "title": "Assets given away or sold",
@@ -3259,7 +3374,8 @@
           "trust_for_disabled_under_65": "To a trust for a disabled person under 65",
           "intended_fair_value": "Meant to be sold for what it was worth",
           "not_to_qualify": "Not done to qualify for Medicaid"
-        }
+        },
+        "open": "The applicant can't say yet whether anything was given away or sold"
       },
       "retro": {
         "title": "Months before the application",
@@ -3334,6 +3450,42 @@
         "has_spouse": "Does the applicant have a husband or wife?",
         "facility_npi": "The facility's NPI (optional)",
         "facility_npiHint": "Its National Provider Identifier: ten digits. Leave it empty if you don't have it."
+      },
+      "spouseApplying": "Does the spouse ask for long-term care too?",
+      "spouseApplyingHint": "If so, each of them is decided alone. This application decides only the applicant: enter another one for the spouse, or use the application for several programs, which files both."
+    },
+    "answers": {
+      "title": "Answers after filing",
+      "intro": "Record what the State's assessment found, what the applicant couldn't say yet, or proof of it. Fill in only what is new. Recording decides nothing: decide again afterward.",
+      "onRecord": {
+        "setting": "Where care is given",
+        "level": "Level of care found",
+        "part_a": "Part A on record",
+        "part_b": "Part B on record",
+        "medical": "Medical expenses a month",
+        "transfers": "Given away or sold for less than its worth",
+        "share": "Patient share questions"
+      },
+      "verified": "Verified",
+      "unverified": "Not verified yet: a decision needs a document",
+      "answered": "Answered",
+      "nothingGiven": "Nothing",
+      "gift": "{{who}}, {{date}}, {{value}}",
+      "levelHint": "What the State's assessment found. Choose “I saw a document” below when you have it: that verifies it, and nothing can be granted before.",
+      "exemption": "Why {{who}}'s transfer of {{value}} on {{date}} causes no penalty",
+      "exemptionNow": "On record: {{reason}}",
+      "exemptionUnproved": "The applicant says: {{reason}}. A decision needs a document that shows it",
+      "noExemption": "No reason holds after all",
+      "gave": "Was anything given away, or sold for less than its worth?",
+      "gaveMore": "Was anything else given away, or sold for less than its worth?",
+      "shareHint": "All of them together, in place of any on record. Needed again when the place of care changes.",
+      "save": "Record the answers",
+      "problem": {
+        "missing": "Fix the answers marked above, answer at least one question, and choose how you know.",
+        "on_record": "That contradicts what is on record. Nothing was recorded.",
+        "answer_needed": "The place of care changes, so answer the patient share questions again too. Nothing was recorded.",
+        "answers_conflict": "These answers don't fit each other or the place of care. Nothing was recorded.",
+        "date_after_application": "A date is after the application date. Nothing was recorded."
       }
     }
   },
@@ -4024,14 +4176,19 @@
       "snap": "SNAP",
       "magi": "Medicaid for children, parents, pregnant people and adults (MAGI)",
       "ead": "Medicaid for elders and adults with disabilities (EAD)",
-      "msp": "Medicare Savings Programs (MSP)"
+      "msp": "Medicare Savings Programs (MSP)",
+      "ltss": "Long-term care, at home or in a facility (LTSS)"
     },
     "intro": {
-      "people": "Add the applicant and everyone who lives or eats with them, even if they are not asking for anything. Each question is asked only once, for every program. Answer every question.",
+      "people": "Add the applicant and everyone who lives or eats with them, even if they are not asking for anything. If someone needs long-term care, add their husband or wife too, wherever they live. Each question is asked only once, for every program. Answer every question.",
       "programs": "Choose what the household asks for. Anyone may ask for any program, and for more than one: asking never counts against them.",
       "relationships": "Add each married couple, each parent and child, brothers and sisters, and each adult who has parental control of a child who is not their own. Leave out other relationships, such as roommates.",
       "living": "Tell us who lives with whom.",
-      "income": "Add all money that anyone receives, one entry for each source, even if you are not sure that it counts. If a program cannot count something yet, its application is still filed and keeps its date. If no one has income, continue."
+      "income": "Add all money that anyone receives, one entry for each source, even if you are not sure that it counts. If a program cannot count something yet, its application is still filed and keeps its date. If no one has income, continue.",
+      "representatives": "Optional. Someone the person names to act for them, or a guardian or someone with power of attorney. Leave this step empty if there is nobody.",
+      "care": "These questions are about the care each person needs and what they would pay toward it. If you don't know, choose “I don't know” or leave the amount empty. It never counts as a “no”: a worker will ask later. After you apply, the State looks at how much help the person needs. You don't have to arrange that first.",
+      "transfers": "Add each thing that was given away, or sold for less than it was worth, in the last five years. If you don't know an amount exactly, give your best estimate. A gift doesn't always delay help, and some never do. Whatever happens, you can ask for a hearing.",
+      "costs": "Add what each person listed pays every month for a home, health insurance or a guardian. These can lower what someone pays toward their care. Add them here even if you listed them as an expense for SNAP: each program counts them differently. If there are none, or you don't know yet, continue."
     },
     "programs": {
       "snap": "Does the household ask for SNAP?",
@@ -4040,9 +4197,9 @@
       "about": {
         "magi": "Health coverage based on income, without a limit on what people own.",
         "ead": "Health coverage for older adults, and for people who are blind or disabled. It looks at income and at what they own.",
-        "msp": "Pays Medicare premiums, and sometimes other Medicare costs, for people who have Medicare."
+        "msp": "Pays Medicare premiums, and sometimes other Medicare costs, for people who have Medicare.",
+        "ltss": "Pays for help with daily care that someone needs for a long time, at home or in a nursing home. It looks at income and at what they own. For someone under 65 without Medicare, choose Medicaid for children, parents, pregnant people and adults (MAGI) too: it has to be decided first."
       },
-      "ltss": "Long-term care, at home or in a nursing home, has its own application: use the page “Medicaid long-term services and supports”.",
       "asksFor": "{{name}} asks for",
       "who": "What this person asks for",
       "pregnant": "Is anyone pregnant?",
@@ -4112,7 +4269,6 @@
       "open": "Open this application: {{program}}"
     },
     "representatives": {
-      "intro": "Optional. Someone the person names to act for them, or a guardian or someone with power of attorney. Leave this step empty if there is nobody.",
       "personHint": "For SNAP, the representative is the household's: choose the applicant.",
       "signedHint": "The day the designation was signed, or the legal authority was shown.",
       "powers": {
@@ -4179,6 +4335,57 @@
       },
       "applicantHint": "The applicant answers this and the questions on race for themselves, if they want to. Answering is voluntary. It will not affect whether anyone can get benefits, or how much they get. We ask to make sure that program benefits are distributed without regard to race, color, or national origin. It is never answered from how someone looks, their name or their language: without the applicant's own answer, it is left open.",
       "applicantRaceHint": "This is voluntary too, and will not affect eligibility or benefits. It can be left open."
+    },
+    "care": {
+      "notAsked": "No",
+      "noneOfThese": "None of these, or I don't know",
+      "fields": {
+        "married": "Is this person married?",
+        "setting": "Where does this person get care, or want to get it?",
+        "living": "Where does this person live?",
+        "double_room": "Does this person share a room with someone there?",
+        "facility_name": "Name of the facility, if they are there now",
+        "admitted_on": "When did they move in?",
+        "return_certified": "Has a doctor said in writing that this person is likely to go back home within six months?",
+        "someone_at_home": "Did a husband, wife or dependent live in the home when this person moved into the facility?",
+        "medical_expenses": "About how much do this person's medical bills cost each month?",
+        "gave_away": "In the last five years, did this person give away money or property, or sell it for less than it was worth?",
+        "gave_away_couple": "In the last five years, did this person or their husband or wife give away money or property, or sell it for less than it was worth?",
+        "retroactive_from": "Does this person need help with care they got before this month?",
+        "dependent_family": "Is there a child, parent, brother or sister under 19 at home whom this person or their husband or wife claims on their taxes?",
+        "ssi_1619b": "Did this person keep Medicaid after their SSI payments stopped because they were working?",
+        "spousal_allowance_ordered": "Has a court or a hearing ordered an amount each month for the husband or wife at home?"
+      },
+      "hints": {
+        "married": "A husband or wife has to be listed, even if they live somewhere else. When one of a couple needs care, the other can keep part of what they own and earn.",
+        "setting": "Choose what is closest. If it changes, tell a worker: you don't need a new application.",
+        "facility_name": "Leave this empty if they haven't moved in yet, or you don't know.",
+        "return_certified": "If so, they may be able to keep money each month to pay for their home.",
+        "medical_expenses": "Only what nobody else pays, such as Medicare or other insurance. Write 0 if there is nothing. Leave it empty if you don't know. Bills can help someone whose income is too high.",
+        "gave_away": "For example a house, a car, or a large gift of money.",
+        "retroactive_from": "Choose the first month. Medicaid can only go back a few months, and we will decide each one it can cover.",
+        "dependent_family": "If so, some income may be kept for them.",
+        "ssi_1619b": "This is called section 1619(b). Social Security sends a letter about it.",
+        "spousal_allowance_ordered": "Write the amount. Leave it empty if there is no order.",
+        "transferred_on": "If you don't know the day, choose the closest one you can.",
+        "equity_value": "What it was worth then, less anything still owed on it. For example, 30000.",
+        "received": "Leave it empty if nothing was paid.",
+        "returned": "Leave it empty if nothing was given back.",
+        "exemption": "These don't delay help with care. A worker may ask for proof. If there was another good reason, tell a worker.",
+        "amount": "For example, 850."
+      },
+      "costs": {
+        "guardianship": "A guardian, approved by a court",
+        "guardianship_legal": "A lawyer for the guardianship",
+        "guardian_ad_litem": "A guardian ad litem",
+        "ordered": "Payments a court or tax agency orders"
+      },
+      "review": {
+        "transfer": "{{person}}, {{date}}: worth {{value}}",
+        "received": "Paid for it: {{amount}}",
+        "returned": "Given back: {{amount}}",
+        "cost": "{{person}}: {{type}}, {{amount}} each month"
+      }
     }
   },
   "unfinished": {
@@ -4280,12 +4487,12 @@
     "title": "Apply for benefits",
     "signedOut": "Sign in to apply for SNAP and Medicaid online.",
     "noPermission": "Your account cannot apply online. A worker can help you apply.",
-    "intro": "Apply for SNAP, Medicaid, and help with Medicare costs, all at once. Long-term care at home or in a nursing home has its own application: ask a worker.",
+    "intro": "Apply for SNAP, Medicaid, long-term care at home or in a nursing home, and help with Medicare costs, all at once.",
     "private": "You can save your answers to finish later. Only you can see what you save, and it is erased once you file it or throw it away.",
     "saved": "Saved {{when}}. Only you can see it. Come back to this page to finish it.",
     "submit": "Sign and submit",
     "steps": {
-      "people": "Add yourself first: you are the applicant. Then add everyone who lives or eats with you, even if they are not asking for anything. Answer every question you can.",
+      "people": "Add yourself first: you are the applicant. Then add everyone who lives or eats with you, even if they are not asking for anything. If someone needs long-term care, add their husband or wife too, wherever they live. Answer every question you can.",
       "household": "These questions are about your household as a whole. If you don't know, choose “I don't know”. It never counts as a “no”: a worker can ask later.",
       "about": "Answer what is shown for each person. If you don't know, or would rather not say, choose “I don't know”. It never counts as a “no”.",
       "review": "Check your answers. You can change any of them before you sign."
@@ -4302,7 +4509,12 @@
       "notADecision": "Signing files your application. It does not decide whether anyone is eligible: a worker reviews it and lets you know.",
       "agree": "I agree with the statement above",
       "name": "Type your full name to sign",
-      "nameHint": "This is your signature."
+      "nameHint": "This is your signature.",
+      "representative": {
+        "title": "Sign for the person you act for",
+        "attestation": "I may sign this application for the person I am applying for: they named me to act for them, or I have the legal authority to. I am signing it under penalty of perjury. To the best of my knowledge, everything I have said on it is true and complete. I understand that giving false or incomplete information on purpose may be a crime, and may mean that benefits have to be paid back or are lost. Typing my name below is my signature, and has the same effect as signing on paper.",
+        "nameHint": "Your own name, as you typed it under Authorized representatives. This is your signature."
+      }
     },
     "draft": {
       "title": "You have an application saved to finish later",
@@ -4321,6 +4533,27 @@
       "follow": "Follow your application in My records",
       "notLinked": "To see your application online, ask a worker to check who you are. They will give you a code to type under My records.",
       "another": "Start another application"
+    },
+    "who": {
+      "title": "Who are you applying for?",
+      "applicant": "Myself or my household",
+      "representative": "Someone I act for",
+      "chosen": {
+        "applicant": "You are applying for yourself or your household.",
+        "representative": "You are applying for someone you act for."
+      },
+      "change": "Change who I am applying for"
+    },
+    "representative": {
+      "intro": "You are applying for someone who named you to act for them, or for whom you are a guardian or have power of attorney. Answer about them and their household, not about yourself.",
+      "steps": {
+        "people": "Add the person you are applying for first: they are the applicant. Then add everyone who lives or eats with them, even if they are not asking for anything. If someone needs long-term care, add their husband or wife too, wherever they live. Add yourself only if you live or eat with them. Answer every question you can.",
+        "representatives": "Add yourself, so that you can sign for them. If you are asking for both Medicaid and SNAP, add yourself once for each. Check “Sign the application” or “Act in all other matters” for Medicaid, and “Apply for the household” for SNAP. You can add anyone else who acts for them, too."
+      },
+      "filed": {
+        "next": "We received the application today: that is its date for every program you asked for. A worker will review it and get in touch if anything else is needed.",
+        "notLinked": "To see this application online, ask a worker for a representative's code. They will first check that you may act for this person. Type the code under My records: it works for as long as you may act for them."
+      }
     }
   },
   "orgs": {

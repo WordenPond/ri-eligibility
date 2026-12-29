@@ -5,6 +5,7 @@ import type {
   SsiApplicationSummary,
   SsiDeterminationSummary,
   SsiValues,
+  LtssAnswers,
 } from '../lib/ssiApplications';
 import { input, step, uuid } from './decisions';
 
@@ -200,6 +201,24 @@ export const LTSS_APPLICATION: SsiApplication = {
   application_id: LTSS_APPLICATION_ID,
 };
 
+/** Filed online with everything a person might not know left open. */
+export const LTSS_OPEN: LtssAnswers = {
+  application_id: LTSS_APPLICATION_ID,
+  applicant: ROSA,
+  spouse: 'at_home',
+  people: [
+    { person_id: ROSA, ref: 'p1' },
+    { person_id: TOMAS, ref: 'p2' },
+  ],
+  setting: 'nursing_facility',
+  level_of_care: null,
+  level_verified: false,
+  part_a: null,
+  part_b: null,
+  medical_expenses: null,
+  transfers: null,
+  share_answered: false,
+};
 const LTSS_LAW = { source: '210-RICR-50-00-1', url: 'https://example.org/ricr' };
 
 export const ltssDecision = (

@@ -76,7 +76,7 @@ ENGLISH_NOTES = frozenset({"income_explained", "resources_explained"})
 # What follows the number in a numbered value name when it has words of its own (useWords.ts
 # field): "income_n_monthly" is a month's worth of the nth income. Any other is a kind, worded
 # with the list.
-NUMBERED_OWN = frozenset({"monthly", "income", "uncompensated"})
+NUMBERED_OWN = frozenset({"monthly", "income", "uncompensated", "exempt"})
 # Steps that ask one yes/no question show the answer as "answer", not under the input's own name
 # (explain.ts asks()). These labels are the exceptions that asks() itself excludes.
 ANSWER_STEPS = frozenset(

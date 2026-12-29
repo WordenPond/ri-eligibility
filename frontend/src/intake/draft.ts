@@ -9,6 +9,7 @@ import type {
   ResourceType,
 } from '../lib/snapApplications';
 import type { MedicaidKind, OneRelationshipKind } from '../lib/oneApplication';
+import { unsigned, type SignedDraft } from '../lib/signedForms';
 import type { RepresentativeBasis, RepresentativeProgram } from '../lib/representatives';
 
 /** The SNAP application, or one application for several programs (#42). */
@@ -22,6 +23,9 @@ export const STEPS = [
   'income',
   'expenses',
   'resources',
+  'care',
+  'transfers',
+  'costs',
   'household',
   'about',
   'representatives',
@@ -75,6 +79,19 @@ export interface Rows {
     owner2: PersonRef;
     owed: string;
   };
+  /** Something someone who asks for long-term care, or their spouse at home, gave away or sold
+   * for less than it was worth (#42), and who received it, if that means no penalty. */
+  transfers: {
+    id: string;
+    by: PersonRef;
+    transferred_on: string;
+    equity_value: string;
+    received: string;
+    returned: string;
+    exemption: string;
+  };
+  /** What one of them pays a month: for a home, health insurance or a guardian. */
+  costs: { id: string; person: PersonRef; type: string; amount: string };
   /** Someone who acts for a person, or for the SNAP household (#42). Checked boxes are "yes";
    * a box that doesn't go with the program chosen is not sent. */
   representatives: {
@@ -135,8 +152,12 @@ export type Draft = {
   /** A random key made once for this draft and resent on every attempt, so a retry after a
    * dropped connection cannot record the application twice (#127). */
   submission_key: string;
+  /** Staff's forms: who signed what is being entered. Online, whoever files it signs it. */
+  signed: SignedDraft;
   household: Answers;
   about: Record<PersonRef, Answers>;
+  /** The answers of `care.ts`, of whoever asks for long-term care. */
+  care: Record<PersonRef, Answers>;
 } & Record<GroupingName, Grouping> &
   RowLists;
 
@@ -154,6 +175,15 @@ const BLANK: { [S in RowSection]: Omit<Rows[S], 'id'> } = {
   },
   expenses: { type: '', amount: '', frequency: '', paid_by: '' },
   resources: { type: '', value: '', owner: '', owner2: '', owed: '', use: '', licensed: '' },
+  transfers: {
+    by: '',
+    transferred_on: '',
+    equity_value: '',
+    received: '',
+    returned: '',
+    exemption: '',
+  },
+  costs: { person: '', type: '', amount: '' },
   representatives: {
     person: '',
     program: '',
@@ -205,6 +235,7 @@ export function emptyDraft(form: FormKind = 'snap'): Draft {
     submission_key: crypto.randomUUID(),
     household: {},
     about: {},
+    care: {},
     people: [{ id: 'p1', ...BLANK.people }],
     relationships: [],
     living_together: unanswered(),
@@ -212,7 +243,10 @@ export function emptyDraft(form: FormKind = 'snap'): Draft {
     income: [],
     expenses: [],
     resources: [],
+    transfers: [],
+    costs: [],
     representatives: [],
+    signed: unsigned(),
   };
 }
 
@@ -270,6 +304,9 @@ export function removeRow(draft: Draft, section: RowSection, id: string): Draft 
     },
     people: draft.people.filter((p) => p.id !== id),
     about: Object.fromEntries(Object.entries(draft.about).filter(([ref]) => ref !== id)),
+    care: Object.fromEntries(Object.entries(draft.care).filter(([ref]) => ref !== id)),
+    transfers: draft.transfers.filter((r) => r.by !== id),
+    costs: draft.costs.filter((r) => r.person !== id),
     relationships: draft.relationships.filter((r) => r.a !== id && r.b !== id),
     living_together: unanswered(),
     purchase_and_prepare_together: unanswered(),
@@ -318,16 +355,17 @@ export const applies = (draft: Draft, ref: PersonRef, kind: MedicaidKind): boole
 export const anyoneApplies = (draft: Draft, kind: MedicaidKind): boolean =>
   draft.people.some((p) => applies(draft, p.id, kind));
 
-/** Whether someone is on an application of this program: they apply, or the spouse who lives
- * with them does. */
-export function isOn(draft: Draft, ref: PersonRef, kind: 'ead' | 'msp'): boolean {
-  const home = groupsOf(draft, 'living_together').find((group) => group.includes(ref)) ?? [];
-  const spouses = draft.relationships
+export const spousesOf = (draft: Draft, ref: PersonRef): PersonRef[] =>
+  draft.relationships
     .filter((r) => r.kind === 'spouse' && (r.a === ref || r.b === ref))
     .map((r) => (r.a === ref ? r.b : r.a));
-  return (
-    applies(draft, ref, kind) || spouses.some((s) => home.includes(s) && applies(draft, s, kind))
-  );
+
+/** Whether someone is on an application of this program: they apply, or the spouse who lives
+ * with them does; for long-term care, wherever the spouse lives. */
+export function isOn(draft: Draft, ref: PersonRef, kind: 'ead' | 'msp' | 'ltss'): boolean {
+  const home = groupsOf(draft, 'living_together').find((group) => group.includes(ref)) ?? [];
+  const on = (s: PersonRef) => (kind === 'ltss' || home.includes(s)) && applies(draft, s, kind);
+  return applies(draft, ref, kind) || spousesOf(draft, ref).some(on);
 }
 
 /** Asked with MAGI Medicaid, so it counts only while someone asks for that. */
@@ -340,12 +378,17 @@ export const groupingsOf = (draft: Draft): GroupingName[] =>
 
 /** Medicaid by the MAGI method has no resource test, so alone it asks for none. */
 export const asksResources = (draft: Draft): boolean =>
-  asksSnap(draft) || anyoneApplies(draft, 'ead') || anyoneApplies(draft, 'msp');
+  asksSnap(draft) || (['ead', 'ltss', 'msp'] as const).some((kind) => anyoneApplies(draft, kind));
 
 /** The steps of this form: only what some program applied for asks about. */
 export const stepsOf = (draft: Draft): Step[] =>
   STEPS.filter((step) => {
     if (step === 'programs' || step === 'representatives') return draft.form === 'one';
+    if (step === 'care' || step === 'costs') return anyoneApplies(draft, 'ltss');
+    if (step === 'transfers')
+      return draft.people.some(
+        ({ id }) => applies(draft, id, 'ltss') && draft.care[id]?.gave_away === 'yes',
+      );
     if (step === 'expenses' || step === 'household') return asksSnap(draft);
     return step !== 'resources' || asksResources(draft);
   });

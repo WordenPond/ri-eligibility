@@ -10,6 +10,7 @@ import type { SnapIntakeAges } from '../lib/snapApplications';
 import { fakeManager, fakeUser, type FakeManager } from './fakeAuth';
 import { renderWithProviders } from './render';
 
+export const NOBODY_SIGNED = { online: null, forms: [], representatives: [] };
 export const APPLICATION_ID = '00000000-0000-4000-8000-000000000115';
 const CREATED = {
   application_id: APPLICATION_ID,
@@ -45,6 +46,7 @@ export const BEFORE_SIGN_IN = ['/api/healthz'];
 export function stubApi({
   demo = false,
   permissions = ['profile:read', 'person:read', 'person:write'],
+  roles = [],
   meStatus = 200,
   post = () => reply(201, CREATED),
   put = () => reply(500, {}),
@@ -53,6 +55,7 @@ export function stubApi({
 }: {
   demo?: boolean;
   permissions?: string[];
+  roles?: string[];
   meStatus?: number;
   post?: (url: string) => Promise<unknown>;
   /** Saves to finish later (#42). */
@@ -64,12 +67,16 @@ export function stubApi({
     if (init?.method === 'POST') return post(url);
     if (init?.method === 'PUT') return put(url);
     if (url.endsWith('/v1/me')) {
-      const me = { subject: 'user-0001', username: 'worker1', roles: [], purposes: [] };
+      const me = { subject: 'user-0001', username: 'worker1', roles, purposes: [] };
       return reply(meStatus, { ...me, permissions });
     }
     if (url === '/api/healthz') return reply(200, { status: 'ok', demo_mode: demo });
     if (url.startsWith('/api/v2/snap/intake-ages?on=')) return ages();
-    return (get[url.replace('/api', '')] ?? (() => reply(404, {})))();
+    const found = get[url.replace('/api', '')];
+    if (found) return found();
+    // Every page that decides an application asks who signed it: nobody on record, by default.
+    if (url.startsWith('/api/v1/signed-forms/')) return reply(200, NOBODY_SIGNED);
+    return reply(404, {});
   });
   vi.stubGlobal('fetch', fetchMock);
   /** Every path asked, in order. */
@@ -133,7 +140,7 @@ export async function nobodyKnows() {
   for (const radio of screen.queryAllByRole('radio', { name: "I don't know" })) {
     await userEvent.click(radio);
   }
-  for (const select of within(screen.getByRole('main')).getAllByRole('combobox')) {
+  for (const select of within(screen.getByRole('main')).queryAllByRole('combobox')) {
     if (within(select).queryByRole('option', { name: "I don't know" }))
       await userEvent.selectOptions(select, "I don't know");
   }

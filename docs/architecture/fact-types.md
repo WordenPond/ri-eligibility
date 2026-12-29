@@ -69,7 +69,7 @@ says which open fact each one answers.
 |---|---|---|
 | `asset_transfer` | An asset given away or sold: its equity value, what was received, what was given back, and the exemption found, if any. Valid from the day of the transfer | Whoever made it, the applicant or the spouse |
 | `level_of_care` | The level of care the State's assessment found, who assessed it, and when | The LTSS applicant |
-| `ltss_answers` | Whether the person applies, the setting of care sought, the first month before the application asked for, and that they have no Medicare. Version 2 adds what the patient share needs: where someone at home lives, SSI 1619(b) status, dependent family, an ordered spousal allowance, special needs, and a home kept for a return | Each person on an LTSS application |
+| `ltss_answers` | Whether the person applies, the setting of care sought, the first month before the application asked for, and that they have no Medicare. Version 2 adds what the patient share needs: where someone at home lives, SSI 1619(b) status, dependent family, an ordered spousal allowance, special needs, and a home kept for a return. Version 3, for an application filed with other programs', adds its own monthly costs, and marks medical expenses and assets given away that nobody has said yet | Each person on an LTSS application |
 | `ead_answers` | Whether the person applies | Each person on an EAD application |
 | `msp_answers` | Whether the person applies, that they have no Part A, may buy it after work, have Part B for immunosuppressive drugs only, and when the applicant applied for Extra Help and whether they objected. Version 2: whether an Extra Help lead reported no income or resources (`figures_not_reported`, #215) | Each person on an MSP application |
 
@@ -98,6 +98,7 @@ application. Each is reported in its own segment ([tmsis.md](tmsis.md#what-a-wor
 | `death` | That the person died, valid from the day of death and never ending, and who reported it. Retracted, never written over, when reported in error ([death.md](death.md), #52) | Each person |
 | `deadline_delay` | Why the agency could not decide a Medicaid application or a hearing in time, for a reason the law excuses, and from when until when ([delays.md](delays.md), #367) | The person it concerns, or the applicant with `everyone` |
 | `information_request` | Something asked for to decide an EAD or LTSS application, and the day it came ([complete-applications.md](complete-applications.md), #366) | The person it concerns, or the applicant with `everyone` |
+| `signed_form` | Who signed an application or a Medicaid renewal form that a worker took in, how and when ([signed-forms.md](signed-forms.md), #42) | Whoever applied, or the person renewed |
 | `renewal_check` | That a data source was asked in order to renew the person's Medicaid: the application, the month that renews their period, what was asked about and the day. Never what was found ([renewal.md](renewal.md#when-a-renewal-is-initiated), #365) | Each person whose period the month renews |
 
 ## When to use a typed table instead

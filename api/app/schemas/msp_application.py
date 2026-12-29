@@ -9,7 +9,7 @@ import uuid
 from abc import abstractmethod
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Protocol, Self
 
 from pydantic import (
     Field,
@@ -25,8 +25,10 @@ from app.core.config import get_settings
 from app.models.application import ApplicationStatus
 from app.models.financial import Frequency, IncomeType, ResourceType
 from app.models.person import IdentifierType
+from app.models.status import CITIZEN_STATUSES, ImmigrationStatus
 from app.rules import Outcome
 from app.rules.programs.abd.reported import NOT_TAKEN
+from app.schemas.signed_form import SignedApplicationIn, refuse_signer
 from app.schemas.snap_application import (
     MAX_AGE,
     MAX_ITEMS,
@@ -57,10 +59,18 @@ class MedicareIn(_Model):
 class ApplyingPersonIn(PersonIn):
     """``ssn``: their Social Security number, if they gave it, so that electronic data sources
     can be asked about them (42 CFR 435.910, 435.948; Social Security Act 1940; #43). Only
-    someone applying has to give one (435.907(e)), and the form never requires it."""
+    someone applying has to give one (435.907(e)), and the form never requires it. For someone who
+    is not a citizen (#43): ``status_since``, the day they got their status, from which a permanent
+    resident's five years are counted; ``prior_status``, what a permanent resident held before;
+    ``military_connection``, a veteran or on active duty, or the spouse or unmarried dependent
+    child of one (8 U.S.C. 1613). Nobody has to say the status of someone who isn't applying."""
 
     applying: StrictBool
+    citizenship_status: ImmigrationStatus | None = None  # type: ignore[assignment]
     ssn: SecretStr | None = None
+    status_since: IsoDate | None = None
+    prior_status: ImmigrationStatus | None = None
+    military_connection: StrictBool = False
 
     @field_validator("ssn")
     @classmethod
@@ -74,6 +84,42 @@ class ApplyingPersonIn(PersonIn):
         except IdentifierValidationError:
             raise PydanticCustomError("ssn_invalid", "Not a Social Security number") from None
         return SecretStr(digits)
+
+
+def status_problems(said: "StatusSaid", on: date) -> Iterator[_Problem]:
+    """What contradicts itself in what was said about a citizenship or immigration status."""
+    if getattr(said, "applying", False) and said.citizenship_status is None:
+        message = "Someone applying has to say their citizenship or immigration status"
+        yield "answer_needed", ("citizenship_status",), message
+    if said.citizenship_status in CITIZEN_STATUSES and (
+        said.status_since is not None or said.prior_status is not None or said.military_connection
+    ):
+        message = "Only someone who is not a citizen is asked about their status"
+        yield "answers_conflict", ("citizenship_status",), message
+    if said.status_since is not None and said.status_since > on:
+        yield "date_after_application", ("status_since",), "After the application date"
+    resident = ImmigrationStatus.LAWFUL_PERMANENT_RESIDENT
+    if said.prior_status in {*CITIZEN_STATUSES, resident} or (
+        # A citizen's is refused above.
+        said.prior_status is not None
+        and said.citizenship_status not in {*CITIZEN_STATUSES, resident}
+    ):
+        yield (
+            "answers_conflict",
+            ("prior_status",),
+            "A status held before being a permanent resident",
+        )
+
+
+class StatusSaid(Protocol):
+    @property
+    def citizenship_status(self) -> ImmigrationStatus | None: ...
+    @property
+    def status_since(self) -> date | None: ...
+    @property
+    def prior_status(self) -> ImmigrationStatus | None: ...
+    @property
+    def military_connection(self) -> bool: ...
 
 
 class MspPersonIn(ApplyingPersonIn):
@@ -103,6 +149,14 @@ class ApplicationIn(_Model):
 
     application_date: IsoDate
     submission_key: uuid.UUID | None = None
+    # Who signed it, when a worker enters what someone else signed (signed-forms.md). Left out, it
+    # stays unknown, and never holds up the filing.
+    signed: SignedApplicationIn | None = None
+
+    @model_validator(mode="after")
+    def _signer(self) -> Self:
+        refuse_signer(self.signed, snap=getattr(self, "snap", None) is not None)
+        return self
 
 
 class SsiApplicationIn[P: ApplyingPersonIn](ApplicationIn):
@@ -148,6 +202,8 @@ class SsiApplicationIn[P: ApplyingPersonIn](ApplicationIn):
                 yield "birth_after_application", where, "Born after the application date"
             elif self.application_date.year - person.birth_date.year > MAX_AGE:
                 yield "birth_too_early", where, f"More than {MAX_AGE} years before the application"
+            for code, loc, message in status_problems(person, self.application_date):
+                yield code, ("people", i, *loc), message
             yield from self._person(i, person)
 
     @abstractmethod
@@ -236,6 +292,42 @@ class ProofIn(_Model):
     letter, or the value of their resources, such as a bank statement or a deed (#43)."""
 
     person_id: uuid.UUID
+
+
+class StatusCheckOut(_Model):
+    """What asking SSA and SAVE came to, in counts only (#43): how many people were asked, how
+    many statuses were confirmed, and how many couldn't be asked for want of a Social Security
+    number. Someone whose status is verified already isn't asked."""
+
+    asked: int
+    confirmed: int
+    without_ssn: int
+
+
+class StatusProofIn(_Model):
+    """Documents prove the citizenship or immigration status ``person_id`` said they have
+    (42 CFR 435.407; 210-RICR-10-00-3 section 3.7(G)(1))."""
+
+    person_id: uuid.UUID
+
+
+class StatusAnswerIn(_Model):
+    """What ``person_id`` says about their citizenship or immigration status after filing (#43),
+    told to a worker (``self_attested``) or found by one (``caseworker``)."""
+
+    person_id: uuid.UUID
+    citizenship_status: ImmigrationStatus
+    status_since: IsoDate | None = None
+    prior_status: ImmigrationStatus | None = None
+    military_connection: StrictBool = False
+    source: Literal["self_attested", "caseworker"] = "self_attested"
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        # UTC is never behind Rhode Island, so a local "today" always passes.
+        for code, _, message in status_problems(self, datetime.now(UTC).date()):
+            raise PydanticCustomError(code, message)
+        return self
 
 
 class DataCheckOut(_Model):

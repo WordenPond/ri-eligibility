@@ -81,7 +81,9 @@ is the form. It has, in English and Spanish (`api/notices/medicaid/v1.yaml`):
 - what is needed, by category, from the facts the decision waits on: income, resources, Medicare,
   immigration status, disability or level of care, household, other;
 - the day to send it by, 30 days from its date (435.916(a)(3)(i)(B)), the ways to send it, and that
-  nobody has to come in for an interview ((a)(3)(iv));
+  nobody has to come in for an interview ((a)(3)(iv)). It is signed under penalty of perjury
+  ((a)(3)(i)(B), 435.907(f)); when it comes back, a worker records who signed it
+  ([signed-forms.md](signed-forms.md));
 - that the coverage ends if it doesn't come, with notice and a fair hearing, and that it can still
   be sent within 90 days after the coverage ends ((a)(3)(iii)).
 
@@ -153,7 +155,9 @@ counts is when it came, not when it is decided:
 - `/determine` takes `received_on`, the day a worker says the form or what it asked for was
   received (422 if still ahead). Within the days, it is decided again; after them, refused. The
   decide page asks for it.
-- Without it, anything about the person, under any record merged into theirs, recorded or said to
+- A renewal form recorded with who signed it ([signed-forms.md](signed-forms.md)) counts on the day
+  it came, so the worker needs to give no `received_on` then.
+- Without either, anything about the person, under any record merged into theirs, recorded or said to
   have been reported within the days (`RenewalReader.recorded_between`, every evidence table with
   a person; never FTI) lets it be decided again.
 

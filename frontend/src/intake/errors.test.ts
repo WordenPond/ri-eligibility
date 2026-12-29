@@ -181,6 +181,12 @@ describe('fromIssue', () => {
     });
   });
 
+  it('finds who signed, on the review', () => {
+    const step = 'review';
+    expect(at('body', 'signed', 'signed_on')).toMatchObject({ step, id: 'signed-signed_on' });
+    expect(at('body', 'signed')).toMatchObject({ step, id: 'signed-signed_as' });
+  });
+
   it('falls back to the row, then to no field at all', () => {
     expect(at('body', 'people', 0)).toMatchObject({ id: 'people-p1-given_name' });
     expect(at('body', 'people', 0, 'ref')).toMatchObject({ id: 'people-p1-given_name' });

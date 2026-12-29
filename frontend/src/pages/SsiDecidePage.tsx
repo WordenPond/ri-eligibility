@@ -9,6 +9,7 @@ import { ChecksPanel } from '../case/ChecksPanel';
 import { DelaysPanel } from '../case/DelaysPanel';
 import { EngagementPanel } from '../case/EngagementPanel';
 import { RequestsPanel } from '../case/RequestsPanel';
+import { SignedFormsPanel } from '../case/SignedFormsPanel';
 import { useAuth } from '../auth/useAuth';
 import { useMe } from '../auth/useMe';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
@@ -30,6 +31,7 @@ import {
   type SsiDecided,
   type MedicaidKind,
 } from '../lib/ssiApplications';
+import { LtssAnswers } from '../ssi/LtssAnswers';
 import { MspAnswers } from '../ssi/MspAnswers';
 
 const decisionsKey = (kind: MedicaidKind, id: string) => ['ssi-determinations', kind, id];
@@ -158,7 +160,8 @@ function Decide({ kind, application }: { kind: MedicaidKind; application: SsiApp
   const id = application.application_id;
   const applicant = application.applicant;
   const applying = application.people
-    .filter((p) => p.applying)
+    // A spouse who asks for long-term care too is decided on an application of their own.
+    .filter((p) => (kind === 'ltss' ? p.person_id === applicant : p.applying))
     .map((p) => p.person_id)
     .sort((a, b) => Number(b === applicant) - Number(a === applicant));
   const named = applying.map((who) => ({ id: who, name: name(who) }));
@@ -223,8 +226,19 @@ function Decide({ kind, application }: { kind: MedicaidKind; application: SsiApp
       </dl>
       {decided && <JustDecided decided={decided} applying={applying} name={name} />}
       <PastDecisions kind={kind} applicationId={id} name={name} />
+      <SignedFormsPanel
+        application={id}
+        snap={false}
+        applicant={{ id: applicant, name: name(applicant) }}
+        people={named}
+        months={months.filter((m) => m > application.application_date)}
+        month={offered}
+      />
       {kind === 'msp' && me.data?.permissions.includes('evidence:record') && (
         <MspAnswers applicationId={id} name={name} />
+      )}
+      {kind === 'ltss' && me.data?.permissions.includes('evidence:record') && (
+        <LtssAnswers applicationId={id} name={name} />
       )}
       {me.data?.permissions.includes('evidence:record') && (
         <>
@@ -237,6 +251,7 @@ function Decide({ kind, application }: { kind: MedicaidKind; application: SsiApp
             applied={application.application_date}
             months={months}
             people={application.people.map((p) => ({ id: p.person_id, name: name(p.person_id) }))}
+            applying={named}
           />
           {kind === 'magi' && (
             <EngagementPanel

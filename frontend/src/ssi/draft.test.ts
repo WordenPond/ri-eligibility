@@ -17,6 +17,9 @@ const person = {
   family_name: 'Prueba',
   birth_date: '1955-03-14',
   citizenship_status: 'us_citizen',
+  status_since: '',
+  prior_status: '',
+  military_connection: '' as const,
   disabled: 'no',
   part_a: 'premium_free',
   part_b: 'yes',
@@ -75,9 +78,30 @@ describe('checks before sending', () => {
       'people-1-given_name',
       'people-1-family_name',
       'people-1-birth_date',
-      'people-1-citizenship_status',
       'people-1-disabled',
       'spouse_applying',
+    ]);
+  });
+
+  it('asks a spouse for their status only when they apply', () => {
+    const asked = (change: Partial<SsiDraft>) =>
+      validate(filled({ has_spouse: 'yes', ...change })).some(
+        (e) => e.id === 'people-1-citizenship_status',
+      );
+    expect(asked({ spouse_applying: 'yes' })).toBe(true);
+    expect(asked({ spouse_applying: 'no' })).toBe(false);
+    expect(asked({ kind: 'ltss', spouse_applying: 'yes' })).toBe(true);
+  });
+
+  it('asks a noncitizen about service, and lets the date stay open', () => {
+    const errors = (change: object) =>
+      validate(filled({ applicant: { ...person, citizenship_status: 'refugee', ...change } })).map(
+        (e) => `${e.id} ${e.code}`,
+      );
+    expect(errors({})).toEqual(['people-0-military_connection required']);
+    expect(errors({ military_connection: 'no' })).toEqual([]);
+    expect(errors({ military_connection: 'no', status_since: '2999-01-01' })).toEqual([
+      'people-0-status_since futureDate',
     ]);
   });
 
@@ -155,6 +179,27 @@ describe('the request', () => {
     });
   });
 
+  it('sends what a permanent resident said, and never an answer no longer asked', () => {
+    const said = {
+      ...person,
+      status_since: '2024-05-20',
+      prior_status: 'refugee',
+      military_connection: 'no' as const,
+    };
+    const sent = (citizenship_status: string) => {
+      const p = toRequest(filled({ applicant: { ...said, citizenship_status } })).people[0];
+      return [p?.citizenship_status, p?.status_since, p?.prior_status, p?.military_connection];
+    };
+    expect(sent('lawful_permanent_resident')).toEqual([
+      'lawful_permanent_resident',
+      '2024-05-20',
+      'refugee',
+      false,
+    ]);
+    expect(sent('cofa_migrant')).toEqual(['cofa_migrant', '2024-05-20', undefined, false]);
+    expect(sent('us_citizen')).toEqual(['us_citizen', undefined, undefined, undefined]);
+  });
+
   it('has a spouse, their answers, income, shared resources and Extra Help', () => {
     const request = toRequest(
       filled({
@@ -205,6 +250,8 @@ describe('the request', () => {
       ['applicant', 'Rosa', true, false],
       ['spouse', 'Tomás', false, true],
     ]);
+    // Nobody asks about the status of a spouse who isn't applying (42 CFR 435.907(e)).
+    expect(request.people[1]).not.toHaveProperty('citizenship_status');
     expect(request.people[0]?.medicare).toEqual({
       part_a: 'none',
       part_b: true,
@@ -296,7 +343,7 @@ describe('an application for long-term services and supports', () => {
     };
   };
 
-  it('asks about care, medical expenses and the share, and never whether a spouse applies', () => {
+  it('asks about care and the share, whether a spouse asks too, and lets medical expenses stay open', () => {
     expect(validate(ltss())).toEqual([]);
     const empty = ltss(
       { has_spouse: 'yes', spouse: { ...person } },
@@ -308,9 +355,9 @@ describe('an application for long-term services and supports', () => {
       },
     );
     expect(validate(empty).map((e) => `${e.id} ${e.code}`)).toEqual([
+      'spouse_applying required',
       'setting required',
       'level_of_care-level required',
-      'medical_expenses required',
       'share required',
     ]);
   });
@@ -347,7 +394,7 @@ describe('an application for long-term services and supports', () => {
 
   it('refuses health insurance as the spouse’s cost', () => {
     const draft = ltss(
-      { has_spouse: 'yes', spouse: { ...person, given_name: 'Tomás' } },
+      { has_spouse: 'yes', spouse_applying: 'no', spouse: { ...person, given_name: 'Tomás' } },
       {
         share: 'yes',
         ssi_1619b: 'no',
@@ -358,6 +405,48 @@ describe('an application for long-term services and supports', () => {
     expect(validate(draft).map((e) => e.id)).toEqual(['share-expenses-0-type']);
   });
 
+  it('keeps what a spouse who asks too gave away and pays off this application', () => {
+    const both = ltss(
+      {
+        has_spouse: 'yes',
+        spouse_applying: 'yes',
+        spouse: { ...person, given_name: 'Tomás' },
+      },
+      {
+        medical_expenses: '',
+        transfers_open: true,
+        transfers: [{ ...newTransfer(), by: 'spouse' }], // left over, and not sent
+        share: 'yes',
+        ssi_1619b: 'no',
+        dependent_family: 'no',
+        spousal_allowance_ordered: 'x', // no spouse at home, so not asked
+        return_certified: 'yes',
+        someone_at_home: 'no',
+      },
+    );
+    expect(validate(both)).toEqual([]);
+    expect(toRequest(both)).toMatchObject({
+      people: [{ applying: true }, { applying: true }],
+      medical_expenses: null,
+      transfers: null,
+      share: { spousal_allowance_ordered: null, home: { return_certified: true } },
+    });
+    const known = {
+      ...both,
+      ltss: {
+        ...both.ltss,
+        transfers_open: false,
+        costs: [{ ...newCost(), person: 'spouse' as const, type: 'rent', amount: '1' }],
+      },
+    };
+    expect(validate(known).map((e) => e.id)).toEqual([
+      'transfers-0-by',
+      'transfers-0-transferred_on',
+      'transfers-0-equity_value',
+      'share-expenses-0-person',
+    ]);
+  });
+
   it('sends care, Medicare, transfers, the months asked for and the share', () => {
     const request = toRequest(
       ltss(
@@ -365,7 +454,7 @@ describe('an application for long-term services and supports', () => {
           applicant: { ...person, part_a: 'premium_free', part_b: '' },
           has_spouse: 'yes',
           spouse: { ...person, given_name: 'Tomás' },
-          spouse_applying: 'yes', // never asked: only the applicant applies
+          spouse_applying: 'no',
         },
         {
           setting: 'icf_idd',

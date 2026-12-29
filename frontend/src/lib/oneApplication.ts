@@ -1,10 +1,11 @@
 /** Typed client for one application for several programs (docs/architecture/one-application.md). */
+import type { Signed } from './signedForms';
 import { apiPost } from './api';
 import type { SnapApplicationRequest } from './snapApplications';
 
 // These lists mirror the API's: MedicaidKind and OneRelationship (app/schemas/one_application.py)
 // and FilingStatus (app/models/household.py).
-export const MEDICAID_KINDS = ['magi', 'ead', 'msp'] as const;
+export const MEDICAID_KINDS = ['magi', 'ead', 'ltss', 'msp'] as const;
 export type MedicaidKind = (typeof MEDICAID_KINDS)[number];
 export const ONE_RELATIONSHIP_KINDS = ['spouse', 'parent', 'sibling', 'parental_control'] as const;
 export type OneRelationshipKind = (typeof ONE_RELATIONSHIP_KINDS)[number];
@@ -34,6 +35,7 @@ export interface OneApplicationRequest extends Pick<
   income: (Snap['income'][number] & { business_expenses?: string })[];
   /** Left out when only MAGI Medicaid, which has no resource test, is asked for. */
   resources?: (Omit<Snap['resources'][number], 'owner'> & { owners: string[]; owed?: string })[];
+  signed?: Signed;
   snap?: Pick<Snap, 'purchase_and_prepare_together' | 'expenses' | 'household'>;
 }
 
