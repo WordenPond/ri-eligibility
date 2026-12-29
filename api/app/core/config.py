@@ -77,6 +77,12 @@ class Settings(BaseSettings):
     # docs/architecture/demo-mode.md.
     demo_mode: bool = False
 
+    # The PolicyEngine-US oracle (#26, docs/architecture/policyengine-oracle.md): a second
+    # calculator, run unmodified in its own container, that the golden cases are compared with.
+    # Off unless turned on, and never in production: ADR 0006 waits on a legal opinion (#58).
+    policyengine_oracle: bool = False
+    policyengine_url: str = "http://policyengine:8080"
+
     # A code that links a sign-in to a person (#20, docs/architecture/account-links.md): how many
     # days it can be used, and how many wrong codes one sign-in may try in a day. Security
     # settings, not policy; a deployment sets its own.
@@ -138,6 +144,8 @@ class Settings(BaseSettings):
             raise ValueError("PII_ACTIVE_KEY_ID must name a key in PII_KEYS")
         if self.is_production and self.allow_synthetic_identifiers:
             raise ValueError("ALLOW_SYNTHETIC_IDENTIFIERS must be false in production")
+        if self.is_production and self.policyengine_oracle:
+            raise ValueError("POLICYENGINE_ORACLE must be false in production: it is a test tool")
         if self.is_production and self.demo_mode:
             raise ValueError(
                 "DEMO_MODE must be false in production: it decides with figures nobody has reviewed"
