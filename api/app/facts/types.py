@@ -942,6 +942,43 @@ class InformationRequestV1(BaseModel):
     received_on: date | None = classified(DataClass.PII, default=None)
 
 
+SIGNED_FORM = "signed_form"
+
+
+@REGISTRY.fact_type(
+    SIGNED_FORM,
+    1,
+    "Who signed an application or a Medicaid renewal form that a worker took in on paper, by "
+    "telephone or by another electronic means, under penalty of perjury, how and when (#42; "
+    "42 CFR 435.907(a), (f), 435.916(a)(3)(i)(B); 7 CFR 273.2(c)(7)). One filed online keeps its "
+    "signature in application_signature instead. Recorded about the person who applied or whose "
+    "coverage is renewed. It is no evidence of what the form says.",
+)
+class SignedFormV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # One signature covers every application one filing opened.
+    applications: list[uuid.UUID] = classified(DataClass.PUBLIC, min_length=1)
+    form: Literal["application", "renewal"] = classified(DataClass.PII)
+    month: date | None = classified(DataClass.PII, default=None)  # the month a renewal is for
+    # "responsible": someone acting responsibly for a minor or incapacitated applicant
+    # (435.907(a)); never for SNAP (273.2(c)(7)(iv)).
+    signed_as: Literal["applicant", "household_member", "responsible", "representative"] = (
+        classified(DataClass.PII)
+    )
+    name: str = classified(DataClass.PII, min_length=1, max_length=200)
+    method: Literal["handwritten", "telephone", "electronic"] = classified(DataClass.PII)
+    signed_on: date = classified(DataClass.PII)
+    received_on: date | None = classified(DataClass.PII, default=None)  # a renewal form
+
+    @model_validator(mode="after")
+    def _of_its_form(self) -> Self:
+        renewal = self.form == "renewal"
+        if renewal != (self.month is not None) or renewal != (self.received_on is not None):
+            raise ValueError("a renewal has the month it is for and the day it came; only it does")
+        return self
+
+
 @REGISTRY.fact_type(
     "snap_status_check",
     1,

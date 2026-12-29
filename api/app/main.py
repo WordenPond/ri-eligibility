@@ -33,6 +33,7 @@ from app.routes import (
     representatives,
     residences,
     sex_at_birth,
+    signed_forms,
     snap_answers,
     snap_applications,
     snap_applications_v2,
@@ -97,6 +98,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ead_applications.router)
     app.include_router(hearings.router)
     app.include_router(information_requests.router)
+    app.include_router(signed_forms.router)
     app.include_router(ltss_applications.router)
     app.include_router(magi_applications.router)
     app.include_router(msp_applications.router)

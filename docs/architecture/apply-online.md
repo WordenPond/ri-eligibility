@@ -50,7 +50,8 @@ Made by the project owner on 2026-12-22:
 - **The response** is that of `POST /v1/applications`, plus `linked`: whether this sign-in now sees
   the applicant under My records.
 - **A worker** reading the filing (`GET /v1/applications/{id}`) sees `signature`: who signed (`signed_as`:
-  `applicant` or `representative`), the name typed, the wording and language, and when. A filing a worker entered has none.
+  `applicant` or `representative`), the name typed, the wording and language, and when. A filing a
+  worker entered has none; who signed that is recorded as [signed-forms.md](signed-forms.md) says.
 
 ### As a representative
 

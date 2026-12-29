@@ -10,6 +10,7 @@ import type { SnapIntakeAges } from '../lib/snapApplications';
 import { fakeManager, fakeUser, type FakeManager } from './fakeAuth';
 import { renderWithProviders } from './render';
 
+export const NOBODY_SIGNED = { online: null, forms: [], representatives: [] };
 export const APPLICATION_ID = '00000000-0000-4000-8000-000000000115';
 const CREATED = {
   application_id: APPLICATION_ID,
@@ -71,7 +72,11 @@ export function stubApi({
     }
     if (url === '/api/healthz') return reply(200, { status: 'ok', demo_mode: demo });
     if (url.startsWith('/api/v2/snap/intake-ages?on=')) return ages();
-    return (get[url.replace('/api', '')] ?? (() => reply(404, {})))();
+    const found = get[url.replace('/api', '')];
+    if (found) return found();
+    // Every page that decides an application asks who signed it: nobody on record, by default.
+    if (url.startsWith('/api/v1/signed-forms/')) return reply(200, NOBODY_SIGNED);
+    return reply(404, {});
   });
   vi.stubGlobal('fetch', fetchMock);
   /** Every path asked, in order. */

@@ -33,6 +33,7 @@ import {
 } from './care';
 import { chosen } from './question';
 import { householdQuestions, personQuestions, type Question } from './questions';
+import { signedErrors, signedId, type Signed } from '../lib/signedForms';
 import { POWERS, type RepresentativeProgram } from '../lib/representatives';
 
 export type ErrorCode =
@@ -414,7 +415,12 @@ export function validateStep(
   ages: SnapIntakeAges | null,
   signer: Signer = 'applicant',
 ): FieldError[] {
-  if (step === 'review') return [];
+  if (step === 'review') {
+    return signedErrors(draft.signed).map(({ id, field, code }) => ({
+      ...{ code, id, step },
+      label: `signedForms.fields.${field}`,
+    }));
+  }
   if (step === 'representatives') {
     const wrong = rowErrors(draft, step);
     return wrong.length || signer === 'applicant' ? wrong : nobodySigns(draft);
@@ -533,6 +539,11 @@ export function fromIssue(draft: Draft, issue: ApiIssue, ages: SnapIntakeAges | 
   const { msg } = issue;
   if (issue.type === 'not_designated_medicaid') return notNamed('medicaid');
   if (issue.type === 'not_designated_snap') return notNamed('snap');
+  if (issue.loc[1] === 'signed') {
+    const field = (issue.loc[2] ?? 'signed_as') as keyof Signed;
+    const label = `signedForms.fields.${field}`;
+    return { code: 'server', detail: msg, step: 'review', id: signedId(field), label };
+  }
   if (issue.loc[1] === 'signature') {
     const id = issue.loc[2] === 'attested' ? SIGNATURE_ATTESTED : SIGNATURE_NAME;
     const label = id === SIGNATURE_NAME ? 'applyOnline.sign.name' : 'applyOnline.sign.agree';

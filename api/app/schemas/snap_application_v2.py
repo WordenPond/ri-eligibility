@@ -14,6 +14,7 @@ from pydantic_core import InitErrorDetails, PydanticCustomError
 from app.facts.enrollment import RaceEthnicityV2
 from app.models.financial import IncomeType
 from app.models.status import ImmigrationStatus
+from app.schemas.signed_form import SignedApplicationIn, refuse_signer
 from app.schemas.snap_answers import AddressAnswer
 from app.schemas.snap_application import (
     MAX_ITEMS,
@@ -137,6 +138,12 @@ class IncomeV2Item(IncomeItem):
 class SnapApplicationV2In(_Application[PersonV2In]):
     income: list[IncomeV2Item] = Field(max_length=MAX_ITEMS)  # type: ignore[assignment]
     household: HouseholdIn | None = None
+    signed: SignedApplicationIn | None = None  # signed-forms.md
+
+    @model_validator(mode="after")
+    def _signer(self) -> Self:
+        refuse_signer(self.signed, snap=True)
+        return self
 
     def _paid_for_problems(self) -> Iterator[_Problem]:
         known = {p.ref for p in self.people}

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
 import { useAuth } from '../auth/useAuth';
+import { SignedFields } from '../case/SignedFields';
 import { Button } from '../components/Button';
 import { FieldErrors } from '../components/fieldErrors';
 import { RadioField, SelectField, TextField, YesNoField } from '../components/fields';
@@ -59,6 +60,7 @@ function useLabelOf(kind: SsiKind) {
     const ltss = ltssLabel(id, t);
     if (ltss) return ltss;
     const [section = '', index = '', name = '', more = ''] = id.split('-');
+    if (section === 'signed') return t(`signedForms.fields.${index}`);
     if (section === 'people') {
       const who = t(`ssi.apply.${index === '0' ? 'applicant' : 'spouse'}.title`);
       const field =
@@ -469,6 +471,17 @@ function Form({ kind, onFiled }: { kind: SsiKind; onFiled: (applicationId: strin
             )}
           </Section>
         )}
+        <Section title={t('signedForms.whoTitle')}>
+          <p className="mb-4">{t('signedForms.whoIntro')}</p>
+          <SignedFields
+            said={draft.signed}
+            onChange={(signed) => change({ signed })}
+            snap={false}
+            names={{
+              applicant: `${draft.applicant.given_name} ${draft.applicant.family_name}`.trim(),
+            }}
+          />
+        </Section>
       </FieldErrors.Provider>
       <Button primary type="submit" busy={submitting}>
         {t('intake.submit')}

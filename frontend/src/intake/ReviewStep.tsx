@@ -12,6 +12,7 @@ import { chosen } from './question';
 import { householdQuestions, personQuestions, UNKNOWN, type Question } from './questions';
 import { CheckField, TextField } from '../components/fields';
 import { SIGNATURE_ATTESTED, SIGNATURE_NAME } from './errors';
+import { SignedFields } from '../case/SignedFields';
 import { useIntake, useOnline } from './useIntake';
 import { useSigner } from './useSigner';
 import { fitsUse } from '../lib/snapApplications';
@@ -293,8 +294,40 @@ export function ReviewStep({ onChange }: { onChange: (step: Step) => void }) {
           t('intake.none.representatives'),
         ),
       )}
-      {online ? <Sign /> : <p className="mb-4">{t('intake.review.beforeSubmit')}</p>}
+      {online ? (
+        <Sign />
+      ) : (
+        <>
+          <WhoSigned />
+          <p className="mb-4">{t('intake.review.beforeSubmit')}</p>
+        </>
+      )}
     </>
+  );
+}
+
+/** Who signed what a worker is entering, if anyone has yet (signed-forms.md). */
+function WhoSigned() {
+  const { t } = useTranslation();
+  const { draft, setDraft } = useIntake();
+  const applicant = draft.people.find((p) => p.id === draft.applicant);
+  const named = [...new Set(draft.representatives.map((r) => r.name.trim()))];
+  return (
+    <section aria-labelledby="signed-heading" className="mb-6 border-t border-slate-300 pt-4">
+      <h3 id="signed-heading" className="mb-2 text-lg font-semibold">
+        {t('signedForms.whoTitle')}
+      </h3>
+      <p className="mb-4">{t('signedForms.whoIntro')}</p>
+      <SignedFields
+        said={draft.signed}
+        onChange={(signed) => setDraft({ ...draft, signed })}
+        snap={asksSnap(draft)}
+        names={{
+          applicant: `${applicant?.given_name ?? ''} ${applicant?.family_name ?? ''}`.trim(),
+          ...(named.length === 1 && { representative: named[0] }),
+        }}
+      />
+    </section>
   );
 }
 

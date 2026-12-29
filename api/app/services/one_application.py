@@ -49,6 +49,7 @@ from app.services.magi_applications import MagiApplicationService
 from app.services.msp_applications import MspApplicationService
 from app.services.person import DemographicsIn, NameIn
 from app.services.representatives import Representatives
+from app.services.signed_forms import SignedForms
 from app.services.snap_applications import (
     DECLINED,
     LANGUAGE_NOT_ASKED,
@@ -161,6 +162,7 @@ class OneApplicationService:
             attributes = rep.model_dump(mode="json", exclude={"person", "disqualified_for_fraud"})
             source = EvidenceSource.SELF_ATTESTED
             representatives.record(ids[rep.person], attributes, source, False, on)
+        opened: list[Application] = []
         for part in body.parts:
             self._own_answers(body, part, ids, said)
             application, _ = file_application(
@@ -173,7 +175,9 @@ class OneApplicationService:
                 filing_id=filing.id,
                 kind=part.kind if part.kind in (self.ead.KIND, self.ltss.KIND) else None,
             )
+            opened.append(application)
             log.info("application_recorded", application_id=str(application.id))
+        SignedForms(self.session).with_filing(body.signed, opened, filing)
         return filing
 
     def _person(self, body: OneApplicationIn, person: OnePersonIn, said: Provenance) -> uuid.UUID:
@@ -338,15 +342,7 @@ class OneApplicationService:
                 )
                 for a in opened
             ],
-            signature=None
-            if signed is None
-            else SignatureOut(
-                signed_as=signed.signed_as,
-                name=signed.signed_name,
-                attestation=signed.attestation,
-                language=signed.language,
-                signed_at=signed.signed_at,
-            ),
+            signature=None if signed is None else SignatureOut.of(signed),
         )
         rows: list[Base] = [filing, *opened, *listed]
         return Filed(out, rows + ([signed] if signed is not None else []))

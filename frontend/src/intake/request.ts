@@ -1,5 +1,6 @@
 import { fitsUse, type SnapApplicationRequest, type SnapIntakeAges } from '../lib/snapApplications';
 import type { OneApplicationRequest } from '../lib/oneApplication';
+import { toSigned } from '../lib/signedForms';
 import { POWERS, type RepresentativeProgram } from '../lib/representatives';
 import { applies, asksResources, asksSnap, groupsOf, parseHours, parseMoney } from './draft';
 import type { Answers, Draft } from './draft';
@@ -89,8 +90,10 @@ function shared(draft: Draft, ages: SnapIntakeAges | null) {
 /** The request body for a draft that has passed validation. */
 export function toRequest(draft: Draft, ages: SnapIntakeAges | null): SnapApplicationRequest {
   const { household_facts, resources, ...said } = shared(draft, ages);
+  const signed = toSigned(draft.signed);
   const body = {
     ...household_facts,
+    ...(signed && { signed }),
     ...said,
     purchase_and_prepare_together: groupsOf(draft, 'purchase_and_prepare_together'),
     resources: resources.map((r, n) => ({ owner: draft.resources[n]?.owner, ...r })),
@@ -149,6 +152,7 @@ export function toCare(draft: Draft, ref: string): Sent {
 /** The same for the application for several programs. */
 export function toOneRequest(draft: Draft, ages: SnapIntakeAges | null): OneApplicationRequest {
   const { household_facts, people, income, resources, expenses, household } = shared(draft, ages);
+  const signed = toSigned(draft.signed);
   const body = {
     ...household_facts,
     people: people.map((person) => {
@@ -188,6 +192,7 @@ export function toOneRequest(draft: Draft, ages: SnapIntakeAges | null): OneAppl
     ...(draft.representatives.length > 0 && {
       representatives: draft.representatives.map(toRepresentative),
     }),
+    ...(signed && { signed }),
   };
   return body as unknown as OneApplicationRequest; // validation has ruled out the empty choices
 }

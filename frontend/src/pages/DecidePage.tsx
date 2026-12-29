@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
 import { CaseLink } from '../case/CaseLink';
+import { SignedFormsPanel } from '../case/SignedFormsPanel';
 import { useAuth } from '../auth/useAuth';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
@@ -82,6 +83,8 @@ function Decide({ application }: { application: SnapApplication }) {
   const [problem, setProblem] = useState<string | null>(null);
   const people = application.people.map((p) => ({ ...p, id: p.person_id }));
   const words = useWords(people);
+  const filer = people.find((p) => p.ref === application.applicant)?.id ?? '';
+  const applicant = { id: filer, name: personLabel({ people }, filer, t) };
   const date = (iso: string) => longDate(iso, i18n.language);
 
   const open = useRef(false);
@@ -133,6 +136,12 @@ function Decide({ application }: { application: SnapApplication }) {
       </dl>
       <Clock applicationId={application.application_id} words={words} />
       <PastDecisions applicationId={application.application_id} />
+      <SignedFormsPanel
+        application={application.application_id}
+        snap
+        applicant={applicant}
+        people={[applicant]}
+      />
       <AnswersLink applicationId={application.application_id} />
       <NacLink applicationId={application.application_id} />
       <p className="mb-4">{t('decide.what')}</p>

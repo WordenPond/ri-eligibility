@@ -1663,6 +1663,70 @@
       "error": "No se pudo registrar. Revise los días e inténtelo de nuevo."
     }
   },
+  "signedForms": {
+    "title": "Firmas",
+    "loading": "Cargando las firmas…",
+    "error": "No se pudieron cargar las firmas.",
+    "whoTitle": "Quién la firmó",
+    "whoIntro": "Una solicitud tiene que estar firmada. Si nadie la ha firmado todavía, deje esto abierto: la solicitud conserva su fecha, y puede registrar la firma después.",
+    "forms": {
+      "application": "La solicitud",
+      "renewal": "Un formulario de renovación"
+    },
+    "renewalOf": "Formulario de renovación para {{month}}, {{person}}",
+    "signed": "{{name}} firmó el {{date}} ({{as}}). {{method}}.",
+    "came": "Llegó el {{date}}.",
+    "online": "{{name}} firmó en línea, {{at}} ({{as}}).",
+    "signers": {
+      "applicant": "La persona que solicita o renueva",
+      "household_member": "Una persona adulta de su hogar o familia",
+      "responsible": "Alguien que actúa por un menor, o por una persona que no puede actuar por sí misma",
+      "representative": "Un representante autorizado"
+    },
+    "methods": {
+      "handwritten": "A mano, en papel o una copia",
+      "telephone": "Por teléfono, con grabación",
+      "electronic": "Electrónicamente"
+    },
+    "fields": {
+      "signed_as": "¿Quién firmó?",
+      "name": "Nombre de quien firmó",
+      "method": "¿Cómo firmó?",
+      "signed_on": "Fecha de la firma"
+    },
+    "signedAsHint": "La firma declara, bajo pena de perjurio, que las respuestas son verdaderas.",
+    "notSigned": "Nadie todavía, o no se sabe",
+    "nameHint": "Como firmó. Una X cuenta como firma: escriba el nombre de la persona.",
+    "representativeHint": "El nombre que dio el solicitante al nombrarle.",
+    "notNamed": "No consta que alguien de esta solicitud haya nombrado a {{name}} para firmar esto antes de ese día. Si se le nombró, regístrelo.",
+    "nameThem": "Representantes autorizados, en el registro del solicitante",
+    "missing": {
+      "medicaid": "No hay ninguna firma registrada para esta solicitud. Medicaid necesita una, bajo pena de perjurio (42 CFR 435.907(f)). Se puede dar en papel, por teléfono o electrónicamente.",
+      "snap": "No hay ninguna firma registrada para esta solicitud. SNAP no se puede aprobar sin ella (7 CFR 273.2(c)(7)(i)). Puede firmar una persona adulta del hogar o su representante."
+    },
+    "add": "Registrar una firma",
+    "formLabel": "¿Qué se firmó?",
+    "monthLabel": "¿Qué mes renueva?",
+    "monthHint": "El primer mes después de que termina el período de cobertura.",
+    "personLabel": "¿De quién es la renovación?",
+    "everyone": "Todos los que renuevan la cobertura ese mes",
+    "receivedLabel": "El día en que llegó el formulario",
+    "receivedHint": "Para una renovación firmada por teléfono, el día de la llamada. La cobertura que terminó todavía se puede renovar si el formulario llegó dentro de los 90 días.",
+    "submit": "Registrar la firma",
+    "retract": "Registrado por error: {{what}}",
+    "saved": "Registrado.",
+    "problem": {
+      "signedOut": "Su sesión venció, así que no se registró nada. Vuelva a iniciar sesión e inténtelo otra vez.",
+      "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+      "notFound": "Esto ya no está registrado. Vuelva a cargar la página.",
+      "already_signed": "Ya hay una firma registrada. Si es incorrecta, márquela como registrada por error y regístrela otra vez.",
+      "future_date": "Estos días no pueden estar en el futuro.",
+      "signer_not_for_snap": "Para SNAP, firma una persona adulta del hogar o su representante.",
+      "received_before_signed": "El formulario no puede haber llegado antes de firmarse.",
+      "not_a_renewal": "Nadie de esta solicitud renueva la cobertura ese mes. Elija el mes después de que termina el período de cobertura.",
+      "error": "No se pudo registrar. Revise las respuestas e inténtelo otra vez."
+    }
+  },
   "checks": {
     "title": "Verificaciones y pruebas",
     "askTitle": "Consultar fuentes electrónicas",

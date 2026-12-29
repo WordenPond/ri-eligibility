@@ -28,6 +28,7 @@ from app.models.person import IdentifierType
 from app.models.status import CITIZEN_STATUSES, ImmigrationStatus
 from app.rules import Outcome
 from app.rules.programs.abd.reported import NOT_TAKEN
+from app.schemas.signed_form import SignedApplicationIn, refuse_signer
 from app.schemas.snap_application import (
     MAX_AGE,
     MAX_ITEMS,
@@ -148,6 +149,14 @@ class ApplicationIn(_Model):
 
     application_date: IsoDate
     submission_key: uuid.UUID | None = None
+    # Who signed it, when a worker enters what someone else signed (signed-forms.md). Left out, it
+    # stays unknown, and never holds up the filing.
+    signed: SignedApplicationIn | None = None
+
+    @model_validator(mode="after")
+    def _signer(self) -> Self:
+        refuse_signer(self.signed, snap=getattr(self, "snap", None) is not None)
+        return self
 
 
 class SsiApplicationIn[P: ApplyingPersonIn](ApplicationIn):

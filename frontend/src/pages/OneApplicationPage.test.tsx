@@ -357,9 +357,23 @@ describe('one application for several programs', () => {
     expect(screen.getByRole('main')).toHaveTextContent(
       'Rowan Example acts for Ana Prueba (Medicaid): Power of attorney, from June 1, 2025. Get copies of notices',
     );
+    // Who signed what the worker is entering: left open, or complete.
+    await userEvent.selectOptions(screen.getByLabelText('Who signed?'), 'representative');
+    expect(screen.getByLabelText(/^Name of the person/)).toHaveValue('Rowan Example');
+    await click('Submit application');
+    expect(screen.getByRole('alert')).toHaveTextContent('How did they sign?');
+    await userEvent.click(screen.getByLabelText('By telephone, recorded'));
+    await userEvent.type(screen.getByLabelText('Date signed'), '2026-11-03');
+    expect(await axeViolations(container)).toEqual([]);
     await click('Submit application');
     await step('Applications recorded');
     const [post] = posts();
+    expect(post?.body.signed).toEqual({
+      signed_as: 'representative',
+      name: 'Rowan Example',
+      method: 'telephone',
+      signed_on: '2026-11-03',
+    });
     expect(post?.body.representatives).toEqual([
       {
         person: 'p1',

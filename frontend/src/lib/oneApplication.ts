@@ -1,4 +1,5 @@
 /** Typed client for one application for several programs (docs/architecture/one-application.md). */
+import type { Signed } from './signedForms';
 import { apiPost } from './api';
 import type { SnapApplicationRequest } from './snapApplications';
 
@@ -34,6 +35,7 @@ export interface OneApplicationRequest extends Pick<
   income: (Snap['income'][number] & { business_expenses?: string })[];
   /** Left out when only MAGI Medicaid, which has no resource test, is asked for. */
   resources?: (Omit<Snap['resources'][number], 'owner'> & { owners: string[]; owed?: string })[];
+  signed?: Signed;
   snap?: Pick<Snap, 'purchase_and_prepare_together' | 'expenses' | 'household'>;
 }
 

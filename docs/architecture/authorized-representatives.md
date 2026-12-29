@@ -96,4 +96,6 @@ copy of every Medicaid notice about the person (MSP, EAD, LTSS and MAGI) dated w
   act for once a worker gives them a code, while the designation holds
   ([account-links.md](account-links.md), #20). They can file and sign an application online
   ([apply-online.md](apply-online.md#as-a-representative)); renewing online is not built yet.
-- An application filed online says who signed it. The staff's forms and renewals don't ask yet.
+- An application filed online says who signed it; for one a worker takes in, and for a renewal form,
+  the worker records it, and the page says when nobody had named that representative to sign
+  ([signed-forms.md](signed-forms.md)).

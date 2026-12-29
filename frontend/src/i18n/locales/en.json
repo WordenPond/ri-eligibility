@@ -1663,6 +1663,70 @@
       "error": "This could not be recorded. Check the days and try again."
     }
   },
+  "signedForms": {
+    "title": "Signatures",
+    "loading": "Loading the signatures…",
+    "error": "The signatures could not be loaded.",
+    "whoTitle": "Who signed it",
+    "whoIntro": "An application has to be signed. If nobody has signed it yet, leave this open: the application still keeps its date, and you can record the signature later.",
+    "forms": {
+      "application": "The application",
+      "renewal": "A renewal form"
+    },
+    "renewalOf": "Renewal form for {{month}}, {{person}}",
+    "signed": "{{name}} signed on {{date}} ({{as}}). {{method}}.",
+    "came": "It came on {{date}}.",
+    "online": "{{name}} signed online, {{at}} ({{as}}).",
+    "signers": {
+      "applicant": "The person applying or renewing",
+      "household_member": "An adult in their household or family",
+      "responsible": "Someone acting for a child, or for a person who can't act for themself",
+      "representative": "An authorized representative"
+    },
+    "methods": {
+      "handwritten": "By hand, on paper or a copy of it",
+      "telephone": "By telephone, recorded",
+      "electronic": "Electronically"
+    },
+    "fields": {
+      "signed_as": "Who signed?",
+      "name": "Name of the person who signed",
+      "method": "How did they sign?",
+      "signed_on": "Date signed"
+    },
+    "signedAsHint": "The signature says, under penalty of perjury, that the answers are true.",
+    "notSigned": "Nobody yet, or not known",
+    "nameHint": "As they signed it. An X counts as a signature: enter the person's name.",
+    "representativeHint": "The name the applicant gave when naming them.",
+    "notNamed": "Nobody on this application is on record as having named {{name}} to sign this by that day. If they were named, record it.",
+    "nameThem": "Authorized representatives, on the applicant's record",
+    "missing": {
+      "medicaid": "No signature is on record for this application. Medicaid needs one, under penalty of perjury (42 CFR 435.907(f)). It can be given on paper, by telephone or electronically.",
+      "snap": "No signature is on record for this application. SNAP can't be approved without one (7 CFR 273.2(c)(7)(i)). An adult in the household or their representative can sign."
+    },
+    "add": "Record a signature",
+    "formLabel": "What was signed?",
+    "monthLabel": "Which month does it renew?",
+    "monthHint": "The first month after the coverage period ends.",
+    "personLabel": "Whose renewal is it?",
+    "everyone": "Everyone whose coverage renews that month",
+    "receivedLabel": "The day the form came",
+    "receivedHint": "For a renewal signed by telephone, the day of the call. Coverage that ended can still be renewed if the form came within 90 days.",
+    "submit": "Record the signature",
+    "retract": "Recorded in error: {{what}}",
+    "saved": "Recorded.",
+    "problem": {
+      "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+      "forbidden": "Your account is not allowed to record this.",
+      "notFound": "This is no longer on record. Reload the page.",
+      "already_signed": "A signature is on record already. If it is wrong, mark it as recorded in error and record it again.",
+      "future_date": "These days cannot be in the future.",
+      "signer_not_for_snap": "For SNAP, an adult in the household or their representative signs.",
+      "received_before_signed": "The form cannot have come before it was signed.",
+      "not_a_renewal": "Nobody's coverage on this application renews that month. Choose the month after the coverage period ends.",
+      "error": "This could not be recorded. Check the answers and try again."
+    }
+  },
   "checks": {
     "title": "Checks and proof",
     "askTitle": "Ask electronic sources",

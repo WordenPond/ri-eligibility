@@ -5,6 +5,7 @@
  * supports (ltss-application.md), and MAGI Medicaid (magi-application.md). They share their reads,
  * how they are decided and their pages; what each adds is here.
  */
+import type { Signed } from './signedForms';
 import { apiGet, apiPost } from './api';
 import type { Determination, Outcome } from './determinations';
 import { INCOME_FREQUENCIES, INCOME_TYPES, type SnapApplicationCreated } from './snapApplications';
@@ -466,6 +467,7 @@ export interface SsiApplicationRequest extends Partial<LtssRequest> {
   objected_to_msp_application?: boolean | null;
   /** LTSS only: the applicant's Part A and Part B. */
   medicare?: { part_a: MedicareRequest['part_a']; part_b: boolean | null };
+  signed?: Signed;
   submission_key: string;
 }
 

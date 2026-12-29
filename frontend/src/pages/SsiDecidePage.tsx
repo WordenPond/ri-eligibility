@@ -9,6 +9,7 @@ import { ChecksPanel } from '../case/ChecksPanel';
 import { DelaysPanel } from '../case/DelaysPanel';
 import { EngagementPanel } from '../case/EngagementPanel';
 import { RequestsPanel } from '../case/RequestsPanel';
+import { SignedFormsPanel } from '../case/SignedFormsPanel';
 import { useAuth } from '../auth/useAuth';
 import { useMe } from '../auth/useMe';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
@@ -225,6 +226,14 @@ function Decide({ kind, application }: { kind: MedicaidKind; application: SsiApp
       </dl>
       {decided && <JustDecided decided={decided} applying={applying} name={name} />}
       <PastDecisions kind={kind} applicationId={id} name={name} />
+      <SignedFormsPanel
+        application={id}
+        snap={false}
+        applicant={{ id: applicant, name: name(applicant) }}
+        people={named}
+        months={months.filter((m) => m > application.application_date)}
+        month={offered}
+      />
       {kind === 'msp' && me.data?.permissions.includes('evidence:record') && (
         <MspAnswers applicationId={id} name={name} />
       )}

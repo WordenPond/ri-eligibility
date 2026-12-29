@@ -25,7 +25,7 @@ from app.facts.enrollment import FunctionalDisabilityV1, PhoneV1, RaceEthnicityV
 from app.facts.types import AuthorizedRepresentativeV1
 from app.models.financial import Frequency, IncomeType
 from app.models.household import FilingStatus
-from app.models.online_application import SignatureLanguage, SignedAs
+from app.models.online_application import ApplicationSignature, SignatureLanguage, SignedAs
 from app.models.status import CITIZEN_STATUSES, DisabilitySource, ImmigrationStatus
 from app.rules.programs.ltss.transfers import CareSetting
 from app.schemas.ead_application import EadApplicationIn, FindingIn
@@ -787,6 +787,16 @@ class SignatureOut(_Model):
     attestation: str
     language: SignatureLanguage
     signed_at: datetime
+
+    @classmethod
+    def of(cls, row: ApplicationSignature) -> Self:
+        return cls(
+            signed_as=row.signed_as,
+            name=row.signed_name,
+            attestation=row.attestation,
+            language=row.language,
+            signed_at=row.signed_at,
+        )
 
 
 class FilingOut(_Model):

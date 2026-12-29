@@ -1,4 +1,5 @@
 /** Typed client for the SNAP application API, contract v1 (issue #112). */
+import type { Signed } from './signedForms';
 import { apiGet, apiPost } from './api';
 
 // These lists mirror the API's enums: ImmigrationStatus (app/models/status.py), IncomeType,
@@ -193,6 +194,7 @@ export interface WorkAnswers {
 export interface SnapApplicationRequest {
   /** A random key, the same on every attempt at one draft, so a retry is safe (#127). */
   submission_key: string;
+  signed?: Signed;
   application_date: string;
   applicant: PersonRef;
   people: {

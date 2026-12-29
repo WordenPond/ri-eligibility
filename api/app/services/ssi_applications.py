@@ -70,6 +70,7 @@ from app.services.household import HouseholdGraph
 from app.services.medicaid_renewals import RenewalReader
 from app.services.parameters import parameter_set
 from app.services.person import DemographicsIn, NameIn, PersonService
+from app.services.signed_forms import SignedForms
 from app.services.snap_applications import (
     LANGUAGE_NOT_ASKED,
     SOLE_OWNER,
@@ -95,7 +96,9 @@ def content_hash(body: ApplicationIn, numbers: Iterable[SecretStr | None] = ()) 
     """A hash of what was submitted. The Social Security ``numbers`` are masked in the body, so
     their blind indexes are added: a retry with another number is other content. Without any
     number, the hash is of the body alone."""
-    said = body.model_dump_json(exclude={"submission_key"})
+    # A field added since is left out while empty, so an application sent before hashes the same.
+    unsaid = {"submission_key"} | ({"signed"} if body.signed is None else set())
+    said = body.model_dump_json(exclude=unsaid)
     if any(numbers := list(numbers)):
         cipher = FieldCipher()
         said += "".join(
@@ -271,7 +274,9 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
         if key is not None and (existing := self._by_key(key)) is not None:
             return self._already(existing, digest)
         try:
-            return self._record(body, key, digest)
+            made = self._record(body, key, digest)
+            SignedForms(self.session).with_filing(body.signed, [made[0]], made[0])
+            return made
         except IntegrityError:
             self.session.rollback()
             existing = self._by_key(key) if key is not None else None

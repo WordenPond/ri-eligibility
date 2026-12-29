@@ -63,6 +63,12 @@ describe('entering a Medicare Savings Program application', () => {
     await fillApplicant();
     await answer('Does the applicant live with a husband or wife?', 'No');
     await answer('Has the applicant applied for Extra Help?', 'No');
+    await userEvent.selectOptions(screen.getByLabelText('Who signed?'), 'applicant');
+    expect(screen.getByLabelText(/^Name of the person/)).toHaveValue('Rosa Prueba');
+    await userEvent.click(screen.getByLabelText('By hand, on paper or a copy of it'));
+    await submit();
+    expect(screen.getByRole('alert')).toHaveTextContent('Date signed:');
+    await userEvent.type(screen.getByLabelText('Date signed'), '2026-11-04');
     await submit();
     const done = await screen.findByRole('heading', { level: 2, name: 'Application recorded' });
     expect(done).toHaveFocus();
@@ -88,6 +94,12 @@ describe('entering a Medicare Savings Program application', () => {
       income: [],
       resources: [],
       extra_help_filed_on: null,
+      signed: {
+        signed_as: 'applicant',
+        name: 'Rosa Prueba',
+        method: 'handwritten',
+        signed_on: '2026-11-04',
+      },
     });
     expect(await axeViolations(container)).toEqual([]);
     // Another starts empty, with a new key.

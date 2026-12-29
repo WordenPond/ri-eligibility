@@ -28,6 +28,7 @@ import {
   type SsiKind,
   type SsiPersonRequest,
 } from '../lib/ssiApplications';
+import { signedErrors, toSigned, unsigned, type SignedDraft } from '../lib/signedForms';
 import { parseHours, parseMoney, today, type YesNo } from '../intake/draft';
 import { emptyStatus, isNoncitizen, statusRequest, type StatusDraft } from './status';
 
@@ -132,6 +133,8 @@ export interface SsiDraft {
   /** May be left open. */
   objected: YesNo;
   ltss: LtssDraft;
+  /** Who signed it, if anyone has yet. */
+  signed: SignedDraft;
   submission_key: string;
 }
 
@@ -192,6 +195,7 @@ export const emptyDraft = (
   extra_help_filed_on: '',
   objected: '',
   ltss: ltss(),
+  signed: unsigned(),
   submission_key: submissionKey,
 });
 
@@ -445,6 +449,7 @@ export function validate(draft: SsiDraft): FormError[] {
             : []),
         ]
       : []),
+    ...signedErrors(draft.signed).map(({ id, code }) => ({ id, code })),
   ];
 }
 
@@ -510,6 +515,7 @@ export const resourceRequest = (resources: ResourceDraft[]): SsiApplicationReque
 export function toRequest(draft: SsiDraft): SsiApplicationRequest {
   const spouse = draft.has_spouse === 'yes';
   const filed = draft.extra_help === 'yes';
+  const signed = toSigned(draft.signed);
   const request: SsiApplicationRequest = {
     application_date: draft.application_date,
     applicant: 'applicant',
@@ -518,6 +524,7 @@ export function toRequest(draft: SsiDraft): SsiApplicationRequest {
     income: incomeRequest(draft.income),
     resources: resourceRequest(draft.resources),
     submission_key: draft.submission_key,
+    ...(signed && { signed }),
   };
   if (draft.kind === 'ead') return request;
   if (draft.kind === 'ltss') return { ...request, ...ltssRequest(draft) };

@@ -9,6 +9,7 @@ import type {
   ResourceType,
 } from '../lib/snapApplications';
 import type { MedicaidKind, OneRelationshipKind } from '../lib/oneApplication';
+import { unsigned, type SignedDraft } from '../lib/signedForms';
 import type { RepresentativeBasis, RepresentativeProgram } from '../lib/representatives';
 
 /** The SNAP application, or one application for several programs (#42). */
@@ -151,6 +152,8 @@ export type Draft = {
   /** A random key made once for this draft and resent on every attempt, so a retry after a
    * dropped connection cannot record the application twice (#127). */
   submission_key: string;
+  /** Staff's forms: who signed what is being entered. Online, whoever files it signs it. */
+  signed: SignedDraft;
   household: Answers;
   about: Record<PersonRef, Answers>;
   /** The answers of `care.ts`, of whoever asks for long-term care. */
@@ -243,6 +246,7 @@ export function emptyDraft(form: FormKind = 'snap'): Draft {
     transfers: [],
     costs: [],
     representatives: [],
+    signed: unsigned(),
   };
 }
 

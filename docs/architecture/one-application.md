@@ -24,7 +24,8 @@ The evidence is shared, so income proved for one program is proved for all of th
 
 `kind` says where to go next: `/v1/{kind}/applications/{application_id}`. An applicant files the
 same application themself, signed, at `POST /v1/me/applications` ([apply-online.md](apply-online.md));
-`GET /v1/applications/{filing_id}` then shows its `signature`.
+`GET /v1/applications/{filing_id}` then shows its `signature`. Who signed one that a worker enters
+is the optional `signed` ([signed-forms.md](signed-forms.md)).
 
 ## Which applications it opens
 

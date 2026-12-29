@@ -60,6 +60,7 @@ class OnlineApplicationIn(OneApplicationIn):
 
     submission_key: uuid.UUID
     signature: SignatureIn
+    signed: None = None  # only what a worker enters for someone else
 
     def as_filed(self, on: Any) -> OneApplicationIn:
         """What is filed: the application as of ``on``, the day it was received, checked again."""
