@@ -91,6 +91,11 @@ class Deaths:
         for row in rows:
             repository.retract(row.fact_id, Provenance(source=source, reported_on=today))
 
+    def on_record(self, person_id: uuid.UUID) -> PersonFact | None:
+        """The death on record now, on the person's record or one merged into it, if any."""
+        rows = self._current(self.people.records_of(person_id))
+        return rows[0] if rows else None
+
     def facts(self, people: Iterable[uuid.UUID], known_at: datetime) -> dict[str, DeathFacts]:
         """Each person's death on record at ``known_at``, on their record or one merged into it,
         keyed by person id as the Medicaid rules name people: the input of ``medicaid.alive``."""

@@ -72,6 +72,25 @@ log by accident.
   Fixtures use the owner only to purge between tests, to register fact types, and to test the
   triggers against the owner itself.
 
+## Connections
+
+Each API process keeps two pools, both as the API's role:
+
+| Pool | Used by | Settings (default) |
+|---|---|---|
+| `get_engine` | Requests, batch jobs | `DB_POOL_SIZE` (5) + `DB_MAX_OVERFLOW` (10) |
+| `get_audit_engine` | The audit log only | `AUDIT_POOL_SIZE` (5) |
+
+- **Why two:** a request writes audit events while it still holds its own connection
+  ([audit-log.md](audit-log.md#storage-and-integrity)). From one pool, enough requests at once
+  each hold one and wait for another that never comes free. **Code that holds a connection must
+  never take a second one from the same pool.**
+- **How many in all:** up to 20 for each process, by default. Processes times that has to stay
+  below Postgres's `max_connections` (100 unless changed), with room for migrations and jobs.
+- **When all are taken** a request waits `DB_POOL_TIMEOUT_SECONDS` (30), then fails.
+- The audit log writes one event at a time whatever the size of its pool, because the hash chain
+  is in order. A bigger pool doesn't make it faster.
+
 ## Row-level security (deny by default)
 
 Every table the API uses has row-level security enabled, with exactly one policy for `rie_app`.

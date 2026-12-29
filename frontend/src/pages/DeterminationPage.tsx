@@ -25,7 +25,7 @@ import {
   kindOfRule,
   listApplicationDeterminations,
   type SsiApplication,
-  type SsiKind,
+  type MedicaidKind,
 } from '../lib/ssiApplications';
 import { getSnapApplication, type SnapApplication } from '../lib/snapApplications';
 
@@ -36,7 +36,7 @@ import { getSnapApplication, type SnapApplication } from '../lib/snapApplication
 type Found =
   | {
       ssi: {
-        kind: SsiKind;
+        kind: MedicaidKind;
         determination: Determination;
         application: SsiApplication;
         person: string;
@@ -73,7 +73,7 @@ async function read(id: string, token: string): Promise<Found> {
 const applicationOf = (found: Found): string =>
   ('ssi' in found ? found.ssi : found.snap).application.application_id;
 
-type OnProgram = (kind: SsiKind | null) => void;
+type OnProgram = (kind: MedicaidKind | null) => void;
 
 /** Tells the page which program it shows, for its heading. */
 function Shown({ found, onProgram }: { found: Found; onProgram: OnProgram }) {
@@ -254,7 +254,7 @@ function Decision({
 export function DeterminationPage() {
   const { t } = useTranslation();
   const { determinationId = '' } = useParams();
-  const [kind, setKind] = useState<SsiKind | null>(null);
+  const [kind, setKind] = useState<MedicaidKind | null>(null);
   return (
     <Page title={t(kind ? `${kind}.result.title` : 'result.title')}>
       <p className="mb-4">{t('decide.unofficial')}</p>

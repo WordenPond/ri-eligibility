@@ -2,16 +2,16 @@
  * statewide, and one worker's actions. Counts and ids only: never a name or a value about anyone.
  * Each page of one worker's actions is recorded by the API as a disclosure about the people in it.
  * docs/architecture/worker-activity.md */
-import { useState, type FormEvent, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
-import { Button } from '../components/Button';
-import { TextField } from '../components/fields';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
+import { PeriodForm } from '../components/PeriodForm';
+import { Table } from '../components/Table';
 import { longDate, moment } from '../lib/format';
 import {
   getWorkerActivity,
@@ -37,70 +37,6 @@ function usePeriod(): Period {
 
 const periodQuery = (since: string, until: string, extra: Record<string, string> = {}) =>
   `?${new URLSearchParams({ since, until, ...extra }).toString()}`;
-
-function Table({
-  caption,
-  headings,
-  rows,
-}: {
-  caption: string;
-  headings: string[];
-  rows: ReactNode[];
-}) {
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-left">
-        <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr className="border-b border-slate-400">
-            {headings.map((h) => (
-              <th key={h} scope="col" className="py-2 pr-4">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{rows}</tbody>
-      </table>
-    </div>
-  );
-}
-
-/** Which days to count: both in Rhode Island, both included, at most 92 (the API refuses more). */
-function PeriodForm({ since, until }: { since: string; until: string }) {
-  const { t } = useTranslation();
-  const [, setParams] = useSearchParams();
-  const [from, setFrom] = useState(since);
-  const [to, setTo] = useState(until);
-  function show(event: FormEvent) {
-    event.preventDefault();
-    setParams({ since: from, until: to });
-  }
-  return (
-    <form onSubmit={show} className="mb-6" aria-label={t('supervisor.period.label')}>
-      <p className="mb-2">{t('supervisor.period.hint')}</p>
-      <div className="flex flex-wrap gap-4">
-        <TextField
-          id="since"
-          type="date"
-          label={t('supervisor.period.since')}
-          value={from}
-          onChange={setFrom}
-        />
-        <TextField
-          id="until"
-          type="date"
-          label={t('supervisor.period.until')}
-          value={to}
-          onChange={setTo}
-        />
-      </div>
-      <Button primary type="submit">
-        {t('supervisor.period.show')}
-      </Button>
-    </form>
-  );
-}
 
 function useWords() {
   const { t, i18n } = useTranslation();
