@@ -170,6 +170,10 @@ def test_what_the_fact_types_refuse() -> None:
     _refused("race_ethnicity", {"race": ["other"]})
     _refused("race_ethnicity", {"race": ["white"], "race_other": "words"})
     _refused("race_ethnicity", {"race": ["other"], "race_other": "a|b"})  # the file's separator
+    _refused("race_ethnicity", {"race": ["declined", "white"]})
+    _refused("race_ethnicity", {"ethnicity": ["declined", "cuban"]})
+    with pytest.raises(FactValidationError):  # version 1 stays as it was
+        REGISTRY.validate("race_ethnicity", {"race": ["declined"]}, version=1)
     _refused("health_home", {"spa_name": "A", "entity_name": "B", "conditions": []})
     _refused("health_home", {"spa_name": "A", "entity_name": "B", "conditions": ["other"]})
     _refused(

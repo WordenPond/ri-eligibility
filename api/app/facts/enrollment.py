@@ -119,6 +119,56 @@ class RaceEthnicityV1(BaseModel):
 
 
 @REGISTRY.fact_type(
+    "race_ethnicity",
+    2,
+    "Version 1, and ``declined``: they were asked and chose not to say, which is not the same as "
+    "nobody having asked or answered (None). SNAP asks the applicant (7 CFR 272.6(g)), Medicaid "
+    "everyone. Answering is voluntary, never by observation, and no rule reads it.",
+)
+class RaceEthnicityV2(RaceEthnicityV1):
+    # Each is one more answer than version 1 has.
+    ethnicity: (
+        list[
+            Literal[
+                "not_hispanic", "mexican", "puerto_rican", "cuban", "other_hispanic", "declined"
+            ]
+        ]
+        | None
+    ) = classified(DataClass.PII, default=None, min_length=1, max_length=5)  # type: ignore[assignment]
+    race: (
+        list[
+            Literal[
+                "white",
+                "black",
+                "american_indian_alaska_native",
+                "asian_indian",
+                "chinese",
+                "filipino",
+                "japanese",
+                "korean",
+                "vietnamese",
+                "other_asian",
+                "native_hawaiian",
+                "guamanian_chamorro",
+                "samoan",
+                "other_pacific_islander",
+                "other",
+                "declined",
+            ]
+        ]
+        | None
+    ) = classified(DataClass.PII, default=None, min_length=1, max_length=15)  # type: ignore[assignment]
+
+    @model_validator(mode="after")
+    def _declined(self) -> Self:
+        if any(
+            "declined" in said and len(said) > 1 for said in (self.ethnicity or [], self.race or [])
+        ):
+            raise ValueError("someone who chose not to say gave no other answer")
+        return self
+
+
+@REGISTRY.fact_type(
     "functional_disability",
     1,
     "The six disability questions of the HHS data collection standards under section 4302 of the "
@@ -394,3 +444,21 @@ class HcbsConditionV1(BaseModel):
         if len(set(self.conditions)) != len(self.conditions):
             raise ValueError("each condition once")
         return self
+
+
+@REGISTRY.fact_type(
+    "rhp_category",
+    1,
+    "Which Rhody Health Partners rate cell an adult with a disability belongs to, as the State's "
+    "assessment found: an intellectual disability, a severe and persistent mental illness, or "
+    "another disability (Milliman, SFY 2024 Capitation Rate Certification, Figure 4: RHP - ID, "
+    "RHP - SPMI, RHP - Other Disabled; 210-RICR-30-05-2 section 2.18). Sent to the plan only as "
+    "the pay level of the Rhody Health Partners 834 (#51). One at a time: a new finding replaces "
+    "the one before it.",
+)
+class RhpCategoryV1(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    category: Literal["intellectual_disability", "serious_mental_illness", "other"] = classified(
+        DataClass.PHI
+    )

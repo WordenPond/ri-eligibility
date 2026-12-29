@@ -8,7 +8,7 @@ Code: `api/app/models/person.py`, `api/app/services/person.py`, `api/app/service
 |---|---|---|
 | `person` | anchor | id, status (`active`/`merged`), `merged_into_person_id`. **No personal data.** |
 | `person_name` | evidence | legal / preferred / alias / maiden names |
-| `person_demographic` | evidence | DOB, sex at birth, gender identity, race, ethnicity, language, interpreter need |
+| `person_demographic` | evidence | DOB, sex at birth, gender identity, language, interpreter need. Its `race` and `ethnicity` columns stay empty: those answers are the fact `race_ethnicity` ([fact-types.md](fact-types.md)) |
 | `person_identifier` | evidence | SSN, ITIN, MBI, Medicaid ID, A-number, I-94, state client id (encrypted) |
 | `identity_link` | MPI | source record → person, match method and score; unlinked rather than deleted |
 

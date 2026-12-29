@@ -241,7 +241,9 @@ function answerError(
   if (kind === 'phone')
     return /^[2-9]\d{2}[2-9]\d{6}$/.test(text.replace(/\D/g, '')) ? null : 'phone';
   if (kind === 'many')
-    return alone && chosen(text).includes(alone) && chosen(text).length > 1 ? 'chooseAlone' : null;
+    return chosen(text).length > 1 && chosen(text).some((v) => alone?.includes(v))
+      ? 'chooseAlone'
+      : null;
   if (kind === 'text' && limit && text.length > limit) return 'tooLong';
   if (kind === 'date') return dateError(text);
   if (kind === 'dueDate') return text < draft.application_date ? 'pastDate' : null;
