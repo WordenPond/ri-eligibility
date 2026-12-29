@@ -218,6 +218,13 @@ def test_a_fathers_record(
     admin = bearer(mint(sub="policy-0001", roles=["policy_admin"]))
     assert api.post("/v1/managed-care-plans", json=PLAN, headers=admin).status_code == 201
     enroll(api, worker, who["dad"])
+    phone = {
+        "attributes": {"number": "4015550123", "kind": "cell"},
+        "valid_from": "2026-11-01",
+        "source": "caseworker",
+    }
+    done = api.post(f"/v1/people/{who['dad']}/facts/phone", json=phone, headers=worker)
+    assert done.status_code == 201, done.text
     run = written(db_session, who["dad"])
     said = record_of(run)
     # What is written is what anyone else reads back.
@@ -233,6 +240,11 @@ def test_a_fathers_record(
     [number] = dad["nc:PersonOtherIdentification"]
     assert number["nc:IdentificationCategoryText"] == "MSIS identification number"
     assert "nc:PersonSSNIdentification" not in dad
+    [reached] = dad["nc:PersonContactInformation"]
+    assert reached["nc:ContactTelephoneNumber"] == {
+        "nc:FullTelephoneNumber": {"nc:TelephoneNumberFullID": "4015550123"},
+        "nc:TelephoneNumberCategoryText": "cell",
+    }
 
     # The others: who they are to him and their names, and nothing else of theirs.
     others = {p["@id"]: p for p in said["nc:Person"]}
