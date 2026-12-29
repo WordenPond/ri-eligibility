@@ -183,6 +183,12 @@ class Settings(BaseSettings):
         return self.migration_database_url or self.database_url
 
     @property
+    def db_connections_per_process(self) -> int:
+        """The most connections one API process holds: requests, audit log, and one for
+        ``/readyz`` (docs/architecture/scaling.md#connections)."""
+        return self.db_pool_size + self.db_max_overflow + self.audit_pool_size + 1
+
+    @property
     def is_production(self) -> bool:
         return self.environment is Environment.PRODUCTION
 

@@ -1,8 +1,18 @@
 import uuid
+from typing import cast
 
+import anyio
+import anyio.to_thread
+import httpx
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.exc import OperationalError
 
+from app.core.config import get_settings
+from app.db.session import get_engine, get_readiness_engine
+from app.routes.health import readiness_engine
 from tests.db_helpers import DemoMode
 
 
@@ -45,20 +55,54 @@ def test_readyz_with_database(client: TestClient) -> None:
 
 
 def test_readyz_reports_unavailable_when_database_down(client: TestClient) -> None:
-    from collections.abc import Iterator
+    async def nothing_there() -> Engine:
+        return create_engine("postgresql+psycopg://rie_api:x@127.0.0.1:1/rie")
 
-    from sqlalchemy.exc import OperationalError
-
-    from app.db.session import get_db
-
-    class BrokenSession:
-        def execute(self, *_args: object, **_kwargs: object) -> None:
-            raise OperationalError("SELECT 1", {}, Exception("down"))
-
-    def broken_db() -> Iterator[BrokenSession]:
-        yield BrokenSession()
-
-    client.app.dependency_overrides[get_db] = broken_db  # type: ignore[attr-defined]
+    client.app.dependency_overrides[readiness_engine] = nothing_there  # type: ignore[attr-defined]
     resp = client.get("/readyz")
     assert resp.status_code == 503
     assert resp.json() == {"status": "unavailable", "database": "down"}
+
+
+@pytest.mark.db
+def test_a_database_that_does_not_answer_is_given_up_on() -> None:
+    with get_readiness_engine().connect() as connection:
+        assert connection.scalar(text("SHOW statement_timeout")) == "2s"
+        with pytest.raises(OperationalError, match="statement timeout"):
+            connection.execute(text("SELECT pg_sleep(30)"))
+
+
+def test_connections_a_process_may_hold() -> None:
+    settings = get_settings().model_copy(
+        update={"db_pool_size": 3, "db_max_overflow": 4, "audit_pool_size": 2}
+    )
+    assert settings.db_connections_per_process == 10  # and one for /readyz
+
+
+async def _ask(app: FastAPI, path: str) -> int:
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://api") as asking:
+        with anyio.fail_after(10):
+            return (await asking.get(path)).status_code
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("path", ["/healthz", "/readyz"])
+def test_a_busy_copy_still_answers_its_health_checks(client: TestClient, path: str) -> None:
+    """#411: requests waiting for a connection hold every worker thread and every connection.
+    An orchestrator that got no answer would stop the busy copy, or send it no more requests."""
+    settings = get_settings()
+
+    async def busy() -> int:
+        threads = anyio.to_thread.current_default_thread_limiter()
+        for _ in range(int(threads.total_tokens)):
+            threads.acquire_on_behalf_of_nowait(object())
+        return await _ask(cast(FastAPI, client.app), path)
+
+    engine = get_engine()
+    held = [engine.connect() for _ in range(settings.db_pool_size + settings.db_max_overflow)]
+    try:
+        assert anyio.run(busy) == 200
+    finally:
+        for connection in held:
+            connection.close()
