@@ -350,7 +350,11 @@
       "tooLong": "Use 25 caracteres o menos.",
       "npi": "Escriba los diez dígitos del NPI, o déjelo vacío.",
       "signatureNeeded": "Escriba su nombre para firmar",
-      "attestNeeded": "Acepte la declaración para firmar"
+      "attestNeeded": "Acepte la declaración para firmar",
+      "nobodySignsMedicaid": "Agréguese como representante para Medicaid que puede firmar la solicitud o actuar en todos los demás asuntos.",
+      "nobodySignsSnap": "Agréguese como representante para SNAP que puede solicitar para el hogar.",
+      "notNamedMedicaid": "Nadie con este nombre puede firmar para Medicaid. Escriba su nombre como está en «Representantes autorizados», o cámbielo allí.",
+      "notNamedSnap": "Nadie con este nombre puede solicitar SNAP para el hogar. Escriba su nombre como está en «Representantes autorizados», o cámbielo allí."
     },
     "failure": {
       "signedOut": "Su sesión venció y la solicitud no se registró. Si inicia sesión de nuevo, se borra lo que ingresó aquí.",
@@ -3957,7 +3961,8 @@
       "programs": "Elija lo que pide el hogar. Cualquiera puede pedir cualquier programa, y más de uno: pedirlo nunca le perjudica.",
       "relationships": "Agregue cada matrimonio, cada madre o padre con su hija o hijo, los hermanos y hermanas, y cada adulto que tiene autoridad de madre o padre sobre un menor que no es su hijo. No incluya otras relaciones, como compañeros de vivienda.",
       "living": "Indique quién vive con quién.",
-      "income": "Agregue todo el dinero que recibe cada persona, una entrada por cada fuente, aunque no sepa si cuenta. Si un programa todavía no puede contar algo, su solicitud se presenta igual y conserva su fecha. Si nadie tiene ingresos, continúe."
+      "income": "Agregue todo el dinero que recibe cada persona, una entrada por cada fuente, aunque no sepa si cuenta. Si un programa todavía no puede contar algo, su solicitud se presenta igual y conserva su fecha. Si nadie tiene ingresos, continúe.",
+      "representatives": "Opcional. Alguien que la persona nombra para actuar por ella, o un tutor o alguien con poder legal. Deje este paso vacío si no hay nadie."
     },
     "programs": {
       "snap": "¿Pide el hogar SNAP?",
@@ -4038,7 +4043,6 @@
       "open": "Abrir esta solicitud: {{program}}"
     },
     "representatives": {
-      "intro": "Opcional. Alguien que la persona nombra para actuar por ella, o un tutor o alguien con poder legal. Deje este paso vacío si no hay nadie.",
       "personHint": "Para SNAP, el representante es del hogar: elija al solicitante.",
       "signedHint": "El día en que se firmó la designación o se mostró la autoridad legal.",
       "powers": {
@@ -4228,7 +4232,12 @@
       "notADecision": "Al firmar, se presenta su solicitud. No decide si alguien es elegible: un trabajador la revisa y le avisa.",
       "agree": "Estoy de acuerdo con la declaración de arriba",
       "name": "Escriba su nombre completo para firmar",
-      "nameHint": "Esta es su firma."
+      "nameHint": "Esta es su firma.",
+      "representative": {
+        "title": "Firme por la persona a quien representa",
+        "attestation": "Puedo firmar esta solicitud por la persona para quien solicito: me nombró para actuar en su nombre, o tengo la autoridad legal para hacerlo. La firmo bajo pena de perjurio. Según mi leal saber y entender, todo lo que he dicho en ella es verdadero y completo. Entiendo que dar información falsa o incompleta a propósito puede ser un delito, y puede significar que haya que devolver los beneficios o que se pierdan. Escribir mi nombre abajo es mi firma, y tiene el mismo efecto que firmar en papel.",
+        "nameHint": "Su propio nombre, como lo escribió en «Representantes autorizados». Esta es su firma."
+      }
     },
     "draft": {
       "title": "Tiene una solicitud guardada para terminar más tarde",
@@ -4247,6 +4256,27 @@
       "follow": "Siga su solicitud en Mis registros",
       "notLinked": "Para ver su solicitud en línea, pida a un trabajador que verifique quién es usted. Le dará un código para escribir en Mis registros.",
       "another": "Empezar otra solicitud"
+    },
+    "who": {
+      "title": "¿Para quién es la solicitud?",
+      "applicant": "Para mí o mi hogar",
+      "representative": "Para alguien a quien represento",
+      "chosen": {
+        "applicant": "Está solicitando para usted o su hogar.",
+        "representative": "Está solicitando para alguien a quien representa."
+      },
+      "change": "Cambiar para quién solicito"
+    },
+    "representative": {
+      "intro": "Está solicitando para alguien que le nombró para actuar en su nombre, o de quien usted es tutor o tiene poder legal. Conteste sobre esa persona y su hogar, no sobre usted.",
+      "steps": {
+        "people": "Agregue primero a la persona para quien solicita: esa persona es quien solicita. Luego agregue a todas las personas que viven o comen con ella, aunque no pidan nada. Agréguese usted solo si vive o come con ella. Conteste todas las preguntas que pueda.",
+        "representatives": "Agréguese, para poder firmar por esa persona. Si pide Medicaid y SNAP, agréguese una vez para cada uno. Marque «Firmar la solicitud» o «Actuar en todos los demás asuntos» para Medicaid, y «Solicitar por el hogar» para SNAP. También puede agregar a cualquier otra persona que la represente."
+      },
+      "filed": {
+        "next": "Recibimos la solicitud hoy: esa es su fecha para cada programa que pidió. Un trabajador la revisará y se comunicará si se necesita algo más.",
+        "notLinked": "Para ver esta solicitud en línea, pida a un trabajador un código de representante. Primero verificará que usted puede actuar por esta persona. Escriba el código en Mis registros: funciona mientras usted pueda actuar por ella."
+      }
     }
   },
   "orgs": {

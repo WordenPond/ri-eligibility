@@ -350,7 +350,11 @@
       "tooLong": "Use 25 characters or fewer.",
       "npi": "Enter the ten digits of the NPI, or leave it empty.",
       "signatureNeeded": "Type your name to sign",
-      "attestNeeded": "Agree to the statement to sign"
+      "attestNeeded": "Agree to the statement to sign",
+      "nobodySignsMedicaid": "Add yourself as a representative for Medicaid who may sign the application or act in all other matters.",
+      "nobodySignsSnap": "Add yourself as a representative for SNAP who may apply for the household.",
+      "notNamedMedicaid": "Nobody by this name may sign for Medicaid. Type your name as it is under Authorized representatives, or change it there.",
+      "notNamedSnap": "Nobody by this name may apply for the household for SNAP. Type your name as it is under Authorized representatives, or change it there."
     },
     "failure": {
       "signedOut": "Your sign-in expired, so the application was not recorded. Signing in again erases what you entered here.",
@@ -3957,7 +3961,8 @@
       "programs": "Choose what the household asks for. Anyone may ask for any program, and for more than one: asking never counts against them.",
       "relationships": "Add each married couple, each parent and child, brothers and sisters, and each adult who has parental control of a child who is not their own. Leave out other relationships, such as roommates.",
       "living": "Tell us who lives with whom.",
-      "income": "Add all money that anyone receives, one entry for each source, even if you are not sure that it counts. If a program cannot count something yet, its application is still filed and keeps its date. If no one has income, continue."
+      "income": "Add all money that anyone receives, one entry for each source, even if you are not sure that it counts. If a program cannot count something yet, its application is still filed and keeps its date. If no one has income, continue.",
+      "representatives": "Optional. Someone the person names to act for them, or a guardian or someone with power of attorney. Leave this step empty if there is nobody."
     },
     "programs": {
       "snap": "Does the household ask for SNAP?",
@@ -4038,7 +4043,6 @@
       "open": "Open this application: {{program}}"
     },
     "representatives": {
-      "intro": "Optional. Someone the person names to act for them, or a guardian or someone with power of attorney. Leave this step empty if there is nobody.",
       "personHint": "For SNAP, the representative is the household's: choose the applicant.",
       "signedHint": "The day the designation was signed, or the legal authority was shown.",
       "powers": {
@@ -4228,7 +4232,12 @@
       "notADecision": "Signing files your application. It does not decide whether anyone is eligible: a worker reviews it and lets you know.",
       "agree": "I agree with the statement above",
       "name": "Type your full name to sign",
-      "nameHint": "This is your signature."
+      "nameHint": "This is your signature.",
+      "representative": {
+        "title": "Sign for the person you act for",
+        "attestation": "I may sign this application for the person I am applying for: they named me to act for them, or I have the legal authority to. I am signing it under penalty of perjury. To the best of my knowledge, everything I have said on it is true and complete. I understand that giving false or incomplete information on purpose may be a crime, and may mean that benefits have to be paid back or are lost. Typing my name below is my signature, and has the same effect as signing on paper.",
+        "nameHint": "Your own name, as you typed it under Authorized representatives. This is your signature."
+      }
     },
     "draft": {
       "title": "You have an application saved to finish later",
@@ -4247,6 +4256,27 @@
       "follow": "Follow your application in My records",
       "notLinked": "To see your application online, ask a worker to check who you are. They will give you a code to type under My records.",
       "another": "Start another application"
+    },
+    "who": {
+      "title": "Who are you applying for?",
+      "applicant": "Myself or my household",
+      "representative": "Someone I act for",
+      "chosen": {
+        "applicant": "You are applying for yourself or your household.",
+        "representative": "You are applying for someone you act for."
+      },
+      "change": "Change who I am applying for"
+    },
+    "representative": {
+      "intro": "You are applying for someone who named you to act for them, or for whom you are a guardian or have power of attorney. Answer about them and their household, not about yourself.",
+      "steps": {
+        "people": "Add the person you are applying for first: they are the applicant. Then add everyone who lives or eats with them, even if they are not asking for anything. Add yourself only if you live or eat with them. Answer every question you can.",
+        "representatives": "Add yourself, so that you can sign for them. If you are asking for both Medicaid and SNAP, add yourself once for each. Check “Sign the application” or “Act in all other matters” for Medicaid, and “Apply for the household” for SNAP. You can add anyone else who acts for them, too."
+      },
+      "filed": {
+        "next": "We received the application today: that is its date for every program you asked for. A worker will review it and get in touch if anything else is needed.",
+        "notLinked": "To see this application online, ask a worker for a representative's code. They will first check that you may act for this person. Type the code under My records: it works for as long as you may act for them."
+      }
     }
   },
   "orgs": {

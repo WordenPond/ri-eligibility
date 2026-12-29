@@ -18,7 +18,7 @@ transaction-local setting `rie.scope`, beside `rie.actor` and `rie.purpose`.
 | Assister | `filed` | The people on the applications they filed, the records they created, and nobody else (research 04 §6.5: "assisters see only applications they are linked to"). |
 | Policy administrator | none | Nobody: they manage rules and figures, never people. |
 | Applicant | `own`, `filed` | The person their sign-in is linked to, with a worker's code ([account-links.md](account-links.md)) or by an application they filed online as someone new: themself and the people on applications they made. And, as an assister does, the people on the applications they filed online themself ([apply-online.md](apply-online.md)). Nobody until then. |
-| Authorized representative | `own` | The person they represent while the designation holds, once their sign-in is linked with a worker's code. Nobody until then. |
+| Authorized representative | `own` | The person they represent while the designation holds, once their sign-in is linked with a worker's code. Nobody until then: they hold `filed` too, but only during the request that files an application online ([apply-online.md](apply-online.md#as-a-representative)). |
 
 This system's own jobs (`acting_as(...)` with a `SYSTEM` or `SERVICE` actor) keep `all`.
 
@@ -40,6 +40,8 @@ This system's own jobs (`acting_as(...)` with a `SYSTEM` or `SERVICE` actor) kee
 - **`created_by`**: `person` and those four tables record who created each row, filled in by
   the database from `rie.actor`. A new row is visible to its creator before anything links it to
   them. Existing people got the actor of the audit event that created them.
+- **Having made a person, an application or a signature** shows it only to someone with the scope
+  `filed` (migration `0040`), so a representative doesn't keep seeing what they filed.
 - **Applications** are visible to whoever filed them, and to whoever may see their applicant.
 - **Saved drafts** are visible to whoever created or last saved them, to colleagues in the
   organization that started them, and to a caller holding the draft's key

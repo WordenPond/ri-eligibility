@@ -1,5 +1,6 @@
 /** What is wrong with the draft, from the form's own checks or from the API's 422 response. */
 import type { ApiIssue } from '../lib/api';
+import type { Signer } from '../lib/onlineApplication';
 import type { SnapIntakeAges } from '../lib/snapApplications';
 import {
   fieldId,
@@ -52,6 +53,10 @@ export type ErrorCode =
   | 'notApplying'
   | 'signatureNeeded'
   | 'attestNeeded'
+  | 'nobodySignsMedicaid'
+  | 'nobodySignsSnap'
+  | 'notNamedMedicaid'
+  | 'notNamedSnap'
   | 'server';
 
 export interface FieldError {
@@ -309,8 +314,50 @@ function needlessPeople(draft: Draft): FieldError[] {
   );
 }
 
-export function validateStep(draft: Draft, step: Step, ages: SnapIntakeAges | null): FieldError[] {
+const sameName = (one: string, other: string): boolean =>
+  one.trim().toLowerCase().split(/\s+/).join(' ') ===
+  other.trim().toLowerCase().split(/\s+/).join(' ');
+
+/** The programs asked for that nobody (by this name, if one is given) is named to sign for, as the
+ * API checks it (42 CFR 435.923(b)(1), (4); 7 CFR 273.2(n)(1)). */
+function notNamedFor(draft: Draft, name?: string): RepresentativeProgram[] {
+  const asked: RepresentativeProgram[] = [
+    ...(draft.people.some((p) => draft.programs.people[p.id]?.length)
+      ? (['medicaid'] as const)
+      : []),
+    ...(asksSnap(draft) ? (['snap'] as const) : []),
+  ];
+  return asked.filter(
+    (program) =>
+      !draft.representatives.some(
+        (r) =>
+          r.program === program &&
+          (name === undefined || sameName(r.name, name)) &&
+          (program === 'snap' ? r.for_application : r.sign_application || r.all_matters),
+      ),
+  );
+}
+
+/** A representative who files online is on the form, named to sign for each program asked for. */
+const nobodySigns = (draft: Draft): FieldError[] =>
+  notNamedFor(draft).map((program) => ({
+    code: program === 'snap' ? 'nobodySignsSnap' : 'nobodySignsMedicaid',
+    step: 'representatives',
+    id: 'representatives-add',
+    label: null,
+  }));
+
+export function validateStep(
+  draft: Draft,
+  step: Step,
+  ages: SnapIntakeAges | null,
+  signer: Signer = 'applicant',
+): FieldError[] {
   if (step === 'review') return [];
+  if (step === 'representatives') {
+    const wrong = rowErrors(draft, step);
+    return wrong.length || signer === 'applicant' ? wrong : nobodySigns(draft);
+  }
   if (step === 'household') {
     return answerErrors(draft, householdQuestions(draft, ages), draft.household);
   }
@@ -334,22 +381,31 @@ export function validateStep(draft: Draft, step: Step, ages: SnapIntakeAges | nu
   ];
 }
 
-export const validateAll = (draft: Draft, ages: SnapIntakeAges | null): FieldError[] =>
-  stepsOf(draft).flatMap((s) => validateStep(draft, s, ages));
+export const validateAll = (
+  draft: Draft,
+  ages: SnapIntakeAges | null,
+  signer: Signer = 'applicant',
+): FieldError[] => stepsOf(draft).flatMap((s) => validateStep(draft, s, ages, signer));
 
 /** Ties a FastAPI validation error to the field it is about, through its `loc`. */
 /** The ids of the signature's fields, on the review of the application filed online. */
 export const SIGNATURE_NAME = 'signature-name';
 export const SIGNATURE_ATTESTED = 'signature-attested';
 
-/** What the applicant still has to do to sign: agree to the attestation, and type their name. */
-export function signingErrors({
-  name,
-  attested,
-}: {
-  name: string;
-  attested: boolean;
-}): FieldError[] {
+const notNamed = (program: RepresentativeProgram): FieldError => ({
+  code: program === 'snap' ? 'notNamedSnap' : 'notNamedMedicaid',
+  step: 'review',
+  id: SIGNATURE_NAME,
+  label: 'applyOnline.sign.name',
+});
+
+/** What whoever files online still has to do to sign: agree to the attestation, and type their
+ * name; a representative, the name they are on the form by. */
+export function signingErrors(
+  draft: Draft,
+  { name, attested }: { name: string; attested: boolean },
+  signer: Signer,
+): FieldError[] {
   const at = { step: 'review' as const };
   return [
     ...(attested
@@ -363,7 +419,9 @@ export function signingErrors({
           },
         ]),
     ...(name.trim()
-      ? []
+      ? signer === 'representative'
+        ? notNamedFor(draft, name).map(notNamed)
+        : []
       : [
           {
             ...at,
@@ -377,6 +435,8 @@ export function signingErrors({
 
 export function fromIssue(draft: Draft, issue: ApiIssue, ages: SnapIntakeAges | null): FieldError {
   const { msg } = issue;
+  if (issue.type === 'not_designated_medicaid') return notNamed('medicaid');
+  if (issue.type === 'not_designated_snap') return notNamed('snap');
   if (issue.loc[1] === 'signature') {
     const id = issue.loc[2] === 'attested' ? SIGNATURE_ATTESTED : SIGNATURE_NAME;
     const label = id === SIGNATURE_NAME ? 'applyOnline.sign.name' : 'applyOnline.sign.agree';

@@ -264,3 +264,95 @@ describe('applying online', () => {
     );
   });
 });
+
+const REPRESENTATIVE = 'authorized_representative';
+
+/** Someone who asks for Medicaid and SNAP for Ana, at the step where they add themself. */
+async function toRepresentatives() {
+  await step(/^Step 1 of \d+: People/);
+  await fillPerson(1, { given: 'Ana', born: '1990-01-02' });
+  await click('Next');
+  await answer(/ask for SNAP/, 'Yes');
+  await userEvent.click(group('Ana Prueba asks for').getByLabelText(/\(MAGI\)/));
+  // Relationships, living, income, expenses and resources, then the two steps of questions.
+  for (let i = 0; i < 9; i += 1) {
+    if (screen.queryByRole('heading', { level: 2, name: /Authorized representatives$/ })) return;
+    await nobodyKnows();
+    await click('Next');
+  }
+  throw new Error(`Never got there: ${screen.getByRole('main').textContent}`);
+}
+
+describe('applying online for someone else', () => {
+  const stub = (roles: string[], post: (url: string) => Promise<unknown> = () => FILED(false)) =>
+    stubApi({
+      permissions: APPLICANT,
+      roles,
+      post,
+      get: { [DRAFT]: () => respond(404, {}) },
+    });
+
+  it('has the representative add and sign for themself, each program, accessible throughout', async () => {
+    const { posts } = stub([REPRESENTATIVE]);
+    const { container } = renderApp(PATH);
+    expect(await screen.findByText(/^You are applying for someone who named you/)).toBeVisible();
+    expect(screen.getByText(/^Add the person you are applying for first/)).toBeVisible();
+    await toRepresentatives();
+
+    // Without them on it, nobody could sign.
+    await click('Next');
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Add yourself as a representative for Medicaid');
+    expect(alert).toHaveTextContent('Add yourself as a representative for SNAP');
+
+    await click('Add a representative');
+    const first = group('Representative 1');
+    expect(first.getByLabelText('For which program?')).toHaveValue('medicaid');
+    await userEvent.type(first.getByLabelText("Representative's name"), 'Rosa Ejemplo');
+    await userEvent.selectOptions(
+      first.getByLabelText('Why they may act'),
+      'Named in a signed designation',
+    );
+    await userEvent.type(first.getByLabelText('Date signed or shown'), '2026-01-02');
+    await userEvent.click(first.getByLabelText('Sign the application'));
+    // Who they are is said once.
+    await click('Add a representative');
+    const second = group('Representative 2');
+    expect(second.getByLabelText('For which program?')).toHaveValue('snap');
+    expect(second.getByLabelText("Representative's name")).toHaveValue('Rosa Ejemplo');
+    await userEvent.click(second.getByLabelText('Apply for the household'));
+    expect(await axeViolations(container)).toEqual([]);
+    await click('Next');
+    await step(/Review and submit$/);
+
+    expect(screen.getByText(/^I may sign this application for the person/)).toBeVisible();
+    await userEvent.click(screen.getByLabelText('I agree with the statement above'));
+    const name = screen.getByLabelText('Type your full name to sign');
+    await userEvent.type(name, 'Ana Prueba');
+    await click('Sign and submit');
+    expect(screen.getByRole('alert')).toHaveTextContent('Nobody by this name may sign');
+    expect(posts()).toEqual([]);
+
+    await userEvent.clear(name);
+    await userEvent.type(name, 'rosa  ejemplo');
+    await click('Sign and submit');
+    await step('Application received');
+    expect(posts()[0]?.body.signature).toMatchObject({
+      name: 'rosa  ejemplo',
+      attestation: '2026-12-29-rep',
+    });
+    expect(screen.getByText(/ask a worker for a representative's code/)).toBeVisible();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('asks someone who may be either whom this one is for, and lets them change it', async () => {
+    stub(['applicant', REPRESENTATIVE]);
+    renderApp(PATH);
+    await step('Who are you applying for?');
+    await click('Someone I act for');
+    expect(screen.getByText('You are applying for someone you act for.')).toBeVisible();
+    await click('Change who I am applying for');
+    await click('Myself or my household');
+    expect(screen.getByText(/^Add yourself first/)).toBeVisible();
+  });
+});

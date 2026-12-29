@@ -101,7 +101,13 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
         }
     ),
     Role.AUTHORIZED_REPRESENTATIVE: frozenset(
-        {Permission.PROFILE_READ, Permission.OWN_RECORD_READ, Permission.OWN_RECORD_LINK}
+        {
+            Permission.PROFILE_READ,
+            Permission.OWN_RECORD_READ,
+            Permission.OWN_RECORD_LINK,
+            # For someone who named them, signed as their representative (apply-online.md).
+            Permission.OWN_APPLICATION_FILE,
+        }
     ),
     # Assisters help people apply; they never see decrypted identifiers or determinations, and
     # never vouch for the proof of those they help.

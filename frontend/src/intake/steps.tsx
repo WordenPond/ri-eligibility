@@ -32,9 +32,10 @@ import {
 } from './draft';
 import { labelKey } from './errors';
 import { CheckField, SelectField, TextField, YesNoField } from '../components/fields';
-import { POWERS, REPRESENTATIVE_BASES } from '../lib/representatives';
+import { POWERS, REPRESENTATIVE_BASES, type RepresentativeProgram } from '../lib/representatives';
 import { groupSentence, personLabel, relationshipSentence } from './labels';
 import { useIntake, useOnline } from './useIntake';
+import { useSigner } from './useSigner';
 
 interface StepProps {
   focus: (id: string) => void;
@@ -61,8 +62,14 @@ function useSection<S extends RowSection>(section: S) {
 function RowList<S extends RowSection>({
   section,
   focus,
+  begin,
   children,
-}: StepProps & { section: S; children: (row: Rows[S]) => ReactNode }) {
+}: StepProps & {
+  section: S;
+  /** What a new row starts with, when something about it is known already. */
+  begin?: () => Partial<Rows[S]>;
+  children: (row: Rows[S]) => ReactNode;
+}) {
   const { t } = useTranslation();
   const { draft, setDraft } = useIntake();
   const rows = rowsOf(draft, section);
@@ -71,7 +78,7 @@ function RowList<S extends RowSection>({
 
   function add() {
     const [next, id] = addRow(draft, section);
-    setDraft(next);
+    setDraft(begin ? updateRow(next, section, id, begin()) : next);
     focus(fieldId(section, id, fieldNames(section)[0] as string));
   }
   function remove(id: string) {
@@ -402,6 +409,7 @@ export function ResourcesStep({ focus }: StepProps) {
  * record one on the person's page later. */
 export function RepresentativesStep({ focus }: StepProps) {
   const { t, draft, people, choices, field } = useSection('representatives');
+  const forSomeone = useSigner().signer === 'representative';
   const box = (r: Rows['representatives'], name: Exclude<keyof Rows['representatives'], 'id'>) => {
     const { id, label, value, onChange } = field(r, name);
     return (
@@ -414,14 +422,36 @@ export function RepresentativesStep({ focus }: StepProps) {
       />
     );
   };
-  const programs = [
-    ...(draft.people.some((p) => draft.programs.people[p.id]?.length) ? ['medicaid'] : []),
-    ...(asksSnap(draft) ? ['snap'] : []),
+  const programs: RepresentativeProgram[] = [
+    ...(draft.people.some((p) => draft.programs.people[p.id]?.length)
+      ? (['medicaid'] as const)
+      : []),
+    ...(asksSnap(draft) ? (['snap'] as const) : []),
   ];
+  /** A representative who files it says who they are once: a row for another program starts with
+   * what they said on the last one. */
+  function begin(): Partial<Rows['representatives']> {
+    const last = draft.representatives.at(-1);
+    const named = draft.representatives.map((r) => r.program);
+    const program = programs.find((p) => !named.includes(p)) ?? '';
+    return {
+      ...(last && {
+        name: last.name,
+        organization: last.organization,
+        basis: last.basis,
+        signed_on: last.signed_on,
+        line1: last.line1,
+        city: last.city,
+        state: last.state,
+        zip5: last.zip5,
+      }),
+      program,
+      person: program === 'snap' ? draft.applicant : (last?.person ?? draft.applicant),
+    };
+  }
   return (
     <>
-      <p className="mb-4">{t('apply.representatives.intro')}</p>
-      <RowList section="representatives" focus={focus}>
+      <RowList section="representatives" focus={focus} begin={forSomeone ? begin : undefined}>
         {(r) => (
           <>
             <SelectField

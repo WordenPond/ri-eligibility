@@ -3,12 +3,13 @@
 Part of #20 and #42. An applicant signs in and fills in the
 [one application for several programs](one-application.md) themself: SNAP, Medicaid by the MAGI
 method, Medicaid for elders and adults with disabilities (EAD), and the Medicare Savings Programs
-(MSP). They sign it, and it is filed. Long-term services and supports keeps its own application,
+(MSP). They sign it, and it is filed. An authorized representative does the same for someone who
+named them ([below](#as-a-representative)). Long-term services and supports keeps its own application,
 entered by a worker ([ltss-application.md](ltss-application.md)).
 
 Code:
 - backend: `app/models/online_application.py`, `app/schemas/online_application.py`,
-  `app/services/online_applications.py`, `app/routes/online_applications.py`, migration `0037`;
+  `app/services/online_applications.py`, `app/routes/online_applications.py`, migrations `0037` and `0040` (`signed_as`);
 - frontend: `frontend/src/pages/ApplyOnlinePage.tsx` (`/my-records/apply`), the intake form in its
   `online` slot (`frontend/src/intake/`), `frontend/src/lib/onlineApplication.ts`.
 
@@ -34,20 +35,41 @@ Made by the project owner on 2026-12-22:
 | Field | |
 |---|---|
 | `submission_key` | Required. A retry with it returns what it filed (`200`), and filing closes the draft saved with it. |
-| `signature.name` | The applicant's name, as they typed it. Not blank; at most 200 characters. |
+| `signature.name` | The name of whoever signs, as they typed it. Not blank; at most 200 characters. |
 | `signature.attested` | `true`: they agreed to the attestation. |
-| `signature.attestation` | Which wording they agreed to (`2026-12-22`). The words are in the form's `applyOnline.sign.attestation`, in English and Spanish. A changed wording is a new value, never an edit, so what someone agreed to can always be read again. |
+| `signature.attestation` | Which wording they agreed to (`2026-12-22`, or a representative's, `2026-12-29-rep`), which says who signed. The words are in the form's `applyOnline.sign.attestation` and `applyOnline.sign.representative.attestation`, in English and Spanish. A changed wording is a new value, never an edit, so what someone agreed to can always be read again. |
 | `signature.language` | `en` or `es`: the language it was shown in. |
 
 - **The date of application** is the day it is received, in Rhode Island (`received_on`), whatever
   date the form sends. An applicant can't date it earlier.
-- **Who signs** is the application's `applicant`, the one person a self link can be made to.
+- **Who signs** is the application's `applicant`, the one person a self link can be made to, or
+  their representative.
 - **Checks** are those of `POST /v1/applications` ([one-application.md](one-application.md)).
   What a program can't count yet never holds up the filing.
 - **The response** is that of `POST /v1/applications`, plus `linked`: whether this sign-in now sees
   the applicant under My records.
-- **A worker** reading the filing (`GET /v1/applications/{id}`) sees `signature`: the name typed,
-  the wording and language, and when. A filing a worker entered has none.
+- **A worker** reading the filing (`GET /v1/applications/{id}`) sees `signature`: who signed (`signed_as`:
+  `applicant` or `representative`), the name typed, the wording and language, and when. A filing a worker entered has none.
+
+### As a representative
+
+Someone with the role `authorized_representative` files the same form for the person they act for,
+who is its `applicant` (42 CFR 435.907(a), 435.923(b); 7 CFR 273.2(n)(1)).
+
+- **They are named on it.** For each program asked for, `representatives` has a designation by the
+  name they sign with: for Medicaid, one that lets them sign the application or act in all other
+  matters, for any of the people applying; for SNAP, one to apply for the household. Otherwise
+  `422 not_designated_medicaid` or `not_designated_snap`. Upper and lower case and spaces don't
+  matter. What the law refuses is refused as on any form
+  ([authorized-representatives.md](authorized-representatives.md)).
+- **They sign other words**: that they may sign for this person, and that what they say is true as
+  far as they know. A sign-in that holds only one of the two roles can't sign as the other (`422
+  wrong_signer`).
+- **What this doesn't prove**: the form only says that the person named them. The designation is
+  recorded as `self_attested`, and the worker sees that a representative signed.
+- **They are never linked by filing.** They see what they file while it is being filed, and
+  nothing afterwards, until a worker checks the designation and gives them a representative's code,
+  which works only while it holds ([account-links.md](account-links.md); decision of 2026-12-21).
 
 ### When a sign-in is linked
 
@@ -103,8 +125,7 @@ The signature is never saved with a draft: it is given when the application is f
 
 ## Every route
 
-All need `own_application:file`, which only applicants hold. A representative applies through a
-worker for now.
+All need `own_application:file`, which applicants and authorized representatives hold.
 
 | | |
 |---|---|
@@ -127,9 +148,13 @@ the one application's form, in the applicant's own words where the staff's diffe
 - once filed, it lists each application and its number, and either leads to My records or says how
   to be linked.
 
+A representative sees the same form, worded for the person they act for. The step **Authorized
+representatives** asks them to add themself for each program asked for; what they said on one is
+filled in on the next. A sign-in with both roles is first asked whom this application is for.
+
 ## Not covered yet
 
-- Applying as an authorized representative, or for long-term services and supports, online.
+- Applying for long-term services and supports online.
 - A filing by someone already linked still records them as a new person, for a worker to merge.
 - Identity proofing (IA-12) by the State's identity provider: it would let someone already on
   record be linked without a worker.

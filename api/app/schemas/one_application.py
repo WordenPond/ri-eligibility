@@ -25,7 +25,7 @@ from app.facts.enrollment import FunctionalDisabilityV1, PhoneV1, RaceEthnicityV
 from app.facts.types import AuthorizedRepresentativeV1
 from app.models.financial import Frequency, IncomeType
 from app.models.household import FilingStatus
-from app.models.online_application import SignatureLanguage
+from app.models.online_application import SignatureLanguage, SignedAs
 from app.models.status import CITIZEN_STATUSES, DisabilitySource, ImmigrationStatus
 from app.schemas.ead_application import EadApplicationIn, FindingIn
 from app.schemas.magi_application import (
@@ -710,9 +710,11 @@ class FilingCreated(_Model):
 
 
 class SignatureOut(_Model):
-    """How an applicant signed what they filed online (apply-online.md): the name they typed, the
-    wording of the attestation they agreed to and its language, and when."""
+    """How what was filed online was signed (apply-online.md): by the applicant or by someone they
+    named to sign for them, the name typed, the wording of the attestation agreed to and its
+    language, and when."""
 
+    signed_as: SignedAs
     name: str
     attestation: str
     language: SignatureLanguage

@@ -135,6 +135,7 @@ def test_an_applicant_files_signed_and_follows_it(
     read = api.get(f"/v1/applications/{filed['filing_id']}", headers=worker).json()
     assert read["application_date"] == FILED
     assert read["signature"] | {"signed_at": None} == {
+        "signed_as": "applicant",
         "name": "Synthetic Parent",
         "attestation": "2026-12-22",
         "language": "es",
@@ -253,9 +254,10 @@ def test_a_sign_in_files_only_so_many_a_day(
     apply(api, someone_else, online(alone()))  # each sign-in its own
 
 
-def test_only_applicants_file_online(api: TestClient, mint: Mint, worker: Headers) -> None:
-    rep = bearer(mint(sub="rep-0001", roles=["authorized_representative"]))
-    for who in (worker, rep):
+def test_only_applicants_and_representatives_file_online(
+    api: TestClient, mint: Mint, worker: Headers
+) -> None:
+    for who in (worker, bearer(mint(sub="assister-0001", roles=["assister"]))):
         assert api.post(URL, json=online(alone()), headers=who).status_code == 403
         assert api.get(DRAFT, headers=who).status_code == 403
         assert api.get("/v1/me/intake-ages", params={"on": FILED}, headers=who).status_code == 403
@@ -300,6 +302,118 @@ def test_a_link_can_be_added_only_to_someone_one_recorded(
     with acting_as(me), pytest.raises(DBAPIError, match="row-level security"):
         db_session.execute(insert, row)
     db_session.rollback()
+
+
+# -- signed by a representative -----------------------------------------------------
+
+
+@pytest.fixture
+def rep(mint: Mint) -> Headers:
+    return bearer(mint(sub="rep-0001", roles=["authorized_representative"]))
+
+
+def designation(program: str = "medicaid", **changes: Any) -> Body:
+    power = "sign_application" if program == "medicaid" else "for_application"
+    return {
+        "program": program,
+        "person": "parent",
+        "name": "Rowan Example",
+        "basis": "designation",
+        "signed_on": FILED,
+        power: True,
+    } | changes
+
+
+def by_rep(body: Body, *named: Body, name: str = "Rowan Example") -> Body:
+    signed = online(body, name=name, attestation="2026-12-29-rep")
+    return signed | {"representatives": list(named)}
+
+
+def test_a_representative_files_for_whoever_named_them(
+    api: TestClient, rep: Headers, worker: Headers, db_session: Session
+) -> None:
+    """42 CFR 435.907(a), 435.923(b)(1); 7 CFR 273.2(n)(1)."""
+    body = with_number(on_their_own(applying_for=["magi"])) | {
+        "snap": {"purchase_and_prepare_together": [], "expenses": []}
+    }
+    # However they typed their name, it is the one on the form.
+    said = by_rep(body, designation(), designation("snap"), name=" rowan  EXAMPLE")
+    filed = apply(api, rep, said)
+    assert {a["kind"] for a in filed["applications"]} == {"snap", "magi"}
+    assert apply(api, rep, said, status=200) == filed  # a retry
+    parent = ids(filed)["parent"]
+
+    signed = api.get(f"/v1/applications/{filed['filing_id']}", headers=worker).json()["signature"]
+    assert (signed["signed_as"], signed["name"]) == ("representative", "rowan  EXAMPLE")
+    row = db_session.scalars(select(ApplicationSignature)).one()
+    assert (str(row.person_id), row.signed_by) == (parent, "rep-0001")
+    named = api.get(f"/v1/people/{parent}/representatives", headers=worker).json()
+    assert {r["name"] for r in named["representatives"]} == {"Rowan Example"}
+
+
+def test_filing_never_lets_a_representative_see_the_person_afterwards(
+    api: TestClient, rep: Headers, db_session: Session
+) -> None:
+    """What they may see ends with the designation (435.923(c)), so it takes a worker's code."""
+    filed = apply(api, rep, by_rep(with_number(alone()), designation()))
+    assert filed["linked"] is False
+    assert db_session.scalars(select(AccountLink)).all() == []
+    assert my_people(api, rep) == set()
+    assert api.get(f"/v1/me/people/{ids(filed)['parent']}", headers=rep).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("named", "problems"),
+    [
+        ([], {"not_designated_medicaid"}),
+        ([designation(name="Sky Example")], {"not_designated_medicaid"}),
+        ([designation(sign_application=False, notices=True)], {"not_designated_medicaid"}),
+        ([designation(sign_application=False, all_matters=True)], set()),
+        ([designation()], set()),
+    ],
+)
+def test_a_representative_has_to_be_named_to_sign(
+    api: TestClient, rep: Headers, db_session: Session, named: list[Body], problems: set[str]
+) -> None:
+    response = api.post(URL, json=by_rep(alone(), *named), headers=rep)
+    assert response.status_code == (422 if problems else 201), response.text
+    if problems:
+        assert {e["type"] for e in response.json()["detail"]} == problems
+        assert db_session.scalars(select(ApplicationFiling)).all() == []
+
+
+def test_named_for_one_program_is_not_named_for_the_other(api: TestClient, rep: Headers) -> None:
+    body = alone() | {"snap": {"purchase_and_prepare_together": [], "expenses": []}}
+    for named, missing in (
+        (designation(), "not_designated_snap"),
+        (designation("snap"), "not_designated_medicaid"),
+        (designation("snap", for_application=False, for_benefits=True), None),
+    ):
+        response = api.post(URL, json=by_rep(body, named), headers=rep)
+        assert response.status_code == 422
+        found = {e["type"] for e in response.json()["detail"]}
+        both = {"not_designated_medicaid", "not_designated_snap"}
+        assert found == ({missing} if missing else both)
+
+
+def test_nobody_signs_as_what_they_are_not(
+    api: TestClient, applicant: Headers, rep: Headers
+) -> None:
+    for who, body in ((applicant, by_rep(alone(), designation())), (rep, online(alone()))):
+        response = api.post(URL, json=body, headers=who)
+        assert response.status_code == 422
+        assert response.json()["detail"][0]["type"] == "wrong_signer"
+
+
+def test_a_representative_saves_their_own_to_finish_later(
+    api: TestClient, rep: Headers, applicant: Headers
+) -> None:
+    body = by_rep(alone(), designation())
+    key = body["submission_key"]
+    assert _save(api, rep, key, 0, {"step": "people"}).status_code == 201
+    assert api.get(DRAFT, headers=applicant).status_code == 404
+    apply(api, rep, body)
+    assert api.get(DRAFT, headers=rep).status_code == 404
 
 
 # -- saved to finish later ----------------------------------------------------------

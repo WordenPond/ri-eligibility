@@ -51,7 +51,7 @@ and that there are no console or CSP errors. These checks run locally in Docker,
 | Role | May | Purposes |
 |---|---|---|
 | applicant | Own profile; own household's record (scoped in #20); apply online and save one application to finish later (`own_application:file`, [apply-online.md](apply-online.md)) | client_request |
-| authorized_representative | Own profile; the record of the person they represent (scoped in #20) | client_request |
+| authorized_representative | Own profile; the record of the person they represent (scoped in #20); apply online for someone who named them and save one application to finish later (`own_application:file`, [apply-online.md](apply-online.md#as-a-representative)) | client_request |
 | assister | Read and write people's data; **not** reveal identifiers, record proof or see decisions | case_management |
 | eligibility_worker | Read and write people's data; reveal identifiers; decide applications, and read and replay determinations | case management, determination, appeal, break-the-glass |
 | supervisor | Worker's permissions plus the audit log, and every worker's activity, statewide (`worker_activity:read`, [ADR 0011](../adr/0011-supervisor-dashboard.md)), and the statewide reports (`report:run`, [ADR 0012](../adr/0012-reporting-package.md)) | Worker's purposes plus quality control, audit review and reporting |

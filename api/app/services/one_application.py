@@ -324,6 +324,7 @@ class OneApplicationService:
             signature=None
             if signed is None
             else SignatureOut(
+                signed_as=signed.signed_as,
                 name=signed.signed_name,
                 attestation=signed.attestation,
                 language=signed.language,

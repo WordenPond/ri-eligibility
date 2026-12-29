@@ -162,6 +162,8 @@ describe('one application for several programs', () => {
 
     await step('Step 8 of 9: Authorized representatives');
     expect(screen.getByText('No representatives entered.')).toBeInTheDocument();
+    expect(screen.getByText(/^Optional\. Someone the person names/)).toBeInTheDocument();
+    expect(screen.queryByText(/intake\.intro/)).toBeNull();
     await click('Next');
 
     await step('Step 9 of 9: Review and submit');
