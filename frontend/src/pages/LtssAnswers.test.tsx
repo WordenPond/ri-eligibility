@@ -53,6 +53,7 @@ const KNOWN: LtssAnswers = {
     {
       ...{ id: GIFT, by: TOMAS, transferred_on: '2025-03-10', equity_value: '30000.00' },
       exemption: null,
+      exemption_verified: false,
     },
   ],
   share_answered: true,
@@ -146,7 +147,10 @@ describe('answers on a long-term care application', () => {
 
   it('records why a transfer causes no penalty, and takes it back', async () => {
     const [gift] = KNOWN.transfers as [NonNullable<LtssAnswers['transfers']>[number]];
-    const exempt = { ...KNOWN, transfers: [{ ...gift, exemption: 'to_spouse' }] };
+    const exempt = {
+      ...KNOWN,
+      transfers: [{ ...gift, exemption: 'to_spouse', exemption_verified: true }],
+    };
     const { posts } = await open(KNOWN, () => respond(200, exempt));
     const p = await panel();
     const reason = () => p.getByLabelText(/causes no penalty$/);
@@ -164,6 +168,13 @@ describe('answers on a long-term care application', () => {
       [{ transfer: GIFT, exemption: 'to_spouse' }],
       [{ transfer: GIFT, exemption: null }],
     ]);
+  });
+
+  it('says when the reason the applicant gave still needs a document', async () => {
+    const [gift] = KNOWN.transfers as [NonNullable<LtssAnswers['transfers']>[number]];
+    await open({ ...KNOWN, transfers: [{ ...gift, exemption: 'to_spouse' }] });
+    const p = await panel();
+    expect(p.getByText(/^The applicant says: To the spouse.*needs a document/)).toBeVisible();
   });
 
   it('says that nothing was given away', async () => {

@@ -320,6 +320,7 @@ class LtssApplicationService(SsiApplicationService[LtssApplicationIn, LtssApplic
                 received=a.get("received", 0),
                 returned=a.get("returned", 0),
                 exemption=TransferExemption(a["exemption"]) if a.get("exemption") else None,
+                exemption_verification=r.verification_status if a.get("exemption") else None,
                 source=r.source,
             )
             for r in rows

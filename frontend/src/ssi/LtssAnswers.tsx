@@ -328,7 +328,7 @@ function Form({
             })}
             hint={
               g.exemption
-                ? t('ltss.answers.exemptionNow', {
+                ? t(`ltss.answers.${g.exemption_verified ? 'exemptionNow' : 'exemptionUnproved'}`, {
                     reason: t(`ltss.apply.transfers.exemptions.${g.exemption}`),
                   })
                 : t('ltss.apply.transfers.exemptionHint')

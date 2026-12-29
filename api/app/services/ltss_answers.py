@@ -22,6 +22,7 @@ from app.models.application import Application, ApplicationPerson
 from app.models.facts import PersonFact
 from app.models.financial import ExpenseType, Frequency
 from app.models.status import MedicareEntitlement, MedicarePart
+from app.rules import ACCEPTED
 from app.rules.programs.ltss.transfers import CareSetting
 from app.schemas.ltss_application import (
     ExemptionIn,
@@ -55,6 +56,7 @@ def _shown(t: PersonFact) -> TransferOut:
         transferred_on=_start(t),
         equity_value=str(said["equity_value"]),
         exemption=said.get("exemption"),
+        exemption_verified=said.get("exemption") is not None and t.verification_status in ACCEPTED,
     )
 
 

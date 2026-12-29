@@ -263,13 +263,15 @@ class ExemptionIn(_Model):
 
 
 class TransferOut(_Model):
-    """An asset given away on record. ``id`` is what an ``ExemptionIn`` names."""
+    """An asset given away on record. ``id`` is what an ``ExemptionIn`` names.
+    ``exemption_verified``: whether a document shows that the exemption holds."""
 
     id: uuid.UUID
     by: uuid.UUID
     transferred_on: date
     equity_value: str
     exemption: TransferExemption | None
+    exemption_verified: bool
 
 
 class LtssAnswersIn(_Model):

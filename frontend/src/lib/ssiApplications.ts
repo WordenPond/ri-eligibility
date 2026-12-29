@@ -541,6 +541,7 @@ export interface LtssAnswers {
         transferred_on: string;
         equity_value: string;
         exemption: string | null;
+        exemption_verified: boolean;
       }[]
     | null;
   share_answered: boolean;

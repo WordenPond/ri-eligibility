@@ -533,11 +533,39 @@ def test_a_reason_found_later_ends_the_penalty(
         said = answer(api, worker, application, exemptions=[found])
         assert said.status_code == 200, said.text
         [now] = said.json()["transfers"]
-        assert now == shown | {"exemption": reason}
+        assert now == shown | {"exemption": reason, "exemption_verified": reason is not None}
         assert decide(api, worker, application)["outcome"] == outcome
     unknown = [{"transfer": str(uuid.uuid4()), "exemption": None}]
     refused = answer(api, worker, application, exemptions=unknown)
     assert refused.json()["detail"][0]["loc"] == ["body", "exemptions", "0", "transfer"]
+
+
+def test_a_reason_the_applicant_gives_waits_for_proof(
+    api: TestClient, worker: dict[str, str], db_session: Session
+) -> None:
+    """The burden of proof is the applicant's (210-RICR-50-00-6 section 6.6.2(A)): a reason they
+    give neither grants long-term care on their word nor counts against them."""
+    gift = {
+        "by": "ann",
+        "transferred_on": "2025-03-10",
+        "equity_value": "60000.00",
+        "exemption": "to_blind_or_disabled_child",
+    }
+    application = applications(file(api, worker, ann(ltss={"transfers": [gift]})))["ann"]
+    [shown] = api.get(f"{LTSS}/{application}/answers", headers=worker).json()["transfers"]
+    assert (shown["exemption"], shown["exemption_verified"]) == (gift["exemption"], False)
+    [transfer] = db_session.scalars(
+        select(PersonFact).where(PersonFact.fact_type_code == "asset_transfer")
+    ).all()
+    assert transfer.verification_status is VerificationStatus.UNVERIFIED
+    said = decide(api, worker, application)
+    assert said["outcome"] == "pending_verification"
+    assert "transfer_1_exempt" in str(said)
+    found = {"transfer": shown["id"], "exemption": gift["exemption"]}
+    [proved] = answer(api, worker, application, exemptions=[found]).json()["transfers"]
+    assert proved == shown | {"exemption_verified": True}
+    verify_all(db_session)
+    assert decide(api, worker, application)["outcome"] == "pass"
 
 
 def test_who_may_answer_and_what_is_no_answer(

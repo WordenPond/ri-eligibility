@@ -133,6 +133,33 @@ cases:
     source: *exempt
     provenance: llm-draft
 
+  - name: A reason nobody has proved yet waits for proof, and is no penalty meanwhile
+    dates: *dates
+    input:
+      setting: nursing_facility
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000, exemption: to_spouse, exemption_verification: unverified}]
+    expect: {outcome: pending_verification, values: {uncompensated_value: 0}}
+    source: {kind: regulation, reference: "210-RICR-50-00-6 sections 6.6(B)(1), 6.6.2(A) (burden of proof)", url: "https://rules.sos.ri.gov/regulations/part/210-50-00-6"}
+    provenance: llm-draft
+
+  - name: Proved, the same reason is no penalty
+    dates: *dates
+    input:
+      setting: nursing_facility
+      transfers: [{transferred_on: 2025-03-10, equity_value: 30000, exemption: to_spouse, exemption_verification: verified}]
+    expect: {outcome: pass}
+    source: *exempt
+    provenance: llm-draft
+
+  - name: A reason for a gift before the look-back needs no proof
+    dates: *dates
+    input:
+      setting: nursing_facility
+      transfers: [{transferred_on: 2020-03-10, equity_value: 30000, exemption: to_spouse, exemption_verification: unverified}]
+    expect: {outcome: pass}
+    source: *exempt
+    provenance: llm-draft
+
   - name: The home given to a child who lived there and gave care for two years is not penalized
     dates: *dates
     input:

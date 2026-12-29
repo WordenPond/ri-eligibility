@@ -132,7 +132,9 @@ and decides again. Only what is given is recorded, and nothing if any of it is r
 - **`medical_expenses`** are answered once, while open.
 - **`transfers`** adds to those on record; an empty list says there are none. **`exemptions`**
   says why one on record causes no penalty, once the State finds a reason (50-00-6 §6.6(B)(1)),
-  or takes a reason back.
+  or takes a reason back. A reason the applicant gave is their word until a document shows it:
+  the burden of proof is theirs (50-00-6 §6.6.2(A)). Until then the decision waits
+  (`pending_verification`), and the gift is not counted against them.
 - **`share`** is answered all at once, in place of what was said. **`setting`** can change; since
   each setting asks other questions about the share, a share already answered is needed again with
   it (`409 answer_needed`).

@@ -598,6 +598,12 @@ def _ltss(ctx: RuleContext, facts: LtssApplicationFacts) -> Criterion:
                     reason_fail=IN_PENALTY,
                 )
             )
+            # A penalty that is over says nothing about a reason nobody has proved yet.
+            steps.extend(
+                step
+                for step in penalty.walk()
+                if step.outcome is Outcome.PENDING_VERIFICATION and not step.children
+            )
     decided = ctx.all_of(LTSS_LABEL, *steps)
     paid = decided.outcome in (Outcome.PASS, Outcome.PENDING_VERIFICATION)
     if facts.share is not None and paid:
