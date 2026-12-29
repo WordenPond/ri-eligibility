@@ -15,12 +15,14 @@ export interface Who {
   name: string;
 }
 
-function problemOf(error: unknown): string {
-  const { status, issues } = error instanceof ApiError ? error : { status: 0, issues: [] };
+/** The key of what went wrong with something a worker recorded, never a text. */
+export function problemOf(error: unknown): string {
+  const { status, issues, code } =
+    error instanceof ApiError ? error : { status: 0, issues: [], code: null };
   if (status === 401) return 'signedOut';
   if (status === 403) return 'forbidden';
   if (status === 404) return 'notFound';
-  return issues[0]?.type ?? 'error';
+  return issues[0]?.type ?? code ?? 'error';
 }
 
 /** ``problem``: the key of what went wrong, never a text. */

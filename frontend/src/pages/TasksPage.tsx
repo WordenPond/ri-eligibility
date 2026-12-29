@@ -196,7 +196,7 @@ function Changes({ tasks }: { tasks: ChangeTask[] }) {
 }
 
 /** The page to redecide this renewal, ex parte, with its month pre-selected if the page offers
- * it — null when no worker's page shows the program yet (MAGI, #42). For SNAP, the notice that
+ * it — null when it can't be told which page does (EAD or LTSS). For SNAP, the notice that
  * the certification period ends, to give: the household applies again itself (#45). */
 const renewalPath = (task: RenewalTask) => {
   if (!task.kind || !task.application_id) return null;
