@@ -448,6 +448,8 @@ def test_tanf_and_the_five_years_a_status_waits(
     said["people"][2] |= {
         "citizenship_status": "lawful_permanent_resident",
         "status_since": "2023-03-15",
+        # Said: VETERAN-IND is "0" only on a no, and status 4 needs it.
+        "military_connection": False,
     }
     created = magi.file(api, worker, said)
     verify_all(db_session)

@@ -847,7 +847,8 @@ class SnapAnswerService:
                 "status_granted_on": date.fromisoformat(granted) if granted else None,
                 "prior_status": ImmigrationStatus(before) if before else None,
                 "qualifying_quarters": values.get("qualifying_quarters"),
-                "military_connection": bool(values.get("military_connection")),
+                # Not said stays unknown for every program; SNAP reads it as before.
+                "military_connection": values.get("military_connection"),
             }
             if status in CITIZEN_STATUSES:
                 columns |= {"sponsor_person_id": None, "save_case_number": None}

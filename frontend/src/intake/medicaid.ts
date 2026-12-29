@@ -249,9 +249,9 @@ export function medicaidQuestions(
   return [
     ...when(noncitizen && applying, STATUS_SINCE),
     ...when(noncitizen && applying && status === RESIDENT, PRIOR_STATUS),
-    // Only yes or no: the API keeps no "unknown" for it, so "I don't know" would be recorded as
-    // "no" and could cost someone the military exception to the five-year bar (8 U.S.C. 1613(b)).
-    ...when(noncitizen && applying, { ...ask('military_connection', true), knowable: false }),
+    // "I don't know" is left out and stays open: never a "no", which could cost someone the
+    // military exception to the five-year bar (8 U.S.C. 1613(b)(2)).
+    ...when(noncitizen && applying, ask('military_connection', true)),
     ...when(isPregnant(draft, ref), DUE_DATE, EXPECTED),
     ...when(magi && (grown(ref) || income), TAXES),
     ...when(magi && (grown(ref) || income) && answers.taxes === 'married_filing_jointly', {

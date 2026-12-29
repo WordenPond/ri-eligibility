@@ -71,7 +71,8 @@ REASONS = {
     "no_case": "no case links the segment's application",
     "no_name_or_birth_date": "no legal name or birth date on record",
     "status_not_reportable": "no citizenship or immigration status T-MSIS can report",
-    "veteran_unknown": "a noncitizen with a military connection, not known to be the veteran",
+    "veteran_unknown": "a noncitizen not known to be a veteran or not: a military connection, "
+    "which may be the family of one, or no answer",
     "no_medicare_number": "on Medicare with no Medicare Beneficiary Identifier on record",
     "adult_group_with_medicare": "the adult group beside Medicare, which the law doesn't allow",
     # One record about the person (app/tmsis/participation.py), the rest of them still sent.

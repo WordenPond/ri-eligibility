@@ -140,11 +140,11 @@ class MagiPersonIn(ApplyingPersonIn):
     who is not a citizen (#43): ``status_since``, the day they got their status, from which a
     permanent resident's five years are counted; ``prior_status``, what a permanent resident
     held before; ``military_connection``, a veteran or on active duty, or the spouse or
-    unmarried dependent child of one (8 U.S.C. 1613)."""
+    unmarried dependent child of one (8 U.S.C. 1613); left out, it is unknown, never a no."""
 
     status_since: IsoDate | None = None
     prior_status: ImmigrationStatus | None = None
-    military_connection: StrictBool = False
+    military_connection: StrictBool | None = None
     pregnancy: PregnancyIn | None = None
     school: SchoolIn | None = None
     medicare: MagiMedicareIn = MagiMedicareIn()

@@ -91,7 +91,8 @@ class ImmigrationStatusFact(AttributesMixin, EvidenceBase):
     document_expires_on: Mapped[date | None] = mapped_column(Date)
     save_case_number: Mapped[str | None] = mapped_column(String(20))
     # Facts that exempt people from bars or deeming; whether they apply is a rule.
-    military_connection: Mapped[bool] = mapped_column(Boolean, default=False)
+    # None when nobody said: never a no (decision of 2026-12-28; 8 U.S.C. 1613(b)(2)).
+    military_connection: Mapped[bool | None] = mapped_column(Boolean)
     qualifying_quarters: Mapped[int | None] = mapped_column(SmallInteger)
     sponsor_person_id: Mapped[uuid.UUID | None] = _optional_person_fk()
 

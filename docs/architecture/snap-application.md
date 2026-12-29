@@ -214,7 +214,7 @@ cannot be empty and hold a placeholder. Rules must not read these as answers:
 | `person_demographic.sex_at_birth` | `unknown` |
 | `person_demographic.preferred_language` | `und` (ISO 639-2 "undetermined") |
 | `person_demographic.race`, `ethnicity`, `needs_interpreter` | empty, empty, `false` |
-| `immigration_status.military_connection` | `false` |
+| `immigration_status.military_connection` | empty (unknown; `false` before 2026-12-28) |
 | `resource_valuation.encumbrance` | `0` |
 | `resource_ownership.can_access` | `true` |
 

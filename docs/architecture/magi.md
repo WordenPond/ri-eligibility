@@ -274,7 +274,13 @@ replay as they were.
   covered (the reading that favors the applicant). No wait applies to someone who held a
   refugee-like status before (refugee, asylee, withholding, trafficking victim, Iraqi or Afghan
   SIV, Cuban or Haitian entrant, Amerasian), nor to anyone with a `military_connection`. A
-  shorter wait fails with `MAGI-FIVE-YEAR-WAIT`; without the date it stays open. Afghan and
+  shorter wait fails with `MAGI-FIVE-YEAR-WAIT`; without the date it stays open. So does a shorter
+  wait when nobody said whether there is a military connection (`military_connection` empty): it
+  would spare the wait, so it is asked for (`facts_needed`), never taken as a no (decision of
+  2026-12-28). Once the five years are over nobody is asked. Stored determinations hold `true` or
+  `false` and replay as they were, so this is a correction under the same versions
+  ([rules.md](rules.md#versions-and-the-relevant-date)). Rows recorded before it hold `false`
+  wherever nothing was said; they are evidence and keep it. Afghan and
   Ukrainian parolees, treated as refugees, are recorded as parolees and are not told apart yet.
 - **Proof.** A status that would make someone eligible is asked to be proved, and it counts while
   that happens: temporary, provisional eligibility during the reasonable opportunity period

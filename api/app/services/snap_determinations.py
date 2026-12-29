@@ -768,7 +768,7 @@ def _status(row: ImmigrationStatusFact) -> ReportedStatus:
         granted_on=row.status_granted_on,
         prior_status=row.prior_status,
         qualifying_quarters=row.qualifying_quarters,
-        # False is what the column holds when nobody has asked.
+        # Only a yes counts: false, or empty, is what the column holds when nobody has asked.
         military_connection=row.military_connection or None,
         **_recorded(row),
     )

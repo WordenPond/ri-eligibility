@@ -359,16 +359,7 @@ class EligibleFile:
         if found.status is ImmigrationStatus.US_NATIONAL:
             return found, {"CITIZENSHIP-IND": "2", "IMMIGRATION-STATUS": "8"}
         code = _immigration_code(found, primary, last)
-        # VETERAN-IND is required for an eligible noncitizen. A military connection may be a
-        # veteran's spouse or child (8 U.S.C. 1613(b)(2)), so it doesn't say which.
-        if found.military_connection:
-            raise LeftOutError("veteran_unknown")
-        return found, {
-            "CITIZENSHIP-IND": "0",
-            "IMMIGRATION-STATUS": code,
-            "IMMIGRATION-VERIFICATION-FLAG": verified,
-            "VETERAN-IND": "0",
-        }
+        return found, noncitizen(code, verified, found.military_connection)
 
     # -- numbers ---------------------------------------------------------------------------
 
@@ -480,6 +471,27 @@ def _ssn_flag(row: PersonIdentifier | None) -> str:
     if row is not None and row.verification_status is VerificationStatus.PENDING:
         return "2"
     return "0"
+
+
+# IMMIGRATION-STATUS values for which VETERAN-IND must be filled (ELG.003.039, requirement 4).
+VETERAN_REQUIRED = frozenset({"2", "3", "4"})
+
+
+def noncitizen(code: str, verified: str, military_connection: bool | None) -> dict[str, str]:
+    """ELG00003's status elements for a noncitizen with IMMIGRATION-STATUS ``code``. A military
+    connection may be a veteran's spouse or child (8 U.S.C. 1613(b)(2)), so it doesn't say
+    whether they are the veteran, and nobody may have said at all: VETERAN-IND is "0" only on a
+    no. Where it is required, a record without it is left out, never guessed at."""
+    values = {
+        "CITIZENSHIP-IND": "0",
+        "IMMIGRATION-STATUS": code,
+        "IMMIGRATION-VERIFICATION-FLAG": verified,
+    }
+    if military_connection is False:
+        return values | {"VETERAN-IND": "0"}
+    if code in VETERAN_REQUIRED:
+        raise LeftOutError("veteran_unknown")
+    return values
 
 
 def _immigration_code(found: ImmigrationStatusFact, primary: Coded, last: date) -> str:

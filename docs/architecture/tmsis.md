@@ -174,9 +174,10 @@ Status is read on the first day of each stretch, or today if nothing was on reco
 
 VETERAN-IND is required for a noncitizen:
 
-- `0` when no military connection is on record;
-- left out when there is one, since it may be a veteran's spouse or child, not the veteran
-  (8 U.S.C. 1613(b)(2)).
+- `0` when the person said they have no military connection;
+- otherwise unknown: there is one, which may be a veteran's spouse or child, not the veteran
+  (8 U.S.C. 1613(b)(2)), or nobody said. The record is left out (`veteran_unknown`) when the
+  status is 2 to 4, for which it is required, and the element is blank for status 1.
 
 SSN-VERIFICATION-FLAG is 1 only when SSA verified the number (`fdsh_ssa`, `ssa_sves`), 2 while it
 waits, and 0 otherwise.

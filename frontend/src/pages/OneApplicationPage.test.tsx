@@ -143,10 +143,8 @@ describe('one application for several programs', () => {
     await answer(/only for immunosuppressive/, 'No', ana);
     await select('Found disabled by', 'Social Security (SSA)', ana);
     await answer(/applied for Extra Help/, 'No', ana);
-    // Only yes or no: "I don't know" would be sent as "no" (the API keeps no unknown for it).
-    const military = partner.getByRole('radiogroup', { name: /veteran or on active duty/ });
-    expect(within(military).queryByRole('radio', { name: "I don't know" })).toBeNull();
-    await answer(/veteran or on active duty/, 'No', partner);
+    // "I don't know" is left out of what is sent: it stays open, never a "no".
+    await answer(/veteran or on active duty/, "I don't know", partner);
     await userEvent.type(partner.getByLabelText('When is the baby due?'), '2027-02-03');
     await select('How many babies are expected?', '2', partner);
     await select(/expect to file a tax return/, "I don't know", partner);
@@ -206,7 +204,6 @@ describe('one application for several programs', () => {
         },
         {
           applying_for: ['magi'],
-          military_connection: false,
           pregnancy: { due_date: '2027-02-03', expected: 2 },
           disability_questions: { walking: true },
         },
@@ -216,6 +213,7 @@ describe('one application for several programs', () => {
     const sent = post?.body.people as Record<string, unknown>[];
     expect(sent[0]).not.toHaveProperty('disability_questions');
     expect(sent[1]).not.toHaveProperty('phone');
+    expect(sent[1]).not.toHaveProperty('military_connection');
     expect(post?.body).not.toHaveProperty('snap');
     expect(main).not.toHaveTextContent('Prueba');
     expect(main).toHaveTextContent("Self-employment: the program can't count this kind yet.");

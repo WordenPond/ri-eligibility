@@ -105,7 +105,8 @@ class OnePersonIn(_Model):
     ssn: SecretStr | None = None
     status_since: IsoDate | None = None
     prior_status: ImmigrationStatus | None = None
-    military_connection: StrictBool = False
+    # Left out: unknown, never a no (8 U.S.C. 1613(b)(2); decision of 2026-12-28).
+    military_connection: StrictBool | None = None
     findings: list[FindingIn] = Field(default=[], max_length=2)
     pregnancy: PregnancyIn | None = None
     school: StudentIn | None = None

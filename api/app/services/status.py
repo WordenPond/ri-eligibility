@@ -116,7 +116,7 @@ class StatusEvidence:
         document_number: str | None = None,
         document_expires_on: date | None = None,
         save_case_number: str | None = None,
-        military_connection: bool = False,
+        military_connection: bool | None = None,
         qualifying_quarters: int | None = None,
         sponsor_person_id: uuid.UUID | None = None,
         attributes: tuple[str, Mapping[str, Any]] | None = None,

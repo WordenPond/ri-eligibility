@@ -54,9 +54,9 @@ cases:
     source: *kids
     provenance: llm-draft
 
-  - name: A permanent resident for four years waits
+  - name: A permanent resident for four years with no military connection waits
     dates: *dec
-    input: {status: lawful_permanent_resident, verification: verified, status_granted_on: 2023-01-15, age: 35}
+    input: {status: lawful_permanent_resident, verification: verified, status_granted_on: 2023-01-15, military_connection: false, age: 35}
     expect: {outcome: fail, values: {months_in_status: 47}, reason_codes: [MAGI-FIVE-YEAR-WAIT]}
     source: *wait
     provenance: llm-draft
@@ -79,6 +79,20 @@ cases:
     dates: *dec
     input: {status: lawful_permanent_resident, verification: verified, status_granted_on: 2025-03-01, military_connection: true, age: 35}
     expect: {outcome: pass}
+    source: *wait
+    provenance: llm-draft
+
+  - name: Without an answer about a military connection, a permanent resident's wait is open
+    dates: *dec
+    input: {status: lawful_permanent_resident, verification: verified, status_granted_on: 2023-01-15, age: 35}
+    expect: {outcome: unknown, values: {months_in_status: 47}}
+    source: {kind: regulation, reference: "8 U.S.C. 1613(b)(2): a veteran, someone on active duty, or the spouse or unmarried dependent child of one doesn't wait; a question not answered is asked, never taken as a no (decision of 2026-12-28)", url: "https://www.law.cornell.edu/uscode/text/8/1613"}
+    provenance: llm-draft
+
+  - name: Five years in the status, nobody needs to say whether there is a military connection
+    dates: *dec
+    input: {status: lawful_permanent_resident, verification: verified, status_granted_on: 2021-06-01, age: 35}
+    expect: {outcome: pass, values: {months_in_status: 66}}
     source: *wait
     provenance: llm-draft
 
@@ -126,7 +140,7 @@ cases:
 
   - name: Until October 2026 a parolee waits five years
     dates: *aug
-    input: {status: parolee, verification: verified, status_granted_on: 2024-02-01, age: 30}
+    input: {status: parolee, verification: verified, status_granted_on: 2024-02-01, military_connection: false, age: 30}
     expect: {outcome: fail, reason_codes: [MAGI-FIVE-YEAR-WAIT]}
     source: {kind: regulation, reference: "8 U.S.C. 1641(b)(4), 1613(a)", url: "https://www.law.cornell.edu/uscode/text/8/1613"}
     provenance: llm-draft

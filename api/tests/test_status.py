@@ -101,7 +101,8 @@ def test_adjusted_lpr_with_sponsor_and_encrypted_document(st: StatusEvidence) ->
         IS.REFUGEE,
         12,
     )
-    assert found.sponsor_person_id == sponsor and found.military_connection is False
+    # Not said: unknown, never a no (8 U.S.C. 1613(b)(2)).
+    assert found.sponsor_person_id == sponsor and found.military_connection is None
     assert found.attributes == {"form": "I-864"}
     stored = st.session.execute(
         text("SELECT document_number_ciphertext FROM immigration_status")

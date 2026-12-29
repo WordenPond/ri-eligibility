@@ -27,7 +27,8 @@ from app.services.audit import default_audit_log
 from app.services.evidence import Provenance
 from app.services.person import PersonService
 from app.tmsis import __main__ as cli
-from app.tmsis.eligible import EligibleFile, EligibleRefusedError
+from app.tmsis.coding import LeftOutError
+from app.tmsis.eligible import EligibleFile, EligibleRefusedError, noncitizen
 from app.tmsis.layout import LayoutError, layout
 from tests import test_ltss_applications as ltss
 from tests import test_magi_applications as magi
@@ -388,9 +389,13 @@ def test_long_term_care_through_a_spend_down_is_left_out(
     [
         ("us_national", {}, ("2", "8", "", "")),
         # A permanent resident for more than five years: an eligible noncitizen from 2026-10-01.
-        ("lawful_permanent_resident", {"status_since": "2015-03-01"}, ("0", "4", "0", "0")),
+        (
+            "lawful_permanent_resident",
+            {"status_since": "2015-03-01", "military_connection": False},
+            ("0", "4", "0", "0"),
+        ),
         # A child lawfully residing under CHIPRA 214, not otherwise eligible.
-        ("temporary_protected_status", {}, ("0", "2", "0", "0")),
+        ("temporary_protected_status", {"military_connection": False}, ("0", "2", "0", "0")),
     ],
 )
 def test_a_childs_citizenship_and_status_are_reported_as_cms_codes_them(
@@ -433,6 +438,8 @@ def test_a_childs_citizenship_and_status_are_reported_as_cms_codes_them(
             {"status_since": "2025-03-01", "military_connection": True},
             "veteran_unknown",
         ),
+        # Nobody said: never reported as "not a veteran".
+        ("lawful_permanent_resident", {"status_since": "2015-03-01"}, "veteran_unknown"),
     ],
 )
 def test_a_status_t_msis_cant_carry_leaves_the_child_out(
@@ -650,3 +657,18 @@ def test_someone_without_a_name_birth_date_or_status_on_record_is_left_out(
     stateless.coding.status.immigration_status = MagicMock(return_value=None)  # type: ignore[method-assign]
     assert stateless.write(NOVEMBER, MADE).left_out == {"status_not_reportable": 4}
     assert not db_session.scalars(select(MsisId)).all()
+
+
+@pytest.mark.parametrize("military_connection", [None, True])
+def test_a_qualified_alien_not_known_to_be_a_veteran_has_no_veteran_indicator(
+    military_connection: bool | None,
+) -> None:
+    """Until October 2026 (status 1) VETERAN-IND is optional: left blank, never "0"."""
+    assert noncitizen("1", "0", military_connection) == {
+        "CITIZENSHIP-IND": "0",
+        "IMMIGRATION-STATUS": "1",
+        "IMMIGRATION-VERIFICATION-FLAG": "0",
+    }
+    with pytest.raises(LeftOutError, match="veteran_unknown"):
+        noncitizen("4", "0", military_connection)
+    assert noncitizen("4", "1", False)["VETERAN-IND"] == "0"

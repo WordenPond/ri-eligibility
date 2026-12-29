@@ -486,7 +486,7 @@ def immigration(row: ImmigrationStatusFact) -> Record:
         "granted_on": row.status_granted_on and row.status_granted_on.isoformat(),
         "prior_status": row.prior_status and row.prior_status.value,
         "qualifying_quarters": row.qualifying_quarters,
-        # False is what the column holds when nobody has asked.
+        # Only a yes counts: false, or empty, is what the column holds when nobody has asked.
         "military_connection": row.military_connection or None,
     }
     return Record(K.IMMIGRATION_STATUS, row, row.person_id, answers)

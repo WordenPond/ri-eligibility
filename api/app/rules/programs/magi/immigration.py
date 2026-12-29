@@ -94,7 +94,8 @@ class StatusFacts(BaseModel):
     """One person's status as recorded. ``status_granted_on``: when they got it, from which the
     five years are counted; ``prior_status``: what they held before becoming a permanent
     resident; ``military_connection``: an honorably discharged veteran or on active duty, or the
-    spouse or unmarried dependent child of one (8 U.S.C. 1613(b)(2))."""
+    spouse or unmarried dependent child of one (8 U.S.C. 1613(b)(2)); ``None`` when nobody said,
+    which is never taken as a no (decision of 2026-12-28)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -103,7 +104,7 @@ class StatusFacts(BaseModel):
     fact_id: uuid.UUID | None = None
     status_granted_on: date | None = None
     prior_status: S | None = None
-    military_connection: bool = False
+    military_connection: bool | None = None
     age: int | None = None
     pregnant: bool = False
     # The day the electronic sources were asked and didn't confirm the status: the reasonable
@@ -192,15 +193,24 @@ def _decide(ctx: RuleContext, facts: StatusFacts, eligible: frozenset[S]) -> Cri
         since = ctx.input("status_granted_on", facts.status_granted_on, facts.source)
         # By the month's last day: the month the five years end is covered.
         waited = ctx.derive("months_in_status", lambda s: months_between(s, last), since)
-        steps.append(
-            ctx.compare(
-                waited,
-                ">=",
-                needed,
-                label="Five years since the status was granted",
-                reason_fail=WAITING,
-            )
+        wait = ctx.compare(
+            waited,
+            ">=",
+            needed,
+            label="Five years since the status was granted",
+            reason_fail=WAITING,
         )
+        if facts.military_connection is None and wait.outcome is not Outcome.PASS:
+            # Nobody said whether they have a military connection, and it would spare the wait:
+            # it is asked for, never taken as a no (8 U.S.C. 1613(b)(2)). An answer of true or
+            # false takes the steps above, exactly as before.
+            military = ctx.input("military_connection", None, facts.source)
+            wait = ctx.any_of(
+                "Five years since the status was granted, or a military connection",
+                wait,
+                ctx.is_true(military, label="A veteran or on active duty, or the family of one"),
+            )
+        steps.append(wait)
     decided = ctx.all_of("Citizenship or immigration status", *steps)
     if decided.outcome is Outcome.PENDING_VERIFICATION:
         opportunity = None

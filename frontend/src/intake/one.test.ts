@@ -112,7 +112,7 @@ describe('whom it asks what', () => {
     );
     expect(of('refugee', { p1: ['magi'] })).not.toContain('prior_status');
     expect(of('refugee', { p2: ['magi'] })).not.toContain('status_since');
-    // Only yes or no: the API has no "unknown" for it, so "I don't know" would be sent as "no".
+    // "I don't know" may be said: it is left out, and the API keeps it open, never a "no".
     const draft = one(
       { p1: ['magi'] },
       { people: [{ ...ana, citizenship_status: 'refugee' }, luis] },
@@ -120,7 +120,7 @@ describe('whom it asks what', () => {
     const military = personQuestions(draft, 'p1', AGES).find(
       (q) => q.name === 'military_connection',
     );
-    expect(military?.knowable).toBe(false);
+    expect(military?.knowable).not.toBe(false);
     expect(military?.optional).toBeFalsy();
   });
 

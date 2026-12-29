@@ -394,8 +394,8 @@ When someone is staying in such a place, the determination asks about it without
   disability benefit counts.
 - **Answers recorded together are verified together.** Verifying a `snap_work_status` row verifies
   every answer in it.
-- **Placeholders are not answers.** A `military_connection` of `false` reaches the rule as
-  unknown (see [snap-application.md](snap-application.md)). Two placeholders about resources do
+- **Placeholders are not answers.** A `military_connection` of `false` or empty on the status
+  record reaches the rule as unknown; only SNAP's own answers say no (see [snap-application.md](snap-application.md)). Two placeholders about resources do
   count as they stand: nothing owed, and full access. So **whoever verifies a resource has to
   confirm what is owed on it and whether the owner can get at it**.
 - **People are called by their person id,** in the input and the trace alike. No name, Social

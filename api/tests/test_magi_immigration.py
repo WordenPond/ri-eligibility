@@ -60,6 +60,14 @@ def decide(api: TestClient, worker: dict[str, str], said: dict[str, Any]) -> lis
     return decided.json()["determinations"]  # type: ignore[no-any-return]
 
 
+def open_inputs(node: dict[str, Any]) -> set[str]:
+    """The inputs nobody gave in the steps of ``node`` still undecided."""
+    if node["outcome"] != "unknown":
+        return set()
+    found = {i["name"] for i in node["inputs"] if i["value"] is None and not i["derived_from"]}
+    return found.union(*(open_inputs(c) for c in node.get("children", [])))
+
+
 def test_a_citizen_is_covered_while_the_status_is_verified(
     api: TestClient, worker: dict[str, str], reviewed: None
 ) -> None:
@@ -92,9 +100,13 @@ def test_a_recent_permanent_resident_waits_unless_spared(
     api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
 ) -> None:
     lpr = {"citizenship_status": "lawful_permanent_resident", "status_since": "2024-03-01"}
-    [waiting] = decide(api, worker, alone(**lpr))
+    [waiting] = decide(api, worker, alone(**lpr, military_connection=False))
     assert waiting["outcome"] == "fail"
     assert waiting["reason_codes"] == ["MAGI-FIVE-YEAR-WAIT"]
+    # Not said: it would spare the wait, so it is asked, never taken as a no.
+    [unsaid] = decide(api, worker, alone(**lpr))
+    assert (unsaid["outcome"], unsaid["reason_codes"]) == ("unknown", [])
+    assert open_inputs(unsaid["trace"]) == {"military_connection"}
     [spared] = decide(api, worker, alone(**lpr, prior_status="refugee"))
     assert spared["outcome"] == "pending_verification"  # only the income
     assert spared["values"]["reasonable_opportunity"] is True
@@ -109,7 +121,8 @@ def test_a_recent_permanent_resident_waits_unless_spared(
     assert {r.status_granted_on for r in recorded} == {date(2024, 3, 1)}
     assert {(r.prior_status, r.military_connection) for r in recorded} == {
         (None, False),
-        (ImmigrationStatus.REFUGEE, False),
+        (None, None),
+        (ImmigrationStatus.REFUGEE, None),
         (None, True),
     }
 
