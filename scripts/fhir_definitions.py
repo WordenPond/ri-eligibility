@@ -32,6 +32,11 @@ RESOURCES = (
     "Provenance",
     "AuditEvent",
 )
+HL7 = "http://terminology.hl7.org/CodeSystem/"
+# The CDC's race and ethnicity codes. HL7 publishes them as its v3-Race and v3-Ethnicity; US Core
+# names CDC's own system, whose list HL7's package doesn't have.
+CDCREC = "urn:oid:2.16.840.1.113883.6.238"
+NULL_FLAVOR = f"{HL7}v3-NullFlavor"
 # Code systems the mapping names, and the branch of each that is kept (None: all of it).
 SYSTEMS = {
     "http://terminology.hl7.org/CodeSystem/v3-RoleCode": None,
@@ -44,6 +49,11 @@ SYSTEMS = {
     "http://terminology.hl7.org/CodeSystem/consentscope": None,
     "http://terminology.hl7.org/CodeSystem/provenance-participant-type": None,
 }
+# US Core 6.1.0 (package hl7.fhir.us.core) gives a patient's race and ethnicity as extensions: how
+# many categories each may have. A category is a code at the top of CDC's list, or one of the
+# null flavors of NLM's value set 2.16.840.1.113762.1.4.1021.102; a detailed code is one below.
+US_CORE = "http://hl7.org/fhir/us/core/StructureDefinition/us-core-"
+EXTENSIONS = {"race": ("v3-Race", 5), "ethnicity": ("v3-Ethnicity", 1)}
 REGEX = "http://hl7.org/fhir/StructureDefinition/regex"
 
 
@@ -58,6 +68,23 @@ def codes(concepts: list[dict[str, Any]], under: str | None = None) -> dict[str,
         else:
             found |= codes(children, under)
     return found
+
+
+def us_core(systems: dict[str, Any]) -> dict[str, Any]:
+    """What US Core's race and ethnicity extensions take."""
+    unknown = codes(systems[NULL_FLAVOR]["concept"])
+    said = {}
+    for name, (system, at_most) in EXTENSIONS.items():
+        top = systems[HL7 + system]["concept"]
+        said[US_CORE + name] = {
+            "at_most": at_most,
+            "ombCategory": {
+                CDCREC: {c["code"]: c["display"] for c in top},
+                NULL_FLAVOR: {code: unknown[code] for code in ("ASKU", "UNK")},
+            },
+            "detailed": {CDCREC: codes([below for c in top for below in c.get("concept", [])])},
+        }
+    return said
 
 
 def main(out: Path) -> None:
@@ -150,6 +177,7 @@ def main(out: Path) -> None:
         "version": "4.0.1",
         "types": dict(sorted(types.items())),
         "primitives": dict(sorted(primitives.items())),
+        "us_core": us_core(systems),
         "systems": {url: codes(systems[url]["concept"], under) for url, under in SYSTEMS.items()},
     }
     out.write_text(json.dumps(written, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

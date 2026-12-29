@@ -194,16 +194,38 @@ describe('what is reported to CMS', () => {
     expect(answers.queryByLabelText('Which origin:')).toBeNull();
     await userEvent.type(answers.getByLabelText('Which race:'), 'Hmong');
     await userEvent.selectOptions(answers.getByLabelText('How do you know?'), 'self_attested');
+    await click('Record it'); // which program asked has to be said
+    expect(await answers.findByRole('alert')).toHaveTextContent("isn't marked optional");
+    expect(posts()).toHaveLength(0);
+    await userEvent.click(answers.getByLabelText('SNAP'));
     await click('Record it');
     await vi.waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0]).toMatchObject({
       url: `/api${PEOPLE}/facts/race_ethnicity`,
       body: {
-        attributes: { ethnicity: ['puerto_rican'], race: ['other_asian'], race_other: 'Hmong' },
+        attributes: {
+          asked_by: ['snap'],
+          ethnicity: ['puerto_rican'],
+          race: ['other_asian'],
+          race_other: 'Hmong',
+        },
         source: 'self_attested',
       },
     });
     expect(posts()[0]?.body).not.toHaveProperty('valid_to');
+  });
+
+  it('does not take who asked for an answer', async () => {
+    const { posts } = show(EVIDENCE, { post: () => respond(201, PLAN) });
+    const answers = await part('Ethnicity and race');
+    await userEvent.click(
+      await answers.findByRole('button', { name: 'Record their answer about ethnicity and race' }),
+    );
+    await userEvent.click(answers.getByLabelText('SNAP'));
+    await userEvent.selectOptions(answers.getByLabelText('How do you know?'), 'self_attested');
+    await click('Record it');
+    expect(await answers.findByRole('alert')).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
   });
 
   it('records a lock-in without services, and says plainly when a code is refused', async () => {

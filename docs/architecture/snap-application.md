@@ -148,6 +148,10 @@ Everything else about an application stays under `/v1`.
     say. Left out: nobody asked or answered.
   - A worker adds or replaces an answer after filing on the person's page, as they give it: never
     from how someone looks, their name or their language.
+  - Who asked is recorded with it (`asked_by`, decision of 2026-12-29): `snap` on SNAP's own form;
+    on the one application, `snap` and, for each person on a Medicaid application, `medicaid`. The
+    household doesn't say it, so it isn't in what is read back. An answer only SNAP asked for is
+    never sent in [FHIR](fhir.md) or [NIEM](niem.md) (7 CFR 272.1(c)(1)).
   - No rule reads it, and it is in no determination's inputs or trace.
   - A State may ask more categories than FNS-101's if each maps to one of them
     ([88 FR 86563](https://www.govinfo.gov/content/pkg/FR-2023-12-14/pdf/2023-27351.pdf), quoting FNS

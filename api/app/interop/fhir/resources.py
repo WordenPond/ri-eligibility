@@ -8,15 +8,15 @@ the record says, the resource says it in words (``text``), never with a code tha
 import uuid
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from sqlalchemy.dialects.postgresql import Range
 
 from app.core.audit import AuditAction, Outcome, Purpose
 from app.db.temporal import EvidenceBase
 from app.facts.types import AuthorizedRepresentativeV1
-from app.interop.fhir.definitions import display
-from app.interop.record import PROGRAM, SOURCE, allowed, words
+from app.interop.fhir.definitions import display, us_core_display
+from app.interop.record import PROGRAM, SOURCE, allowed, described, words
 from app.models.audit import AuditEvent
 from app.models.determinations import EligibilitySegment
 from app.models.household import Address, RelationshipType, Residence, ResidenceType
@@ -45,6 +45,38 @@ ADDRESS_USE = {
     ResidenceType.MAILING: {"type": "postal"},
 }
 PHONE_USE = {"home": "home", "cell": "mobile", "work": "work"}
+
+# CDC's race and ethnicity codes, as US Core's two extensions use them. An answer with only a
+# category has no code of its own there, and is said in words.
+CDCREC = "urn:oid:2.16.840.1.113883.6.238"
+US_CORE = "http://hl7.org/fhir/us/core/StructureDefinition/us-core-"
+CATEGORY_AND_DETAIL: dict[str, dict[str, tuple[str, str | None]]] = {
+    "ethnicity": {
+        "not_hispanic": ("2186-5", None),
+        "mexican": ("2135-2", "2148-5"),
+        "puerto_rican": ("2135-2", "2180-8"),
+        "cuban": ("2135-2", "2182-4"),
+        "other_hispanic": ("2135-2", None),
+    },
+    "race": {
+        "white": ("2106-3", None),
+        "black": ("2054-5", None),
+        "american_indian_alaska_native": ("1002-5", None),
+        "asian_indian": ("2028-9", "2029-7"),
+        "chinese": ("2028-9", "2034-7"),
+        "filipino": ("2028-9", "2036-2"),
+        "japanese": ("2028-9", "2039-6"),
+        "korean": ("2028-9", "2040-4"),
+        "vietnamese": ("2028-9", "2047-9"),
+        "other_asian": ("2028-9", None),
+        "native_hawaiian": ("2076-8", "2079-2"),
+        "guamanian_chamorro": ("2076-8", "2086-7"),
+        "samoan": ("2076-8", "2080-0"),
+        "other_pacific_islander": ("2076-8", "2500-7"),
+        "other": ("2131-1", None),
+    },
+}
+CATEGORIES_AT_MOST = 5  # of race, in US Core 6.1.0
 
 R = RelationshipType
 # "The related person is the <code> of the patient", as our own relationships read. A type HL7 has
@@ -203,6 +235,45 @@ def phone(said: dict[str, Any]) -> dict[str, Any]:
     return given(system="phone", value=said["number"], use=PHONE_USE.get(said["kind"]))
 
 
+def own_answer(said: dict[str, Any], question: Literal["ethnicity", "race"]) -> list[Resource]:
+    """What they said of their ethnicity or race, as US Core's extension: the category and, where
+    CDC has one, the detailed code of each answer, and all of it in words. Someone who chose not
+    to say was asked and has no answer (``ASKU``); nobody having answered is nothing at all."""
+    given_answers = said.get(question) or []
+    if not given_answers:
+        return []
+    declined = given_answers == ["declined"]
+    pairs = [] if declined else [CATEGORY_AND_DETAIL[question][a] for a in given_answers]
+    categories = list(dict.fromkeys(category for category, _ in pairs))
+    if len(categories) > CATEGORIES_AT_MOST:  # all five and another race, which the words say
+        categories.remove("2131-1")
+    codes = [("ombCategory", CDCREC, code) for code in categories]
+    codes += [("detailed", CDCREC, code) for _, code in pairs if code is not None]
+    if declined:
+        codes = [("ombCategory", f"{HL7}v3-NullFlavor", "ASKU")]
+    url = f"{US_CORE}{question}"
+    text = "Asked, and chose not to say" if declined else "; ".join(described(said, question))
+    return [
+        {
+            "url": url,
+            "extension": [
+                *(
+                    {
+                        "url": part,
+                        "valueCoding": {
+                            "system": system,
+                            "code": code,
+                            "display": us_core_display(url, part, system, code),
+                        },
+                    }
+                    for part, system, code in codes
+                ),
+                {"url": "text", "valueString": text},
+            ],
+        }
+    ]
+
+
 def patient(
     person_id: uuid.UUID,
     medicaid_id: str,
@@ -211,6 +282,7 @@ def patient(
     homes: Iterable[tuple[Residence, Address]],
     phones: Iterable[dict[str, Any]],
     died: date | None,
+    race_ethnicity: dict[str, Any],
 ) -> Resource:
     """No Social Security number: US Core says it "SHOULD NOT be used as a patient identifier in
     Patient.identifier.value". ``gender`` is what the agency keeps for administration, which is
@@ -218,6 +290,7 @@ def patient(
     return given(
         resourceType="Patient",
         id=str(person_id),
+        extension=[*own_answer(race_ethnicity, "race"), *own_answer(race_ethnicity, "ethnicity")],
         identifier=[
             # No system: the State publishes no address for its numbers, and none is made up.
             {

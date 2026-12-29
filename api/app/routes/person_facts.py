@@ -62,7 +62,7 @@ async def record_fact(
 ) -> PersonFactOut:
     """Record a fact of kind ``code`` about the person. 404 for an unknown person; 422 with each
     reason it is refused (``invalid``, ``not_a_cms_code``, ``dates_out_of_order``,
-    ``ends_with_its_end``, ``why_it_ended``), never the value."""
+    ``ends_with_its_end``, ``why_it_ended``, ``who_asked``), never the value."""
 
     def run() -> PersonFactOut:
         try:

@@ -16,8 +16,17 @@ from sqlalchemy.dialects.postgresql import Range
 from app.db.temporal import EvidenceBase
 from app.facts.types import AuthorizedRepresentativeV1
 from app.interop.niem.schema import message_schema
-from app.interop.record import PROGRAM, SOURCE, MedicaidRecord, Relative, allowed, words
+from app.interop.record import (
+    PROGRAM,
+    SOURCE,
+    MedicaidRecord,
+    Relative,
+    allowed,
+    described,
+    words,
+)
 from app.models.determinations import EligibilitySegment
+from app.models.facts import PersonFact
 from app.models.household import Address, RelationshipType, Residence, ResidenceType
 from app.models.person import NameUse, PersonName
 from app.models.status import MedicarePart
@@ -76,7 +85,9 @@ def source(*rows: EvidenceBase) -> list[Said]:
     return [
         given(
             {
-                "nc:DescriptionText": words(row.__tablename__),
+                "nc:DescriptionText": words(
+                    row.fact_type_code if isinstance(row, PersonFact) else row.__tablename__
+                ),
                 "nc:LastUpdatedDate": moment(cast(datetime, row.recorded_period.lower)),
                 "nc:ReportedDate": day(row.reported_on),
                 "nc:SourceIDText": str(row.id),
@@ -136,6 +147,8 @@ def subject(record: MedicaidRecord) -> Said:
         issuer = "Centers for Medicare & Medicaid Services"
         numbers.append(number(record.medicare_number, "Medicare Beneficiary Identifier", issuer))
     died = day(record.died)
+    own = record.race_ethnicity
+    said = current_attributes(own) if own else {}
     return given(
         {
             **thing(record.person_id),
@@ -145,10 +158,14 @@ def subject(record: MedicaidRecord) -> Said:
             },
             "nc:PersonContactInformation": [*phones(record), *mail(record)],
             "nc:PersonDeathDate": died and {**died, "nc:Metadata": source(*record.deaths)},
+            "nc:PersonEthnicityText": described(said, "ethnicity"),
             "nc:PersonName": [name(row) for row in record.names],
             "nc:PersonOtherIdentification": numbers,
+            "nc:PersonRaceText": described(said, "race"),
             "nc:PersonSexText": words(record.born.sex_at_birth),
             "hs:HealthInsurance": insurance(record),
+            # Of the race and ethnicity, which are plain words with no place for it.
+            "nc:Metadata": source(own) if own else None,
         }
     )
 

@@ -337,6 +337,47 @@ def test_every_answer_about_a_person_is_recorded_once(
     assert status.prior_status == "refugee"
 
 
+def test_who_asked_about_race_is_recorded_for_each_person(
+    api: TestClient, worker: dict[str, str], db_session: Session
+) -> None:
+    """Medicaid only of who is on one of its applications: SNAP's answers may go to few others
+    (7 CFR 272.1(c)(1)). The household said none of it, so nobody is shown it as theirs."""
+
+    def asked(body: Body) -> dict[str, list[str]]:
+        for person in body["people"]:
+            person["race_ethnicity"] = {"race": ["white"]}
+        filed = file(api, worker, body)
+        db_session.rollback()
+        said = facts(db_session)
+        return {
+            p["ref"]: said[p["person_id"], "race_ethnicity"]["asked_by"] for p in filed["people"]
+        }
+
+    couple = ("gran", "gramps")
+    both = household()
+    assert set(map(tuple, asked(both).values())) == {("medicaid", "snap")}
+    for_the_couple = household()
+    for person in for_the_couple["people"]:
+        if person["ref"] not in couple:
+            kept = (
+                "ref",
+                "given_name",
+                "family_name",
+                "birth_date",
+                "citizenship_status",
+                "disabled",
+            )
+            answers = {k: v for k, v in person.items() if k in kept}
+            person.clear()
+            person.update(answers, applying_for=[])
+    assert asked(for_the_couple) == {
+        ref: ["medicaid", "snap"] if ref in couple else ["snap"]
+        for ref in ("parent", "child", *couple)
+    }
+    no_snap = alone(applying_for=["magi"], medicare=NO_MEDICARE, taxes="not_filing")
+    assert asked(no_snap) == {"parent": ["medicaid"]}
+
+
 def test_school_is_recorded_without_snap_too(
     api: TestClient, worker: dict[str, str], db_session: Session
 ) -> None:

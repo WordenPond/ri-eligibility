@@ -3602,6 +3602,7 @@
           "kind": "Kind of number"
         },
         "race_ethnicity": {
+          "asked_by": "Which program asked:",
           "ethnicity": "Hispanic, Latino or Spanish origin:",
           "ethnicity_other": "Which origin:",
           "race": "Race:",
@@ -3655,7 +3656,8 @@
         "forbidden": "You do not have permission to record this.",
         "error": "It could not be recorded. Please try again.",
         "medicare_number_invalid": "That is not a Medicare number. It has 11 letters and numbers, as on the red, white and blue card.",
-        "medicare_number_in_use": "That Medicare number is recorded for someone else. Check it, or ask a supervisor."
+        "medicare_number_in_use": "That Medicare number is recorded for someone else. Check it, or ask a supervisor.",
+        "who_asked": "Say which program asked about race and ethnicity."
       },
       "values": {
         "plan_type": {
@@ -3741,6 +3743,10 @@
           "intellectual_disability": "Intellectual disability",
           "serious_mental_illness": "Severe and persistent mental illness",
           "other": "Another disability"
+        },
+        "asked_by": {
+          "medicaid": "Medicaid or a Medicare Savings Program",
+          "snap": "SNAP"
         }
       },
       "sexAtBirth": {

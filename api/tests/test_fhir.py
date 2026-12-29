@@ -20,16 +20,18 @@ from sqlalchemy.orm import Session
 from app.core.audit import AuditAction, Outcome, Purpose
 from app.core.config import Environment, get_settings
 from app.db.temporal import EvidenceSource
+from app.facts.enrollment import RaceEthnicityV3
 from app.facts.types import AuthorizedRepresentativeV1
 from app.interop import __main__ as cli
 from app.interop import record as records
 from app.interop.fhir import resources as fhir
 from app.interop.fhir.bundle import PersonBundle, access_history
 from app.interop.fhir.definitions import definitions, problems
-from app.interop.record import SOURCE, ExchangeRefusedError, RecordReader
+from app.interop.record import ETHNICITY, RACE, SOURCE, ExchangeRefusedError, RecordReader
 from app.models.application import Application
 from app.models.audit import AuditEvent
 from app.models.determinations import EligibilitySegment
+from app.models.facts import PersonFact
 from app.models.household import RelationshipType
 from app.models.person import IdentifierType, NameUse, PersonDemographic, PersonIdentifier
 from app.models.status import CoverageType, MedicarePart
@@ -40,6 +42,7 @@ from app.rules import rule as declare_rule
 from app.services.audit import default_audit_log
 from app.services.determinations import DeterminationService
 from app.services.evidence import Provenance
+from app.services.facts import PersonFactService
 from app.services.household import HouseholdGraph
 from app.services.person import NameIn, PersonNotFoundError, PersonService
 from app.services.status import StatusEvidence
@@ -127,7 +130,13 @@ def test_a_valid_bundle_has_no_problems() -> None:
     [
         (("entry", 0, "resource", "gender"), "F", "gender: not a code of its required list"),
         (("entry", 0, "resource", "sex"), "female", "sex: no such element"),
-        (("entry", 0, "resource", "extension"), [{"url": "x"}], "extension: no such element"),
+        (
+            ("entry", 0, "resource", "extension"),
+            [{"url": "x"}],
+            "not US Core's race or ethnicity, once",
+        ),
+        (("entry", 0, "resource", "extension"), [], "extension: a list expected"),
+        (("entry", 1, "resource", "extension"), [{"url": "x"}], "extension: no such element"),
         (("entry", 0, "resource", "birthDate"), "02/28/1988", "birthDate: not a date"),
         (("entry", 0, "resource", "birthDate"), 1988, "birthDate: date expected"),
         (("entry", 0, "resource", "name"), {"family": "X"}, "name: a list expected"),
@@ -203,6 +212,55 @@ def test_a_problem_never_quotes_a_value() -> None:
     said["entry"][0]["resource"] |= {"gender": "SECRET", "birthDate": "SECRET", "name": "SECRET"}
     found = problems(said)
     assert len(found) == 3 and "SECRET" not in " ".join(found)
+
+
+def test_us_cores_race_extension_is_held_to_its_parts() -> None:
+    def of(extension: Any) -> list[str]:
+        said = small()
+        said["entry"][0]["resource"]["extension"] = extension
+        return [p.split("extension", 1)[1] for p in problems(said)]
+
+    good = fhir.own_answer({"race": ["chinese", "white"]}, "race")
+    assert of(good) == []
+    assert of(good * 2) == [": not US Core's race or ethnicity, once"]
+    text = {"url": "text", "valueString": "x"}
+
+    def parts(*given: Any) -> list[str]:
+        return of([{"url": f"{fhir.US_CORE}ethnicity", "extension": list(given)}])
+
+    def code(value: str, part: str = "ombCategory", display: str = "Puerto Rican") -> Any:
+        coding = {"system": fhir.CDCREC, "code": value, "display": display}
+        return {"url": part, "valueCoding": coding}
+
+    assert parts() == [": one text expected"]
+    assert parts(text, text) == [": one text expected"]
+    assert parts(text, {"url": "other"}) == [": no such part"]
+    assert parts({"url": "text", "valueCode": "x"}) == [".text: a string expected"]
+    assert parts({"url": "text", "valueString": " "}) == [".text: not a string"]
+    assert parts(text, code("2180-8", "detailed")) == []
+    assert parts(text, code("2180-8")) == [".ombCategory: not a code of its required list"]
+    assert parts(text, code("2135-2")) == [".ombCategory: not its system's display"]
+    both = [code("2135-2", display="Hispanic or Latino")]
+    both.append(code("2186-5", display="Not Hispanic or Latino"))
+    assert parts(text, *both) == [": too many categories"]
+
+
+def test_every_answer_about_race_and_ethnicity_has_its_code_and_words() -> None:
+    fields = RaceEthnicityV3.model_fields
+    for question, words in (("ethnicity", ETHNICITY), ("race", RACE)):
+        listed = get_args(get_args(get_args(fields[question].annotation)[0])[0])
+        assert (
+            set(listed) - {"declined"} == words.keys() == fhir.CATEGORY_AND_DETAIL[question].keys()
+        )
+        for value in words:
+            [said] = fhir.own_answer({question: [value]}, question)  # type: ignore[arg-type]
+            assert said["extension"][-1] == {"url": "text", "valueString": words[value]}
+    every = {"race": list(RACE), "race_other": "Hmong"}
+    [said] = fhir.own_answer(every, "race")
+    categories = [e["valueCoding"]["code"] for e in said["extension"] if e["url"] == "ombCategory"]
+    assert len(categories) == 5 and "2131-1" not in categories
+    assert said["extension"][-1]["valueString"].endswith("Another race; Hmong")
+    assert fhir.own_answer({"race": None}, "race") == []
 
 
 # -- every value of ours has its place -----------------------------------------------------
@@ -321,6 +379,75 @@ def test_a_fathers_record(
     assert run.bundle["meta"]["security"][0]["code"] == "HTEST"
     # What is written is what anyone else reads back.
     assert problems(json.loads(json.dumps(run.bundle))) == []
+
+
+def own(api: TestClient, worker: dict[str, str], person: str, **said: Any) -> None:
+    body = {"attributes": said, "valid_from": "2026-11-01", "source": "self_attested"}
+    done = api.post(f"/v1/people/{person}/facts/race_ethnicity", json=body, headers=worker)
+    assert done.status_code == 201, done.text
+
+
+@db
+def test_race_and_ethnicity_are_sent_when_medicaid_asked(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    dad = family(api, worker, db_session)["dad"]
+    own(
+        api,
+        worker,
+        dad,
+        race=["black", "samoan"],
+        ethnicity=["other_hispanic"],
+        ethnicity_other="Dominican",
+        asked_by=["medicaid", "snap"],
+    )
+    run = written(db_session, dad)
+    [patient] = of_kind(run.bundle, "Patient")
+    race, ethnicity = patient["extension"]
+    codes = [(e["url"], e["valueCoding"]["code"]) for e in race["extension"][:-1]]
+    assert codes == [
+        ("ombCategory", "2054-5"),
+        ("ombCategory", "2076-8"),
+        ("detailed", "2080-0"),
+    ]
+    assert race["extension"][-1]["valueString"] == "Black or African American; Samoan"
+    assert ethnicity["extension"][0]["valueCoding"]["code"] == "2135-2"
+    assert ethnicity["extension"][-1]["valueString"].endswith("; Dominican")
+    sources = [s["activity"]["text"] for s in of_kind(run.bundle, "Provenance")]
+    assert sum(s.startswith("person fact") for s in sources) == 1
+    assert not run.left_out
+    row = db_session.scalars(
+        select(PersonFact).where(PersonFact.fact_type_code == "race_ethnicity")
+    ).one()
+    read = [
+        e
+        for e in default_audit_log().access_history(uuid.UUID(dad))
+        if e.action is AuditAction.READ and e.resource_type == "person_fact"
+    ]
+    assert any(row.id in e.resource_ids for e in read)
+
+    # They chose not to say: they were asked, and have no answer.
+    own(api, worker, dad, race=["declined"], asked_by=["medicaid"])
+    [patient] = of_kind(written(db_session, dad).bundle, "Patient")
+    [race] = patient["extension"]
+    assert race["extension"][0]["valueCoding"]["code"] == "ASKU"
+
+
+@db
+def test_race_and_ethnicity_only_snap_asked_for_are_never_sent(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    """7 CFR 272.1(c)(1); and one from before who asked was kept is never taken as Medicaid's."""
+    who = family(api, worker, db_session)
+    own(api, worker, who["dad"], race=["samoan"], asked_by=["snap"])
+    PersonFactService(db_session).record(
+        uuid.UUID(who["mom"]), "race_ethnicity", {"race": ["samoan"]}, SAID, date(2026, 11, 1)
+    )
+    db_session.commit()
+    for person in (who["dad"], who["mom"]):
+        run = written(db_session, person)
+        assert run.left_out == {"not_asked_by_medicaid": 1}
+        assert "amoan" not in json.dumps(run.bundle) and "2080-0" not in json.dumps(run.bundle)
 
 
 ALLOWED_OF_A_RELATIVE = (

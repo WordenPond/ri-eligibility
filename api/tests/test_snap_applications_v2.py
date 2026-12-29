@@ -266,8 +266,10 @@ def test_race_and_ethnicity_are_the_applicants_own_and_read_back_as_given(
     [row] = db_session.scalars(
         select(PersonFact).where(PersonFact.fact_type_code == "race_ethnicity")
     ).all()
-    assert (str(row.person_id), row.fact_type_version) == (shown["people"][0]["person_id"], 2)
-    assert {k: v for k, v in row.attributes.items() if v is not None} == own
+    assert (str(row.person_id), row.fact_type_version) == (shown["people"][0]["person_id"], 3)
+    assert {k: v for k, v in row.attributes.items() if v is not None} == own | {
+        "asked_by": ["snap"]  # which the household didn't say, so it isn't shown as theirs
+    }
 
 
 def test_race_and_ethnicity_nobody_gave_are_not_recorded(

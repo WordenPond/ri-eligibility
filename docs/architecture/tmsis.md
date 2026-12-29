@@ -353,7 +353,7 @@ All with `evidence:record`; lists with `person:read`, recorded as disclosures.
 | Code | Holds |
 |---|---|
 | `phone` | A ten-digit number and its kind |
-| `race_ethnicity` | Ethnicity and race (section 4302), voluntary |
+| `race_ethnicity` | Ethnicity and race (section 4302), voluntary, and which program asked (`asked_by`) |
 | `functional_disability` | The six disability questions, voluntary |
 | `managed_care_enrollment` | The plan's number and kind (42 CFR 438.2) |
 | `health_home` | The SPA, the health home, its provider number, the chronic conditions (SSA 1945) |
@@ -364,9 +364,11 @@ All with `evidence:record`; lists with `person:read`, recorded as disclosures.
 
 - **Replacing:** a new race and ethnicity or disability answer replaces the one in force from its
   day.
+- **Who asked:** a race and ethnicity answer says whether Medicaid, SNAP or both asked
+  (`who_asked` when it doesn't). The forms record it themselves.
 - **CMS codes:** a lock-in's codes are checked against CMS's lists for its first day.
 - **Refusals:** a `422` gives each reason (`invalid`, `not_a_cms_code`, `dates_out_of_order`,
-  `ends_with_its_end`, `why_it_ended`), never the value.
+  `ends_with_its_end`, `why_it_ended`, `who_asked`), never the value.
 
 **Residences: `/v1/people/{id}/residences`.** POST records a home, temporary place or mailing
 address from a day, ending the one of that kind before it; GET lists them.

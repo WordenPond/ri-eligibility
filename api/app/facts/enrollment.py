@@ -169,6 +169,31 @@ class RaceEthnicityV2(RaceEthnicityV1):
 
 
 @REGISTRY.fact_type(
+    "race_ethnicity",
+    3,
+    "Version 2, and ``asked_by``: the programs that asked. What SNAP obtained may be given only to "
+    "those 7 CFR 272.1(c)(1) lists, so whoever sends the answer on has to know. None: recorded "
+    "before that was kept, and never taken to be Medicaid's.",
+)
+class RaceEthnicityV3(RaceEthnicityV2):
+    asked_by: list[Literal["medicaid", "snap"]] | None = classified(
+        DataClass.PII, default=None, min_length=1, max_length=2
+    )
+
+    @model_validator(mode="after")
+    def _asked(self) -> Self:
+        if self.asked_by is None:
+            return self
+        if len(set(self.asked_by)) != len(self.asked_by):
+            raise ValueError("each program once")
+        if not (self.race or self.ethnicity) and (
+            self.american_indian_alaska_native_definition is None
+        ):
+            raise ValueError("an answer, not only who asked for it")
+        return self
+
+
+@REGISTRY.fact_type(
     "functional_disability",
     1,
     "The six disability questions of the HHS data collection standards under section 4302 of the "
