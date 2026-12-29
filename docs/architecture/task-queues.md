@@ -61,7 +61,8 @@ is still the worker's, made on the application's pages.
 ### Renewals due (`renewals`)
 
 Open cases ([case.md](case.md), ADR 0008) whose `renewal_due_date` falls within their own
-program's renewal-notice lead time, the soonest due first, read from `CaseService.due_for_renewal`:
+program's renewal-notice lead time, the soonest due first, read from `CaseService.due_for_renewal`,
+without those that have nothing to renew any more ([case.md](case.md#what-is-still-to-be-renewed)):
 - **MSP** and **MAGI**: `msp.renewal_notice_days` and `magi.renewal.notice_days`.
 - **EAD and LTSS** share one case (`Program.NON_MAGI_MEDICAID`): the cutoff is queried once with
   EAD's figure (`abd.renewal_notice_days`, the same 30 days as LTSS's own `ltss.renewal_notice_days`
