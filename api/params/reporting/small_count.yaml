@@ -1,0 +1,18 @@
+description: >-
+  The largest count that a copy of a report made for anyone but the agency it is for doesn't show.
+  Counts from 1 to this one can point to someone. Zero is shown. Nothing may be shown either from
+  which such a count can be worked out. CMS sets it for researchers under a data use agreement, not
+  for a State's own reports: it is used here for every program by the project owner's decision of
+  2026-12-23 (ADR 0012), as no SNAP figure or State rule was found. The effective date is that of
+  the policy's current version.
+unit: count
+values:
+  - effective: 2024-01-26
+    value: 10
+    citation:
+      source: >-
+        CMS cell size suppression policy, version of 01/26/2024 ("no cell ... containing a value
+        of 1 to 10 can be reported directly")
+      url: https://resdac.org/articles/cms-cell-size-suppression-policy
+    provenance: llm-draft
+    change_ref: "#334"
