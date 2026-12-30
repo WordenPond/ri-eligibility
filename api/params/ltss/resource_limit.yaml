@@ -1,8 +1,14 @@
 description: >-
   Resource limit of Medicaid long-term services and supports for the applicant, after a community
   spouse's allowance: the limit of the special income (217 lookalike) and medically needy LTSS
-  groups. SSI recipients' LTSS uses SSA's own determination. The FY2027 increase of the community
-  limits (abd.resources.limits) is not described as reaching LTSS, so this stays as written.
+  groups. SSI recipients' LTSS uses SSA's own determination. From 1 January 2027 the FY2027
+  budget raises it with the community limits (abd.resources.limits): Article 8 directs the
+  Secretary to raise the limits "for Community Medicaid, long-term services and supports, and
+  medically needy beneficiaries" to $8,000 for an individual from that day, and authorizes the
+  same in the LTSS statute (R.I. Gen. Laws 40-8.9-9(k)). The regulation still says $4,000 and the
+  State plan amendment (noticed 2026-11-23) is not approved yet: where the sources differ the
+  reading that favors the applicant is used, citing both (checked 2026-12-28, #59). Only one
+  person's limit is kept here; a couple both in LTSS is not decided as a couple.
 unit: usd
 values:
   - effective: 2026-03-19
@@ -14,3 +20,18 @@ values:
       url: https://rules.sos.ri.gov/regulations/part/210-50-00-6
     provenance: llm-draft
     change_ref: "#201"
+  - effective: 2027-01-01
+    value: 8000
+    citation:
+      source: >-
+        P.L. 2026, ch. 84, art. 8, section 8(i) (the Secretary is "authorized to pursue and
+        implement" the changes "required to increase resource limits effective January 1, 2027,
+        for Community Medicaid, long-term services and supports, and medically needy beneficiaries"
+        "to eight thousand dollars ($8,000) for an individual") and section 5, amending R.I. Gen.
+        Laws 40-8.9-9(k) ($8,000 for single persons, effective January 1, 2027, section 10); the
+        Senate Fiscal Office's analysis as enacted (LTSS included). Conflicting: 210-RICR-40-00-3
+        section 3.2.8(A) and 210-RICR-50-00-6 section 6.5(A) still say $4,000; the State plan
+        amendment noticed 2026-11-23 gives no figures and is not approved
+      url: https://webserver.rilegislature.gov/PublicLaws/law26/law26084-08.htm
+    provenance: llm-draft
+    change_ref: "#59"

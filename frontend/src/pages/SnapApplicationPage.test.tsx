@@ -233,6 +233,19 @@ describe('entering a household', () => {
     await userEvent.type(ana.getByLabelText('Hours of paid work a week'), '30');
     await answer(/keep them from working/, 'No', ana);
     expect(ana.queryByText(/pregnant/)).toBeNull(); // no time limit with a child under 14
+    // Of the applicant alone, with what 7 CFR 272.6(g) says the form has to tell them.
+    expect(luis.queryByText(/What is their race/)).toBeNull();
+    const ethnicity = ana.getByRole('group', { name: /Hispanic, Latino or Spanish origin/ });
+    for (const told of [/voluntary/, /not affect whether/, /without regard to race, color, or/])
+      expect(ethnicity).toHaveAccessibleDescription(told);
+    const races = within(ana.getByRole('group', { name: /What is their race/ }));
+    const race = (name: string) => races.getByRole('checkbox', { name });
+    await userEvent.click(race('White'));
+    await userEvent.click(race('Chose not to say'));
+    expect(race('White')).not.toBeChecked();
+    await userEvent.click(race('Samoan'));
+    await userEvent.click(race('White'));
+    expect(race('Chose not to say')).not.toBeChecked();
     await accessible();
     await click('Next');
 
@@ -250,6 +263,7 @@ describe('entering a household', () => {
       'Rent, $900 (Every month), paid by Rosa Prueba',
       'Savings account, $1,234,567, owned by Ana Prueba',
       'Where does the applicant live? In a home',
+      'What is their race? Choose all that apply. White; Samoan',
       'State (two letters) RI',
       'Are they in a work-study program? Yes',
       'Hours of paid work a week 30',
@@ -291,6 +305,7 @@ describe('entering a household', () => {
               ref: 'p1',
               given_name: 'Ana',
               birth_date: '1990-01-02',
+              race_ethnicity: { race: ['white', 'samoan'] },
               student: {
                 enrollment: 'full_time',
                 level: 'post_secondary',

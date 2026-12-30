@@ -18,8 +18,11 @@ function alone(age: number, more: Partial<Draft> = {}, answers: Answers = {}): D
     ...more,
   };
 }
+/** What the rules need. The voluntary questions are in one.test.ts. */
 const about = (draft: Draft, ages: typeof AGES | null = AGES) =>
-  personQuestions(draft, 'p1', ages).map((q) => q.name);
+  personQuestions(draft, 'p1', ages)
+    .filter((q) => !q.voluntary)
+    .map((q) => q.name);
 const ofHousehold = (draft: Draft, ages: typeof AGES | null = AGES) =>
   householdQuestions(draft, ages).map((q) => q.name);
 const paid = (

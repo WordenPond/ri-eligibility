@@ -364,14 +364,18 @@ describe('what a worker records about a person', () => {
     return { ...stubbed, ...renderApp(`/people/${ROSA}`) };
   }
   const died = { died_on: '2026-12-10', reported_by: 'family', confirmed: true } as const;
-  const choose = (name: string, option: string) =>
-    userEvent.selectOptions(screen.getByLabelText(name), option);
+  const choose = (
+    name: string,
+    option: string,
+    scope: { getByLabelText: typeof screen.getByLabelText } = screen,
+  ) => userEvent.selectOptions(scope.getByLabelText(name), option);
 
   async function fillDeath(day: string, source: string) {
     await click('Record a death');
-    await userEvent.type(screen.getByLabelText('Day they died'), day);
-    await choose('Who reported it', 'Family');
-    await choose('How do you know?', source);
+    const death = section('Death');
+    await userEvent.type(death.getByLabelText('Day they died'), day);
+    await choose('Who reported it', 'Family', death);
+    await choose('How do you know?', source, death);
     await click('Record the death');
   }
 
@@ -494,6 +498,7 @@ describe('what a worker records about a person', () => {
     await choose(
       'How do you know?',
       'I saw the card, or a letter from Medicare or Social Security',
+      section('Medicare number'),
     );
     await click('Record the number');
     expect(await screen.findByText(/number is on record and proved/)).toBeInTheDocument();
@@ -520,7 +525,7 @@ describe('what a worker records about a person', () => {
     await screen.findByText(/on record, but not proved/);
     await click('Replace the Medicare number');
     await userEvent.type(screen.getByLabelText('Medicare number'), '1EG4');
-    await choose('How do you know?', 'The person told us');
+    await choose('How do you know?', 'The person told us', section('Medicare number'));
     await click('Record the number');
     expect(await screen.findByRole('alert')).toHaveTextContent(words);
   });
@@ -533,7 +538,7 @@ describe('what a worker records about a person', () => {
     await screen.findByText(/on record and proved/);
     await click('Replace the Medicare number');
     await userEvent.type(screen.getByLabelText('Medicare number'), '1EG4TE5MK73');
-    await choose('How do you know?', 'The person told us');
+    await choose('How do you know?', 'The person told us', section('Medicare number'));
     await click('Record the number');
     expect(await screen.findByText(/on record already. Nothing changed/)).toBeInTheDocument();
   });
