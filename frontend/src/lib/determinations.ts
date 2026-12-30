@@ -190,7 +190,9 @@ export type NoticeKind =
   | 'renewal'
   | 'expiration'
   | 'missed_interview'
-  | 'migrant_reminder';
+  | 'migrant_reminder'
+  /** About a fair hearing (#47): the day it is set for, or how it ended. */
+  | 'hearing';
 
 export interface Notice {
   kind: NoticeKind;

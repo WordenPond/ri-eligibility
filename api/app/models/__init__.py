@@ -29,7 +29,10 @@ from app.models.financial import (
 from app.models.hearings import (
     HearingChannel,
     HearingDecision,
+    HearingDecisionText,
+    HearingNotice,
     HearingOutcome,
+    HearingReopening,
     HearingRequest,
     HearingSchedule,
 )
@@ -111,7 +114,10 @@ __all__ = [
     "FtiIncome",
     "HearingChannel",
     "HearingDecision",
+    "HearingDecisionText",
+    "HearingNotice",
     "HearingOutcome",
+    "HearingReopening",
     "HearingRequest",
     "HearingSchedule",
     "IdentifierType",

@@ -9,10 +9,10 @@ import { IntakeForm } from '../intake/IntakeForm';
 import { FormContext, useIntake, type Filed } from '../intake/useIntake';
 import { PROGRAMS } from '../lib/ssiApplications';
 
-/** Where a program's applications are decided. MAGI Medicaid has no page for it yet (#48). */
-const PATHS: Record<Filed['kind'], string | null> = {
+/** Where a program's applications are decided. */
+const PATHS: Record<Filed['kind'], string> = {
   snap: '/snap/applications',
-  magi: null,
+  magi: PROGRAMS.magi.path,
   ead: PROGRAMS.ead.path,
   msp: PROGRAMS.msp.path,
 };
@@ -54,14 +54,13 @@ function Submitted({
                 </ul>
               </>
             )}
-            {mayDecide && PATHS[kind] && (
+            {mayDecide && (
               <p className="mt-2">
                 <Link to={`${PATHS[kind]}/${applicationId}`} className="underline">
                   {t('apply.submitted.open', { program: t(`apply.kinds.${kind}`) })}
                 </Link>
               </p>
             )}
-            {mayDecide && !PATHS[kind] && <p className="mt-2">{t('apply.submitted.noPage')}</p>}
           </li>
         ))}
       </ul>

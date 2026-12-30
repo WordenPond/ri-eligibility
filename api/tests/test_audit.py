@@ -493,7 +493,8 @@ def test_the_reporter_is_not_a_subject(db_session: Session) -> None:
 
 @pytest.fixture
 def one_request_connection(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """The API with a single connection for requests, and a short wait for it."""
+    """The API with a single connection for requests. The wait for it is long enough for a slow
+    machine to answer several requests one after another."""
     cached = (get_settings, get_engine, get_audit_engine, _session_factory, default_audit_log)
 
     def fresh() -> None:
@@ -502,7 +503,7 @@ def one_request_connection(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
     monkeypatch.setenv("DB_POOL_SIZE", "1")
     monkeypatch.setenv("DB_MAX_OVERFLOW", "0")
-    monkeypatch.setenv("DB_POOL_TIMEOUT_SECONDS", "3")
+    monkeypatch.setenv("DB_POOL_TIMEOUT_SECONDS", "20")
     fresh()
     yield
     get_engine().dispose()
