@@ -41,41 +41,6 @@ const VIEW: HearingOfficerView['view'] = {
   reinstate_until: null,
 };
 
-const DECISION = {
-  id: 'd1',
-  hearing_request_id: HEARING_ID,
-  outcome: 'upheld' as const,
-  decided_on: '2026-12-01',
-  rationale: null,
-  redecide_application_id: null,
-  redecide_month: null,
-  withdrawn_orally: null,
-  created_at: '2026-12-01T10:00:00Z',
-  created_by: 'officer-0001',
-};
-
-const OWED = { given_on: null, by: null, copies_owed: 0, in_time: null };
-
-/** What the officer writes for a decision on the merits. */
-const WORDS = {
-  effect: 'Synthetic effect',
-  facts: 'Synthetic facts',
-  conclusions: 'Synthetic reasons',
-  evidence: 'Synthetic evidence',
-  regulations: 'Synthetic rules',
-};
-
-async function writeAll() {
-  await userEvent.type(screen.getByLabelText('What it means for the household'), WORDS.effect);
-  await userEvent.type(screen.getByLabelText('Findings of fact'), WORDS.facts);
-  await userEvent.type(screen.getByLabelText('Reasons'), WORDS.conclusions);
-  await userEvent.type(screen.getByLabelText('Evidence'), WORDS.evidence);
-  await userEvent.type(screen.getByLabelText('Rules'), WORDS.regulations);
-}
-
-const choose = (outcome: string) =>
-  userEvent.selectOptions(screen.getByLabelText('Outcome'), outcome);
-const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 /** A decision can't be undone, so it is sent only once confirmed. */
 const decide = async () => {
   await press('Record the decision');
