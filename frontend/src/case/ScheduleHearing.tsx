@@ -16,6 +16,7 @@ export function ScheduleHearing({ view, onSet }: { view: HearingView; onSet: () 
   const [time, setTime] = useState('');
   const [place, setPlace] = useState('');
   const [conference, setConference] = useState(false);
+  const [less, setLess] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -37,6 +38,7 @@ export function ScheduleHearing({ view, onSet }: { view: HearingView; onSet: () 
           scheduled_for: `${day}T${time}`,
           adjustment_conference: conference,
           ...(place && { location: place }),
+          ...(less && { less_notice: true }),
         },
         user?.access_token as string,
       );
@@ -45,6 +47,7 @@ export function ScheduleHearing({ view, onSet }: { view: HearingView; onSet: () 
       setTime('');
       setPlace('');
       setConference(false);
+      setLess(false);
       onSet();
     } catch (error) {
       setProblem(problemOf(error));
@@ -77,18 +80,27 @@ export function ScheduleHearing({ view, onSet }: { view: HearingView; onSet: () 
         <TextField
           id="hearing-set-place"
           label={t('hearing.schedule.place')}
+          hint={t('hearing.schedule.placeHint')}
           required={false}
           maxLength={200}
           value={place}
           onChange={setPlace}
         />
         {view.request.program === 'snap' && (
-          <CheckField
-            id="hearing-set-conference"
-            label={t('hearing.schedule.conference')}
-            checked={conference}
-            onChange={setConference}
-          />
+          <>
+            <CheckField
+              id="hearing-set-conference"
+              label={t('hearing.schedule.conference')}
+              checked={conference}
+              onChange={setConference}
+            />
+            <CheckField
+              id="hearing-set-less"
+              label={t('hearing.schedule.lessNotice')}
+              checked={less}
+              onChange={setLess}
+            />
+          </>
         )}
         {problem && (
           <p role="alert" className="mb-4 border-l-8 border-red-800 bg-red-50 p-4">

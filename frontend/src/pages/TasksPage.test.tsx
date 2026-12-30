@@ -143,6 +143,8 @@ const TASKS: Tasks = {
       decide_by: null,
       on_hold: false,
       redecide_month: '2026-11-01',
+      notice_due: true,
+      notice_by: null,
       demo: true,
     },
     {
@@ -157,6 +159,8 @@ const TASKS: Tasks = {
       decide_by: '2026-12-10',
       on_hold: false,
       redecide_month: null,
+      notice_due: false,
+      notice_by: null,
       demo: false,
     },
     {
@@ -171,6 +175,24 @@ const TASKS: Tasks = {
       decide_by: null,
       on_hold: true,
       redecide_month: null,
+      notice_due: true,
+      notice_by: '2026-12-31',
+      demo: false,
+    },
+    {
+      application_id: uuid(1704),
+      kind: 'snap',
+      ...named(ANA, 'Ana'),
+      hearing_id: uuid(1714),
+      step: 'notice',
+      requested_on: '2026-10-05',
+      expedited: false,
+      scheduled_for: null,
+      decide_by: null,
+      on_hold: false,
+      redecide_month: null,
+      notice_due: true,
+      notice_by: '2026-12-20',
       demo: false,
     },
   ],
@@ -394,10 +416,10 @@ describe('the work waiting', () => {
 
   it('lists the hearings to schedule, to decide and to decide again', async () => {
     const { container } = show(TASKS, [...WORKER, 'hearing:record']);
-    await screen.findByRole('heading', { level: 2, name: 'Hearings (3)' });
-    const [again, day, officer] = queue(/^Hearings/)
+    await screen.findByRole('heading', { level: 2, name: 'Hearings (4)' });
+    const [again, day, officer, tell] = queue(/^Hearings/)
       .getAllByRole('row')
-      .slice(1) as [HTMLElement, HTMLElement, HTMLElement];
+      .slice(1) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
     expect(again).toHaveTextContent('A new decision for November 2026');
     expect(within(again).getByRole('link', { name: 'Open the application' })).toHaveAttribute(
       'href',
@@ -411,12 +433,20 @@ describe('the work waiting', () => {
     );
     expect(officer).toHaveTextContent('Not known while a delay goes on');
     expect(officer).toHaveTextContent('Set for January 15, 2027 at 10:00');
+    expect(officer).toHaveTextContent(
+      'The household to be told of the day. To be given by December 31, 2026.',
+    );
+    expect(again).toHaveTextContent('The household to be told how it ended.');
+    expect(day).not.toHaveTextContent('to be told');
+    expect(tell).toHaveTextContent(
+      'The household to be told how it ended. To be given by December 20, 2026.',
+    );
     expect(await axeViolations(container)).toEqual([]);
   });
 
   it('leads to a hearing only for who may open it', async () => {
     show();
-    await screen.findByRole('heading', { level: 2, name: 'Hearings (3)' });
+    await screen.findByRole('heading', { level: 2, name: 'Hearings (4)' });
     expect(screen.queryByRole('link', { name: 'Open the hearing' })).not.toBeInTheDocument();
   });
 

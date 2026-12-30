@@ -9,10 +9,10 @@ import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, func, nulls_last, or_, select
+from sqlalchemy import ColumnElement, exists, func, nulls_last, or_, select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
@@ -26,7 +26,7 @@ from app.models.case import Case
 from app.models.determinations import Determination
 from app.models.facts import PersonFact
 from app.models.financial import ResourceOwnership, ResourceValuation
-from app.models.hearings import HearingDecision, HearingRequest, HearingSchedule
+from app.models.hearings import HearingDecision, HearingNotice, HearingRequest, HearingSchedule
 from app.models.household import Relationship
 from app.models.notices import NoticeDelivery
 from app.models.person import NameUse, PersonName
@@ -53,6 +53,7 @@ from app.services.cases import CaseService
 from app.services.determinations import DeterminationService
 from app.services.ead_applications import EadApplicationService
 from app.services.hearing_deadline import hearing_deadline
+from app.services.hearings import HearingService, stands
 from app.services.ltss_applications import LtssApplicationService
 from app.services.magi_applications import MagiApplicationService
 from app.services.msp_applications import MspApplicationService
@@ -60,6 +61,7 @@ from app.services.notices import NoNoticeError, NoticeService, still_to_ask
 from app.services.parameters import parameter_set
 from app.services.person import PersonService
 from app.services.renewals_due import RenewalsDue
+from app.services.representatives import CODE as REPRESENTATIVE
 from app.services.snap_changes import SnapChanges
 from app.services.snap_clock import SnapClock
 from app.services.ssi_applications import ApplicationService, Shown
@@ -540,63 +542,83 @@ class TaskQueues:
     # -- fair hearings (#47) --------------------------------------------------------------------
 
     def _hearings(self, read: _Read) -> list[HearingTaskOut]:
-        """Hearings to schedule, to decide, and whose reversal or modification still waits for the
-        worker's new decision: those first, then the soonest to decide by."""
+        """Hearings to schedule, to decide, whose reversal or modification still waits for the
+        worker's new decision, or whose household was not told how it ended: those decided first,
+        then the soonest to decide by."""
         found: list[HearingTaskOut] = []
+        service = HearingService(self.session)
+        told = exists().where(
+            HearingNotice.hearing_decision_id == HearingDecision.id,
+            HearingNotice.representative_lineage_id.is_(None),
+        )
+        # Someone has, or had, a representative: only then can a copy still be owed.
+        represented = exists().where(
+            PersonFact.fact_type_code == REPRESENTATIVE,
+            PersonFact.person_id.in_([HearingRequest.person_id, Application.applicant_person_id]),
+        )
         rows = self.session.execute(
             select(HearingRequest, HearingDecision)
-            .outerjoin(HearingDecision, HearingDecision.hearing_request_id == HearingRequest.id)
+            .join(Application, Application.id == HearingRequest.application_id)
+            .outerjoin(
+                HearingDecision,
+                (HearingDecision.hearing_request_id == HearingRequest.id) & stands(),
+            )
             .where(
-                or_(HearingDecision.id.is_(None), HearingDecision.redecide_month.is_not(None)),
+                or_(
+                    HearingDecision.id.is_(None),
+                    HearingDecision.redecide_month.is_not(None),
+                    ~told,
+                    represented,
+                ),
             )
             .order_by(HearingRequest.requested_on, HearingRequest.id)
         ).all()
         for hearing, decision in rows:
-            if decision is not None and self._redecided(hearing, decision):
+            schedule = deadline = None
+            about: HearingSchedule | HearingDecision | None = decision
+            if decision is None:
+                about = schedule = service.latest_schedule(hearing.id, conferences=False)
+            notice = service.told(hearing, about) if about is not None else None
+            owed = notice is not None and not notice.complete
+            step: Literal["schedule", "decide", "redecide", "notice"]
+            if decision is None:
+                step = "decide" if schedule else "schedule"
+            elif decision.redecide_month and not self._redecided(hearing, decision):
+                step = "redecide"
+            elif owed:
+                step = "notice"
+            else:
                 continue
             appealed = self.session.get(Determination, hearing.determination_id)
             assert appealed is not None  # noqa: S101 (a request names one on record)
-            read.rows.extend([hearing, appealed])
-            schedule = deadline = None
-            if decision is not None:
-                read.rows.append(decision)
-            else:
-                schedule = self._set_for(hearing.id)
+            read.rows.extend([hearing, appealed, *([about] if about is not None else [])])
+            if decision is None:
                 deadline = hearing_deadline(self.session, hearing)
-                read.rows.extend([*([schedule] if schedule else []), *deadline.delays])
+                read.rows.extend(deadline.delays)
             found.append(
                 HearingTaskOut(
                     application_id=hearing.application_id,
                     kind=_hearing_kind(hearing.program, appealed.rule_id),
                     person_id=hearing.person_id,
                     hearing_id=hearing.id,
-                    step="redecide" if decision else "decide" if schedule else "schedule",
+                    step=step,
                     requested_on=hearing.requested_on,
                     expedited=hearing.expedited,
                     scheduled_for=schedule.scheduled_for if schedule else None,
                     decide_by=deadline.decide_by if deadline else None,
                     on_hold=deadline.on_hold if deadline else False,
-                    redecide_month=decision.redecide_month if decision else None,
+                    redecide_month=decision.redecide_month if step == "redecide" else None,
+                    notice_due=owed,
+                    notice_by=notice.by if notice is not None and owed else None,
                     demo=appealed.demo,
                 )
             )
         read.people.update(t.person_id for t in found)
+        order = {"redecide": 0, "notice": 1}
         return sorted(
             found,
-            key=lambda t: (t.step != "redecide", t.decide_by or date.max, t.requested_on),
+            key=lambda t: (order.get(t.step, 2), t.decide_by or date.max, t.requested_on),
         )
-
-    def _set_for(self, hearing_id: uuid.UUID) -> HearingSchedule | None:
-        """The latest day set for the hearing itself, never for an adjustment conference."""
-        return self.session.scalars(
-            select(HearingSchedule)
-            .where(
-                HearingSchedule.hearing_request_id == hearing_id,
-                HearingSchedule.adjustment_conference.is_(False),
-            )
-            .order_by(HearingSchedule.created_at.desc())
-            .limit(1)
-        ).first()
 
     def _redecided(self, hearing: HearingRequest, decision: HearingDecision) -> bool:
         """Whether the month the hearing officer named was decided again since. Medicaid decides

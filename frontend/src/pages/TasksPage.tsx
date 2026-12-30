@@ -375,12 +375,13 @@ function Hearings({ tasks }: { tasks: HearingTask[] }) {
       return t('tasks.hearings.redecide', {
         month: monthOf(task.redecide_month as string, i18n.language),
       });
+    if (task.step === 'notice') return t('tasks.hearings.notice');
     return task.scheduled_for
       ? t('tasks.hearings.decide', { at: moment(task.scheduled_for, i18n.language) })
       : t('tasks.hearings.schedule');
   }
   function limit(task: HearingTask) {
-    if (task.step === 'redecide') return null;
+    if (task.step === 'redecide' || task.step === 'notice') return null;
     if (task.decide_by) return date(task.decide_by);
     return t(task.on_hold ? 'hearing.officer.onHold' : 'hearing.officer.noLimit');
   }
@@ -413,6 +414,10 @@ function Hearings({ tasks }: { tasks: HearingTask[] }) {
           <td className="py-2 pr-4">
             {task.demo && <DemoTag />}
             {waiting(task)}{' '}
+            {task.notice_due &&
+              task.step !== 'notice' &&
+              `${t(`tasks.hearings.${task.step === 'redecide' ? 'notice' : 'tellDay'}`)} `}
+            {task.notice_by && `${t('hearing.notices.by', { date: date(task.notice_by) })} `}
             {task.step === 'redecide' && (
               <Link
                 to={`${applicationPath(task.kind, task.application_id)}?month=${task.redecide_month}`}

@@ -153,7 +153,7 @@ open on its last day isn't counted until that day is over.
 | `medicaid_complete_application` | The day the application was **complete** to the notice, for each person: 30 days; 90 for EAD on the basis of disability and for LTSS. Not MSP, which the State's table doesn't name | 210-RICR-30-00-3 §§3.1.5(A)(2)(b), 3.1.8(B); 210-RICR-40-00-2 §2.6(A)(5), (9) | `medicaid.state_application_days` |
 | `medicaid_renewal_form` | 60 days (MAGI) or 30 days before the renewal, when a form was needed | 210-RICR-30-00-3 §3.2; 210-RICR-40-00-2 §2.9 | `magi.renewal.notice_days`, `abd.`, `ltss.` and `msp.renewal_notice_days` |
 | `snap_adverse_action`, `medicaid_adverse_action` | 10 or 15 days before a reduction or an end, for the last copy due | 7 CFR 273.13(a)(1); 42 CFR 431.211 | `snap.adverse_action.days`, `medicaid.adverse_action_days` |
-| `snap_hearing`, `medicaid_hearing` | Request to decision: 60 days; 90 days, or 7 working days when expedited | 7 CFR 273.15(c)(1); 42 CFR 431.244(f)(1)(ii), (f)(3)(i) | `snap.hearing.days`, `snap.hearing.postponement_days`, `medicaid.hearing_decision_days` |
+| `snap_hearing`, `medicaid_hearing` | Request (or, for a withdrawn SNAP hearing asked back, that day) to decision: 60 days; 90 days, or 7 working days when expedited | 7 CFR 273.15(c)(1); 42 CFR 431.244(f)(1)(ii), (f)(3)(i) | `snap.hearing.days`, `snap.hearing.postponement_days`, `medicaid.hearing_decision_days` |
 
 How it reads what is on record:
 - **A delay the law excuses is counted apart** (#367), so nothing disappears: due is in time, excused,

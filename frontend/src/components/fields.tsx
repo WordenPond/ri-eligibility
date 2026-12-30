@@ -86,6 +86,39 @@ export function TextField({
   );
 }
 
+/** Several lines of text. `lang`: the language it is written in, when not the page's. */
+export function TextAreaField({
+  id,
+  label,
+  hint,
+  value,
+  onChange,
+  lang,
+}: Omit<FieldProps, 'required'> & { lang?: string }) {
+  const { invalid, describedBy } = useDescription(id, hint);
+  return (
+    <div className="mb-4">
+      <label htmlFor={id} className="mb-1 block font-semibold">
+        {label}
+      </label>
+      <FieldMessages id={id} hint={hint} />
+      <textarea
+        id={id}
+        rows={4}
+        lang={lang}
+        className={`block w-full max-w-3xl rounded border px-3 py-2 ${border(invalid)}`}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        required
+        autoComplete="off"
+        spellCheck={false}
+        aria-invalid={invalid}
+        aria-describedby={describedBy}
+      />
+    </div>
+  );
+}
+
 export interface Option {
   value: string;
   label: string;

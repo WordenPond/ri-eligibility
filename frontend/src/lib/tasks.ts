@@ -84,10 +84,11 @@ export interface RenewalTask {
 }
 
 /** A fair hearing not over yet (#47): to schedule, to decide, or, once the hearing officer reversed
- * or modified the decision, with the month they named still to decide again. */
+ * or modified the decision, with the month they named still to decide again; and one that is over but
+ * whose household was not told how it ended. */
 export interface HearingTask extends Task {
   hearing_id: string;
-  step: 'schedule' | 'decide' | 'redecide';
+  step: 'schedule' | 'decide' | 'redecide' | 'notice';
   requested_on: string;
   expedited: boolean;
   scheduled_for: string | null;
@@ -95,6 +96,10 @@ export interface HearingTask extends Task {
   /** A delay the law excuses goes on, so there is no last day yet. */
   on_hold: boolean;
   redecide_month: string | null;
+  /** The notice of the day set, or of how it ended, is still to give, by `notice_by` if it has a
+   * last day. */
+  notice_due: boolean;
+  notice_by: string | null;
   demo: boolean;
 }
 
