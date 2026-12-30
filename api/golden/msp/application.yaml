@@ -474,3 +474,51 @@ cases:
     values: {income_1_monthly: 1200, income_2_monthly: 900, msp_group: qmb}
   source: {kind: regulation, reference: '42 CFR 431.213(a) asks for factual information confirming the death: a report not yet confirmed decides nothing (medicaid.alive)', url: 'https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-431/subpart-E/section-431.213'}
   provenance: llm-draft
+
+- name: A citizen on Medicare never has to document it
+  dates: &nov {benefit_month: 2026-12-01, application_date: 2026-11-04}
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, age: 67, part_a: true}]
+    income: [{person: ann, type: social_security, amount: 900, frequency: monthly, verification: verified}]
+    immigration: {ann: {age: 67, status: us_citizen, documents_waived: true}}
+  expect: {outcome: pass, values: {msp_group: qmb, citizenship_documents_waived: true}}
+  source: {kind: regulation, reference: "42 CFR 435.406(a)(1)(iii)(B); Social Security Act 1903(x)(2)(A) (#43)", url: "https://www.ecfr.gov/current/title-42/section-435.406"}
+  provenance: llm-draft
+
+- name: A permanent resident of more than five years is covered while proving it
+  dates: *nov
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, age: 67, part_a: true}]
+    income: [{person: ann, type: social_security, amount: 900, frequency: monthly, verification: verified}]
+    immigration: {ann: {age: 67, status: lawful_permanent_resident, status_granted_on: 2015-05-20, documents_waived: true}}
+  expect: {outcome: pass, values: {msp_group: qmb, reasonable_opportunity: true}}
+  source: {kind: regulation, reference: "210-RICR-10-00-3 section 3.7.1(A)(2)(a); 42 CFR 435.956(a)(5)(ii); the exemption of 435.406(a)(1)(iii) is for citizens only (#43)", url: "https://rules.sos.ri.gov/regulations/part/210-10-00-3"}
+  provenance: llm-draft
+
+- name: From October 2026 a refugee who is not a permanent resident is not eligible
+  dates: *nov
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, age: 67, part_a: true}]
+    income: [{person: ann, type: social_security, amount: 900, frequency: monthly, verification: verified}]
+    immigration: {ann: {age: 67, status: refugee, verification: verified}}
+  expect: {outcome: fail, reason_codes: [MAGI-IMMIGRATION-STATUS]}
+  source: {kind: regulation, reference: "210-RICR-10-00-3 section 3.7(A); CMS SHO #26-001, footnote 14 and page 7: the Medicare Savings Programs are included (#43)", url: "https://www.medicaid.gov/federal-policy-guidance/downloads/sho26001.pdf"}
+  provenance: llm-draft
+
+- name: A status nobody gave stays open and denies nobody
+  dates: *nov
+  input:
+    applicant: ann
+    applying: [ann]
+    people: [{person: ann, age: 67, part_a: true}]
+    income: [{person: ann, type: social_security, amount: 900, frequency: monthly, verification: verified}]
+    immigration: {ann: {age: 67}}
+  expect: {outcome: unknown}
+  source: {kind: regulation, reference: "42 CFR 435.952(c)(2): what is missing is asked for before a denial (#43)", url: "https://www.ecfr.gov/current/title-42/section-435.952"}
+  provenance: llm-draft

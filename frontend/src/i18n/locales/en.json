@@ -1761,7 +1761,7 @@
   "checks": {
     "title": "Checks and proof",
     "askTitle": "Ask electronic sources",
-    "askAbout": "Everyone on this application who gave a Social Security number is asked about. In this system the sources are made up. You see how many people were asked, not what was found; the next decision reads that.",
+    "askAbout": "Everyone on this application who gave a Social Security number is asked about, but only people who are applying are asked about for citizenship and immigration status. In this system the sources are made up. You see how many people were asked, not what was found; the next decision reads that.",
     "monthLabel": "Ask for",
     "monthHint": "For the month that renews someone’s coverage, asking begins the renewal.",
     "ask": {
@@ -1808,8 +1808,14 @@
       "refused": "Nothing was asked or recorded. The made-up sources only take made-up Social Security numbers, and are never asked in production.",
       "nothing_to_prove": "Nothing was recorded. This person has nothing of this kind waiting for proof.",
       "error": "This could not be recorded. Try again.",
-      "being_changed": "Someone else is recording or deciding this application right now. Nothing was recorded. Try again in a moment."
-    }
+      "being_changed": "Someone else is recording or deciding this application right now. Nothing was recorded. Try again in a moment.",
+      "already_proved": "Nothing was recorded. This person’s status is already proved."
+    },
+    "statusTitle": "Record someone’s citizenship or immigration status",
+    "statusAbout": "Use this when someone tells you their status after applying, or corrects it. Ask only about people who are applying. A status that is already proved is not changed here.",
+    "statusPerson": "Who is it about?",
+    "statusSubmit": "Record the status",
+    "statusMissing": "Nothing was recorded yet. Check the answers marked above."
   },
   "engagement": {
     "title": "Work and community engagement",
@@ -2547,6 +2553,7 @@
       "percent_fpl_after_disregard": "The same, after leaving out 5%",
       "pregnant_income_limit": "Income limit for pregnant people",
       "reasonable_explanation": "Explanation for the difference",
+      "citizenship_documents_waived": "Citizenship papers not needed",
       "reasonable_opportunity": "Covered while the status is being verified",
       "reasonable_opportunity_ends": "Prove the status by",
       "recent_inmate": "In jail or prison in the three months before",
@@ -3125,7 +3132,10 @@
           "family_name": "Last name",
           "birth_date": "Date of birth",
           "citizenship_status": "Citizenship or immigration status",
-          "disabled": "Does this person have a disability?"
+          "disabled": "Does this person have a disability?",
+          "status_since": "When did they get this status?",
+          "prior_status": "What status did they have before, if any?",
+          "military_connection": "Are they a veteran or on active duty, or the spouse or child of someone who is?"
         },
         "income": {
           "person": "Who receives it?",
@@ -3140,6 +3150,10 @@
           "type": "Type of resource",
           "value": "Value today, after debts"
         }
+      },
+      "status": {
+        "sinceHint": "Leave this open if nobody knows. A permanent resident is asked for it before a decision, because some have to wait five years for coverage.",
+        "priorHint": "Some people, such as those who came as refugees, don’t have to wait five years. Leave this open if there was none or nobody knows."
       }
     },
     "groups": {

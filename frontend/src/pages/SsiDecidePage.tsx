@@ -237,6 +237,7 @@ function Decide({ kind, application }: { kind: MedicaidKind; application: SsiApp
             applied={application.application_date}
             months={months}
             people={application.people.map((p) => ({ id: p.person_id, name: name(p.person_id) }))}
+            applying={named}
           />
           {kind === 'magi' && (
             <EngagementPanel

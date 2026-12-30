@@ -2,22 +2,22 @@
  * (#43; docs/architecture/msp-application.md, magi-application.md), and for community engagement
  * (#46; community-engagement.md). None of them decides anything. */
 import { apiPost } from './api';
-import { PROGRAMS, type MedicaidKind } from './ssiApplications';
+import { PROGRAMS, type MedicaidKind, type StatusSaid } from './ssiApplications';
 
 export type Check = 'income' | 'asset' | 'status';
 export type Proof = 'income' | 'resource' | 'status';
 
-/** MAGI has no resource test, and the other programs don't verify status here. */
+/** MAGI has no resource test. */
 export const CHECKS: Record<MedicaidKind, Check[]> = {
-  msp: ['income', 'asset'],
-  ead: ['income', 'asset'],
-  ltss: ['income', 'asset'],
+  msp: ['income', 'asset', 'status'],
+  ead: ['income', 'asset', 'status'],
+  ltss: ['income', 'asset', 'status'],
   magi: ['income', 'status'],
 };
 export const PROOFS: Record<MedicaidKind, Proof[]> = {
-  msp: ['income', 'resource'],
-  ead: ['income', 'resource'],
-  ltss: ['income', 'resource'],
+  msp: ['income', 'resource', 'status'],
+  ead: ['income', 'resource', 'status'],
+  ltss: ['income', 'resource', 'status'],
   magi: ['income', 'status'],
 };
 
@@ -51,6 +51,20 @@ export const recordProof = (
   person_id: string,
   token: string,
 ): Promise<void> => apiPost(path(kind, id, `${proof}-proof`), { person_id }, token);
+
+/** What someone applying says about their status after filing, or a worker found. It never writes
+ * over a status that is already proved. */
+export interface StatusAnswer extends StatusSaid {
+  person_id: string;
+  source: 'self_attested' | 'caseworker';
+}
+
+export const answerStatus = (
+  kind: MedicaidKind,
+  id: string,
+  body: StatusAnswer,
+  token: string,
+): Promise<void> => apiPost(path(kind, id, 'status-answer'), body, token);
 
 /** The explanations Rhode Island accepts for a difference in income (210-RICR-30-00-5 §5.10(B)). */
 export const EXPLANATIONS = [

@@ -1761,7 +1761,7 @@
   "checks": {
     "title": "Verificaciones y pruebas",
     "askTitle": "Consultar fuentes electrónicas",
-    "askAbout": "Se consulta sobre todas las personas de esta solicitud que dieron un número de Seguro Social. En este sistema las fuentes son inventadas. Usted ve sobre cuántas personas se consultó, no lo que se encontró; eso lo lee la próxima decisión.",
+    "askAbout": "Se consulta sobre todas las personas de esta solicitud que dieron un número de Seguro Social, pero sobre la ciudadanía y el estatus migratorio solo se consulta por quienes solicitan. En este sistema las fuentes son inventadas. Usted ve por cuántas personas se consultó, no lo que se encontró; la próxima decisión lo lee.",
     "monthLabel": "Consultar para",
     "monthHint": "Para el mes en que se renueva la cobertura de alguien, la consulta inicia la renovación.",
     "ask": {
@@ -1808,8 +1808,14 @@
       "refused": "No se consultó ni se registró nada. Las fuentes inventadas solo aceptan números de Seguro Social inventados y nunca se consultan en producción.",
       "nothing_to_prove": "No se registró nada. Esta persona no tiene nada de este tipo pendiente de prueba.",
       "error": "No se pudo registrar. Inténtelo de nuevo.",
-      "being_changed": "Otra persona está registrando o decidiendo esta solicitud en este momento. No se registró nada. Inténtelo de nuevo en un momento."
-    }
+      "being_changed": "Otra persona está registrando o decidiendo esta solicitud en este momento. No se registró nada. Inténtelo de nuevo en un momento.",
+      "already_proved": "No se registró nada. El estatus de esta persona ya está comprobado."
+    },
+    "statusTitle": "Registrar la ciudadanía o el estatus migratorio de alguien",
+    "statusAbout": "Úselo cuando alguien le diga su estatus después de presentar la solicitud, o lo corrija. Pregunte solo sobre las personas que solicitan. Un estatus que ya está comprobado no se cambia aquí.",
+    "statusPerson": "¿De quién se trata?",
+    "statusSubmit": "Registrar el estatus",
+    "statusMissing": "Todavía no se registró nada. Revise las respuestas marcadas arriba."
   },
   "engagement": {
     "title": "Trabajo y participación comunitaria",
@@ -2547,6 +2553,7 @@
       "percent_fpl_after_disregard": "Lo mismo, sin contar el 5%",
       "pregnant_income_limit": "Límite de ingreso para personas embarazadas",
       "reasonable_explanation": "Explicación de la diferencia",
+      "citizenship_documents_waived": "No se necesitan papeles de ciudadanía",
       "reasonable_opportunity": "Con cobertura mientras se verifica la situación",
       "reasonable_opportunity_ends": "Probar la situación a más tardar el",
       "recent_inmate": "En la cárcel o en prisión en los tres meses anteriores",
@@ -3125,7 +3132,10 @@
           "family_name": "Apellido",
           "birth_date": "Fecha de nacimiento",
           "citizenship_status": "Ciudadanía o situación migratoria",
-          "disabled": "¿Esta persona tiene una discapacidad?"
+          "disabled": "¿Esta persona tiene una discapacidad?",
+          "status_since": "¿Cuándo obtuvo este estatus?",
+          "prior_status": "¿Qué estatus tenía antes, si tenía alguno?",
+          "military_connection": "¿Es veterano o está en servicio activo, o es cónyuge o hijo de alguien que lo es?"
         },
         "income": {
           "person": "¿Quién lo recibe?",
@@ -3140,6 +3150,10 @@
           "type": "Tipo de recurso",
           "value": "Valor hoy, después de las deudas"
         }
+      },
+      "status": {
+        "sinceHint": "Déjelo sin responder si nadie lo sabe. A un residente permanente se le pide antes de decidir, porque algunos tienen que esperar cinco años para tener cobertura.",
+        "priorHint": "Algunas personas, como quienes llegaron como refugiados, no tienen que esperar cinco años. Déjelo sin responder si no tenía ninguno o si nadie lo sabe."
       }
     },
     "groups": {

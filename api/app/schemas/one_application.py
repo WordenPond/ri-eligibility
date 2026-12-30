@@ -399,7 +399,9 @@ class OneApplicationIn(ApplicationIn):
         people = []
         for n in listed:
             person = self.people[n]
+            asked = {"status_since", "prior_status", "military_connection"}
             said = self._person(person) | {"applying": kind in person.applying_for}
+            said |= person.model_dump(mode="json", include=asked)
             if kind == "msp":
                 said["medicare"] = person.medicare.model_dump(mode="json")
             else:

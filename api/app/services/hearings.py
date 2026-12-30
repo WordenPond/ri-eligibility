@@ -666,7 +666,7 @@ class HearingService:
 
 def _today() -> date:
     """The day in Rhode Island, never UTC (the day of a decision or a check is read the same
-    way elsewhere, e.g. ``SnapClock``, ``magi_status``)."""
+    way elsewhere, e.g. ``SnapClock``, ``application_status``)."""
     return datetime.now(RHODE_ISLAND).date()
 
 

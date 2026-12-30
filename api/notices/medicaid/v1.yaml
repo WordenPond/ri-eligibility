@@ -884,20 +884,20 @@ reasons:
     cite: ["42 CFR 435.952(c)(2)", "210-RICR-30-00-5 sections 5.11, 5.12"]
   MAGI-IMMIGRATION-STATUS:
     en: >-
-      Except for children and pregnant people, this Medicaid is for citizens and for people with
+      Except for children and pregnant people, this coverage is for citizens and for people with
       an immigration status that qualifies. Our records do not show that the person has one. Tell
       us if this is wrong.
     es: >-
-      Salvo para menores y personas embarazadas, este Medicaid es para ciudadanos y para personas
+      Salvo para menores y personas embarazadas, esta cobertura es para ciudadanos y para personas
       con un estatus migratorio que cumpla los requisitos. Nuestros registros no muestran que la
       persona lo tenga. Díganos si esto es incorrecto.
     cite: ["42 CFR 435.406", "210-RICR-10-00-3 section 3.7", "Social Security Act 1903"]
   MAGI-FIVE-YEAR-WAIT:
     en: >-
-      The person's immigration status gives full Medicaid to an adult only after five years in that
+      The person's immigration status gives an adult this coverage only after five years in that
       status, and five years have not passed yet.
     es: >-
-      El estatus migratorio de la persona da Medicaid completo a un adulto solo después de cinco
+      El estatus migratorio de la persona da esta cobertura a un adulto solo después de cinco
       años con ese estatus, y todavía no han pasado cinco años.
     cite: ["42 CFR 435.406", "210-RICR-10-00-3 section 3.7"]
   MAGI-STATUS-NOT-VERIFIED:

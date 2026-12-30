@@ -201,7 +201,7 @@ describe('entering an LTSS application', () => {
     await type('First name', given, n);
     await type('Last name', 'Prueba', n);
     await type('Date of birth', '1950-03-14', n);
-    await choose('Citizenship or immigration status', 'us_citizen', n);
+    if (!n) await choose('Citizenship or immigration status', 'us_citizen');
     await answer('Does this person have a disability?', 'No', n);
   }
 
@@ -226,6 +226,7 @@ describe('entering an LTSS application', () => {
     await answer('Does the applicant have a husband or wife?', 'Yes');
     expect(screen.queryByRole('radiogroup', { name: 'Is the spouse applying too?' })).toBeNull();
     await person('Tomás', 1);
+    expect(screen.getAllByLabelText('Citizenship or immigration status')).toHaveLength(1);
 
     await type('Medical expenses a month', '0');
     await userEvent.click(screen.getByRole('button', { name: 'Add a transfer' }));

@@ -21,7 +21,7 @@ from app.facts import REGISTRY as FACT_TYPES
 from app.models.facts import PersonFact
 from app.models.status import ImmigrationStatus, ImmigrationStatusFact
 from app.notices.snap import RHODE_ISLAND
-from app.services import magi_status
+from app.services import application_status
 from app.services.facts import current_attributes, sync_registry
 from app.services.parameters import load_parameters
 from app.services.status_data import (
@@ -287,7 +287,7 @@ def test_after_the_period_a_status_never_proved_is_not_enough_until_documents_pr
         def now(cls, tz: Any = None) -> "Then":
             return cls.fromtimestamp(asked.timestamp(), tz)
 
-    monkeypatch.setattr(magi_status, "datetime", Then)
+    monkeypatch.setattr(application_status, "datetime", Then)
     check(api, worker, application)
     monkeypatch.undo()
     late = determine(api, worker, application)
@@ -385,7 +385,7 @@ def test_a_check_in_the_evening_is_dated_in_rhode_island(
         def now(cls, tz: Any = None) -> "Then":
             return cls.fromtimestamp(evening.timestamp(), tz)
 
-    monkeypatch.setattr(magi_status, "datetime", Then)
+    monkeypatch.setattr(application_status, "datetime", Then)
     check(api, worker, application)
     [checked] = db_session.scalars(
         select(PersonFact).where(PersonFact.fact_type_code == "status_check")

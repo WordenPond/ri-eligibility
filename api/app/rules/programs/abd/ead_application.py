@@ -18,8 +18,10 @@ from app.rules.programs.abd.reported import application_problem, month_income, r
 from app.rules.programs.abd.resources import SsiResource
 from app.rules.programs.abd.verification import AssetData, IncomeData, check_assets, check_income
 from app.rules.programs.magi.household import Ref
+from app.rules.programs.magi.immigration import StatusFacts
 from app.rules.programs.medicaid.death import DeathFacts, living
 from app.rules.programs.medicaid.renewal import RenewalFacts, renewing, without_renewal
+from app.rules.programs.medicaid.status import having_status
 from app.rules.programs.snap.reported import ReportedIncome
 
 CONCLUSIONS = ("countable_income", "ead_income_limit", "months_before_application")
@@ -60,6 +62,9 @@ class EadApplicationFacts(BaseModel):
     income_data: IncomeData | None = None
     # The renewal of each person whose month renews a period (#45): see medicaid.renewal_response.
     renewal: dict[Ref, RenewalFacts] | None = None
+    # Each applying person's citizenship or immigration status (#43): see medicaid.status. None:
+    # decided before it was read, and it decides nothing.
+    immigration: dict[Ref, StatusFacts] | None = None
     # A person's death on record (#52): see medicaid.alive. None, or nobody in it: decides nothing.
     death: dict[Ref, DeathFacts] | None = None
 
@@ -104,11 +109,16 @@ def ead_application(ctx: RuleContext, facts: EadApplicationFacts) -> Criterion:
     A month that renews a period, which what is on record leaves undecided, asks for a renewal
     form (``medicaid.renewal_response``).
 
+    The person also has to be a citizen, a national or a non-citizen with an eligible status
+    (``magi.immigration_status``). They are covered while they have time to prove it, and a
+    citizen on Medicare, SSI or disability benefits never has to.
+
     Nobody is eligible for a month after a confirmed death (``medicaid.alive``).
     """
     renewal = (facts.renewal or {}).get(facts.applicant)
     death = (facts.death or {}).get(facts.applicant)
-    return living(ctx, LABEL, renewing(ctx, LABEL, _ead(ctx, facts), renewal), death)
+    decided = having_status(ctx, LABEL, _ead(ctx, facts), facts.immigration, facts.applicant)
+    return living(ctx, LABEL, renewing(ctx, LABEL, decided, renewal), death)
 
 
 def _ead(ctx: RuleContext, facts: EadApplicationFacts) -> Criterion:

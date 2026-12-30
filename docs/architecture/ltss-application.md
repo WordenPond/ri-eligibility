@@ -15,7 +15,8 @@ segment until its renewal, replacing EAD from then on, as for MSP
 ([msp-application.md](msp-application.md#eligibility)). Its notice, with the patient share, is in
 [medicaid-notice.md](medicaid-notice.md). A new applicant under 65 without Medicare is considered
 for the MAGI adult group first, on their MAGI application ([below](#the-magi-adult-group-first)).
-Citizenship and immigration status are recorded but not tested.
+Citizenship and immigration status decide as in
+[msp-application.md](msp-application.md#citizenship-and-immigration-status).
 
 ## The MAGI adult group first
 
