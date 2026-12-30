@@ -41,10 +41,10 @@ Issue #18; decision in [ADR 0007](../adr/0007-identity-and-authorization.md). Co
 - **Authority:** the same origin at `/auth` by default. The dev stack sets `VITE_OIDC_AUTHORITY`
   because Keycloak runs on its own port there.
 
-`make browser-check` (against `make deploy-local`) and `make browser-check-dev` (against
-`make up`) sign in through real Chromium and Firefox. They check the account page in English and
-Spanish, that no token or pending state is left in web storage, that sign-out ends the session,
-and that there are no console or CSP errors. These checks run locally in Docker, not in CI.
+`make e2e` (against `make deploy-local`) and `make e2e-dev` (against `make up`) sign in as eight
+kinds of user through real Chromium and Firefox ([end-to-end-tests.md](end-to-end-tests.md)). They
+check the account page in English and Spanish, that nothing is left in web storage, that sign-out
+ends the session, and that there are no console or CSP errors. They run locally in Docker, not in CI.
 
 ## Roles
 
@@ -119,7 +119,7 @@ the code is here so that every test can sign in.
   `DEPLOY_TEST_OTP_SECRET`; `set -a; . ./.env.deploy` first), and `scripts/totp.py --uri
   worker1` prints a link to add the test authenticator to an app.
 - **Scripts:** `scripts/oidc_login.py` answers the code page itself, waiting for the next code if
-  this user's was just used, and `make browser-check` does the same in both browsers. A smoke
+  this user's was just used, and `make e2e` does the same in both browsers. A smoke
   check confirms that a password alone gets no token (`--password-only` exits 3).
 - Keycloak imports the realm only when it doesn't exist yet, so a local deployment from before
   this needs `make reset-local` to get the second factor.
@@ -130,7 +130,10 @@ error="insufficient_user_authentication"` (RFC 9470). The methods that count are
 `OIDC_SECOND_FACTOR_METHODS`, by default RFC 8176's `otp`, `hwk`, `swk`, `sc` and `mfa`; the
 setting can be changed for another provider but never emptied (`TokenVerifier`). In the realm,
 the AMR mapper puts `amr` in the web client's tokens, and each step names its method (`pwd`,
-`otp`, `hwk`). A refreshed token keeps it.
+`otp`, `hwk`) and for how long that holds (`default.reference.maxAge`): as long as the longest
+session, so that a refreshed token, and signing in again within the session, keep it. Without that
+setting Keycloak drops a method after a second. A local deployment from before it (#290) refuses
+its users within minutes, and needs `make reset-local`, which deletes its data.
 
 - **Someone who has just set up an authenticator** signed in without using it (Keycloak doesn't
   count setting one up), so their token says only `pwd` and the API refuses it. The app then
