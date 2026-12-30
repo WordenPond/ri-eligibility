@@ -77,7 +77,8 @@
     "organizations": "Organizations",
     "magi": "Medicaid for children, parents and adults",
     "reports": "Reports",
-    "accessHistory": "Access history"
+    "accessHistory": "Access history",
+    "plans": "Managed care plans"
   },
   "intake": {
     "title": "SNAP application",
@@ -346,7 +347,7 @@
       "disqualified": "Someone disqualified from SNAP for fraud can't be a representative while it lasts (218-RICR-20-00-1 section 1.2.11(D)(2)).",
       "notApplying": "For Medicaid, choose someone who applies for it. For SNAP, the household's representative is named for the applicant, and SNAP must be applied for.",
       "phone": "Enter ten digits, such as 401 555 0123, or leave it empty.",
-      "chooseAlone": "Choose “not Hispanic” alone, or only the origins that apply.",
+      "chooseAlone": "Choose “not Hispanic” or “chose not to say” alone, or only the answers that apply.",
       "tooLong": "Use 25 characters or fewer.",
       "npi": "Enter the ten digits of the NPI, or leave it empty.",
       "signatureNeeded": "Type your name to sign",
@@ -3711,6 +3712,10 @@
         "hcbs_condition": {
           "title": "Home and community-based services groups",
           "add": "Add groups"
+        },
+        "rhp_category": {
+          "title": "Rhody Health Partners category",
+          "add": "Record the category"
         }
       },
       "fields": {
@@ -3753,6 +3758,9 @@
         },
         "hcbs_condition": {
           "conditions": "Groups they get services through"
+        },
+        "rhp_category": {
+          "category": "Category"
         }
       },
       "problem": {
@@ -3848,7 +3856,287 @@
           "lost_caregiver": "Lost their personal caregiver",
           "requested": "They or their guardian asked",
           "lacked_community_services": "Not enough services in the community"
+        },
+        "rhp_category": {
+          "intellectual_disability": "Intellectual disability",
+          "serious_mental_illness": "Severe and persistent mental illness",
+          "other": "Another disability"
         }
+      },
+      "sexAtBirth": {
+        "title": "Sex at birth",
+        "intro": "What the State tells a health plan and CMS. It never changes whether anyone can get coverage. Once recorded it is not shown here; recording it again replaces it.",
+        "sex": "Sex assigned at birth",
+        "save": "Record sex at birth",
+        "recorded": "Sex at birth is recorded.",
+        "values": {
+          "female": "Female",
+          "male": "Male",
+          "unknown": "They would rather not say"
+        }
+      },
+      "noPlans": "No managed care plans are set up yet. A policy administrator adds them.",
+      "raceIntro": "We ask to make sure that program benefits are distributed without regard to race, color, or national origin. Record only what the person says, never an answer from how they look, their name or their language."
+    },
+    "cancel": "Cancel",
+    "renewals": {
+      "title": "Renewals",
+      "intro": "When coverage has to be renewed. SNAP is renewed for the whole household, so it is shown for the person who applied.",
+      "none": "Nothing is due to be renewed.",
+      "due": "{{program}}: renew by {{date}}.",
+      "late": "{{program}}: the period ended on {{date}}, and the renewal is not decided."
+    },
+    "medicareNumber": {
+      "title": "Medicare number",
+      "none": "No Medicare number is on record.",
+      "unverified": "A Medicare number is on record, but not proved.",
+      "verified": "A Medicare number is on record and proved.",
+      "add": "Add the Medicare number",
+      "replace": "Replace the Medicare number",
+      "number": "Medicare number",
+      "hint": "The 11 letters and numbers on the red, white and blue card. It is not shown again once it is recorded.",
+      "source": "How do you know?",
+      "sources": {
+        "document": "I saw the card, or a letter from Medicare or Social Security",
+        "cms_mma": "The State’s data exchange with Medicare",
+        "self_attested": "The person told us"
+      },
+      "save": "Record the number",
+      "changed": "The number was recorded.",
+      "same": "That number was on record already. Nothing changed.",
+      "problem": {
+        "incomplete": "Enter the number and say how you know it.",
+        "medicare_number_invalid": "This is not a Medicare number. Check each letter and number against the card.",
+        "medicare_number_in_use": "This number is on record for someone else. Check the number, and whether the two records are the same person.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person is no longer on record. Reload the page.",
+        "error": "The number could not be recorded. Try again."
+      }
+    },
+    "death": {
+      "title": "Death",
+      "none": "No death is on record.",
+      "confirmed": "Died on {{date}}. Confirmed.",
+      "unconfirmed": "Reported to have died on {{date}}. Not confirmed, so no coverage ends.",
+      "record": "Record a death",
+      "retract": "The death was reported in error, or a detail is wrong",
+      "about": "If a document or Social Security confirms the death, Medicaid and the Medicare Savings Programs are decided at once for the months after it. The coverage ends once the notice is given. SNAP is not changed: decide it as a change in the household.",
+      "aboutRetract": "This takes the death off the record. Months that were denied because of it are decided again, and coverage can start again. To confirm the death or correct the day, take it back and then record it again.",
+      "diedOn": "Day they died",
+      "reportedBy": "Who reported it",
+      "reporters": {
+        "ssa": "Social Security",
+        "vital_records": "Vital records (death certificate)",
+        "facility": "The facility they lived in",
+        "family": "Family",
+        "other": "Someone else"
+      },
+      "source": "How do you know?",
+      "shownBy": "What shows that it was wrong?",
+      "sources": {
+        "document": "A document, such as a death certificate",
+        "ssa_sves": "Social Security’s data",
+        "collateral_contact": "Someone who knows them told us",
+        "caseworker": "I found it out myself"
+      },
+      "save": "Record the death",
+      "saveRetract": "Take the death off the record",
+      "done": {
+        "recorded": "The death was recorded.",
+        "unconfirmed": "The report was recorded. It is not confirmed, so nothing was decided.",
+        "retracted": "The death was taken off the record.",
+        "nothing": "There was no coverage to decide.",
+        "next": {
+          "recorded": "These months were decided. Open each decision and give its notice: the coverage ends only then.",
+          "retracted": "These months were decided again."
+        },
+        "waiting": "it could not be decided yet. Decide it on the application’s page.",
+        "open": "Open the decision"
+      },
+      "problem": {
+        "incomplete": "Answer every question.",
+        "future_date": "The day cannot be in the future.",
+        "before_birth": "The day is before the date of birth on record. Check both.",
+        "already_recorded": "A death is on record already. Reload the page to see it.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person, or the death, is no longer on record. Reload the page.",
+        "error": "It could not be recorded. Reload the page to see what is on record, then try again."
+      }
+    },
+    "cancel": "Cancel",
+    "renewals": {
+      "title": "Renewals",
+      "intro": "When coverage has to be renewed. SNAP is renewed for the whole household, so it is shown for the person who applied.",
+      "none": "Nothing is due to be renewed.",
+      "due": "{{program}}: renew by {{date}}.",
+      "late": "{{program}}: the period ended on {{date}}, and the renewal is not decided."
+    },
+    "medicareNumber": {
+      "title": "Medicare number",
+      "none": "No Medicare number is on record.",
+      "unverified": "A Medicare number is on record, but not proved.",
+      "verified": "A Medicare number is on record and proved.",
+      "add": "Add the Medicare number",
+      "replace": "Replace the Medicare number",
+      "number": "Medicare number",
+      "hint": "The 11 letters and numbers on the red, white and blue card. It is not shown again once it is recorded.",
+      "source": "How do you know?",
+      "sources": {
+        "document": "I saw the card, or a letter from Medicare or Social Security",
+        "cms_mma": "The State’s data exchange with Medicare",
+        "self_attested": "The person told us"
+      },
+      "save": "Record the number",
+      "changed": "The number was recorded.",
+      "same": "That number was on record already. Nothing changed.",
+      "problem": {
+        "incomplete": "Enter the number and say how you know it.",
+        "medicare_number_invalid": "This is not a Medicare number. Check each letter and number against the card.",
+        "medicare_number_in_use": "This number is on record for someone else. Check the number, and whether the two records are the same person.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person is no longer on record. Reload the page.",
+        "error": "The number could not be recorded. Try again."
+      }
+    },
+    "death": {
+      "title": "Death",
+      "none": "No death is on record.",
+      "confirmed": "Died on {{date}}. Confirmed.",
+      "unconfirmed": "Reported to have died on {{date}}. Not confirmed, so no coverage ends.",
+      "record": "Record a death",
+      "retract": "The death was reported in error, or a detail is wrong",
+      "about": "If a document or Social Security confirms the death, Medicaid and the Medicare Savings Programs are decided at once for the months after it. The coverage ends once the notice is given. SNAP is not changed: decide it as a change in the household.",
+      "aboutRetract": "This takes the death off the record. Months that were denied because of it are decided again, and coverage can start again. To confirm the death or correct the day, take it back and then record it again.",
+      "diedOn": "Day they died",
+      "reportedBy": "Who reported it",
+      "reporters": {
+        "ssa": "Social Security",
+        "vital_records": "Vital records (death certificate)",
+        "facility": "The facility they lived in",
+        "family": "Family",
+        "other": "Someone else"
+      },
+      "source": "How do you know?",
+      "shownBy": "What shows that it was wrong?",
+      "sources": {
+        "document": "A document, such as a death certificate",
+        "ssa_sves": "Social Security’s data",
+        "collateral_contact": "Someone who knows them told us",
+        "caseworker": "I found it out myself"
+      },
+      "save": "Record the death",
+      "saveRetract": "Take the death off the record",
+      "done": {
+        "recorded": "The death was recorded.",
+        "unconfirmed": "The report was recorded. It is not confirmed, so nothing was decided.",
+        "retracted": "The death was taken off the record.",
+        "nothing": "There was no coverage to decide.",
+        "next": {
+          "recorded": "These months were decided. Open each decision and give its notice: the coverage ends only then.",
+          "retracted": "These months were decided again."
+        },
+        "waiting": "it could not be decided yet. Decide it on the application’s page.",
+        "open": "Open the decision"
+      },
+      "problem": {
+        "incomplete": "Answer every question.",
+        "future_date": "The day cannot be in the future.",
+        "before_birth": "The day is before the date of birth on record. Check both.",
+        "already_recorded": "A death is on record already. Reload the page to see it.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person, or the death, is no longer on record. Reload the page.",
+        "error": "It could not be recorded. Reload the page to see what is on record, then try again."
+      }
+    },
+    "cancel": "Cancel",
+    "renewals": {
+      "title": "Renewals",
+      "intro": "When coverage has to be renewed. SNAP is renewed for the whole household, so it is shown for the person who applied.",
+      "none": "Nothing is due to be renewed.",
+      "due": "{{program}}: renew by {{date}}.",
+      "late": "{{program}}: the period ended on {{date}}, and the renewal is not decided."
+    },
+    "medicareNumber": {
+      "title": "Medicare number",
+      "none": "No Medicare number is on record.",
+      "unverified": "A Medicare number is on record, but not proved.",
+      "verified": "A Medicare number is on record and proved.",
+      "add": "Add the Medicare number",
+      "replace": "Replace the Medicare number",
+      "number": "Medicare number",
+      "hint": "The 11 letters and numbers on the red, white and blue card. It is not shown again once it is recorded.",
+      "source": "How do you know?",
+      "sources": {
+        "document": "I saw the card, or a letter from Medicare or Social Security",
+        "cms_mma": "The State’s data exchange with Medicare",
+        "self_attested": "The person told us"
+      },
+      "save": "Record the number",
+      "changed": "The number was recorded.",
+      "same": "That number was on record already. Nothing changed.",
+      "problem": {
+        "incomplete": "Enter the number and say how you know it.",
+        "medicare_number_invalid": "This is not a Medicare number. Check each letter and number against the card.",
+        "medicare_number_in_use": "This number is on record for someone else. Check the number, and whether the two records are the same person.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person is no longer on record. Reload the page.",
+        "error": "The number could not be recorded. Try again."
+      }
+    },
+    "death": {
+      "title": "Death",
+      "none": "No death is on record.",
+      "confirmed": "Died on {{date}}. Confirmed.",
+      "unconfirmed": "Reported to have died on {{date}}. Not confirmed, so no coverage ends.",
+      "record": "Record a death",
+      "retract": "The death was reported in error, or a detail is wrong",
+      "about": "If a document or Social Security confirms the death, Medicaid and the Medicare Savings Programs are decided at once for the months after it. The coverage ends once the notice is given. SNAP is not changed: decide it as a change in the household.",
+      "aboutRetract": "This takes the death off the record. Months that were denied because of it are decided again, and coverage can start again. To confirm the death or correct the day, take it back and then record it again.",
+      "diedOn": "Day they died",
+      "reportedBy": "Who reported it",
+      "reporters": {
+        "ssa": "Social Security",
+        "vital_records": "Vital records (death certificate)",
+        "facility": "The facility they lived in",
+        "family": "Family",
+        "other": "Someone else"
+      },
+      "source": "How do you know?",
+      "shownBy": "What shows that it was wrong?",
+      "sources": {
+        "document": "A document, such as a death certificate",
+        "ssa_sves": "Social Security’s data",
+        "collateral_contact": "Someone who knows them told us",
+        "caseworker": "I found it out myself"
+      },
+      "save": "Record the death",
+      "saveRetract": "Take the death off the record",
+      "done": {
+        "recorded": "The death was recorded.",
+        "unconfirmed": "The report was recorded. It is not confirmed, so nothing was decided.",
+        "retracted": "The death was taken off the record.",
+        "nothing": "There was no coverage to decide.",
+        "next": {
+          "recorded": "These months were decided. Open each decision and give its notice: the coverage ends only then.",
+          "retracted": "These months were decided again."
+        },
+        "waiting": "it could not be decided yet. Decide it on the application’s page.",
+        "open": "Open the decision"
+      },
+      "problem": {
+        "incomplete": "Answer every question.",
+        "future_date": "The day cannot be in the future.",
+        "before_birth": "The day is before the date of birth on record. Check both.",
+        "already_recorded": "A death is on record already. Reload the page to see it.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person, or the death, is no longer on record. Reload the page.",
+        "error": "It could not be recorded. Reload the page to see what is on record, then try again."
       }
     },
     "cancel": "Cancel",
@@ -4160,7 +4448,8 @@
         "mexican": "Mexican, Mexican American or Chicano",
         "puerto_rican": "Puerto Rican",
         "cuban": "Cuban",
-        "other_hispanic": "Another Hispanic, Latino or Spanish origin"
+        "other_hispanic": "Another Hispanic, Latino or Spanish origin",
+        "declined": "Chose not to say"
       },
       "ethnicity_other": "Which Hispanic, Latino or Spanish origin?",
       "race": "What is their race? Choose all that apply.",
@@ -4179,7 +4468,8 @@
         "guamanian_chamorro": "Guamanian or Chamorro",
         "samoan": "Samoan",
         "other_pacific_islander": "Other Pacific Islander",
-        "other": "Another race"
+        "other": "Another race",
+        "declined": "Chose not to say"
       },
       "race_other": "Which race?",
       "indian": "Are they a member of a federally recognized tribe, or able to get care from the Indian Health Service?",
@@ -4190,7 +4480,15 @@
         "walking": "Do they have serious difficulty walking or climbing stairs?",
         "self_care": "Do they have difficulty dressing or bathing?",
         "errands": "Because of a physical, mental or emotional condition, do they have difficulty doing errands alone, such as visiting a doctor or shopping?"
-      }
+      },
+      "sex_at_birth": "What sex were they assigned at birth?",
+      "sexAtBirthHint": "You don't have to answer. It never changes whether anyone can get coverage. A health plan uses it, with age, to set what the State pays the plan.",
+      "sexesAtBirth": {
+        "female": "Female",
+        "male": "Male"
+      },
+      "applicantHint": "The applicant answers this and the questions on race for themselves, if they want to. Answering is voluntary. It will not affect whether anyone can get benefits, or how much they get. We ask to make sure that program benefits are distributed without regard to race, color, or national origin. It is never answered from how someone looks, their name or their language: without the applicant's own answer, it is left open.",
+      "applicantRaceHint": "This is voluntary too, and will not affect eligibility or benefits. It can be left open."
     }
   },
   "unfinished": {
@@ -4664,5 +4962,50 @@
     "older": "Older",
     "another": "Look up another person",
     "fromPerson": "See who used this record"
+  },
+  "plans": {
+    "title": "Managed care plans",
+    "intro": "The health plans the State sends enrollment files to. Each person enrolled in a plan is recorded on their own page with the plan's number.",
+    "signedOut": "Sign in to set up managed care plans.",
+    "noPermission": "Only a policy administrator may set up managed care plans.",
+    "loading": "Loading plans…",
+    "error": "The plans could not be loaded.",
+    "none": "No plans are set up yet.",
+    "fields": {
+      "plan_id": "The State's plan number",
+      "name": "Name",
+      "fein": "Employer identification number",
+      "trading_partner_id": "Trading partner ID"
+    },
+    "hints": {
+      "plan_id": "Up to 12 letters and numbers. It cannot be changed later.",
+      "name": "Up to 60 letters, numbers, spaces and . , & ' ( ) / -",
+      "fein": "Two digits, a dash, then seven digits, such as 00-0000000.",
+      "trading_partner_id": "Up to 15 letters and numbers: who the plan's files are addressed to."
+    },
+    "errors": {
+      "plan_id": "Give the plan's number: up to 12 letters and numbers, with no spaces.",
+      "name": "Give the plan's name: up to 60 letters, numbers, spaces and . , & ' ( ) / -",
+      "fein": "Give the employer identification number as two digits, a dash, then seven digits.",
+      "trading_partner_id": "Give the trading partner ID: up to 15 letters and numbers, with no spaces.",
+      "taken": "Another plan already has this number.",
+      "notFound": "That plan was not found. Reload the page.",
+      "noPermission": "Only a policy administrator may set up managed care plans.",
+      "signedOut": "Your session has ended. Sign in and try again.",
+      "failed": "It could not be saved. Please try again."
+    },
+    "add": {
+      "title": "Add a plan",
+      "submit": "Add the plan",
+      "done": "Plan {{plan}} is added."
+    },
+    "change": {
+      "column": "Change",
+      "open": "Change {{plan}}",
+      "title": "Change plan {{plan}}",
+      "submit": "Save the changes",
+      "cancel": "Cancel",
+      "done": "Plan {{plan}} is changed."
+    }
   }
 }

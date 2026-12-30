@@ -365,7 +365,7 @@ describe('who may see it', () => {
 
 describe('setting the day', () => {
   const STAFF = [...WORKER, 'hearing:record'];
-  const SET = {
+  const SET: HearingOfficerView['view']['schedule'] = {
     id: 's1',
     hearing_request_id: HEARING_ID,
     scheduled_for: '2027-01-15T15:00:00Z',

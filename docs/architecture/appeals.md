@@ -3,7 +3,7 @@
 Issue #47. Code: `api/app/services/hearings.py`, `api/app/models/hearings.py`,
 `api/app/routes/hearings.py`, `api/app/schemas/hearing.py`; the notices:
 `api/app/services/hearing_notices.py`, `api/app/notices/hearing.py`, words in `api/notices/hearing/`.
-Migrations `0034`, `0039`. Builds on
+Migrations `0034`, `0040`. Builds on
 [determinations.md](determinations.md), [medicaid-notice.md](medicaid-notice.md) and
 [snap-notice.md](snap-notice.md).
 

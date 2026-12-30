@@ -10,9 +10,9 @@ import pytest
 from app.services.facts import PersonFactService, current_attributes
 from app.services.nac import SyntheticNac
 from app.services.nac_queries import QUERY, WORKER, left_out_by_matches
+from tests.clock import today
 from tests.test_nac_queries import ELSEWHERE, _by_person, _query, _url, _verified
 from tests.test_nac_queries import nac as nac
-from tests.test_snap_changes import today
 from tests.test_snap_determinations import (
     FILED,
     NOT_ENROLLED,
@@ -129,8 +129,12 @@ def _set(family: Family, **match: object) -> None:
 NOVEMBER = date(2026, 11, 1)
 
 
+def long_ago() -> date:
+    return today() - timedelta(days=30)
+
+
 @pytest.mark.parametrize(
-    ("match", "given_days_ago", "month", "left_out"),
+    ("match", "notice_days_ago", "month", "left_out"),
     [
         ({"resolution": "duplicate"}, 30, NOVEMBER, True),
         ({"resolution": "duplicate"}, 30, date(2026, 12, 1), False),
@@ -144,14 +148,15 @@ NOVEMBER = date(2026, 11, 1)
 def test_a_match_counts_only_once_it_is_a_duplicate_and_the_days_to_answer_are_over(
     matched: tuple[Family, str],
     match: dict[str, object],
-    given_days_ago: int | None,
+    notice_days_ago: int | None,
     month: date,
     left_out: bool,
 ) -> None:
-    """272.18(c)(3)(ii), (c)(3)(iii)(A); 273.3(a). Only for a month the match is about."""
+    """272.18(c)(3)(ii), (c)(3)(iii)(A); 273.3(a). Only for a month the match is about. The day
+    the notice was given is counted back from today when the test runs."""
     family, _ = matched
-    if given_days_ago is not None:
-        match = {**match, "notice_given_on": today() - timedelta(days=given_days_ago)}
+    if notice_days_ago is not None:
+        match = match | {"notice_given_on": today() - timedelta(days=notice_days_ago)}
     _set(family, **match)
     ben = family.ids["ben"]
     found = left_out_by_matches(
@@ -171,7 +176,7 @@ def test_a_decision_leaves_out_someone_a_settled_match_shows_gets_snap_elsewhere
     family.verify()
     before = family.determine()
     assert str(family.ids["ben"]) not in before["values"].get("ineligible_members", {})
-    _set(family, resolution="duplicate", notice_given_on=today() - timedelta(days=30))
+    _set(family, resolution="duplicate", notice_given_on=long_ago())
     after = family.determine()
     assert ELSEWHERE_REASON in after["values"]["ineligible_members"][str(family.ids["ben"])]
     assert FILED.replace(day=1) == NOVEMBER  # the month decided is one the match is about

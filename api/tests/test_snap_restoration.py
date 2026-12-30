@@ -21,10 +21,10 @@ from app.models.restoration import RestorationRecord
 from app.rules.programs.snap.certification import add_months
 from app.services.evidence import Provenance
 from app.services.parameters import load_parameters
+from tests.clock import after_notice, today
 from tests.db_helpers import DemoMode
 from tests.figures import draft_figures, reviewed_figures
 from tests.test_notice_delivery_api import _record
-from tests.test_snap_changes import after_notice, today
 from tests.test_snap_determinations import FILED, Body, Family, Mint, family, registered
 from tests.test_snap_determinations import reviewed as reviewed
 

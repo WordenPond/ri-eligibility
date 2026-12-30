@@ -13,7 +13,7 @@ from app.models.audit import AuditEvent
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.household import RelationshipType
 from app.models.person import IdentifierType
-from tests.test_snap_changes import next_month, today
+from tests.clock import next_month, today
 from tests.test_snap_determinations import (
     FILED,
     PROVED,
@@ -154,7 +154,7 @@ def test_her_answers_are_dated_from_the_day_she_joined(family: Family) -> None:
     [
         ({"since": FILED.isoformat(), "birth_date": "2026-01-01"}, "change_not_after_application"),
         ({"since": "2026-10-01", "birth_date": "2026-01-01"}, "change_not_after_application"),
-        ({"birth_date": next_month}, "born_after_joining"),
+        ({"birth_date": next_month}, "born_after_joining"),  # worked out when the test runs
         ({"reported_on": FILED.isoformat()}, "reported_before_joining"),
         ({"given_name": None}, "missing"),
         ({"person_id": str(uuid.uuid4())}, "answers_conflict"),
@@ -164,8 +164,8 @@ def test_what_can_not_be_so_is_refused(
     family: Family, changes: dict[str, Any], problem: str
 ) -> None:
     family.file()
-    dated = {k: v().isoformat() if callable(v) else v for k, v in changes.items()}
-    response = _join(family, **dated)
+    changes = {k: v().isoformat() if callable(v) else v for k, v in changes.items()}
+    response = _join(family, **changes)
     assert response.status_code == 422, response.text
     assert problem in response.text
     assert family.session.scalar(select(func.count()).select_from(SnapJoined)) == 0

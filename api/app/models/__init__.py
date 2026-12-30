@@ -84,6 +84,7 @@ from app.models.status import (
     OtherCoverage,
 )
 from app.models.tmsis import MsisCase, MsisId
+from app.models.x12 import ManagedCarePlan, X12Interchange, X12Member
 
 __all__ = [
     "INVERSE",
@@ -129,6 +130,7 @@ __all__ = [
     "LivingArrangement",
     "LivingGroup",
     "LivingGroupMember",
+    "ManagedCarePlan",
     "MatchMethod",
     "MealGroup",
     "MealGroupMember",
@@ -166,4 +168,6 @@ __all__ = [
     "StaffMember",
     "TaxDependentClaim",
     "TaxFilingIntent",
+    "X12Interchange",
+    "X12Member",
 ]
