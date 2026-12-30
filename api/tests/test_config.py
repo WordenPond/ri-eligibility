@@ -59,6 +59,9 @@ CONTACTS = dict.fromkeys(
         "notice_office_address",
         "notice_legal_aid_name",
         "notice_legal_aid_phone",
+        "notice_hearing_office_name",
+        "notice_hearing_office_phone",
+        "notice_hearing_office_address",
     ),
     "from the deployment",
 )

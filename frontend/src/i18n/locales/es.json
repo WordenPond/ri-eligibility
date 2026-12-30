@@ -1412,7 +1412,13 @@
       "parameters_missing": "No hay aviso, porque una de las cifras que necesita no estaba registrada. Cuando lo esté, decida de nuevo.",
       "would_end_coverage": "Todavía no hay aviso: esta decisión terminaría o reduciría una cobertura que ya se otorgó, y eso espera a los avisos de Medicaid sobre ese tipo de cambio.",
       "other": "No hay aviso de esta decisión.",
-      "not_a_representative": "Nadie con esta designación recibe una copia de este aviso."
+      "not_a_representative": "Nadie con esta designación recibe una copia de este aviso.",
+      "no_day_set": "Todavía no hay aviso, porque no se fijó ningún día para la audiencia.",
+      "place_missing": "Todavía no hay aviso: tiene que decir dónde es la audiencia o cómo se hace. Registre el día de nuevo, con el lugar.",
+      "already_decided": "La audiencia terminó, así que no hay ningún día que avisar.",
+      "hearing_not_decided": "Todavía no hay aviso, porque la audiencia no está decidida.",
+      "decision_not_written": "Todavía no hay aviso: el oficial de audiencias no ha escrito la decisión.",
+      "not_translated": "La decisión del oficial de audiencias todavía no está escrita en este idioma. Elija otro idioma o pida al oficial de audiencias que la añada."
     },
     "waits": {
       "reduction": "Los beneficios siguen igual hasta que registre aquí que se entregó este aviso al hogar. Entonces bajan el {{date}}.",
@@ -1480,6 +1486,7 @@
       "submit": "Registrar la solicitud",
       "recorded": "Se registró la solicitud de audiencia.",
       "problem": {
+        "missing": "Indique el día en que la pidió.",
         "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
         "forbidden": "Su cuenta no tiene permiso para registrar esto.",
         "notFound": "No existe esa decisión para apelar.",
@@ -1487,7 +1494,14 @@
         "not_about_person": "La decisión no es acerca de esta persona.",
         "future_date": "La fecha de la solicitud no puede ser en el futuro.",
         "error": "No se pudo registrar. Inténtelo de nuevo."
-      }
+      },
+      "personLabel": "Quién la pidió",
+      "applicant": "El solicitante",
+      "dayLabel": "El día en que la pidió",
+      "dayHint": "El día en que la solicitud llegó a la agencia, no el día en que usted la escribe: de él depende si los beneficios continúan y para cuándo se debe decidir la audiencia.",
+      "goOnLabel": "¿Mantener los beneficios hasta que se decida la audiencia?",
+      "goOnHint": "Sí, a menos que el hogar haya dicho que no. Solo continúan si la pidió a tiempo.",
+      "expedited": "Acelerada: se debe decidir en 7 días hábiles"
     },
     "officer": {
       "title": "Audiencia imparcial",
@@ -1523,7 +1537,6 @@
           "no_show": "Desestimado: el hogar no se presentó"
         },
         "redecideMonthLabel": "Mes para volver a decidir",
-        "rationaleLabel": "Motivo (opcional)",
         "submit": "Registrar la decisión",
         "problem": {
           "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
@@ -1532,15 +1545,124 @@
           "alreadyDecided": "Esta audiencia ya fue decidida.",
           "redecide_month_required": "Una revocación o modificación necesita el mes para volver a decidir.",
           "redecide_month_not_allowed": "Solo una revocación o modificación vuelve a decidir la solicitud.",
-          "error": "No se pudo registrar. Inténtelo de nuevo."
+          "error": "No se pudo registrar. Inténtelo de nuevo.",
+          "written_decision_required": "Complete todas las partes de la decisión por escrito.",
+          "reasons_required": "Una desestimación necesita sus motivos.",
+          "withdrawn_how_required": "Indique cómo retiró el hogar la solicitud.",
+          "no_day_set": "No se fijó ningún día para la audiencia.",
+          "not_held_yet": "Todavía no ha llegado el día de la audiencia.",
+          "not_told_in_time": "No se entregó a tiempo el aviso de la audiencia al hogar o a su representante. Fije otro día.",
+          "parameters_not_reviewed": "Nadie ha revisado con cuántos días hay que avisar al hogar, así que todavía no se puede registrar esto.",
+          "already_given": "El aviso ya se entregó en este idioma, así que su texto no puede cambiar."
+        },
+        "notTold": "No se entregó a tiempo el aviso de la audiencia al hogar, o no a todos. Decida solo si la audiencia se hizo de todos modos.",
+        "noShowNotTold": "No se entregó a tiempo el aviso de la audiencia al hogar, o no a todos, así que no se puede desestimar su solicitud por no asistir. Fije otro día.",
+        "withdrawn": {
+          "label": "Cómo retiró el hogar la solicitud",
+          "hint": "Si fue de palabra, puede dar marcha atrás durante algunos días después de recibir la carta.",
+          "orally": "De palabra",
+          "written": "Por escrito"
         }
-      }
+      },
+      "setFor": "Fijada para",
+      "conferenceAt": "Conferencia de ajuste: {{at}}",
+      "notSet": "Todavía sin día",
+      "decideBy": "Se debe decidir a más tardar el",
+      "onHold": "No se sabe mientras dure un retraso",
+      "noLimit": "El plazo no está registrado",
+      "expedited": "acelerada"
     },
     "list": {
       "title": "Audiencias sobre esta decisión",
       "loading": "Cargando las audiencias…",
       "error": "No se pudieron cargar las audiencias.",
       "asked": "Solicitada el {{date}}"
+    },
+    "schedule": {
+      "title": "Fijar el día",
+      "change": "Cambiar el día",
+      "about": "Cuenta el último día registrado. Una vez registrado, entregue al hogar el aviso.",
+      "day": "Día",
+      "time": "Hora",
+      "timeHint": "En Rhode Island.",
+      "place": "Dónde es, o cómo se hace",
+      "conference": "Es una conferencia de ajuste, no la audiencia misma",
+      "submit": "Registrar el día",
+      "saved": "Registrado.",
+      "problem": {
+        "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "notFound": "No existe esa audiencia.",
+        "already_decided": "Esta audiencia ya fue decidida.",
+        "missing": "Indique el día y la hora.",
+        "error": "No se pudo registrar. Revise el día y la hora e inténtelo de nuevo.",
+        "less_notice_not_allowed": "Solo un hogar de SNAP puede pedir que se le avise con menos días."
+      },
+      "placeHint": "Sin esto no se puede entregar el aviso: una dirección o, si es por teléfono, el número al que llamar.",
+      "lessNotice": "El hogar pidió que se le avise con menos días, para tener antes la audiencia"
+    },
+    "notices": {
+      "title": "Avisar al hogar",
+      "back": "Volver a la audiencia",
+      "by": "Se debe entregar a más tardar el {{date}}.",
+      "copies_one": "Falta entregar la copia de un representante.",
+      "copies_other": "Falta entregar la copia de {{count}} representantes.",
+      "scheduled": {
+        "page": "Aviso de la audiencia",
+        "open": "Aviso de la audiencia",
+        "given": "Se avisó del día al hogar el {{date}}.",
+        "owed": "Todavía no se avisó del día al hogar.",
+        "late": "El aviso no se entregó a todos a más tardar el {{date}}, como piden las normas. Fije otro día, a menos que el hogar acepte seguir adelante: si nadie asiste, no se puede desestimar la solicitud por eso."
+      },
+      "decision": {
+        "page": "Aviso de cómo terminó la audiencia",
+        "open": "Aviso de cómo terminó",
+        "given": "Se avisó al hogar cómo terminó el {{date}}.",
+        "owed": "Todavía no se avisó al hogar cómo terminó.",
+        "late": "La carta no se entregó a todos a más tardar el {{date}}. Entréguela ahora."
+      }
+    },
+    "written": {
+      "title": "La decisión por escrito",
+      "language": "Idioma en que está escrita",
+      "about": "El aviso cita esto palabra por palabra, así que escríbalo para el hogar, con palabras sencillas. Hace falta en cada idioma en que se entregue el aviso, traducido por una persona. Deje una línea en blanco entre párrafos.",
+      "effect": "Qué significa para el hogar",
+      "effectHint": "Qué pasa con sus beneficios y desde cuándo.",
+      "facts": "Hechos probados",
+      "factsHint": "Lo que determinó que es cierto.",
+      "conclusions": "Motivos",
+      "conclusionsHint": "Por qué decide así: cómo se aplican las normas a esos hechos.",
+      "evidence": "Pruebas",
+      "evidenceHint": "Los documentos y testimonios en que se basa.",
+      "regulations": "Normas",
+      "regulationsHint": "Las leyes y los reglamentos que aplica.",
+      "missing": "Todavía no está escrita en todos los idiomas. No se puede entregar un aviso en un idioma que falta.",
+      "add": "Escribirla en otro idioma o corregirla",
+      "submit": "Registrar el texto"
+    },
+    "reopen": {
+      "day": "El día en que lo pidió",
+      "until": "Puede hacerlo hasta el {{date}}.",
+      "reinstated": {
+        "title": "El hogar quiere su audiencia después de todo",
+        "about": "Un hogar de SNAP que retiró su solicitud de palabra puede dar marcha atrás. Los días para decidir la audiencia empiezan de nuevo el día en que lo pidió.",
+        "submit": "Registrar que la audiencia sigue adelante",
+        "done": "El hogar retiró su solicitud y dio marcha atrás el {{date}}."
+      },
+      "good_cause": {
+        "title": "Motivo justificado para no asistir",
+        "about": "Si el hogar tuvo un motivo justificado, la desestimación se anula y la audiencia necesita otro día. El plazo no empieza de nuevo.",
+        "submit": "Anular la desestimación",
+        "done": "El hogar tuvo un motivo justificado para no asistir, como dijo el {{date}}. La desestimación se anuló."
+      },
+      "problem": {
+        "missing": "Indique el día en que lo pidió.",
+        "signedOut": "Su sesión expiró, así que no se registró nada. Inicie sesión de nuevo e inténtelo una vez más.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "asked_on_out_of_range": "El día en que lo pidió está entre el día en que terminó la audiencia y hoy.",
+        "not_over": "La audiencia ya sigue adelante.",
+        "error": "No se pudo registrar. Inténtelo de nuevo."
+      }
     }
   },
   "delays": {
@@ -3929,6 +4051,180 @@
         "notFound": "Esta persona, o el fallecimiento, ya no está registrado. Vuelva a cargar la página.",
         "error": "No se pudo registrar. Vuelva a cargar la página para ver lo que está registrado e inténtelo de nuevo."
       }
+    },
+    "cancel": "Cancelar",
+    "renewals": {
+      "title": "Renovaciones",
+      "intro": "Cuándo hay que renovar la cobertura. SNAP se renueva para todo el hogar, así que aparece en la persona que lo solicitó.",
+      "none": "No hay nada que renovar.",
+      "due": "{{program}}: renovar a más tardar el {{date}}.",
+      "late": "{{program}}: el período terminó el {{date}} y la renovación no se ha decidido."
+    },
+    "medicareNumber": {
+      "title": "Número de Medicare",
+      "none": "No hay un número de Medicare registrado.",
+      "unverified": "Hay un número de Medicare registrado, pero no está comprobado.",
+      "verified": "Hay un número de Medicare registrado y comprobado.",
+      "add": "Agregar el número de Medicare",
+      "replace": "Reemplazar el número de Medicare",
+      "number": "Número de Medicare",
+      "hint": "Las 11 letras y números de la tarjeta roja, blanca y azul. No se vuelve a mostrar después de registrarlo.",
+      "source": "¿Cómo lo sabe?",
+      "sources": {
+        "document": "Vi la tarjeta, o una carta de Medicare o del Seguro Social",
+        "cms_mma": "El intercambio de datos del Estado con Medicare",
+        "self_attested": "La persona nos lo dijo"
+      },
+      "save": "Registrar el número",
+      "changed": "El número se registró.",
+      "same": "Ese número ya estaba registrado. Nada cambió.",
+      "problem": {
+        "incomplete": "Escriba el número y diga cómo lo sabe.",
+        "medicare_number_invalid": "Este no es un número de Medicare. Compare cada letra y número con la tarjeta.",
+        "medicare_number_in_use": "Este número está registrado para otra persona. Revise el número, y si los dos registros son de la misma persona.",
+        "signedOut": "Su sesión venció, así que no se registró nada. Inicie sesión e inténtelo otra vez.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "notFound": "Esta persona ya no está registrada. Vuelva a cargar la página.",
+        "error": "No se pudo registrar el número. Inténtelo de nuevo."
+      }
+    },
+    "death": {
+      "title": "Fallecimiento",
+      "none": "No hay un fallecimiento registrado.",
+      "confirmed": "Falleció el {{date}}. Confirmado.",
+      "unconfirmed": "Se informó que falleció el {{date}}. No está confirmado, así que ninguna cobertura termina.",
+      "record": "Registrar un fallecimiento",
+      "retract": "El fallecimiento se informó por error, o un dato está mal",
+      "about": "Si un documento o el Seguro Social confirma el fallecimiento, Medicaid y los Programas de Ahorro de Medicare se deciden de inmediato para los meses siguientes. La cobertura termina cuando se da el aviso. SNAP no cambia: decídalo como un cambio en el hogar.",
+      "aboutRetract": "Esto quita el fallecimiento del registro. Los meses que se negaron por él se deciden otra vez, y la cobertura puede volver a empezar. Para confirmar el fallecimiento o corregir el día, quítelo y vuelva a registrarlo.",
+      "diedOn": "Día en que falleció",
+      "reportedBy": "Quién lo informó",
+      "reporters": {
+        "ssa": "El Seguro Social",
+        "vital_records": "Registro civil (acta de defunción)",
+        "facility": "El centro donde vivía",
+        "family": "La familia",
+        "other": "Otra persona"
+      },
+      "source": "¿Cómo lo sabe?",
+      "shownBy": "¿Qué muestra que estaba mal?",
+      "sources": {
+        "document": "Un documento, como un acta de defunción",
+        "ssa_sves": "Los datos del Seguro Social",
+        "collateral_contact": "Nos lo dijo alguien que conoce a la persona",
+        "caseworker": "Lo averigüé yo"
+      },
+      "save": "Registrar el fallecimiento",
+      "saveRetract": "Quitar el fallecimiento del registro",
+      "done": {
+        "recorded": "El fallecimiento se registró.",
+        "unconfirmed": "El informe se registró. No está confirmado, así que no se decidió nada.",
+        "retracted": "El fallecimiento se quitó del registro.",
+        "nothing": "No había cobertura que decidir.",
+        "next": {
+          "recorded": "Se decidieron estos meses. Abra cada decisión y dé su aviso: la cobertura termina solo entonces.",
+          "retracted": "Se decidieron otra vez estos meses."
+        },
+        "waiting": "aún no se pudo decidir. Decídalo en la página de la solicitud.",
+        "open": "Abrir la decisión"
+      },
+      "problem": {
+        "incomplete": "Responda todas las preguntas.",
+        "future_date": "El día no puede ser en el futuro.",
+        "before_birth": "El día es anterior a la fecha de nacimiento registrada. Revise las dos.",
+        "already_recorded": "Ya hay un fallecimiento registrado. Vuelva a cargar la página para verlo.",
+        "signedOut": "Su sesión venció, así que no se registró nada. Inicie sesión e inténtelo otra vez.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "notFound": "Esta persona, o el fallecimiento, ya no está registrado. Vuelva a cargar la página.",
+        "error": "No se pudo registrar. Vuelva a cargar la página para ver lo que está registrado e inténtelo de nuevo."
+      }
+    },
+    "cancel": "Cancelar",
+    "renewals": {
+      "title": "Renovaciones",
+      "intro": "Cuándo hay que renovar la cobertura. SNAP se renueva para todo el hogar, así que aparece en la persona que lo solicitó.",
+      "none": "No hay nada que renovar.",
+      "due": "{{program}}: renovar a más tardar el {{date}}.",
+      "late": "{{program}}: el período terminó el {{date}} y la renovación no se ha decidido."
+    },
+    "medicareNumber": {
+      "title": "Número de Medicare",
+      "none": "No hay un número de Medicare registrado.",
+      "unverified": "Hay un número de Medicare registrado, pero no está comprobado.",
+      "verified": "Hay un número de Medicare registrado y comprobado.",
+      "add": "Agregar el número de Medicare",
+      "replace": "Reemplazar el número de Medicare",
+      "number": "Número de Medicare",
+      "hint": "Las 11 letras y números de la tarjeta roja, blanca y azul. No se vuelve a mostrar después de registrarlo.",
+      "source": "¿Cómo lo sabe?",
+      "sources": {
+        "document": "Vi la tarjeta, o una carta de Medicare o del Seguro Social",
+        "cms_mma": "El intercambio de datos del Estado con Medicare",
+        "self_attested": "La persona nos lo dijo"
+      },
+      "save": "Registrar el número",
+      "changed": "El número se registró.",
+      "same": "Ese número ya estaba registrado. Nada cambió.",
+      "problem": {
+        "incomplete": "Escriba el número y diga cómo lo sabe.",
+        "medicare_number_invalid": "Este no es un número de Medicare. Compare cada letra y número con la tarjeta.",
+        "medicare_number_in_use": "Este número está registrado para otra persona. Revise el número, y si los dos registros son de la misma persona.",
+        "signedOut": "Su sesión venció, así que no se registró nada. Inicie sesión e inténtelo otra vez.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "notFound": "Esta persona ya no está registrada. Vuelva a cargar la página.",
+        "error": "No se pudo registrar el número. Inténtelo de nuevo."
+      }
+    },
+    "death": {
+      "title": "Fallecimiento",
+      "none": "No hay un fallecimiento registrado.",
+      "confirmed": "Falleció el {{date}}. Confirmado.",
+      "unconfirmed": "Se informó que falleció el {{date}}. No está confirmado, así que ninguna cobertura termina.",
+      "record": "Registrar un fallecimiento",
+      "retract": "El fallecimiento se informó por error, o un dato está mal",
+      "about": "Si un documento o el Seguro Social confirma el fallecimiento, Medicaid y los Programas de Ahorro de Medicare se deciden de inmediato para los meses siguientes. La cobertura termina cuando se da el aviso. SNAP no cambia: decídalo como un cambio en el hogar.",
+      "aboutRetract": "Esto quita el fallecimiento del registro. Los meses que se negaron por él se deciden otra vez, y la cobertura puede volver a empezar. Para confirmar el fallecimiento o corregir el día, quítelo y vuelva a registrarlo.",
+      "diedOn": "Día en que falleció",
+      "reportedBy": "Quién lo informó",
+      "reporters": {
+        "ssa": "El Seguro Social",
+        "vital_records": "Registro civil (acta de defunción)",
+        "facility": "El centro donde vivía",
+        "family": "La familia",
+        "other": "Otra persona"
+      },
+      "source": "¿Cómo lo sabe?",
+      "shownBy": "¿Qué muestra que estaba mal?",
+      "sources": {
+        "document": "Un documento, como un acta de defunción",
+        "ssa_sves": "Los datos del Seguro Social",
+        "collateral_contact": "Nos lo dijo alguien que conoce a la persona",
+        "caseworker": "Lo averigüé yo"
+      },
+      "save": "Registrar el fallecimiento",
+      "saveRetract": "Quitar el fallecimiento del registro",
+      "done": {
+        "recorded": "El fallecimiento se registró.",
+        "unconfirmed": "El informe se registró. No está confirmado, así que no se decidió nada.",
+        "retracted": "El fallecimiento se quitó del registro.",
+        "nothing": "No había cobertura que decidir.",
+        "next": {
+          "recorded": "Se decidieron estos meses. Abra cada decisión y dé su aviso: la cobertura termina solo entonces.",
+          "retracted": "Se decidieron otra vez estos meses."
+        },
+        "waiting": "aún no se pudo decidir. Decídalo en la página de la solicitud.",
+        "open": "Abrir la decisión"
+      },
+      "problem": {
+        "incomplete": "Responda todas las preguntas.",
+        "future_date": "El día no puede ser en el futuro.",
+        "before_birth": "El día es anterior a la fecha de nacimiento registrada. Revise las dos.",
+        "already_recorded": "Ya hay un fallecimiento registrado. Vuelva a cargar la página para verlo.",
+        "signedOut": "Su sesión venció, así que no se registró nada. Inicie sesión e inténtelo otra vez.",
+        "forbidden": "Su cuenta no tiene permiso para registrar esto.",
+        "notFound": "Esta persona, o el fallecimiento, ya no está registrado. Vuelva a cargar la página.",
+        "error": "No se pudo registrar. Vuelva a cargar la página para ver lo que está registrado e inténtelo de nuevo."
+      }
     }
   },
   "tasks": {
@@ -4006,6 +4302,20 @@
       "none": "Este mes no corresponde enviar ninguna carta de recordatorio.",
       "due": "Enviar alrededor del",
       "open": "Carta de recordatorio"
+    },
+    "hearings": {
+      "title": "Audiencias",
+      "intro": "Audiencias imparciales por fijar o por decidir, decisiones que un oficial de audiencias revocó o modificó y que todavía hay que volver a tomar, y hogares a los que falta avisar cómo terminó la suya. Primero van las ya decididas; después, las que se deben decidir antes.",
+      "none": "No hay audiencias pendientes.",
+      "who": "Quién la pidió",
+      "asked": "Solicitada el",
+      "waiting": "Qué falta",
+      "schedule": "Un día para la audiencia.",
+      "decide": "La decisión del oficial de audiencias. Fijada para el {{at}}.",
+      "redecide": "Una nueva decisión para {{month}}: el oficial de audiencias revocó o modificó la primera.",
+      "open": "Abrir la audiencia",
+      "notice": "Avisar al hogar cómo terminó.",
+      "tellDay": "Avisar del día al hogar."
     },
     "unfinished": {
       "title": "Solicitudes sin terminar",
@@ -4453,6 +4763,7 @@
       "renewals": "Renovaciones pendientes (por la fecha de vencimiento)",
       "restorations": "Meses por restituir (por el día de la decisión)",
       "reminders": "Cartas de recordatorio por enviar (por la fecha de vencimiento)",
+      "hearings": "Audiencias (por el día en que se pidieron)",
       "unfinished": "Solicitudes sin terminar (por el día de presentación, o si no, de guardado)"
     },
     "events": {
