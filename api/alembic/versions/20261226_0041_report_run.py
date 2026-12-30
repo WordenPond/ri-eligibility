@@ -3,8 +3,8 @@
 Totals only, about nobody, so its policy asks only for a context: the permission ``report:run`` is
 the gate. Insert-only.
 
-Revision ID: 0039
-Revises: 0038
+Revision ID: 0041
+Revises: 0040
 """
 
 from collections.abc import Sequence
@@ -16,8 +16,8 @@ from alembic import op
 from app.db.privileges import APP_APPEND, APP_ROLE, grant_ddl, revoke_ddl
 from app.db.temporal_ddl import immutable_ddl
 
-revision: str = "0039"
-down_revision: str | None = "0038"
+revision: str = "0041"
+down_revision: str | None = "0040"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
