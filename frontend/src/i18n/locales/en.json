@@ -1480,6 +1480,7 @@
       "submit": "Record the request",
       "recorded": "The hearing request was recorded.",
       "problem": {
+        "missing": "Give the day they asked.",
         "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
         "forbidden": "Your account is not allowed to record this.",
         "notFound": "There is no such decision to appeal.",
@@ -1487,7 +1488,14 @@
         "not_about_person": "The decision is not about this person.",
         "future_date": "The request date cannot be in the future.",
         "error": "This could not be recorded. Please try again."
-      }
+      },
+      "personLabel": "Who asked",
+      "applicant": "The applicant",
+      "dayLabel": "The day they asked",
+      "dayHint": "The day the request reached the agency, not the day you type it: it decides whether benefits go on, and when the hearing is to be decided by.",
+      "goOnLabel": "Keep the benefits going until the hearing is decided?",
+      "goOnHint": "Yes, unless the household said no. They go on only if it asked in time.",
+      "expedited": "Expedited: to be decided within 7 working days"
     },
     "officer": {
       "title": "Fair hearing",
@@ -1534,13 +1542,40 @@
           "redecide_month_not_allowed": "Only a reversal or modification redecides the application.",
           "error": "This could not be recorded. Please try again."
         }
-      }
+      },
+      "setFor": "Set for",
+      "conferenceAt": "Adjustment conference: {{at}}",
+      "notSet": "No day set yet",
+      "decideBy": "To be decided by",
+      "onHold": "Not known while a delay goes on",
+      "noLimit": "The time limit is not on record",
+      "expedited": "expedited"
     },
     "list": {
       "title": "Hearings on this decision",
       "loading": "Loading the hearings…",
       "error": "The hearings could not be loaded.",
       "asked": "Asked for on {{date}}"
+    },
+    "schedule": {
+      "title": "Set the day",
+      "change": "Change the day",
+      "about": "The latest day recorded is the one that counts. This tells nobody: the household still has to be told.",
+      "day": "Day",
+      "time": "Time",
+      "timeHint": "In Rhode Island.",
+      "place": "Where (optional)",
+      "conference": "This is an adjustment conference, not the hearing itself",
+      "submit": "Record the day",
+      "saved": "Recorded.",
+      "problem": {
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "There is no such hearing.",
+        "already_decided": "This hearing has already been decided.",
+        "missing": "Give the day and the time.",
+        "error": "This could not be recorded. Check the day and the time, and try again."
+      }
     }
   },
   "delays": {
@@ -3929,6 +3964,93 @@
         "notFound": "This person, or the death, is no longer on record. Reload the page.",
         "error": "It could not be recorded. Reload the page to see what is on record, then try again."
       }
+    },
+    "cancel": "Cancel",
+    "renewals": {
+      "title": "Renewals",
+      "intro": "When coverage has to be renewed. SNAP is renewed for the whole household, so it is shown for the person who applied.",
+      "none": "Nothing is due to be renewed.",
+      "due": "{{program}}: renew by {{date}}.",
+      "late": "{{program}}: the period ended on {{date}}, and the renewal is not decided."
+    },
+    "medicareNumber": {
+      "title": "Medicare number",
+      "none": "No Medicare number is on record.",
+      "unverified": "A Medicare number is on record, but not proved.",
+      "verified": "A Medicare number is on record and proved.",
+      "add": "Add the Medicare number",
+      "replace": "Replace the Medicare number",
+      "number": "Medicare number",
+      "hint": "The 11 letters and numbers on the red, white and blue card. It is not shown again once it is recorded.",
+      "source": "How do you know?",
+      "sources": {
+        "document": "I saw the card, or a letter from Medicare or Social Security",
+        "cms_mma": "The State’s data exchange with Medicare",
+        "self_attested": "The person told us"
+      },
+      "save": "Record the number",
+      "changed": "The number was recorded.",
+      "same": "That number was on record already. Nothing changed.",
+      "problem": {
+        "incomplete": "Enter the number and say how you know it.",
+        "medicare_number_invalid": "This is not a Medicare number. Check each letter and number against the card.",
+        "medicare_number_in_use": "This number is on record for someone else. Check the number, and whether the two records are the same person.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person is no longer on record. Reload the page.",
+        "error": "The number could not be recorded. Try again."
+      }
+    },
+    "death": {
+      "title": "Death",
+      "none": "No death is on record.",
+      "confirmed": "Died on {{date}}. Confirmed.",
+      "unconfirmed": "Reported to have died on {{date}}. Not confirmed, so no coverage ends.",
+      "record": "Record a death",
+      "retract": "The death was reported in error, or a detail is wrong",
+      "about": "If a document or Social Security confirms the death, Medicaid and the Medicare Savings Programs are decided at once for the months after it. The coverage ends once the notice is given. SNAP is not changed: decide it as a change in the household.",
+      "aboutRetract": "This takes the death off the record. Months that were denied because of it are decided again, and coverage can start again. To confirm the death or correct the day, take it back and then record it again.",
+      "diedOn": "Day they died",
+      "reportedBy": "Who reported it",
+      "reporters": {
+        "ssa": "Social Security",
+        "vital_records": "Vital records (death certificate)",
+        "facility": "The facility they lived in",
+        "family": "Family",
+        "other": "Someone else"
+      },
+      "source": "How do you know?",
+      "shownBy": "What shows that it was wrong?",
+      "sources": {
+        "document": "A document, such as a death certificate",
+        "ssa_sves": "Social Security’s data",
+        "collateral_contact": "Someone who knows them told us",
+        "caseworker": "I found it out myself"
+      },
+      "save": "Record the death",
+      "saveRetract": "Take the death off the record",
+      "done": {
+        "recorded": "The death was recorded.",
+        "unconfirmed": "The report was recorded. It is not confirmed, so nothing was decided.",
+        "retracted": "The death was taken off the record.",
+        "nothing": "There was no coverage to decide.",
+        "next": {
+          "recorded": "These months were decided. Open each decision and give its notice: the coverage ends only then.",
+          "retracted": "These months were decided again."
+        },
+        "waiting": "it could not be decided yet. Decide it on the application’s page.",
+        "open": "Open the decision"
+      },
+      "problem": {
+        "incomplete": "Answer every question.",
+        "future_date": "The day cannot be in the future.",
+        "before_birth": "The day is before the date of birth on record. Check both.",
+        "already_recorded": "A death is on record already. Reload the page to see it.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person, or the death, is no longer on record. Reload the page.",
+        "error": "It could not be recorded. Reload the page to see what is on record, then try again."
+      }
     }
   },
   "tasks": {
@@ -4006,6 +4128,18 @@
       "none": "No reminder letter is due this month.",
       "due": "Send on or about",
       "open": "Reminder letter"
+    },
+    "hearings": {
+      "title": "Hearings",
+      "intro": "Fair hearings to schedule or to decide, and decisions a hearing officer reversed or modified that still have to be made again. Those come first, then the soonest to be decided by.",
+      "none": "No hearing is waiting.",
+      "who": "Who asked",
+      "asked": "Asked for on",
+      "waiting": "What it waits for",
+      "schedule": "A day for the hearing.",
+      "decide": "The hearing officer's decision. Set for {{at}}.",
+      "redecide": "A new decision for {{month}}: the hearing officer reversed or modified the first one.",
+      "open": "Open the hearing"
     },
     "unfinished": {
       "title": "Unfinished applications",
@@ -4453,6 +4587,7 @@
       "renewals": "Renewals due (by the day due)",
       "restorations": "Months to restore (by the day decided)",
       "reminders": "Reminder letters to send (by the day due)",
+      "hearings": "Hearings (by the day asked for)",
       "unfinished": "Unfinished applications (by the day filed, or else saved)"
     },
     "events": {

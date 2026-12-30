@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import Permission, Principal
 from app.db.session import get_db
 from app.models.determinations import FtiNotVisibleError
-from app.models.hearings import HearingDecision, HearingRequest, HearingSchedule
+from app.models.hearings import HearingRequest
 from app.routes.security import authorize
 from app.schemas.determination import ReplayOut
 from app.schemas.hearing import (
@@ -28,7 +28,13 @@ from app.schemas.hearing import (
 )
 from app.services.audit import default_audit_log
 from app.services.determinations import DeterminationService
-from app.services.hearings import AlreadyDecidedError, HearingError, HearingService
+from app.services.hearing_deadline import hearing_deadline
+from app.services.hearings import (
+    AlreadyDecidedError,
+    HearingError,
+    HearingService,
+    HearingView,
+)
 
 router = APIRouter(prefix="/v1/hearings", tags=["hearings"])
 
@@ -43,6 +49,7 @@ REQUEST_FIELDS = (
 )
 SCHEDULE_FIELDS = ("scheduled_for", "adjustment_conference", "location")
 DECISION_FIELDS = ("outcome", "decided_on", "redecide_application_id", "redecide_month")
+DELAY_FIELDS = ("reason", "began_on", "ended_on")
 
 
 def _find(session: Session, hearing_id: uuid.UUID) -> HearingRequest:
@@ -50,6 +57,21 @@ def _find(session: Session, hearing_id: uuid.UUID) -> HearingRequest:
         return HearingService(session).get(hearing_id)
     except LookupError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="hearing request not found") from None
+
+
+def _shown(session: Session, view: HearingView) -> HearingViewOut:
+    """The hearing, its latest schedule, its decision and the day to decide it by, each recorded
+    as disclosed."""
+    deadline = hearing_deadline(session, view.request)
+    log = default_audit_log()
+    log.record_disclosure(session, [view.request], fields=REQUEST_FIELDS)
+    if view.schedule is not None:
+        log.record_disclosure(session, [view.schedule], fields=SCHEDULE_FIELDS)
+    if view.decision is not None:
+        log.record_disclosure(session, [view.decision], fields=DECISION_FIELDS)
+    if deadline.delays:
+        log.record_disclosure(session, list(deadline.delays), fields=DELAY_FIELDS)
+    return HearingViewOut.of(view, deadline)
 
 
 def _error(exc: HearingError) -> HTTPException:
@@ -105,25 +127,7 @@ async def read_hearing(
 
     def run() -> HearingViewOut:
         view = HearingService(session).view(hearing_id)
-        rows: list[HearingRequest | HearingSchedule | HearingDecision] = [view.request]
-        if view.schedule is not None:
-            rows.append(view.schedule)
-        if view.decision is not None:
-            rows.append(view.decision)
-        for row in rows:
-            fields = (
-                REQUEST_FIELDS
-                if isinstance(row, HearingRequest)
-                else SCHEDULE_FIELDS
-                if isinstance(row, HearingSchedule)
-                else DECISION_FIELDS
-            )
-            default_audit_log().record_disclosure(session, [row], fields=fields)
-        return HearingViewOut(
-            request=HearingRequestOut.of(view.request),
-            schedule=HearingScheduleOut.of(view.schedule) if view.schedule else None,
-            decision=HearingDecisionOut.of(view.decision) if view.decision else None,
-        )
+        return _shown(session, view)
 
     try:
         return await run_in_threadpool(run)
@@ -234,17 +238,8 @@ async def hearing_officer_view(
                     "which this request may not read"
                 ),
             ) from None
-        default_audit_log().record_disclosure(session, [view.request], fields=REQUEST_FIELDS)
-        if view.schedule is not None:
-            default_audit_log().record_disclosure(session, [view.schedule], fields=SCHEDULE_FIELDS)
-        if view.decision is not None:
-            default_audit_log().record_disclosure(session, [view.decision], fields=DECISION_FIELDS)
         return HearingOfficerViewOut(
-            view=HearingViewOut(
-                request=HearingRequestOut.of(view.request),
-                schedule=HearingScheduleOut.of(view.schedule) if view.schedule else None,
-                decision=HearingDecisionOut.of(view.decision) if view.decision else None,
-            ),
+            view=_shown(session, view),
             replay=ReplayOut(**vars(result)),
         )
 
