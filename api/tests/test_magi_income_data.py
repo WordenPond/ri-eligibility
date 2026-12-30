@@ -7,7 +7,7 @@ The policy figures are loaded as if a person had reviewed them, in the test data
 import logging
 import uuid
 from collections.abc import Callable, Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -299,7 +299,10 @@ def test_after_30_days_income_never_proved_denies(
 ) -> None:
     application = filed(api, worker, ssn=SSN)["application_id"]
     sources.records[DIGITS] = IncomeFound(Decimal("2200.00"), "swica")
-    asked = datetime.now(UTC) - timedelta(days=31)
+    # Noon on a day in Rhode Island: 31 times 24 hours ago is only 30 days there late in the evening
+    # when the clocks changed in between.
+    checked_day = datetime.now(RHODE_ISLAND).date() - timedelta(days=31)
+    asked = datetime.combine(checked_day, time(12), RHODE_ISLAND)
 
     class Then(datetime):
         @classmethod

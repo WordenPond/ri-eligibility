@@ -6,19 +6,27 @@ import { Guard } from '../auth/Guard';
 import { useAuth } from '../auth/useAuth';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { DelaysPanel } from '../case/DelaysPanel';
+import { HearingNotices, ReopenHearing } from '../case/HearingNotices';
+import { ScheduleHearing } from '../case/ScheduleHearing';
+import { WrittenDecisions, WrittenFields } from '../case/WrittenDecision';
 import { Button } from '../components/Button';
+import { RadioField } from '../components/fields';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
+import { SUPPORTED_LANGUAGES } from '../i18n';
 import { ApiError } from '../lib/api';
 import {
+  complete,
   decideHearing,
   getHearing,
   getHearingOfficerView,
+  partsOf,
+  type Draft,
   type HearingOfficerView,
   type HearingOutcome,
   type HearingView,
 } from '../lib/hearings';
-import { todayInRhodeIsland } from '../lib/format';
+import { longDate, moment, todayInRhodeIsland } from '../lib/format';
 
 const OUTCOMES: HearingOutcome[] = [
   'upheld',
@@ -29,6 +37,10 @@ const OUTCOMES: HearingOutcome[] = [
   'no_show',
 ];
 const NEEDS_REDECIDE = new Set<HearingOutcome>(['reversed', 'modified']);
+/** Decided after a hearing, so written in full; a dismissal needs its reasons. */
+const MERITS = new Set<HearingOutcome>(['upheld', 'reversed', 'modified']);
+const WRITTEN = new Set<HearingOutcome>([...MERITS, 'dismissed']);
+const LANGUAGES = SUPPORTED_LANGUAGES.map((l) => l.code as string);
 
 function problemOf(error: unknown): string {
   if (!(error instanceof ApiError)) return 'error';
@@ -67,16 +79,33 @@ function Replay({ replay }: { replay: HearingOfficerView['replay'] }) {
 
 /** Records the hearing officer's decision. A reversal or modification needs the month to
  * redecide; it never rewrites the determination under appeal (#47). */
-function Decide({ id, onDecided }: { id: string; onDecided: () => void }) {
-  const { t } = useTranslation();
+function Decide({ view, onDecided }: { view: HearingView; onDecided: () => void }) {
+  const { t, i18n } = useTranslation();
+  const { id, program } = view.request;
   const { user } = useAuth();
   const [outcome, setOutcome] = useState<HearingOutcome>('upheld');
   const [redecideMonth, setRedecideMonth] = useState('');
-  const [rationale, setRationale] = useState('');
+  const [draft, setDraft] = useState<Draft>({});
+  const [language, setLanguage] = useState(
+    LANGUAGES.includes(i18n.language) ? i18n.language : (LANGUAGES[0] ?? ''),
+  );
+  const [how, setHow] = useState('');
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  const parts = partsOf(MERITS.has(outcome));
+  const withdrawnHow = outcome === 'withdrawn' && program === 'snap';
+
   async function decide() {
+    const written = WRITTEN.has(outcome) ? complete(draft, parts, language) : undefined;
+    if (WRITTEN.has(outcome) && !written) {
+      setProblem(MERITS.has(outcome) ? 'written_decision_required' : 'reasons_required');
+      return;
+    }
+    if (withdrawnHow && !how) {
+      setProblem('withdrawn_how_required');
+      return;
+    }
     setSaving(true);
     setProblem(null);
     try {
@@ -85,7 +114,8 @@ function Decide({ id, onDecided }: { id: string; onDecided: () => void }) {
         {
           outcome,
           decided_on: todayInRhodeIsland(),
-          ...(rationale && { rationale }),
+          ...(written && { written }),
+          ...(withdrawnHow && { withdrawn_orally: how === 'orally' }),
           ...(NEEDS_REDECIDE.has(outcome) && redecideMonth
             ? { redecide_month: `${redecideMonth}-01` }
             : {}),
@@ -129,22 +159,51 @@ function Decide({ id, onDecided }: { id: string; onDecided: () => void }) {
             />
           </label>
         )}
-        <label className="flex flex-col gap-1">
-          <span className="font-semibold">{t('hearing.officer.decide.rationaleLabel')}</span>
-          <input
-            type="text"
-            className="rounded border border-slate-500 bg-white px-2 py-1"
-            value={rationale}
-            onChange={(e) => setRationale(e.target.value)}
+      </div>
+      <div className="mt-4">
+        {outcome !== 'withdrawn' && outcome !== 'dismissed' && !view.day_notice?.in_time && (
+          <p className="mb-4 border-l-8 border-amber-700 bg-amber-50 p-4">
+            {t(
+              outcome === 'no_show'
+                ? 'hearing.officer.decide.noShowNotTold'
+                : 'hearing.officer.decide.notTold',
+            )}
+          </p>
+        )}
+        {withdrawnHow && (
+          <RadioField
+            id="hearing-withdrawn-how"
+            label={t('hearing.officer.decide.withdrawn.label')}
+            hint={t('hearing.officer.decide.withdrawn.hint')}
+            value={how}
+            onChange={setHow}
+            options={['orally', 'written'].map((value) => ({
+              value,
+              label: t(`hearing.officer.decide.withdrawn.${value}`),
+            }))}
           />
-        </label>
+        )}
+        {WRITTEN.has(outcome) && (
+          <>
+            <p className="mb-4">{t('hearing.written.about')}</p>
+            <WrittenFields
+              id="hearing-decision"
+              parts={parts}
+              draft={draft}
+              onChange={setDraft}
+              language={language}
+              onLanguage={setLanguage}
+              languages={LANGUAGES}
+            />
+          </>
+        )}
         <Button primary busy={saving} onClick={() => void decide()}>
           {t('hearing.officer.decide.submit')}
         </Button>
       </div>
       {problem && (
         <p role="alert" className="mt-4 border-l-8 border-red-800 bg-red-50 p-4">
-          {t(`hearing.officer.decide.problem.${problem}`)}
+          {t([`hearing.officer.decide.problem.${problem}`, 'hearing.officer.decide.problem.error'])}
         </p>
       )}
     </section>
@@ -153,7 +212,8 @@ function Decide({ id, onDecided }: { id: string; onDecided: () => void }) {
 
 /** The request, and what was decided on it, if anything. */
 function Hearing({ view }: { view: HearingView }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const date = (iso: string) => longDate(iso, i18n.language);
   return (
     <>
       <p className="mb-4">
@@ -163,9 +223,9 @@ function Hearing({ view }: { view: HearingView }) {
       </p>
       <dl className="mb-6 grid max-w-xl grid-cols-[auto_1fr] gap-x-6 gap-y-1">
         <dt className="font-semibold">{t('hearing.officer.program')}</dt>
-        <dd>{view.request.program}</dd>
+        <dd>{t(`person.programs.${view.request.program}`)}</dd>
         <dt className="font-semibold">{t('hearing.officer.requestedOn')}</dt>
-        <dd>{view.request.requested_on}</dd>
+        <dd>{date(view.request.requested_on)}</dd>
         <dt className="font-semibold">{t('hearing.officer.channel')}</dt>
         <dd>{t(`hearing.request.channel.${view.request.channel}`)}</dd>
         {view.request.reason && (
@@ -182,15 +242,43 @@ function Hearing({ view }: { view: HearingView }) {
               : 'hearing.officer.continuedBenefitsNo',
           )}
         </dd>
+        <dt className="font-semibold">{t('hearing.officer.setFor')}</dt>
+        <dd>
+          {view.schedule
+            ? view.schedule.adjustment_conference
+              ? t('hearing.officer.conferenceAt', {
+                  at: moment(view.schedule.scheduled_for, i18n.language),
+                })
+              : moment(view.schedule.scheduled_for, i18n.language)
+            : t('hearing.officer.notSet')}
+          {view.schedule?.location && ` (${view.schedule.location})`}
+        </dd>
+        {!view.decision && (
+          <>
+            <dt className="font-semibold">{t('hearing.officer.decideBy')}</dt>
+            <dd>
+              {view.decide_by
+                ? date(view.decide_by)
+                : t(view.on_hold ? 'hearing.officer.onHold' : 'hearing.officer.noLimit')}
+              {view.request.expedited && ` (${t('hearing.officer.expedited')})`}
+            </dd>
+          </>
+        )}
       </dl>
       {view.decision && (
         <p className="mb-4">
           {t('hearing.officer.decided', {
             outcome: t(`hearing.officer.decide.outcome.${view.decision.outcome}`),
-            date: view.decision.decided_on,
+            date: date(view.decision.decided_on),
           })}
         </p>
       )}
+      {view.reopenings.map((again) => (
+        <p key={again.created_at} className="mb-4">
+          {t(`hearing.reopen.${again.reason}.done`, { date: date(again.asked_on) })}
+        </p>
+      ))}
+      <HearingNotices view={view} />
     </>
   );
 }
@@ -211,7 +299,20 @@ function StaffView({ id }: { id: string }) {
       {(view) => (
         <>
           <Hearing view={view} />
-          <DelaysPanel late={{ hearing: id }} mayRecord />
+          {!view.decision && <ScheduleHearing view={view} onSet={() => void query.refetch()} />}
+          {view.request.program === 'snap' && view.decision?.withdrawn_orally && (
+            <ReopenHearing
+              view={view}
+              reason="reinstated"
+              onReopened={() => void query.refetch()}
+            />
+          )}
+          <DelaysPanel
+            late={{ hearing: id }}
+            mayRecord
+            // A delay moves the day to decide the hearing by.
+            onChange={() => void query.refetch()}
+          />
         </>
       )}
     </Loaded>
@@ -234,7 +335,21 @@ function OfficerView({ id }: { id: string }) {
           <Hearing view={view} />
           <Replay replay={replay} />
           <DelaysPanel late={{ hearing: id }} mayRecord={false} />
-          {!view.decision && <Decide id={view.request.id} onDecided={() => void query.refetch()} />}
+          {!view.decision && <Decide view={view} onDecided={() => void query.refetch()} />}
+          {view.decision && WRITTEN.has(view.decision.outcome) && (
+            <WrittenDecisions
+              view={view}
+              merits={MERITS.has(view.decision.outcome)}
+              onWritten={() => void query.refetch()}
+            />
+          )}
+          {view.decision?.outcome === 'no_show' && (
+            <ReopenHearing
+              view={view}
+              reason="good_cause"
+              onReopened={() => void query.refetch()}
+            />
+          )}
         </>
       )}
     </Loaded>

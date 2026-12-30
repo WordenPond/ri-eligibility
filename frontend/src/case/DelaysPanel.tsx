@@ -184,16 +184,24 @@ export function DelaysPanel({
   late,
   mayRecord,
   people = [],
+  onChange,
 }: {
   late: Late;
   mayRecord: boolean;
   people?: Who[];
+  /** Told once something was recorded, ended or taken back: a delay moves the deadline. */
+  onChange?: () => void;
 }) {
   const { t } = useTranslation();
-  const { query, saving, problem, saved, save } = useRecords(
+  const { query, saving, problem, saved, ...records } = useRecords(
     ['delays', 'hearing' in late ? late.hearing : late.application],
     (token) => getDelays(late, token),
   );
+  const save: Save<Delays> = (write, done) =>
+    records.save(write, () => {
+      done?.();
+      onChange?.();
+    });
 
   return (
     <section className="mb-6">
