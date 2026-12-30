@@ -19,7 +19,6 @@ from sqlalchemy.orm import Session
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.hearings import HearingChannel
 from app.models.notices import NoticeDelivery
-from app.notices.snap import RHODE_ISLAND
 from app.rules import Program
 from app.rules.programs.snap.certification import add_months
 from app.services import snap_changes
@@ -53,19 +52,6 @@ pytestmark = pytest.mark.db
 
 END = date(2027, 11, 1)  # the day after the certification period of an application of FILED
 Period = tuple[str, date, date, str]
-
-
-# Worked out when a test runs, not when it is loaded: a run may go past midnight.
-def today() -> date:
-    return datetime.now(RHODE_ISLAND).date()
-
-
-def next_month() -> date:
-    return month_after(today())
-
-
-def after_notice() -> date:
-    return month_after(today() + timedelta(days=10))
 
 
 def _id(shown: Body) -> uuid.UUID:

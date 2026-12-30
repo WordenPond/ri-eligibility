@@ -8,8 +8,8 @@ decided again, so there is one decision a round instead of one a request.
 The downgrade refuses, and changes nothing, once a hearing was decided twice: the older schema
 can't hold both decisions.
 
-Revision ID: 0039
-Revises: 0038
+Revision ID: 0040
+Revises: 0039
 """
 
 from collections.abc import Sequence
@@ -21,8 +21,8 @@ from alembic import op
 from app.db.privileges import APP_APPEND, APP_ROLE, grant_ddl, revoke_ddl
 from app.db.temporal_ddl import immutable_ddl
 
-revision: str = "0039"
-down_revision: str | None = "0038"
+revision: str = "0040"
+down_revision: str | None = "0039"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
