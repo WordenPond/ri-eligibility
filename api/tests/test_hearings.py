@@ -36,8 +36,6 @@ from app.services.hearings import (
     HearingService,
     business_days_after,
 )
-from app.services.parameters import load_parameters
-from tests.figures import reviewed_figures
 
 pytestmark = pytest.mark.db
 
@@ -163,9 +161,7 @@ class Case:
 @pytest.fixture
 def case(db_session: Session, owner_session: Session) -> Case:
     # within_continuation_window reads medicaid.adverse_action_days/snap.adverse_action.days
-    # from the database, as the real services do; the test database starts with none loaded.
-    load_parameters(owner_session, reviewed_figures())
-    owner_session.commit()
+    # from the database, as the real services do: the reviewed figures every test starts with.
     return Case(db_session)
 
 

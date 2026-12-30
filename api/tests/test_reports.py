@@ -848,6 +848,7 @@ def test_when_a_recertification_is_late(
     assert lines(office.fns(), "6b(a)", "6b(g)") == [0, 0]
 
 
+@pytest.mark.usefixtures("empty_stores")
 def test_without_a_reviewed_time_limit_the_bands_are_blank(db_session: Session) -> None:
     office = Office(db_session)  # no figures loaded
     office.decide(office.file("snap", date(2026, 11, 2)), date(2026, 12, 20))
@@ -914,6 +915,7 @@ def test_enrollment_without_an_age_is_blank_by_age_only(office: Office) -> None:
     assert blanks(form)["8c"] == "age_not_known"
 
 
+@pytest.mark.usefixtures("empty_stores")
 def test_without_a_reviewed_age_nobody_is_a_child_or_an_adult(db_session: Session) -> None:
     form = Office(db_session).pi()
     assert {blanks(form)[line] for line in ("8c", "8d", "8f", "8g")} == {"age_not_known"}

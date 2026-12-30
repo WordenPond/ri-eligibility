@@ -17,7 +17,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import AuditAction
-from app.facts import REGISTRY as FACT_TYPES
 from app.models.application import Application, ApplicationFiling, ApplicationPerson
 from app.models.audit import AuditEvent
 from app.models.determinations import Determination
@@ -27,11 +26,9 @@ from app.models.household import MealGroupMember, TaxDependentClaim, TaxFilingIn
 from app.models.person import Person
 from app.models.status import ImmigrationStatusFact
 from app.rules import Program
-from app.services.facts import current_attributes, sync_registry
+from app.services.facts import current_attributes
 from app.services.one_application import OneApplicationService
-from app.services.parameters import load_parameters
 from tests.auth_helpers import bearer
-from tests.figures import reviewed_figures
 
 pytestmark = pytest.mark.db
 
@@ -121,9 +118,7 @@ SNAP: Body = {"purchase_and_prepare_together": [], "expenses": []}
 
 @pytest.fixture(autouse=True)
 def reviewed(owner_session: Session) -> None:
-    sync_registry(owner_session, FACT_TYPES)
-    load_parameters(owner_session, reviewed_figures())
-    owner_session.commit()
+    """On record for every test: tests/conftest.py plants them."""
 
 
 @pytest.fixture

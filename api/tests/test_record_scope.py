@@ -266,11 +266,7 @@ def filed(api: TestClient, mint: Mint, registered: None) -> Iterator[dict[str, A
 
 @pytest.fixture
 def registered(owner_session: Session) -> None:
-    from app.facts import REGISTRY
-    from app.services.facts import sync_registry
-
-    sync_registry(owner_session, REGISTRY)
-    owner_session.commit()
+    """On record for every test: tests/conftest.py plants them."""
 
 
 def test_an_assister_finds_only_the_applications_they_filed(

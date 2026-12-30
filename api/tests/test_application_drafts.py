@@ -12,15 +12,11 @@ from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session
 
 from app.core.audit import ActorType, AuditAction, AuditContext, Purpose, acting_as
-from app.facts import REGISTRY as FACT_TYPES
 from app.models.application_draft import ApplicationDraft, DraftClosed
 from app.models.audit import AuditEvent
 from app.schemas.application_drafts import MAX_CONTENT_CHARS
-from app.services.facts import sync_registry
-from app.services.parameters import load_parameters
 from tests import test_one_application
 from tests.auth_helpers import bearer
-from tests.figures import reviewed_figures
 from tests.test_snap_applications_v2 import V2
 from tests.test_snap_applications_v2 import body as snap_body  # noqa: F401 (a fixture)
 
@@ -36,9 +32,7 @@ TYPED = {"form": "one", "people": [{"id": "p1", "given_name": "Ana"}], "step": "
 
 @pytest.fixture(autouse=True)
 def reviewed(owner_session: Session) -> None:
-    sync_registry(owner_session, FACT_TYPES)
-    load_parameters(owner_session, reviewed_figures())
-    owner_session.commit()
+    """On record for every test: tests/conftest.py plants them."""
 
 
 @pytest.fixture
