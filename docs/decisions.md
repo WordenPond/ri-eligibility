@@ -31,6 +31,8 @@ them off ([instructions](review/README.md)).
 | 2026-12-17 | Sorting children into the poverty-level bands adds the 5% disregard. For pregnant people, 190% is measured without it and includes exactly 190%; that decides funding only | [magi.md](architecture/magi.md) |
 | 2026-12-17 | The first MAGI application: up to 12 people, income as it is paid, and kinds of income whose treatment needs facts nobody was asked are refused, not guessed at | [magi-application.md](architecture/magi-application.md) |
 | 2026-12-17 | MAGI income becomes monthly by exact arithmetic (52/12, 26/12, twice), unrounded until it is compared, until the State gives its own method (#94) | `api/params/magi/income/pay_periods_per_year.yaml` |
+| 2026-12-17 | Medically needy children, pregnant people and parents: use the regulation's limits, 138% of poverty for parents and 266% for children, and cite the State plan's single limit as the source that differs (#227) | #227 |
+| 2026-12-17 | The same groups are not built until the State says which income method applies to them (#227) | #227 |
 | 2026-12-23 | Community engagement: an answer in part is "not answered", unless what is on record settles every month (#364) | [community-engagement.md](architecture/community-engagement.md) |
 | 2026-12-23 | Community engagement: an answer counts whenever it was given, before the notice too (#364) | [community-engagement.md](architecture/community-engagement.md) |
 
@@ -79,6 +81,7 @@ them off ([instructions](review/README.md)).
 | 2026-12-26 | The goal is a full open-source replacement for RIBridges. Every part ships as a container and depends on open standards only. Who runs it, and where, stays open | [ADR 0004](adr/0004-containers-infrastructure-agnostic.md) |
 | 2026-12-27 | Six design records are accepted as built: rules as cited, dated Python; the thin case; the look and feel; whose records a user may see; the supervisor dashboard; reports and metrics | [ADR 0006](adr/0006-rules-engine.md), [0008](adr/0008-case-continuity.md), [0009](adr/0009-ri-gov-look-and-feel.md), [0010](adr/0010-record-scope.md), [0011](adr/0011-supervisor-dashboard.md), [0012](adr/0012-reporting-package.md) |
 | 2026-12-27 | The work queue: its index of what may be waiting is stored; only supervisors assign work; work is organized by household, across all its programs. A household here is the applicant and everything they file; when someone else in the home files, a supervisor decides | [ADR 0013](adr/0013-stored-work-queue.md) |
+| 2026-12-28 | The browser tests use Playwright in TypeScript, in their own package | [ADR 0014](adr/0014-browser-tests.md) |
 
 Earlier choices about the design are in the [ADRs](adr/README.md), each with its status.
 
@@ -101,6 +104,9 @@ Only a person can close these. When one is decided, add it above and take it off
 - **Who hosts the system** (#10).
 
 **For FNS or the State**
+- Medically needy children, pregnant people and parents (#227): is their income counted by the 1996 AFDC
+  method or by MAGI, and for which household? Are the regulation's limits or the State plan's used in
+  practice, and what is the limit for pregnant people?
 - How does FNS-101 count an applicant whose only race is one the form has no line for? A State's
   extra categories have to map to the form's
   ([88 FR 86563](https://www.govinfo.gov/content/pkg/FR-2023-12-14/pdf/2023-27351.pdf)).

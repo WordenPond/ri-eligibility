@@ -6,7 +6,7 @@
 Writes api/app/tmsis/layout.json: for each segment the file writes, every data element in order,
 with its size, fixed-length positions, coding requirements and valid values, as the Data Guide's
 own pages give them. The pages fill their value tables in the browser, so this reads them in
-Chromium (the Playwright image the browser checks use). Run it when CMS publishes a new Data Guide
+Chromium (Playwright's Python image). Run it when CMS publishes a new Data Guide
 version, then read the diff: a changed position or value is a change to the file we send.
 
 Only CMS's public pages are read; nothing about anyone is sent.

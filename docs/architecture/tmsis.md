@@ -29,7 +29,7 @@ keeps:
 - its valid values, with the dates each one is valid.
 
 The pages fill their value tables in the browser, so the script reads them in Chromium (the
-Playwright image `make browser-check` uses). When CMS publishes a new Data Guide version, run it
+Playwright image for Python). When CMS publishes a new Data Guide version, run it
 again and read the diff: a changed position or value is a change to what we send. Run it for one
 segment with `python scripts/tmsis_layout.py api/app/tmsis/layout.json ELG00011`.
 
