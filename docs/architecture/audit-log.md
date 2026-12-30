@@ -75,8 +75,8 @@ The `testing` purpose is refused in production. The test suite runs as `test-sui
 
 ## Storage and integrity
 
-- **Separate transactions.** Each event is written in its own short transaction on its own
-  connection. A reveal stays recorded even if the caller's transaction rolls back, since the
+- **Separate transactions.** Events are written in short transactions of their own, on another
+  connection than the request's. A reveal stays recorded even if the caller's transaction rolls back, since the
   data was already seen. A write recorded after its flush is still recorded if its transaction
   later rolls back, so the log errs toward recording attempts.
 - **Its own connections.** Those connections come from a pool that requests don't use
@@ -92,8 +92,32 @@ The `testing` purpose is refused in production. The test suite runs as `test-sui
   that broke.
   - It cannot detect removal of the newest rows on its own: anchoring the head outside the
     database is #79.
-  - The lock serializes audit writes. That is acceptable at this scale; revisit if audit
-    volume makes it a bottleneck.
+  - The lock lets one transaction at a time write to the chain, so events share transactions
+    (below).
+- **Shared transactions.** With one transaction an event, the log could write no faster than the
+  lock passes from one to the next and the disk confirms each. So in one API process, events that
+  arrive while others are being written wait together, and one of their callers writes them all in
+  the next transaction (`_Batches`). The busier it is, the more each one carries.
+  - **Nobody is answered before their own events are committed.** There is no queue in the
+    background to lose.
+  - An event the database refuses fails only its own caller; the others are written. If the
+    connection is lost, every caller in that transaction fails, and none is tried again: what was
+    written isn't known, and it could be recorded twice.
+  - The events of one call (a disclosure has one for each table) are recorded together or not at
+    all.
+  - The batch is written as the system actor `audit-log`, since an applicant's own context can't
+    see the others' events. Each event keeps its own actor, purpose and request.
+  - It is still one chain, checked the same way. Each API process writes its own batches, and they
+    take turns.
+  - It helps requests that run at the same time. One request that writes many events one after
+    another still waits for each.
+  - **Measured on 2026-12-27** with synthetic events on one 8-core virtual machine. They show what
+    sharing gains, not what a State's server would do:
+    - The chain itself, with four processes writing at once: 104 events a second with one event a
+      transaction, 332 with 5, 1,483 with 20 and 3,260 with 40.
+    - 40 callers at once in each process, before and after: 47 to 69 events a second became 127 to
+      237 with one process, and 74 became 188 to 236 with four. The machine's threads were the
+      limit then, no longer the chain.
 - **Monthly partitions.** `rie_audit_ensure_partition(month)` creates `audit_event_yYYYYmMM` on
   first use, with UTC month bounds. The writer caches months it has ensured.
 
