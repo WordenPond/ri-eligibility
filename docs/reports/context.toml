@@ -175,7 +175,7 @@ evidence = "Official v1.02 text and its 402-control AE baseline obtained from cm
 [[federal_conditions]]
 condition = "Modular, flexible design"
 status = "partial"
-evidence = "Service boundaries per domain; decisions recorded as ADRs; rules engine separate from data (ADR 0006, proposed). Policy figures live in a dated, cited parameter store outside the code, validated on every pull request and loaded bitemporally so past determinations can be replayed (#21)."
+evidence = "Service boundaries per domain; decisions recorded as ADRs; rules engine separate from data (ADR 0006, accepted). Policy figures live in a dated, cited parameter store outside the code, validated on every pull request and loaded bitemporally so past determinations can be replayed (#21)."
 
 [[federal_conditions]]
 condition = "Industry standards and interoperability"

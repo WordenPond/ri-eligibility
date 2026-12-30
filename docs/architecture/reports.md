@@ -1,8 +1,9 @@
 # Reports and metrics
 
-#332 and #333, after [ADR 0012](../adr/0012-reporting-package.md) and
+#332 to #334, after [ADR 0012](../adr/0012-reporting-package.md) and
 [research 07](../research/07-reporting-requirements.md). Totals for supervisors, counted live from
-the records. Nothing is stored or sent, and no report is a State or federal filing.
+the records. Nothing is sent, and no report is a State or federal filing. A read stores nothing; a
+report run to be submitted is kept ([below](#reports-run-to-be-submitted)).
 
 | Endpoint | What it gives |
 |---|---|
@@ -11,12 +12,30 @@ the records. Nothing is stored or sent, and no report is a State or federal fili
 | `GET /v1/reports/performance-indicators?year&month&as_of` | CMS Performance Indicators 5 and 7 to 12, for a calendar month |
 | `GET /v1/reports/compliance?since&until&as_of` | How the time limits in the law were kept, by program. Our own measures |
 | `GET /v1/reports/eligibility-processing?year&month&as_of` | CMS Eligibility Processing Data, the monthly report, metrics 1 to 13 |
+| `GET /v1/reports/eligibility-processing-update?year&month&as_of` | The same month again, with what became of the renewals then pending |
+| `POST /v1/reports/runs` | Runs a federal report and keeps it as it is |
+| `GET /v1/reports/runs?before`, `/runs/{id}` | The reports kept, newest first, and one of them |
+| `GET /v1/reports/runs/{id}/worksheet?copy=agency\|others` | One as CSV, to enter it from, or to give to others |
 
 Code: `app/reports/` (`records.py` is shared; one module for each report), `app/schemas/reports.py`,
 `app/routes/reports.py`.
 
-Not here: worksheets to submit from, a record of what was submitted, and CMS's later update of the
-renewals still pending (#334).
+Not here: CMS-64, which reports spending this system doesn't have, and files about people (T-MSIS is
+in [tmsis.md](tmsis.md), the MMA and buy-in files in [mma.md](mma.md) and [buy-in.md](buy-in.md)).
+
+## On screen
+
+`/reports` lists the five and `/reports/{name}` shows one (`frontend/src/pages/ReportsPage.tsx`), behind
+`report:run`; only those who hold it see the link in the menu.
+- The period is in the address: days for `caseload` and `compliance` (the last 30 unless chosen), a
+  quarter for `fns-366b` and a month for the other two. Only months and quarters that are over are
+  offered, the latest first shown. Each view counts again, as of now; `as_of` can be chosen only through the API.
+- What can't be measured says "Not measured", never zero, with the reason.
+- `caseload` and `compliance` are ours, so their words are in English and Spanish (`reports` in the
+  locale files). The lines of a federal form and their notes are shown as the API gives them, in
+  English and marked so.
+- Every report says that it is no filing, that small numbers must not leave the agency, when it was
+  counted, and what DEMO MODE left out.
 
 ## On screen
 
@@ -135,6 +154,21 @@ and their note says so.
 Someone with two kinds of Medicaid due is one beneficiary: retained if either is renewed, otherwise
 pending while either is.
 
+### The update three months later
+
+Section III of the specifications: the month's report again "as of" the last day of the third month
+after it (November's is as of February 28), due on the 15th after that. It is refused until that
+month is over.
+- **Metrics 5 to 5d and 9 to 13** take in what became of the renewals that were pending (5d). Metric 5
+  itself doesn't change. What is still pending stays in 5d.
+- **The first outcome counts.** "These updates do not include a revised outcome for a renewal that
+  reached a final disposition": neither a renewal form sent back after coverage ended nor a change in
+  circumstances alters it.
+- **The other metrics** stay as of the end of the month.
+- **A correction isn't an update.** What was recorded late about the month itself shows in both when
+  they are run again. CMS then asks for this in the notes: "The data also reflect corrections not
+  previously reported."
+
 ## How the time limits were kept
 
 `app/reports/compliance.py`. Each measure is a list of things that had to be done by a day. One
@@ -189,12 +223,55 @@ How it reads what is on record:
 - never returns a person's id, or a row about a person.
 
 **Small numbers are shown.** A supervisor may open every one of these records, so hiding a count
-from them protects nobody. A copy that leaves the agency has to hide counts of 1 to 10 (ADR 0012);
-that is part of #334, which makes such copies. Until then, don't publish these figures as they are.
+from them protects nobody. Don't publish these figures as they are: give out a
+[copy for others](#copies-for-others).
 
 Refused with `422`: a form for a period that isn't over (`period_not_over`), an `as_of` without an
 offset (`as_of_needs_offset`) or in the future (`as_of_in_future`), and a caseload or compliance
 period over 92 days (`period_too_long`) or that ends before it starts (`since_after_until`).
+
+## Reports run to be submitted
+
+`app/services/report_runs.py`, table `report_run`: insert-only, totals only, about nobody. What is on
+record changes and so does the code that counts it, so a report is kept as it was: every total, every
+blank with its reason, the period, `as_of`, the version of the definitions, the release, when the
+policy figures were read, and who ran it. It is no source for any other figure.
+- **Which:** `fns_366b`, `performance_indicators`, `eligibility_processing` and
+  `eligibility_processing_update` (`app/reports/forms.py`). Caseload and compliance are our own
+  measures, submitted to nobody.
+- **`updates`** names the earlier run that this one takes the place of: one of the same report and
+  period (`updates_another_report` otherwise), or, for the three-month update, the month's own.
+- **In DEMO MODE** a run is labeled for good, and its worksheet begins by saying it is not to be
+  submitted. A real run never takes the place of a demo.
+- **Nothing says that it was submitted.** That happens in CMS's and FNS's portals.
+
+### The worksheet
+
+CSV with the form's own line numbers, titles, values and notes. The portals are typed into, and no
+file format to upload was found ([research 07](../research/07-reporting-requirements.md) §8). A line
+that can't be measured is empty, with its reason. It stays in the form's English.
+
+### Copies for others
+
+`copy=agency` shows everything, because the agency requires the true number. `copy=others`, which is
+what is given unless asked, hides:
+- **counts of 1 to 10** (`reporting.small_count`; the
+  [CMS cell size suppression policy](https://resdac.org/articles/cms-cell-size-suppression-policy)).
+  Zero is shown;
+- **whatever they could be worked out from** (`app/reports/small_counts.py`). Each form lists how its
+  lines add up (`Sum`), with the people no line counts as a *rest*, protected as a line is. Lines are
+  hidden, the smallest first, until no sum, and no combination of them, settles a small count;
+- **a median of 10 or fewer**, and the counts in a note.
+
+Every hidden line says `not shown`. Saying which are small would help to work them out.
+
+Without a reviewed figure there is no copy for others outside DEMO MODE (`409
+small_count_not_reviewed`). When a form's sum doesn't hold, there is none either: what could be worked
+out isn't known.
+
+**What it doesn't protect against:** two copies side by side. A copy is protected by itself. The
+difference between a report and its update, or between two reports that count the same people, can be
+a small count. The copy says so; whoever gives them out has to see to it.
 
 ## Adding a line or a report
 
@@ -203,5 +280,7 @@ period over 92 days (`period_too_long`) or that ends before it starts (`since_af
   version.
 - Legal limits come from `api/params/`, through `app/reports/limits.py`. A form's own bands belong to its module.
 - Add it to `test_no_report_counts_a_demo_decision`.
+- For a federal form, add the sums its lines make to `app/reports/forms.py`, or a copy for others gives
+  small counts away.
 - A measure or explanation of `compliance` needs its words under `reports.compliance` in both locale
   files. Until it has them the page shows the API's English.

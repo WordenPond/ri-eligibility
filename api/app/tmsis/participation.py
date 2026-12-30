@@ -373,22 +373,25 @@ def _answer(on: list[Any]) -> dict[str, Any]:
 
 
 def _ethnicities(on: list[Any]) -> Iterable[tuple[tuple[str, Any], ...]]:
-    """ETHNICITY-CODE for each origin said, 'unspecified' (6) when none was."""
+    """ETHNICITY-CODE for each origin said, 'unspecified' (6) when none was, or they chose not to
+    say."""
     said = _answer(on)
-    for ethnicity in said.get("ethnicity") or ():
+    given = [e for e in said.get("ethnicity") or () if e != "declined"]
+    for ethnicity in given:
         other = said.get("ethnicity_other") if ethnicity == "other_hispanic" else None
         yield (("ETHNICITY-CODE", ETHNICITY[ethnicity]), ("ETHNICITY-OTHER", other))
-    if not said.get("ethnicity"):
+    if not given:
         yield (("ETHNICITY-CODE", ETHNICITY_UNSPECIFIED), ("ETHNICITY-OTHER", None))
 
 
 def _races(on: list[Any]) -> Iterable[tuple[tuple[str, Any], ...]]:
-    """RACE for each race said, 'unspecified' (017) when none was, with whether the person is an
-    American Indian or Alaska Native as 42 CFR 447.50 defines it, if they said."""
+    """RACE for each race said, 'unspecified' (017) when none was, or they chose not to say, with
+    whether the person is an American Indian or Alaska Native as 42 CFR 447.50 defines it, if they
+    said."""
     said = _answer(on)
     indian = said.get("american_indian_alaska_native_definition")
     indicator = None if indian is None else "1" if indian else "0"
-    codes = [RACE[r] for r in said.get("race") or ()] or [RACE_UNSPECIFIED]
+    codes = [RACE[r] for r in said.get("race") or () if r != "declined"] or [RACE_UNSPECIFIED]
     for code in codes:
         other = said.get("race_other") if code in RACE_DESCRIBED else None
         yield (

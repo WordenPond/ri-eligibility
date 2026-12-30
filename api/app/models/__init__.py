@@ -74,6 +74,7 @@ from app.models.person import (
     PersonStatus,
     SexAtBirth,
 )
+from app.models.report_run import ReportRun
 from app.models.restoration import RestorationRecord
 from app.models.staff import StaffMember
 from app.models.status import (
@@ -84,6 +85,7 @@ from app.models.status import (
     OtherCoverage,
 )
 from app.models.tmsis import MsisCase, MsisId
+from app.models.x12 import ManagedCarePlan, X12Interchange, X12Member
 
 __all__ = [
     "INVERSE",
@@ -129,6 +131,7 @@ __all__ = [
     "LivingArrangement",
     "LivingGroup",
     "LivingGroupMember",
+    "ManagedCarePlan",
     "MatchMethod",
     "MealGroup",
     "MealGroupMember",
@@ -153,6 +156,7 @@ __all__ = [
     "Relationship",
     "RelationshipCategory",
     "RelationshipType",
+    "ReportRun",
     "Residence",
     "ResidenceType",
     "Resource",
@@ -166,4 +170,6 @@ __all__ = [
     "StaffMember",
     "TaxDependentClaim",
     "TaxFilingIntent",
+    "X12Interchange",
+    "X12Member",
 ]

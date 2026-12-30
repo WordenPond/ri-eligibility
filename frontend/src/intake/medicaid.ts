@@ -105,7 +105,10 @@ export const ETHNICITIES = [
   'puerto_rican',
   'cuban',
   'other_hispanic',
+  'declined',
 ] as const;
+/** Said of no Hispanic origin, or by someone who chose not to say, so chosen with no other. */
+export const ETHNICITIES_ALONE = ['not_hispanic', 'declined'];
 export const RACES = [
   'white',
   'black',
@@ -122,7 +125,9 @@ export const RACES = [
   'samoan',
   'other_pacific_islander',
   'other',
+  'declined',
 ] as const;
+export const RACES_ALONE = ['declined'];
 /** Races described in words too (T-MSIS RACE-OTHER). */
 export const RACES_DESCRIBED = ['other_asian', 'other_pacific_islander', 'other'];
 export const DIFFICULTIES = [
@@ -133,6 +138,9 @@ export const DIFFICULTIES = [
   'self_care',
   'errands',
 ] as const;
+
+/** Sex at birth (#51): what a health plan's pay level is set by in the 834 enrollment file. */
+export const SEXES_AT_BIRTH = ['female', 'male'] as const;
 
 const VOLUNTARY = 'apply.voluntary.hint';
 const PHONE: Question = {
@@ -152,6 +160,17 @@ const PHONE_KIND: Question = {
   path: ['phone', 'kind'],
   knowable: false,
 };
+const SEX_AT_BIRTH: Question = {
+  name: 'sex_at_birth',
+  kind: 'choice',
+  label: 'apply.voluntary.sex_at_birth',
+  hint: 'apply.voluntary.sexAtBirthHint',
+  values: SEXES_AT_BIRTH,
+  words: 'apply.voluntary.sexesAtBirth',
+  path: ['sex_at_birth'],
+  optional: true,
+  knowable: false,
+};
 const ETHNICITY: Question = {
   name: 'ethnicity',
   kind: 'many',
@@ -161,7 +180,7 @@ const ETHNICITY: Question = {
   words: 'apply.voluntary.ethnicities',
   path: ['race_ethnicity', 'ethnicity'],
   optional: true,
-  alone: 'not_hispanic',
+  alone: ETHNICITIES_ALONE,
 };
 const described = (name: string, label: string): Question => ({
   name,
@@ -179,6 +198,7 @@ const RACE: Question = {
   words: 'apply.voluntary.races',
   path: ['race_ethnicity', 'race'],
   optional: true,
+  alone: RACES_ALONE,
 };
 const INDIAN: Question = {
   ...yesNo(
@@ -193,24 +213,40 @@ const difficulty = (name: string): Question => ({
   optional: true,
 });
 
-/** Asked of everyone and answered only if they choose to: how to reach them, and the questions
- * of section 4302 of the Affordable Care Act. Never needed, and never used to decide anything
- * (#50). */
+/** Ethnicity and race. Of the applicant for SNAP, with what 7 CFR 272.6(g) has the form say. Every
+ * form offers "another race", in their own words, though FNS-101 has no line for it: nobody picks a
+ * listed one for them (docs/decisions.md). */
+function raceQuestions(draft: Draft, ref: string): Question[] {
+  const answers = draft.about[ref] ?? {};
+  const forSnap = asksSnap(draft) && ref === draft.applicant;
+  const told = (question: Question, hint: string) => (forSnap ? { ...question, hint } : question);
+  return [
+    told(ETHNICITY, 'apply.voluntary.applicantHint'),
+    ...(chosen(answers.ethnicity ?? '').includes('other_hispanic')
+      ? [described('ethnicity_other', 'apply.voluntary.ethnicity_other')]
+      : []),
+    told(RACE, 'apply.voluntary.applicantRaceHint'),
+    ...(chosen(answers.race ?? '').some((r) => RACES_DESCRIBED.includes(r))
+      ? [described('race_other', 'apply.voluntary.race_other')]
+      : []),
+  ];
+}
+
+/** What SNAP's own form asks the applicant, who answers only if they want to. Nobody else is asked:
+ * FNS-101 counts one person a household, the one who applies. */
+export const applicantQuestions = (draft: Draft, ref: string): Question[] =>
+  ref === draft.applicant ? raceQuestions(draft, ref).map((q) => ({ ...q, voluntary: true })) : [];
+
+/** Asked of everyone and answered only if they choose to: how to reach them, their sex at birth
+ * for a health plan's enrollment file (#51), and the questions of section 4302 of the Affordable
+ * Care Act. Never needed, and never used to decide anything (#50). */
 export function voluntaryQuestions(draft: Draft, ref: string): Question[] {
   const answers = draft.about[ref] ?? {};
-  const ethnicity = chosen(answers.ethnicity ?? '');
-  const race = chosen(answers.race ?? '');
   const asked: Question[] = [
     PHONE,
     ...(answers.phone?.trim() ? [PHONE_KIND] : []),
-    ETHNICITY,
-    ...(ethnicity.includes('other_hispanic')
-      ? [described('ethnicity_other', 'apply.voluntary.ethnicity_other')]
-      : []),
-    RACE,
-    ...(race.some((r) => RACES_DESCRIBED.includes(r))
-      ? [described('race_other', 'apply.voluntary.race_other')]
-      : []),
+    SEX_AT_BIRTH,
+    ...raceQuestions(draft, ref),
     INDIAN,
     ...DIFFICULTIES.map(difficulty),
   ];

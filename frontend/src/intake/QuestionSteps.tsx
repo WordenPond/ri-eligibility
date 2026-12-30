@@ -63,6 +63,7 @@ export function QuestionFields({
           values={chosen(field.value)}
           onChange={(values) => field.onChange(values.join(','))}
           options={options}
+          alone={q.alone}
         />
       );
     }

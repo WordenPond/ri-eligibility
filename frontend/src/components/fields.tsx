@@ -229,8 +229,8 @@ export function RadioField({
   );
 }
 
-/** Any of several answers, or none: a group of boxes. The first carries the field's id, so errors
- * can focus it. */
+/** Any of several answers, or none: a group of boxes. Choosing one that stands `alone` clears the
+ * others, and choosing another clears it. The first carries the field's id, so errors can focus it. */
 export function ManyField({
   id,
   label,
@@ -238,12 +238,15 @@ export function ManyField({
   values,
   onChange,
   options,
+  alone = [],
 }: Omit<FieldProps, 'value' | 'onChange'> & {
   values: string[];
   onChange: (values: string[]) => void;
   options: Option[];
+  alone?: readonly string[];
 }) {
   const { invalid, describedBy } = useDescription(id, hint);
+  const goTogether = (a: string, b: string) => a === b || !(alone.includes(a) || alone.includes(b));
   return (
     <fieldset className="mb-4" aria-invalid={invalid} aria-describedby={describedBy}>
       <legend className="mb-1 font-semibold">{label}</legend>
@@ -264,7 +267,8 @@ export function ManyField({
                     ? values.filter((v) => v !== answer.value)
                     : options
                         .map((o) => o.value)
-                        .filter((v) => v === answer.value || values.includes(v)),
+                        .filter((v) => v === answer.value || values.includes(v))
+                        .filter((v) => goTogether(v, answer.value)),
                 )
               }
             />

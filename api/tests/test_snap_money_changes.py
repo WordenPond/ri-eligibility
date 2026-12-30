@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from tests.test_snap_changes import next_month, today
+from tests.clock import next_month, today
 from tests.test_snap_determinations import FILED, URL, Body, Family, family, registered
 from tests.test_snap_determinations import reviewed as reviewed
 
@@ -18,7 +18,7 @@ __all__ = ["family", "registered", "reviewed"]  # the fixtures
 pytestmark = pytest.mark.db
 
 
-def _shown() -> dict[str, Any]:
+def proved_today() -> dict[str, Any]:
     return {"source": "document", "verified": True, "reported_on": today().isoformat()}
 
 
@@ -49,7 +49,7 @@ def _new_job(family: Family, **changes: Any) -> Body:
         "amount": "100",
         "frequency": "monthly",
     }
-    body = {"answers": answers, "changed_on": today().isoformat(), **_shown()} | changes
+    body = {"answers": answers, "changed_on": today().isoformat(), **proved_today()} | changes
     (record,) = _post(family, "income", body)["records"]
     return record  # type: ignore[no-any-return]
 
@@ -87,7 +87,7 @@ def test_an_added_income_is_corrected_on_its_own_first_day(family: Family) -> No
     family.file().complete()
     record = _new_job(family)
     url = f"income/{record['record_id']}"
-    body = {"answers": {"amount": "550"}, "version": record["version"], **_shown()}
+    body = {"answers": {"amount": "550"}, "version": record["version"], **proved_today()}
     (fixed,) = _post(family, url, body)["records"]
     assert (fixed["record_id"], fixed["valid_from"]) == (record["record_id"], today().isoformat())
     assert fixed["answers"]["amount"] == "550.00"
@@ -98,13 +98,13 @@ def test_a_new_bill_and_a_new_resource(family: Family) -> None:
     family.file().complete()
     ben = str(family.ids["ben"])
     bill = {"paid_by": ben, "type": "medical", "amount": "80", "frequency": "monthly"}
-    body = {"answers": bill, "changed_on": today().isoformat(), **_shown()}
+    body = {"answers": bill, "changed_on": today().isoformat(), **proved_today()}
     (added,) = _post(family, "expenses", body)["records"]
     assert (added["person_id"], added["answers"]["type"]) == (ben, "medical")
 
     owners = [{"person_id": ben, "share": "1", "can_access": False}]
     thing = {"type": "savings", "value": "900", "owed": "0", "owners": owners}
-    body = {"answers": thing, "changed_on": today().isoformat(), **_shown()}
+    body = {"answers": thing, "changed_on": today().isoformat(), **proved_today()}
     records = _post(family, "resources", body)["records"]
     (resource,) = [r for r in records if r["kind"] == "resources"]
     assert resource["answers"]["owners"] == [{"person_id": ben, "share": "1", "can_access": False}]
@@ -195,7 +195,7 @@ def test_an_income_that_can_not_be_so_is_refused(
 ) -> None:
     family.file()
     answers = {"person_id": str(family.ids["ben"]), "type": "wages", "amount": "5"}
-    body = {"answers": answers | {"frequency": "monthly"} | changes, **_shown()}
+    body = {"answers": answers | {"frequency": "monthly"} | changes, **proved_today()}
     found = _post(family, "income", body, status)
     if problem:
         assert found["detail"][0]["type"] == problem

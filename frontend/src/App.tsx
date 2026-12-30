@@ -25,6 +25,7 @@ import { OpenApplicationPage } from './pages/OpenApplicationPage';
 import { OneApplicationPage } from './pages/OneApplicationPage';
 import { MyNoticePage, MyRecordsPage } from './pages/MyRecordsPage';
 import { APPLY_ONLINE_PATH, ApplyOnlinePage } from './pages/ApplyOnlinePage';
+import { ManagedCarePlansPage } from './pages/ManagedCarePlansPage';
 import { OrganizationPage, OrganizationsPage } from './pages/OrganizationsPage';
 import { UnfinishedApplicationsPage } from './pages/UnfinishedApplicationsPage';
 import { PersonPage } from './pages/PersonPage';
@@ -123,6 +124,7 @@ export function AppRoutes() {
           <Route path="/supervisor/workers/:staffId" element={<WorkerEventsPage />} />
           <Route path="/admin/organizations" element={<OrganizationsPage />} />
           <Route path="/admin/organizations/:id" element={<OrganizationPage />} />
+          <Route path="/admin/managed-care-plans" element={<ManagedCarePlansPage />} />
           <Route path="/determinations/:determinationId/notice" element={<NoticePage />} />
           <Route path={CALLBACK_PATH} element={<SigningIn />} />
         </Routes>

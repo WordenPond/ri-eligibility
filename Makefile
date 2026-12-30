@@ -1,6 +1,6 @@
 .PHONY: help tmsis-layout tmsis-counties up down logs migrate test lint typecheck check fe-check preflight land queue queue-list synthetic golden snap-words manual review-packet \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
-	report report-test words browser-check browser-check-dev demo demo-dev deploy-env
+	report report-test words oracle e2e e2e-dev e2e-check demo demo-dev deploy-env
 
 COMPOSE := docker compose
 API := $(COMPOSE) exec -T api
@@ -50,6 +50,12 @@ test:      ## Backend tests + migration round trip + >=95% coverage gate
 
 golden:    ## Run the golden policy cases (api/golden/) and print each result
 	$(API) python -m app.golden run
+
+oracle:    ## Compare the golden cases with PolicyEngine-US in its own container (#26), report in build/
+	$(COMPOSE) --profile oracle up -d --wait policyengine
+	mkdir -p build
+	$(COMPOSE) run --rm --no-deps -e POLICYENGINE_ORACLE=true api python -m app.oracle > build/policyengine-oracle.md
+	@cat build/policyengine-oracle.md
 
 snap-words: ## Regenerate the page-token lists of the SNAP and SSI-method pages the bilingual words tests check (#135, #254)
 	$(COMPOSE) run --rm --no-deps -T api python -m app.rules.programs.snap.vocabulary \
@@ -160,7 +166,6 @@ smoke:     deploy-env ## Smoke-test the running local deployment
 	$(SMOKE)
 
 PLAYWRIGHT_IMAGE := mcr.microsoft.com/playwright/python:v1.55.0-noble
-PLAYWRIGHT := docker run --rm --network host -e TEST_USER_PASSWORD -e TEST_OTP_SECRET -e BASE -v $(CURDIR)/scripts:/scripts:ro $(PLAYWRIGHT_IMAGE) sh -c "pip install -q playwright==1.55.0 && python /scripts/browser_check.py"
 DEV_TEST_PASSWORD := synthetic-dev-only-password  # gitleaks:allow (dev-only)
 DEV_TEST_OTP_SECRET := synthetic-dev-only-otp-secret  # gitleaks:allow (dev-only, as in docker-compose.yml)
 
@@ -170,11 +175,19 @@ tmsis-layout: ## Read the T-MSIS Eligible file's layout from CMS's Data Guide (a
 tmsis-counties: ## Read the county of each Rhode Island ZIP code from the Census Bureau (api/app/tmsis/zip_county.json)
 	python3 scripts/tmsis_counties.py api/app/tmsis/zip_county.json
 
-browser-check: deploy-env ## Sign in through real Chromium and Firefox against deploy-local
-	@set -a && . ./$(DEPLOY_ENV) && set +a && export TEST_USER_PASSWORD="$$DEPLOY_TEST_USER_PASSWORD" TEST_OTP_SECRET="$$DEPLOY_TEST_OTP_SECRET" BASE=$(DEPLOY_PUBLIC_URL) && $(PLAYWRIGHT)
+# The image has the browsers of one Playwright release: keep it the version e2e/package.json names.
+E2E_IMAGE := mcr.microsoft.com/playwright:v1.66.1-noble
+E2E_RUN = docker run --rm --network host --ipc=host -u "$(shell id -u):$(shell id -g)" -e HOME=/tmp -e npm_config_cache=/tmp/.npm -e E2E_WORKERS -e BASE -e TEST_USER_PASSWORD -e TEST_OTP_SECRET -v $(CURDIR):/repo -w /repo/e2e $(E2E_IMAGE)
+E2E = $(E2E_RUN) sh -c "npm ci --no-audit --no-fund --silent && npx playwright test $(ARGS)"; result=$$?; python3 scripts/e2e_scan.py e2e/playwright-report || result=1; echo "Videos, traces and results: e2e/playwright-report/index.html"; exit $$result
 
-browser-check-dev: ## Same, against the dev stack (make up)
-	@TEST_USER_PASSWORD=$(DEV_TEST_PASSWORD) TEST_OTP_SECRET=$(DEV_TEST_OTP_SECRET) BASE=http://localhost:5173 $(PLAYWRIGHT)
+e2e: deploy-env ## Browser tests against deploy-local, with a video of each; ARGS="--project=firefox -g SNAP"
+	@set -a && . ./$(DEPLOY_ENV) && set +a && export TEST_USER_PASSWORD="$$DEPLOY_TEST_USER_PASSWORD" TEST_OTP_SECRET="$$DEPLOY_TEST_OTP_SECRET" BASE=$(DEPLOY_PUBLIC_URL) && $(E2E)
+
+e2e-dev:   ## Same, against the dev stack (make up)
+	@export TEST_USER_PASSWORD=$(DEV_TEST_PASSWORD) TEST_OTP_SECRET=$(DEV_TEST_OTP_SECRET) BASE=http://localhost:5173 && $(E2E)
+
+e2e-check: ## Types and formatting of the browser tests (starts no browser)
+	$(E2E_RUN) sh -c "npm ci --no-audit --no-fund --silent && npm run check"
 
 deploy-logs: deploy-env ## Follow logs of the local deployment
 	$(DEPLOY) logs -f api keycloak web
