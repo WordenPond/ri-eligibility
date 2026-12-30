@@ -29,7 +29,10 @@ from app.models.financial import (
 from app.models.hearings import (
     HearingChannel,
     HearingDecision,
+    HearingDecisionText,
+    HearingNotice,
     HearingOutcome,
+    HearingReopening,
     HearingRequest,
     HearingSchedule,
 )
@@ -71,6 +74,7 @@ from app.models.person import (
     PersonStatus,
     SexAtBirth,
 )
+from app.models.report_run import ReportRun
 from app.models.restoration import RestorationRecord
 from app.models.staff import StaffMember
 from app.models.status import (
@@ -111,7 +115,10 @@ __all__ = [
     "FtiIncome",
     "HearingChannel",
     "HearingDecision",
+    "HearingDecisionText",
+    "HearingNotice",
     "HearingOutcome",
+    "HearingReopening",
     "HearingRequest",
     "HearingSchedule",
     "IdentifierType",
@@ -149,6 +156,7 @@ __all__ = [
     "Relationship",
     "RelationshipCategory",
     "RelationshipType",
+    "ReportRun",
     "Residence",
     "ResidenceType",
     "Resource",

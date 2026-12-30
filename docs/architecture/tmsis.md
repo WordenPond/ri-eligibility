@@ -234,6 +234,9 @@ logged.
 - Someone else's number is a `409` (`medicare_number_in_use`), with the search audited.
 - A number that isn't an MBI is a `422` (`medicare_number_invalid`).
 
+It is recorded on the person's page ([case-view.md](case-view.md)), which says only whether one is on
+record and proved.
+
 ## Privacy
 
 Running it is audited under purpose `program_integrity`. Every row sent is recorded as disclosed:
@@ -273,7 +276,7 @@ in an institution).
 - **Source:** the `race_ethnicity` fact, in the categories of the HHS data standards under
   section 4302 of the Affordable Care Act.
 - **Records:** one for each answer given, with the words for "another" origin or race.
-- **Nothing said:** "unspecified" (ethnicity `6`, race `017`), from the first day reported
+- **Nothing said, or `declined`:** "unspecified" (ethnicity `6`, race `017`), from the first day reported
   (decision of 2026-12-23).
 - **AMERICAN-INDIAN-ALASKA-NATIVE-INDICATOR:** whether the person is an Indian as 42 CFR 447.50
   defines it, if they said. It is not the race.

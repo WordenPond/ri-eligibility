@@ -1,7 +1,8 @@
 /** What a worker records about a person for the T-MSIS Eligible file (#50) and the 834 enrollment
- * files (#51): their Medicare number and sex at birth, where they live and get mail, how to reach them, the voluntary questions of section
- * 4302 of the Affordable Care Act, and enrollment the State runs outside eligibility. Listed for
- * anyone who may read people; recorded and ended by a worker who may record evidence.
+ * files (#51): their sex at birth, where they live and get mail, how to reach them, the voluntary
+ * questions of section 4302 of the Affordable Care Act, and enrollment the State runs outside
+ * eligibility. Their Medicare number has its own place on the page (MedicareNumberPanel.tsx).
+ * Listed for anyone who may read people; recorded and ended by a worker who may record evidence.
  * docs/architecture/tmsis.md, docs/architecture/x12-834.md */
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
@@ -12,7 +13,15 @@ import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
 import { ManyField, RadioField, SelectField, TextField } from '../components/fields';
 import { Loaded } from '../components/Loaded';
-import { DIFFICULTIES, ETHNICITIES, PHONE_KINDS, RACES, RACES_DESCRIBED } from '../intake/medicaid';
+import {
+  DIFFICULTIES,
+  ETHNICITIES,
+  ETHNICITIES_ALONE,
+  PHONE_KINDS,
+  RACES,
+  RACES_ALONE,
+  RACES_DESCRIBED,
+} from '../intake/medicaid';
 import { today } from '../intake/draft';
 import { ApiError } from '../lib/api';
 import { dayBefore, longDate } from '../lib/format';
@@ -22,17 +31,14 @@ import {
   LIVING_ARRANGEMENTS,
   listFacts,
   listResidences,
-  MEDICARE_SOURCES,
-  RESIDENCE_KINDS,
   recordFact,
-  recordMedicareNumber,
   recordResidence,
   recordSexAtBirth,
+  RESIDENCE_KINDS,
   SEXES_AT_BIRTH,
   SOURCES,
   type Attributes,
   type FactCode,
-  type MedicareSource,
   type PersonFact,
   type ResidenceKind,
   type SexAtBirth as Sex,
@@ -47,6 +53,8 @@ interface Field {
   /** Where the words of its values are. */
   words?: string;
   values?: readonly string[];
+  /** Of `many`: the values that can't be chosen with another. */
+  alone?: readonly string[];
   required?: boolean;
   max?: number;
   /** Asked only when this holds of what is entered so far. */
@@ -135,7 +143,13 @@ const FIELDS: Record<FactCode, Field[]> = {
     },
   ],
   race_ethnicity: [
-    { name: 'ethnicity', kind: 'many', values: ETHNICITIES, words: 'apply.voluntary.ethnicities' },
+    {
+      name: 'ethnicity',
+      kind: 'many',
+      values: ETHNICITIES,
+      words: 'apply.voluntary.ethnicities',
+      alone: ETHNICITIES_ALONE,
+    },
     {
       name: 'ethnicity_other',
       kind: 'text',
@@ -143,7 +157,13 @@ const FIELDS: Record<FactCode, Field[]> = {
       required: true,
       when: has('ethnicity', 'other_hispanic'),
     },
-    { name: 'race', kind: 'many', values: RACES, words: 'apply.voluntary.races' },
+    {
+      name: 'race',
+      kind: 'many',
+      values: RACES,
+      words: 'apply.voluntary.races',
+      alone: RACES_ALONE,
+    },
     {
       name: 'race_other',
       kind: 'text',
@@ -308,75 +328,6 @@ function SourceField({
       onChange={onChange}
       options={SOURCES.map((v) => ({ value: v, label: t(`person.tmsis.sources.${v}`) }))}
     />
-  );
-}
-
-// -- the Medicare number ----------------------------------------------------------------------
-
-export function MedicareNumber({ personId }: { personId: string }) {
-  const { t } = useTranslation();
-  const token = useToken();
-  const [number, setNumber] = useState('');
-  const [source, setSource] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [done, setDone] = useState<{ changed: boolean; verified: boolean } | null>(null);
-  const [problems, setProblems] = useState<string[]>([]);
-  async function save() {
-    const typed = number.replace(/[\s-]/g, '').toUpperCase();
-    if (!typed || !source) {
-      setProblems(['incomplete']);
-      return;
-    }
-    setSaving(true);
-    setProblems([]);
-    setDone(null);
-    try {
-      const body = { number: typed, source: source as MedicareSource };
-      setDone(await recordMedicareNumber(personId, body, token));
-      setNumber(''); // never shown again
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 422)
-        setProblems(['medicare_number_invalid']);
-      else if (error instanceof ApiError && error.status === 409)
-        setProblems(['medicare_number_in_use']);
-      else setProblems(problemsOf(error));
-    } finally {
-      setSaving(false);
-    }
-  }
-  return (
-    <fieldset className="mb-4 rounded border border-slate-400 p-4">
-      <legend className="px-1 text-lg font-semibold">{t('person.tmsis.medicare.title')}</legend>
-      <p className="mb-2">{t('person.tmsis.medicare.intro')}</p>
-      <TextField
-        id="medicare-number"
-        label={t('person.tmsis.medicare.number')}
-        hint={t('person.tmsis.medicare.hint')}
-        value={number}
-        maxLength={13}
-        onChange={setNumber}
-      />
-      <SelectField
-        id="medicare-source"
-        label={t('person.tmsis.source')}
-        value={source}
-        onChange={setSource}
-        options={MEDICARE_SOURCES.map((v) => ({
-          value: v,
-          label: t(`person.tmsis.medicare.sources.${v}`),
-        }))}
-      />
-      <Button primary busy={saving} onClick={() => void save()}>
-        {t('person.tmsis.medicare.save')}
-      </Button>
-      {done && (
-        <p role="status" className="mt-2">
-          {t(done.changed ? 'person.tmsis.medicare.recorded' : 'person.tmsis.medicare.unchanged')}{' '}
-          {t(done.verified ? 'person.tmsis.medicare.verified' : 'person.tmsis.medicare.unverified')}
-        </p>
-      )}
-      <Problems keys={problems} />
-    </fieldset>
   );
 }
 
@@ -728,6 +679,7 @@ function FactFields({
             values={(typed[f.name] ?? '').split(',').filter(Boolean)}
             onChange={(values) => onChange({ ...typed, [f.name]: values.join(',') })}
             options={options}
+            alone={f.alone}
           />
         );
       return (
@@ -815,6 +767,7 @@ function FactForm({
     <fieldset className="mt-2 rounded border border-slate-400 p-4">
       <legend className="px-1 font-semibold">{t(`person.tmsis.kinds.${code}.add`)}</legend>
       {VOLUNTARY.includes(code) && <p className="mb-2">{t('apply.voluntary.hint')}</p>}
+      {code === 'race_ethnicity' && <p className="mb-2">{t('person.tmsis.raceIntro')}</p>}
       <FactFields code={code} fields={fields} typed={typed} onChange={setTyped} prefix={prefix} />
       <TextField
         id={`${prefix}-from`}
@@ -1001,7 +954,6 @@ export function TmsisRecords({ personId, canRecord }: { personId: string; canRec
   const { t } = useTranslation();
   return (
     <>
-      {canRecord && <MedicareNumber personId={personId} />}
       {canRecord && <SexAtBirth personId={personId} />}
       <Residences personId={personId} canRecord={canRecord} />
       {ABOUT.map((code) => (

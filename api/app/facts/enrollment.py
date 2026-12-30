@@ -119,6 +119,56 @@ class RaceEthnicityV1(BaseModel):
 
 
 @REGISTRY.fact_type(
+    "race_ethnicity",
+    2,
+    "Version 1, and ``declined``: they were asked and chose not to say, which is not the same as "
+    "nobody having asked or answered (None). SNAP asks the applicant (7 CFR 272.6(g)), Medicaid "
+    "everyone. Answering is voluntary, never by observation, and no rule reads it.",
+)
+class RaceEthnicityV2(RaceEthnicityV1):
+    # Each is one more answer than version 1 has.
+    ethnicity: (
+        list[
+            Literal[
+                "not_hispanic", "mexican", "puerto_rican", "cuban", "other_hispanic", "declined"
+            ]
+        ]
+        | None
+    ) = classified(DataClass.PII, default=None, min_length=1, max_length=5)  # type: ignore[assignment]
+    race: (
+        list[
+            Literal[
+                "white",
+                "black",
+                "american_indian_alaska_native",
+                "asian_indian",
+                "chinese",
+                "filipino",
+                "japanese",
+                "korean",
+                "vietnamese",
+                "other_asian",
+                "native_hawaiian",
+                "guamanian_chamorro",
+                "samoan",
+                "other_pacific_islander",
+                "other",
+                "declined",
+            ]
+        ]
+        | None
+    ) = classified(DataClass.PII, default=None, min_length=1, max_length=15)  # type: ignore[assignment]
+
+    @model_validator(mode="after")
+    def _declined(self) -> Self:
+        if any(
+            "declined" in said and len(said) > 1 for said in (self.ethnicity or [], self.race or [])
+        ):
+            raise ValueError("someone who chose not to say gave no other answer")
+        return self
+
+
+@REGISTRY.fact_type(
     "functional_disability",
     1,
     "The six disability questions of the HHS data collection standards under section 4302 of the "

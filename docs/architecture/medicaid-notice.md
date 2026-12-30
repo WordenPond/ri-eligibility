@@ -173,7 +173,9 @@ A decision on the month a period ends that what is on record doesn't decide has 
 needed, and 30 days from its date (`medicaid.renewal_response_days`). Decided after them with what
 it asked for still missing, the renewal fails for `MEDICAID-RENEWAL-NOT-ANSWERED`; its termination
 notice gives the day, 90 days after the coverage ends (`medicaid.reconsideration_days`), by which
-the form can still be sent without a new application. See [renewal.md](renewal.md).
+the form can still be sent without a new application. A MAGI renewal can also ask to show community
+engagement: the form then says everything the notice of noncompliance says, because giving it starts
+the days to answer both. See [renewal.md](renewal.md).
 
 ## Interpretations to confirm
 

@@ -1,5 +1,5 @@
 /** What is waiting on a worker (#48): applications to decide, notices to give, changes to decide,
- * renewals due, months owed to restore, reminder letters due and applications saved to finish later, the longest waiting first. docs/architecture/task-queues.md */
+ * renewals due, months owed to restore, reminder letters due, hearings and applications saved to finish later, the longest waiting first. docs/architecture/task-queues.md */
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +21,7 @@ import {
   getTasks,
   type ChangeTask,
   type DecideTask,
+  type HearingTask,
   type NoticeTask,
   type ReminderTask,
   type RenewalTask,
@@ -196,7 +197,7 @@ function Changes({ tasks }: { tasks: ChangeTask[] }) {
 }
 
 /** The page to redecide this renewal, ex parte, with its month pre-selected if the page offers
- * it — null when no worker's page shows the program yet (MAGI, #42). For SNAP, the notice that
+ * it — null when it can't be told which page does (EAD or LTSS). For SNAP, the notice that
  * the certification period ends, to give: the household applies again itself (#45). */
 const renewalPath = (task: RenewalTask) => {
   if (!task.kind || !task.application_id) return null;
@@ -361,6 +362,82 @@ function Reminders({ tasks }: { tasks: ReminderTask[] }) {
   );
 }
 
+/** Fair hearings not over yet (#47). Their page is for who records hearings or decides them. */
+function Hearings({ tasks }: { tasks: HearingTask[] }) {
+  const { t, i18n } = useTranslation();
+  const { name, program } = useNames();
+  const me = useMe();
+  const may = ['hearing:record', 'hearing:decide'].some((p) => me.data?.permissions.includes(p));
+  const date = (iso: string) => longDate(iso, i18n.language);
+
+  function waiting(task: HearingTask) {
+    if (task.step === 'redecide')
+      return t('tasks.hearings.redecide', {
+        month: monthOf(task.redecide_month as string, i18n.language),
+      });
+    if (task.step === 'notice') return t('tasks.hearings.notice');
+    return task.scheduled_for
+      ? t('tasks.hearings.decide', { at: moment(task.scheduled_for, i18n.language) })
+      : t('tasks.hearings.schedule');
+  }
+  function limit(task: HearingTask) {
+    if (task.step === 'redecide' || task.step === 'notice') return null;
+    if (task.decide_by) return date(task.decide_by);
+    return t(task.on_hold ? 'hearing.officer.onHold' : 'hearing.officer.noLimit');
+  }
+
+  return (
+    <Queue
+      title={t('tasks.hearings.title')}
+      intro={t('tasks.hearings.intro')}
+      none={t('tasks.hearings.none')}
+      headings={[
+        t('tasks.hearings.who'),
+        t('tasks.program'),
+        t('tasks.hearings.asked'),
+        t('hearing.officer.decideBy'),
+        t('tasks.hearings.waiting'),
+      ]}
+      rows={tasks.map((task) => (
+        <tr key={task.hearing_id} className="border-b border-slate-200">
+          <td className="py-2 pr-4">
+            <Link to={`/people/${task.person_id}`} className="underline">
+              {name(task)}
+            </Link>
+          </td>
+          <td className="py-2 pr-4">{program(task.kind)}</td>
+          <td className="py-2 pr-4">
+            {date(task.requested_on)}
+            {task.expedited && ` (${t('hearing.officer.expedited')})`}
+          </td>
+          <td className="py-2 pr-4">{limit(task)}</td>
+          <td className="py-2 pr-4">
+            {task.demo && <DemoTag />}
+            {waiting(task)}{' '}
+            {task.notice_due &&
+              task.step !== 'notice' &&
+              `${t(`tasks.hearings.${task.step === 'redecide' ? 'notice' : 'tellDay'}`)} `}
+            {task.notice_by && `${t('hearing.notices.by', { date: date(task.notice_by) })} `}
+            {task.step === 'redecide' && (
+              <Link
+                to={`${applicationPath(task.kind, task.application_id)}?month=${task.redecide_month}`}
+                className="underline"
+              >
+                {t('tasks.decide.open')}
+              </Link>
+            )}{' '}
+            {may && (
+              <Link to={`/hearings/${task.hearing_id}`} className="underline">
+                {t('tasks.hearings.open')}
+              </Link>
+            )}
+          </td>
+        </tr>
+      ))}
+    />
+  );
+}
+
 /** Applications saved to finish later (#42), without names: those are on the list of
  * unfinished applications, for those who may finish one. */
 function Unfinished({ tasks }: { tasks: UnfinishedTask[] }) {
@@ -408,6 +485,7 @@ function Queues({ tasks }: { tasks: Tasks }) {
       <Renewals tasks={tasks.renewals} />
       <Restorations tasks={tasks.restorations} />
       <Reminders tasks={tasks.reminders} />
+      <Hearings tasks={tasks.hearings} />
       <Unfinished tasks={tasks.unfinished} />
     </>
   );
