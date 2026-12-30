@@ -1,6 +1,6 @@
 # 0010. Whose records a user may see, decided by the database
 
-- Status: Proposed
+- Status: Accepted by the project owner (2026-12-27)
 - Date: 2026-12-21
 
 ## Context

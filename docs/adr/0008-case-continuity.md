@@ -1,6 +1,6 @@
 # 0008. A thin Case for continuity across renewals, not a re-hosting of determinations
 
-- Status: Proposed
+- Status: Accepted by the project owner (2026-12-27)
 - Date: 2026-12-17
 
 ## Context

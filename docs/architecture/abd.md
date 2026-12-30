@@ -228,7 +228,7 @@ be found or refuses, the resource is unavailable.
 
 **Long-term services and supports** (`standard: ltss`; 210-RICR-50-00-6 §6.5; part of #41):
 
-- one applicant; the limit is `ltss.resource_limit` ($4,000)
+- one applicant; the limit is `ltss.resource_limit` ($4,000, then $8,000 from 2027-01-01: the FY2027 budget names LTSS too, and the reading that favors the applicant is used while the regulation still says $4,000, #59)
 - a joint account counts in full unless a title or deed shows a share (§3.6.5(A)(2)(b))
 - the home is excluded only with equity at or below `ltss.home_equity_limit` ($752,000 in
   2026, $780,000 in 2027), unless a spouse or a child under 21, blind or disabled lives there

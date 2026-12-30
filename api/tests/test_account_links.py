@@ -110,6 +110,8 @@ def test_an_applicant_sees_their_household_once_linked(
     assert _sees(api, applicant, household) == {"ann", "bo"}
     case = api.get(f"/v1/me/people/{household['ann']}", headers=applicant).json()
     assert [a["applicant"] for a in case["applications"]] == [True]
+    # What only a worker sees isn't there: a death can be a report nobody confirmed.
+    assert not {"death", "medicare_number", "renewals"} & set(case)
     # Staff routes stay closed to an applicant.
     assert api.get(_links(household["ann"]), headers=applicant).status_code == 403
     assert api.get(f"/v1/people/{household['ann']}", headers=applicant).status_code == 403

@@ -22,11 +22,18 @@ from typing import Any
 from sqlalchemy import Uuid, cast, exists, func, select
 from sqlalchemy.orm import Session
 
-from app.facts.types import DEADLINE_DELAY, RENEWAL_CHECK
+from app.facts.types import DEADLINE_DELAY, INFORMATION_REQUEST, RENEWAL_CHECK
 from app.models.application import Application, ApplicationPerson
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.facts import FactTypeRecord, PersonFact
-from app.models.hearings import HearingDecision, HearingOutcome, HearingRequest, HearingSchedule
+from app.models.hearings import (
+    HearingDecision,
+    HearingOutcome,
+    HearingReopening,
+    HearingRequest,
+    HearingSchedule,
+    ReopeningReason,
+)
 from app.models.notices import NoticeDelivery
 from app.models.online_application import ApplicationSignature
 from app.models.person import Person, PersonDemographic
@@ -108,6 +115,16 @@ class Delay:
 
 
 @dataclass(frozen=True)
+class Asked:
+    """Something asked for to decide an application, and the day it came, if it did (#366).
+    ``person``: None for everyone applying."""
+
+    person: uuid.UUID | None
+    asked: date
+    received: date | None
+
+
+@dataclass(frozen=True)
 class Decision:
     """A real determination on an application. ``month``: what it decides. ``recertifies``: the
     last day of the SNAP certification period it recertifies. ``late``: why a SNAP application
@@ -181,10 +198,14 @@ class Delivery:
 @dataclass(frozen=True)
 class Hearing:
     """A request for a fair hearing on a real decision. ``held_on``: for one decided on the
-    merits, the day it was last scheduled for, or the day decided when no day was recorded."""
+    merits, the day it was last scheduled for, or the day decided when no day was recorded.
+    ``counts_from``: the day its time limit runs from, later than the request once a SNAP household
+    asked for a withdrawn one back (7 CFR 273.15(j)(2)). A hearing reopened after its decision
+    counts once, by the decision that stands."""
 
     kind: ReportedProgram
     requested_on: date
+    counts_from: date
     expedited: bool
     outcome: HearingOutcome | None
     decided_on: date | None
@@ -447,7 +468,11 @@ class Records:
             .outerjoin(
                 HearingDecision,
                 (HearingDecision.hearing_request_id == HearingRequest.id)
-                & (HearingDecision.created_at <= self.as_of),
+                & (HearingDecision.created_at <= self.as_of)
+                & ~exists().where(
+                    HearingReopening.hearing_decision_id == HearingDecision.id,
+                    HearingReopening.created_at <= self.as_of,
+                ),
             )
             .where(HearingRequest.created_at <= self.as_of)
         ).all()
@@ -462,16 +487,32 @@ class Records:
                 .order_by(HearingSchedule.created_at)
             )
         }
+        again: dict[uuid.UUID, date] = {
+            request: asked
+            for request, asked in self.session.execute(
+                select(HearingReopening.hearing_request_id, func.max(HearingReopening.asked_on))
+                .where(
+                    HearingReopening.reason == ReopeningReason.REINSTATED,
+                    HearingReopening.created_at <= self.as_of,
+                )
+                .group_by(HearingReopening.hearing_request_id)
+            )
+        }
         kinds = {d.id: d.application.kind for d in self.decisions}
         return [
             Hearing(
                 kind=kinds[about],
                 requested_on=requested_on,
+                counts_from=again.get(request, requested_on),
                 expedited=expedited,
                 outcome=outcome,
                 decided_on=decided_on,
                 held_on=scheduled.get(request, decided_on) if outcome in ON_THE_MERITS else None,
-                delays=tuple(self._delays[(None, request)]),
+                delays=tuple(
+                    d
+                    for d in self._delays[(None, request)]
+                    if d.began >= again.get(request, date.min)
+                ),
             )
             for request, about, requested_on, expedited, outcome, decided_on in requests
             if about in kinds
@@ -508,6 +549,31 @@ class Records:
     def delays(self, application: uuid.UUID, person: uuid.UUID) -> list[Delay]:
         """The excused delays recorded in deciding the application for the person."""
         return [d for d in self._delays[(application, None)] if d.person in (None, person)]
+
+    @cached_property
+    def _asked(self) -> dict[uuid.UUID, list[Asked]]:
+        said = PersonFact.attributes
+        rows = self.session.execute(
+            select(PersonFact.person_id, said).where(
+                PersonFact.fact_type_code == INFORMATION_REQUEST,
+                PersonFact.recorded_period.contains(self.as_of),
+            )
+        ).all()
+        found: dict[uuid.UUID, list[Asked]] = defaultdict(list)
+        for person, request in rows:
+            received = request["received_on"]
+            found[uuid.UUID(request["application_id"])].append(
+                Asked(
+                    person=None if request["everyone"] else self.person(person),
+                    asked=date.fromisoformat(request["asked_on"]),
+                    received=date.fromisoformat(received) if received else None,
+                )
+            )
+        return found
+
+    def asked(self, application: uuid.UUID, person: uuid.UUID) -> list[Asked]:
+        """What was asked for to decide the application for the person (#366)."""
+        return [a for a in self._asked[application] if a.person in (None, person)]
 
     @cached_property
     def noncompliance(self) -> dict[tuple[uuid.UUID, uuid.UUID], date]:

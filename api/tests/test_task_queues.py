@@ -26,6 +26,10 @@ from tests.test_magi_applications import decided as magi_decided
 from tests.test_magi_applications import file as magi_file
 from tests.test_magi_applications import reviewed as magi_reviewed
 from tests.test_magi_applications import worker as magi_worker
+from tests.test_medicaid_renewals import RENEWAL, _give, _granted, _report_income
+from tests.test_medicaid_renewals import decide as renewal_decide
+from tests.test_medicaid_renewals import reviewed as renewal_reviewed
+from tests.test_medicaid_renewals import worker as renewal_worker
 from tests.test_msp_applications import URL as MSP_URL
 from tests.test_msp_applications import body as msp_body
 from tests.test_msp_applications import file as msp_file
@@ -43,6 +47,8 @@ __all__ = [  # fixtures
     "msp_reviewed",
     "msp_worker",
     "registered",
+    "renewal_reviewed",
+    "renewal_worker",
     "reviewed",
     "snap_registered",
     "worker",
@@ -233,20 +239,27 @@ def test_an_msp_renewal_shows_by_its_own_lead_time(
     assert (renewal["kind"], renewal["renewal_due_date"]) == ("msp", due.isoformat())
 
 
-def test_a_magi_renewal_has_no_kind_but_names_its_program(
+def test_a_magi_application_is_in_every_queue(
     api: TestClient,
     magi_worker: dict[str, str],
     magi_reviewed: None,
     db_session: Session,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """No worker's page shows a MAGI application yet (#42), so ``kind`` is always ``None``; the
-    renewal is still listed, named by its program, with its own 60-day lead time
-    (210-RICR-30-00-3 section 3.2)."""
+    """To decide, its notice to give, and its renewal with its own 60-day lead time
+    (210-RICR-30-00-3 section 3.2), each with the page that decides it (#48)."""
     created = magi_file(api, magi_worker, magi_alone(indian_health_eligible=False))
+    [waiting] = _tasks(api, magi_worker)["to_decide"]
+    assert (waiting["application_id"], waiting["kind"]) == (created["application_id"], "magi")
+
     verify_all(db_session)
     out = magi_decided(api, magi_worker, created["application_id"])
     [granted] = out["granted"]
+    tasks = _tasks(api, magi_worker)
+    assert tasks["to_decide"] == []
+    [notice] = tasks["notices"]
+    decision = out["determinations"][0]["determination_id"]
+    assert (notice["determination_id"], notice["kind"]) == (decision, "magi")
     due = date.fromisoformat(granted["end"])
 
     monkeypatch.setattr(SnapClock, "today", lambda self: due - timedelta(days=90))
@@ -254,8 +267,35 @@ def test_a_magi_renewal_has_no_kind_but_names_its_program(
 
     monkeypatch.setattr(SnapClock, "today", lambda self: due - timedelta(days=10))
     [renewal] = _tasks(api, magi_worker)["renewals"]
-    assert (renewal["kind"], renewal["program"]) == (None, "magi_medicaid")
+    assert (renewal["kind"], renewal["program"]) == ("magi", "magi_medicaid")
     assert renewal["renewal_due_date"] == due.isoformat()
+    assert renewal["application_id"] == created["application_id"]
+
+
+def test_a_renewal_form_is_a_notice_to_give_until_one_is_given(
+    api: TestClient,
+    renewal_worker: dict[str, str],
+    renewal_reviewed: None,
+    db_session: Session,
+) -> None:
+    """The person's 30 days start with the form (42 CFR 435.916(a)(3)(i)), so a renewal that
+    waits for it can't be left off the list. Decided again while they have time, there is no new
+    form to give."""
+    application = _granted(api, renewal_worker, db_session)
+    _report_income(db_session, "3300.00")
+    [asked] = renewal_decide(api, renewal_worker, application, month=RENEWAL.isoformat())
+    assert asked["outcome"] == "pending_verification"
+
+    def forms() -> list[str]:
+        notices = _tasks(api, renewal_worker)["notices"]
+        return [n["determination_id"] for n in notices if n["month"] == RENEWAL.isoformat()]
+
+    assert forms() == [asked["determination_id"]]
+    _give(api, renewal_worker, asked)
+    assert forms() == []
+    [again] = renewal_decide(api, renewal_worker, application, month=RENEWAL.isoformat())
+    assert again["values"]["renewal_form_asked"] is True
+    assert forms() == []
 
 
 # -- who may read it, and the audit log --------------------------------------------------------
@@ -266,6 +306,7 @@ def test_a_magi_renewal_has_no_kind_but_names_its_program(
     [
         ("eligibility_worker", 200),
         ("supervisor", 200),
+        ("hearing_officer", 200),
         ("assister", 403),
         ("applicant", 403),
         ("authorized_representative", 403),
@@ -324,6 +365,13 @@ def test_something_newly_recorded_after_an_approval_is_a_change(
     # Nor does why the agency was late (#367).
     late = {"application_id": application, "reason": "emergency", "began_on": "2026-12-01"}
     facts.record(uuid.UUID(ann), "deadline_delay", late, worked, date(2026, 12, 1))
+    # Nor is that something was asked for.
+    wanted = {
+        "application_id": late["application_id"],
+        "item": "resources",
+        "asked_on": "2026-12-01",
+    }
+    facts.record(uuid.UUID(ann), "information_request", wanted, worked, date(2026, 12, 1))
     db_session.commit()
     assert _tasks(api, worker)["changes"] == []
 

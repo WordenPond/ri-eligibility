@@ -1,0 +1,15 @@
+description: >-
+  After the decision on a fair hearing, SNAP or Medicaid: how many days after its notice was mailed a
+  complaint can be filed in court, and how many days after the decision was issued the hearing office
+  can be asked to consider it again.
+unit: days
+values:
+  - effective: 2022-01-04
+    value: {court: 30, reconsider: 10}
+    citation:
+      source: >-
+        R.I. Gen. Laws 42-35-15(b); 210-RICR-10-05-2 sections 2.3.3(A)(2), 2.3.7(B) (periodic refile
+        effective 01/04/2022)
+      url: https://rules.sos.ri.gov/regulations/Part/210-10-05-2
+    provenance: llm-draft
+    change_ref: "#47"

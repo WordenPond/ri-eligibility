@@ -1,6 +1,6 @@
 # 0012. Reports and metrics: counted live from the records, kept as totals
 
-- Status: Proposed
+- Status: Accepted by the project owner (2026-12-27)
 - Date: 2026-12-23
 
 ## Context

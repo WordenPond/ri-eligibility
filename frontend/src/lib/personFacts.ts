@@ -1,5 +1,6 @@
-/** What a worker records about a person for the T-MSIS Eligible file (#50): their Medicare
- * number, addresses, and facts beyond eligibility. docs/architecture/tmsis.md */
+/** What a worker records about a person for the T-MSIS Eligible file (#50):
+ * addresses, and facts beyond eligibility. Their Medicare number has its own place on the page
+ * (MedicareNumberPanel.tsx). docs/architecture/tmsis.md */
 import { apiGet, apiPost, apiPut } from './api';
 
 export type Source = 'self_attested' | 'document' | 'caseworker';
@@ -7,18 +8,17 @@ export const SOURCES: readonly Source[] = ['document', 'self_attested', 'casewor
 
 const person = (personId: string) => `/v1/people/${encodeURIComponent(personId)}`;
 
-// -- Medicare number ------------------------------------------------------------------------
+// -- sex at birth --------------------------------------------------------------------------
 
-export type MedicareSource = 'document' | 'cms_mma' | 'self_attested';
-export const MEDICARE_SOURCES: readonly MedicareSource[] = ['document', 'cms_mma', 'self_attested'];
+export const SEXES_AT_BIRTH = ['female', 'male', 'unknown'] as const;
+export type SexAtBirth = (typeof SEXES_AT_BIRTH)[number];
 
-/** Recorded, never returned: what comes back is only whether it changed and is verified. */
-export const recordMedicareNumber = (
+/** Recorded, never returned (#51): it sets a health plan's pay level in the 834 file. */
+export const recordSexAtBirth = (
   personId: string,
-  body: { number: string; source: MedicareSource },
+  body: { sex_at_birth: SexAtBirth; source: Source },
   token: string,
-): Promise<{ changed: boolean; verified: boolean }> =>
-  apiPut(`${person(personId)}/medicare-number`, body, token);
+): Promise<void> => apiPut(`${person(personId)}/sex-at-birth`, body, token);
 
 // -- addresses ------------------------------------------------------------------------------
 
@@ -82,6 +82,7 @@ export const FACT_CODES = [
   'phone',
   'race_ethnicity',
   'functional_disability',
+  'rhp_category',
   'managed_care_enrollment',
   'health_home',
   'pharmacy_lock_in',

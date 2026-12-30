@@ -58,7 +58,7 @@ export function TextField({
   value?: string;
   onChange?: (value: string) => void;
   ref?: Ref<HTMLInputElement>;
-  type?: 'text' | 'date';
+  type?: 'text' | 'date' | 'time';
   maxLength?: number;
   inputMode?: 'decimal' | 'numeric' | 'tel';
 }) {
@@ -81,6 +81,39 @@ export function TextField({
         aria-invalid={invalid}
         aria-describedby={describedBy}
         {...rest}
+      />
+    </div>
+  );
+}
+
+/** Several lines of text. `lang`: the language it is written in, when not the page's. */
+export function TextAreaField({
+  id,
+  label,
+  hint,
+  value,
+  onChange,
+  lang,
+}: Omit<FieldProps, 'required'> & { lang?: string }) {
+  const { invalid, describedBy } = useDescription(id, hint);
+  return (
+    <div className="mb-4">
+      <label htmlFor={id} className="mb-1 block font-semibold">
+        {label}
+      </label>
+      <FieldMessages id={id} hint={hint} />
+      <textarea
+        id={id}
+        rows={4}
+        lang={lang}
+        className={`block w-full max-w-3xl rounded border px-3 py-2 ${border(invalid)}`}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        required
+        autoComplete="off"
+        spellCheck={false}
+        aria-invalid={invalid}
+        aria-describedby={describedBy}
       />
     </div>
   );
@@ -196,8 +229,8 @@ export function RadioField({
   );
 }
 
-/** Any of several answers, or none: a group of boxes. The first carries the field's id, so errors
- * can focus it. */
+/** Any of several answers, or none: a group of boxes. Choosing one that stands `alone` clears the
+ * others, and choosing another clears it. The first carries the field's id, so errors can focus it. */
 export function ManyField({
   id,
   label,
@@ -205,12 +238,15 @@ export function ManyField({
   values,
   onChange,
   options,
+  alone = [],
 }: Omit<FieldProps, 'value' | 'onChange'> & {
   values: string[];
   onChange: (values: string[]) => void;
   options: Option[];
+  alone?: readonly string[];
 }) {
   const { invalid, describedBy } = useDescription(id, hint);
+  const goTogether = (a: string, b: string) => a === b || !(alone.includes(a) || alone.includes(b));
   return (
     <fieldset className="mb-4" aria-invalid={invalid} aria-describedby={describedBy}>
       <legend className="mb-1 font-semibold">{label}</legend>
@@ -231,7 +267,8 @@ export function ManyField({
                     ? values.filter((v) => v !== answer.value)
                     : options
                         .map((o) => o.value)
-                        .filter((v) => v === answer.value || values.includes(v)),
+                        .filter((v) => v === answer.value || values.includes(v))
+                        .filter((v) => goTogether(v, answer.value)),
                 )
               }
             />

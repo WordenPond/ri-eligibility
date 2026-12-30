@@ -11,7 +11,7 @@ their own modules.
 import uuid
 from collections import defaultdict
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 
 from sqlalchemy.orm import Session
@@ -22,7 +22,7 @@ from app.notices.snap_expiration import window
 from app.params import ParameterError, ParameterSet
 from app.reports import limits
 from app.reports.figures import header, share
-from app.reports.records import KINDS, Decision, Due, Filed, Late, Records, day_of
+from app.reports.records import KINDS, Decision, Delay, Due, Filed, Late, Records, day_of
 from app.rules.programs.abd.ead import AGE
 from app.schemas.notice import EXPIRATION, MISSED_INTERVIEW
 from app.schemas.reports import ComplianceOut, MeasureOut, ReportedProgram
@@ -32,6 +32,8 @@ from app.services.ssi_applications import age_on
 
 SNAP: tuple[ReportedProgram, ...] = ("snap",)
 MEDICAID_KINDS = tuple(kind for kind in KINDS if kind != "snap")
+# Those Rhode Island sets its own limits for: its table names no Medicare Savings Program.
+STATE_KINDS: tuple[ReportedProgram, ...] = ("magi", "ead", "ltss")
 # No limit here is longer, so one that isn't on record still can't end later than this.
 LONGEST = timedelta(days=90)
 ENGAGEMENT = "magi.community_engagement."  # figures only MAGI is measured against
@@ -44,6 +46,7 @@ RENEWAL_NOTICE: dict[ReportedProgram, str] = {
 
 NO_LIMIT, OWN_DELAY, ENTITLED = "limit_not_known", "own_delay", "only_approved"
 TO_NOTICE, GIVEN_ONLY, FORMS = "until_told", "only_given", "only_forms"
+ONCE_COMPLETE = "once_complete"
 OWN_INTERVIEW, NO_DAYS, SHORT = "own_interview_delay", "no_number_of_days", "short_periods"
 SNAP_HEARING, MEDICAID_HEARING = "snap_hearing_delay", "medicaid_hearing_delay"
 TEXTS = {
@@ -63,6 +66,13 @@ TEXTS = {
     "for a reason in 42 CFR 435.912(e)(1) or (2), and by the days to answer a notice of "
     "noncompliance with community engagement ((e)(3)). An application with no decision counts "
     "once, for its applicant.",
+    ONCE_COMPLETE: "Each person applying, from the day the application was complete until their "
+    "notice was given. MAGI: complete when filed, whatever proof is still owed. EAD and LTSS: once "
+    "everything recorded as asked for had come, or when filed if nothing was. One that still waits "
+    "for something is in not_complete, never in time. asked_late counts those first asked for "
+    "something when the time was up already. Delays are excused as for the federal limit, but for "
+    "days before the application was complete. No limit of the State's names the Medicare Savings "
+    "Programs.",
     GIVEN_ONLY: "Notices given of a reduction or an end, with every copy due to a representative "
     "that was given. A decision whose notice was not given yet changes nothing; it is on the task "
     "list.",
@@ -82,13 +92,17 @@ TEXTS = {
 @dataclass(frozen=True)
 class Obligation:
     """``due_on``: the last day in time; None when its limit isn't known, and then it could be any
-    day in ``between``. ``excused_to``: the last day the law allows for a delay it excuses."""
+    day in ``between``. ``excused_to``: the last day the law allows for a delay it excuses.
+    ``complete``: False while the time to do it hasn't begun, and then ``due_on`` is when it would
+    end otherwise. ``asked_late``: it began again after it was up."""
 
     kind: ReportedProgram
     due_on: date | None
     done_on: date | None
     between: tuple[date, date]
     excused_to: date | None = None
+    complete: bool = True
+    asked_late: bool = False
 
 
 @dataclass(frozen=True)
@@ -101,6 +115,7 @@ class Measure:
     find: Callable[[Records, ParameterSet], Iterable[Obligation]]
     note: str
     limited: bool = True  # False: the rule sets no number of days
+    from_complete: bool = False  # True: the time runs from a complete application
 
 
 def compliance(session: Session, since: date, until: date, as_of: datetime) -> ComplianceOut:
@@ -146,14 +161,15 @@ def _measured(
     )
     if any(o.due_on is None and o.between[0] <= until and o.between[1] >= since for o in found):
         return MeasureOut(**said, **unknown, blank=NO_LIMIT)
-    due = [
-        (o.due_on, o.done_on, max(o.due_on, o.excused_to or o.due_on))
+    ours = [
+        (o, o.due_on)
         for o in found
         if o.due_on is not None
         and since <= o.due_on <= until
         # Something still open on its last day can yet be done in time.
         and (o.done_on is not None or o.due_on < today)
     ]
+    due = [(by, o.done_on, max(by, o.excused_to or by)) for o, by in ours if o.complete]
     open_still = sum(on is None for _, on, _ in due)
     if not measure.limited:
         return MeasureOut(**said, **unknown | {"due": len(due), "not_done": open_still})
@@ -170,6 +186,8 @@ def _measured(
         not_done=len(due) - in_time - excused - len(late),
         in_time_rate=share(in_time, len(due) - excused),
         longest_late_days=max(late, default=None),
+        not_complete=sum(not o.complete for o, _ in ours) if measure.from_complete else None,
+        asked_late=sum(o.asked_late for o, _ in ours) if measure.from_complete else None,
     )
 
 
@@ -326,8 +344,18 @@ def _given(records: Records, kind: str) -> dict[uuid.UUID, list[date]]:
 # -- Medicaid -------------------------------------------------------------------------------------
 
 
-def _medicaid_told(records: Records, params: ParameterSet) -> Iterable[Obligation]:
-    """42 CFR 435.912(c)(1): from the application to the day the applicant is notified."""
+@dataclass(frozen=True)
+class Applicant:
+    """Someone who applied for Medicaid. ``told``: the day they were given the notice of the
+    decision. ``disability``: whether they apply on that basis; None when their age isn't known."""
+
+    application: Filed
+    person: uuid.UUID
+    told: date | None
+    disability: bool | None
+
+
+def _applicants(records: Records) -> Iterable[Applicant]:
     first = {(d.application.id, d.person): d for d in records.at_application}
     people: dict[Filed, set[uuid.UUID]] = {}
     for d in records.decisions:
@@ -338,22 +366,67 @@ def _medicaid_told(records: Records, params: ParameterSet) -> Iterable[Obligatio
         for person in people.get(a, {a.applicant}):  # nobody decided yet: whoever applied
             decision = first.get((a.id, person))
             told = records.notices.get(decision.id) if decision else None
-            by_age = a.kind in ("ead", "ltss")
-            if by_age and person not in born:
-                yield Obligation(a.kind, None, told, (a.filed_on, a.filed_on + LONGEST))
-                continue
-            # Someone under 65 can only be in these groups for a disability or blindness.
-            disability = by_age and age_on(born[person], a.filed_on) < AGE
-            by = _by(limits.medicaid_application, params, a.filed_on, disability)
+            disability: bool | None = False
+            if a.kind in ("ead", "ltss"):
+                # Someone under 65 can only be in these groups for a disability or blindness.
+                disability = age_on(born[person], a.filed_on) < AGE if person in born else None
+            yield Applicant(a, person, told, disability)
 
-            def extend(due: date, a: Filed = a, person: uuid.UUID = person) -> date:
-                delays = records.delays(a.id, person)
-                given = records.noncompliance.get((a.id, person))
-                if given is not None:
-                    delays.append(limits.noncompliance(params, given))
-                return limits.excused(due, delays)
 
-            yield _after(a.kind, a.filed_on, by, told, extend)
+def _excuses(records: Records, params: ParameterSet, who: Applicant) -> list[Delay]:
+    """The delays 42 CFR 435.912(e) excuses. It excuses them from the standards the State sets
+    under (b) too, not only from the federal most."""
+    delays = records.delays(who.application.id, who.person)
+    given = records.noncompliance.get((who.application.id, who.person))
+    if given is not None:
+        delays.append(limits.noncompliance(params, given))
+    return delays
+
+
+def _medicaid_told(records: Records, params: ParameterSet) -> Iterable[Obligation]:
+    """42 CFR 435.912(c)(1): from the application to the day the applicant is notified."""
+    for who in _applicants(records):
+        a = who.application
+        if who.disability is None:
+            yield Obligation(a.kind, None, who.told, (a.filed_on, a.filed_on + LONGEST))
+            continue
+        by = _by(limits.medicaid_application, params, a.filed_on, who.disability)
+
+        def extend(due: date, who: Applicant = who) -> date:
+            return limits.excused(due, _excuses(records, params, who))
+
+        yield _after(a.kind, a.filed_on, by, who.told, extend)
+
+
+def _told_once_complete(records: Records, params: ParameterSet) -> Iterable[Obligation]:
+    """Rhode Island's own limits, from the day the application was complete (#366)."""
+    for who in _applicants(records):
+        a = who.application
+        if a.kind not in STATE_KINDS:
+            continue
+        group: str | None = a.kind
+        if a.kind == "ead":
+            group = {True: "disability", False: "elder", None: None}[who.disability]
+        days = _days(params, a.filed_on, group) if group else None
+        asked = records.asked(a.id, who.person)
+        found = limits.completed(a.filed_on, asked, days or LONGEST.days, who.told)
+        if days is None:
+            yield Obligation(a.kind, None, who.told, (a.filed_on, found.since + LONGEST))
+            continue
+
+        def extend(due: date, who: Applicant = who, since: date = found.since) -> date:
+            left = limits.since_complete(_excuses(records, params, who), since)
+            return limits.excused(due, left)
+
+        said = _after(a.kind, found.since, found.since + timedelta(days=days), who.told, extend)
+        yield replace(said, complete=not found.open, asked_late=found.asked_late)
+
+
+def _days(params: ParameterSet, filed: date, group: str) -> int | None:
+    try:
+        return limits.state_application_days(params, filed, group)
+    except ParameterError:
+        return None
 
 
 def _forms(records: Records, params: ParameterSet) -> Iterable[Obligation]:
@@ -394,12 +467,12 @@ def _heard(records: Records, params: ParameterSet) -> Iterable[Obligation]:
         if h.outcome is HearingOutcome.WITHDRAWN:
             continue
         if h.kind == "snap":
-            by = _by(limits.snap_hearing, params, h.requested_on)
-            extended = _by(limits.snap_postponed, params, h.requested_on, h.delays)
+            by = _by(limits.snap_hearing, params, h.counts_from)
+            extended = _by(limits.snap_postponed, params, h.counts_from, h.delays)
         else:
-            by = _by(limits.medicaid_hearing, params, h.requested_on, h.expedited)
+            by = _by(limits.medicaid_hearing, params, h.counts_from, h.expedited)
             extended = limits.excused(by, h.delays) if by else None
-        between = (h.requested_on, h.requested_on + LONGEST)
+        between = (h.counts_from, h.counts_from + LONGEST)
         yield Obligation(h.kind, by if extended else None, h.decided_on, between, extended)
 
 
@@ -475,6 +548,22 @@ MEASURES = (
         ),
         _medicaid_told,
         TO_NOTICE,
+    ),
+    Measure(
+        "medicaid_complete_application",
+        "Applicants told of the decision within the State's 30 or 90 days of a complete "
+        "application",
+        STATE_KINDS,
+        "210-RICR-30-00-3 sections 3.1.5(A)(2)(b), 3.1.8(B) (MAGI); 210-RICR-40-00-2 section "
+        "2.6(A)(5), (9)",
+        (
+            "medicaid.state_application_days",
+            "magi.community_engagement.notice_receipt_days",
+            "magi.community_engagement.noncompliance_days",
+        ),
+        _told_once_complete,
+        ONCE_COMPLETE,
+        from_complete=True,
     ),
     Measure(
         "medicaid_renewal_form",

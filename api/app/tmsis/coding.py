@@ -240,14 +240,14 @@ class Coding:
         standards = self.figures.get("tmsis.not_newly_eligible_fpl_ratio", segment_start(segment))
         if group == "other_parent_caretaker":
             limit: Decimal | None = standards.number("parent_caretaker")
-        elif self._disabled(segment):
+        elif self.disabled(segment):
             limit = standards.number("disabled")
         else:
             limit = None
         code = "73" if limit is not None and percent <= limit * 100 else "72"
         return Coded(segment, case, code, "MADULT", "7", "1", "01", **base)
 
-    def _disabled(self, segment: EligibilitySegment) -> bool:
+    def disabled(self, segment: EligibilitySegment) -> bool:
         """A disability on record in the segment's first month: an application records one
         from the day it is filed, within the month it decides."""
         start = segment_start(segment)

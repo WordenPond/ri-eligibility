@@ -47,6 +47,13 @@ class Settings(BaseSettings):
     # be different roles; elsewhere MIGRATION_DATABASE_URL defaults to DATABASE_URL.
     database_url: PostgresDsn
     migration_database_url: PostgresDsn | None = None
+    # Connections each API process may hold (docs/architecture/database-roles.md#connections):
+    # for requests, at most db_pool_size + db_max_overflow at once, and for the audit log its own
+    # audit_pool_size. A request waits db_pool_timeout_seconds for one, then fails.
+    db_pool_size: int = Field(default=5, ge=1)
+    db_max_overflow: int = Field(default=10, ge=0)
+    db_pool_timeout_seconds: float = Field(default=30, gt=0)
+    audit_pool_size: int = Field(default=5, ge=1)
     secret_key: SecretStr = Field(min_length=32)
     cors_origins: list[str] = Field(default_factory=list)
     # The git commit this build runs, recorded with every determination (deploy sets it).
@@ -69,6 +76,12 @@ class Settings(BaseSettings):
     # notice made with one is labeled, and none of them makes anyone eligible. See
     # docs/architecture/demo-mode.md.
     demo_mode: bool = False
+
+    # The PolicyEngine-US oracle (#26, docs/architecture/policyengine-oracle.md): a second
+    # calculator, run unmodified in its own container, that the golden cases are compared with.
+    # Off unless turned on, and never in production: ADR 0006 waits on a legal opinion (#58).
+    policyengine_oracle: bool = False
+    policyengine_url: str = "http://policyengine:8080"
 
     # A code that links a sign-in to a person (#20, docs/architecture/account-links.md): how many
     # days it can be used, and how many wrong codes one sign-in may try in a day. Security
@@ -107,6 +120,15 @@ class Settings(BaseSettings):
     notice_office_address: str = Field(
         default="1 Example Way, Providence, RI 02900 (fictional)", min_length=1
     )
+    # Whom to tell if one can't come to a hearing (7 CFR 273.15(l)(1)), and where to ask for the
+    # case file or for a withdrawn hearing back.
+    notice_hearing_office_name: str = Field(
+        default="Example Hearing Office (fictional)", min_length=1
+    )
+    notice_hearing_office_phone: str = Field(default="401-555-0102", min_length=1)
+    notice_hearing_office_address: str = Field(
+        default="2 Example Way, Providence, RI 02900 (fictional)", min_length=1
+    )
 
     @field_validator("pii_keys")
     @classmethod
@@ -131,6 +153,8 @@ class Settings(BaseSettings):
             raise ValueError("PII_ACTIVE_KEY_ID must name a key in PII_KEYS")
         if self.is_production and self.allow_synthetic_identifiers:
             raise ValueError("ALLOW_SYNTHETIC_IDENTIFIERS must be false in production")
+        if self.is_production and self.policyengine_oracle:
+            raise ValueError("POLICYENGINE_ORACLE must be false in production: it is a test tool")
         if self.is_production and self.demo_mode:
             raise ValueError(
                 "DEMO_MODE must be false in production: it decides with figures nobody has reviewed"
@@ -146,12 +170,13 @@ class Settings(BaseSettings):
             "notice_office_address",
             "notice_legal_aid_name",
             "notice_legal_aid_phone",
+            "notice_hearing_office_name",
+            "notice_hearing_office_phone",
+            "notice_hearing_office_address",
         }
         if self.is_production and not contacts <= self.model_fields_set:
-            raise ValueError(
-                "NOTICE_OFFICE_PHONE, NOTICE_OFFICE_ADDRESS, NOTICE_LEGAL_AID_NAME and "
-                "NOTICE_LEGAL_AID_PHONE must be set in production: the ones built in are made up"
-            )
+            missing = ", ".join(sorted(contacts - self.model_fields_set)).upper()
+            raise ValueError(f"{missing} must be set in production: the ones built in are made up")
         if self.is_production and (
             self.migration_database_url is None
             or self.migration_database_url.hosts()[0]["username"]

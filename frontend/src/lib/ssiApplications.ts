@@ -1,53 +1,75 @@
 /**
- * Typed client for the applications decided by the SSI method, each a program of its own (`kind`):
- * Medicare Savings Programs (docs/architecture/msp-application.md), Medicaid for elders and adults
- * with disabilities (ead-application.md) and long-term services and supports (ltss-application.md). They share their contract, their reads and their
- * pages; what each adds is here.
+ * Typed client for the Medicaid applications, each a program of its own (`kind`): those decided by
+ * the SSI method, which are Medicare Savings Programs (docs/architecture/msp-application.md),
+ * Medicaid for elders and adults with disabilities (ead-application.md) and long-term services and
+ * supports (ltss-application.md), and MAGI Medicaid (magi-application.md). They share their reads,
+ * how they are decided and their pages; what each adds is here.
  */
 import { apiGet, apiPost } from './api';
 import type { Determination, Outcome } from './determinations';
 import { INCOME_FREQUENCIES, INCOME_TYPES, type SnapApplicationCreated } from './snapApplications';
 
+/** Those with an application form of their own, for the applicant and their spouse. */
 export type SsiKind = 'msp' | 'ead' | 'ltss';
+export type MedicaidKind = SsiKind | 'magi';
 
 /** Where each kind is, in the API and on screen, and the rules that decide it. */
-export const PROGRAMS: Record<SsiKind, { api: string; path: string; apply: string; rule: string }> =
-  {
-    msp: {
-      api: '/v1/msp/applications',
-      path: '/msp/applications',
-      apply: '/msp/apply',
-      rule: 'msp.application',
-    },
-    ead: {
-      api: '/v1/ead/applications',
-      path: '/ead/applications',
-      apply: '/ead/apply',
-      rule: 'abd.ead_application',
-    },
-    ltss: {
-      api: '/v1/ltss/applications',
-      path: '/ltss/applications',
-      apply: '/ltss/apply',
-      rule: 'ltss.application',
-    },
-  };
-export const SSI_KINDS = Object.keys(PROGRAMS) as SsiKind[];
+export const PROGRAMS: Record<
+  MedicaidKind,
+  { api: string; path: string; apply: string; rule: string }
+> = {
+  msp: {
+    api: '/v1/msp/applications',
+    path: '/msp/applications',
+    apply: '/msp/apply',
+    rule: 'msp.application',
+  },
+  ead: {
+    api: '/v1/ead/applications',
+    path: '/ead/applications',
+    apply: '/ead/apply',
+    rule: 'abd.ead_application',
+  },
+  ltss: {
+    api: '/v1/ltss/applications',
+    path: '/ltss/applications',
+    apply: '/ltss/apply',
+    rule: 'ltss.application',
+  },
+  magi: {
+    api: '/v1/magi/applications',
+    path: '/magi/applications',
+    apply: '/apply', // the one application, for several programs (one-application.md)
+    rule: 'magi.application',
+  },
+};
+export const MEDICAID_KINDS = Object.keys(PROGRAMS) as MedicaidKind[];
+export const SSI_KINDS: SsiKind[] = ['msp', 'ead', 'ltss'];
 
 /** The kind a determination is of, by the rule that made it; null for another program. */
-export const kindOfRule = (rule: string): SsiKind | null =>
-  SSI_KINDS.find((kind) => PROGRAMS[kind].rule === rule) ?? null;
+export const kindOfRule = (rule: string): MedicaidKind | null =>
+  MEDICAID_KINDS.find((kind) => PROGRAMS[kind].rule === rule) ?? null;
 
 /** The groups an MSP decision can place a month in, best first. */
 export const MSP_GROUPS = ['qmb', 'slmb', 'qi', 'qdwi'] as const;
 export type MspGroup = (typeof MSP_GROUPS)[number];
+/** The MAGI coverage groups, in the order someone is placed in them (`GROUPS`,
+ * app/rules/programs/magi/coverage.py). */
+export const MAGI_GROUPS = [
+  'child',
+  'pregnant',
+  'parent_caretaker_1931',
+  'other_parent_caretaker',
+  'expansion_adult',
+] as const;
+export type MagiGroup = (typeof MAGI_GROUPS)[number];
 /** What a decision that passes makes someone eligible for. */
-export type EligibilityGroup = MspGroup | 'ead' | 'ltss';
+export type EligibilityGroup = MspGroup | 'ead' | 'ltss' | MagiGroup;
 
 /** Every reason code a decision of each kind can give, with the resource test they all apply and
  * the renewal form they all ask for (#45). Each has words under `explain.reasons` in both
  * languages. */
-export const REASONS: Record<SsiKind, readonly string[]> = {
+export const REASONS: Record<MedicaidKind, readonly string[]> = {
   msp: [
     'MSP-NO-MEDICARE',
     'MSP-INCOME-OVER',
@@ -75,13 +97,26 @@ export const REASONS: Record<SsiKind, readonly string[]> = {
     'ABD-RES-OVER',
     'MEDICAID-RENEWAL-NOT-ANSWERED',
   ],
+  magi: [
+    'MAGI-NO-GROUP',
+    'MAGI-INCOME-OVER',
+    'MAGI-INCOME-NOT-COMPATIBLE',
+    'MAGI-INCOME-NOT-VERIFIED',
+    'MAGI-IMMIGRATION-STATUS',
+    'MAGI-FIVE-YEAR-WAIT',
+    'MAGI-STATUS-NOT-VERIFIED',
+    'MAGI-CE-NOT-MET',
+    'MAGI-CE-NOT-ANSWERED',
+    'MAGI-CE-NOT-SHOWN',
+    'MEDICAID-RENEWAL-NOT-ANSWERED',
+  ],
 };
 
-/** What `msp.application`, `abd.ead_application` and `ltss.application` concluded. A value is left out when it isn't
- * known or doesn't apply. */
+/** What `msp.application`, `abd.ead_application`, `ltss.application` and `magi.application`
+ * concluded. A value is left out when it isn't known or doesn't apply. */
 export interface SsiValues {
   msp_group?: MspGroup | null;
-  eligible_groups?: MspGroup[];
+  eligible_groups?: (MspGroup | MagiGroup)[];
   undecided_groups?: MspGroup[];
   countable_income?: string;
   ead_income_limit?: string;
@@ -92,6 +127,21 @@ export interface SsiValues {
   medical_expenses_carried_forward?: string | null;
   /** For a month before the application: how many months before. */
   months_before_application?: number;
+  coverage_group?: MagiGroup | null;
+  /** Its notice is a renewal form (#45), and the last day to send it back, once one was given. */
+  renewal_form_asked?: boolean;
+  renewal_respond_by?: string | null;
+  /** MAGI: the last day to send proof of income, and to prove a status covered meanwhile. */
+  documents_due?: string | null;
+  reasonable_opportunity_ends?: string | null;
+  /** MAGI from 2027 on, for the adult group (community-engagement.md): what was found, for which
+   * months, why it doesn't apply, and the last day to answer the notice. */
+  community_engagement?: string | null;
+  community_engagement_months?: string[];
+  community_engagement_excluded_as?: string[] | null;
+  community_engagement_due?: string | null;
+  /** Its notice asks to show community engagement: the notice of noncompliance. */
+  community_engagement_asked?: boolean;
   /** The first day after the period a decision that passes grants. */
   period_end?: string | null;
 }
@@ -124,7 +174,7 @@ export interface SsiListFilter {
 }
 
 export const listApplications = (
-  kind: SsiKind,
+  kind: MedicaidKind,
   filter: SsiListFilter,
   token: string,
 ): Promise<SsiApplicationPage> => {
@@ -138,8 +188,8 @@ export const listApplications = (
   return apiGet(`${PROGRAMS[kind].api}${query ? `?${query}` : ''}`, undefined, token);
 };
 
-/** Someone on the application, in the order listed. A spouse who isn't applying is decided by
- * nobody. */
+/** Someone on the application, in the order listed. Nobody decides about someone who isn't
+ * applying. */
 export interface SsiPerson {
   person_id: string;
   ref: string;
@@ -158,10 +208,13 @@ export interface SsiApplication {
   people: SsiPerson[];
 }
 
-const one = (kind: SsiKind, id: string) => `${PROGRAMS[kind].api}/${encodeURIComponent(id)}`;
+const one = (kind: MedicaidKind, id: string) => `${PROGRAMS[kind].api}/${encodeURIComponent(id)}`;
 
-export const getApplication = (kind: SsiKind, id: string, token: string): Promise<SsiApplication> =>
-  apiGet(one(kind, id), undefined, token);
+export const getApplication = (
+  kind: MedicaidKind,
+  id: string,
+  token: string,
+): Promise<SsiApplication> => apiGet(one(kind, id), undefined, token);
 
 /** One decision about one person and one month, newest first. */
 export interface SsiDeterminationSummary {
@@ -175,7 +228,7 @@ export interface SsiDeterminationSummary {
 }
 
 export const listApplicationDeterminations = (
-  kind: SsiKind,
+  kind: MedicaidKind,
   id: string,
   token: string,
 ): Promise<SsiDeterminationSummary[]> =>
@@ -200,7 +253,7 @@ export interface SsiDecided {
  * applying, and records the result. `receivedOn`: deciding again a renewal that ended because
  * its form was not sent, the day the form came (#45). */
 export const decideApplication = (
-  kind: SsiKind,
+  kind: MedicaidKind,
   id: string,
   month: string | null,
   token: string,
@@ -216,11 +269,17 @@ export const decideApplication = (
  * group can cover (MSP-NOT-THIS-MONTH, EAD-NOT-THIS-MONTH), so this only keeps the list short. */
 const MONTHS_AROUND = 12;
 
-/** The first days of the months around the application's, as YYYY-MM-DD, without its own. */
-export function monthsAround(applied: string): string[] {
+/** The first days of the months around the application's, as YYYY-MM-DD, without its own. They
+ * reach as far past `today`, so a renewal can be decided however long ago the application was. A
+ * MAGI application doesn't ask about the months before it (magi-application.md), so none is
+ * offered. */
+export function monthsAround(kind: MedicaidKind, applied: string, today: string): string[] {
   const [year, month] = applied.split('-').map(Number) as [number, number];
-  return Array.from({ length: 2 * MONTHS_AROUND + 1 }, (_, n) =>
-    new Date(Date.UTC(year, month - 1 - MONTHS_AROUND + n, 1)).toISOString().slice(0, 10),
+  const [thisYear, thisMonth] = today.split('-').map(Number) as [number, number];
+  const since = Math.max(0, (thisYear - year) * 12 + thisMonth - month);
+  const before = kind === 'magi' ? 0 : MONTHS_AROUND;
+  return Array.from({ length: before + since + MONTHS_AROUND + 1 }, (_, n) =>
+    new Date(Date.UTC(year, month - 1 - before + n, 1)).toISOString().slice(0, 10),
   ).filter((first) => first.slice(0, 7) !== applied.slice(0, 7));
 }
 
@@ -400,7 +459,7 @@ export interface SsiApplicationRequest extends Partial<LtssRequest> {
 
 /** Records the application. A retry with the same key returns the one already recorded. */
 export const createApplication = (
-  kind: SsiKind,
+  kind: MedicaidKind,
   body: SsiApplicationRequest,
   token: string,
 ): Promise<SnapApplicationCreated> => apiPost(PROGRAMS[kind].api, body, token);

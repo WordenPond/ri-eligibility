@@ -1,6 +1,6 @@
 # 0011. Supervisor dashboard: who may see a worker's activity, and from what
 
-- Status: Proposed
+- Status: Accepted by the project owner (2026-12-27)
 - Date: 2026-12-22
 
 ## Context

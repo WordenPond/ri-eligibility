@@ -6,12 +6,19 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.facts import REGISTRY as FACT_TYPES
 from app.models.application import Application, ApplicationPerson
 from app.models.determinations import Determination
 from app.models.facts import FactTypeRecord
+from app.models.hearings import (
+    HearingDecision,
+    HearingOutcome,
+    HearingReopening,
+    ReopeningReason,
+)
 from app.reports.compliance import MEASURES, TEXTS, compliance
 from app.reports.eligibility_processing import TITLES
 from app.rules import Outcome
@@ -247,6 +254,36 @@ def test_hearings_are_due_60_or_90_days_after_the_request(office: Office) -> Non
         name = "snap_hearing" if kind == "snap" else "medicaid_hearing"
         due = asked + days * DAY
         assert kept(office.measure(name, kind, (due, due), LATER)) == (4, 2, 1, 1)
+
+
+def test_a_withdrawn_hearing_asked_back_counts_from_that_day(office: Office) -> None:
+    """7 CFR 273.15(j)(2): 60 more days, counted once, by the decision that stands."""
+    asked, back = date(2026, 12, 14), date(2026, 12, 30)
+    row = office.hearing("snap", asked, "withdrawn", asked + 10 * DAY)
+    first = office.session.scalars(select(HearingDecision)).one()
+    about = {"hearing_request_id": row.id, "created_by": "test"}
+    office.session.add(
+        HearingReopening(
+            hearing_decision_id=first.id,
+            reason=ReopeningReason.REINSTATED,
+            asked_on=back,
+            created_at=at(back),
+            **about,
+        )
+    )
+    decided = back + 60 * DAY
+    office.session.add(
+        HearingDecision(
+            round=2,
+            outcome=HearingOutcome.UPHELD,
+            decided_on=decided,
+            created_at=at(decided),
+            **about,
+        )
+    )
+    office.session.commit()
+    due = back + 60 * DAY
+    assert kept(office.measure("snap_hearing", "snap", (due, due), LATER)) == (1, 1, 0, 0)
 
 
 def test_an_expedited_medicaid_hearing_has_7_working_days(office: Office) -> None:

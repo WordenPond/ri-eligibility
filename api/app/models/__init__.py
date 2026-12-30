@@ -29,7 +29,10 @@ from app.models.financial import (
 from app.models.hearings import (
     HearingChannel,
     HearingDecision,
+    HearingDecisionText,
+    HearingNotice,
     HearingOutcome,
+    HearingReopening,
     HearingRequest,
     HearingSchedule,
 )
@@ -82,6 +85,7 @@ from app.models.status import (
     OtherCoverage,
 )
 from app.models.tmsis import MsisCase, MsisId
+from app.models.x12 import ManagedCarePlan, X12Interchange, X12Member
 
 __all__ = [
     "INVERSE",
@@ -111,7 +115,10 @@ __all__ = [
     "FtiIncome",
     "HearingChannel",
     "HearingDecision",
+    "HearingDecisionText",
+    "HearingNotice",
     "HearingOutcome",
+    "HearingReopening",
     "HearingRequest",
     "HearingSchedule",
     "IdentifierType",
@@ -124,6 +131,7 @@ __all__ = [
     "LivingArrangement",
     "LivingGroup",
     "LivingGroupMember",
+    "ManagedCarePlan",
     "MatchMethod",
     "MealGroup",
     "MealGroupMember",
@@ -162,4 +170,6 @@ __all__ = [
     "StaffMember",
     "TaxDependentClaim",
     "TaxFilingIntent",
+    "X12Interchange",
+    "X12Member",
 ]
