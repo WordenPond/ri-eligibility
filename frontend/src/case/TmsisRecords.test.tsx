@@ -163,7 +163,9 @@ describe('what is reported to CMS', () => {
       await answers.findByRole('button', { name: 'Record their answer about ethnicity and race' }),
     );
     expect(answers.getByText(/You don't have to answer/)).toBeInTheDocument();
-    await userEvent.click(answers.getByLabelText('Puerto Rican'));
+    expect(answers.getByText(/Record only what the person says/)).toBeInTheDocument();
+    await userEvent.click(answers.getAllByLabelText('Chose not to say')[0] as HTMLElement);
+    await userEvent.click(answers.getByLabelText('Puerto Rican')); // instead of not saying
     await userEvent.click(answers.getByLabelText('Other Asian'));
     expect(answers.queryByLabelText('Which origin:')).toBeNull();
     await userEvent.type(answers.getByLabelText('Which race:'), 'Hmong');

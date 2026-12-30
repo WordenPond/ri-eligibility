@@ -29,6 +29,7 @@ from app.rules.programs.ltss.eligibility import LtssApplicationFacts, ltss_appli
 from app.rules.programs.magi.application import MagiApplicationFacts, magi_application
 from app.rules.programs.msp.application import MspApplicationFacts, msp_application
 from app.rules.programs.snap.eligibility import SnapEligibilityFacts, snap_eligibility
+from app.schemas.hearing_notice import HearingNoticeOut
 from app.schemas.notice import NoticeOut
 from app.schemas.snap_nac import NacNoticeOut
 from app.schemas.snap_restoration import RestorationNoticeOut
@@ -1425,7 +1426,7 @@ NAC_MATCHES: dict[str, Callable[[], dict[str, Any]]] = {
 }
 
 
-def as_text(out: NoticeOut | RestorationNoticeOut | NacNoticeOut) -> str:
+def as_text(out: NoticeOut | RestorationNoticeOut | NacNoticeOut | HearingNoticeOut) -> str:
     """The notice as plain text. The statements' sources are left out."""
 
     def lines() -> Iterator[str]:

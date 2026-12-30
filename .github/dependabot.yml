@@ -36,6 +36,19 @@ updates:
       # typescript-eslint accepts 7. See #70.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+  # The browser tests. Playwright's version has to be that of its image (E2E_IMAGE, Makefile).
+  - package-ecosystem: npm
+    directory: /e2e
+    schedule:
+      interval: weekly
+    groups:
+      e2e:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /frontend
     schedule:

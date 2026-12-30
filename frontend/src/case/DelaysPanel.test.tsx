@@ -75,7 +75,8 @@ function onHearing(delays: Delay[] = [], post = () => respond(201, OF_SNAP)) {
     permissions: [...WORKER, 'hearing:record'],
     post,
     get: {
-      [`/v1/hearings/${HEARING}`]: () => respond(200, { request, schedule: null, decision: null }),
+      [`/v1/hearings/${HEARING}`]: () =>
+        respond(200, { request, schedule: null, decision: null, written: [], reopenings: [] }),
       [`/v1/hearings/${HEARING}/delays`]: () => respond(200, { ...OF_SNAP, delays }),
     },
   });

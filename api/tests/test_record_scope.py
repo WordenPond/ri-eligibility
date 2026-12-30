@@ -44,6 +44,7 @@ Mint = Callable[..., str]
 
 # Tables whose rows are about nobody: the rules' own figures and fact types.
 ABOUT_NOBODY = {
+    "report_run",  # totals only; the permission report:run is the gate (ADR 0012)
     "fact_type",
     "parameter_load",
     "parameter_value",

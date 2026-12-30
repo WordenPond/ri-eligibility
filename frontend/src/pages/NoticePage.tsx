@@ -30,6 +30,12 @@ import {
   type NoticeCopy,
   type NoticeDelivery,
 } from '../lib/determinations';
+import {
+  getHearingNotice,
+  getHearingNoticeDeliveries,
+  recordHearingNoticeGiven,
+  type HearingNoticeKind,
+} from '../lib/hearings';
 import { SelectField } from '../components/fields';
 import { longDate } from '../lib/format';
 
@@ -366,4 +372,19 @@ export function MigrantReminderPage() {
     refused: 'outsideReminderMonth',
   };
   return <NoticeFrom title={t('notice.migrantReminder.title')} source={source} />;
+}
+
+/** The notice of the day set for a fair hearing, or of how it ended (#47). */
+export function HearingNoticePage({ kind }: { kind: HearingNoticeKind }) {
+  const { t } = useTranslation();
+  const { hearingId: id = '' } = useParams();
+  const source: NoticeSource = {
+    key: `hearing-${kind}-${id}`,
+    back: { to: `/hearings/${id}`, label: t('hearing.notices.back') },
+    notice: (language, token, copyFor) => getHearingNotice(id, kind, language, token, copyFor),
+    deliveries: (token) => getHearingNoticeDeliveries(id, kind, token),
+    record: (body, token) => recordHearingNoticeGiven(id, { kind, ...body }, token),
+    refused: 'error',
+  };
+  return <NoticeFrom title={t(`hearing.notices.${kind}.page`)} source={source} />;
 }

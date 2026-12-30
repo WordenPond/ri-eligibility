@@ -315,6 +315,7 @@ class WorkerActivity:
             queue("renewals", [t.renewal_due_date for t in tasks.renewals]),
             queue("restorations", [t.decided_at for t in tasks.restorations]),
             queue("reminders", [t.due for t in tasks.reminders]),
+            queue("hearings", [t.requested_on for t in tasks.hearings]),
             queue(
                 "unfinished",
                 [t.application_date or t.saved_at for t in tasks.unfinished],
