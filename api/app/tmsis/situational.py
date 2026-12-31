@@ -63,6 +63,8 @@ TERMINATION: dict[str, tuple[str, str | None]] = {
     "MAGI-NO-GROUP": ("26", None),
     "MAGI-STATUS-NOT-VERIFIED": ("33", None),
     "MEDICAID-RENEWAL-NOT-ANSWERED": ("13", None),
+    "MN-FAMILY-NO-GROUP": ("26", None),
+    "MN-FAMILY-SPENDDOWN-NOT-MET": ("01", None),
     "MN-SPENDDOWN-NOT-MET": ("01", None),
     "MSP-INCOME-OVER": ("01", None),
     "MSP-NO-MEDICARE": ("26", None),

@@ -9,7 +9,8 @@ can still get Medicaid by spending the difference on medical care (Social Securi
 RI-26-0001).
 
 **What it is not yet:** like `abd.medically_needy`, this is a rule with cases. No application asks
-for it and no endpoint decides it.
+for it and no endpoint decides it. Its reason codes have a T-MSIS code (`app/tmsis/situational.py`),
+but no words for a notice or a decision page: those come with the application.
 
 ## `family.medically_needy`
 
