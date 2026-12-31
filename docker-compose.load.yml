@@ -55,6 +55,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # Measuring waits for it: without, the first request can come before uvicorn listens.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
 
   tool:
     build:
