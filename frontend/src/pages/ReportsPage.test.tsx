@@ -386,7 +386,7 @@ describe('counted by the worker, and kept (#399)', () => {
       {
         [QUARTER]: () =>
           ({
-            none: () => respond(404, { detail: 'not_counted' }),
+            none: () => respond(204, null),
             asked: () => respond(202, ASKED),
             counted: () => respond(200, FORM),
           })[state](),
@@ -397,9 +397,10 @@ describe('counted by the worker, and kept (#399)', () => {
         return respond(202, ASKED);
       },
     );
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      "This report hasn't been counted for this period yet.",
-    );
+    expect(
+      await screen.findByText("This report hasn't been counted for this period yet."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Count this report' }));
     expect(await screen.findByRole('status')).toHaveTextContent('This report is being counted.');
     expect(await axeViolations(container)).toEqual([]);
@@ -410,11 +411,8 @@ describe('counted by the worker, and kept (#399)', () => {
   });
 
   it('says so when it could not be asked for', async () => {
-    open(
-      '/reports/fns-366b',
-      { [QUARTER]: () => respond(404, { detail: 'not_counted' }) },
-      SUPERVISOR,
-      () => respond(500, {}),
+    open('/reports/fns-366b', { [QUARTER]: () => respond(204, null) }, SUPERVISOR, () =>
+      respond(500, {}),
     );
     await userEvent.click(await screen.findByRole('button', { name: 'Count this report' }));
     expect(

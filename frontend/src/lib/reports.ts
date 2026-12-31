@@ -116,14 +116,18 @@ export const REPORTS = {
 export type ReportName = keyof typeof REPORTS;
 export const REPORT_NAMES = Object.keys(REPORTS) as ReportName[];
 
-/** The latest count of a report, or what is being prepared when none is ready yet. Refused with
- * 404 (`not_counted`) when nobody asked for it. */
-export const getReport = <R extends Report>(
+/** The latest count of a report, what is being prepared when none is ready yet, or null when
+ * nobody asked for it (`204`). */
+export const getReport = async <R extends Report>(
   name: ReportName,
   period: Record<string, string>,
   token: string,
-): Promise<R | Asked> =>
-  apiGet(`/v1/reports/${name}?${new URLSearchParams(period).toString()}`, undefined, token);
+): Promise<R | Asked | null> =>
+  (await apiGet<R | Asked | undefined>(
+    `/v1/reports/${name}?${new URLSearchParams(period).toString()}`,
+    undefined,
+    token,
+  )) ?? null;
 
 /** Ask for a report to be counted again, as of now. */
 export const askReport = (

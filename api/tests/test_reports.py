@@ -1178,7 +1178,7 @@ def test_only_supervisors_run_reports(api: TestClient, mint: Mint, db_session: S
             who = bearer(mint(sub=f"{role}-0001", roles=(role.value,)))
             ok = role is Role.SUPERVISOR
             # Nothing was counted yet: a supervisor is told so, anyone else is refused.
-            assert api.get(url, headers=who).status_code == (404 if ok else 403), (url, role)
+            assert api.get(url, headers=who).status_code == (204 if ok else 403), (url, role)
             assert api.post(url, headers=who).status_code == (202 if ok else 403), (url, role)
 
 

@@ -491,7 +491,7 @@ def test_what_is_not_there_or_not_over_is_refused(
         assert (refused.status_code, refused.json()["detail"]) == (code, why)
     url = "/v1/reports/eligibility-processing-update?year=2026&month=1&as_of=2026-05-01T0"
     assert api.get(f"{url}3:59:59Z", headers=supervisor).status_code == 422
-    assert api.get(f"{url}4:00:00Z", headers=supervisor).status_code == 404  # not counted yet
+    assert api.get(f"{url}4:00:00Z", headers=supervisor).status_code == 204  # not counted yet
     assert counted(api, supervisor, f"{url}4:00:00Z").status_code == 200
     assert api.post(RUNS, headers=supervisor, json={"report": "caseload"}).status_code == 422
 

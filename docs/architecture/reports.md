@@ -20,7 +20,7 @@ Each report has a `GET` and a `POST` with the same address:
 | Endpoint | What it does |
 |---|---|
 | `POST` a report, `?as_of` too | Asks for it to be counted, as of now unless `as_of` says otherwise: `202` with the request |
-| `GET` a report, `?as_of` too | The latest count of the period (`as_of` the latest count as of that moment): `200`, with `counted_at` and `preparing` (a newer one is being counted). `202` with the request while the first is counted, `404` `not_counted` when nobody asked |
+| `GET` a report, `?as_of` too | The latest count of the period (`as_of` the latest count as of that moment): `200`, with `counted_at` and `preparing` (a newer one is being counted). `202` with the request while the first is counted, `204` when nobody asked |
 | `GET /v1/reports/requests/{id}` | A request: `preparing`, `counted` or `refused` (`count_failed`, `updates_another_report`), and the run it made |
 | `POST /v1/reports/runs` | Asks for a federal report to be run and kept: `202` with the request, whose `run` names it once counted |
 | `GET /v1/reports/runs?before`, `/runs/{id}` | The reports kept, newest first, and one of them |

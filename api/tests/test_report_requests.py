@@ -35,7 +35,7 @@ def _requests(session: Session) -> list[ReportRequest]:
 def test_a_report_is_counted_by_the_worker_and_kept(
     api: TestClient, supervisor: dict[str, str], db_session: Session
 ) -> None:
-    assert api.get(URL, headers=supervisor).json()["detail"] == "not_counted"
+    assert api.get(URL, headers=supervisor).status_code == 204
     asked = api.post(URL, headers=supervisor).json()
     assert (asked["state"], asked["report"], asked["since"]) == (
         "preparing",
@@ -70,7 +70,7 @@ def test_what_was_asked_for_another_moment_is_another_count(
 ) -> None:
     at = f"{URL}&as_of=2026-03-01T12:00:00Z"
     assert counted(api, supervisor, at).json()["as_of"].startswith("2026-03-01")
-    assert api.get(f"{URL}&as_of=2026-03-02T12:00:00Z", headers=supervisor).status_code == 404
+    assert api.get(f"{URL}&as_of=2026-03-02T12:00:00Z", headers=supervisor).status_code == 204
     # The latest of the period, whenever it was counted as of.
     assert api.get(URL, headers=supervisor).json()["as_of"].startswith("2026-03-01")
     # One asked for as of an earlier moment is no newer count of the latest.
@@ -94,7 +94,7 @@ def test_a_report_that_fails_is_kept_as_refused_and_logged_without_a_word_of_it(
     assert worked() == 1
     done = api.get(f"/v1/reports/requests/{asked['id']}", headers=supervisor).json()
     assert (done["state"], done["refused"]) == ("refused", "count_failed")
-    assert api.get(URL, headers=supervisor).json()["detail"] == "not_counted"
+    assert api.get(URL, headers=supervisor).status_code == 204
     assert "something about someone" not in caplog.text
 
 

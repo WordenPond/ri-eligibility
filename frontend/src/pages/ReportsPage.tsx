@@ -395,14 +395,11 @@ function OneReport({ name }: { name: ReportName }) {
     // While it is being counted, look again now and then.
     { every: (found) => (found && (isAsked(found) || found.preparing) ? WAIT : false) },
   );
-  const found: Report | Asked | undefined = query.data;
+  const found: Report | Asked | null | undefined = query.data;
   const problem = (status: number) =>
     t(
-      {
-        403: 'reports.noPermission',
-        404: 'reports.notCounted',
-        422: `reports.refused.${REPORTS[name]}`,
-      }[status] ?? 'reports.error',
+      { 403: 'reports.noPermission', 422: `reports.refused.${REPORTS[name]}` }[status] ??
+        'reports.error',
     );
   return (
     <>
@@ -423,7 +420,9 @@ function OneReport({ name }: { name: ReportName }) {
       />
       <Loaded query={query} loading={t('reports.loading')} problem={problem}>
         {(report) =>
-          isAsked(report) ? (
+          report === null ? (
+            <p>{t('reports.notCounted')}</p>
+          ) : isAsked(report) ? (
             <p role="status" className="font-semibold">
               {t('reports.preparing')}
             </p>

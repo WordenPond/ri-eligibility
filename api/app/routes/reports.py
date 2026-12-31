@@ -90,7 +90,8 @@ async def _shown(
     session: Session, report: str, since: date, until: date, as_of: datetime | None
 ) -> Any:
     """The latest count of a report and period (with ``as_of``, of that moment): 200 with it, 202
-    while only one is being prepared, 404 ``not_counted`` when none was asked for."""
+    while only one is being prepared, 204 when none was asked for. Nothing counted yet is no
+    error: a page that opens a report nobody asked for shows a button, not a refusal."""
 
     def read() -> Any:
         latest = ReportRequests(session).latest(report, since, until, as_of)
@@ -99,7 +100,7 @@ async def _shown(
             return shown(latest.count, latest.waiting)
         if latest.waiting is not None:
             return JSONResponse(_request(latest.waiting, None).model_dump(mode="json"), 202)
-        raise HTTPException(404, "not_counted")
+        return Response(status_code=204)
 
     return await _reporting(read)
 
@@ -155,7 +156,10 @@ Until = Annotated[date | None, Query()]
 Year = Annotated[int, YEARS]
 Month = Annotated[int, Query(ge=1, le=12)]
 Quarter = Annotated[int, Query(alias="quarter", ge=1, le=4)]
-COUNTED: dict[int | str, dict[str, Any]] = {202: {"model": RequestOut}, 404: {}}
+COUNTED: dict[int | str, dict[str, Any]] = {
+    202: {"model": RequestOut, "description": "Being counted; nothing counted before"},
+    204: {"description": "Nobody asked for it to be counted"},
+}
 
 
 def _caseload_days(
