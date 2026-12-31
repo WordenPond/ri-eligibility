@@ -1,0 +1,169 @@
+# A month's income of a medically needy family by the AFDC method of July 1996 (State plan
+# RI-19-0002; RI DHS Manual 0330, 0334). All people and amounts are invented.
+rule: family.countable_income
+x-shared:
+  dates: &dates {application_date: 2026-06-10, benefit_month: 2026-06-01}
+  manual: &manual {kind: policy_manual, reference: "RI DHS Manual sections 0330.20, 0330.30, 0334.05, 0334.10.15", url: "https://risos-apa-production-public.s3.amazonaws.com/DHS/DHS_3877.pdf"}
+  plan: &plan {kind: regulation, reference: "State plan RI-19-0002, Non-MAGI Methodologies C.1, D.2; 42 CFR 435.602(a)", url: "https://www.medicaid.gov/sites/default/files/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-19-002.pdf"}
+  ricr: &ricr {kind: regulation, reference: "210-RICR-40-05-2 sections 2.1(A), 2.2(A), 2.3(A)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+  # Ann, 35, and her son Ben, 8.
+  ann: &ann {applicant: ann, people: [{id: ann, age: 35}, {id: ben, age: 8}], relationships: [{kind: parent, a: ann, b: ben}], living_together: [[ann, ben]]}
+  ben: &ben {applicant: ben, people: [{id: ann, age: 35}, {id: ben, age: 8}], relationships: [{kind: parent, a: ann, b: ben}], living_together: [[ann, ben]]}
+  # Ann is married to Carl; Ben is hers and Dee, 6, is his.
+  step_people: &step_people [{id: ann, age: 35}, {id: carl, age: 40}, {id: ben, age: 8}, {id: dee, age: 6}]
+  step_ties: &step_ties [{kind: spouse, a: ann, b: carl}, {kind: parent, a: ann, b: ben}, {kind: parent, a: carl, b: ben}, {kind: parent, a: carl, b: dee}, {kind: parent, a: ann, b: dee}]
+  step: &step [{parent: carl, child: ben}, {parent: ann, child: dee}]
+cases:
+  - name: "Ninety dollars come off a worker's pay"
+    dates: *dates
+    input: {family: {household: *ben}, month: {income: [{person: ann, kind: wages, monthly_amount: 3000}]}}
+    expect: {outcome: pass, values: {household_members: [ann, ben], family_size: 2, countable_income: 2910}}
+    source: *manual
+    provenance: llm-draft
+
+  - name: "Two jobs of one person have one work expense"
+    dates: *dates
+    input: {family: {household: *ben}, month: {income: [{person: ann, kind: wages, monthly_amount: 2000}, {person: ann, kind: tips, monthly_amount: 500}]}}
+    expect: {outcome: pass, values: {countable_income: 2410}}
+    source: *manual
+    provenance: llm-draft
+
+  - name: "Weekly pay is made monthly first"
+    dates: *dates
+    input: {family: {household: *ben}, month: {income: [{person: ann, kind: wages, amount: 600, frequency: weekly}]}}
+    expect: {outcome: pass, values: {countable_income: 2510}}
+    source: {kind: worked_example, reference: "600 x 52 / 12 = 2,600; 2,600 - 90 = 2,510", url: "https://risos-apa-production-public.s3.amazonaws.com/DHS/DHS_3877.pdf"}
+    provenance: llm-draft
+
+  - name: "Pay under the work expense is nothing, never less"
+    dates: *dates
+    input: {family: {household: *ben}, month: {income: [{person: ann, kind: wages, monthly_amount: 60}, {person: ann, kind: unemployment, monthly_amount: 500}]}}
+    expect: {outcome: pass, values: {countable_income: 500}}
+    source: *manual
+    provenance: llm-draft
+
+  - name: "A dependent child's pay does not count; their Social Security does"
+    dates: *dates
+    input: {family: {household: *ben}, month: {income: [{person: ben, kind: wages, monthly_amount: 400}, {person: ben, kind: social_security, monthly_amount: 700}]}}
+    expect: {outcome: pass, values: {countable_income: 700}}
+    source: *manual
+    provenance: llm-draft
+
+  - name: "Care of a child under two up to $200, of an older one up to $175"
+    dates: *dates
+    input: {family: {household: {applicant: ann, people: [{id: ann, age: 35}, {id: eve, age: 1}, {id: fay, age: 2}], relationships: [{kind: parent, a: ann, b: eve}, {kind: parent, a: ann, b: fay}], living_together: [[ann, eve, fay]]}}, month: {income: [{person: ann, kind: wages, monthly_amount: 4000}], dependent_care: [{person: eve, monthly_amount: 900}, {person: fay, monthly_amount: 900}]}}
+    expect: {outcome: pass, values: {family_size: 3, dependent_care_deducted: 375, countable_income: 3535}}
+    source: {kind: worked_example, reference: "4,000 - 90 - 200 - 175 = 3,535", url: "https://risos-apa-production-public.s3.amazonaws.com/DHS/DHS_3877.pdf"}
+    provenance: llm-draft
+
+  - name: "Care costs less than the limit: what is paid"
+    dates: *dates
+    input: {family: {household: *ann}, month: {income: [{person: ann, kind: wages, monthly_amount: 4000}], dependent_care: [{person: ben, monthly_amount: 100}]}}
+    expect: {outcome: pass, values: {countable_income: 3810}}
+    source: *manual
+    provenance: llm-draft
+
+  - name: "Care by someone in the home does not count"
+    dates: *dates
+    input: {family: {household: *ann}, month: {income: [{person: ann, kind: wages, monthly_amount: 4000}], dependent_care: [{person: ben, monthly_amount: 100, provider_lives_with_them: true}]}}
+    expect: {outcome: pass, values: {countable_income: 3910}}
+    source: *manual
+    provenance: llm-draft
+
+  - name: "Care costs without anyone's earnings do not count"
+    dates: *dates
+    input: {family: {household: *ann}, month: {income: [{person: ann, kind: unemployment, monthly_amount: 1000}], dependent_care: [{person: ben, monthly_amount: 100}]}}
+    expect: {outcome: pass, values: {countable_income: 1000}}
+    source: *manual
+    provenance: llm-draft
+
+  - name: "Fifty dollars of a family's child support do not count"
+    dates: *dates
+    input: {family: {household: *ann}, month: {income: [{person: ann, kind: child_support_received, monthly_amount: 300}, {person: ann, kind: child_support_received, monthly_amount: 100}]}}
+    expect: {outcome: pass, values: {child_support_disregarded: 50, countable_income: 350}}
+    source: *manual
+    provenance: llm-draft
+
+  - name: "Child support under fifty dollars is nothing"
+    dates: *dates
+    input: {family: {household: *ann}, month: {income: [{person: ann, kind: child_support_received, monthly_amount: 30}]}}
+    expect: {outcome: pass, values: {countable_income: 0}}
+    source: *manual
+    provenance: llm-draft
+
+  - name: "Excluded income"
+    dates: *dates
+    input: {family: {household: *ann}, month: {income: [{person: ann, kind: gift, monthly_amount: 100}, {person: ann, kind: tanf, monthly_amount: 100}, {person: ann, kind: scholarship_for_education, monthly_amount: 100}, {person: ann, kind: american_indian_alaska_native_protected, monthly_amount: 100}]}}
+    expect: {outcome: pass, values: {countable_income: 0}}
+    source: *manual
+    provenance: llm-draft
+
+  - name: "A lump sum counts only in the month it came"
+    dates: *dates
+    input: {family: {household: *ann}, month: {income: [{person: ann, kind: lump_sum, monthly_amount: 900, received_this_month: false}]}}
+    expect: {outcome: pass, values: {countable_income: 0}}
+    source: *manual
+    provenance: llm-draft
+
+  - name: "A stepparent, a stepsister and their money: they are in the size, their money is not counted"
+    dates: *dates
+    input: {family: {household: {applicant: ben, people: *step_people, relationships: *step_ties, living_together: [[ann, carl, ben, dee]]}, step_relationships: *step}, month: {income: [{person: ann, kind: wages, monthly_amount: 3000}, {person: carl, kind: wages, monthly_amount: 9000}, {person: dee, kind: social_security, monthly_amount: 800}]}}
+    expect: {outcome: pass, values: {household_members: [ann, ben, carl, dee], family_size: 4, money_counted_of: [ann, ben], countable_income: 2910}}
+    source: *plan
+    provenance: llm-draft
+
+  - name: "The money of a parent's spouse counts for the parent, a child's does not"
+    dates: *dates
+    input: {family: {household: {applicant: ann, people: *step_people, relationships: *step_ties, living_together: [[ann, carl, ben, dee]]}, step_relationships: *step}, month: {income: [{person: ann, kind: wages, monthly_amount: 3000}, {person: carl, kind: wages, monthly_amount: 9000}, {person: ben, kind: social_security, monthly_amount: 800}]}}
+    expect: {outcome: pass, values: {family_size: 4, money_counted_of: [ann, carl], countable_income: 11820}}
+    source: *plan
+    provenance: llm-draft
+
+  - name: "A stepparent the household lists only as the parent's spouse is still in the size"
+    dates: *dates
+    input: {family: {household: {applicant: ben, people: [{id: ann, age: 35}, {id: carl, age: 40}, {id: ben, age: 8}], relationships: [{kind: spouse, a: ann, b: carl}, {kind: parent, a: ann, b: ben}], living_together: [[ann, carl, ben]]}}, month: {income: [{person: carl, kind: wages, monthly_amount: 9000}]}}
+    expect: {outcome: pass, values: {family_size: 3, countable_income: 0}}
+    source: *plan
+    provenance: llm-draft
+
+  - name: "At 18 and out of school, a parent's money does not count"
+    dates: *dates
+    input: {family: {household: {applicant: gus, people: [{id: gus, age: 18}, {id: ann, age: 40}], relationships: [{kind: parent, a: ann, b: gus}], living_together: [[ann, gus]]}}, month: {income: [{person: gus, kind: wages, monthly_amount: 1000}, {person: ann, kind: wages, monthly_amount: 9000}]}}
+    expect: {outcome: pass, values: {family_size: 1, countable_income: 910}}
+    source: {kind: regulation, reference: "State plan RI-19-0002, Non-MAGI Methodologies C.1.b (only someone who would have been a dependent under AFDC)", url: "https://www.medicaid.gov/sites/default/files/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-19-002.pdf"}
+    provenance: llm-draft
+
+  - name: "At 18 and in school full time, it does"
+    dates: *dates
+    input: {family: {household: {applicant: gus, people: [{id: gus, age: 18, full_time_student: true}, {id: ann, age: 40}], relationships: [{kind: parent, a: ann, b: gus}], living_together: [[ann, gus]]}}, month: {income: [{person: gus, kind: wages, monthly_amount: 1000}, {person: ann, kind: wages, monthly_amount: 9000}]}}
+    expect: {outcome: pass, values: {family_size: 2, countable_income: 8910}}
+    source: {kind: policy_manual, reference: "RI DHS Manual section 0328.05; State plan RI-19-0002 C.1.b", url: "https://risos-apa-production-public.s3.amazonaws.com/DHS/DHS_3877.pdf"}
+    provenance: llm-draft
+
+  - name: "A parent who lives elsewhere is not in the family"
+    dates: *dates
+    input: {family: {household: {applicant: ben, people: [{id: ann, age: 35}, {id: hal, age: 36}, {id: ben, age: 8}], relationships: [{kind: parent, a: ann, b: ben}, {kind: parent, a: hal, b: ben}], living_together: [[ann, ben], [hal]]}}, month: {income: [{person: hal, kind: wages, monthly_amount: 9000}]}}
+    expect: {outcome: pass, values: {family_size: 2, countable_income: 0}}
+    source: *manual
+    provenance: llm-draft
+
+  - name: "The child someone expects is in the size"
+    dates: *dates
+    input: {family: {household: {applicant: ida, people: [{id: ida, age: 28, expected_children: 2}]}}, month: {}}
+    expect: {outcome: pass, values: {family_size: 3, countable_income: 0}}
+    source: {kind: policy_manual, reference: "RI DHS Manual sections 0346.10, 0346.15 (family size includes the unborn)", url: "https://risos-apa-production-public.s3.amazonaws.com/DHS/DHS_3877.pdf"}
+    provenance: llm-draft
+
+  - name: "None of the money of someone with SSI counts"
+    dates: *dates
+    input: {family: {household: {applicant: ben, people: [{id: ann, age: 35}, {id: hal, age: 36}, {id: ben, age: 8}], relationships: [{kind: parent, a: ann, b: ben}, {kind: parent, a: hal, b: ben}, {kind: spouse, a: ann, b: hal}], living_together: [[ann, hal, ben]]}, gets_ssi: [hal]}, month: {income: [{person: hal, kind: ssi, monthly_amount: 300}, {person: hal, kind: social_security, monthly_amount: 400}, {person: ann, kind: wages, monthly_amount: 1090}]}}
+    expect: {outcome: pass, values: {family_size: 3, money_counted_of: [ann, ben], countable_income: 1000}}
+    source: {kind: regulation, reference: "45 CFR 233.20(a)(1)(ii)", url: "https://www.law.cornell.edu/cfr/text/45/233.20"}
+    provenance: llm-draft
+
+  - name: "An unknown age has to be asked"
+    dates: *dates
+    input: {family: {household: {applicant: ann, people: [{id: ann, age: 35}, {id: ben}], relationships: [{kind: parent, a: ann, b: ben}], living_together: [[ann, ben]]}}, month: {}}
+    expect: {outcome: unknown}
+    source: {kind: reviewer, reference: "Whether Ben is a dependent child depends on his age"}
+    provenance: llm-draft

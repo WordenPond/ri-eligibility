@@ -1,0 +1,48 @@
+description: >-
+  How the AFDC method counts each kind of income: earned (less the work expense, and none of a
+  dependent child's), unearned, child_support (less the child support disregard) or excluded. Rent
+  is earned, as the manual has it. A lump sum is income in the month it is received. Help from the
+  claimant counts as a relative's regular contribution. RI Works cash is excluded: the manual
+  gives families on cash assistance Medicaid outright and counts it nowhere. Goods and services
+  instead of money (in_kind) are refused by the rule: whether they count depends on facts it isn't
+  given.
+unit: text
+values:
+  - effective: 2026-01-01
+    value:
+      wages: earned
+      tips: earned
+      self_employment_net: earned
+      foreign_earned: earned
+      rental_net: earned
+      social_security: unearned
+      unemployment: unearned
+      workers_compensation: unearned
+      pension_taxable: unearned
+      retirement_distribution_taxable: unearned
+      veterans_benefits: unearned
+      alimony_pre_2019: unearned
+      alimony_post_2018: unearned
+      interest: unearned
+      dividends: unearned
+      capital_gains: unearned
+      lump_sum: unearned
+      scholarship_for_living: unearned
+      cash_support_from_claimant: unearned
+      other_taxable: unearned
+      other_untaxed: unearned
+      child_support_received: child_support
+      ssi: excluded
+      tanf: excluded
+      gift: excluded
+      scholarship_for_education: excluded
+      american_indian_alaska_native_protected: excluded
+    citation:
+      source: >-
+        RI DHS Manual sections 0330.10, 0330.20 (excluded income), 0330.25 (earned income),
+        0330.35 (other sources) and 0326.10; State plan RI-19-0002, Non-MAGI Methodologies A.2
+        and E.1 (effective 2019-01-01): the AFDC method in effect on July 16, 1996, not
+        MAGI-like methods; 42 CFR 435.831(b)(1); 45 CFR 233.20(a)(1)(ii) (SSI)
+      url: https://risos-apa-production-public.s3.amazonaws.com/DHS/DHS_3877.pdf
+    provenance: llm-draft
+    change_ref: "#227"

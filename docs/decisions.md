@@ -32,9 +32,12 @@ them off ([instructions](review/README.md)).
 | 2026-12-17 | The first MAGI application: up to 12 people, income as it is paid, and kinds of income whose treatment needs facts nobody was asked are refused, not guessed at | [magi-application.md](architecture/magi-application.md) |
 | 2026-12-17 | MAGI income becomes monthly by exact arithmetic (52/12, 26/12, twice), unrounded until it is compared, until the State gives its own method (#94) | `api/params/magi/income/pay_periods_per_year.yaml` |
 | 2026-12-17 | Medically needy children, pregnant people and parents: use the regulation's limits, 138% of poverty for parents and 266% for children, and cite the State plan's single limit as the source that differs (#227) | #227 |
-| 2026-12-17 | The same groups are not built until the State says which income method applies to them (#227) | #227 |
+| 2026-12-17 | The same groups are not built until the State says which income method applies to them (#227). *Replaced on 2026-12-31* | #227 |
 | 2026-12-23 | Community engagement: an answer in part is "not answered", unless what is on record settles every month (#364) | [community-engagement.md](architecture/community-engagement.md) |
 | 2026-12-23 | Community engagement: an answer counts whenever it was given, before the notice too (#364) | [community-engagement.md](architecture/community-engagement.md) |
+| 2026-12-31 | Medically needy children, pregnant people and parents are built now, before the State answers, as `llm-draft`. The limits stay shares of the poverty level: 138% for parents, 266% for children and 258% for pregnant people (#227) | [family-medically-needy.md](architecture/family-medically-needy.md) |
+| 2026-12-31 | Their income is counted both by the SSI method (the State's regulation) and by the 1996 AFDC method (the State plan), and the smaller spend-down is used. No single State source says to do this; the State should confirm it (#227) | [family-medically-needy.md](architecture/family-medically-needy.md) |
+| 2026-12-31 | They have no savings or property test, as the State's regulation says. The State plan's $4,000 and $6,000 is cited as the source that differs (#227) | [family-medically-needy.md](architecture/family-medically-needy.md) |
 
 ### Renewals and deadlines
 
@@ -97,6 +100,8 @@ its sources.
 |---|---|---|---|
 | 2026-12-27 | May a SNAP applicant answer "another race", for which FNS-101 has no line? | Yes, in their own words, on every form. Nobody picks a listed race for them. What stays open is how the report counts it | [snap-application.md](architecture/snap-application.md) |
 | 2026-12-27 | What if an applicant doesn't give their race or ethnicity? | Nothing waits for it and the decision is the same. The question stays open; it is never filled in by observation | [snap-application.md](architecture/snap-application.md) |
+| 2026-12-31 | Medically needy families, by the SSI method: do the children a pregnant person expects count in the group? The regulation doesn't say | Yes, as for MAGI | [family-medically-needy.md](architecture/family-medically-needy.md#interpretations-to-confirm) |
+| 2026-12-31 | Up to what age is a medically needy child a child? The regulation's group is under 19, the State plan's under 18 | Under 19 | [family-medically-needy.md](architecture/family-medically-needy.md#interpretations-to-confirm) |
 
 ## Open questions
 
@@ -106,9 +111,9 @@ Only a person can close these. When one is decided, add it above and take it off
 - **Who hosts the system** (#10).
 
 **For FNS or the State**
-- Medically needy children, pregnant people and parents (#227): is their income counted by the 1996 AFDC
-  method or by MAGI, and for which household? Are the regulation's limits or the State plan's used in
-  practice, and what is the limit for pregnant people?
+- Medically needy children, pregnant people and parents (#227), built on the decisions of 2026-12-31: may
+  the better of the SSI and AFDC methods be used? Are the regulation's limits or the State plan's used in
+  practice, with 258% for pregnant people, and is there really no resource test?
 - How does FNS-101 count an applicant whose only race is one the form has no line for? A State's
   extra categories have to map to the form's
   ([88 FR 86563](https://www.govinfo.gov/content/pkg/FR-2023-12-14/pdf/2023-27351.pdf)).
@@ -129,4 +134,5 @@ readings listed in each document:
   [MSP](architecture/msp-application.md#interpretations-to-confirm),
   [Extra Help leads](architecture/lis-leads.md#interpretations-to-confirm),
   [renewal](architecture/renewal.md#interpretations-to-confirm),
+  [medically needy families](architecture/family-medically-needy.md#interpretations-to-confirm),
   [notices](architecture/medicaid-notice.md#interpretations-to-confirm)

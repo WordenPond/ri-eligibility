@@ -1,0 +1,25 @@
+description: >-
+  Income a medically needy child, pregnant person, or parent or caretaker relative spends down to,
+  as a ratio of the federal poverty level for the family size: the ceilings of the MAGI groups,
+  the 5% disregard included. The sources differ. The regulation names 138% for parents and
+  caretakers and 266% for children, and gives none for pregnant people, for whom the 258% it uses
+  as their ceiling is applied. The State plan (RI-26-0001, Medically Needy Income Level) has "a
+  single income level for the medically needy", $1,200 a month for one person in 2026, and federal
+  matching funds stop at 133 1/3% of the AFDC or parents' standard (42 CFR 435.1007). The
+  regulation's figures are used because they favor the applicant (decisions of 2026-12-17 and
+  2026-12-31).
+unit: ratio
+values:
+  - effective: 2026-01-01
+    value:
+      child: 2.66
+      pregnant: 2.58
+      parent_caretaker: 1.38
+    citation:
+      source: >-
+        210-RICR-40-05-2 section 2.3(A) (parents/caretakers 138%, children 266%) and section
+        2.1(A)(3) (pregnant women above 258%), effective 2022-03-30; the State plan's single
+        level, RI SPA RI-26-0001, differs
+      url: https://rules.sos.ri.gov/regulations/part/210-40-05-2
+    provenance: llm-draft
+    change_ref: "#227"

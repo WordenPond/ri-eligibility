@@ -1,0 +1,25 @@
+description: >-
+  Amounts a month left out of a family's income by the AFDC method, as Rhode Island applied it to
+  family Medicaid: from the earnings of each person who works (work_expense); for the care of a
+  child or an adult who can't care for themselves, at most dependent_care each, or
+  dependent_care_youngest for a child under family.income.youngest_child_age; and from the
+  family's child support (child_support). The $30 and one third of AFDC was for people who got
+  AFDC in the last four months, and the manual doesn't give it to Medicaid families.
+unit: usd_per_month
+values:
+  - effective: 2026-01-01
+    value:
+      work_expense: 90
+      dependent_care: 175
+      dependent_care_youngest: 200
+      child_support: 50
+    citation:
+      source: >-
+        RI DHS Manual sections 0330.30 (REV 11/1998) and 0334.05 (REV 01/2002), Earned Income
+        Disregards, no longer in force and the last published statement of the method; State
+        plan RI-19-0002, Non-MAGI Methodologies A.2 and E.1 (effective 2019-01-01): the AFDC
+        method in effect on July 16, 1996, not MAGI-like methods; 42 CFR 435.831(b)(1); 45 CFR
+        233.20(a)(11)
+      url: https://risos-apa-production-public.s3.amazonaws.com/DHS/DHS_3877.pdf
+    provenance: llm-draft
+    change_ref: "#227"
