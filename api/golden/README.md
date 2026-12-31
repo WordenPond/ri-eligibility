@@ -10,6 +10,7 @@ Cases arrive with the program rules (Phase 3 onward); this folder is where they 
 golden/
   magi/        Medicaid MAGI
   abd/         aged, blind and disabled Medicaid, LTSS
+  family/      medically needy children, pregnant people and parents
   msp/         Medicare Savings Programs
   snap/        SNAP
 ```

@@ -30,75 +30,34 @@ the end of the period. What was used for the spend-down is the person's to pay (
 
 Resources are tested as of the first month, against the medically needy limit.
 
-Rhode Island's budget period begins in the month of application (2.2(A)(1)), so it never
-includes retroactive months (435.831(a)(2) is an option it doesn't take); bills from them count
-as above. Not elected, and not modelled: projecting other predictable expenses (435.831(g)(2)).
-Medically needy coverage for children, pregnant people and parents (2.1(A), counted by MAGI)
-needs research first (#227).
+The regulation's budget period begins in the month of application (2.2(A)(1)); bills from the
+three months before it count as above. The State plan (RI-19-0002, Handling of Excess Income, A.2)
+says a budget period includes part or all of the retroactive months (435.831(a)(2)), without
+saying how; the two are for the State to reconcile. Not elected, and not modelled: projecting
+other predictable expenses (435.831(g)(2)).
+
+Children, pregnant people and parents (2.1(A)) are in ``family.medically_needy`` (#227).
 """
 
-import calendar
 from datetime import date
 from decimal import Decimal
-from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.db.temporal import EvidenceSource
 from app.params import Citation
-from app.rules import Criterion, InputUse, Outcome, Program, RelevantDate, RuleContext, rule
+from app.rules import Criterion, Program, RelevantDate, RuleContext, rule
 from app.rules.programs.abd.income import SsiIncomeFacts, countable_income
 from app.rules.programs.abd.resources import (
     ResourceStandard,
     SsiResourceFacts,
     countable_resources,
 )
+from app.rules.programs.abd.spend_down import PERIOD_MONTHS, MedicalExpense, meet_spend_down
 from app.rules.programs.ltss.income import medically_needy_limit
-from app.rules.programs.snap.certification import add_months
 
 NOT_MET = "MN-SPENDDOWN-NOT-MET"
 ZERO = Decimal(0)
-EARLIER_MONTHS = 3  # 435.831(f)(3): the three months before the budget period
-
-
-class ExpenseKind(StrEnum):
-    """Kinds of medical expense, in the order they are deducted (435.831(e), (h)(1))."""
-
-    HEALTH_INSURANCE = "health_insurance"  # premiums, deductibles, coinsurance, co-payments
-    NOT_IN_PLAN = "not_in_plan"  # recognized by State law, not covered by the plan
-    OVER_PLAN_LIMITS = "over_plan_limits"  # plan services beyond amount, duration or scope
-    IN_PLAN = "in_plan"  # services the plan covers
-    INSTITUTIONAL = "institutional"  # a health institution other than an acute hospital
-
-
-ORDER = list(ExpenseKind)
-
-
-class MedicalExpense(BaseModel):
-    """A medical expense: ``amount`` is what the person (or family they're responsible for)
-    owes or paid, after anything a third party pays; ``incurred_on`` the day the liability
-    arose (the day of service, not the bill); ``paid_on`` the day it was paid, if it is;
-    ``used_before`` the part of it already used for an earlier spend-down whose period was not
-    denied. ``projected``: institutional costs from ``incurred_on`` to the end of the period at
-    the Medicaid rate (435.831(g)(1))."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    incurred_on: date
-    kind: ExpenseKind
-    amount: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
-    paid_on: date | None = None
-    projected: bool = False
-    used_before: Decimal = Field(default=ZERO, ge=0, max_digits=12, decimal_places=2)
-    source: EvidenceSource = EvidenceSource.SELF_ATTESTED
-
-    @model_validator(mode="after")
-    def _used_at_most_all(self) -> "MedicalExpense":
-        if self.used_before > self.amount:
-            raise ValueError("more used before than the expense")
-        if self.projected and self.kind is not ExpenseKind.INSTITUTIONAL:
-            raise ValueError("only institutional costs are projected")
-        return self
 
 
 class MedicallyNeedyFacts(BaseModel):
@@ -127,10 +86,6 @@ class MedicallyNeedyFacts(BaseModel):
         return self
 
 
-def _last_day(month: date) -> date:
-    return month.replace(day=calendar.monthrange(month.year, month.month)[1])
-
-
 @rule(
     id="abd.medically_needy",
     version=1,
@@ -157,8 +112,7 @@ def medically_needy(ctx: RuleContext, facts: MedicallyNeedyFacts) -> Criterion:
     """
     begins = RelevantDate.RENEWAL_DATE if facts.renewal else RelevantDate.APPLICATION_DATE
     start = ctx.date(begins).replace(day=1)
-    end = _last_day(add_months(start, 5))
-    months = 6
+    months = PERIOD_MONTHS
     monthly = facts.income * months if len(facts.income) == 1 else facts.income
     applied = [ctx.apply(countable_income, m) for m in monthly]
     totals = [c.find("countable_income") for c in applied]
@@ -171,51 +125,8 @@ def medically_needy(ctx: RuleContext, facts: MedicallyNeedyFacts) -> Criterion:
     standard = ctx.derive("period_standard", lambda _: mnil * months, family)
     spend_down = ctx.derive("spend_down", lambda i, s: max(i - s, ZERO), income, standard)
 
-    earliest = start if facts.renewal else add_months(start, -EARLIER_MONTHS)
-
-    def counts(e: MedicalExpense) -> bool:
-        if e.incurred_on > end:
-            return False
-        return e.incurred_on >= earliest or e.paid_on is None or e.paid_on >= start
-
-    usable = [e for e in facts.expenses if counts(e)]
-    usable.sort(key=lambda e: (ORDER.index(e.kind), e.incurred_on))
-    amounts = [
-        ctx.input(f"expense_{n}_{e.kind.value}", e.amount - e.used_before, e.source)
-        for n, e in enumerate(usable, 1)
-    ]
-    expenses = ctx.derive("expenses_deducted", lambda *a: sum(a, ZERO), *amounts)
-    met = ctx.compare(
-        spend_down,
-        "<=",
-        expenses,
-        label="Spend-down met by medical expenses",
-        reason_fail=NOT_MET,
+    met, coverage = meet_spend_down(
+        ctx, spend_down, facts.expenses, start, renewal=facts.renewal, reason_fail=NOT_MET
     )
-
-    def covered_from(owed: Decimal, *values: Decimal) -> date | None:
-        running = ZERO
-        if owed <= running:
-            return start
-        for expense, value in zip(usable, values, strict=True):
-            running += value
-            if running >= owed:
-                return max(expense.incurred_on, start)
-        return None
-
-    def last_share(owed: Decimal, *values: Decimal) -> Decimal:
-        running = ZERO
-        for value in values:
-            if running + value >= owed:
-                return owed - running
-            running += value
-        return ZERO
-
-    steps: list[InputUse] = [
-        ctx.derive("covered_from", covered_from, spend_down, *amounts),
-        ctx.derive("covered_through", lambda _: end, spend_down),
-        ctx.derive("owed_on_last_expense", last_share, spend_down, *amounts),
-    ]
     resources = ctx.apply(countable_resources, facts.resources)
-    coverage = [ctx.establish("Coverage", *steps)] if met.outcome is Outcome.PASS else []
     return ctx.all_of("Medically needy", *applied, resources, met, *coverage)

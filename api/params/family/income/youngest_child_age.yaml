@@ -1,0 +1,15 @@
+description: >-
+  Age under which the higher limit for the cost of a child's care applies
+  (family.income.disregards).
+unit: count
+values:
+  - effective: 2026-01-01
+    value: 2
+    citation:
+      source: >-
+        RI DHS Manual sections 0330.30 and 0334.05 ("a child under the age of two (2) years");
+        State plan RI-19-0002, Non-MAGI Methodologies A.2 and E.1 (effective 2019-01-01): the
+        AFDC method in effect on July 16, 1996, not MAGI-like methods; 42 CFR 435.831(b)(1)
+      url: https://risos-apa-production-public.s3.amazonaws.com/DHS/DHS_3877.pdf
+    provenance: llm-draft
+    change_ref: "#227"

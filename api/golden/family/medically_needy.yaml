@@ -1,0 +1,305 @@
+# Community medically needy children, pregnant people and parents (210-RICR-40-05-2; #227), by the
+# SSI method (210-RICR-40-05-1 1.11) and the AFDC method (State plan RI-19-0002); the smaller
+# spend-down counts. An application on 10 June 2026 has a budget period from 1 June to 30 November
+# 2026. The poverty guideline of 2026 is $15,960 a year for one and $5,680 for each other person;
+# the federal benefit rate $994, and $1,491 for a couple. All people and amounts are invented.
+rule: family.medically_needy
+x-shared:
+  dates: &dates {application_date: 2026-06-10, benefit_month: 2026-06-01}
+  manual: &manual {kind: policy_manual, reference: "RI DHS Manual sections 0330.20, 0330.30, 0334.05, 0334.10.15", url: "https://risos-apa-production-public.s3.amazonaws.com/DHS/DHS_3877.pdf"}
+  plan: &plan {kind: regulation, reference: "State plan RI-19-0002, Non-MAGI Methodologies C.1, D.2; 42 CFR 435.602(a)", url: "https://www.medicaid.gov/sites/default/files/State-resource-center/Medicaid-State-Plan-Amendments/Downloads/RI/RI-19-002.pdf"}
+  ricr: &ricr {kind: regulation, reference: "210-RICR-40-05-2 sections 2.1(A), 2.2(A), 2.3(A)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+  # Ann, 35, and her son Ben, 8.
+  ann: &ann {applicant: ann, people: [{id: ann, age: 35}, {id: ben, age: 8}], relationships: [{kind: parent, a: ann, b: ben}], living_together: [[ann, ben]]}
+  ben: &ben {applicant: ben, people: [{id: ann, age: 35}, {id: ben, age: 8}], relationships: [{kind: parent, a: ann, b: ben}], living_together: [[ann, ben]]}
+  # Ann is married to Carl; Ben is hers and Dee, 6, is his.
+  step_people: &step_people [{id: ann, age: 35}, {id: carl, age: 40}, {id: ben, age: 8}, {id: dee, age: 6}]
+  step_ties: &step_ties [{kind: spouse, a: ann, b: carl}, {kind: parent, a: ann, b: ben}, {kind: parent, a: carl, b: ben}, {kind: parent, a: carl, b: dee}, {kind: parent, a: ann, b: dee}]
+  step: &step [{parent: carl, child: ben}, {parent: ann, child: dee}]
+cases:
+  - name: "A child by both methods: the SSI method leaves less to spend down"
+    dates: *dates
+    input: {family: {household: *ben}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {medically_needy_group: child, period_income_ssi: 23661, period_standard_ssi: 21226.80, spend_down_ssi: 2434.20, period_income_afdc: 59460, period_standard_afdc: 28781.20, spend_down_afdc: 30678.80, method: ssi, spend_down: 2434.20}}
+    source: {kind: worked_example, reference: "SSI: (10,000 - 85) / 2 - 994 - 20 = 3,943.50 a month, limit for one 15,960 x 2.66 / 2; AFDC: 10,000 - 90 = 9,910 a month, limit for two 21,640 x 2.66 / 2", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "A child whose family lives on benefits: the AFDC method leaves less"
+    dates: *dates
+    input: {family: {household: *ben}, months: [{income: [{person: ann, kind: social_security, monthly_amount: 6000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {spend_down_ssi: 8569.20, spend_down_afdc: 7218.80, method: afdc, spend_down: 7218.80}}
+    source: {kind: worked_example, reference: "SSI: (6,000 - 20 - 994 - 20) x 6 - 21,226.80; AFDC: 6,000 x 6 - 28,781.20", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "At $8,000 of wages the child has nothing to spend down"
+    dates: *dates
+    input: {family: {household: *ben}, months: [{income: [{person: ann, kind: wages, monthly_amount: 8000}]}]}
+    expect: {outcome: pass, values: {spend_down_ssi: 0, spend_down_afdc: 18678.80, covered_from: 2026-06-01, covered_through: 2026-11-30}}
+    source: {kind: worked_example, reference: "((8,000 - 85) / 2 - 994 - 20) x 6 = 17,661, under 21,226.80", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "A bill that meets it to the cent covers the child from that day"
+    dates: *dates
+    input: {family: {household: *ben}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}]}], expenses: [{incurred_on: 2026-08-15, kind: in_plan, amount: 2434.20}]}
+    expect: {outcome: pass, values: {covered_from: 2026-08-15, covered_through: 2026-11-30, owed_on_last_expense: 2434.20}}
+    source: *ricr
+    provenance: llm-draft
+
+  - name: "A cent less does not"
+    dates: *dates
+    input: {family: {household: *ben}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}]}], expenses: [{incurred_on: 2026-08-15, kind: in_plan, amount: 2434.19}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET]}
+    source: *ricr
+    provenance: llm-draft
+
+  - name: "The child's mother: 138% of poverty, the child in her group"
+    dates: *dates
+    input: {family: {household: *ann}, months: [{income: [{person: ann, kind: wages, monthly_amount: 8000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {medically_needy_group: parent_caretaker, period_income_ssi: 23745, period_standard_ssi: 14931.60, spend_down_ssi: 8813.40, spend_down_afdc: 32528.40}}
+    source: {kind: worked_example, reference: "SSI: (8,000 - 85) / 2 x 6 = 23,745; 21,640 x 1.38 / 2 = 14,931.60", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "A child with MAGI Medicaid is not in the mother's group"
+    dates: *dates
+    input: {family: {household: *ann, magi_eligible: [ben]}, months: [{income: [{person: ann, kind: wages, monthly_amount: 8000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {period_standard_ssi: 11012.40, spend_down: 12732.60}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.2(A)(4)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "A child who applies too is a group of their own"
+    dates: *dates
+    input: {family: {household: *ann, also_applying: [ben]}, months: [{income: [{person: ann, kind: wages, monthly_amount: 8000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {period_standard_ssi: 11012.40, spend_down: 12732.60}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.2(A)(4)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "A child with SSI is not in it either"
+    dates: *dates
+    input: {family: {household: *ann, gets_ssi: [ben]}, months: [{income: [{person: ann, kind: wages, monthly_amount: 8000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {period_standard_ssi: 11012.40, spend_down: 12732.60}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.2(A)(2)(c)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "A pregnant person: 258% of poverty, the expected child counted"
+    dates: *dates
+    input: {family: {household: {applicant: ida, people: [{id: ida, age: 28, expected_children: 1}]}}, months: [{income: [{person: ida, kind: wages, monthly_amount: 10000}]}], expenses: [{incurred_on: 2026-06-03, kind: in_plan, amount: 1829.40}]}
+    expect: {outcome: pass, values: {medically_needy_group: pregnant, period_standard_ssi: 27915.60, spend_down: 1829.40, covered_from: 2026-06-03}}
+    source: {kind: worked_example, reference: "(10,000 - 85) / 2 x 6 = 29,745; 21,640 x 2.58 / 2 = 27,915.60", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "A pregnant mother has the pregnancy limit, the higher of her two"
+    dates: *dates
+    input: {family: {household: {applicant: ann, people: [{id: ann, age: 35, expected_children: 1}, {id: ben, age: 8}], relationships: [{kind: parent, a: ann, b: ben}], living_together: [[ann, ben]]}}, months: [{income: [{person: ann, kind: wages, monthly_amount: 14000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {medically_needy_group: pregnant, period_standard_ssi: 35242.80, spend_down: 6502.20}}
+    source: {kind: worked_example, reference: "(14,000 - 85) / 2 x 6 = 41,745; 27,320 x 2.58 / 2 = 35,242.80", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "A pregnant 17-year-old has the children's limit"
+    dates: *dates
+    input: {family: {household: {applicant: ida, people: [{id: ida, age: 17, expected_children: 1}]}}, months: [{income: []}]}
+    expect: {outcome: pass, values: {medically_needy_group: child, period_standard_ssi: 28781.20, spend_down: 0}}
+    source: *ricr
+    provenance: llm-draft
+
+  - name: "A pregnant student's earnings: the yearly amount left out runs out in the fifth month"
+    dates: *dates
+    input: {family: {household: {applicant: ida, people: [{id: ida, age: 20, expected_children: 1, full_time_student: true}]}}, months: [{income: [{person: ida, kind: wages, monthly_amount: 12000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {period_income_ssi: 30880, spend_down: 2964.40}}
+    source: {kind: worked_example, reference: "20 CFR 416.1112(c)(3), $2,410 a month and $9,730 a year in 2026: four months at (12,000 - 2,410 - 85) / 2 = 4,752.50, then (12,000 - 90 - 85) / 2 = 5,912.50, then 5,957.50", url: "https://www.law.cornell.edu/cfr/text/20/416.1112"}
+    provenance: llm-draft
+
+  - name: "A grandmother raising her grandson"
+    dates: *dates
+    input: {family: {household: {applicant: gwen, people: [{id: gwen, age: 60}, {id: ben, age: 8}], living_together: [[gwen, ben]]}, cares_for: [ben]}, months: [{income: [{person: gwen, kind: social_security, monthly_amount: 3000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {medically_needy_group: parent_caretaker, spend_down_ssi: 2948.40, spend_down_afdc: 3068.40}}
+    source: {kind: worked_example, reference: "SSI: 2,980 x 6 - 14,931.60; AFDC: 3,000 x 6 - 14,931.60", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "A spouse who is not applying: an allowance for each child, then a couple"
+    dates: *dates
+    input: {family: {household: {applicant: ann, people: *step_people, relationships: *step_ties, living_together: [[ann, carl, ben, dee]]}, step_relationships: *step}, months: [{income: [{person: carl, kind: wages, monthly_amount: 9000}, {person: ann, kind: wages, monthly_amount: 3000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {period_income_ssi: 32763, period_standard_ssi: 22770, spend_down_ssi: 9993, spend_down_afdc: 48150}}
+    source: {kind: worked_example, reference: "9,000 - 2 x 497 = 8,006; (3,000 + 8,006 - 85) / 2 x 6 = 32,763; 33,000 x 1.38 / 2 = 22,770", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "Both spouses apply: no allowance"
+    dates: *dates
+    input: {family: {household: {applicant: ann, people: *step_people, relationships: *step_ties, living_together: [[ann, carl, ben, dee]]}, step_relationships: *step, also_applying: [carl]}, months: [{income: [{person: carl, kind: wages, monthly_amount: 9000}, {person: ann, kind: wages, monthly_amount: 3000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {period_income_ssi: 35745, spend_down_ssi: 12975}}
+    source: {kind: worked_example, reference: "(12,000 - 85) / 2 x 6 = 35,745; 35,745 - 22,770 = 12,975", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "The spouse of a parent at home is in the parents' group"
+    dates: *dates
+    input: {family: {household: {applicant: carl, people: *step_people, relationships: *step_ties, living_together: [[ann, carl, ben, dee]]}, step_relationships: *step}, months: [{income: [{person: carl, kind: wages, monthly_amount: 9000}, {person: ann, kind: wages, monthly_amount: 3000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {medically_needy_group: parent_caretaker, spend_down_afdc: 48150, spend_down_ssi: 9993}}
+    source: {kind: worked_example, reference: "As for Ann: 9,000 + 3,000 - 994", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "A stepparent's income is not deemed to a stepchild"
+    dates: *dates
+    input: {family: {household: {applicant: ben, people: *step_people, relationships: *step_ties, living_together: [[ann, carl, ben, dee]]}, step_relationships: *step}, months: [{income: [{person: carl, kind: wages, monthly_amount: 20000}]}]}
+    expect: {outcome: pass, values: {period_income_ssi: 0, period_income_afdc: 0}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.5", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "An allowance for a brother who is not applying"
+    dates: *dates
+    input: {family: {household: {applicant: ben, people: [{id: ann, age: 35}, {id: ben, age: 8}, {id: cal, age: 12}], relationships: [{kind: parent, a: ann, b: ben}, {kind: parent, a: ann, b: cal}], living_together: [[ann, ben, cal]]}}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {spend_down: 943.20}}
+    source: {kind: worked_example, reference: "(10,000 - 497 - 85) / 2 - 994 - 20 = 3,695 a month", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "Less the brother's own income"
+    dates: *dates
+    input: {family: {household: {applicant: ben, people: [{id: ann, age: 35}, {id: ben, age: 8}, {id: cal, age: 12}], relationships: [{kind: parent, a: ann, b: ben}, {kind: parent, a: ann, b: cal}], living_together: [[ann, ben, cal]]}}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}, {person: cal, kind: social_security, monthly_amount: 300}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {spend_down: 1843.20}}
+    source: {kind: worked_example, reference: "(10,000 - 197 - 85) / 2 - 994 - 20 = 3,845 a month", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "But not what a brother in school earns, or interest"
+    dates: *dates
+    input: {family: {household: {applicant: ben, people: [{id: ann, age: 35}, {id: ben, age: 8}, {id: cal, age: 12, full_time_student: true}], relationships: [{kind: parent, a: ann, b: ben}, {kind: parent, a: ann, b: cal}], living_together: [[ann, ben, cal]]}}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}, {person: cal, kind: wages, monthly_amount: 1000}, {person: cal, kind: interest, monthly_amount: 50}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {spend_down: 943.20}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.5", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "A brother out of school: his pay lowers the allowance"
+    dates: *dates
+    input: {family: {household: {applicant: ben, people: [{id: ann, age: 35}, {id: ben, age: 8}, {id: cal, age: 12}], relationships: [{kind: parent, a: ann, b: ben}, {kind: parent, a: ann, b: cal}], living_together: [[ann, ben, cal]]}}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}, {person: cal, kind: wages, monthly_amount: 300}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {spend_down: 1843.20}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.5", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "What the brother got in another month doesn't lower it"
+    dates: *dates
+    input: {family: {household: {applicant: ben, people: [{id: ann, age: 35}, {id: ben, age: 8}, {id: cal, age: 12}], relationships: [{kind: parent, a: ann, b: ben}, {kind: parent, a: ann, b: cal}], living_together: [[ann, ben, cal]]}}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}, {person: cal, kind: lump_sum, monthly_amount: 300, received_this_month: false}]}, {income: [{person: ann, kind: wages, monthly_amount: 10000}, {person: cal, kind: lump_sum, monthly_amount: 300, received_this_month: false}]}, {income: [{person: ann, kind: wages, monthly_amount: 10000}, {person: cal, kind: lump_sum, monthly_amount: 300, received_this_month: false}]}, {income: [{person: ann, kind: wages, monthly_amount: 10000}, {person: cal, kind: lump_sum, monthly_amount: 300, received_this_month: false}]}, {income: [{person: ann, kind: wages, monthly_amount: 10000}, {person: cal, kind: lump_sum, monthly_amount: 300, received_this_month: false}]}, {income: [{person: ann, kind: wages, monthly_amount: 10000}, {person: cal, kind: lump_sum, monthly_amount: 300, received_this_month: false}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {spend_down_ssi: 943.20}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.5", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "Nothing is deemed from a spouse with SSI, who stays in the group"
+    dates: *dates
+    input: {family: {household: {applicant: ann, people: [{id: ann, age: 35}, {id: hal, age: 36}, {id: ben, age: 8}], relationships: [{kind: parent, a: ann, b: ben}, {kind: spouse, a: ann, b: hal}], living_together: [[ann, hal, ben]]}, gets_ssi: [hal]}, months: [{income: [{person: ann, kind: wages, monthly_amount: 8000}, {person: hal, kind: wages, monthly_amount: 1900}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {period_income_ssi: 23745, period_standard_ssi: 18850.80, spend_down: 4894.20}}
+    source: {kind: worked_example, reference: "(8,000 - 85) / 2 x 6 = 23,745; 27,320 x 1.38 / 2 = 18,850.80", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "A married 17-year-old is no child for deeming, even when the spouse has SSI"
+    dates: *dates
+    input: {family: {household: {applicant: ida, people: [{id: ida, age: 17}, {id: hal, age: 18}, {id: ann, age: 40}], relationships: [{kind: parent, a: ann, b: ida}, {kind: spouse, a: ida, b: hal}], living_together: [[ann, ida, hal]]}, gets_ssi: [hal]}, months: [{income: [{person: ann, kind: wages, monthly_amount: 20000}]}]}
+    expect: {outcome: pass, values: {medically_needy_group: child, period_income_ssi: 0, spend_down: 0}}
+    source: {kind: regulation, reference: "20 CFR 416.1165, 416.1856 (a child is not married)", url: "https://www.law.cornell.edu/cfr/text/20/416.1856"}
+    provenance: llm-draft
+
+  - name: "No allowance for a brother with RI Works"
+    dates: *dates
+    input: {family: {household: {applicant: ben, people: [{id: ann, age: 35}, {id: ben, age: 8}, {id: cal, age: 12}], relationships: [{kind: parent, a: ann, b: ben}, {kind: parent, a: ann, b: cal}], living_together: [[ann, ben, cal]]}}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}, {person: cal, kind: tanf, monthly_amount: 200}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {spend_down: 2434.20}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.5(D)(2)(b)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "Nor for one with SSI"
+    dates: *dates
+    input: {family: {household: {applicant: ben, people: [{id: ann, age: 35}, {id: ben, age: 8}, {id: cal, age: 12}], relationships: [{kind: parent, a: ann, b: ben}, {kind: parent, a: ann, b: cal}], living_together: [[ann, ben, cal]]}, gets_ssi: [cal]}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {spend_down: 2434.20}}
+    source: {kind: regulation, reference: "210-RICR-40-05-1 section 1.11.5(D)(2)(b)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-1"}
+    provenance: llm-draft
+
+  - name: "Two children who apply share what is deemed"
+    dates: *dates
+    input: {family: {household: {applicant: ben, people: [{id: ann, age: 35}, {id: ben, age: 8}, {id: cal, age: 12}], relationships: [{kind: parent, a: ann, b: ben}, {kind: parent, a: ann, b: cal}], living_together: [[ann, ben, cal]]}, also_applying: [cal]}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}]}]}
+    expect: {outcome: pass, values: {period_income_ssi: 11770.50, spend_down: 0}}
+    source: {kind: worked_example, reference: "3,963.50 / 2 = 1,981.75; (1,981.75 - 20) x 6 = 11,770.50", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "Support a parent pays for a child elsewhere is not deemed"
+    dates: *dates
+    input: {family: {household: *ben}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}], support_paid: 600}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {spend_down: 634.20}}
+    source: {kind: worked_example, reference: "(10,000 - 600 - 85) / 2 - 994 - 20 = 3,643.50 a month", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "Nothing is deemed from a parent with SSI, and the other is counted as one parent"
+    dates: *dates
+    input: {family: {household: {applicant: ben, people: [{id: ann, age: 35}, {id: hal, age: 36}, {id: ben, age: 8}], relationships: [{kind: parent, a: ann, b: ben}, {kind: parent, a: hal, b: ben}, {kind: spouse, a: ann, b: hal}], living_together: [[ann, hal, ben]]}, gets_ssi: [hal]}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}, {person: hal, kind: ssi, monthly_amount: 300}, {person: hal, kind: social_security, monthly_amount: 400}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {spend_down_ssi: 2434.20}}
+    source: {kind: regulation, reference: "20 CFR 416.1160, 416.1161(a)(2)", url: "https://www.law.cornell.edu/cfr/text/20/416.1161"}
+    provenance: llm-draft
+
+  - name: "Two parents have the couple's allowance"
+    dates: *dates
+    input: {family: {household: {applicant: ben, people: [{id: ann, age: 35}, {id: hal, age: 36}, {id: ben, age: 8}], relationships: [{kind: parent, a: ann, b: ben}, {kind: parent, a: hal, b: ben}], living_together: [[ann, hal, ben]]}}, months: [{income: [{person: ann, kind: wages, monthly_amount: 6000}, {person: hal, kind: wages, monthly_amount: 6000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {spend_down_ssi: 5452.20}}
+    source: {kind: worked_example, reference: "(12,000 - 85) / 2 - 1,491 - 20 = 4,446.50 a month; 26,679 - 21,226.80 = 5,452.20", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "A payment based on need is never deemed, but is the parent's by the other method"
+    dates: *dates
+    input: {family: {household: *ben}, months: [{income: [{person: ann, kind: veterans_benefits, monthly_amount: 5000, based_on_need: true}]}]}
+    expect: {outcome: pass, values: {period_income_ssi: 0, period_income_afdc: 30000}}
+    source: {kind: regulation, reference: "20 CFR 416.1161(a)(2)", url: "https://www.law.cornell.edu/cfr/text/20/416.1161"}
+    provenance: llm-draft
+
+  - name: "An adult who is none of these"
+    dates: *dates
+    input: {family: {household: {applicant: joe, people: [{id: joe, age: 40}]}}, months: [{income: []}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-NO-GROUP]}
+    source: *ricr
+    provenance: llm-draft
+
+  - name: "At 18 still a child for the limit, with only their own income"
+    dates: *dates
+    input: {family: {household: {applicant: gus, people: [{id: gus, age: 18}, {id: ann, age: 40}], relationships: [{kind: parent, a: ann, b: gus}], living_together: [[ann, gus]]}}, months: [{income: [{person: gus, kind: wages, monthly_amount: 1000}, {person: ann, kind: wages, monthly_amount: 30000}]}]}
+    expect: {outcome: pass, values: {medically_needy_group: child, period_income_ssi: 2745}}
+    source: {kind: regulation, reference: "210-RICR-40-05-2 section 2.1(A)(2) (the MAGI children's group, under 19); 210-RICR-40-05-1 section 1.11.5(D) (under 18)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "At 19 no longer"
+    dates: *dates
+    input: {family: {household: {applicant: gus, people: [{id: gus, age: 19}]}}, months: [{income: []}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-NO-GROUP]}
+    source: *ricr
+    provenance: llm-draft
+
+  - name: "Six different months are added up, a lump sum in the one it came in"
+    dates: *dates
+    input: {family: {household: *ben}, months: [{income: [{person: ann, kind: lump_sum, monthly_amount: 30000}]}, {income: [{person: ann, kind: wages, monthly_amount: 4600}]}, {income: [{person: ann, kind: wages, monthly_amount: 4600}]}, {income: [{person: ann, kind: wages, monthly_amount: 4600}]}, {income: [{person: ann, kind: wages, monthly_amount: 4600}]}, {income: [{person: ann, kind: wages, monthly_amount: 4600}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {period_income_ssi: 35183.50, period_income_afdc: 52550, spend_down: 13956.70}}
+    source: {kind: worked_example, reference: "SSI: 30,000 - 20 - 994 - 20 = 28,966, then 5 x ((4,600 - 85) / 2 - 994 - 20) = 6,217.50", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "From January the new federal benefit rate"
+    dates: {application_date: 2026-10-05, benefit_month: 2026-10-01}
+    input: {family: {household: *ben}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {period_income_ssi: 23556}}
+    source: {kind: worked_example, reference: "October to December 3 x 3,943.50; January to March 3 x (4,957.50 - 1,029 - 20)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "A bill of March counts in a first period from June"
+    dates: *dates
+    input: {family: {household: *ben}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}]}], expenses: [{incurred_on: 2026-03-01, kind: in_plan, amount: 2500, paid_on: 2026-03-15}]}
+    expect: {outcome: pass, values: {covered_from: 2026-06-01}}
+    source: {kind: regulation, reference: "42 CFR 435.831(f)(3)", url: "https://www.law.cornell.edu/cfr/text/42/435.831"}
+    provenance: llm-draft
+
+  - name: "It does not in a renewal"
+    dates: *dates
+    input: {family: {household: *ben}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}]}], expenses: [{incurred_on: 2026-03-01, kind: in_plan, amount: 2500, paid_on: 2026-03-15}], renewal: true}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET]}
+    source: {kind: regulation, reference: "210-RICR-40-05-2 sections 2.4, 2.5(A)", url: "https://rules.sos.ri.gov/regulations/part/210-40-05-2"}
+    provenance: llm-draft
+
+  - name: "In January, the poverty guideline of the day of application"
+    dates: {application_date: 2026-01-20, benefit_month: 2026-01-01}
+    input: {family: {household: *ben}, months: [{income: [{person: ann, kind: wages, monthly_amount: 10000}]}]}
+    expect: {outcome: fail, reason_codes: [MN-FAMILY-SPENDDOWN-NOT-MET], values: {period_standard_ssi: 21226.80}}
+    source: {kind: regulation, reference: "210-RICR-30-00-5 section 5.6(B)(4) (the most recent guideline in effect)", url: "https://rules.sos.ri.gov/regulations/part/210-30-00-5"}
+    provenance: llm-draft
+
+  - name: "An unknown age has to be asked"
+    dates: *dates
+    input: {family: {household: {applicant: ben, people: [{id: ben}]}}, months: [{income: []}]}
+    expect: {outcome: unknown}
+    source: {kind: reviewer, reference: "The group and the family depend on age"}
+    provenance: llm-draft

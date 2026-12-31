@@ -274,8 +274,9 @@ a disability whose income is over the Medicaid limit.
 
 - **Budget period:** six months from the first day of the month of application (§2.2(A)(1)),
   or of the month of renewal with `renewal` (§2.4). `income` is one month's, the same for all
-  six, or one for each month. RI's period never includes retroactive months (435.831(a)(2) is an
-  option it doesn't take).
+  six, or one for each month. By the regulation the period starts with the month of application.
+  The State plan answers Yes to including retroactive months (435.831(a)(2); RI-19-0002, Handling
+  of Excess Income A.2); bills of the three months before count either way.
 - **Spend-down:** the six months' countable income (SSI method) less six times the medically
   needy income limit for `family_size` (`abd.income.medically_needy_limit`: $1,200 for one and
   $1,242 for two in 2026). Nothing to spend down when the six months together are at or under,
@@ -296,8 +297,8 @@ a disability whose income is over the Medicaid limit.
   the person still owes on that expense is `owed_on_last_expense`; Medicaid pays none of what
   met the spend-down (435.831(i)(5)).
 - **Resources:** as of the first month, `standard: medically_needy` ($4,000 / $6,000).
-- Reason code `MN-SPENDDOWN-NOT-MET`. Children, pregnant people and parents (§2.1(A)) wait for
-  research on their standard and income method (#227).
+- Reason code `MN-SPENDDOWN-NOT-MET`. Children, pregnant people and parents (§2.1(A)) have
+  their own rule: [family-medically-needy.md](family-medically-needy.md).
 
 ## The EAD coverage group: `abd.ead` and `abd.ead_month` (#231)
 
