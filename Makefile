@@ -209,7 +209,7 @@ load-test: ## Fill a throwaway database with CASES synthetic households and meas
 	$(LOAD) run --rm tool examples
 	$(LOAD) run --rm tool empty
 	$(LOAD) run --rm tool copy 0 $(CASES) --audited $(AUDITED)
-	$(LOAD) up -d api
+	$(LOAD) up -d --wait api
 	$(LOAD) run --rm --use-aliases tool measure
 
 load-test-clean: ## Remove the load test's containers and database

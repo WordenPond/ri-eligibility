@@ -11,7 +11,7 @@ from app.models.application import (
 from app.models.application_draft import ApplicationDraft
 from app.models.audit import AuditEvent
 from app.models.case import ApplicationCase, Case, CaseStatus
-from app.models.determinations import Determination, EligibilitySegment
+from app.models.determinations import Determination, DeterminationReport, EligibilitySegment
 from app.models.facts import FactTypeRecord, PersonFact
 from app.models.financial import (
     Employment,
@@ -104,6 +104,7 @@ __all__ = [
     "CaseStatus",
     "DeliveryMethod",
     "Determination",
+    "DeterminationReport",
     "DisabilityFact",
     "EligibilitySegment",
     "Employment",

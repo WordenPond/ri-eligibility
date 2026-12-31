@@ -37,20 +37,6 @@ in [tmsis.md](tmsis.md), the MMA and buy-in files in [mma.md](mma.md) and [buy-i
 - Every report says that it is no filing, that small numbers must not leave the agency, when it was
   counted, and what DEMO MODE left out.
 
-## On screen
-
-`/reports` lists the five and `/reports/{name}` shows one (`frontend/src/pages/ReportsPage.tsx`), behind
-`report:run`; only those who hold it see the link in the menu.
-- The period is in the address: days for `caseload` and `compliance` (the last 30 unless chosen), a
-  quarter for `fns-366b` and a month for the other two. Only months and quarters that are over are
-  offered, the latest first shown. Each view counts again, as of now; `as_of` can be chosen only through the API.
-- What can't be measured says "Not measured", never zero, with the reason.
-- `caseload` and `compliance` are ours, so their words are in English and Spanish (`reports` in the
-  locale files). The lines of a federal form and their notes are shown as the API gives them, in
-  English and marked so.
-- Every report says that it is no filing, that small numbers must not leave the agency, when it was
-  counted, and what DEMO MODE left out.
-
 ## Which decisions count
 
 `Records` in `app/reports/records.py` is the one place that says so. Every report starts from it.
@@ -64,6 +50,10 @@ in [tmsis.md](tmsis.md), the MMA and buy-in files in [mma.md](mma.md) and [buy-i
 - **Only the rules that decide an application:** `snap.eligibility`, `magi.application`,
   `abd.ead_application`, `ltss.application` and `msp.application`.
 - **Days are days in Rhode Island.**
+- **What a decision concluded, and the SNAP values in its input, are read from
+  `determination_report`** ([determinations.md](determinations.md#what-reports-read)), never from
+  the snapshot or the trace, which take a read from disk each. Only `engagement.py` reads whole
+  traces, of the few decisions whose community engagement was shown.
 
 An application counts once as decided:
 - For SNAP, that is its first approval or denial. For Medicaid, it is the first one for each person
@@ -275,7 +265,8 @@ a small count. The copy says so; whoever gives them out has to see to it.
 
 ## Adding a line or a report
 
-- Start from `Records`; never query determinations in a report.
+- Start from `Records`; never query determinations in a report. A conclusion it reads goes in
+  `REPORTED`, with a migration that copies it for the decisions already made.
 - Give it its own definitions, with the citation and a `version`. A changed definition is a new
   version.
 - Legal limits come from `api/params/`, through `app/reports/limits.py`. A form's own bands belong to its module.

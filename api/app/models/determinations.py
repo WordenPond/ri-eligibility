@@ -170,6 +170,32 @@ class FtiDetermination(Base):
     trace_hash: Mapped[str] = mapped_column(String(64))
 
 
+class DeterminationReport(Base):
+    """What reports read of a determination, written with it (#399, reports.md).
+
+    The input snapshot and the trace are kept apart from their row, one more read from disk for
+    each, and a trace is tens of kilobytes: with hundreds of thousands of decisions that is most of
+    a report's time (load-test.md). So the few values reports take out of them are copied here.
+    Insert-only, like the determination, and visible as it is (``person_id``, under the same
+    policy). For a decision that used federal tax information it holds nothing from them: their
+    snapshot and trace are in the ``fti`` schema, which a report may not read.
+
+    ``recertifies``: the last day of the SNAP certification period it recertifies. ``late``: what a
+    SNAP household gave late by its own fault, each ``{"fact", "given_on"}``, from day 30 and after
+    the period. ``concluded``: what the rule concluded, only the values named in
+    ``REPORTED`` (``app/services/determinations.py``)."""
+
+    __tablename__ = "determination_report"
+
+    determination_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("determination.id"), primary_key=True
+    )
+    person_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("person.id"))
+    recertifies: Mapped[date | None] = mapped_column()
+    late: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    concluded: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
 class EligibilitySegment(UUIDPrimaryKeyMixin, Base):
     __tablename__ = "eligibility_segment"
 
