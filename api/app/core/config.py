@@ -141,6 +141,14 @@ class Settings(BaseSettings):
             decode_key(key.get_secret_value())
         return v
 
+    @field_validator("cors_origins")
+    @classmethod
+    def _origins_are_named(cls, v: list[str]) -> list[str]:
+        # Each origin allowed to call the API is named: a wildcard would let any site do so.
+        if any("*" in origin for origin in v):
+            raise ValueError("CORS_ORIGINS must name each origin; a wildcard is not allowed")
+        return v
+
     @field_validator("blind_index_key")
     @classmethod
     def _index_key_is_256_bit(cls, v: SecretStr) -> SecretStr:

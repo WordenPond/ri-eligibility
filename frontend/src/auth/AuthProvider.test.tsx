@@ -8,7 +8,7 @@ import { AuthControls, AuthNotice } from '../components/AuthControls';
 import { fakeManager, fakeUser, type FakeManager } from '../test/fakeAuth';
 import { renderWithProviders } from '../test/render';
 import { apiGet } from '../lib/api';
-import { AuthProvider, SECOND_FACTOR_ASKED } from './AuthProvider';
+import { AuthProvider, SECOND_FACTOR_ASKED, SIGNED_OUT_IDLE } from './AuthProvider';
 import { useAuth } from './useAuth';
 
 function Where() {
@@ -57,6 +57,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   window.history.replaceState(null, '', '/');
+  window.sessionStorage.removeItem(SIGNED_OUT_IDLE);
 });
 
 describe('AuthProvider', () => {
@@ -149,11 +150,35 @@ describe('AuthProvider', () => {
     act(() => vi.advanceTimersByTime(800));
     act(() => window.dispatchEvent(new KeyboardEvent('keydown')));
     act(() => vi.advanceTimersByTime(800));
-    expect(manager.removeUser).not.toHaveBeenCalled();
+    expect(manager.signoutRedirect).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(300));
-    expect(manager.removeUser).toHaveBeenCalledOnce();
+    // The identity provider's session ends, not just this page's copy of the token.
+    expect(manager.signoutRedirect).toHaveBeenCalledOnce();
     expect(screen.getAllByTestId('auth')[0]).toHaveTextContent('signedOut');
     expect(screen.getAllByRole('status')[0]).toHaveTextContent('15 minutes without activity');
+    expect(window.sessionStorage.getItem(SIGNED_OUT_IDLE)).toBe('1');
+  });
+
+  it('forgets the token here when the identity provider cannot be reached at the idle sign-out', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const manager = fakeManager({ user: fakeUser() });
+    vi.mocked(manager.signoutRedirect).mockRejectedValue(new Error('offline'));
+    renderWithProviders(
+      <AuthProvider manager={manager} idleMs={1000}>
+        <Shell />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(screen.getAllByTestId('auth')[0]).toHaveTextContent('signedIn'));
+    act(() => vi.advanceTimersByTime(1100));
+    await waitFor(() => expect(manager.removeUser).toHaveBeenCalledOnce());
+  });
+
+  it('tells whoever comes back from the idle sign-out why they were signed out, once', async () => {
+    window.sessionStorage.setItem(SIGNED_OUT_IDLE, '1');
+    renderWithProviders(<Shell />, { manager: fakeManager() });
+    await waitFor(() => expect(screen.getByTestId('auth')).toHaveTextContent('signedOut'));
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent('15 minutes without activity');
+    expect(window.sessionStorage.getItem(SIGNED_OUT_IDLE)).toBeNull();
   });
 
   it('stops listening to user events when unmounted', async () => {

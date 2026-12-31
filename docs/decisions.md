@@ -62,6 +62,7 @@ them off ([instructions](review/README.md)).
 | 2026-12-22 | Every sign-in needs a second factor, applicants' included | [authentication.md](architecture/authentication.md) |
 | 2026-12-22 | Every supervisor sees every worker, statewide | [ADR 0011](adr/0011-supervisor-dashboard.md) |
 | 2026-12-27 | One race and ethnicity record for every program, with the detailed categories, and "chose not to say" as an answer (#359) | [snap-application.md](architecture/snap-application.md) |
+| 2026-12-28 | A merge ends every account link of both records, as themself or as a representative, claimed or still waiting, at once; undoing the merge doesn't bring one back | [account-links.md](architecture/account-links.md) |
 
 ### Reports and files
 

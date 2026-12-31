@@ -9,7 +9,7 @@ import { DelaysPanel } from '../case/DelaysPanel';
 import { HearingNotices, ReopenHearing } from '../case/HearingNotices';
 import { ScheduleHearing } from '../case/ScheduleHearing';
 import { WrittenDecisions, WrittenFields } from '../case/WrittenDecision';
-import { Button } from '../components/Button';
+import { ConfirmButton } from '../components/ConfirmButton';
 import { RadioField } from '../components/fields';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
@@ -197,9 +197,9 @@ function Decide({ view, onDecided }: { view: HearingView; onDecided: () => void 
             />
           </>
         )}
-        <Button primary busy={saving} onClick={() => void decide()}>
+        <ConfirmButton primary busy={saving} onConfirm={decide}>
           {t('hearing.officer.decide.submit')}
-        </Button>
+        </ConfirmButton>
       </div>
       {problem && (
         <p role="alert" className="mt-4 border-l-8 border-red-800 bg-red-50 p-4">
@@ -211,16 +211,18 @@ function Decide({ view, onDecided }: { view: HearingView; onDecided: () => void 
 }
 
 /** The request, and what was decided on it, if anything. */
-function Hearing({ view }: { view: HearingView }) {
+function Hearing({ view, linkDecision = true }: { view: HearingView; linkDecision?: boolean }) {
   const { t, i18n } = useTranslation();
   const date = (iso: string) => longDate(iso, i18n.language);
   return (
     <>
-      <p className="mb-4">
-        <Link to={`/determinations/${view.request.determination_id}`} className="underline">
-          {t('hearing.officer.back')}
-        </Link>
-      </p>
+      {linkDecision && (
+        <p className="mb-4">
+          <Link to={`/determinations/${view.request.determination_id}`} className="underline">
+            {t('hearing.officer.back')}
+          </Link>
+        </p>
+      )}
       <dl className="mb-6 grid max-w-xl grid-cols-[auto_1fr] gap-x-6 gap-y-1">
         <dt className="font-semibold">{t('hearing.officer.program')}</dt>
         <dd>{t(`person.programs.${view.request.program}`)}</dd>
@@ -332,7 +334,9 @@ function OfficerView({ id }: { id: string }) {
     >
       {({ view, replay }) => (
         <>
-          <Hearing view={view} />
+          {/* The decision's page reads the application, which a hearing officer may not
+              (person:read): the officer reads the decision here, beside its replay. */}
+          <Hearing view={view} linkDecision={false} />
           <Replay replay={replay} />
           <DelaysPanel late={{ hearing: id }} mayRecord={false} />
           {!view.decision && <Decide view={view} onDecided={() => void query.refetch()} />}

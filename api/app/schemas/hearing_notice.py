@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime
 from typing import Self
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.models.hearings import HearingNotice, HearingNoticeKind
 from app.models.notices import DeliveryMethod
@@ -34,6 +34,8 @@ class HearingNoticeOut(BaseModel):
 
 class HearingNoticeGivenIn(BaseModel):
     """``given_on``: the day it was handed over or mailed; today in Rhode Island by default."""
+
+    model_config = ConfigDict(extra="forbid")
 
     kind: HearingNoticeKind
     language: Language
