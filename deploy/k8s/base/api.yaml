@@ -14,8 +14,8 @@ spec:
       labels: { app: api }
     spec:
       automountServiceAccountToken: false
-      # 5 seconds for the others to stop sending it requests, then 60 to finish those under way.
-      terminationGracePeriodSeconds: 70
+      # 15 seconds for the others to stop sending it requests, then 60 to finish those under way.
+      terminationGracePeriodSeconds: 80
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -63,7 +63,7 @@ spec:
             failureThreshold: 3
           lifecycle:
             preStop:
-              sleep: { seconds: 5 }
+              sleep: { seconds: 15 }
           # One process, which uses one processor. Reports still need the memory (#399).
           resources:
             requests: { cpu: 500m, memory: 512Mi }

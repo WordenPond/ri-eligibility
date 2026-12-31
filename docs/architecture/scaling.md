@@ -31,8 +31,12 @@ keys, audit events written together) can be lost or be different in each copy wi
 - **`/readyz`** asks the database, on a thread and a connection of its own (`get_readiness_engine`),
   and gives up after 2 seconds. **Neither check may wait for a worker thread or for the requests'
   connections:** a busy copy would look dead, and be stopped when it is needed most.
-- **Stopping:** a copy in Kubernetes gets no new requests for 5 seconds before it is told to stop
-  (`preStop`). Then it finishes those under way, for up to 60 seconds, as long as nginx waits.
+- **Stopping:** a copy in Kubernetes has 15 seconds for the others to stop sending it requests before
+  it is told to stop (`preStop`). On a busy machine that took up to 7, and with 5 seconds some
+  connections were cut. Then it finishes those under way, for up to 60 seconds, as long as nginx waits.
+- **Starting:** a copy of web gets no requests until it has reached the API once (`startupProbe`). The
+  network policy that lets it do so takes effect a moment after it starts: without this check, its first
+  requests were refused (502). It asks only at the start, so web goes on when the API is down.
 - **nginx** looks up the names of the API and the sign-in service every 5 seconds, so it finds copies
   that come and go. When a copy can't be reached it asks another, but never repeats a POST the API may have begun.
 - **Compose has no such order.** Docker takes a stopped copy's address away at once, and for up to 5
@@ -77,8 +81,9 @@ The audit log records it, so nobody may be able to make it up:
 
 ## What was tried
 
-On 2026-12-29, on the throwaway cluster: the 26 smoke checks; one copy of the API deleted, one added and all
-replaced, with 1,520 requests meanwhile and none failed; the audit log's chain whole after it; a pod
+On 2026-12-29 and 31, on the throwaway cluster: the 26 smoke checks; one copy of the API deleted, one added and all
+replaced, web's too, twice, with 3,544 requests meanwhile and none failed (before the checks at the start
+and stop of a copy described above, up to 8 of some 1,750 did); the audit log's chain whole after it; a pod
 that can reach web but not the API; and the autoscaler, with its target lowered, adding copies up to 4
 and no further. **What more copies gain in speed isn't known yet**
 ([load-test.md](load-test.md#several-copies-of-the-api-2026-12-29-the-gain-isnt-known-yet)).

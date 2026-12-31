@@ -13,7 +13,7 @@ spec:
       labels: { app: web }
     spec:
       automountServiceAccountToken: false
-      terminationGracePeriodSeconds: 70
+      terminationGracePeriodSeconds: 80
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -32,6 +32,14 @@ spec:
             - configMapRef: { name: web }
           ports:
             - { name: http, containerPort: 8080 }
+          # Once, before it gets any requests: can it reach the API? The network policy that lets it
+          # takes effect a moment after it starts. Only at the start, so that web goes on without the
+          # API, saying so, when the API is down.
+          startupProbe:
+            httpGet: { path: /api/healthz, port: http }
+            periodSeconds: 2
+            timeoutSeconds: 5
+            failureThreshold: 150
           livenessProbe:
             httpGet: { path: /healthz, port: http }
             periodSeconds: 10
@@ -42,7 +50,7 @@ spec:
             timeoutSeconds: 5
           lifecycle:
             preStop:
-              sleep: { seconds: 5 }
+              sleep: { seconds: 15 }
           resources:
             requests: { cpu: 100m, memory: 64Mi }
             limits: { cpu: "1", memory: 256Mi }

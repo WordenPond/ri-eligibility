@@ -68,6 +68,7 @@ def test_a_copy_can_be_stopped_added_and_replaced(name: str) -> None:
     assert {"livenessProbe", "readinessProbe"} <= container.keys()
     assert container["livenessProbe"]["httpGet"]["path"] == "/healthz"
     assert container["resources"].keys() == {"requests", "limits"}
+    assert container["lifecycle"]["preStop"]["sleep"]["seconds"] >= 15
     finishing = pod["terminationGracePeriodSeconds"]
     assert finishing >= container["lifecycle"]["preStop"]["sleep"]["seconds"] + 60
     assert _one("HorizontalPodAutoscaler", name)["spec"]["minReplicas"] >= 2
@@ -138,6 +139,15 @@ def test_web_does_not_start_when_it_would_believe_anyone(wrong: str) -> None:
     assert "is not an address" in refused.stderr
 
 
+def test_web_gets_no_requests_until_it_can_reach_the_api() -> None:
+    """The network policy lets a new copy through only a moment after it starts."""
+    [web] = _one("Deployment", "web")["spec"]["template"]["spec"]["containers"]
+    assert web["startupProbe"]["httpGet"]["path"] == "/api/healthz"
+    # Later the API may be down, and web still has to say so.
+    assert web["livenessProbe"]["httpGet"]["path"] == "/healthz"
+    assert web["readinessProbe"]["httpGet"]["path"] == "/healthz"
+
+
 def _steady() -> ModuleType:
     sys.path.insert(0, str(ROOT / "scripts"))
     spec = importlib.util.spec_from_file_location("steady", ROOT / "scripts" / "steady.py")
@@ -175,18 +185,45 @@ def test_steady_counts_every_request_that_failed(site: tuple[str, dict[str, bool
     def nothing() -> int:
         return 0
 
-    count, wrong, ended = steady.steady(base, ["t"], 4, 0.2, nothing)
+    def sign_in() -> list[str]:
+        return ["t"]
+
+    count, wrong, ended = steady.steady(base, sign_in, 4, 0.2, nothing)
     assert (count > 4, wrong, ended) == (True, {}, 0)
 
     def fails() -> int:
         state["failing"] = True
         return 3
 
-    count, wrong, ended = steady.steady(base, ["t"], 4, 0.2, fails)
+    count, wrong, ended = steady.steady(base, sign_in, 4, 0.2, fails)
     assert ended == 3
     assert 0 < sum(wrong.values()) < count
     assert all(said.endswith(": 502") for said in wrong)
     assert steady.ask("http://127.0.0.1:1", "t", "GET", "/") == "ConnectionRefusedError"
+
+
+def test_steady_signs_in_again_before_a_token_ends(site: tuple[str, dict[str, bool]]) -> None:
+    """A change can take longer than a token is good for, and a sign-in that fails counts."""
+    steady, (base, _) = _steady(), site
+    asked: list[int] = []
+
+    def sign_in() -> list[str]:
+        asked.append(1)
+        if len(asked) == 3:
+            raise SystemExit("refused")
+        return [f"t{len(asked)}"]
+
+    seen: set[str] = set()
+    ask = steady.ask
+
+    def watched(base: str, token: str, method: str, path: str) -> str:
+        seen.add(token)
+        return str(ask(base, token, method, path))
+
+    steady.ask = watched
+    _, wrong, _ = steady.steady(base, sign_in, 2, 0.4, lambda: 0, again=0.1)
+    assert {"t1", "t2", "t4"} <= seen
+    assert wrong == {"signing in: refused": 1}
 
 
 @pytest.mark.parametrize(

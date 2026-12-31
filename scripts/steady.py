@@ -23,6 +23,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import oidc_login
 
+# A token is good for 5 minutes (keycloak/ri-eligibility-realm.json), and a change can take longer.
+SIGN_IN_AGAIN = 120.0
 NOBODY = "00000000-0000-4000-8000-000000000099"
 # Method, path and the right answer. The list reads the database and writes to the audit log.
 ASKED = (
@@ -49,10 +51,17 @@ def ask(base: str, token: str, method: str, path: str) -> str:
 
 
 def steady(
-    base: str, tokens: list[str], threads: int, around: float, change: Callable[[], int]
+    base: str,
+    sign_in: Callable[[], list[str]],
+    threads: int,
+    around: float,
+    change: Callable[[], int],
+    again: float = SIGN_IN_AGAIN,
 ) -> tuple[int, dict[str, int], int]:
-    """Requests asked, those with a wrong answer by what it was, and how the command ended."""
+    """Requests asked, those with a wrong answer by what it was, and how the command ended. Users
+    sign in again every ``again`` seconds, and that has to work meanwhile too."""
     stop, lock = threading.Event(), threading.Lock()
+    tokens = sign_in()
     count, wrong = 0, collections.Counter[str]()
 
     def work(number: int) -> None:
@@ -67,7 +76,21 @@ def steady(
                 if got != str(right):
                     wrong[f"{method} {path}: {got}"] += 1
 
+    def renew() -> None:
+        nonlocal count, tokens
+        while not stop.wait(again):
+            try:
+                tokens = sign_in()
+                failed = ""
+            except (OSError, http.client.HTTPException, SystemExit) as error:
+                failed = f"signing in: {error}"
+            with lock:
+                count += 1
+                if failed:
+                    wrong[failed] += 1
+
     working = [threading.Thread(target=work, args=(n,)) for n in range(threads)]
+    working.append(threading.Thread(target=renew))
     for thread in working:
         thread.start()
     time.sleep(around)
@@ -88,19 +111,22 @@ def main(argv: list[str]) -> int:
     parser.add_argument("command", nargs="+")
     args = parser.parse_args(argv)
     base = args.base.rstrip("/")
-    tokens = [
-        oidc_login.login(
-            f"{base}/auth/realms/ri-eligibility",
-            f"{base}/",
-            user,
-            os.environ["DEPLOY_TEST_USER_PASSWORD"],
-            os.environ["DEPLOY_TEST_OTP_SECRET"],
-        )
-        for user in args.user
-    ]
+
+    def sign_in() -> list[str]:
+        return [
+            oidc_login.login(
+                f"{base}/auth/realms/ri-eligibility",
+                f"{base}/",
+                user,
+                os.environ["DEPLOY_TEST_USER_PASSWORD"],
+                os.environ["DEPLOY_TEST_OTP_SECRET"],
+            )
+            for user in args.user
+        ]
+
     count, wrong, ended = steady(
         base,
-        tokens,
+        sign_in,
         args.threads,
         args.around,
         lambda: subprocess.run(args.command, check=False).returncode,
